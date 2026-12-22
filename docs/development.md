@@ -160,7 +160,7 @@ more. A test's children (go builds, node) take slots of at most half the binary'
 slot as its `GOMEMLIMIT`, and the binary's limit gives the slot up while the child runs (`internal/testing/childexec`).
 The limits of the binary and its children then add up to its share, one limit per process: the processes under a
 child, such as the compiler under a go command, inherit the slot's limit as theirs. They are soft limits, so a live heap past them
-passes the reservation, and the job reruns with the peak it reached. A share too small for the binary's image and go
+passes the reservation, and the job reruns with twice the reservation it passed. A share too small for the binary's image and go
 command is a reservation stop as well. A gate that memory
 stopped exits 76 with the reason as its last line. The gate exits with the status of the
 first step that failed (the summary names it): 1 for a step that exited 1, 76 for a step that memory stopped,
@@ -175,8 +175,8 @@ A test that builds or runs a generated program starts its go, node or tsc child 
 binary's threads would add memory and no speed, and a job's memory follows the threads it was planned with rather than
 a reservation planned from a past peak. A go child builds one package at a time, so a binary's children take at most that many compiles;
 `go test -v` prints the number chosen. The gate runs each shard of the longest package with two such children
-(`GATE_SHARD_CHILD_BUILDS`). A step that passes its reservation reruns beside the other jobs with the reservation
-of the peak it reached, and alone only when that reservation would reach the most a shared job of its class may reserve (the budget less the
+(`GATE_SHARD_CHILD_BUILDS`). A step that passes its reservation reruns beside the other jobs with twice the
+reservation it passed, and alone only when that reservation would reach the most a shared job of its class may reserve (the budget less the
 memory reserve of the light jobs for a heavy job).
 
 The gate also stays within a CPU budget, `SXIR_CPU_BUDGET` (default the number of CPUs less 4), so that it never takes
