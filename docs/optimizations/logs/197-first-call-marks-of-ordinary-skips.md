@@ -67,3 +67,10 @@ parses it saves evaluations that matter on one input. The Go workloads of the bo
 limit controls, which make the calls on every skip, so it changes none of them, and the virtual
 machines take no guard whose skip passes over a call. A pass, a Flow IR operation and library
 functions are not worth that gain.
+
+The premise that the parsers with and without limit controls differ only in that work does not hold:
+a call that the memo answers does not nest, so a failure that a skip did not store can let the nesting
+limit end a parse that the evaluation lets succeed. The skips of every parser now make the memo
+effects of the calls that they pass over, the first-call marks among them
+([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)), so the candidate
+has nothing left to add.
