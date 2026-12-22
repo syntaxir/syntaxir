@@ -144,7 +144,8 @@ func firstLineDifference(a, b string) string {
 }
 
 var (
-	streamBodyRef = regexp.MustCompile(`(?m)^\tstreamRule\.Body = (e\d+)$`)
+	// The stream copy runs no deep form: its body is set together with a nil Deep.
+	streamBodyRef = regexp.MustCompile(`(?m)^\tstreamRule\.Body, streamRule\.Deep = (e\d+), nil$`)
 	batchBodyRef  = regexp.MustCompile(`(?m)^\trules\[\d+\]\.Body = (e\d+)$`)
 	// The traced copies, in a build with observability.
 	tracedStreamBodyRef = regexp.MustCompile(`(?m)^\tstreamRuleTraced\.Body = (e\d+)$`)
@@ -153,6 +154,9 @@ var (
 	methodRefRe         = regexp.MustCompile(`\be\d+\b`)
 	scopeVarRe          = regexp.MustCompile(`\bscope\d+\b`)
 	// streamStatements are the statements that the stream repetition adds to the batch body.
+	// The resumable form of a batch body, and the test of the stream before a stream statement in it.
+	deepStepRe       = regexp.MustCompile(`(?ms)^func \(fr_ \*deepFrame\d+\) Step\(p \*rt\.Parser\) bool \{\n.*?^\}\n`)
+	deepStreamTest   = regexp.MustCompile(`^\t+if !p\.StreamsIn\(\d+, (?:true|false)\) \{$`)
 	streamStatements = regexp.MustCompile(`(?m)^\t+if p\.StreamsIn\(\d+, (?:true|false)\) \{\n(\t+p\.StreamStart\(\)\n|\t+p\.EmitStream\(.*\)\n\t+if p\.Pos == x\d+\.Pos \{\n\t+break\n\t+\}\n\t+continue\n)\t+\}\n`)
 )
 
@@ -482,7 +486,25 @@ func testFlowStreamObservationsMatchGolden(t *testing.T) {
 // budget-controlled build): each body holds the starts and deliveries of its variants, and each variant has
 // exactly one StreamStart and one delivery (EmitStream), the delivery inside a loop and the start outside that
 // loop and before it. The comparison with the batch body cannot see where a statement is, as it removes them.
+//
+// A start rule on a cycle of calls also has a resumable form of its batch body (a Step method of a deep frame),
+// which a nested call of the rule runs past the nesting threshold. Its statements are those of the batch body,
+// the stream statements included, each under the test of the stream (p.StreamsIn), which fails in a nested
+// call; the checks above cover the plain forms, and the stream statements of a resumable form must each be
+// under that test.
 func streamPlacement(src string) error {
+	for _, step := range deepStepRe.FindAllString(src, -1) {
+		lines := strings.Split(step, "\n")
+		for i, l := range lines {
+			if !strings.Contains(l, "p.StreamStart()") && !strings.Contains(l, "p.EmitStream(") {
+				continue
+			}
+			if i < 3 || !deepStreamTest.MatchString(lines[i-3]) || !strings.HasPrefix(strings.TrimSpace(lines[i-2]), "goto l") {
+				return fmt.Errorf("a stream statement of a resumable form is not under the test of the stream: %s", strings.TrimSpace(l))
+			}
+		}
+	}
+	src = deepStepRe.ReplaceAllString(src, "")
 	starts, emits := strings.Count(src, "p.StreamStart()"), strings.Count(src, "p.EmitStream(")
 	if starts != emits || starts < 1 || starts > 4 {
 		return fmt.Errorf("%d stream starts and %d deliveries, want one of each per variant", starts, emits)

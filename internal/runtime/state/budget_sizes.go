@@ -158,3 +158,11 @@ func saturatingAdd(a, b uint64) uint64 {
 	}
 	return a + b
 }
+
+// saturatingMul returns a*b, or the largest count if the product overflows.
+func saturatingMul(a, b uint64) uint64 {
+	if a != 0 && b > math.MaxUint64/a {
+		return math.MaxUint64
+	}
+	return a * b
+}

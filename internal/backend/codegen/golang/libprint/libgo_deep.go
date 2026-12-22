@@ -232,12 +232,19 @@ func printGoDeep(u file) (string, error) {
 	for _, d := range fns {
 		fmt.Fprintf(&b, "%s frameStack[%s]\n", d.stack, d.frame)
 	}
-	b.WriteString("}\n\n// bytes is the capacity, in bytes, of the chunks of the stacks that the current parse has reached.\nfunc (s *deepStacks) bytes() uint64 {\nreturn ")
-	var sum []string
+	// A call takes at most one frame of each type of its library, the Node or the typed one.
+	var node, typed []string
 	for _, d := range fns {
-		sum = append(sum, fmt.Sprintf("s.%s.bytes()", d.stack))
+		size := fmt.Sprintf("unsafe.Sizeof(%s{})", d.frame)
+		if d.s.typed {
+			typed = append(typed, size)
+		} else {
+			node = append(node, size)
+		}
 	}
-	b.WriteString(strings.Join(sum, " + ") + "\n}\n\n// begin starts a parse on the stacks.\nfunc (s *deepStacks) begin() {\n")
+	fmt.Fprintf(&b, "}\n\n// deepCallBytes bounds the frames that a call takes from the stacks of the library's resumable forms\n// (a call of a library takes at most one frame of each of its types), with two entries of a driver's\n// stack for each frame, which appending at most doubles.\nconst deepCallBytes = max(%s+%d*frameEntryBytes, %s+%d*frameEntryBytes)\n",
+		strings.Join(node, "+"), 2*len(node), strings.Join(typed, "+"), 2*len(typed))
+	b.WriteString("\n// begin starts a parse on the stacks.\nfunc (s *deepStacks) begin() {\n")
 	for _, d := range fns {
 		fmt.Fprintf(&b, "s.%s.begin()\n", d.stack)
 	}
@@ -251,7 +258,7 @@ func printGoDeep(u file) (string, error) {
 	}
 	b.WriteString("}\n")
 	body := b.String()
-	src, err := format.Source([]byte(libFileHeader(body, nil) + body))
+	src, err := format.Source([]byte(libFileHeader(body, []string{"unsafe"}) + body))
 	if err != nil {
 		return "", fmt.Errorf("%s: %v", goDeepFile, err)
 	}

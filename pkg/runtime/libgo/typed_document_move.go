@@ -32,7 +32,15 @@ type TMove struct {
 	errors  map[*TErrorValue]*TError
 	missing map[*TMissingValue]*TMissing
 	seqs    map[*TSeq]*TSeq
+	// pending are the tuples and lists whose copies wait for their elements and fields, and active
+	// tells that a move is under way, which fills them before it returns: a value nested to any depth
+	// moves on this stack, not on the goroutine's.
+	pending []seqMove
+	active  bool
 }
+
+// seqMove is a tuple or list from and its copy to, which waits for its elements and fields.
+type seqMove struct{ from, to *TSeq }
 
 // TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
 //
@@ -91,6 +99,25 @@ func (m *TMove) Spans(s []sxirinput.Span) []sxirinput.Span {
 //
 // Value is for generated parsers; not a stable API.
 func (m *TMove) Value(v any) any {
+	if m.active {
+		// A move under way, which called back from the struct values of the grammar (TMover), fills
+		// the copies that this one leaves pending.
+		return m.value(v)
+	}
+	m.active = true
+	defer func() { m.active = false; m.pending = m.pending[:0] }()
+	out := m.value(v)
+	for len(m.pending) > 0 {
+		last := len(m.pending) - 1
+		s := m.pending[last]
+		m.pending = m.pending[:last]
+		m.fill(s.from, s.to)
+	}
+	return out
+}
+
+// value returns the moved copy of v, whose tuples and lists may wait in pending for their elements.
+func (m *TMove) value(v any) any {
 	switch x := v.(type) {
 	case *TMatch:
 		return m.match(x)
@@ -229,7 +256,8 @@ func TMoveMissing[M any](m *TMove, v *M) *M {
 	return (*M)(unsafe.Pointer(&m.missingOf((*TMissingValue)(unsafe.Pointer(v))).TMissingValue))
 }
 
-// seq returns the moved copy of the tuple or list x, with its elements and fields moved.
+// seq returns the moved copy of the tuple or list x, made once in the parse, whose elements and fields
+// the move fills from pending before it returns (fill).
 func (m *TMove) seq(x *TSeq) *TSeq {
 	if c, ok := m.seqs[x]; ok {
 		return c
@@ -240,17 +268,24 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 		m.seqs = map[*TSeq]*TSeq{}
 	}
 	m.seqs[x] = c
+	if x.Kids != nil || x.fields != nil {
+		m.pending = append(m.pending, seqMove{x, c})
+	}
+	return c
+}
+
+// fill gives the copy c of the tuple or list x the moved copies of x's elements and fields.
+func (m *TMove) fill(x, c *TSeq) {
 	if x.Kids != nil {
 		c.Kids = m.p.NewVals(len(x.Kids))
 		for i, k := range x.Kids {
-			c.Kids[i] = m.Value(k)
+			c.Kids[i] = m.value(k)
 		}
 	}
 	if x.fields != nil {
 		c.fields = m.p.tfields(len(x.fields))
 		for _, f := range x.fields {
-			c.fields = append(c.fields, tfield{f.name, m.Value(f.val)})
+			c.fields = append(c.fields, tfield{f.name, m.value(f.val)})
 		}
 	}
-	return c
 }

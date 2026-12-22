@@ -41,7 +41,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // and a suspended call leaves its results in DeepV and DeepOK. The Back hook of TPubHooks takes the
 // conversion in progress, a TBackLater, to which the generated back helpers leave each value whose
 // conversion may nest (TBackLater.Later) and which TBack and TBackDone then convert on a stack of their
-// own.
+// own. The generated parser sets the bytes of a level of the nesting of its grammars (grammar.SetLevel),
+// by which the memory limit counts the call stack, from the calls that a level of the grammar holds
+// and the sizes of its frame types (LevelBytes, DeepFrameBytes). The generated conversion of a Node
+// result into typed values and the copies of a typed Document's values (TypedDocumentCloneBase.Walk)
+// fill the values that hold others through a DeepWalk, which leaves the fills past a nesting of its own
+// to the end of the walk.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
