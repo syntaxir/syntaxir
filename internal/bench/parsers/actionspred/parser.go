@@ -334,7 +334,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x5 = p.Mark()
+		x5 = p.PosMark()
 		if v7, ok = p.Call(rules[1], 0); !ok {
 			goto L6
 		}
@@ -345,7 +345,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L6:
-		p.Reset(x5)
+		p.Pos = x5.Pos
 		break
 	}
 	v9 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.Kids(x3))
@@ -382,7 +382,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Mark()
+		x6 = p.PosMark()
 		if v8, ok = r2(p); !ok {
 			goto L7
 		}
@@ -398,7 +398,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L7:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		break
 	}
 	if x5 < 1 {
@@ -515,7 +515,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Mark()
+		x6 = p.PosMark()
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
@@ -537,7 +537,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L7:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		break
 	}
 	if x4 < 1 {
@@ -635,7 +635,7 @@ func e14(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Mark()
+		x6 = p.PosMark()
 		if v8, ok = q2(p); !ok {
 			goto L7
 		}
@@ -651,7 +651,7 @@ func e14(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L7:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		break
 	}
 	if x5 < 1 {
@@ -1074,4 +1074,4 @@ fail:
 
 const _ = types.SXIRSchema_75e57c36df5c90c4
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96

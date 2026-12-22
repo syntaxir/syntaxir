@@ -1,4 +1,4 @@
-protocol 78
+protocol 96
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -258,6 +258,7 @@ method (*Parser) Peek() (rune, int, bool)
 method (*Parser) PeekOrdinary() (rune, int, bool)
 method (*Parser) PeekTraced() (rune, int, bool)
 method (*Parser) PollUnits()
+method (*Parser) PosMark() Mark
 method (*Parser) Predicate(func(*ActCtx) (any, any)) bool
 method (*Parser) PushRecovered(*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError)
 method (*Parser) RecAdd(recEntry)

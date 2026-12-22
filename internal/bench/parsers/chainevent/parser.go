@@ -411,8 +411,8 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x6 = p.Mark()
-		x8 = p.Mark()
+		x6 = p.PosMark()
+		x8 = p.PosMark()
 		if _, ok = r8(p); !ok {
 			goto L11
 		}
@@ -420,7 +420,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v9 = v12
 		goto L10
 	L11:
-		p.Reset(x8)
+		p.Pos = x8.Pos
 		if _, ok = p.Call(rules[9], 0); !ok {
 			goto L13
 		}
@@ -428,7 +428,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v9 = v14
 		goto L10
 	L13:
-		p.Reset(x8)
+		p.Pos = x8.Pos
 		if _, ok = p.Call(rules[10], 0); !ok {
 			goto L15
 		}
@@ -436,14 +436,14 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v9 = v16
 		goto L10
 	L15:
-		p.Reset(x8)
+		p.Pos = x8.Pos
 		if v18, ok = p.Call(rules[4], 0); !ok {
 			goto L17
 		}
 		v9 = v18
 		goto L10
 	L17:
-		p.Reset(x8)
+		p.Pos = x8.Pos
 		goto L7
 	L10:
 		v19 = p.ScopeValue(sh2, v9, x6.Pos)
@@ -453,12 +453,12 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L7:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		break
 	}
 	v20 = p.NewBranchOrdinary(rt.ListKind, p.At(x3), p.At(p.Pos), p.Kids(x4))
 	x2 = append(x2, v20)
-	x21 = p.Mark()
+	x21 = p.PosMark()
 	x25 = p.Pos
 	x26 = p.Nodes(2)[:0]
 	x27 = p.Pos
@@ -478,8 +478,8 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x32 = p.Mark()
-		x34 = p.Mark()
+		x32 = p.PosMark()
+		x34 = p.PosMark()
 		if _, ok = p.Call(rules[9], 0); !ok {
 			goto L37
 		}
@@ -487,7 +487,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v35 = v38
 		goto L36
 	L37:
-		p.Reset(x34)
+		p.Pos = x34.Pos
 		if _, ok = p.Call(rules[10], 0); !ok {
 			goto L39
 		}
@@ -495,14 +495,14 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v35 = v40
 		goto L36
 	L39:
-		p.Reset(x34)
+		p.Pos = x34.Pos
 		if v42, ok = p.Call(rules[4], 0); !ok {
 			goto L41
 		}
 		v35 = v42
 		goto L36
 	L41:
-		p.Reset(x34)
+		p.Pos = x34.Pos
 		goto L33
 	L36:
 		v43 = p.ScopeValue(sh2, v35, x32.Pos)
@@ -512,7 +512,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L33:
-		p.Reset(x32)
+		p.Pos = x32.Pos
 		break
 	}
 	v44 = p.NewBranchOrdinary(rt.ListKind, p.At(x29), p.At(p.Pos), p.Kids(x30))
@@ -522,7 +522,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	v22 = v46
 	goto L24
 L23:
-	p.Reset(x21)
+	p.Pos = x21.Pos
 	v22 = nil
 L24:
 	x2 = append(x2, v22)
@@ -580,7 +580,7 @@ fail:
 func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if _, ok = p.Call(rules[12], 0); !ok {
 		goto L3
 	}
@@ -595,7 +595,7 @@ func e13(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L3:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	if _, ok = p.Call(rules[12], 0); !ok {
 		goto L4
 	}
@@ -610,7 +610,7 @@ L3:
 	}
 	goto L2
 L4:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 99 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(99, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 10)
 		goto L5
@@ -626,7 +626,7 @@ L4:
 	}
 	goto L2
 L6:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L5:
 	goto fail
 L2:
@@ -638,7 +638,7 @@ fail:
 func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1 rt.Mark
 	var ok bool
-	x1 = p.Mark()
+	x1 = p.PosMark()
 	if _, ok = p.Call(rules[11], 0); !ok {
 		goto L3
 	}
@@ -653,7 +653,7 @@ func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	goto L2
 L3:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 98 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(98, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 12)
 		goto L4
@@ -669,7 +669,7 @@ L3:
 	}
 	goto L2
 L5:
-	p.Reset(x1)
+	p.Pos = x1.Pos
 L4:
 	goto fail
 L2:
@@ -1279,4 +1279,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_5ab17af1a12656fc
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96

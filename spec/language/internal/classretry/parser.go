@@ -103,8 +103,8 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x4 = p.Mark()
-		x6 = p.Mark()
+		x4 = p.PosMark()
+		x6 = p.PosMark()
 		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 5)
 			p.SkipUnits(1)
@@ -116,7 +116,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v7 = v11
 		goto L8
 	L10:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 	L9:
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
@@ -134,7 +134,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v7 = v14
 		goto L8
 	L12:
-		p.Reset(x6)
+		p.Pos = x6.Pos
 		goto L5
 	L8:
 		v15 = p.ScopeValue(sh1, v7, x4.Pos)
@@ -144,7 +144,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L5:
-		p.Reset(x4)
+		p.Pos = x4.Pos
 		break
 	}
 	v16 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.Kids(x2))
@@ -177,8 +177,8 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x9 = p.Mark()
-		x11 = p.Mark()
+		x9 = p.PosMark()
+		x11 = p.PosMark()
 		if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 92 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(92, false)) && p.Depth <= p.MaxDepth {
 			p.Expect(p.Pos, 6)
 			goto L14
@@ -216,7 +216,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		v12 = v23
 		goto L13
 	L15:
-		p.Reset(x11)
+		p.Pos = x11.Pos
 	L14:
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
 			x24, x35, x25 = rune(p.Src[p.Pos]), 1, true
@@ -243,7 +243,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		continue
 	L10:
-		p.Reset(x9)
+		p.Pos = x9.Pos
 		break
 	}
 	v31 = p.NewBranchOrdinary(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6))
@@ -284,4 +284,4 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol96
