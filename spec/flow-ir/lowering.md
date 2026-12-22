@@ -211,7 +211,8 @@ the skip.
   leaves the state that evaluating it leaves where that state is observable: always the position, the captures, the
   bindings, the recovered errors, the insertions and the memo entries and records that the calls of the alternative
   would store, a stored failure answering a later call without nesting
-  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The setting of Guards that serves only
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). This holds whether or not the table counts
+  units; a table that counts them also counts the units of those calls. The setting of Guards that serves only
   measurements is the exception.
 - A table MAY keep fewer guards than the current choice below, down to none: a kept guard only spares the evaluation
   of an alternative that would fail, so keeping one is an optimization.
@@ -288,9 +289,10 @@ shared.
 ## Requirements
 
 The requirements below hold of every function that the lowering makes, before and after the passes of the Flow stage,
-which preserve them ([Passes](passes.md)). The specification states them here; the proofs that the lowering meets the
-requirements of Outcome, Size, Work and Compute Units are pending, and the proofs of the bounds on a parse use them as
-stated.
+which preserve them ([Passes](passes.md)). The specification states them here. That the lowering meets the
+requirements of Outcome and Compute Units, given the contracts of the operations, is Lemma 12 of the
+[Lowering](../proofs/lowering.md#lemma-12-flow-lowering) proof; the proofs that it meets the requirements of Size and
+Work are pending, and the proofs of the bounds on a parse use them as stated.
 
 ### Outcome
 
