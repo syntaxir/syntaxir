@@ -74,6 +74,9 @@ type Suite struct {
 	// CallUnitBefore sets ref.Config.CallUnitBefore: the implementation's call protocol charges the unit
 	// of a call before rule.invoke and rule.invokePlain run.
 	CallUnitBefore bool
+	// NoDocument is an implementation without a Document parse: it runs no case whose configuration is
+	// a Document parse (ref.Config.Document).
+	NoDocument bool
 	// Typed is an implementation that parses typed values: it runs the cases specialized for exec.Typed
 	// and no others, and sets ref.Config.Typed for the model. Any other runs no case specialized for it.
 	Typed bool
@@ -162,7 +165,8 @@ func (f *Failure) Error() string {
 // Run runs case c on suite s. It returns nil when the case passes or calls an operation the suite
 // does not provide (skipped reports which), and a *Failure otherwise.
 func Run(s Suite, c Case) (skipped bool, err error) {
-	if !provides(s, c.Module, c.Func, map[string]bool{}) || slices.Contains(c.Func.Features, exec.Typed) != s.Typed {
+	if !provides(s, c.Module, c.Func, map[string]bool{}) || slices.Contains(c.Func.Features, exec.Typed) != s.Typed ||
+		s.NoDocument && c.Config.Document {
 		return true, nil
 	}
 	cfg := c.Config

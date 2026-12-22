@@ -55,15 +55,15 @@ var goSpecs = []goSpec{
 	{fn: "expect", on: []string{exec.Units}, name: "Expect", cold: "expectSlow"},
 	{fn: "mergeExpected", on: []string{exec.Units}, name: "MergeExpected"},
 	{fn: "keep", on: []string{exec.Units}, name: "Keep"},
-	{fn: "call", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
-	{fn: "callMemo", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
+	{fn: "call", typed: true, on: []string{exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "callBody"},
+	{fn: "callMemo", typed: true, on: []string{exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "CallMemo"},
 	{fn: "grow", typed: true, on: []string{exec.Missing, exec.Typed, exec.Units}, name: "grow"},
 	// The observed calls and plain invocations of both libraries, which their callers take in an
 	// observed parse.
 	{fn: "observed", on: []string{exec.Document, exec.Observe}, name: "callObserved"},
 	{fn: "observedPlain", on: []string{exec.Document, exec.Observe}, name: "invokePlainObserved"},
-	{fn: "observed", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed}, name: "callObserved"},
-	{fn: "observedPlain", typed: true, on: []string{exec.Document, exec.Observe}, name: "invokePlainObserved"},
+	{fn: "observed", typed: true, on: []string{exec.Observe, exec.Typed}, name: "callObserved"},
+	{fn: "observedPlain", typed: true, on: []string{exec.Observe}, name: "invokePlainObserved"},
 	// The tracked path of the node library: the rule call of a Document parse, the unmemoized and
 	// memoized calls, the call without observation, and the entry of the path.
 	{fn: "document", on: []string{exec.Document, exec.Units}, name: "callDocument"},
@@ -71,15 +71,11 @@ var goSpecs = []goSpec{
 	{fn: "memoized", on: []string{exec.Document, exec.Observe, exec.Missing, exec.Units}, name: "callMemo"},
 	{fn: "body", on: []string{exec.Document, exec.Missing, exec.Units}, name: "callBody"},
 	{fn: "tracked", on: []string{exec.Document, exec.Observe}, name: "callTracked"},
-	// The rule call of a Document parse in the typed library.
-	{fn: "typedDocument", typed: true, on: []string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, name: "DocumentCall"},
-	// The edits of a Document that a lookup applies to the memo entry it finds, in both libraries: the
-	// form a parse runs and the form an edit runs, which has no parse. Applying an edit is no event, so
-	// the two do the same work.
+	// The edits of a Document that a lookup applies to the memo entry it finds: the form a parse runs
+	// and the form an edit runs, which has no parse. Applying an edit is no event, so the two do the
+	// same work.
 	{fn: "memoAdvance", on: []string{exec.Document, exec.Units}, name: "advanceEntry"},
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "advanceEntry", plain: true},
-	{fn: "memoAdvance", typed: true, on: []string{exec.Document, exec.Units}, name: "advanceEntry"},
-	{fn: "memoAdvance", typed: true, on: []string{exec.Document}, name: "advanceTEntry", plain: true},
 	// The repetition runs of a Document parse in the node library, which generated rule bodies run
 	// through ResumeStart, ResumeMore, ResumeNext, ResumeBegin, ResumeEnd and ResumeFinish, the forms of
 	// the Flow operations of the same names (flow.resumeStart and the others).
@@ -93,17 +89,6 @@ var goSpecs = []goSpec{
 	{fn: "runBegin", on: goRunOn, name: "ResumeBegin"},
 	{fn: "runEnd", on: goRunOn, name: "ResumeEnd"},
 	{fn: "runFinish", on: goRunOn, name: "runFinish"},
-	// The same in the typed library, whose typed Document parses resume the runs of the typed rules.
-	{fn: "runStart", typed: true, on: goRunOn, name: "runStart"},
-	{fn: "runMore", typed: true, on: goRunOn, name: "ResumeMore"},
-	{fn: "runReuse", typed: true, on: goRunOn, name: "runReuse"},
-	{fn: "runPrefix", typed: true, on: goRunOn, name: "runPrefix"},
-	{fn: "runResync", typed: true, on: goRunOn, name: "runResync"},
-	{fn: "runTail", typed: true, on: goRunOn, name: "runTail"},
-	{fn: "runNext", typed: true, on: goRunOn, name: "ResumeNext"},
-	{fn: "runBegin", typed: true, on: goRunOn, name: "ResumeBegin"},
-	{fn: "runEnd", typed: true, on: goRunOn, name: "ResumeEnd"},
-	{fn: "runFinish", typed: true, on: goRunOn, name: "runFinish"},
 	// The predicates and bindings of both libraries.
 	{fn: "predicate", name: "Predicate"},
 	{fn: "bind", name: "Bind"},
@@ -290,14 +275,16 @@ func goTarget(s goSpec) *print.Target {
 	step := func(v string) string { return v + ", nil" }
 	if typed {
 		t.Recv = "p *TParser"
-		handles[exec.Rule], handles[exec.Value], handles[exec.Entry], handles[exec.Run] = "*TRule", "any", "*tmemoEntry", "*TRunState"
+		handles[exec.Rule], handles[exec.Value], handles[exec.Entry] = "*TRule", "any", "*tmemoEntry"
+		// The typed library parses no Document, so it records no repetition runs.
+		delete(handles, exec.Run)
 		handles[exec.Body] = "func(*TParser) (any, bool)"
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
 		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
-		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
+		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
 			names[s.fn] = s.name
@@ -324,7 +311,7 @@ func goTarget(s goSpec) *print.Target {
 		if s, ok := goValueOp(c.Callee, a, typed); ok {
 			return s
 		}
-		if s, ok := goRunOp(c.Callee, a, typed); ok {
+		if s, ok := goRunOp(c.Callee, a); ok {
 			return s
 		}
 		switch c.Callee {
@@ -618,10 +605,6 @@ func goTarget(s goSpec) *print.Target {
 		case "doc.low":
 			return "p.docLow"
 		case "doc.move":
-			if typed {
-				// The typed library moves a copy of the value (typedMove).
-				return "p.typedMove(" + a[0] + ")"
-			}
 			return "p.documentMove(" + a[0] + ")"
 		case "memo.before":
 			// The entry's position is the call's (reuse): a lookup applied the edits to the entry.
@@ -778,8 +761,12 @@ func goTarget(s goSpec) *print.Target {
 			s := dst[0] + op + "p.memoGet(" + key() + ", " + a[4] + ")"
 			if dst[1] != "_" {
 				s += "\n" + dst[1] + op + dst[0] + " != nil"
-				// A Document applies its edits to an entry when the entry is found (advanceEntry).
-				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
+				// A Document applies its edits to an entry when the entry is found (advanceEntry). The
+				// typed library parses no Document: a Document's ParseValue reads the result of its Node
+				// parse through views.
+				if !typed {
+					s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
+				}
 			}
 			return s, true
 		case "ctx.enter":
@@ -816,11 +803,10 @@ p.lastKept = p.arena[off:len(p.arena):len(p.arena)]
 }
 
 // goRunOp returns the Go form of an operation of the repetition runs of a Document in the node library,
-// or in the typed library if typed, of the edit log they read and of the poll of a reused element,
-// given its printed arguments, or reports false for another operation. The library's RunState and
-// TRunState hold the fields of the Run record as the engine's does (engineRunOp); the recorded
-// elements are its own, and the typed library's records are those of its typed Document parses.
-func goRunOp(callee string, a []string, typed bool) (string, bool) {
+// of the edit log they read and of the poll of a reused element, given its printed arguments, or
+// reports false for another operation. The library's RunState holds the fields of the Run record as
+// the engine's does (engineRunOp); the recorded elements are its own.
+func goRunOp(callee string, a []string) (string, bool) {
 	switch callee {
 	case "doc.log":
 		return "p.edits", true
@@ -850,9 +836,6 @@ func goRunOp(callee string, a []string, typed bool) (string, bool) {
 	case "takeHere":
 		return "p.runTakeHere(" + a[0] + ")", true
 	case "previous":
-		if typed {
-			return "p.tlastRuns != nil && p.gen > 0", true
-		}
 		return "p.lastRuns != nil && p.gen > 0", true
 	case "takeLast":
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true

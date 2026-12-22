@@ -30,12 +30,17 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol79 is declared because the library implements protocol version 79. Version 79 adds the
+// Protocol91 is declared because the library implements protocol version 91. Version 91 adds the
 // reads of the typed views that a parser generated with -types and -document declares (record 082):
 // ViewIs, ViewIsString, ViewScalar, ViewOptScalar, ViewKid, ViewText and ViewSlot, through which a
 // view reads the typed value of its type from a Node of the result, one field or element at a time.
-// Generated code of version 79 uses them, so it does not build against the library of an earlier
+// Generated code of version 91 uses them, so it does not build against the library of an earlier
 // version.
+// A typed Document parses the Node result and reads it through the views, so version 91 also
+// removes the typed parse of a Document: TypedDocumentParse, DocumentParseConverted, DocumentSliceKey,
+// TypedDocumentCloneBase and TypedDocumentCloneTask, the moves of reused values (TMove, TMover and
+// TMoveMatch, TMoveMatchV, TMoveError and TMoveMissing), the typed repetition runs (TRunState and the
+// Resume methods of TParser), TParser.DocumentCall and the field TParser.TypedDocument.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
@@ -140,7 +145,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol79 = 79
+const Protocol91 = 91
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

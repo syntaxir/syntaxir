@@ -175,7 +175,8 @@ func testGeneratedDocumentLeftRecursionMemberReparse(t *testing.T) {
 // TestGeneratedDocumentLeftRecursionMemberReparse detect a later parse that reuses results that
 // read a growing seed: with a library that keeps them in the memo of the Document for later parses,
 // whatever the leaders growing there, each of LeftRecursionMemberDocumentCases differs from a parse
-// from scratch, untyped and typed.
+// from scratch, untyped and typed: a typed Document parses Nodes and reads them through its views, so
+// the library's Node Document is the one the mutation keeps the results in.
 func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -184,8 +185,7 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 	codegentest.PinOrdinary(t)
 	flush := "for _, f := range keptSeedResults {\n\t\tf()\n\t}\n\tkeptSeedResults = nil\n"
 	reps := map[string][2]string{
-		"document.go":       {"\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n", "\t" + flush + "\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n"},
-		"typed_document.go": {"\tcache.slots, cache.memoGap = p.memoSlots, p.memoGap\n", flush + "\tcache.slots, cache.memoGap = p.memoSlots, p.memoGap\n"},
+		"document.go": {"\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n", "\t" + flush + "\t\td.memo, d.runs, d.runGen = p.memo, p.runs, p.gen\n"},
 	}
 	// The results that a call keeps in its context are also put in the memo when the parse ends:
 	// before each ctxKeep of a call, in the compositions of the Exec IR (call_exec.go).
@@ -204,9 +204,6 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 			"\t\t\t})\n\t\t}\n\t\t"
 	}
 	nodeKeep := keep("p.Document", "min", "memoEntry{node: v}", "p.memo.alloc()")
-	typedKeep := func(minExpr string) string {
-		return keep("p.TypedDocument", minExpr, "tmemoEntry{val: v}", "p.memoSlab.one()")
-	}
 	// Each anchor is the ctxKeep of a call, which the mutation prefixes, and the number of times it
 	// occurs in the file.
 	anchors := map[string][]struct {
@@ -215,8 +212,6 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 	}{
 		"call_exec.go": {
 			{"p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v,", nodeKeep, -1},
-			{"p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v,", typedKeep("min"), -1},
-			{"p.ctxKeep(&c, r.Id, start, 0, env, &ctxResult{val: v,", typedKeep("0"), -1},
 		},
 	}
 	rt := codegentest.LibCopyWith(t, func(name, src string) string {

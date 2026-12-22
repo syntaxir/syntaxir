@@ -424,22 +424,20 @@ func rtSuites() []conform.Suite {
 	}
 	suites = append(suites,
 		conform.Suite{Name: "generated Go library (document edits)", Ops: rtDocEditOps, LazyEdits: true,
-			New: func(c ref.Config) conform.Impl { return newRTMachine(c, false, false, false) }},
-		conform.Suite{Name: "generated Go typed library (document edits)", Ops: rtDocEditOps, LazyEdits: true,
-			New: func(c ref.Config) conform.Impl { return newTypedMachine(c, false) }})
+			New: func(c ref.Config) conform.Impl { return newRTMachine(c, false, false, false) }})
 	for _, controlled := range []bool{false, true} {
+		// The typed memo serves the parses from scratch: a typed Document parses Nodes.
 		ops := []string{"memo.lookup", "memo.store", "memo.ok", "memo.end", "memo.silent"}
-		ops = append(ops, rtDocOps...)
 		free := slices.Clone(ops)
 		if controlled {
 			ops = append(ops, rtBudgetOps...)
 		}
 		suites = append(suites, conform.Suite{
-			Name:      fmt.Sprintf("generated Go typed library (controlled=%v)", controlled),
-			Ops:       ops,
-			Free:      free,
-			LazyEdits: true,
-			New:       func(c ref.Config) conform.Impl { return newTypedMachine(c, controlled) },
+			Name:       fmt.Sprintf("generated Go typed library (controlled=%v)", controlled),
+			Ops:        ops,
+			Free:       free,
+			NoDocument: true,
+			New:        func(c ref.Config) conform.Impl { return newTypedMachine(c, controlled) },
 		})
 		ops = slices.Clone(rtRecoveryOps)
 		if controlled {
@@ -451,10 +449,11 @@ func rtSuites() []conform.Suite {
 			Free: rtRecoveryFree,
 			New:  func(c ref.Config) conform.Impl { return newRTMachine(c, controlled, false, false) },
 		}, conform.Suite{
-			Name: fmt.Sprintf("generated Go typed library recovered errors (controlled=%v)", controlled),
-			Ops:  ops,
-			Free: rtRecoveryFree,
-			New:  func(c ref.Config) conform.Impl { return newTypedMachine(c, controlled) },
+			Name:       fmt.Sprintf("generated Go typed library recovered errors (controlled=%v)", controlled),
+			Ops:        ops,
+			Free:       rtRecoveryFree,
+			NoDocument: true,
+			New:        func(c ref.Config) conform.Impl { return newTypedMachine(c, controlled) },
 		})
 		ops = slices.Clone(rtEnvOps)
 		if controlled {
@@ -466,10 +465,11 @@ func rtSuites() []conform.Suite {
 			Free: rtEnvFree,
 			New:  func(c ref.Config) conform.Impl { return newRTMachine(c, controlled, false, false) },
 		}, conform.Suite{
-			Name: fmt.Sprintf("generated Go typed library environment (controlled=%v)", controlled),
-			Ops:  ops,
-			Free: rtEnvFree,
-			New:  func(c ref.Config) conform.Impl { return newTypedMachine(c, controlled) },
+			Name:       fmt.Sprintf("generated Go typed library environment (controlled=%v)", controlled),
+			Ops:        ops,
+			Free:       rtEnvFree,
+			NoDocument: true,
+			New:        func(c ref.Config) conform.Impl { return newTypedMachine(c, controlled) },
 		})
 	}
 	return suites
@@ -488,11 +488,9 @@ func recoveredErrors(arg any) recEntry {
 	return recEntry{err: &sxirvalue.SyntaxError{}}
 }
 
-// typedMachine binds the memo operations of the typed library, whose edits a typed Document's table
-// (typedDocumentState) applies between parses.
+// typedMachine binds the memo operations of the typed library, which parses from scratch only.
 type typedMachine struct {
 	p     *TParser
-	doc   *typedDocumentState
 	vals  map[int64][]any
 	env   rtEnv
 	lists recHandles
@@ -500,7 +498,7 @@ type typedMachine struct {
 
 func newTypedMachine(cfg ref.Config, controlled bool) conform.Impl {
 	p := &TParser{Parser: &Parser{MaxDepth: int(cfg.MaxDepth)}}
-	m := &typedMachine{p: p, doc: &typedDocumentState{}, vals: map[int64][]any{}, lists: recHandles{}}
+	m := &typedMachine{p: p, vals: map[int64][]any{}, lists: recHandles{}}
 	m.env.setUp(p.Parser, cfg)
 	if controlled {
 		limit := cfg.Limit
@@ -549,19 +547,12 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	switch o.Name {
 	case "memo.lookup":
 		e := p.memoGet(i(0), i(1), i(2), m.vals[args[3].(int64)], false)
-		found := e != nil
-		if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
-			found = false
-		}
-		return []any{e, found}
+		return []any{e, e != nil}
 	case "memo.store":
 		e := p.memoSlab.one()
-		// As in the node binding, an entry stands for one without a record until memo.examine.
+		// As in the node binding, the entry holds no record of the input it examined.
 		e.val, e.next = nil, nil
 		e.reset(memoSide{ok: args[4].(bool), end: int32(i(5)), silent: args[6].(bool)})
-		if p.gen != 0 {
-			e.ext(&p.memoSides).vgen = p.gen
-		}
 		e.setRecs(&p.memoSides, recoveredErrors(args[8]))
 		e.from, e.examined = unrecorded()
 		return []any{p.memoPut(i(0), i(1), i(2), m.vals[args[3].(int64)], false, e)}
@@ -571,28 +562,6 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{int64(args[0].(*tmemoEntry).end)}
 	case "memo.silent":
 		return []any{args[0].(*tmemoEntry).silent}
-	case "memo.examine":
-		e := args[0].(*tmemoEntry)
-		e.from, e.examined, e.pinned = int32(m.posOf(e)), uint32(i(2)), false
-		if args[1].(bool) {
-			e.from--
-		}
-		return nil
-	case "memo.examined":
-		e := args[0].(*tmemoEntry)
-		if e.examined == math.MaxUint32 {
-			return []any{int64(0)}
-		}
-		return []any{int64(e.examined)}
-	case "memo.before":
-		e := args[0].(*tmemoEntry)
-		return []any{e.examined != math.MaxUint32 && int(e.from) < m.posOf(e)}
-	case "memo.pin":
-		args[0].(*tmemoEntry).pinned = true
-		return nil
-	case "memo.splice":
-		m.edit(byteEdit(i(0), i(1), i(2)))
-		return nil
 	case "budget.charge":
 		p.unitsSized(int(args[0].(uint64)))
 		return nil
@@ -600,32 +569,6 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 		return []any{p.Units}
 	}
 	panic("typed library binding: no operation " + o.Name)
-}
-
-// posOf is rtMachine.posOf for the typed memo.
-func (m *typedMachine) posOf(e *tmemoEntry) int {
-	for i, head := range m.p.memoSlots {
-		for x := head; x != nil; x = x.next {
-			if x == e {
-				if i >= m.p.memoGap.gap {
-					i -= m.p.memoGap.gapLen
-				}
-				return i
-			}
-		}
-	}
-	panic("typed library binding: entry not in the memo")
-}
-
-// edit is confEdit for a typed Document: the edit between parses logs the edit and splices it into the
-// table, and the next parse starts from the kept chains, without the hash indexes of the last.
-func (m *typedMachine) edit(ed documentEdit) {
-	p := m.p
-	p.edits = append(p.edits, ed)
-	m.doc.slots, m.doc.memoGap = p.memoSlots, p.memoGap
-	m.doc.splice(p.edits)
-	p.memoSlots, p.memoGap, p.memoIndexes, p.memoIndexBytes = m.doc.slots, m.doc.memoGap, nil, 0
-	p.gen = uint32(len(p.edits))
 }
 
 // conformanceFailures runs the handwritten cases and seeds randomized cases of n calls on s, and
@@ -1014,50 +957,3 @@ func (b brokenRT) Call(o *code.Op, args []any) []any {
 type meteredBrokenRT struct{ brokenRT }
 
 func (m meteredBrokenRT) Used() uint64 { return m.p.Units }
-
-// TestExecConformanceDetectsBrokenTypedLib is the negative control of the typed library's
-// Document operations: a splice that moves the entries with recovered errors, and one that moves
-// the pinned entries, must fail conformance.
-func TestExecConformanceDetectsBrokenTypedLib(t *testing.T) {
-	variants := map[string]func(m *typedMachine){
-		"splice moves an entry with recovered errors": func(m *typedMachine) {
-			for _, head := range m.p.memoSlots {
-				for e := head; e != nil; e = e.next {
-					e.setRecs(nil, recEntry{})
-				}
-			}
-		},
-		"splice moves a pinned entry": func(m *typedMachine) {
-			for _, head := range m.p.memoSlots {
-				for e := head; e != nil; e = e.next {
-					e.pinned = false
-				}
-			}
-		},
-	}
-	for name, unpin := range variants {
-		t.Run(name, func(t *testing.T) {
-			s := conform.Suite{Name: "broken: " + name, Ops: rtDocEditOps, LazyEdits: true, New: func(c ref.Config) conform.Impl {
-				return brokenTyped{newTypedMachine(c, false).(*typedMachine), unpin}
-			}}
-			fails, _ := conformanceFailures(s, 200, 150)
-			if len(fails) == 0 {
-				t.Fatal("conformance did not detect the broken operation")
-			}
-		})
-	}
-}
-
-// brokenTyped runs prepare before each memo.splice of a typed machine.
-type brokenTyped struct {
-	*typedMachine
-	prepare func(m *typedMachine)
-}
-
-func (b brokenTyped) Call(o *code.Op, args []any) []any {
-	if o.Name == "memo.splice" {
-		b.doc.slots = b.p.memoSlots
-		b.prepare(b.typedMachine)
-	}
-	return b.typedMachine.Call(o, args)
-}

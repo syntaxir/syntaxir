@@ -51,7 +51,7 @@ func TestMatchPublicationIdentity(t *testing.T) {
 
 // TestMatchRangeAfterPublication is the proof that the order of publication and of the end of the
 // rule that sets a cell's range does not matter: a range set after the publication reaches the
-// published node, in a batch parse and on the moved copy of a typed Document parse.
+// published node.
 func TestMatchRangeAfterPublication(t *testing.T) {
 	p := &TParser{Parser: &Parser{g: &grammar{}}}
 	m := p.NewMatch(1, 2, "a", true)
@@ -61,19 +61,6 @@ func TestMatchRangeAfterPublication(t *testing.T) {
 		t.Errorf("batch: published node at %d..%d after the range was set to 0..4", n.Start, n.End)
 	}
 
-	// A Document parse moves the cell and its published node; the moved cell links the moved node.
-	d := &TParser{Parser: &Parser{g: &grammar{}}}
-	mv := &d.move
-	mv.p, mv.Shift = d, 3
-	c := mv.match(m)
-	moved := mv.pubOf(n)
-	if c == m || moved == n || c.pub != moved || moved.Start != 3 || moved.End != 7 {
-		t.Fatalf("move: cell %p (from %p), published %+v (from %p), link %p", c, m, moved, n, c.pub)
-	}
-	c.TSetSpan(2, 9)
-	if moved.Start != 2 || moved.End != 9 || n.Start != 0 || n.End != 4 {
-		t.Errorf("Document: moved node at %d..%d, original at %d..%d after the moved range was set to 2..9", moved.Start, moved.End, n.Start, n.End)
-	}
 }
 
 // TestDeadMatchCellsUnreachable is the proof that a result does not keep the match cells of its parse:

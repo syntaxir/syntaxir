@@ -42,16 +42,11 @@ func newTypedRuleMachine(cfg ref.Config, controlled bool) conform.Impl {
 		base = r.rtMachine
 	}
 	tp := &TParser{Parser: base.p}
-	if cfg.Document {
-		// A typed Document parse sets the node Document too, which keeps the statistics.
-		base.p.Document = &documentState{}
-		tp.TypedDocument = &typedDocumentState{}
-	}
 	if cfg.Stream {
 		// The cases of a stream parse read only seen.defers and the rules' descriptors.
 		base.p.Stream = &streamInput{}
 	}
-	base.p.track = cfg.Document || cfg.Observed
+	base.p.track = cfg.Observed
 	base.p.setDeferMemo()
 	if cfg.Missing {
 		base.p.missing = &missingState{limit: 1 << 30}
@@ -214,7 +209,8 @@ var typedRuleLibOps = append([]string{conform.RuleRunOp}, ruleLibOps...)
 // typedRuleSuites are the suites of the typed library's operations of the rules, which charge the unit
 // of a call before the call invokes the rule, as the node library's do (ruleSuites).
 func typedRuleSuites() []conform.Suite {
-	s := conform.Suite{Name: "typed library rules", Ops: typedRuleLibOps, CallUnitBefore: true,
+	// A typed Document parses Nodes: the typed library has no Document parse.
+	s := conform.Suite{Name: "typed library rules", Ops: typedRuleLibOps, CallUnitBefore: true, NoDocument: true,
 		New: func(c ref.Config) conform.Impl { return newTypedRuleMachine(c, false) }}
 	controlled := s
 	controlled.Name = "typed library rules, controlled"
@@ -268,8 +264,9 @@ func TestExecConformanceTypedRuleDetectsBrokenLib(t *testing.T) {
 		"rule.seen is the rule's index": func(m *typedRuleMachine, args []any) []any {
 			return []any{int64(args[0].(*TRule).Id)}
 		},
-		"seen.defers ignores the Document": func(m *typedRuleMachine, args []any) []any { return []any{m.tp.Stream == nil} },
-		"seen.defers ignores streams":      func(m *typedRuleMachine, args []any) []any { return []any{m.tp.Document == nil} },
+		// A typed parse reads no Document: the node suite's "seen.defers ignores the Document" covers that
+		// branch of seen.defers, which both libraries share (Parser.confSeenDefers).
+		"seen.defers ignores streams": func(m *typedRuleMachine, args []any) []any { return []any{m.tp.Document == nil} },
 		"rule.invoke runs the body without its own frame": func(m *typedRuleMachine, args []any) []any {
 			return run(m, func() (any, bool) { return m.tp.invokePlainBody(args[0].(*TRule), int(args[1].(int64))) })
 		},
@@ -282,14 +279,6 @@ func TestExecConformanceTypedRuleDetectsBrokenLib(t *testing.T) {
 					p.Pos = start
 				}
 				return v, ok
-			})
-		},
-		"rule.run counts the evaluation": func(m *typedRuleMachine, args []any) []any {
-			return run(m, func() (any, bool) {
-				if m.tp.TypedDocument != nil {
-					m.tp.Document.stats.Evaluated++
-				}
-				return m.tp.confRuleRun(inv(args))
 			})
 		},
 		"rule.run drops the errors of a failure": func(m *typedRuleMachine, args []any) []any {
