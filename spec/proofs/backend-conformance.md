@@ -45,11 +45,8 @@ rests on two parts of this contract, which a machine MUST meet:
 
 Given (V1) and (V2), Theorem 2 gives (B1) to (B3) for the machines from the
 functions of the Flow stage, under the hypotheses that the theorem states:
-the repetitions that a Document resumes (item 4 of
-[Lemma 1](lowering.md#lemma-1-elaboration)), for the units of a Document
-parse, the completeness of the plan
-([Lemma 7](lowering.md#lemma-7-plan)), and for a reader parse the theorem
-of [Reader Input](reader-input.md). The closure backend leaves the pipeline at Core
+the completeness of the plan ([Lemma 7](lowering.md#lemma-7-plan)), and for
+a reader parse the theorem of [Reader Input](reader-input.md). The closure backend leaves the pipeline at Core
 IR; Theorem 2 is not used for it, and it is held to (B1) to (B7) directly.
 
 A bytecode machine runs a module that the compiler made in the same process
