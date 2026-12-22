@@ -215,6 +215,10 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("!p.%s(%d, %t) && %s", g.helper("HasChar"), guard.Rune, guard.Fold, depthLimit(guard.Depth))
 	case prim.OpCallRule:
 		x := c.Imm.(prim.RuleCall)
+		if _, operators := g.Core().Rules[x.Rule].Body.(*core.OperatorsRule); operators && x.Static != "" {
+			// The call of a typed Operators Rule, which takes the binding level (operatorsDoor).
+			return fmt.Sprintf("%s(p, %d)", g.ruleFunc("u", x.Rule), x.Level)
+		}
 		return g.ruleCallAt(g.RuleOf(x.Rule), x.Level, x.Left)
 	case prim.OpIsolate:
 		return "p.Isolate(p.Pos)"
