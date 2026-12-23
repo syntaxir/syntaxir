@@ -518,7 +518,7 @@ nesting and, with insertion, the insertion path, the activation and the label
 of the `@error` in force, have agreeing outcomes, and in an Operators Rule
 expression read the same carry.
 
-- An answered call, step or run has the same outcome in both parses, the
+- An answered call, step or run has agreeing outcomes in both parses, the
   outcome of $\mathcal{R}$ (the Operator Carries theorem), whether one parse
   evaluates it or both answer it. It appends no event and takes no attempt in
   either parse, as above. It leaves the carry of the evaluation around it as

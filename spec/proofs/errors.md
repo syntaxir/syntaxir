@@ -131,8 +131,8 @@ read from the outcome of the start rule (Setting). $\square$
 A parse that answers calls from its memo, that reuses the records of run
 sites or skip runs, that shares the evaluations of the levels of an Operators
 Rule through carries, or that is a parse of a Document after any sequence of
-edits and inserts no missing tokens, reports the errors that $\mathcal{R}$
-reports.
+edits, with or without the insertion of missing tokens, reports the errors that
+$\mathcal{R}$ reports, when the limit of missing tokens does not stop it.
 
 *Proof.* The [memoization
 theorem](memoization.md#theorem-memoization-never-changes-the-result) shows
@@ -163,7 +163,10 @@ without them; $\mathcal{R}$ has no limit of attempts, so that premise holds of
 it. The
 [Documents theorem](documents.md#theorem-document-parses-equal-fresh-parses)
 shows that a parse of a Document returns what a parse of its current text from
-scratch returns; that theorem covers parses with and without insertion.
+scratch returns; that theorem covers parses with and without insertion. For a Document parse with
+insertion, the [Document Parses With Insertion](documents.md#theorem-document-parses-with-insertion)
+theorem gives the same errors and the same limit, with the carries of the parse
+handled by [Lemma 7 of Operator Carries](operator-carries.md#lemma-7-carried-parses-pair-their-attempts).
 $\square$
 
 ## Lemma 3 (Values That Are Not Built)

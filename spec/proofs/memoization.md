@@ -497,8 +497,9 @@ An entry $(\kappa, \lambda) \mapsto (\omega, \rho)$ is **sound** when
 $\omega = F(\kappa, 0)$ if $\lambda = 0$, $\omega$ agrees with $F(\kappa, 1)$
 if $\lambda = 1$, $\rho$ contains the examined range that Lemma 1 gives
 for $\kappa$, and each identity in the present set $P$ of the entry is in
-the present set of a call of $\kappa$ in $\mathcal{R}$ that reads no growth
-open at its start. In a parse with insertion the rule of $\kappa$ is not
+the present set of a **witness**: an evaluation without a memo of a call of
+$\kappa$, in some context that holds a growth of the identity, that reads no
+growth open at its start, whether or not $\mathcal{R}$ makes the call there. In a parse with insertion the rule of $\kappa$ is not
 inserting, as Lemma 1 asks: by (N) the table holds no entry of an inserting
 rule.
 

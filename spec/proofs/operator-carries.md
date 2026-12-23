@@ -362,33 +362,34 @@ carry as rounds of constant cost.
 ## Lemma 7 (Carried Parses Pair Their Attempts)
 
 Let $\mathcal{P}$ and $\mathcal{Q}$ be two parses with carries of one grammar on one text. Each answers its calls,
-steps and runs of rules from a memo whose entries satisfy (I1) to (I3), and the two differ only in what they store
-and answer. A Document parse, a from-scratch parse and an observed parse are such pairs. Then, up to the first
-attempt that passes the limit, $\mathcal{P}$ and $\mathcal{Q}$ take the same attempts in the same order, and they
-take the same carry at each round and level. So either both exhaust the budget of missing tokens at the same
-attempt, or neither does.
+steps and runs of rules from a memo whose entries satisfy (I1) to (I3) and (N) of the [memoization proof](memoization.md#setting),
+and the two differ only in what they store and answer. A Document parse, a from-scratch parse and an observed parse are
+such pairs. Then, up to the first attempt that passes the limit, $\mathcal{P}$ and $\mathcal{Q}$ take the same attempts
+in the same order, and they take the same carry at each round and level. So either both exhaust the budget of missing
+tokens at the same attempt, or neither does.
 
-*Proof.* The pairing of the streaming proof's Same attempts part applies, with the Operators Rule steps
-added. The induction pairs evaluations in the order in which they begin in $\mathcal{P}$, from the call of the start
-rule, which both evaluate. A paired call, step or run is **answered** when one parse answers it, and the evaluations
-inside an answered one are not paired.
+*Proof.* The pairing of the streaming proof's Same attempts part applies, with the Operators Rule steps added. The
+induction pairs evaluations in the order in which they begin in $\mathcal{P}$, from the call of the start rule, which
+both evaluate. A paired call, step or run is **answered** when one parse answers it, and the evaluations inside an
+answered one are not paired.
 
-*Answers.* An answered call has the outcome of its evaluation by the Memoization theorem and Lemma 5. By (I1) and
-item 4 of Lemma 5, it appends the events of that evaluation, one attempt for each, and the other parse, which
-evaluates the call in the same state, appends the same events and takes the same attempts. The carry needs no
-entry: a call saves the carry of its caller and restores it when it returns, and a carry never passes into or out of
-a call ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)). So an answered call
-leaves the carry of its caller as it found it, and it yields no carry that a fresh evaluation would not yield. An
-entry that survives an edit of a Document answers in the same way: (I1) to (I3) do not mention carries, and an entry
-is sound whatever carry its caller holds, so the answer of a surviving entry equals the fresh evaluation, carry
-included.
+*Answers.* By (N), a parse with insertion answers from its memo only calls, steps and runs of rules that do not insert,
+and the runs that a Document resumes are of such rules too, since (D) keeps no result, step or run of an inserting
+rule. A call, step or run of a rule that does not insert appends no event to the insertion path and takes no attempt,
+whether it is evaluated or answered. So an answered call, step or run takes no attempt in either parse, and by the
+Memoization theorem and Lemma 5 it has the outcome that the other parse's evaluation has, so the two parses agree on
+it. An answered one leaves the carry of its caller as it found it: a call saves the carry of its caller and restores
+it when it returns, and a carry never passes into or out of a call
+([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)). So an answer yields no carry that a
+fresh evaluation would not yield. An entry that survives an edit of a Document answers in the same way: (I1) to (I3)
+and (N) do not mention carries, and an entry is sound whatever carry its caller holds.
 
-*Carries.* Every other step of a paired evaluation reads its state: the outcomes of the evaluations nested in it,
-and in an Operators Rule expression the carry. A round takes the carry at the position where a paired evaluation
-kept it, at a nesting no deeper, with the same newest event of the insertion path and in the same environment, as
-in the proof of the streaming Same attempts. Those steps are paired by induction, so both parses take or refuse the
-carry at the same step, and they begin the same evaluations.
+*Carries.* Every other step of a paired evaluation reads its state: the outcomes of the evaluations nested in it, and
+in an Operators Rule expression the carry. A round takes the carry at the position where a paired evaluation kept it,
+at a nesting no deeper, with the same newest event of the insertion path and in the same environment, as in the proof
+of the streaming Same attempts. Those steps are paired by induction, so both parses take or refuse the carry at the
+same step, and they begin the same evaluations.
 
-Each attempt is taken by a paired step, or by an answered call that appends the events of a paired evaluation. So
-the two parses take the same attempts in the same order, and the exhaustion check, which reads only their count,
-stops both at the same attempt. $\square$
+An attempt is taken only by a paired step that inserts a `#missing` literal or records again the events of a result,
+since an answered call, step or run takes none. So the two parses take the same attempts in the same order, and the
+exhaustion check, which reads only their count, stops both at the same attempt. $\square$

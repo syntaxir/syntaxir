@@ -416,18 +416,19 @@ so by (P) every entry and record that a parse can use was left by a completed
 parse or stored earlier in the same parse. By *Entries* the table at the
 start of a parse holds sound entries of rules that do not insert, and each
 parse has the whole limit, so it starts with no attempt charged, as the parse
-from scratch does. The parse follows the induction of the memoization theorem
-for a parse with insertion, with the resumed runs as one more case, which
-satisfy its invariant by *Runs*, and so it has the outcome of $\mathcal{R}$
-on the current text, the same insertions, and the same `MissingTokenLimitError` if
-the budget is exhausted. The parse from scratch is a memoized parse with insertion
-from an empty table, which keeps the carries of the Operators Rules as the
-implementation runs it. Both parses keep carries, so by [Lemma 7](operator-carries.md#lemma-7-carried-parses-pair-their-attempts)
-they take the same attempts in the same order, and the budget of missing tokens
-stops both at the same attempt or neither. Against the limit of a carrying parse,
-which [Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)
-states, the two return the same insertions, and either the same value or the same
-`MissingTokenLimitError`. $\square$
+from scratch does. The resumed runs are one more case, which satisfy the invariant of
+the memoization induction by *Runs*. Take the reference $\mathcal{R}$ with no limit.
+The induction of the memoization theorem for a parse with insertion, with the
+Operators Rule case of [Carries Keep the Outcome](operator-carries.md#theorem-carries-keep-the-outcome),
+gives the outcome of $\mathcal{R}$ on the current text, with the same insertions, for
+the Document parse and for the parse from scratch, which keeps the carries of the
+Operators Rules as the implementation runs it. Both parses keep carries, so by
+[Lemma 7](operator-carries.md#lemma-7-carried-parses-pair-their-attempts) they take the
+same attempts in the same order. So the budget of missing tokens stops both at the
+same attempt or neither, and when it stops them, both return the same
+`MissingTokenLimitError`. The limit is that of the carrying parse, as
+[Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)
+defines it. $\square$
 
 ## Cost of a Document Parse
 
