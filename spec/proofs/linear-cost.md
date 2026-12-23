@@ -200,7 +200,8 @@ with the list of all the hypotheses of the theorem.
    first of a growth of a leader $R$ at $p$ that holds a cut turn which
    is a growing unit and an alternative of a choice in the body of $R$,
    every fresh activation of a scanning source whose rule the parse
-   memoizes, on a path that follows no read of the seed, starts at a
+   memoizes or that calls a rule, in the reference parse, on a path that
+   follows no read of the seed, starts at a
    position $q \le p + c_w$, with its owner call at a position from $p$
    to $q$, as 4 of that claim states for the other steps; $c_w$ is the
    length of the longest literal of the grammar. This is (H2a) of
@@ -19523,41 +19524,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    empty seed, and shows a grammar that is classified linear and has such
    a first step. Open is a later step that consumes input in a
    continuation of a unit that fails in it and matched in the first step.
-   What remains open in this step is in *Open parts of the kept steps*: the
-   bound of *Failures at the position of the growth* is not shown for an
-   evaluation in a later step of a growth of another leader that the step
-   nests, with a seed that is not empty, when that step is not kept and its
-   result, which is not empty, has at most $c_w$ characters or the unit
-   that fails around the evaluation decides the continuation with which the
-   step ends; in a parse that keeps no records and resumes no run, and with
-   unchanged values of the variables that the evaluation reads, the remark
-   after that claim leaves of it only what its own region examines in the
-   steps of the outer growth that reach it, unless those steps are a
-   constant number; and it rests, through *Growths inside a step* and
-   *Results that do not include the seed*, on the hypothesis of *Steps that
-   begin anew* on kept steps, which is not shown, for a leader with a
-   scanning source, in the units that *Later steps that abandon their reads
-   of the seed* leaves aside and does not reduce (step 1): a step of another
-   growth at the position; the second step and steps whose
-   seeds have at most $c_w$ characters, which its cases (1), (3) and (4)
-   leave, the hypothesis leaves out. No claim takes the hypothesis for a leader without one,
-   whose growths nest with no other (*Leaders without a scanning source*).
-   It also rests on the claim of *Steps that begin anew* for a nested growth
-   of another leader, which is not shown for a growth in which a step that
-   the hypothesis leaves out drops a seed that includes the growing result,
-   and for a growth with a result that is not empty and does not include
-   the growing result before one that does, when the unit that fails after
-   its left call read the seed is committing against the continuation
-   that holds the read only through its words, in the steps of the outer
-   growth whose growing result has fewer than $c_w$ characters or, in the
-   body of a third leader whose growth the nested one nests, in the steps
-   of the nested growth whose seed has at most $c_w$ characters; when that
-   unit lies in the body of such a third leader and examines the input before
-   its read;
-   or when it lies in a rule of the cycle that is not a leader and is
-   committing through a
-   shared call that reads the growing result or at which the removal
-   stops.
+   What *Open parts of the kept steps* lists is closed under that
+   hypothesis, (H3a) of the list above, with (H3b) for the cost of the
+   step and (H3c) for a unit that decides its continuation through a
+   negative lookahead on its own side.
 3. **Operators Rules.** Proved.
    *Operators Rules* in Lemma 4 makes every operator tried a part of an
    activation, groups the tries at one position, bounds the activations that
@@ -19614,41 +19584,12 @@ records of scan sites is outside the theorem, which asks (R4) of the
    that the outer growth consumes, apart from the growths at calls that are
    scanning sources (*Steps that begin anew*, *Growths inside a step*), and
    shows that these bounds hold in every parse, whatever it answers in a
-   context (*Reuse in a context*). These bounds hold apart from the parts
-   that *Open parts of the kept steps* lists, which remain open outside
-   what *Reads across leaders* closes under its hypothesis (step 2): they take
-   as a hypothesis that every kept step of a growth after the second, with
-   a seed of more than $c_w$ characters, has a result that includes the
-   growing result, which *Later steps that abandon their reads of the seed*
-   gives only for a leader that contains a scanning source, outside the
-   units that it leaves aside and does not reduce (step 1); its cases (1),
-   (3) and (4) leave only the second step and steps whose seeds have at most
-   $c_w$ characters, which the hypothesis leaves out; for a
-   leader without one the hypothesis can fail,
-   but its growths nest with no other, its steps that drop the seed number
-   a constant and each costs a constant beyond the evaluations that Lemmas
-   3, 10 and 13 count, and no claim takes the hypothesis for it (*Leaders
-   without a scanning source*); and
-   *Steps that begin anew* is not shown for a nested growth of another
-   leader in which a step that the hypothesis leaves out drops a seed that
-   includes the growing result, nor for one with a result that is not empty
-   and does not include the growing result before one that does, when the
-   unit that fails after its left call read the seed is committing
-   against the continuation that holds the read only through its words, in
-   the steps of the outer growth whose growing result has fewer than $c_w$
-   characters or, in the body of a third leader whose growth the nested one
-   nests, in the steps of the nested growth whose seed has at most $c_w$
-   characters; when that unit lies in the body of such a third leader and
-   examines the input before its read;
-   or when it lies in a rule of the cycle that is not a leader and is
-   committing through a shared call that reads the growing result or at
-   which the removal stops;
-   condition 2 excludes the other such growths, and a nested growth with no
-   result that includes it is fixed by the outcomes at the position of its
-   reads, a constant number of combinations. The claims that use these
+   context (*Reuse in a context*). These bounds hold of the parts
+   that *Open parts of the kept steps* lists under the hypotheses (H3a)
+   to (H3c) (step 2). The claims that use these
    bounds, *Results that do not include the seed*, *Failures at the
    position of the growth*, *Suffix copies in every parse* and *Growths at
-   many positions* among them, are conditional on the same parts. The bound
+   many positions* among them, rest on the same hypotheses. The bound
    $c_5$ of *Calls in a context of growths* needs the bodies of the cycle to
    be no Operators Rule, which condition 3 gives, so that restriction leaves
    nothing open. It also relates two activations at one position whose innermost
