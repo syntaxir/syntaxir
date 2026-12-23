@@ -18639,7 +18639,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) to (H6), of which (H2) is in nine
+lemmas under the hypotheses (H2) to (H6), of which (H2) is in ten
 parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -18648,7 +18648,7 @@ each of them and what is not; a part that they record as proved is no
 hypothesis.
 
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts (H2a) to (H2i) below, and its frame is
+  hypothesis is in the parts (H2a) to (H2j) below, and its frame is
   proved. Let $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
@@ -18788,6 +18788,24 @@ hypothesis.
   cost, in all, at most a constant times $K(L + 1)\hat{n}$. (R4) and
   (R4′) of the [Setting](#setting) bound the other evaluations of those
   rules at each position and leave these out. No example is known.
+- (H2j) *The starts of the sources of the rules that call no rule* (step
+  1, parts (S) and (S′)). Let the grammar have a left-recursion cycle,
+  and let $\sigma$ be a scanning source, no bounded scan, of a scan-only
+  rule or of a threshold rule. For a position $q$, let $X_q$ be the
+  number of the successful activations of $\sigma$ at $q$ in
+  $\mathcal{R}$ to which a dropped step at the position of its growth or
+  a path that enters a growth again leads, or that lie with the
+  successful activation of $\sigma$ at $q$ before them in no evaluation
+  but a growth. Then $\sum_q X_q$ is at most a constant times
+  $K\hat{n}$. The calls of the rule of $\sigma$ at distinct positions,
+  with one level restriction and one combination of the values of its
+  variables, whose evaluations hold a successful activation at $q$
+  number at most $J + X_q$ (*Starts at a position*), and parts (S) and
+  (S′) bound the cost of the sources of those rules, over the positions,
+  by a constant times $(J + 1)(n + 1) + \sum_q X_q$. In a grammar
+  without a left-recursion cycle every $X_q$ is $0$, and the bound is
+  proved. The frame of (H2) does not cover these sources, whose rule
+  calls no rule and is not memoized. No example is known.
 - (H3a) *The second step after a first step that matches nothing*
   (step 2; case 5 of [Open Cases](#open-cases)). In a left-recursion
   cycle with more than one leader, let the first step of a growth $G$ at
@@ -18841,7 +18859,8 @@ hypothesis.
   parse of the grammar as written is at most a constant times
   $K(L + 1)\hat{n}$. The [Cost View](cost-view.md#scope) proof bounds it
   at each position and not over the positions. The bound on the parse of
-  the cost view does not need this hypothesis.
+  the cost view does not need this hypothesis: part (S) of step 1 gives
+  it, under (H2j) in a grammar with a left-recursion cycle.
 - (H6) *Threshold entries* (step 9). The theorems of
   [Memoization](memoization.md), [Errors](errors.md) and
   [Streaming](streaming.md) hold of a parse that keeps the threshold
@@ -19380,7 +19399,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    are activations. So the count over the positions holds with
    $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
    it is proved for a grammar with no left-recursion cycle, where every
-   $X_q$ is $0$. The evaluations that
+   $X_q$ is $0$. For a grammar with one, the sum is bounded under (H2j)
+   of the list above and not otherwise. The evaluations that
    resume a repetition of a Document are those of the eighth part of step
    8. The same count bounds the activations, the copies and the suffix
    copies of the sources of scan-only rules that the claims of Lemma 5 read
@@ -19431,7 +19451,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    runs and of the links at one start and of the heads and the activations
    that one head holds for the leaf links, are not needed for the sources of
    a threshold rule in a parse with (R4′): the count over the positions holds
-   for them with $\sum_q X_q$, as for every source, and it bounds the
+   for them with $\sum_q X_q$, as for every source, under (H2j) in a
+   grammar with a left-recursion cycle, and it bounds the
    activations, the copies and the suffix copies of the sources of threshold
    rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
    sources, as (S) does for the scan-only rules. The evaluations that
@@ -19630,8 +19651,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    *Consecutive repeats inside a family* bound the activations of a source at a
    position in the family region of one outer growth by a constant, apart from
    a constant for each step at the positions at most a constant after the
-   growth, and leave the activations inside calls of rules that call no rule, the leaf
-   links inside a family, with the open parts of step 1. Second, the heads of keys
+   growth, and leave the activations inside calls of rules that call no
+   rule, the leaf links inside a family, to parts (S) and (S′) of step 1,
+   which count them under (H2j). Second, the heads of keys
    whose first activation at a position is of a kind that *First activations
    of heads* lists: the open parts of step 1, the activations that a dropped step at the position of its growth
    or a path that enters a growth again of the
