@@ -44,7 +44,7 @@ The setting is the longest literal, in code points, that is compared in place; 0
 with every literal going through the general matcher. With 0, parse time over the ten language grammars is
 1.016 times that of the default and `parser.go` is 0.930 times its size (record 136), which is why the `size`
 profile uses 0. The in-place path of the library's match is part of its implementation, with no control
-of its own.
+of its own; record 234 measures what it gives the `size` profile.
 
 ## Evidence and Implementation
 
@@ -54,7 +54,8 @@ all-literal effects.
 
 Evidence records:
 [062](../logs/062-comparing-short-literals-in-place-in-direct-rules.md),
-[136](../logs/136-measured-effect-of-the-generation-flags.md).
+[136](../logs/136-measured-effect-of-the-generation-flags.md),
+[234](../logs/234-in-place-literals-in-the-library-match.md).
 
 Source owners: [`the inline-literals Flow
 pass`](../../../internal/middleend/flowpass/passes.go),
