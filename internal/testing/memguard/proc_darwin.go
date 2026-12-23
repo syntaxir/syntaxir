@@ -107,8 +107,9 @@ func startTime(pid int) uint64 {
 	return binary.LittleEndian.Uint64(info[120:])*1e6 + binary.LittleEndian.Uint64(info[128:])
 }
 
-// machine reads the swap use (vm.swapusage) and the kernel's memory pressure level
-// (kern.memorystatus_vm_pressure_level: 1 normal, 2 warning, 4 critical).
+// machine reads the swap use (vm.swapusage), the kernel's memory pressure level
+// (kern.memorystatus_vm_pressure_level: 1 normal, 2 warning, 4 critical) and the memory it counts
+// available, in percent (kern.memorystatus_level, the free percentage that memory_pressure prints).
 func machine() (m machineState, err error) {
 	s, err := syscall.Sysctl("vm.swapusage")
 	if err != nil {
@@ -126,7 +127,12 @@ func machine() (m machineState, err error) {
 	if err != nil {
 		return m, err
 	}
-	m.critical = lvl >= 4
+	m.level = lvl
+	avail, err := syscall.SysctlUint32("kern.memorystatus_level")
+	if err != nil {
+		return m, err
+	}
+	m.availPct = int(avail)
 	return m, nil
 }
 

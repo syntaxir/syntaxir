@@ -33,8 +33,10 @@
 //	SXIR_MEM_REPORT      1 makes exec print each binary's peak when it ends.
 //	SXIR_MEM_TRACE      a file that exec appends one line to per poll: the time, the child, the footprint of the
 //	                     binary's tree, its own peak, the go command's footprint and the job group's (a measurement aid).
-//	SXIR_MEM_SWAP_GB     the swap growth since the job started at which watch stops a job that
-//	                     holds at least an eighth of the budget (default 4).
+//	SXIR_MEM_AVAIL_PCT   the available memory, in percent of the machine's, below which watch counts the
+//	                     machine short of memory (default 10; pressureRule).
+//	SXIR_MEM_SWAP_GB     the swap growth within a minute at which watch counts a machine short of memory as
+//	                     paging out (default 1; pressureRule).
 //	SXIR_TIME_DEADLINE   the deadline of the job that watch guards, in Unix seconds (default none): its
 //	                     admission plus the run time it has left;
 //	                     the wrapper sets it for the watch alone (hack/memguard-lib.sh mg_watch_start).
@@ -65,7 +67,8 @@
 // watch is the job's guard: at every poll it measures the job's process group and the descendants of
 // its leader. It stops the job when the whole job exceeds the budget, when its part is the largest
 // entry of a sum over the budget, or when the machine is under memory pressure (the kernel's critical
-// level twice in a row, or swap grown by SXIR_MEM_SWAP_GB since the job started) while the job holds
+// level twice in a row, or available memory below SXIR_MEM_AVAIL_PCT twice in a row while swap grows by
+// SXIR_MEM_SWAP_GB within a minute; used swap alone is no pressure; pressureRule) while the job holds
 // an eighth of the budget or more, and when its wrapper (WRAPPER, the process that waits for the job)
 // is gone, killed or already gone when the watch starts, so that a job with no one to report to does
 // not run on. The stop writes the reason to REPORT, sends TERM to the group and
@@ -94,11 +97,6 @@ import (
 type proc struct {
 	pid, ppid, pgid int
 	start           uint64
-}
-
-type machineState struct {
-	swapTotal, swapUsed uint64
-	critical            bool
 }
 
 func main() {
