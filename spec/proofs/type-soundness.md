@@ -69,7 +69,11 @@ The proof cites the following rules, and no other rule about types or values.
   in its scope, a rule body or one iteration of a repetition. A capture that
   did not match is `nil`, and a capture made in a match that backtracking
   undid does not survive: a name then holds the value of the last of its
-  captures that survives, or `nil` when none does. A capture inside a
+  captures that survives, or `nil` when none does. The node of a sequence
+  that is the operand of a capture, an alternative of a choice or the operand
+  of `?` carries the captures made inside it, at their places within it, as
+  well as the scope does
+  ([Field Access](../language/actions.md#field-access)). A capture inside a
   positive lookahead is kept beside the tuple of its scope. A capture inside an expression that `#recover`
   annotates is not made when the expression fails and is recovered, whether
   or not the expression has a value, while a capture of the recovery itself,
@@ -473,7 +477,11 @@ $e$ that is always made and no record of $y$ in $e$ has a type when made that
 admits `nil`, a capture of $y$ is made in $e$ and survives, and so holds a
 value other than `nil`. So
 the node of a scope, a rule body or an iteration of a repetition, has the
-captures that its type records (Typing of Values).
+captures that its type records (Typing of Values), and so has each node that
+$e$ builds for a sequence of several elements in the place of one element, as
+the operand of a capture, an alternative of a choice or the operand of `?`:
+its type records the captures inside it relative to its own tuple (T5), and
+it carries them (M4).
 
 **Proof.** By induction on $e$, with the value of (M2). The cases below show
 the value; the captures follow them.
@@ -545,7 +553,11 @@ contribute theirs to the tuple of the enclosing sequence (M2, T5).
   last in the last element that makes one, where that element's record
   locates it, so (a) holds, and (b) holds element by element.
 - **Choice.** The value is that of the alternative that matched, and the
-  captures made are those made in it. A record of the choice joins the records
+  captures made are those made in it. An alternative of several elements
+  contributes one node, its tuple node, which records and carries the
+  captures inside it as a scope does, by (a) and (b) for the alternative's
+  sequence read from its own tuple; the choice's records locate them through
+  that node, with paths that start at it. A record of the choice joins the records
   of a name in the alternatives: its locations are the union of theirs and
   its type the join of theirs, so a capture that a record of the matched
   alternative locates is located by the choice's record, at a location for
@@ -560,7 +572,9 @@ contribute theirs to the tuple of the enclosing sequence (M2, T5).
 - **Optional, recovery and repetition.** The records of an optional or a
   recovered expression are those of its operand with the same locations,
   none of them always made (T6). When the operand matched, its captures are
-  as the induction gives; when it did not, or was recovered, they are not made
+  as the induction gives, and an operand of `?` of several elements
+  contributes its tuple node, which carries them as an alternative's node
+  does; when it did not, or was recovered, they are not made
   or are undone (M3, M4). The capture of a recovery itself, as
   `x:("a" "b") #recover(skip="z")`, is made either way and is a capture of the
   case above. The captures of the element of a repetition belong to its
