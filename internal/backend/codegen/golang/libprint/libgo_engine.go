@@ -80,7 +80,7 @@ var engineOperatorSplit = []string{"triviaBegin", "triviaEnd", "longestBegin", "
 // body, so the compositions need no split form.
 var engineStreamSpecs = []goSpec{
 	{fn: "streamEmit", on: []string{exec.Stream}, name: "EmitStream"},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "Commit"},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "Commit"},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "StreamsIn"},
 }
 
@@ -553,6 +553,8 @@ func engineTarget() *print.Target {
 			return "p.SetMissingActivation(" + a[0] + ")"
 		case "missing.reset":
 			return fmt.Sprintf("if p.Missing != nil {\np.ResetMissing(%s)\n}", a[0])
+		case "missing.commit":
+			return fmt.Sprintf("if p.Missing != nil {\np.commitMissing(%s)\n}", a[0])
 		case "missing.replayResult":
 			// Only a context result has insertions to replay: those recorded for it while it was a seed.
 			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Errs)", a[0])

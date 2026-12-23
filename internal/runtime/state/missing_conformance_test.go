@@ -88,6 +88,9 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	case "missing.replayResult":
 		p.confMissingReplayResult(args[0].(*CtxResult))
 		return nil
+	case "missing.commit":
+		p.confMissingCommit(int(args[0].(int64)))
+		return nil
 	case conform.MissingInsertOp, conform.MissingResultOp, conform.MissingSeedOp:
 		// The functions of the grammar's code are not operations: what they charge is not checked.
 		c := p.Control
@@ -180,7 +183,7 @@ func TestEngineMissingConformanceDetectsBrokenEngine(t *testing.T) {
 		// The tokens go from the path but stay installed, so that they cannot be inserted again.
 		"missing.reset leaves the tokens installed": func(m *missingMachine, args []any) []any {
 			s, mark := m.p.Missing, int(args[0].(int64))
-			s.Path = s.Path[:mark]
+			s.Path = s.Path[:m.p.heldMissing(mark)]
 			m.p.pathChanged()
 			return nil
 		},

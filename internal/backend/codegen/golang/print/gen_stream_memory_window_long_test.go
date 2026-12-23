@@ -16,6 +16,7 @@ func TestGeneratedStreamMemoryWindowMutants(t *testing.T) {
 		{"the expectations of dropped skip records stay counted", "skip_records.go", "\ts.expBytes -= r.countedBytes()\n", "", "skip records limited:"},
 		{"the buffers of dropped run-site records stay counted", "skip_walks.go", "\treturn steps + p.recountSkipBytes()\n", "\treturn steps\n", "run sites:"},
 		{"a stream never drops its records", "stream_exec.go", "\t\tp.streamDropRecords(pos)\n", "", "skip records limited:"},
+		{"a stream never drops its insertions", "stream_exec.go", "\t\tp.commitMissing(pos)\n", "", "missing:"},
 		{"a stream prunes after two windows", "stream_exec.go", "p.streamFloorBehind(pos, 1024)", "p.streamFloorBehind(pos, 2048)", "memo:"},
 	} {
 		t.Run(m.name, func(t *testing.T) {

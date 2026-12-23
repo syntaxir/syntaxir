@@ -103,7 +103,7 @@ var tsSpecs = []struct {
 	{fn: "elemsConform", name: "elemsConform"},
 	{fn: "tupleConform", name: "tupleConform"},
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "streamEmit", target: tsStreamClass},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit", target: tsStreamClass},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "streamCommit", target: tsStreamClass},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "streamsIn", target: tsStreamClass},
 }
 
@@ -981,6 +981,8 @@ var tsTarget = &Target{
 			return "this.missingLen()"
 		case "missing.reset":
 			return "this.resetMissing(" + a[0] + ")"
+		case "missing.commit":
+			return "this.commitMissing(" + a[0] + ")"
 		case "missing.replayResult":
 			return fmt.Sprintf("this.replayMissing(%[1]s!.ins, %[1]s!.errs, true)", a[0])
 		case "opr.found":
