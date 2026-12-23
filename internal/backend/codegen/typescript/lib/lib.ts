@@ -5516,13 +5516,23 @@ export class Parser {
   }
 
   // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
-  // of a growth, which the parse keeps: their bytes count against the memory limit.
-  missingSeedOf(n: number): MissingToken[] | null {
+  // of a growth that replaces the seed old: the parse keeps the new seed's insertions until another
+  // replaces it or the growth ends (releaseMissingSeed), and their bytes count against the memory limit
+  // while it does.
+  missingSeedOf(n: number, old: MissingToken[] | null): MissingToken[] | null {
+    this.releaseMissingSeed(old);
     const seed = this.missingSince(n);
     if (seed !== null) {
       this.missing!.seedBytes += arrayBytes(seed.length);
     }
     return seed;
+  }
+
+  // releaseMissingSeed stops counting the insertions of a seed that the parse no longer keeps.
+  releaseMissingSeed(seed: MissingToken[] | null): void {
+    if (seed !== null) {
+      this.missing!.seedBytes -= arrayBytes(seed.length);
+    }
   }
 
   // replayMissing records again the insertions seed that a reused result made and the errors errs that
@@ -6281,7 +6291,7 @@ export class Parser {
     seed.errs = errs;
     seed.examined = this.examinedNow();
     seed.from = this.fromNow();
-    seed.ins = this.missingSeedOf(g.missing);
+    seed.ins = this.missingSeedOf(g.missing, seed.ins);
     rec.id = this.nextSeedID();
     this.pos = g.start;
   }
@@ -6381,6 +6391,8 @@ export class Parser {
     this.recordJumps(g);
     this.dropTable(g.gi);
     const best = this.gamma[g.gi]!.seed;
+    // The call records the insertions of the result again; the growth keeps them no longer.
+    this.releaseMissingSeed(best.ins);
     truncate(this.gamma, g.gi);
     if (g.gi === 0 && this.interned.size > 0) {
       this.interned.clear();
