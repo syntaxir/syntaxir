@@ -154,3 +154,44 @@ func grammarWithoutSources(t *testing.T, g *ast.Grammar) string {
 	data, _ = json.Marshal(v)
 	return string(data)
 }
+
+// A comment that follows a "*" or a "/" stays apart from it, and the formatted text reads back as
+// the same grammar and formats to itself again. Text that is already formatted stays as it is.
+func TestFormatReadsBackAroundStarAndSlashComments(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		src, formatted string
+	}{
+		{"type P = { X * /* c */ string }\nrule main P = \"a\" $$ => P{}", "type P = { X * /* c */ string }\n"},
+		{"type E ~ **string\nrule main = \"a\" $$", ""},
+		{"type G ~ [] /* c */ *(/* d */ string)\nrule main = \"a\" $$", ""},
+		{`rule main = "a" / /* c */ "b" $$`, ""},
+		{`rule main = "a" * /* c */ "b" $$`, ""},
+	} {
+		t.Run(tc.src, func(t *testing.T) {
+			t.Parallel()
+			options := check.Options{}
+			before := enginetest.MustCompile(t, tc.src, options)
+			text := fmt.Format(entry.Grammar(before))
+			if tc.formatted != "" && !strings.Contains(text, tc.formatted) {
+				t.Errorf("formatted text %q does not contain %q", text, tc.formatted)
+			}
+			after := enginetest.MustCompile(t, text, options)
+			if again := fmt.Format(entry.Grammar(after)); again != text {
+				t.Errorf("formatting again changes the text:\n%s\nto\n%s", text, again)
+			}
+			for _, input := range []string{"", "a", "b", "aa", "ab"} {
+				for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+					for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+						opts := engine.ParseOptions{Backend: backend, Unit: unit}
+						n1, err1 := before.ParseWith("main", input, opts)
+						n2, err2 := after.ParseWith("main", input, opts)
+						if codegentest.ResultJSON(n1, err1) != codegentest.ResultJSON(n2, err2) {
+							t.Errorf("%s/%s on %q: formatted text %q parses differently", backend, unit, input, text)
+						}
+					}
+				}
+			}
+		})
+	}
+}

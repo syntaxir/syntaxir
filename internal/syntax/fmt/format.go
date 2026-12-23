@@ -93,20 +93,25 @@ func (p *printer) write(s string) {
 }
 
 // joinPrefixTokens keeps adjacent prefix operators from becoming a reserved
-// token: "-" and "-" from "--", "&" and "&" from "&&". A "*" or "/" next to
-// another one, such as the "*" of an optional type before a comment, is spaced
-// too, so that "*" and "/* ... */" never read as "*/" and "/*" across it. It is
-// also used when a complete expression is formatted.
+// token: "-" and "-" from "--", "&" and "&" from "&&". It is also used when a
+// complete expression is formatted.
 func joinPrefixTokens(left, right string) string {
 	if strings.HasSuffix(left, "-") && strings.HasPrefix(right, "-") ||
-		strings.HasSuffix(left, "&") && strings.HasPrefix(right, "&") ||
-		strings.HasSuffix(left, "*") && strings.HasPrefix(right, "/") ||
-		strings.HasSuffix(left, "/") && strings.HasPrefix(right, "*") ||
-		strings.HasSuffix(left, "*") && strings.HasPrefix(right, "*") ||
-		strings.HasSuffix(left, "/") && strings.HasPrefix(right, "/") {
+		strings.HasSuffix(left, "&") && strings.HasPrefix(right, "&") {
 		return left + " " + right
 	}
 	return left + right
+}
+
+// joinStarComment writes the "*" of an optional type before its element text. A
+// comment that starts the element stays apart from the "*", so the text does not
+// read as "*/" followed by a comment body; "**" is written together, as the
+// formatted text of an optional type of an optional type.
+func joinStarComment(star, elem string) string {
+	if strings.HasPrefix(elem, "/") {
+		return star + " " + elem
+	}
+	return star + elem
 }
 
 // flush writes the trailing comments of the current line.
@@ -1195,7 +1200,7 @@ func formatType(t ast.TypeExpr, control *formatControl) string {
 	case *ast.ListType:
 		return finishFormat("[]"+typeBefore(t.Elem, control)+formatTypeTerm(t.Elem, control), control)
 	case *ast.OptionalType:
-		return finishFormat(joinPrefixTokens("*", typeBefore(t.Elem, control)+formatTypeTerm(t.Elem, control)), control)
+		return finishFormat(joinStarComment("*", typeBefore(t.Elem, control)+formatTypeTerm(t.Elem, control)), control)
 	case *ast.JoinType:
 		parts := make([]string, len(t.Types))
 		for i, x := range t.Types {

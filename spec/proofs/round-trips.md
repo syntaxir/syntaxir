@@ -366,8 +366,12 @@ closing quote, and each of its characters is a scalar value; a character class
 has a range, escapes `-`, `[`, `]`, `^` and `\` and every character that would
 end it or a line, so it reads back with its ranges; an integer is decimal
 digits; and punctuation is written as itself. Comments are single comment
-tokens by (F), and they are separated from the tokens around them by white
-space, so neither a `/` nor a `*` of a token joins a comment marker.
+tokens by (F). A comment written together with the token before it, as in `[]/* c */`,
+does not join it: the token ends in `]`, which joins no comment marker. The one token that
+ends in `*` and can meet a comment is the `*` of an optional type, and the formatter writes
+a space between it and a comment that starts the element, as the [Formatted
+Text](../language/grammar-files.md#formatted-text) rule states. So neither a `/` nor a
+`*` of a token joins a comment marker.
 
 It remains that no two tokens written together form one longer token (S1).
 Tokens are written together only in these places: a capture name and its `:`;
@@ -523,8 +527,9 @@ equivalence and the theorem applies to the AST read back, which is valid
 - That compilation reads an AST as the tree that it denotes, so that two ASTs that
   differ only in layout compile to the same grammar. Theorem 3 rests on the
   [Formatted Text](../language/grammar-files.md#formatted-text) clause that says so,
-  and no test pins that clause: the tests compare the trees without the layout
-  (Theorem 4), so the clause is stated, not checked.
+  and the layout claim is pinned for a few cases only, by
+  `pkg/compiler/json_roundtrip_test.go`; the clause is stated for all layouts and
+  checked for those cases.
 - That every file a compiler writes passes the checks of loading, which (P3)
   assumes; the conformance tests check it for the grammars they compile.
 - That the bytecode backends give the results of the closure backend.

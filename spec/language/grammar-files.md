@@ -749,7 +749,9 @@ tokens that the tables below give, in the order shown, with the tokens of its ch
 places. Tokens shown with a space between them are written with white space, a comment or both
 between them; tokens shown together are written together, except where a comment of the layout
 stands between them in the source as the [lexical rules](lexical.md#adjacency) allow. The
-package clause comes first, then the declarations in their order, each starting a line of its
+one exception is the `*` of an optional type: when a comment starts its element, the `*` and
+the comment are written apart, so that the `*` does not meet the `/` that opens the comment.
+Two `*` of optional types stay together, as `**`. The package clause comes first, then the declarations in their order, each starting a line of its
 own. Read in the other direction, the tables also say which node the parser builds: reading the
 written form of a row gives the node of that row, with the nodes read from the places of its
 children, and parentheses that the tables add read back as a group. The exceptions are the forms

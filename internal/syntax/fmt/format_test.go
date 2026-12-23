@@ -67,18 +67,15 @@ func TestFormatMinusFragments(t *testing.T) {
 	}
 }
 
-// A "*" or "/" next to a comment or another "*" or "/" is spaced, so that the
-// formatted text does not read as a different token sequence.
-func TestJoinPrefixTokensSpacesStarsAndSlashes(t *testing.T) {
-	for _, tc := range []struct{ left, right, want string }{
-		{"*", "/* c */ string", "* /* c */ string"},
-		{"/", "*", "/ *"},
-		{"*", "*", "* *"},
-		{"-", "-", "- -"},
-		{"*", "string", "*string"},
+// The "*" of an optional type is spaced from a comment that starts its element, and only then.
+func TestJoinStarCommentSpacesOnlyBeforeComments(t *testing.T) {
+	for _, tc := range []struct{ elem, want string }{
+		{"/* c */ string", "* /* c */ string"},
+		{"string", "*string"},
+		{"*string", "**string"},
 	} {
-		if got := joinPrefixTokens(tc.left, tc.right); got != tc.want {
-			t.Errorf("joinPrefixTokens(%q, %q): got %q, want %q", tc.left, tc.right, got, tc.want)
+		if got := joinStarComment("*", tc.elem); got != tc.want {
+			t.Errorf("joinStarComment(%q, %q): got %q, want %q", "*", tc.elem, got, tc.want)
 		}
 	}
 }
