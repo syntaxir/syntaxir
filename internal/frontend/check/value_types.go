@@ -658,6 +658,7 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 		var ts []Ty
 		valueless := false
 		count := map[string]int{}
+		captured := map[string]bool{} // a name that some alternative that may match captures
 		var all, never []CapIndex
 		alts := 0
 		for _, alt := range e.Alts {
@@ -678,6 +679,7 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 			// match: the alternative makes the name when one of them is always made.
 			made := map[string]bool{}
 			for _, c := range madeInAlt(el.caps) {
+				captured[c.Name] = true
 				if !c.Maybe && !made[c.Name] {
 					made[c.Name] = true
 					count[c.Name]++
@@ -685,9 +687,10 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 				all = append(all, c)
 			}
 		}
-		// A name that only alternatives that never match capture is nil.
+		// A name that only alternatives that never match capture is nil; one that a live
+		// alternative captures, even as a capture that may not be made, takes its own type.
 		for _, c := range neverMade(never) {
-			if count[c.Name] == 0 {
+			if !captured[c.Name] {
 				all = append(all, c)
 			}
 		}
