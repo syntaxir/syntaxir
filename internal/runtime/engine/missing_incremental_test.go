@@ -174,13 +174,15 @@ func snapshotJSON(t *testing.T, s interface {
 // the batch parse of its input does, on every backend, in both units, at several limits: the
 // elements it delivers are those of the batch result, with the same errors, and it fails where the
 // batch parse fails, with its error. The stream rule repeats the start rule of each case, which
-// ends at the end of the input, so that an element that inserts at the end follows it. With
-// MissingLimitPerElement, which gives each element a limit of its own, some parse must differ.
+// ends at the end of the input, so that an element that inserts at the end follows it. The streams of
+// StreamDropInsertionCorpus commit past several windows, so their commits drop the insertions before
+// the commit point. With MissingLimitPerElement, which gives each element a limit of its own, some
+// parse must differ.
 func TestStreamInsertionMatchesBatch(t *testing.T) {
 	t.Parallel()
 	for _, mutant := range []bool{false, true} {
 		differences := 0
-		for _, c := range codegentest.IncrementalInsertionCorpus() {
+		for _, c := range append(codegentest.IncrementalInsertionCorpus(), codegentest.StreamDropInsertionCorpus()...) {
 			prog := mustCompile(t, "rule streamed = items:main* #stream\n"+c.Src)
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
@@ -239,4 +241,29 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 		return fmt.Sprintf("elements\n %s\nbatch elements\n %s", got, want)
 	}
 	return ""
+}
+
+// TestStreamFailsAfterDroppedInsertions checks the one step that goes back before the insertions a
+// stream commit dropped: the start rule, open at the commits, fails after its #stream repetition, so
+// its call resets the path to the mark it took before them, and the parse ends. The stream fails as
+// the batch parse does, on every backend and in both units, whether the rest of the start rule fails
+// at once or after it inserted, and succeeds as the batch parse does when the rest inserts and matches.
+func TestStreamFailsAfterDroppedInsertions(t *testing.T) {
+	t.Parallel()
+	lines := strings.Repeat(strings.Repeat("a", 300)+"\n", 8)
+	for _, c := range []struct{ name, rest string }{
+		{"the rest fails", `"$"`},
+		{"the rest fails after an insertion", `"$" #missing "!"`},
+		{"the rest inserts", `"$" #missing`},
+	} {
+		prog := mustCompile(t, "rule streamed = items:main* #stream "+c.rest+"\nrule main = [a-z]+ \";\" #missing [\\n]*")
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+				o := ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: 64}
+				if d := streamInsertionDifference(t, prog, lines, o); d != "" {
+					t.Errorf("%s %v %v: %s", c.name, b, u, d)
+				}
+			}
+		}
+	}
 }

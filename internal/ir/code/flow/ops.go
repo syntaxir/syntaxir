@@ -663,7 +663,7 @@ returns false and changes nothing.`}),
 	op(&code.Op{Name: OpMissingActivation, Results: []code.Type{i}, Reads: []string{State},
 		Contract: "Returns the start of the innermost activation of an Operators Rule, the activation that a #missing site of a line of the rule inserts for, 0 in a parse that does not insert missing tokens. It counts no event and charges nothing."})
 	op(&code.Op{Name: OpMissingLen, Results: []code.Type{i}, Laws: []string{pure},
-		Contract: "Returns the number of insertions on the current path, 0 in a parse that does not insert missing tokens."})
+		Contract: "Returns the number of insertions on the current path, including those before a stream commit point that the stream dropped (missing.commit), 0 in a parse that does not insert missing tokens."})
 	op(&code.Op{Name: OpResetMissing, Params: []code.Param{P("n", i)}, Writes: []string{State},
 		Contract: "Drops the insertions on the current path after the first n, so that their sites may insert at their positions again; the attempts they took stay taken. It counts no event: the insertions it drops were counted where they were made or restored."})
 	withImm(op(&code.Op{Name: OpInputDemand, Reads: pos, Writes: []string{State}, NoReturn: true,

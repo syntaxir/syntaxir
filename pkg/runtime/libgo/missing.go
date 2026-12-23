@@ -46,9 +46,16 @@ type missingState struct {
 	// replayed: what the parse did depends on the insertions while it changes, so a Document keeps no
 	// run of the repetition elements in which it changed (runClean).
 	reached int
-	// path is the insertions on the current path, in order; installed holds their sites.
-	path      []missingToken
-	installed map[missingSite]bool
+	// path is the insertions on the current path, in order, after the first dropped ones, which stream
+	// commits forgot (commitMissing); installed holds their sites. The marks of the path count the
+	// dropped insertions too, so that a mark means the same before and after a commit, and droppedNewest
+	// is the id of the last of them.
+	path                   []missingToken
+	installed              map[missingSite]bool
+	dropped, droppedNewest int
+	// ended reports that a reset went back before a dropped insertion, which ends the parse
+	// (ResetMissing).
+	ended bool
 	// label is the message of the outermost @error label entered around #missing sites (MissingScope),
 	// or 0 outside one.
 	label ExpID
@@ -136,23 +143,28 @@ func (p *Parser) missingReached() int {
 	return p.missing.reached
 }
 
-// MissingLen returns the number of insertions on the current path, 0 outside the missing-token mode.
+// MissingLen returns the number of insertions on the current path, including those that stream commits
+// dropped, 0 outside the missing-token mode.
 //
 // MissingLen is for generated parsers; not a stable API.
 func (p *Parser) MissingLen() int {
 	if !p.Inserting() {
 		return 0
 	}
-	return len(p.missing.path)
+	return p.missing.dropped + len(p.missing.path)
 }
 
-// NewestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside the
-// missing-token mode.
+// NewestMissing returns the id of the newest insertion on the path, also when a stream commit dropped
+// it, 0 for an empty path or outside the missing-token mode.
 func (p *Parser) NewestMissing() int {
-	if !p.Inserting() || len(p.missing.path) == 0 {
+	if !p.Inserting() {
 		return 0
 	}
-	return p.missing.path[len(p.missing.path)-1].id
+	s := p.missing
+	if len(s.path) == 0 {
+		return s.droppedNewest
+	}
+	return s.path[len(s.path)-1].id
 }
 
 // ResetMissing drops the insertions on the current path after the first n, so that their sites may
@@ -164,14 +176,48 @@ func (p *Parser) ResetMissing(n int) {
 		return
 	}
 	s := p.missing
-	if n >= len(s.path) {
+	i := n - s.dropped
+	if i < 0 {
+		// Only a call that was open at a stream commit holds a mark before a dropped insertion: the
+		// start rule's call and the path to its #stream repetition, whose failure ends the parse. The
+		// parse then inserts no more (installMissing), so the path is cut to the mark.
+		s.ended, s.dropped, i = true, n, 0
+	}
+	if i >= len(s.path) {
 		return
 	}
-	for _, t := range s.path[n:] {
+	for _, t := range s.path[i:] {
 		delete(s.installed, t.key())
 	}
-	clear(s.path[n:])
-	s.path = s.path[:n]
+	clear(s.path[i:])
+	s.path = s.path[:i]
+}
+
+// commitMissing forgets the insertions on the path before the stream commit point pos (missing.commit).
+// An insertion is recorded at the position of the parse, so they are the first insertions of the path;
+// no later step inserts before pos or resets to a mark before them, except the failure that ResetMissing
+// ends. It does nothing outside the missing-token mode.
+func (p *Parser) commitMissing(pos int) {
+	if !p.Inserting() {
+		return
+	}
+	s := p.missing
+	if s.ended {
+		panic(fmt.Sprintf("internal error: a stream commit at %d after the missing-token path went back before a commit", pos))
+	}
+	n := 0
+	for n < len(s.path) && s.path[n].pos < pos {
+		delete(s.installed, s.path[n].key())
+		n++
+	}
+	if n == 0 {
+		return
+	}
+	s.droppedNewest = s.path[n-1].id
+	k := copy(s.path, s.path[n:])
+	clear(s.path[k:])
+	s.path = s.path[:k]
+	s.dropped += n
 }
 
 // install puts the insertion t on the path, taking an attempt of the limit if charge is set, and reports
@@ -181,6 +227,9 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	k := t.key()
 	if s.installed[k] {
 		return false
+	}
+	if s.ended {
+		panic(fmt.Sprintf("internal error: an insertion at %d after the missing-token path went back before a stream commit", t.pos))
 	}
 	if charge {
 		if s.attempts >= s.limit {
@@ -284,11 +333,15 @@ func (p *Parser) MissingSince(n int) missingSeed {
 		return nil
 	}
 	s := p.missing
-	if n >= len(s.path) {
+	i := n - s.dropped
+	if i < 0 {
+		panic(fmt.Sprintf("internal error: the missing-token mark %d is before the %d insertions that stream commits dropped", n, s.dropped))
+	}
+	if i >= len(s.path) {
 		return nil
 	}
-	p.unitsSized(len(s.path) - n)
-	return missingSeed(append([]missingToken(nil), s.path[n:]...))
+	p.unitsSized(len(s.path) - i)
+	return missingSeed(append([]missingToken(nil), s.path[i:]...))
 }
 
 // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
