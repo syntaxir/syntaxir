@@ -183,3 +183,52 @@ func TestNullableLeaderCallsMutant(t *testing.T) {
 		}
 	}
 }
+
+// nullableLeaderAttributeCases are grammars of nullableLeaderCases whose call of the cycle after
+// the left call of the nullable leader lies in or after an attribute. The units of each are 62521,
+// 245021 and 970021 on "q" and k times "yq" for k = 100, 200 and 400
+// (TestNullableLeaderAttributeScale).
+var nullableLeaderAttributeCases = []struct{ name, src string }{
+	{"call in an @error after a nullable leader", `@start
+rule main = S $$
+rule S = S "w" / R "q"
+rule R = R (S "y") @error(message="m") / "c" / &"q"
+`},
+	{"call after an @error that can match nothing", `@start
+rule main = S $$
+rule S = S "w" / R "q"
+rule R = R ("z"? @error(message="m")) S "y" / "c" / &"q"
+`},
+	{"call after a #recover that can match nothing", `@start
+rule main = S $$
+rule S = S "w" / R "q"
+rule R = R ("z"? #recover(skip="!")) S "y" / "c" / &"q"
+`},
+}
+
+// TestNullableLeaderAttributes checks that the classifier refuses each grammar of
+// nullableLeaderAttributeCases for the call after the nullable leader, and that the scan into the
+// attributes (leftAttrsOn) is what finds the call of the first two: without it they are
+// classified linear. The hook is a package variable, so the test does not run in parallel.
+func TestNullableLeaderAttributes(t *testing.T) {
+	defer func() { leftAttrsOn = true }()
+	const reason = "of a leader that can match nothing, before it consumes input, in a cycle with more than one leader"
+	for i, tc := range nullableLeaderAttributeCases {
+		leftAttrsOn = true
+		c := classifySource(t, tc.src)
+		found := false
+		for _, r := range c.Reasons {
+			found = found || strings.Contains(r.Message, reason)
+		}
+		if c.Class == ClassLinear || !found {
+			t.Errorf("%s: class %v, want the refusal %q\nreasons %v", tc.name, c.Class, reason, c.Reasons)
+		}
+		if i >= 2 {
+			continue // refused through the #recover as well
+		}
+		leftAttrsOn = false
+		if c := classifySource(t, tc.src); c.Class != ClassLinear {
+			t.Errorf("%s without the scan into attributes: class %v, want linear\nreasons %v", tc.name, c.Class, c.Reasons)
+		}
+	}
+}
