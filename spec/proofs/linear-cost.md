@@ -8226,10 +8226,44 @@ So a path that enters the growth again leads to no fresh root of a source
 whose rule the parse memoizes when the first step of the growth that its
 call starts evaluates the alternative again, in a growth that nests no
 growth of its cycle at its position, apart from the units that 2 leaves
-aside. Left open for case 5 are a first step that ends before it reaches
-the alternative, after which the activation can lie in a later step after
-a read, the units that decide their continuation, and a cycle with more
-than one leader.
+aside. Left open for case 5 are the units that decide their continuation
+and a cycle with more than one leader. A first step that does not reach
+the alternative is not bounded by the conditions as they stand:
+
+```sxir
+@start
+rule main = X $$ / "?" K "?" K
+rule R = "n" / K X "*"
+rule X = "(" X ")" / R "+"
+rule K = W W
+rule W = [(]*
+```
+
+`R` is the leader, and the call of `X` in `K X "*"` is a left call, since
+`K` can match nothing. The last alternative of `X` enters the growth again
+after `"(" X ")"`, and the three conditions for such a path hold: that
+alternative makes no left call and evaluates its scanning sources inside
+the call of `X`, which is memoized at the call; the body of `R` evaluates
+its scanning source before the left call inside `K`, which is called from
+two places and so memoized at the call, and reads no variable; and no
+scanning source follows the call of `R`. So the conditions hold of the
+grammar. On `(` $k$ times and `n`, the call of `X` at each of the $k$
+positions $j$ fails in `"(" X ")"`, since no `)` follows, and then starts
+the growth of `R` at $j$. Its first step evaluates `K` at $j$, which
+consumes the $k - j$ parentheses that remain, so `X` is called after them
+and not at $j$, and the step does not evaluate `"(" X ")"` at $j$ again.
+The calls of `K` are at $k$ positions and examine about $k^2 / 2$
+characters between them, and the memo answers none of them: the parse
+takes 5859, 21709 and 83409 units for $k$ = 100, 200 and 400. So case 5
+of the cases above does not hold of this path, and the cost of the
+grammar is not linear. A path of the bodies of the cycle that the first
+step of the growth evaluates, and that examines input before it reaches
+the alternative again, starts inside what the alternative examined, as a
+path of any other later alternative does, and the conditions for a path
+that enters the growth again do not compare it with the alternative. The
+bound needs that comparison, by which `K`, which begins with `(` as the
+alternative does, would not be committing; the theorem does not hold
+without it.
 
 **Heads without the records.** This claim bounds the activations that
 memoized evaluations own, those inside the iterations of the kind among
@@ -17674,9 +17708,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    stay open there. The activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
-   alternative*); a first step that ends before it reaches the
-   alternative, and the units that decide their continuation, stay
-   open. Nor is
+   alternative*); the units that decide their continuation stay open,
+   and for a first step that does not reach the alternative the
+   grammar after that claim is a counterexample to the bound under the
+   conditions as they stand. Nor is
    the count shown for the activations of the reference parse whose
    reference link meets case (a) or (b) of the covered keys, case (a)
    including the iterations that come from
