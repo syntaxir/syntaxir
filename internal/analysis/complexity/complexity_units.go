@@ -1727,6 +1727,23 @@ func (k *classifier) startsGrowth(rule string) bool {
 	return k.starters[rule]
 }
 
+// reachesCycleCall reports whether the path p can evaluate a call of a rule of the cycle of rule
+// before it consumes input, through the ends of the bodies after which it continues.
+func (k *classifier) reachesCycleCall(rule string, p *cont) bool {
+	for ; p != nil; p = p.next {
+		for _, it := range p.items {
+			found, through := k.leftScan(rule, it, leftConsume, 0)
+			if found {
+				return true
+			}
+			if !through {
+				return false
+			}
+		}
+	}
+	return false
+}
+
 // growthStarts returns what follows the calls that start a growth of the cycle: the calls of its
 // rules other than left calls, and the start of the parse when the start rule is on the cycle. It
 // fails when such a call is of a rule that is not a leader.
@@ -1765,7 +1782,17 @@ func (k *classifier) growthStarts(cycle int) ([]contSpec, bool) {
 // is in an expression that it does not follow. Applied to the body of a leader, followed by its
 // end, it gives the step tails of the leader (addStepUnits).
 func (k *classifier) memberStarts(rule string, after *cont, cycle int) (paths []*cont, ok bool) {
+	paths, _, ok = k.memberStartsOf(rule, after, cycle)
+	return paths, ok
+}
+
+// memberStartsOf is memberStarts, and also returns nullCall: when the cycle has more than one
+// leader, a left call of a leader that can match nothing after which a call of a rule of the cycle
+// can run before input is consumed, in the same body or after the ends of the bodies of the rules
+// of the cycle that the path entered on the way (reachesCycleCall).
+func (k *classifier) memberStartsOf(rule string, after *cont, cycle int) (paths []*cont, nullCall core.Node, ok bool) {
 	ok = true
+	multi := k.leaderCount(cycle) > 1
 	budget := leadBudget
 	inCycle := func(n core.Node) bool {
 		for _, id := range k.facts.source.Facts.LeftCalls(n, false) {
@@ -1817,6 +1844,9 @@ func (k *classifier) memberStarts(rule string, after *cont, cycle int) (paths []
 					}
 					if k.an.Leaders[name] {
 						paths = append(paths, rest)
+						if multi && nullCall == nil && k.nullableOf(n) && k.reachesCycleCall(name, rest) {
+							nullCall = n
+						}
 						return
 					}
 					p = k.bodyThen(name, rest)
@@ -1850,7 +1880,7 @@ func (k *classifier) memberStarts(rule string, after *cont, cycle int) (paths []
 		start = k.bodyThen(rule, after)
 	}
 	visit(start, 0)
-	return paths, ok
+	return paths, nullCall, ok
 }
 
 // bodyThen returns the path that evaluates the body of rule and then after, which follows the call
