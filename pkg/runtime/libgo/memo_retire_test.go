@@ -93,7 +93,8 @@ func TestMemoPutReleasesReplacedEntry(t *testing.T) {
 
 // TestMemoPutRetiresTheEntryItDoesNotKeep checks that a store whose join keeps the entry stored under
 // the key, as that of a silent result over one evaluated outside a lookahead does (joinStored), gives
-// the new entry back to the free list, with and without budget controls, as the engine's table does.
+// the new entry back to the free list, with and without budget controls, as the engine's table does,
+// and that the typed memo clears it.
 // A stream that made such a store on every element held one more charged entry per element.
 func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 	const pos, rule = 3, 1
@@ -115,6 +116,17 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 		}
 		if table.free != e || e.node != nil {
 			t.Fatalf("budgeted=%v: the entry the store did not keep is not back on the free list", budgeted)
+		}
+		// A typed entry is not reused, but the one the store does not keep holds no value.
+		tp := &TParser{Parser: p}
+		tx := &tmemoEntry{val: "old", ok: true, end: pos + 1}
+		tp.memoPut(rule, pos, 0, nil, false, tx)
+		te := &tmemoEntry{val: "new", ok: true, end: pos + 1, silent: true}
+		if got := tp.memoPut(rule, pos, 0, nil, false, te); got != tx {
+			t.Fatalf("budgeted=%v: the silent typed store kept %p, not the entry stored before", budgeted, got)
+		}
+		if te.val != nil || te.ok {
+			t.Fatalf("budgeted=%v: the typed entry the store did not keep still holds its result", budgeted)
 		}
 	}
 }
