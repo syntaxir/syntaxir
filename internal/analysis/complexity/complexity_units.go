@@ -93,6 +93,12 @@ func (u unitKind) String() string {
 type contSpec struct {
 	paths []*cont
 	what  string
+	// ended marks a path that reentryPaths ended where it reached the alternative again or a
+	// leader whose body it was already in, after a prefix that can match nothing. A call that the
+	// comparison removes from it as shared can consume input, and the path then runs the
+	// alternative again at the next position; committing refuses it when such a call can begin
+	// with a character with which the rest of the alternative can begin.
+	ended bool
 	// refused marks a continuation that the parser reaches after an operator part of an Operators
 	// Rule is refused by its binding level: what follows the rule. The enclosing levels that end at
 	// the same position take the outcome of the part from the carry of the activation instead of
@@ -1270,23 +1276,40 @@ func (k *classifier) operatorsLeads(pr *core.OperatorsRule, rule string, visit f
 // in primary = ws number: when the first calls of the two differ, the classifier looks through
 // them, by evaluating their bodies, for a call that both evaluate first.
 func (k *classifier) strip(u, c []*cont, owner *unit) ([]*cont, []*cont) {
+	u, c, _ = k.stripShared(u, c, owner)
+	return u, c
+}
+
+// stripShared is strip, and also returns the first characters of the calls and literals that it
+// removed from c.
+func (k *classifier) stripShared(u, c []*cont, owner *unit) ([]*cont, []*cont, charset) {
+	var shared charset
 	var fu, fc []lead // the leads of which the paths of u and c are the rests
 	for range 16 {
 		lu, lc := k.leads(u, fu, nil, nil), k.leads(c, fc, nil, nil)
 		if !commonLead(lu, lc) {
 			lu, lc = k.deepLeads(u, c, fu, fc)
 			if lu == nil {
-				return u, c
+				return u, c, shared
 			}
 		}
 		if k.rescans(lc) {
-			return u, c
+			return u, c, shared
 		}
 		k.recordShared(owner, lu, lc)
+		for _, l := range lc {
+			switch {
+			case l.done:
+			case l.call != nil:
+				shared = shared.union(k.firstOf(l.call))
+			case l.lit != nil:
+				shared = shared.union(k.firstOf(l.lit))
+			}
+		}
 		u, fu = rests(lu)
 		c, fc = rests(lc)
 	}
-	return u, c
+	return u, c, shared
 }
 
 // rescans reports whether the continuation evaluates its shared call again with a cost that
@@ -1379,10 +1402,13 @@ func rests(ls []lead) ([]*cont, []lead) {
 // exclude the continuation. It returns the first continuation that is neither.
 func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bool, string) {
 	for _, cs := range conts {
-		u, c := k.strip(self, cs.paths, owner)
+		u, c, shared := k.stripShared(self, cs.paths, owner)
 		// A unit whose sources all lie in the shared calls repeats nothing beyond their cost.
 		if !k.pathsContainSource(u) {
 			continue
+		}
+		if cs.ended && endedSharedOn && shared.intersects(k.firstPaths(u, nil)) {
+			return false, cs.what
 		}
 		if !k.disjointStart(u, c) {
 			return false, cs.what
@@ -1390,6 +1416,11 @@ func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bo
 	}
 	return true, ""
 }
+
+// endedSharedOn makes committing refuse a path that reentryPaths ended (contSpec.ended) when a
+// call or literal removed from it as shared can begin with a character with which the rest of the
+// alternative can begin. It is on by default; the variable is a test hook.
+var endedSharedOn = true
 
 // committingAtStart reports whether the first characters of the paths and of each continuation
 // are disjoint, or the words with which the paths begin exclude the continuation, at the start of
