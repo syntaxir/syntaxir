@@ -8054,10 +8054,11 @@ treated, and the statements below leave aside a step that holds one.
    ends the parse, and it holds no successful activation of a scanning source
    outside the calls and repetitions that it passes alike with $W$, which
    $W$ evaluated at $p$ before its read.
-4. So a fresh activation in step $j'$, of a scanning source whose rule the
-   parse memoizes, that follows no read starts at a
-   position $q \le p + c_w$, and its owner call is an evaluation of a key
-   of the rule of the source at a position from $p$ to $q$.
+4. So a fresh activation in step $j'$ that follows no read, of a
+   scanning source whose rule the parse memoizes or that calls a rule,
+   starts at a position $q \le p + c_w$, and its owner call is an
+   evaluation of a key at a position from $p$ to $q$: a key of the rule
+   of the source when the parse memoizes that rule.
 
 *Proof.* 1\. The mate starts at the same position with the same values, in
 the same lookahead state, since it is at the same place. What
@@ -8308,8 +8309,11 @@ source outside the calls and repetitions passed alike.
 step of $g$, since an activation whose owner call a call of a leader makes
 is not fresh; so a call of a rule that the parse memoizes makes $O$ inside
 step $j'$, $O$ reads no growth open at its start, so it holds no read,
-and, by 1 of *Fresh roots in one evaluation*, $O$ is the body evaluation
-of the rule of the source in which $\beta'$ is direct. A unit that holds a
+and, by 1 of *Fresh roots in one evaluation*, $\beta'$ lies in the own
+region of $O$, which is the body evaluation of the rule of the source in
+which $\beta'$ is direct when the parse memoizes that rule; the rule is
+no leader, since the owner call of what is direct in a growth step is
+the growth, which a call of a leader makes. A unit that holds a
 read made before $O$ starts and is in progress when $O$ starts contains
 $O$ and $\beta'$, and is not abandoned before $\beta'$ starts; so $O$
 follows no read, as $\beta'$ does. By 1, $O$ is not mated. By 2, $O$ lies
@@ -8317,21 +8321,31 @@ in a continuation of a turn $W$ or in what follows one. It follows no
 read, so it is not part of what follows a read that the continuation
 shares with $W$. When $W$ decides the continuation, $\beta'$ lies in a
 call or a repetition that the continuation passes alike with $W$, and so
-does $O$, in which $\beta'$ is direct; $W$ evaluated that symbol at $p$
+does $O$: a symbol passed alike is cheap in all its parts, so one that
+lies in the own region of $O$ holds no activation of the source in that
+region, as in the proof of *Activations in one own region*, where the
+part that holds the source, or the call on the way to it, is not cheap.
+$W$ evaluated that symbol at $p$
 before its read with the same steps, against the freshness of $\beta'$
 as below. Let $W$ not decide it. $O$ is none of the calls that the
 continuation shares with $W$ and lies in none: $W$ evaluated each of them at
 $p$ before its read, in step $j'$, with the same key and the same steps, so
 that an evaluation of the class of $O$ that reads no growth open at its
-start would start before $O$. $\beta'$ is direct in $O$, so the input that
-it consumes is input that the continuation examines outside those calls, and
+start would start before $O$. And none of them lies in $O$ and holds
+$\beta'$: a shared call is of a rule that is memoized at each of the two
+calls or calls no rule, a call of the first kind does not lie between
+$O$ and $\beta'$, and one of the second kind holds $\beta'$ only as a
+call of the rule of the source, which the parse then memoizes. So the
+input that $\beta'$ consumes is input that the continuation examines
+outside those calls, and
 by 3 it starts at most $c_w$ after $p$. $O$ starts at or after $p$ and at or
 before $q$. $\square$
 
 So, under the hypotheses of the claim, the classes whose first evaluation
 in $\mathcal{R}$ is the owner call of a fresh root at $q$ of the second
-case, or of the third case of *Dropped steps*, are classes of the rule of
-the source at the $c_w + 1$ positions from $q - c_w$ to $q$, whatever the
+case, or of the third case of *Dropped steps*, are classes, of the rule
+of the source when the parse memoizes it, at the $c_w + 1$ positions from
+$q - c_w$ to $q$, whatever the
 number of growths at the positions before $q$ and whichever step of a growth
 holds the root: the steps that *Sources at fixed offsets* and *Failures at
 the position of the growth* leave out are not left out here, since a part
@@ -8341,10 +8355,10 @@ The claim leaves open, for the second case: a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
 note below); a cut turn that is a growing
-unit and an alternative of a choice in the body of the leader; and a source
-whose rule
-the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
-Steps](#open-steps) count from the starts.
+unit and an alternative of a choice in the body of the leader. A source
+of a rule that calls no rule and that the parse does not memoize is
+outside the claim; parts (S) and (S′) of step 1 of [Open
+Steps](#open-steps) count it from the starts.
 
 For a cut turn that is a growing unit of the leader, the first step gives no
 path that the conditions compare with what the cut left unevaluated. In
@@ -8439,7 +8453,8 @@ that its place has in the first step when it is evaluated there from the
 same position.
 
 3\. Let $\beta'$ be a fresh activation in step $j'$, of a scanning source
-whose rule the parse memoizes, that follows no read, and $O$ its owner
+whose rule the parse memoizes or that calls a rule, that follows no read,
+and $O$ its owner
 call. As in the proof of 4 above, $O$ follows no read and is not mated. It
 is not late, by 1, since $\beta'$ consumes input inside it. So it lies in
 a continuation of a turn or in what follows one, and the proof of 4 goes
@@ -18926,7 +18941,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    follows no read of the seed, a dropped step and the steps of a growth
    that a path that enters the growth again starts included, are placed
    by *Fresh roots at the position of a growth*: for a source whose rule
-   the parse memoizes, the fresh roots of that kind at a position have
+   the parse memoizes or that calls a rule, the fresh roots of that kind
+   at a position have
    their owner calls at most $c_w$ before it, whatever the number of
    growths before it, in a growth whose steps start no growth of a rule
    of its cycle at its position, or do so under the hypotheses of *Reads
