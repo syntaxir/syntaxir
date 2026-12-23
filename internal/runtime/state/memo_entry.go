@@ -68,6 +68,9 @@ const (
 	expRare         = 2 // memoRare.expp and memoRare.expN, of more than one
 	formExps        = 3 // the bits that hold one of the above
 	formWidePresent = 4 // the present set is memoRare.present, not MemoEntry.present
+	// formSeed reports that the missing-token state holds the insertions of the entry, a seed of left
+	// recursion (Parser.RecordMissingSeed), which retiring the entry releases (MemoTable.Retire).
+	formSeed = 8
 )
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.

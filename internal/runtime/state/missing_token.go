@@ -35,15 +35,17 @@ type MissingTokenState struct {
 	dropped, droppedNewest int
 	// ended reports that a reset went back before a dropped event, which ends the parse
 	// (ResetMissing).
-	ended bool
-	installed       map[MissingTokenSite]bool
-	Seeds           map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
-	label           ExpID                              // outermost enclosing @error, or zero
+	ended     bool
+	installed map[MissingTokenSite]bool
+	// Seeds holds the insertions of the memo entries that are seeds of left recursion (formSeed), so
+	// that no ordinary entry is larger; seedBytes counts their bytes, for the memory limit. A seed's
+	// insertions go when another replaces it or its entry is retired (dropSeed).
+	Seeds map[*MemoEntry][]MissingTokenEvent
+	label ExpID // outermost enclosing @error, or zero
 	// Reached counts the arrivals at an insertion site outside a lookahead and the insertions
 	// replayed: what the parse did depends on the insertions while it changes, so a Document
 	// keeps no run of the repetition elements in which it changed (runClean).
-	Reached int
-	// seedBytes counts the events of the seeds recorded, for the memory limit.
+	Reached   int
 	seedBytes uint64
 	// events counts the events recorded on the path: the id of the last one.
 	events int
@@ -126,6 +128,9 @@ func (p *Parser) pathChanged() {
 // path.
 func (p *Parser) StartMissing(limit int) {
 	p.Missing, p.MissingLen, p.missingNewest = &MissingTokenState{Limit: limit}, 0, 0
+	if p.Memo != nil {
+		p.Memo.missing = p.Missing
+	}
 }
 
 func (p *Parser) missingMark() int {
@@ -236,21 +241,56 @@ func (p *Parser) MissingSeedEvents(e *MemoEntry) []MissingTokenEvent {
 	return p.Missing.Seeds[e]
 }
 
+// RecordMissingSeed records the insertions on the path after mark as those of the seed e, in place of
+// any it held.
 func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
-	if p.Missing == nil {
+	s := p.Missing
+	if s == nil {
 		return
 	}
 	events := p.MissingEvents(mark)
+	s.dropSeed(e)
 	if len(events) == 0 {
-		// Memo slabs recycle pointers; never inherit a retired seed's events.
-		delete(p.Missing.Seeds, e)
 		return
 	}
-	if p.Missing.Seeds == nil {
-		p.Missing.Seeds = make(map[*MemoEntry][]MissingTokenEvent)
+	if s.Seeds == nil {
+		s.Seeds = make(map[*MemoEntry][]MissingTokenEvent)
 	}
-	p.Missing.Seeds[e] = events
-	p.Missing.seedBytes += uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
+	s.Seeds[e] = events
+	s.seedBytes += seedEventBytes(events)
+	e.form |= formSeed
+}
+
+// DropMissingSeed releases the insertions of the seed e, which no step reads any more.
+func (p *Parser) DropMissingSeed(e *MemoEntry) {
+	if p.Missing != nil {
+		p.Missing.dropSeed(e)
+	}
+}
+
+// MoveMissingSeed gives the insertions of the seed e to its copy cp, which replaces it.
+func (p *Parser) MoveMissingSeed(e, cp *MemoEntry) {
+	s := p.Missing
+	if s == nil || e.form&formSeed == 0 {
+		return
+	}
+	if events, ok := s.Seeds[e]; ok {
+		delete(s.Seeds, e)
+		s.Seeds[cp] = events
+	}
+}
+
+// dropSeed releases the insertions of the seed e, if it holds any.
+func (s *MissingTokenState) dropSeed(e *MemoEntry) {
+	if events, ok := s.Seeds[e]; ok {
+		s.seedBytes -= seedEventBytes(events)
+		delete(s.Seeds, e)
+	}
+	e.form &^= formSeed
+}
+
+func seedEventBytes(events []MissingTokenEvent) uint64 {
+	return uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on

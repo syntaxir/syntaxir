@@ -345,13 +345,23 @@ func (p *Parser) MissingSince(n int) missingSeed {
 }
 
 // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
-// of a growth, which the parse keeps: their bytes count against the memory limit.
-func (p *Parser) missingSeedOf(n int) missingSeed {
+// of a growth that replaces the seed old: the parse keeps the new seed's insertions until another
+// replaces it or the growth ends (releaseMissingSeed), and their bytes count against the memory limit
+// while it does.
+func (p *Parser) missingSeedOf(n int, old missingSeed) missingSeed {
+	p.releaseMissingSeed(old)
 	seed := p.MissingSince(n)
 	if seed != nil {
 		p.missing.seedBytes += uint64(cap(seed)) * missingTokenBytes
 	}
 	return seed
+}
+
+// releaseMissingSeed stops counting the insertions of a seed that the parse no longer keeps.
+func (p *Parser) releaseMissingSeed(seed missingSeed) {
+	if seed != nil {
+		p.missing.seedBytes -= uint64(cap(seed)) * missingTokenBytes
+	}
 }
 
 // ReplayMissing records again the insertions seed that a reused result made and the errors errs that it

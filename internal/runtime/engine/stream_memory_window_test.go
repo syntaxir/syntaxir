@@ -131,6 +131,17 @@ rule ws = [ ]*
 		{"missing", `rule main = item* #stream !.
 rule item = [a-z]+ ";" #missing [ \n]*
 `, "ab cd;\n", 4096, 2, 2, false, false, 1 << 20},
+		// Each step of the growth of e inserts a semicolon, which the seed that the step adopts keeps
+		// until the next step replaces it or the growth ends.
+		{"missing left recursion", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [a-z] ";" #missing / [a-z]
+`, "a+b+c\n", 4096, 1, 2, false, false, 1 << 20},
+		// The seed of the growth of e inserts a semicolon, which every later seed of the growth keeps.
+		{"missing seed", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [a-z] / [a-z] ";" #missing
+`, "a+b+c\n", 4096, 1, 2, false, false, 1 << 20},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)

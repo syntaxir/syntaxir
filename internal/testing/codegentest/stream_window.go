@@ -46,6 +46,19 @@ rule ws = [ ]*
 rule main = item* #stream !.
 rule item = [a-z]+ ";" #missing [ \n]*
 `, "ab cd;\n", 2048, 2, 2, 1 << 20},
+	// Each step of the growth of e inserts a semicolon, which the seed that the step adopts keeps
+	// until the next step replaces it or the growth ends.
+	{"missing left recursion", `@start
+rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [a-z] ";" #missing / [a-z]
+`, "a+b+c\n", 2048, 1, 2, 1 << 20},
+	// The seed of the growth of e inserts a semicolon, which every later seed of the growth keeps.
+	{"missing seed", `@start
+rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [a-z] / [a-z] ";" #missing
+`, "a+b+c\n", 2048, 1, 2, 1 << 20},
 }
 
 // StreamCountSlack is how far the largest memory count of a stream of StreamWindowCases may rise

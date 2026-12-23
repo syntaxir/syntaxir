@@ -11,26 +11,36 @@ import (
 
 // TestStreamMemoryWindowStreamsMutants is the negative control of TestStreamMemoryWindowStreams for
 // the missing-token insertions: a stream whose commits never drop the insertions before the commit
-// point holds one for each element, which breaks the count of the case that inserts in every line.
+// point holds one for each element, and a growth that keeps counting the insertions of the seeds it
+// replaced, or of its last seed after it ended, counts one for each element, which breaks the count of
+// the case that inserts in every line.
 func TestStreamMemoryWindowStreamsMutants(t *testing.T) {
 	t.Parallel()
-	c := -1
-	for i, cs := range codegentest.StreamWindowCases {
-		if cs.Name == "missing" {
-			c = i
-		}
-	}
-	if c < 0 {
-		t.Fatal("no missing case among the stream window cases")
-	}
-	const call = "this.commitMissing(pos);"
-	bad := streamWindowTS(t, c, func(src string) string {
-		if strings.Count(src, call) != 1 {
-			t.Fatalf("the bundle has %d copies of %q, not one", strings.Count(src, call), call)
-		}
-		return strings.Replace(src, call, "", 1)
-	})
-	if bad == "" {
-		t.Fatal("a stream that never drops its insertions passes the window")
+	for _, m := range []struct{ name, c, old, new string }{
+		{"a stream never drops its insertions", "missing", "this.commitMissing(pos);", ""},
+		{"a growth keeps counting the seeds it replaced", "missing left recursion", "this.releaseMissingSeed(old);", ""},
+		{"a growth keeps counting its last seed", "missing seed", "this.releaseMissingSeed(best.ins);", ""},
+	} {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			c := -1
+			for i, cs := range codegentest.StreamWindowCases {
+				if cs.Name == m.c {
+					c = i
+				}
+			}
+			if c < 0 {
+				t.Fatalf("no %s case among the stream window cases", m.c)
+			}
+			bad := streamWindowTS(t, c, func(src string) string {
+				if strings.Count(src, m.old) != 1 {
+					t.Fatalf("the bundle has %d copies of %q, not one", strings.Count(src, m.old), m.old)
+				}
+				return strings.Replace(src, m.old, m.new, 1)
+			})
+			if bad == "" {
+				t.Fatalf("the mutant passes the window of the %s case", m.c)
+			}
+		})
 	}
 }
