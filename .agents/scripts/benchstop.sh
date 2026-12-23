@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: benchstop.sh [--any] <tag>
+#        benchstop.sh [--any] --gate <tag>
 # Stops the process groups that benchlock.sh started under <tag>, as recorded in runs/. It signals
 # only a recorded group whose leader is still alive in that group; anything else is left alone. A job
 # that waits for the queue or for memory has no group yet: its wrapper is stopped, and gives back what
@@ -16,14 +17,21 @@
 # A lane stops only its own jobs: a job whose working directory is outside the git worktree of the caller's working
 # directory is refused, and nothing is stopped, unless --any is given (the integrator, or an owner who stops a stuck
 # job of another lane on purpose).
+# --gate <tag> stops the gate that run-gate.sh runs under <tag>, as recorded in gates/<tag>.run (its pid, start time and
+# worktree): the gate and every process below it get TERM (lib.sh sxir_stop_tree), so a step that waits in the queue
+# or runs gives back its slot, its reservation and its waiter's record at once, and the gate exits 130. Only a live
+# hack/gate.sh whose start time is the record's is stopped; benchstop.sh waits up to BENCHSTOP_WAIT seconds for it.
+# Stop a gate only this way, never with a pattern (pkill -f): a pattern matches the gates of other lanes too.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 R=$sxir_state/runs
 any=
 [ "${1:-}" != --any ] || { any=1; shift; }
+gate=
+[ "${1:-}" != --gate ] || { gate=1; shift; }
 tag=${1:-}
-[ -n "$tag" ] || { echo "usage: benchstop.sh [--any] <tag>" >&2; exit 2; }
+[ -n "$tag" ] || { echo "usage: benchstop.sh [--any] [--gate] <tag>" >&2; exit 2; }
 # own DIR: DIR, a job's working directory, is in the caller's git worktree (or --any is given): the top level of the
 # worktree that holds DIR is the caller's, so a worktree nested in the caller's is another lane's.
 mine=
@@ -41,6 +49,28 @@ refuse() {
   echo "benchstop.sh: $1 runs in $2, outside this worktree (${mine:-none: the caller is in no git worktree}); stop it from its own lane, or give --any to stop it anyway" >&2
   exit 3
 }
+if [ -n "$gate" ]; then
+  rec=$sxir_state/gates/$tag.run
+  gpid= gstart= gwt=
+  { IFS=$'\t' read -r gpid gstart gwt < "$rec"; } 2>/dev/null || true
+  # The process is the gate that bash runs (bash -c and env exec into it), started when the record says.
+  set -- $(ps -o command= -p "${gpid:-0}" 2>/dev/null || true)
+  if [ -z "$gpid" ] || ! sxir_holder_alive "$gpid" "$gstart" || [ "${1##*/}" != bash ] || [ "${2:-}" = "" ] || [ "${2%/hack/gate.sh}" = "${2:-}" ]; then
+    echo "no running gate tagged $tag (no live hack/gate.sh that $rec names)"
+    exit 0
+  fi
+  own "${gwt:-/nonexistent}" || refuse "the gate $tag" "${gwt:-an unknown directory}"
+  echo "stopping the gate $tag: $(ps -o command= -p "$gpid" 2>/dev/null | cut -c1-200)"
+  sxir_stop_tree "$gpid"
+  wait_s=${BENCHSTOP_WAIT:-30}
+  for _ in $(seq $((wait_s * 10))); do
+    st=$(ps -o stat= -p "$gpid" 2>/dev/null | tr -d ' ') || true
+    if [ -z "$st" ] || [ "${st#Z}" != "$st" ]; then echo "stopped the gate $tag"; exit 0; fi
+    sleep 0.1
+  done
+  echo "benchstop.sh: the gate $tag still runs after ${wait_s}s; it and its processes were sent TERM" >&2
+  exit 1
+fi
 case $tag in
   testslot.*)
     pid=${tag#testslot.}
