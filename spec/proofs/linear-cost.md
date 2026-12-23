@@ -7449,7 +7449,7 @@ or is the evaluation where $\mathcal{R}$ begins, and contains the
 counterpart of $\alpha$. An evaluation of $\mathcal{R}$ made by such a
 call between $\mathcal{R}(M)$ and that counterpart would contain the
 counterpart of an evaluation of the parse, so it would be the counterpart
-of an evaluation of the parse (*Heads in a parse that keeps records*),
+of an evaluation of the parse (*Counterparts in the reference parse*),
 made by a call of a rule that the parse memoizes between $M$ and
 $\alpha$, and $\alpha$ would lie outside the own region of $M$. So
 $\mathcal{R}(M)$ is the owner call of the counterpart of $\alpha$, and
@@ -14691,11 +14691,12 @@ growth activations, the successful growth activations at $q$ of all
 sources that $\mathcal{P}$ makes, whatever the parse answers in contexts.
 The count of Lemma 5 read in $\mathcal{P}$, which answers nothing in
 contexts, bounds the former, and the latter where a growth step or an
-evaluation in a context of growths owns them, and *Activations held by
-heads*, which rests on no bound of this lemma, where a memoized
-evaluation owns them, apart from the kinds and the parts that these
-counts leave. Those counts are in terms of the $K$ of $\mathcal{P}$,
-which can exceed the $K$ of the parse, since $\mathcal{P}$ evaluates
+evaluation in a context of growths owns them, and *Descent in the
+reference parse* with the frame of (H2) in [Open Steps](#open-steps),
+which rest on no bound of this lemma, where a memoized evaluation owns
+them, apart from the kinds and the parts that these counts leave.
+Those counts are in terms of the $K$ of $\mathcal{P}$, which can
+exceed the $K$ of the parse, since $\mathcal{P}$ evaluates
 calls inside what the parse answers in contexts, takes from records or
 reuses, and is at most $K$ ([Setting](#setting)). The constant is built from
 those of (i) to (iii) and the factor $|\text{rules}|$ of the images that
@@ -18946,7 +18947,10 @@ walk; *Families in every parse*, *Copies in every parse* and *Suffix
 copies in every parse* in Lemma 5, which ask of the records that they
 are exact and of a Document that it stores and resumes its runs as its
 specification says; and Lemma 17. None of these reads the covered keys
-or the way in which the records are made.
+or the way in which the records are made, (M1) and (M2) of *Covered
+keys through records*, or the way in which a Document resumes a run
+beyond that specification, (N1) and (N2) of *Covered keys through
+resumed runs*.
 
 Three things that the claims of the second route assume of the records
 are therefore no hypotheses of the theorem. The first is that the
@@ -19809,8 +19813,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    fourth part are shown. The fifth part reads the claims of the second
    route to the count of Lemma 4 for a parse that keeps records, on
    which the theorem does not rest. The seventh part is (H4), with (H2)
-   for the iterations. The eighth part is (H2i), with the claims of
-   that route for a parse that resumes runs. First,
+   for the iterations. The eighth part is (H2i), with (H2) through
+   *Descent in the reference parse* and *Families in every parse* for a
+   parse that resumes runs. First,
    (R2) and (R3) are shown only for the sites
    that *Sites that meet the conditions* in the [Setting](#setting) names,
    the run sites in the parses of the backends of the engine and of the
