@@ -316,19 +316,19 @@ func structCallAt(m *code.Module, stmts []code.Stmt, j int, nm *action.Namer, li
 }
 
 // InPlace is the step go-in-place: for the function of each rule's action, and of the action of each
-// line of an Operators Rule, whose operand lines a table may lower as flat functions, it adds the
+// operand line of an Operators Rule (action.Site.Operand), which a table may lower as a flat function, it adds the
 // function that evaluates the action in place (action.Site.Result): the value assigned to the local
 // InPlaceResult last, and a failure raised by action.raise.
 var InPlace = pipe.New(pipe.Def[ActionUnit, ActionUnit]{
 	Decl: pipe.Decl{Name: PassInPlace, Required: true,
-		Obligation: "The function in place of a rule's action assigns the value that the action returns and raises the failure that it returns."},
+		Obligation: "The function in place of a rule's action, or of the action of an operand line, assigns the value that the action returns and raises the failure that it returns."},
 	In: code.ActionStage, Out: code.ActionStage,
 	Run: func(_ *pipe.Ctx[ActionUnit], u ActionUnit) (ActionUnit, pass.PreservedSet, error) {
 		m := u.Module()
 		var add []*code.Func
 		for _, f := range m.Funcs {
 			s := action.SiteOf(f)
-			if s == nil || s.Result != "" || s.Kind != action.SiteRule && s.Kind != action.SiteLine {
+			if s == nil || s.Result != "" || s.Kind != action.SiteRule && !s.Operand {
 				continue
 			}
 			g, err := inPlace(f, s)
