@@ -674,8 +674,13 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 			} else {
 				valueless = true
 			}
+			// count is per name: an alternative that captures a name more than once makes it once.
+			seen := map[string]bool{}
 			for _, c := range el.caps {
-				count[c.Name]++
+				if !seen[c.Name] {
+					seen[c.Name] = true
+					count[c.Name]++
+				}
 				all = append(all, c)
 			}
 		}
@@ -694,7 +699,8 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 		} else if len(all) == 0 {
 			return nil
 		}
-		// A name captured in only some alternatives is nil when another matched.
+		// A name captured in only some alternatives is nil when another matched; a name captured in
+		// every alternative is made whichever matched.
 		var caps []CapIndex
 		for _, c := range all {
 			if count[c.Name] < alts {

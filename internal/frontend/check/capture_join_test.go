@@ -43,3 +43,19 @@ func TestDuplicateCaptureDiagnosticPositions(t *testing.T) {
 		})
 	}
 }
+
+// A choice counts the alternatives that capture a name, not its captures: a name that one
+// alternative captures twice and another not at all may not be made, and a name that every
+// alternative captures is made whichever alternative matched.
+func TestChoiceCountsAlternativesPerName(t *testing.T) {
+	t.Parallel()
+	if got := compileError(t, `rule main = (x:"a" x:"b" / "c") "d" => $x.Start`); !strings.Contains(got, "cannot access .Start of *node[string]: the value may be nil") {
+		t.Errorf("a name that one alternative captures twice: got %q", got)
+	}
+	for _, src := range []string{
+		`rule main = (x:"a" / x:"b") "c" => $x.Start`,
+		`rule main = (x:"a" x:"b" / x:"c") "d" => $x.Start`,
+	} {
+		mustCompile(t, src)
+	}
+}
