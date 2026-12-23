@@ -20,7 +20,8 @@ folds into `Units` through `Jump`. Off, each terminal adds its units.
 ## Evidence
 
 The totals and the decisions are those of per-event counting at every check. Each case of design
-record 099's testing has a test:
+record 099's testing has a test. The tests below are named here, and no pass is recorded for them
+until a run on a stated tip has passed:
 
 - **Totals and memo against per-event counting.** `TestLogical*` of `bench` compare each total and
   memo of the `*logical` parsers, generated with the setting on, with the `*event` references,
