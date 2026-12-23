@@ -38,7 +38,21 @@ func (k *classifier) addStepUnits() {
 			continue
 		}
 		cycle := k.an.Cycle[r.Name]
-		tails, ok := k.memberStarts(r.Name, &cont{end: endRule, rule: r.Name}, cycle)
+		tails, nullCall, ok := k.memberStartsOf(r.Name, &cont{end: endRule, rule: r.Name}, cycle)
+		if ok && nullCall != nil {
+			// The step tail after the call is not compared: where the leader matches nothing, the
+			// call of the cycle after it runs at the position where the growth started, and the
+			// growth that it starts there can be one of another leader.
+			caller := r.Name
+			for _, st := range k.sites {
+				if core.Node(st.call) == nullCall {
+					caller = st.caller
+					break
+				}
+			}
+			k.reason(r.Name, k.posOf(k.ruleBody(r.Name)), "a step of the growth of %s can call a rule of its cycle after the left call %s at %s, of a leader that can match nothing, before it consumes input, in a cycle with more than one leader, which the classifier does not analyze",
+				r.Name, k.showOf(nullCall), at(caller, k.posOf(nullCall)))
+		}
 		u := &unit{id: len(k.units), kind: unitStep, rule: r.Name, expr: k.ruleBody(r.Name), pos: k.posOf(k.ruleBody(r.Name)),
 			self: tails, calls: map[string]bool{}, cycle: cycle}
 		if !ok {
