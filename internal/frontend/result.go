@@ -14,12 +14,13 @@ var _ elaborate.Program = (*Result)(nil)
 
 // NewResult returns the Result of the checked model m of the grammar input (Result.Input), whose
 // sites are numbered sites, with its run-time program. It marks the threshold rules of m, which the
-// numbering found. A Result is not changed after it is made, except by the front end that adds
+// numbering found, among the rules that the model memoizes: a model without memoization
+// (check.Options.DisableMemo) keeps no threshold entry either. A Result is not changed after it is made, except by the front end that adds
 // its Core IR module before handing it out.
 func NewResult(m *check.Model, input *ast.Grammar, sites check.Sites) *Result {
 	r := &Result{Model: m, Input: input, sites: sites}
 	for _, rule := range m.RuleList {
-		if rule.ID < len(sites.Threshold) && sites.Threshold[rule.ID] {
+		if rule.Memo && rule.ID < len(sites.Threshold) && sites.Threshold[rule.ID] {
 			rule.Threshold, rule.DirectOK, rule.PlainOK = true, rule.PlainOK, false
 			if rule.Twin != nil {
 				rule.Twin.Threshold, rule.Twin.DirectOK, rule.Twin.PlainOK = true, rule.Twin.PlainOK, false
