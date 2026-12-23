@@ -503,10 +503,14 @@ calls on the way are known; the tables of the bytecode machines keep only the
 guards with no call on the way, and the guards through trivia; and the tables
 that parse inserting missing tokens keep none. The generator of Go also takes
 an internal variant of the logical units for tests and measurements
-(`LogicalVariant`, not a setting): `event` keeps the guards of the bytecode
-machines, a subset of the first choice, and `keep-guards` keeps every guard
-without the effects of the calls it skips. The second is inexact by its
-definition, and a parser built with it is outside this proof.
+(`LogicalVariant`, not a setting), which it accepts only with limit
+controls, and the generator of TypeScript takes none: `event` keeps the
+guards of the bytecode machines, a subset of the first choice, and
+`keep-guards` keeps every guard without the effects of the calls it skips.
+A table lowered with either and without Logical would keep the guards of
+the first choice ([The Table](../flow-ir/lowering.md#the-table)), but no
+generator builds one. The second is inexact by its definition, and a
+parser built with it is outside this proof.
 
 *Proof.* Let an alternative keep its guard, and let the guard fail at a
 position. By Lemma 3 the evaluation of the alternative fails there without
