@@ -3,14 +3,14 @@ package state
 import "unsafe"
 
 // prune drops the record of the calls before pos, where a reader parse prunes its memo below a
-// commit point (pruneBelow): no evaluation calls a rule there again, and the memo stores nothing
-// there, so the record need not know those calls. The dense set drops its words below the word of
+// commit point (pruneBelow): an evaluation calls a rule there again only at the position of an
+// anchor, whose first anchor took the calls there and records the later ones (Parser.firstCall), so
+// the record need not know those calls. The dense set drops its words below the word of
 // the unit before pos and indexes the rest from there; the sparse record drops, per rule, the pages of the regions
 // before the region of pos and reuses them. The count of the record falls by what it dropped, so
 // that it bounds the window of the parse and not the input before it.
 func (f *firstCalls) prune(pos int) {
-	// The dense set keeps the word of the unit before pos, which a read below the commit point may
-	// still reach, though no call does.
+	// The dense set keeps the word of the unit before pos, though no call reaches it.
 	if k := (max(pos-1, 0)*f.stride)>>6 - f.wordBase; k > 0 {
 		n := copy(f.seen, f.seen[min(k, len(f.seen)):])
 		clear(f.seen[n:])
@@ -39,4 +39,39 @@ func (f *firstCalls) prune(pos int) {
 			dir.last = nil
 		}
 	}
+}
+
+// calledAt adds to the bits first, indexed by the seen index of a rule, the rules called at pos that
+// the record holds, and returns them: an anchor at pos takes them before the record is pruned past it
+// (pruneBelow). The record still holds every position from the commit point of its last prune.
+func (f *firstCalls) calledAt(pos int, first []uint64) []uint64 {
+	for r := 0; r < f.stride; r++ {
+		if !f.called(pos, r) {
+			continue
+		}
+		w := r >> 6
+		if w >= len(first) {
+			first = append(first, make([]uint64, w+1-len(first))...)
+		}
+		first[w] |= 1 << (r & 63)
+	}
+	return first
+}
+
+// called reports whether the record holds a call of rule number r at pos.
+func (f *firstCalls) called(pos, r int) bool {
+	if sparseMemo && f.sparse {
+		if r >= len(f.pages) {
+			return false
+		}
+		dir := &f.pages[r]
+		k := pos>>10 - dir.base
+		if k < 0 || k >= len(dir.pages) || dir.pages[k] == nil {
+			return false
+		}
+		return dir.pages[k][(pos>>6)&15]&(1<<(pos&63)) != 0
+	}
+	i := pos*f.stride + r
+	w := i>>6 - f.wordBase
+	return w >= 0 && w < len(f.seen) && f.seen[w]&(1<<(i&63)) != 0
 }
