@@ -20,7 +20,8 @@
 # --gate <tag> stops the gate that run-gate.sh runs under <tag>, as recorded in gates/<tag>.run (its pid, start time and
 # worktree): the gate and every process below it get TERM (lib.sh sxir_stop_tree), so a step that waits in the queue
 # or runs gives back its slot, its reservation and its waiter's record at once, and the gate exits 130. Only a live
-# hack/gate.sh whose start time is the record's is stopped; benchstop.sh waits up to BENCHSTOP_WAIT seconds for it.
+# hack/gate.sh (or the testslot.sh or benchlock.sh that runs a gate as one job) whose start time is the record's is
+# stopped; benchstop.sh waits up to BENCHSTOP_WAIT seconds for it.
 # Stop a gate only this way, never with a pattern (pkill -f): a pattern matches the gates of other lanes too.
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -53,10 +54,16 @@ if [ -n "$gate" ]; then
   rec=$sxir_state/gates/$tag.run
   gpid= gstart= gwt=
   { IFS=$'\t' read -r gpid gstart gwt < "$rec"; } 2>/dev/null || true
-  # The process is the gate that bash runs (bash -c and env exec into it), started when the record says.
+  # The process is the gate that bash runs (bash -c and env exec into it), started when the record says, or the
+  # queue script that run-gate.sh runs it under when the gate is one job (a gate.sh from before the jobs per step:
+  # testslot.sh, or benchlock.sh for a heavy gate), which runs the gate below it.
   set -- $(ps -o command= -p "${gpid:-0}" 2>/dev/null || true)
-  if [ -z "$gpid" ] || ! sxir_holder_alive "$gpid" "$gstart" || [ "${1##*/}" != bash ] || [ "${2:-}" = "" ] || [ "${2%/hack/gate.sh}" = "${2:-}" ]; then
-    echo "no running gate tagged $tag (no live hack/gate.sh that $rec names)"
+  isgate=
+  if [ "${1##*/}" = bash ]; then
+    case ${2:-} in */hack/gate.sh | */.agents/scripts/testslot.sh | */.agents/scripts/benchlock.sh) isgate=1 ;; esac
+  fi
+  if [ -z "$gpid" ] || ! sxir_holder_alive "$gpid" "$gstart" || [ -z "$isgate" ]; then
+    echo "no running gate tagged $tag (no live hack/gate.sh, or queue script that runs one, that $rec names)"
     exit 0
   fi
   own "${gwt:-/nonexistent}" || refuse "the gate $tag" "${gwt:-an unknown directory}"
