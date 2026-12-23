@@ -40,6 +40,10 @@ func missingMutants() map[string]mutant {
 			missingCall(m, MissingInsertOp, a...)
 			return []any{true}
 		}},
+		"commit forgets nothing": {op: "missing.commit", edit: func(m *ref.Model, a []any) []any { return nil }},
+		"commit forgets the tokens at the commit point": {op: "missing.commit", edit: func(m *ref.Model, a []any) []any {
+			return missingCall(m, "missing.commit", a[0].(int64)+1)
+		}},
 		"replay inserts nothing": {op: "missing.replay", edit: func(m *ref.Model, a []any) []any { return nil }},
 		"replay forgets the errors": {op: "missing.replay", edit: func(m *ref.Model, a []any) []any {
 			n := m.Entries()

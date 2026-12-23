@@ -666,7 +666,7 @@ keeps the runs of repetitions around it from being recorded (spec/runtime/docume
 	op(&code.Op{Name: OpMissingActivation, Results: []code.Type{i}, Reads: []string{State},
 		Contract: "Returns the start of the innermost activation of an Operators Rule, the activation that a #missing site of a line of the rule inserts for, 0 in a parse that does not insert missing tokens. It counts no event and charges nothing."})
 	op(&code.Op{Name: OpMissingLen, Results: []code.Type{i}, Laws: []string{pure},
-		Contract: "Returns the mark of the current path of insertions for flow.resetMissing, 0 for an empty path and in a parse that does not insert missing tokens. It grows with each insertion, and where a result that holds one is taken and none is recorded anew."})
+		Contract: "Returns the mark of the current path of insertions for flow.resetMissing, 0 for an empty path and in a parse that does not insert missing tokens. It grows with each insertion, and where a result that holds one is taken and none is recorded anew; a stream commit that drops insertions (missing.commit) leaves it unchanged."})
 	op(&code.Op{Name: OpResetMissing, Params: []code.Param{P("n", i)}, Writes: []string{State},
 		Contract: "Drops the insertions on the current path after the mark n, so that their sites may insert at their positions again; the attempts they took stay taken. It counts no event: the insertions it drops were counted where they were made or restored."})
 	withImm(op(&code.Op{Name: OpInputDemand, Reads: pos, Writes: []string{State}, NoReturn: true,

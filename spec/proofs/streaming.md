@@ -168,17 +168,14 @@ it uses them.
   for an activation at a position on the path, an activation is identified by
   its rule and the position where it began, and backtracking removes the
   insertions made after the point that it returns to and refunds no attempt
-  ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count and
-  the insertions on the path at or after the commit point
-  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
-  requires one thing more, which Lemma 6, the theorem on memory and the
-  corollary on memory under a diagnostic limit take: a
-  commit drops the insertions on the path before the commit point. Lemma 2
-  shows that no later step reads them. The implementations do not drop them
-  yet ([What the Proof Does Not Show](#what-the-proof-does-not-show));
-  Lemmas 1 to 5 and the other theorems do not use the drop. The label of an
-  `@error` and the activation are state of open evaluations, which a commit
-  leaves as they are.
+  ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count. A
+  commit at which the stream drops its memo entries, slots and records (P)
+  also drops the insertions on the path before the commit point; it keeps
+  those at or after it, and every other commit keeps them all
+  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). Lemma 2 shows
+  that no later step reads the dropped ones. The label of an `@error` and the
+  activation are state of open evaluations, which a commit leaves as they
+  are.
 - **(G) Diagnostics.** A recovery is **committed** when an element is
   delivered or the parse succeeds while the record of the parse holds it. A
   diagnostic callback receives each committed recovery once, in order,
@@ -243,8 +240,8 @@ $p - 1 \ge c - 1$. $\square$
 After a commit at $c$, no step of $\mathcal{S}$ reads input before $c - 1$,
 looks up a memo entry at a position before $c$, or looks up a slot or a record
 at a position before $c$. So $\mathcal{S}$ takes the steps that it would
-take without the discards of (P), and it drops memo entries only where the
-parse makes no later call, as (P) requires.
+take without the discards of (P) and (I), and it drops memo entries only
+where the parse makes no later call, as (P) requires.
 
 *Proof.* An evaluation reads input at the slots it examines, and by Lemma 1
 every slot examined after the commit is at least $c - 1$. The only other
@@ -266,6 +263,10 @@ With insertion, an attempt to insert at a position $q$ reads the count and
 the insertions on the path at $q$ (I). It is made by an evaluation at $q$,
 and $q \ge c$ after the commit (Lemma 1), so no attempt reads an insertion at
 a position before $c$, and a commit keeps the others and the count (I).
+Backtracking removes insertions from the path, and the only step after a
+commit that goes back before the commit point is the failure of the call of
+$S$ (Lemma 1). That step ends the parse, so no later step reads an insertion,
+kept or dropped, that it removes.
 
 Recording again the events of a result that the language keeps with them, the
 current result of a growth or an attempt of an Operators Rule, reads the path
@@ -630,7 +631,7 @@ what they reach:
   where that line starts, and the line and column of the farthest failure
   and of each recovered error that it holds, which are numbers;
 - in a parse with insertion, the count of attempts and the insertions on the
-  path, each at a position at or after $c$.
+  path, each at a position at or after $b$.
 
 The list of $\rho$ holds no element. Apart from what the memo entries and
 records at or after $b$ reach, the stream holds nothing that an element it
@@ -646,7 +647,8 @@ and $b$ stays (P). Commits do not go back, so in both cases $c - W < b \le c$.
 
 (P) discards the input before $c - 1$ and the memo entries, slots and records
 before $b$, and keeps the farthest failure; (I) drops the insertions on the
-path before $c$; the stream may have read input past
+path before $b$ at the same commits, and every insertion made later is at or
+after $b$ (Lemma 1); the stream may have read input past
 the furthest position demanded
 ([Delivery and Finality](../runtime/streaming.md#delivery-and-finality)). By
 Lemma 1, the open evaluations are the call of $S$, the path and $\rho$. Their
@@ -746,10 +748,11 @@ a position $p \ge b > c - W$, and what it reaches was built by evaluations
 that began at or after $p$. Each of these began inside an attempt, which
 started at a position $s$ with $p - s \le \lambda$, so
 $s \ge p - \lambda > c - W - \lambda$. The attempt has begun before the
-commit, so $s \le c$. An insertion on the path is at a position $q \ge c$
-(Lemma 6) and was made by an evaluation at $q$, inside an attempt that started
-at $s \ge q - \lambda \ge c - \lambda$; the storage of an insertion, its
-site, activation, position and error, is part of the cost of that attempt.
+commit, so $s \le c$. An insertion on the path is at a position
+$q \ge b > c - W$ (Lemma 6) and was made by an evaluation at $q$, inside an
+attempt that started at $s \ge q - \lambda > c - W - \lambda$; the storage of
+an insertion, its site, activation, position and error, is part of the cost of
+that attempt.
 The count of attempts is one number. The input held runs from $c - 1$ to the furthest slot
 demanded, which an attempt that starts at or before $c$ examines, so it is at
 most $c + \lambda$.
@@ -777,8 +780,8 @@ $\square$
 
 The window of $W$ units is the one that
 [Memory](../runtime/streaming.md#memory) states: the stream holds no memo
-entry, slot or record of a position $W$ or more units before the commit
-point. The bound is that of the specification: the memory held depends on the
+entry, slot, record or insertion of a position $W$ or more units before the
+commit point. The bound is that of the specification: the memory held depends on the
 size of the elements, through $C$ and $\lambda$, and not on the number of
 elements delivered, with the recovered errors as the stated exception, which a
 diagnostic limit removes (Corollary).
@@ -1037,15 +1040,6 @@ during it is outside the scope, as one during the parse is.
 
 ## What the Proof Does Not Show
 
-- **Insertions that a commit should drop.** Lemma 6, the theorem on memory
-  and the corollary on memory under a diagnostic limit require that a commit
-  drop the insertions on the path before the commit
-  point (I). The implementations do not drop them yet: they keep every
-  insertion of a stream on its path to the end, so what they hold grows with
-  the number of insertions, up to the limit of missing tokens, against
-  [Memory](../runtime/streaming.md#memory). Until they do, the three statements
-  hold of their streams with insertion only apart from the insertions on the
-  path.
 - **Lines and columns of positions that a discard passes.** The corollary on
   lines and columns shows that a stream can give the line and column of
   every position that it reports, if it computes those of the farthest
