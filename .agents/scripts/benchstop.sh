@@ -24,7 +24,8 @@ any=
 [ "${1:-}" != --any ] || { any=1; shift; }
 tag=${1:-}
 [ -n "$tag" ] || { echo "usage: benchstop.sh [--any] <tag>" >&2; exit 2; }
-# own DIR: DIR, a job's working directory, is in the caller's git worktree (or --any is given).
+# own DIR: DIR, a job's working directory, is in the caller's git worktree (or --any is given): the top level of the
+# worktree that holds DIR is the caller's, so a worktree nested in the caller's is another lane's.
 mine=
 if [ -z "$any" ]; then
   mine=$(git rev-parse --show-toplevel 2>/dev/null) && mine=$(cd "$mine" && pwd -P) || mine=
@@ -33,9 +34,8 @@ own() {
   local d
   [ -z "$any" ] || return 0
   [ -n "$mine" ] || return 1
-  d=$(cd "$1" 2>/dev/null && pwd -P) || return 1
-  case $d in "$mine" | "$mine"/*) return 0 ;; esac
-  return 1
+  d=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) && d=$(cd "$d" && pwd -P) || return 1
+  [ "$d" = "$mine" ]
 }
 refuse() {
   echo "benchstop.sh: $1 runs in $2, outside this worktree (${mine:-none: the caller is in no git worktree}); stop it from its own lane, or give --any to stop it anyway" >&2

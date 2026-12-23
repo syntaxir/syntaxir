@@ -217,6 +217,63 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 	}
 }
 
+// TestBenchstopRefusesTheJobsOfANestedWorktree checks that benchstop.sh takes a job for the caller's when the job's
+// working directory is in the caller's git worktree, a directory below its top level included, and not when it is
+// in a worktree nested in the caller's, which is another lane's (exit 3).
+func TestBenchstopRefusesTheJobsOfANestedWorktree(t *testing.T) {
+	needTools(t)
+	tmp := t.TempDir()
+	state := filepath.Join(tmp, "state")
+	env := scriptEnv(t, state)
+	runs := filepath.Join(state, "runs")
+	if err := os.MkdirAll(runs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outer := filepath.Join(tmp, "outer")
+	inner := filepath.Join(outer, "inner")
+	sub := filepath.Join(outer, "sub")
+	mustRun(t, tmp, env, "git", "init", "-q", outer)
+	mustRun(t, tmp, env, "git", "init", "-q", inner)
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		dir  string
+		mine bool
+	}{{inner, false}, {sub, true}} {
+		job := exec.Command("/bin/bash", "-c", `exec -a "$1" sleep 300`, "_", "benchlock.sh t-nest bash -c x")
+		if err := job.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = job.Process.Kill() })
+		exited := make(chan error, 1)
+		go func() { exited <- job.Wait() }()
+		rec := filepath.Join(runs, "t-nest."+strconv.Itoa(job.Process.Pid))
+		write(t, rec, "state=queued seq=1 class=shared tag=t-nest wrapper="+strconv.Itoa(job.Process.Pid)+" cwd="+c.dir+" start=2026-12-10T00:00:00 cmd=bash -c x\n", 0o644)
+		out, err := runIn(t, outer, env, "bash", scriptPath(t, "benchstop.sh"), "t-nest")
+		if !c.mine {
+			if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 3 {
+				t.Errorf("benchstop.sh of a job in the nested worktree %s: %v, want exit 3:\n%s", c.dir, err, out)
+			}
+			if err := job.Process.Signal(syscall.Signal(0)); err != nil {
+				t.Errorf("benchstop.sh stopped the job of the nested worktree %s: %v", c.dir, err)
+			}
+			_ = job.Process.Kill()
+			<-exited
+			_ = os.Remove(rec)
+			continue
+		}
+		if err != nil {
+			t.Errorf("benchstop.sh of a job in %s, below the caller's top level: %v\n%s", c.dir, err, out)
+		}
+		select {
+		case <-exited:
+		case <-time.After(10 * time.Second):
+			t.Errorf("benchstop.sh did not stop the job in %s:\n%s", c.dir, out)
+		}
+	}
+}
+
 // TestBenchlockRefusesTheTagsOfOtherJobs checks that benchlock.sh refuses an owner tag that names the jobs of another
 // kind: light.<n>, the holders of the light lane, and testslot.<pid>, the testslot.sh jobs that benchstop.sh stops.
 func TestBenchlockRefusesTheTagsOfOtherJobs(t *testing.T) {
