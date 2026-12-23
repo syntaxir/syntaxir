@@ -75,7 +75,7 @@ var frameMutants = []struct {
 	{"a closed frame keeps its captures in the results", "      f.fill(null);\n      closed.push(f);", "      closed.push(f);", false},
 	{"a frame closes twice in the results", "this.freeFrame(f);", "this.freeFrame(f);\n    this.freeFrame(f);", false},
 	{"a frame closes before its value is made", "    this.frame = prevFrame;\n    this.cut = prevCut;\n    truncate(this.trail, trail);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);",
-		"    this.frame = prevFrame;\n    this.cut = prevCut;\n    truncate(this.trail, trail);\n    this.freeFrame(f);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);", true},
+		"    this.frame = prevFrame;\n    this.cut = prevCut;\n    truncate(this.trail, trail);\n    this.closeFrame(f);\n    if (v !== undefined) {\n      v = this.finish(r, f, v, start);", true},
 	{"a frame closes with its trail entries", dropTrail, keepTrail, true},
 	{"a frame closes while it is current", keepCurrent, "    this.cut = prevCut;\n    truncate(this.trail, trail);", true},
 }

@@ -3396,7 +3396,12 @@ allocator adds beyond the logical size, such as size-class rounding and map
 overhead. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted by its capacity, so a reused
-frame is counted once. A stream returns the storage of the elements it has
+frame is counted once. Every backend counts the same items of the working
+storage of captures, each at its own size in bytes: the most capture frames and
+frame slots open at once and the most entries of the trail that undoes captures
+on backtracking, whether or not the backend reuses the storage of a frame; and
+a reader parse with commit points counts its anchors and what they keep by
+capacity. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow
