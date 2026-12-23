@@ -13,7 +13,8 @@ import (
 
 // positionMarkCase is a grammar whose start rule has one choice whose first alternative changes one part
 // of the state besides the position and then fails, so that the choice must restore that part before its
-// second alternative: the reset of a position-only mark would leave it changed. part names the part
+// second alternative: the reset of a position-only mark would leave it changed, and the result shows it (an
+// action reads the capture that the failed alternative made). part names the part
 // (prim.StateMark), and missing is the limit of missing tokens of the parses, 0 for none.
 type positionMarkCase struct {
 	part    string
@@ -30,7 +31,8 @@ func positionMarkCases() []positionMarkCase {
 		{"env", 0, codegentest.Case{Name: "variables", Src: `var n int = 0
 rule main = ({ n := 1 } "x" "y" / "x" { n == 0 } "z") $$
 `, Inputs: []string{"", "xy", "xz", "x"}}},
-		{"trail", 0, codegentest.Case{Name: "captures", Src: `rule main = (a:"x" "y" / "x" "z") $$
+		{"trail", 0, codegentest.Case{Name: "captures", Src: `type R = { A _ }
+rule main = (a:"x" "y" / "x" "z") $$ => R{A: $a}
 `, Inputs: []string{"", "xy", "xz", "x"}}},
 		{"rec", 0, codegentest.Case{Name: "recovered errors", Src: `rule main = ("a" #recover(skip="b") "y" / "b" "z") $$
 `, Inputs: []string{"", "ay", "by", "bz", "b"}}},
