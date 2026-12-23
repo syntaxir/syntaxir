@@ -8,7 +8,8 @@
 
 internal/backend/codegen/golang/print internal/backend/codegen/golang/print examples examples/calculator
 internal/backend/codegen/golang/print internal/backend/codegen/common internal/backend/codegen/typescript/lib
-internal/backend/codegen/golang/print internal/backend/codegen/typescript/print internal/middleend/codepass
+internal/backend/codegen/golang/print internal/backend/codegen/typescript/print internal/driver/checked
+internal/backend/codegen/golang/print internal/middleend/codepass
 internal/backend/codegen/golang/print internal/middleend/flowpass internal/runtime/document internal/runtime/engine
 internal/backend/codegen/golang/print internal/runtime/state internal/runtime/state/sharedsrc internal/runtime/vm
 internal/backend/codegen/golang/print internal/testing/codegentest internal/testing/complexitytest
@@ -25,6 +26,7 @@ internal/backend/codegen/typescript/print pkg/runtime/schema pkg/runtime/value p
 
 internal/runtime/engine internal/runtime/engine examples examples/calculator internal/backend/codegen/common
 internal/runtime/engine internal/backend/codegen/golang/print internal/backend/codegen/typescript/lib
+internal/runtime/engine internal/driver/checked
 internal/runtime/engine internal/runtime/document internal/runtime/state internal/runtime/state/sharedsrc
 internal/runtime/engine internal/runtime/vm internal/testing/codegentest internal/testing/complexitytest
 internal/runtime/engine internal/testing/factstest pkg/runtime pkg/runtime/input pkg/runtime/instrument
