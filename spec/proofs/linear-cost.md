@@ -8100,8 +8100,8 @@ The claim leaves open, for the second case: in the step whose seed is empty,
 the turns that are no growing units among the alternatives of the body of
 the leader and do not decide their continuations; a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
-leader, where *Reads across leaders* in Lemma 5 compares the later steps
-with the first; values of variables that change in the growth; a turn that
+leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
+note below); values of variables that change in the growth; a turn that
 decides a continuation through a negative lookahead of its own side; a unit
 and its mate that fail on the two sides of a `#cut`; and a source whose rule
 the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
@@ -8132,6 +8132,38 @@ growth that the call starts evaluates and that follow no read. It does
 not place those that the first step of that growth holds, which the next
 claim treats, nor those that follow a read, in a step tail (iii) or in an
 evaluation of (ii).
+
+In a cycle with more than one leader a step of $g$ can start a growth of
+another leader at $p$, or read across, and $g$ can itself lie in a step
+of a growth of another leader at $p$. The claim then holds with the
+hypotheses of *Reads across leaders* in Lemma 5 in the place of the
+hypothesis that the steps of $g$ start no growth of the cycle at $p$,
+apart from the units that that claim leaves aside. By 1 of that claim a
+step of $g$ after the first evaluates no read of the growing result of
+$g$ inside a growth that it nests, so the reads of step $j'$ are calls of
+$R$ at $p$ that the step makes outside the growths that it nests, as
+above. By 2 of that claim, a call at $p$ of another leader that step $j'$
+makes outside those growths is made in the first step at the same place,
+after evaluations that answer alike, and it reads the growing result of a
+growth around $g$, which does not change while $g$ grows, or starts a
+growth that takes the same steps and has the same result as the one that
+the first step starts there. So such a call is mated and ends as its mate
+does, and a growth that it starts holds no read. This is what the proofs
+of 1 and 2 use of the hypothesis. In 1, a mated evaluation that holds no
+read still takes the steps of its mate, a growth of another leader that
+it starts included; and a call inside such a growth that reads no growth
+open at its start has, at its place in the growth of the first step, an
+evaluation of its key that reads none and starts before it. In 2, a call
+at $p$ of another leader is a child that ends as its mate does. In 3, the
+mate of a growing alternative $W$ of the body of $R$ can match in the
+first step on a path through a call of another leader, which starts a
+growth with a result, as well as on a path that goes on after the left
+calls fail; items (c) and (d) of the proof of *Reads across leaders* give
+of both what the check of the paths at their own start gives above, that
+no later alternative of the choice can begin with a character with which
+the path can begin, unless the words of the path exclude it. For the
+other units, items (a) and (b) there give the comparison with what
+follows that 3 uses. 4 follows as before.
 
 **The first step after an entered alternative.** This claim is on
 $\mathcal{R}$ and treats the activation to which a path that enters the
@@ -17791,8 +17823,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the parse memoizes, the fresh roots of that kind at a position have
    their owner calls at most $c_w$ before it, whatever the number of
    growths before it, in a growth whose steps start no growth of a rule
-   of its cycle at its position and whose values of variables do not
-   change; a turn of the step with the empty seed that is no growing
+   of its cycle at its position, or do so under the hypotheses of *Reads
+   across leaders*, and whose values of variables do not change; a turn
+   of the step with the empty seed that is no growing
    alternative of the body of the leader and does not decide its
    continuation, a turn that decides through a negative lookahead of its
    own side, and a unit and its mate that fail on the two sides of a
