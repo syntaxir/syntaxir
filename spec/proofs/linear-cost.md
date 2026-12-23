@@ -145,6 +145,54 @@ each position. Lemma 5 proves the
 bound on the sources that a growth step evaluates at fixed offsets after the
 position where it grows.
 
+## Open Cases
+
+The cases below are open and have an example grammar. Each names the
+claim that holds the example and what remains to show. The steps of the
+outlines that are open without an example are in [Open Steps](#open-steps).
+
+1. **A first step that does not reach the alternative** (Lemma 4, the
+   claim of that name). `main = X $$ / "?" K "?" K` with
+   `R = "n" / K X "*"`, `X = "(" X ")" / R "+"`, `K = W W` and `W = [(]*`
+   meets the conditions as they stand and costs in proportion to $k^2$ on
+   `(` $k$ times and `n`. The bound fails there; the conditions must
+   compare, with the alternative that failed, every path of the bodies of
+   the cycle that examines input before it reaches the alternative again.
+   Under that comparison the claim is proved.
+2. **An ended path after a shared call** (the same claim).
+   `main = X $$ / "?" T "?" T / "?" U "?" U` with `R = "n" / T X "*"`,
+   `X = T U ")" / R "+"`, `T = "-"?`, `U = V V` and `V = [-]*` meets the
+   conditions when the comparison ends a path where it reaches the
+   alternative again and removes the shared calls, and costs in proportion
+   to $k^2$ on `-` $k$ times and `n`. The comparison must not remove a
+   shared call that can begin with a character with which the rest of the
+   alternative can begin. *A path that the comparison ends* treats the
+   activations beyond such an end for a cycle with one leader; a cycle
+   with more than one leader and what that claim leaves aside remain.
+3. **An ended path inside a word** (the same claim).
+   `main = X $$ / "?" U "?" U` with `R = "n" / M X "*"`,
+   `X = "aa" U ")" / R "+"`, `M = "a" / ""`, `U = V V` and `V = [-a]*`
+   meets the conditions when a word of the alternative excludes an ended
+   path, and costs in proportion to $k^2$ on `a` $k$ times and `n`. A word
+   must not exclude an ended path that has consumed a character of the
+   word. What remains is as in case 2.
+4. **A cut turn that is a growing unit of the leader** (Lemma 4, *Fresh
+   roots at the position of a growth*).
+   `R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"` with `U = V V`,
+   `V = [a+k]*` and `main = (R "+k")* $$` costs in proportion to $k^2$ on
+   `a+k` $k$ times and is not classified linear. To show: that no decision
+   parts the unit around the cut from the continuation that gives the
+   seed before the scanning source starts, and that the start of the
+   source is bounded when the part that the cut left unevaluated examines
+   no input at the position first.
+5. **A first step that matches nothing after a read across leaders**
+   (Lemma 5, *Reads across leaders*). `S = S "w" / R "z"` with
+   `R = R "b" / "c" / T` and `T = (&"q" S "y")?` is classified linear, and
+   at a `q` the first step of `R` evaluates the read across of `S` and
+   matches nothing, against the hypothesis of the claim; its cost is
+   constant there. To show: the three statements of the claim for a growth
+   with such a first step.
+
 ## Setting
 
 Fix a grammar and a start rule such that every rule that the start rule
