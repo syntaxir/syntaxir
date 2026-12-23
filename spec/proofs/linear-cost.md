@@ -18829,22 +18829,26 @@ hypothesis.
   rules at each position and leave these out. No example is known.
 - (H2j) *The starts of the sources of the rules that call no rule* (step
   1, parts (S) and (S′)). Let the grammar have a left-recursion cycle,
-  and let $\sigma$ be a scanning source, no bounded scan, of a scan-only
-  rule or of a threshold rule. For a position $q$, let $X_q$ be the
-  number of the successful activations of $\sigma$ at $q$ in
-  $\mathcal{R}$ to which a dropped step at the position of its growth or
-  a path that enters a growth again leads, or that lie with the
-  successful activation of $\sigma$ at $q$ before them in no evaluation
-  but a growth. Then $\sum_q X_q$ is at most a constant times
-  $K\hat{n}$. The calls of the rule of $\sigma$ at distinct positions,
-  with one level restriction and one combination of the values of its
-  variables, whose evaluations hold a successful activation at $q$
-  number at most $J + X_q$ (*Starts at a position*), and parts (S) and
-  (S′) bound the cost of the sources of those rules, over the positions,
-  by a constant times $(J + 1)(n + 1) + \sum_q X_q$. In a grammar
-  without a left-recursion cycle every $X_q$ is $0$, and the bound is
-  proved. The frame of (H2) does not cover these sources, whose rule
-  calls no rule and is not memoized. No example is known.
+  let $\rho$ be a scan-only rule or a threshold rule, and let $\sigma$
+  be a scanning source in the body of $\rho$ that is no bounded scan. A
+  start of $\sigma$ at a position $q$ is a position $p \le q$, with a
+  level restriction and a combination of the values of the variables
+  that $\rho$ reads, such that $\mathcal{R}$ evaluates a call of $\rho$
+  or of its twin at $p$ with that restriction and those values, and the
+  evaluation holds a successful activation of $\sigma$ at $q$. Then the
+  starts of $\sigma$ at $q$, summed over the positions $q$, number at
+  most a constant times $K\hat{n}$. Parts (S) and (S′) bound the cost of
+  the sources of those rules, over the positions, by a constant times
+  that sum and $n + 1$. *Starts at a position* in Lemma 4 bounds the
+  starts at $q$ by the number of the successful activations of
+  $\sigma$ at $q$ in $\mathcal{R}$ that have no reference link: the
+  first one, at most $J - 1$ sibling repeats, and those to which a
+  dropped step at the position of its growth or a path that enters a
+  growth again leads or that lie with the activation before them in no
+  evaluation but a growth. In a grammar without a left-recursion cycle
+  there are none of the last kind, and the bound is proved. The frame
+  of (H2) does not cover these sources, whose rule calls no rule and
+  is not memoized. No example is known.
 - (H3a) *The second step after a first step that matches nothing*
   (step 2; case 5 of [Open Cases](#open-cases)). In a left-recursion
   cycle with more than one leader, let the first step of a growth $G$ at
@@ -19466,8 +19470,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    are activations. So the count over the positions holds with
    $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
    it is proved for a grammar with no left-recursion cycle, where every
-   $X_q$ is $0$. For a grammar with one, the sum is bounded under (H2j)
-   of the list above and not otherwise. The evaluations that
+   $X_q$ is $0$. The count uses $U_q$ only as a bound on the starts of
+   $\sigma$ at $q$, so for a grammar with a cycle it holds under (H2j)
+   of the list above, which bounds the starts over the positions, and
+   is not shown otherwise. The evaluations that
    resume a repetition of a Document are those of the eighth part of step
    8. The same count bounds the activations, the copies and the suffix
    copies of the sources of scan-only rules that the claims of Lemma 5 read
