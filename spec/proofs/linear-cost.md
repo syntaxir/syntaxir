@@ -18642,7 +18642,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) to (H6), of which (H2) is in ten
+lemmas under the hypotheses (H2) to (H6), of which (H2) is in eleven
 parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -18651,7 +18651,7 @@ each of them and what is not; a part that they record as proved is no
 hypothesis.
 
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts (H2a) to (H2j) below, and its frame is
+  hypothesis is in the parts (H2a) to (H2k) below, and its frame is
   proved. Let $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
@@ -18768,26 +18768,55 @@ hypothesis.
   cycle at its position, and under the hypotheses of *Reads across
   leaders* for the later steps of a growth whose first step evaluates no
   read across; no claim treats this step. No example is known.
-- (H2h) *Activations that growth steps own* (step 4). Let $\mathcal{P}$
-  be the parse of the same grammar and input that keeps no record,
-  resumes no run and answers nothing in a context of growths (*Families
-  in every parse* in Lemma 5). In $\mathcal{P}$, over all the positions
-  $q$, at most a constant times $K\hat{n}$ evaluations are the first of
-  their key and hold, as the first successful activation of $\sigma$ at
-  $q$ in the growths that their key starts, an activation to which a
-  dropped step or a path that enters a growth again leads in
-  $\mathcal{R}$, or one that follows a link, or has a reference link,
-  with case (a) or (b) of *Covered keys* on its path. *First activations
-  of heads* shows that the other first activations are the first at
-  their position or lie in a call of a rule that calls no rule, which
-  parts (S) and (S′) of step 1 count, and *Families in every parse*
-  carries the count from $\mathcal{P}$ to every parse. And when a unit
-  decides its continuation between two growth activations, the later one has a
-  reference link also when its step does not pass, outside the
-  lookaheads, a left call of its leader that reads its seed, or when the
-  continuation holds an activation before it that the sequence of the
-  activations leaves out; *Reference links of a decided growth
-  activation* proves it for the other steps. No example is known.
+- (H2h) *First activations in the first growths of the keys* (step 4).
+  Let $\mathcal{P}$ be the parse of the same grammar and input that
+  keeps no record, resumes no run and, inside a growth, answers no call
+  and no step from what it keeps of an earlier step or growth. A growth
+  of a leader at $p$ is outer when no growth of its cycle is in progress
+  at $p$ where its call is made; its key is its leader, $p$, its level
+  restriction and the values of the variables that the leader reads.
+  The region of an outer growth is what $\mathcal{P}$ evaluates at $p$
+  in its steps and in the steps of the growths that they nest at $p$,
+  outside the growths at other positions and outside the body
+  evaluations there that calls of memoized rules make and that are
+  neither growth steps nor read a growth in progress at $p$. Then, over
+  all the positions $q$, at most a constant times $K\hat{n}$ keys have a
+  first outer growth in $\mathcal{P}$ whose region holds a successful
+  activation of $\sigma$ at $q$ the first of which is neither the first
+  successful activation of $\sigma$ at $q$ in $\mathcal{P}$ nor inside
+  a call of a rule that calls no rule. *First activations of heads*
+  shows what such a first activation is: one to which a dropped step or
+  a path that enters a growth again leads in $\mathcal{R}$, or one whose
+  earlier evaluation $\mathcal{P}$ answered from an entry of an earlier
+  parse of a Document or from what it keeps apart from the table. The
+  keys whose first activation is the first at its position are bounded
+  at each position, parts (S) and (S′) of step 1 count the activations
+  inside the calls of the rules that call no rule, under (H2j), and
+  *Families in every parse* carries the count from $\mathcal{P}$ to
+  every parse. No example is known.
+- (H2k) *A decided continuation between two growth activations* (step
+  4). A step of an outer growth, as in (H2h), whose result is longer
+  than its seed is a successful growth activation, at the end of its
+  seed, of the call that starts the growth; it is plain when the step
+  passes, outside the lookaheads, a left call of its leader that reads
+  its seed. In $\mathcal{R}$, let $\beta$ and $\beta'$ be successful
+  growth activations of one call at $q$, in different body evaluations
+  whose innermost common evaluation is no growth, $\beta$ in the
+  evaluation of a unit $w$ that is abandoned and $\beta'$ in the
+  evaluation of a continuation of $w$ that $w$ decides
+  ([Conditions for Linear
+  Cost](../runtime/parsing.md#conditions-for-linear-cost)). Then the
+  continuation evaluates, at the position, with the level restriction
+  and with the values of the variables with which $w$ evaluated it, a
+  call that the comparison of the two passes alike; that evaluation
+  takes the steps of the evaluation inside $w$, and it holds $\beta'$
+  at the place of a successful growth activation at $q$ of the
+  evaluation inside $w$. *Reference links of a decided growth
+  activation* proves it when $\beta$ and $\beta'$ are plain and
+  $\beta'$ is the first plain activation in the evaluation of the
+  continuation; the hypothesis is the same conclusion for the
+  activations that are not plain and for a later activation of the
+  continuation. No example is known.
 - (H2i) *Resumed repetitions in a rule that calls no rule* (step 8,
   eighth part). In a Document parse, the evaluations of the calls of the
   scan-only rules and of the threshold rules that resume a repetition
