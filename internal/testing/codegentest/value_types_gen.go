@@ -88,7 +88,7 @@ func valueJobMismatches(t *testing.T, backend string, cases []Case, jobs []value
 	}
 	vts := make([]*ValueTypes, len(cases))
 	var out []string
-	checked, captures := 0, 0
+	checked := 0
 	for k, j := range jobs {
 		c := cases[j.Case]
 		in := string(j.Input)
@@ -115,42 +115,29 @@ func valueJobMismatches(t *testing.T, backend string, cases []Case, jobs []value
 			vts[j.Case] = ValueTypesOf(t, c)
 		}
 		checked++
-		captures += capturesIn(fromJSON(res.Node))
-		if err := vts[j.Case].CheckJSON(j.Rule, res.Node); err != nil {
+		check := vts[j.Case].CheckJSON
+		if sourceInfo {
+			check = vts[j.Case].CheckJSONSourceInfo
+		}
+		if err := check(j.Rule, res.Node); err != nil {
 			out = append(out, fmt.Sprintf("%s%s: %s: input %q, missing tokens %d: %v", ValueTypeMismatch, backend, c.Name, in, j.Missing, err))
 		}
 	}
 	if checked == 0 {
 		out = append(out, fmt.Sprintf("%s: no parse of %d succeeded, so no value was checked", backend, len(jobs)))
 	}
-	if sourceInfo && checked > 0 && captures == 0 {
-		out = append(out, fmt.Sprintf("%s: the values of %d parses hold no capture, so no capture was checked", backend, checked))
+	names, made := 0, 0
+	for _, vt := range vts {
+		if vt != nil {
+			names += vt.capNames
+			made += vt.capMade
+		}
 	}
-	t.Logf("%s: checked the values of %d of %d parses of %d grammars, with %d captures", backend, checked, len(jobs), len(cases), captures)
+	if sourceInfo && checked > 0 && made == 0 {
+		out = append(out, fmt.Sprintf("%s: the values of %d parses hold no capture, so no capture was located", backend, checked))
+	}
+	t.Logf("%s: checked the values of %d of %d parses of %d grammars, and %d captures of nodes against their records, %d of them made and located", backend, checked, len(jobs), len(cases), names, made)
 	return out
-}
-
-// capturesIn returns the number of captures that are not nil in the nodes of v, counting each node
-// once.
-func capturesIn(v *tv) int {
-	n := 0
-	seen := map[*tv]bool{}
-	stack := []*tv{v}
-	for len(stack) > 0 {
-		x := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		if x == nil || seen[x] {
-			continue
-		}
-		seen[x] = true
-		for _, c := range x.caps {
-			if c != nil {
-				n++
-			}
-		}
-		stack = append(stack, x.parts()...)
-	}
-	return n
 }
 
 // sameJSON reports whether the JSON texts a and b encode the same value, with their numbers exact: the
@@ -352,12 +339,22 @@ rule id Id = ([a-z]+) #atomic
 rule num = [0-9] => 1`, Inputs: []string{"ab1", "x7"}}
 
 // ValueTypesCaptureMutantCase is the grammar of the negative controls of the checks of the captures
-// of generated parsers: a rule whose node captures a named node and an int, which the parsers record
-// as source information.
+// of generated parsers: a rule whose node captures two named nodes and an int, which the parsers
+// record as source information.
 var ValueTypesCaptureMutantCase = Case{Name: "captures of a named node type and an int", Src: `type Id = node[string]
-rule main = a:id n:num
+rule main = a:id "," b:id n:num
 rule id Id = ([a-z]+) #atomic
-rule num = [0-9] => 1`, Inputs: []string{"ab1", "x7"}}
+rule num = [0-9] => 1`, Inputs: []string{"ab,c1", "x,y7"}}
+
+// CaptureMutants are the changes of the negative controls of the checks of captures, as old and new
+// lists of the capture names of ValueTypesCaptureMutantCase in the order of their slots, which a
+// generated parser writes alike in Go and TypeScript: each leaves every value of its type and
+// breaks only the captures.
+var CaptureMutants = []struct{ Name, From, To string }{
+	{"captures of other types under each other's names", `"a", "b", "n"`, `"n", "b", "a"`},
+	{"captures of one type at each other's places", `"a", "b", "n"`, `"b", "a", "n"`},
+	{"a capture that is always made is dropped", `"a", "b", "n"`, `"a", "b", "z"`},
+}
 
 // RequireValueTypeMismatch fails t unless mismatches, of a negative control named name, describe a
 // value not of its type (ValueTypeMismatch).

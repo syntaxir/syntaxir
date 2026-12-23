@@ -76,20 +76,7 @@ func TestValueTypesClauses(t *testing.T) {
 		{"a rule whose type names itself has no value", types.RuleTy{Name: "loop"}, nil, []string{node(`"a"`), `null`}},
 		{"well formed: a named node within a value of _ has its type", types.ListTy{Elem: types.TyTop}, []string{`[` + named("Id", `"a"`) + `]`}, []string{`[` + named("Id", `["a"]`) + `]`, `[` + named("Nope", `"a"`) + `]`}},
 		{"well formed: a struct within a value of _ has its type", types.TyTop, []string{`{"type":"S","start":0,"end":1,"fields":{"N":1}}`}, []string{`{"type":"S","start":0,"end":1,"fields":{"N":"1"}}`}},
-		{"captures that the JSON form leaves out are nil", caps, []string{node(`[` + node(`"a"`) + `]`)}, nil},
-		{"captures in the JSON form of source information", caps,
-			[]string{
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"rule":"main","captures":{"x":{"path":[0]}}}`,
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"value":` + node(`"b"`) + `}}}`,
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{}}`,
-			},
-			[]string{
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"value":1}}}`,
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"value":"a"}}}`,
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"path":[1]}}}`,
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{"path":[0, 0]}}}`,
-				`{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{"x":{}}}`,
-			}},
+		{"without source information the JSON form holds no captures", caps, []string{node(`[` + node(`"a"`) + `]`)}, nil},
 	} {
 		for _, want := range []bool{true, false} {
 			values := tc.yes
@@ -102,6 +89,60 @@ func TestValueTypesClauses(t *testing.T) {
 					t.Fatalf("%s: %s: %v", tc.name, s, err)
 				}
 				err := vt.checkAgainst(tc.t, fromJSON(v))
+				if (err == nil) != want {
+					t.Errorf("%s: %s : %s is %v, want %v (%v)", tc.name, s, tc.t, err == nil, want, err)
+				}
+			}
+		}
+	}
+	// The captures in the JSON form of source information, which writes every capture that is made.
+	maybe := types.NodeTy{Value: types.TupleTy{Elems: []types.Ty{str}}, Caps: []types.CapIndex{{Name: "x", Paths: [][]int{{0}}, T: types.OptTy{Elem: str}, Maybe: true, Set: str}}}
+	side := types.NodeTy{Value: types.TupleTy{Elems: []types.Ty{str}}, Caps: []types.CapIndex{{Name: "x", Side: true, T: str}}}
+	// x:"a" x:n, with n of type int: a record for each capture of the name.
+	twice := types.NodeTy{Value: types.TupleTy{Elems: []types.Ty{str, types.TyInt}}, Caps: []types.CapIndex{{Name: "x", Paths: [][]int{{0}}, T: str}, {Name: "x", Paths: [][]int{{1}}, T: types.TyInt}}}
+	one := func(caps string) string {
+		return `{"start":0,"end":1,"value":[` + node(`"a"`) + `],"captures":{` + caps + `}}`
+	}
+	for _, tc := range []struct {
+		name string
+		t    types.Ty
+		yes  []string
+		no   []string
+	}{
+		{"a capture recorded as always made is made where its record locates it", caps,
+			[]string{one(`"x":{"path":[0]}`), `{"start":0,"end":1,"value":[` + node(`"a"`) + `],"rule":"main","captures":{"x":{"path":[0]}}}`},
+			[]string{
+				one(``), node(`[` + node(`"a"`) + `]`), one(`"y":{"path":[0]}`),
+				one(`"x":{"value":` + node(`"b"`) + `}`), one(`"x":{"value":1}`), one(`"x":{"value":"a"}`),
+				one(`"x":{"path":[1]}`), one(`"x":{"path":[0, 0]}`), one(`"x":{}`),
+			}},
+		{"a capture that may not be made", maybe,
+			[]string{one(``), node(`[` + node(`"a"`) + `]`), one(`"x":{"path":[0]}`)},
+			[]string{one(`"x":{"value":` + node(`"b"`) + `}`), one(`"x":{"value":1}`)}},
+		{"a capture beside the value", side,
+			[]string{one(`"x":{"value":` + node(`"b"`) + `}`), one(`"x":{"path":[0]}`)},
+			[]string{one(``), one(`"x":{"value":1}`)}},
+		{"an always made capture whose type when made admits nil", types.NodeTy{Value: types.TupleTy{Elems: []types.Ty{types.OptTy{Elem: str}}}, Caps: []types.CapIndex{{Name: "x", Paths: [][]int{{0}}, T: types.OptTy{Elem: str}}}},
+			[]string{`{"start":0,"end":1,"value":[null],"captures":{}}`},
+			[]string{`{"start":0,"end":1,"value":[null],"captures":{"x":{"value":1}}}`}},
+		{"a name captured twice is checked at the capture that survives", twice,
+			[]string{
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `,1],"captures":{"x":{"path":[1]}}}`,
+				`{"start":0,"end":1,"value":[` + node(`"a"`) + `,1],"captures":{"x":{"path":[0]}}}`,
+			},
+			[]string{`{"start":0,"end":1,"value":[` + node(`"a"`) + `,1],"captures":{}}`}},
+	} {
+		for _, want := range []bool{true, false} {
+			values := tc.yes
+			if !want {
+				values = tc.no
+			}
+			for _, s := range values {
+				var v any
+				if err := json.Unmarshal([]byte(s), &v); err != nil {
+					t.Fatalf("%s: %s: %v", tc.name, s, err)
+				}
+				err := vt.checkAgainst(tc.t, jsonReader{sourceInfo: true}.read(v))
 				if (err == nil) != want {
 					t.Errorf("%s: %s : %s is %v, want %v (%v)", tc.name, s, tc.t, err == nil, want, err)
 				}
@@ -122,7 +163,10 @@ func TestValueTypesClauses(t *testing.T) {
 		{"a list is a list", types.ListTy{Elem: types.TyInt}, &tv{k: vList, elems: []*tv{{k: vInt}}}, true},
 		{"a tuple node is no list node", types.NodeTy{Value: types.ListTy{Elem: str}}, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}}, false},
 		{"a capture of its recorded type", caps, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}, capsKnown: true, caps: map[string]*tv{"x": a}}, true},
-		{"a capture that is nil", caps, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}, capsKnown: true, caps: map[string]*tv{"x": nil}}, true},
+		{"a capture recorded as always made that is nil", caps, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}, capsKnown: true, caps: map[string]*tv{"x": nil}}, false},
+		{"a capture that may not be made that is nil", maybe, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}, capsKnown: true, caps: map[string]*tv{"x": nil}}, true},
+		{"a capture at another place than its record", caps, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}, capsKnown: true, caps: map[string]*tv{"x": a}, capAt: map[string]capLoc{"x": {path: []int{1}}}}, false},
+		{"a name captured twice whose surviving value has the type of the other record", twice, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a, {k: vInt}}}, capsKnown: true, caps: map[string]*tv{"x": a}, capAt: map[string]capLoc{"x": {path: []int{1}}}}, false},
 		{"a capture of another type", caps, &tv{k: vNode, val: &tv{k: vTuple, elems: []*tv{a}}, capsKnown: true, caps: map[string]*tv{"x": {k: vInt}}}, false},
 		{"an unreadable part fails the value", types.TyTop, &tv{k: vList, elems: []*tv{{bad: "x"}}, bad: "x"}, false},
 		{"an exact JSON int beyond float64 is an int", types.TyInt, fromJSON(json.Number("9223372036854775807")), true},

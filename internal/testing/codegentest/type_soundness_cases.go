@@ -20,7 +20,11 @@ package codegentest
 //   - comparisons of the values of recovered expressions, which may be errors, with nil;
 //   - predicates that read captures of literals that #missing may insert, whose values are then
 //     missing errors: an insertion skips no item of its sequence, so each capture is made where
-//     the predicate runs, as the checker counts it.
+//     the predicate runs, as the checker counts it;
+//   - a name captured twice with values of different types, and once in every alternative of a
+//     choice, whose nodes hold the capture that survives at the location of its own capture;
+//   - captures of a capture's operand and of a spliced group, located through the element they
+//     share and through the elements the group adds to its scope.
 func TypeSoundnessCases() []Case {
 	const g = "rule g = (\"(\" x:g \")\" => list(list($x[0]))) / (\"a\" => list(1))\n"
 	return []Case{
@@ -51,5 +55,11 @@ func TypeSoundnessCases() []Case {
 		{Name: "type soundness: predicates read captures of inserted literals",
 			Src:    "rule main = x:\"a\" #missing &{$x.Start == 0} y:m {$y != nil && $x.End <= $y.Start} $$ => ($x, $y, $x == nil)\nrule m = \"b\" #missing\n",
 			Inputs: []string{"ab", "a", "b", "", "ba"}},
+		{Name: "type soundness: a name captured twice and in every alternative",
+			Src:    "rule main = t u w\nrule t = k:n \"=\" k:(\"x\" \"y\") w:(\"a\" / w:\"b\" / \"c\" w:n)? (x:\"p\" / x:\"q\")\nrule u = (x:\"p\" / x:\"q\") \";\"? => $x.Start\nrule w = (z:\"a\" z:\"b\" / z:\"c\") => $z.Start\nrule n = [0-9] => 1\n",
+			Inputs: []string{"1=xyapqc", "1=xybqp;ab", "1=xyc5ppc", "1=xyqqab", "1=xy"}},
+		{Name: "type soundness: captures of an operand and of a group",
+			Src:    "rule main = a:(b:(\"x\" c:\"y\") \"z\") (d:\"u\" (e:\"v\" \"w\"))? f:(g:n)\nrule n = [0-9] => 1\n",
+			Inputs: []string{"xyz5", "xyzuvw7", "xyzu"}},
 	}
 }
