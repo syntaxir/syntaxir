@@ -13,7 +13,7 @@ import (
 // TestThresholdRules checks which rules are threshold rules (corepass.ThresholdRules): the rules
 // that call no rule, have a repetition without an upper bound, a #recover or are an Operators Rule,
 // and are not record-covered; that a twin is one exactly when its rule is; and that a threshold rule
-// is never plain.
+// is never plain. A model without memoization has none.
 func TestThresholdRules(t *testing.T) {
 	const head = "@start\nrule main = (a b c \"x\" / b a \".\" / c)* $$\n"
 	for _, tc := range []struct {
@@ -56,6 +56,17 @@ func TestThresholdRules(t *testing.T) {
 		}
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s: threshold rules %v, want %v", tc.name, got, tc.want)
+		}
+		// A model without memoization keeps no threshold entry: none of its rules is a threshold rule,
+		// so each stays a rule that a call may evaluate plainly.
+		plain, err := Check(g, check.Options{DisableMemo: true}, nil, desugar.InlineNames{}, checkfacts.Source{}, nil)
+		if err != nil {
+			t.Fatalf("%s: without memoization: %v", tc.name, err)
+		}
+		for _, r := range plain.RuleList {
+			if r.Threshold || r.Twin != nil && r.Twin.Threshold || plain.Runtime().RuleList[r.ID].Threshold {
+				t.Errorf("%s: without memoization the rule %s is a threshold rule", tc.name, r.Name)
+			}
 		}
 	}
 }
