@@ -223,7 +223,8 @@ hypotheses of the theorem.
    that is still in its first step. Then the second step of the growth
    consumes no input, and every fresh activation in it of a scanning
    source whose rule the parse memoizes starts at a position
-   $q \le p + c_w$. It is a part of (H2) and (H3).
+   $q \le p + c_w$. These are (H3a) and, through the cost of that step,
+   (H3b) of [Open Steps](#open-steps).
 
 ## Setting
 
@@ -12978,9 +12979,9 @@ is the failed seed. Let no step after the first consume input in a growth
 of $C$ at $p$ whose first step holds a read across that fails, in the step
 or in a growth that it nests, and matches nothing: this is not derived
 from the conditions (step 2 of [Open Steps](#open-steps)), apart from the
-part of it that 4 states. Then, apart
-from a unit that decides its continuation through a negative lookahead
-`!K` on its own side:
+part of it that 4 states. Then, apart, in 1 for the first step, in 3
+and in 4, from a unit that decides its continuation through a negative
+lookahead `!K` on its own side:
 
 1. A step of a growth $G$ at $p$ that evaluates a read of the growing
    result of $G$ inside a growth that it nests is the first step of $G$,
@@ -13273,8 +13274,16 @@ cases $V$ is committing for $Q$ in none of the four ways:
   consuming input, and the path of $Q$ passes its symbols at $p$ up to
   $\kappa$, a call of a rule of $C$, which is alike with nothing and at
   which the expansion comes back to a call of the same rule. A `!K` on the
-  side of $Q$ is excluded as there, and one on the side of $V$ is the case
-  set apart.
+  side of $Q$ is excluded as there. A `!K` on the side of $V$, before the
+  call of $X$ to which its path comes back, succeeded at $p$ in $\sigma$,
+  so `K` fails at $p$ there; `K` reads no growing result, since no
+  lookahead makes a left call (condition 5), so it fails at $p$ whenever
+  $\sigma$ evaluates it. It decides $Q$ only when the path of $Q$ passes
+  the symbols of an alternative $A$ of `K`. If the symbols that $Q$
+  passes before $\kappa$ pass all of them, $A$ matches at $p$ in
+  $\sigma$, where those symbols matched, and `K` with it; otherwise the
+  check reaches $\kappa$ and stops there. So $V$ decides $Q$ in neither
+  way.
 
 So every outward call of $\sigma$ is common. The first step makes it with
 the same values and evaluates no read across of $G$ in the growth that it
@@ -13356,7 +13365,9 @@ claims of this lemma that rest on them hold apart from them:
 cycle with more than one leader, where alone they arise, under its
 hypothesis on the later steps of a growth whose first step matches nothing
 after a read across fails, and apart from a unit that
-decides its continuation through a negative lookahead on its own side. In 1
+decides its continuation through a negative lookahead on its own side,
+in the first step of a growth or around a growth that a later step
+starts. In 1
 and 2, a seed or a result of the nested growth that includes the growing
 result of the leader of the step holds a read across that succeeds, and an
 abandoned unit that is a step of another growth, or lies in one, with a
@@ -18510,7 +18521,8 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H1) to (H6). Each is a statement about the
+lemmas under the hypotheses (H1) to (H6), of which (H3) is in three
+parts. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -18540,12 +18552,47 @@ hypothesis.
   taken on the count itself, so it uses no count of the iterations of the
   recorded walks, as *Order* in Lemma 17 asks. Step 1 names the
   grammars and the parses for which it is proved.
-- (H3) *The count of Lemma 5* (steps 2, 4 and 8). In every parse that the
-  theorem covers, the growth steps and the body evaluations of memoized
-  rules in a context of growths number at most a constant times
-  $K\hat{n}$, and their local and scanned cost is at most a constant
-  times $K(L + 1)\hat{n}$ more than the scanned cost that the
-  activations of (H2) carry.
+- (H3a) *The second step after a first step that matches nothing*
+  (step 2; case 5 of [Open Cases](#open-cases)). In a left-recursion
+  cycle with more than one leader, let the first step of a growth $G$ at
+  $p$ of a leader of the cycle match nothing and hold, in itself or in a
+  growth that it nests, a read across that fails: a call at $p$, inside
+  a growth at $p$, of the leader of a growth around it that is still in
+  its first step. Then the second step of $G$ consumes no input. *Reads
+  across leaders* in Lemma 5 takes it for its statement 1 and proves it
+  for what the step evaluates after a read of the empty seed. Through
+  that claim it bears on the three *Open parts of the kept steps*, and so
+  on *Steps that begin anew*, *Growths inside a step*, *Results that do
+  not include the seed* and *Failures at the position of the growth*. It
+  holds in the grammar of case 5, and no grammar that is classified
+  linear is known in which it fails.
+- (H3b) *The cost of that second step* (steps 2 and 4). In the growth
+  $G$ of (H3a), the second step costs at most a constant times what the
+  first step costs, the growths that the two nest at $p$ included. The
+  claims of Lemma 5 bound the first steps, and the later steps of the
+  growths whose first step evaluates no read across; no claim treats
+  this step, whose reads across succeed with the empty seed. No example
+  of such a step that costs more is known.
+- (H3c) *A negative lookahead on the side of a unit that reads across*
+  (step 2). In a cycle with more than one leader, let a unit $D$ of a
+  body of the cycle reach a left call of a leader before it consumes
+  input, on a path that passes a negative lookahead `!K` before the
+  call, and let $D$ decide a continuation through that lookahead: every
+  path of the continuation matches only where an alternative of `K`
+  matches. Then two things hold. In the first step of a growth at $p$,
+  no evaluation that starts at $p$ and holds a read across that fails
+  inside $D$ consumes input. And a later step of a growth that starts,
+  inside $D$, a growth of another leader whose result is not empty
+  answers as the first step did. *Reads across leaders* proves both for
+  the units that do not decide in this way, as its statements 1 and 3,
+  and its statement 2 for every unit. No example is known.
+
+  With (H3a) to (H3c), what is open of the count of Lemma 5, the growth
+  steps and the body evaluations of memoized rules in a context of
+  growths, at most a constant times $K\hat{n}$, with a cost of at most a
+  constant times $K(L + 1)\hat{n}$ more than the activations carry, is
+  what its claims share with the count of Lemma 4: the parts of step 4
+  that rest on step 1, under (H2).
 - (H4) *Steps of the walks that keep records* (step 8, seventh part). In
   every parse that the theorem covers, the steps that the walks of a
   repetition which keeps records and is no recorded site of the parse
