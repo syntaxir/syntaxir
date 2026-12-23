@@ -80,11 +80,14 @@ jobs, and a different light slot count changes which light slots a job may take.
   An owner that has not written its entry for three polls (hung) cannot act, so the next largest
   acts. The watch also stops a job that holds an eighth of the budget or more when the machine
   runs out of memory: the kernel reports critical memory pressure twice in a row, or the memory it
-  counts available stays below `SXIR_MEM_AVAIL_PCT` (default 10) percent for two readouts while
-  swap grows by `SXIR_MEM_SWAP_GB` (default 1) within a minute. Used swap alone is no pressure:
-  macOS keeps swap allocated long after the pressure that grew it has ended. The stop's line in
-  `mem/events.log` lists the readouts behind it: the level, the available memory and the swap
-  growth of the last minute.
+  counts available stays below `SXIR_MEM_AVAIL_PCT` (default 10) percent for two readouts in a row
+  while swap grows at `SXIR_MEM_SWAP_GB` (default 1) a minute or faster, measured from the last
+  readout at least a minute old. Used swap alone is no pressure: macOS keeps swap allocated long
+  after the pressure that grew it has ended. Linux reports no pressure level, so there only the
+  second condition applies, and on a host without swap, or with its swap full, the watch cannot
+  see paging and stops no job for pressure. The stop's line in `mem/events.log` lists the readouts
+  behind it: the level and how many readouts in a row were critical, the available memory and how
+  many readouts in a row were low, the swap growth and its span, and the swap used of its total.
 - A killed guard leaves no uncounted binary: go test kills only its `-exec` program at its
   timeout, so the binary can outlive its guard. Its entry stays in the ledger, measured by the
   other guards and watches, until the binary ends, and they stop it when it is the largest entry
