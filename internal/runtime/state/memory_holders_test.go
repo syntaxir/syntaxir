@@ -116,17 +116,18 @@ func TestSkipCollisionRecordsCounted(t *testing.T) {
 }
 
 // A reader parse with commit points holds its anchors, the units each anchor keeps of the input the
-// watermark dropped, and the farthest positions that open expectation records set aside: the count
-// holds the stacks by their capacity and the kept units by their number.
+// watermark dropped, the first evaluations at the anchors' positions, and the farthest positions that
+// open expectation records set aside: the count holds all of them by their capacity.
 func TestReaderCommitsCounted(t *testing.T) {
 	for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 		p := NewControlledStreamParser(&SharedProgram{}, strings.NewReader("abc"), unit, nil)
 		before := p.heldBytes()
 		p.Anchors = make([]Anchor, 2, 4)
-		p.Anchors[0].bs = []byte("ab")
-		p.Anchors[1].rs = []rune("xyz")
+		p.Anchors[0].bs = make([]byte, 2, 5)
+		p.Anchors[1].rs = make([]rune, 3, 3)
+		p.Anchors[1].first = make([]uint64, 1, 2)
 		p.farMarks = make([]farRecord, 1, 3)
-		want := 4*uint64(unsafe.Sizeof(Anchor{})) + 3*uint64(unsafe.Sizeof(farRecord{})) + 2 + 3*4
+		want := 4*uint64(unsafe.Sizeof(Anchor{})) + 3*uint64(unsafe.Sizeof(farRecord{})) + 5 + 3*4 + 2*8
 		if got := p.heldBytes() - before; got != want {
 			t.Fatalf("%v: the commit points added %d bytes, want %d", unit, got, want)
 		}

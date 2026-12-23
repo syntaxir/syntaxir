@@ -86,13 +86,15 @@ type readerCommits struct {
 	maxAnchors int
 }
 
-// bytes returns the storage of the commit points of a reader parse, counted toward its memory: the
-// anchor stack and the stack of farthest positions by their capacity, and the units that each anchor
-// keeps of the input below the window.
+// bytes returns the storage of the commit points of a reader parse, counted toward its memory, all by
+// capacity: the anchor stack and the stack of farthest positions, and what each anchor holds of the
+// positions below the window, the units that it keeps and the first evaluations at its position. The
+// anchors past the stack's length hold nothing (Unanchor clears them).
 func (c *readerCommits) bytes() uint64 {
 	n := uint64(cap(c.Anchors))*uint64(unsafe.Sizeof(Anchor{})) + uint64(cap(c.farMarks))*uint64(unsafe.Sizeof(farRecord{}))
 	for i := range c.Anchors {
-		n += uint64(len(c.Anchors[i].bs)) + uint64(len(c.Anchors[i].rs))*4
+		a := &c.Anchors[i]
+		n += uint64(cap(a.bs)) + uint64(cap(a.rs))*4 + uint64(cap(a.first))*8
 	}
 	return n
 }
