@@ -33,11 +33,14 @@ var gitRepoVars = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CO
 
 // inheritedEnv returns the environment of the test without the variables of gitRepoVars and without the
 // gate's configuration (GATE_*): a test that runs under a gate inherits the gate's GATE_STEP_WRAP, which would
-// run the steps of the scratch gates through the real queue scripts.
+// run the steps of the scratch gates through the real queue scripts. It also drops the gate that runs the test
+// (SXIR_GATE_PID and SXIR_GATE_START, which a copy of the queue scripts from before they kept them passes on):
+// the waiters that a test starts would take that gate for theirs.
 func inheritedEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if !slices.ContainsFunc(gitRepoVars, func(k string) bool { return strings.HasPrefix(kv, k+"=") }) && !strings.HasPrefix(kv, "GATE_") {
+		if !slices.ContainsFunc(gitRepoVars, func(k string) bool { return strings.HasPrefix(kv, k+"=") }) && !strings.HasPrefix(kv, "GATE_") &&
+			!strings.HasPrefix(kv, "SXIR_GATE_") {
 			env = append(env, kv)
 		}
 	}
