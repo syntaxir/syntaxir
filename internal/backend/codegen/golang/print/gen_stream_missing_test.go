@@ -30,7 +30,8 @@ var streamInsertionLimits = []int{0, 1, 2, 64}
 // time, so that it waits for input inside the activations of its rules, between the insertions they make.
 // The stream rule repeats the start rule of each case, so that an element that inserts follows one
 // that does not and the limit spans elements. With a library that gives each element a limit of its
-// own, some parse must differ.
+// own, some parse must differ. The streams of StreamDropInsertionCorpus commit past several windows, so
+// their commits drop the insertions before the commit point, and one reaches the limit after them.
 func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -38,7 +39,7 @@ func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	goBin := "go"
-	cases := codegentest.IncrementalInsertionCorpus()
+	cases := append(codegentest.IncrementalInsertionCorpus(), codegentest.StreamDropInsertionCorpus()...)
 	if ms := generatedStreamInsertionMismatches(t, goBin, codegentest.LibCopy(), cases); len(ms) > 0 {
 		for _, m := range ms {
 			t.Error(m)
