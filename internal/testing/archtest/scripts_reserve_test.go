@@ -13,7 +13,7 @@ import (
 
 // The memory reservations of the queue scripts (hack/memguard.sh plan, hack/memguard-lib.sh mg_key and
 // mg_history_note): a command reserves its history with a margin, or the whole budget (heavy), or the light
-// reservation, and the history only grows.
+// reservation, and the history keeps the largest peak of the command's last 8 runs.
 
 // reservePlan runs hack/memguard.sh plan for a command with the given history (peak bytes, or none) and
 // declared reservation (SXIR_MEM_RESERVE_GB in GiB, or none), and returns the res and budget values it prints.
@@ -287,9 +287,9 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	}
 }
 
-// TestMemguardHistoryRecordsTheClass checks the class line of mg_history_note: the class of the command whose
-// peak the history holds, kept while the peak stays, replaced with the peak, and added to a history that has
-// none (written by an older copy) without changing its peak.
+// TestMemguardHistoryRecordsTheClass checks the class line of mg_history_note: the class of the run whose peak the
+// history's first line holds, kept while that peak stays the largest, replaced by a run that sets a larger one, and
+// added to a history that has none (written by an older copy) without changing its peak.
 func TestMemguardHistoryRecordsTheClass(t *testing.T) {
 	needTools(t)
 	mem := t.TempDir()
@@ -305,24 +305,24 @@ func TestMemguardHistoryRecordsTheClass(t *testing.T) {
 		}
 	}
 	note(`mg_history_note "key a" 100 heavy`)
-	if got, want := read("key a"), "100 key a\nclass heavy\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100\n"; got != want {
 		t.Errorf("a first note: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 50 light`)
-	if got, want := read("key a"), "100 key a\nclass heavy\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100 50\n"; got != want {
 		t.Errorf("a lower peak of another class: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 200`)
-	if got, want := read("key a"), "200 key a\nclass heavy\n"; got != want {
+	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100 50 200\n"; got != want {
 		t.Errorf("a higher peak without a class: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 300 light`)
-	if got, want := read("key a"), "300 key a\nclass light\n"; got != want {
+	if got, want := read("key a"), "300 key a\nclass light\npeaks 100 50 200 300\n"; got != want {
 		t.Errorf("a higher peak of another class: %q, want %q", got, want)
 	}
 	write(t, filepath.Join(mem, "reserve", "history", historyName("key b")), "500 key b\n", 0o644)
 	note(`mg_history_note "key b" 100 heavy`)
-	if got, want := read("key b"), "500 key b\nclass heavy\n"; got != want {
+	if got, want := read("key b"), "500 key b\nclass heavy\npeaks 500 100\n"; got != want {
 		t.Errorf("a history without a class: %q, want %q", got, want)
 	}
 	if m, _ := filepath.Glob(filepath.Join(mem, "reserve", "history", "*.*")); len(m) != 0 {
@@ -369,7 +369,7 @@ mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
 	if err != nil {
 		t.Fatalf("no history under the one-line key: %v", err)
 	}
-	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\ncpu 200/4\n", 1*gib); got != want {
+	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\npeaks %d\ncpu 200/4\n", 1*gib, 1*gib); got != want {
 		t.Errorf("the history is %q, want %q", got, want)
 	}
 	plan := func(key string) string {
@@ -394,23 +394,97 @@ mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
 	}
 }
 
-// TestMemguardHistoryOnlyGrows checks mg_history_note: the peak of a command is kept at its largest value.
-func TestMemguardHistoryOnlyGrows(t *testing.T) {
+// TestMemguardHistoryKeepsTheLargestOfTheLastPeaks checks mg_history_note: the first line holds the largest peak
+// of the command's last 8 runs, so a lower run keeps a larger peak (100, 50, 300 leave 300) for 8 runs, and the peak
+// leaves the history once 8 runs came after it. The plan follows the first line: it reserves that peak with the
+// margin, then the lower one.
+func TestMemguardHistoryKeepsTheLargestOfTheLastPeaks(t *testing.T) {
+	needTools(t)
+	const gib = 1 << 30
+	mem := t.TempDir()
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+	})
+	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
+	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
+	note := func(script string) string {
+		t.Helper()
+		if out, err := runIn(t, ".", base, "bash", "-c", `source "$1"; `+script, "bash", lib); err != nil {
+			t.Fatalf("mg_history_note: %v: %s", err, out)
+		}
+		b, err := os.ReadFile(filepath.Join(mem, "reserve", "history", historyName("key one")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	plan := func() string {
+		t.Helper()
+		out, err := runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", "key one", "heavy")
+		if err != nil {
+			t.Fatalf("memguard.sh plan: %v: %s", err, out)
+		}
+		for _, kv := range strings.Fields(out) {
+			if k, v, ok := strings.Cut(kv, "="); ok && k == "res" {
+				return v
+			}
+		}
+		t.Fatalf("memguard.sh plan printed no res: %s", out)
+		return ""
+	}
+	const big, small = 3 * gib, 1 * gib
+	if got, want := note(fmt.Sprintf(`mg_history_note "key one" %d; mg_history_note "key one" %d; mg_history_note "key one" %d`, gib/10, gib/20, big)),
+		fmt.Sprintf("%d key one\npeaks %d %d %d\n", big, gib/10, gib/20, big); got != want {
+		t.Errorf("three runs: %q, want the largest, %d, and the three peaks", got, big)
+	}
+	// Seven lower runs: the large peak is still one of the last 8.
+	got := note(fmt.Sprintf(`for i in 1 2 3 4 5 6 7; do mg_history_note "key one" %d; done`, small))
+	if f := strings.Fields(got); len(f) == 0 || f[0] != fmt.Sprint(big) {
+		t.Errorf("seven lower runs after the peak: %q, want it kept", got)
+	}
+	if got, want := plan(), fmt.Sprint(planMargin(big)); got != want {
+		t.Errorf("the plan with the peak among the last 8 runs: res=%s, want %s", got, want)
+	}
+	// The eighth lower run: the large peak leaves the window.
+	if got, want := note(fmt.Sprintf(`mg_history_note "key one" %d`, small)),
+		fmt.Sprintf("%d key one\npeaks %s\n", small, strings.TrimSpace(strings.Repeat(fmt.Sprintf("%d ", small), 8))); got != want {
+		t.Errorf("eight lower runs after the peak: %q, want %q", got, want)
+	}
+	if got, want := plan(), fmt.Sprint(planMargin(small)); got != want {
+		t.Errorf("the plan once the peak left the last 8 runs: res=%s, want %s", got, want)
+	}
+}
+
+// TestMemguardHistoryMigratesAMaxOnlyRecord checks a history that an older copy of the scripts wrote, with only the
+// largest peak and no peaks line: it counts that peak as one run, so it stays for the next 7 runs and leaves at the
+// eighth, and its cpu and wall lines are kept.
+func TestMemguardHistoryMigratesAMaxOnlyRecord(t *testing.T) {
 	needTools(t)
 	mem := t.TempDir()
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM") })
 	base = append(base, "SXIR_MEM_DIR="+mem)
-	script := `source "$1"; mg_history_note "key one" 100; mg_history_note "key one" 50; mg_history_note "key one" 300`
-	if out, err := runIn(t, ".", base, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh")); err != nil {
-		t.Fatalf("mg_history_note: %v: %s", err, out)
+	f := filepath.Join(mem, "reserve", "history", historyName("gate:old"))
+	write(t, f, "900 gate:old\nclass heavy\ncpu 100/4\nwall 30\n", 0o644)
+	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
+	note := func(n int) string {
+		t.Helper()
+		if out, err := runIn(t, ".", base, "bash", "-c", fmt.Sprintf(`source "$1"; for i in $(seq %d); do mg_history_note gate:old 100 heavy; done`, n), "bash", lib); err != nil {
+			t.Fatalf("mg_history_note: %v: %s", err, out)
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
 	}
-	sum := sha1.Sum([]byte("key one"))
-	b, err := os.ReadFile(filepath.Join(mem, "reserve", "history", hex.EncodeToString(sum[:])[:40]))
-	if err != nil {
-		t.Fatal(err)
+	if got, want := note(1), "900 gate:old\nclass heavy\npeaks 900 100\ncpu 100/4\nwall 30\n"; got != want {
+		t.Errorf("one run on an old record: %q, want %q", got, want)
 	}
-	if got := strings.Fields(string(b)); len(got) == 0 || got[0] != "300" {
-		t.Errorf("the history is %q, want the peak 300", b)
+	if got, want := note(6), "900 gate:old\nclass heavy\npeaks 900 100 100 100 100 100 100 100\ncpu 100/4\nwall 30\n"; got != want {
+		t.Errorf("seven runs on an old record: %q, want %q", got, want)
+	}
+	if got, want := note(1), "100 gate:old\nclass heavy\npeaks 100 100 100 100 100 100 100 100\ncpu 100/4\nwall 30\n"; got != want {
+		t.Errorf("eight runs on an old record: %q, want %q", got, want)
 	}
 }
 
