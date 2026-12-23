@@ -16,12 +16,13 @@ const reentryWitness = "@start\nrule main = c $$\nrule a = c \"+\"\nrule c = \"n
 // so the continuation is kept and compared.
 const reentryKept = "@start\nrule main = c $$\nrule a = c \"+\" [x]* \"!\"\nrule c = \"n\" / \"(\" c \")\" \"y\" / \"(\" c \")\" \"z\" / a\n"
 
-// TestReentryLeavesOutWholeContinuation checks that withoutReentry leaves out a continuation all
-// of whose paths re-enter the cycle, and only then: in reentryWitness the unit "(" c ")" "y" loses
-// the continuation a, and the grammar is linear (its cost is measured in
-// TestReentryWitnessScale); with the re-entry rule off (the mutant) the continuation is compared,
-// and the grammar is not classified linear. In reentryKept the continuation is kept, and the
-// grammar is not classified linear either.
+// TestReentryLeavesOutWholeContinuation checks that withoutReentry leaves out the paths of a
+// continuation all of whose paths re-enter the cycle, and only then, with the paths of the bodies
+// of the cycle that examine input first in their place (reentryPaths): in reentryWitness the unit
+// "(" c ")" "y" loses the path of the continuation a, and the grammar is linear (its cost is
+// measured in TestReentryWitnessScale); with the re-entry rule off (the mutant) the continuation
+// is compared, and the grammar is not classified linear. In reentryKept the continuation is kept,
+// and the grammar is not classified linear either.
 func TestReentryLeavesOutWholeContinuation(t *testing.T) {
 	defer func() { reentryOn = true }()
 	for _, c := range []struct {
@@ -50,8 +51,16 @@ func TestReentryLeavesOutWholeContinuation(t *testing.T) {
 			if u.kind != unitAlt || u.rule != "c" || !u.hasSource {
 				continue
 			}
-			if len(k.withoutReentry(u)) < len(u.conts) {
-				dropped = true
+			kept := map[*cont]bool{}
+			for _, cs := range k.withoutReentry(u) {
+				for _, p := range cs.paths {
+					kept[p] = true
+				}
+			}
+			for _, cs := range u.conts {
+				for _, p := range cs.paths {
+					dropped = dropped || !kept[p]
+				}
 			}
 		}
 		if dropped != c.dropped {
