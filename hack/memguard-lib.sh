@@ -863,7 +863,7 @@ mg_history_note() {
     NR == 1 { if ($1 ~ /^[0-9]+$/ && $1 > 0) first = $1; next }
     $1 == "class" && NR == 2 { oc = $2; next }
     $1 == "peaks" {
-      for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+(\/[A-Za-z]+)?$/) { split($i, e, "/"); p[n] = e[1]; c[n++] = e[2] }
+      for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+(\/[A-Za-z0-9_-]+)?$/) { split($i, e, "/"); p[n] = e[1]; c[n++] = e[2] }
       seen = 1; next
     }
     $1 == "cpu" || $1 == "wall" { keep[k++] = $0 }
