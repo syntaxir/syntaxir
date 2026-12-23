@@ -138,7 +138,7 @@ func TestStreamMemoryHeldStreamsMutants(t *testing.T) {
 		name, old, new string
 		c              int
 	}{
-		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n  }", "  streamStart(): void {}", 0},
+		{"prefix", "  streamStart(): void {\n    this.values = 0;\n    this.trailFloor = this.trail.length;\n    this.frameFloor = this.liveFrames.length;\n  }", "  streamStart(): void {}", 0},
 		{"release at commit", "if (this.values > 0) this.retired.push({ bytes: this.values, high: this.memoHigh });",
 			"if (this.control !== null) this.control.mem -= this.values;", 1},
 		{"tail", "    this.tail?.add(e);\n",

@@ -30,6 +30,22 @@ var poisonNode = new(valueimpl.Node)
 type framePoisonState struct {
 	taken []*CaptureFrame
 	dead  map[*CaptureFrame]bool
+	// slots is the number of slots of the frames taken and not given back.
+	slots int
+}
+
+// framePeaks are, in the poisoning build, the most capture frames, frame slots and trail entries that
+// a parse of the process has held at once, for the tests that compare the working storage of the
+// backends (FramePeaks). A frame of no slots is one frame.
+var framePeaks struct{ frames, slots, trail int }
+
+// FramePeaks is for tests; it exists only in the poisoning build (sxir_frame_poison). It returns the
+// most capture frames, frame slots and trail entries that the parses of the process have held at once
+// since the last call, and starts over.
+func FramePeaks() (frames, slots, trail int) {
+	frames, slots, trail = framePeaks.frames, framePeaks.slots, framePeaks.trail
+	framePeaks.frames, framePeaks.slots, framePeaks.trail = 0, 0, 0
+	return frames, slots, trail
 }
 
 func (a *frameScratch) poisonAlloc(i, n int) *CaptureFrame {
@@ -37,13 +53,20 @@ func (a *frameScratch) poisonAlloc(i, n int) *CaptureFrame {
 	if n > 0 {
 		f.Vals = make([]*valueimpl.Node, n)
 	}
-	if s := &a.poison; i < len(s.taken) {
+	s := &a.poison
+	if i < len(s.taken) {
 		s.taken[i] = f
 	} else {
 		s.taken = append(s.taken, f)
 	}
+	s.slots += n
+	framePeaks.frames = max(framePeaks.frames, i+1)
+	framePeaks.slots = max(framePeaks.slots, s.slots)
 	return f
 }
+
+// poisonTrail notes the length n of the trail after an entry was pushed (FramePeaks).
+func poisonTrail(n int) { framePeaks.trail = max(framePeaks.trail, n) }
 
 func (a *frameScratch) poisonRewind(from int) {
 	s := &a.poison
@@ -53,6 +76,7 @@ func (a *frameScratch) poisonRewind(from int) {
 	for i := from; i < a.top.frames; i++ {
 		f := s.taken[i]
 		s.dead[f] = true
+		s.slots -= len(f.Vals)
 		for j := range f.Vals {
 			f.Vals[j] = poisonNode
 		}
