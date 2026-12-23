@@ -7864,10 +7864,8 @@ the statements below leave aside a step that holds one.
    the enclosing expressions and of the bodies of the rules of the cycle
    on the way.
 3. Let $W$ be a turn. When $W$ is a growing unit that is an alternative
-   of a choice in the body of $R$, or $W$ does not decide its continuations
-   and, if the seed of step $j'$ is empty, is not the expression of a
-   lookahead and holds no lookahead whose expression holds a read, each
-   continuation of $W$ in 2, with what follows it, starts at $p$ and
+   of a choice in the body of $R$, or $W$ does not decide its continuations,
+   each continuation of $W$ in 2, with what follows it, starts at $p$ and
    examines no input after $p + c_w$, where $c_w$ is the length of the
    longest literal of the grammar, outside the calls that it shares with
    $W$, which $W$ evaluated at $p$ before its read, and outside what
@@ -7885,9 +7883,7 @@ the statements below leave aside a step that holds one.
    alternative of a choice in the body of $R$, or decides its continuations,
    none of them at a negative lookahead `!K` of its own while an iteration
    of a repetition of the continuation passes a symbol of the alternative
-   of `K`, or decides none and, if the seed of the step is empty, is
-   not the expression of a lookahead and holds no lookahead whose
-   expression holds a read, a fresh activation in step $j'$, of a scanning
+   of `K`, or decides none, a fresh activation in step $j'$, of a scanning
    source whose rule the parse memoizes, that follows no read starts at a
    position $q \le p + c_w$, and its owner call is an evaluation of a key
    of the rule of the source at a position from $p$ to $q$.
@@ -8008,14 +8004,14 @@ alternative, through what follows it, fails or examines nothing more before
 the end of $w$, so what step $j'$ evaluates there examines at most $w$ and
 the character after it.
 
-Let $W$ be another unit. When the seed of step $j'$ is not empty, it is a
-match of the body of $R$ at $p$, so the character at $p$ is a first
-character of $R$, and of $W$ on the path through its read, on which what
-$W$ evaluates before the read consumes nothing. When the seed is empty, the
-character at $p$ is a first character of $W$ as well, after the calls that
-$W$ shares with a continuation, if $W$ is not the expression of a lookahead
-and holds no lookahead whose expression holds a read; the last paragraph of
-this part shows it. If $W$ is no alternative
+Let $W$ be another unit. What $W$ evaluates before its read consumes
+nothing, so $W$ can evaluate the read, or the lookahead that holds it,
+before it consumes input, and every first character of $R$ is a first
+character of $W$ on that path: the first characters of an expression
+include those that its calls can consume first and those of the lookaheads
+that it can evaluate before it consumes input ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). If $W$ is no
+alternative
 of a choice, it cannot
 evaluate a left call before it examines the input, since a unit that
 contains a scanning source and can do so fails condition 2 unless it is an
@@ -8040,37 +8036,22 @@ remains in $W$, so the second way does not apply. The path of $W$ through
 the read has no word, since it begins, after those calls, with a left call
 into the cycle and not with a literal, so the words of $W$ do not exclude
 the continuation. When $W$ does not decide the continuation, the first
-characters of the two are therefore disjoint after the shared calls; those
-of $W$ include the character at $p$, so the continuation, after the shared
-calls and through what follows it, examines only the slot at $p$ and
-consumes nothing.
-
-Let the seed of step $j'$ be empty, and let $W$, which fails where its mate
-matches, hold no lookahead whose expression holds a read. Let the read not
-be among the calls that $W$ shares with the continuation; those calls are
-mated and hold no read, and they end at $p$ in both steps. Suppose that the
-character at $p$ is no first character of $W$ after them. Then nothing that
-$W$ or its mate evaluates after them consumes input: the first evaluation
-to do so would start at $p$ and consume that character. So every evaluation
-inside the two, after those calls, starts and ends at $p$. The following
-holds of a mated evaluation $c$ inside $W$, and of $W$, by induction on the
-evaluations inside it: when the mate of $c$ matches, $c$ matches, and the
-two end at $p$ with the same values of the variables, by the hypothesis on
-the variables. A read has a mate that fails. An evaluation that holds no
-read ends as its mate does, by 1, and a lookahead is one, by the
-hypothesis. In a sequence, a group, a capture or the body of a call, each
-child is mated while the children before it matched in both steps, and it
-matches when its mate does. In a choice, let the mate match in its
-alternative $k$; the alternatives before it failed there. In step $j'$ each
-of them is mated and fails or matches, and when all fail, alternative $k$
-is mated and matches; an alternative that fails in step $j'$ after a `#cut`
-that its mate did not pass is the unit that the claim leaves aside. An
-option and a repetition without a least number of iterations match; the
-iterations that a repetition must make match as those of its mate do. A
-`#recover` whose mate matches has a base whose mate matches, since a skip
-consumes input. So $W$ matches, against the definition of a turn. The
-character at $p$ is therefore a first character of $W$ after the shared
-calls, and the argument above applies with the empty seed.
+characters of the two are therefore disjoint after the shared calls, and
+those of $W$ include the first characters of $R$, since the read remains in
+it. Step $j'$ is an evaluation of the body of $R$ from $p$, and it reaches
+the continuation at $p$ having consumed nothing outside the units that it
+abandoned; the calls that the continuation shares with $W$ end at $p$ as
+well. So the body of $R$ reaches what the continuation evaluates after
+those calls, through what follows it up to the end of the step, on a path
+whose symbols before it can match nothing, and as long as the step consumes
+no input there, a character that a literal, a character class or `.`
+evaluated there can consume, inside a lookahead or outside, or that a read
+of a seed that is not empty consumes, is a first character of $R$. It is
+then a first character of $W$ and of the continuation both, after the
+shared calls, against their being disjoint. So the continuation, after the
+shared calls and through what follows it in the step, evaluates no literal,
+no character class and no `.`, and no read of a seed that is not empty: it
+examines no input and consumes none, whatever the seed of step $j'$ is.
 
 Let $W$, no lookahead, decide the continuation $\kappa$. Step $j'$
 evaluates both from $p$, with the same values of the variables. Take a
@@ -8172,9 +8153,7 @@ holds the root: the steps that *Sources at fixed offsets* and *Failures at
 the position of the growth* leave out are not left out here, since a part
 that such a step evaluates at $p$ as the first step does holds no fresh root
 with an owner call, and a part that it evaluates otherwise follows a turn.
-The claim leaves open, for the second case: in the step whose seed is empty,
-the turns that are expressions of lookaheads or hold a lookahead whose
-expression holds a read; a growth whose steps start
+The claim leaves open, for the second case: a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
 note below); values of variables that change in the growth; a turn that
@@ -18275,11 +18254,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    growths before it, in a growth whose steps start no growth of a rule
    of its cycle at its position, or do so under the hypotheses of *Reads
    across leaders*, and whose values of variables do not change; a turn
-   of the step with the empty seed that is the expression of a lookahead
-   or holds a lookahead whose expression holds a read, a turn that decides
-   at a negative lookahead of its own whose symbols an iteration of a
-   repetition of the continuation passes, and a unit and its mate that
-   fail on the two sides of a `#cut`, stay open there. The
+   that decides at a negative lookahead of its own whose symbols an
+   iteration of a repetition of the continuation passes, and a unit and
+   its mate that fail on the two sides of a `#cut`, stay open there. The
    activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
