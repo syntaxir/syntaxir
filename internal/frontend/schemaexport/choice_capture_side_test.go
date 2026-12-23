@@ -15,17 +15,27 @@ func TestChoiceNeverMatchingAlternativeIsNotSideInSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var ref string
 	for _, r := range s.Rules {
-		if r.Name != "main" {
+		if r.Name == "main" {
+			ref = r.Result.Ref
+		}
+	}
+	if ref == "" {
+		t.Fatal("no rule main with a result type in the schema")
+	}
+	// The result of a rule with captures is a reference; its captures are on the type with that ID.
+	for _, d := range s.Types {
+		if d.ID != ref {
 			continue
 		}
-		if len(r.Result.Captures) != 1 || r.Result.Captures[0].Name != "x" {
-			t.Fatalf("captures %+v, want x alone", r.Result.Captures)
+		if len(d.Shape.Captures) != 1 || d.Shape.Captures[0].Name != "x" {
+			t.Fatalf("captures %+v, want x alone", d.Shape.Captures)
 		}
-		if r.Result.Captures[0].Side {
+		if d.Shape.Captures[0].Side {
 			t.Errorf("x is a side capture, want it in the tree only")
 		}
 		return
 	}
-	t.Fatal("no rule main in the schema")
+	t.Fatalf("no type %s in the schema", ref)
 }
