@@ -19,16 +19,18 @@ import (
 // of R evaluates K there, which scans the rest of the parentheses. In the fourth the path of R
 // reaches X again after a call that it shares with the alternative and that consumes one
 // character, so the alternative runs again one position later, and its scan reads the rest of
-// the input from there. The cost of 4k is then at least 12 times that of k on every backend, and
-// the classifier does not call the grammar linear. The controls, whose shared or examining call
-// reads other characters, cost at most 5 times as much and are linear. The reference build has
-// no compute limit, so it checks the classes alone.
+// the input from there. In the fifth the path consumes a character of the word with which the
+// alternative begins before it reaches X again, with the same effect. The cost of 4k is then at
+// least 12 times that of k on every backend, and the classifier does not call the grammar linear.
+// The controls, whose shared or examining call reads other characters, cost at most 5 times as
+// much and are linear. The reference build has no compute limit, so it checks the classes alone.
 func TestReentryPathsScale(t *testing.T) {
 	const kTail = "rule X = \"(\" X \")\" / R \"+\"\nrule K = W W\n"
 	const kMain = "@start\nrule main = X $$ / \"?\" K \"?\" K\n"
 	const tMain = "@start\nrule main = X $$ / \"?\" T \"?\" T / \"?\" U \"?\" U\nrule R = \"n\" / T X \"*\"\nrule U = V V\n"
 	parens := func(n int) string { return strings.Repeat("(", n) + "n" }
 	dashes := func(n int) string { return strings.Repeat("-", n) + "n" }
+	as := func(n int) string { return strings.Repeat("a", n) + "n" }
 	for _, g := range []struct {
 		name, src string
 		input     func(int) string
@@ -38,6 +40,7 @@ func TestReentryPathsScale(t *testing.T) {
 		{"scanning call through a rule", kMain + "rule R = \"n\" / Y \"*\"\nrule Y = K X\nrule W = [(]*\n" + kTail, parens, true},
 		{"optional space before a call of the cycle", kMain + "rule R = \"n\" / C Y \"*\"\nrule Y = K X\nrule C = \" \"?\nrule W = [(]*\n" + kTail, parens, true},
 		{"shared optional character", tMain + "rule X = T U \")\" / R \"+\"\nrule T = \"-\"?\nrule V = [-]*\n", dashes, true},
+		{"word consumed by an optional call", "@start\nrule main = X $$ / \"?\" U \"?\" U\nrule R = \"n\" / M X \"*\"\nrule X = \"aa\" U \")\" / R \"+\"\nrule M = \"a\" / \"\"\nrule U = V V\nrule V = [-a]*\n", as, true},
 		{"control scanning brackets", kMain + "rule R = \"n\" / K X \"*\"\nrule W = [\\[]*\n" + kTail, parens, false},
 		{"control scanning spaces", kMain + "rule R = \"n\" / K X \"*\"\nrule W = [ ]*\n" + kTail, parens, false},
 		{"control sharing spaces", tMain + "rule X = T U \")\" / R \"+\"\nrule T = W W\nrule W = [ ]*\nrule V = [-]*\n", dashes, false},

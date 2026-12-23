@@ -28,13 +28,15 @@ const wordBudget = leadBudget
 // its start begins with that word, and each path of the continuation fails at a cost that the
 // word bounds: it fails on the text of the word, or it evaluates a negative lookahead of a rule
 // that is proven to match there. Either way the continuation repeats no scan of u.
-func (k *classifier) excludedByWord(u, c []*cont) bool {
+//
+// ended marks paths of c that reentryPaths ended (wordExcludes).
+func (k *classifier) excludedByWord(u, c []*cont, ended bool) bool {
 	words, ok := k.unitWords(u)
 	if !ok {
 		return false
 	}
 	for _, w := range words {
-		if !k.wordExcludes(c, w) {
+		if !k.wordExcludes(c, w, ended) {
 			return false
 		}
 	}
@@ -157,6 +159,10 @@ func (k *classifier) plainRuleCall(c *core.Call) bool {
 	return plainCall(c) && len(k.vars[k.rules[c.Rule].Name]) == 0
 }
 
+// endedWordOn makes wordExcludes keep a path that reentryPaths ended once it has consumed a
+// character of the word. It is on by default; the variable is a test hook.
+var endedWordOn = true
+
 // wordKey is a rule end that a path of a continuation reaches at a position in a word.
 type wordKey struct {
 	endKey
@@ -166,7 +172,13 @@ type wordKey struct {
 // wordExcludes reports whether every path of the continuation fails at bounded cost at a position
 // where the input begins with the word w. A path reads the text of w as it consumes it; past the
 // text, nothing is known and the path is not excluded.
-func (k *classifier) wordExcludes(paths []*cont, w word) bool {
+//
+// With reentered, the paths are ones that reentryPaths ended where they reach the alternative of the
+// unit again, or a leader whose body they are already in (contSpec.ended). That end examines
+// nothing more only at the position where the path started: after the path consumed a character
+// of the word, it reaches the alternative at a later position, where the alternative runs again,
+// so the path is not excluded.
+func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 	budget := wordBudget
 	live := false
 	ended := map[wordKey]bool{}
@@ -187,6 +199,10 @@ func (k *classifier) wordExcludes(paths []*cont, w word) bool {
 				if p.next != nil {
 					p = p.next
 					continue
+				}
+				if p.end == endNone && reentered && at > 0 && endedWordOn {
+					live = true
+					return
 				}
 				if p.end != endNone {
 					key := wordKey{endKey{p.end, p.rule}, at}

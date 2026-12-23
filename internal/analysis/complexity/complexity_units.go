@@ -1410,7 +1410,7 @@ func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bo
 		if cs.ended && endedSharedOn && shared.intersects(k.firstPaths(u, nil)) {
 			return false, cs.what
 		}
-		if !k.disjointStart(u, c) {
+		if !k.disjointStart(u, c, cs.ended) {
 			return false, cs.what
 		}
 	}
@@ -1438,7 +1438,7 @@ func (k *classifier) committingAtStart(self []*cont, conts []contSpec) (bool, st
 			}
 			return false, cs.what
 		}
-		if !k.disjointStart(self, cs.paths) {
+		if !k.disjointStart(self, cs.paths, false) {
 			return false, cs.what
 		}
 	}
@@ -1470,10 +1470,13 @@ func (k *classifier) pathsMatchEmpty(paths []*cont) bool {
 
 // disjointStart reports whether the first characters of the unit paths u and of the continuation
 // paths c are disjoint, or the words with which the paths of u begin exclude c.
-func (k *classifier) disjointStart(u, c []*cont) bool {
+//
+// ended marks continuation paths that reentryPaths ended (contSpec.ended): their end does not
+// stop the alternative from running again after they consumed input (wordExcludes).
+func (k *classifier) disjointStart(u, c []*cont, ended bool) bool {
 	fu := k.firstPaths(u, nil)
 	fc := k.firstPaths(c, func(r string) charset { return k.follow[r] })
-	return !fu.intersects(fc) || k.excludedByWord(u, c)
+	return !fu.intersects(fc) || k.excludedByWord(u, c, ended)
 }
 
 // checkUnits checks condition 2: every unit that contains a scanning source is committing.
