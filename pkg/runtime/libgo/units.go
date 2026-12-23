@@ -29,9 +29,10 @@ import (
 // its base, which every other event adds to as before; Adj is the bytes of the input that the position
 // advanced over and that count no unit, in code points the bytes past the units of a terminal's input
 // (termUnits). A failed terminal ends at its start, so it leaves the counter as it found it. A move of
-// the position that advances over no input (Jump) folds the distance into the base, so that the counter does not change. Only checks read the counter, so a
-// check sees the same count as under per-event counting, and the decision of the compute limit is the
-// same. The checks fall where the generated code places them, so a parse stopped by the limit may
+// the position that advances over no input (Jump) folds the distance into the base, so that the counter
+// does not change. Every reader of the counter (checks, reports, observations and probes) sees the same
+// count as under per-event counting, so the decision of the compute limit is the same. The checks fall
+// where the generated code places them, so a parse stopped by the limit may
 // stop at another check, within the overshoot.
 
 // unitsState is the state of the counter of a parse with logical units.
@@ -82,13 +83,16 @@ func SetStorageReport(out *valueimpl.StorageCounts) { storageReport.Store(out) }
 
 // startUnits starts the counter of a parse with the options o.
 func (p *Parser) startUnits(o parseOptions) {
+	// The form and the block state are set on every start, so a pooled parser keeps none of the
+	// previous parse's.
+	p.blockUnits = p.g != nil && p.g.BlockUnits
+	p.Adj, p.litAt = 0, 0
 	if !o.controls {
 		p.units = unitsState{}
 		p.UnitsCheck = math.MaxUint64
 		return
 	}
-	p.blockUnits = p.g != nil && p.g.BlockUnits
-	p.Units, p.Adj, p.litAt = 0, 0, 0
+	p.Units = 0
 	if p.blockUnits {
 		p.Units = uint64(p.Adj - p.Pos)
 	}
