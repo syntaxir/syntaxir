@@ -421,10 +421,24 @@ rule main []Expr = xs:(e:expr ";")* $$ => map($xs, (x) => x.$e)
 rule expr Expr = name / num
 rule name Name = t:[a-z]+ #atomic => Name{$t}
 rule num Num = t:[0-9]+ #atomic => Num{$t}`
+	// movedStructRules are the rules of the sessions of a struct whose empty match is its field: the start rule
+	// parses an empty match at the start of the text, moved by the edits in front of it, and the match after it.
+	const movedStructRules = `@start
+rule main = h:"h"* k:k f:"z"* s:s $$
+rule k = a:"a" w:ws
+rule s = w:ws b:"b"
+`
 	const movedStructFields = `type W = { E node[string]; L []node[string] }
-@start
-rule main []W = xs:(w:ws [ab])* $$ => map($xs, (x) => x.$w)
-rule ws W = e:"" => W{E: $e, L: list($e)}`
+` + movedStructRules + `rule ws W = e:"" => W{E: $e, L: list($e)}`
+	// movedNodeOnly, movedNodeOfAny and movedAny hold the empty match of the field in the other forms that a
+	// move copies: a named node type, a node of any type and an any-typed field.
+	const movedNodeOnly = `type W = { E node[_] }
+` + movedStructRules + `rule ws W = e:("" "") => W{E: $e}`
+	const movedNamedNode = `type N = node[_]
+type W = { E N }
+` + movedStructRules + `rule ws W = e:("" "") => W{E: N{$e}}`
+	const movedAny = `type W = { E _ }
+` + movedStructRules + `rule ws W = e:("" "") => W{E: $e}`
 	// A struct keeps the range of a list that an action reads from a field of it (Row.Cells), which moves
 	// with the struct and gives the struct that the action makes its range.
 	const ranges = `type Cell = { V string }
@@ -447,10 +461,17 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 			Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 3, "4"), parse, edit(10, 10, "q;"), parse}},
 		DocumentSession{Name: "moved ranges", Grammar: ranges, Text: "<ab;< cd;<efg;",
 			Steps: []DocumentStep{parse, edit(1, 1, " "), parse, edit(0, 0, "<x;"), parse, edit(5, 6, ""), parse}},
-		// A zero-width struct holds a node and a list of the same empty match. A move copies the struct once per
-		// shift of its position, so each field of the copy keeps the position of the struct.
-		DocumentSession{Name: "moved struct node and list fields", Grammar: movedStructFields, Text: "abab",
-			Steps: []DocumentStep{parse, edit(1, 1, "z"), parse, edit(0, 0, "h"), parse, edit(2, 2, "zz"), parse, edit(0, 1, ""), parse}},
+		// A zero-width struct holds the empty match of a node and of a list. The move copies the struct once per
+		// shift of its position, so each field of the copy keeps the position of the struct. Each session
+		// fails on the copy keyed by value alone and passes on the copy keyed by value and shift.
+		DocumentSession{Name: "moved struct node and list fields", Grammar: movedStructFields, Text: "ab",
+			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
+		DocumentSession{Name: "moved struct named node field", Grammar: movedNamedNode, Text: "ab",
+			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
+		DocumentSession{Name: "moved struct node field", Grammar: movedNodeOnly, Text: "ab",
+			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
+		DocumentSession{Name: "moved struct any field", Grammar: movedAny, Text: "ab",
+			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
 		// The runs of at least 16 elements resume across one edit, reusing the elements before it and,
 		// back in step after it, the moved elements after it.
 		DocumentSession{Name: "runs of structs", Grammar: typedList, Text: strings.Repeat("ab=12,", 20) + "c=3",

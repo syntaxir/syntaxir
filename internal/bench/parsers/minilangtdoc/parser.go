@@ -2211,7 +2211,6 @@ func (c *typedDocumentMove) sliceKey(k rt.DocumentSliceKey) any {
 func (c *typedDocumentMove) TMoveForget() {
 	c.M = nil
 	clear(c.Values)
-	clear(c.Slices)
 	clear(c.seenArrayLit)
 	clear(c.seenAssign)
 	clear(c.seenBinary)
