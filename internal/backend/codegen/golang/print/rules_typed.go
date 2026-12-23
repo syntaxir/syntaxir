@@ -477,7 +477,14 @@ func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *St
 				}
 			}
 		}
-		if !op.Line.OpUnused {
+		_, typed := g.TypedSiteFunc(site, false)
+		switch reads := tval.Captures(typed); {
+		case op.Line.OpUnused:
+		case reads["op"] == core.PlainString:
+			// The action stores the operator in the plain string node type: its node is made of the offsets of the
+			// match, without a match cell.
+			fmt.Fprintf(&b, "\t\top := %s(p, %s{start: a.Start, end: a.End})\n", g.typedGen.strNode(core.PlainString), strType)
+		default:
 			b.WriteString("\t\tm := p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)\n\t\tm.TSetFresh(false)\n\t\top := any(m)\n")
 		}
 		g.staticAt = [2]string{"int32(lstart)", "p.At(p.Pos)"}
