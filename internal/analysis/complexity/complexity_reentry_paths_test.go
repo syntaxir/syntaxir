@@ -22,12 +22,14 @@ import (
 //     first call with an alternative whose rest begins with other characters, or examine nothing
 //     that scans.
 //
-// An empty reason leaves the reasons open.
+// A reason is looked for in the reasons and, for a polynomial class, in the causes; an empty one
+// leaves them open.
 var reentryPathCases = []struct {
 	name, src string
 	class     ComplexityClass
 	reason    string
 	mutant    string // the hook without which the grammar is classified linear
+	degree    int    // the degree of a polynomial class
 }{
 	{"scanning call before the left call of the rule of the alternative", `@start
 rule main = X $$ / "?" K "?" K
@@ -35,7 +37,7 @@ rule R = "n" / K X "*"
 rule X = "(" X ")" / R "+"
 rule K = W W
 rule W = [(]*
-`, ClassUnknown, "the alternative at 4:10 in rule X is not committing against the later alternative R \"+\" at 4:22 in rule X", "paths"}, // e30
+`, ClassUnknown, "the alternative at 4:10 in rule X is not committing against the later alternative R \"+\" at 4:22 in rule X", "paths", 0}, // e30
 	{"scanning call through a rule of the cycle", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / Y "*"
@@ -43,7 +45,7 @@ rule Y = K X
 rule X = "(" X ")" / R "+"
 rule K = W W
 rule W = [(]*
-`, ClassUnknown, "the alternative at 5:10 in rule X is not committing against the later alternative R \"+\" at 5:22 in rule X", "paths"}, // f4
+`, ClassUnknown, "the alternative at 5:10 in rule X is not committing against the later alternative R \"+\" at 5:22 in rule X", "paths", 0}, // f4
 	{"optional space before a call of a rule of the cycle that scans", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / C Y "*"
@@ -52,7 +54,7 @@ rule X = "(" X ")" / R "+"
 rule C = " "?
 rule K = W W
 rule W = [(]*
-`, ClassUnknown, "the alternative at 5:10 in rule X is not committing against the later alternative R \"+\" at 5:22 in rule X", "paths"}, // h1
+`, ClassUnknown, "the alternative at 5:10 in rule X is not committing against the later alternative R \"+\" at 5:22 in rule X", "paths", 0}, // h1
 	{"shared optional character that the scan of the alternative reads", `@start
 rule main = X $$ / "?" T "?" T / "?" U "?" U
 rule R = "n" / T X "*"
@@ -60,7 +62,7 @@ rule X = T U ")" / R "+"
 rule T = "-"?
 rule U = V V
 rule V = [-]*
-`, ClassPoly, "can start again inside the input that the repetition [\\-]* at 7:10 in rule V examined", "shared"}, // k6
+`, ClassPoly, "can start again inside the input that the repetition [\\-]* at 7:10 in rule V examined", "shared", 2}, // k6
 	{"shared optional character that the alternative reads next", `@start
 rule main = X $$ / "?" T "?" T / "?" U "?" U
 rule R = "n" / T X "*"
@@ -68,7 +70,7 @@ rule X = T "(" U ")" / R "+"
 rule T = "("?
 rule U = V V
 rule V = [(]*
-`, ClassPoly, "can start again inside the input that the repetition [(]* at 7:10 in rule V examined", "shared"}, // k8
+`, ClassPoly, "can start again inside the input that the repetition [(]* at 7:10 in rule V examined", "shared", 2}, // k8
 	{"shared call of optional characters through a rule", `@start
 rule main = X $$ / "?" T "?" T / "?" U "?" U
 rule R = "n" / T X "*"
@@ -77,42 +79,44 @@ rule T = S S
 rule S = "-"?
 rule U = V V
 rule V = [-]*
-`, ClassPoly, "can start again inside the input that the repetition [\\-]* at 8:10 in rule V examined", "shared"}, // k9
+`, ClassPoly, "can start again inside the input that the repetition [\\-]* at 8:10 in rule V examined", "shared", 2}, // k9
+	// h9 measures linear on opening parentheses and "n" (1375 units for 100, 5500 for 400): its
+	// refusal is an accepted loss of precision.
 	{"shared call of optional characters before a literal", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
 rule X = K "(" X ")" / R "+"
 rule K = W W
 rule W = "("?
-`, ClassUnknown, "the alternative at 4:10 in rule X is not committing against the later alternative R \"+\" at 4:24 in rule X", "shared"}, // h9
+`, ClassUnknown, "the alternative at 4:10 in rule X is not committing against the later alternative R \"+\" at 4:24 in rule X", "shared", 0}, // h9
 	{"call that scans other characters", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
 rule X = "(" X ")" / R "+"
 rule K = W W
 rule W = [\[]*
-`, ClassLinear, "", ""}, // f1
+`, ClassLinear, "", "", 0}, // f1
 	{"scanning call after the left call", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / X "*" K
 rule X = "(" X ")" / R "+"
 rule K = W W
 rule W = [(]*
-`, ClassLinear, "", ""}, // f2
+`, ClassLinear, "", "", 0}, // f2
 	{"call that scans spaces", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
 rule X = "(" X ")" / R "+"
 rule K = W W
 rule W = [ ]*
-`, ClassLinear, "", ""}, // f5
+`, ClassLinear, "", "", 0}, // f5
 	{"call that scans spaces, shared with the alternative", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
 rule X = K "(" X ")" / R "+"
 rule K = W W
 rule W = [ ]*
-`, ClassLinear, "", ""}, // f6
+`, ClassLinear, "", "", 0}, // f6
 	{"shared call of other characters than the scan of the alternative", `@start
 rule main = X $$ / "?" T "?" T / "?" U "?" U
 rule R = "n" / T X "*"
@@ -121,19 +125,19 @@ rule T = W W
 rule W = [ ]*
 rule U = V V
 rule V = [-]*
-`, ClassLinear, "", ""}, // k10
+`, ClassLinear, "", "", 0}, // k10
 	{"no scanning source", `@start
 rule main = X $$
 rule X = "(" X ")" "y" / R "+" / "n"
 rule R = X "*" / "m"
-`, ClassLinear, "", ""}, // e6
+`, ClassLinear, "", "", 0}, // e6
 	{"scanning call after a literal", `@start
 rule main = X $$ / "?" U "?" U
 rule X = "(" X ")" "y" / R "+" / "n"
 rule R = X "*" / "m" U "!"
 rule U = V V
 rule V = [(mn]*
-`, ClassLinear, "", ""}, // e11
+`, ClassLinear, "", "", 0}, // e11
 }
 
 // TestReentryPaths checks the class of each grammar in reentryPathCases, and that each grammar
@@ -145,6 +149,9 @@ func TestReentryPaths(t *testing.T) {
 		if c.Class != tc.class {
 			t.Errorf("%s: class %v, want %v\ncauses %v\nreasons %v", tc.name, c.Class, tc.class, c.Causes, c.Reasons)
 			continue
+		}
+		if d := classDegree(c); tc.degree != 0 && d != tc.degree {
+			t.Errorf("%s: degree %d, want %d\ncauses %v", tc.name, d, tc.degree, c.Causes)
 		}
 		if tc.reason != "" {
 			found := false
