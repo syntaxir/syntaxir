@@ -20,39 +20,48 @@ import (
 )
 
 // TestGeneratedNestingLimitCall checks that the nesting limit stops a parse at the same call on every
-// backend: generated Go parsers, untyped and typed (also with typed-lowering, whose functions hold values
-// of static types), and generated TypeScript parsers give the engine's result for inputs that nest
-// around the default limit, through each place where a parse runs past the depth at which the generated
-// Go parser leaves the Go stack: the body of a recursive rule called with captures and without, and a
-// level of an Operators Rule, through a prefix and a right-associative infix operator and a call of the
-// rule from its operand. The engine must complete the least nesting and stop at the greatest with
-// LimitDepth, so that the inputs straddle the limit. Each call at depth makes a value, but the start
-// rule returns a number, so that the results, which the comparisons encode, do not nest as deep as the
-// calls. One more grammar takes the text of an atomic nesting, whose calls at depth make no value.
+// backend: generated Go parsers, untyped and typed (also with typed-lowering, whose functions hold
+// values of static types), and generated TypeScript parsers give the engine's result for inputs that
+// nest one call apart around the default limit, through each place where a parse runs past the depth at
+// which the generated Go parser leaves the Go stack: the body of a recursive rule called with captures
+// and without, and a level of an Operators Rule, through a prefix and a right-associative infix
+// operator and a call of the rule from its operand. The engine must complete every nesting but the
+// greatest and stop at that one with LimitDepth, so that the inputs straddle the limit by one call.
+// Each call at depth makes a value, but the start rule returns a number, so that the results, which the
+// comparisons encode, do not nest as deep as the calls. One more grammar takes the text of an atomic
+// nesting, whose calls at depth make no value.
 func TestGeneratedNestingLimitCall(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedNestingLimitCall)
 }
 
 func testGeneratedNestingLimitCall(t *testing.T) {
-	// Each parenthesis of a rule whose alternatives have actions nests a call of the rule and of the
-	// alternative, so these nestings n step by two calls.
-	parens := func(n int) string { return strings.Repeat("(", n/2) + "x" + strings.Repeat(")", n/2) }
+	// Each parenthesis of these grammars nests two calls: of the rule and of its alternative, or of E and
+	// of its level. The brackets nest three: of the alternative, of W and of the rule. So that the inputs
+	// nest one call apart, an odd n takes one pair of brackets around the parentheses: the nesting of n
+	// is n+1 calls, as in the other cases.
+	wrapped := func(close string) func(n int) string {
+		return func(n int) string {
+			b := n % 2
+			p := (n - 2 - 3*b) / 2
+			return strings.Repeat("[", b) + strings.Repeat("(", p) + "x" + strings.Repeat(close, p) + strings.Repeat("]", b)
+		}
+	}
+	parens := wrapped(")")
 	nests := []struct {
 		name, src string
 		nest      func(n int) string
 	}{
-		{"captured paren", "rule main int = t:R $$ => $t\nrule R int = (\"(\" r:R \")\" => $r + 1) / (\"x\" => 0)\n", parens},
-		{"plain paren", "rule main int = t:R $$ => $t\nrule R int = (\"(\" R \")\" => 1) / (\"x\" => 0)\n", parens},
+		{"captured paren", "rule main int = t:R $$ => $t\nrule R int = (\"(\" r:R \")\" => $r + 1) / (w:W => $w) / (\"x\" => 0)\nrule W int = \"[\" r:R \"]\" => $r + 1\n", parens},
+		{"plain paren", "rule main int = t:R $$ => $t\nrule R int = (\"(\" R \")\" => 1) / (W => 2) / (\"x\" => 0)\nrule W int = \"[\" R \"]\" => 1\n", parens},
 		// The value of the enclosing call, of a declared type, is held across the nested call.
-		{"static paren", "type P = { D int }\nrule main int = t:R $$ => $t.D\nrule R P = (\"(\" r:R \")\" => P{D: $r.D + 1}) / (\"x\" => P{D: 0})\n", parens},
+		{"static paren", "type P = { D int }\nrule main int = t:R $$ => $t.D\nrule R P = (\"(\" r:R \")\" => P{D: $r.D + 1}) / (w:W => $w) / (\"x\" => P{D: 0})\nrule W P = \"[\" r:R \"]\" => P{D: $r.D + 1}\n", parens},
 		{"prefix operator", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    level { prefix \"-\" => $rhs + 1 }\n}\n",
 			func(n int) string { return strings.Repeat("-", n) + "x" }},
 		{"right infix operator", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    level { infix right \"^\" => $lhs + $rhs + 1 }\n}\n",
 			func(n int) string { return strings.Repeat("x^", n) + "x" }},
-		// Each parenthesis nests a call of E and of its level, so the nestings n step by two calls.
-		{"operand in parens", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    operand \"(\" e:E \")\" => $e + 1\n    level { infix left \"+\" => $lhs + $rhs + 1 }\n}\n",
-			func(n int) string { return strings.Repeat("(", n/2-1) + "x" + strings.Repeat("+x)", n/2-1) }},
+		{"operand in parens", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    operand \"(\" e:E \")\" => $e + 1\n    operand w:W => $w\n    level { infix left \"+\" => $lhs + $rhs + 1 }\n}\nrule W int = \"[\" e:E \"]\" => $e + 1\n",
+			wrapped("+x)")},
 		{"atomic paren", "type Out = { T node[string] }\nrule main Out = t:R #atomic $$ => Out{T: $t}\nrule R = \"(\" r:R \")\" / \"x\"\n",
 			func(n int) string { return strings.Repeat("(", n) + "x" + strings.Repeat(")", n) }},
 	}
@@ -63,8 +72,10 @@ func testGeneratedNestingLimitCall(t *testing.T) {
 			inputs = append(inputs, c.nest(n))
 		}
 		parse := codegentest.Reference(t, c.src, check.Options{})
-		if _, err := parse(inputs[0], false, false, 0, nil); err != nil {
-			t.Errorf("%s: the engine fails the least nesting: %v", c.name, err)
+		for i, in := range inputs[:len(inputs)-1] {
+			if _, err := parse(in, false, false, 0, nil); err != nil {
+				t.Errorf("%s: the engine fails nesting %d of %d: %v", c.name, i+1, len(inputs), err)
+			}
 		}
 		var le *sxirruntime.LimitError
 		if _, err := parse(inputs[len(inputs)-1], false, false, 0, nil); !errors.As(err, &le) || le.Kind != sxirruntime.LimitDepth {
