@@ -184,9 +184,10 @@ The proof cites the following rules, and no other rule about types or values.
   captures, optional unless one of them is always made. A choice counts the
   alternatives that capture a name, not its captures: a name that every
   alternative that may match captures, with any operands and as often as each
-  does, is made whichever matched, so `(x:"a" / x:"b") "c"` gives `$x` the type
-  `node[string]`, while a name that some of them do not capture is optional, as
-  in `(x:"a" x:"b" / "c")`. In a Predicate Action
+  does, and that always makes the name when it matches, is made whichever
+  matched, so `(x:"a" / x:"b") "c"` gives `$x` the type `node[string]`, while a
+  name that some of them do not capture, or captures only where it may not be
+  made, is optional, as in `(x:"a" x:"b" / "c")` and `(x:"a"? "c" / x:"b") "d"`. In a Predicate Action
   a capture has the join of the types of its captures in the scope, without
   `nil` from them when one of them is made on every path to the predicate, and
   optional otherwise: on every path means earlier in a sequence, in every
@@ -611,10 +612,13 @@ positive lookahead that succeeded matched its body, and the scope of a
 repetition iteration is the iteration. So a capture that is not made is in some
 alternative of a choice, in an optional expression or in an expression whose
 recovery skipped (M4), and its type is `*T` (T6). A choice every alternative of
-which that may match captures $y$ makes $y$ whichever alternative matched: the
-matched alternative is a scope part that succeeded, so the argument above makes
-a capture of $y$ in it, which is why (T6) counts the alternatives that capture a
-name and not its captures, as in `(x:"a" / x:"b") "c"`. A name captured more
+which that may match captures $y$, and always makes $y$ when it matches, makes
+$y$ whichever alternative matched: the matched alternative is a scope part that
+succeeded, so the argument above makes a capture of $y$ in it, which is why
+(T6) counts the alternatives that capture a name and not its captures, as in
+`(x:"a" / x:"b") "c"`. The condition on each alternative is needed: in
+`(x:"a"? "c" / x:"b") "d"` the first alternative captures $x$ without always
+making it, so the name is optional, as Lemma 5's choice case gives. A name captured more
 than once holds the value of the last of its captures that survives (Lemma 5);
 its type is the join of theirs, and `nil` is in it unless one of the captures is
 always made, and then only when the type of one of them when made admits it.

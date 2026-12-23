@@ -34,8 +34,9 @@ survives gives its value ([Capture](parser-expressions.md#capture)); when at lea
 taken without nil, and otherwise each capture that may not be made contributes nil,
 so the type is optional, `*T`. A choice counts the alternatives that capture a
 name, not its captures: a name that every alternative captures, with any
-operands and as often as each does, is made whichever alternative matched, and
-is optional only when some alternative does not capture it. When `T` is the [type that is not
+operands and as often as each does, and that each alternative always makes
+when it matches, is made whichever alternative matched, and is optional when
+some alternative does not capture it or does not always make it. When `T` is the [type that is not
 known](#types-that-are-not-known), `*T` is that type itself. A Predicate Action
 runs before the captures after it are made, so there a capture is optional
 unless one of its captures is made on every path to the predicate (see
