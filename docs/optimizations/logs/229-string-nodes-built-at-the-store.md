@@ -32,8 +32,9 @@ This is the third stage of [design record 102](../../design/records/102-typed-lo
 | Closure engine, VMs, Go Node, Go recognizer, TypeScript | Not applicable | Their actions build values without typed constructors |
 
 A capture that a predicate reads keeps the dynamic form, since the library's evaluator reads it as a value, for
-example the name that XML's `element` compares with its end tag. So does a capture of a literal with U+FFFD, whose text
-may be the literal's rather than the input's, and one that a value of the runtime takes, whose match cell is the fresh
+example the name that XML's `element` compares with its end tag. So does a capture of a literal with U+FFFD, which the
+runtime gives as the literal's text (`runtime.literalText`) and which this stage does not build at the store; no cost of
+the offsets form was found to differ, see the checks below. And one that a value of the runtime takes, whose match cell is the fresh
 cell of the capture rather than the cell of a rule's value that offsets give. So do an optional field of a string node type, a join
 of string node types whose values reach an action of the library, and the string nodes of the rules that record 228
 leaves in the dynamic form.
@@ -58,10 +59,14 @@ long tier, a string node whose range starts at its end, one made of no text, a m
 and a held join that makes the node of other offsets must be caught. `TestHeldJoins` checks which joins each grammar
 holds, and that every function that names no held join is the same, byte for byte, as with no join held: JSON and CSV
 hold none and print the parser of the stage before held joins, and XML holds two joins of its document type
-declarations. The verifier rejects offsets in a join that is not held. `TestTypedLoweringCaptureCells` checks that a
-capture in an alternative that fails after it leaves no match cell: items that take the second of two alternatives that
-capture alike need the least Memory of items that take the first, and a parser that makes the cell at the match as well
-must be caught.
+declarations. The verifier rejects offsets in a join that is not held. `TestTypedLoweringCaptureCosts` checks two costs of
+captures, each with a mutant that must be caught: a capture in an alternative that fails after it leaves no match cell,
+since items that take the second of two alternatives that capture alike need the least Memory of items that take the
+first; and a rule of a named string node type that gives on a capture allocates no more than the parser off, where a
+cell made of offsets would not be fresh and the rule would copy it. A third candidate, a capture of a literal with U+FFFD
+whose mutant reads the text through `Input.Text`, was dropped: on an input with an invalid byte its least Memory equals
+that of the parser off (12141 bytes both), and the mutant's text equals the literal's in code points. The reason for
+the Memory result is not traced. The value check `replacementCaptures` in the `typedLoweringCases` stays.
 
 ## Results
 
