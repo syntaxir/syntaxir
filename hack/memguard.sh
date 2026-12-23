@@ -119,8 +119,8 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # reset-history KEY... forgets the reservation history of each KEY (the key that plan reads: a command as
 # hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>"), so that its next job plans as a
 # command without history, and its history starts again from that job's peak. A history keeps the largest peak of
-# the command's last 8 runs, so a change that lowers a command's peak (a landing that makes a test package hold less
-# memory) reaches its reservation by itself after 8 runs, and at its next run through this. It removes the history under the reservation lock, which a job takes to
+# the command's last 8 clean runs, so a change that lowers a command's peak (a landing that makes a test package hold less
+# memory) reaches its reservation by itself after 8 clean runs, and at its next run through this. It removes the history under the reservation lock, which a job takes to
 # write its peak, and prints the peak it forgot, or that there was none. Reservations still follow the
 # history: a job whose new peak passes the reservation of the default reruns with that peak, as any job does.
 if [ "$mode" = reset-history ]; then
@@ -157,8 +157,9 @@ fi
 # heavy is at most that: a heavy command without history reserves the budget less the reserve, not the whole budget.
 # The reservation
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", the largest peak of the
-# command's last 8 runs, then "class <class>" (the class of the command; older histories have none), "peaks
-# <bytes> ..." (those runs' peaks, oldest first; a history without it counts its first line as one run) and
+# command's last 8 clean runs, then "class <class>" (the class of the run that holds it; older histories have none),
+# "peaks <bytes>/<class> ..." (those runs' peaks and classes, oldest first; a history without it counts its first
+# line as one run; hack/memguard-lib.sh mg_history_note says which runs count) and
 # "cpu <used>/<share> ..." (the
 # command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
 # by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
