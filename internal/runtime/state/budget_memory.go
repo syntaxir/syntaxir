@@ -22,8 +22,8 @@ import (
 //     (strings that actions concatenate, text copied out of the input and rebound variable
 //     environments) to BudgetControl.values, which a stream returns with its node chunks, syntax
 //     errors to BudgetControl.errs, which a stream moves to memoHeld when its diagnostic tail
-//     takes the recovered errors, and the keys of memo entries and the lists of recovered errors
-//     to BudgetControl.memoHeld, which a stream recounts at each memo prune.
+//     takes the recovered errors, and the keys of memo entries, the insertions of seeds and the
+//     lists of recovered errors to BudgetControl.memoHeld, which a stream recounts at each memo prune.
 //   - Buffers that grow by appending, the decoded input, the line table and the working stacks,
 //     are measured when the limit is checked (heldBytes). A parse with a finite limit starts them
 //     empty, so their capacities do not depend on an earlier parse.
@@ -106,8 +106,10 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 
 // heldBytes returns the bytes of the storage measured from its state: the decoded or buffered input
 // and the table of line starts by their lengths, a stream's read buffer, the working stacks by
-// their capacity (the capture-frame stack among them), the context tables and skip-run records by the counts they keep, and the state
-// of missing-token insertion, and the maps of moved nodes and shifts of a Document parse.
+// their capacity (the capture-frame stack among them), the context tables and skip-run records by
+// the counts they keep, the state of missing-token insertion, and, in a Document parse, the run
+// records it made and, in the reference control of relative positions, the map of the copies of
+// reused values. The shifts that place reused values are nodes, which the node chunks count.
 func (p *Parser) heldBytes() uint64 {
 	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
 	if p.Reader != nil {
@@ -144,14 +146,13 @@ func (p *Parser) heldBytes() uint64 {
 		}
 	}
 	if m := p.Missing; m != nil {
-		n += uint64(cap(m.Path))*uint64(unsafe.Sizeof(MissingTokenEvent{})) + m.seedBytes
+		n += uint64(cap(m.Path)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(MissingTokenSite{})+1)
-		n += uint64(len(m.Seeds)) * (ptrBytes + uint64(unsafe.Sizeof([]MissingTokenEvent{})))
 	}
 	if p.Backend != nil {
 		n += p.Backend.StackBytes()
 	}
-	return n
+	return n + p.runBytes + p.copies.bytes()
 }
 
 // chargeValueBytes charges n bytes of a value that only the controlled path builds, for the input
@@ -169,11 +170,12 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.Limits.Memory }
 // (DiagnosticTail), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
 
-// eachMemoHolder calls f with the recovered errors and the key values of each memo entry.
-func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
+// eachMemoHolder calls f with the recovered errors, the key values and the bytes of the insertions
+// of a seed (RecordMissingSeed) of each memo entry.
+func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any, seed uint64)) {
 	for _, head := range p.Memo.Slots {
 		for e := head; e != nil; e = e.Next {
-			f(e.Recs(), e.EnvKey())
+			f(e.Recs(), e.EnvKey(), e.seedBytes())
 		}
 	}
 }

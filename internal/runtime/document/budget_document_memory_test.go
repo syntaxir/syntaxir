@@ -124,3 +124,42 @@ func TestDocumentMemoryLimit(t *testing.T) {
 		})
 	}
 }
+
+// A first parse of a Document counts at least what it leaves the Document for the next parse: the
+// memo, the run records and the stacks it keeps are storage the parse took into use, so the least
+// limit under which it completes is at least what the Document retains after it, as for generated Go
+// and TypeScript. The repetition of cheap elements makes the run records most of what it retains.
+func TestDocumentFirstParseCountsWhatItRetains(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, grammar, text string }{
+		{"pairs", documentMemoryGrammar, documentMemoryInput(200)},
+		{"cheap elements", "rule main = item* $$\nrule item = [a-z]", strings.Repeat("abcdefghij", 200)},
+	} {
+		prog := mustCompile(t, c.grammar)
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			t.Run(c.name+"/"+b.String(), func(t *testing.T) {
+				first := minDocumentMemory(t, func(mem uint64) error {
+					d, err := prog.NewDocumentWith("main", c.text, ParseOptions{Backend: b})
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, err = d.ParseWith(ParseOptions{Backend: b, Limits: runtime.Limits{Memory: mem}})
+					return err
+				})
+				d, err := prog.NewDocumentWith("main", c.text, ParseOptions{Backend: b})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := d.Parse(); err != nil {
+					t.Fatal(err)
+				}
+				if d.CacheStats().RepetitionElements == 0 {
+					t.Fatal("the parse recorded no run")
+				}
+				if r := d.RetainedBytes(); first < r {
+					t.Fatalf("a first parse counts %d bytes, below the %d the Document retains after it", first, r)
+				}
+			})
+		}
+	}
+}
