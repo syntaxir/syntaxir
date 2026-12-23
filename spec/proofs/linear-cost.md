@@ -200,8 +200,8 @@ with the list of all the hypotheses of the theorem.
    first of a growth of a leader $R$ at $p$ that holds a cut turn which
    is a growing unit and an alternative of a choice in the body of $R$,
    every fresh activation of a scanning source whose rule the parse
-   memoizes or that calls a rule, in the reference parse, on a path that
-   follows no read of the seed, starts at a
+   memoizes or that calls a rule, in the reference parse, that follows
+   no read of the seed, as that claim defines it, starts at a
    position $q \le p + c_w$, with its owner call at a position from $p$
    to $q$, as 4 of that claim states for the other steps; $c_w$ is the
    length of the longest literal of the grammar. This is (H2a) of
@@ -228,8 +228,9 @@ with the list of all the hypotheses of the theorem.
    every parse that the theorem covers it costs at most a constant times
    what the first step costs, which is (H3b); and in the reference parse
    every fresh activation in it of a scanning source whose rule the
-   parse memoizes or that calls a rule, on a path that follows no read
-   of the seed, starts at a position $q \le p + c_w$, with its owner
+   parse memoizes or that calls a rule, that follows no read of the
+   seed, as *Fresh roots at the position of a growth* defines it,
+   starts at a position $q \le p + c_w$, with its owner
    call at a position from $p$ to $q$, which is (H2g).
 
 ## Setting
@@ -18700,10 +18701,14 @@ hypothesis.
   before a `#cut` that commits it, where the same unit failed after that
   cut in the first step, so that the step goes on with a later
   alternative that the first step did not evaluate. Then every fresh
-  root of the step on a path on which every read of the seed lies in a
-  unit abandoned before it starts at a position $q \le p + c_w$, with
-  its owner call at a position from $p$ to $q$, where $c_w$ is the
-  length of the longest literal of the grammar. *Fresh roots at the
+  activation in the step, of a scanning source whose rule the parse
+  memoizes or that calls a rule, that follows no read of the seed
+  starts at a position $q \le p + c_w$, with its owner call at a
+  position from $p$ to $q$, where $c_w$ is the length of the longest
+  literal of the grammar. An activation follows no read of the seed
+  when every call of $R$ at $p$ that the step makes before the
+  activation starts lies in a unit that is abandoned before the
+  activation starts. *Fresh roots at the
   position of a growth* proves this of every other step, as its
   statement 4, and uses it to bound the fresh roots in the later steps
   of a growth by the classes at $c_w + 1$ positions. The grammar of case
@@ -18764,9 +18769,9 @@ hypothesis.
   matches nothing and holds, in itself or in a growth that it nests, a
   read across that fails, as in (H3a). Then every fresh activation in
   the second step of $G$, of a scanning source whose rule the parse
-  memoizes or that calls a rule, on a path on which every read of the
-  seed lies in a unit abandoned before it, starts at a position
-  $q \le p + c_w$, with its owner call at a position from $p$ to $q$.
+  memoizes or that calls a rule, that follows no read of the seed, as
+  in (H2a), starts at a position $q \le p + c_w$, with its owner call
+  at a position from $p$ to $q$.
   *Fresh roots at the position of a growth* proves this, as its
   statement 4, for a growth whose steps start no growth of a rule of its
   cycle at its position, and under the hypotheses of *Reads across
