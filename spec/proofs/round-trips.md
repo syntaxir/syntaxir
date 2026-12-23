@@ -375,12 +375,14 @@ a prefix operator and its operand; an operand and a `*`, `+` or `?` after it;
 `@` or `#` and a name, and a name and its `(`; a string literal and its `i`;
 `$` and a name; an expression and `.` or `[` after it; and a delimiter or a
 comma with its neighbors. A longer token across such a boundary would be one of
-`--`, `&&`, `!=`, `:=`, `*/`, `//`, `/*`, `[]`, `_|_`, `^^`, `$$` or a capture
-reference `$name`. The written forms put a space between two
+`--`, `&&`, `!=`, `==`, `<=`, `>=`, `:=`, `=>`, `||`, `*/`, `//`, `/*`, `[]`, `_|_`,
+`^^`, `$$` or a capture reference `$name`. The written forms put a space between two
 prefix operators that would form `--` or `&&` (the `And`, `Not`, `Discard` and
 `Unary` rows); no operand begins with `=`, so `!` and `:` do not form `!=` or
 `:=`; no operand begins with `/` or `|`, and a choice writes its `/` between
-spaces, so `*/`, `//`, `/*` and `_|_` do not form; a character class has at
+spaces, so `*/`, `//`, `/*` and `_|_` do not form; the binary operators of action
+expressions, `==`, `!=`, `<=`, `>=` and `||`, and the arrow `=>` are written with
+a space on each side, so none of them joins a neighbor; a character class has at
 least one range and an index holds an expression, so their `[` does not meet
 `]`; two anchors are written apart as items of a sequence; and the anchor `$`
 is followed by a space or by a postfix operator, never by a name. An identifier is
@@ -414,7 +416,7 @@ left. Take $n$ of kind $k$ in a context $c$.
   removes the group.
 - Otherwise the form is written bare. A choice in the context of a choice is
   its alternatives, each a sequence phrase by induction, and it ends at the
-  token after it, which is `)`, `,`, `=>` or the end of the statement, none of
+  token after it, which is `)`, `,`, `;`, `}`, `=>` or the end of the statement, none of
   which continues a choice. A sequence ends at `/` or at a token that ends a
   choice, as no item begins with them. A prefix form is its operator and an
   operand phrase, which ends where the next item begins. A suffix form is a
@@ -461,7 +463,7 @@ parentheses by the `Binary` `[]` row: the forms that end otherwise are an
 integer, a string, a constructor, a list constructor and a lambda, which that
 row puts in parentheses, and a unary, binary or negative integer form, which is
 looser than 7. A lambda is written bare only in the context 0, where its body
-ends at the `,`, `)`, `}` or `;` after it. A tuple of one element carries its
+ends at the `,`, `)`, `]`, `}` or `;` after it, or at the end of the statement. A tuple of one element carries its
 comma and is not a group. A negative integer constant is written as `-` and its
 magnitude, which reads back as the negation of the magnitude, and step 6
 identifies the two; the minimum `int` is one literal. A predicate of one action
@@ -518,6 +520,11 @@ equivalence and the theorem applies to the AST read back, which is valid
   parser builds the nodes that its tables give, which (F) and (S7) take from the
   specification; the round-trip tests check both for random valid ASTs and for
   every grammar of the repository.
+- That compilation reads an AST as the tree that it denotes, so that two ASTs that
+  differ only in layout compile to the same grammar. Theorem 3 rests on the
+  [Formatted Text](../language/grammar-files.md#formatted-text) clause that says so,
+  and no test pins that clause: the tests compare the trees without the layout
+  (Theorem 4), so the clause is stated, not checked.
 - That every file a compiler writes passes the checks of loading, which (P3)
   assumes; the conformance tests check it for the grammars they compile.
 - That the bytecode backends give the results of the closure backend.
