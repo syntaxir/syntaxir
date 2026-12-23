@@ -16,6 +16,14 @@ func CaptureAccessCases() []Case {
 		{Name: "sequence capture before a capture of the same name", Src: `rule main = x:(y:"a" "b") y:"c" $$ => list($x.$y, $y)`, Inputs: []string{"abc", "ab"}},
 		{Name: "capture undone in a sequence capture", Src: `rule main = x:(("a" y:"b" "z" / "a" "b") "c") $$ => list($x.$y)`, Inputs: []string{"abc", "abzc", "ac"}},
 		{Name: "struct list", Src: "type Out = { Ys []node[string] }\nrule main = xs:(-\",\" y:[a-z])* $$ => Out{Ys: map($xs, (i) => i.$y)}", Inputs: []string{",a,b", "", ",a,"}},
+		{Name: "alternative capture", Src: `rule main = v:(x:"a" "z" / x:"b" "c") $$ => list($v.$x, $v.$x.Start)`, Inputs: []string{"az", "bc", "ac"}},
+		{Name: "alternative of a rule body", Src: "rule main = v:q $$ => $v[0].$x\nrule q = x:\"a\" \"z\" / x:\"b\" \"c\"", Inputs: []string{"az", "bc"}},
+		{Name: "alternative in a sequence", Src: "rule main = v:q $$ => list($v[0].$x, $v[0].$x.Start)\nrule q = (x:\"a\" \"z\" / x:\"b\" \"c\") \"e\"", Inputs: []string{"aze", "bce", "az"}},
+		{Name: "nested alternatives", Src: `rule main = v:(x:"a" (y:"b" "c" / y:"d" "e") / x:"f" (y:"g" "h" / y:"i" "j")) $$ => list($v.$x, $v.$y, $v[1].$y)`, Inputs: []string{"abc", "ade", "fgh", "fij", "fbc"}},
+		{Name: "capture undone in an alternative", Src: `rule main = y:"q" v:((y:"a" "x" / "a") "c" / y:"d" "e") $$ => list($y, $v.$y)`, Inputs: []string{"qac", "qaxc", "qde"}},
+		{Name: "optional sequence", Src: `rule main = v:((x:"a" "z")? "q") $$`, Inputs: []string{"azq", "q"}},
+		{Name: "recovered sequence", Src: `rule main = v:((x:"a" "z") #recover(skip=[b]+)) $$`, Inputs: []string{"az", "bb"}},
+		{Name: "grown alternative", Src: "rule main = v:e $$\nrule e = l:e \"+\" r:t / t\nrule t = [0-9]+ #atomic", Inputs: []string{"1+2", "1+2+3"}},
 	}
 }
 
