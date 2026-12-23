@@ -1047,8 +1047,7 @@ do not succeed* in Lemma 4 derives from $B$ and from all the successful
 activations, $A_u + A_r$ here. $A_u$ counts only activations that succeed so
 that this order is possible: first $B$ and $A_u$, then $A_r$, then the
 activations that do not succeed and the evaluations of the rules that are
-not memoized. The theorem takes the order as a hypothesis, of which this
-much is shown:
+not memoized. The proof keeps this order:
 
 - $B$ is bounded by Lemmas 3 and 5. The next claim reads the bounds that
   they state and finds none that takes such a count.
@@ -1058,9 +1057,13 @@ much is shown:
   bounds the activations at each position by the links and by the six
   memoized evaluations of a class, with no count of the evaluations in a
   context of growths or of the rules that are not memoized (the remark after
-  *Replayed activations*). The parts of the count that step 1 of
-  [Open Steps](#open-steps) leaves open have no proof, so nothing is shown
-  of what their proof uses: step 8 requires that it keep this order. The
+  *Replayed activations*). For the parts of the count that step 1 of
+  [Open Steps](#open-steps) leaves open, the theorem takes the
+  hypotheses (H2) and (H3) of that section. Each of them is a statement
+  on the evaluations of the reference parse or of a parse, or a bound in
+  terms of the input alone, and none is stated in terms of $A_r$, of the
+  activations that do not succeed or of the evaluations of the rules
+  that are not memoized; so they keep the order. The
   activations of the operators of an Operators Rule that do not succeed,
   and the evaluations of their parts outside the activations, are bounded
   by *Operators Rules* and *Activations that do not succeed* in Lemma 4 from
@@ -17850,7 +17853,7 @@ of the threshold rules, step 1 counts the activations over the positions
 from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
 entries give; the proof assumes those rules of the language as stated
 there, which the specification does not state and no implementation keeps. It
-takes as a hypothesis the order of the bounds that *Order* after Lemma 17 states, and it leaves the parts that step 8 lists. So
+leaves the parts that step 8 lists. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
 
@@ -18680,9 +18683,12 @@ hypothesis.
   left-recursion cycle*). In a grammar with one, the count follows when
   the fresh roots of the third kind, over all the positions, number at
   most a constant times $K\hat{n}$, and the parts say where that is not
-  proved. Each part is a bound on a count of $\mathcal{R}$ or of a parse
-  without records, so none uses a count of the iterations of the
-  recorded walks, as *Order* in Lemma 17 asks.
+  proved. Each part is a statement on the evaluations of $\mathcal{R}$
+  or of a parse without records, or, as (H2i) for a Document parse, a
+  bound in terms of the input alone; none is stated in terms of the
+  iterations of the recorded walks, of the activations that do not
+  succeed or of the evaluations of the rules that are not memoized, so
+  the order that *Order* in Lemma 17 asks is kept.
 - (H2a) *A cut turn of the leader* (step 1; case 4 of
   [Open Cases](#open-cases)). In a step after the first of a growth of a
   leader $R$ at $p$ in $\mathcal{R}$, let a growing unit that is an
@@ -19801,13 +19807,16 @@ records of scan sites is outside the theorem, which asks (R4) of the
    are not restartable and that *Sites that are walked a constant number of
    times* does not cover; both stay under step 1. What else a parse that
    resumes a run leaves open is the eighth part. Fourth, the order of the
-   bounds, which the theorem takes as a hypothesis (*Order* in Lemma 17):
+   bounds (*Order* in Lemma 17):
    $B$, $A_u$ and $O$ must be bounded with no use of the iterations of the
    recorded walks, of the activations that do not succeed or of the
    evaluations of the rules that are not memoized. *The bound on the memoized evaluations counts
    no iterations* shows it of the bounds that Lemmas 3 and 5 state, and
-   Lemma 13 and *Activations held by heads* state no such count; the proofs
-   of the parts that steps 1 and 4 leave open must keep the order. Fifth,
+   Lemma 13 and *Activations held by heads* state no such count; the
+   hypotheses (H2) and (H3), which stand for the parts that steps 1 and 4
+   leave open, are statements on the evaluations of the reference parse
+   or of a parse and bounds in terms of the input alone, so the order is
+   kept and is no hypothesis of the theorem. Fifth,
    the claims of Lemma 4 that count nothing in a parse that keeps records:
    *Counterparts in the reference parse* is stated and proved for such a
    parse, inside the iterations that it evaluates as outside them;
