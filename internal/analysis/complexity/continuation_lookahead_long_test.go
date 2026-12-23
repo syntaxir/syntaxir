@@ -18,8 +18,8 @@ import (
 // and evaluates the lookahead of a later one at its own position, which scans over the rest of the
 // input: the memo answers M at one position, not at the next. The cost of 4n levels is then at
 // least 12 times that of n on every backend, and the classifier does not call the grammar linear.
-// The control, whose lookahead calls a recursion without a scanning source, costs at most 5 times
-// as much and is linear. The reference build has no compute limit, so it checks the classes alone.
+// Each of them memoizes M, or it would not witness the rule. The control, whose lookahead calls a
+// recursion without a scanning source, costs at most 5 times as much and is linear. The reference build has no compute limit, so it checks the classes alone.
 func TestContinuationLookaheadScale(t *testing.T) {
 	const cxRules = "rule M = \"(\" [(b]* X\nrule X = \"d\"\nrule Z = M\nrule W = \"(\" [(b] W / \"(\"\n"
 	const nestRules = "rule F = \"[\" E \"]\" / \"x\"\nrule W = [a-z]*\nrule N = [^!]*\n"
@@ -49,7 +49,7 @@ func TestContinuationLookaheadScale(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !c.Memoized["M"] {
+			if g.quadratic && !c.Memoized["M"] {
 				t.Fatalf("M is not memoized, so the grammar does not witness the rule: %v", c.Memoized)
 			}
 			if linear := c.Class == complexity.ClassLinear; linear == g.quadratic {
