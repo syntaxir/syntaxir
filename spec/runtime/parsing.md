@@ -3380,8 +3380,10 @@ indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, the read buffer of a stream
 or a reader parse at its fixed size and the window of its input (below), the
 input such a parse keeps outside its window (a copy of the input before a
-stream's repetition, the units that the anchors of a reader parse's commit
-points keep for the later alternatives of a choice), the working stacks by their capacity, the
+stream's repetition, and what the anchors of a reader parse's commit points
+hold of the positions below it: the units they keep for the later alternatives
+of a choice and the first evaluations at their positions), the working stacks
+by their capacity, the
 records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
