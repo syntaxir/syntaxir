@@ -13449,6 +13449,129 @@ answer as they did before, and $N$ answers alike. So $\sigma$ answers as
 the first step: its result is the first result, which is no longer than
 $s$, and $\sigma$ is dropped. $\square$
 
+**The second step beside the first.** In the setting of *Reads across
+leaders*, let $G$ be a growth at $p$ of a leader $X$ of $C$ whose first
+step $\sigma_1$ holds a read across that fails, in the step or in a growth
+that it nests, and matches nothing, and let the match of its second step
+$\sigma$, whose seed is empty, consume input. The hypothesis of that claim
+on the later steps says that no growth has such a step, and this claim
+does not show that. It shows where such a step parts from the first one,
+and excludes one of the ways. Let $a$ be the character at $p$. The
+**chain** of $\sigma$ is the body evaluation of $\sigma$, then the first
+child of it that answers otherwise in the two steps, then the first such
+child of that one, and so on.
+
+1. The chain consists of common evaluations that start at $p$, and it
+   ends at a read $\rho$ of the seed of $G$, which fails in $\sigma_1$
+   and matches nothing in $\sigma$.
+2. Let no evaluation of the chain be a call that starts a growth or an
+   evaluation of the body of an Operators Rule. Then $\rho$ is direct,
+   and an evaluation $W$ of the chain succeeds in $\sigma_1$, fails in
+   $\sigma$ and is an alternative of a choice that has later
+   alternatives, the body of an option or of an iteration, or the base
+   of a `#recover`. What $\sigma$ consumes first in its match is $a$, in
+   a continuation of $W$ that $\sigma_1$ does not evaluate at $p$ after
+   $W$: the later alternatives, followed by what follows the choice when
+   they match nothing, or what follows the option or the iteration, or
+   the skip of the `#recover` and what follows it, through the ends of
+   the expressions and of the bodies around $W$.
+3. In 2, $W$ is no alternative in the body of $X$ that matches nothing
+   in $\sigma_1$. When $W$ is an alternative in the body of $X$ that
+   consumes input in $\sigma_1$, the input at $p$ begins with the word
+   $w$ of the path of $W$ that $\sigma_1$ follows, and $\sigma$ consumes
+   $a$ on a path of the continuation that examines nothing more before
+   it reaches the end of $w$.
+
+The claim leaves, to the hypothesis: a chain that passes a growth that
+the two steps start or the body of an Operators Rule; in 2, a unit $W$
+that is no alternative, or an alternative in the body of a rule of $C$
+that is no leader; and the path of 3 that examines nothing more. It
+takes 4 of *Reads across leaders* and so leaves aside, as 4 does, a unit
+that decides its continuation through a negative lookahead on its own
+side.
+
+*Proof.* 1\. The body evaluation of $\sigma$ is common, and it answers
+otherwise in the two steps: the match of $\sigma_1$ is empty and that of
+$\sigma$ is not. By the first paragraph of the proof of *Reads across
+leaders*, a common evaluation that answers otherwise and is no read of the
+seed has a first child that answers otherwise, which is common. So the
+chain goes down, through common evaluations that answer otherwise, to a
+read of the seed of $G$, which fails in the first step and matches nothing
+in the second. Each evaluation of the chain contains that call at $p$, so
+it starts at $p$.
+
+2\. A read of the seed of $G$ inside a growth that $\sigma$ nests lies in
+a call of the chain that starts that growth, so $\rho$ is direct. For
+each evaluation $e$ of the chain other than $\rho$, let $c$ be the next
+one, its first child that answers otherwise. The children of $e$ before
+$c$ answer alike in the two steps and end at $p$, where $c$ starts.
+
+Let $e$ be the last evaluation of the chain whose match in $\sigma$
+consumes input; the body evaluation is one, and $\rho$ is none. So $c$
+fails or matches nothing in $\sigma$. No evaluation of the chain is a
+lookahead: in $C$ no lookahead makes a left call (condition 5), and each
+contains $\rho$, a call at $p$. And $e$ is no call of a rule that is no
+leader, capture or other expression that matches what its one child
+matches, and no option or iteration with the body $c$: an option whose
+body fails or matches nothing matches nothing, and an iteration that
+fails or matches nothing ends its repetition.
+
+Let $c$ match nothing in $\sigma$. Then $e$ is a sequence, and $\sigma$
+consumes $a$ in what it evaluates in $e$ after $c$. If every evaluation
+of the chain from $c$ down to $\rho$ succeeded in $\sigma$, each would
+match nothing, and what
+$\sigma$ evaluates after $\rho$ inside them and then in $e$ would follow
+$\rho$ through the ends of the expressions and of the bodies around it;
+by 4 of *Reads across leaders* $\sigma$ consumes no input there. So one
+of them fails in $\sigma$. Let $W$ be the first of these, from $c$ down;
+it is not $c$. Otherwise $c$ fails in $\sigma$; then $e$ is a choice with
+the alternative $c$, or a `#recover` with the base $c$, since a sequence,
+a capture or another expression that only passes the match of its child
+on fails when the child fails. Let $W$ be $c$ then.
+
+In both cases $W$ fails in $\sigma$ and its parent on the chain does not,
+and $W$ answers otherwise, so it succeeds in $\sigma_1$. The parent is no
+lookahead. So $W$ is an alternative of a
+choice, and then $\sigma$ evaluates the later alternatives, or it is the
+body of an option or of an iteration or the base of a `#recover`. The
+evaluations of the chain from the parent of $W$ up to $c$ match nothing in
+$\sigma$, and $e$ keeps what $\sigma$ evaluates after $W$ fails: the
+continuation of the statement, evaluated at $p$ up to the character $a$,
+which is the first that the match of $\sigma$ consumes. In $\sigma_1$,
+$W$ succeeds, so $\sigma_1$ does not evaluate the later alternatives of
+its choice, and what follows $W$ it evaluates after the match of $W$.
+
+3\. Let $W$ be an alternative of a choice in the body of $X$. It reaches
+$\rho$, a left call of $X$, before it consumes input, directly or through
+left calls of rules of $C$ that are no leaders, so it is a growing unit
+of the leader $X$. It contains a scanning source through that call: the
+first step of $G$ holds a read across, which is a call of a leader of $C$
+in the body of another rule, as in the proof of statement 1. In
+$\sigma_1$ every call of $X$ at $p$ fails, as a read of the seed or a
+read across, so the path on which $W$ succeeds there is one on which the
+unit goes on at its start after its left call fails, and condition 2
+asks that this path is committing against the later alternatives at its
+own start, with no shared call or literal removed: no later alternative,
+followed by what follows the choice when it matches nothing, begins with
+a character with which the path can begin, unless the words of the paths
+exclude it.
+
+If $W$ matches nothing in $\sigma_1$, the path can match without
+consuming input and begins with every character, while the continuation
+of 2 begins with $a$; no word excludes it, since a path that matches
+nothing has none. The grammar then fails condition 2.
+
+If $W$ consumes input in $\sigma_1$, the path begins with $a$, and so
+does the continuation, so in a grammar that meets condition 2 the words
+of the paths of $W$ exclude it. The
+path that $\sigma_1$ follows has a word $w$ and matches it, so the input
+at $p$ begins with $w$. Every path of the continuation, evaluated at $p$
+on that input, then fails, examines nothing more, or evaluates a negative
+lookahead whose operand is known to match, before it reaches the end of
+$w$. The path along which $\sigma$ consumes $a$ lies in the match of
+$\sigma$, so it does not fail and evaluates no such lookahead before the
+end of $w$: it examines nothing more there. $\square$
+
 **Open parts of the kept steps.** The following are not shown, and the
 claims of this lemma that rest on them hold apart from them:
 
