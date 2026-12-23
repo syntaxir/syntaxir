@@ -1,6 +1,6 @@
 # Type Soundness
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-23
 
 This proof shows that the types of the [Type System](../language/types.md) and
 the rules of [Type Checking](../language/type-checking.md) are sound: in a
@@ -177,7 +177,12 @@ The proof cites the following rules, and no other rule about types or values.
   capture has the type of its operand, and `*T` when it is made only in some
   alternatives of a choice, inside an optional expression, or inside a
   recovered expression; a name captured more than once has the join of its
-  captures, optional unless one of them is always made. In a Predicate Action
+  captures, optional unless one of them is always made. A choice counts the
+  alternatives that capture a name, not its captures: a name that every
+  alternative that may match captures, with any operands and as often as each
+  does, is made whichever matched, so `(x:"a" / x:"b") "c"` gives `$x` the type
+  `node[string]`, while a name that some of them do not capture is optional, as
+  in `(x:"a" x:"b" / "c")`. In a Predicate Action
   a capture has the join of the types of its captures in the scope, without
   `nil` from them when one of them is made on every path to the predicate, and
   optional otherwise: on every path means earlier in a sequence, in every
@@ -273,10 +278,17 @@ The proof cites the following rules, and no other rule about types or values.
 ## Typing of Values
 
 The proof gives each type a set of values. The relation $v : T$, read "$v$ has
-type $T$", is defined by induction on $v$, and for a given $v$ on the size of
-$T$ with aliases unfolded. A named node type or a struct type unfolds only
-inside a node or a struct, whose values are smaller, so the definition is well
-founded also for recursive types such as `type Tree = node[[]Tree]`.
+type $T$", is defined by induction on the size of $v$, and for a given $v$ on
+the size of $T$. The size of a value counts its parts: the value of a node and
+the values that the node's captures hold beside its value, the fields of a
+struct, and the elements of a tuple or a list. The size of a type counts its
+parts with aliases unfolded, which never refer to themselves, while a named
+node type and a struct type count as one and are not unfolded there. Their
+clauses below read only the value of the node or the fields of the struct,
+which are smaller than $v$, against the declared type, so the definition is
+well founded also for recursive types such as `type Tree = node[[]Tree]`: the
+clause of `Tree` reads the list of a node of `Tree`, a smaller value, against
+`[]Tree`.
 
 - $v$ : `_` and $v$ : `unknown` for every $v$; no $v$ has type `_|_`.
 - $v$ : `r`, for the reference to the type of a rule `r`, if $v$ : $T_r$.
@@ -291,12 +303,10 @@ founded also for recursive types such as `type Tree = node[[]Tree]`.
 - $v$ : `*T` if $v$ is `nil` or $v$ : $T$.
 - $v$ : $T \mid U$ if $v$ : $T$ or $v$ : $U$; $v$ : $T$ `&` $U$ if both hold.
 - $v$ : `node[T]` if $v$ is a string, tuple or list node, with or without a
-  name, whose value has type $T$; when the type records captures, each capture
-  $y$ of $v$ that the type records is located where the type records it, holds
-  a value of its recorded type when it is made, and is made when the type
-  records it as always made.
+  name, whose value has type $T$, and whose captures are those that the type
+  records, below.
 - $v$ : `N`, for a named node type `N = node[U]`, if $v$ is a node named `N`
-  and $v$ : `node[U]`.
+  whose value has type $U$; a named node type records no captures.
 - $v$ : `S`, for a struct type `S`, if $v$ is a struct of type `S` and every
   field that its constructor set holds a value of the field's declared type.
 - $v$ : $(T_1, \dots, T_n)$ if $v$ is a tuple value of $n$ elements and each
@@ -304,6 +314,33 @@ founded also for recursive types such as `type Tree = node[[]Tree]`.
 - $v$ : `[]T` if $v$ is a list value and each element has type $T$.
 - $v$ : `error` if $v$ is an error value, including a `missing` value;
   $v$ : `missing` if $v$ is a `missing` value.
+
+**Captures of a node type.** A node type that inference gives records the
+captures of its scope by name (T1). A name has a **record** for each of its
+captures in a sequence, and one for its captures in the alternatives of a
+choice, which joins their types and takes the union of their locations, one
+for each shape of the alternatives' values. A record gives its capture's
+**locations**, its type when it is made, and whether it is always made. A
+location is a path or **beside**: a path is a sequence of indices, the first
+selecting an element of the node's tuple and each next one an element of the
+tuple of the node that the previous one selected, and beside is a capture of
+a positive lookahead, whose value is kept beside the tuple (M4), or of an
+alternative that never matches, which is never made. A node $v$
+has the captures that its type records if, for each name $y$ that the type
+records:
+
+- when $y$ holds a value $w$ other than `nil` in $v$, some record of $y$
+  locates $w$, at the element that one of its paths selects in $v$ or beside
+  the tuple, and $w$ has that record's type when made;
+- when $y$ holds `nil`, the type of $y$ admits `nil` (T6): no record of $y$
+  is always made, or one of them has a type when made that admits `nil`, as a
+  capture of a choice whose matched alternative has no value does.
+
+For `rule s = k:num "=" k:("x" "y")` the type records two records of `k`, at
+the paths `(0)` and `(2)`; the value that `k` holds is the node of the second
+capture, at the path `(2)`, of the type of that record. For `rule a = &(k:n)
+[0-9]` the one record of `k` is beside and always made, so a node of `a` holds
+in `k` a value of the type of `n`.
 
 A value is **well formed** if every node named `N` within it has type `N`, and
 every struct of type `S` within it has type `S`. Within a well-formed value,
@@ -427,9 +464,19 @@ well-formed value of its type.
 Let a Rule Expression $e$ of a rule succeed in an evaluation whose callees
 satisfy the theorem. Then the value that $e$ contributes, if it has one, is
 well formed and has the type of $e$ (T5), and each capture made in $e$ that
-survives holds a well-formed value of the type of its operand.
+survives holds a well-formed value of the type of its operand. Moreover the
+captures of $e$ are where its records (T5) put them, relative to the elements
+that $e$ contributes to the tuple of its scope (M2): (a) the last capture of a
+name $y$ made in $e$ that survives is at a location of a record of $y$ in $e$
+and has that record's type when made, and (b) when a name $y$ has a record in
+$e$ that is always made and no record of $y$ in $e$ has a type when made that
+admits `nil`, a capture of $y$ is made in $e$ and survives, and so holds a
+value other than `nil`. So
+the node of a scope, a rule body or an iteration of a repetition, has the
+captures that its type records (Typing of Values).
 
-**Proof.** By induction on $e$, with the value of (M2).
+**Proof.** By induction on $e$, with the value of (M2). The cases below show
+the value; the captures follow them.
 
 - **Terminals.** A literal, a character class, `.` and `a #atomic` produce a
   string node, of type `node[string]`.
@@ -473,7 +520,66 @@ survives holds a well-formed value of the type of its operand.
   has none, a growth of it included, which starts from a seed that fails.
 
 Values within the value of $e$ are values of terminals, of callees and of
-recoveries, all well formed. ∎
+recoveries, all well formed.
+
+For the captures, a path of a record of $e$ starts at an element that $e$
+contributes: the one element of an expression with a value, or one of the
+elements of a sequence, a group or a hidden rule without an action, which
+contribute theirs to the tuple of the enclosing sequence (M2, T5).
+
+- **Capture** `x:a`. It contributes one element $w$, the value of $a$ or the
+  unit `()`, and records `x` at $w$, always made, of the type of $a$; it holds
+  $w$ (M4). The records of $a$ locate its captures from the elements of $a$;
+  when $a$ contributes one element that is $w$, so they locate them in $w$,
+  and when it contributes several they are the tuple of $w$, so its paths
+  start in the value of $w$. Either way (a) and (b) for $a$ give them for
+  `x:a`, and a capture of `x` made in $a$ is followed by the one of `x:a`,
+  which is the last.
+- **Sequence.** Every element matched, so every capture made in an element
+  survives unless backtracking inside that element undid it, which the
+  induction covers. The records of an element are those of the sequence with
+  the index of the first step shifted by the number of elements that the
+  elements before it contribute, which is where the sequence puts its
+  elements, spliced groups and hidden rules included. A name captured in
+  several elements has a record for each; its last surviving capture is the
+  last in the last element that makes one, where that element's record
+  locates it, so (a) holds, and (b) holds element by element.
+- **Choice.** The value is that of the alternative that matched, and the
+  captures made are those made in it. A record of the choice joins the records
+  of a name in the alternatives: its locations are the union of theirs and
+  its type the join of theirs, so a capture that a record of the matched
+  alternative locates is located by the choice's record, at a location for
+  the shape of the matched alternative's value, and has a type in the join.
+  The record is always made only when every alternative that may match
+  captures the name and each of its records there is always made (T6), and
+  its type when made, the join, admits `nil` when one of theirs does; so when
+  (b) asks for a capture of the choice, (b) of the matched alternative gives
+  one that survives. An
+  alternative of type `_|_` never matches, and its records are beside and
+  never made, which (a) and (b) leave free.
+- **Optional, recovery and repetition.** The records of an optional or a
+  recovered expression are those of its operand with the same locations,
+  none of them always made (T6). When the operand matched, its captures are
+  as the induction gives; when it did not, or was recovered, they are not made
+  or are undone (M3, M4). The capture of a recovery itself, as
+  `x:("a" "b") #recover(skip="z")`, is made either way and is a capture of the
+  case above. The captures of the element of a repetition belong to its
+  iterations, each a scope whose node has them (M4), and the list node
+  records none.
+- **Lookahead.** A positive lookahead that succeeded matched its body and keeps
+  its captures beside the tuple (M4), where its records locate them. They are
+  recorded as always made, with the types of the records of the body: a
+  capture that the body always makes is made, and one that it may not make
+  has an optional type there, which (b) leaves free. A negative lookahead and
+  the other expressions without elements allow no captures inside or have
+  none.
+- **Calls and terminals.** A call contributes the value of the callee, whose
+  captures are in the callee's own node; a terminal makes none. A hidden rule
+  without an action is spliced as a group is.
+
+For `rule a = &(k:n) [0-9]`, the lookahead case makes `k` beside, always made,
+holding the value of `n`, and the node of `a` has the captures that its type
+records. ∎
 
 ## Lemma 6 (Captures Read by an Action)
 
@@ -490,9 +596,14 @@ a sequence that succeeded matched, a capture matched where its operand did, a
 positive lookahead that succeeded matched its body, and the scope of a
 repetition iteration is the iteration. So a capture that is not made is in some
 alternative of a choice, in an optional expression or in an expression whose
-recovery skipped (M4), and its type is `*T` (T6). A name captured more than once
-holds the value of the last of its captures that survives; its type is the join of
-theirs, and `nil` is in it unless one of the captures is always made.
+recovery skipped (M4), and its type is `*T` (T6). A choice every alternative of
+which that may match captures $y$ makes $y$ whichever alternative matched: the
+matched alternative is a scope part that succeeded, so the argument above makes
+a capture of $y$ in it, which is why (T6) counts the alternatives that capture a
+name and not its captures, as in `(x:"a" / x:"b") "c"`. A name captured more
+than once holds the value of the last of its captures that survives (Lemma 5);
+its type is the join of theirs, and `nil` is in it unless one of the captures is
+always made, and then only when the type of one of them when made admits it.
 
 A predicate runs inside the match of its scope, when the captures before it
 on the path that reached it have been made and those after it have not
@@ -578,9 +689,11 @@ whenever they did not raise an error.
   `string`. A receiver of type `_` is rejected, and one of type `unknown` is
   checked when the access runs, as the case before says.
 - **Capture access.** `x.$y` on a node: every node type that $x$ may have
-  records the capture $y$, and $x$ has one of them, so the capture holds `nil`
-  or a value of its recorded type; the result is the join, optional when a
-  capture may not be made.
+  records the capture $y$, and $x$ has one of them, so by the clause of
+  node types in [Typing of Values](#typing-of-values) $y$ holds a value of the
+  type when made of one of its records there, or `nil` only when the type of
+  $y$ admits it (T6); the result is the join of those types over the members,
+  optional when a capture may not be made, which admits both.
 - **Indexing.** $x$ is a list, a tuple or a node whose value is one, and the
   index an `int` (T7). The element of a list has the element type; a constant
   index into a tuple selects that element's type, and another index gives the
@@ -605,7 +718,15 @@ whenever they did not raise an error.
   (T9) admits the initial value, and the result of the function, called with
   an accumulator of type $A$ and an element, is assignable to $A$ (T3, T13):
   a result with a part of type `unknown` is so only where $A$ has `_` or
-  `unknown`, and otherwise $A$ is `unknown`, which every value has. By
+  `unknown`, and otherwise $A$ is `unknown`, which every value has. The
+  widening also ends when the join of $A$ and the result type $R$ is $A$,
+  capture types included (T9); then $R$ is assignable to $A$ as well. Each
+  member of $R$ is a member of $A$ or a duplicate of one (T1): a duplicate of
+  a member of $A$ that records captures locates the same captures at the same
+  places, and the kept member, here the member of $A$, takes the join of the
+  capture types and is not always made where the duplicate is not, so each
+  capture type of the member of $R$ is assignable to the one of $A$ and is
+  always made where that one is, which is the condition of (T3). By
   Lemma 2 and induction over the list, every accumulator has type $A$, and so
   does the result.
 - **Lambdas.** A function is not a value and appears only as an argument of
@@ -647,7 +768,9 @@ operands and operator part, is assignable to $T$, with a part `unknown` only
 where $T$ has `_` (T8). If $T$ is exactly `N`, each
 operator value is converted to `N`, which Lemma 4 makes of type `N`, and each
 operand line is assignable to `N` (M6). Without a declared type, the same
-argument holds with the join of the lines, which every line is assignable to.
+argument holds with the join of the lines, which every line is assignable to;
+by Lemma 9 that join, computed with the rule's own type $T_r$ for the calls of
+the rule in its lines, has values of type $T_r$, the type of the rule.
 With a whole-rule action, let $W$ be the type of `$lhs` and `$rhs` (T10). The
 type of every line, computed with `$lhs` and `$rhs` of type $W$, is assignable
 to $W$: when $W$ is the folded type, a fixed point of the join of those
@@ -795,7 +918,12 @@ other than `_` (T8).
   [source information](../runtime/nodes.md#source-information), as the
   element of the node's value that a capture holds or as its value, so the
   tests run the generated parsers both without and with it and check the
-  captures in the second run. Values that an evaluation inside a generated
+  captures in the second run: for each name that a node type records, a
+  capture that the JSON writes is at a location of one of its records and of
+  that record's type, and a capture that it leaves out, which is `nil`, has a
+  type that admits `nil`. A capture beside the value whose value is also an
+  element of it is written as that element, so a record beside admits it at
+  a path. Values that an evaluation inside a generated
   parser produces and that no result holds are not observed.
 - **Typed APIs.** The corollary shows that the values of a parse have the
   types of their rules. That the types of the generated Go and TypeScript
