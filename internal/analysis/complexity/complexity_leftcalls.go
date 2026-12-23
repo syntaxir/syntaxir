@@ -31,8 +31,9 @@ func (k *classifier) startsWithLeftCall(rule string, n core.Node, mode leftMode)
 
 // leftScan returns whether n can evaluate such a call, and whether n can complete before it
 // examines (leftExamine) or consumes (leftConsume) input, so that what follows n is reached too.
-// The scan stops at attributes: it reports neither for @error, @diagnostic, #recover, #missing and
-// #stream.
+// For leftExamine the scan stops at attributes: it reports neither for @error, @diagnostic,
+// #recover, #missing and #stream. For leftConsume it looks into them, and takes every other
+// expression that can match nothing as one that what follows is reached after (leftAttrsOn).
 func (k *classifier) leftScan(rule string, n core.Node, mode leftMode, depth int) (found, through bool) {
 	k.control.Poll()
 	if depth > 64 {
@@ -81,8 +82,38 @@ func (k *classifier) leftScan(rule string, n core.Node, mode leftMode, depth int
 	case *core.Lit:
 		return false, n.Text == ""
 	}
-	return false, false
+	if mode != leftConsume || !leftAttrsOn {
+		return false, false
+	}
+	switch n := n.(type) {
+	case *core.Label:
+		return k.leftScan(rule, n.Body, mode, depth+1)
+	case *core.Recover:
+		// A base that fails is recovered: the skip runs where the base started, and the
+		// expression succeeds.
+		f, t := k.leftScan(rule, n.Body, mode, depth+1)
+		g, u := k.leftScan(rule, n.Skip, mode, depth+1)
+		return f || g, t || u
+	case *core.Missing:
+		f, t := k.leftScan(rule, n.Body, mode, depth+1)
+		return f, t || k.nullableOf(n)
+	case *core.Stream:
+		return k.leftScan(rule, n.Repeat, mode, depth+1)
+	case *core.Nest:
+		if callee, call := k.calledRule(n); call && k.an.Cyclic[callee] && k.sameCycle(rule, callee) {
+			return true, false
+		}
+	}
+	return false, k.nullableOf(n)
 }
+
+// leftAttrsOn makes leftScan, for leftConsume, look into @error, @diagnostic, #recover, #missing
+// and #stream, and go on after an expression that can match nothing. It is on by default; the
+// variable is a test hook, whose off setting is the classifier that stopped at them: it did not
+// find the call of S after the left call of the nullable leader R in
+// R = R (S "y") @error(message="m") / "c" / &"q" with S = S "w" / R "q", and called the grammar
+// linear, whose units grow fourfold when the input doubles.
+var leftAttrsOn = true
 
 // plainCall reports whether the call c applies its rule as the rule's body does: it restricts no
 // level of an Operators Rule.
