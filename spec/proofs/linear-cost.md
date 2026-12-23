@@ -7722,70 +7722,160 @@ at the positions before $q$ are not bounded in number by them. *Fresh
 roots at the position of a growth* below compares each later step with
 the first instead, and places such a root at most a constant after $p$,
 under its hypotheses, in every step after the first. *Fresh
-roots in one evaluation* below settles the second number for a source
-whose rule the parse memoizes, apart from case 5. *Fresh roots inside a
+roots in one evaluation* below settles the second number, apart from
+case 5. *Fresh roots inside a
 growth* after it takes out of the first number the activations of an
 entered alternative and, of the steps of one growth that evaluate a part
 at its position alike, all but the first.
 
-**Fresh roots in one evaluation.** Let the parse memoize the rule $Q$ of
-$\sigma$, let $Q$ be no leader, and let $\sigma$ be no bounded scan, as
-in the claims from *Direct activations* on. For a leader $Q$ there is
+**Activations in one own region.** This claim carries *Direct
+activations* from the body of one rule to the own region of an
+evaluation (the paragraph before *Own regions*), where calls of rules
+that the parse does not memoize lie between the evaluation and the
+activation. It is on
+$\mathcal{R}$, of which the restarts, *Direct activations* and *Repeats*
+hold (*Reference links*). Let $E$ be a body evaluation in $\mathcal{R}$
+that is no growth step, and let $\sigma$ be a scanning source, no bounded
+scan, of the body of a rule $Q$ that calls a rule and that the parse does
+not memoize. Of two successful activations of $\sigma$ that lie in the
+own region of $E$, start at a position $q$ and form no unchecked pair
+(*Restarts in the parts of a round*), a path that enters the growth again
+leads from the abandoned unit to the later one (case 5). So, outside
+case 5, those that start at $q$ are at most $J$: each two of them form an
+unchecked pair, and all lie in distinct parts of one round or head.
+
+*Proof.* Let $\alpha$ and $\alpha'$ be two, $\alpha$ first, that form no
+unchecked pair, and suppose that no path that enters the growth again
+leads from the abandoned unit to $\alpha'$. An evaluation that lies in
+$E$ and contains $\alpha$ or $\alpha'$ is made by no call of a rule that
+the parse memoizes, since the two lie in the own region of $E$. A growth
+is made by a call of a leader, which the parse memoizes, and holds its
+steps. So the innermost evaluation $N$ that contains both, which is $E$
+or lies in it, is no growth, and the restarts give the abandoned
+evaluation $w$ on the path from $N$ to $\alpha$, which is no growth step
+and so no dropped step. So $w$ is a committing unit that starts at
+$s \le q$, and $\alpha$ lies in no third case of *Dropped steps*. When
+one body evaluation of $Q$ holds both directly, it is no growth step,
+since $Q$ is no leader, and *Direct activations* contradicts the
+supposition. Otherwise *Repeats* applies: no growth lies on the path
+from $N$ to $w$, so the continuation $\kappa$ that the parser evaluates
+from $s$ the last time before $\alpha'$ is given as in the proof of
+*Direct activations*, and $\alpha$ lies in the evaluation inside $w$ of a joint
+call, or $\alpha'$ lies in an evaluation that $\kappa$ makes of one.
+
+Neither holds. Let $z$ be such an evaluation, of a call $c$. It lies in
+$E$ and is not $E$: inside $w$ it lies in $N$, and one that $\kappa$
+makes starts after $w$ ends, so after $E$ starts, and holds $\alpha'$,
+which lies in $E$. So $c$ and the calls on the path from $z$ down to the
+activation that $z$ holds are calls of rules that the parse does not
+memoize, the last of them a call of $Q$ or of its twin, in whose body
+evaluation the activation is direct, when $c$ is not that call itself.
+Each of those rules calls a rule: the rule of the next call on the path,
+and $Q$ by the hypothesis. A call that a unit and a continuation share
+is of a rule that is memoized at each of the two calls or calls no rule
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)), so $c$ is not
+shared, and it is a call that the comparison of case 6 passes alike.
+Such a call is cheap, and a cheap call is one that the memo answers, a
+call of a rule that calls no rule, or a call of a rule whose body is
+cheap in all its parts; nothing else is cheap (the same section). So the
+body of the rule of $c$ is cheap in all its parts. The next call on the
+path lies in one of those parts and is answered by no memo and of no
+rule that calls no rule, so the body of its rule is cheap in all its
+parts too, and so on down to the body of $Q$. But the expression of
+$\sigma$ in that body has a scanning source and is no call, so it is not
+cheap: a contradiction. $\square$
+
+In a parse without missing-token insertion a rule that calls a rule and
+is not memoized is called from one place
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
+an own region then evaluates an expression of bounded size (*Own
+expressions* below). The proof does not use it, so the claim holds
+also of the rules that a parse with missing-token insertion leaves
+unmemoized, whose calls can nest in an own region without a bound.
+
+**Fresh roots in one evaluation.** Let $\sigma$ be no bounded scan, as
+in the claims from *Direct activations* on, and let its rule $Q$ be no
+leader and be a rule that the parse memoizes or that calls a rule. For a
+leader $Q$ there is
 nothing to count here: an activation of $\sigma$ is then direct in a
 growth step, which owns it in the parse, and no memoized evaluation does
 (*Own regions*).
 
-1. A fresh activation of $\sigma$ is direct in its owner call, which is a
-   body evaluation of $Q$ or of its twin and no growth step.
-2. Of the fresh activations of $\sigma$ at $q$ that have one owner call,
-   at most $J$ are activations that no path that enters the growth again
-   leads to (case 5) from a unit that is abandoned in the body of that
-   evaluation, below every call, and each two of those form an unchecked
-   pair.
+1. A fresh activation of $\sigma$ lies in the own region of its owner
+   call. An owner call that a call makes is a body evaluation, and no
+   growth step, of a rule that the parse memoizes or of its twin. When
+   the parse memoizes $Q$, the owner call is a body evaluation of $Q$ or
+   of its twin, the evaluation where $\mathcal{R}$ begins included, and
+   the activation is direct in it.
+2. Of the fresh activations of $\sigma$ at $q$ that have one owner call
+   which is no growth, at most $J$ are activations that no path that
+   enters the growth again leads to (case 5) from a unit that is
+   abandoned in the own region of that evaluation, below every call when
+   the parse memoizes $Q$, and each two of those form an unchecked pair.
 3. So the successful activations of $\sigma$ at $q$ that memoized
    evaluations own are at most six times the sum of two numbers: $J$ times
-   the classes of the keys of $Q$, at the positions at or before $q$, whose
+   the classes of the keys, at the positions at or before $q$, whose
    first evaluation in $\mathcal{R}$ that reads no growth open at its
    start is the owner call of a fresh root at $q$, with one more for the
-   evaluation where $\mathcal{R}$ begins, and the fresh roots at $q$ of
-   2 that case 5 leads to.
+   evaluation where $\mathcal{R}$ begins when the start rule is no
+   leader, and the fresh roots at $q$ of 2 that case 5 leads to. The
+   keys are keys of $Q$ when the parse memoizes $Q$, and otherwise keys
+   of the rules that the parse memoizes.
 
-*Proof.* 1\. Let $\beta$ be fresh, and let $E$ be the body evaluation of
-$Q$ or of its twin in which it is direct. $Q$ is no leader and a twin is
-on no cycle, so $E$ is no growth step. No evaluation made by a call lies
-between $E$ and $\beta$. If $E$ is the evaluation where $\mathcal{R}$
-begins, it is the owner call of $\beta$, since no evaluation made by a
-call contains $\beta$ inside it. Otherwise $E$ is made by a call of $Q$
-or of its twin, which the parse memoizes (Lemma 3 for the twin), so $E$
-is the innermost evaluation that contains $\beta$ and is made by a call
-of a rule that the parse memoizes: the owner call.
+*Proof.* 1\. Let $\beta$ be fresh with the owner call $O$. No evaluation
+made by a call of a rule that the parse memoizes lies between $O$ and
+$\beta$, by the definition of the owner call, so $\beta$ lies in the own
+region of $O$. When a call makes $O$, it is no call of a leader, since
+$\beta$ is fresh (*Fresh roots*), so $O$ is a body evaluation of a rule
+other than a leader or of a twin, which is on no cycle, and no growth
+step. Let the parse memoize $Q$, and let $E$ be the body evaluation of
+$Q$ or of its twin in which $\beta$ is direct. $Q$ is no leader and a
+twin is on no cycle, so $E$ is no growth step. No evaluation made by a
+call lies between $E$ and $\beta$. If $E$ is the evaluation where
+$\mathcal{R}$ begins, it is the owner call of $\beta$, since no
+evaluation made by a call contains $\beta$ inside it. Otherwise $E$ is
+made by a call of $Q$ or of its twin, which the parse memoizes (Lemma 3
+for the twin), so $E$ is the innermost evaluation that contains $\beta$
+and is made by a call of a rule that the parse memoizes: the owner call.
 
 2\. Let $\beta$ and $\beta'$ be two of them, $\beta$ first, with the owner
-call $E$. By 1 both are direct in $E$, which is no growth step, and they
-are successful activations of $\sigma$ that start at $q$. *Direct
+call $E$. They are successful activations of $\sigma$ that start at $q$.
+Let the parse memoize $Q$. By 1 both are direct in $E$, which is no
+growth step. *Direct
 activations* holds of $\mathcal{R}$ (*Reference links*), so when the two
 form no unchecked pair a path that enters the growth again leads from the
 abandoned unit to $\beta'$, and by its proof that unit lies in the body of
-$E$ below every call. So each two of those to which no such path leads form
-an unchecked pair, and they lie in distinct parts of one round or head, at
-most $J$.
+$E$ below every call. Let the parse not memoize $Q$. By 1 both lie in
+the own region of $E$, which is no growth: a body evaluation that is no
+growth step, when a call makes it by 1, and otherwise the body
+evaluation of a start rule that is no leader (*Owners*). So *Activations
+in one own region* gives such a path when the two form no unchecked
+pair, from a unit that by its proof lies in $E$ on a path to $\beta$, so
+in the own region of $E$. Either way each two of those to which no such
+path leads form an unchecked pair, and they lie in distinct parts of one
+round or head, at most $J$.
 
 3\. By 3 of *Fresh roots* the owned activations are at most six times the
 fresh roots at $q$ whose owner call has the class of a memoized
-evaluation of the parse. By 1 the owner call of each is a body evaluation
-of $Q$ or of its twin that holds it directly, so it starts at or before
+evaluation of the parse. When the start rule is a leader, the evaluation
+where the parse begins is no memoized evaluation (*Owners*), so the
+growth where $\mathcal{R}$ begins is not among those owner calls, and
+each of them is no growth by 1. By 1 the owner call of each holds it in
+its own region, as a body evaluation of $Q$ or of its twin when the
+parse memoizes $Q$, so it starts at or before
 $q$, and it is the evaluation where $\mathcal{R}$ begins or the first
 evaluation in $\mathcal{R}$ of its class that reads no growth open at its
 start, by the definition of a fresh activation. A class has one such
 first evaluation, and by 2 the fresh roots at $q$ with one owner call are
 at most $J$ and those that case 5 leads to. $\square$
 
-The claim says nothing of a source whose rule the parse does not
-memoize: its fresh activations lie in the own region of an evaluation of
-another rule, where two of them at one position can be direct in two
-body evaluations of the rule of the source. And it leaves the first
-number as it was: the positions $s \le q$ at which the first evaluation
-of a class of $Q$ holds a root at $q$ that a growth case makes. For a
+For a source whose rule the parse does not memoize, the fresh
+activations lie in the own region of an evaluation of another rule,
+where two of them at one position can be direct in two body evaluations
+of the rule of the source; 2 counts them all the same. The claim leaves
+the first number as it was: the positions $s \le q$ at which the first
+evaluation of a class holds a root at $q$ that a growth case makes. For a
 root of the second case of *Repeats inside a growth*, in a step $j'$ of
 a growth $g$ at $p$, that evaluation lies in step $j'$, since the root
 is direct in it and lies in $g$, which a call makes; it starts at a position from $p$ to $q$ and follows
@@ -7793,7 +7883,7 @@ no read of the seed of that step, since an activation inside an
 evaluation that follows a read follows it too; and no evaluation of a
 key of its class that reads no growth open at its start starts before
 it, in an earlier step of $g$ or elsewhere in $\mathcal{R}$. When $q$ is at most a constant
-$c$ after $p$, those classes are the classes of $Q$ at $c + 1$
+$c$ after $p$, those classes are classes at $c + 1$
 positions. When it is farther, a bound needs both that few steps of one
 growth hold such an evaluation and that few growths at the positions
 before $q - c$ do, and the second is not a count of the steps of one
@@ -18522,7 +18612,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H1) to (H6), of which (H2) is in nine
+lemmas under the hypotheses (H1) to (H6), of which (H2) is in eight
 parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -18547,8 +18637,8 @@ hypothesis.
   cost that is not linear; the theorem is stated for the grammars that
   meet (H1) as well.
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts (H2a) to (H2i) below, and its frame is
-  proved. Let $\mathcal{R}$ be the reference parse of the
+  hypothesis is in the parts (H2a) to (H2f), (H2h) and (H2i) below, and
+  its frame is proved. Let $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
   no bounded scan, of a rule that calls a rule or is memoized at its
@@ -18641,13 +18731,6 @@ hypothesis.
   The conclusion of (H2e), in a cycle with one leader, when the call at
   the end of the path starts a growth and $A$ decides, in the first step
   of that growth, the path that the step follows. No example is known.
-- (H2g) *Fresh roots in an evaluation of a rule that is not memoized*
-  (steps 1 and 8). Let the parse not memoize the rule of $\sigma$. Then
-  the fresh roots of $\sigma$ at one position that have one owner call
-  are at most a constant, beside those that a path that enters a growth
-  again leads to. *Fresh roots in one evaluation* proves it, with the
-  constant $J$, for a source whose rule the parse memoizes and that is
-  no leader. No example is known.
 - (H2h) *Activations that growth steps own* (step 4). Let $\mathcal{P}$
   be the parse of the same grammar and input that keeps no record,
   resumes no run and answers nothing in a context of growths (*Families
@@ -18714,7 +18797,7 @@ hypothesis.
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
   what its claims share with the count of Lemma 4: the parts of step 4
-  that rest on step 1, under (H2a) to (H2i).
+  that rest on step 1, under the parts of (H2).
 - (H4) *Steps of the walks that keep records* (step 8, seventh part). In
   every parse that the theorem covers, the steps that the walks of a
   repetition which keeps records and is no recorded site of the parse
@@ -19774,8 +19857,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $\mathcal{R}$ holds outside its calls of rules that the parse memoizes
    a root that those cases make, and the number of such roots at one
    position in one such evaluation, which *Fresh roots in one evaluation*
-   shows to be at most $J$ beside those that case 5 leads to when the parse
-   memoizes the rule of the source, that rule is no leader and the source
+   shows to be at most $J$ beside those that case 5 leads to when the rule
+   of the source is no leader and the source
    is no bounded scan; the claims of Lemma 5 on the parts
    that a step evaluates at the position of its growth are not read for
    those evaluations of $\mathcal{R}$, and leave out steps in which such
