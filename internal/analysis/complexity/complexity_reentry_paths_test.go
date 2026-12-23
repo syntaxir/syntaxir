@@ -6,8 +6,8 @@ import (
 )
 
 // reentryPathCases are grammars in which a later alternative of the first alternative of the rule
-// X re-enters the growth of the cycle through the left call R of its leader. e30, f4, h1 and k6
-// cost quadratic units (TestReentryPathsScale).
+// X re-enters the growth of the cycle through the left call R of its leader. e30, f4, h1, k6 and
+// b8 cost quadratic units (TestReentryPathsScale).
 //
 //   - In the first three the leader examines input with a scanning K before it reaches X again,
 //     in the third after an optional space and through the call of a rule of the cycle, so the
@@ -18,6 +18,10 @@ import (
 //     shared with the alternative, and which can consume a character with which the rest of the
 //     alternative can begin; the path then runs the alternative again one position later
 //     (contSpec.ended, mutant "shared").
+//   - In the next eight the alternative begins with a word, and the path that re-enters consumes
+//     a character of it before it ends, so the alternative runs again at a later position,
+//     though the word would exclude a path that examined nothing more there (wordExcludes,
+//     mutant "word").
 //   - In the others the paths that examine input first begin with other characters, share their
 //     first call with an alternative whose rest begins with other characters, or examine nothing
 //     that scans.
@@ -89,6 +93,74 @@ rule X = K "(" X ")" / R "+"
 rule K = W W
 rule W = "("?
 `, ClassUnknown, "the alternative at 4:10 in rule X is not committing against the later alternative R \"+\" at 4:24 in rule X", "shared", 0}, // h9
+	{"word consumed by an optional call", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "aa" U ")" / R "+"
+rule M = "a" / ""
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 7:10 in rule V examined", "word", 2}, // b8
+	{"word consumed by an optional literal", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "aa" U ")" / R "+"
+rule M = "a"?
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 7:10 in rule V examined", "word", 2}, // b9
+	{"word consumed by a call with another optional character", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "aa" U ")" / R "+"
+rule M = "a" / "b"?
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 7:10 in rule V examined", "word", 2}, // b11
+	{"word of two literals consumed by an optional call", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "a" "a" U ")" / R "+"
+rule M = "a" / ""
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 7:10 in rule V examined", "word", 2}, // b13
+	{"word before a negative lookahead consumed by an optional literal", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "aa" !K U ")" / R "+"
+rule K = [x]
+rule M = "a"?
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 8:10 in rule V examined", "word", 2}, // b15
+	{"word consumed by two optional calls", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M N X "*"
+rule X = "aaa" U ")" / R "+"
+rule M = "a"?
+rule N = "a"?
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 8:10 in rule V examined", "word", 2}, // b17
+	{"word after a shared optional space consumed by an optional call", `@start
+rule main = X $$ / "?" T "?" T / "?" U "?" U
+rule R = "n" / T M X "*"
+rule X = T "aa" U ")" / R "+"
+rule T = " "?
+rule M = "a" / ""
+rule U = V V
+rule V = [-a]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 8:10 in rule V examined", "word", 2}, // c3
+	// b12 measures about linear: its refusal is an accepted loss of precision.
+	{"word of other characters consumed by an optional call", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "ab" U ")" / R "+"
+rule M = "a" / ""
+rule U = V V
+rule V = [-ab]*
+`, ClassPoly, "can start again inside the input that the repetition [\\-ab]* at 7:10 in rule V examined", "word", 2}, // b12
 	{"call that scans other characters", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
@@ -126,6 +198,13 @@ rule W = [ ]*
 rule U = V V
 rule V = [-]*
 `, ClassLinear, "", "", 0}, // k10
+	{"word that a negative lookahead excludes before an optional literal", `@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / !"aa" "a"? X "*"
+rule X = "aa" U ")" / R "+"
+rule U = V V
+rule V = [-a]*
+`, ClassLinear, "", "", 0}, // b4
 	{"no scanning source", `@start
 rule main = X $$
 rule X = "(" X ")" "y" / R "+" / "n"
@@ -143,7 +222,7 @@ rule V = [(mn]*
 // TestReentryPaths checks the class of each grammar in reentryPathCases, and that each grammar
 // with a mutant is classified linear with that hook off.
 func TestReentryPaths(t *testing.T) {
-	defer func() { reentryPathsOn, endedSharedOn = true, true }()
+	defer func() { reentryPathsOn, endedSharedOn, endedWordOn = true, true, true }()
 	for _, tc := range reentryPathCases {
 		c := classifySource(t, tc.src)
 		if c.Class != tc.class {
@@ -168,10 +247,10 @@ func TestReentryPaths(t *testing.T) {
 		if tc.mutant == "" {
 			continue
 		}
-		reentryPathsOn, endedSharedOn = tc.mutant != "paths", tc.mutant != "shared"
+		reentryPathsOn, endedSharedOn, endedWordOn = tc.mutant != "paths", tc.mutant != "shared", tc.mutant != "word"
 		if c := classifySource(t, tc.src); c.Class != ClassLinear {
 			t.Errorf("%s with mutant %s: class %v, want linear\nreasons %v", tc.name, tc.mutant, c.Class, c.Reasons)
 		}
-		reentryPathsOn, endedSharedOn = true, true
+		reentryPathsOn, endedSharedOn, endedWordOn = true, true, true
 	}
 }
