@@ -8488,7 +8488,213 @@ cost of the grammar is not linear, and a word must not exclude a path that
 the comparison ends when the path can consume a character of the word
 before its end.
 
-The claim does not treat an activation in a later step of $G$. One that
+**A path that the comparison ends.** This claim is on $\mathcal{R}$, in the
+setting of the two claims above, and treats an activation beyond the place
+where the comparison ends a path. Let the comparison be this one. Every
+path of the bodies of the cycle from the call of the leader that examines
+input before it reaches $A$ again or a left call of the cycle is compared
+with $A$ as the path of any other later alternative. A path that has
+examined only what can match nothing goes on through the bodies of the
+rules of the cycle that it calls, through every alternative of a body but
+$A$, and is **ended** where it reaches $A$ again or a leader whose body it
+is already in. $A$ is not committing for an ended path when a call that
+the comparison removes from it as shared with $A$ can begin with a
+character with which what remains of $A$ can begin, and a word of $A$ does
+not exclude an ended path once the path has consumed a character of the
+word. An expression can begin with a character when the first input that
+an evaluation of it consumes, inside a lookahead or outside one, can be
+that character, as for the first characters of condition 2. An activation
+that the step holds on such a path before its end lies in the part that
+the comparison follows, and the claim above treats it: its proof uses of
+the path only the part down to the activation.
+
+The calls that a comparison removes are the first symbols of $A$, one after
+another. Write $a_1, a_2, \ldots$ for the first symbols of $A$ that can
+match nothing, $A_i$ for what remains of $A$ after $a_i$, with $A_0 = A$,
+and $u_i$ for the position where $a_i$ ends in $A$, with $u_0 = p$. Call a
+call $\rho$ in the first step of $G$ an **end at $a_j$** when the step
+reaches at it the end of an ended path, so that $\rho$ is the call of the
+rule of $A$ whose body evaluates $A$ next or a call of the leader, when
+$\rho$ is made at $u_j$, when the step has evaluated each of
+$a_1, \ldots, a_j$ before $\rho$ with the steps that it takes in $A$, and
+when none of them can begin with a character with which $A_j$ can begin.
+Let $\gamma$ be a successful activation of $\sigma$ at $q$ in the first
+step, let nothing that the step evaluates before $\gamma$ hold a successful
+activation of $\sigma$ at $q$, and let the one before $\gamma$, $\beta$,
+lie in $A$, with $A$ the abandoned unit $w$ of the restarts for the pair.
+Let the cycle have one leader. $\gamma$ lies **beyond** an end $\rho$
+when it lies in the evaluation of $A$ that the body of $\rho$ makes next,
+or anywhere in $\rho$ when $\rho$ calls the leader.
+
+1. Let the step evaluate an ended path $\pi$ from $p$ down to the call
+   $\rho$ where it ends, and let $\gamma$ start after $\rho$ starts. Then
+   $\rho$ is an end at $a_j$, where $a_1, \ldots, a_j$ are the calls that
+   the comparison of $\pi$ with $A$ removes.
+2. Let $\rho$ be an end at $a_j$ and $\gamma$ start after $\rho$ starts, and
+   write $t = u_j$. Then $\beta$ lies in $A_j$, the character at $t$ is a
+   first character of $A_j$, and an evaluation from $t$ of one of $a_1,
+   \ldots, a_j$ consumes nothing and holds no successful activation of a
+   scanning source.
+3. Under 2, let $\rho$ call the rule of $A$, and let $A''$ be the evaluation
+   of $A$ that its body makes next, under the hypothesis on the variables
+   and the captures of the remark after *Earlier calls in the reference
+   parse*, taken of the bodies that the step evaluates down to $A''$. Then
+   $A''$ fails in one of $a_1, \ldots, a_j$ and holds no successful
+   activation of $\sigma$, or it evaluates them without consuming input and
+   then $A_j$ from $t$, which takes the steps that $A_j$ took in $A$ up to
+   the variants of its calls. A successful activation of $\sigma$ in $A''$
+   then lies in a call at which the parse memoizes the rule, at the place of
+   one in $A$, and is not fresh.
+4. Under 2, let $\rho$ call the leader and start a growth, and let the first
+   step of that growth evaluate from $t$ a path $E$ of the bodies of the
+   cycle from the call of the leader, as far as the comparison follows it.
+   Let the comparison of $E$ with $A$ remove $a_1, \ldots, a_i$, and let $A$
+   be committing for $E$ by case 1, 3 or 4 of the cases above. Then, when
+   the evaluation of $E$ holds $\gamma$, $\gamma$ lies in its evaluation of
+   one of $a_{j+1}, \ldots, a_i$, which starts where that call starts in $A$
+   and takes its steps there. And when $E$ is an ended path and $\gamma$
+   lies beyond the call where it ends, that call is an end at $a_{\max(i,
+   j)}$.
+5. So let $\gamma$ lie beyond an end $\rho$ at $a_j$, in the first step of
+   every growth that holds it and starts at or inside $\rho$. Then $\gamma$
+   lies in a call that $A$ evaluates at the same position with the same
+   steps, in $A_j$, unless one of the paths that the step evaluates from
+   $\rho$ down to $\gamma$ is one for which $A$ is committing by deciding it
+   (case 6 of the cases above). In the first case, when the parse memoizes
+   the rule of $\sigma$, $\gamma$ is not fresh.
+
+*Proof.* 1\. The step evaluates the symbols of $\pi$ in order, and the
+first $j$ of them are $a_1, \ldots, a_j$, each with the result and the
+steps that it has in $A$ (the proof of the claim above), so they end at
+$u_j$ in the step too. Their evaluations in the step come before $\gamma$,
+so none holds a successful activation of $\sigma$ at $q$, and neither do
+those in $A$: $\beta$ lies in $A_j$, and $q \ge u_j$. The input from $u_j$
+to the end of $\beta$ is consumed in $A_j$, or inside a lookahead of it, so
+the character at $u_j$ is a first character of $A_j$. $A$ is committing
+for $\pi$, so none of $a_1, \ldots, a_j$ can begin with a character with
+which $A_j$ can begin. In case 1 no symbol of $\pi$ after $a_j$ can begin
+with the character at $u_j$, so the rest of $\pi$ consumes nothing. Case 3
+does not hold, since $\sigma$ is a scanning source of $A_j$ or lies in a
+call of it that holds $\beta$. In case 4 the path of $A_j$ that holds
+$\beta$ matched its word from $u_j$, and the rest of $\pi$, which the step
+evaluates from $u_j$ on that input to its end, neither fails nor meets a
+negative lookahead that is known to match; the word excludes it then only
+when it examines nothing more before the end of the word and has consumed
+no character of the word at its end, so it consumes nothing. In case 6 the
+path of $\pi$ that the step passes parts from the path that $A$ passed, at
+a decisive symbol on each side after symbols that both evaluate alike: an
+ended path has no end of the parse, and the path of $A$ has a symbol left
+after those that it passes alike, since $\beta$ lies in none of them, the
+evaluation of each in the step taking its steps before $\gamma$. The step
+passes every symbol of $\pi$, so it gets past the parting, and so does
+$A$, which reaches $\beta$ beyond the symbols passed alike (the proof of
+*Direct activations*); this contradicts *Decisive symbols*. So in each
+case that holds, $\rho$ is made at $u_j$.
+
+2\. The step has evaluated $a_1, \ldots, a_j$ before $\rho$ with the steps
+that they take in $A$, and none of those evaluations holds a successful
+activation of $\sigma$ at $q$, so $\beta$ lies in $A_j$, and as in 1 the
+character at $t$ is a first character of $A_j$. None of $a_1, \ldots, a_j$
+can begin with it. An evaluation of one of them from $t$ that consumed
+input, or that held a successful activation of a scanning source, which
+starts at or after $t$ and consumes input, would consume the character at
+$t$ first, inside a lookahead or outside one.
+
+3\. $A''$ evaluates $a_1, \ldots, a_j$ from $t$, each at $t$ by 2 as long
+as none fails. When one fails, $A''$ fails there, and by 2 it holds no
+successful activation. Otherwise it evaluates $A_j$ from $t$, where $A$
+evaluated it. $A$ makes no left call of the cycle and evaluates its
+scanning sources only inside calls that are memoized at the call and read
+no variable (the conditions for a path that enters the growth again). A
+call that $A_j$ makes at $t$ in $A''$ follows only symbols that matched
+nothing, so it is a left call of $A$ and of no rule of the cycle, and
+reads no growth of the cycle at $t$ or at $p$; a call at a later position
+reads no growth that was open before it started ([Lemma 2 of the
+memoization proof](memoization.md#lemma-2-reading-an-open-growth)). The
+same holds of the calls of $A_j$ in $A$. So the two evaluations of $A_j$
+read the same input, the same values and no growing result that differs,
+and take the same steps up to the variants of their calls, as $A$ and $A'$
+do in that remark. A successful activation $\gamma''$ of $\sigma$ in $A''$
+then lies in $A_j$, in a call $c''$ at which the parse memoizes the rule,
+and the call $c$ at its place in $A$ ended before $G$ started. The proof
+of 1 of *Fresh roots inside a growth* applies to $c$ and $c''$, of which
+it uses that they take the same steps and that a read inside $c$ of a
+growth open at its start is, at the same place in $c''$, a read of a
+growth open at the start of $c''$; a growth that is open at the start of
+$c''$ and not at that of $c$ started after $A$ failed, at $p$ or at $t$,
+and is of the cycle, as in that remark, and $c''$ reads none of them. So
+$\gamma''$ is not fresh.
+
+4\. The symbols of $E$ begin with $a_1, \ldots, a_i$. Let $i \le j$. The
+evaluation of $E$ passes $a_1, \ldots, a_i$ at $t$ without consuming input
+and with no successful activation, by 2, or fails in one of them. What
+remains of $A$ for this comparison is $A_i$: the calls $a_{i+1}, \ldots,
+a_j$ and then $A_j$. Those calls can match nothing, so the first characters
+of $A_j$ are first characters of $A_i$, and the path of $A_i$ that $A$
+passed begins, after them, as the path of $A_j$ that it passed from $t$. In
+case 1 the rest of $E$ cannot begin with the character at $t$, so it
+consumes nothing and holds no successful activation. Case 3 does not hold,
+as in 1. In case 4 every path of $A_i$ has a word, and so has the one on
+which $a_{i+1}, \ldots, a_j$ match nothing and $A_j$ is passed as $A$ passed
+it from $t$, which is a path of $A_i$ since those calls can match nothing;
+its word is the text with which $A_j$ begins there, which $A$ matched from
+$t$. The argument of 1 then gives that the rest of $E$ holds no successful
+activation of $\sigma$ at $q$, which lies beyond the word, and that an ended
+$E$ consumes nothing down to its end. Let $i > j$. The evaluation of $E$
+passes $a_1, \ldots, a_j$ at $t$ as before and then evaluates $a_{j+1},
+\ldots, a_i$ from $t$, where $A$ evaluated them: each is a call of $A$ that
+follows only symbols that can match nothing, so of no rule of the cycle, and
+it has in $E$ the result and the steps that it has in $A$, as the shared
+calls of the claim above. So they end at $u_i$, and when one of them holds
+$\gamma$, it is as the statement says. From $u_i$ the rest of $E$ and $A_i$
+start at one position. When the rest of $E$ holds $\gamma$, or $\gamma$ lies
+beyond its end, no evaluation of $a_{j+1}, \ldots, a_i$ holds a successful
+activation of $\sigma$ at $q$, so $\beta$ lies in $A_i$, and the arguments
+of 1 apply to $A_i$ and the rest of $E$ from $u_i$: the rest of $E$ holds no
+successful activation of $\sigma$ at $q$, and an ended $E$ consumes nothing
+after $a_i$ down to its end. So when $E$ is ended and $\gamma$ lies beyond
+the call where it ends, that call is made at $t = u_j$ when $i \le j$ and at
+$u_i$ otherwise. In the first case the step has evaluated $a_1, \ldots, a_j$
+as $A$ did before $\rho$, and none can begin with a first character of
+$A_j$, as $\rho$ is an end at $a_j$. In the second it has evaluated
+$a_{j+1}, \ldots, a_i$ as $A$ did too, and $A$ is committing for $E$, so
+none of $a_1, \ldots, a_i$ can begin with a first character of $A_i$.
+
+5\. By induction on the number of the ends inside $\rho$ beyond which
+$\gamma$ lies. Let $\rho$ call the rule of $A$. The comparison goes on
+through every alternative of that body but $A$, so what the body evaluates
+outside $A''$ lies on other paths that it follows from where the path of
+$\rho$ started; $\gamma$ lies in $A''$, and 3 gives the statement. Let
+$\rho$ call the leader. A growth of the leader at $t$ that was open would
+make $\rho$ a read, which evaluates nothing; so $\rho$ starts a growth, and
+$\gamma$ lies in its first step, which evaluates the body of the leader from
+$t$, down to $\gamma$ along a path $E$ of the bodies of the cycle from the
+call of the leader. A path that reaches $A$ again or a call of the leader
+before it examines input is not compared: the first holds $\gamma$ only in
+an evaluation of $A$ at $t$, to which the proof of 3 applies, and the second
+reads the seed of the first step, which fails. Otherwise the comparison
+follows $E$. When it follows $E$ down to $\gamma$, 4 gives the statement.
+When it ends $E$ before $\gamma$, $\gamma$ lies beyond the call where it
+ends, which is an end, by 4, with fewer ends inside it. Let $\gamma$ lie in
+a call $\hat{c}$ that $A$ evaluates at the same position with the same
+steps, as the evaluation $c$, and let $\gamma$ be fresh with the owner call
+$O$. When $O$ is $\hat{c}$ or lies inside it, the evaluation at the place of
+$O$ in $c$ has a key of the class of $O$, reads no growth open at its start,
+as in the proof of 3 of *The first step after an entered alternative*, and
+starts before $O$. Otherwise $\hat{c}$ lies inside $O$, and $O$ inside the
+evaluation of the symbol of $A_j$ that holds $\hat{c}$, of $A''$ in 3 or of
+$a_{j+1}, \ldots, a_i$ in 4, which takes the steps of the one in $A$; the
+same holds of the evaluation at the place of $O$ there. So $\gamma$ is not
+fresh. $\square$
+
+The claim leaves open a path that the first step of a growth started at
+an end evaluates and that $A$ decides: the two start at different
+positions there, and *Decisive symbols* compares paths from a common
+start. A later step of such a growth is placed by *Fresh roots at the
+position of a growth* and the next claim, as a later step of $G$ is, and a
+cycle with more than one leader stays open here as in the claims above.
+
+These claims do not treat an activation in a later step of $G$. One that
 follows no read of the seed is placed by *Fresh roots at the position of a
 growth*, and the next claim shows that none follows a read.
 
@@ -18041,7 +18247,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    that a comparison which ends such a path where it reaches the
    alternative again, after calls that the two share, is not enough, and
    a third that a word of the alternative must not exclude a path at
-   such an end. No
+   such an end. With a comparison that refuses those two, *A path that
+   the comparison ends* shows that an activation beyond such an end is
+   no fresh root, in a cycle with one leader, apart from a path that the
+   alternative decides in the first step of a growth started at the
+   end. No
    activation follows a read of the seed in a step of that growth (*No
    scanning source after a call of the cycle*). Nor is
    the count shown for the activations of the reference parse whose
