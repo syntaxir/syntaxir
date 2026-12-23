@@ -25,8 +25,11 @@ const swapWindow = time.Minute
 
 // pressureRule is when the machine is under memory pressure: the kernel reports the critical level at
 // two readouts in a row, or the available memory is below availPct at two readouts in a row while swap
-// grows by swapBytes or more within swapWindow, so that the machine is paging memory out because it
-// lacks room. Used swap alone is no pressure: macOS keeps swap allocated long after the pressure that
+// grows at swapBytes per swapWindow or faster, so that the machine is paging memory out because it lacks
+// room. The rate is judged over the span from the last readout at least swapWindow old (the oldest
+// readout while the watch is younger) to the current one: growth of swapBytes within a shorter span
+// counts too, and over a longer span, as when the watch was stalled between polls, the growth must
+// reach swapBytes for every swapWindow of the span. Used swap alone is no pressure: macOS keeps swap allocated long after the pressure that
 // grew it has ended, and swaps idle pages out slowly on a machine with room to spare.
 type pressureRule struct {
 	availPct  int
@@ -43,7 +46,8 @@ type swapSample struct {
 type pressure struct {
 	rule          pressureRule
 	critical, low int
-	// The swap use of the readouts within swapWindow of the last one, oldest first.
+	// The swap use of the readouts since the last one at least swapWindow before the latest (the
+	// baseline, first), oldest first.
 	window []swapSample
 }
 
@@ -71,8 +75,9 @@ func (p *pressure) observe(at time.Time, m machineState) pressureReading {
 		p.low = 0
 	}
 	p.window = append(p.window, swapSample{at, m.swapUsed})
+	// Drop the readouts before the baseline: the next one is at least swapWindow old too.
 	i := 0
-	for i < len(p.window)-1 && at.Sub(p.window[i].at) > swapWindow {
+	for i+1 < len(p.window) && at.Sub(p.window[i+1].at) >= swapWindow {
 		i++
 	}
 	p.window = p.window[i:]
@@ -81,11 +86,17 @@ func (p *pressure) observe(at time.Time, m machineState) pressureReading {
 	if m.swapUsed > first.used {
 		growth = m.swapUsed - first.used
 	}
-	r := pressureReading{m: m, swapGrowth: growth, windowSpan: at.Sub(first.at), critical: p.critical, lowReadings: p.low}
+	span := at.Sub(first.at)
+	// The growth needed over the span: swapBytes, and swapBytes per swapWindow past it.
+	need := p.rule.swapBytes
+	if span > swapWindow {
+		need = uint64(float64(p.rule.swapBytes) * float64(span) / float64(swapWindow))
+	}
+	r := pressureReading{m: m, swapGrowth: growth, windowSpan: span, critical: p.critical, lowReadings: p.low}
 	switch {
 	case p.critical >= 2:
 		r.stop, r.why = true, "the kernel reports critical memory pressure"
-	case p.low >= 2 && growth >= p.rule.swapBytes:
+	case p.low >= 2 && growth >= need:
 		r.stop, r.why = true, fmt.Sprintf("available memory is below %d%% and swap grew %s GB in %s", p.rule.availPct, gb(growth), r.windowSpan.Round(time.Second))
 	}
 	return r

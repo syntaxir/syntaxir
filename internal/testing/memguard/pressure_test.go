@@ -92,6 +92,56 @@ func TestPressureRule(t *testing.T) {
 			},
 		},
 		{
+			// A watch stalled for 90 s between polls keeps the readout before the gap as its baseline: 3 GB
+			// in 90 s is twice the rate of 1 GB a minute.
+			name: "a poll gap over a minute while swap grows fast",
+			readouts: []readout{
+				{0, machineState{swapUsed: swap(10), availPct: 5}},
+				{90 * time.Second, machineState{swapUsed: swap(13), availPct: 5}},
+			},
+			stop: true, why: "available memory is below 10% and swap grew 3.00 GB in 1m30s",
+		},
+		{
+			// Over a gap of five minutes, 3 GB is 0.6 GB a minute: slower than the rule's rate.
+			name: "a poll gap of minutes while swap grows slowly",
+			readouts: []readout{
+				{0, machineState{swapUsed: swap(10), availPct: 5}},
+				{5 * time.Minute, machineState{swapUsed: swap(13), availPct: 5}},
+			},
+		},
+		{
+			// The baseline is the last readout at least a minute old, so the rate stays measured over a
+			// minute or more while the polls go on.
+			name: "the baseline moves with the polls",
+			readouts: []readout{
+				{0, machineState{swapUsed: swap(10), availPct: 5}},
+				{30 * time.Second, machineState{swapUsed: swap(10.2), availPct: 5}},
+				{60 * time.Second, machineState{swapUsed: swap(10.4), availPct: 5}},
+				{90 * time.Second, machineState{swapUsed: swap(10.6), availPct: 5}},
+				{120 * time.Second, machineState{swapUsed: swap(11.5), availPct: 5}},
+			},
+			stop: true, why: "available memory is below 10% and swap grew 1.10 GB in 1m0s",
+		},
+		{
+			// A readout with enough memory resets the count: the stop needs two fresh low readouts.
+			name: "a reset between low readouts",
+			readouts: []readout{
+				{0, machineState{swapUsed: swap(10), availPct: 5}},
+				{time.Second, machineState{swapUsed: swap(11), availPct: 30}},
+				{2 * time.Second, machineState{swapUsed: swap(12), availPct: 5}},
+				{3 * time.Second, machineState{swapUsed: swap(13), availPct: 5}},
+			},
+			stop: true, why: "available memory is below 10% and swap grew 3.00 GB in 3s",
+		},
+		{
+			name: "low, enough, low",
+			readouts: []readout{
+				{0, machineState{swapUsed: swap(10), availPct: 5}},
+				{time.Second, machineState{swapUsed: swap(11), availPct: 30}},
+				{2 * time.Second, machineState{swapUsed: swap(12), availPct: 5}},
+			},
+		},
+		{
 			// Swap that the system frees counts as no growth.
 			name: "low available memory while swap shrinks",
 			readouts: []readout{
