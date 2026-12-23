@@ -8387,9 +8387,11 @@ cycle, let its alternative $A$ hold a successful activation of $\sigma$ at
 $q$ and fail, and let a path of a later alternative that enters the growth
 again lead from $A$ to a call of the leader $R$ that starts a growth $G$
 at $p$, under the hypothesis of the remark after *Earlier calls in the reference
-parse*. Let the steps of $G$ start no growth of a rule of the cycle at
-$p$, and let the first step of $G$ evaluate $A$ in a body evaluation of
-$X$ at $p$; let $A'$ be the first such evaluation. By that remark $A'$
+parse*. Let the first step of $G$ evaluate $A$ in a body evaluation of
+$X$ at $p$, and let $A'$ be the first such evaluation. In a cycle with
+more than one leader the step can start growths of other leaders of the
+cycle at $p$; let $A'$ lie in no step after the first of such a growth.
+By that remark $A'$
 takes the steps of $A$ up to the variants of its calls, so it holds a
 successful activation $\beta_1$ of $\sigma$ at $q$. Let $\gamma$ be the
 first successful activation of $\sigma$ at $q$ in the first step. The
@@ -8398,8 +8400,9 @@ the activation to which the path leads from $A$ when nothing that
 $E_X$ evaluates between $A$ and that call holds one.
 
 1. $\gamma$ lies in $A'$ or ends before $A'$ starts.
-2. Let $\gamma$ end before $A'$ starts. Then an evaluation that holds
-   $\gamma$ and starts at $p$ is abandoned before $A'$ starts. Let the
+2. Let $\gamma$ end before $A'$ starts, in no step after the first of a
+   growth of the cycle at $p$ that the step nests. Then an evaluation that
+   holds $\gamma$ and starts at $p$ is abandoned before $A'$ starts. Let the
    outermost such evaluation, and each unit that the descent of the proof
    meets, be an alternative, the expression of an option or of a
    lookahead, an iteration or a base, and not a dropped step or a part of
@@ -8492,6 +8495,34 @@ step evaluates continuations of $w$ from $p$, at no position before $p$;
 $\kappa$ is the last of them, whose evaluation holds $A'$. $\gamma$ is the
 first successful activation of $\sigma$ at $q$ in the step, so in $w$.
 
+The growths of other leaders that the step nests at $p$ change none of
+this. A growth among the evaluations from $M$ down to $\gamma$ or to $A'$
+holds it in its first step, by the hypotheses, so $M$ is no growth, whose
+children are its steps, with $\gamma$ in one and $A'$ in a later one. A
+growth whose first step holds $\gamma$ and is not abandoned has a result
+that ends no earlier than the match of that step, so it ends after the
+input that $\gamma$ consumes, as an evaluation that is no growth does;
+and a first
+step that fails fails the call that starts its growth, so an abandoned
+evaluation whose parent goes on is no first step, and the units $w$ and
+$w_2$ are the units of 2. When $w$ lies in the first step of a growth
+that ends before $A'$ starts, the later steps of that growth run between
+$w$ and $A'$. They start after $\gamma$ does and belong to no
+continuation; $\kappa$ is still what follows $w$ through the end of the
+body of the leader and the call that starts the growth, and its
+evaluation holds $A'$. A call that $w$ and $\kappa$ share is memoized at
+the call or calls no rule, so it is no left call of the cycle, and a call
+at $p$ inside the step that is no left call reaches no rule of the cycle
+before it consumes input, since every rule on the way would be on the
+cycle: it reads no growth of the cycle at $p$, and
+its two evaluations have the same result, though one lies in a growth
+that has ended before the other starts. For the comparison of $w$ with
+$\kappa$, a unit that reaches a call of another leader before it consumes
+input is checked on the path through that call, by items (a) to (c) of
+the proof of *Reads across leaders* in Lemma 5. And 1 of *Fresh roots
+inside a growth* rests on the remark alone, which counts the growths of
+other leaders among those open at the start of $A'$.
+
 3\. Let $\gamma$ be fresh with the owner call $O$, an evaluation that a
 call of the rule of $\sigma$ makes, that reads no growth open at its start
 and in which $\gamma$ is direct (1 of *Fresh roots in one evaluation*).
@@ -8512,10 +8543,11 @@ is not fresh. $\square$
 
 So a path that enters the growth again leads to no fresh root of a source
 whose rule the parse memoizes when the first step of the growth that its
-call starts evaluates the alternative again, in a growth that nests no
-growth of its cycle at its position, apart from the units that 2 leaves
-aside. Left open for case 5 are the units that decide their continuation
-and a cycle with more than one leader. A first step that does not reach
+call starts evaluates the alternative again, apart from the units that 2
+leaves aside. Left open for case 5 are the units that decide their
+continuation and, in a cycle with more than one leader, an activation or
+an alternative evaluated again that lies in a step after the first of a
+growth that the first step nests. A first step that does not reach
 the alternative is not bounded by the conditions as they stand:
 
 ```sxir
@@ -18427,7 +18459,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
-   alternative*); the units that decide their continuation stay open.
+   alternative*); the units that decide their continuation stay open,
+   and, in a cycle with more than one leader, the steps after the first
+   of the growths that the first step nests.
    For a first step that does not reach the alternative, the grammar
    after that claim is a counterexample to the bound under the
    conditions as they stand, and *A first step that does not reach the
