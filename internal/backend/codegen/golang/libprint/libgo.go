@@ -350,6 +350,15 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("p.undoCaptures(%s)\np.Trail = p.Trail[:%[1]s]", a[0])
 		case "frame.current":
 			return "p.Frame"
+		case "frame.trail":
+			return "len(p.Trail)"
+		case "frame.drop":
+			if typed {
+				return "p.DropTrail(" + a[0] + ")"
+			}
+			return "p.Trail = p.Trail[:" + a[0] + "]"
+		case "env.scope":
+			return "p.Env"
 		case "frame.use":
 			return "p.Frame = " + a[0]
 		case "frame.open":
