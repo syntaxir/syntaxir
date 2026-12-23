@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-23
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -99,8 +99,9 @@ committing unit shares with its continuation, which, in the reference parse of
 the memoization proof, is evaluated again and repeats the first activation at
 the position in it, or, when the unit decides the continuation, a call that
 the two pass alike, which the reference parse evaluates again in the same
-way, or a memoized call in a lookahead that only the
-continuation evaluates, for which it gives no such repetition; the memo bounds these for a
+way; a lookahead that only the continuation evaluates holds no activation,
+since the strict conditions let it contain no scanning source, and a
+grammar after *Repeats* whose cost is quadratic shows why they ask it; the memo bounds these for a
 memoized rule and the cycles of calls that nest at one end bound for a rule that
 calls no rule when the call is the first that the two share, and it shows,
 apart from two nestings that it leaves open, through a
@@ -110,7 +111,7 @@ outside lookaheads, which the conditions exclude outside the steps that
 *Later steps that abandon their reads of the seed* leaves and the units
 that it leaves aside (step 1 of [Open Steps](#open-steps)), and apart from a unit that commits only by a negative
 lookahead on its own side, after which it shows that what follows starts
-no scanning source other than a bounded scan, apart from memoized calls inside the lookaheads that the decision passes over, that evaluations of a call that nest without a
+no scanning source other than a bounded scan, that evaluations of a call that nest without a
 bound and end at one position make the call nest at one end. It proves the sum
 over the positions for the activations owned by memoized evaluations of the
 sources of rules that call a rule or are memoized at their calls, by charging
@@ -120,7 +121,15 @@ reference parse of the memoization proof, in either lookahead state, either
 variant and through the growths that the later one makes again, apart from the
 activations that a path that enters the growth again, or a dropped step in a
 part at the position of its growth, repeats, which Lemma 5 counts before it, and with no count of the
-evaluations in a context of growths. It leaves the sum open for the sources of rules that call no rule and are not
+evaluations in a context of growths. For a grammar without a
+left-recursion cycle the sum needs none of this: *Sources in a grammar
+without a left-recursion cycle* bounds the successful activations of such
+a source at a position by a constant in every parse of the
+[Setting](#setting), from the reference parse and Lemma 3 alone, and parts
+(S) and (S′) of step 1 count the sources of the rules that call no rule
+there, so that step 1 of [Open Steps](#open-steps) is open only for the
+grammars with a left-recursion cycle and for the evaluations that resume
+a repetition of a Document in a rule that calls no rule. Through the heads, it leaves the sum open for the sources of rules that call no rule and are not
 memoized, and, in a Document parse or through results kept in a context of
 growths, for the links that the comparison leaves out. For the operators of
 an Operators Rule, it counts every operator tried, in activations that group
@@ -2868,9 +2877,7 @@ the abandoned evaluation of the restarts is a dropped step, call a call
 of the path of $w$ that its evaluation passes with the path of $\kappa$ that
 the evaluation of $\kappa$ passes passes it alike. Then $\alpha$ lies in the
 evaluation inside $w$ of a joint call, or $\alpha'$ lies in the evaluation
-that $\kappa$ makes of a joint call, or, in case 6, $\alpha'$ lies in the
-evaluation of a call that the parse memoizes at the call, inside a
-lookahead that only $\kappa$ evaluates; the call starts at or before $q$.
+that $\kappa$ makes of a joint call; the call starts at or before $q$.
 
 *Proof.* Let $\alpha$ lie in no evaluation inside $w$ of a joint call, and
 $\alpha'$ in no evaluation that $\kappa$ makes of one. Outside case 6 the
@@ -2880,14 +2887,15 @@ after them; $\kappa$ reaches $\alpha'$ after its shared calls, which end at
 $t$, so it consumes the character at $t$ after them, in $\alpha'$ or before
 it, and that character is a first character of $\kappa$ after them too; and
 a call of $w$ after the shared calls that contains $\alpha$ contains a
-scanning source, so case 3 does not hold either. In case 6, let also
-$\alpha'$ lie in no evaluation of a call inside a lookahead that only
-$\kappa$ evaluates. Such a lookahead has no scanning source of its own, and
-each call in it reaches no scanning source or is one that the memo is to
-answer, a call of a rule that the parse memoizes at the call ([Conditions
-for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)), so
-$\alpha'$, which lies in no call inside it, lies outside every such
-lookahead. A call of $w$ that contains $\alpha$, or of
+scanning source, so case 3 does not hold either. In case 6, a lookahead
+that only $\kappa$ evaluates contains no scanning source: it has none of its
+own, and no call in it reaches one ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $\alpha'$ lies
+outside every such lookahead, and in no alternative of a decisive `!K` of
+$\kappa$ before the alternative $A$ that the form names, which contains
+none either; no call of $A$ that $w$ passes alike contains a scanning
+source, every call of $A$ is passed in that way, and $A$ has no scanning
+source of its own, so $\alpha'$ lies nowhere in $A$. A call of $w$ that contains $\alpha$, or of
 $\kappa$ that contains $\alpha'$, and that the parting does not read as a
 disjoint symbol is not passed alike, so the comparison stands it for the
 paths of the body of its rule, and the paths that the two evaluations pass
@@ -2898,10 +2906,53 @@ $\kappa$, so the two paths part before. As in case 6 of the proof above,
 $\alpha$ then lies after the parting, or inside a call that the parting
 reads as a disjoint symbol on the side of $w$ or the expression of a
 positive lookahead that it reads there, each of which starts at $u$ and
-consumes the character at $u$ before $\alpha$ ends; the same holds of
-$\alpha'$ on the side of $\kappa$. So both evaluations get past the
+consumes the character at $u$ before $\alpha$ ends. So the evaluation of
+$w$ gets past the parting. When the parting reads a `!K` on the side of
+$\kappa$, the symbols of $w$ that pass $A$ then match, so $A$ matches at
+$u$ unless an earlier alternative of `K` does (proof of *Decisive
+symbols*), and $\kappa$ evaluates no alternative of `K` after $A$; with
+the above, $\alpha'$ lies nowhere inside `K`. So the same holds of
+$\alpha'$ on the side of $\kappa$ as of $\alpha$ on the side of $w$, and
+both evaluations get past the
 parting, which contradicts *Decisive symbols*. The call of each case starts
 at or before $q$, since it holds an activation at $q$. $\square$
+
+The strict conditions ask that a lookahead that only the continuation
+evaluates contain no scanning source, also inside the rules that it calls.
+That the parse memoizes the rule of such a call is not enough: the memo
+answers the call at one position, and units that nest through a recursion
+each evaluate the lookahead at their own start, over the same input.
+
+```sxir
+@start
+rule main = E $$
+rule E = "(" E "c" / &M "[" / "b"
+rule M = "(" [(b]* X
+rule X = "d"
+rule Z = M
+```
+
+`M` is called from two places, so the parse memoizes it, and its repetition
+is no bounded scan. Were the lookahead passed over, the unit `"(" E "c"`
+would decide the continuation `&M "["`, by `"("` against `"["`. On `(`
+$k$ times and `b`, the innermost `E` matches `b`, and every level then
+fails at `"c"`, the innermost first. The continuation of each level
+evaluates `M` at the start of that level, a position at which no earlier
+call of `M` was made, and its repetition walks the rest of the input: the
+successful iterations at the last `(` are $k - 1$, in evaluations of `M`
+from distinct positions, none of them at the place of an activation in an
+evaluation of a unit.
+The compute of the parse, which ends in a syntax error at the end of the
+input, is $k^2/2 + 11k/2 + 5$ for $k$ from $100$ to $800$, on the engine
+and on the reference parser alike, in a parse and in a recognition. It
+grows as $k^2/2$ too with `!M` in place of `&M`, and with
+`!(M / "(") "x"`, where `M` is an alternative of a decisive `!K` before
+the one that the unit's match implies. So the conditions refuse these grammars: the lookahead
+contains a scanning source, the unit decides nothing against that
+continuation, and the two commit in no other way. With
+`W = "(" [(b] W / "("` in place of `M`, a recursion without a repetition
+that the parse memoizes, the lookahead contains no scanning source, the
+conditions accept the grammar, and the compute is $6k + 15$.
 
 The second case of the claim arises: in `main = R &(R "x") "!" / R "d"`
 with `R = ("a" [ ]* "b")*`, on `a` followed by spaces and `d`, the first
@@ -2944,9 +2995,7 @@ leaves out, are such that for each $i \ge 2$ that is no sibling index
 in distinct body evaluations of $R$, and, with a committing
 unit $w_i$ and its continuation $\kappa_i$, $\alpha_{i-1}$ lies in
 the evaluation inside $w_i$ of a joint call of the two, or $\alpha_i$ lies
-in the evaluation that $\kappa_i$ makes of one, or, when $w_i$ decides
-$\kappa_i$, of a call that the parse memoizes at the call inside a lookahead
-that only $\kappa_i$ evaluates, where $w_i$ can be a step of a growth
+in the evaluation that $\kappa_i$ makes of one, where $w_i$ can be a step of a growth
 after the first, a unit that starts at the end of its seed, whose shared calls
 are those of the step tail that holds $\alpha_{i-1}$ (*Dropped steps*), where $\kappa_i$ is the continuation
 that the parser evaluates from the start of $w_i$ the last time before
@@ -2964,10 +3013,7 @@ it among the sibling repeats (*Links to heads*).
 *Reference links* below gives each activation of the
 reference parse at an index that is no sibling index such a pair, which the free ones lack in the parse, and
 *Reference links of a decided continuation* gives one, of a joint call that
-is passed alike, to those of a unit that decides its continuation, apart
-from those that such a unit leaves in the last
-case, which
-step 1 of [Open Steps](#open-steps) leaves.
+is passed alike, to those of a unit that decides its continuation.
 
 **Memoized links.** If the rule of the $i$-th link is memoized at both calls
 and neither $e_i$ nor $e'_i$ is in a context of growths, then either the rule is
@@ -3414,7 +3460,7 @@ $\pi_l$ nests at one end. *Nesting at one end* below proves this in general,
 when abandoned evaluations lie on the path, under its hypotheses on the
 dropped and the later kept steps and apart from its case of a unit
 decided by a negative lookahead on its own side, which *Negative lookaheads
-at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13. Outside that case, the continuation of $w_l$ reaches
+at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13. Outside that case, the continuation of $w_l$ reaches
 $e'_l$ in what follows $\pi_l$, after leaving the body of $Y_l$, so the call is
 not shared, against the choice of the link. So, outside that case, no two outer links have one
 call place, and the outer links are at most the number of call places.
@@ -3823,7 +3869,7 @@ position before $p$; none of these lies in a run of consecutive leaf links at
 $p$ whose shared call is the first, so the two lie in different runs. The
 other case is the one that *Nesting at one end* rules out, with $Y_{l'}$ as
 $X$ and $Y_l$ as $T$, under its hypotheses on the dropped and the later
-kept steps of growths on the path between them and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13; that those hold is not
+kept steps of growths on the path between them and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13; that those hold is not
 shown here. So outside that case the outer links at $p$ through
 one call place are at most one in each run, and the argument of the claim above does not
 bound them without a bound on the runs. The second case occurs in a grammar
@@ -3901,7 +3947,7 @@ records of scan sites. Then, after $e_j$ ends, $w_j$ evaluates no call of
 $r$ at $p$, unless the sequence of the activations of $\sigma$ at $q$ leaves
 out the activation at $q$ of that call, and if $w_j$ starts before $w_l$ ends, no evaluation inside $w_j$ outside the shared calls that it evaluates before $e_j$ fails before $e_j$ starts, and $Y_l$ lies in none of those shared calls, this is the case that
 *Nesting at one end* rules out, with $e_j$ as $X$ and $Y_l$ as $T$, under its
-hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, unless $r$
+hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13, unless $r$
 is a scan-only rule.
 
 *Proof.* $e_j$ and $e'_j$ are evaluations of one call of the rule $Y$ of
@@ -3939,7 +3985,7 @@ $\pi_l$ that starts before $p$, ends at $p$ and contains $\alpha_{l-1}$; $Y$
 reaches the caller of $\pi_l$, which calls $Y$, so $Y$ is of the recursion of
 $\pi_l$. These are the hypotheses of *Nesting at one end* with $e_j$ as $X$
 and $Y_l$ as $T$, which give that $\pi_l$ nests at one end under its
-hypotheses on the dropped and the later kept steps and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13; outside that case, the continuation of $w_l$ then reaches the call of $r$ after leaving
+hypotheses on the dropped and the later kept steps and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13; outside that case, the continuation of $w_l$ then reaches the call of $r$ after leaving
 the body of $Y_l$, in what follows $\pi_l$, so the call is not shared unless
 $r$ is a scan-only rule. *Calls of scan-only rules* treats that rule, in a
 parse with the records of scan sites, which (R4) of the [Setting](#setting)
@@ -4167,7 +4213,7 @@ evaluation of $E_1$, lies inside a body evaluation of $E_1$ other than as
 it, or contains $E_1$ and is not its body evaluation. In the second case,
 this is the case that *Nesting at one end* rules out, with $E_1$ as $X$ and
 $Y_l$ as $T$, and in the third, with $Y_l$ as $X$ and $E_1$ as $T$, under its
-hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, unless
+hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13, unless
 $r$ is a scan-only rule.
 
 *Proof.* $Y_{l'}$ is no growth step, since the parser leaves it at $p$ from
@@ -4184,7 +4230,7 @@ $Y_l$, an evaluation of $\pi_l$ inside $E_1$ other than $E_1$, starts before
 $p$, ends at $p$ and holds $\alpha_{l-1}$, a successful activation of the
 scanning source $\sigma$. These are the hypotheses of *Nesting at one end*
 with $E_1$ as $X$ and $Y_l$ as $T$, which give that $\pi_l$ nests at one end
-under its hypotheses on the dropped and the later kept steps and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13. Outside that case, the continuation of $w_l$ then reaches the call of $r$
+under its hypotheses on the dropped and the later kept steps and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13. Outside that case, the continuation of $w_l$ then reaches the call of $r$
 after leaving the body of $Y_l$ through $\pi_l$, in what follows $\pi_l$, so
 the call is not shared unless $r$ is a scan-only rule, as in the proof of
 *Memoized links to the frame of an outer link*.
@@ -4200,7 +4246,7 @@ $c_1$. The call evaluation of $Y_l$, a call of $Y$, succeeds and ends at $p$,
 and $E_1$, an evaluation of $c_1$ inside it other than it, starts before $p$,
 ends at $p$ and holds $\alpha_{l-1}$. *Nesting at one end* with that call
 evaluation as $X$ and $E_1$ as $T$ gives that $c_1$ nests at one end, under
-the same hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, and, outside that case, the continuation of $w_l$ reaches
+the same hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13, and, outside that case, the continuation of $w_l$ reaches
 the call of $r$ after leaving $B_1$ through $c_1$, so again the call is not
 shared unless $r$ is a scan-only rule. $\square$
 
@@ -4787,8 +4833,7 @@ path of $v$ that leads to $T$ passes at a position $u$. Then, after $T$
 ends, on what the parser evaluates from $p_0$ that follows $t$ up to the end
 of $v$, along the path of $v$ that leads to $T$ and through the left calls
 of the restarts of the growths that hold $t$, it starts, directly or inside the calls that it
-makes there, apart from memoized calls inside the lookaheads that the
-decision passes over, no evaluation of a repetition without an upper bound that is
+makes there, no evaluation of a repetition without an upper bound that is
 not a bounded scan, of the skip expression of a `#recover` or of an
 Operators Rule, no growth of a left-recursion cycle and no copying operation
 that is a scanning source; an evaluation of a
@@ -4797,7 +4842,7 @@ $t$ makes no iteration that succeeds after $T$ ends; and every call that the
 parser makes there of a rule that `K` reaches contains no scanning source.
 So the continuation of a unit inside $T$ that leaves $T$ through $t$ at
 $p_0$, as in the claims that use *Nesting at one end*, starts before $v$
-ends no scanning source other than a bounded scan, apart from memoized calls inside the lookaheads that the decision passes over, and the
+ends no scanning source other than a bounded scan, and the
 bounded scans that it starts there are counted by Lemma 13.
 
 *Proof.* The proof
@@ -4870,7 +4915,7 @@ $A_K$ would match at $u$.
 A path passes the symbols of $A_K$ only through what the decision looks
 into: literals, classes, `.` and cheap alike calls pass them, a call that is
 not alike stands for the paths of its body, a lookahead is passed over when
-it costs a constant, an option, choice or repetition is looked into only
+it contains no scanning source, an option, choice or repetition is looked into only
 when it has no scanning source of its own and all its parts are cheap, and
 the cases that the conditions list as cheap are all the cheap ones
 ([Conditions for Linear
@@ -4879,12 +4924,10 @@ symbol ends a path, and a path that ends before it passes the rest of $A_K$
 does not meet the form. A repetition without an upper bound that is not
 a bounded scan is a scanning source of its own, so no path looks into it,
 and `#recover` and an Operators Rule end a path without deciding. A
-lookahead that a path passes over costs a constant: it has no scanning
-source of its own, and each call in it reaches no scanning source or is
-memoized at the call. Such a memoized call evaluates its body at most
-three times at a position for each key outside contexts of growths (Lemma
-3), and in a context of growths as Lemma 5 counts, and *Owners* gives the activations in it to their owners, not to this
-case. A growth starts only at a call of a rule of a
+lookahead that a path passes over contains no scanning source: it has none
+of its own, and no call in it reaches one (the grammar after *Repeats*
+shows why a memoized call with one is not passed over), so it holds no
+activation and starts no growth. A growth starts only at a call of a rule of a
 left-recursion cycle. Such a call passes no symbol of $A_K$: it is not alike
 with one, since alike calls are calls of rules on no left-recursion cycle,
 and it stands for the paths of its body, among which is one that begins
@@ -4924,13 +4967,7 @@ The bound replaces, in this case, what $t$ nesting at one end gives in the
 claims that use it: a link whose unit lies in $T$ and whose continuation leaves
 $T$ through $t$ reaches its shared call in $\mu$, before $v$ ends, and the
 activation of the link in that call starts there after $T$ ends, so its
-source is a bounded scan, which Lemma 13 counts wherever it occurs, unless
-the call lies inside a memoized call in a lookahead that the decision
-passes over. Such an activation belongs to the memoized evaluation of that
-call, or to a growth step or an evaluation in a context of growths that
-Lemma 5 counts (*Owners*), and is left to the count of the activations of
-its owner, which step 1 of [Open Steps](#open-steps) leaves open in part
-for a source in a rule that calls no rule. So in
+source is a bounded scan, which Lemma 13 counts wherever it occurs. So in
 this case nothing is charged to the evaluations of repetitions, and the case adds no edge to the
 order of the bounds of Lemma 4. Lemma 5 never meets it: every claim that
 uses this case is about leaf links, and for the growth activations that
@@ -5974,8 +6011,7 @@ the unit, and no call that the unit passes alike in its place holds one when
 it is on the side of the continuation ([Conditions for Linear
 Cost](../runtime/parsing.md#conditions-for-linear-cost)). Let *Repeats* place $\beta$ in the evaluation inside
 $w$ of one of the $c_m$, or $\beta'$ in the evaluation that $\kappa$ makes of
-one of the $c'_m$, and let $\beta'$ lie in no evaluation of a call inside a
-lookahead that only $\kappa$ evaluates. Then some $c_m$ has an evaluation
+one of the $c'_m$, as it does under the hypotheses of that claim. Then some $c_m$ has an evaluation
 inside $w$ that holds a successful activation of $\sigma$ at $q$; let $e^k$ be
 that evaluation of the first such, $c_k$. $\kappa$ evaluates $c'_k$ at the
 position of $e^k$ with the same level restriction and the same values of the
@@ -6019,8 +6055,7 @@ to the variants of their calls.
 (ii) A successful activation of $\sigma$ at $q$ in the evaluation of $w$
 that lies in the evaluation of no $c_m$ comes after the evaluation of $w$
 has passed every symbol of $P$ that the comparison passes alike, and one in
-the evaluation of $\kappa$ that lies in the evaluation of no $c'_m$ and of no
-call inside a lookahead that only $\kappa$ evaluates comes after that
+the evaluation of $\kappa$ that lies in the evaluation of no $c'_m$ comes after that
 evaluation has passed every such symbol of $Q$. This is what the proof of
 *Repeats* shows in case 6: a call that contains the activation and is not
 passed alike stands for the paths of the body of its rule, the path goes on
@@ -6029,7 +6064,7 @@ which ends it, and a path that ends there before it parts decides nothing; so
 the activation lies after the parting, or inside a call or the expression of a
 positive lookahead that the parting reads, and every symbol passed alike comes
 before the parting. A lookahead that $P$ passes before it parts holds no
-scanning source.
+scanning source, and neither does one that only $\kappa$ evaluates.
 
 (iii) No evaluation inside the evaluation $e$ of a call that the comparison
 passes alike reads a growth $G$ open at the start of $e$. Such a read is a
@@ -6135,9 +6170,8 @@ that claim. The claim asks nothing of what precedes the call on the two
 paths beyond what the comparison passes alike or passes over, lets the rule
 of the call read variables, with the same values on both sides, and follows
 a call whose rule is not memoized at the call down to the memoized calls of
-its body. It does not place an activation in a call memoized at the call
-inside a lookahead that only the continuation evaluates, the last case of
-*Repeats*: no evaluation of the unit need hold an activation at its place.
+its body. No activation lies inside a lookahead that only the
+continuation evaluates, which contains no scanning source (*Repeats*).
 
 **Starts at a position.** Let $\sigma$ be a scanning source of the body of a
 rule $R$, other than a bounded scan, and $q$ a position. The **start** of a successful activation of
@@ -6149,12 +6183,8 @@ when neither *Reference links* nor *Reference links of a decided
 continuation* gives it a reference link: the first one, a sibling
 repeat, and one outside the hypotheses of those claims, to which a dropped step
 at the position of its growth or a path that enters the growth again of
-$\mathcal{R}$ leads, which lies with the activation before it in no
-evaluation but a growth, so that the restarts give no unit, or for which
-*Repeats* places neither it nor the activation before it in an
-evaluation of a joint call of the unit and its continuation, or which lies in
-a call inside a lookahead that only a continuation that its unit decides
-evaluates. Then the start
+$\mathcal{R}$ leads, or which lies with the activation before it in no
+evaluation but a growth, so that the restarts give no unit. Then the start
 of every successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is the
 start of an unlinked one, and so is the start of every successful activation
 of $\sigma$ at $q$ in the parse, in every parse of the
@@ -6195,16 +6225,15 @@ of $\sigma$ that they make start at the same positions. When no body
 evaluation of $R$ reads a growth, as when $R$ is on no left-recursion cycle,
 the walks of $\sigma$ from distinct positions that hold a successful
 iteration at $q$ therefore come from at most $U_q$ starts, at most $J$ from
-each outside case 5 (*Direct activations*). In a grammar with no left recursion in which no continuation that a unit decides
-evaluates a lookahead that the unit does not, $X_q$ is $0$: no growth lies anywhere, and *Repeats* places
-the activation before $\beta'$ or $\beta'$ itself in an evaluation of a
-joint call, shared or passed alike. The $X_q$ others are the activations of $\mathcal{R}$ that step
-1 of [Open Steps](#open-steps) leaves for every source: those to which a
-dropped step at the position of its growth or a path that enters the growth
-again leads, those that lie with the activation before them in no evaluation
-but a growth, and those of a unit that
-decides its continuation in the last
-case of *Repeats*.
+each outside case 5 (*Direct activations*). In a grammar with no
+left-recursion cycle, $X_q$ is $0$: no growth lies anywhere, and *Repeats*
+places the activation before $\beta'$ or $\beta'$ itself in an evaluation
+of a joint call, shared or passed alike, so that one of the two claims
+gives $\beta'$ a reference link. The $X_q$ others are the activations of
+$\mathcal{R}$ that step 1 of [Open Steps](#open-steps) leaves for every
+source: those to which a dropped step at the position of its growth or a
+path that enters the growth again leads, and those that lie with the
+activation before them in no evaluation but a growth.
 
 When $R$ calls no rule, the start is the position of the call, with its
 level restriction and the values of the variables, as a run site keys its
@@ -7276,7 +7305,13 @@ $q$ in $\mathcal{R}$, in the order in which they start. Call $\beta^m$ a
 **root** when $m = 1$ or when $\beta^m$ has no reference link of a rule
 that the parse memoizes; otherwise *Reference links* joins $\beta^m$ to an
 earlier activation $\beta_f$, its **parent**, and the root of $\beta^m$ is
-the root of its parent. The **owner call** of an activation of
+the root of its parent. A reference link that *Reference links of a
+decided continuation* gives is read here through the pair $(d, d')$ of its
+second statement, in the place of $(e^k, e^{k\prime})$: it is of a rule
+that the parse memoizes when the rule of $d$ is one that the parse
+memoizes at the call, $d'$ takes the steps of $d$ up to the variants of its
+calls, and $\beta^m$ lies in $d'$ at the place of its parent in $d$, which
+is all that the proof below uses of a link. The **owner call** of an activation of
 $\mathcal{R}$ is the innermost evaluation of $\mathcal{R}$ that contains
 it and is made by a call of a rule that the parse memoizes, or the
 evaluation where $\mathcal{R}$ begins.
@@ -7353,7 +7388,10 @@ third case of *Dropped steps*, or a repeat at the position of a growth
 (*Restarts in the parts of a round*). Its reference link is of a rule
 that the parse memoizes when the rule of $\sigma$ calls a rule or is
 memoized at its calls, and otherwise it can be a leaf link (*Links to
-heads*). So, for a source whose rule calls a rule or is memoized at its
+heads*): a call that a unit and its continuation share is of a rule that
+is memoized at both calls or calls no rule, and the call $d$ of a link of
+a decided continuation is of a rule that the parse memoizes at the call
+or of the rule of $\sigma$ when that rule calls no rule. So, for a source whose rule calls a rule or is memoized at its
 calls, $\beta^1$ and the sibling repeats are the only roots at $q$ when
 none of the others arises at $q$ in $\mathcal{R}$, as in a grammar without
 left recursion: at most $J$ roots, and then at most $6J$ successful
@@ -7367,6 +7405,58 @@ what the parse answers; the number of the roots at $q$ whose descent
 holds a counterpart of an activation of the parse is not bounded here;
 *Fresh roots* below reduces it to a count that the evaluations which
 $\mathcal{R}$ repeats do not enter.
+
+**Sources in a grammar without a left-recursion cycle.** Let the grammar
+have no left-recursion cycle, let $\sigma$ be a scanning source, other
+than a bounded scan, of the body of a rule $R$ that calls a rule or is
+memoized at its calls, and let $q$ be a position. Then, in every parse of
+the [Setting](#setting), the successful activations of $\sigma$ at $q$
+that are not nested (*Nested activations of the operators*), the
+iterations that a resumed walk of a Document reuses among them, number at
+most $6J$, and those of $\sigma$ in the whole parse at most $6J(n + 1)$.
+The bound counts nothing else: it rests on Lemma 3, which counts no
+activation, and on claims that count nothing.
+
+*Proof.* No parse of such a grammar makes a growth, and neither does
+$\mathcal{R}$. So the parse has no growth step and no evaluation in a
+context of growths, and a memoized evaluation owns every activation
+(*Owners*); and none of the activations that the restarts leave out
+arises in $\mathcal{R}$, which are those of case 5, of the third case of
+*Dropped steps* and the repeats at the position of a growth. Let $\beta^m$
+with $m \ge 2$ be a successful activation of $\sigma$ at $q$ in
+$\mathcal{R}$ that is no sibling repeat, and $\beta$ the one before it or
+the activation at the partner of its index. The restarts give the unit
+$w$ and its continuation $\kappa$, and *Repeats* places $\beta$ in the
+evaluation inside $w$ of a joint call or $\beta^m$ in the evaluation that
+$\kappa$ makes of one, a call that the two share or, when $w$ decides
+$\kappa$, one that the comparison passes alike. So *Reference links* or
+*Reference links of a decided continuation* gives $\beta^m$ a reference
+link, whose hypotheses on the dropped steps and on the paths that enter a
+growth again hold with no growth. By the remark above the link is of a
+rule that the parse memoizes: a rule that calls no rule and whose
+evaluation holds the parent of $\beta^m$, which is then direct in it, is
+$R$, and $R$ then is memoized at its calls by the hypothesis, in the parse at hand as in
+every parse. So the roots at $q$ are $\beta^1$ and the sibling repeats,
+at most $J$, and by the third statement of *Descent in the reference
+parse* the successful activations of $\sigma$ at $q$ that the parse
+evaluates number at most $6J$. An iteration that a resumed walk reuses is
+the evaluation of the parse whose counterpart is the iteration of
+$\mathcal{R}$ that it stands for (*Counterparts in the reference parse*).
+It lies in the own region of the evaluation that makes the walk, and the
+proof of the second statement of *Descent in the reference parse* uses of
+an activation only its counterpart and the evaluation in whose own region
+it lies, so the reused iterations are among the $6J$. $\square$
+
+With the grammar after *Repeats* this bound would fail: there the
+activations at one position are roots of evaluations of `M` with distinct
+keys, one for each level of the recursion, and the strict conditions
+refuse it. For a source in a rule that calls no rule and is not memoized
+at its calls, parts (S) and (S′) of step 1 of [Open Steps](#open-steps)
+give the count in such a grammar, where every $X_q$ is $0$. The claims on
+the heads are not needed for a grammar without a left-recursion cycle.
+They remain the route where an evaluation of a key can read a growth, so
+that the evaluations of one class need not take the same steps and
+$\mathcal{R}$ has roots of the kinds above.
 
 **Fresh roots.** This claim removes from the count of the roots what
 $\mathcal{R}$ evaluates more than once because it stores nothing. It is a
@@ -16568,21 +16658,29 @@ records of scan sites is outside the theorem, which asks (R4) of the
    claims follow it through its reference link instead. Nor need it follow a
    shared call: when the unit decides its continuation (case 6), *Repeats*
    places one of the two activations in a joint call that the comparison
-   passes alike and the two need not share, or the later one in a call
-   memoized at the call inside a lookahead that only the continuation
-   evaluates. For the first, *Reference links of a decided continuation*
+   passes alike and the two need not share; a lookahead that only the
+   continuation evaluates contains no scanning source, and the grammar
+   after *Repeats* shows that the conditions must ask it. *Reference links
+   of a decided continuation*
    gives the reference link: the call can read variables, with the same
    values on both sides, come after other symbols, and be of a rule that is
    not memoized at the call and whose body is cheap in all its parts, which
    the claim follows down to a call memoized at the call or to the rule of
    the source, and *Links to heads* and *Starts at a position* read that
-   link as any other. For the second no reference link is given: the claims
-   on heads would have to place that evaluation of the call among the
-   evaluations of its key, and no evaluation of the unit need hold an
-   activation at its place. For the growth activations, *Direct growth
-   activations of a decided continuation* in Lemma 5 gives the same three
+   link as any other. For the growth activations, *Direct growth
+   activations of a decided continuation* in Lemma 5 gives the same
    places when both steps read their seeds through a left call outside the
-   lookaheads; a kept step that does not is open there. The activations of the
+   lookaheads, its third place being empty under the same condition, since
+   a growth is a scanning source; a kept step that does not is open there.
+   In a grammar without a left-recursion cycle nothing of this step is
+   open for a source in a rule that calls a rule or is memoized at its
+   calls: *Sources in a grammar without a left-recursion cycle* gives at
+   most $6J$ successful activations of the source at a position in every
+   parse of the [Setting](#setting), with records or without, in a
+   Document parse that resumes runs or answers from the entries of an
+   earlier parse as in any other, from *Descent in the reference parse*
+   and Lemma 3 alone. What follows in this step, up to parts (S) and
+   (S′), concerns the grammars with a left-recursion cycle. The activations of the
    reference parse that a dropped step at the position of its growth or a
    path that enters a growth again of the reference parse leads to, which have no reference link, are more than
    those of the parse, and Lemma 5 must count those that are counterparts of
@@ -16658,7 +16756,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    bound on the heads, so it cannot in turn bound the runs. Across such links, two outer
    links $l < l'$ at one position $p$ through one call place still contradict
    the sharing of their call when $Y_{l'}$ encloses $w_l$: *Nesting at one end*
-   applies with $Y_{l'}$ as $X$ and $Y_l$ as $T$, under its hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, when both links meet the hypothesis on growth steps
+   applies with $Y_{l'}$ as $X$ and $Y_l$ as $T$, under its hypotheses and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13, when both links meet the hypothesis on growth steps
    of *Calls that call no rule*, which keeps both frames from being growth
    steps and the later steps of the growths around the units from starting
    before the position of the scan (*Growths around a leaf link*). In the
@@ -16675,7 +16773,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    link fails before that evaluation starts, and none of whose shared calls
    before that evaluation holds the frame of the earlier outer link, meets
    *Nesting at one end*, under its hypotheses on the dropped and the later
-   kept steps of growths and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, apart from a scan-only rule of the scan in a parse without
+   kept steps of growths and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13, apart from a scan-only rule of the scan in a parse without
    records of scan sites, which no claim treats, and in a parse that keeps no records of scan sites the unit of
    the index evaluates no call of the rule of the scan at the position of the
    scan after its shared call, unless the sequence of activations leaves out
@@ -16706,7 +16804,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    evaluation of the earlier one other than as it, or contains the earlier
    one other than as its body evaluation, *Nesting at one end* rules the case
    out, under its hypotheses on the dropped and the later kept steps of
-   growths and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, apart from memoized calls inside the lookaheads that the decision passes over, and the bounded scans that it starts there are counted by Lemma 13, apart from a scan-only rule of the scan, which *Calls of scan-only rules*
+   growths and apart from its case of a unit decided by a negative lookahead on its own side, which *Negative lookaheads at one end* treats instead: there the call can be shared, but the continuation starts no scanning source other than a bounded scan after the inner evaluation ends, and the bounded scans that it starts there are counted by Lemma 13, apart from a scan-only rule of the scan, which *Calls of scan-only rules*
    treats in the parses with the records of (R4), the only ones that the theorem
    covers. Not shown is the case in
    which the frame of the earlier outer link is the body evaluation of the
@@ -16883,7 +16981,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    them that decides its continuation only through a negative lookahead on
    its own side, where *Negative lookaheads at one end* shows that the
    continuation starts no scanning source other than a bounded scan after
-   the inner one, apart from memoized calls inside the lookaheads that the decision passes over; what remains is
+   the inner one; what remains is
    to bound the frames left at the earlier positions by it. And the leaf links
    between which the parser leaves or starts, at their position, a growth
    step or an evaluation in a context of growths, which that claim leaves
@@ -16982,9 +17080,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    are at most $5 J \sum_q U_q$ for each lookahead state; and the copies
    are activations. So the count over the positions holds with
    $\sum_q X_q$ in place of what step 1 leaves of it for every source, and
-   it is proved for a grammar with no left recursion in which no
-   continuation that a unit decides evaluates a lookahead that the unit does
-   not, where every $X_q$ is $0$. The evaluations that
+   it is proved for a grammar with no left-recursion cycle, where every
+   $X_q$ is $0$. The evaluations that
    resume a repetition of a Document are those of the eighth part of step
    8. The same count bounds the activations, the copies and the suffix
    copies of the sources of scan-only rules that the claims of Lemma 5 read
