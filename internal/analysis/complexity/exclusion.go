@@ -47,6 +47,12 @@ var pandSourceOn = true
 // whose off setting is the classifier that took such a lookahead as cheap.
 var skipFreshOn, andFreshOn, beforeFreshOn, qnotFreshOn, qandFreshOn = true, true, true, true, true
 
+// freshMemoOn makes sourceFree refuse a call that reaches a scanning source even when the parse
+// memoizes its rule at the call. It is on by default; the variable is a test hook, whose off
+// setting is the classifier that took such a call as a constant, and called linear a grammar whose
+// nested units each leave such a lookahead to scan from a position of its own.
+var freshMemoOn = true
+
 // deadPathsOn makes the strict analysis keep the paths that reach a part that no evaluation passes
 // (symDead) and refuse to count as decisive a symbol at which neither side can go on. It is on by
 // default; the variable is a test hook, whose off setting is the analysis that let a unit that never
@@ -286,7 +292,19 @@ func (x excl) cheap(n core.Node) bool {
 // the unit paid for the first one at the same position, which a symbol that only the continuation
 // evaluates has no first evaluation to charge to.
 func (x excl) sourceFree(n core.Node) bool {
-	return !x.k.containsSource(n)
+	if freshMemoOn {
+		return !x.k.containsSource(n)
+	}
+	ok := true
+	walkNodes(n, func(y core.Node) {
+		if x.k.srcNodes[y] {
+			ok = false
+		}
+		if _, call := x.k.calledRule(y); call && !x.k.memoAt(y) && x.k.containsSource(y) {
+			ok = false
+		}
+	})
+	return ok
 }
 
 // cheapAll reports whether every part of n is cheap: n has no scanning source of its own, and each
