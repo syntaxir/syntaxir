@@ -59,7 +59,7 @@ if [ -n "$gate" ]; then
   # testslot.sh, or benchlock.sh for a heavy gate), which runs the gate below it.
   set -- $(ps -o command= -p "${gpid:-0}" 2>/dev/null || true)
   isgate=
-  if [ "${1##*/}" = bash ]; then
+  if [ "${1:-}" != "" ] && [ "${1##*/}" = bash ]; then
     case ${2:-} in */hack/gate.sh | */.agents/scripts/testslot.sh | */.agents/scripts/benchlock.sh) isgate=1 ;; esac
   fi
   if [ -z "$gpid" ] || ! sxir_holder_alive "$gpid" "$gstart" || [ -z "$isgate" ]; then
