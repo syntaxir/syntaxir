@@ -131,6 +131,9 @@ nice_n=${GATE_NICE:-0}
 # its own (see run_step below); GATE_STEP_TAG names the steps' jobs.
 wrap=${GATE_STEP_WRAP:-}
 wrap_tag=${GATE_STEP_TAG:-gate}
+# A step's job gives up while it waits when this gate is gone (hack/memguard-lib.sh mg_orphan_check): its pid and start
+# time go to the step's environment (run_step).
+gate_start=$(ps -o lstart= -p $$ 2>/dev/null | sed 's/^ *//; s/ *$//') || gate_start=
 [ -n "$summary" ] || summary=${TMPDIR:-/tmp}/gate-summary.$$.txt
 
 names=()
@@ -523,8 +526,8 @@ run_step() {
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)
 	case $wrap in
-	*/benchlock.sh) env ${e[@]+"${e[@]}"} SXIR_TIME_REPORT="$ran" SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
-	*/testslot.sh) env ${e[@]+"${e[@]}"} SXIR_TIME_REPORT="$ran" SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
+	*/benchlock.sh) env ${e[@]+"${e[@]}"} SXIR_GATE_PID=$$ SXIR_GATE_START="$gate_start" SXIR_TIME_REPORT="$ran" SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc BENCHLOCK_CLASS=shared "$wrap" "$wrap_tag.$n" bash -c "$c" ;;
+	*/testslot.sh) env ${e[@]+"${e[@]}"} SXIR_GATE_PID=$$ SXIR_GATE_START="$gate_start" SXIR_TIME_REPORT="$ran" SXIR_CPU_AT_PLAN=1 SXIR_MEM_KEY=$k SXIR_CPU_NICE=$nice_n SXIR_MEM_CLASS=$mc "$wrap" bash -c "$c" ;;
 	*) echo "gate: GATE_STEP_WRAP must be benchlock.sh or testslot.sh, not $wrap" >&2; return 2 ;;
 	esac
 }

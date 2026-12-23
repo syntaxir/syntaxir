@@ -168,6 +168,11 @@ jobs, and a different light slot count changes which light slots a job may take.
   stopped reruns and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
   the barrier without counting as a pass; it waits only for the test slots to drain, as before.
   `queue-status.sh` lists the waiters in order.
+- A waiter whose outcome no one would read gives up: `testslot.sh` and `benchlock.sh` exit 143, as when
+  stopped by TERM, and leave the line once the process that started them is gone (a wrapper started by
+  init has no caller to lose), or, for a step of a gate, once that gate is gone (`hack/gate.sh` gives each
+  step's job its pid and start time, so a reused pid is not taken for it). A killed gate leaves no waiters
+  behind. A running job is not stopped this way.
 - A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it that
   starts in the train's worktree (`wt/train-<name>`; elsewhere the variable changes nothing) takes a
   place before every other waiter, in the test slots and in the memory order (arrivals 1 to 999; the
