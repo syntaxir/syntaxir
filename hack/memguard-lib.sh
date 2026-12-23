@@ -789,34 +789,41 @@ mg_res_release() {
   mg_res_unlock
 }
 
-# mg_history_note KEY BYTES [CLASS]: the peak of KEY is at least BYTES (reserve/history/<sha1 of KEY>: the line
-# "<peak> <key>", then "class <class>", the class of the command whose peak it is). The history only grows: a
-# job's peak is what its reservation next time is planned from (hack/memguard.sh plan). A history without a
-# class line (an older copy of this file wrote it) takes CLASS while keeping its peak; the class line lets the
-# plan of a command without history sample the peaks of its own class only. A KEY of several lines is folded to
-# one line, as mg_key writes it, since the history holds it on its first line.
+# mg_history_note KEY BYTES [CLASS] adds a run's peak, BYTES, to the history of KEY (reserve/history/<sha1 of KEY>):
+# the line "<peak> <key>", where the peak is the largest of the last mg_peak_runs (8) runs, then "class <class>", the
+# class of the run that set that peak (or of a later run, once that peak has left the window), and "peaks <bytes> ..." (those runs' peaks, oldest first). A job's
+# reservation is planned from the first line (hack/memguard.sh plan), so a peak that the command no longer reaches
+# leaves its reservation after mg_peak_runs runs. A history without a peaks line (an older copy of this file wrote
+# it, keeping only the largest peak) counts its first line as one run's peak. A history without a class line takes
+# CLASS; the class line lets the plan of a command without history sample the peaks of its own class only. The cpu
+# and wall lines are kept. A KEY of several lines is folded to one line, as mg_key writes it, since the history holds
+# it on its first line.
+mg_peak_runs=8
 mg_history_note() {
-  local f old=0 oldclass= oldcpu= tmp class=${3:-} w key=${1//$'\n'/ }
+  local f tmp class=${3:-} key=${1//$'\n'/ }
   [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
   f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
+  tmp=$f.$$
   mg_res_lock
-  if [ -f "$f" ]; then
-    read -r old _ < "$f" || true
-    oldclass=$(awk 'NR == 2 && $1 == "class" { print $2 }' "$f" 2>/dev/null || true)
-    oldcpu=$(awk 'NR > 1 && ($1 == "cpu" || $1 == "wall") { print }' "$f" 2>/dev/null || true)
-  fi
-  case $old in '' | *[!0-9]*) old=0 ;; esac
-  [ -n "$class" ] || class=$oldclass
-  w=
-  if [ "$2" -gt "$old" ]; then w=$2
-  elif [ -n "$class" ] && [ -z "$oldclass" ]; then w=$old class=$class
-  else class=$oldclass
-  fi
-  if [ -n "$w" ]; then
-    tmp=$f.$$
-    { printf '%s %s\n' "$w" "$key"; [ -z "$class" ] || printf 'class %s\n' "$class"; [ -z "$oldcpu" ] || printf '%s\n' "$oldcpu"; } > "$tmp" \
-      && mv -f "$tmp" "$f"
-  fi
+  # The key reaches awk through the environment, as in hack/memguard.sh plan: -v would rewrite its backslashes.
+  K=$key awk -v P="$2" -v C="$class" -v N="$mg_peak_runs" '
+    NR == 1 { if ($1 ~ /^[0-9]+$/ && $1 > 0) first = $1; next }
+    $1 == "class" && NR == 2 { oc = $2; next }
+    $1 == "peaks" { for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+$/) p[n++] = $i; seen = 1; next }
+    $1 == "cpu" || $1 == "wall" { keep[k++] = $0 }
+    END {
+      if (!seen && first != "") p[n++] = first
+      p[n++] = P
+      s = n > N ? n - N : 0; m = 0; line = "peaks"
+      for (i = s; i < n; i++) { if (p[i] + 0 > m) m = p[i] + 0; line = line " " p[i] }
+      # The class is that of the run whose peak the first line holds: a run sets it when its peak is the largest of
+      # the window, and a history without one takes it.
+      if (C == "" || (oc != "" && P + 0 < m)) C = oc
+      printf "%d %s\n", m, ENVIRON["K"]
+      if (C != "") print "class " C
+      print line
+      for (i = 0; i < k; i++) print keep[i]
+    }' "$( [ -f "$f" ] && printf '%s' "$f" || printf /dev/null)" > "$tmp" && mv -f "$tmp" "$f" || rm -f "$tmp"
   mg_res_unlock
 }
 

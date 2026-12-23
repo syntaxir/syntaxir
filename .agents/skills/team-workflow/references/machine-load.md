@@ -103,8 +103,8 @@ jobs, and a different light slot count changes which light slots a job may take.
   memory together with its queue entry: a `testslot.sh` slot or the `benchlock.sh` class lock is taken
   with the reservation, atomically, under the reservation lock (`reserve/.lock`). Jobs run together while
   their memory reservations sum within `SXIR_MEM_BUDGET_GB` and their CPU shares within `SXIR_CPU_BUDGET`.
-  A job waits, holding nothing, until both fit. The memory reservation is the peak that the command
-  reached before (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
+  A job waits, holding nothing, until both fit. The memory reservation is the largest peak of the
+  command's last 8 runs (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
   command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
   21/16 of it (a quarter, and 5% more) and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
   of its kind with the same margin, at least `SXIR_MEM_DEFAULT_FLOOR_GB` (default 4): the
@@ -120,8 +120,14 @@ jobs, and a different light slot count changes which light slots a job may take.
   without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
   budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
-  The history otherwise only grows, so a change that makes a command's peak lower (a landing that makes a
-  test package hold less memory) reaches its reservation only when its history is forgotten:
+  The history keeps each run's peak, the last 8 of them (`peaks` line, oldest first), and its first line holds
+  the largest of them, which the plan reads; every run adds its peak, a run that its reservation stopped
+  included, so one large run raises the reservation for the next 8 runs and then leaves it. A history from
+  before the window, with only its largest peak, counts that peak as one run. A rerun after a reservation stop
+  plans as before, from its history and the reservation it passed (`SXIR_MEM_RERUN`). Since copies of the
+  scripts from before the window write histories without the `peaks` line, a switch to it follows the rollout
+  rule below. A change that makes a command's peak lower (a landing that makes a test package hold less memory)
+  so reaches its reservation after 8 runs, or at its next run when its history is forgotten:
   `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and
   prints the peak it forgot. The key is the command as `mg_key` keys it, or `gate:<step>` for a gate step
   (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The next
