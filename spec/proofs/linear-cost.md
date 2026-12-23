@@ -7639,7 +7639,7 @@ leave out a part at $p$ can reach a position far from $p$, so the growths
 at the positions before $q$ are not bounded in number by them. *Fresh
 roots at the position of a growth* below compares each later step with
 the first instead, and places such a root at most a constant after $p$,
-under its hypotheses, in every step with a seed that is not empty. *Fresh
+under its hypotheses, in every step after the first. *Fresh
 roots in one evaluation* below settles the second number for a source
 whose rule the parse memoizes, apart from case 5. *Fresh roots inside a
 growth* after it takes out of the first number the activations of an
@@ -7814,24 +7814,27 @@ starts where the result of that call ends, which can change from step to
 step; the steps need not evaluate them at one place, and 2 is not taken
 for them. This does not bound the
 classes whose first evaluation is such an owner call over the positions
-$p$ at or before $q$, which stays open, as it does for the parts at the
-position of a growth of the third case of *Dropped steps*; for those, 2
-gives the same: of the steps of one growth that evaluate such a part
-alike, only the first holds the owner call of a fresh activation in it.
-For the parts of the second case of *Repeats inside a growth*, the next
-claim gives the count over the positions, under its hypotheses.
+$p$ at or before $q$, which stays open for the first step of $G$ and for
+what follows a read. For the parts at the position of a growth of the
+third case of *Dropped steps*, 2 gives the same: of the steps of one
+growth that evaluate such a part alike, only the first holds the owner
+call of a fresh activation in it. For those parts, for the parts of the
+second case of *Repeats inside a growth* and for the parts of (i) and
+(ii) that a step after the first evaluates and that follow no read, the
+next claim gives the count over the positions, under its hypotheses.
 
 **Fresh roots at the position of a growth.** This claim is on $\mathcal{R}$
-and places the fresh roots of the second case of *Repeats inside a growth*
-in Lemma 5, those that a step of a growth holds on a path that follows no
-read of its seed, within a constant of the position of the growth. Let $g$
+and places the fresh roots that a step of a growth after the first holds
+on a path that follows no read of its seed, those of the second case of
+*Repeats inside a growth* in Lemma 5 and of the third case of *Dropped
+steps* among them, within a constant of the position of the growth. Let $g$
 be a growth in $\mathcal{R}$ of a leader $R$ at $p$ whose steps start no
 growth of a rule of the cycle of $R$ at $p$ (*Calls in a context of
 growths* in Lemma 5), let the values of the variables that its steps read
 at $p$ not change (*Values bound from a growing result* in Lemma 5), let
-$R$ contain a scanning source, and let a step $j' \ge 2$ of $g$ have a seed
-that is not empty. A **read** is a call of $R$ at $p$ in step $j'$, which
-reads that seed and ends after $p$. An evaluation of step $j'$ **follows no
+$R$ contain a scanning source, and take a step $j' \ge 2$ of $g$. A
+**read** is a call of $R$ at $p$ in step $j'$, which reads the seed of the
+step. An evaluation of step $j'$ **follows no
 read** when every read made before it starts lies in a unit that is
 abandoned before it starts: this is the path of the second case. An
 evaluation of step $j'$ is **mated** when the first step of $g$ evaluates
@@ -7856,15 +7859,16 @@ the statements below leave aside a step that holds one.
    the enclosing expressions and of the bodies of the rules of the cycle
    on the way.
 3. Let $W$ be a turn. When $W$ is a growing unit that is an alternative of
-   a choice in the body of $R$, or $W$ does not decide its continuations,
-   each continuation of $W$ in 2, with what follows it, starts at $p$ and
-   examines no input after $p + c_w$, where $c_w$ is the length of the
-   longest literal of the grammar, outside the calls that it shares with
-   $W$, which $W$ evaluated at $p$ before its read, and outside what
-   follows a read that it shares with $W$.
+   a choice in the body of $R$, or the seed of step $j'$ is not empty and
+   $W$ does not decide its continuations, each continuation of $W$ in 2,
+   with what follows it, starts at $p$ and examines no input after $p +
+   c_w$, where $c_w$ is the length of the longest literal of the grammar,
+   outside the calls that it shares with $W$, which $W$ evaluated at $p$
+   before its read, and outside what follows a read that it shares with $W$.
 4. So, when every turn of step $j'$ is a growing unit that is an
-   alternative of a choice in the body of $R$ or decides none of its
-   continuations, a fresh activation in step $j'$, of a scanning source
+   alternative of a choice in the body of $R$, or the seed of the step is
+   not empty and each other turn decides none of its continuations, a
+   fresh activation in step $j'$, of a scanning source
    whose rule the parse memoizes, that follows no read starts at a
    position $q \le p + c_w$, and its owner call is an evaluation of a key
    of the rule of the source at a position from $p$ to $q$.
@@ -7893,27 +7897,27 @@ unit abandoned before $c$ ends, so that what follows $c$ follows a read; or
 $c$ fails after a read that lies in no unit abandoned before $c$ fails.
 Here an evaluation ends as its mate does only when the two also pass the
 same cuts. This is shown by induction on the evaluations inside $c$. A
-read is of the second kind, and an evaluation that holds no read of the first, by 1. The
-first child of a mated evaluation is mated, and so is each next child
-while those before it end as their mates do. In a sequence, a child of the
-second kind makes the sequence of the second kind when the children after
-it match and of the third when one fails; a child of the third kind makes
-it of the third. A group, a capture and the body that a call at $p$ of a
-rule of the cycle other than $R$ evaluates end as their one child does;
-a call of a rule off the cycle holds no read, and by the hypothesis no
-call in the step starts a growth of a rule of the cycle at $p$. A child
-that is a unit, an alternative of a choice, the expression of an option,
-an iteration, the expression of a lookahead or the base of a `#recover`,
-and is of the third kind is abandoned and holds a read; it is no turn, so
-its mate fails as well, and the choice goes on to the next alternative,
-the option matches nothing, the repetition ends, the positive lookahead
-fails, the negative lookahead matches or the `#recover` goes on to its
-skip in both steps, from $p$ with the same values. The expression of a
+read is of the second kind, and an evaluation that holds no read of the
+first, by 1. The first child of a mated evaluation is mated, and so is each
+next child while those before it end as their mates do. In a sequence, a
+child of the second kind makes the sequence of the second kind when the
+children after it match and of the third when one fails; a child of the
+third kind makes it of the third. A group, a capture and the body that a
+call at $p$ of a rule of the cycle other than $R$ evaluates end as their one
+child does; a call of a rule off the cycle holds no read, and by the
+hypothesis no call in the step starts a growth of a rule of the cycle at
+$p$. A child that is a unit, an alternative of a choice, the expression of
+an option, an iteration, the expression of a lookahead or the base of a
+`#recover`, and is of the third kind is abandoned and holds a read; it is no
+turn, so its mate fails as well, and the choice goes on to the next
+alternative, the option matches nothing, the repetition ends, the positive
+lookahead fails, the negative lookahead matches or the `#recover` goes on
+to its skip in both steps, from $p$ with the same values. The expression of a
 lookahead of the second kind is abandoned as well, and is no turn, so its
 mate matches too, and the lookahead ends at $p$ in both steps with the
-same values, by the hypothesis on the variables. So a choice, an option, a repetition, a
-lookahead and a `#recover` are of one of the three kinds when their
-children are. No body of a rule of the cycle is an Operators Rule
+same values, by the hypothesis on the variables. So a choice, an option,
+a repetition, a lookahead and a `#recover` are of one of the three kinds
+when their children are. No body of a rule of the cycle is an Operators Rule
 (condition 3), and an Operators Rule off the cycle holds no read.
 
 Now let $y$ follow no read and be not mated, and let $y_0$ be the
@@ -7961,33 +7965,35 @@ in what follows one.
 
 3\. $W$ holds a read, so it can make a left call of $R$, and it contains
 the scanning sources of $R$ through that call, which reaches every rule of
-the cycle. The seed of step $j'$ is a match of the body of $R$ at $p$ that
-is not empty, so the character at $p$ is a first character of $R$, and of
-$W$ on the path through its read, on which what $W$ evaluates before the
-read consumes nothing.
+the cycle.
 
 Let $W$ be a growing unit that is an alternative of a choice in the body
 of $R$. Its mate matched in the first step, where every left call of $R$
 fails, so on a path that goes on at the start of $W$ after its left calls
 fail; that path consumed the character at $p$ first or matched without
 consuming input, and a path that can match without consuming input begins
-with every character. $R$ contains a scanning source, so by the check of
-those paths at their own start ([Conditions for Linear
+with every character, whatever the seed of step $j'$ is. $R$ contains a
+scanning source, so by the check of those paths at their own start
+([Conditions for Linear
 Cost](../runtime/parsing.md#conditions-for-linear-cost)) no later
 alternative of the choice can begin with the character at $p$, unless the
 words of the path exclude it. The first characters of a later alternative
 are those with which an evaluation of it can examine the input beyond its
 start, through its lookaheads and its calls, and include those of what
-follows it where it can match without consuming input. So in the first
-case a later alternative examines only the slot at $p$ and consumes
-nothing, what follows it starts at $p$ and does the same, and so on
-through the ends of the enclosing expressions. In the second the input at
-$p$ begins with the word $w$ of the path, which the mate matched, and
-every path of the later alternative, through what follows it, fails or
-examines nothing more before the end of $w$, so what step $j'$ evaluates
-there examines at most $w$ and the character after it.
+follows it where it can match without consuming input. So in the first case
+a later alternative examines only the slot at $p$ and consumes nothing, what
+follows it starts at $p$ and does the same, and so on through the ends of
+the enclosing expressions. In the second the input at $p$ begins with the
+word $w$ of the path, which the mate matched, and every path of the later
+alternative, through what follows it, fails or examines nothing more before
+the end of $w$, so what step $j'$ evaluates there examines at most $w$ and
+the character after it.
 
-Let $W$ be another unit. If it is no alternative of a choice, it cannot
+Let $W$ be another unit, and let the seed of step $j'$ not be empty. It
+is a match of the body of $R$ at $p$, so the character at $p$ is a first
+character of $R$, and of $W$ on the path through its read, on which what
+$W$ evaluates before the read consumes nothing. If $W$ is no alternative
+of a choice, it cannot
 evaluate a left call before it examines the input, since a unit that
 contains a scanning source and can do so fails condition 2 unless it is an
 alternative; so it is no growing unit, and condition 2 checks it against
@@ -8007,10 +8013,10 @@ the read is among the shared calls, the continuation evaluates before its
 own read only those calls, and after it only what follows that read,
 until the continuation is abandoned in its turn. Otherwise the read
 remains in $W$ after the shared calls are removed. A scanning source then
-remains in $W$, so the second way does not apply. The path of $W$ through the read
-has no word, since it begins, after those calls, with a left call into the
-cycle and not with a literal, so the words of $W$ do not exclude the
-continuation. When $W$ does not decide the continuation, the first
+remains in $W$, so the second way does not apply. The path of $W$ through
+the read has no word, since it begins, after those calls, with a left call
+into the cycle and not with a literal, so the words of $W$ do not exclude
+the continuation. When $W$ does not decide the continuation, the first
 characters of the two are therefore disjoint after the shared calls; those
 of $W$ include the character at $p$, so the continuation, after the shared
 calls and through what follows it, examines only the slot at $p$ and
@@ -8031,29 +8037,55 @@ shares with $W$. $O$ is none of the calls that the continuation shares
 with $W$ and lies in none: $W$ evaluated each of them at $p$ before its
 read, in step $j'$, with the same key and the same steps, so that an
 evaluation of the class of $O$ that reads no growth open at its start
-would start before $O$. $\beta'$ is direct in $O$, so the input that it consumes is input
-that the continuation examines outside those calls, and by 3 it starts at
-most $c_w$ after $p$. $O$ starts at or after $p$ and at or before $q$.
-$\square$
+would start before $O$. $\beta'$ is direct in $O$, so the input that it
+consumes is input that the continuation examines outside those calls, and
+by 3 it starts at most $c_w$ after $p$. $O$ starts at or after $p$ and at or
+before $q$. $\square$
 
 So, under the hypotheses of the claim, the classes whose first evaluation
 in $\mathcal{R}$ is the owner call of a fresh root at $q$ of the second
-case are classes of the rule of the source at the $c_w + 1$ positions from
-$q - c_w$ to $q$, whatever the number of growths at the positions before
-$q$ and whichever step of a growth holds the root: the steps that
-*Sources at fixed offsets* and *Failures at the position of the growth*
-leave out are not left out here, since a part that such a step evaluates
-at $p$ as the first step does holds no fresh root with an owner call, and
-a part that it evaluates otherwise follows a turn. The claim leaves open,
-for the second case: the step whose seed is empty; a growth whose steps
-start a growth of a rule of its cycle at $p$, as in a cycle with more than
-one leader, where *Reads across leaders* in Lemma 5 compares the later
-steps with the first; values of variables that change in the growth; a
-turn that decides a continuation and is no growing unit among the
-alternatives of the body of the leader; a unit and its mate that fail on
-the two sides of a `#cut`; and a source whose rule the parse does not
-memoize, which parts (S) and (S′) of step 1 of [Open Steps](#open-steps)
-count from the starts.
+case, or of the third case of *Dropped steps*, are classes of the rule of
+the source at the $c_w + 1$ positions from $q - c_w$ to $q$, whatever the
+number of growths at the positions before $q$ and whichever step of a growth
+holds the root: the steps that *Sources at fixed offsets* and *Failures at
+the position of the growth* leave out are not left out here, since a part
+that such a step evaluates at $p$ as the first step does holds no fresh root
+with an owner call, and a part that it evaluates otherwise follows a turn.
+The claim leaves open, for the second case: in the step whose seed is empty,
+the turns that are no growing units among the alternatives of the body of
+the leader; a growth whose steps start a growth of a rule of its cycle at
+$p$, as in a cycle with more than one leader, where *Reads across leaders*
+in Lemma 5 compares the later steps with the first; values of variables
+that change in the growth; a turn that decides a continuation and is no
+growing unit among the alternatives of the body of the leader; a unit and
+its mate that fail on the two sides of a `#cut`; and a source whose rule
+the parse does not memoize, which parts (S) and (S′) of step 1 of
+[Open Steps](#open-steps) count from the starts.
+
+The claim does not ask that step $j'$ be kept, so it holds of the step
+that a growth drops, and of every fresh activation in a step after the
+first that follows no read, whatever leads to it. An evaluation $x$ of
+step $j'$ follows no read exactly when it follows no read of the seed of
+the step in the sense of the restarts (*Restarts*). Let $\rho$ be a read
+that ends before $x$ starts, $M$ the innermost evaluation that holds both
+and $c$ its child that holds $\rho$. A unit that holds $\rho$ and is
+abandoned before $x$ starts does not hold $x$, so it is $c$ or lies below
+it, on the path from $c$ down to $\rho$. Conversely, an abandoned
+evaluation on that path is no step of a growth, since under the hypothesis
+the steps of $g$ start no growth of the cycle at $p$ and a call of a rule
+off the cycle holds no read; so it is the expression of a lookahead, a
+unit, or it fails, and then the failure passes up to an evaluation at or
+below $c$ whose parent goes on, since $M$ goes on to $x$: an alternative,
+the expression of an option or of a lookahead, an iteration or a base,
+which is a unit that holds $\rho$ and is abandoned before $x$ starts. So
+the claim places as well, under its hypotheses, the fresh roots of the
+third case of *Dropped steps*, which lie in the dropped step at $p$ on a
+path that reads no growing result that succeeds, and, of the fresh
+activations to which a path that enters the growth again leads (case 5),
+those of the parts (i) and (ii) above that a step after the first of the
+growth that the call starts evaluates and that follow no read. It does
+not place those that the first step of that growth holds, nor those that
+follow a read, in a step tail (iii) or in an evaluation of (ii).
 
 **Heads without the records.** This claim bounds the activations that
 memoized evaluations own, those inside the iterations of the kind among
@@ -17484,29 +17516,32 @@ records of scan sites is outside the theorem, which asks (R4) of the
    with a reference link, outside the heads, outside cases (a) and (b) of
    the covered keys on the path to the call $z^\circ$ of that claim; those
    with case (a) or (b) on that path stay open. Of the activations
-   that lie with the activation before them in no evaluation but a
-   growth, those on a path that follows no read of the seed are placed
+   that a step of a growth after the first holds, those on a path that
+   follows no read of the seed, a dropped step and the steps of a growth
+   that a path that enters the growth again starts included, are placed
    by *Fresh roots at the position of a growth*: for a source whose rule
    the parse memoizes, the fresh roots of that kind at a position have
    their owner calls at most $c_w$ before it, whatever the number of
    growths before it, in a growth whose steps start no growth of a rule
    of its cycle at its position and whose values of variables do not
-   change; the step with the empty seed, a turn that decides a
-   continuation and is no growing alternative of the body of the leader,
-   and a unit and its mate that fail on the two sides of a `#cut` stay
-   open there. Nor are the activations of the
-   reference parse whose reference link meets case (a) or (b) of the covered
-   keys, case (a) including the iterations that come from an earlier parse
-   in a Document parse that resumes runs; for the activations that memoized
-   evaluations hold, *Classes in a Document parse* moves case (a) and the
-   resumed runs to $\mathcal{S}$ of that claim, the parse from scratch
-   that keeps no records, apart from case (b) there. Three parts follow
-   that the argument through the links leaves open; the first two are not
-   needed, and the third is open.
-   The first two are for a source in a rule that calls no rule and is not
-   memoized at its calls. For a scan-only rule, part (S) below counts the
-   activations over the positions without the links, so the first two parts
-   concern the rules that call no rule, are not memoized at their calls and
+   change; a turn that is no growing alternative of the body of the
+   leader and decides a continuation, or lies in the step with the empty
+   seed, and a unit and its mate that fail on the two sides of a `#cut`
+   stay open there, as do the activations that such a path leads to in
+   the first step of the growth that it starts or after a read. Nor is
+   the count shown for the activations of the reference parse whose
+   reference link meets case (a) or (b) of the covered keys, case (a)
+   including the iterations that come from
+   an earlier parse in a Document parse that resumes runs; for the
+   activations that memoized evaluations hold, *Classes in a Document parse*
+   moves case (a) and the resumed runs to $\mathcal{S}$ of that claim, the
+   parse from scratch that keeps no records, apart from case (b) there.
+   Three parts follow that the argument through the links leaves open; the
+   first two are not needed, and the third is open. The first two are for a
+   source in a rule that calls no rule and is not memoized at its calls. For
+   a scan-only rule, part (S) below counts the activations over the
+   positions without the links, so the first two parts concern the rules
+   that call no rule, are not memoized at their calls and
    are not scan-only. Such a rule with a scanning source is a threshold rule
    ([Setting](#setting)), and part (S′) below counts the sources of the
    threshold rules over the positions without the links, from (R4′), which
