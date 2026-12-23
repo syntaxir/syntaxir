@@ -2297,7 +2297,11 @@ The conditions below use these action expressions.
   character with which the rest of the alternative can begin: where that call
   consumes input, the path reaches the alternative at the next position, which
   runs again there, as in `X = T U ")" / R "+"` with `R = "n" / T X "*"`,
-  `T = "-"?`, `U = V V` and `V = [-]*`.
+  `T = "-"?`, `U = V V` and `V = [-]*`. A word with which the alternative
+  begins does not exclude such a path once the path has consumed a character
+  of the word: the path reaches the alternative at a later position, where the
+  alternative runs again, as in `X = "aa" U ")" / R "+"` with
+  `R = "n" / M X "*"`, `M = "a" / ""`, `U = V V` and `V = [-a]*`.
 
 A grammar's cost from a start rule is at most proportional to n, times a
 constant that depends only on the grammar, when every rule that the start rule
