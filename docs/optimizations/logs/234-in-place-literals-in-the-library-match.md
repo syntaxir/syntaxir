@@ -111,8 +111,11 @@ ASCII, wide characters and invalid bytes, in both units, on matches, misses and 
 `TestLiteralInPlaceMutantsFail` (long tier) shows that it fails with a charge without the `WideMask`
 term, with a charge in bytes, with the general path's count in bytes, and with a comparison of the first
 byte alone. In the generated parsers the in-place charge is held by the multi-byte mutants of the print
-package. The reference build tag runs the corpus of the reference controls with the general path
-alone, and the results are the same. The change adds no code to the generated parsers.
+package. The reference build tag runs the witnesses of its control with the general path alone, and the
+results are the same: cases of literals, of outlined keywords and of multi-byte positions, generated
+as the default does and with every literal called (`inline-literals` at 0, as the `size` profile
+generates them), with and without the limit controls, so that every literal of the latter goes through
+both changed matches. The change adds no code to the generated parsers.
 
 ## Decision and Limits
 
