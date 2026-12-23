@@ -126,7 +126,24 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 			t.Fatalf("budgeted=%v: the silent typed store kept %p, not the entry stored before", budgeted, got)
 		}
 		if te.val != nil || te.ok {
-			t.Fatalf("budgeted=%v: the typed entry the store did not keep still holds its result", budgeted)
+			t.Errorf("budgeted=%v: the typed entry the store did not keep still holds its result", budgeted)
+		}
+		// The same on a chain longer than a lookup walks, whose later keys the index finds.
+		const at = pos + 1
+		var kept *tmemoEntry
+		for i := 0; i < 2*memoScan; i++ {
+			e := &tmemoEntry{val: "old", ok: true, end: at + 1}
+			tp.memoPut(rule, at, 0, []any{i}, false, e)
+			if i == memoScan+5 {
+				kept = e
+			}
+		}
+		te = &tmemoEntry{val: "new", ok: true, end: at + 1, silent: true}
+		if got := tp.memoPut(rule, at, 0, []any{memoScan + 5}, false, te); got != kept {
+			t.Fatalf("budgeted=%v: the silent typed store on a long chain kept %p, not the entry stored before", budgeted, got)
+		}
+		if te.val != nil || te.ok {
+			t.Errorf("budgeted=%v: the typed entry a store on a long chain did not keep still holds its result", budgeted)
 		}
 	}
 }
