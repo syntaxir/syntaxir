@@ -8417,6 +8417,43 @@ left call of the leader at $p$ fails in the first step, so the step
 evaluates only paths on which those calls fail, which are the paths that
 the hypothesis compares. $\square$
 
+The hypothesis asks for the whole of each path. A comparison that follows a
+path which has examined only what can match nothing through the bodies of
+the rules of the cycle that it calls, ends it where it reaches the
+alternative again, and removes from it the calls that it shares with the
+alternative, as from any other path, compares less. Where such a call
+consumed input, the path does not reach the alternative again at the
+position, and the bound fails:
+
+```sxir
+@start
+rule main = X $$ / "?" T "?" T / "?" U "?" U
+rule R = "n" / T X "*"
+rule X = T U ")" / R "+"
+rule T = "-"?
+rule U = V V
+rule V = [-]*
+```
+
+`R` is the leader, and the last alternative of `X` enters the growth again
+after `T U ")"`. The path `T X "*"` of the body of `R` examines `T`, which
+can match nothing, and reaches the alternative again through `X`, so it is
+compared as `T` alone. Both begin with the call of `T`, which calls no
+rule, so the call is shared, and nothing remains of the path after it: the
+alternative is committing for it, and the grammar meets the conditions, as
+it does when the path is not compared at all. On `-` $k$ times and `n`, the
+alternative at each position $j$ consumes one `-` in `T`, scans the rest in
+`U` and fails at `n`. The first step of the growth of `R` at $j$ evaluates
+`T` again, which consumes that `-`, so it calls `X` at $j + 1$ and not at
+$j$, and the alternative there calls `U` at $j + 2$. So `U` is evaluated at
+every position and scans to the end from each: the parse takes 5962, 21912
+and 83812 units for $k$ = 100, 200 and 400. The step evaluates the path
+beyond the place where the comparison ends it, at a later position, inside
+the input that the alternative examined. The claim above does not apply to
+such a path, and the cost of the grammar is not linear: the comparison must
+not end a path after a shared call that can consume input where the rest of
+the alternative begins.
+
 The claim does not treat an activation in a later step of $G$. One that
 follows no read of the seed is placed by *Fresh roots at the position of a
 growth*, and the next claim shows that none follows a read.
@@ -17966,9 +18003,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    conditions as they stand, and *A first step that does not reach the
    alternative* shows that the pair is an ordinary one once the paths of
    the bodies of the cycle that examine input before they reach the
-   alternative again are compared with it. No activation follows a read
-   of the seed in a step of that growth (*No scanning source after a call
-   of the cycle*). Nor is
+   alternative again are compared with it; a second grammar there shows
+   that a comparison which ends such a path where it reaches the
+   alternative again, after calls that the two share, is not enough. No
+   activation follows a read of the seed in a step of that growth (*No
+   scanning source after a call of the cycle*). Nor is
    the count shown for the activations of the reference parse whose
    reference link meets case (a) or (b) of the covered keys, case (a)
    including the iterations that come from
