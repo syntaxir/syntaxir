@@ -694,7 +694,7 @@ func e8(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -771,7 +771,7 @@ func r8(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -1131,7 +1131,7 @@ func q5(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -1213,7 +1213,7 @@ func q7(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -1690,7 +1690,7 @@ func s5(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -1736,7 +1736,7 @@ func s8(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()

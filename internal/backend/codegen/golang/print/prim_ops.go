@@ -391,7 +391,9 @@ func (p *primPrinter) hasLit(lit prim.Lit) string {
 	if t := lit.Text; len(t) == 1 {
 		cond = fmt.Sprintf("%s && p.Src[p.Pos] == %d", p.inputInPlace(), t[0])
 	} else {
-		cond = fmt.Sprintf("p.Pos+%d <= len(p.Src) && p.Src[p.Pos:p.Pos+%[1]d] == %q", len(t), t)
+		// The rest of the input is sliced once the position is known to be in it, and the literal's
+		// bytes once the rest is known to hold them, so neither slice keeps a bounds check.
+		cond = fmt.Sprintf("%s && len(p.Src)-p.Pos >= %d && p.Src[p.Pos:][:%[2]d] == %q", p.inputInPlace(), len(t), t)
 	}
 	if p.document {
 		return "p.Document == nil && (" + cond + ")"
@@ -400,7 +402,8 @@ func (p *primPrinter) hasLit(lit prim.Lit) string {
 }
 
 // inputInPlace is the condition that the position is in the input read in place, Parser.Src. The
-// unsigned comparison lets the compiler drop the bounds check of the read that follows it.
+// unsigned comparison lets the compiler drop the bounds check of the read that follows it, of a byte
+// or of the rest of the input.
 func (p *primPrinter) inputInPlace() string {
 	return "uint(p.Pos) < uint(len(p.Src))"
 }

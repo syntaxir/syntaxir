@@ -29,7 +29,7 @@ rule word = [a-z] [a-z0-9_]* #atomic
 		if err != nil {
 			t.Fatal(err)
 		}
-		const inPlace = "if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {\n"
+		const inPlace = "if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {\n"
 		for _, types := range []bool{false, true} {
 			src, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "readfixture", Types: types, Recognize: true, Start: "main"})
 			if err != nil {

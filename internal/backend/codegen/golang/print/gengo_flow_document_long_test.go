@@ -43,12 +43,12 @@ func TestFlowNodeDocumentMutants(t *testing.T) {
 		name   string
 		mutate func(string) string
 	}{
-		{"multi-character literal reads", func(s string) string { return strings.ReplaceAll(s, `p.Document == nil && (p.Pos+`, `(p.Pos+`) }},
+		{"multi-character literal reads", func(s string) string { return strings.ReplaceAll(s, `p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >=`, `(uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >=`) }},
 		{"single-character literal reads", func(s string) string {
 			return strings.ReplaceAll(s, `p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] ==`, `(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] ==`)
 		}},
 		{"peeks", func(s string) string {
-			return strings.ReplaceAll(s, `if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {`, `if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {`)
+			return strings.ReplaceAll(s, `if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {`, `if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {`)
 		}},
 		{"every read", func(s string) string { return guardedRead.ReplaceAllString(s, "") }},
 	} {

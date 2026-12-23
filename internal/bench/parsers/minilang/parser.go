@@ -1536,7 +1536,7 @@ L6:
 			p.PollUnits()
 		}
 		x36 = p.Mark()
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -2079,7 +2079,7 @@ L3:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x2)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.PeekOrdinary()
@@ -2167,7 +2167,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -2205,7 +2205,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -2291,7 +2291,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x5 = p.Mark()
 		x7 = p.Mark()
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x9, x16, x10 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x9, x16, x10 = p.PeekOrdinary()
@@ -2317,7 +2317,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L14
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.PeekOrdinary()
@@ -2364,7 +2364,7 @@ func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 22)
 		goto L4
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -2434,7 +2434,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		x5 = p.Mark()
 		x7 = p.Mark()
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x10, x35, x11 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x10, x35, x11 = p.PeekOrdinary()
@@ -2457,7 +2457,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x18 = p.Pos
 		x19 = p.Nodes(2)[:0]
 		x20 = p.Pos
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//" {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -2474,7 +2474,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 				p.PollUnits()
 			}
 			x25 = p.Mark()
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.PeekOrdinary()
@@ -2710,7 +2710,7 @@ fail:
 
 func e79(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "||" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "||" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2726,7 +2726,7 @@ fail:
 
 func e82(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&&" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "&&" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2748,7 +2748,7 @@ func e89(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 39)
 		goto L3
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "==" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "==" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2765,7 +2765,7 @@ L3:
 		p.Expect(p.Pos, 40)
 		goto L5
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "!=" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "!=" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2782,7 +2782,7 @@ L5:
 		p.Expect(p.Pos, 41)
 		goto L7
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<=" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "<=" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2799,7 +2799,7 @@ L7:
 		p.Expect(p.Pos, 42)
 		goto L9
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ">=" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == ">=" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -3843,7 +3843,7 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x10, x18, x11 = p.PeekOrdinary()
@@ -3860,7 +3860,7 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 			p.Expect(p.Pos, 31)
 			goto L14
 		}
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//" {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -3875,7 +3875,7 @@ func r31(p *rt.Parser) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.PeekOrdinary()
@@ -3925,7 +3925,7 @@ func r32(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let" {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -3961,7 +3961,7 @@ func r33(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -3997,7 +3997,7 @@ func r34(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -4093,7 +4093,7 @@ func r37(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -4134,7 +4134,7 @@ func r38(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let" {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -4151,7 +4151,7 @@ L4:
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -4168,7 +4168,7 @@ L6:
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -4185,7 +4185,7 @@ L8:
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -4224,7 +4224,7 @@ L14:
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -4278,7 +4278,7 @@ func r39(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.PeekOrdinary()
@@ -4494,7 +4494,7 @@ L5:
 			p.PollUnits()
 		}
 		x25 = p.Mark()
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -4662,7 +4662,7 @@ L2:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x1)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.PeekOrdinary()
@@ -5983,7 +5983,7 @@ func q18(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let" {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -6000,7 +6000,7 @@ L4:
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -6017,7 +6017,7 @@ L6:
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -6034,7 +6034,7 @@ L8:
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -6073,7 +6073,7 @@ L14:
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -6127,7 +6127,7 @@ func q19(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.PeekOrdinary()
@@ -6158,7 +6158,7 @@ func q20(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -6196,7 +6196,7 @@ func q20(p *rt.Parser) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -6286,7 +6286,7 @@ func q22(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x10, x16, x11 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x10, x16, x11 = p.PeekOrdinary()
@@ -6312,7 +6312,7 @@ func q22(p *rt.Parser) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L15
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.PeekOrdinary()
@@ -6359,7 +6359,7 @@ func q23(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 22)
 		goto L4
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -6412,7 +6412,7 @@ func q24(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let" {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -6448,7 +6448,7 @@ func q25(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -6484,7 +6484,7 @@ func q26(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -6520,7 +6520,7 @@ func q27(p *rt.Parser) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -6633,7 +6633,7 @@ func q30(p *rt.Parser) (*rt.StoredNode, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x10, x18, x11 = p.PeekOrdinary()
@@ -6650,7 +6650,7 @@ func q30(p *rt.Parser) (*rt.StoredNode, bool) {
 			p.Expect(p.Pos, 31)
 			goto L14
 		}
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//" {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -6665,7 +6665,7 @@ func q30(p *rt.Parser) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.PeekOrdinary()
@@ -6836,7 +6836,7 @@ L6:
 			p.PollUnits()
 		}
 		x36 = p.Mark()
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -7979,7 +7979,7 @@ fail:
 
 func e137(p *rt.TParser) (any, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "||" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "||" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -7995,7 +7995,7 @@ fail:
 
 func e138(p *rt.TParser) (any, bool) {
 	var ok bool
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&&" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "&&" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -8017,7 +8017,7 @@ func e139(p *rt.TParser) (any, bool) {
 		p.Expect(p.Pos, 39)
 		goto L3
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "==" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "==" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -8034,7 +8034,7 @@ L3:
 		p.Expect(p.Pos, 40)
 		goto L5
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "!=" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "!=" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -8051,7 +8051,7 @@ L5:
 		p.Expect(p.Pos, 41)
 		goto L7
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<=" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "<=" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -8068,7 +8068,7 @@ L7:
 		p.Expect(p.Pos, 42)
 		goto L9
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ">=" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == ">=" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -9140,7 +9140,7 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.PeekOrdinary()
@@ -9263,7 +9263,7 @@ func s20(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -9301,7 +9301,7 @@ func s20(p *rt.TParser) (any, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.PeekOrdinary()
@@ -9419,7 +9419,7 @@ func s22(p *rt.TParser) (any, bool) {
 		}
 		x5, x6 = p.Pos, len(p.Recovered)
 		x8, x9 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x11, x18, x12 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x11, x18, x12 = p.PeekOrdinary()
@@ -9445,7 +9445,7 @@ func s22(p *rt.TParser) (any, bool) {
 		} else if _, ok = p.Parser.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L16
 		}
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.PeekOrdinary()
@@ -9499,7 +9499,7 @@ func s23(p *rt.TParser) (any, bool) {
 		p.Expect(p.Pos, 22)
 		goto L5
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -9577,7 +9577,7 @@ func s30(p *rt.TParser) (any, bool) {
 		}
 		x5, x6 = p.Pos, len(p.Recovered)
 		x8, x9 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x12, x38, x13 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x12, x38, x13 = p.PeekOrdinary()
@@ -9600,7 +9600,7 @@ func s30(p *rt.TParser) (any, bool) {
 		x20 = p.Pos
 		x21 = p.NewVals(2)[:0]
 		x22 = p.Pos
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//" {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -9617,7 +9617,7 @@ func s30(p *rt.TParser) (any, bool) {
 				p.PollUnits()
 			}
 			x27, x28 = p.Pos, len(p.Recovered)
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.PeekOrdinary()
@@ -9704,7 +9704,7 @@ func s31(p *rt.TParser) (any, bool) {
 		}
 		x4, x5 = p.Pos, len(p.Recovered)
 		x7, x8 = p.Pos, len(p.Recovered)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x10, x18, x11 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x10, x18, x11 = p.PeekOrdinary()
@@ -9721,7 +9721,7 @@ func s31(p *rt.TParser) (any, bool) {
 			p.Expect(p.Pos, 31)
 			goto L14
 		}
-		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
+		if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//" {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -9736,7 +9736,7 @@ func s31(p *rt.TParser) (any, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.PeekOrdinary()
@@ -9786,7 +9786,7 @@ func s32(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let" {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -9822,7 +9822,7 @@ func s33(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -9858,7 +9858,7 @@ func s34(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -9954,7 +9954,7 @@ func s37(p *rt.TParser) (any, bool) {
 	var v any
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -9995,7 +9995,7 @@ func s38(p *rt.TParser) (any, bool) {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
-	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let" {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -10012,7 +10012,7 @@ L4:
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -10029,7 +10029,7 @@ L6:
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
-	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if" {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -10046,7 +10046,7 @@ L8:
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -10085,7 +10085,7 @@ L14:
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
-	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true" {
+	if uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true" {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -10139,7 +10139,7 @@ func s39(p *rt.TParser) (any, bool) {
 	var ch rune
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.PeekOrdinary()
