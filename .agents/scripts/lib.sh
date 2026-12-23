@@ -193,6 +193,21 @@ sxir_holder_alive() {
   [ -z "${2:-}" ] || [ "$(sxir_lstart "$1")" = "$2" ]
 }
 
+# sxir_stop_tree PID: send TERM to PID and to every process below it, the processes of a gate (run-gate.sh,
+# benchstop.sh --gate). A gate's TERM trap runs only once its current foreground step returns, so the step's wrapper
+# (testslot.sh or benchlock.sh, which give back their slot, reservation and waiter's record on TERM) and its job are
+# signaled too: the step returns at once, and the gate's trap stops its other steps and exits 130.
+sxir_stop_tree() {
+  local all=$1 add p
+  add=$1
+  while [ -n "$add" ]; do
+    # shellcheck disable=SC2086  # the pids are words
+    add=$(ps -axo pid=,ppid= | awk -v ps=" $add " 'index(ps, " " $2 " ") { print $1 }' | tr '\n' ' ')
+    all="$all $add"
+  done
+  for p in $all; do kill -TERM "$p" 2>/dev/null || true; done
+}
+
 # sxir_slot_dead DIR: the holder of the test slot DIR (slots/<i>, with slots/<i>.start) is gone. A
 # claimer writes its pid right after it makes the slot, inside the claim, so a slot without a pid
 # that is older than a minute was left by a claimer that was killed between the two.
