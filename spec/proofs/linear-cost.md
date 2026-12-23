@@ -7863,24 +7863,26 @@ the statements below leave aside a step that holds one.
    or the lookahead of $W$, each with what follows it, through the ends of
    the enclosing expressions and of the bodies of the rules of the cycle
    on the way.
-3. Let $W$ be a turn. When $W$ is a growing unit that is an alternative of
-   a choice in the body of $R$, or the seed of step $j'$ is not empty and
-   $W$ does not decide its continuations, each continuation of $W$ in 2,
-   with what follows it, starts at $p$ and examines no input after $p +
-   c_w$, where $c_w$ is the length of the longest literal of the grammar,
-   outside the calls that it shares with $W$, which $W$ evaluated at $p$
-   before its read, and outside what follows a read that it shares with $W$.
-   When $W$ is no lookahead and decides a continuation otherwise than
-   through a negative lookahead `!K` on its own side, the evaluation of
-   that continuation fails or ends the parse, and it holds no successful
-   activation of a scanning source outside the calls and repetitions that
-   it passes alike with $W$, which $W$ evaluated at $p$ before its read.
+3. Let $W$ be a turn. When $W$ is a growing unit that is an alternative
+   of a choice in the body of $R$, or $W$ does not decide its continuations
+   and, if the seed of step $j'$ is empty, is not the expression of a
+   lookahead and holds no lookahead whose expression holds a read, each
+   continuation of $W$ in 2, with what follows it, starts at $p$ and
+   examines no input after $p + c_w$, where $c_w$ is the length of the
+   longest literal of the grammar, outside the calls that it shares with
+   $W$, which $W$ evaluated at $p$ before its read, and outside what
+   follows a read that it shares with $W$. When $W$ is no lookahead and
+   decides a continuation otherwise than through a negative lookahead `!K`
+   on its own side, the evaluation of that continuation fails or ends the
+   parse, and it holds no successful activation of a scanning source
+   outside the calls and repetitions that it passes alike with $W$, which
+   $W$ evaluated at $p$ before its read.
 4. So, when every turn of step $j'$ is a growing unit that is an
-   alternative of a choice in the body of $R$ or decides its
-   continuations in that way, or the seed of the step is not empty and
-   the turn decides none, a
-   fresh activation in step $j'$, of a scanning source
-   whose rule the parse memoizes, that follows no read starts at a
+   alternative of a choice in the body of $R$, or decides its continuations
+   in that way, or decides none and, if the seed of the step is empty, is
+   not the expression of a lookahead and holds no lookahead whose
+   expression holds a read, a fresh activation in step $j'$, of a scanning
+   source whose rule the parse memoizes, that follows no read starts at a
    position $q \le p + c_w$, and its owner call is an evaluation of a key
    of the rule of the source at a position from $p$ to $q$.
 
@@ -8000,10 +8002,14 @@ alternative, through what follows it, fails or examines nothing more before
 the end of $w$, so what step $j'$ evaluates there examines at most $w$ and
 the character after it.
 
-Let $W$ be another unit, and let the seed of step $j'$ not be empty. It
-is a match of the body of $R$ at $p$, so the character at $p$ is a first
+Let $W$ be another unit. When the seed of step $j'$ is not empty, it is a
+match of the body of $R$ at $p$, so the character at $p$ is a first
 character of $R$, and of $W$ on the path through its read, on which what
-$W$ evaluates before the read consumes nothing. If $W$ is no alternative
+$W$ evaluates before the read consumes nothing. When the seed is empty, the
+character at $p$ is a first character of $W$ as well, after the calls that
+$W$ shares with a continuation, if $W$ is not the expression of a lookahead
+and holds no lookahead whose expression holds a read; the last paragraph of
+this part shows it. If $W$ is no alternative
 of a choice, it cannot
 evaluate a left call before it examines the input, since a unit that
 contains a scanning source and can do so fails condition 2 unless it is an
@@ -8032,6 +8038,33 @@ characters of the two are therefore disjoint after the shared calls; those
 of $W$ include the character at $p$, so the continuation, after the shared
 calls and through what follows it, examines only the slot at $p$ and
 consumes nothing.
+
+Let the seed of step $j'$ be empty, and let $W$, which fails where its mate
+matches, hold no lookahead whose expression holds a read. Let the read not
+be among the calls that $W$ shares with the continuation; those calls are
+mated and hold no read, and they end at $p$ in both steps. Suppose that the
+character at $p$ is no first character of $W$ after them. Then nothing that
+$W$ or its mate evaluates after them consumes input: the first evaluation
+to do so would start at $p$ and consume that character. So every evaluation
+inside the two, after those calls, starts and ends at $p$. The following
+holds of a mated evaluation $c$ inside $W$, and of $W$, by induction on the
+evaluations inside it: when the mate of $c$ matches, $c$ matches, and the
+two end at $p$ with the same values of the variables, by the hypothesis on
+the variables. A read has a mate that fails. An evaluation that holds no
+read ends as its mate does, by 1, and a lookahead is one, by the
+hypothesis. In a sequence, a group, a capture or the body of a call, each
+child is mated while the children before it matched in both steps, and it
+matches when its mate does. In a choice, let the mate match in its
+alternative $k$; the alternatives before it failed there. In step $j'$ each
+of them is mated and fails or matches, and when all fail, alternative $k$
+is mated and matches; an alternative that fails in step $j'$ after a `#cut`
+that its mate did not pass is the unit that the claim leaves aside. An
+option and a repetition without a least number of iterations match; the
+iterations that a repetition must make match as those of its mate do. A
+`#recover` whose mate matches has a base whose mate matches, since a skip
+consumes input. So $W$ matches, against the definition of a turn. The
+character at $p$ is therefore a first character of $W$ after the shared
+calls, and the argument above applies with the empty seed.
 
 Let $W$, no lookahead, decide the continuation $\kappa$, at no negative
 lookahead of its own side. Step $j'$
@@ -8099,8 +8132,8 @@ the position of the growth* leave out are not left out here, since a part
 that such a step evaluates at $p$ as the first step does holds no fresh root
 with an owner call, and a part that it evaluates otherwise follows a turn.
 The claim leaves open, for the second case: in the step whose seed is empty,
-the turns that are no growing units among the alternatives of the body of
-the leader and do not decide their continuations; a growth whose steps start
+the turns that are expressions of lookaheads or hold a lookahead whose
+expression holds a read; a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
 note below); values of variables that change in the growth; a turn that
@@ -17921,9 +17954,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    growths before it, in a growth whose steps start no growth of a rule
    of its cycle at its position, or do so under the hypotheses of *Reads
    across leaders*, and whose values of variables do not change; a turn
-   of the step with the empty seed that is no growing
-   alternative of the body of the leader and does not decide its
-   continuation, a turn that decides through a negative lookahead of its
+   of the step with the empty seed that is the expression of a lookahead
+   or holds a lookahead whose expression holds a read, a turn that decides through a negative lookahead of its
    own side, and a unit and its mate that fail on the two sides of a
    `#cut`, stay open there. The activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
