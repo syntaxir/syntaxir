@@ -272,9 +272,9 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		}
 		var entry *MemoEntry
 		if r.Leader {
-			entry, p.grown = p.grown, nil
+			entry = p.grownEntry()
 		} else {
-			entry = p.entry(c.ctx)
+			entry = p.Memo.Alloc()
 			entry.reset(MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), silent: p.Silent > 0})
 			entry.setVgen(p.Memo, p.Gen)
 			entry.SetRecs(p.Memo, p.RecSince(rec))
