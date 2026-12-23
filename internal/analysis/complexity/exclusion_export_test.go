@@ -22,6 +22,17 @@ func restoreExclusionDefaults() {
 	cutPrefixesOn, decidedUnitsOn, decidedUnitsK, deadPathsOn, copyStopsOn = false, true, 3, true, true
 	triviaOn, triviaOnly, triviaMemo = true, nil, false
 	emptyUndecidedOn = true
+	freshMemoOn = true
+}
+
+// SetFreshMemo sets whether the strict analysis takes a call of a rule that the parse memoizes, in
+// a lookahead that only the continuation evaluates, as a constant when it reaches a scanning
+// source (the off setting of freshMemoOn), and returns a function that restores the defaults.
+// Taking it so is the mutant.
+func SetFreshMemo(constant bool) func() {
+	restoreExclusionDefaults()
+	freshMemoOn = !constant
+	return restoreExclusionDefaults
 }
 
 // SetCopyStops sets whether the strict analysis ends a path at a copying operation that is a

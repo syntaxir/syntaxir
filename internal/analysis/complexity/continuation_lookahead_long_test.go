@@ -3,7 +3,6 @@
 package complexity_test
 
 import (
-	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/analysis/complexity"
@@ -22,23 +21,7 @@ import (
 // recursion without a scanning source, costs at most 5 times as much and is linear. The reference
 // build has no compute limit, so it checks the classes alone.
 func TestContinuationLookaheadScale(t *testing.T) {
-	const cxRules = "rule M = \"(\" [(b]* X\nrule X = \"d\"\nrule Z = M\nrule W = \"(\" [(b] W / \"(\"\n"
-	const nestRules = "rule F = \"[\" E \"]\" / \"x\"\nrule W = [a-z]*\nrule N = [^!]*\n"
-	cxInput := func(n int) string { return strings.Repeat("(", n) + "b" }
-	nestInput := func(n int) string { return strings.Repeat("([", n) + "(x" + strings.Repeat("z", n) }
-	for _, g := range []struct {
-		name, src string
-		input     func(int) string
-		quadratic bool
-	}{
-		{"positive lookahead", "rule main = E $$\nrule E = \"(\" E \"c\" / &M \"[\" / \"b\"\n" + cxRules, cxInput, true},
-		{"negative lookahead", "rule main = E $$\nrule E = \"(\" E \"c\" / !M \"[\" / \"b\"\n" + cxRules, cxInput, true},
-		{"alternative before the match", "rule main = E $$\nrule E = \"(\" E \"c\" / !(M / \"(\") \"x\" / \"b\"\n" + cxRules, cxInput, true},
-		{"control without a scan", "rule main = E $$\nrule E = \"(\" E \"c\" / &W \"[\" / \"b\"\n" + cxRules, cxInput, false},
-		{"nesting through another rule, recursive M", "rule main = E $$\nrule E = \"(\" F W \"!\" / &M \"#\"\nrule M = \"(\" N / \"[\" M\n" + nestRules, nestInput, true},
-		{"nesting through another rule, M called twice", "rule main = E M? $$\nrule E = \"(\" F W \"!\" / &M \"#\"\nrule M = \"(\" N\n" + nestRules, nestInput, true},
-		{"nesting through another rule, negative lookahead", "rule main = E $$\nrule E = \"(\" F W \"!\" / !M \"#\"\nrule M = \"(\" N / \"[\" M\n" + nestRules, nestInput, true},
-	} {
+	for _, g := range continuationLookaheadCases() {
 		t.Run(g.name, func(t *testing.T) {
 			t.Parallel()
 			src := "@start\n" + g.src
