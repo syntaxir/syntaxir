@@ -45,61 +45,69 @@ path of the matches for every literal and the standard library's prefix test.
 
 ## Reproduction
 
-Baseline `c7675157f`; first candidate `a2270ac88`, the baseline with the in-place path of
-`MatchLiteralLogical` alone. Go 1.27, Apple M5 Max,
+Baseline `c7675157f`; candidate `8d4306c45`, the baseline with this change. Go 1.27, Apple M5 Max,
 darwin/arm64. Raw outputs are kept outside the repository.
 
 - Instructions: `go run ./bench/value-instructions -workloads json,csv,xml` with no profile and with
-  `-optimize size`, and with `-no-opt inline-literals` and `-opt class-tables=5` for the attribution, at
-  both revisions, as shared heavy jobs (counts, not times).
-- Time: syntaxir/bench `e00bdde`, `go run ./cmd/profilematrix -root <candidate> -variant speed=
-  -variant "size=-optimize size" -control -rounds 20`, under the exclusive benchmark lock. The time of a
-  row is the minimum over 20 rotated rounds.
+  `-optimize size` at both revisions, and at the baseline with `-no-opt inline-literals` and
+  `-opt class-tables=5` for the attribution, as shared heavy jobs (counts, not times).
+- Time: syntaxir/bench `e00bdde`, `go run ./cmd/profilematrix -root <revision> -variant speed=
+  -variant "size=-optimize size" -control -rounds 20`, at the baseline and then at the candidate in one
+  window under the exclusive benchmark lock. The time of a row is the minimum over 20 rotated rounds.
+
+This method departs from the check of record 136 (`cmd/timed -base`) in three ways: each run times the
+`size` profile against `speed` within one revision, and the two revisions are compared through those
+ratios rather than timed against each other; a row's time is the minimum over the rounds; and the rows
+are those of `profilematrix`, including the two CSV session rows, which the ten-grammar means below
+leave out.
 
 ## Results
 
-Instructions per byte at the first candidate, typed `ParseValue` with the limit controls, code points:
+Instructions per byte, typed `ParseValue`, code points:
 
-| Workload | `speed`, baseline | `speed`, candidate | `size`, baseline | `size`, candidate |
-|:--|--:|--:|--:|--:|
-| JSON | 291.9 | 292.4 | 342.3 | 309.6 |
-| CSV | 219.3 | 219.4 | 252.4 | 231.6 |
-| XML | 319.1 | 318.9 | 352.0 | 334.4 |
+| Workload | Limit controls | `speed`, baseline | `speed`, candidate | `size`, baseline | `size`, candidate |
+|:--|:--|--:|--:|--:|--:|
+| JSON | with | 291.9 | 292.2 | 342.3 | 310.5 |
+| CSV | with | 219.3 | 219.7 | 252.4 | 232.2 |
+| XML | with | 319.1 | 319.6 | 352.0 | 334.9 |
+| JSON | without | 274.6 | 275.4 | 301.1 | 292.3 |
+| CSV | without | 215.3 | 215.7 | 234.6 | 228.4 |
+| XML | without | 309.6 | 310.7 | 326.8 | 324.7 |
 
-The `speed` rows of both units, with and without the limit controls, differ by at most 0.7 per byte
-between the revisions. The `size` profile's `Recognize` rows move too: 211.9 to 179.2 (JSON), 100.2
-to 80.2 (CSV) and 234.3 to 216.9 (XML). Without the limit controls the `size` rows barely move (JSON
-301.1 to 300.8), since those parsers call `MatchLiteral`, which this candidate did not yet change.
+The `speed` rows of both units differ by at most 1.5 per byte (0.6%) between the revisions, the
+largest in a row that the tool marks unstable. The `size` profile's `Recognize` rows with the limit
+controls fall from 211.9 to 179.5 (JSON), 100.2 to 79.9 (CSV) and 234.3 to 217.3 (XML).
 
-Time of the `size` profile against `speed` at that candidate, over the twelve rows of `profilematrix`
-(A/A control geometric mean 0.997, worst 1.010):
+Time of the `size` profile against `speed`, over the rows of `profilematrix`:
 
-| Row | `size` ÷ `speed` |
-|:--|--:|
-| json | 1.038 |
-| csv | 1.029 |
-| xml | 1.027 |
-| yaml | 1.015 |
-| cel | 1.069 |
-| cue | 1.038 |
-| golang | 1.019 |
-| python | 1.017 |
-| typescript | 1.019 |
-| duckdb | 1.006 |
-| csv-incremental | 0.998 |
-| csv-stream | 1.004 |
-| Geometric mean, twelve rows | 1.023 |
-| Geometric mean, ten language grammars | 1.028 |
+| Row | Baseline | Candidate |
+|:--|--:|--:|
+| json | 1.127 | 1.041 |
+| csv | 1.113 | 1.031 |
+| xml | 1.053 | 1.010 |
+| yaml | 1.007 | 1.005 |
+| cel | 1.062 | 1.032 |
+| cue | 1.023 | 1.025 |
+| golang | 1.033 | 1.018 |
+| python | 1.036 | 1.006 |
+| typescript | 1.030 | 1.025 |
+| duckdb | 1.028 | 1.002 |
+| csv-incremental | 0.999 | 1.024 |
+| csv-stream | 0.991 | 0.994 |
+| Geometric mean, ten language grammars | 1.051 | 1.019 |
+| Worst language grammar | 1.127 | 1.041 |
 
-The control's geometric mean over the ten language grammars is 0.998. Its csv-stream row is 0.983,
-past the 1.5% bound of a quiet control, so that row supports no claim. Bytes and allocations are
-unchanged (geometric means 1.000), and `parser.go` is 0.893 times the size of the `speed` one, a
-stripped program 0.985 times.
+The A/A control's geometric mean over the ten language grammars is 0.996 at the baseline and 1.000
+at the candidate. Its worst rows are python 1.036 and csv-incremental 0.956 at the baseline, and
+csv-incremental 1.025 at the candidate. Those rows are past the 1.5% bound of a quiet control and
+support no claim; csv-incremental is one of them in both runs. Bytes and allocations of the `size`
+profile are those of `speed` (geometric means 1.000), and its `parser.go` is 0.893 times the size of
+the `speed` one, a stripped program 0.986 times.
 
-This method departs from the check of record 136 (`cmd/timed -base`) in three ways: it times one
-revision with `profilematrix`, the `size` profile against `speed` in the same run, instead of the
-baseline and candidate revisions; a row's time is the minimum over the rounds; and the rows are those
-of `profilematrix`, including the two CSV session rows, which the ten-grammar mean leaves out.
+An earlier candidate (`a2270ac88`) changed `MatchLiteralLogical` alone. Its run of the same method,
+without a baseline run in the window, gave the `size` profile 1.028 over the ten language grammars and
+CEL 1.069, since the parsers of CEL and the other grammars generated without the limit controls call
+`MatchLiteral`.
 
 ## Correctness and Tradeoffs
 
@@ -119,6 +127,7 @@ both changed matches. The change adds no code to the generated parsers.
 
 ## Decision and Limits
 
-Adopted as the implementation of the match. The `size` profile meets the geometric-mean bound of record
-136 (1.03); CEL is 1.069 times `speed`, above that record's 6% bound
-for a single grammar. What remains is the call of each literal that the profile does not print in place.
+Adopted as the implementation of the matches. With it the `size` profile meets the bounds of record
+136 against `speed`: 1.019 over the ten language grammars (at most 1.03), every grammar within 6%
+(worst JSON 1.041), and `parser.go` smaller by more than 1% on all ten. CEL goes from 1.062 to 1.032.
+What remains is the call of each literal that the profile does not print in place.
