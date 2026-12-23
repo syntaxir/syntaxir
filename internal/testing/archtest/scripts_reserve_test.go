@@ -305,24 +305,24 @@ func TestMemguardHistoryRecordsTheClass(t *testing.T) {
 		}
 	}
 	note(`mg_history_note "key a" 100 heavy`)
-	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100/heavy\n"; got != want {
 		t.Errorf("a first note: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 50 light`)
-	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100 50\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100/heavy 50/light\n"; got != want {
 		t.Errorf("a lower peak of another class: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 200`)
-	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100 50 200\n"; got != want {
+	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100/heavy 50/light 200/heavy\n"; got != want {
 		t.Errorf("a higher peak without a class: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 300 light`)
-	if got, want := read("key a"), "300 key a\nclass light\npeaks 100 50 200 300\n"; got != want {
+	if got, want := read("key a"), "300 key a\nclass light\npeaks 100/heavy 50/light 200/heavy 300/light\n"; got != want {
 		t.Errorf("a higher peak of another class: %q, want %q", got, want)
 	}
 	write(t, filepath.Join(mem, "reserve", "history", historyName("key b")), "500 key b\n", 0o644)
 	note(`mg_history_note "key b" 100 heavy`)
-	if got, want := read("key b"), "500 key b\nclass heavy\npeaks 500 100\n"; got != want {
+	if got, want := read("key b"), "500 key b\nclass heavy\npeaks 500/heavy 100/heavy\n"; got != want {
 		t.Errorf("a history without a class: %q, want %q", got, want)
 	}
 	if m, _ := filepath.Glob(filepath.Join(mem, "reserve", "history", "*.*")); len(m) != 0 {
@@ -369,7 +369,7 @@ mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
 	if err != nil {
 		t.Fatalf("no history under the one-line key: %v", err)
 	}
-	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\npeaks %d\ncpu 200/4\n", 1*gib, 1*gib); got != want {
+	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\npeaks %d/heavy\ncpu 200/4\n", 1*gib, 1*gib); got != want {
 		t.Errorf("the history is %q, want %q", got, want)
 	}
 	plan := func(key string) string {
@@ -477,13 +477,13 @@ func TestMemguardHistoryMigratesAMaxOnlyRecord(t *testing.T) {
 		}
 		return string(b)
 	}
-	if got, want := note(1), "900 gate:old\nclass heavy\npeaks 900 100\ncpu 100/4\nwall 30\n"; got != want {
+	if got, want := note(1), "900 gate:old\nclass heavy\npeaks 900/heavy 100/heavy\ncpu 100/4\nwall 30\n"; got != want {
 		t.Errorf("one run on an old record: %q, want %q", got, want)
 	}
-	if got, want := note(6), "900 gate:old\nclass heavy\npeaks 900 100 100 100 100 100 100 100\ncpu 100/4\nwall 30\n"; got != want {
+	if got, want := note(6), "900 gate:old\nclass heavy\npeaks 900/heavy 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy\ncpu 100/4\nwall 30\n"; got != want {
 		t.Errorf("seven runs on an old record: %q, want %q", got, want)
 	}
-	if got, want := note(1), "100 gate:old\nclass heavy\npeaks 100 100 100 100 100 100 100 100\ncpu 100/4\nwall 30\n"; got != want {
+	if got, want := note(1), "100 gate:old\nclass heavy\npeaks 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy 100/heavy\ncpu 100/4\nwall 30\n"; got != want {
 		t.Errorf("eight runs on an old record: %q, want %q", got, want)
 	}
 }
