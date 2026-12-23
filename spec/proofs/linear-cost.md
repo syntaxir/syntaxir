@@ -13520,7 +13520,7 @@ that it nests, and matches nothing, and let the match of its second step
 $\sigma$, whose seed is empty, consume input. The hypothesis of that claim
 on the later steps says that no growth has such a step, and this claim
 does not show that. It shows where such a step parts from the first one,
-and excludes one of the ways. Let $a$ be the character at $p$. The
+and excludes some of the ways. Let $a$ be the character at $p$. The
 **chain** of $\sigma$ is the body evaluation of $\sigma$, then the first
 child of it that answers otherwise in the two steps, then the first such
 child of that one, and so on.
@@ -13547,14 +13547,23 @@ child of that one, and so on.
    $w$ of the path of $W$ that $\sigma_1$ follows, and the match of
    $\sigma$ ends before the end of $w$: it has fewer characters than
    $w$.
+4. Let the hypothesis of *Reads across leaders* on the later steps hold
+   of the growths that $\sigma_1$ nests. Then, in 2, no $W$ in the body
+   of $X$ consumes input in $\sigma_1$. With 3, $W$ is no alternative in
+   the body of $X$, and an option, an iteration or the base of a
+   `#recover` in that body is $W$ only when it examines the input before
+   $\rho$ and matches nothing in $\sigma_1$.
 
 The claim leaves, to the hypothesis: a chain that passes a growth that
 the two steps start or the body of an Operators Rule; in 2, a unit $W$
-that is no alternative and examines the input before $\rho$, or an
-alternative in the body of a rule of $C$ that is no leader; and the
-match of 3 that is shorter than the word. It takes 4 of *Reads across
-leaders* and so leaves aside, as 4 does, a unit that decides its
-continuation through a negative lookahead on its own side.
+that is no alternative, examines the input before $\rho$ and, when it
+lies in the body of $X$, matches nothing in $\sigma_1$, or an
+alternative in the body of a rule of $C$ that is no leader; and, for 4,
+the same hypothesis for the growths that $\sigma_1$ nests, which have
+fewer leaders of $C$ that do not grow at $p$ when they start, so that
+an induction on that number can take it. It takes 1 and 4 of *Reads
+across leaders* and so leaves aside, as they do, a unit that decides
+its continuation through a negative lookahead on its own side.
 
 *Proof.* 1\. The body evaluation of $\sigma$ is common, and it answers
 otherwise in the two steps: the match of $\sigma_1$ is empty and that of
@@ -13652,7 +13661,123 @@ $w$. The path that $\sigma$ follows in the continuation, from the later
 alternatives to the end of the body of $X$, lies in the match of
 $\sigma$, so it does not fail and passes no such lookahead. So it does
 not reach the end of $w$ before the end of the body: the match of
-$\sigma$, which starts at $p$, ends before the end of $w$. $\square$
+$\sigma$, which starts at $p$, ends before the end of $w$.
+
+4\. Let $W$ lie in the body of $X$ and consume input in $\sigma_1$. The
+evaluations of the chain above $W$ evaluate expressions of the body of
+$X$, so no call holds $W$ inside $\sigma_1$, and $W$ lies in no growth
+that $\sigma_1$ nests. $W$ starts at $p$, and the first character of its
+match is $a$, which a call of $X$ can so consume first: $a$ is a first
+character of $C$. The proof of statement 1 of *Reads across leaders*
+shows, for the first step, that every marked evaluation fails or matches
+nothing, and takes the hypothesis on the later steps only for the growths
+that the step nests. So $W$ is not marked: every read across that fails in
+$\sigma_1$ fails before $W$ starts or starts after $W$ ends, and
+$\sigma_1$ holds one.
+
+*A read across that fails after the unit.* Let $\lambda$ be the first that
+starts after $W$ ends. It is a call at $p$, and $W$ ends after $p$ inside
+no lookahead of the body of $X$, as in 2, so an evaluation that holds $W$
+fails before $\lambda$ starts; let $F$ be the last that does. $F$ is an evaluation of the chain, in the body of $X$, and
+it holds $\rho$, which fails in $\sigma_1$. The evaluation that holds $F$
+does not fail before $\lambda$ starts, and $F$ is no lookahead, as in 2,
+so $F$ is an alternative of a choice that has later alternatives, the body
+of an option or of an iteration, or the base of a `#recover`. From the
+failure of $F$ to the start of $\lambda$ no evaluation that holds $F$
+fails, so the parser evaluates there a continuation $Q$ of $F$, followed
+through the ends of the expressions around $F$, and what it keeps of it
+ends at $p$. Let $\kappa$ be the first call of a leader on its way to
+$\lambda$: $\lambda$ itself, or the call that starts a growth that holds
+$\lambda$. It is no call of $X$, which would read the seed and hold no
+other call. So $Q$ reaches, before it consumes input, a call at $p$ of a
+rule of $C$, and every first character of $C$ is a first character of $Q$.
+The path that $F$ follows in $\sigma_1$ goes on at the start of $F$ after
+$\rho$ fails and consumes $a$ first, in $W$.
+
+Let $F$ be an alternative that reaches $\rho$ before it examines the
+input, a growing unit of the leader $X$. As in 3, the check of a growing
+unit of a leader that contains a scanning source asks that this path is
+committing against the later alternatives at its own start, with no shared
+call or literal removed. The later alternatives, followed by what follows
+the choice when they match nothing, begin with $a$, as the path does. If
+the path has a word, $Q$ stands, before it consumes input, at $\kappa$,
+which can examine the first character of the word and which the check of
+the words neither passes over nor fails there, so the word does not
+exclude $Q$. The grammar fails condition 2.
+
+Let $F$ be no such alternative. If it is no alternative, (a) of the proof
+of *Reads across leaders* holds of it, with the call $\rho$: when $F$
+reaches $\rho$ before it examines the input, the grammar fails condition
+2, and else $F$ is to be committing against what follows it. If it is an
+alternative, it examines the input before $\rho$ on the path that it
+follows, and is checked there as an alternative that is not growing: it
+contains a scanning source through its call of $X$ and can fail after it,
+as $W$ does in $\sigma$, so it is to be committing against the later
+alternatives. In both cases $F$ is committing for $Q$ in none of the four
+ways, as $V$ is not in the proof of statements 2 and 3 of that claim, with
+the evaluations of $\sigma_1$ in the place of those of the later step:
+
+- First characters. A call that $F$ and $Q$ share and that holds $\rho$
+  lies in $W$, since no call holds $W$, and is evaluated alike in $Q$. If
+  it fails, $Q$ fails before $\kappa$. If it ends after $p$, $\kappa$ lies
+  inside it in $Q$, and at the same place inside it in $F$ a call leads to
+  a read across that fails, inside $W$, which is not marked. If it ends at
+  $p$, an evaluation inside it that holds the read of the seed fails while
+  the one that holds it goes on, since that read fails in $\sigma_1$, and
+  the argument is taken for it as there, under (a) or (b). After the
+  shared calls that hold no such call, which end at $p$, the first
+  characters of $C$ are first characters of both.
+- No scanning source remaining. The rest of $F$ holds a call of $X$.
+- Words. A word of the path of $F$ does not exclude $Q$, which stands at
+  $\kappa$ before it consumes input, as above.
+- Decisions. The path of $F$ down to its call of $X$ comes back to a call
+  of $X$, where the decision stops, and every symbol before it is passed
+  at $p$, as the symbols of $Q$ are up to $\kappa$; a `!K` on either side
+  decides nothing, as there.
+
+So the grammar fails condition 2.
+
+*No read across that fails after the unit.* Then every read across that
+fails in $\sigma_1$ fails before $W$ starts. Call one **primary** when it
+lies in no step after the first of a growth that $\sigma_1$ nests. One is
+primary: when one lies in a later step of such a growth $H$, the first
+step of $H$, which is earlier, holds one too, by the second paragraph of
+the proof of statement 1 of *Reads across leaders*, and so on inward. Let
+$\lambda'$ be the last primary one, and $D$ the outermost evaluation that
+contains it and fails before $W$ starts. $D$ is no step of a growth: it
+lies in first steps only, and a first step that fails fails the call that
+starts its growth, which contains it. $D$ is no lookahead, the evaluation
+that holds it does not fail before $W$ starts, and $D$ starts at $p$ and
+reaches $\lambda'$ before it consumes input. So $D$ is a unit as in (a),
+(b) or (c) of that proof, with $\kappa$ the first call of a leader on its
+path to $\lambda'$, as there.
+
+From the failure of $D$ to the start of $W$ no evaluation that holds $D$
+fails, and what the parser keeps ends at $p$, where $W$ starts. So it
+evaluates a continuation $Q$ of $D$, followed through the ends of the
+expressions and of the bodies around $D$ and, at the end of the body of
+the leader of a growth on the way, by what follows the call that starts
+the growth, and the later steps of those growths. The first step of such a
+growth is marked and does not fail, so it matches nothing, and by the
+hypothesis its later steps consume no input. Outside those later steps, no
+read across fails in what the parser evaluates there: one would be primary
+and later than $\lambda'$, or lie in a later step of a growth that starts
+there, whose first step holds a primary one, as above. $Q$ reaches $W$,
+whose match begins with $a$, so $a$ is a first character of $Q$, and, as a
+first character of $C$, of $D$ along the path through $\lambda'$.
+
+The comparisons of the proof of statement 1 then hold of $D$ and $Q$. In
+(c) the path of $D$ through $\kappa$ has no word, and the grammar fails
+condition 2. In (a), when $D$ examines the input before $\kappa$, and in
+(b), $D$ is committing for $Q$ in none of the four ways. A call that $D$
+and $Q$ share at their starts is evaluated in $Q$ before $W$ starts, since
+no call holds $W$; it holds no read across that fails, so in $D$ it ends
+at $p$ before $\lambda'$, and in $Q$ at $p$, and after the shared calls
+$a$ is a first character of both. $\lambda'$ is a scanning source and none
+of the shared calls. The path of $D$ through $\lambda'$ has no word, and
+it decides nothing, as there, apart from a `!K` on the side of $D$: the
+symbols of $Q$ are passed at $p$ up to the one that consumes $a$. So the
+grammar fails condition 2. $\square$
 
 **Open parts of the kept steps.** The following are not shown, and the
 claims of this lemma that rest on them hold apart from them:
@@ -19844,7 +19969,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    continuation of a unit that fails in it and matched in the first step.
    *The second step beside the first* shows that a second step that
    consumes input has such a unit, when its way to it passes no nested
-   growth and no Operators Rule, and excludes two kinds of it.
+   growth and no Operators Rule, and excludes three kinds of it, the
+   third when the hypothesis holds of the growths that the first step
+   nests.
    What *Open parts of the kept steps* lists is closed under that
    hypothesis, (H3a) of the list above, with (H3b) for the cost of the
    step and (H3c) for a unit that decides its continuation through a
