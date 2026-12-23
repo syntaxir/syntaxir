@@ -91,6 +91,9 @@ var outOfLine = []string{
 	"(*Parser).Keep",
 	"(*Parser).KeyUnits",
 	"(*Parser).LeftAnswer",
+	// The match of a literal through the library, which reads a stream, records the expectation and
+	// builds the node. A body that reads its literals in place reaches it only as their fallback.
+	"(*Parser).MatchLiteral",
 	"(*Parser).MatchLiteralLogical",
 	"(*Parser).MatchLiteralOrdinary",
 	"(*Parser).MergeExpected",
@@ -201,21 +204,29 @@ var generatedParsers = []string{
 	"spec/language/internal/classretry/parser.go",
 }
 
-// parserCall matches a call of an exported method on the parser of a generated body.
-var parserCall = regexp.MustCompile(`\bp\.([A-Z]\w*)\(`)
+// parserCall matches a call of an exported method on the parser of a generated body. A typed body
+// also calls methods of the Parser that its parser embeds, by naming it: the first group is then
+// not empty.
+var parserCall = regexp.MustCompile(`\bp\.(Parser\.)?([A-Z]\w*)\(`)
 
 // parserReceivers are the receivers that a method called on the parser of a generated body has: the
-// two parsers and the state that both embed.
-var parserReceivers = []string{"(*Parser).", "(*TParser).", "(*core)."}
+// two parsers and the state that both embed. embeddedReceivers are those of a method called on the
+// Parser that a typed parser embeds.
+var (
+	parserReceivers   = []string{"(*Parser).", "(*TParser).", "(*core)."}
+	embeddedReceivers = []string{"(*Parser).", "(*core)."}
+)
 
 // TestGeneratedCallsInline checks every method that the checked-in generated parsers call on their
-// parser: the compiler inlines it, on each parser that has it, or outOfLine names it.
+// parser or on the Parser that it embeds: the compiler inlines it, on each parser that the call can
+// reach, or outOfLine names it.
 func TestGeneratedCallsInline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the compiler")
 	}
 	can, cannot := inlineReport(t)
-	called := map[string]bool{}
+	// called holds the receivers that each called method can have.
+	called := map[string][]string{}
 	for _, pattern := range generatedParsers {
 		files, err := filepath.Glob(filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(pattern)))
 		if err != nil || len(files) == 0 {
@@ -227,14 +238,22 @@ func TestGeneratedCallsInline(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, m := range parserCall.FindAllSubmatch(src, -1) {
-				called[string(m[1])] = true
+				name, receivers := string(m[2]), parserReceivers
+				if len(m[1]) > 0 {
+					receivers = embeddedReceivers
+				}
+				for _, recv := range receivers {
+					if !slices.Contains(called[name], recv) {
+						called[name] = append(called[name], recv)
+					}
+				}
 			}
 		}
 	}
 	paid := map[string]bool{}
-	for name := range called {
+	for name, receivers := range called {
 		known := false
-		for _, recv := range parserReceivers {
+		for _, recv := range receivers {
 			switch q := recv + name; {
 			case can[q]:
 				known = true
