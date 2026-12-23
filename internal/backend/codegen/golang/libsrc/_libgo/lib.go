@@ -3465,6 +3465,15 @@ func (p *Parser) LiteralText(start int, text string) string {
 // no U+FFFD, so it matches only where the input holds its text unit by unit; the generated code
 // matches a literal that has one with MatchLiteralReplacement.
 func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+	if literalsInPlace && p.UntrackedInPlace && !build {
+		// The parse reads no stream and records no examined input.
+		if !p.hasLiteralPrefix(text) {
+			p.Expect(p.Pos, desc)
+			return nil, false
+		}
+		p.Pos += len(text)
+		return nil, true
+	}
 	if p.Stream != nil {
 		return p.streamMatchLiteral(rs, text, desc, build, false)
 	}
@@ -3581,7 +3590,7 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 		return p.streamMatchLiteral(rs, text, desc, build, false)
 	}
 	start := p.Pos
-	if !p.literalAt(text) {
+	if !p.hasLiteralPrefix(text) {
 		p.Expect(start, desc)
 		return nil, false
 	}
@@ -3590,17 +3599,6 @@ func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build 
 		return nil, true
 	}
 	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
-}
-
-// literalAt reports whether the input read in place holds text at the position. It tests the first
-// byte before the rest, so that a literal of one byte, and the miss of most others, take no call to
-// compare strings.
-func (p *Parser) literalAt(text string) bool {
-	end := p.Pos + len(text)
-	if len(text) == 0 || end > len(p.Src) {
-		return end <= len(p.Src)
-	}
-	return p.Src[p.Pos] == text[0] && (len(text) == 1 || p.Src[p.Pos+1:end] == text[1:])
 }
 
 // MatchLiteralReplacementOrdinary is MatchLiteralReplacement in an ordinary parse.
