@@ -42,6 +42,9 @@ type MemoTable struct {
 	// missing is the missing-token state of the parse, which holds the insertions of the entries that
 	// are seeds of left recursion (formSeed), or nil (Parser.StartMissing).
 	missing *MissingTokenState
+	// sink is the entry that a store at a position the table no longer holds returns (discard): no
+	// key holds it, so what its caller writes in it is dropped. Reset clears it.
+	sink MemoEntry
 }
 
 // assign returns the stamp of an assignment of a string variable in a Document parse: one that no other
@@ -138,11 +141,15 @@ func (t *MemoTable) Put(k MemoKey, e *MemoEntry) {
 
 // put sets the entry for key k to e, replacing any existing entry for the same key unless p, if
 // not nil, keeps that entry (Parser.joinStored), and returns the entry it keeps. The entry it does not
-// keep, e or the one it replaced, goes back to the table (Retire).
+// keep, e or the one it replaced, goes back to the table (Retire). A store for p at a position before
+// the base keeps no entry (discard); Put, which stores entries of contexts, leaves e there.
 func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	i := k.Pos - t.Base
 	if i < 0 {
-		return e // discarded position
+		if p == nil {
+			return e // discarded position
+		}
+		return t.discard(e)
 	}
 	i = t.slot(i)
 	if i >= len(t.Slots) {
@@ -304,6 +311,15 @@ func (t *MemoTable) Retire(e *MemoEntry) {
 	e.clear()
 	e.Next = t.Free
 	t.Free = e
+}
+
+// discard gives e back to the table for a store at a position before the base, which keeps no entry,
+// and returns the entry that the store's caller writes the rest of the result in instead: the sink,
+// cleared, which no key holds.
+func (t *MemoTable) discard(e *MemoEntry) *MemoEntry {
+	t.Retire(e)
+	t.sink.clear()
+	return &t.sink
 }
 
 // Reset empties the table for another parse, keeping of its storage what fits the budget b: the
