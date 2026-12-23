@@ -149,7 +149,9 @@ func main() {
 // TSNestingRuns is GeneratedNestingRuns for the TypeScript parsers of src, which the Node executable
 // node runs, in the form of its lines: the result's JSON object has no err without an error, and the
 // err before the node, which is the JSON value of the result, as ResultJSON writes it. A thrown error (a limit's) stands where the result's error does, its message
-// prefixed with "thrown: ", and a variant without limit controls ends its lines with "units=-".
+// prefixed with "thrown: ", and a variant without limit controls ends its lines with "units=-". A
+// Stream variant is printed as with -stream and parses with createStream, fed the whole input at
+// once, whose node is the list of the elements it passed on.
 func TSNestingRuns(t *testing.T, node, src string, variants []common.GenOptions, limits []int, inputs func(limit int) []string) []string {
 	t.Helper()
 	g, err := compiletest.Parse(src)
@@ -163,11 +165,16 @@ func TSNestingRuns(t *testing.T, node, src string, variants []common.GenOptions,
 		}
 	}
 	write("package.json", `{"type": "module"}`+"\n")
-	var controlled []bool
+	var controlled, stream []bool
 	for k, o := range variants {
 		controlled = append(controlled, !o.NoLimitControls)
+		stream = append(stream, o.Stream)
 		o.Start, o.Recognize = "main", true
-		b, err := GenerateTSBundle(g, o)
+		generate := GenerateTSBundle
+		if o.Stream {
+			o.Stream, generate = false, GenerateTSStreamBundle
+		}
+		b, err := generate(g, o)
 		if err != nil {
 			t.Fatalf("variant %d: %v", k, err)
 		}
@@ -190,9 +197,14 @@ func TSNestingRuns(t *testing.T, node, src string, variants []common.GenOptions,
 	if err != nil {
 		t.Fatal(err)
 	}
+	str, err := json.Marshal(stream)
+	if err != nil {
+		t.Fatal(err)
+	}
 	write("nesting.mjs", fmt.Sprintf(`import { readFileSync } from "node:fs";
 const runs = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const controlled = %s;
+const stream = %s;
 const lines = [];
 for (let k = 0; k < %d; k++) {
   const m = await import("./v" + k + ".ts");
@@ -210,6 +222,12 @@ for (let k = 0; k < %d; k++) {
           if (recognize) {
             const e = m.recognizeWithOptions(s, opts);
             err = e === null ? null : e.message;
+          } else if (stream[k]) {
+            const { stream: st, error } = m.createStream(opts);
+            if (st === null) throw error;
+            const r = st.feed(new TextEncoder().encode(s), true);
+            node = r.elements.map((e) => JSON.parse(m.marshal(e)));
+            err = r.error === null ? null : r.error.message;
           } else {
             const res = m.parseWithOptions(s, opts);
             node = JSON.parse(m.marshal(res.node));
@@ -224,7 +242,7 @@ for (let k = 0; k < %d; k++) {
   }
 }
 console.log(lines.join("\n"));
-`, ctl, len(variants)))
+`, ctl, str, len(variants)))
 	ctx, cancel := ChildContext(t, 0)
 	defer cancel()
 	cmd := childexec.CommandContext(ctx, node, "nesting.mjs", "runs.json")

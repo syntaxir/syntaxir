@@ -58,3 +58,42 @@ func TestSkipStoresAtTheNestingLimitTS(t *testing.T) {
 		})
 	}
 }
+
+// TestSkipStoresAtTheNestingLimitTSStream is TestSkipStoresAtTheNestingLimitStream for the TypeScript
+// stream parse (createStream) of codegentest.SkipStoreStreamSrc, with and without limit controls.
+func TestSkipStoresAtTheNestingLimitTSStream(t *testing.T) {
+	t.Parallel()
+	node := tooltest.RequireNode(t)
+	noGuards := []string{corepass.PassGuards}
+	variants := []common.GenOptions{
+		{NoOpt: noGuards},
+		{Stream: true, NoOpt: noGuards},
+		{Stream: true},
+		{Stream: true, NoLimitControls: true, NoOpt: noGuards},
+		{Stream: true, NoLimitControls: true},
+	}
+	runs := codegentest.TSNestingRuns(t, node, codegentest.SkipStoreStreamSrc, variants, []int{5, 6, 7}, codegentest.SkipStoreStreamInputs)
+	if runs[2] != runs[1] {
+		t.Errorf("the stream parse with guards differs from the one without them, units included\n with    %s\n without %s", runs[2], runs[1])
+	}
+	if runs[4] != runs[3] {
+		t.Errorf("the stream parse without limit controls differs with guards from the one without them\n with    %s\n without %s", runs[4], runs[3])
+	}
+	outcome := func(s string) string {
+		return codegentest.NestingUnits.ReplaceAllString(codegentest.NestingOutcome(strings.ReplaceAll(s, `{"err":"thrown: `, `{"err":"`)), "")
+	}
+	want := outcome(runs[0])
+	for k := 1; k < len(variants); k++ {
+		if got := outcome(runs[k]); got != want {
+			t.Errorf("variant %+v differs in outcome from the batch parse without guards\n got  %s\n want %s", variants[k], got, want)
+		}
+	}
+	for _, line := range strings.Split(runs[0], "\n") {
+		if strings.HasPrefix(line, `6 "x((((y;" `) && strings.Contains(line, `"err"`) {
+			t.Errorf("the stored failure does not decide the parse under the limit 6: %s", line)
+		}
+	}
+	if !strings.Contains(runs[0], "nesting too deep") {
+		t.Errorf("no input reaches the nesting limit:\n%s", runs[0])
+	}
+}
