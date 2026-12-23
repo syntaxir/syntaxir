@@ -137,7 +137,8 @@ func (t *MemoTable) Put(k MemoKey, e *MemoEntry) {
 }
 
 // put sets the entry for key k to e, replacing any existing entry for the same key unless p, if
-// not nil, keeps that entry (Parser.joinStored), and returns the entry it keeps.
+// not nil, keeps that entry (Parser.joinStored), and returns the entry it keeps. The entry it does not
+// keep, e or the one it replaced, goes back to the table (Retire).
 func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	i := k.Pos - t.Base
 	if i < 0 {
@@ -154,6 +155,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).Next, n+1 {
 		if x := *link; same(x) {
 			if p != nil && p.joinStored(x, e) == x {
+				t.Retire(e)
 				return x
 			}
 			setKey(e, k)
@@ -174,6 +176,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p != nil && p.joinStored(x, e) == x {
+			t.Retire(e)
 			return x
 		}
 		setKey(e, k)
