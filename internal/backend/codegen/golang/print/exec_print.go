@@ -50,6 +50,9 @@ type Target struct {
 	Reg func(name string) string
 	// Handle returns the Go type of the handle type name.
 	Handle func(name string) string
+	// Type, if not nil, returns the Go type of an Exec IR type, in place of the scalar types and Handle:
+	// for a target whose functions hold values of static types (code.KStatic, code.KMark, code.KRange).
+	Type func(t code.Type) string
 	// FuncName returns the Go name of the printed function name; nil keeps the name.
 	FuncName func(name string) string
 	// Source, if not empty, names the source of printed functions in their first comment line,
@@ -236,6 +239,9 @@ func (p *execPrinter) name(n string) string {
 func GoType(x code.Type, t *Target) string { return (&execPrinter{t: t}).typ(x) }
 
 func (p *execPrinter) typ(t code.Type) string {
+	if p.t.Type != nil {
+		return p.t.Type(t)
+	}
 	switch t.Kind {
 	case code.KBool:
 		return "bool"
