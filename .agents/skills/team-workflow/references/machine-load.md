@@ -429,7 +429,11 @@ own `GOMAXPROCS` matters more than how many run at once.
   `testslot.sh` job is `testslot.<pid>`, the pid that `queue-status.sh` shows for it: its wrapper is stopped,
   running or waiting, and gives back its slot and reservation. It stops only jobs whose working directory is in
   the worktree you call it from, and refuses the rest (exit 3); `--any` stops another lane's job, for the
-  integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`. Never kill
+  integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`.
+- Stop your own gate with `benchstop.sh --gate <tag>`, the tag of its `run-gate.sh`. It stops the gate that
+  `gates/<tag>.run` names after checking its start time, with every step below it, waiting or running: a gate that
+  gets only TERM keeps its waiting step until that step returns. Never stop a gate by a pattern (`pkill -f`,
+  `killall`): every gate on the same base, the landing train's included, matches `hack/gate.sh --base <rev>`. Never kill
   a process you did not start. Before any manual kill, confirm in the same command that the
   PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
 - Priority: landing gates and checks that unblock another lane go before measurement

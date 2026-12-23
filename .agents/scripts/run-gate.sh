@@ -27,6 +27,8 @@
 # Defaults: worktree = the current one, tag = the worktree directory name, base = the merge base of the worktree's HEAD
 # and origin/main, so that the gate checks the branch's own commits and records a base that is an ancestor of its tip
 # however far main has moved since the branch left it.
+# Stop a running gate only with benchstop.sh --gate <tag>, never with a pattern (pkill -f): a pattern matches the
+# gates of other lanes too. A second gate under the tag of a running one is refused.
 # Commit before running: the gate looks at base..HEAD. Exit status: the gate's.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -94,8 +96,26 @@ bsha=$(git -C "$wt" rev-parse -q --verify "$base^{commit}" 2>/dev/null || true)
 # The record of the branch is removed before the run, so that a failed run leaves none for its tip.
 rec=
 if br=$(git -C "$wt" symbolic-ref -q --short HEAD); then rec=$(sxir_gate_record "$br"); rm -f "$rec"; fi
+# The gate runs as a child whose pid, start time and worktree (tab-separated) are in gates/<tag>.run while it runs, so that
+# benchstop.sh --gate <tag> stops this gate and nothing else. A signal to run-gate.sh stops the gate the same way
+# (sxir_stop_tree).
+run_rec=$sxir_state/gates/$tag.run
+if { IFS=$'\t' read -r rpid rstart _ < "$run_rec"; } 2>/dev/null && sxir_holder_alive "$rpid" "$rstart"; then
+  die "a gate tagged $tag runs (pid $rpid, $run_rec): stop it with benchstop.sh --gate $tag, or give another tag (-t)"
+fi
 rc=0
-${wrap[@]+"${wrap[@]}"} "${run[@]}" > "$log" 2>&1 || rc=$?
+${wrap[@]+"${wrap[@]}"} "${run[@]}" > "$log" 2>&1 &
+gate_pid=$!
+printf '%s\t%s\t%s\n' "$gate_pid" "$(sxir_lstart "$gate_pid")" "$wt" > "$run_rec"
+# shellcheck disable=SC2064  # the gate's pid is fixed now
+trap "sxir_stop_tree $gate_pid" INT TERM HUP
+while :; do
+  wait "$gate_pid" && rc=0 || rc=$?
+  # wait returns early (status > 128) when a trapped signal arrives; the gate still runs then.
+  kill -0 "$gate_pid" 2>/dev/null || break
+done
+trap - INT TERM HUP
+rm -f "$run_rec"
 [ -f "$sum" ] && cat "$sum"
 echo "run-gate: exit $rc (log $log)"
 [ "$rc" = 0 ] || tail -n 15 "$log"
