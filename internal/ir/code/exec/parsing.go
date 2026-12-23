@@ -176,7 +176,7 @@ effect that a parse observes: thr.enter resets what it writes.`})
 		Contract: `Reports whether the start table marks pos: a threshold entry was stored at pos in the parse,
 and the parse has not dropped the input at pos since.`})
 	m.AddOp(&code.Op{Name: "thr.mark", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Reads: []string{Thr}, Writes: []string{Thr},
-		Contract: `Marks pos in the start table. The first mark of a parse takes the table into use.`,
+		Contract: `Marks pos in the start table. The first mark of a parse takes the table into use. A long evaluation marks its start before it stores its entry (memo.store): the storage that a memo takes for a store may depend on the mark of its position, and nothing else of the memo does.`,
 		Requires: `pos >= 0, and the parse holds the input at pos.`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})

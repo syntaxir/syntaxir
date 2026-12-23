@@ -28,12 +28,17 @@ func (t *startTable) marked(pos int) bool {
 	return w < uint(len(t.words)) && t.words[w]&(1<<(uint(i)&63)) != 0
 }
 
-// mark marks pos, a position that the input whose first held unit is at floor holds; the first mark
-// takes the table into use. A position before the floor is one that the parse dropped, where it
+// mark marks pos, a position that the input whose held units are those of [floor, loaded) holds; the
+// first mark takes the table into use, with the words of the whole input if whole reports that the
+// parse has it, and otherwise the words grow with the positions marked. A position before the floor is one that the parse dropped, where it
 // makes no later call, so its mark is not kept.
-func (t *startTable) mark(pos, floor int) {
+func (t *startTable) mark(pos, floor, loaded int, whole bool) {
 	if !t.on {
 		t.on, t.base = true, floor&^63
+		if whole {
+			// The parse has its whole input: the table takes its words at once.
+			t.words = make([]uint64, (loaded-t.base)>>6+1)
+		}
 	}
 	if pos < floor {
 		return

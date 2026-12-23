@@ -254,8 +254,8 @@ func (p *Parser) pruneBelow(w int) {
 		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
 			continue
 		}
-		j := t.slot(a.Pos - t.Base)
-		if j >= len(t.Slots) || t.Slots[j] == nil {
+		j := t.slotOf(a.Pos - t.Base)
+		if j < 0 || j >= len(t.Slots) || t.Slots[j] == nil {
 			continue
 		}
 		last := t.Slots[j]

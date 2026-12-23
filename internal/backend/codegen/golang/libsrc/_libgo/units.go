@@ -736,14 +736,26 @@ func (t *memoTable) isSeen(pos, s int) bool {
 func (p *Parser) memoLines() []string {
 	var out []string
 	t := &p.memo
+	line := func(pos int, e *memoEntry) string {
+		return fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
+			pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet())
+	}
+	if t.byEntry {
+		order, at := t.inOrder(len(t.slots))
+		for _, i := range order {
+			for e := t.slots[i]; e != nil; e = e.next {
+				out = append(out, line(int(at[i]), e))
+			}
+		}
+		return out
+	}
 	for i, e := range t.slots {
 		pos := i
 		if i >= t.gap {
 			pos -= t.gapLen
 		}
 		for ; e != nil; e = e.next {
-			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
+			out = append(out, line(pos, e))
 		}
 	}
 	return out
@@ -752,14 +764,26 @@ func (p *Parser) memoLines() []string {
 // memoLines is Parser.memoLines for the memo of a typed parse.
 func (p *TParser) memoLines() []string {
 	var out []string
+	line := func(pos int, e *tmemoEntry) string {
+		return fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
+			pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet())
+	}
+	if p.memoWhere.byEntry {
+		order, at := p.memoWhere.inOrder(len(p.memoSlots))
+		for _, i := range order {
+			for e := p.memoSlots[i]; e != nil; e = e.next {
+				out = append(out, line(int(at[i]), e))
+			}
+		}
+		return out
+	}
 	for i, e := range p.memoSlots {
 		pos := i
 		if i >= p.memoGap.gap {
 			pos -= p.memoGap.gapLen
 		}
 		for ; e != nil; e = e.next {
-			out = append(out, fmt.Sprintf("entry %d: rule %d min %d env %v ok %t end %d silent %t far %d expected %v errs %d vgen %d present %d\n",
-				pos, e.rule, e.min, e.key(), e.ok, e.end, e.silent, e.far, e.exps(), e.recs().len(), e.vgen(), e.presentSet()))
+			out = append(out, line(pos, e))
 		}
 	}
 	return out

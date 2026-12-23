@@ -1393,6 +1393,8 @@ type memoTable struct {
 	sides memoSides
 	// memoGap is the gap of the slots of a Document's memo (splice); a parse from scratch has none.
 	memoGap
+	// memoWhere is the form of the slots: sparse while the table holds only threshold entries.
+	memoWhere
 	// index holds the hash index of each position whose chain is longer than a lookup walks
 	// (memoScan), by position.
 	index map[int]memoIndex[memoEntry]

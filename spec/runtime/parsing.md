@@ -1563,6 +1563,14 @@ bytes of the input that the parse drops are returned with it. The count has no
 capacity beyond these bytes, and within one backend it does not depend on the
 optimization settings.
 
+A memo whose stores are all at marked starts is kept by entry: it takes
+storage for the positions that hold an entry and not for the positions of the
+input, so a grammar whose only entries are threshold entries allocates in
+proportion to the entries that it stores. The first store at a position that
+is not marked, which is that of a rule memoized at every call, gives the memo
+a slot for every position, as a memo without threshold entries has. The form
+changes no lookup, no entry and no unit; only the `Memory` count follows it.
+
 ### Classes of Growth
 
 A grammar's cost as a function of n falls into one of these classes. A class
@@ -3500,7 +3508,9 @@ differently has a defect, not a permitted variation.
 `Memory` bounds the storage a parse takes into use, in bytes. The count is
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
-field and capture-frame storage, memo entries, slots, first-call sets and hash
+field and capture-frame storage, memo entries, their slots, by position or,
+in a memo that holds only entries at marked starts, by entry with the map
+that finds them, first-call sets and hash
 indexes, the start table of [threshold entries](#threshold-entries), typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the

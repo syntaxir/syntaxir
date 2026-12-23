@@ -26,6 +26,8 @@ type MemoTable struct {
 	// Document edits splice positions in and out at the gap (in Document tables, where base is 0):
 	// moving it costs only the distance to the next edit.
 	memoGap
+	// memoWhere is the form of the slots: kept by entry while the table stores only at marked starts.
+	memoWhere
 	// firstCalls records the calls whose memoization a whole-input parse defers (seen.first).
 	firstCalls
 	// MemBytes counts the bytes of the slots the table has taken into use (budget_memory.go,
@@ -78,9 +80,49 @@ const sparseMemo = SparseMemo
 
 func NewMemoTable() *MemoTable { return &MemoTable{} }
 
+// slotOf returns the index of the slot of the position at the offset i from the base, for a lookup:
+// in a table kept by entry (memoWhere), -1 for a position without a slot.
+func (t *MemoTable) slotOf(i int) int {
+	if t.byEntry {
+		return t.memoWhere.find(i)
+	}
+	return t.slot(i)
+}
+
+// place returns the index of the slot of a store of the parse p at the position pos, the offset i
+// from the base. In a table that is kept by entry or has no slots, a store at a marked start is that
+// of a threshold entry: a table without slots becomes one kept by entry, and the position takes its
+// slot there, a new one if it has none. A store at another position makes a table kept by entry
+// dense (memoWhere).
+func (t *MemoTable) place(p *Parser, pos, i int) int {
+	if !t.byEntry && len(t.Slots) != 0 {
+		return t.slot(i)
+	}
+	if p != nil && p.starts.marked(pos) {
+		if s := p.tune.Stats; s != nil && !t.byEntry {
+			s.MemoByEntry.Add(1)
+		}
+		t.byEntry = true
+		k, added := t.memoWhere.place(i, len(t.Slots))
+		if added {
+			t.MemBytes += whereBytes
+		}
+		return k
+	}
+	if t.byEntry {
+		if s := p.tune.Stats; s != nil {
+			s.MemoTurnedDense.Add(1)
+		}
+		t.MemBytes -= min(t.MemBytes, uint64(len(t.Slots))*memoSlotBytes+uint64(len(t.where))*whereBytes)
+		t.Slots, _ = densify(&t.memoWhere, t.Slots, p.memoPositions())
+		t.MemBytes += uint64(len(t.Slots)) * memoSlotBytes
+	}
+	return t.slot(i)
+}
+
 // Get returns the entry for key k.
 func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
-	i := t.slot(k.Pos - t.Base)
+	i := t.slotOf(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
 		return nil, false
 	}
@@ -164,7 +206,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	if i < 0 {
 		return e // discarded position
 	}
-	i = t.slot(i)
+	i = t.place(p, k.Pos, i)
 	if i >= len(t.Slots) {
 		t.Slots = t.grow(t.Slots, i, p.memoPositions())
 	}
@@ -354,7 +396,7 @@ func (t *MemoTable) Prune(pos int) {
 	if k <= 0 {
 		return
 	}
-	for _, head := range t.Slots[:min(k, len(t.Slots))] {
+	drop := func(head *MemoEntry) {
 		for e := head; e != nil; {
 			next := e.Next
 			// The start rule may still be growing across a commit. Its
@@ -365,8 +407,21 @@ func (t *MemoTable) Prune(pos int) {
 			e = next
 		}
 	}
+	if t.byEntry {
+		// A table kept by entry returns the slots and the map entries of the pruned positions, and
+		// keeps the others in their order (pruneSparse).
+		t.MemBytes -= min(t.MemBytes, uint64(len(t.Slots))*memoSlotBytes+uint64(len(t.where))*whereBytes)
+		t.Slots, _ = pruneSparse(&t.memoWhere, t.Slots, k, drop)
+		t.MemBytes += uint64(len(t.Slots))*memoSlotBytes + uint64(len(t.where))*whereBytes
+		k = 0
+	}
+	for _, head := range t.Slots[:min(k, len(t.Slots))] {
+		drop(head)
+	}
 	t.MemBytes -= min(t.MemBytes, uint64(min(k, len(t.Slots)))*memoSlotBytes)
-	if k >= len(t.Slots) {
+	if k == 0 {
+		// The slots are those of the positions that stay.
+	} else if k >= len(t.Slots) {
 		clear(t.Slots)
 		t.Slots = t.Slots[:0]
 	} else {
@@ -437,6 +492,17 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 // EachAt passes every entry and its position to f in position order. The position of an entry is
 // that of its slot: an entry keeps none of its own.
 func (t *MemoTable) EachAt(f func(pos int, e *MemoEntry)) {
+	if t.byEntry {
+		order, at := t.inOrder(len(t.Slots))
+		for _, i := range order {
+			for e := t.Slots[i]; e != nil; {
+				next := e.Next
+				f(t.Base+int(at[i]), e)
+				e = next
+			}
+		}
+		return
+	}
 	for i, head := range t.Slots {
 		pos := i
 		if i >= t.gap+t.gapLen {
@@ -452,6 +518,10 @@ func (t *MemoTable) EachAt(f func(pos int, e *MemoEntry)) {
 
 // Each passes every entry to f in position order.
 func (t *MemoTable) Each(f func(e *MemoEntry)) {
+	if t.byEntry {
+		t.EachAt(func(_ int, e *MemoEntry) { f(e) })
+		return
+	}
 	for _, head := range t.Slots {
 		for e := head; e != nil; {
 			next := e.Next
