@@ -8,8 +8,9 @@ import (
 )
 
 // TestGeneratedStreamMemoryWindowMutants is the negative control of TestGeneratedStreamMemoryWindow:
-// a library whose streams keep counting what the records they drop held, or that drop nothing, fails
-// it on the cases that hold such records.
+// a library whose streams keep counting what the records they drop held, or that drop nothing, or whose
+// growths keep counting the insertions of the seeds they no longer hold, fails it on the cases that
+// hold such records or seeds.
 func TestGeneratedStreamMemoryWindowMutants(t *testing.T) {
 	t.Parallel()
 	for _, m := range []struct{ name, file, old, new, want string }{
@@ -17,6 +18,8 @@ func TestGeneratedStreamMemoryWindowMutants(t *testing.T) {
 		{"the buffers of dropped run-site records stay counted", "skip_walks.go", "\tp.recountSkipBytes()\n", "", "run sites:"},
 		{"a stream never drops its records", "stream_exec.go", "\t\tp.streamDropRecords(pos)\n", "", "skip records limited:"},
 		{"a stream never drops its insertions", "stream_exec.go", "\t\tp.commitMissing(pos)\n", "", "missing:"},
+		{"a growth keeps counting the seeds it replaced", "missing.go", "\tp.releaseMissingSeed(old)\n", "", "missing left recursion:"},
+		{"a growth keeps counting its last seed", "context_memo.go", "\tp.releaseMissingSeed(best.ins)\n", "", "missing seed:"},
 		{"a stream prunes after two windows", "stream_exec.go", "pos-p.Stream.memoBase >= 1024", "pos-p.Stream.memoBase >= 2048", "memo:"},
 	} {
 		t.Run(m.name, func(t *testing.T) {

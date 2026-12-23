@@ -39,6 +39,9 @@ type MemoTable struct {
 	// assignments counts the assignments of string variables that the Document parses of the table
 	// made (assign); Reset, which drops every entry, clears it.
 	assignments uint64
+	// missing is the missing-token state of the parse, which holds the insertions of the entries that
+	// are seeds of left recursion (formSeed), or nil (Parser.StartMissing).
+	missing *MissingTokenState
 }
 
 // assign returns the stamp of an assignment of a string variable in a Document parse: one that no other
@@ -289,9 +292,12 @@ func (t *MemoTable) ChargedBytes() uint64 {
 	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
 
-// Retire releases all result references and makes an unlinked entry reusable.
-// It must not be called on a seed still held by an active GrowState.
+// Retire releases all result references, the insertions of a seed included, and makes an unlinked
+// entry reusable. It must not be called on a seed still held by an active GrowState.
 func (t *MemoTable) Retire(e *MemoEntry) {
+	if e.form&formSeed != 0 && t.missing != nil {
+		t.missing.dropSeed(e)
+	}
 	e.clear()
 	e.Next = t.Free
 	t.Free = e
