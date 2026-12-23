@@ -13478,14 +13478,14 @@ child of that one, and so on.
 3. In 2, $W$ is no alternative in the body of $X$ that matches nothing
    in $\sigma_1$. When $W$ is an alternative in the body of $X$ that
    consumes input in $\sigma_1$, the input at $p$ begins with the word
-   $w$ of the path of $W$ that $\sigma_1$ follows, and $\sigma$ consumes
-   $a$ on a path of the continuation that examines nothing more before
-   it reaches the end of $w$.
+   $w$ of the path of $W$ that $\sigma_1$ follows, and the match of
+   $\sigma$ ends before the end of $w$: it has fewer characters than
+   $w$.
 
 The claim leaves, to the hypothesis: a chain that passes a growth that
 the two steps start or the body of an Operators Rule; in 2, a unit $W$
 that is no alternative, or an alternative in the body of a rule of $C$
-that is no leader; and the path of 3 that examines nothing more. It
+that is no leader; and the match of 3 that is shorter than the word. It
 takes 4 of *Reads across leaders* and so leaves aside, as 4 does, a unit
 that decides its continuation through a negative lookahead on its own
 side.
@@ -13506,9 +13506,14 @@ each evaluation $e$ of the chain other than $\rho$, let $c$ be the next
 one, its first child that answers otherwise. The children of $e$ before
 $c$ answer alike in the two steps and end at $p$, where $c$ starts.
 
-Let $e$ be the last evaluation of the chain whose match in $\sigma$
-consumes input; the body evaluation is one, and $\rho$ is none. So $c$
-fails or matches nothing in $\sigma$. No evaluation of the chain is a
+The match of the body evaluation in $\sigma$ consumes input, and $\rho$
+matches nothing. Let $e$ be the first evaluation of the chain, from the
+body evaluation down, whose next one $c$ fails or matches nothing in
+$\sigma$. Then $e$ and every evaluation of the chain above it succeed in
+$\sigma$ with a match that consumes input, so the match of $e$ is part
+of the match of $\sigma$, and so is what $\sigma$ evaluates after $e$
+through the ends of the expressions around it, up to the end of the
+body of $X$. No evaluation of the chain is a
 lookahead: in $C$ no lookahead makes a left call (condition 5), and each
 contains $\rho$, a call at $p$. And $e$ is no call of a rule that is no
 leader, capture or other expression that matches what its one child
@@ -13571,9 +13576,11 @@ path that $\sigma_1$ follows has a word $w$ and matches it, so the input
 at $p$ begins with $w$. Every path of the continuation, evaluated at $p$
 on that input, then fails, examines nothing more, or evaluates a negative
 lookahead whose operand is known to match, before it reaches the end of
-$w$. The path along which $\sigma$ consumes $a$ lies in the match of
-$\sigma$, so it does not fail and evaluates no such lookahead before the
-end of $w$: it examines nothing more there. $\square$
+$w$. The path that $\sigma$ follows in the continuation, from the later
+alternatives to the end of the body of $X$, lies in the match of
+$\sigma$, so it does not fail and passes no such lookahead. So it does
+not reach the end of $w$ before the end of the body: the match of
+$\sigma$, which starts at $p$, ends before the end of $w$. $\square$
 
 **Open parts of the kept steps.** The following are not shown, and the
 claims of this lemma that rest on them hold apart from them:
