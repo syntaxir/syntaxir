@@ -269,7 +269,9 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
-		t.Retire(e)
+		if replaced != e {
+			t.Retire(e)
+		}
 		return replaced
 	}
 	// No checkpoint may separate the link swap from retiring its old entry.
