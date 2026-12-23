@@ -55,6 +55,8 @@ func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, r
 	t := *p.execTarget()
 	t.Params = "p *" + g.recv()
 	t.Handle = func(n string) string { return p.goType(prim.TypeOf(code.THandle(n))) }
+	// The locals of the frame have the types that the plain form gives them, static ones included.
+	t.Type = func(x code.Type) string { return p.varType(l.Module, x) }
 	places := func(ts []code.Type) []string {
 		out := make([]string, len(ts))
 		for i, x := range ts {
