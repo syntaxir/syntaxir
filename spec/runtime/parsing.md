@@ -2133,8 +2133,7 @@ The conditions below use these action expressions.
   excluded. So does a continuation whose paths these steps do not end within
   a bound on their number that depends on the grammar alone, as when a path
   comes back to a call of the same rule through the left calls of a
-  left-recursion cycle and passes no `!K` whose `K` is known to match; the
-  bound may leave a long path not excluded.
+  left-recursion cycle; the bound may leave a long path not excluded.
   `K` is evaluated only when it is a choice of
   case-sensitive literals that are not empty, or one such literal, optionally
   followed by a negative lookahead of a character class, reached through
