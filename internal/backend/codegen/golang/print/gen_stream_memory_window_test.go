@@ -65,7 +65,7 @@ func (r *lineReader) Read(b []byte) (int, error) {
 // most runs parse and returns the largest memory count after a commit and the first problem of the
 // window: the floor is a commit point fewer than 1,024 units before the commit point, and it moves only
 // to a commit point at least 1,024 units past it.
-func most(parse func(r io.Reader, opts ...sxirruntime.ParseOption) error, line string, n, limit int) (uint64, string) {
+func most(parse func(r io.Reader, opts ...sxirruntime.ParseOption) error, line string, n, limit, missing int) (uint64, string) {
 	var m uint64
 	floor, problem := 0, ""
 	commits := map[int]bool{0: true}
@@ -82,6 +82,9 @@ func most(parse func(r io.Reader, opts ...sxirruntime.ParseOption) error, line s
 	opts := []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Memory: 1 << 40})}
 	if limit > 0 {
 		opts = append(opts, sxirruntime.WithDiagnosticLimit(limit))
+	}
+	if missing > 0 {
+		opts = append(opts, sxirruntime.WithMissingTokens(missing))
 	}
 	if err := parse(&lineReader{line, n}, opts...); err != nil && limit == 0 {
 		problem = err.Error()
@@ -122,8 +125,8 @@ func streamWindowGo(t *testing.T, mutate func(name, src string) string) []string
 		codegentest.GeneratePackageIn(t, dir, "window", pkg, g, common.GenOptions{Start: "main", Stream: true})
 		fmt.Fprintf(&imports, "\t%s \"window/%s\"\n", pkg, pkg)
 		parse := fmt.Sprintf("func(r io.Reader, opts ...sxirruntime.ParseOption) error { return %s.ParseStream(r, func(%s.Node) error { return nil }, opts...) }", pkg, pkg)
-		fmt.Fprintf(&cases, "\t{\n\t\tparse := %s\n\t\tshort, p1 := most(parse, %q, %d, %d)\n\t\tlong, p2 := most(parse, %q, %d, %d)\n\t\tfmt.Printf(\"%%s\\t%%d\\t%%d\\t%%s\\n\", %q, short, long, p1+p2)\n\t}\n",
-			parse, c.Line, c.Lines, c.Limit, c.Line, 4*c.Lines, c.Limit, c.Name)
+		fmt.Fprintf(&cases, "\t{\n\t\tparse := %s\n\t\tshort, p1 := most(parse, %q, %d, %d, %d)\n\t\tlong, p2 := most(parse, %q, %d, %d, %d)\n\t\tfmt.Printf(\"%%s\\t%%d\\t%%d\\t%%s\\n\", %q, short, long, p1+p2)\n\t}\n",
+			parse, c.Line, c.Lines, c.Limit, c.Missing, c.Line, 4*c.Lines, c.Limit, c.Missing, c.Name)
 	}
 	main := strings.NewReplacer("IMPORTS", imports.String(), "CASES", cases.String()).Replace(streamWindowConsumer)
 	for name, content := range map[string]string{
