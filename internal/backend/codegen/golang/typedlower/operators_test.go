@@ -71,7 +71,8 @@ rule chain string = #operators {
 }
 
 // TestOperatorsRules checks which Operators Rules the lowering gives registers of their static types: the
-// statistics count them, and the parser of a grammar with none has no function that applies an operator.
+// statistics count them, and the parser of a grammar with none has no function that applies an operator. The
+// generation verifies the tables after every step, so the typed functions and their calls agree in their types.
 func TestOperatorsRules(t *testing.T) {
 	codegentest.PinOrdinary(t)
 	for _, c := range operatorsGrammars {
@@ -82,7 +83,7 @@ func TestOperatorsRules(t *testing.T) {
 			}
 			var stats strings.Builder
 			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Types: true, Recognize: true,
-				Opt: map[string]int{typedlower.TypedLowering: 1}, Debug: common.Debug{Stats: true, Output: &stats}})
+				Opt: map[string]int{typedlower.TypedLowering: 1}, Debug: common.Debug{Stats: true, Output: &stats, VerifyEach: true}})
 			if err != nil {
 				t.Fatal(err)
 			}
