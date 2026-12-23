@@ -1028,7 +1028,7 @@ the class from the position and the character after it, without advancing, and
 skips the alternative only where none of the terminal's first characters can
 begin after the run, and only where the calls on the way stay within the
 nesting limit. The evaluation that it skips would enter the calls, consume the
-run, record the expectation of the repetition's expression and fail at the terminal where the run
+run, record the expectation of the class and fail at the terminal where the run
 stops, recording there the expected item of the terminal, or of each
 alternative of a choice, and fail with the position where it began. The skip
 records those expectations at that position too, or, in a parse that does not
@@ -1250,8 +1250,8 @@ charges described in [Skip Runs](#skip-runs), extended as below. It is a
 repetition for which all of the following hold:
 
 - it has no upper bound and no `#cut` applies to it from its expression, as for
-  a skip-run site, and it does not repeat a single character, which is
-  recorded only as a scan site, in a rule that calls no rule;
+  a skip-run site, and it does not repeat a single character, which an
+  implementation scans without records;
 - its expression contains no Operators Rule, no `#stream` or `#missing`, and
   no [`@error`](../language/attributes.md#error) or [`@diagnostic`](../language/attributes.md#diagnostic)
   attribute; it may contain captures (which live in one
@@ -1503,9 +1503,7 @@ the variables bound. The [classification](#classification) reports the
 grammar with `A` and `C` as linear, as the table does, and the two grammars with
 `S` and `R` as unknown, not linear or of degree 2: their cause is a growth
 restarted inside a recursion of rule calls, which the classifier does not
-bound. It reports the grammar with `A = (B / "a")* "c"` and `B = "a"* "d"` as of
-degree 3, not 2: its estimate counts the restarts of the repetition in `A`
-inside the restarts of `main`, which the records of that run site remove.
+bound.
 
 ### Conditions for Linear Cost
 
@@ -2128,12 +2126,15 @@ The conditions below use these action expressions.
   literal, a character class or `.` consumes the characters of `w` that it
   matches, and a literal fails where it differs from `w`; `!K` where `K` is
   known to fail is passed over. A call of a rule that reads no variable and
-  has no level restriction stands for the paths of the body of its rule, and
-  a call of an Operators Rule for the paths with which that rule begins; any
-  other call that can examine the next character of `w` leaves the
-  continuation not excluded. So does a path that these steps do not end, as
-  one that comes back to a call of the same rule through the left calls of a
-  left-recursion cycle whose rules can begin with the next character of `w`.
+  has no level restriction stands for the paths of the body of its rule, or,
+  when that rule is an Operators Rule, for the paths with which it begins.
+  Any other call, a positive lookahead, a `#recover` or a `#missing` that
+  can examine the next character of `w` leaves the continuation not
+  excluded. So does a continuation whose paths these steps do not end within
+  a bound on their number that depends on the grammar alone, as when a path
+  comes back to a call of the same rule through the left calls of a
+  left-recursion cycle and passes no `!K` whose `K` is known to match; the
+  bound may leave a long path not excluded.
   `K` is evaluated only when it is a choice of
   case-sensitive literals that are not empty, or one such literal, optionally
   followed by a negative lookahead of a character class, reached through

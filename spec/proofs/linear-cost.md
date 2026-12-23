@@ -13146,9 +13146,13 @@ is the failed seed. Let no step after the first consume input in a growth
 of $C$ at $p$ whose first step holds a read across that fails, in the step
 or in a growth that it nests, and matches nothing: this is not derived
 from the conditions (step 2 of [Open Steps](#open-steps)), apart from the
-part of it that 4 states. Then, apart, in 1 for the first step, in 3
-and in 4, from a unit that decides its continuation through a negative
-lookahead `!K` on its own side:
+part of it that 4 states. Then, apart, in 1 for the first step, in 3 and
+in 4, from a unit that decides its continuation through a negative
+lookahead `!K` on its own side, and apart, in 1 for the later steps, in 2
+and in 3, from an outward call that starts a growth no step of which
+evaluates at $p$ a read of its seed or a read across, in its body or in
+those of the rules and growths on the way, when the unit that fails before
+the call has a word:
 
 1. A step of a growth $G$ at $p$ that evaluates a read of the growing
    result of $G$ inside a growth that it nests is the first step of $G$,
@@ -13403,17 +13407,41 @@ Let $V$ be an alternative in the body of $X$: (d). The path of $V$ in the
 first step matches nothing, and begins with every character, or it
 consumes $a$, which is then a first character of $C$; and $Q$ begins with
 every first character of $C$.
-If that path has a word $w$, it consumes input and $w$ begins with $a$,
-and $Q$ stands, before it consumes input, at the call $\kappa$ of a rule
-of $C$ among whose first characters is $a$. The check of the words takes a
-call on the side of the continuation as the paths of the body of its rule
+If that path has a word $w$, it consumes input, $w$ begins with $a$, and
+the input at $p$ begins with $w$, which the path matched in the first
+step. The check of the words follows the paths of $Q$ on that input: it
+takes a call as the paths of the body of its rule, ends a path that fails,
+that examines nothing more or that evaluates a `!K` whose `K` is known to
+match, and excludes $Q$ only when it ends every path before the end of $w$
 ([Conditions for Linear
-Cost](../runtime/parsing.md#conditions-for-linear-cost)). One of them
-reaches, through the left calls of the cycle and before it consumes input,
-a call of the same rule, facing $a$ again, so the paths of $Q$ through
-$\kappa$ do not end, and a continuation with a path that the check does
-not end is not excluded. So $w$ does not exclude $Q$. The grammar fails
-condition 2.
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). Take the path
+that $\sigma$ evaluates. From the failure of $V$ to $\kappa$ the parser
+consumes nothing, so every expression before $\kappa$ on that path matched
+nothing at $p$, on an input that begins with $w$. None of them fails
+there. A `!K` among them succeeded, so its `K` is not known to match.
+Where one of them is a call, the evaluation that gave its match, at $p$
+and on the same input, is such a path through the body of its rule, since
+a call that the check looks into reads no variable. So the check does not
+end this path before $\kappa$: it reaches $\kappa$ at the start of $w$, or
+meets before it an expression that it does not follow, which leaves $Q$
+not excluded.
+
+The same holds of what the parser evaluates at $p$ inside $\kappa$, down
+to a call that comes back. Let $\kappa$ be a read across, of the leader
+$Z$. The growth that it reads is in progress at $p$ and encloses $\sigma$,
+so its step evaluates the body of $Z$ from $p$ down to $\kappa$ without
+consuming input: the path comes back to a call of $Z$ at the start of $w$.
+Let $\kappa$ start a growth, and let a step of it evaluate at $p$, in the
+body of its leader or in the bodies of the rules of $C$ that are no
+leaders and that it calls at $p$ on the way, a read of its seed, a read
+across, or a call that starts a growth of which this holds in turn. A read
+of the seed comes back to the leader of its growth, a read across to its
+leader as above, and the growths at $p$ nest with distinct leaders, so the
+turns end. The check goes round a path that comes back until its bound on
+the steps is used up, and a continuation with a path that it has not ended
+is not excluded. So $w$ does not exclude $Q$, and the grammar fails
+condition 2. A call $\kappa$ that starts a growth of which this does not
+hold is left aside, as the claim states.
 
 Otherwise (a) or (b) holds of $V$. In (a), when $V$ reaches $\rho_0$
 before it examines the input, the grammar fails condition 2. In the other
@@ -13684,14 +13712,15 @@ unit of a leader that contains a scanning source asks that this path is
 committing against the later alternatives at its own start, with no shared
 call or literal removed. The later alternatives, followed by what follows
 the choice when they match nothing, begin with $a$, as the path does. If
-the path has a word, it begins with $a$, and $Q$ stands, before it
-consumes input, at $\kappa$, a call of a rule of $C$ among whose first
-characters is $a$. The check of the words takes $\kappa$ as the paths of
-the body of its rule, one of which reaches a call of the same rule
-through the left calls of the cycle, before it consumes input and facing
-$a$ again; the paths of $Q$ through $\kappa$ do not end, so the word does
-not exclude $Q$, as in the proof of statement 2 of *Reads across
-leaders*. The grammar fails condition 2.
+the path has a word $w$, the input at $p$ begins with it, since $\sigma_1$
+follows the path, and the path that the parser evaluates from the failure
+of $F$ to $\lambda$ consumes nothing. As in the proof of statement 2 of
+*Reads across leaders*, the check of the words does not end it: its
+expressions matched nothing at $p$ on that input, a `!K` among them
+succeeded, and $\lambda$, a read across, comes back to a call of its
+leader through the step of the growth that it reads. Here $\kappa$ is
+$\lambda$ or starts a growth that holds it, so no case is left aside. So
+the word does not exclude $Q$. The grammar fails condition 2.
 
 Let $F$ be no such alternative. If it is no alternative, (a) of the proof
 of *Reads across leaders* holds of it, with the call $\rho$: when $F$
@@ -19889,7 +19918,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    What *Open parts of the kept steps* lists is closed under that
    hypothesis, (H3a) of the list above, with (H3b) for the cost of the
    step and (H3c) for a unit that decides its continuation through a
-   negative lookahead on its own side.
+   negative lookahead on its own side. *Reads across leaders* also
+   leaves aside, in its statements on the later steps, an outward call
+   that starts a growth which reads at the position neither its seed nor
+   across, after a unit that has a word: nothing shows that the word does
+   not exclude the continuation through such a call.
 3. **Operators Rules.** Proved.
    *Operators Rules* in Lemma 4 makes every operator tried a part of an
    activation, groups the tries at one position, bounds the activations that
