@@ -262,6 +262,8 @@ func (p *Parser) MissingSeedEvents(e *MemoEntry) []MissingTokenEvent {
 	return p.Memo.seeds[e]
 }
 
+// RecordMissingSeed records the insertions on the path after mark as those of the seed e, in place of
+// any it held.
 func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
 	if p.Missing == nil {
 		return
@@ -276,6 +278,14 @@ func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
 	}
 	p.Memo.seeds[e] = events
 	p.Memo.seedBytes += seedEventsBytes(events)
+}
+
+// DropMissingSeed releases the insertions of the seed e, which no step reads any more, in the
+// missing-token mode.
+func (p *Parser) DropMissingSeed(e *MemoEntry) {
+	if p.Missing != nil {
+		p.Memo.dropSeed(e)
+	}
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on

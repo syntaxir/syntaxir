@@ -305,8 +305,8 @@ func (t *MemoTable) ChargedBytes() uint64 {
 	return t.MemBytes + t.firstCalls.chargedBytes() + t.IndexBytes + memoChunksCharged(t.used) + t.exts.bytes + t.rares.bytes
 }
 
-// Retire releases all result references and makes an unlinked entry reusable.
-// It must not be called on a seed still held by an active GrowState.
+// Retire releases all result references, the insertions of a seed included, and makes an unlinked
+// entry reusable. It must not be called on a seed still held by an active GrowState.
 func (t *MemoTable) Retire(e *MemoEntry) {
 	e.clear()
 	t.dropSeed(e)

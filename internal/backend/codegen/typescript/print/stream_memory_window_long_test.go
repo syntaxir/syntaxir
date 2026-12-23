@@ -11,8 +11,9 @@ import (
 
 // TestStreamMemoryWindowStreamsMutants is the negative control of TestStreamMemoryWindowStreams for
 // the missing-token insertions: a stream whose commits never drop the insertions before the commit
-// point holds one for each element, which breaks the count of the case that inserts in every line.
-// Each edit changes the library, which the bundle holds once.
+// point holds one for each element, and a growth that keeps counting the insertions of the seeds it
+// replaced, or of its last seed after it ended, counts one for each element, which breaks the count of
+// the case that inserts in every line. Each edit changes the library, which the bundle holds once.
 func TestStreamMemoryWindowStreamsMutants(t *testing.T) {
 	t.Parallel()
 	for _, m := range []struct {
@@ -22,6 +23,10 @@ func TestStreamMemoryWindowStreamsMutants(t *testing.T) {
 		{"a stream never drops its insertions", "missing", mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
 			Old: "  commitMissing(pos: number): void {\n    const s = this.missing;\n",
 			New: "  commitMissing(pos: number): void {\n    const s = pos < 0 ? this.missing : null;\n"}},
+		{"a growth keeps counting the seeds it replaced", "missing left recursion", mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+			Old: "this.releaseMissingSeed(old);", New: ""}},
+		{"a growth keeps counting its last seed", "missing seed", mutanttest.Edit{File: "internal/backend/codegen/typescript/lib/lib.ts",
+			Old: "this.releaseMissingSeed(best.ins);", New: ""}},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
