@@ -8168,8 +8168,7 @@ with an owner call, and a part that it evaluates otherwise follows a turn.
 The claim leaves open, for the second case: a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
-note below); values of variables that change in the growth; a cut turn
-that is a growing
+note below); a cut turn that is a growing
 unit and an alternative of a choice in the body of the leader; and a source
 whose rule
 the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
@@ -8187,6 +8186,74 @@ quadratic on `a+k` repeated. The grammar is not classified linear, since an
 alternative of `R` is not committing against the later alternative `"a"`.
 The claim does not make that comparison, of what the cut left unevaluated
 with what the first step went on with.
+
+**Values that change in a growth.** The claim above holds without its
+hypothesis on the values of the variables, in the following form. Let $g$,
+$R$, $p$ and $j'$ be as there, apart from that hypothesis, with the values
+of the captures that the predicates read counted among those of the
+variables. An evaluation of step $j'$ is **late** when it starts after a
+positive lookahead of the step whose expression holds a read has matched
+and before any unit that contains that lookahead fails.
+
+1. A late evaluation examines no input.
+2. An evaluation of step $j'$ that follows no read is mated, lies in a
+   continuation of a turn with what follows it, as in 2 above, or is late.
+3. So 4 above holds of the step.
+
+*Proof.* 1\. Let $L$ be the lookahead and $E$ its expression. $E$ holds a
+read, so it starts at $p$ and reaches every rule of the cycle, and it
+contains a scanning source, since $R$ does. Condition 2 checks it, as the
+expression of a lookahead, against what follows $L$, through the ends of
+the enclosing expressions and of the bodies of the rules of the cycle,
+whether or not it fails. As in the proof of *Values bound from a growing
+result* in Lemma 5, $E$ does not evaluate its left call before it examines
+the input, it is not decided, it has no word on the path to the read, and
+the read is not among the calls that it shares with what follows $L$; so
+the first characters of the two are disjoint after the shared calls, which
+end at $p$. Those of $E$ include the first characters of $R$, through the
+read. What the step evaluates after $L$ matches, while no unit that
+contains $L$ has failed, is what follows $L$ in that sense, from $p$, and
+the step has consumed nothing before it outside the units that it
+abandoned. So the argument of 3 above for a unit that does not decide its
+continuation applies with $E$ as $W$: what follows $L$ in the step
+evaluates no literal, no character class, no `.` and no read of a seed
+that is not empty, and examines no input.
+
+2\. Statement 1 above and its proof do not use the hypothesis: a mated
+evaluation starts with the values of its mate. Let $y$ follow no read and
+be not mated, and take $y_0$, $z$ and $d$ as in the proof of 2 above: $d$
+is the first child of $z$ that does not end as its mate does, with the
+same success, end, cuts and values, it is mated, and it holds a read. If
+$d$ fails, it is a turn, as there. If $d$ matches, the induction there is
+made with one more outcome: a mated evaluation $d$ that matches, does not
+end as its mate does and holds no read outside the units abandoned before
+it ends contains a turn whose continuation what follows $d$ follows, or
+is or contains a positive lookahead whose expression holds a read, which
+has matched, in no unit that has failed when $d$ ends. The proof there
+uses the hypothesis once, where the first child $d'$ of $d$ that does not
+end as its mate does is the expression of the lookahead $d$ and matches
+with a read that no unit abandoned before it ends holds. Then $d$ is a
+positive lookahead, since it matches. If its mate fails, $d'$ is a turn,
+as there. Otherwise $d$ matches in both steps and binds other values, and
+it is the lookahead of the new outcome. Where the induction goes into a
+child $d'$ that matches, a lookahead that it gives lies in $d'$, and no
+unit of $d$ around $d'$ has failed when $d$ ends, since $d$ goes on after
+$d'$ and matches. So what follows $d$ in $z$, and $y_0$ with it, follows a
+continuation of a turn or is late: no unit that contains the lookahead
+and lies in $z$ fails before $y_0$ starts, since $z$ goes on from $d$ to
+$y_0$ through children that end as their mates do. The bindings that a
+unit makes are undone when it fails
+([Variables](../language/predicates.md#variables)), so an evaluation that
+is not late and follows no continuation of a turn starts with the values
+that its place has in the first step when it is evaluated there from the
+same position.
+
+3\. Let $\beta'$ be a fresh activation in step $j'$, of a scanning source
+whose rule the parse memoizes, that follows no read, and $O$ its owner
+call. As in the proof of 4 above, $O$ follows no read and is not mated. It
+is not late, by 1, since $\beta'$ consumes input inside it. So it lies in
+a continuation of a turn or in what follows one, and the proof of 4 goes
+on as there. $\square$
 
 The claim does not ask that step $j'$ be kept, so it holds of the step
 that a growth drops, and of every fresh activation in a step after the
@@ -18276,7 +18343,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    their owner calls at most $c_w$ before it, whatever the number of
    growths before it, in a growth whose steps start no growth of a rule
    of its cycle at its position, or do so under the hypotheses of *Reads
-   across leaders*, and whose values of variables do not change; a cut turn
+   across leaders*, whether or not the values of its variables change
+   (*Values that change in a growth*); a cut turn
    that is a growing unit and an alternative of a choice in the body of
    the leader stays open there. The
    activation that such a path leads to is no
