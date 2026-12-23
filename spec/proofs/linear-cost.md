@@ -13331,10 +13331,99 @@ its parts and the call of $L$ in it is one that the memo answers. Fact (i)
 of the proof of *Reference links of a decided continuation* gives the two
 evaluations of a call that both sides pass alike one position, the same
 values and the same steps in $\mathcal{R}$, and its fact (iii) does not
-depend on the source. That claim is stated for a source of the body of a
-rule and is not written out for a growth activation, so the reference link
-of a growth activation of a decided continuation is not shown, and the
-count of these activations stays with step 1 of [Open Steps](#open-steps).
+depend on the source. The next claim writes that claim out for a growth
+activation.
+
+**Reference links of a decided growth activation.** The claim above reads
+of the parse only the paths that the two evaluations pass and *Decisive
+symbols*, nothing of the memo, so it holds of $\mathcal{R}$. In
+$\mathcal{R}$, let $w$ decide $\kappa$, let $P$ and $Q$ be the paths that
+their evaluations pass, $c_1, c_2, \ldots$ here the calls of $P$ that the
+comparison passes alike before the two part and $c'_1, c'_2, \ldots$ the
+calls of $Q$ by which it passes them, as in *Reference links of a decided
+continuation*. Call a successful growth activation of $\sigma$ at $q$
+**plain** when its step passes, outside the lookaheads, a left call of its
+leader that reads its seed. Let $\beta$ and $\beta'$ be plain activations
+that meet, as $\alpha$ and $\alpha'$, the hypotheses of the claim above,
+$\beta$ in the evaluation of $w$ and $\beta'$ in that of $\kappa$. Then some $c_m$ has an
+evaluation inside $w$ that holds a plain activation; let $e^k$ be that
+evaluation of the first such, $c_k$. $\kappa$ evaluates $c'_k$ at the
+position of $e^k$ with the same level restriction and the same values of
+the variables that its rule reads, and that evaluation $e^{k\prime}$ takes
+the steps of $e^k$ up to the variants of its calls: it starts a growth at
+the place of each call at which $e^k$ starts one, with the same steps, and
+holds a plain activation at the place of each plain activation of $e^k$
+and no other. The first plain activation in the evaluation of $\kappa$
+lies in $e^{k\prime}$ at the place of the first one in $e^k$. When
+$\beta'$ is that first one, $(e^k, e^{k\prime})$ is its **reference
+link**, and the two further statements of *Reference links of a decided
+continuation* hold of it, with $d$ of a rule that the parse memoizes at
+the call.
+
+*Proof.* Facts (i) and (iii) of the proof of *Reference links of a decided
+continuation* hold as they stand: neither names the source. In the place
+of its fact (ii): a plain activation in the evaluation of $w$ whose growth
+starts in the evaluation of no $c_m$ starts that growth after the
+evaluation of $w$ has passed every symbol of $P$ that the comparison passes
+alike, and likewise in the evaluation of $\kappa$ with $Q$. This is what
+the proof of the claim above shows of the call that starts the growth:
+that call lies in no lookahead that the path passes before it parts and
+in none that only $\kappa$ evaluates, and in each of its other cases the
+two paths part at or before symbols that the evaluation passes on its way
+to the call, or the call lies in a call or the expression of a positive
+lookahead that the parting reads; every symbol passed alike comes before
+the parting. A growth that starts inside the evaluation of a $c_m$ lies in
+it, with its activations.
+
+By the claim above, the growth of $\beta$ starts in the evaluation inside
+$w$ of some $c_j$ or that of $\beta'$ in the evaluation that $\kappa$
+makes of some $c'_m$. In the first case $e^k$ exists with $k \le j$. In
+the second, if the growth of $\beta$ starts in no $c_j$, the evaluation of
+$w$ passes $c_m$ before $\beta$ by the fact above, and by (i) its
+evaluation of $c_m$ takes the steps of the evaluation that holds $\beta'$:
+it starts a growth at the place of the growth of $\beta'$, whose steps
+read the growths open at the start of that evaluation in neither (iii), so
+the growth takes the same steps and its step at the place of $\beta'$ has
+the seed and the result of $\beta'$ and passes the left call at the place
+of the one that $\beta'$ passes. The growth is outer as that of $\beta'$
+is: a growth of its cycle in progress at its position where its call is
+made, open at the start of the evaluation of the call passed alike, would
+have the rule of that call on its cycle, as in (iii), and one that started
+inside that evaluation started at the same place in both. That step is a
+plain activation, so
+$e^k$ exists with $k \le m$. The evaluation of $w$ passes the symbols of
+$P$ before $c_k$, and the evaluation of $\kappa$, which holds $\beta'$,
+passes the symbols of $Q$ before $c'_k$ or holds a plain activation whose
+growth starts in the evaluation of some $c'_m$ with $m < k$; the second
+would give, by (i) as above, a plain activation in the evaluation inside
+$w$ of $c_m$, which the choice of $k$ excludes.
+So $\kappa$ evaluates $c'_k$, by (i) at the position of $e^k$ with the
+same values and the same steps up to the variants of its calls, and
+$e^{k\prime}$ holds a plain activation at the place of each one of $e^k$,
+and none elsewhere, since $e^k$ takes the steps of $e^{k\prime}$ as well.
+A plain activation of $\kappa$ before those of $e^{k\prime}$ would start
+its growth in some $c'_m$ with $m < k$, excluded above, or in none, after
+the evaluation of $\kappa$ has passed $c'_k$ by the fact above. So the
+first plain activation in the evaluation of $\kappa$ is the first of
+$e^{k\prime}$, at the place of the first of $e^k$. The first further
+statement is (iii). For the second, the call of $e^k$ is cheap and holds a
+call, the one that starts the growth, so it is no call of a rule that
+calls no rule: the memo answers it, and $d = e^k$, or the body of its rule
+is cheap in all its parts, and the descent of the proof of *Reference
+links of a decided continuation* ends at a call that the memo answers,
+since the call that starts the growth, of a rule on a left-recursion
+cycle, has no cheap body. $\square$
+
+The claim gives the reference link to the first plain activation of the
+continuation. An activation $\alpha_i$ of the sequence below is the first
+of the sequence after $\alpha_{i-1}$, and the evaluation of its
+continuation can hold, before it, plain activations that the sequence
+leaves out: the second one direct in a body evaluation, those whose growth
+starts after $q - c_W$, and those of the kinds that part 1 of *Steps of
+the growths of a cycle* lists. For those $\alpha_i$ the reference link is
+not shown, and their count stays with step 1 of
+[Open Steps](#open-steps), as does that of the activations that are not
+plain.
 
 So the successful growth activations of $\sigma$ at $q$, outside those that
 start after $q - c_W$, case 5, the dropped steps at the position of their
@@ -16668,7 +16757,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    activations of a decided continuation* in Lemma 5 gives the same two
    places when both steps read their seeds through a left call outside the
    lookaheads, and so excludes two such activations in one body
-   evaluation; a kept step that does not is open there.
+   evaluation, and *Reference links of a decided growth activation* gives
+   the reference link of the first of them in the continuation; a kept
+   step that does not read its seed so is open there, as is the reference
+   link of an activation of the sequence before which the continuation
+   holds one that the sequence leaves out.
    In a grammar without a left-recursion cycle nothing of this step is
    open for a source in a rule that calls a rule or is memoized at its
    calls: *Sources in a grammar without a left-recursion cycle* gives at
