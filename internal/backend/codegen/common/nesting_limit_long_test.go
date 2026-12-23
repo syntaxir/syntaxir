@@ -24,7 +24,8 @@ import (
 // recursive rule called with captures and without, and a level of an Operators Rule, through a prefix
 // and a right-associative infix operator and a call of the rule from its operand. The engine must
 // complete the least nesting and stop at the greatest with LimitDepth, so that the inputs straddle the
-// limit.
+// limit. The start rule takes the text of the nesting, so that the results, which the comparison
+// encodes, do not nest as deep as the calls.
 func TestGeneratedNestingLimitCall(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedNestingLimitCall)
@@ -35,16 +36,16 @@ func testGeneratedNestingLimitCall(t *testing.T) {
 		name, src string
 		nest      func(n int) string
 	}{
-		{"captured paren", "rule main = R $$\nrule R = \"(\" r:R \")\" / \"x\"\n",
+		{"captured paren", "type Out = { T node[string] }\nrule main Out = t:R #atomic $$ => Out{T: $t}\nrule R = \"(\" r:R \")\" / \"x\"\n",
 			func(n int) string { return strings.Repeat("(", n) + "x" + strings.Repeat(")", n) }},
-		{"plain paren", "rule main = R $$\nrule R = \"(\" R \")\" / \"x\"\n",
+		{"plain paren", "type Out = { T node[string] }\nrule main Out = t:R #atomic $$ => Out{T: $t}\nrule R = \"(\" R \")\" / \"x\"\n",
 			func(n int) string { return strings.Repeat("(", n) + "x" + strings.Repeat(")", n) }},
-		{"prefix operator", "rule main = E $$\nrule E = #operators {\n    operand \"x\"\n    level { prefix \"-\" }\n}\n",
+		{"prefix operator", "type Out = { T node[string] }\nrule main Out = t:E #atomic $$ => Out{T: $t}\nrule E = #operators {\n    operand \"x\"\n    level { prefix \"-\" }\n}\n",
 			func(n int) string { return strings.Repeat("-", n) + "x" }},
-		{"right infix operator", "rule main = E $$\nrule E = #operators {\n    operand \"x\"\n    level { infix right \"^\" }\n}\n",
+		{"right infix operator", "type Out = { T node[string] }\nrule main Out = t:E #atomic $$ => Out{T: $t}\nrule E = #operators {\n    operand \"x\"\n    level { infix right \"^\" }\n}\n",
 			func(n int) string { return strings.Repeat("x^", n) + "x" }},
 		// Each parenthesis nests a call of E and of its level, so the nestings n step by two calls.
-		{"operand in parens", "rule main = E $$\nrule E = #operators {\n    operand \"x\" / \"(\" E \")\"\n    level { infix left \"+\" }\n}\n",
+		{"operand in parens", "type Out = { T node[string] }\nrule main Out = t:E #atomic $$ => Out{T: $t}\nrule E = #operators {\n    operand \"x\" / \"(\" E \")\"\n    level { infix left \"+\" }\n}\n",
 			func(n int) string { return strings.Repeat("(", n/2-1) + "x" + strings.Repeat("+x)", n/2-1) }},
 	}
 	var cases []codegentest.Case
