@@ -383,12 +383,6 @@ func main() {
 }
 `
 
-// TypedDocumentSessions are the cases of typed Document reuse: the shared sessions
-// (DocumentSessions), which a typed Document parses with the grammar's default types, and sessions
-// of grammars whose typed values hold positions in structs, named node types, lists, tuples and the
-// ranges that structs keep, so that the parses after an edit reuse entries whose values move, and
-// long repetitions resume their runs. Document.ParseValue reuses the results and the runs that Parse
-// reuses (spec/runtime/documents.md, Reuse Model), so a typed Document's transcript is the engine's.
 // lagEdits returns the 128 edits that leave an entry lagging behind the limit of pending edits: each one
 // replaces the first character with a character of the same length, so the entry at position 0 keeps its
 // place and only its edit count grows.
@@ -400,6 +394,12 @@ func lagEdits() []DocumentStep {
 	return steps
 }
 
+// TypedDocumentSessions are the cases of typed Document reuse: the shared sessions
+// (DocumentSessions), which a typed Document parses with the grammar's default types, and sessions
+// of grammars whose typed values hold positions in structs, named node types, lists, tuples and the
+// ranges that structs keep, so that the parses after an edit reuse entries whose values move, and
+// long repetitions resume their runs. Document.ParseValue reuses the results and the runs that Parse
+// reuses (spec/runtime/documents.md, Reuse Model), so a typed Document's transcript is the engine's.
 func TypedDocumentSessions() []DocumentSession {
 	var out []DocumentSession
 	for _, s := range DocumentSessions {
@@ -421,6 +421,10 @@ rule main []Expr = xs:(e:expr ";")* $$ => map($xs, (x) => x.$e)
 rule expr Expr = name / num
 rule name Name = t:[a-z]+ #atomic => Name{$t}
 rule num Num = t:[0-9]+ #atomic => Num{$t}`
+	const movedStructFields = `type W = { E node[string]; L []node[string] }
+@start
+rule main []W = xs:(w:ws [ab])* $$ => map($xs, (x) => x.$w)
+rule ws W = e:"" => W{E: $e, L: list($e)}`
 	// A struct keeps the range of a list that an action reads from a field of it (Row.Cells), which moves
 	// with the struct and gives the struct that the action makes its range.
 	const ranges = `type Cell = { V string }
@@ -443,6 +447,10 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 			Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 3, "4"), parse, edit(10, 10, "q;"), parse}},
 		DocumentSession{Name: "moved ranges", Grammar: ranges, Text: "<ab;< cd;<efg;",
 			Steps: []DocumentStep{parse, edit(1, 1, " "), parse, edit(0, 0, "<x;"), parse, edit(5, 6, ""), parse}},
+		// A zero-width struct holds a node and a list of the same empty match. A move copies the struct once per
+		// shift of its position, so each field of the copy keeps the position of the struct.
+		DocumentSession{Name: "moved struct node and list fields", Grammar: movedStructFields, Text: "abab",
+			Steps: []DocumentStep{parse, edit(1, 1, "z"), parse, edit(0, 0, "h"), parse, edit(2, 2, "zz"), parse, edit(0, 1, ""), parse}},
 		// The runs of at least 16 elements resume across one edit, reusing the elements before it and,
 		// back in step after it, the moved elements after it.
 		DocumentSession{Name: "runs of structs", Grammar: typedList, Text: strings.Repeat("ab=12,", 20) + "c=3",
