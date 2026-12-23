@@ -99,8 +99,8 @@
 # that sees the lock free while it waits for BENCHLOCK_STALL seconds (default 300) logs the stall to
 # benchlock-stalls.log and takes the lock, so the queue always makes progress even if the ranking
 # were wrong.
-# A waiter gives up (exit 143) when its caller, or the gate of a gate step (SXIR_GATE_PID), is gone
-# (hack/memguard-lib.sh mg_orphan_check): no one would read its outcome.
+# A waiting step of a gate gives up (exit 143) when its gate (SXIR_GATE_PID) is gone (hack/memguard-lib.sh
+# mg_orphan_check): no one would read its outcome. Any other job waits on.
 # shellcheck disable=SC2329  # the admission functions run through with_flock
 set -euo pipefail
 # The physical directory of this script, resolved once: a job keeps the version of the scripts it started with
@@ -378,8 +378,9 @@ release() {
   printf '%s\n' "$msg" >> "$D/benchlock-stalls.log"
   return 1
 }
-# A waiter holds nothing; benchstop.sh stops it with TERM, and the EXIT trap gives back its barrier.
-trap 'mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
+# A waiter holds nothing; benchstop.sh stops it with TERM (or it gives up, mg_orphan_check), and the EXIT trap gives
+# back its barrier and removes its run record.
+trap 'mg_res_release; rm -f "$rec"; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
 trap 'exit 143' TERM INT HUP
 free=0
 # The lock counts as free for the stall backstop only when nothing legitimate holds this job back:
@@ -541,9 +542,9 @@ if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ 
   # The rerun plans and wires itself from the caller's environment, not from this run's share.
   mg_env_restore
   if [ "$mg_rerun_class" = alone ]; then
-    SXIR_TIME_RERUN=$(mg_time_rerun) SXIR_MEM_ALONE=1 exec "$self_dir/benchlock.sh" "${args0[@]}"
+    SXIR_GATE_PID=$mg_gate_pid SXIR_GATE_START=$mg_gate_start SXIR_TIME_RERUN=$(mg_time_rerun) SXIR_MEM_ALONE=1 exec "$self_dir/benchlock.sh" "${args0[@]}"
   fi
-  SXIR_TIME_RERUN=$(mg_time_rerun) SXIR_MEM_RERUN=$passed exec "$self_dir/benchlock.sh" "${args0[@]}"
+  SXIR_GATE_PID=$mg_gate_pid SXIR_GATE_START=$mg_gate_start SXIR_TIME_RERUN=$(mg_time_rerun) SXIR_MEM_RERUN=$passed exec "$self_dir/benchlock.sh" "${args0[@]}"
 fi
 if [ "$class" = exclusive ]; then
   stop_sampler
