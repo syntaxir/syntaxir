@@ -2309,6 +2309,15 @@ The conditions below use these action expressions.
   after the first then find those calls in the memo, and what follows the
   call examines a bounded amount of the input. Otherwise the path is compared
   as any other.
+  When the path is left out, the paths of the bodies of the rules of the cycle
+  from the call of the leader that examine input before they reach the
+  alternative again or a left call of the cycle take its place, and each is
+  compared with the alternative as any other path; one that has examined only
+  what can match nothing when it reaches a call of a rule of the cycle ends
+  there. The first step of that growth evaluates them at the position, and
+  they can examine the input that the alternative examined, as `K X "*"` does
+  in `X = "(" X ")" / R "+"` with `R = "n" / K X "*"`, `K = W W` and
+  `W = [(]*`.
 
   In a cycle with more than one leader, only a left call of the leader whose
   alternative the alternative is enters the growth again. A left call of
