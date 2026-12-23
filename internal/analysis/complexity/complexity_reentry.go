@@ -1,6 +1,9 @@
 package complexity
 
 import (
+	"maps"
+	"slices"
+
 	"syntaxir.dev/sxir/internal/ir/core"
 )
 
@@ -25,6 +28,14 @@ import (
 // that are the same in each step (fixedMemoized), and what follows the call of the leader
 // contains no scanning source, so that it examines again no more than a constant amount of the
 // input that the alternative examined.
+//
+// The call of the leader examines nothing that the alternative examined only on the paths of the
+// bodies of the cycle that reach the alternative again, or a left call of the cycle, at the
+// position before they examine input. A path that examines input first, as K X "*" in the leader
+// R = "n" / K X "*" of x = "(" x ")" / R "+" with a scanning K, examines the input that the
+// alternative examined, and it is the first step of the growth that does: K consumes what the
+// alternative consumed, so x is not reached again at the position. Such paths take the place of
+// the path that re-enters and are compared with the alternative as any other (reentryPaths).
 
 // withoutReentry returns the continuations of the unit without the paths that re-enter its
 // cycle, when the conditions above hold, and the continuations of the unit otherwise.
@@ -43,6 +54,7 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 		return u.conts
 	}
 	out := make([]contSpec, 0, len(u.conts))
+	var separate []contSpec
 	for _, cs := range u.conts {
 		var paths []*cont
 		for _, p := range cs.paths {
@@ -52,13 +64,163 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 				continue
 			}
 			paths = append(paths, first...)
+			if !reentryPathsOn {
+				continue
+			}
+			examining, ok := k.reentryPaths(u, p, cycle)
+			if !ok {
+				paths = append(paths, p)
+				continue
+			}
+			// Each path is compared on its own: paths of different bodies do not share the calls
+			// with which they begin, while one of them can share its first call with the
+			// alternative.
+			for _, e := range examining {
+				separate = append(separate, contSpec{paths: []*cont{e}, what: cs.what})
+			}
 		}
 		if len(paths) > 0 {
 			cs.paths = paths
 			out = append(out, cs)
 		}
 	}
-	return out
+	return append(out, separate...)
+}
+
+// reentryPathsOn makes withoutReentry compare the paths of the bodies of the cycle that examine
+// input before they reach the alternative again (reentryPaths) in place of a path that re-enters.
+// It is on by default; the variable is a test hook, whose off setting leaves the path out with
+// nothing in its place.
+var reentryPathsOn = true
+
+// reentryPaths follows the path p of a continuation of the alternative unit u, which re-enters
+// the cycle, through the left calls of rules of the cycle and the bodies of the leaders that they
+// call, and returns the paths that examine input before they reach the alternative again or a
+// left call of the cycle. A path that reaches the alternative of u, or a leader whose body it is
+// already in, before it examines input is left out: there the call reads the growing result or
+// the alternative runs again at the position, as the steps of the growth count. A path that has
+// examined only what can match nothing when it reaches a call of a rule of the cycle ends there
+// (endNone): where that prefix matches nothing it re-enters at the position, and otherwise what it
+// examined first is what it is compared by. A path that has consumed input is kept to its end. It
+// fails when it meets a left call of the cycle that it does not follow.
+func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok bool) {
+	ok = true
+	again := u.choice.Alts[u.index].Body
+	budget := leadBudget
+	inCycle := func(n core.Node) bool {
+		for _, id := range k.facts.source.Facts.LeftCalls(n, false) {
+			if name := k.rules[id].Name; k.an.Cyclic[name] && k.an.Cycle[name] == cycle {
+				return true
+			}
+		}
+		return false
+	}
+	cycleCall := func(n core.Node) (string, bool) {
+		name, call := k.calledRule(n)
+		return name, call && k.an.Cyclic[name] && k.an.Cycle[name] == cycle && !k.outside[n]
+	}
+	// seg is a part of a path that visit has passed: its kept items and the end mark of the cont
+	// they came from.
+	type seg struct {
+		items []core.Node
+		c     *cont
+	}
+	emit := func(done []seg, kept []core.Node, at *cont, cut bool) {
+		var tail *cont
+		if cut {
+			tail = &cont{items: kept}
+		} else {
+			tail = &cont{items: append(kept, at.items...), next: at.next, end: at.end, rule: at.rule, inner: at.inner}
+		}
+		for i := len(done) - 1; i >= 0; i-- {
+			d := done[i]
+			tail = &cont{items: d.items, next: tail, end: d.c.end, rule: d.c.rule, inner: d.c.inner}
+		}
+		out = append(out, tail)
+	}
+	var visit func(p *cont, done []seg, kept []core.Node, leaders map[string]bool, examined, consumed bool, depth int)
+	visit = func(p *cont, done []seg, kept []core.Node, leaders map[string]bool, examined, consumed bool, depth int) {
+		for ok {
+			k.control.Poll()
+			budget--
+			if budget < 0 || depth > len(k.rules) {
+				ok = false
+				return
+			}
+			if consumed {
+				emit(done, kept, p, false)
+				return
+			}
+			if len(p.items) == 0 {
+				if p.next == nil {
+					emit(done, kept, p, false)
+					return
+				}
+				done = append(slices.Clip(done), seg{kept, p})
+				kept = nil
+				p = p.next
+				continue
+			}
+			rest := p.rest()
+			switch n := p.items[0].(type) {
+			case *core.Capture:
+				p = rest.then(n.Body)
+				continue
+			case *core.Drop:
+				p = rest.then(n.Body)
+				continue
+			case *core.Text:
+				p = rest.then(n.Body)
+				continue
+			case *core.Seq:
+				p = rest.then(n.Items...)
+				continue
+			case *core.Choice:
+				for _, alt := range n.Alts {
+					if alt.Body == again && !examined {
+						continue
+					}
+					visit(rest.then(alt.Body), done, slices.Clip(kept), leaders, examined, consumed, depth)
+				}
+				return
+			case *core.Opt:
+				visit(rest.then(n.Body), done, slices.Clip(kept), leaders, examined, consumed, depth)
+				p = rest
+				continue
+			}
+			n := p.items[0]
+			if name, call := cycleCall(n); call {
+				if examined {
+					emit(done, kept, nil, true)
+					return
+				}
+				if _, plain := k.plainCall(n); !plain {
+					ok = false
+					return
+				}
+				if k.an.Leaders[name] {
+					if leaders[name] {
+						return
+					}
+					leaders = maps.Clone(leaders)
+					leaders[name] = true
+				}
+				p = k.bodyThen(name, rest)
+				depth++
+				continue
+			}
+			if inCycle(n) {
+				ok = false
+				return
+			}
+			kept = append(slices.Clip(kept), n)
+			examined = true
+			consumed = !k.nullableOf(n)
+			p = rest
+		}
+	}
+	visit(p, nil, nil, map[string]bool{}, false, false, 0)
+	return out, ok
 }
 
 // reentryOn makes withoutReentry leave out the paths of a continuation that re-enter the cycle
