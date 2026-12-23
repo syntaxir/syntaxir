@@ -69,8 +69,9 @@ const (
 	// QErrs is the number of recovered errors that the call copies: those of its argument, or those
 	// recovered after its mark.
 	QErrs = "errs"
-	// QTokens is the number of missing tokens that the call removes (those inserted after its mark, or
-	// for rule.invokePlain those that its failed body inserted), copies (for opr.attemptMissing those
+	// QTokens is the number of missing tokens that the call removes (those inserted after its mark, for
+	// rule.invokePlain those that its failed body inserted, or for missing.commit those before the
+	// commit point that the record holds), copies (for opr.attemptMissing those
 	// inserted after its mark) or records again (those that the call of its entry or the match
 	// inserted).
 	QTokens = "tokens"

@@ -13,7 +13,7 @@ import (
 )
 
 // tsStreamMemoryWindow feeds LINES and then 4*LINES copies of LINE, one for each chunk, to streams
-// under a memory limit and the diagnostic limit LIMIT, and prints the largest memory count after a
+// under a memory limit, the diagnostic limit LIMIT and the missing-token limit MISSING, and prints the largest memory count after a
 // commit of each, then the first commit after which the floor of the memo breaks the window, if any:
 // the floor is a commit point fewer than 1,024 units before the commit point, and it moves only to a
 // commit point at least 1,024 units past it.
@@ -23,7 +23,7 @@ import { createStream } from "./parser.ts";
 const line = new TextEncoder().encode(LINE);
 let problem = "";
 const most = (n: number): number => {
-  const { stream, error } = createStream({ limits: { memory: 2 ** 40 }, diagnosticLimit: LIMIT });
+  const { stream, error } = createStream({ limits: { memory: 2 ** 40 }, diagnosticLimit: LIMIT, ...(MISSING > 0 ? { missingTokens: MISSING } : {}) });
   if (stream === null) throw error;
   const p = (stream as any).p;
   const c = p.control;
@@ -86,7 +86,7 @@ func streamWindowTS(t *testing.T, c int, mutate func(string) string) string {
 		}
 	}
 	quoted, _ := json.Marshal(cs.Line)
-	script := strings.NewReplacer("LINES", strconv.Itoa(cs.Lines), "LINE", string(quoted), "LIMIT", strconv.Itoa(cs.Limit)).Replace(tsStreamMemoryWindow)
+	script := strings.NewReplacer("LINES", strconv.Itoa(cs.Lines), "LINE", string(quoted), "LIMIT", strconv.Itoa(cs.Limit), "MISSING", strconv.Itoa(cs.Missing)).Replace(tsStreamMemoryWindow)
 	out := strings.TrimRight(codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, gen), "\r\n")
 	f := strings.SplitN(out, "\t", 3)
 	if len(f) != 3 {
@@ -103,4 +103,43 @@ func streamWindowTS(t *testing.T, c int, mutate func(string) string) string {
 		return fmt.Sprintf("the largest count is %d bytes for the shorter stream and %d for the longer", short, long)
 	}
 	return ""
+}
+
+// TestStreamCommitPrintsTheMissingCommit checks that the printed stream commit of a grammar with
+// missing tokens drops the insertions before the commit point (missing.commit) where it prunes the
+// memo: the window test of the case that inserts in every line, and its mutant of the library's
+// commitMissing, depend on the printer emitting that call.
+func TestStreamCommitPrintsTheMissingCommit(t *testing.T) {
+	t.Parallel()
+	c := -1
+	for i, cs := range codegentest.StreamWindowCases {
+		if cs.Name == "missing" {
+			c = i
+		}
+	}
+	if c < 0 {
+		t.Fatal("no missing case among the stream window cases")
+	}
+	g, err := parseTest(codegentest.StreamWindowCases[c].Src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := codegentest.GenerateTSStreamBundle(g, common.GenOptions{Start: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const head = "\n  streamCommit(pos: number): void {\n"
+	src := string(b)
+	i := strings.Index(src, head)
+	if i < 0 || strings.Count(src, head) != 1 {
+		t.Fatalf("the bundle has %d stream commits, not one", strings.Count(src, head))
+	}
+	body, _, ok := strings.Cut(src[i+len(head):], "\n  }\n")
+	if !ok {
+		t.Fatal("the stream commit of the bundle has no end")
+	}
+	const prune = "      this.commitMissing(pos);\n      this.memoPrune(pos);\n"
+	if strings.Count(body, "this.commitMissing(") != 1 || !strings.Contains(body+"\n", prune) {
+		t.Fatalf("the stream commit does not drop the insertions where it prunes the memo:\n%s", body)
+	}
 }

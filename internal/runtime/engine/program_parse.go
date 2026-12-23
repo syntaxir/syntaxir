@@ -424,8 +424,9 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	p := state.NewControlledStreamParser(&active.sharedProgram, r, o.Unit, control)
 	p.SetTuning(o.Tune)
 	if o.MissingTokens > 0 && active.HasMissing {
-		// One limit for the whole stream. The insertions before a committed element stay on the
-		// path, as no backtracking reaches them, so the stream inserts what the batch parse does.
+		// One limit for the whole stream. No backtracking reaches the insertions before a committed
+		// element, so the stream inserts what the batch parse does, and a commit that prunes the memo
+		// drops them (Commit).
 		p.StartMissing(o.MissingTokens)
 	}
 	control.AttachMemory(p)
