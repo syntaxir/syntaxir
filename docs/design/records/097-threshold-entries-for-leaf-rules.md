@@ -197,6 +197,48 @@ that the units read add, and the bytes before the input that the parse drops are
 counts those bytes as it counts the input that a reader parse holds, with no capacity beyond them, so the count is
 exact for a given artifact, input and options.
 
+A parse that has its whole input takes the words of the table at once, at its first store. A table that grew with
+the positions marked would be copied again and again in a parse that stores along its input.
+
+### The Storage of the Entries
+
+A memo holds its entries in chains by position, and a memo that the rules memoized at every call fill has a slot
+for each position of the input. A grammar whose only entries are threshold entries stores at few positions: a
+slot for every position would cost eight bytes for each unit of the input in a parse that stores a handful of
+entries, where the parse without the policy allocated no memo at all.
+
+So a memo is **kept by entry** while every store is at a marked start: it holds one slot for each position with an
+entry, in the order of their first stores, and a map from the position to the slot. The evaluation marks its start
+before it stores, so the store finds by the mark that its entry belongs to this form. The first store at a position
+that is not marked, which is that of a rule memoized at every call, makes the memo **dense**: every position gets
+its slot, the chains move there, and the map is dropped. A memo with slots never returns to the other form, except
+that a stream whose prune leaves it without slots starts again.
+
+One table serves both forms. A second index for the threshold entries beside the slots of the other entries would
+put a choice of table on every lookup, and would save nothing in a parse that has the slots already. A lookup in
+a memo kept by entry happens only at a marked start, so it finds the slot in the map; a memo that is dense is read
+as before.
+
+`Memory` counts the slots by their number and the map by its keys and values, eight bytes for each position with
+an entry in the engine and in the parsers generated as Go; the parsers generated as TypeScript count the map as
+their other maps. The form changes no lookup, no entry and no unit. A Document and a parse that inserts missing
+tokens mark no start, so their memos are dense from their first store.
+
+The CSV workload shows the difference, since no rule of its grammar is memoized at every call. Bytes allocated
+for one parse, by the allocation metrics of the workloads (`bench/metrics collect -parts workloads`):
+
+| Parse | Without the policy | A slot for every position | Kept by entry |
+|:--|--:|--:|--:|
+| Engine, closures | 4,040,728 | 7,956,912 | 4,127,160 |
+| Engine, recursive VM | 4,068,520 | 7,984,704 | 4,154,952 |
+| Engine, iterative VM | 4,071,144 | 7,988,112 | 4,158,360 |
+| Generated Go, nodes | 2,553,296 | 6,796,744 | 2,641,360 |
+| Generated Go, values | 4,448,104 | 8,694,320 | 4,538,936 |
+| Generated Go, recognition | 3,032 | 4,246,480 | 91,096 |
+
+What remains above the parse without the policy is the start table, one bit for each byte of the input, the
+entries, and the slots and the map of their positions.
+
 An **entry exists** at a start for a call when the memo of the parse holds a threshold entry of the rule at that
 start which the parse has not dropped. A stream drops the entries before the input that it commits, with the rest
 of its memo, where the parse makes no later call. Documents keep no threshold entries, so an entry that lags behind

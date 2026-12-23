@@ -428,9 +428,11 @@ func Build() *Module {
 					// The engine's store reads the context state of the call, which a threshold rule has none of.
 					b.Var("c", THandle(exec.Ctx))
 				}
+				// The mark comes first: a store at a marked start is the store of a threshold entry, which
+				// a table that holds no other entry keeps by entry and not by position.
+				b.Do("thr.mark", L("start"))
 				entry := b.Let("entry", C("memo.store", id, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent,
 					L("v"), C("rec.since", L("rec")), BoolC(false)))
-				b.Do("thr.mark", L("start"))
 				b.If(Bin("||", Not(silent), C("memo.silent", entry)), func(b *Builder) {
 					// Only a stored result keeps its expectations: an evaluation that is not long holds no
 					// copy of them.

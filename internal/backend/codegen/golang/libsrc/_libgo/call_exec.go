@@ -246,13 +246,13 @@ func (p *Parser) callThreshold(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 		env := p.memoEnv(r)
+		p.thrMark(start)
 		entry := p.memo.alloc()
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, p.Keep(inner))
@@ -315,13 +315,13 @@ func (p *TParser) callThreshold(r *TRule, min int) (any, bool) {
 			}
 		}
 		env := p.memoEnv(r.Rule)
+		p.thrMark(start)
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, min, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, p.Keep(inner))
@@ -387,13 +387,13 @@ func (p *Parser) ThresholdStore(r *Rule, start int, rec int, m ExpMark, v *value
 			}
 		}
 		env := p.memoEnv(r)
+		p.thrMark(start)
 		entry := p.memo.alloc()
 		entry.node, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memo.sides, p.gen)
 		entry.setRecs(&p.memo.sides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memo.sides, p.Keep(inner))
@@ -471,13 +471,13 @@ func (p *TParser) ThresholdStore(r *TRule, start int, rec int, m ExpMark, v any,
 			}
 		}
 		env := p.memoEnv(r.Rule)
+		p.thrMark(start)
 		entry := p.memoSlab.one()
 		entry.val, entry.next = v, nil
 		entry.reset(memoSide{ok: ok, end: int32(p.Pos), silent: p.Silent > 0})
 		entry.setVgen(&p.memoSides, p.gen)
 		entry.setRecs(&p.memoSides, p.RecSince(rec))
 		entry = p.memoPut(r.Id, start, 0, env, false, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, p.Keep(inner))

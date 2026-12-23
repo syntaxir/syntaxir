@@ -332,7 +332,7 @@ the rules that call no rule.
 | `op thr.reach(n int)` | reads threshold, pos; writes threshold | `0` | Records that a repetition without an upper bound that consumed n position units stopped at the position, or with n = 1 that the skip of a #recover, an operand or the application of an operator part ended there: the evaluation of the threshold rule in progress is long if n > 0 and the position is 16 position units or more past its start. Outside the evaluation of a threshold rule the call has no effect that a parse observes: thr.enter resets what it writes. |
 | `op thr.long() bool` | reads threshold | `0` | Reports whether the evaluation that the last thr.enter began is long. |
 | `op thr.marked(pos int) bool` | reads threshold | `0` | Reports whether the start table marks pos: a threshold entry was stored at pos in the parse, and the parse has not dropped the input at pos since. |
-| `op thr.mark(pos int)` | reads threshold; writes threshold | `0` | Marks pos in the start table. The first mark of a parse takes the table into use. Requires: pos >= 0, and the parse holds the input at pos. |
+| `op thr.mark(pos int)` | reads threshold; writes threshold | `0` | Marks pos in the start table. The first mark of a parse takes the table into use. A long evaluation marks its start before it stores its entry (memo.store): the storage that a memo takes for a store may depend on the mark of its position, and nothing else of the memo does. Requires: pos >= 0, and the parse holds the input at pos. |
 
 ## Suspended Calls
 

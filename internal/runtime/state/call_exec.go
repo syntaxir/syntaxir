@@ -397,6 +397,7 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 		if len(r.Vars) > 0 {
 			env.Env = p.memoEnv(r)
 		}
+		p.thrMark(start)
 		var entry *MemoEntry
 		if r.Leader {
 			entry, p.grown = p.grown, nil
@@ -407,7 +408,6 @@ func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool
 			entry.SetRecs(p.Memo, p.RecSince(rec))
 		}
 		entry = p.MemoPut(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: false}, entry)
-		p.thrMark(start)
 		if !(p.Silent > 0) || entry.silent {
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, p.Keep(inner))

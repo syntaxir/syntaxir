@@ -3518,6 +3518,12 @@ export class Parser {
   slots: (MemoEntry | null | undefined)[] = [];
   gap = 0;
   gapLen = 0;
+  // memoByEntry holds the chains of a memo that is kept by entry, by position, and is null for one
+  // kept by position in slots. A memo without slots that stores at a start that the start table marks,
+  // where a threshold entry goes, is kept by entry, so that it takes storage in proportion to its
+  // entries and not to the positions of the input; a store at a position that is not marked moves its
+  // chains to slots (memoDensify). A Document and a parse that inserts missing tokens mark no start.
+  memoByEntry: Map<number, MemoEntry> | null = null;
   // seen is a bit set of the (position, rule) pairs called once (firstCall), with stride bits per
   // position.
   seen: Int32Array = new Int32Array(0);
@@ -3917,7 +3923,7 @@ export class Parser {
   // the assignments of its strings (memoKey), finds no entry beyond the first memoScan: a miss is
   // sound, since the rule is then evaluated.
   memoGet(rule: number, pos: number, min: number, env: KeyBinding[] | null, docOnly = false): MemoEntry | null {
-    let e = this.slots[pos < this.gap ? pos : pos + this.gapLen] || null;
+    let e = this.memoHead(pos);
     for (let n = 0; e && n < memoScan; e = e.next, n++) {
       if (e.rule === rule && e.min === min && sameValues(e.env, env)) {
         return e;
@@ -3959,7 +3965,7 @@ export class Parser {
     if (ix === undefined) {
       ix = new Map();
       this.alloc(2 * mapEntryBytes + mapBytes);
-      for (let e = this.slots[pos < this.gap ? pos : pos + this.gapLen] || null; e; e = e.next) {
+      for (let e = this.memoHead(pos); e; e = e.next) {
         this.memoProbe(ix, memoKeyHash(e.rule, e.min, e.env), () => false);
         ix.set(this.memoSlot, e);
         this.alloc(mapEntryBytes);
@@ -3980,12 +3986,43 @@ export class Parser {
     return this.n + 1;
   }
 
+  // memoHead returns the first entry of the chain at pos.
+  memoHead(pos: number): MemoEntry | null {
+    const m = this.memoByEntry;
+    if (m !== null) return m.get(pos) ?? null;
+    return this.slots[pos < this.gap ? pos : pos + this.gapLen] || null;
+  }
+
+  // memoDensify moves the chains of a memo kept by entry to the slots of their positions, which it
+  // makes as the first store of a memo kept by position does, and returns the count of the map.
+  memoDensify(): void {
+    const m = this.memoByEntry!;
+    const slots: (MemoEntry | null)[] = new Array(this.memoSlotCount()).fill(null);
+    for (const [pos, head] of m) slots[pos < this.gap ? pos : pos + this.gapLen] = head;
+    if (this.memControl !== null) {
+      this.alloc(arrayBytes(slots.length));
+      this.memControl.mem -= mapBytes + m.size * mapEntryBytes;
+    }
+    this.slots = slots;
+    this.memoByEntry = null;
+  }
+
   memoPut(rule: number, pos: number, min: number, env: KeyBinding[] | null, e: MemoEntry, docOnly = false): MemoEntry {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
+    let m = this.memoByEntry;
+    if (m !== null) {
+      if (!this.thrMarked(pos)) {
+        this.memoDensify();
+        m = null;
+      }
+    } else if (this.slots.length === 0 && this.thrMarked(pos)) {
+      m = this.memoByEntry = new Map();
+      if (this.memControl !== null) this.alloc(mapBytes);
+    }
     const i = pos < this.gap ? pos : pos + this.gapLen;
     let prev: MemoEntry | null = null;
-    let x = this.slots[i] || null;
+    let x = this.memoHead(pos);
     let replaced: MemoEntry | null = null;
     for (let n = 0; x && n < memoScan; prev = x, x = x.next, n++) {
       if (same(x)) {
@@ -4002,7 +4039,7 @@ export class Parser {
       ixSlot = this.memoSlot;
       if (replaced !== null) {
         prev = null;
-        for (let y = this.slots[i] || null; y !== replaced; prev = y, y = y!.next) {
+        for (let y = this.memoHead(pos); y !== replaced; prev = y, y = y!.next) {
           // (the walk finds the link of the entry)
         }
       }
@@ -4026,11 +4063,21 @@ export class Parser {
     }
     if (replaced !== null) {
       e.next = replaced.next;
-      if (prev === null) {
-        this.slots[i] = e;
-      } else {
+      if (prev !== null) {
         prev.next = e;
+      } else if (m !== null) {
+        m.set(pos, e);
+      } else {
+        this.slots[i] = e;
       }
+      return e;
+    }
+    if (m !== null) {
+      const head = m.get(pos);
+      if (head === undefined && this.memControl !== null) this.alloc(mapEntryBytes);
+      e.next = head ?? null;
+      m.set(pos, e);
+      this.memoEntries++;
       return e;
     }
     if (this.slots.length === 0) {
@@ -5245,8 +5292,9 @@ export class Parser {
   thrMark(pos: number): void {
     let t = this.starts;
     if (t === null) {
+      // The words of the input that the parse holds, at once; a stream, which reads more, grows them.
       this.startsBase = this.base & ~31;
-      t = this.starts = new Uint32Array(8);
+      t = this.starts = new Uint32Array(((this.n - this.startsBase) >>> 5) + 1);
     }
     if (pos < this.base) return;
     const i = pos - this.startsBase;
@@ -7915,6 +7963,18 @@ export class StreamParser extends Parser {
     for (let i = 0; i < drop; i++) {
       for (let e = slots[i] || null; e; e = e.next) entries++;
     }
+    const m = this.memoByEntry;
+    if (m !== null) {
+      // A memo kept by entry returns the chains of the pruned positions and their map entries.
+      let chains = 0;
+      for (const [at, head] of m) {
+        if (at >= pos) continue;
+        for (let e: MemoEntry | null = head; e; e = e.next) entries++;
+        m.delete(at);
+        chains++;
+      }
+      if (this.memControl !== null) this.memControl.mem -= chains * mapEntryBytes + entries * entryBytes;
+    }
     this.memoEntries -= entries;
     // The count returns the entries and the slots the prune releases (spec/runtime/streaming.md, Memory).
     // Slots that it empties are counted as none, as before the first store, since that store makes
@@ -7986,7 +8046,7 @@ export class StreamParser extends Parser {
         }
       }
     };
-    for (const head of this.slots) {
+    for (const head of this.memoByEntry !== null ? this.memoByEntry.values() : this.slots) {
       for (let e = head || null; e; e = e.next) {
         add(e.errs);
         if (e.env !== null && e.env.length > 0 && !met.has(e.env)) {
