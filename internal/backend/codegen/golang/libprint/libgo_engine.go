@@ -749,10 +749,11 @@ func engineTarget() *print.Target {
 			if define {
 				decl = "var " + e + " *MemoEntry\n"
 			}
+			// The memo table holds the entry: one of its own, which it counts and retires.
 			return fmt.Sprintf(`%[1]sif r.Leader {
-%[2]s, p.grown = p.grown, nil
+%[2]s = p.grownEntry()
 } else {
-%[2]s = p.entry(c.ctx)
+%[2]s = p.Memo.Alloc()
 %[2]s.reset(MemoEntry{Node: %[3]s, Ok: %[4]s, End: int32(%[5]s), silent: %[6]s})
 %[2]s.setVgen(p.Memo, p.Gen)
 %[2]s.SetRecs(p.Memo, %[7]s)

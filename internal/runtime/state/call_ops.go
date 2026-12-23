@@ -268,6 +268,21 @@ func (p *Parser) leaderEntry() *MemoEntry {
 	return cp
 }
 
+// grownEntry returns the entry that the store of a leader's result in the memo table stores: the
+// result that GrowEnd made (Parser.grown) if it is an entry of the table, and otherwise a copy of it in
+// one, so that the table counts and retires every entry it holds.
+func (p *Parser) grownEntry() *MemoEntry {
+	e := p.grown
+	p.grown = nil
+	if p.grownOwned {
+		return e
+	}
+	n := p.Memo.Alloc()
+	e.copyInto(n, p.Memo)
+	p.MoveMissingSeed(e, n)
+	return n
+}
+
 // growEnd ends the growth g of leader r and returns its last result, which CallEnd stores.
 func (p *Parser) growEnd(r *Rule, g *GrowState) *MemoEntry {
 	p.GrowEnd(r, g)

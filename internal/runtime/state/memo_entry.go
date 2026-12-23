@@ -146,16 +146,25 @@ func (e *MemoEntry) clear() {
 
 // clone returns a copy of e with records of its own, taken from t (or the heap, if t is nil).
 func (e *MemoEntry) clone(t *MemoTable) *MemoEntry {
-	cp := *e
-	cp.x = nil
+	cp := new(MemoEntry)
+	e.copyInto(cp, t)
+	return cp
+}
+
+// copyInto makes n, an unlinked entry without a result, a copy of e with records of its own: those
+// that n kept, cleared, from its last result (MemoTable.Retire), or new ones taken from t (or the
+// heap, if t is nil).
+func (e *MemoEntry) copyInto(n *MemoEntry, t *MemoTable) {
+	x := n.x
+	*n = *e
+	n.x, n.Next = x, nil
 	if x := e.x; x != nil {
-		cx := cp.ext(t)
+		cx := n.ext(t)
 		cx.shift, cx.vgen, cx.seen = x.shift, x.vgen, x.seen
 		if r := x.rare; r != nil {
-			*cp.rare(t) = *r
+			*n.rare(t) = *r
 		}
 	}
-	return &cp
 }
 
 // reset sets e to v, which has no records, keeping e's records, cleared, for it.
