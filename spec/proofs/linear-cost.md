@@ -7875,10 +7875,17 @@ the statements below leave aside a step that holds one.
    decides a continuation, the evaluation of that continuation fails or
    ends the parse, and it holds no successful activation of a scanning source
    outside the calls and repetitions that it passes alike with $W$, which
-   $W$ evaluated at $p$ before its read.
+   $W$ evaluated at $p$ before its read, apart from a repetition whose
+   iterations pass symbols of the alternative of a negative lookahead `!K`
+   of $W$ at which the two part: such a repetition makes fewer than $c_K$
+   iterations there, where $c_K$ is the largest number of symbols of an
+   alternative of a lookahead of the grammar, each character of a literal
+   counted as one.
 4. So, when every turn of step $j'$ is a growing unit that is an
-   alternative of a choice in the body of $R$, or decides its continuations
-   in that way, or decides none and, if the seed of the step is empty, is
+   alternative of a choice in the body of $R$, or decides its continuations,
+   none of them at a negative lookahead `!K` of its own while an iteration
+   of a repetition of the continuation passes a symbol of the alternative
+   of `K`, or decides none and, if the seed of the step is empty, is
    not the expression of a lookahead and holds no lookahead whose
    expression holds a read, a fresh activation in step $j'$, of a scanning
    source whose rule the parse memoizes, that follows no read starts at a
@@ -8112,13 +8119,25 @@ the symbols alike with those of $P$, which consume nothing, and lookaheads
 without a scanning source, and then symbols that pass those of $A_K$ from
 $p$. Were it to pass them all, $A_K$ would match at $p$. So it fails
 before it has passed them. `K` contains no scanning source, so no call of
-$A_K$ contains one, nor does the call that passes it alike; a call or a
-repetition of $\kappa$ that passes no symbol of $A_K$ stands for its
-paths, each of which passes the rest of $A_K$ by such symbols, and a
-symbol with a scanning source of its own ends a path before it parts, so
-that the unit would decide nothing on it. So what the evaluation of
-$\kappa$ evaluates before it fails holds no successful activation of a
-scanning source outside the calls and repetitions passed alike.
+$A_K$ contains one, nor does the call that passes it alike, and a
+lookahead that the comparison passes over contains none. A call of
+$\kappa$ that passes no symbol of $A_K$ stands for the paths of the body
+of its rule, each of which passes the rest of $A_K$ in the same way; a
+path that reaches an expression that is not looked into, a copying
+operation that is a scanning source, or a call of a rule that it has
+expanded, a rule of a left-recursion cycle among them, passes no more
+symbols, and the unit would decide nothing on it. A repetition of
+$\kappa$ that passes no symbol of $A_K$ stands for its paths as well, so
+its iterations pass symbols of $A_K$. So the only scanning sources of
+which the evaluation of $\kappa$ holds a successful activation before it
+fails, outside the calls and repetitions passed alike, are such
+repetitions. Each iteration of one that consumes input passes a symbol of
+$A_K$ or a character of one of its literals, and the evaluation fails
+before all are passed, so the repetition makes fewer than $c_K$
+iterations. Where no iteration of a repetition of $\kappa$ passes a
+symbol of $A_K$, the evaluation of $\kappa$ holds no successful
+activation of a scanning source outside the calls and repetitions passed
+alike.
 
 4\. Let $\beta'$ be such an activation and $O$ its owner call. $O$ is no
 step of $g$, since an activation whose owner call a call of a leader makes
@@ -8158,7 +8177,11 @@ the turns that are expressions of lookaheads or hold a lookahead whose
 expression holds a read; a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
-note below); values of variables that change in the growth; a unit
+note below); values of variables that change in the growth; a turn that
+decides a continuation at a negative lookahead `!K` of its own while an
+iteration of a repetition of the continuation passes a symbol of the
+alternative of `K`, where that repetition makes a bounded number of
+iterations but its activation is not placed; a unit
 and its mate that fail on the two sides of a `#cut`; and a source whose rule
 the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
 Steps](#open-steps) count from the starts.
@@ -18253,8 +18276,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    of its cycle at its position, or do so under the hypotheses of *Reads
    across leaders*, and whose values of variables do not change; a turn
    of the step with the empty seed that is the expression of a lookahead
-   or holds a lookahead whose expression holds a read, and a unit and its
-   mate that fail on the two sides of a `#cut`, stay open there. The
+   or holds a lookahead whose expression holds a read, a turn that decides
+   at a negative lookahead of its own whose symbols an iteration of a
+   repetition of the continuation passes, and a unit and its mate that
+   fail on the two sides of a `#cut`, stay open there. The
    activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
