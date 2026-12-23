@@ -163,10 +163,22 @@ func (k *classifier) plainRuleCall(c *core.Call) bool {
 // character of the word. It is on by default; the variable is a test hook.
 var endedWordOn = true
 
-// wordKey is a rule end that a path of a continuation reaches at a position in a word.
+// guardedCycleCallOn makes wordExcludes keep a path of a continuation that enters, through a
+// call, the body of a rule of a left-recursion cycle and ends, before it consumes a character of
+// the word, at a negative lookahead whose operand is known to match. It is on by default; the
+// variable is a test hook, whose off setting is the classifier that took such a path as excluded:
+// in X = (X "z" / "ab") "c" / Y "k" with Y = !"ab" (Y "m" / X "n" / "q") the word "ab" then
+// excludes the continuation through the call of Y.
+var guardedCycleCallOn = true
+
+// wordKey is a rule end that a path of a continuation reaches at a position in a word, with
+// whether it entered a rule of a left-recursion cycle there.
 type wordKey struct {
 	endKey
 	at int
+	// cyc reports that the path entered the body of a rule of a left-recursion cycle at the
+	// position (guardedCycleCallOn).
+	cyc bool
 }
 
 // wordExcludes reports whether every path of the continuation fails at bounded cost at a position
@@ -182,8 +194,8 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 	budget := wordBudget
 	live := false
 	ended := map[wordKey]bool{}
-	var visit func(p *cont, at int)
-	visit = func(p *cont, at int) {
+	var visit func(p *cont, at, cyc int)
+	visit = func(p *cont, at, cyc int) {
 		for !live {
 			k.control.Poll()
 			budget--
@@ -205,13 +217,13 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 					return
 				}
 				if p.end != endNone {
-					key := wordKey{endKey{p.end, p.rule}, at}
+					key := wordKey{endKey{p.end, p.rule}, at, cyc == at}
 					if ended[key] {
 						return
 					}
 					ended[key] = true
 				}
-				next := func(c *cont) { visit(c, at) }
+				next := func(c *cont) { visit(c, at, cyc) }
 				switch p.end {
 				case endOps:
 					k.opsLeads(p.rule, p.inner, next)
@@ -261,21 +273,21 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 				p = rest.then(operand)
 			case *core.Choice:
 				for _, alt := range n.Alts {
-					visit(rest.then(alt.Body), at)
+					visit(rest.then(alt.Body), at, cyc)
 				}
 				return
 			case *core.Opt:
-				visit(rest.then(n.Body), at)
-				visit(rest, at)
+				visit(rest.then(n.Body), at, cyc)
+				visit(rest, at, cyc)
 				return
 			case *core.Repeat:
 				if n.Max == 0 {
 					p = rest
 					continue
 				}
-				visit(rest.then(n.Body, k.againOf(n)), at)
+				visit(rest.then(n.Body, k.againOf(n)), at, cyc)
 				if n.Min == 0 {
-					visit(rest, at)
+					visit(rest, at, cyc)
 				}
 				return
 			case *core.ClassNode, *core.Any:
@@ -298,6 +310,13 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 				}
 				switch k.matchesWord(n.Body, w, at) {
 				case wordMatches:
+					if cyc == at && guardedCycleCallOn {
+						// The path ends behind a call of a rule of a left-recursion cycle that it
+						// entered at this position: the parse does not evaluate the calls of the
+						// cycle that the lookahead guards, and nothing shows what the growths at
+						// the position cost then.
+						live = true
+					}
 					return
 				case wordFails:
 					p = rest
@@ -311,8 +330,11 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 					return
 				}
 				name := k.rules[n.Rule].Name
+				if k.an.Cyclic[name] {
+					cyc = at
+				}
 				if pr := k.operatorsBody(name); pr != nil {
-					k.operatorsLeads(pr, name, func(c *cont) { visit(c, at) })
+					k.operatorsLeads(pr, name, func(c *cont) { visit(c, at, cyc) })
 					return
 				}
 				p = rest.then(k.ruleBody(name))
@@ -323,7 +345,7 @@ func (k *classifier) wordExcludes(paths []*cont, w word, reentered bool) bool {
 		}
 	}
 	for _, p := range paths {
-		visit(p, 0)
+		visit(p, 0, -1)
 	}
 	return !live
 }
