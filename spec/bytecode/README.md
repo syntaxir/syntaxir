@@ -316,7 +316,8 @@ the Flow bodies.
 
 `EMITSTREAM` commits the input, the recovered errors and the missing-token insertions before the position, so nothing
 after it may go back before it; it drops the insertions with the memo
-([Missing Tokens](../runtime/streaming.md#missing-tokens)), and `MISSINGLEN` still counts them. A body therefore never restores a state saved before an `EMITSTREAM` that has run since: on no path from an
+([Missing Tokens](../runtime/streaming.md#missing-tokens)), and `MISSINGLEN` still counts them. A body therefore
+never restores a state saved before an `EMITSTREAM` that has run since: on no path from an
 `EMITSTREAM` does a `RESET`, `SETPOS`, `RESTORE` or `RESETMISSING` read a register that held, when the `EMITSTREAM` ran, a
 mark, a position, a number of recovered errors or a number of insertions (written by `MARK`, `POS`, `RECLEN` or
 `MISSINGLEN`, or by a `MOVE`, `MARKPOS`, `ADD` or `SUB` of one). The rule holds whatever takes the path back, a choice, a loop or a recovery, and a runtime rejects a

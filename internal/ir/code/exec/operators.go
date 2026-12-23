@@ -220,7 +220,7 @@ variable environment, the cut flag cut and the recovered errors errs.`,
 		Contract: `Is opr.attempt in a parse that can insert missing tokens: the match also holds a copy of the tokens
 inserted after mark, none outside the missing-token mode. It costs one step for each token it copies.`,
 		Requires: `start is at or before the position, and mark is a result of missing.mark at or before every
-later mark that is still in use.`})
+later mark that is still in use and not before a token that missing.commit forgot.`})
 	m.AddOp(&code.Op{Name: "opr.replay", Component: Rec, Params: a, Reads: []string{Opr}, Writes: []string{Rec}, Features: []string{Missing}, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
 		Contract: `Records again the tokens that the match a inserted and the errors it recovered, as missing.replay

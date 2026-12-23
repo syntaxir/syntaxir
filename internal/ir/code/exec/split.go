@@ -88,24 +88,29 @@ records it again, so two equal identities mark the same path.`})
 	m.AddOp(&code.Op{Name: "missing.commit", NoReturn: true, Component: Rec, Params: []code.Param{code.P("pos", code.TInt)},
 		Writes: []string{Rec}, Features: []string{Missing, Stream}, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}}},
 		Contract: `Forgets the tokens inserted before pos, in the missing-token mode, at a cost of one step for each
-token it forgets; does nothing outside it. The
-path still counts them: missing.mark counts them, missing.newest returns the identity of the newest of
-them while no token after them is on the path, and a mark taken at or after the last of them resets as
-before. No site inserts again where a forgotten token is.`,
-		Requires: `pos is a commit point of a stream, at or before the position: no later step inserts a token
-before pos or resets a mark taken before a forgotten token, except the failure of a call open at the
-commit, which ends the parse: after it, the parse calls no operation of the mode but missing.reset,
-missing.mark and those that read the rules or the activation.`})
+token it forgets; does nothing outside it. The path still counts them: missing.mark counts them,
+missing.newest returns the identity of the newest of them while no token after them is on the path, and
+a mark taken at or after the last of them resets as before. No site inserts again where a forgotten
+token is.`,
+		Requires: `pos is a commit point of a stream, at or before the position and at or after the pos of every
+earlier missing.commit, so that the tokens before pos are the first tokens of the path. No later step
+inserts a token before pos, replays a token before pos (missing.replay, missing.replayResult) or copies
+or resets the tokens after a mark taken before a forgotten token (opr.attemptMissing, the seeds of
+growths, missing.reset), except the failure of a call open at the commit, which ends the parse: after
+it, the parse calls no operation of the mode but missing.reset, missing.mark and those that read the
+rules or the activation.`})
 	m.AddOp(&code.Op{Name: "missing.replay", Component: Rec, Params: []code.Param{code.P("e", entry)},
 		Writes: []string{Rec}, Features: miss, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
 		Contract: `Records again the tokens that the call of entry e inserted and the errors it recovered, as
 rec.add does for the errors outside the missing-token mode.`,
-		Requires: `The parse runs in the missing-token mode.`})
+		Requires: `The parse runs in the missing-token mode, and no token of e is before the pos of the last
+missing.commit.`})
 	m.AddOp(&code.Op{Name: "missing.replayResult", Component: Rec, Params: []code.Param{code.P("s", code.THandle(Res))},
 		Writes: []string{Rec}, Features: miss, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
 		Contract: `Records again the tokens that the call of the result s that a context kept inserted and the
 errors it recovered, as missing.replay does for a memo entry.`,
-		Requires: `The parse runs in the missing-token mode.`})
+		Requires: `The parse runs in the missing-token mode, and no token of s is before the pos of the last
+missing.commit.`})
 }
