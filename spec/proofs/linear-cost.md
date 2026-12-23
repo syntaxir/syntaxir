@@ -7824,7 +7824,9 @@ second case of *Repeats inside a growth* and for the parts of (i) and
 next claim gives the count over the positions, under its hypotheses.
 *The first step after an entered alternative*, after it, shows that the
 activation to which the path leads is no fresh root when the first step
-of $G$ evaluates the alternative again.
+of $G$ evaluates the alternative again, and *No scanning source after a
+call of the cycle* that a step tail of (iii) evaluates no scanning source
+and that an evaluation of (ii) that holds an activation follows no read.
 
 **Fresh roots at the position of a growth.** This claim is on $\mathcal{R}$
 and places the fresh roots that a step of a growth after the first holds
@@ -8130,8 +8132,8 @@ activations to which a path that enters the growth again leads (case 5),
 those of the parts (i) and (ii) above that a step after the first of the
 growth that the call starts evaluates and that follow no read. It does
 not place those that the first step of that growth holds, which the next
-claim treats, nor those that follow a read, in a step tail (iii) or in an
-evaluation of (ii).
+claim treats. None follows a read, in a step tail (iii) or in an
+evaluation of (ii), by *No scanning source after a call of the cycle*.
 
 In a cycle with more than one leader a step of $g$ can start a growth of
 another leader at $p$, or read across, and $g$ can itself lie in a step
@@ -8382,10 +8384,104 @@ left call of the leader at $p$ fails in the first step, so the step
 evaluates only paths on which those calls fail, which are the paths that
 the hypothesis compares. $\square$
 
-The claim does not treat an activation in a later step of $G$ that
-follows a read of the seed when no earlier step reaches its position; an
-activation in a later step that follows no read is placed by *Fresh roots
-at the position of a growth*.
+The claim does not treat an activation in a later step of $G$. One that
+follows no read of the seed is placed by *Fresh roots at the position of a
+growth*, and the next claim shows that none follows a read.
+
+**No scanning source after a call of the cycle.** This claim is on
+$\mathcal{R}$. Let $A$ be an alternative of a rule of a left-recursion
+cycle $C$, and let a path of a later alternative enter the growth again
+from it and meet the three conditions under which the comparison leaves it
+out ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). The third is that
+what follows the call of the leader on the path, through every call of a
+rule whose body it ends, up to the end of the parse, contains no scanning
+source. What follows an expression is read as in the continuations of the
+conditions: the rest of each sequence that encloses it in its rule body,
+the expression again of each repetition that encloses it there, and, at the
+end of the body, what follows every call of the rule in the same way. Then:
+
+1. What follows a call of a rule of $C$, in the body of any rule,
+   contains no scanning source.
+2. Let $\rho$ be a call of a rule of $C$ and $y$ an evaluation of a
+   scanning source that starts after $\rho$ ends, and let $\rho$ lie in no
+   unit that is abandoned before $y$ starts. Then the innermost evaluation
+   that holds $\rho$ and $y$ is a growth, which holds them in two of its
+   steps, or an evaluation of an Operators Rule, which holds them in two of
+   its parts.
+3. Let $S$ be a step of a growth of a leader of $C$ at $p$, and $y$ an
+   evaluation of a scanning source in $S$ that lies in no growth of a rule
+   of $C$ at $p$ that starts inside $S$. Then every call at $p$ of a rule
+   of $C$ that ends inside $S$ before $y$ starts lies in a unit that is
+   abandoned before $y$ starts. The reads of the seed of $S$ are among
+   those calls, so $y$ follows no read, in the sense of *Fresh roots at the
+   position of a growth*.
+
+*Proof.* 1\. The call of the leader on the path lies in the body of a rule
+$Z_0$ of $C$: the rule of $A$, or one that the later alternative reaches
+through left calls of rules of $C$. Let $T$ be the set of the rules whose
+bodies what follows that call ends, through every call of a rule whose body
+it ends. $Z_0$ is in $T$. When $Z$ is in $T$ and the body of a rule $Z'$
+holds a call of $Z$, what follows that call is part of what follows the
+call of the leader, and it ends the body of $Z'$, so $Z'$ is in $T$. Every
+rule of $C$ reaches $Z_0$ through left calls of rules of $C$, so every rule
+of $C$ is in $T$, and what follows each of its calls, in whatever body, is
+part of what the third condition names.
+
+2\. Let $M$ be the innermost evaluation that holds $\rho$ and $y$, $c$ its
+child that holds $\rho$, or is it, and $c'$ its child that holds $y$, or is
+it. $c$ ends before $c'$ starts. $M$ evaluates a child after another in
+five ways. In a choice, or in a `#recover` that goes on to its skip, the
+earlier child failed and is an alternative or the base, a unit that holds
+$\rho$ and is abandoned before $y$ starts, against the hypothesis. A growth
+evaluates its steps and an Operators Rule its parts, which are the two
+cases of the statement. Otherwise $M$ is a sequence, and $c'$ a later item
+of it, or a repetition, and $c'$ a later iteration. The evaluations from
+$c$ down to $\rho$ are of expressions that enclose one another in a rule
+body, and of the bodies of the rules that the calls among them call, a step
+of a growth being an evaluation of the body of its leader for the call that
+started the growth. None of them is the expression of a lookahead, which is
+a unit that is abandoned when the lookahead ends, whether it matches or
+fails. So the expression of $c'$ is part of what follows the call of
+$\rho$: the rest of the sequence $M$ or the expression of the repetition
+$M$ again, reached from that call through the ends of the expressions
+around it and, at the end of each rule body on the way, through the call
+that the evaluation above it made. $c'$ holds $y$, so its expression
+contains a scanning source, as part of it or of the body of a rule that it
+calls, directly or indirectly. This contradicts 1.
+
+3\. Let $\rho$ be a call at $p$ of a rule of $C$ that ends inside $S$
+before $y$ starts, and let it lie in no unit abandoned before $y$ starts.
+The innermost evaluation $M$ that holds $\rho$ and $y$ lies in $S$ or is
+$S$, and by 2 it is a growth or an evaluation of an Operators Rule that is
+not $S$, so one that starts inside $S$. It holds a call at $p$ and so
+starts at $p$, since positions do not decrease, and the calls from the body
+of $S$ down to it are made at $p$ by bodies that started at $p$, so they
+are left calls: the rule of $M$ is reached from the leader of $S$ through
+left calls and holds, through left calls down to $\rho$, a call of a rule
+of $C$, so it is a rule of $C$. No body of a rule of $C$ is an Operators
+Rule (condition 3), so $M$ is a growth of a rule of $C$ at $p$ that starts
+inside $S$ and holds $y$, against the hypothesis. $\square$
+
+So a path that enters the growth again and is left out of the comparison
+leads to no activation after a read. In a growth $G$ whose steps start no
+growth of a rule of its cycle at its position, every evaluation of a
+scanning source in a step follows no read, by 3: the step tails, (iii) of
+the remark before *Fresh roots at the position of a growth*, hold none, and
+an evaluation of $A$ of (ii) follows no read wherever it holds an
+activation. In a first step the reads fail. So the activation to which the
+path leads lies in the first step of $G$, where *The first step after an
+entered alternative* and *A first step that does not reach the alternative*
+treat it, or in a later step on a path that follows no read, where *Fresh
+roots at the position of a growth* places it, each under its hypotheses;
+what follows the call of the leader that the path makes holds none, as that
+remark states. In a cycle with more than one leader, 3 gives the same of
+the innermost step of a growth of the cycle at the position that holds the
+evaluation: every call at the position of a rule of the cycle that the step
+made before it, a read of the seed, a read across or a call that started a
+growth, lies in a unit abandoned before it starts. A path that the
+comparison does not leave out is compared as the path of any other later
+alternative.
 
 **Heads without the records.** This claim bounds the activations that
 memoized evaluations own, those inside the iterations of the kind among
@@ -17838,8 +17934,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    conditions as they stand, and *A first step that does not reach the
    alternative* shows that the pair is an ordinary one once the paths of
    the bodies of the cycle that examine input before they reach the
-   alternative again are compared with it; an activation after a read in
-   a later step stays open there. Nor is
+   alternative again are compared with it. No activation follows a read
+   of the seed in a step of that growth (*No scanning source after a call
+   of the cycle*). Nor is
    the count shown for the activations of the reference parse whose
    reference link meets case (a) or (b) of the covered keys, case (a)
    including the iterations that come from
