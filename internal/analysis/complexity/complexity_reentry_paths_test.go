@@ -84,8 +84,8 @@ rule S = "-"?
 rule U = V V
 rule V = [-]*
 `, ClassPoly, "can start again inside the input that the repetition [\\-]* at 8:10 in rule V examined", "shared", 2}, // k9
-	// h9 measures linear on opening parentheses and "n" (1375 units for 100, 5500 for 400): its
-	// refusal is an accepted loss of precision.
+	// h9 measures linear, accepted loss: 1375 units for 100 opening parentheses and "n", 5500 for
+	// 400.
 	{"shared call of optional characters before a literal", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
@@ -152,7 +152,7 @@ rule M = "a" / ""
 rule U = V V
 rule V = [-a]*
 `, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 8:10 in rule V examined", "word", 2}, // c3
-	// b12 measures about linear: its refusal is an accepted loss of precision.
+	// b12 measures linear, accepted loss.
 	{"word of other characters consumed by an optional call", `@start
 rule main = X $$ / "?" U "?" U
 rule R = "n" / M X "*"
@@ -161,6 +161,55 @@ rule M = "a" / ""
 rule U = V V
 rule V = [-ab]*
 `, ClassPoly, "can start again inside the input that the repetition [\\-ab]* at 7:10 in rule V examined", "word", 2}, // b12
+	// The six grammars below measure linear, accepted loss.
+	{"word whose second character a lookahead of the optional call excludes", `@start
+rule main = X $$ / "?" U "?" U
+rule U = V V
+rule V = [-a]*
+rule R = "n" / M X "*"
+rule X = [a] "a" U ")" / R "+"
+rule M = "a" !"a" / ""
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 4:10 in rule V examined", "", 2}, // dd1
+	{"optional call after a lookahead of the word", `@start
+rule main = X $$ / "?" U "?" U
+rule U = V V
+rule V = [-a]*
+rule R = "n" / M X "*"
+rule X = [a] "a" U ")" / R "+"
+rule M = !"aa" "a"?
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 4:10 in rule V examined", "", 2}, // dd2
+	{"optional call after a positive lookahead", `@start
+rule main = X $$ / "?" U "?" U
+rule U = V V
+rule V = [-a]*
+rule R = "n" / M X "*"
+rule X = [a] "a" U ")" / R "+"
+rule M = &"ab" "a" / ""
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 4:10 in rule V examined", "", 2}, // dd3
+	{"alternative after a negative lookahead", `@start
+rule main = X $$ / "?" U "?" U
+rule U = V V
+rule V = [-a]*
+rule R = "n" / M X "*"
+rule X = !"ab" [a] U ")" / R "+"
+rule M = &"ab" "a" / ""
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 4:10 in rule V examined", "", 2}, // dd4
+	{"alternative after a positive lookahead, optional call with a lookahead", `@start
+rule main = X $$ / "?" U "?" U
+rule U = V V
+rule V = [-a]*
+rule R = "n" / M X "*"
+rule X = &"aa" [a] U ")" / R "+"
+rule M = ("a" !"a")?
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 4:10 in rule V examined", "", 2}, // dd5
+	{"shared optional call before a negative lookahead", `@start
+rule main = X $$ / "?" U "?" U
+rule U = V V
+rule V = [-a]*
+rule R = "n" / M X "*"
+rule X = M !"aa" U ")" / R "+"
+rule M = "a"?
+`, ClassPoly, "can start again inside the input that the repetition [\\-a]* at 4:10 in rule V examined", "", 2}, // dd10
 	{"call that scans other characters", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"

@@ -39,7 +39,7 @@ func (k *classifier) addStepUnits() {
 		}
 		cycle := k.an.Cycle[r.Name]
 		tails, nullCall, ok := k.memberStartsOf(r.Name, &cont{end: endRule, rule: r.Name}, cycle)
-		if ok && nullCall != nil {
+		if ok && nullCall != nil && nullLeaderCallOn {
 			// The step tail after the call is not compared: where the leader matches nothing, the
 			// call of the cycle after it runs at the position where the growth started, and the
 			// growth that it starts there can be one of another leader.
@@ -96,6 +96,12 @@ func (k *classifier) addStepUnits() {
 		k.units = append(k.units, u)
 	}
 }
+
+// nullLeaderCallOn makes addStepUnits refuse a step of the growth of a leader that can call a
+// rule of its cycle after a left call of a leader that can match nothing, before it consumes
+// input, in a cycle with more than one leader (memberStartsOf). It is on by default; the variable
+// is a test hook.
+var nullLeaderCallOn = true
 
 // tailFailsAfterSource returns a scanning source of the step tail t after which the tail can fail,
 // up to the end of the body of the leader, or nil. As for a unit, the tail can fail after a

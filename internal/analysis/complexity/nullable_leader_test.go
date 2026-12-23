@@ -33,11 +33,13 @@ rule main = S $$
 rule S = S "w" / R "q"
 rule R = "c" / &"q" / R S "y"
 `, ClassUnknown, "of a leader that can match nothing, before it consumes input, in a cycle with more than one leader"}, // v3
+	// This grammar measures linear, accepted loss.
 	{"call after a nullable leader, the leader matching only nothing otherwise", `@start
 rule main = S $$
 rule S = S "w" / R "q"
 rule R = &"q" / R S "y"
 `, ClassUnknown, "of a leader that can match nothing, before it consumes input, in a cycle with more than one leader"}, // v4
+	// This grammar measures linear, accepted loss.
 	{"call after a nullable leader after a growing alternative", `@start
 rule main = S $$
 rule S = S "w" / R "q"
@@ -163,5 +165,21 @@ func TestNullableLeaderCalls(t *testing.T) {
 			}
 			t.Errorf("no reason contains %q\nreasons %v", tc.reason, c.Reasons)
 		})
+	}
+}
+
+// TestNullableLeaderCallsMutant checks that without the refusal of a call of the cycle after a
+// left call of a nullable leader (nullLeaderCallOn) the grammars v1 to v5 and v7 are classified
+// linear.
+func TestNullableLeaderCallsMutant(t *testing.T) {
+	defer func() { nullLeaderCallOn = true }()
+	nullLeaderCallOn = false
+	for _, tc := range nullableLeaderCases[:7] {
+		if tc.name == "call through a rule after a nullable leader" {
+			continue // v6, polynomial through another cause
+		}
+		if c := classifySource(t, tc.src); c.Class != ClassLinear {
+			t.Errorf("%s without the refusal: class %v, want linear\nreasons %v", tc.name, c.Class, c.Reasons)
+		}
 	}
 }
