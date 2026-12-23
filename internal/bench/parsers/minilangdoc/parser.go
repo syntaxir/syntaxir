@@ -866,7 +866,7 @@ L6:
 			p.PollUnits()
 		}
 		x36 = p.Mark()
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -1464,7 +1464,7 @@ L3:
 	p.LookEnd(false)
 	p.Silent--
 	p.Reset(x2)
-	if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.Peek()
@@ -1577,7 +1577,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -1615,7 +1615,7 @@ func e29(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -1718,7 +1718,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.ResumeBegin(x3)
 		}
 		x11 = p.Mark()
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x13, _, x14 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x13, _, x14 = p.Peek()
@@ -1727,7 +1727,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.Expect(p.Pos, 28)
 			goto L15
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -1755,7 +1755,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		} else if _, ok = p.MatchLiteralLogical(lit32, "\\", 29, false); !ok {
 			goto L18
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.Peek()
@@ -1811,7 +1811,7 @@ func e36(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 22)
 		goto L4
 	}
-	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -1899,7 +1899,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.ResumeBegin(x4)
 		}
 		x11 = p.Mark()
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x14, _, x15 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x14, _, x15 = p.Peek()
@@ -1908,7 +1908,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.Expect(p.Pos, 30)
 			goto L16
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -1933,7 +1933,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x22 = p.Pos
 		x23 = p.Nodes(2)[:0]
 		x24 = p.Pos
-		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//") {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -1968,7 +1968,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if x29 {
 				p.ResumeBegin(x30)
 			}
-			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.Peek()
@@ -2091,7 +2091,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.ResumeBegin(x2)
 		}
 		x10 = p.Mark()
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x12, _, x13 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x12, _, x13 = p.Peek()
@@ -2100,7 +2100,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.Expect(p.Pos, 30)
 			goto L14
 		}
-		if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			ch, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			ch, size, ok = p.Peek()
@@ -2119,7 +2119,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			p.Expect(p.Pos, 31)
 			goto L16
 		}
-		if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//") {
+		if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "//") {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
@@ -2134,7 +2134,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
 			}
-			if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+			if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 				ch, size, ok = rune(p.Src[p.Pos]), 1, true
 			} else {
 				ch, size, ok = p.Peek()
@@ -2190,7 +2190,7 @@ func e43(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
-	if p.Document == nil && (p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let") {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -2223,7 +2223,7 @@ func e45(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2256,7 +2256,7 @@ func e47(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
-	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -2343,7 +2343,7 @@ func e53(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var ok bool
 	var x1, x2 int
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2381,7 +2381,7 @@ func e54(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 7)
 		goto L4
 	}
-	if p.Document == nil && (p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "let") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 3 && p.Src[p.Pos:][:3] == "let") {
 		p.Pos += 3
 		p.Units += 3
 	} else if p.UntrackedInPlace {
@@ -2398,7 +2398,7 @@ L4:
 		p.Expect(p.Pos, 8)
 		goto L6
 	}
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "fn") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "fn") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2415,7 +2415,7 @@ L6:
 		p.Expect(p.Pos, 9)
 		goto L8
 	}
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "if") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "if") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2432,7 +2432,7 @@ L8:
 		p.Expect(p.Pos, 21)
 		goto L10
 	}
-	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "else") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "else") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -2471,7 +2471,7 @@ L14:
 		p.Expect(p.Pos, 22)
 		goto L16
 	}
-	if p.Document == nil && (p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "true") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 4 && p.Src[p.Pos:][:4] == "true") {
 		p.Pos += 4
 		p.Units += 4
 	} else if p.UntrackedInPlace {
@@ -2522,7 +2522,7 @@ func e55(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var ch rune
 	var size int
 	var ok bool
-	if p.Document == nil && p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+	if p.Document == nil && uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 		ch, size, ok = rune(p.Src[p.Pos]), 1, true
 	} else {
 		ch, size, ok = p.Peek()
@@ -2715,7 +2715,7 @@ fail:
 
 func e88(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "||") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "||") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2731,7 +2731,7 @@ fail:
 
 func e91(p *rt.Parser) (*rt.StoredNode, bool) {
 	var ok bool
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "&&") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "&&") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2753,7 +2753,7 @@ func e98(p *rt.Parser) (*rt.StoredNode, bool) {
 		p.Expect(p.Pos, 39)
 		goto L3
 	}
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "==") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "==") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2770,7 +2770,7 @@ L3:
 		p.Expect(p.Pos, 40)
 		goto L5
 	}
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "!=") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "!=") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2787,7 +2787,7 @@ L5:
 		p.Expect(p.Pos, 41)
 		goto L7
 	}
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "<=") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == "<=") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {
@@ -2804,7 +2804,7 @@ L7:
 		p.Expect(p.Pos, 42)
 		goto L9
 	}
-	if p.Document == nil && (p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == ">=") {
+	if p.Document == nil && (uint(p.Pos) < uint(len(p.Src)) && len(p.Src)-p.Pos >= 2 && p.Src[p.Pos:][:2] == ">=") {
 		p.Pos += 2
 		p.Units += 2
 	} else if p.UntrackedInPlace {

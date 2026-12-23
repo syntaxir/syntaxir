@@ -118,7 +118,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L10:
 		p.Reset(x6)
 	L9:
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.PeekOrdinary()
@@ -197,7 +197,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		v19 = p.NewTerminalOrdinary(p.At(x18), p.At(p.Pos), "\\")
 		x17 = append(x17, v19)
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			_, size, ok = rune(p.Src[p.Pos]), 1, true
 		} else {
 			_, size, ok = p.PeekOrdinary()
@@ -218,7 +218,7 @@ func e7(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	L15:
 		p.Reset(x11)
 	L14:
-		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 {
 			x24, x35, x25 = rune(p.Src[p.Pos]), 1, true
 		} else {
 			x24, x35, x25 = p.PeekOrdinary()

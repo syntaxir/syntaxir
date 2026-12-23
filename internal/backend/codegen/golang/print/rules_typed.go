@@ -276,7 +276,7 @@ func (p *primPrinter) peekText(ch, size, ok string) string {
 	// fallback. A library method that holds both is past the compiler's inlining budget: the test of
 	// the end of the input, the test for ASCII and the call of the fallback cost more than a
 	// function that inlines may.
-	guard, fallback := "p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80", "Peek"
+	guard, fallback := p.inputInPlace()+" && p.Src[p.Pos] < 0x80", "Peek"
 	switch {
 	case p.g.Ordinary:
 		// An ordinary parse records no examined range.
