@@ -62,6 +62,31 @@ rule chain E = #operators {
     operand w:word => Leaf{Name: $w}
     level { infix left ">" => $lhs }
 }`, typed: 1},
+	{name: "an operator read in the plain string node type", src: `type W = node[string]
+type Leaf = { Name W }
+type Bin = { L E; Op node[string]; R E }
+type E ~ Leaf | Bin
+type Out = { A E }
+@start
+rule main Out = a:chain $$ => Out{A: $a}
+rule word W = ([a-z]+) #atomic
+rule chain E = #operators {
+    operand w:word => Leaf{Name: $w}
+    level { infix left ">" => Bin{L: $lhs, Op: $op, R: $rhs} }
+}`, typed: 1},
+	{name: "an operator read as a value of the runtime", src: `type W = node[string]
+type Leaf = { Name W }
+type Mark = { K W }
+type Bin = { L E; Op node[string] | Mark; R E }
+type E ~ Leaf | Bin
+type Out = { A E }
+@start
+rule main Out = a:chain $$ => Out{A: $a}
+rule word W = ([a-z]+) #atomic
+rule chain E = #operators {
+    operand w:word => Leaf{Name: $w}
+    level { infix left ">" => Bin{L: $lhs, Op: $op, R: $rhs} }
+}`, typed: 1},
 	{name: "a rule of strings", src: `@start
 rule main string = a:chain $$ => $a
 rule chain string = #operators {

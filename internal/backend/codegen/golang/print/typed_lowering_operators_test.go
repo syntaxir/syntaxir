@@ -80,6 +80,19 @@ rule chain E = #operators {
 rule word W = ([a-zé]+) #atomic`, Inputs: []string{"a", "a+b>c", "~a>c", "a!>c", "~a!+b>c!", "~a", "a!", "a>b+c>d", "é+(a>b)>c",
 	"~(a>b)!>c", "a+", "~", "(a+b", ""}}
 
+// operatorsCells is the case of an Operators Rule whose operators' actions read the operator as a value of the
+// runtime, for a field that has no static type.
+var operatorsCells = codegentest.Case{Name: "static Operators Rule whose operators are values of the runtime", Src: `type Leaf = { Name node[string] }
+type Mark = { K node[string] }
+type Bin = { L E; Op node[string] | Mark; R E }
+type E ~ Leaf | Bin
+@start
+rule main E = e:chain $$ => $e
+rule chain E = #operators {
+    operand w:(([a-z]+) #atomic) => Leaf{Name: $w}
+    level { infix left "+" / "-" => Bin{L: $lhs, Op: $op, R: $rhs} }
+}`, Inputs: []string{"a", "a+b", "a+b-c", "a+", "+", ""}}
+
 // TestTypedLoweringOperators checks the code of the typed Operators Rules of typed-lowering and, in the long tier,
 // that the comparison of the typed values with the engine catches a parser whose application starts at the line
 // of a passed-on operand, starts at its operator, ends at its start, takes an operand that its operator passes on
@@ -87,7 +100,7 @@ rule word W = ([a-zé]+) #atomic`, Inputs: []string{"a", "a+b>c", "~a>c", "a!>c"
 func TestTypedLoweringOperators(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	cases := []codegentest.Case{operatorsRegisters, operatorsStructs, operatorsPasses}
+	cases := []codegentest.Case{operatorsRegisters, operatorsStructs, operatorsPasses, operatorsCells}
 	for _, c := range cases {
 		g, err := parseTest(c.Src)
 		if err != nil {
@@ -114,12 +127,21 @@ func TestTypedLoweringOperators(t *testing.T) {
 			}
 		}
 		if c.Name == operatorsRegisters.Name {
-			// The operator of the postfix line is not read: three operators of the other four lines make its node.
-			if got := strings.Count(on, "m := p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)"); got != 4 {
+			// The operator of the postfix line is not read: the other four lines make its node of the offsets of
+			// the match, without a match cell.
+			if got := strings.Count(on, "op := tstr0(p, tstr{start: a.Start, end: a.End})"); got != 4 {
 				t.Errorf("%s: %d applications make the node of their operator, want 4", c.Name, got)
+			}
+			if strings.Contains(typed, "p.NewMatch(a.Start, a.End") {
+				t.Errorf("%s: an application makes a match cell of its operator", c.Name)
 			}
 			if got := len(regexp.MustCompile(`(?m)^func \w+\(p \*\w+\.TParser\) \(tjoin_E, bool\)`).FindAllString(on, -1)); got < 4 {
 				t.Errorf("%s: %d functions return a register of the join, want the 4 operand lines at least", c.Name, got)
+			}
+		}
+		if c.Name == operatorsCells.Name {
+			if got := strings.Count(typed, "m := p.NewMatch(a.Start, a.End, p.Text(a.Start, a.End), true)"); got != 1 {
+				t.Errorf("%s: %d applications make the match cell of their operator, want 1", c.Name, got)
 			}
 		}
 	}
