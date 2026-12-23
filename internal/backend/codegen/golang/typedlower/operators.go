@@ -28,8 +28,8 @@ const (
 //   - every operand line is planned as a flat function that returns its value, and has the end of a typed rule
 //     (endOf) whose value S holds;
 //   - every operator line has an action with a typed function of S that reads its operands in the type S, the
-//     operator not at all or as the node of its match (core.OpLine.Span), and neither a capture of the line nor
-//     the context of the action.
+//     operator not at all or as the node of its match (core.OpLine.Span), in the plain string node type or as
+//     a value of the runtime, and neither a capture of the line nor the context of the action.
 //
 // The functions of the rule (compose.StaticOperators) then run the operand lines for registers of S and apply the
 // operators by the typed functions of their actions, and the rule is a typed rule without a function of its own
@@ -133,7 +133,9 @@ func (l *lowering) applies(sites *core.ActionSites, s string, line *core.OpLine)
 	if f == nil || action.SiteOf(f).Static != s || tval.ReadsContext(f) || len(tval.Parts(f)) != 0 {
 		return false
 	}
-	ok := true
+	// The application makes the operator in one form: the node of the plain string node type or the value of
+	// the runtime.
+	ok, node, value := true, false, false
 	code.Walk(f.Body, nil, func(e code.Expr) {
 		c, isCall := e.(*code.Call)
 		if !isCall {
@@ -141,14 +143,21 @@ func (l *lowering) applies(sites *core.ActionSites, s string, line *core.OpLine)
 		}
 		switch c.Callee {
 		case tval.OpCapture:
-			x := c.Imm.(tval.Capture)
-			ok = ok && (x.Name == capLhs || x.Name == capRhs) && x.Type == s
+			switch x := c.Imm.(tval.Capture); x.Name {
+			case capLhs, capRhs:
+				ok = ok && x.Type == s
+			case capOp:
+				// A node of the plain string node type, which the application makes of the offsets of the match.
+				ok, node = ok && x.Type == core.PlainString && !line.OpUnused, true
+			default:
+				ok = false
+			}
 		case action.OpActionRead, action.OpActionReadText:
 			x := c.Imm.(action.Read)
-			ok = ok && x.Name == capOp && x.Kind != action.ReadVar && c.Callee == action.OpActionRead && !line.OpUnused
+			ok, value = ok && x.Name == capOp && x.Kind != action.ReadVar && c.Callee == action.OpActionRead && !line.OpUnused, true
 		}
 	})
-	return ok
+	return ok && !(node && value)
 }
 
 // operatorsRules returns the number of typed Operators Rules.

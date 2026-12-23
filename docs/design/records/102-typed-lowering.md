@@ -1039,7 +1039,8 @@ value (shared job, no window) and in the window that follows its train.
        that S holds: by an action that has a typed function, or by one element, whose register has a static type or
        holds the value of a rule;
      - each operator line is span-valued, has no captures, and has an action with a typed function that reads its
-       operands in the type S, does not read the context of the action, and reads the operator only as its node;
+       operands in the type S, does not read the context of the action, and reads the operator only as its node,
+       in the type `node[string]` or as a value of the runtime;
      - every call of the rule leaves its function where it fails or discards the value, and no call of a memoized
        rule names a binding level, which the split memo door does not key.
 
@@ -1061,10 +1062,11 @@ value (shared job, no window) and in the window that follows its train.
      no value of S. The carried-match contract of record 087 reads only those.
    - **Application.** In place of `opr.buildTyped`, the loop selects on the operator of the attempt and evaluates the
      typed function of that operator's action over three operands: `$lhs` and `$rhs` in registers of S, of which a
-     held join gives the action the node of its offsets, and `$op` as the match of the attempt's two offsets, which
-     the application makes as the library's does, and not at all where the action does not read it. The struct of an
-     application is made by `tval.new` with the range of the application. Holding `$op` as the `str<node[string]>`
-     of the two offsets, whose node `tval.str` makes where the action stores it, is a later step of this stage.
+     held join gives the action the node of its offsets, and `$op` of the attempt's two offsets: the node that
+     `tval.str` makes of the `str<node[string]>` of the two offsets where the action stores it in a field of
+     `node[string]`, without a match cell; the match that the application makes as the library's does where the
+     action reads it as a value of the runtime; and nothing where the action does not read it. An action reads it
+     in one of the two forms. The struct of an application is made by `tval.new` with the range of the application.
    - **The range of an application.** It runs from the start of the left operand's range, or from the operator's start
      for a prefix operator, to the position, or to the operator's end for a postfix operator, as today. The loop carries
      the start beside the left operand as a position, in the register that carries the left operand's start today:
