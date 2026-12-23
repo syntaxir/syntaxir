@@ -138,9 +138,9 @@ jobs, and a different light slot count changes which light slots a job may take.
   run. A rerun after a reservation stop plans as before, from the larger of its history and the reservation it
   passed (`SXIR_MEM_RERUN`). Copies of the scripts from before the window read the first and class lines
   unchanged, and write a history without the `peaks` line, which this copy then reads as one run, so a switch
-  either way needs no drain. A change that makes a command's peak lower (a landing that makes a test package
-  hold less memory)
-  so reaches its reservation after 8 clean runs, or at its next run when its history is forgotten:
+  either way needs no drain. A change that lowers a command's peak (a landing that makes a test package hold
+  less memory) reaches its reservation after 8 clean runs, or at the command's next run once its history is
+  forgotten:
   `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and
   prints the peak it forgot. The key is the command as `mg_key` keys it, or `gate:<step>` for a gate step
   (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The next
