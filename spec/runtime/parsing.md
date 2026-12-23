@@ -268,7 +268,12 @@ in each case except what the anchors and the farthest failures keep. It drops
 nothing else. In particular a commit point keeps the count of attempted
 insertions and the insertions on the path of a parse with
 [`#missing`](../language/pragmas.md#missing), so the parse inserts where the
-string parse inserts and exhausts the limit where it does. A parse
+string parse inserts and exhausts the limit where it does. It keeps as well
+what a memoized rule counts over the whole parse and not at a position: its
+calls, its repeated calls, and that it has begun to store the result of every
+evaluation ([Evaluations of Rules](#evaluations-of-rules)), so the first
+evaluations after a commit point leave a result or none as in the string
+parse. A parse
 need not drop at each commit point, and may drop less than this: whether and
 when it drops changes nothing of its results. Its outcome, values, ranges,
 texts, syntax errors with their lines, columns and expectations, recovered
@@ -277,9 +282,10 @@ limit are those of the reader parse that drops nothing, and so those of the
 parse of `s` as a string, by conditions 1 to 5. A parse that drops nothing
 keeps all the input that it has read until it ends.
 
-Dropping changes the memory that the parse holds, which the [memory
-limit](#memory-limit) counts, so it may admit a parse that the reader parse
-which keeps its input exceeds.
+Dropping changes the memory that the parse holds. The [memory
+limit](#memory-limit) counts the input of a reader parse by its window, and
+fixes there when a commit point discards input, so it may admit a parse that
+the reader parse which keeps its input exceeds.
 
 Dropped input is visible only to observation: a trace source
 ([Observability](observability.md)) answers the text of a range that begins
@@ -295,7 +301,7 @@ repetition that is no commit site, or examine more of an anchor's input than
 the anchor keeps. Every runtime that drops therefore checks each access against
 the commit point `c` of the parse, whether or not it has discarded the input
 or dropped the entries there, so the check does not depend on the sizes of the
-reads or on what the runtime keeps:
+reads or, except in the last row, on what the runtime keeps:
 
 | Access | Answered | Otherwise |
 |:--|:--|:--|
@@ -306,6 +312,7 @@ reads or on what the runtime keeps:
 | Taking the text of a range that is not empty and begins before the unit before `c` | from the input that a held anchor keeps, if it keeps the whole range | error |
 | The line and column of a position before the unit before `c` | from a held anchor at the position, or from a farthest failure kept there | error |
 | Recording an anchor at a position before the unit before `c` | if an anchor that the commit point passed is held at the position; the new anchor takes its line and column and keeps no input of its own | error |
+| Recording an anchor at the unit before `c`, where no anchor is held | while the parse has not dropped the memo entries and the first evaluations of the position | error once it has dropped them |
 
 The error is the error of invalid bytecode: it ends the parse, as the text of a
 range before the last commit point of a [stream](streaming.md#positions-and-text)
