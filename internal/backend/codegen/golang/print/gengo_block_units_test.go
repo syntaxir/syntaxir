@@ -110,3 +110,39 @@ func TestBlockUnitsCheckBound(t *testing.T) {
 		t.Errorf("the mutant whose check reads only the base stopped at %d units, within the bound %d: the test does not see the check", broken, bound)
 	}
 }
+
+// TestBlockUnitsSetting is the test of the block-units setting away from its default, which
+// TestOptimizationDisabledParity cannot be: its parsers have no limit controls, and a parser without them
+// counts no units, so the setting prints nothing different there. Here the parsers have limit controls:
+// turning the setting on changes the code of the parity cases, and the parsers generated with it parse
+// as the engine does and count the units the engine counts, which block units must keep (Compute Units,
+// spec/runtime/parsing.md).
+func TestBlockUnitsSetting(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	cases := append(codegentest.FlagParityCases(), codegentest.EqualUnitsCases()...)
+	on := common.GenOptions{Opt: map[string]int{print.BlockUnits: 1}}
+	changed := false
+	for _, c := range cases {
+		g, err := parseTest(c.Src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, err := codegentest.GenerateCode(t, g, common.GenOptions{Types: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, err := codegentest.GenerateCode(t, g, common.GenOptions{Types: true, Opt: on.Opt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed = changed || string(plain) != string(block)
+	}
+	if !changed {
+		t.Fatal("the block-units setting changes no parser of the cases with limit controls")
+	}
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, on, nil) {
+		t.Error(m)
+	}
+}
