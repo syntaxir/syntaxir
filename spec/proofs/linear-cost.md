@@ -7868,9 +7868,15 @@ the statements below leave aside a step that holds one.
    c_w$, where $c_w$ is the length of the longest literal of the grammar,
    outside the calls that it shares with $W$, which $W$ evaluated at $p$
    before its read, and outside what follows a read that it shares with $W$.
+   When $W$ is no lookahead and decides a continuation otherwise than
+   through a negative lookahead `!K` on its own side, the evaluation of
+   that continuation fails or ends the parse, and it holds no successful
+   activation of a scanning source outside the calls and repetitions that
+   it passes alike with $W$, which $W$ evaluated at $p$ before its read.
 4. So, when every turn of step $j'$ is a growing unit that is an
-   alternative of a choice in the body of $R$, or the seed of the step is
-   not empty and each other turn decides none of its continuations, a
+   alternative of a choice in the body of $R$ or decides its
+   continuations in that way, or the seed of the step is not empty and
+   the turn decides none, a
    fresh activation in step $j'$, of a scanning source
    whose rule the parse memoizes, that follows no read starts at a
    position $q \le p + c_w$, and its owner call is an evaluation of a key
@@ -8025,6 +8031,38 @@ of $W$ include the character at $p$, so the continuation, after the shared
 calls and through what follows it, examines only the slot at $p$ and
 consumes nothing.
 
+Let $W$, no lookahead, decide the continuation $\kappa$, at no negative
+lookahead of its own side. Step $j'$
+evaluates both from $p$, with the same values of the variables. Take a
+read in $W$, and let $P$ be the path of $W$ whose symbols the evaluation
+of $W$ passes down to that read, which is a call of $R$ on $P$ that $P$
+reaches before it consumes input. A call of a rule of a left-recursion
+cycle is alike with no call, so the comparison of $P$ with a path of
+$\kappa$ does not pass the call of $R$ alike, and it does not stand the
+call for the paths of the body of $R$ and part there: the body of a
+leader reaches a call of $R$ again through its left calls, where the
+expansion comes back to the same rule and the unit decides nothing on the
+path ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $P$ parts
+from every path of $\kappa$ at symbols that lie before the call of $R$ on
+$P$, or at that call read as a disjoint symbol; the symbols that the two
+pass alike before it consume nothing in $W$, so the parting is at $p$.
+The evaluation of $W$ passes the symbols of $P$ before the call, and the
+read matches and consumes the character at $p$ when the call is read as a
+disjoint symbol, which cannot match nothing; so it gets past the parting.
+By *Decisive symbols* the evaluation of no path of $\kappa$ gets past it,
+unless the parting is the end of the parse. So each path that $\kappa$
+evaluates passes, from $p$, symbols alike with those of $P$, which
+consume nothing and which $W$ evaluated at $p$ before its read, and
+lookaheads that only $\kappa$ evaluates, which contain no scanning source
+(the strict conditions), and then fails at a symbol that the parting
+reads without consuming the character at $p$, or ends the parse. A
+successful activation consumes input at or after $p$, and so lies in none
+of this outside the calls and repetitions passed alike. A parting at a
+negative lookahead `!K` of $W$ reads, on the side of $\kappa$, symbols
+that pass an alternative of `K` and can consume input, and is left
+aside.
+
 4\. Let $\beta'$ be such an activation and $O$ its owner call. $O$ is no
 step of $g$, since an activation whose owner call a call of a leader makes
 is not fresh; so a call of a rule that the parse memoizes makes $O$ inside
@@ -8036,12 +8074,16 @@ $O$ and $\beta'$, and is not abandoned before $\beta'$ starts; so $O$
 follows no read, as $\beta'$ does. By 1, $O$ is not mated. By 2, $O$ lies
 in a continuation of a turn $W$ or in what follows one. It follows no
 read, so it is not part of what follows a read that the continuation
-shares with $W$. $O$ is none of the calls that the continuation shares
-with $W$ and lies in none: $W$ evaluated each of them at $p$ before its
-read, in step $j'$, with the same key and the same steps, so that an
-evaluation of the class of $O$ that reads no growth open at its start
-would start before $O$. $\beta'$ is direct in $O$, so the input that it
-consumes is input that the continuation examines outside those calls, and
+shares with $W$. When $W$ decides the continuation, $\beta'$ lies in a
+call or a repetition that the continuation passes alike with $W$, and so
+does $O$, in which $\beta'$ is direct; $W$ evaluated that symbol at $p$
+before its read with the same steps, against the freshness of $\beta'$
+as below. Let $W$ not decide it. $O$ is none of the calls that the
+continuation shares with $W$ and lies in none: $W$ evaluated each of them at
+$p$ before its read, in step $j'$, with the same key and the same steps, so
+that an evaluation of the class of $O$ that reads no growth open at its
+start would start before $O$. $\beta'$ is direct in $O$, so the input that
+it consumes is input that the continuation examines outside those calls, and
 by 3 it starts at most $c_w$ after $p$. $O$ starts at or after $p$ and at or
 before $q$. $\square$
 
@@ -8056,14 +8098,14 @@ that such a step evaluates at $p$ as the first step does holds no fresh root
 with an owner call, and a part that it evaluates otherwise follows a turn.
 The claim leaves open, for the second case: in the step whose seed is empty,
 the turns that are no growing units among the alternatives of the body of
-the leader; a growth whose steps start a growth of a rule of its cycle at
-$p$, as in a cycle with more than one leader, where *Reads across leaders*
-in Lemma 5 compares the later steps with the first; values of variables
-that change in the growth; a turn that decides a continuation and is no
-growing unit among the alternatives of the body of the leader; a unit and
-its mate that fail on the two sides of a `#cut`; and a source whose rule
-the parse does not memoize, which parts (S) and (S′) of step 1 of
-[Open Steps](#open-steps) count from the starts.
+the leader and do not decide their continuations; a growth whose steps start
+a growth of a rule of its cycle at $p$, as in a cycle with more than one
+leader, where *Reads across leaders* in Lemma 5 compares the later steps
+with the first; values of variables that change in the growth; a turn that
+decides a continuation through a negative lookahead of its own side; a unit
+and its mate that fail on the two sides of a `#cut`; and a source whose rule
+the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
+Steps](#open-steps) count from the starts.
 
 The claim does not ask that step $j'$ be kept, so it holds of the step
 that a growth drops, and of every fresh activation in a step after the
@@ -17750,10 +17792,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    their owner calls at most $c_w$ before it, whatever the number of
    growths before it, in a growth whose steps start no growth of a rule
    of its cycle at its position and whose values of variables do not
-   change; a turn that is no growing alternative of the body of the
-   leader and decides a continuation, or lies in the step with the empty
-   seed, and a unit and its mate that fail on the two sides of a `#cut`
-   stay open there. The activation that such a path leads to is no
+   change; a turn of the step with the empty seed that is no growing
+   alternative of the body of the leader and does not decide its
+   continuation, a turn that decides through a negative lookahead of its
+   own side, and a unit and its mate that fail on the two sides of a
+   `#cut`, stay open there. The activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
    alternative*); the units that decide their continuation stay open.
