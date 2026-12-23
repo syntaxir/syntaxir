@@ -8399,7 +8399,8 @@ at $p$, under the hypothesis of the remark after *Earlier calls in the reference
 parse*. Let the first step of $G$ evaluate $A$ in a body evaluation of
 $X$ at $p$, and let $A'$ be the first such evaluation. In a cycle with
 more than one leader the step can start growths of other leaders of the
-cycle at $p$; let $A'$ lie in no step after the first of such a growth.
+cycle at $p$; let $A'$ lie in no step after the first of such a growth,
+outside 4, which treats that case.
 By that remark $A'$
 takes the steps of $A$ up to the variants of its calls, so it holds a
 successful activation $\beta_1$ of $\sigma$ at $q$. Let $\gamma$ be the
@@ -8423,6 +8424,20 @@ $E_X$ evaluates between $A$ and that call holds one.
    variants of the calls.
 3. So, under the hypotheses of 2 or when $\gamma$ lies in $A'$, and when
    the parse memoizes the rule of $\sigma$, $\gamma$ is not fresh.
+4. Let $A'$, the first evaluation as above, lie in a step $\tau$ after
+   the first of a growth $H$ of
+   another leader of the cycle that the first step of $G$ nests at $p$,
+   let *Fresh roots at the position of a growth* hold of $H$ as its
+   remark for a cycle with more than one leader states it, and let the
+   path that enters the growth again meet the three conditions of *No
+   scanning source after a call of the cycle*. Then $A'$ lies in $\tau$
+   outside the growths that $\tau$ nests, it follows no read of the
+   seed of $\tau$ and is not mated, and it lies in a continuation of a
+   turn $W$ of $\tau$. So one of these holds:
+   $q \le p + c_w$; $\beta_1$ lies in a call or a repetition that the
+   continuation passes alike with $W$, which $W$ evaluated at $p$ before
+   its read; or $\beta_1$ lies in what follows a read that the
+   continuation shares with $W$.
 
 *Proof.* 1\. $A'$ holds $\beta_1$, so $\gamma$ is $\beta_1$ or starts
 before it. Suppose that $\gamma$ neither lies in $A'$ nor ends before $A'$
@@ -8548,7 +8563,38 @@ growth, and that growth would be open at the start of $O$: one that
 starts inside $O$ starts at a place where one starts inside $O_A$, and
 the read in $O_A$ would be of that one. So
 $O_A$ reads none, and it starts before $G$ does, so before $O$: $\gamma$
-is not fresh. $\square$
+is not fresh.
+
+4\. $A$ is an alternative of the rule $X$, so an evaluation of it starts
+where the body evaluation that holds it does, and $A'$ starts at $p$. The
+first step of $H$ evaluates no read of the growing result of $H$ inside a
+growth that it nests, by the hypothesis on $H$, so 2 of *Reads across
+leaders* holds of $H$: every outward call of $\tau$ is made in the first
+step of $H$ at the same place of the bodies, after evaluations that answer
+alike, and the growth that it starts takes the same steps in both. Suppose
+that $A'$ lies in a growth that $\tau$ nests, or holds an outward call of
+$\tau$. Then the first step of $H$ holds that growth, or makes that call,
+at the same place: inside an evaluation of $A$ in a body evaluation of $X$
+at $p$, before $A'$ starts, and $A'$ is not the first.
+So $A'$ lies in $\tau$ outside the growths that $\tau$ nests and starts
+none of them, and $\beta_1$ lies in no growth of a rule of the cycle at
+$p$ that starts inside $\tau$. By 3 of *No scanning source after a call of
+the cycle*, every read made before $\beta_1$ starts lies in a unit that is
+abandoned before $\beta_1$ starts. A unit that holds a read made before
+$A'$ starts and is in progress when $A'$ starts contains $A'$, and so
+$\beta_1$, and is not abandoned before $\beta_1$ starts; so $A'$ follows
+no read. If $A'$ were mated, the first step of $H$ would evaluate $A$ at
+the same place from $p$, in a body evaluation of $X$ at $p$, before $A'$
+starts. So $A'$ is not mated, and by 2 of *Fresh roots at the
+position of a growth* it lies in what $\tau$ evaluates as a continuation
+of a turn $W$. $\beta_1$ lies in it, examines the input at $q$ and is a
+successful
+activation of a scanning source, so 3 of that claim leaves the three
+cases: a continuation that $W$ does not decide, or that follows a growing
+unit that is an alternative of the body of the leader, examines no input
+after $p + c_w$ outside the calls and the read that it shares with $W$;
+and one that $W$ decides holds a successful activation only in the calls
+and repetitions that it passes alike with $W$. $\square$
 
 So a path that enters the growth again leads to no fresh root of a source
 whose rule the parse memoizes when the first step of the growth that its
@@ -8556,7 +8602,12 @@ call starts evaluates the alternative again, apart from the units that 2
 leaves aside. Left open for case 5 are the units that decide their
 continuation and, in a cycle with more than one leader, an activation or
 an alternative evaluated again that lies in a step after the first of a
-growth that the first step nests. A first step that does not reach
+growth that the first step nests. Such an activation is one in a later
+step of the nested growth, which *Fresh roots at the position of a
+growth* places for that growth under its hypotheses; such an alternative
+follows a turn of that step, and 4 places its activation within $c_w$ of
+the position or in what the continuation shares with the turn, but does
+not show that $\gamma$ is not fresh. A first step that does not reach
 the alternative is not bounded by the conditions as they stand:
 
 ```sxir
