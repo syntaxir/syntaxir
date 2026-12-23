@@ -4,6 +4,7 @@ package common_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -13,40 +14,47 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/mutanttest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // TestGeneratedNestingLimitCall checks that the nesting limit stops a parse at the same call on every
-// backend: generated Go parsers, untyped and typed, and generated TypeScript parsers give the engine's
-// result for inputs that nest one call apart around the default limit, through each place where a
-// parse runs past the depth at which the generated Go parser leaves the Go stack: the body of a
-// recursive rule called with captures and without, and a level of an Operators Rule, through a prefix
-// and a right-associative infix operator and a call of the rule from its operand. The engine must
-// complete the least nesting and stop at the greatest with LimitDepth, so that the inputs straddle the
-// limit. The start rule takes the text of the nesting, so that the results, which the comparison
-// encodes, do not nest as deep as the calls.
+// backend: generated Go parsers, untyped and typed (also with typed-lowering, whose functions hold values
+// of static types), and generated TypeScript parsers give the engine's result for inputs that nest
+// around the default limit, through each place where a parse runs past the depth at which the generated
+// Go parser leaves the Go stack: the body of a recursive rule called with captures and without, and a
+// level of an Operators Rule, through a prefix and a right-associative infix operator and a call of the
+// rule from its operand. The engine must complete the least nesting and stop at the greatest with
+// LimitDepth, so that the inputs straddle the limit. Each call at depth makes a value, but the start
+// rule returns a number, so that the results, which the comparisons encode, do not nest as deep as the
+// calls. One more grammar takes the text of an atomic nesting, whose calls at depth make no value.
 func TestGeneratedNestingLimitCall(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedNestingLimitCall)
 }
 
 func testGeneratedNestingLimitCall(t *testing.T) {
+	// Each parenthesis of a rule whose alternatives have actions nests a call of the rule and of the
+	// alternative, so these nestings n step by two calls.
+	parens := func(n int) string { return strings.Repeat("(", n/2) + "x" + strings.Repeat(")", n/2) }
 	nests := []struct {
 		name, src string
 		nest      func(n int) string
 	}{
-		{"captured paren", "type Out = { T node[string] }\nrule main Out = t:R #atomic $$ => Out{T: $t}\nrule R = \"(\" r:R \")\" / \"x\"\n",
-			func(n int) string { return strings.Repeat("(", n) + "x" + strings.Repeat(")", n) }},
-		{"plain paren", "type Out = { T node[string] }\nrule main Out = t:R #atomic $$ => Out{T: $t}\nrule R = \"(\" R \")\" / \"x\"\n",
-			func(n int) string { return strings.Repeat("(", n) + "x" + strings.Repeat(")", n) }},
-		{"prefix operator", "type Out = { T node[string] }\nrule main Out = t:E #atomic $$ => Out{T: $t}\nrule E = #operators {\n    operand \"x\"\n    level { prefix \"-\" }\n}\n",
+		{"captured paren", "rule main int = t:R $$ => $t\nrule R int = (\"(\" r:R \")\" => $r + 1) / (\"x\" => 0)\n", parens},
+		{"plain paren", "rule main int = t:R $$ => $t\nrule R int = (\"(\" R \")\" => 1) / (\"x\" => 0)\n", parens},
+		// The value of the enclosing call, of a declared type, is held across the nested call.
+		{"static paren", "type P = { D int }\nrule main int = t:R $$ => $t.D\nrule R P = (\"(\" r:R \")\" => P{D: $r.D + 1}) / (\"x\" => P{D: 0})\n", parens},
+		{"prefix operator", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    level { prefix \"-\" => $rhs + 1 }\n}\n",
 			func(n int) string { return strings.Repeat("-", n) + "x" }},
-		{"right infix operator", "type Out = { T node[string] }\nrule main Out = t:E #atomic $$ => Out{T: $t}\nrule E = #operators {\n    operand \"x\"\n    level { infix right \"^\" }\n}\n",
+		{"right infix operator", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    level { infix right \"^\" => $lhs + $rhs + 1 }\n}\n",
 			func(n int) string { return strings.Repeat("x^", n) + "x" }},
 		// Each parenthesis nests a call of E and of its level, so the nestings n step by two calls.
-		{"operand in parens", "type Out = { T node[string] }\nrule main Out = t:E #atomic $$ => Out{T: $t}\nrule E = #operators {\n    operand \"x\" / \"(\" E \")\"\n    level { infix left \"+\" }\n}\n",
+		{"operand in parens", "rule main int = t:E $$ => $t\nrule E int = #operators {\n    operand \"x\" => 0\n    operand \"(\" e:E \")\" => $e + 1\n    level { infix left \"+\" => $lhs + $rhs + 1 }\n}\n",
 			func(n int) string { return strings.Repeat("(", n/2-1) + "x" + strings.Repeat("+x)", n/2-1) }},
+		{"atomic paren", "type Out = { T node[string] }\nrule main Out = t:R #atomic $$ => Out{T: $t}\nrule R = \"(\" r:R \")\" / \"x\"\n",
+			func(n int) string { return strings.Repeat("(", n) + "x" + strings.Repeat(")", n) }},
 	}
 	var cases []codegentest.Case
 	for _, c := range nests {
@@ -70,6 +78,32 @@ func testGeneratedNestingLimitCall(t *testing.T) {
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{})
+	codegentest.GeneratedTypesCorpusTyped(t, goBin, cases, common.GenOptions{Opt: map[string]int{"typed-lowering": 1}}, common.GenOptions{})
 	node := tooltest.RequireNode(t)
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
+}
+
+// TestGeneratedNestingLimitCallMutants is the negative control of the typed-lowering run of
+// TestGeneratedNestingLimitCall: resumable forms whose frames give their locals the Exec IR printer's
+// types only, which have no Go type for the values of static types, must fail it.
+func TestGeneratedNestingLimitCallMutants(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
+	t.Parallel()
+	file, src := mutanttest.Source(t, "internal/backend/codegen/golang/print/deep.go")
+	edit := mutanttest.Edit{File: "internal/backend/codegen/golang/print/deep.go",
+		Old: "\tt.Type = func(x code.Type) string { return p.varType(l.Module, x) }\n", New: ""}
+	text, err := edit.Apply(string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const run = "^TestGeneratedNestingLimitCall$"
+	b := mutanttest.NewBatch(t, "", append(os.Environ(), "GOFLAGS=-trimpath -tags=sxir_long"), nil,
+		[]mutanttest.Mutant{{Replace: map[string]string{file: text}, Pkgs: []string{"."}, Run: run}})
+	out, err := b.Test(0)
+	if err == nil {
+		t.Fatalf("the tests passed with frames that leave out the static types of their locals:\n%s", out)
+	}
+	if !strings.Contains(string(out), "--- FAIL: "+strings.Trim(run, "^$")) {
+		t.Fatalf("the tests failed for another reason than a failing test:\n%s", out)
+	}
 }
