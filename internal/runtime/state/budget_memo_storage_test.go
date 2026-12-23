@@ -224,3 +224,33 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 		}
 	}
 }
+
+// A store at a position before the base of the table, which no longer holds it, keeps no entry: it
+// gives the new entry back to the table, on both store paths, and returns one that no key holds, so
+// that what the caller writes in it is dropped.
+func TestMemoPutBelowTheBaseRetiresTheEntry(t *testing.T) {
+	for _, controlled := range []bool{false, true} {
+		table := &MemoTable{Base: 10}
+		p := &Parser{Memo: table}
+		if controlled {
+			p = memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
+		}
+		k := MemoKey{Rule: 7, Pos: 3}
+		e := table.Alloc()
+		e.reset(MemoEntry{Ok: true, End: 4})
+		got := p.MemoPut(k, e)
+		if got == e {
+			t.Fatalf("controlled=%v: a store below the base returned the entry it stored", controlled)
+		}
+		if table.Free != e {
+			t.Fatalf("controlled=%v: the entry stored below the base is not back in the table", controlled)
+		}
+		got.Far = 9 // the writes of the caller go to the returned entry, which no key holds
+		if x, ok := p.MemoGet(k); ok || x != nil {
+			t.Fatalf("controlled=%v: a lookup below the base found %p", controlled, x)
+		}
+		if table.Free.Far != 0 || table.Free.Next != nil {
+			t.Fatalf("controlled=%v: the writes after the store reached the retired entry", controlled)
+		}
+	}
+}
