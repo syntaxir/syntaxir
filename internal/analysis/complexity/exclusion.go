@@ -38,8 +38,8 @@ var pnotSourceOn = true
 // hook, whose off setting is the classifier that took the scan of such a lookahead as cheap.
 var pandSourceOn = true
 
-// The strict analysis requires that a lookahead which only the continuation evaluates costs a
-// constant (freshAll), at five places: a lookahead skipped on the way to the next match
+// The strict analysis requires that a lookahead which only the continuation evaluates contains no
+// scanning source (sourceFree), at five places: a lookahead skipped on the way to the next match
 // (skipFreshOn), a positive lookahead of the continuation that the unit's disjoint lookahead
 // decides against (andFreshOn), the alternatives before the match of a negative lookahead of the
 // continuation (beforeFreshOn), and a negative or positive lookahead of the continuation that the
@@ -277,24 +277,16 @@ func (x excl) cheap(n core.Node) bool {
 	return ok
 }
 
-// freshAll reports whether evaluating n costs a constant where the unit did not evaluate it, as for
-// a lookahead that only the continuation evaluates, or an alternative of it before the one that
-// matches what the unit matched: n has no scanning source of its own, and each call in it is
-// answered by the memo, whose first evaluation at a position Lemma 4 counts once (case 2), or
-// reaches no scanning source (case 3). cheap is weaker: it bounds the second evaluation of a
-// symbol by what the unit paid for the first one at the same position, which a symbol that only the
-// continuation evaluates has no first evaluation to charge to.
-func (x excl) freshAll(n core.Node) bool {
-	ok := true
-	walkNodes(n, func(y core.Node) {
-		if x.k.srcNodes[y] {
-			ok = false
-		}
-		if _, call := x.k.calledRule(y); call && !x.k.memoAt(y) && x.k.containsSource(y) {
-			ok = false
-		}
-	})
-	return ok
+// sourceFree reports whether n contains no scanning source, of its own or in a rule that a call
+// in it reaches, as a lookahead that only the continuation evaluates, and an alternative of it
+// before the one that matches what the unit matched, must. That the parse memoizes the rule of a
+// call in it is not enough: the memo answers the call at one position, but units that nest through
+// a recursion each evaluate the lookahead at their own start, over the same input, so the scan
+// would repeat once per level. cheap is weaker: it bounds the second evaluation of a symbol by what
+// the unit paid for the first one at the same position, which a symbol that only the continuation
+// evaluates has no first evaluation to charge to.
+func (x excl) sourceFree(n core.Node) bool {
+	return !x.k.containsSource(n)
 }
 
 // cheapAll reports whether every part of n is cheap: n has no scanning source of its own, and each
@@ -856,14 +848,14 @@ func zeroBinds(p []sym, i int) bool {
 }
 
 // nextMatch returns the index of the first symbol of q from j that is not a skip or a lookahead,
-// and whether the lookaheads skipped on the way cost a constant in strict mode (freshAll): only the
-// continuation evaluates them.
+// and whether the lookaheads skipped on the way contain no scanning source in strict mode
+// (sourceFree): only the continuation evaluates them.
 func (x excl) nextMatch(q []sym, j int) (int, bool) {
 	for ; j < len(q); j++ {
 		switch q[j].kind {
 		case symSkip, symBind, symEnv, symUp:
 		case symNot, symAnd:
-			if x.strict && skipFreshOn && !x.freshAll(q[j].n) {
+			if x.strict && skipFreshOn && !x.sourceFree(q[j].n) {
 				return j, false
 			}
 		default:
@@ -941,7 +933,7 @@ func (x excl) excludes(s exclState) (ok bool, item, n int) {
 			if j, ok := x.nextMatch(s.q, s.j); ok && j < len(s.q) && s.q[j].kind == symMatch && x.disjoint(a.n, s.q[j].n) {
 				return decisive(a, a.item, s.steps+1)
 			}
-			if s.j < len(s.q) && s.q[s.j].kind == symAnd && x.disjoint(a.n, s.q[s.j].n) && (!x.strict || !andFreshOn || x.freshAll(s.q[s.j].n)) {
+			if s.j < len(s.q) && s.q[s.j].kind == symAnd && x.disjoint(a.n, s.q[s.j].n) && (!x.strict || !andFreshOn || x.sourceFree(s.q[s.j].n)) {
 				return decisive(a, a.item, s.steps+1)
 			}
 			if x.strict && pandSourceOn && x.k.containsSource(a.n) {
@@ -986,7 +978,7 @@ func (x excl) excludes(s exclState) (ok bool, item, n int) {
 			continue
 		case symNot:
 			// The continuation evaluates the lookahead: the alternatives before the one that matches
-			// what the unit matched are its own evaluations, and must cost a constant in strict mode.
+			// what the unit matched are its own evaluations, and must contain no scanning source in strict mode.
 			// In strict mode no call of that alternative that the unit passes alike may contain a
 			// scanning source: where the continuation reaches a copy of the unit through a left
 			// call, each growth step evaluates the unit again, and the memo need not answer the
@@ -996,15 +988,15 @@ func (x excl) excludes(s exclState) (ok bool, item, n int) {
 			if end, alt, ok := y.impliesAt(s.p[s.i:], b.n); ok && (!x.strict || !beforeFreshOn || x.freshBefore(b.n, alt)) {
 				return decisive(a, s.p[s.i+end].item, s.steps+1)
 			}
-			if x.strict && qnotFreshOn && !x.freshAll(b.n) {
+			if x.strict && qnotFreshOn && !x.sourceFree(b.n) {
 				return x.no("qnot-notcheap", a, &b)
 			}
 			s.j++
 			continue
 		case symAnd:
 			// Only the continuation evaluates its lookahead, also where it decides, so in strict
-			// mode it must cost a constant.
-			if x.strict && qandFreshOn && !x.freshAll(b.n) {
+			// mode it must contain no scanning source.
+			if x.strict && qandFreshOn && !x.sourceFree(b.n) {
 				return x.no("qand-notcheap", a, &b)
 			}
 			if x.disjoint(a.n, b.n) {
@@ -1257,10 +1249,10 @@ func (x excl) impliesAt(q []sym, body core.Node) (end, alt int, ok bool) {
 }
 
 // freshBefore reports whether the alternatives of the lookahead body before the alternative alt
-// (as exactPaths numbers them) cost a constant (freshAll).
+// (as exactPaths numbers them) contain no scanning source (sourceFree).
 func (x excl) freshBefore(body core.Node, alt int) bool {
 	for _, n := range x.lookAlts(body)[:alt] {
-		if !x.freshAll(n) {
+		if !x.sourceFree(n) {
 			return false
 		}
 	}

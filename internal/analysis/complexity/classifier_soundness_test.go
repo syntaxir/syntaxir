@@ -243,6 +243,69 @@ rule s = ([q] #cut)*
 rule main = ( &(id "=") "Q" id "=" / [a-z] )* $$
 rule id = [a-z] ([a-z] #cut)*
 `, ClassPoly, 2, -1}, // c13
+	// Each level of the recursion of E fails at "c" and evaluates the lookahead of its second
+	// alternative at its own position, which walks the repetition of M over the rest of the run of
+	// "(": the memo answers M only at one position. On "(" k times and "b" the units are
+	// k^2/2+5.5k+5 (TestContinuationLookaheadScale).
+	{"decided", "continuation positive lookahead of a memoized scanning rule", `@start
+rule main = E $$
+rule E = "(" E "c" / &M "[" / "b"
+rule M = "(" [(b]* X
+rule X = "d"
+rule Z = M
+`, ClassUnknown, -1, -1}, // d1
+	{"decided", "continuation negative lookahead of a memoized scanning rule", `@start
+rule main = E $$
+rule E = "(" E "c" / !M "[" / "b"
+rule M = "(" [(b]* X
+rule X = "d"
+rule Z = M
+rule W = "(" [(b] W / "("
+`, ClassUnknown, -1, -1}, // e1
+	{"decided", "memoized scanning alternative before the match of a decisive negative lookahead", `@start
+rule main = E $$
+rule E = "(" E "c" / !(M / "(") "x" / "b"
+rule M = "(" [(b]* X
+rule X = "d"
+rule Z = M
+rule W = "(" [(b] W / "("
+`, ClassUnknown, -1, -1}, // e3
+	// Units nested through another rule: on "([" n times, "(x" and n times "z", each level of E
+	// fails at "!" and its lookahead evaluates M at its own position, where N scans to the end.
+	{"decided", "continuation lookahead of a recursive memoized rule, nesting through another rule", `@start
+rule main = E $$
+rule E = "(" F W "!" / &M "#"
+rule M = "(" N / "[" M
+rule F = "[" E "]" / "x"
+rule W = [a-z]*
+rule N = [^!]*
+`, ClassUnknown, -1, -1}, // n1
+	{"decided", "continuation lookahead of a rule called twice, nesting through another rule", `@start
+rule main = E M? $$
+rule E = "(" F W "!" / &M "#"
+rule M = "(" N
+rule F = "[" E "]" / "x"
+rule W = [a-z]*
+rule N = [^!]*
+`, ClassUnknown, -1, -1}, // n2
+	{"decided", "continuation negative lookahead of a recursive memoized rule, nesting through another rule", `@start
+rule main = E $$
+rule E = "(" F W "!" / !M "#"
+rule M = "(" N / "[" M
+rule F = "[" E "]" / "x"
+rule W = [a-z]*
+rule N = [^!]*
+`, ClassUnknown, -1, -1}, // n3
+	// The control of d1: the lookahead calls a recursion without a scanning source, which the
+	// continuation evaluates at a constant cost per level.
+	{"decided", "continuation positive lookahead without a scan, control", `@start
+rule main = E $$
+rule E = "(" E "c" / &W "[" / "b"
+rule M = "(" [(b]* X
+rule X = "d"
+rule Z = M
+rule W = "(" [(b] W / "("
+`, ClassLinear, -1, -1}, // e4
 	{"decided", "deciding negative lookahead without a scan", `@start
 rule main = ( !(a "!" / a) a ";" / a )* $$
 rule a = "a"

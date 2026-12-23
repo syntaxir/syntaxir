@@ -2178,16 +2178,16 @@ The conditions below use these action expressions.
   by a literal, and a call of `A` by an alike call that is cheap (below). A
   call or a repetition of that side that does not pass the symbol of `A` at
   hand stands for its paths, each of which must pass the rest of `A`, and a
-  lookahead of that side is passed over when it costs a constant. The check
-  expands calls finitely, as every decision does: where the expansion comes
+  lookahead of that side is passed over when it contains no scanning source.
+  The check expands calls finitely, as every decision does: where the expansion comes
   back to a call of the same rule, `!K` decides nothing on that path. The rest of
   the other side then matches only where `A` matches. When `!K` is on the side
   of the unit, which alone evaluates it, `K` contains no scanning source, and
   neither does a negative lookahead that a path of the unit passes before it
-  parts; when `!K` is on the side of the continuation, the alternatives of
-  `K` before `A` cost a constant, as a lookahead that only the continuation
-  evaluates does, and no call of `A` that the unit passes alike contains a
-  scanning source: where the continuation reaches a copy of the unit through
+  parts; when `!K` is on the side of the continuation, the alternatives of `K`
+  before `A` contain no scanning source, as a lookahead that only the
+  continuation evaluates contains none, and no call of `A` that the unit passes
+  alike contains a scanning source: where the continuation reaches a copy of the unit through
   a left call, each step of the growth evaluates the unit again, and the
   scan of such a call would repeat in every step.
   So `!("c" L "y")`, with `L` a recursion of its own, decides nothing against
@@ -2216,13 +2216,18 @@ The conditions below use these action expressions.
     does. One whose parts are cheap only with the same
     variables is looked into only where both sides still have them. A
     lookahead is not looked into: one that the unit passes before it parts
-    contains no scanning source, and one that only the continuation
-    evaluates costs a constant (below);
+    contains no scanning source, and one that only the continuation evaluates
+    contains none either (below);
   - a lookahead that only the continuation evaluates, or an alternative of it
-    before the one that the unit's match implies, costs a constant: it has no
-    scanning source of its own, and each call in it reaches no scanning
-    source or is of a rule that the parse memoizes at the call, so that the
-    memo answers every evaluation of the call after the first at a position;
+    before the one that the unit's match implies, contains no scanning source:
+    it has none of its own, and no call in it reaches one, directly or through
+    the rules that it calls. That the parse memoizes the rule of such a call is
+    not enough: the memo answers the call at one position, and units that nest
+    through a recursion each evaluate the lookahead at their own start, over the
+    same input. In `E = "(" E "c" / &M "[" / "b"` with `M = "(" [(b]* X`,
+    `X = "d"` and a second call of `M` elsewhere, on `(` n times and `b`, each level
+    fails in turn and its second alternative walks the repetition of `M` from
+    its own position, so the cost grows as n^2;
   - a predicate or a binding whose copying operation is a scanning source
     ends the path, as an unbounded repetition does, instead of being passed
     over, and so does an inline action with such a copy, after its
