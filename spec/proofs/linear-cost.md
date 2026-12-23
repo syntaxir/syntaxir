@@ -12807,8 +12807,9 @@ $H$ that a step of $H$ makes outside the growths that it nests is
 **direct**. Let some leader of $C$ be able to consume a character first;
 otherwise no rule of $C$ consumes input before a left call ends, and no
 growth of $C$ has a result that consumes input. Let no first step of such
-a growth that evaluates a read across match nothing: this is not derived
-from the conditions (step 2 of [Open Steps](#open-steps)). Then, apart
+a growth that evaluates a read across match nothing: this does not follow
+from the conditions (step 2 of [Open Steps](#open-steps); the example after
+the statements). Then, apart
 from a unit that decides its continuation through a negative lookahead
 `!K` on its own side:
 
@@ -12824,6 +12825,16 @@ from a unit that decides its continuation through a negative lookahead
    empty answers as the first step did. It is not kept, so it is the last
    step of $G$: of the steps of one growth, only the first and the last
    nest a growth of another leader with a result that is not empty.
+
+The hypothesis on the first steps fails in a grammar that is classified
+linear. In `S = S "w" / R "z"` with `R = R "b" / "c" / T` and
+`T = (&"q" S "y")?`, the option examines the input through its lookahead
+before its call of `S` and is committing against what follows it, which
+begins with no `q`. At a `q`, the first step of `S` starts a growth of `R`
+whose first step evaluates the option, the read across of `S` in it fails,
+and the step matches nothing. The statements hold there all the same: what
+follows the calls of `R` cannot consume the `q`, so the first step of `S`
+fails. They are not shown for such a first step in general.
 
 *Proof.* Let $a$ be the character at $p$. Two evaluations **answer alike**
 when they have the same outcome and end and bind the same values, as in the
@@ -18855,10 +18866,12 @@ records of scan sites is outside the theorem, which asks (R4) of the
    amount of the input there (*Decided units at the position of the growth*).
    *Reads across leaders* closes the parts that *Open parts of the kept
    steps* lists, in the cycles with more than one leader where they arise,
-   under one hypothesis that is not derived from the conditions: that no
+   under one hypothesis that does not follow from the conditions: that no
    first step of a growth of such a cycle that evaluates a read across
-   leaders matches nothing. Deriving it, or showing a grammar that the
-   conditions accept and that it fails for, is open.
+   leaders matches nothing. The claim shows a grammar that is classified
+   linear and has such a first step, in which its statements hold. They are
+   open where a first step matches nothing after a unit in it, which
+   examined the input through a lookahead, fails at a read across.
    What remains open in this step is in *Open parts of the kept steps*: the
    bound of *Failures at the position of the growth* is not shown for an
    evaluation in a later step of a growth of another leader that the step
