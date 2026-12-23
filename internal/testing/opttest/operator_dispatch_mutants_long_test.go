@@ -25,7 +25,8 @@ import (
 // The order of the expectations of a line is no mutant: a parse reports the expected items sorted, and
 // a first terminal is a literal or a class, which carries no @error message whose order the record
 // keeps. A row that holds more operators than it must is none either: the operators run and fail as
-// they do without the table.
+// they do without the table. So is the row of NUL read at the end of the input, which holds every
+// operator of the row of the end and those whose first terminals accept NUL.
 func TestOperatorDispatchMutantsFail(t *testing.T) {
 	const all = "^(TestOperatorDispatchEngines|TestOperatorDispatchUnits|TestOperatorDispatchTSUnits)$"
 	everywhere := []string{"syntaxir.dev/sxir/internal/testing/opttest", "syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"}
@@ -47,7 +48,6 @@ func TestOperatorDispatchMutantsFail(t *testing.T) {
 		{"the row of a byte past ASCII is that of its low bits", engines, []mutanttest.Edit{
 			{File: "internal/runtime/state/operators_rule.go", Old: "c = min(int(b), OperatorsRuleRowOther)", New: "c = int(b) & 127"},
 			{File: "internal/runtime/state/operators_rule.go", Old: "\t\tc = OperatorsRuleRowOther\n\t\tif 0 <= r && r < OperatorsRuleRowOther {\n\t\t\tc = int(r)\n\t\t}\n", New: "\t\tc = int(r) & 127\n"}}},
-		{"the end of the input reads the row of NUL", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_rule.go", Old: "\tc := OperatorsRuleRowEnd\n", New: "\tc := 0\n"}}},
 		{"the read of the row examines nothing", engines, []mutanttest.Edit{{File: "internal/runtime/state/operators_rule.go", Old: "\tp.touch(p.Pos + 1)\n\treturn t.Rows[c]\n", New: "\treturn t.Rows[c]\n"}}},
 	}
 	mutanttest.SkipUnlessChanged(t, "internal/ir/core", "internal/runtime/state", "internal/ir/code/exec/compose", "internal/testing/codegentest")

@@ -807,13 +807,16 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			if op.Kind == ast.Prefix {
 				n, table = len(prefix), prefixTable
 			}
+			// The line first: its function numbers the expectations of the line in the order of the
+			// lowered table, and the expectations of a passed-over operator are among them.
+			fn := g.operatorsRuleLine(op.Expr, op.Action, true, plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, line)
 			var skip []int
 			if table != nil {
 				for _, x := range table.Skip[n] {
 					skip = append(skip, int(g.Desc(g.Tables().Exp(prim.ExpID(x)))))
 				}
 			}
-			s := fmt.Sprintf("    { id: %d, kind: %s, assoc: %s, level: %d, line: %s, skip: "+tsIntList(skip)+" },\n", id, TsString(op.Kind), TsString(op.Assoc), i+1, g.operatorsRuleLine(op.Expr, op.Action, true, plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, line))
+			s := fmt.Sprintf("    { id: %d, kind: %s, assoc: %s, level: %d, line: %s, skip: "+tsIntList(skip)+" },\n", id, TsString(op.Kind), TsString(op.Assoc), i+1, fn)
 			id++
 			if op.Kind == ast.Prefix {
 				prefix = append(prefix, s)

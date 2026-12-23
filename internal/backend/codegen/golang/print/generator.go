@@ -1677,11 +1677,14 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			if op.Kind == ast.Prefix {
 				list, table = &prefix, prefixTable
 			}
+			// The line first: its function numbers the expectations of the line in the order of the
+			// lowered table, and the expectations of a passed-over operator are among them.
+			line := g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, op.Expr, op.Action, true, l, lines, slots)
 			skip := ""
 			if table != nil && table.Skip[len(*list)] != nil {
 				skip = ", Skip: " + g.expIDs(table.Skip[len(*list)])
 			}
-			s := fmt.Sprintf("{Id: %d, Kind: %q, Assoc: %q, Level: %d, Line: %s%s}", id, op.Kind, op.Assoc, i+1, g.operatorsRuleLine(plandata.Key{Use: plandata.OperatorsLine, Rule: r.ID, Line: len(e.Operands) + id}, op.Expr, op.Action, true, l, lines, slots), skip)
+			s := fmt.Sprintf("{Id: %d, Kind: %q, Assoc: %q, Level: %d, Line: %s%s}", id, op.Kind, op.Assoc, i+1, line, skip)
 			id++
 			*list = append(*list, s)
 		}
