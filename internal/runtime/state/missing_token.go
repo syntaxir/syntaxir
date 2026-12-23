@@ -23,9 +23,19 @@ type MissingTokenEvent struct {
 
 // MissingTokenState belongs to one invocation. The path rolls back; attempts do
 // not. Completed results depending on this state must never be memo-reused.
+//
+// A stream commit forgets the events of the path before its commit point (commitMissing): Path holds
+// the events after the first dropped ones, which no later step reads, and the marks count the dropped
+// events too, so that a mark means the same before and after a commit.
 type MissingTokenState struct {
 	Limit, Attempts int
 	Path            []MissingTokenEvent
+	// dropped is the number of events at the start of the path that stream commits forgot, and
+	// droppedNewest the id of the last of them.
+	dropped, droppedNewest int
+	// ended reports that a reset went back before a dropped event, which ends the parse
+	// (ResetMissing).
+	ended bool
 	installed       map[MissingTokenSite]bool
 	Seeds           map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
 	label           ExpID                              // outermost enclosing @error, or zero
@@ -92,9 +102,10 @@ func (p *Parser) checkMissingCopies() {
 	if p.Missing == nil {
 		return
 	}
-	n, newest := 0, 0
-	if path := p.Missing.Path; len(path) > 0 {
-		n, newest = len(path), path[len(path)-1].id
+	s := p.Missing
+	n, newest := s.dropped+len(s.Path), s.droppedNewest
+	if len(s.Path) > 0 {
+		newest = s.Path[len(s.Path)-1].id
 	}
 	if p.MissingLen != n || p.missingNewest != newest {
 		panic(fmt.Sprintf("missing-token path of %d events, newest %d, but the parser keeps %d and %d", n, newest, p.MissingLen, p.missingNewest))
@@ -104,10 +115,10 @@ func (p *Parser) checkMissingCopies() {
 // pathChanged updates the copies of the length of the path of insertions and of its newest event that
 // the parser keeps for marks and for the carry of an Operators Rule.
 func (p *Parser) pathChanged() {
-	path := p.Missing.Path
-	p.MissingLen, p.missingNewest = len(path), 0
-	if len(path) > 0 {
-		p.missingNewest = path[len(path)-1].id
+	s := p.Missing
+	p.MissingLen, p.missingNewest = s.dropped+len(s.Path), s.droppedNewest
+	if len(s.Path) > 0 {
+		p.missingNewest = s.Path[len(s.Path)-1].id
 	}
 }
 
@@ -121,16 +132,48 @@ func (p *Parser) missingMark() int {
 	return p.MissingLen
 }
 
+// ResetMissing removes the events of the path after the first mark (missing.reset).
 func (p *Parser) ResetMissing(mark int) {
 	if p.Missing == nil {
 		return
 	}
 	s := p.Missing
-	for _, event := range s.Path[mark:] {
+	i := mark - s.dropped
+	if i < 0 {
+		// Only a call that was open at a stream commit holds a mark before a dropped event: the start
+		// rule's call and the path to its #stream repetition, whose failure ends the parse. The parse
+		// then inserts no more (installMissing), so the path is cut to the mark.
+		s.ended, s.dropped, i = true, mark, 0
+	}
+	for _, event := range s.Path[i:] {
 		delete(s.installed, event.Site)
 	}
-	clear(s.Path[mark:])
-	s.Path = s.Path[:mark]
+	clear(s.Path[i:])
+	s.Path = s.Path[:i]
+	p.pathChanged()
+}
+
+// commitMissing forgets the events of the path before the stream commit point pos (missing.commit). An
+// event is recorded at the position of the parse, so they are the first events of the path; no later
+// step inserts before pos or resets to a mark before them, except the failure that ResetMissing ends.
+func (p *Parser) commitMissing(pos int) {
+	s := p.Missing
+	if s.ended {
+		panic(fmt.Sprintf("internal error: a stream commit at %d after the missing-token path went back before a commit", pos))
+	}
+	n := 0
+	for n < len(s.Path) && s.Path[n].Site.Pos < pos {
+		delete(s.installed, s.Path[n].Site)
+		n++
+	}
+	if n == 0 {
+		return
+	}
+	s.droppedNewest = s.Path[n-1].id
+	k := copy(s.Path, s.Path[n:])
+	clear(s.Path[k:])
+	s.Path = s.Path[:k]
+	s.dropped += n
 	p.pathChanged()
 }
 
@@ -141,9 +184,18 @@ func (p *Parser) MissingEvents(mark int) []MissingTokenEvent {
 	if p.Missing == nil {
 		return nil
 	}
-	events := p.Missing.Path[mark:]
+	events := p.Missing.Path[p.heldMissing(mark):]
 	p.countUnits(len(events))
 	return append([]MissingTokenEvent(nil), events...)
+}
+
+// heldMissing returns the index in Path of the mark, which is not before a dropped event.
+func (p *Parser) heldMissing(mark int) int {
+	i := mark - p.Missing.dropped
+	if i < 0 {
+		panic(fmt.Sprintf("internal error: the missing-token mark %d is before the %d events that stream commits dropped", mark, p.Missing.dropped))
+	}
+	return i
 }
 
 func (p *Parser) InsertMissing(event MissingTokenEvent) bool {
@@ -154,6 +206,9 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	s := p.Missing
 	if s == nil || s.installed[event.Site] {
 		return false
+	}
+	if s.ended {
+		panic(fmt.Sprintf("internal error: an insertion at %d after the missing-token path went back before a stream commit", event.Site.Pos))
 	}
 	if charge && s.Attempts >= s.Limit {
 		panic(Fatal{&runtime.MissingTokenLimitError{Limit: s.Limit, Position: event.Site.Pos}})

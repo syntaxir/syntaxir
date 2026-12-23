@@ -13,7 +13,7 @@ import (
 )
 
 // tsStreamMemoryWindow feeds LINES and then 4*LINES copies of LINE, one for each chunk, to streams
-// under a memory limit and the diagnostic limit LIMIT, and prints the largest memory count after a
+// under a memory limit, the diagnostic limit LIMIT and the missing-token limit MISSING, and prints the largest memory count after a
 // commit of each, then the first commit after which the floor of the memo breaks the window, if any:
 // the floor is a commit point fewer than 1,024 units before the commit point, and it moves only to a
 // commit point at least 1,024 units past it.
@@ -23,7 +23,7 @@ import { createStream } from "./parser.ts";
 const line = new TextEncoder().encode(LINE);
 let problem = "";
 const most = (n: number): number => {
-  const { stream, error } = createStream({ limits: { memory: 2 ** 40 }, diagnosticLimit: LIMIT });
+  const { stream, error } = createStream({ limits: { memory: 2 ** 40 }, diagnosticLimit: LIMIT, ...(MISSING > 0 ? { missingTokens: MISSING } : {}) });
   if (stream === null) throw error;
   const p = (stream as any).p;
   const c = p.control;
@@ -86,7 +86,7 @@ func streamWindowTS(t *testing.T, c int, mutate func(string) string) string {
 		}
 	}
 	quoted, _ := json.Marshal(cs.Line)
-	script := strings.NewReplacer("LINES", strconv.Itoa(cs.Lines), "LINE", string(quoted), "LIMIT", strconv.Itoa(cs.Limit)).Replace(tsStreamMemoryWindow)
+	script := strings.NewReplacer("LINES", strconv.Itoa(cs.Lines), "LINE", string(quoted), "LIMIT", strconv.Itoa(cs.Limit), "MISSING", strconv.Itoa(cs.Missing)).Replace(tsStreamMemoryWindow)
 	out := strings.TrimRight(codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main"}, gen), "\r\n")
 	f := strings.SplitN(out, "\t", 3)
 	if len(f) != 3 {

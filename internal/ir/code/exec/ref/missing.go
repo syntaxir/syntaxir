@@ -3,6 +3,7 @@ package ref
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 )
@@ -12,7 +13,9 @@ import (
 // activation of its rule that began at a position, and at a position, with the error it recovered,
 // and the tokens that a memo entry's call inserted. A token is inserted at most once at a site for an
 // activation and a position, until missing.reset removes it; the start of the innermost activation
-// of an Operators Rule is what missing.activation returns.
+// of an Operators Rule is what missing.activation returns. A stream commit (missing.commit) forgets the
+// tokens before its commit point: the model keeps them on its path, which the commit does not change,
+// and refuses every later step that would read them, which is what lets a runtime let them go.
 
 // Names of the operations that conformance cases use to insert a token and to record the tokens that
 // a call inserted. They are not operations of the parser VM: the grammar's code makes them.
@@ -39,6 +42,22 @@ type missingState struct {
 	events int64
 	// activation is the start of the innermost activation of an Operators Rule (missing.activation).
 	activation int64
+	// forgotten is the number of tokens at the start of the path that a stream commit forgot, and
+	// floor the last commit point: no token is inserted before it.
+	forgotten, floor int64
+	// ended reports that a reset went back before a forgotten token: only a call that was open at the
+	// commit resets there, and its failure ends the parse, so no step but a reset, a mark and the
+	// questions about the mode follows.
+	ended bool
+}
+
+// endedAllows reports whether the operation o may follow a reset before a forgotten token.
+func endedAllows(o *code.Op) bool {
+	switch o.Name {
+	case "missing.reset", "missing.mark", "missing.active", "missing.recompute", "missing.activation", "missing.setActivation":
+		return true
+	}
+	return false
 }
 
 // key is the identity of the token t: its site, activation and position.
@@ -47,19 +66,30 @@ func (t missingToken) key() [3]int64 { return [3]int64{t.site, t.act, t.pos} }
 // allowsMissing reports whether a call of an operation of the missing-token mode meets its
 // precondition.
 func (m *Model) allowsMissing(o *code.Op, args []any) (allowed, ok bool) {
+	s := &m.missing
+	if s.ended && strings.HasPrefix(o.Name, "missing.") && !endedAllows(o) || s.ended && (o.Name == MissingInsertOp || o.Name == MissingSeedOp) {
+		return false, true
+	}
 	switch o.Name {
 	case "missing.reset":
 		mark := args[0].(int64)
-		return mark >= 0 && mark <= int64(len(m.missing.path)), true
+		return mark >= 0 && mark <= int64(len(s.path)), true
+	case "missing.commit":
+		// The tokens before the commit point are a prefix of the path, since a token is inserted at the
+		// position of the parse, and commits do not go back.
+		pos := args[0].(int64)
+		return pos >= s.floor && !slices.ContainsFunc(s.path[s.before(pos):], func(t missingToken) bool { return t.pos < pos }), true
 	case "missing.replay":
-		return m.cfg.Missing && !args[0].(*Entry).pruned, true
+		e := args[0].(*Entry)
+		return m.cfg.Missing && !e.pruned && s.after(e.seed), true
 	case "missing.replayResult":
-		return m.cfg.Missing && ctxRes(args[0]) != nil, true
+		r := ctxRes(args[0])
+		return m.cfg.Missing && r != nil && s.after(r.seed), true
 	case MissingInsertOp:
-		return m.cfg.Missing, true
+		return m.cfg.Missing && args[2].(int64) >= s.floor, true
 	case MissingSeedOp:
 		mark := args[1].(int64)
-		return m.cfg.Missing && !args[0].(*Entry).pruned && mark >= 0 && mark <= int64(len(m.missing.path)), true
+		return m.cfg.Missing && !args[0].(*Entry).pruned && mark >= s.forgotten && mark <= int64(len(s.path)), true
 	}
 	return false, false
 }
@@ -89,6 +119,12 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		return []any{s.path[len(s.path)-1].event}, true
 	case "missing.reset":
 		m.resetMissing(args[0].(int64))
+		return nil, true
+	case "missing.commit":
+		if m.cfg.Missing {
+			pos := args[0].(int64)
+			s.forgotten, s.floor = s.before(pos), pos
+		}
 		return nil, true
 	case "missing.replay":
 		e := args[0].(*Entry)
@@ -130,6 +166,26 @@ func (m *Model) resetMissing(mark int64) {
 		delete(s.installed, t.key())
 	}
 	s.path = s.path[:mark]
+	if mark < s.forgotten {
+		s.ended, s.forgotten = true, mark
+	}
+}
+
+// MissingForgotten returns the number of tokens at the start of the path that stream commits forgot.
+func (m *Model) MissingForgotten() int64 { return m.missing.forgotten }
+
+// before returns the number of tokens of the path before the position pos.
+func (s *missingState) before(pos int64) int64 {
+	n := int64(0)
+	for n < int64(len(s.path)) && s.path[n].pos < pos {
+		n++
+	}
+	return n
+}
+
+// after reports whether the tokens are all at or after the last commit point.
+func (s *missingState) after(tokens []missingToken) bool {
+	return !slices.ContainsFunc(tokens, func(t missingToken) bool { return t.pos < s.floor })
 }
 
 func (s *missingState) install(t missingToken) {
@@ -153,14 +209,14 @@ func (l *ErrList) errPtrs(errs []*Err) []*Err {
 	return errs
 }
 
-// observeMissing returns the tokens inserted so far, for a parse in the missing-token mode, and nil
-// for any other parse.
+// observeMissing returns the tokens inserted so far that a stream commit did not forget, which a
+// runtime holds, for a parse in the missing-token mode, and nil for any other parse.
 func (m *Model) observeMissing() []string {
 	if !m.cfg.Missing {
 		return nil
 	}
 	out := []string{}
-	for _, t := range m.missing.path {
+	for _, t := range m.missing.path[m.missing.forgotten:] {
 		out = append(out, fmt.Sprintf("site %d for %d at %d error %d", t.site, t.act, t.pos, t.err.ID))
 	}
 	return out
@@ -242,6 +298,12 @@ func (m *Model) tokensQuantity(o *code.Op, args []any) int64 {
 			return 0
 		}
 		return int64(len(m.missing.path)) - args[0].(int64)
+	case "missing.commit":
+		// The tokens that the commit forgets, which a runtime lets go of.
+		if !m.cfg.Missing {
+			return 0
+		}
+		return max(m.missing.before(args[0].(int64))-m.missing.forgotten, 0)
 	case "missing.replay":
 		return int64(len(args[0].(*Entry).seed))
 	case "missing.replayResult":

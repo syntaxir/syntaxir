@@ -4,41 +4,48 @@ package codegentest
 // memory theorem of the streaming proof (spec/proofs/streaming.md): the largest count after a commit
 // is the same, up to the sampling of where node chunks are split, for a stream four times as long.
 // They keep the records of skip-run, run and scan sites, and memo entries that hold recovered
-// errors, which a stream drops with its memo. Lines is the number of lines of the shorter stream,
-// Per the number of elements of a line, and Limit the diagnostic limit, 0 for none.
+// errors, which a stream drops with its memo, and missing-token insertions, which it drops with them.
+// Lines is the number of lines of the shorter stream, Per the number of elements of a line, Limit the
+// diagnostic limit, 0 for none, and Missing the missing-token limit, 0 for none.
 var StreamWindowCases = []struct {
-	Name, Src, Line   string
-	Lines, Per, Limit int
+	Name, Src, Line            string
+	Lines, Per, Limit, Missing int
 }{
 	{"memo", `@start
 rule main = item* #stream !.
 rule item = a:word "," b:word "\n" / a:word "," b:word ";"
 rule word = [a-z]+
-`, "abc,abc\n", 2048, 1, 0},
+`, "abc,abc\n", 2048, 1, 0, 0},
 	{"recover limited", `@start
 rule main = stmt* #stream !.
 rule stmt = ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;]* ";")
-`, "a=1;b;", 2048, 2, 2},
+`, "a=1;b;", 2048, 2, 2, 0},
 	// The skip expression of the recovery is a skip-run site whose records keep expectations.
 	{"skip records limited", `@start
 rule main = item* #stream !.
 rule item = x / .
 rule x = ("b" #recover(skip=(word / [a-z ])*)) "c"
 rule word = [a-z]+ !"="
-`, "bab abc cxbaa a!c", 2048, 16, 2},
+`, "bab abc cxbaa a!c", 2048, 16, 2, 0},
 	// list is a run site, which the second alternative walks again from the second word on.
 	{"run sites", `@start
 rule main = item* #stream !.
 rule item = list "x" ";" / word "," list "y" ";"
 rule list = (word ",")*
 rule word = [a-z]+
-`, "ab,cd,ef,gh,ij,kl,mn,op,qr,st,uv,wx,ab,cd,ef,gh,ij,kl,mn,op,qr,st,uv,wx,y;", 512, 1, 0},
+`, "ab,cd,ef,gh,ij,kl,mn,op,qr,st,uv,wx,ab,cd,ef,gh,ij,kl,mn,op,qr,st,uv,wx,y;", 512, 1, 0, 0},
 	// ws is a scan site: the second alternative walks the spaces again.
 	{"scan sites", `@start
 rule main = item* #stream !.
 rule item = ws "a" ws ";" / ws "b" ws ";"
 rule ws = [ ]*
-`, "                                        b;", 512, 1, 0},
+`, "                                        b;", 512, 1, 0, 0},
+	// Each line inserts a semicolon, whose insertion the path records; the diagnostic limit drops the
+	// errors of the insertions, so what grows without the drop of the insertions is the path.
+	{"missing", `@start
+rule main = item* #stream !.
+rule item = [a-z]+ ";" #missing [ \n]*
+`, "ab cd;\n", 2048, 2, 2, 1 << 20},
 }
 
 // StreamCountSlack is how far the largest memory count of a stream of StreamWindowCases may rise

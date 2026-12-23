@@ -84,6 +84,9 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	case "missing.replay":
 		p.confMissingReplay(args[0].(*MemoEntry))
 		return nil
+	case "missing.commit":
+		p.confMissingCommit(int(args[0].(int64)))
+		return nil
 	case conform.MissingInsertOp, conform.MissingSeedOp:
 		// The functions of the grammar's code are not operations: what they charge is not checked.
 		c := p.Control

@@ -21,7 +21,7 @@ const MissingSeedOp = ref.MissingSeedOp
 
 // MissingOps are the operations of the missing-token mode, with those its cases need to make the tokens
 // and the entries of calls and the errors they recovered.
-var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay",
+var MissingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay", "missing.commit",
 	"missing.activation", "missing.setActivation",
 	MissingInsertOp, MissingSeedOp, "rec.mark", "rec.push", "rec.truncate", "rec.since", "memo.store"}
 
@@ -187,6 +187,43 @@ func MissingCases() []Case {
 		b.Assert(code.Eq(mark, code.Int(2)), "a replay inserts the tokens that are missing")
 	})
 
+	add("missing_commit", true, func(b *code.Builder) {
+		newest := code.C("missing.newest")
+		b.Assert(insert(b, 1, 1, 61), "a token before the commit point")
+		b.Assert(insert(b, 1, 2, 62), "and one at it")
+		b.Let("n2", newest)
+		b.Do("missing.commit", code.Int(2))
+		b.Assert(code.Eq(mark, code.Int(2)), "the mark counts the tokens that the commit forgot")
+		b.Assert(code.Eq(newest, code.L("n2")), "the newest event stays")
+		b.Assert(code.Not(insert(b, 1, 2, 63)), "the token at the commit point stays on the path")
+		b.Do("missing.reset", code.Int(1))
+		b.Assert(code.Eq(mark, code.Int(1)), "a reset to the forgotten token removes the one after it")
+		b.Assert(code.Not(code.Eq(newest, code.Int(0))), "and the forgotten token is the newest event")
+		b.Assert(insert(b, 1, 2, 64), "the removed token may be inserted again")
+		b.Let("n3", newest)
+		b.Do("missing.commit", code.Int(3))
+		b.Assert(code.Eq(mark, code.Int(2)), "a commit past every token keeps the mark")
+		b.Assert(code.Eq(newest, code.L("n3")), "and the newest event")
+		b.Do("missing.commit", code.Int(3))
+		b.Assert(code.Eq(mark, code.Int(2)), "a commit at the same point forgets nothing more")
+		b.Assert(insert(b, 2, 3, 65), "a token at the commit point is new")
+		b.Assert(code.Eq(mark, code.Int(3)), "and counts after the forgotten ones")
+	})
+
+	add("missing_commit_failed", true, func(b *code.Builder) {
+		// The call that was open at the commit fails: its reset goes back before the forgotten tokens,
+		// and the parse ends.
+		b.Assert(insert(b, 1, 1, 71), "a token before the commit point")
+		b.Do("missing.commit", code.Int(2))
+		b.Do("missing.reset", code.Int(0))
+		b.Assert(code.Eq(mark, code.Int(0)), "the failed call's reset leaves no token")
+	})
+
+	add("missing_commit_off", false, func(b *code.Builder) {
+		b.Do("missing.commit", code.Int(2))
+		b.Assert(code.Eq(mark, code.Int(0)), "a commit outside the mode does nothing")
+	})
+
 	add("missing_replay_no_tokens", true, func(b *code.Builder) {
 		// An entry whose call inserted no token, with errors that another recovery made, and one with
 		// neither.
@@ -241,7 +278,18 @@ func RandomMissing(name string, rng *rand.Rand, n int, missing bool) Case {
 				}
 			case 3:
 				o = m.Op("missing.reset")
-				intArg(rng.Int64N(marks() + 1))
+				if rng.IntN(4) == 0 {
+					// A stream commit, at a point that the tokens at the start of the path are before.
+					o = m.Op("missing.commit")
+					intArg(rng.Int64N(3))
+					break
+				}
+				// A reset before a forgotten token ends the parse, so it is rare.
+				low := mirror.MissingForgotten()
+				if rng.IntN(8) == 0 {
+					low = 0
+				}
+				intArg(low + rng.Int64N(marks()-low+1))
 			case 4, 5:
 				o = m.Op(MissingInsertOp)
 				intArg(rng.Int64N(3))

@@ -47,3 +47,11 @@ func (p *Parser) confMissingReset(mark int) {
 func (p *Parser) confMissingReplay(e *MemoEntry) {
 	p.ReplayMissing(p.MissingSeedEvents(e), e.Recs())
 }
+
+// confMissingCommit runs missing.commit for the conformance suite.
+// Printed from Exec IR function confMissingCommit of internal/ir/code/exec/compose, specialized for missing, stream.
+func (p *Parser) confMissingCommit(pos int) {
+	if p.Missing != nil {
+		p.commitMissing(pos)
+	}
+}

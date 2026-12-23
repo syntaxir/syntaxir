@@ -361,7 +361,7 @@ func (m *Model) allowsOpr(o *code.Op, args []any) bool {
 		return args[0] != nil
 	case "opr.attemptMissing":
 		mark := args[6].(int64)
-		return args[0] != nil && mark >= 0 && mark <= int64(len(m.missing.path))
+		return args[0] != nil && mark >= m.missing.forgotten && mark <= int64(len(m.missing.path))
 	case "opr.replay":
 		return args[0] != nil
 	case "opr.keep":

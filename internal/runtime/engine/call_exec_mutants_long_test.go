@@ -471,7 +471,8 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		report  = "\tif p.Diagnostic != nil || p.DiagnosticTail.Limit > 0 {\n\t\tp.streamReport()\n\t}\n"
 		deliver = "\tif v != nil {\n\t\tnodes.D(v).SetFresh(false)\n\t}\n\tp.EmitCall = true\n\terr := p.Emit(v)\n\tp.EmitCall = false\n\tif err != nil {\n\t\tpanic(Fatal{Err: err})\n\t}\n"
 		window  = "pos-p.Memo.Base >= 1024"
-		prune   = "\tif " + window + " {\n\t\tp.streamDropRecords(pos)\n\t\tp.PruneStreamMemo(pos)\n\t}\n"
+		drop    = "\t\tif p.Missing != nil {\n\t\t\tp.commitMissing(pos)\n\t\t}\n"
+		prune   = "\tif " + window + " {\n\t\tp.streamDropRecords(pos)\n" + drop + "\t\tp.PruneStreamMemo(pos)\n\t}\n"
 		settle  = "\tif p.DiagnosticTail.Limit > 0 {\n\t\tp.streamSettleErrors()\n\t}\n"
 		depth   = "(!rec || p.Depth == 1)"
 		reuse   = "if p.Tr == nil && cap(p.Recovered) <= streamRecoveryScratchMax {"
@@ -542,6 +543,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"a stream prunes after two windows", []printedEdit{{window, "pos-p.Memo.Base >= 2048"}}, held, here},
 		{"a stream holds its whole memo", []printedEdit{{"\t\tp.PruneStreamMemo(pos)\n", ""}}, held, here},
 		{"a stream holds every record", []printedEdit{{"\t\tp.streamDropRecords(pos)\n", ""}}, held, here},
+		{"a stream holds every insertion", []printedEdit{{drop, ""}}, held, here},
 		{"a stream holds what its elements held", []printedEdit{{"\tp.streamRelease()\n", ""}}, held, here},
 		{"the commit settles errors without a tail",
 			[]printedEdit{{"if p.DiagnosticTail.Limit > 0 {", "if true {"}}, "^TestStreamElementRecovery$", here},

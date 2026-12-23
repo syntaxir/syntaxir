@@ -37,16 +37,19 @@ func (p *Parser) EmitStream(v *valueimpl.Node, end int) {
 
 // Commit makes it final that the parse never backtracks before pos: the input before pos - 1
 // is discarded (the preceding unit stays for detecting line starts), no text of a node can begin before pos any
-// more, the memory the committed elements held is released, and the memo and the records before pos are pruned once at least a window of
-// input was committed since the last pruning.
+// more, the memory the committed elements held is released, and the memo, the records and the missing-token insertions before pos
+// are pruned once at least a window of input was committed since the last pruning.
 //
-// Printed from Exec IR function streamCommit of internal/ir/code/exec/compose, specialized for stream.
+// Printed from Exec IR function streamCommit of internal/ir/code/exec/compose, specialized for stream, missing.
 func (p *Parser) Commit(pos int) {
 	p.Discard(pos - 1)
 	p.TextFloor = pos
 	p.streamRelease()
 	if pos-p.Memo.Base >= 1024 {
 		p.streamDropRecords(pos)
+		if p.Missing != nil {
+			p.commitMissing(pos)
+		}
 		p.PruneStreamMemo(pos)
 	}
 	if p.DiagnosticTail.Limit > 0 {

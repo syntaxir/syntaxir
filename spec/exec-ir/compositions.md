@@ -56,7 +56,7 @@ The delivery of the elements of a `#stream` repetition and the commitment of the
 
 | Declaration | Meaning |
 |:--|:--|
-| `func streamCommit(pos int) [stream]` | Makes it final that the parse never backtracks before pos: the input before pos - 1 is discarded (the preceding unit stays for detecting line starts), the memory the committed elements held is released, and the memo and the records before pos are pruned once at least a window of input was committed since the last pruning. |
+| `func streamCommit(pos int) [stream, missing]` | Makes it final that the parse never backtracks before pos: the input before pos - 1 is discarded (the preceding unit stays for detecting line starts), the memory the committed elements held is released, and the memo, the records and the missing-token insertions before pos are pruned once at least a window of input was committed since the last pruning. |
 | `func streamEmit(v Value, end int) [stream, units]` | Passes a committed element v of the start rule's #stream repetition to the caller and commits the input before end. The recovered errors committed so far are reported first, so that an error of the diagnostic callback ends the parse before the element is delivered. Elements are final once emitted: a caller error ends the parse unchanged. |
 | `func streamsIn(id int, rec bool) bool [stream]` | Reports whether the #stream repetition of the rule id streams: the parse delivers elements, the rule is its start rule, and the rule runs at the top (a recursive rule counts its entries, so its outermost entry is the first; any other rule is entered once). |
 
@@ -185,7 +185,7 @@ row includes what its backends print into packages of their own.
 | engineCall |  |  | `[document, missing, units]` |  |
 | body | `[document, missing, units]` |  |  |  |
 | tracked | `[document, observe]` |  |  |  |
-| streamCommit | `[stream]` |  | `[stream]` | `[stream]` |
+| streamCommit | `[missing, stream]` |  | `[missing, stream]` | `[missing, stream]` |
 | streamEmit | `[stream, units]` |  | `[stream]` | `[stream, units]` |
 | streamsIn | `[stream]` |  | `[stream]` | `[stream]` |
 | expect | `[units]` |  | `[units]` | `[]` |

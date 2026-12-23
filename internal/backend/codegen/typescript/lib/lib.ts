@@ -1136,9 +1136,16 @@ export interface MissingState {
   // what the parse did depends on the insertions while it changes, so a Document keeps no run of the
   // repetition elements in which it changed (DocumentParser.runClean).
   reached: number;
-  // path is the insertions on the current path, in order; installed holds the keys of their sites
-  // (missingSiteKey).
+  // path is the insertions on the current path, in order, after the first dropped ones, which stream
+  // commits forgot (commitMissing); installed holds the keys of their sites (missingSiteKey). The marks
+  // of the path count the dropped insertions too, so that a mark means the same before and after a
+  // commit, and droppedNewest is the id of the last of them.
   readonly path: MissingToken[];
+  dropped: number;
+  droppedNewest: number;
+  // ended reports that a reset went back before a dropped insertion, which ends the parse
+  // (resetMissing).
+  ended: boolean;
   readonly installed: Set<string>;
   // ids identifies the recording of each insertion on the path (newestMissing), in the order of path:
   // installMissing gives each recording a new one, also of an insertion that a match or a seed records
@@ -5304,7 +5311,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], dropped: 0, droppedNewest: 0, ended: false, installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
     }
     void limit;
   }
@@ -5316,33 +5323,75 @@ export class Parser {
     return s === null ? 0 : s.reached;
   }
 
-  // missingLen returns the number of insertions on the current path, 0 outside the missing-token mode
-  // (missing.mark).
+  // missingLen returns the number of insertions on the current path, including those that stream
+  // commits dropped, 0 outside the missing-token mode (missing.mark).
   missingLen(): number {
     const s = this.missing;
-    return s === null ? 0 : s.path.length;
+    return s === null ? 0 : s.dropped + s.path.length;
   }
 
   // resetMissing drops the insertions on the current path after the first n, so that their sites may
   // insert at their positions again (missing.reset). It does nothing outside the missing-token mode.
   resetMissing(n: number): void {
     const s = this.missing;
-    if (s === null || n >= s.path.length) {
+    if (s === null) {
       return;
     }
-    for (let i = n; i < s.path.length; i++) {
-      const t = s.path[i]!;
+    let i = n - s.dropped;
+    if (i < 0) {
+      // Only a call that was open at a stream commit holds a mark before a dropped insertion: the
+      // start rule's call and the path to its #stream repetition, whose failure ends the parse. The
+      // parse then inserts no more (installMissing), so the path is cut to the mark.
+      s.ended = true;
+      s.dropped = n;
+      i = 0;
+    }
+    if (i >= s.path.length) {
+      return;
+    }
+    for (let j = i; j < s.path.length; j++) {
+      const t = s.path[j]!;
       s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
     }
-    truncate(s.path, n);
-    truncate(s.ids, n);
+    truncate(s.path, i);
+    truncate(s.ids, i);
   }
 
-  // newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside
-  // the missing-token mode (missing.newest).
+  // commitMissing forgets the insertions on the path before the stream commit point pos
+  // (missing.commit). An insertion is recorded at the position of the parse, so they are the first
+  // insertions of the path; no later step inserts before pos or resets to a mark before them, except
+  // the failure that resetMissing ends. It does nothing outside the missing-token mode.
+  commitMissing(pos: number): void {
+    const s = this.missing;
+    if (s === null) {
+      return;
+    }
+    if (s.ended) {
+      throw new Error(`internal error: a stream commit at ${pos} after the missing-token path went back before a commit`);
+    }
+    let n = 0;
+    while (n < s.path.length && s.path[n]!.pos < pos) {
+      const t = s.path[n]!;
+      s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
+      n++;
+    }
+    if (n === 0) {
+      return;
+    }
+    s.droppedNewest = s.ids[n - 1]!;
+    s.path.splice(0, n);
+    s.ids.splice(0, n);
+    s.dropped += n;
+  }
+
+  // newestMissing returns the id of the newest insertion on the path, also when a stream commit dropped
+  // it, 0 for an empty path or outside the missing-token mode (missing.newest).
   newestMissing(): number {
     const s = this.missing;
-    return s === null || s.ids.length === 0 ? 0 : s.ids[s.ids.length - 1]!;
+    if (s === null) {
+      return 0;
+    }
+    return s.ids.length === 0 ? s.droppedNewest : s.ids[s.ids.length - 1]!;
   }
 
   // missingActivation returns the start of the innermost activation of an Operators Rule, 0 outside
@@ -5369,6 +5418,9 @@ export class Parser {
     const k = missingSiteKey(t.site, t.act, t.pos);
     if (s.installed.has(k)) {
       return false;
+    }
+    if (s.ended) {
+      throw new Error(`internal error: an insertion at ${t.pos} after the missing-token path went back before a stream commit`);
     }
     if (charge) {
       if (s.attempts >= s.limit) {
@@ -5449,11 +5501,18 @@ export class Parser {
   // (spec/runtime/parsing.md, Compute Units).
   missingSince(n: number): MissingToken[] | null {
     const s = this.missing;
-    if (s === null || n >= s.path.length) {
+    if (s === null) {
       return null;
     }
-    this.unitsSized(s.path.length - n);
-    return s.path.slice(n);
+    const i = n - s.dropped;
+    if (i < 0) {
+      throw new Error(`internal error: the missing-token mark ${n} is before the ${s.dropped} insertions that stream commits dropped`);
+    }
+    if (i >= s.path.length) {
+      return null;
+    }
+    this.unitsSized(s.path.length - i);
+    return s.path.slice(i);
   }
 
   // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed

@@ -365,7 +365,7 @@ func GoObsBindings() (string, error) {
 const engineMissingBindingsFile = "internal/runtime/state/missing_bind_exec_test.go"
 
 // missingBindingOps are the operations of the missing-token mode.
-var missingBindingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay"}
+var missingBindingOps = []string{"missing.active", "missing.recompute", "missing.mark", "missing.newest", "missing.reset", "missing.replay", "missing.commit"}
 
 // printEngineMissingBindings returns the Go test file of the conformance bindings of the missing-token mode
 // for package state of the engine.

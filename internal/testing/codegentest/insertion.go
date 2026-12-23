@@ -184,3 +184,16 @@ func MinimalEdit(from, to string, bytes bool) (start, end int, text string) {
 	}
 	return pos(a[:p]), pos(a[:len(a)-s]), strings.Join(b[p:len(b)-s], "")
 }
+
+// StreamDropInsertionCorpus returns streams long enough that their commits drop the insertions
+// before the commit point (spec/runtime/streaming.md, Missing Tokens): each element of a long line
+// inserts a semicolon after an alternative that inserted it and backtracked, which took an attempt of
+// the limit, and other elements insert none, or insert and match. The first input spans several
+// windows and inserts fewer times than a limit of 64; the second reaches that limit several windows
+// in, and its last element inserts at the end of the input.
+func StreamDropInsertionCorpus() []Case {
+	block := strings.Repeat("a", 300) + "\nabc;\nxyz!\n"
+	return []Case{{Name: "insertions over several windows",
+		Src:    "rule main = [a-z]+ \";\" #missing \"!\" [\\n]* / [a-z]+ \";\" #missing [ \\n]*",
+		Inputs: []string{strings.Repeat(block, 8) + "abc", strings.Repeat(block, 40) + "abc"}}}
+}
