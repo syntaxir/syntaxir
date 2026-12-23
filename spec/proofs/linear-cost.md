@@ -8263,7 +8263,55 @@ path of any other later alternative does, and the conditions for a path
 that enters the growth again do not compare it with the alternative. The
 bound needs that comparison, by which `K`, which begins with `(` as the
 alternative does, would not be committing; the theorem does not hold
-without it.
+without it. The next claim takes the comparison as its hypothesis.
+
+**A first step that does not reach the alternative.** This claim is on
+$\mathcal{R}$, in the setting of the claim above: a body evaluation $E_X$
+at $p$ of a rule $X$ of a cycle, its alternative $A$, which fails, and a
+path of a later alternative that enters the growth again from $A$ and
+whose call of the leader starts a growth $G$ at $p$. Let every path of
+the bodies of the cycle from that call that examines input before it
+reaches $A$ again be compared with $A$ as a path of any other later
+alternative, so that $A$ is committing for it by case 1, 3, 4 or 6 of the
+cases above. Let $\gamma$ be a successful activation of $\sigma$ at $q$ in
+the first step of $G$, let that step evaluate $A$ in no body evaluation of
+$X$ at $p$ before $\gamma$ starts, and let $\beta$, the successful
+activation of $\sigma$ at $q$ before $\gamma$, lie in $A$, with $A$ the
+abandoned unit $w$ of the restarts for the pair. Then *Direct
+activations*, *Repeats* and *Reference links* hold of $\beta$ and
+$\gamma$ as of a pair to which no path that enters the growth again
+leads: $\gamma$ is no activation that case 5 leaves out.
+
+*Proof.* The innermost evaluation that holds $\beta$ and $\gamma$ lies in
+$E_X$ and is no growth, since $G$ starts after $A$ fails. What
+$\mathcal{R}$ evaluates from the failure of $A$ to $\gamma$ is the later
+alternative up to its call of the leader, where it examines nothing, and
+then the first step of $G$ down to $\gamma$, through bodies of the cycle
+and the calls that they make, without evaluating $A$ at $p$ on the way.
+$\gamma$ consumes input, so this is the evaluation of a path of the
+bodies of the cycle from the call of the leader that examines input
+before it reaches $A$ again, and by the hypothesis $A$ is committing for
+it in one of the ordinary ways. The proofs of the three claims use, of
+the hypothesis that no path that enters the growth again leads from $w$
+to the later activation, only that $w$ is committing for the continuation
+that holds it by one of those cases, and three facts that hold here. The
+parser returns to no position before the start of $w$ until the later
+activation: $A$ and $G$ start at $p$, and a step of $G$ evaluates nothing
+before $p$. The calls that $A$ and the path share have the same result in
+both: $A$ makes no left call of the cycle (the conditions for a path that
+enters the growth again), so a call that it evaluates at $p$ is of no rule
+of the cycle and reads no growth of the cycle at $p$, and a shared call at
+a later position reads none either (Lemma 2 of the memoization proof); so
+the two evaluations of a shared call read the same growths and take the
+same steps, though one lies inside $G$ and the other before it. And every
+left call of the leader at $p$ fails in the first step, so the step
+evaluates only paths on which those calls fail, which are the paths that
+the hypothesis compares. $\square$
+
+The claim does not treat an activation in a later step of $G$ that
+follows a read of the seed when no earlier step reaches its position; an
+activation in a later step that follows no read is placed by *Fresh roots
+at the position of a growth*.
 
 **Heads without the records.** This claim bounds the activations that
 memoized evaluations own, those inside the iterations of the kind among
@@ -17708,10 +17756,14 @@ records of scan sites is outside the theorem, which asks (R4) of the
    stay open there. The activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
-   alternative*); the units that decide their continuation stay open,
-   and for a first step that does not reach the alternative the
-   grammar after that claim is a counterexample to the bound under the
-   conditions as they stand. Nor is
+   alternative*); the units that decide their continuation stay open.
+   For a first step that does not reach the alternative, the grammar
+   after that claim is a counterexample to the bound under the
+   conditions as they stand, and *A first step that does not reach the
+   alternative* shows that the pair is an ordinary one once the paths of
+   the bodies of the cycle that examine input before they reach the
+   alternative again are compared with it; an activation after a read in
+   a later step stays open there. Nor is
    the count shown for the activations of the reference parse whose
    reference link meets case (a) or (b) of the covered keys, case (a)
    including the iterations that come from
