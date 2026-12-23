@@ -402,8 +402,7 @@ nothing else. Define $\mathrm{Rest}(r)$ as the tuple of
   and a record holds it whole, which the iteration at $q$ alone does not give,
 - the elements: one value for each of the $k$ characters, which depends on the character and its
   position alone,
-- the failure of the iteration at $q$: the expectation of the expression of $\sigma$ at $q$, which
-  names the literal when $\sigma$ repeats one.
+- the failure of the iteration at $q$: the expectation of $C$ at $q$.
 
 $\mathrm{Rest}(r)$ is a function of $r$ and the input alone, by the setting. A parse with missing-token
 insertion keeps no records, so assume it inserts none. The record holds $q$ and $k$ as separate fields,
@@ -439,7 +438,7 @@ moves the position to $q$, examines the recorded range and sets the count to $k$
 record's, which hold the first $T$ iterations' as well; they equal those the walk had built (the same
 characters at the same positions). The count is the stored $k$, which is the number of characters in
 $[s, q)$, so it is the count of the walk that went on, in every unit; no position is subtracted from
-another. The loop then runs the iteration at $q$, which fails there with the expectation of the expression of $\sigma$ at $q$,
+another. The loop then runs the iteration at $q$, which fails there with the expectation of $C$ at $q$,
 or at the end of the input with that of the end, and examines that character: the outcome, farthest
 failure and expectations of the walk that went on. Examined ranges only grow, so touching the recorded
 range and then that of the iteration at $q$ gives the range of the walk that went on. The check of the
