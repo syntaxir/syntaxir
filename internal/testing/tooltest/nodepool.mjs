@@ -307,6 +307,10 @@ const watchIdle = (job, before) => {
 };
 const sleep = (ms) => new PromiseOf((r) => setTimer(r, ms));
 
+// The worker is up: the pool counts the CPU time of a job from here, not from the process start, so that
+// the boot of node and of this file is not charged to the first job (nodepool.go, start).
+reply('{"ready":true}\n');
+
 for await (const line of createInterface({ input: process.stdin })) {
   const job = parse(line);
   out = "";

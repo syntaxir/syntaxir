@@ -203,7 +203,15 @@ func (p *nodePoolState) start(node string) (*nodeWorker, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("node pool: %w", err)
 	}
-	return &nodeWorker{cmd: cmd, in: in, out: bufio.NewReaderSize(outPipe, 1<<20)}, nil
+	w := &nodeWorker{cmd: cmd, in: in, out: bufio.NewReaderSize(outPipe, 1<<20)}
+	// The CPU time that node uses to boot and to load worker.mjs is not the job's: it is a fixed cost that a
+	// slow or busy machine multiplies, and a job with a short timeout would be killed for it. The worker says
+	// when it is up, and the first job is timed from then (awaitJob reads the baseline when the job begins).
+	if line, err := w.out.ReadBytes('\n'); err != nil || !strings.Contains(string(line), `"ready"`) {
+		w.stop()
+		return nil, fmt.Errorf("node pool: the worker did not start: %q (%v)", line, err)
+	}
+	return w, nil
 }
 
 type nodeWorker struct {

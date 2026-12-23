@@ -158,7 +158,9 @@ console.log("done");`, nil)
 	t.Run("timer that comes too late", func(t *testing.T) {
 		// It waits for a timer that is due long after the backstop, using almost no CPU time: the worker's
 		// own checks gain a few milliseconds a second, under a timeout of 200 ms, which the backstop of two
-		// seconds of wall time cannot reach.
+		// seconds of wall time cannot reach. The worker is new (the subtests before it killed theirs), so
+		// this also checks that its boot is not charged to the job: node's boot and the load of worker.mjs
+		// use more than 200 ms of CPU time on a slow runner.
 		const timeout = 200 * time.Millisecond
 		dir := poolScript(t, `await new Promise((r) => setTimeout(r, 1e9));`, nil)
 		_, err := RunNodeScriptWithin(t, timeout, node, dir, "main.ts")
