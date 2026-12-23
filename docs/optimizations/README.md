@@ -92,7 +92,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M090](mechanisms/M090-diagnostic-line-index.md) | Diagnostic Line Index | Lines and columns of diagnostics | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none yet |
 | [M100](mechanisms/M100-absent-expectation-filter.md) | Absent Expectation Filter | Expectation sets of the Go backends | Partial | Partial | Partial | Partial | Partial | Partial | — | `sxir_reference_expectation_filter` (reference) |
 | [M120](mechanisms/M120-unboxed-text-comparisons.md) | Unboxed Text Comparisons | Comparisons of text | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `field-compare` |
-| [M130](mechanisms/M130-short-literal-comparisons.md) | Short Literal Comparisons | Short literals of generated Go | — | — | — | Partial | Partial | Partial | — | `inline-literals` |
+| [M130](mechanisms/M130-short-literal-comparisons.md) | Short Literal Comparisons | Short literals of generated Go, compared in the parser; the others, compared in the library's match | — | — | — | Partial | Partial | Partial | — | `inline-literals`, `sxir_reference_library_literals` (reference) |
 | [M140](mechanisms/M140-terminal-programs.md) | Terminal Programs | Lean typed Go; value-free choices of at least 16 literals and classes | — | — | — | — | — | Partial | — | `terminals` |
 | [M150](mechanisms/M150-class-runs.md) | Class Runs | Lean typed Go; two or more consecutive classes | — | — | — | — | — | Partial | — | `class-runs` |
 | [M160](mechanisms/M160-class-tables.md) | Class Tables | Lean typed Go; classes of at least the configured number of ranges | — | — | — | — | — | Partial | — | `class-tables` |
@@ -198,6 +198,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_vm_frame_reset` | G370 | iterative VM | [195](logs/195-pooled-frames-reset-by-use.md) |
 | `sxir_reference_class_masks` | M020 | recursive VM, iterative VM | [156](logs/156-the-class-forms-setting.md) |
 | `sxir_reference_literals` | M030 | closure, recursive VM, iterative VM | [032](logs/032-matching-literals-against-loaded-input-in-one-loop.md) |
+| `sxir_reference_library_literals` | M130 | Go Node, Go recognizer, typed Go | [234](logs/234-in-place-literals-in-the-library-match.md) |
 | `sxir_reference_expectation_filter` | M100 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [075](logs/075-exclude-absent-expectations-before-scanning.md) |
 | `sxir_reference_expect_advance` | M170 | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go | [166](logs/166-placeholder-expectation-advance.md) |
 | `sxir_reference_lazy_offsets` | R080 | closure, recursive VM, iterative VM | [165](logs/165-lazy-offsets-in-generated-recognition.md) |

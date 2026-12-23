@@ -227,8 +227,18 @@ func (p *Parser) spendMemo() {}
 // abortParse ends the parse with the error err.
 func abortParse(err error) { panic(fatal{err: err}) }
 
+// hasLiteralPrefix reports whether the input read in place holds text at the position.
 func (p *Parser) hasLiteralPrefix(text string) bool {
-	return strings.HasPrefix(p.Src[p.Pos:], text)
+	if !literalsInPlace {
+		return strings.HasPrefix(p.Src[p.Pos:], text)
+	}
+	// The first byte before the rest: a literal of one byte, and the miss of most others, take no call
+	// to compare strings.
+	end := p.Pos + len(text)
+	if len(text) == 0 || end > len(p.Src) {
+		return end <= len(p.Src)
+	}
+	return p.Src[p.Pos] == text[0] && (len(text) == 1 || p.Src[p.Pos+1:end] == text[1:])
 }
 
 // RunParseConverted shares admission and counters with a Node-to-typed converter.
