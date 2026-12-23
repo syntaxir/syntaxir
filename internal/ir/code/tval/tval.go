@@ -388,6 +388,11 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 				return nil, fmt.Errorf("capture %s: type %s, want %s", e.Names[i], a, want)
 			}
 		}
+		if s := m.Static(e.Type); s != nil && s.Members != nil {
+			// The typed function of an action gives a value of a join as the value: a register of a held join
+			// takes it through tval.hold.
+			return named(m, e.Type)
+		}
 		return result(m, e.Type)
 	}
 }
@@ -395,8 +400,8 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 // CheckCalls checks the calls of the Exec module m against what they call, which the typing rules of the
 // operations, which see one module and take the types that a call names, cannot see: the typed function of the
 // action of each eval, in the Action module actions, gives a value of the type that the call names and reads each
-// capture in the type that the call gives it, and the function of the rule of each call of a rule, which body
-// returns (nil for a rule without one), gives its value in the static type that the call names, or in none. It checks
+// capture in the type that the call gives it, and the function that gives the value of the rule of each call of a rule, which body
+// returns (nil for a rule without one), gives it in the static type that the call names, or in none. It checks
 // the use of the scratch stacks too (checkStacks), which depends on what the calls leave there.
 func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 	var typed, lists map[int]*code.Func
