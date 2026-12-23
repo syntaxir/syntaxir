@@ -1061,9 +1061,9 @@ which every backend keeps.
   insert is also told apart by whether its call is inside a lookahead or the
   `skip` of an Operators Rule, where no token is inserted
   ([`#missing`](../language/pragmas.md#missing)): such a call inside one does
-  not read the current result of a growth that began outside, whose results
-  may hold insertions, and grows the leader there on its own, without
-  insertion.
+  not read the current result of a growth that began outside every lookahead
+  and `skip`, whose results may hold insertions, and grows the leader there on
+  its own, without insertion.
 - **A leader grows at every call.** A leader is memoized in every case (see
   [Evaluations of Rules](#evaluations-of-rules)), whatever the number of
   places that call it, so a call of a leader whose result at the position is

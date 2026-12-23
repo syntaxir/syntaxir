@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-23
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -60,7 +60,12 @@ open it has a **current result**. The **identity of a call** of $L$ at $p$
 is $(L, p, \ell)$ for its level $\ell$, so that a call of $L$ at $p$ whose
 identity is $g$, made while that growth is open, is answered with the current
 result, whatever its $\eta$, and a call of $L$ at $p$ of another identity
-is not, and grows a growth of its own. A call **reads** an open growth when
+is not, and grows a growth of its own. In a parse with insertion, the growths
+of an inserting leader are also told apart by the lookahead state $\lambda$ of
+their call: a call of it in state $\lambda$ reads only a growth that a call
+in the same state began
+([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)).
+A call **reads** an open growth when
 it, or a call evaluated within it, is answered with that growth's current
 result. The **context** of a call of $A$ at $p$ is $\Gamma$, the sequence of
 the growths of the leaders of the cycle of $A$ that are open at $p$ when it

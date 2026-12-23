@@ -1,13 +1,14 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-23
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
 is unique: a growth with a given key, start state and context has one result,
 which every parse gives, with or without
-[memoization](../runtime/parsing.md#memoization), in a parse without insertion
-of [`#missing`](../language/pragmas.md#missing) tokens that no limit stops. It covers a growth of
+[memoization](../runtime/parsing.md#memoization), in a parse that no compute,
+memory or nesting limit or cancellation stops, and for the result in a parse
+that the limit of missing tokens does not stop either. It covers a growth of
 one leader, growths of several leaders of one cycle that are open at the same
 position, the members of a cycle that are not leaders, and the dependency memo
 that [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)
