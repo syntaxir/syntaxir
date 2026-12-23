@@ -28,6 +28,13 @@ func (t *TypedGen) documentMove(b *strings.Builder) {
  c.Finish()
  return out
 }
+// key is the key of the value v in c.Values for the shift of the move: a value that the parse reuses at
+// two shifts is copied once per shift, so that each copy has the range of its position.
+func (c *typedDocumentMove) key(v any) any { return struct{ v any; s int }{v, c.M.Shift} }
+
+// sliceKey is the key of a list in c.Values for the shift of the move (see key).
+func (c *typedDocumentMove) sliceKey(k DocumentSliceKey) any { return struct{ k DocumentSliceKey; s int }{k, c.M.Shift} }
+
 func (c *typedDocumentMove) TMoveForget() {
  c.M = nil
  clear(c.Values)
@@ -327,17 +334,23 @@ func (c *%[1]s) toElems(v []any) []any {
 		list := lists[i]
 		elem := t.goType(list.elem)
 		value := clone(list.elem, "item")
+		// A move copies a list once per shift of its values, so its key carries the shift (sliceKey).
+		lookup, store := "c.Slices[key]", "if c.Slices == nil { c.Slices = make(map[DocumentSliceKey]any) }; c.Slices[key] = out"
+		if move {
+			lookup = "c.Values[c.sliceKey(key)]"
+			store = "if c.Values == nil { c.Values = make(map[any]any) }; c.Values[c.sliceKey(key)] = out"
+		}
 		fmt.Fprintf(&methods, `func (c *%[4]s) %[1]s(v []%[2]s) []%[2]s {
  if v == nil { return nil }
  key := DocumentSliceKey{Length: len(v), Capacity: cap(v)}
  if cap(v) > 0 { key.First = &v[:1][0] }
- if key.First != nil { if old, ok := c.Slices[key]; ok { return old.([]%[2]s) } }
+ if key.First != nil { if old, ok := %[5]s; ok { return old.([]%[2]s) } }
  out := astSlice(&c.%[1]sChunk, len(v))
- if key.First != nil { if c.Slices == nil { c.Slices = make(map[DocumentSliceKey]any) }; c.Slices[key] = out }
+ if key.First != nil { %[6]s }
  for i, item := range v { out[i] = %[3]s }
  return out
 }
-`, list.name, elem, value, recv)
+`, list.name, elem, value, recv, lookup, store)
 	}
 	var seen []string
 	if move {
@@ -420,7 +433,7 @@ type typedDocumentClone struct {
 		}
 		b.WriteString("\n}\n")
 	}
-	fmt.Fprintf(b, `func %[1]s[T any](c *%[2]s, v *T) *T {
+	pointerText := fmt.Sprintf(`func %[1]s[T any](c *%[2]s, v *T) *T {
  if v == nil { return nil }
  if old, ok := c.Values[v]; ok { return old.(*T) }
  out := new(T)
@@ -429,8 +442,19 @@ type typedDocumentClone struct {
  return out
 }
 `, pointer, recv)
-	b.WriteString(methods.String())
+	b.WriteString(keyValues(move, pointerText))
+	b.WriteString(keyValues(move, methods.String()))
 	return publication
+}
+
+// keyValues rewrites the lookups of a copied value in c.Values for a move, so that the copy of a value
+// is keyed by the value and the shift of the move (key). A clone keeps its text: its values are keyed by
+// the value alone.
+func keyValues(move bool, s string) string {
+	if !move {
+		return s
+	}
+	return strings.NewReplacer("c.Values[v]", "c.Values[c.key(v)]", "c.Remember(v, out)", "c.Remember(c.key(v), out)").Replace(s)
 }
 
 // copyRanges returns the statement of the clone of the struct name that copies the ranges it keeps,

@@ -1537,12 +1537,12 @@ func typedDocumentMovePointer[T any](c *typedDocumentMove, v *T) *T {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.Values[v]; ok {
+	if old, ok := c.Values[c.key(v)]; ok {
 		return old.(*T)
 	}
 	out := new(T)
 	*out = *v
-	c.Remember(v, out)
+	c.Remember(c.key(v), out)
 	return out
 }
 func (c *typedDocumentMove) toMatch(v *types.TNode[string]) *types.TNode[string] {
@@ -2069,11 +2069,11 @@ func (c *typedDocumentMove) toNode(v *types.TNode[any]) *types.TNode[any] {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.Values[v]; ok {
+	if old, ok := c.Values[c.key(v)]; ok {
 		return old.(*types.TNode[any])
 	}
 	out := &types.TNode[any]{Span: c.M.Span(v.Span)}
-	c.Remember(v, out)
+	c.Remember(c.key(v), out)
 	if elems, ok := v.Value.([]any); ok {
 		out.Value = c.toElems(elems)
 	} else {
@@ -2092,11 +2092,11 @@ func (c *typedDocumentMove) mv0(v *types.TNode[string]) *types.TNode[string] {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.Values[v]; ok {
+	if old, ok := c.Values[c.key(v)]; ok {
 		return old.(*types.TNode[string])
 	}
 	out := &types.TNode[string]{Span: c.M.Span(v.Span)}
-	c.Remember(v, out)
+	c.Remember(c.key(v), out)
 	out.Value = v.Value
 	return out
 }
@@ -2121,16 +2121,16 @@ func (c *typedDocumentMove) list0(v []types.Expr) []types.Expr {
 		key.First = &v[:1][0]
 	}
 	if key.First != nil {
-		if old, ok := c.Slices[key]; ok {
+		if old, ok := c.Values[c.sliceKey(key)]; ok {
 			return old.([]types.Expr)
 		}
 	}
 	out := rt.AllocSlice(&c.list0Chunk, len(v))
 	if key.First != nil {
-		if c.Slices == nil {
-			c.Slices = make(map[rt.DocumentSliceKey]any)
+		if c.Values == nil {
+			c.Values = make(map[any]any)
 		}
-		c.Slices[key] = out
+		c.Values[c.sliceKey(key)] = out
 	}
 	for i, item := range v {
 		out[i] = c.toTypeExpr(item)
@@ -2146,16 +2146,16 @@ func (c *typedDocumentMove) list1(v []types.Stmt) []types.Stmt {
 		key.First = &v[:1][0]
 	}
 	if key.First != nil {
-		if old, ok := c.Slices[key]; ok {
+		if old, ok := c.Values[c.sliceKey(key)]; ok {
 			return old.([]types.Stmt)
 		}
 	}
 	out := rt.AllocSlice(&c.list1Chunk, len(v))
 	if key.First != nil {
-		if c.Slices == nil {
-			c.Slices = make(map[rt.DocumentSliceKey]any)
+		if c.Values == nil {
+			c.Values = make(map[any]any)
 		}
-		c.Slices[key] = out
+		c.Values[c.sliceKey(key)] = out
 	}
 	for i, item := range v {
 		out[i] = c.toTypeStmt(item)
@@ -2171,16 +2171,16 @@ func (c *typedDocumentMove) list2(v []*types.Ident) []*types.Ident {
 		key.First = &v[:1][0]
 	}
 	if key.First != nil {
-		if old, ok := c.Slices[key]; ok {
+		if old, ok := c.Values[c.sliceKey(key)]; ok {
 			return old.([]*types.Ident)
 		}
 	}
 	out := rt.AllocSlice(&c.list2Chunk, len(v))
 	if key.First != nil {
-		if c.Slices == nil {
-			c.Slices = make(map[rt.DocumentSliceKey]any)
+		if c.Values == nil {
+			c.Values = make(map[any]any)
 		}
-		c.Slices[key] = out
+		c.Values[c.sliceKey(key)] = out
 	}
 	for i, item := range v {
 		out[i] = c.mv1(item)
@@ -2193,6 +2193,21 @@ func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
 	c.Finish()
 	return out
 }
+
+func (c *typedDocumentMove) key(v any) any {
+	return struct {
+		v any
+		s int
+	}{v, c.M.Shift}
+}
+
+func (c *typedDocumentMove) sliceKey(k rt.DocumentSliceKey) any {
+	return struct {
+		k rt.DocumentSliceKey
+		s int
+	}{k, c.M.Shift}
+}
+
 func (c *typedDocumentMove) TMoveForget() {
 	c.M = nil
 	clear(c.Values)
