@@ -362,9 +362,12 @@ rule main = block* #stream !.
 rule block = "{" stmt* "}" / stmt
 rule stmt = ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;}]* ";")
 `, []string{"", "{a=1;b;}", "{a;b;c=1;}x;", "{a;}{b;}{c;", "y;{a=1;b;", longBlocks(120)}, recoverDiagnostics},
+	// The lookahead scans to the end of the item from each of its positions. Its rule calls none,
+	// so that the repetition is no scan site, whose records would answer the scans.
 	{"adaptive", `@start
 rule main = item* #stream !.
-rule item = (&([a-z]* ";") [a-z])* ";"
+rule item = (&([a-z]* none ";") [a-z])* ";"
+rule none = ""
 `, adaptiveInputs(), nil},
 	{"trailing literal", `@start
 rule main = item* #stream "!"
