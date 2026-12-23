@@ -223,10 +223,13 @@ with the list of all the hypotheses of the theorem.
    itself or in a growth that it nests, a read across that fails: a call
    at $p$, inside a growth at $p$, of the leader of a growth around it
    that is still in its first step. Then the second step of the growth
-   consumes no input, and every fresh activation in it of a scanning
-   source whose rule the parse memoizes starts at a position
-   $q \le p + c_w$. These are (H3a) and, through the cost of that step,
-   (H3b) of [Open Steps](#open-steps).
+   consumes no input, which is (H3a) of [Open Steps](#open-steps); in
+   every parse that the theorem covers it costs at most a constant times
+   what the first step costs, which is (H3b); and in the reference parse
+   every fresh activation in it of a scanning source whose rule the
+   parse memoizes or that calls a rule, on a path that follows no read
+   of the seed, starts at a position $q \le p + c_w$, with its owner
+   call at a position from $p$ to $q$, which is (H2g).
 
 ## Setting
 
@@ -18636,7 +18639,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) to (H6), of which (H2) is in eight
+lemmas under the hypotheses (H2) to (H6), of which (H2) is in nine
 parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -18645,8 +18648,8 @@ each of them and what is not; a part that they record as proved is no
 hypothesis.
 
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts (H2a) to (H2f), (H2h) and (H2i) below, and
-  its frame is proved. Let $\mathcal{R}$ be the reference parse of the
+  hypothesis is in the parts (H2a) to (H2i) below, and its frame is
+  proved. Let $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
   no bounded scan, of a rule that calls a rule or is memoized at its
@@ -18665,8 +18668,14 @@ hypothesis.
   the first activation at its position, one of at most $J - 1$ sibling
   repeats there, or an activation to which a dropped step at the position
   of its growth, a repeat at the position of a growth or a path that
-  enters a growth again leads (the remark after *Fresh roots*). In a
-  grammar without a left-recursion cycle only the first two occur, and
+  enters a growth again leads (the remark after *Fresh roots*). For
+  the operators of an Operators Rule these are the activations that are
+  not nested. A nested one lies inside another activation of the
+  operators of the same rule at its position; each body evaluation of
+  the rule holds at most one (*Nested activations of the operators*), so
+  the nested ones number at most the body evaluations of the rules whose
+  bodies are Operators Rules, which Lemmas 3, 5 and 10 bound. In a
+  grammar without a left-recursion cycle only the first two kinds occur, and
   the count of Lemma 4 is proved (*Sources in a grammar without a
   left-recursion cycle*). In a grammar with one, the count follows when
   the fresh roots of the third kind, over all the positions, number at
@@ -18738,6 +18747,21 @@ hypothesis.
   The conclusion of (H2e), in a cycle with one leader, when the call at
   the end of the path starts a growth and $A$ decides, in the first step
   of that growth, the path that the step follows. No example is known.
+- (H2g) *The fresh roots of the second step after a first step that
+  matches nothing* (step 1; case 5 of [Open Cases](#open-cases)). In
+  $\mathcal{R}$, let $G$ be a growth at $p$ of a leader of a
+  left-recursion cycle with more than one leader whose first step
+  matches nothing and holds, in itself or in a growth that it nests, a
+  read across that fails, as in (H3a). Then every fresh activation in
+  the second step of $G$, of a scanning source whose rule the parse
+  memoizes or that calls a rule, on a path on which every read of the
+  seed lies in a unit abandoned before it, starts at a position
+  $q \le p + c_w$, with its owner call at a position from $p$ to $q$.
+  *Fresh roots at the position of a growth* proves this, as its
+  statement 4, for a growth whose steps start no growth of a rule of its
+  cycle at its position, and under the hypotheses of *Reads across
+  leaders* for the later steps of a growth whose first step evaluates no
+  read across; no claim treats this step. No example is known.
 - (H2h) *Activations that growth steps own* (step 4). Let $\mathcal{P}$
   be the parse of the same grammar and input that keeps no record,
   resumes no run and answers nothing in a context of growths (*Families
@@ -18778,8 +18802,10 @@ hypothesis.
   not include the seed* and *Failures at the position of the growth*. It
   holds in the grammar of case 5, and no grammar that is classified
   linear is known in which it fails.
-- (H3b) *The cost of that second step* (steps 2 and 4). In the growth
-  $G$ of (H3a), the second step costs at most a constant times what the
+- (H3b) *The cost of that second step* (steps 2 and 4). In every parse
+  that the theorem covers, with records and resumed runs or without, in
+  a growth $G$ as in (H3a), the second step
+  costs at most a constant times what the
   first step costs, the growths that the two nest at $p$ included. The
   claims of Lemma 5 bound the first steps, and the later steps of the
   growths whose first step evaluates no read across; no claim treats
