@@ -3382,7 +3382,11 @@ grammar and other state shared by every parse of it; values handed to the
 caller, such as the elements a stream delivers, after they are handed over;
 trace and observation output, which goes to the caller's sink; and what the
 allocator adds beyond the logical size, such as size-class rounding and map
-overhead. Storage abandoned by backtracking is not returned. Capture frames
+overhead, except in the chunks of the engine's memo table: the engine counts
+each chunk of memo entries, of their records of edits and of their rare parts
+at the bytes the Go allocator takes for it, the size class of the request with
+the header of an object that holds pointers and is larger than 512 bytes, or
+the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted by its capacity, so a reused
 frame is counted once. A stream returns the storage of the elements it has
