@@ -14,7 +14,7 @@ import (
 // a line of an Operators Rule, a predicate and the value of a binding. Each function has the
 // attributes Site. A function evaluates its action expression and returns its value and its failure,
 // with the signature of the callable type Action, or, in place of a rule's action or of the action of
-// an operand line of an Operators Rule (Site.Result), it
+// a line of an Operators Rule (Site.Result), it
 // assigns the value to a local of its own and raises a failure (action.raise). The module also
 // declares the compositions that the functions call, which have no attributes.
 
@@ -46,14 +46,13 @@ type Site struct {
 	Kind SiteKind
 	// Rule is the ID of the rule of the site.
 	Rule int
-	// Operand says of a line site that its line is an operand line of the Operators Rule, whose
-	// action a table may evaluate in place; the action of an operator line is applied to the
-	// operands that the rule holds, never in place.
-	Operand bool
 	// Result, if not empty, names the local of the function that its body assigns the value to last,
-	// in place of a rule's action or of the action of an operand line: the function has no results
-	// and a failure ends the parse by action.raise. Otherwise the function returns the value and the
-	// failure.
+	// in place of a rule's action or of the action of a line of an Operators Rule: the function has
+	// no results and a failure ends the parse by action.raise. Otherwise the function returns the
+	// value and the failure. A table evaluates the action of an operand line in place where it lowers
+	// the line as a flat function, and the typed function of a line (Typed), which a typed Operators
+	// Rule calls for the line or for the application of its operator, is made of the function in
+	// place.
 	Result string
 	// Membership, if not nil, says that the action expression compares the text of one capture or
 	// local with string literals, text($x) == "a" || ..., as the lowering wrote it.
@@ -164,7 +163,7 @@ func verifySites(m *code.Module) error {
 				return fmt.Errorf("function %s: the function of a site returns the results of %s", f.Name, Action)
 			}
 		} else {
-			if s.Kind != SiteRule && !(s.Kind == SiteLine && s.Operand) {
+			if s.Kind != SiteRule && s.Kind != SiteLine {
 				return fmt.Errorf("function %s: a %s site evaluated in place", f.Name, s.Kind)
 			}
 			result := code.THandle(Datum)
@@ -177,9 +176,6 @@ func verifySites(m *code.Module) error {
 			if len(f.Results) != 0 || !slices.Contains(f.Locals, code.P(s.Result, result)) {
 				return fmt.Errorf("function %s: a function in place has no results and declares its local %s", f.Name, s.Result)
 			}
-		}
-		if s.Operand && s.Kind != SiteLine {
-			return fmt.Errorf("function %s: a %s site of an operand line", f.Name, s.Kind)
 		}
 		if s.Typed && s.Result == "" {
 			return fmt.Errorf("function %s: a typed function that is not in place", f.Name)
