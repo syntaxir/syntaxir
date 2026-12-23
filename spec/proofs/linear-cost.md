@@ -7774,23 +7774,40 @@ not fresh. $\square$
 
 Take a path that enters the growth again, under the hypothesis of the
 remark after *Earlier calls in the reference parse*, and an activation
-$\beta'$ of $\sigma$ at $q$ that it leads to, where the innermost
-evaluation that holds $\beta'$ and the activation before it is no growth.
+$\beta'$ of $\sigma$ at $q$ that it leads to. The innermost evaluation that
+holds $\beta'$ and the activation before it, in the abandoned unit, is no
+growth: this is no further hypothesis, since a pair whose innermost
+evaluation is a growth lies in two steps of that growth, the abandoned one
+a dropped step, and is a pair of *Dropped steps* and not of a path that
+enters the growth again (*Restarts*; case 5 of *Repeats*).
 From the failure of the alternative $A$ to $\beta'$, $\mathcal{R}$
 evaluates the later alternative up to its left call of the leader, through
 the bodies of the rules of the cycle that it passes on the way, then that
 call, then what follows the call. What follows the call, through every
 call of a rule whose body it ends, contains no scanning source by the
 [condition](../runtime/parsing.md#conditions-for-linear-cost), so $\beta'$
-does not lie there. When $\beta'$ lies in the growth $G$ that the call
-starts, inside an evaluation of $A$, it is not fresh, by 1. So a fresh
-$\beta'$ lies in a part of a body of the cycle that the path or a step of
-$G$ evaluates at $p$ outside $A$: before a left call of the cycle, or
-after a read of a growing result of the cycle in a step of $G$. By 2, a
-part of a step of $G$ that calls no rule of the cycle at $p$ holds the
-owner call of a fresh activation only in the first step of $G$ that
-evaluates it with the values of its variables, under the hypothesis of 2
-on the growths of other cycles. This does not bound the
+does not lie there. When $\beta'$ is an activation of an entered
+alternative, it is not fresh, by 1. So a fresh $\beta'$ lies in one of
+three places in the bodies of the cycle that the path or a step of the
+growth $G$ that the call starts evaluates:
+
+- (i) a part at $p$ outside an entered alternative: the parts before a
+  left call of the cycle, and the alternatives that make no left call,
+  such as the seed `"x"` of `E = E "+" "x" / "x"`;
+- (ii) an evaluation of $A$ in a step of $G$ whose part of the body before
+  it makes a left call of the cycle, which is no entered alternative, so 1
+  does not reach it;
+- (iii) a step tail, after a read of a growing result of the cycle in a
+  step of $G$, which starts at the end of the seed and not at $p$.
+
+2 applies to (i) only: a part of a step of $G$ at $p$ that calls no rule of
+the cycle at $p$ holds the owner call of a fresh activation only in the
+first step of $G$ that evaluates it with the values of its variables, under
+the hypothesis of 2 on the growths of other cycles. An evaluation of (ii)
+follows a left call of the cycle and a step tail of (iii) a read, so each
+starts where the result of that call ends, which changes from step to
+step; the steps do not evaluate them at one place, and 2 is not taken for
+them. This does not bound the
 classes whose first evaluation is such an owner call over the positions
 $p$ at or before $q$, which stays open, as it does for the parts at the
 position of a growth of the second case of *Repeats inside a growth* and
