@@ -409,11 +409,11 @@ func (p *Parser) KeyUnits(r *Rule) {
 //
 // MatchLiteralLogical is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
-	if p.UntrackedInPlace && !build {
+	if literalsInPlace && p.UntrackedInPlace && !build {
 		// The in-place comparison that a parser prints for a short literal, so that a parser that
 		// prints none loses only the call. A literal without U+FFFD matches where its text is the
 		// input's and is as wide as its code points, or its bytes in the Bytes unit.
-		if !p.literalAt(text) {
+		if !p.hasLiteralPrefix(text) {
 			p.Expect(p.Pos, desc)
 			return nil, false
 		}
