@@ -4690,8 +4690,6 @@ export class Parser {
   // walks input again, and the site turns hot when it walks RUN_HOT_SPAN of it below that position;
   // shorter walks leave the site as it is.
   runWalked(site: number, start: number): void {
-    // The walks of the missing-token mode depend on the insertions before them: no site turns hot
-    // there (SkipWalk.on).
     if (this.pos - start < RUN_HOT_SPAN) return;
     this.walked(site, start, RUN_HOT_SPAN);
   }
@@ -4699,6 +4697,8 @@ export class Parser {
   // walked is runWalked for a site whose walks turn it hot at span position units below the furthest
   // position: a run site, or a scan site, whose walk of SCAN_HOT_SPAN characters or more it ends.
   walked(site: number, start: number, span: number): void {
+    // The walks of the missing-token mode depend on the insertions before them: no site turns hot
+    // there (SkipWalk.on).
     if (this.inserting()) return;
     const i = 2 * site + (this.silent > 0 ? 1 : 0);
     while (this.runCold.length <= i) this.runCold.push({ end: 0, hot: false });

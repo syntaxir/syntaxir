@@ -63,8 +63,8 @@ func TestRunSitesTSMatchEngine(t *testing.T) {
 // records stored when their iteration ends that the end of the walk leaves as they are.
 var tsRunSiteMutations = map[string][][2]string{
 	"never hot": {{
-		">= RUN_HOT_SPAN) c.hot = true;",
-		">= RUN_HOT_SPAN) c.hot = false;",
+		">= span) c.hot = true;",
+		">= span) c.hot = false;",
 	}},
 	"ignore env": {{
 		"    if (k === null) {\n      return noKey;\n",
