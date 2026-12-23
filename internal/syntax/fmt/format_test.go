@@ -67,6 +67,22 @@ func TestFormatMinusFragments(t *testing.T) {
 	}
 }
 
+// A "*" or "/" next to a comment or another "*" or "/" is spaced, so that the
+// formatted text does not read as a different token sequence.
+func TestJoinPrefixTokensSpacesStarsAndSlashes(t *testing.T) {
+	for _, tc := range []struct{ left, right, want string }{
+		{"*", "/* c */ string", "* /* c */ string"},
+		{"/", "*", "/ *"},
+		{"*", "*", "* *"},
+		{"-", "-", "- -"},
+		{"*", "string", "*string"},
+	} {
+		if got := joinPrefixTokens(tc.left, tc.right); got != tc.want {
+			t.Errorf("joinPrefixTokens(%q, %q): got %q, want %q", tc.left, tc.right, got, tc.want)
+		}
+	}
+}
+
 // A list with a trailing comma has one element per line; without one it stays on
 // one line. The comma of a one-element tuple does not count.
 func TestFormatTrailingComma(t *testing.T) {
