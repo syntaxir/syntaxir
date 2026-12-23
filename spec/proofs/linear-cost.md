@@ -11,7 +11,10 @@ classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold their promise. It
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
-one, without changing the others.
+one, without changing the others. The proof is complete under the
+hypotheses (H1) to (H6) that [Open Steps](#open-steps) lists; (H1) is a
+hypothesis on the grammar beyond the conditions, without which the bound
+fails ([Open Cases](#open-cases)).
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -148,8 +151,12 @@ position where it grows.
 ## Open Cases
 
 The cases below are open and have an example grammar. Each names the
-claim that holds the example and what remains to show. The steps of the
-outlines that are open without an example are in [Open Steps](#open-steps).
+claim that holds the example and what remains to show, and ends with the
+hypothesis under which the theorem is stated for it: a statement about
+the grammar or about its parses that can be checked without the proof.
+The steps of the outlines that are open without an example are in
+[Open Steps](#open-steps), which begins with the list of all the
+hypotheses of the theorem.
 
 1. **A first step that does not reach the alternative** (Lemma 4, the
    claim of that name). `main = X $$ / "?" K "?" K` with
@@ -158,7 +165,8 @@ outlines that are open without an example are in [Open Steps](#open-steps).
    `(` $k$ times and `n`. The bound fails there; the conditions must
    compare, with the alternative that failed, every path of the bodies of
    the cycle that examines input before it reaches the alternative again.
-   Under that comparison the claim is proved.
+   Under that comparison the claim is proved. *Hypothesis:* (H1) of
+   [Open Steps](#open-steps), first sentence.
 2. **An ended path after a shared call** (the same claim).
    `main = X $$ / "?" T "?" T / "?" U "?" U` with `R = "n" / T X "*"`,
    `X = T U ")" / R "+"`, `T = "-"?`, `U = V V` and `V = [-]*` meets the
@@ -169,13 +177,16 @@ outlines that are open without an example are in [Open Steps](#open-steps).
    alternative can begin. *A path that the comparison ends* treats the
    activations beyond such an end for a cycle with one leader; a cycle
    with more than one leader and what that claim leaves aside remain.
+   *Hypothesis:* (H1), second sentence, for the grammar, and (H2) for the
+   activations beyond such an end.
 3. **An ended path inside a word** (the same claim).
    `main = X $$ / "?" U "?" U` with `R = "n" / M X "*"`,
    `X = "aa" U ")" / R "+"`, `M = "a" / ""`, `U = V V` and `V = [-a]*`
    meets the conditions when a word of the alternative excludes an ended
    path, and costs in proportion to $k^2$ on `a` $k$ times and `n`. A word
    must not exclude an ended path that has consumed a character of the
-   word. What remains is as in case 2.
+   word. What remains is as in case 2. *Hypothesis:* (H1), third
+   sentence, and (H2) as in case 2.
 4. **A cut turn that is a growing unit of the leader** (Lemma 4, *Fresh
    roots at the position of a growth*).
    `R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"` with `U = V V`,
@@ -184,7 +195,14 @@ outlines that are open without an example are in [Open Steps](#open-steps).
    parts the unit around the cut from the continuation that gives the
    seed before the scanning source starts, and that the start of the
    source is bounded when the part that the cut left unevaluated examines
-   no input at the position first.
+   no input at the position first. *Hypothesis:* in a step after the
+   first of a growth of a leader $R$ at $p$ that holds a cut turn which
+   is a growing unit and an alternative of a choice in the body of $R$,
+   every fresh activation of a scanning source whose rule the parse
+   memoizes, on a path that follows no read of the seed, starts at a
+   position $q \le p + c_w$, with its owner call at a position from $p$
+   to $q$, as 4 of that claim states for the other steps; $c_w$ is the
+   length of the longest literal of the grammar. It is a part of (H2).
 5. **A first step that matches nothing after a read across leaders**
    (Lemma 5, *Reads across leaders*). `S = S "w" / R "z"` with
    `R = R "b" / "c" / T` and `T = (&"q" S "y")?` is classified linear, and
@@ -197,7 +215,15 @@ outlines that are open without an example are in [Open Steps](#open-steps).
    it and matched in the first step, where the proof would have to exclude
    a unit that is committing through its words or a decision; and the
    count of the fresh roots of *Fresh roots at the position of a growth*
-   for the one later step of such a growth.
+   for the one later step of such a growth. *Hypothesis:* in a
+   left-recursion cycle with more than one leader, let the first step of
+   a growth at $p$ of a leader of the cycle match nothing and hold, in
+   itself or in a growth that it nests, a read across that fails: a call
+   at $p$, inside a growth at $p$, of the leader of a growth around it
+   that is still in its first step. Then the second step of the growth
+   consumes no input, and every fresh activation in it of a scanning
+   source whose rule the parse memoizes starts at a position
+   $q \le p + c_w$. It is a part of (H2) and (H3).
 
 ## Setting
 
@@ -17663,6 +17689,12 @@ parse's own; in the class Linear both are constants. When no variable holds a st
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
+The proof below is complete under the hypotheses (H1) to (H6) of
+[Open Steps](#open-steps). (H1) is a hypothesis on the grammar beyond
+conditions 1 to 5, and the statement fails without it: the grammars of
+cases 1 to 3 of [Open Cases](#open-cases) meet the conditions and have a
+cost that is not linear. (H2) to (H6) are not known to fail.
+
 The theorem covers every parse whose records are exact and that keeps the
 records of the scan-only rules, which the [Setting](#setting) shows of the
 parses of every implementation that inserts no missing token, and the
@@ -18476,6 +18508,71 @@ A new condition enters the proof in one of two ways.
   theorem adds its bound.
 
 ## Open Steps
+
+**Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
+lemmas under the hypotheses (H1) to (H6). Each is a statement about the
+grammar or about the parses that the theorem covers, in the terms of the
+[Setting](#setting), and does not refer to a proof. The cases of
+[Open Cases](#open-cases) and the steps below record what is proved of
+each of them and what is not; a part that they record as proved is no
+hypothesis.
+
+- (H1) *The comparison of a path that enters a growth again.* Let $A$ be
+  an alternative of a rule of a left-recursion cycle and let a path of a
+  later alternative enter the growth again from it ([Conditions for
+  Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)): it
+  reaches a call of the leader of the cycle before it examines input.
+  Then $A$ is committing, by its first characters,
+  because no scanning source remains in it, by its words or by a
+  decision, for every path of the bodies of the rules of the cycle from
+  that call on that examines input before it reaches $A$ again. In that
+  comparison no call that the two share is removed when it can begin
+  with a character with which the rest of $A$ can begin. And no word of
+  $A$ excludes a path that has consumed a character of the word. The
+  conditions as the specification states them do not ask this, and the
+  grammars of cases 1 to 3 of [Open Cases](#open-cases) meet them with a
+  cost that is not linear; the theorem is stated for the grammars that
+  meet (H1) as well.
+- (H2) *The count of Lemma 4* (steps 1 and 8). In every parse that the
+  theorem covers, the activations of the scanning sources in all body
+  evaluations, other than the iterations of the recorded walks and the
+  bounded scans, number at most a constant times $K\hat{n}$. The bound is
+  taken on the count itself, so it uses no count of the iterations of the
+  recorded walks, as *Order* in Lemma 17 asks. Step 1 names the
+  grammars and the parses for which it is proved.
+- (H3) *The count of Lemma 5* (steps 2, 4 and 8). In every parse that the
+  theorem covers, the growth steps and the body evaluations of memoized
+  rules in a context of growths number at most a constant times
+  $K\hat{n}$, and their local and scanned cost is at most a constant
+  times $K(L + 1)\hat{n}$ more than the scanned cost that the
+  activations of (H2) carry.
+- (H4) *Steps of the walks that keep records* (step 8, seventh part). In
+  every parse that the theorem covers, the steps that the walks of a
+  repetition which keeps records and is no recorded site of the parse
+  make outside their iterations, their lookups and their stores, number
+  at most a constant times $K(L + 1)\hat{n}$.
+- (H5) *The scan cost of the grammar as written.* The cost $S^R_G$ of
+  the evaluations of the scan-only rules, with their records, in the
+  parse of the grammar as written is at most a constant times
+  $K(L + 1)\hat{n}$. The [Cost View](cost-view.md#scope) proof bounds it
+  at each position and not over the positions. The bound on the parse of
+  the cost view does not need this hypothesis.
+- (H6) *Threshold entries* (step 9). The theorems of
+  [Memoization](memoization.md), [Errors](errors.md) and
+  [Streaming](streaming.md) hold of a parse that keeps the threshold
+  entries of the [Setting](#setting), so that (R1′) holds of it.
+
+The statement of the theorem names the parses that it covers: those whose
+records are exact, (R1), that keep the records of the scan-only rules,
+(R4), and that keep the threshold entries. These are premises of the
+theorem and no hypotheses of its proof; the [Setting](#setting) says of
+which implementations they are shown. Step 6 states no hypothesis of the
+theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
+quantities that depend on the history of the Document, and no bound of
+them by the input is claimed. Steps 3, 5 and 7 are proved. That the
+work of a generated parser or of the bytecode machine is at most a
+constant times the cost is a requirement on the lowering
+([Setting](#setting)) and no part of the theorem.
 
 The outlines leave steps 1, 4 and 6 to be made precise, step 3 records the
 proof of the claims on the Operators Rules, step 2 lists what
