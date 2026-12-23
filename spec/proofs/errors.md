@@ -28,9 +28,9 @@ below treats a parse that the nesting limit stops, and *The Limit of Missing Tok
 the limit of missing tokens stops. In a parse with insertion the recovered errors of an outcome
 include the errors of the insertions on its path, in the order in which they were recorded, and
 the reference parse $\mathcal{R}$ inserts with no limit of attempts. A
-parse of a [Document](../runtime/documents.md) with insertion is not
-covered: the [Documents](documents.md) theorem, on which Lemma 2 rests for
-Documents, is stated for parses without insertion. A
+parse of a [Document](../runtime/documents.md) with insertion is covered
+by the [Documents](documents.md) theorem, on which Lemma 2 rests for
+Documents, which covers parses with and without insertion. A
 [stream parse](../runtime/streaming.md) is not treated: the proof covers the
 parses that return one result for the whole input, and the
 [streaming proof](streaming.md) relates the errors of a stream to them.
@@ -163,7 +163,7 @@ without them; $\mathcal{R}$ has no limit of attempts, so that premise holds of
 it. The
 [Documents theorem](documents.md#theorem-document-parses-equal-fresh-parses)
 shows that a parse of a Document returns what a parse of its current text from
-scratch returns; that theorem is stated for parses without insertion.
+scratch returns; that theorem covers parses with and without insertion.
 $\square$
 
 ## Lemma 3 (Values That Are Not Built)
@@ -331,7 +331,7 @@ alternative began.
 
 Every parse of the grammar from the start rule on the input, in a recording
 mode, with or without the insertion of `#missing` tokens, that no limit
-stops, that is not a parse of a Document with insertion, that is not a
+stops, that is not a
 stream parse and that is not a reader parse that drops input below
 commit points,
 reports the errors that $\mathcal{R}$ reports, whichever calls it answers
@@ -452,14 +452,13 @@ the recovered errors.
 
 A parse with insertion that takes more attempts than its limit ends with a
 `MissingTokenLimitError` and no result. No step reads the count of attempts
-but that check, so a parse that the limit does not stop reports the errors of
-$\mathcal{R}$, which has no limit. Whether the limit stops a parse does not
-depend on its memo: the memoized parse takes the attempts of the parse that
-evaluates every call, in the same order
-([Memoization](memoization.md#theorem-memoization-never-changes-the-result),
-*The budget*). It does depend on carries, which the specification fixes for
-every backend: a level that takes a carry attempts no insertion
-([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)),
-so a parse with carries takes at most the attempts of the parse without them
-([Operator Carries](operator-carries.md#theorem-carries-keep-the-outcome)).
-That every backend takes the same attempts is its conformance to those rules.
+but that check. The limit is that of the parse as the specification defines
+it, with carries: a level that takes a carry charges nothing
+([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)).
+Whether the limit stops a parse does not depend on its memo, by the memoization
+theorem, and two parses with carries take the same attempts in the same order
+whatever memo policy each uses ([Lemma 7](operator-carries.md#lemma-7-carried-parses-pair-their-attempts)).
+So a parse that the limit does not stop reports the errors of a carrying parse
+from scratch with the same limit, and the limit stops a parse and its
+from-scratch carrying parse at the same attempt. That every backend takes the
+same attempts is its conformance to those rules.

@@ -326,7 +326,12 @@ expression.
 **The budget.** Where the budget of missing tokens would stop $\mathcal{R}$, it may not stop $\mathcal{P}$, which
 charges less. No step reads the number of attempts but the check against the limit, so $\mathcal{P}$ then returns
 what $\mathcal{R}$ returns under a limit large enough not to stop it, or stops with its own
-`MissingTokenLimitError`.
+`MissingTokenLimitError`. The limit of a carrying parse is its own: taking a carry charges nothing
+([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)), so the attempts that a
+carrying parse counts are those of its own evaluation, and $\mathcal{R}$, which evaluates every call, is not the
+parse whose budget the specification states. Two carrying parses of one text take the same attempts by
+[Lemma 7](#lemma-7-carried-parses-pair-their-attempts), so a carrying from-scratch parse is the reference for the
+budget of a parse of a [Document](documents.md) and of an [error](errors.md) with missing tokens.
 
 **The nesting limit.** By Lemma 2, the evaluation that a round or a level stands for when it takes the carry makes,
 in $\mathcal{R}$, no call deeper than the evaluation that set the carry made, because the taking round or level runs
@@ -353,3 +358,37 @@ So the levels that end at one position share one evaluation of the `skip` and th
 parse of the right operand of a refused part, and the parse gives the result, the errors and the insertions of the
 parse that evaluates them at every level. The [Linear Cost proof](linear-cost.md) counts the rounds that take a
 carry as rounds of constant cost.
+
+## Lemma 7 (Carried Parses Pair Their Attempts)
+
+Let $\mathcal{P}$ and $\mathcal{Q}$ be two parses with carries of one grammar on one text. Each answers its calls,
+steps and runs of rules from a memo whose entries satisfy (I1) to (I3), and the two differ only in what they store
+and answer. A Document parse, a from-scratch parse and an observed parse are such pairs. Then, up to the first
+attempt that passes the limit, $\mathcal{P}$ and $\mathcal{Q}$ take the same attempts in the same order, and they
+take the same carry at each round and level. So either both exhaust the budget of missing tokens at the same
+attempt, or neither does.
+
+*Proof.* The pairing of the streaming proof's Same attempts part applies, with the Operators Rule steps
+added. The induction pairs evaluations in the order in which they begin in $\mathcal{P}$, from the call of the start
+rule, which both evaluate. A paired call, step or run is **answered** when one parse answers it, and the evaluations
+inside an answered one are not paired.
+
+*Answers.* An answered call has the outcome of its evaluation by the Memoization theorem and Lemma 5. By (I1) and
+item 4 of Lemma 5, it appends the events of that evaluation, one attempt for each, and the other parse, which
+evaluates the call in the same state, appends the same events and takes the same attempts. The carry needs no
+entry: a call saves the carry of its caller and restores it when it returns, and a carry never passes into or out of
+a call ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)). So an answered call
+leaves the carry of its caller as it found it, and it yields no carry that a fresh evaluation would not yield. An
+entry that survives an edit of a Document answers in the same way: (I1) to (I3) do not mention carries, and an entry
+is sound whatever carry its caller holds, so the answer of a surviving entry equals the fresh evaluation, carry
+included.
+
+*Carries.* Every other step of a paired evaluation reads its state: the outcomes of the evaluations nested in it,
+and in an Operators Rule expression the carry. A round takes the carry at the position where a paired evaluation
+kept it, at a nesting no deeper, with the same newest event of the insertion path and in the same environment, as
+in the proof of the streaming Same attempts. Those steps are paired by induction, so both parses take or refuse the
+carry at the same step, and they begin the same evaluations.
+
+Each attempt is taken by a paired step, or by an answered call that appends the events of a paired evaluation. So
+the two parses take the same attempts in the same order, and the exhaustion check, which reads only their count,
+stops both at the same attempt. $\square$

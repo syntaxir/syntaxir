@@ -514,8 +514,12 @@ that contains the range of the call in $\mathcal{R}$.
 it is a call, at the position $p$ of an open growth, of a rule of its cycle, so
 by (C) its present set $P'$ is a subset of the present set $P$ of the entry,
 and, the entry being sound, each identity in $P$ is in the present set of a
-call of its key in $\mathcal{R}$ that reads no growth open at its start; call
-these the **witnesses** of $P$. Two evaluations in $\mathcal{R}$ of one key
+call of its key that reads no growth open at its start; call these the
+**witnesses** of $P$. A witness is an evaluation of such a call without a memo,
+in some context that holds a growth of the identity, whether or not
+$\mathcal{R}$ makes the call there: the steps below are those of evaluations,
+and Lemma 1 is a statement about every evaluation of a call, so nothing here
+depends on $\mathcal{R}$ reaching the witness. Two evaluations in $\mathcal{R}$ of one key
 at $p$ take the same steps from their start until one of them is answered
 with a current result, apart from the lookahead state, which as in Lemma 1
 changes no decision. A growth that started within one started within the

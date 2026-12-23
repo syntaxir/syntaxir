@@ -658,8 +658,9 @@ that outcome by the theorem of the [Documents](documents.md) proof.
 
 **Document reuse under insertion.** That a call which a Document answers from
 an earlier parse fails as its evaluation would follows from the Documents
-theorem, which is stated for parses without insertion. In a Document parse
-with insertion, Lemma 11 covers the calls that are evaluated and those that
+theorem, which covers parses with insertion by the Memoization theorem and
+[Lemma 7 of Operator Carries](operator-carries.md#lemma-7-carried-parses-pair-their-attempts).
+In a Document parse with insertion, Lemma 11 covers the calls that are evaluated and those that
 the memo of the parse answers.
 
 **The implementation of the analyses.** The lemmas are about the analyses as

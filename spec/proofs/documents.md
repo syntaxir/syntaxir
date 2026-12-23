@@ -142,16 +142,17 @@ Applying the edits when an entry is looked up applies the same rule in the
 same order, so it gives the same entry. $\square$
 
 Soundness also asks of the present set of an entry that each growth identity
-in it is in the present set of a call of the key in $\mathcal{R}$ that reads no
-growth open at its start, a **witness**, which
+in it is in the present set of a call of the key that reads no
+growth open at its start, a **witness** (an evaluation without a memo, whether or
+not $\mathcal{R}$ reaches it), which
 [Lemma 3 of the memoization proof](memoization.md#lemma-3-answering-from-a-sound-entry)
 uses through the steps of the witnesses: a witness makes at its position no
 call whose identity is in its present set, since that call would be answered
 with the current result of a growth open at its start. The edits that keep
 an entry keep its witnesses. Let a growth identity of the present set have, on
-$t_{k-1}$, a witness $w$: an evaluation in $\mathcal{R}$ of a call of the key
-at $p$, in a context that holds a growth of that identity, that reads no
-growth open at its start. Its examined range is the range of the call that
+$t_{k-1}$, a witness $w$: an evaluation without a memo of a call of the key
+at $p$, in some context that holds a growth of that identity, that reads no
+growth open at its start, whether or not $\mathcal{R}$ makes the call there. Its examined range is the range of the call that
 Lemma 1 of the memoization proof gives for the key, which the recorded range
 contains, so both cases above apply to $w$ as they apply to the entry. Let
 $w'$ be the evaluation of the same call on $t_k$, at $p + \delta$ with
@@ -346,7 +347,7 @@ earlier are moved in place are not part of the outcome
 With a positive limit of missing tokens, every parse of a Document inserts
 tokens as a parse of its text from scratch with that limit does
 ([Missing Tokens](../runtime/documents.md#missing-tokens)). The theorem
-extends to such a Document, given the theorem of the
+extends to such a Document, by the theorem of the
 [memoization proof](memoization.md) for a parse with insertion: a memoized
 parse that answers no call of a rule that inserts, starting from a table of
 sound entries of rules that do not insert, has the outcome of $\mathcal{R}$,
@@ -402,8 +403,7 @@ resumes. So a resumed run satisfies the invariant of the parse with insertion.
 
 ## Theorem (Document Parses With Insertion)
 
-*Given the theorem of the memoization proof for a parse with insertion, a
-parse of a Document with a positive limit of missing tokens, after any
+*A parse of a Document with a positive limit of missing tokens, after any
 sequence of edits, batches, parses, interrupted parses and aborted parses,
 returns the value, the recovered errors and the syntax error, with the same
 insertions, that a parse of its current text from scratch with that limit
@@ -419,11 +419,15 @@ parse has the whole limit, so it starts with no attempt charged, as the parse
 from scratch does. The parse follows the induction of the memoization theorem
 for a parse with insertion, with the resumed runs as one more case, which
 satisfy its invariant by *Runs*, and so it has the outcome of $\mathcal{R}$
-on the current text with that limit: the same insertions and attempts, and
-the same `MissingTokenLimitError` if the budget is exhausted. The parse from
-scratch is a memoized parse with insertion from an empty table, so it has
-that outcome too. The carries of the Operators Rules are covered as that
-theorem covers them for both parses. $\square$
+on the current text, the same insertions, and the same `MissingTokenLimitError` if
+the budget is exhausted. The parse from scratch is a memoized parse with insertion
+from an empty table, which keeps the carries of the Operators Rules as the
+implementation runs it. Both parses keep carries, so by [Lemma 7](operator-carries.md#lemma-7-carried-parses-pair-their-attempts)
+they take the same attempts in the same order, and the budget of missing tokens
+stops both at the same attempt or neither. Against the limit of a carrying parse,
+which [Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)
+states, the two return the same insertions, and either the same value or the same
+`MissingTokenLimitError`. $\square$
 
 ## Cost of a Document Parse
 

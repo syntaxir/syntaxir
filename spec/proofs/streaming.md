@@ -162,9 +162,9 @@ it uses them.
   ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
   requires one thing more, which Lemma 6, the theorem on memory and the
   corollary on memory under a diagnostic limit take: a
-  commit drops the insertions on the path before the commit point. Lemma 2
-  shows that no later step reads them. The implementations do not drop them
-  yet ([What the Proof Does Not Show](#what-the-proof-does-not-show));
+  commit drops the insertions on the path before the commit point, as the
+  [Memory](../runtime/streaming.md#memory) section requires. Lemma 2
+  shows that no later step reads them.
   Lemmas 1 to 5 and the other theorems do not use the drop. The label of an
   `@error` and the activation are state of open evaluations, which a commit
   leaves as they are.
@@ -515,7 +515,7 @@ answered call, step or run is outer, and that the two evaluations of a pair
 begin in the same order, in the same state of the
 [Operator Carries proof](operator-carries.md#setting), which holds the
 nesting and, with insertion, the insertion path, the activation and the label
-of the `@error` in force, have the same outcome, and in an Operators Rule
+of the `@error` in force, have agreeing outcomes, and in an Operators Rule
 expression read the same carry.
 
 - An answered call, step or run has the same outcome in both parses, the
@@ -979,15 +979,11 @@ during it is outside the scope, as one during the parse is.
 
 ## What the Proof Does Not Show
 
-- **Insertions that a commit should drop.** Lemma 6, the theorem on memory
-  and the corollary on memory under a diagnostic limit require that a commit
-  drop the insertions on the path before the commit
-  point (I). The implementations do not drop them yet: they keep every
-  insertion of a stream on its path to the end, so what they hold grows with
-  the number of insertions, up to the limit of missing tokens, against
-  [Memory](../runtime/streaming.md#memory). Until they do, the three statements
-  hold of their streams with insertion only apart from the insertions on the
-  path.
+- **Insertions that a commit drops.** Lemma 6, the theorem on memory
+  and the corollary on memory under a diagnostic limit rely on the rule that a
+  commit drops the insertions on the path before the commit point (I), which
+  the [Memory](../runtime/streaming.md#memory) section states. Without that
+  rule the three statements would not hold of a stream with insertion.
 - **Lines and columns.** That the line and column of a syntax error, which a
   stream computes from a running count over the discarded input
   ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
