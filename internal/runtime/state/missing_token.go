@@ -271,6 +271,8 @@ func (p *Parser) MissingSeedEvents(e *CtxResult) []MissingTokenEvent {
 	return p.Missing.Seeds[e]
 }
 
+// RecordMissingSeed records the insertions on the path after mark as those of the seed e, in place of
+// any it held.
 func (p *Parser) RecordMissingSeed(e *CtxResult, mark int) {
 	if p.Missing == nil {
 		return
@@ -299,6 +301,14 @@ func (s *MissingTokenState) dropSeed(e *CtxResult) {
 // seedEventsBytes is the bytes that the insertions events of a seed count.
 func seedEventsBytes(events []MissingTokenEvent) uint64 {
 	return uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
+}
+
+// DropMissingSeed releases the insertions of the seed e, which no step reads any more, in the
+// missing-token mode.
+func (p *Parser) DropMissingSeed(e *CtxResult) {
+	if p.Missing != nil {
+		p.Missing.dropSeed(e)
+	}
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on

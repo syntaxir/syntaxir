@@ -637,6 +637,8 @@ func (p *Parser) growLonger(g *GrowState, ok bool) bool {
 // errors errs that it recovered, as its seed, and returns to the start of the growth. The caller drops
 // the errors and the missing tokens after the growth's marks.
 func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
+	// No step reads the replaced seed's insertions any more.
+	p.DropMissingSeed(g.Best)
 	if g.inCtx {
 		g.Best = new(CtxResult)
 	}
