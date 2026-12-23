@@ -158,13 +158,15 @@ it uses them.
   its rule and the position where it began, and backtracking removes the
   insertions made after the point that it returns to and refunds no attempt
   ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count and
-  the insertions on the path at or after the commit point
-  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
-  requires one thing more, which Lemma 6, the theorem on memory and the
-  corollary on memory under a diagnostic limit take: a
-  commit drops the insertions on the path before the commit point, as the
-  [Memory](../runtime/streaming.md#memory) section requires. Lemma 2
-  shows that no later step reads them.
+  the insertions on the path at or after the commit point, and the marks and
+  `NewestMissing` are unchanged by a drop
+  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The
+  [Missing Tokens](../runtime/streaming.md#missing-tokens) section says that a
+  commit that drops the memo entries MUST also drop the insertions on the path
+  before the commit point, and the [Memory](../runtime/streaming.md#memory)
+  section fixes when the drop happens: at the first commit at least 1,024
+  position units past the last drop. The proof rests on that MUST. Lemma 2
+  shows that no later step reads the dropped insertions.
   Lemmas 1 to 5 and the other theorems do not use the drop. The label of an
   `@error` and the activation are state of open evaluations, which a commit
   leaves as they are.
@@ -980,10 +982,12 @@ during it is outside the scope, as one during the parse is.
 ## What the Proof Does Not Show
 
 - **Insertions that a commit drops.** Lemma 6, the theorem on memory
-  and the corollary on memory under a diagnostic limit rely on the rule that a
-  commit drops the insertions on the path before the commit point (I), which
-  the [Memory](../runtime/streaming.md#memory) section states. Without that
-  rule the three statements would not hold of a stream with insertion.
+  and the corollary on memory under a diagnostic limit rely on the MUST in
+  [Missing Tokens](../runtime/streaming.md#missing-tokens) that a commit
+  dropping the memo entries also drops the insertions on the path before the
+  commit point (I), and on the timing fixed by [Memory](../runtime/streaming.md#memory).
+  Without that rule the three statements would not hold of a stream with insertion.
+  That each backend follows the MUST is its conformance, not shown here.
 - **Lines and columns.** That the line and column of a syntax error, which a
   stream computes from a running count over the discarded input
   ([Positions and Text](../runtime/streaming.md#positions-and-text)), are those
