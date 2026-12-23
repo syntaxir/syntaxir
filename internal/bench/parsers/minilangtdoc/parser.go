@@ -1352,25 +1352,73 @@ type typedDocumentMove struct {
 	tReturn      rt.Chunk[types.Return]
 	tUnary       rt.Chunk[types.Unary]
 	tWhile       rt.Chunk[types.While]
-	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
-	seenAssign   map[*types.Assign]*types.Assign
-	seenBinary   map[*types.Binary]*types.Binary
-	seenBlock    map[*types.Block]*types.Block
-	seenCall     map[*types.Call]*types.Call
-	seenCond     map[*types.Cond]*types.Cond
-	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
-	seenFunc     map[*types.Func]*types.Func
-	seenIf       map[*types.If]*types.If
-	seenIndex    map[*types.Index]*types.Index
-	seenLet      map[*types.Let]*types.Let
-	seenMember   map[*types.Member]*types.Member
-	seenProgram  map[*types.Program]*types.Program
-	seenReturn   map[*types.Return]*types.Return
-	seenUnary    map[*types.Unary]*types.Unary
-	seenWhile    map[*types.While]*types.While
-	list0Chunk   rt.Chunk[types.Expr]
-	list1Chunk   rt.Chunk[types.Stmt]
-	list2Chunk   rt.Chunk[*types.Ident]
+	seenArrayLit map[struct {
+		v *types.ArrayLit
+		s int
+	}]*types.ArrayLit
+	seenAssign map[struct {
+		v *types.Assign
+		s int
+	}]*types.Assign
+	seenBinary map[struct {
+		v *types.Binary
+		s int
+	}]*types.Binary
+	seenBlock map[struct {
+		v *types.Block
+		s int
+	}]*types.Block
+	seenCall map[struct {
+		v *types.Call
+		s int
+	}]*types.Call
+	seenCond map[struct {
+		v *types.Cond
+		s int
+	}]*types.Cond
+	seenExprStmt map[struct {
+		v *types.ExprStmt
+		s int
+	}]*types.ExprStmt
+	seenFunc map[struct {
+		v *types.Func
+		s int
+	}]*types.Func
+	seenIf map[struct {
+		v *types.If
+		s int
+	}]*types.If
+	seenIndex map[struct {
+		v *types.Index
+		s int
+	}]*types.Index
+	seenLet map[struct {
+		v *types.Let
+		s int
+	}]*types.Let
+	seenMember map[struct {
+		v *types.Member
+		s int
+	}]*types.Member
+	seenProgram map[struct {
+		v *types.Program
+		s int
+	}]*types.Program
+	seenReturn map[struct {
+		v *types.Return
+		s int
+	}]*types.Return
+	seenUnary map[struct {
+		v *types.Unary
+		s int
+	}]*types.Unary
+	seenWhile map[struct {
+		v *types.While
+		s int
+	}]*types.While
+	list0Chunk rt.Chunk[types.Expr]
+	list1Chunk rt.Chunk[types.Stmt]
+	list2Chunk rt.Chunk[*types.Ident]
 }
 
 func (c *typedDocumentMove) MemoryBytes() uint64 {
@@ -1505,15 +1553,24 @@ func (c *typedDocumentMove) toTypeArrayLit(v *types.ArrayLit) *types.ArrayLit {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenArrayLit[v]; ok {
+	if old, ok := c.seenArrayLit[struct {
+		v *types.ArrayLit
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tArrayLit)
 	out.Span = c.M.Span(v.Span)
 	if c.seenArrayLit == nil {
-		c.seenArrayLit = make(map[*types.ArrayLit]*types.ArrayLit)
+		c.seenArrayLit = make(map[struct {
+			v *types.ArrayLit
+			s int
+		}]*types.ArrayLit)
 	}
-	c.seenArrayLit[v] = out
+	c.seenArrayLit[struct {
+		v *types.ArrayLit
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1521,15 +1578,24 @@ func (c *typedDocumentMove) toTypeAssign(v *types.Assign) *types.Assign {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenAssign[v]; ok {
+	if old, ok := c.seenAssign[struct {
+		v *types.Assign
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tAssign)
 	out.Span = c.M.Span(v.Span)
 	if c.seenAssign == nil {
-		c.seenAssign = make(map[*types.Assign]*types.Assign)
+		c.seenAssign = make(map[struct {
+			v *types.Assign
+			s int
+		}]*types.Assign)
 	}
-	c.seenAssign[v] = out
+	c.seenAssign[struct {
+		v *types.Assign
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1537,15 +1603,24 @@ func (c *typedDocumentMove) toTypeBinary(v *types.Binary) *types.Binary {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenBinary[v]; ok {
+	if old, ok := c.seenBinary[struct {
+		v *types.Binary
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tBinary)
 	out.Span = c.M.Span(v.Span)
 	if c.seenBinary == nil {
-		c.seenBinary = make(map[*types.Binary]*types.Binary)
+		c.seenBinary = make(map[struct {
+			v *types.Binary
+			s int
+		}]*types.Binary)
 	}
-	c.seenBinary[v] = out
+	c.seenBinary[struct {
+		v *types.Binary
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1553,15 +1628,24 @@ func (c *typedDocumentMove) toTypeBlock(v *types.Block) *types.Block {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenBlock[v]; ok {
+	if old, ok := c.seenBlock[struct {
+		v *types.Block
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tBlock)
 	out.Span = c.M.Span(v.Span)
 	if c.seenBlock == nil {
-		c.seenBlock = make(map[*types.Block]*types.Block)
+		c.seenBlock = make(map[struct {
+			v *types.Block
+			s int
+		}]*types.Block)
 	}
-	c.seenBlock[v] = out
+	c.seenBlock[struct {
+		v *types.Block
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1569,15 +1653,24 @@ func (c *typedDocumentMove) toTypeCall(v *types.Call) *types.Call {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenCall[v]; ok {
+	if old, ok := c.seenCall[struct {
+		v *types.Call
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tCall)
 	out.Span = c.M.Span(v.Span)
 	if c.seenCall == nil {
-		c.seenCall = make(map[*types.Call]*types.Call)
+		c.seenCall = make(map[struct {
+			v *types.Call
+			s int
+		}]*types.Call)
 	}
-	c.seenCall[v] = out
+	c.seenCall[struct {
+		v *types.Call
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1585,15 +1678,24 @@ func (c *typedDocumentMove) toTypeCond(v *types.Cond) *types.Cond {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenCond[v]; ok {
+	if old, ok := c.seenCond[struct {
+		v *types.Cond
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tCond)
 	out.Span = c.M.Span(v.Span)
 	if c.seenCond == nil {
-		c.seenCond = make(map[*types.Cond]*types.Cond)
+		c.seenCond = make(map[struct {
+			v *types.Cond
+			s int
+		}]*types.Cond)
 	}
-	c.seenCond[v] = out
+	c.seenCond[struct {
+		v *types.Cond
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1601,15 +1703,24 @@ func (c *typedDocumentMove) toTypeExprStmt(v *types.ExprStmt) *types.ExprStmt {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenExprStmt[v]; ok {
+	if old, ok := c.seenExprStmt[struct {
+		v *types.ExprStmt
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tExprStmt)
 	out.Span = c.M.Span(v.Span)
 	if c.seenExprStmt == nil {
-		c.seenExprStmt = make(map[*types.ExprStmt]*types.ExprStmt)
+		c.seenExprStmt = make(map[struct {
+			v *types.ExprStmt
+			s int
+		}]*types.ExprStmt)
 	}
-	c.seenExprStmt[v] = out
+	c.seenExprStmt[struct {
+		v *types.ExprStmt
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1617,15 +1728,24 @@ func (c *typedDocumentMove) toTypeFunc(v *types.Func) *types.Func {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenFunc[v]; ok {
+	if old, ok := c.seenFunc[struct {
+		v *types.Func
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tFunc)
 	out.Span = c.M.Span(v.Span)
 	if c.seenFunc == nil {
-		c.seenFunc = make(map[*types.Func]*types.Func)
+		c.seenFunc = make(map[struct {
+			v *types.Func
+			s int
+		}]*types.Func)
 	}
-	c.seenFunc[v] = out
+	c.seenFunc[struct {
+		v *types.Func
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1633,15 +1753,24 @@ func (c *typedDocumentMove) toTypeIf(v *types.If) *types.If {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenIf[v]; ok {
+	if old, ok := c.seenIf[struct {
+		v *types.If
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tIf)
 	out.Span = c.M.Span(v.Span)
 	if c.seenIf == nil {
-		c.seenIf = make(map[*types.If]*types.If)
+		c.seenIf = make(map[struct {
+			v *types.If
+			s int
+		}]*types.If)
 	}
-	c.seenIf[v] = out
+	c.seenIf[struct {
+		v *types.If
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1649,15 +1778,24 @@ func (c *typedDocumentMove) toTypeIndex(v *types.Index) *types.Index {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenIndex[v]; ok {
+	if old, ok := c.seenIndex[struct {
+		v *types.Index
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tIndex)
 	out.Span = c.M.Span(v.Span)
 	if c.seenIndex == nil {
-		c.seenIndex = make(map[*types.Index]*types.Index)
+		c.seenIndex = make(map[struct {
+			v *types.Index
+			s int
+		}]*types.Index)
 	}
-	c.seenIndex[v] = out
+	c.seenIndex[struct {
+		v *types.Index
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1665,15 +1803,24 @@ func (c *typedDocumentMove) toTypeLet(v *types.Let) *types.Let {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenLet[v]; ok {
+	if old, ok := c.seenLet[struct {
+		v *types.Let
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tLet)
 	out.Span = c.M.Span(v.Span)
 	if c.seenLet == nil {
-		c.seenLet = make(map[*types.Let]*types.Let)
+		c.seenLet = make(map[struct {
+			v *types.Let
+			s int
+		}]*types.Let)
 	}
-	c.seenLet[v] = out
+	c.seenLet[struct {
+		v *types.Let
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1681,15 +1828,24 @@ func (c *typedDocumentMove) toTypeMember(v *types.Member) *types.Member {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenMember[v]; ok {
+	if old, ok := c.seenMember[struct {
+		v *types.Member
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tMember)
 	out.Span = c.M.Span(v.Span)
 	if c.seenMember == nil {
-		c.seenMember = make(map[*types.Member]*types.Member)
+		c.seenMember = make(map[struct {
+			v *types.Member
+			s int
+		}]*types.Member)
 	}
-	c.seenMember[v] = out
+	c.seenMember[struct {
+		v *types.Member
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1697,15 +1853,24 @@ func (c *typedDocumentMove) toTypeProgram(v *types.Program) *types.Program {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenProgram[v]; ok {
+	if old, ok := c.seenProgram[struct {
+		v *types.Program
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tProgram)
 	out.Span = c.M.Span(v.Span)
 	if c.seenProgram == nil {
-		c.seenProgram = make(map[*types.Program]*types.Program)
+		c.seenProgram = make(map[struct {
+			v *types.Program
+			s int
+		}]*types.Program)
 	}
-	c.seenProgram[v] = out
+	c.seenProgram[struct {
+		v *types.Program
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1713,15 +1878,24 @@ func (c *typedDocumentMove) toTypeReturn(v *types.Return) *types.Return {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenReturn[v]; ok {
+	if old, ok := c.seenReturn[struct {
+		v *types.Return
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tReturn)
 	out.Span = c.M.Span(v.Span)
 	if c.seenReturn == nil {
-		c.seenReturn = make(map[*types.Return]*types.Return)
+		c.seenReturn = make(map[struct {
+			v *types.Return
+			s int
+		}]*types.Return)
 	}
-	c.seenReturn[v] = out
+	c.seenReturn[struct {
+		v *types.Return
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1729,15 +1903,24 @@ func (c *typedDocumentMove) toTypeUnary(v *types.Unary) *types.Unary {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenUnary[v]; ok {
+	if old, ok := c.seenUnary[struct {
+		v *types.Unary
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tUnary)
 	out.Span = c.M.Span(v.Span)
 	if c.seenUnary == nil {
-		c.seenUnary = make(map[*types.Unary]*types.Unary)
+		c.seenUnary = make(map[struct {
+			v *types.Unary
+			s int
+		}]*types.Unary)
 	}
-	c.seenUnary[v] = out
+	c.seenUnary[struct {
+		v *types.Unary
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
@@ -1745,15 +1928,24 @@ func (c *typedDocumentMove) toTypeWhile(v *types.While) *types.While {
 	if v == nil {
 		return nil
 	}
-	if old, ok := c.seenWhile[v]; ok {
+	if old, ok := c.seenWhile[struct {
+		v *types.While
+		s int
+	}{v, c.M.Shift}]; ok {
 		return old
 	}
 	out := rt.Alloc(&c.tWhile)
 	out.Span = c.M.Span(v.Span)
 	if c.seenWhile == nil {
-		c.seenWhile = make(map[*types.While]*types.While)
+		c.seenWhile = make(map[struct {
+			v *types.While
+			s int
+		}]*types.While)
 	}
-	c.seenWhile[v] = out
+	c.seenWhile[struct {
+		v *types.While
+		s int
+	}{v, c.M.Shift}] = out
 	c.Tasks = append(c.Tasks, rt.TypedDocumentCloneTask{Source: v, Target: out})
 	return out
 }
