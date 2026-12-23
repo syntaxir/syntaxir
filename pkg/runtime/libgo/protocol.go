@@ -36,12 +36,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // count. The terminals of such a parser add the bytes that count no unit to Parser.Adj, and each of
 // its moves of the position that advances over no input goes through Parser.Jump, which folds the
 // distance into Units; generated code of an earlier version knows neither.
-// Version 78 adds
-// the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
-// Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
-// lends the stacks of an earlier parse to the storage of the typed values and keeps them after it.
-// Generated code of version 78 uses them, so it does not build against the library of an earlier
-// version.
+// Version 78 adds the scratch stacks on which the typed table of a generated parser gathers the
+// elements of lists: Stack with its methods, StackRange, StackBudget, and StackSet, through which the
+// pooled parser lends the stacks of an earlier parse to the storage of the typed values and keeps them
+// after it. Generated code of version 78 uses them, so it does not build against the library of an
+// earlier version.
 // Version 77 narrows
 // the fields Start and End of input.Span, which TNode, TSeq, TErrorValue, TMissingValue and the
 // structs of generated types packages embed, to int32, as the input limit of 2^31−1 position units
