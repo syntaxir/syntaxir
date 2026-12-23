@@ -194,12 +194,15 @@ constant, or no more than the unit paid for it there:
 | A call of a rule that calls no rule, reading no variable or with the same variables | its own scan again, which the unit paid at that position | 2 |
 | A call of a rule whose body is cheap in all its parts | the sum of the above for its parts | 2 and 3 |
 | A call of a rule that reads variables, under the same variables | as above, with the memo keyed by their values | 2 |
-| A lookahead that only C evaluates, or its alternatives before the one that U's match implies (*fresh*) | its first evaluation at the position, a constant: no scanning source of its own, and each call answered by the memo or reaching no scanning source | 2 and 3 |
+| A lookahead that only C evaluates, or its alternatives before the one that U's match implies (*fresh*) | its first evaluation at the position, a constant: no scanning source of its own, and no call reaching one | 3 |
 
 The last row is not a second evaluation. U does not evaluate a lookahead of C, so there is no first evaluation of it to
 charge to, and a rule that calls no rule but scans, which is cheap in the rows above, costs a scan there. A fresh symbol
-must cost a constant by itself: the memo answers a call at a position after its first evaluation, which Lemma 4
-counts once (case 2), and anything else reaches no scanning source (case 3). In
+must cost a constant by itself, so it reaches no scanning source (case 3). That the memo answers a call in it is not
+enough: the memo answers the call at one position, but units nested through a recursion each leave the lookahead to
+their own continuation at their own start, over the same input, so its scan repeats once per level. In
+`E = "(" E "c" / &M "[" / "b"` with a memoized `M = "(" [(b]* X`, each level of `(` n times and `b` walks the
+repetition of `M` from its own position, and the cost grows as n². In
 `e = "a" e "x" / !s "b" / "c"` with a scanning rule `s` that calls no rule, `!s` is evaluated by the continuation of the
 first alternative and by nothing else, so it is not fresh, and the first alternative is not decided against it.
 
@@ -240,8 +243,7 @@ with every path of C pass the symbols σ_1, ..., σ_m alike, with m < k, and par
   scans of the shared calls of rules that call no rule, each of which U paid once at the same position.
 - The lookaheads that C evaluates before d, and the alternatives of a negative lookahead that C evaluates before the one
   that U's match implies, are fresh. In strict mode each costs C a constant by the last row of the table: it has no
-  scanning source of its own, its calls are answered by the memo at a cost that Lemma 4 charges to the first evaluation
-  at that position (case 2), or reach no scanning source (case 3).
+  scanning source of its own, and its calls reach none (case 3).
 - At d, at most one of U and C passes. If d is a literal, a class or a symbol whose first characters decide, C does not
   consume the character at which they part, which is case 1 of Lemma 4 at the position after the shared symbols. If d
   is a lookahead of U whose expression C must match, C fails within that match, and in strict mode the expression is
