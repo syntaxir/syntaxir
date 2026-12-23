@@ -847,6 +847,36 @@ func TestClassifierSoundness(t *testing.T) {
 	}
 }
 
+// TestContinuationLookaheadTags pins where the strict comparison refuses to decide the unit of the
+// "decided" cases whose continuation evaluates a lookahead of a memoized rule with a scanning
+// source (d1, e1, e3, n1-n3): at the lookahead of the continuation, which contains a scanning
+// source though the memo answers M, and, for e3, at the alternative of the lookahead before the
+// one that the unit's match implies. The control e4 parts.
+func TestContinuationLookaheadTags(t *testing.T) {
+	const cx = "rule E = \"(\" E \"c\" / q / \"b\"\nrule M = \"(\" [(b]* X\nrule X = \"d\"\nrule Z = M\n"
+	const nest = "rule E = \"(\" F W \"!\" / q\nrule F = \"[\" E \"]\" / \"x\"\nrule W = [a-z]*\nrule N = [^!]*\n"
+	for _, c := range []struct {
+		name, p, q, rules string
+		decided           bool
+		tag               string
+	}{
+		{"d1", `"(" E "c"`, `&M "["`, cx, false, "qand-notcheap"},
+		{"e1", `"(" E "c"`, `!M "["`, cx, false, "qnot-notcheap"},
+		{"e3", `"(" E "c"`, `!(M / "(") "x"`, cx, false, "qnot-notcheap"},
+		{"e4", `"(" E "c"`, `&W "["`, cx + "rule W = \"(\" [(b] W / \"(\"\n", true, ""},
+		{"n1", `"(" F W "!"`, `&M "#"`, nest + "rule M = \"(\" N / \"[\" M\n", false, "qand-notcheap"},
+		{"n2", `"(" F W "!"`, `&M "#"`, nest + "rule M = \"(\" N\nrule Y = M\n", false, "qand-notcheap"},
+		{"n3", `"(" F W "!"`, `!M "#"`, nest + "rule M = \"(\" N / \"[\" M\n", false, "qnot-notcheap"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, tag := comparePaths(t, "rule p = "+c.p+"\nrule q = "+c.q+"\n"+c.rules, true, 3)
+			if got != c.decided || tag != c.tag {
+				t.Errorf("decided %v at %q, want %v at %q", got, tag, c.decided, c.tag)
+			}
+		})
+	}
+}
+
 // classifierSoundnessMutants are the mutation controls of classifierSoundnessCases: each turns off
 // one rule of the classifier through its test hook and gives the class that a case then receives,
 // which differs from its class with the rule. The cases are named as in classifierSoundnessCases.
@@ -906,8 +936,9 @@ var classifierSoundnessMutants = []struct {
 		"operators/operand lists joined once",
 	}, ClassLinear},
 	{"operandValues", []string{"operators/operand value joined twice into a variable"}, ClassLinearEnv},
-	// The requirements that a lookahead only the continuation evaluates costs a constant are controlled
-	// in TestStrictLookaheadMutants: a class does not show them, as the scan is a lookahead-scan cause.
+	// The requirements that a lookahead only the continuation evaluates contains no scanning source
+	// are controlled in TestStrictLookaheadMutants: a class does not show them, as the scan is a
+	// lookahead-scan cause.
 	// Either rule alone rejects the dropped result behind a predicate: without both, condition 5
 	// misses the alternative that drops the result and no source is around the call of R.
 	{"leadingPass+leaderSource", []string{"growing/dropped result behind a predicate"}, ClassLinear},
