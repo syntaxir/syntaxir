@@ -79,7 +79,8 @@
 # its other processes, and exits 76 when memory stops it. A gate with GATE_STEP_WRAP set (run-gate.sh) holds no memory
 # itself: each step runs through that wrapper (benchlock.sh, or testslot.sh), as a job of its own with its own
 # reservation (run_step), so the steps hold the budget only while they run and a step of another gate or a targeted
-# test runs beside them while the reservations fit; each such job is admitted only with the threads that its plan
+# test runs beside them while the reservations fit. fmt and selftest, which compile and run no test, are no jobs: the
+# gate runs them itself, without waiting. Each such job is admitted only with the threads that its plan
 # gives it (SXIR_CPU_AT_PLAN, run_step). The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
 # less 4): -p times each binary's GOMAXPROCS stays within it, the steps of a group that run at the same time split it
 # among them (hack/memguard.sh share), as the tags of hack/test-reference-tags.sh split their step's share, and a direct run's command runs at nice 10.
@@ -89,7 +90,7 @@
 # GATE_SHARDS (default 2; 1 disables) is the number of shards, each a step, of the tests of internal/backend/codegen/golang/print.
 # GATE_REST_PROCS (default 3) is the number of test binaries at once (go test -p) of the step of the packages without a step
 # of their own (test_steps).
-# Environment: GATE_STEP_WRAP (benchlock.sh or testslot.sh) and GATE_STEP_TAG run each step through that wrapper (run-gate.sh
+# Environment: GATE_STEP_WRAP (benchlock.sh or testslot.sh) and GATE_STEP_TAG run the steps through that wrapper (run-gate.sh
 # sets them; see run_step). GATE_NICE (default 0) is the nice(1) increment of every step, and GOMAXPROCS, GOFLAGS and the other Go
 # variables pass through. GATE_SELFTEST_FAIL=1 adds a step that fails first, to show that the gate stops.
 # GATE_AFFECTED_CMD replaces hack/affected-tests.sh (GATE_AFFECTED_CMD=false shows that a failed computation runs everything).
@@ -127,7 +128,7 @@ cd "$root"
 # shellcheck source=gate-levels.sh
 . "$root/hack/gate-levels.sh"
 nice_n=${GATE_NICE:-0}
-# GATE_STEP_WRAP (benchlock.sh or testslot.sh, set by run-gate.sh) runs every step through that wrapper, as a job of
+# GATE_STEP_WRAP (benchlock.sh or testslot.sh, set by run-gate.sh) runs the steps through that wrapper, each as a job of
 # its own (see run_step below); GATE_STEP_TAG names the steps' jobs.
 wrap=${GATE_STEP_WRAP:-}
 wrap_tag=${GATE_STEP_TAG:-gate}
@@ -344,7 +345,9 @@ test_steps() {
 }
 
 if want code || want engine; then
-	step fmt 'gofmt -l over every tracked Go file (none may be listed)' 'files=$(git ls-files -z "*.go" | xargs -0 -r gofmt -l); [ -z "$files" ] || { printf "%s\n" "$files"; false; }'
+	# Runs outside the queue (run_step), so it bounds itself: gofmt reads files in parallel up to GOMAXPROCS. It fails when
+	# a file is listed, and also when git or gofmt fails, which may list none.
+	step fmt 'gofmt -l over every tracked Go file (none may be listed)' 'files=$(set -o pipefail; git ls-files -z "*.go" | GOMAXPROCS=2 xargs -0 -r gofmt -l) && [ -z "$files" ] || { printf "%s\n" "$files"; false; }'
 	step build 'go build ./...' 'go build ./...'
 	step vet 'go vet ./...' 'go vet ./...'
 	step vet-tags 'hack/vet-tags.sh (go vet under each sxir_* build tag of the packages it constrains)' hack/vet-tags.sh
@@ -505,7 +508,7 @@ record_step() {
 	[ -z "$run_dir" ] || python3 -I hack/gate-carry.py record --run "$run_dir" --step "$1" --exit "$2" --seconds "$3"
 }
 # run_step NAME CMD [ENV [RAN]] runs one step (RAN: the file that the step's job adds its run times to): directly at GATE_NICE, within the CPU share of its group (share), or, with a
-# step wrapper, as a job of its own: benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
+# step wrapper, as a job of its own (except the steps that run directly, see below): benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
 # step's memory class (light for the short steps named in run_step, heavy otherwise), the gate's nice level and ENV
 # (the step's environment, see step). Each job reserves the peak of its own step, so the steps of a gate hold the
 # machine only for their own runs, and it is admitted only with the threads that its plan gives it
@@ -517,11 +520,13 @@ record_step() {
 # the threads that the step reached in the gates before it.
 run_step() {
 	local n=$1 c=$2 mc=heavy k e=() ran=${4:-}
-	if [ -z "$wrap" ]; then nice -n "$nice_n" bash -c "$share$c"; return; fi
+	# Without a wrapper every step runs here. With one, so do the steps that only read files (fmt) or do nothing
+	# (selftest), with no compiler and no test binary: they end sooner than a job would be admitted.
+	case $wrap:$n in :* | *:fmt | *:selftest) nice -n "$nice_n" bash -c "$share$c"; return ;; esac
 	# The light steps, by name: short steps that the CPU reserve of the light jobs admits while heavy steps hold
 	# the rest of the budget (hack/memguard-lib.sh mg_res_try). Every other step is heavy unless its recorded
 	# history shows it small (hack/memguard.sh plan).
-	case $n in fmt | build | vet | vet-tags | site-test | site-build | selftest | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
+	case $n in build | vet | vet-tags | site-test | site-build | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
 	k="gate:$n"
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)
