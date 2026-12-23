@@ -2434,15 +2434,18 @@ op missing.commit(pos int)
   cost <= 0 + 1*tokens
   contract:
     // Forgets the tokens inserted before pos, in the missing-token mode, at a cost of one step for each
-    // token it forgets; does nothing outside it. The
-    // path still counts them: missing.mark counts them, missing.newest returns the identity of the newest of
-    // them while no token after them is on the path, and a mark taken at or after the last of them resets as
-    // before. No site inserts again where a forgotten token is.
+    // token it forgets; does nothing outside it. The path still counts them: missing.mark counts them,
+    // missing.newest returns the identity of the newest of them while no token after them is on the path, and
+    // a mark taken at or after the last of them resets as before. No site inserts again where a forgotten
+    // token is.
   requires:
-    // pos is a commit point of a stream, at or before the position: no later step inserts a token
-    // before pos or resets a mark taken before a forgotten token, except the failure of a call open at the
-    // commit, which ends the parse: after it, the parse calls no operation of the mode but missing.reset,
-    // missing.mark and those that read the rules or the activation.
+    // pos is a commit point of a stream, at or before the position and at or after the pos of every
+    // earlier missing.commit, so that the tokens before pos are the first tokens of the path. No later step
+    // inserts a token before pos, replays a token before pos (missing.replay, missing.replayResult) or copies
+    // or resets the tokens after a mark taken before a forgotten token (opr.attemptMissing, the seeds of
+    // growths, missing.reset), except the failure of a call open at the commit, which ends the parse: after
+    // it, the parse calls no operation of the mode but missing.reset, missing.mark and those that read the
+    // rules or the activation.
 
 op missing.replay(e Entry)
   component recovered
@@ -2454,7 +2457,8 @@ op missing.replay(e Entry)
     // Records again the tokens that the call of entry e inserted and the errors it recovered, as
     // rec.add does for the errors outside the missing-token mode.
   requires:
-    // The parse runs in the missing-token mode.
+    // The parse runs in the missing-token mode, and no token of e is before the pos of the last
+    // missing.commit.
 
 op missing.replayResult(s CtxResult)
   component recovered
@@ -2466,7 +2470,8 @@ op missing.replayResult(s CtxResult)
     // Records again the tokens that the call of the result s that a context kept inserted and the
     // errors it recovered, as missing.replay does for a memo entry.
   requires:
-    // The parse runs in the missing-token mode.
+    // The parse runs in the missing-token mode, and no token of s is before the pos of the last
+    // missing.commit.
 
 op frame.mark() Mark
   component frames
@@ -2800,7 +2805,7 @@ op opr.attemptMissing(op Operator, f Frame, v Value, start int, cut bool, errs E
     // inserted after mark, none outside the missing-token mode. It costs one step for each token it copies.
   requires:
     // start is at or before the position, and mark is a result of missing.mark at or before every
-    // later mark that is still in use.
+    // later mark that is still in use and not before a token that missing.commit forgot.
 
 op opr.replay(a Attempt)
   component recovered
