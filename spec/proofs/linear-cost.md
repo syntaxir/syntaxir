@@ -15367,9 +15367,9 @@ continuation can hold, before it, plain activations that the sequence
 leaves out: the second one direct in a body evaluation, those whose growth
 starts after $q - c_W$, and those of the kinds that part 1 of *Steps of
 the growths of a cycle* lists. For those $\alpha_i$ the reference link is
-not shown, and their count stays with step 1 of
-[Open Steps](#open-steps), as does that of the activations that are not
-plain.
+not shown, nor is it for the activations that are not plain: for both it
+is the hypothesis (H2k) of [Open Steps](#open-steps), which step 4
+reads.
 
 So the successful growth activations of $\sigma$ at $q$, outside those that
 start after $q - c_W$, case 5, the dropped steps at the position of their
@@ -18798,29 +18798,6 @@ hypothesis.
   inside the calls of the rules that call no rule, under (H2j), and
   *Families in every parse* carries the count from $\mathcal{P}$ to
   every parse. No example is known.
-- (H2k) *A decided continuation between two growth activations* (step
-  4). A step of an outer growth, as in (H2h), whose result is longer
-  than its seed is a successful growth activation, at the end of its
-  seed, of the call that starts the growth; it is plain when the step
-  passes, outside the lookaheads, a left call of its leader that reads
-  its seed. In $\mathcal{R}$, let $\beta$ and $\beta'$ be successful
-  growth activations of one call at $q$, in different body evaluations
-  whose innermost common evaluation is no growth, $\beta$ in the
-  evaluation of a unit $w$ that is abandoned and $\beta'$ in the
-  evaluation of a continuation of $w$ that $w$ decides
-  ([Conditions for Linear
-  Cost](../runtime/parsing.md#conditions-for-linear-cost)). Then the
-  continuation evaluates, at the position, with the level restriction
-  and with the values of the variables with which $w$ evaluated it, a
-  call that the comparison of the two passes alike; that evaluation
-  takes the steps of the evaluation inside $w$, and it holds $\beta'$
-  at the place of a successful growth activation at $q$ of the
-  evaluation inside $w$. *Reference links of a decided growth
-  activation* proves it when $\beta$ and $\beta'$ are plain and
-  $\beta'$ is the first plain activation in the evaluation of the
-  continuation; the hypothesis is the same conclusion for the
-  activations that are not plain and for a later activation of the
-  continuation. No example is known.
 - (H2i) *Resumed repetitions in a rule that calls no rule* (step 8,
   eighth part). In a Document parse, the evaluations of the calls of the
   scan-only rules and of the threshold rules that resume a repetition
@@ -18849,6 +18826,36 @@ hypothesis.
   there are none of the last kind, and the bound is proved. The frame
   of (H2) does not cover these sources, whose rule calls no rule and
   is not memoized. No example is known.
+- (H2k) *A decided continuation between two growth activations* (step
+  4). A step of an outer growth, as in (H2h), whose result is longer
+  than its seed is a successful growth activation, at the end of its
+  seed, of the call that starts the growth; it is plain when the step
+  passes, outside the lookaheads, a left call of its leader that reads
+  its seed. In $\mathcal{R}$, let $\beta$ and $\beta'$ be successful
+  growth activations of one call at $q$, in different body evaluations
+  whose innermost common evaluation is no growth, $\beta$ in the
+  evaluation of a unit $w$ that is abandoned and $\beta'$ in the
+  evaluation of a continuation of $w$ that $w$ decides
+  ([Conditions for Linear
+  Cost](../runtime/parsing.md#conditions-for-linear-cost)). Then the
+  continuation evaluates, at the position, with the level restriction
+  and with the values of the variables with which $w$ evaluated it, a
+  call that the comparison of the two passes alike. That evaluation
+  $e'$ takes the steps of the evaluation $e$ of the call inside $w$, up
+  to the variants of its calls; no evaluation inside $e$ reads a growth
+  that is open where $e$ starts, and none inside $e'$ one that is open
+  where $e'$ starts; and $\beta'$ lies in $e'$ at the place of a
+  successful growth activation at $q$ in $e$. The two activations lie
+  in evaluations $d'$ and $d$ of a call of a rule that the parse
+  memoizes at the call, $e'$ and $e$ themselves or evaluations made at
+  one place inside them, and a read inside $d$ of a growth that is open
+  where $d$ starts is, at the same place in $d'$, a read of a growth
+  that is open where $d'$ starts. *Reference links of a decided growth
+  activation* proves it when $\beta$ and $\beta'$ are plain and
+  $\beta'$ is the first plain activation in the evaluation of the
+  continuation; the hypothesis is the same conclusion for the
+  activations that are not plain and for a later activation of the
+  continuation. No example is known.
 - (H3a) *The second step after a first step that matches nothing*
   (step 2; case 5 of [Open Cases](#open-cases)). In a left-recursion
   cycle with more than one leader, let the first step of a growth $G$ at
@@ -19704,7 +19711,14 @@ records of scan sites is outside the theorem, which asks (R4) of the
    after the earlier activation, with the answered call in an earlier step,
    the pair lies in one step of the innermost growth that contains it, and
    the count charges it to the earlier activation as it does the first kind
-   of *Repeats inside a family*.
+   of *Repeats inside a family*. Two hypotheses of the list above stand
+   for what these counts leave: (H2h) for the second, the keys whose
+   first growth begins at a position with an activation of the kinds
+   that *First activations of heads* lists, and (H2k) for the reference
+   links of the growth activations of the third where *Reference links
+   of a decided growth activation* shows none, those of the activations
+   that are not plain and of the later ones in the evaluation of a
+   continuation.
 5. **Values of variables in Lemma 11.** Proved. *Values of variables* in
    Lemma 11 proves the bound $L = O(n)$ that
    [Classification](../runtime/parsing.md#classification) states, which the
