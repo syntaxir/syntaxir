@@ -110,10 +110,11 @@ inserting rule, anywhere in it, a lookahead included: the fact Missing of
 [Rule Facts](../core-ir/attributes.md#rule-facts). A rule that is not
 inserting calls only rules that are not inserting, so a left-recursion cycle
 holds only inserting rules or none. The growths, contexts and present sets
-above enter the conditions below only for rules that are not inserting. A call of an inserting leader inside a lookahead or the `skip` line of an
+above enter the conditions below only for rules that are not inserting. A
+call of an inserting leader inside a lookahead or the `skip` line of an
 Operators Rule, where nothing is inserted, reads no growth of it that began
 where tokens are inserted, and grows it anew otherwise
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)); which
+([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)); which
 growth answers such a call is the same in both parses and changes nothing
 below.
 
