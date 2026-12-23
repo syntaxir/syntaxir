@@ -72,7 +72,6 @@ done
 [ "$class" = docs ] || sxir_need_node
 mkdir -p "$sxir_state/gates"
 log=$sxir_state/gates/$tag.log; sum=$sxir_state/gates/$tag.sum
-rm -f "$sum"
 # shellcheck disable=SC2016  # the inner script expands its own arguments
 run=(bash -c 'cd "$1" && shift && exec "$@"' _ "$wt" env GATE_NICE=15 "$wt/hack/gate.sh" --base "$base" --summary "$sum")
 if [ -n "${SXIR_TRAIN:-}" ] && grep -q -- '--passes)' "$wt/hack/gate.sh"; then run+=(--passes "$sxir_state/gates/passes"); fi
@@ -93,22 +92,39 @@ fi
 echo "run-gate: $* in $wt (class $class), log $log"
 tip=$(git -C "$wt" rev-parse HEAD)
 bsha=$(git -C "$wt" rev-parse -q --verify "$base^{commit}" 2>/dev/null || true)
-# The record of the branch is removed before the run, so that a failed run leaves none for its tip.
 rec=
-if br=$(git -C "$wt" symbolic-ref -q --short HEAD); then rec=$(sxir_gate_record "$br"); rm -f "$rec"; fi
+br=$(git -C "$wt" symbolic-ref -q --short HEAD) && rec=$(sxir_gate_record "$br")
 # The gate runs as a child whose pid, start time and worktree (tab-separated) are in gates/<tag>.run while it runs, so that
 # benchstop.sh --gate <tag> stops this gate and nothing else. A signal to run-gate.sh stops the gate the same way
-# (sxir_stop_tree).
+# (sxir_stop_tree). The check that no gate runs under the tag and the record of this one are one step under the lock
+# gates/<tag>.run.lock (mkdir), so that two starts cannot both pass the check; a lock older than a minute was left by
+# a run-gate.sh that was killed while it held it. A start that is refused touches nothing of the running gate: its
+# summary, its log and the record of its branch stay.
 run_rec=$sxir_state/gates/$tag.run
+run_lock=$run_rec.lock
+gate_pid= signaled=
+# A signal before the gate starts is kept, and stops the gate as soon as it runs.
+trap 'signaled=1; [ -z "$gate_pid" ] || sxir_stop_tree "$gate_pid"' INT TERM HUP
+locked=
+for _ in $(seq 100); do
+  if mkdir "$run_lock" 2>/dev/null; then locked=1; break; fi
+  if [ -n "$(find "$run_lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$run_lock" 2>/dev/null || true; continue; fi
+  sleep 0.1
+done
+[ -n "$locked" ] || die "another run-gate.sh is starting a gate tagged $tag ($run_lock): try again"
 if { IFS=$'\t' read -r rpid rstart _ < "$run_rec"; } 2>/dev/null && sxir_holder_alive "$rpid" "$rstart"; then
+  rmdir "$run_lock"
   die "a gate tagged $tag runs (pid $rpid, $run_rec): stop it with benchstop.sh --gate $tag, or give another tag (-t)"
 fi
+# The summary and the record of the branch go before the run, so that a failed run leaves none for its tip.
+rm -f "$sum"
+[ -z "$rec" ] || rm -f "$rec"
 rc=0
 ${wrap[@]+"${wrap[@]}"} "${run[@]}" > "$log" 2>&1 &
 gate_pid=$!
-printf '%s\t%s\t%s\n' "$gate_pid" "$(sxir_lstart "$gate_pid")" "$wt" > "$run_rec"
-# shellcheck disable=SC2064  # the gate's pid is fixed now
-trap "sxir_stop_tree $gate_pid" INT TERM HUP
+printf '%s\t%s\t%s\n' "$gate_pid" "$(sxir_lstart "$gate_pid")" "$wt" > "$run_rec.$$" && mv -f "$run_rec.$$" "$run_rec"
+rmdir "$run_lock"
+[ -z "$signaled" ] || sxir_stop_tree "$gate_pid"
 while :; do
   wait "$gate_pid" && rc=0 || rc=$?
   # wait returns early (status > 128) when a trapped signal arrives; the gate still runs then.

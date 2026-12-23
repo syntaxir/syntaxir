@@ -17,7 +17,9 @@ import (
 // runs only once its foreground step returns, so a stop that signaled the gate alone would leave it holding the
 // step's place in the queue; --gate stops the step wrappers too (the foreground one and the one beside it), the
 // gate's trap runs and the gate exits 130, and nothing below it runs on. The stop is refused from another worktree
-// (exit 3), and a record whose process is not the gate it names, or whose start time differs, stops nothing.
+// (exit 3), and a record whose process is not the gate it names, or whose start time differs, stops nothing. A
+// refused second start leaves the running gate's summary and the branch's record, and a gate run as one job is
+// stopped through the testslot.sh or benchlock.sh that the record names.
 func TestBenchstopStopsAGateWithItsWaitingStep(t *testing.T) {
 	needTools(t)
 	tmp := t.TempDir()
@@ -85,9 +87,22 @@ echo "gate went on" >> "$GLOG"
 		}
 	}
 
-	// A second gate under the tag is refused.
+	// A second gate under the tag is refused, and touches nothing of the running gate: its summary and the record
+	// of the branch (here one that an earlier gate left) stay.
+	sum := filepath.Join(state, "gates", "g1.sum")
+	okRec := filepath.Join(state, "gates", "main.ok")
+	write(t, sum, "summary of the running gate\n", 0o644)
+	write(t, okRec, "tip=x base=y levels=docs\n", 0o644)
 	if o, err := runIn(t, w, genv, "bash", scriptPath(t, "run-gate.sh"), "-t", "g1", "-b", "HEAD", "docs"); err == nil || !strings.Contains(o, "benchstop.sh --gate g1") {
 		t.Errorf("a second gate tagged g1: err=%v, want a refusal naming benchstop.sh --gate g1:\n%s", err, o)
+	}
+	for _, f := range []string{sum, okRec} {
+		if _, err := os.Stat(f); err != nil {
+			t.Errorf("the refused start removed %s: %v", f, err)
+		}
+	}
+	if _, err := os.Stat(rec + ".lock"); !os.IsNotExist(err) {
+		t.Errorf("the refused start left its lock %s.lock: %v", rec, err)
 	}
 	// Another worktree's caller is refused, and the gate runs on.
 	other := filepath.Join(tmp, "other")
@@ -155,6 +170,45 @@ echo "gate went on" >> "$GLOG"
 		}
 		if err := sleeper.Process.Signal(syscall.Signal(0)); err != nil {
 			t.Fatalf("benchstop.sh --gate stopped a process that is not the recorded gate: %v", err)
+		}
+	}
+
+	// A gate that runs as one job (a gate.sh from before the jobs per step) is recorded by the queue script that
+	// runs it, testslot.sh or benchlock.sh; --gate stops it and what runs below it.
+	for _, name := range []string{"testslot.sh", "benchlock.sh"} {
+		wrapper := filepath.Join(tmp, "old", ".agents", "scripts", name)
+		write(t, wrapper, "#!/usr/bin/env bash\nsleep 300 &\necho \"$!\" > \"$1\"\nwait\n", 0o755)
+		child := filepath.Join(tmp, name+".child")
+		job := exec.Command("bash", wrapper, child)
+		if err := job.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = job.Process.Kill() })
+		jobDone := make(chan struct{})
+		go func() { _ = job.Wait(); close(jobDone) }()
+		var cpid int
+		for begin := time.Now(); cpid == 0; time.Sleep(50 * time.Millisecond) {
+			b, _ := os.ReadFile(child)
+			cpid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+			if cpid == 0 && time.Since(begin) > 10*time.Second {
+				t.Fatalf("the job under %s did not start", name)
+			}
+		}
+		jstart := strings.TrimSpace(mustRun(t, ".", env, "bash", "-c", `source "$1"; sxir_lstart "$2"`, "_", scriptPath(t, "lib.sh"), strconv.Itoa(job.Process.Pid)))
+		write(t, rec, strconv.Itoa(job.Process.Pid)+"\t"+jstart+"\t"+w+"\n", 0o644)
+		if o := mustRun(t, w, env, "bash", scriptPath(t, "benchstop.sh"), "--gate", "g1"); !strings.Contains(o, "stopped the gate g1") {
+			t.Errorf("benchstop.sh --gate on a gate run as one job under %s: %s", name, o)
+		}
+		select {
+		case <-jobDone:
+		case <-time.After(10 * time.Second):
+			t.Errorf("the gate run as one job under %s runs on after the stop", name)
+		}
+		for begin := time.Now(); syscall.Kill(cpid, 0) == nil; time.Sleep(50 * time.Millisecond) {
+			if time.Since(begin) > 5*time.Second {
+				t.Errorf("process %d below %s runs on after the stop", cpid, name)
+				break
+			}
 		}
 	}
 }
