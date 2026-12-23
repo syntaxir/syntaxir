@@ -147,6 +147,21 @@ rule x = "x"
 rule e = e "+" n / n
 rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
+	// An empty value shared by k's entry, kept at its position, and by s's entry, which an edit before it
+	// moves: each shift needs its own copy, so the parse from scratch has s.w at 3 after both edits.
+	{Name: "empty value at two shifts", Grammar: `@start
+rule main = h:"h"* k:k f:"z"* s:s $$
+rule k = a:"a" w:ws
+rule s = w:ws b:"b"
+rule ws = ""
+`, Text: "ab", Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
+	// An entry that lags behind 128 edits is dropped by an edit at its position, as the engine drops it: the
+	// lag is counted over the log with that edit included, before the entry is advanced over the others.
+	{Name: "lagging entry at its position", Grammar: `@start
+rule main = d:d* t:t $$
+rule d = [0-9] ";"
+rule t = "a" "b"
+`, Text: "0;ab", Steps: append(append([]DocumentStep{parse}, lagEdits()...), edit(2, 2, "2;"), parse)},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }
@@ -374,6 +389,17 @@ func main() {
 // ranges that structs keep, so that the parses after an edit reuse entries whose values move, and
 // long repetitions resume their runs. Document.ParseValue reuses the results and the runs that Parse
 // reuses (spec/runtime/documents.md, Reuse Model), so a typed Document's transcript is the engine's.
+// lagEdits returns the 128 edits that leave an entry lagging behind the limit of pending edits: each one
+// replaces the first character with a character of the same length, so the entry at position 0 keeps its
+// place and only its edit count grows.
+func lagEdits() []DocumentStep {
+	steps := make([]DocumentStep, 0, 128)
+	for range 128 {
+		steps = append(steps, edit(0, 1, "1"))
+	}
+	return steps
+}
+
 func TypedDocumentSessions() []DocumentSession {
 	var out []DocumentSession
 	for _, s := range DocumentSessions {

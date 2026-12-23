@@ -15,9 +15,9 @@ import (
 // the sharing of the values that a parse moves: a value that the parse reaches twice, within one
 // reused value or through two of them, is copied once, also where it is reached in its own form and
 // in its public form (a *TMatch in a list and its published node in a struct field), as a Node Document moves
-// a shared node once. Every move of one value in a parse has the same shift: the results that share
-// it lie around it, between the same edits. Moving a value is work of the Document that a parse from
-// scratch does not do, and counts no unit.
+// a shared node once. A value that a parse moves by two different shifts has one copy for each shift: an
+// empty value shared by a kept entry and an entry moved by an edit before it needs both. Moving a value is
+// work of the Document that a parse from scratch does not do, and counts no unit.
 
 // TMove is the moves of the values of a typed Document parse, each by its Shift. The values of the
 // typed library move here; the struct values of a grammar move in its TMover, which calls back for
@@ -27,11 +27,26 @@ import (
 type TMove struct {
 	Shift   int
 	p       *TParser
-	matches map[*TMatch]*TMatch
-	pubs    map[*TNode[string]]*TNode[string]
-	errors  map[*TErrorValue]*TError
-	missing map[*TMissingValue]*TMissing
-	seqs    map[*TSeq]*TSeq
+	matches map[struct {
+		v *TMatch
+		s int
+	}]*TMatch
+	pubs map[struct {
+		v *TNode[string]
+		s int
+	}]*TNode[string]
+	errors map[struct {
+		v *TErrorValue
+		s int
+	}]*TError
+	missing map[struct {
+		v *TMissingValue
+		s int
+	}]*TMissing
+	seqs map[struct {
+		v *TSeq
+		s int
+	}]*TSeq
 }
 
 // TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
@@ -117,7 +132,10 @@ func (m *TMove) Value(v any) any {
 // moved copy of x's published node (pubOf), so a node that a cell and a struct value share stays one
 // node after the move.
 func (m *TMove) match(x *TMatch) *TMatch {
-	if c, ok := m.matches[x]; ok {
+	if c, ok := m.matches[struct {
+		v *TMatch
+		s int
+	}{x, m.Shift}]; ok {
 		return c
 	}
 	start, end := x.TSpan()
@@ -127,16 +145,25 @@ func (m *TMove) match(x *TMatch) *TMatch {
 		c.pub = m.pubOf(x.pub)
 	}
 	if m.matches == nil {
-		m.matches = map[*TMatch]*TMatch{}
+		m.matches = map[struct {
+			v *TMatch
+			s int
+		}]*TMatch{}
 	}
-	m.matches[x] = c
+	m.matches[struct {
+		v *TMatch
+		s int
+	}{x, m.Shift}] = c
 	return c
 }
 
 // pubOf returns the moved copy of the published string node n, made once in the parse from the
 // storage of the parse's published nodes (TPubStore).
 func (m *TMove) pubOf(n *TNode[string]) *TNode[string] {
-	if c, ok := m.pubs[n]; ok {
+	if c, ok := m.pubs[struct {
+		v *TNode[string]
+		s int
+	}{n, m.Shift}]; ok {
 		return c
 	}
 	var c *TNode[string]
@@ -147,9 +174,15 @@ func (m *TMove) pubOf(n *TNode[string]) *TNode[string] {
 	}
 	*c = TNode[string]{n.Value, m.Span(n.Span)}
 	if m.pubs == nil {
-		m.pubs = map[*TNode[string]]*TNode[string]{}
+		m.pubs = map[struct {
+			v *TNode[string]
+			s int
+		}]*TNode[string]{}
 	}
-	m.pubs[n] = c
+	m.pubs[struct {
+		v *TNode[string]
+		s int
+	}{n, m.Shift}] = c
 	return c
 }
 
@@ -178,14 +211,23 @@ func (m *TMove) error(x *TError) *TError {
 }
 
 func (m *TMove) errorOf(e *TErrorValue) *TError {
-	if c, ok := m.errors[e]; ok {
+	if c, ok := m.errors[struct {
+		v *TErrorValue
+		s int
+	}{e, m.Shift}]; ok {
 		return c
 	}
 	c := &TError{TErrorValue: TErrorValue{Span: m.Span(e.Span), Message: e.Message}}
 	if m.errors == nil {
-		m.errors = map[*TErrorValue]*TError{}
+		m.errors = map[struct {
+			v *TErrorValue
+			s int
+		}]*TError{}
 	}
-	m.errors[e] = c
+	m.errors[struct {
+		v *TErrorValue
+		s int
+	}{e, m.Shift}] = c
 	return c
 }
 
@@ -207,14 +249,23 @@ func (m *TMove) missingValue(x *TMissing) *TMissing {
 }
 
 func (m *TMove) missingOf(v *TMissingValue) *TMissing {
-	if c, ok := m.missing[v]; ok {
+	if c, ok := m.missing[struct {
+		v *TMissingValue
+		s int
+	}{v, m.Shift}]; ok {
 		return c
 	}
 	c := &TMissing{TMissingValue: TMissingValue{Span: m.Span(v.Span), Expected: v.Expected, Message: v.Message}}
 	if m.missing == nil {
-		m.missing = map[*TMissingValue]*TMissing{}
+		m.missing = map[struct {
+			v *TMissingValue
+			s int
+		}]*TMissing{}
 	}
-	m.missing[v] = c
+	m.missing[struct {
+		v *TMissingValue
+		s int
+	}{v, m.Shift}] = c
 	return c
 }
 
@@ -231,15 +282,24 @@ func TMoveMissing[M any](m *TMove, v *M) *M {
 
 // seq returns the moved copy of the tuple or list x, with its elements and fields moved.
 func (m *TMove) seq(x *TSeq) *TSeq {
-	if c, ok := m.seqs[x]; ok {
+	if c, ok := m.seqs[struct {
+		v *TSeq
+		s int
+	}{x, m.Shift}]; ok {
 		return c
 	}
 	c := m.p.newNodeAt(x.Typ, int(x.Start)+m.Shift, int(x.End)+m.Shift, nil)
 	c.fresh, c.nt = x.fresh, x.nt
 	if m.seqs == nil {
-		m.seqs = map[*TSeq]*TSeq{}
+		m.seqs = map[struct {
+			v *TSeq
+			s int
+		}]*TSeq{}
 	}
-	m.seqs[x] = c
+	m.seqs[struct {
+		v *TSeq
+		s int
+	}{x, m.Shift}] = c
 	if x.Kids != nil {
 		c.Kids = m.p.NewVals(len(x.Kids))
 		for i, k := range x.Kids {

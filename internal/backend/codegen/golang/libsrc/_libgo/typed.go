@@ -1775,7 +1775,7 @@ func (d *typedDocumentState) splice(log []documentEdit) {
 			// it at its position or moves it by the delta. No parse runs, so an entry without a record
 			// of edits takes one from the heap; the next parse counts it with the entry
 			// (retainedBytes).
-			if advanceTEntry(e, log[:len(log)-1]) {
+			if len(log)-int(e.vgen()) <= pendingEditLimit && advanceTEntry(e, log[:len(log)-1]) {
 				to := pos
 				if int(e.examined) > int(ed.start) {
 					to += int(ed.delta)

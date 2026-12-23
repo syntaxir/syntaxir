@@ -188,13 +188,21 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 		for _, f := range t.Info.Fields[name] {
 			deferred = deferred || containsStruct(f.T)
 		}
+		// A move copies a value once per shift, since the shift of a move is the one of its entry: one
+		// value moved by two shifts in a parse has a copy for each. The key is an anonymous struct, so
+		// that the generated code needs no name from the library.
+		key, keyType := "v", "*"+t.ref(name)
+		if move {
+			keyType = "struct{ v *" + t.ref(name) + "; s int }"
+			key = keyType + "{v, c.M.Shift}"
+		}
 		fmt.Fprintf(&methods, `func (c *%[6]s) %[3]s(v *%[1]s) *%[1]s {
  if v == nil { return nil }
- if old, ok := c.seen%[4]s[v]; ok { return old }
+ if old, ok := c.seen%[4]s[%[7]s]; ok { return old }
  out := astNew(&c.t%[4]s)
  %[2]s
-%[5]s if c.seen%[4]s == nil { c.seen%[4]s = make(map[*%[1]s]*%[1]s) }; c.seen%[4]s[v] = out
-`, t.ref(name), spanAssign("v"), convName(name), name, copyRanges(t, name, move), recv)
+%[5]s if c.seen%[4]s == nil { c.seen%[4]s = make(map[%[8]s]*%[1]s) }; c.seen%[4]s[%[7]s] = out
+`, t.ref(name), spanAssign("v"), convName(name), name, copyRanges(t, name, move), recv, key, keyType)
 		target := &methods
 		if deferred {
 			methods.WriteString(" c.Tasks = append(c.Tasks, TypedDocumentCloneTask{Source: v, Target: out})\n return out\n}\n")
@@ -362,6 +370,10 @@ type typedDocumentClone struct {
 			goType = "TNode[string]"
 		case "Error", "Missing":
 			goType = name
+		}
+		if move {
+			fmt.Fprintf(b, " seen%s map[struct{ v *%s; s int }]*%s\n", name, goType, goType)
+			continue
 		}
 		fmt.Fprintf(b, " seen%s map[*%s]*%s\n", name, goType, goType)
 	}
