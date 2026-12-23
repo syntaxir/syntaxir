@@ -89,7 +89,8 @@ func TestMemguardHistoryCountsOnlyCleanRuns(t *testing.T) {
 
 // TestMemguardHistoryClassFollowsTheLargestPeak checks the class line: it is the class of the run that holds the
 // window's largest peak, the newest of them when several runs hold it, also after the run that held the largest
-// peak left the window, whatever the class of the run that evicted it.
+// peak left the window, whatever the class of the run that evicted it, and whatever characters of a class name
+// (letters, digits, _ and -) it has.
 func TestMemguardHistoryClassFollowsTheLargestPeak(t *testing.T) {
 	note, _ := historyNotes(t, "key c")
 	if got, want := note(`mg_history_note "key c" 100 heavy; mg_history_note "key c" 100 light`),
@@ -105,6 +106,12 @@ func TestMemguardHistoryClassFollowsTheLargestPeak(t *testing.T) {
 	if got, want := note(`mg_history_note "key e" 100 light`),
 		"300 key e\nclass heavy\npeaks 300/heavy"+strings.Repeat(" 100/light", 7)+"\n"; got != want {
 		t.Errorf("the largest peak evicted by a run of another class: %q, want the class of the run now holding it, %q", got, want)
+	}
+	// A class name may hold digits, underscores and hyphens; a kept peak keeps it when a later run reads the window.
+	note, _ = historyNotes(t, "key n")
+	if got, want := note(`mg_history_note "key n" 300 cls_2-x; mg_history_note "key n" 100 heavy`),
+		"300 key n\nclass cls_2-x\npeaks 300/cls_2-x 100/heavy\n"; got != want {
+		t.Errorf("a class of digits, underscores and hyphens: %q, want %q", got, want)
 	}
 }
 
