@@ -457,20 +457,20 @@ func waitGlob(t *testing.T, what, pattern string, kill ...*exec.Cmd) {
 
 // rerunSeedPeak is the peak that the history of the rerun tests says before their command runs. The command
 // peaks at about 0.56 GiB (perl with a string of 300 MB); with this history it first reserves
-// rerunSeedPeak * 5/4 + 256 MiB = 456 MiB (hack/memguard.sh), which it passes. Where the watch samples it after
-// the stop depends on the load of the machine, anywhere from just past 456 MiB to the full peak, and the rerun
-// reserves the larger of that sample and the 456 MiB it passed with the margin, and at least twice the 456 MiB:
-// from 912 MiB (about 0.89 GiB) to about 0.95 GiB. The seed makes both bounds fall on the same side of each budget of rerunBudgets, so the
+// rerunSeedPeak * 21/16 + 256 MiB = 466 MiB (hack/memguard.sh), which it passes. Where the watch samples it after
+// the stop depends on the load of the machine, anywhere from just past 466 MiB to the full peak, and the rerun
+// reserves the larger of that sample and the 466 MiB it passed with the margin, and at least twice the 466 MiB:
+// from 932 MiB (about 0.91 GiB) to about 0.98 GiB. The seed makes both bounds fall on the same side of each budget of rerunBudgets, so the
 // way the command reruns does not depend on the sample: with a history of 1 MiB it first reserved 0.25 GiB,
 // and a sample of 0.27 GiB taken under load gave a rerun of 0.58 GiB, shared where the test wanted it alone.
 const rerunSeedPeak = 160 << 20
 
 // rerunFirstReserveGB is the reservation, in GiB, that the command first passes with the history of
 // rerunSeedPeak.
-const rerunFirstReserveGB = float64(rerunSeedPeak*5/4+256<<20) / (1 << 30)
+const rerunFirstReserveGB = float64(rerunSeedPeak*21/16+256<<20) / (1 << 30)
 
 // rerunBudgets are the budgets of the reruns after a reservation stop of the command of rerunSeedPeak: with
-// 2 GiB, its rerun reservation (0.89 to 0.95 GiB) fits beside other jobs and it reruns shared; with 0.75 GiB,
+// 2 GiB, its rerun reservation (0.91 to 0.98 GiB) fits beside other jobs and it reruns shared; with 0.75 GiB,
 // that reservation reaches the whole budget and it reruns alone, where the command fits.
 var rerunBudgets = []struct{ name, budget, how string }{
 	{"shared", "2", "shared"},
@@ -746,5 +746,53 @@ func TestDirectGateRunReservationStopReruns(t *testing.T) {
 		if left := reservations(t, mem); len(left) != 0 {
 			t.Errorf("%s: reservations stay after the run: %v", rb.name, left)
 		}
+	}
+}
+
+// TestQueueScriptsRerunKeepsTheVersionItStartedWith checks that a job whose queue scripts matched the shared copy
+// when it started reruns after a reservation stop through the same scripts, after the link was switched to a
+// version whose queue scripts differ: the rerun execs its own script again, which accepts the root the job was
+// accepted from (lib.sh sxir_require_shared_copy) instead of refusing it with status 2 (machine-load.md, rollout).
+func TestQueueScriptsRerunKeepsTheVersionItStartedWith(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	root, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(filepath.Dir(scriptPath(t, "lib.sh")))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first run switches the link, then passes its reservation; the rerun finds the link switched.
+	const cmd = `[ -e "$FLAG" ] || { ` + switchLink + ` "$NEWER" "$LINK" && touch "$FLAG"; } || exit 1; perl -e '$x = "a" x 300_000_000; sleep 3'`
+	key := "bash -c " + cmd
+	sum := sha1.Sum([]byte(key))
+	for _, script := range []string{"benchlock.sh", "testslot.sh"} {
+		state := t.TempDir()
+		mem := t.TempDir()
+		link := filepath.Join(state, "wt", "slot-tools")
+		newer := queueCopy(t, filepath.Join(state, "wt", "slot-tools-new"), true)
+		if err := os.Symlink(root, link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(reserveDir(mem), "history"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
+		write(t, hist, fmt.Sprintf("%d %s\ncpu 100/14\n", rerunSeedPeak, key), 0o644)
+		flag := filepath.Join(state, "switched")
+		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=2", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1",
+			"FLAG="+flag, "NEWER="+newer, "LINK="+link)
+		args := []string{scriptPath(t, script)}
+		if script == "benchlock.sh" {
+			args = append(args, "m")
+		}
+		args = append(args, "bash", "-c", cmd)
+		out, err := runIn(t, ".", env, "bash", args...)
+		if err != nil {
+			t.Errorf("%s: the rerun after a switch of the shared copy failed: %v\n%s", script, err, out)
+			continue
+		}
+		if _, err := os.Stat(flag); err != nil {
+			t.Errorf("%s: the first run did not switch the link: %v\n%s", script, err, out)
+		}
+		rerunReported(t, script, "shared", out)
 	}
 }

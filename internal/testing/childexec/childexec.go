@@ -26,7 +26,8 @@
 // inherit the slot's GOMEMLIMIT as theirs, so a slot bounds each process of a child's tree, not the tree. A go
 // child builds one package at a time, so its tree is the go command and one compile, of which the go command is
 // small. They are soft limits: a heap or a child whose live memory passes its limit grows past
-// it, the guard stops the job at its reservation, and the job reruns with the peak it reached, as a binary
+// it, the guard stops the job at its reservation, and the job reruns with the reservation of the peak it reached, at
+// least twice the one it passed, as a binary
 // without children does. A node or tsc child does not read GOMEMLIMIT; its memory counts in the binary's limit all
 // the same.
 package childexec

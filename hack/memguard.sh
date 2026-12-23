@@ -122,7 +122,8 @@ mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 # the command's last 8 clean runs, so a change that lowers a command's peak (a landing that makes a test package hold less
 # memory) reaches its reservation by itself after 8 clean runs, and at its next run through this. It removes the history under the reservation lock, which a job takes to
 # write its peak, and prints the peak it forgot, or that there was none. Reservations still follow the
-# history: a job whose new peak passes the reservation of the default reruns with that peak, as any job does.
+# history: a job whose new peak passes the reservation of the default reruns with the reservation of that peak, at
+# least twice the one it passed, as any job does.
 if [ "$mode" = reset-history ]; then
 	shift
 	[ $# -ge 1 ] || die "reset-history takes the keys whose history to forget"

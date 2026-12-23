@@ -460,3 +460,80 @@ func TestQueueScriptsRefuseAnotherCopy(t *testing.T) {
 		}
 	}
 }
+
+// switchLink points the symbolic link at target by a rename, as the rollout switches the shared copy.
+const switchLink = `perl -e 'symlink $ARGV[0], "$ARGV[1].new" or die "symlink: $!"; rename "$ARGV[1].new", $ARGV[1] or die "rename: $!"'`
+
+// TestGateStepsKeepTheVersionTheGateStartedWith checks that a gate whose queue scripts matched the shared copy when
+// it started runs its later steps through them after the link is switched to a version whose queue scripts differ:
+// run-gate.sh accepts its copy once and passes the accepted root to the wrappers of its steps (machine-load.md,
+// rollout), which would otherwise refuse with status 2. A new job from the old copy is refused after the switch.
+func TestGateStepsKeepTheVersionTheGateStartedWith(t *testing.T) {
+	needTools(t)
+	tmp := t.TempDir()
+	state := filepath.Join(tmp, "state")
+	env := append(scriptEnv(t, state), "SKIP_NODE=1")
+	root, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(filepath.Dir(scriptPath(t, "lib.sh")))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(state, "wt", "slot-tools")
+	newer := queueCopy(t, filepath.Join(state, "wt", "slot-tools-new"), true)
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	w := filepath.Join(tmp, "w")
+	glog := filepath.Join(tmp, "steps.log")
+	// The gate's steps run through GATE_STEP_WRAP; the link is switched between them.
+	write(t, filepath.Join(w, "hack", "gate.sh"), `#!/usr/bin/env bash
+"$GATE_STEP_WRAP" bash -c 'echo step one >> "$GLOG"' || exit $?
+`+switchLink+` "$NEWER" "$LINK" || exit 1
+"$GATE_STEP_WRAP" bash -c 'echo step two >> "$GLOG"' || exit $?
+`, 0o755)
+	mustRun(t, tmp, env, "git", "init", "-q", "-b", "main", w)
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed", "-m", "The test needs it.")
+	genv := append(append([]string{}, env...), "GLOG="+glog, "NEWER="+newer, "LINK="+link)
+	out, err := runIn(t, w, genv, "bash", scriptPath(t, "run-gate.sh"), "-t", "g-switch", "-b", "HEAD", "code")
+	logb, _ := os.ReadFile(filepath.Join(state, "gates", "g-switch.log"))
+	if err != nil {
+		t.Errorf("the gate across a switch of the shared copy: %v\n%s\ngate log:\n%s", err, out, logb)
+	}
+	steps, _ := os.ReadFile(glog)
+	if string(steps) != "step one\nstep two\n" {
+		t.Errorf("the gate's steps ran %q, want both:\n%s\ngate log:\n%s", steps, out, logb)
+	}
+	// A job that starts from the old copy after the switch is refused: an exported SXIR_QUEUE_ACCEPTED admits only the
+	// copy it names, and one that names another copy (here the new shared copy, or none) is no bypass.
+	newReal, err := filepath.EvalSymlinks(newer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, accepted := range []string{"", newReal, "/elsewhere"} {
+		o, err := runIn(t, w, append(genv, "SXIR_QUEUE_ACCEPTED="+accepted), "bash", scriptPath(t, "testslot.sh"), "true")
+		if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(o, "differs from the shared copy") {
+			t.Errorf("testslot.sh from the old copy after the switch, SXIR_QUEUE_ACCEPTED=%q: %v, want exit 2:\n%s", accepted, err, o)
+		}
+	}
+}
+
+// TestQueueScriptsRefuseADanglingSharedCopy checks that a shared copy wt/slot-tools that links to nothing admits
+// no copy of the queue scripts: the refusal (status 2) says the link leads nowhere.
+func TestQueueScriptsRefuseADanglingSharedCopy(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	env := scriptEnv(t, state)
+	if err := os.MkdirAll(filepath.Join(state, "wt"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(state, "wt", "slot-tools-gone"), filepath.Join(state, "wt", "slot-tools")); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runIn(t, moduleRoot, env, "bash", scriptPath(t, "testslot.sh"), "true")
+	if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(out, "a link to nothing") {
+		t.Errorf("testslot.sh with a dangling shared copy: %v, want exit 2 naming a link to nothing:\n%s", err, out)
+	}
+	if runs, _ := filepath.Glob(filepath.Join(state, "runs", "*")); len(runs) != 0 {
+		t.Errorf("testslot.sh with a dangling shared copy queued: %v", runs)
+	}
+}

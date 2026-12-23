@@ -84,7 +84,8 @@
 # command runs with memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the
 # rest of the job (under a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 44). A job that passes its
 # reservation is stopped (the peak goes into the history) and reruns (hack/memguard-lib.sh mg_rerun_how):
-# shared, reserving that peak with a margin, or alone when that reservation would reach the most its class may
+# shared, reserving the largest peak of its window with the margin, and at least twice the reservation it passed, or
+# alone when that reservation would reach the most its class may
 # reserve shared (the budget, less the memory reserve of the light jobs when heavy); a
 # stop for the budget itself, or a rerun alone that fails, exits 76 with the reason as the last line of its output. The
 # job has a limit on its run time, its reruns included and its queue waits left out (hack/memguard-lib.sh
@@ -379,8 +380,8 @@ child=
 mg_finish "$rc"
 if [ "$mg_reserve_stop" = 1 ] && [ -z "$alone_run" ] && [ -z "$term" ] && [ -z "$outer_reserved" ]; then
   # The job passed its reservation: its peak is in the history now. It reruns in this script again, which
-  # gives up the slot and the reservation first: shared with the reservation of that peak (SXIR_MEM_RERUN),
-  # or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach the most its class may
+  # gives up the slot and the reservation first: shared with the reservation of the largest peak of its window, at
+  # least twice the one it passed (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach the most its class may
   # reserve shared.
   mg_rerun_how
   passed=$mg_res_bytes

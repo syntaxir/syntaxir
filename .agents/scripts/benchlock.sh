@@ -88,7 +88,8 @@
 # takes the barrier when it is first in line, which at most SXIR_MEM_BARRIER_BYPASS later jobs that fit may
 # pass (none when it runs alone, as a timed job does), so that no later job starves it. The reservation is the command's memory cap: when the command
 # passes it, its peak goes to the history and the job reruns (hack/memguard-lib.sh mg_rerun_how): shared,
-# reserving that peak with a margin (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when
+# reserving the largest peak of its window with the margin, and at least twice the reservation it passed
+# (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when
 # that reservation would reach the most a shared job of its class may reserve. An exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others,
 # so that a timed run measures the product's own GC, and its guards poll less often. Every job, exclusive
 # ones included, keeps -p times GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4;
@@ -542,8 +543,8 @@ rm -f "$rec"
 with_flock release || true
 if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$term" ] && [ -z "${SXIR_MEM_RESERVED:-}" ]; then
   # The command passed its reservation: its peak is in the history now. It reruns as a new queue entry of
-  # this script, and the rerun's status is the job's: shared with the reservation of that peak
-  # (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach
+  # this script, and the rerun's status is the job's: shared with the reservation of the largest peak of its
+  # window, at least twice the one it passed (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach
   # the most a shared job of its class may reserve.
   mg_rerun_how
   passed=$mg_res_bytes

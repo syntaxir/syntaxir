@@ -39,23 +39,34 @@ sxir_repo_root() { printf '%s\n' "$sxir_root_at_start"; }
 
 # The queue scripts: every job on one queue runs one version of them (machine-load.md, rollout), the version of the
 # shared copy $sxir_state/wt/slot-tools. sxir_same_queue_scripts ROOT: the queue scripts under the checkout ROOT
-# are identical to those of the shared copy.
+# are identical to those of the shared copy; false when the shared copy cannot be read (a dangling link).
 sxir_queue_files=".agents/scripts/testslot.sh .agents/scripts/benchlock.sh .agents/scripts/lib.sh hack/memguard.sh hack/memguard-lib.sh"
 sxir_shared_root() { (cd "$sxir_state/wt/slot-tools" 2>/dev/null && pwd -P); }
 sxir_same_queue_scripts() {
   local ref qf
-  ref=$(sxir_shared_root) || return 0
+  ref=$(sxir_shared_root) || return 1
   for qf in $sxir_queue_files; do cmp -s "$1/$qf" "$ref/$qf" || return 1; done
 }
 # sxir_require_shared_copy refuses, with status 2, a job that would queue with another version of the queue scripts
 # than the shared copy: a job of another version is admitted by that version's rules, which the other jobs cannot
 # change, so an older rule holds every job behind it. A state without the shared copy (the scratch state of a test)
-# has no version to keep, and any copy queues there.
+# has no version to keep, and any copy queues there; a shared copy that is a dangling link admits no copy.
+# A job that passes exports the root it was accepted from as SXIR_QUEUE_ACCEPTED, and a queue script started from
+# that same root under it (a gate's step, which run-gate.sh queues through its own testslot.sh or benchlock.sh, or a
+# job's rerun, which execs its own script again) is accepted without the comparison: it belongs to a job that
+# started with that version, and keeps it after a switch of the link, as the rollout says. Only the copy that the
+# variable names is accepted so: a value that names another copy admits none, and that copy is compared.
 sxir_require_shared_copy() {
-  [ -e "$sxir_state/wt/slot-tools" ] || return 0
-  sxir_same_queue_scripts "$sxir_root_at_start" && return 0
-  echo "${0##*/}: this copy of the queue scripts ($sxir_root_at_start) differs from the shared copy that every job on the queue runs ($(sxir_shared_root || echo "$sxir_state/wt/slot-tools")); run Q=$sxir_state/wt/slot-tools/.agents/scripts, \$Q/${0##*/}, with your worktree as the current directory" >&2
-  exit 2
+  local l=$sxir_state/wt/slot-tools
+  [ -e "$l" ] || [ -L "$l" ] || return 0
+  if [ "${SXIR_QUEUE_ACCEPTED:-}" != "$sxir_root_at_start" ]; then
+    if ! sxir_same_queue_scripts "$sxir_root_at_start"; then
+      echo "${0##*/}: this copy of the queue scripts ($sxir_root_at_start) differs from the shared copy that every job on the queue runs ($(sxir_shared_root || echo "$l, a link to nothing")); run Q=$l/.agents/scripts, \$Q/${0##*/}, with your worktree as the current directory" >&2
+      exit 2
+    fi
+  fi
+  SXIR_QUEUE_ACCEPTED=$sxir_root_at_start
+  export SXIR_QUEUE_ACCEPTED
 }
 
 # Node.js for the TypeScript tests: the nodenv shims go first on PATH when the directory exists. A shell that

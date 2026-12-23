@@ -226,7 +226,9 @@ jobs, and a different light slot count changes which light slots a job may take.
   switched by a rename (`ln -s slot-tools-<new> slot-tools.new && mv -h slot-tools.new slot-tools`), never by a
   checkout in place: the scripts resolve their own directory once when they start, so a job that waits or runs
   keeps the version it started with, its rerun included. A switch that changes how the queue's files are read
-  or written still waits until `queue-status.sh` shows no job of the old version queued or running. An old
+  or written still waits until `queue-status.sh` shows no job of the old version queued or running, and so does a
+  switch that changes a rule by which the guard stops a job (memguard), unless the jobs of the old version are
+  stopped and queued again: a job keeps the rules of the version it started with until it ends. An old
   version's worktree is removed once no process runs from it. Lanes run the queue scripts from the shared copy
   (`$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/run-gate.sh`, `testslot.sh`, `benchlock.sh`, `benchstop.sh`,
   `benchwindow.sh`, `queue-status.sh`, `alpha-check.sh`) with their own worktree as the current directory:
@@ -237,7 +239,10 @@ jobs, and a different light slot count changes which light slots a job may take.
   the lane's own until it rebases. `run-gate.sh`, `testslot.sh` and `benchlock.sh` of any other copy (the
   lane's own `.agents/scripts/...`) refuse to queue, with status 2 and the shared copy's path, when its queue
   scripts (lib.sh `sxir_queue_files`) differ from those of `wt/slot-tools`, and queue when they are the same; a
-  state without `wt/slot-tools`, as a test's scratch state, takes any copy. A copy from before that refusal still
+  state without `wt/slot-tools`, as a test's scratch state, takes any copy, and a `wt/slot-tools` that links to
+  nothing takes none. The check is made when a job starts, and the job keeps the copy it passed with: the steps of
+  a gate and the rerun of a job run the queue scripts of the copy that the gate or job started from, which is
+  accepted for them (`SXIR_QUEUE_ACCEPTED`) after a switch of the link. A copy from before that refusal still
   queues with its own version, and `queue-status.sh` names
   each memory waiter whose queue scripts differ from those of `wt/slot-tools`, and prints an `OLD COPY` line (exit
   status 1) when the barrier is one: only its own copy's rules admit it, so an older rule (a gate step that waits

@@ -25,7 +25,8 @@
 # reserve of the light jobs too (SXIR_MEM_LIGHT_RESERVE_GB, memguard.sh plan): the heavy jobs together reserve at most
 # the budget less it, and a heavy plan is at most that. The reservation is the job's cap
 # (SXIR_MEM_CAP_GB): a job that passes it is stopped, its peak is kept in the history, and it reruns
-# (mg_rerun_how): shared, reserving that peak with the margin of a known command, or alone with the whole
+# (mg_rerun_how): shared, reserving the largest peak of its window with the margin of a known command, and at least
+# twice the reservation it passed, or alone with the whole
 # budget when that reservation would reach the most its class may reserve shared. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
 # a job that does not fit, in memory or in threads, takes the barrier, and no other job is admitted until it
 # has run (no starvation). A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer reservation.
@@ -1113,7 +1114,8 @@ mg_finish() {
 # plans and makes its reservation (mg_res_wait), runs CMD at mg_nice in a process group of its own under a
 # watch, and exits with the status of mg_finish; its deadline (mg_deadline_begin) holds across its reruns. A stop
 # for the job's reservation (mg_reserve_stop) reruns
-# CMD as testslot.sh does (mg_rerun_how): shared with the reservation of its peak (SXIR_MEM_RERUN), or alone
+# CMD as testslot.sh does (mg_rerun_how): shared with the reservation of the largest peak of its window, at least
+# twice the one it passed (SXIR_MEM_RERUN), or alone
 # (SXIR_MEM_ALONE=1, the whole budget) when its peak needs the whole budget, unless the job is itself a rerun
 # alone or runs inside a reserved job. The rerun gives up the reservation first and plans again.
 mg_run() {
