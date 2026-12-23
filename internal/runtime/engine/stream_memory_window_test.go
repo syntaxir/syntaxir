@@ -5,6 +5,7 @@ import (
 	"io"
 	"slices"
 	"testing"
+	"unsafe"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -19,11 +20,42 @@ import (
 const streamPruneWindow = 1024
 
 // streamCommitState is what a stream holds after a commit: the commit point, the floor of its memo
-// (the commit point at which it last dropped its memo entries, slots and records, or 0), and the
-// memory count.
+// (the commit point at which it last dropped its memo entries, slots and records, or 0), the
+// memory count, and the number of entries of the memo table that its chunks do not hold
+// (unchargedEntries).
 type streamCommitState struct {
 	commit, floor int
 	mem           uint64
+	uncharged     int
+}
+
+// unchargedEntries returns the number of the entries that the memo table t holds, at its positions
+// or retired for reuse, that are not in its chunks, which the memory count charges
+// (MemoTable.ChargedBytes): such an entry is held but not counted.
+func unchargedEntries(t *state.MemoTable) int {
+	in := func(e *state.MemoEntry) bool {
+		a := uintptr(unsafe.Pointer(e))
+		for _, c := range t.Chunks {
+			if len(c) > 0 && a >= uintptr(unsafe.Pointer(&c[0])) && a < uintptr(unsafe.Pointer(&c[0]))+uintptr(len(c))*unsafe.Sizeof(c[0]) {
+				return true
+			}
+		}
+		return false
+	}
+	n := 0
+	for _, head := range t.Slots {
+		for e := head; e != nil; e = e.Next {
+			if !in(e) {
+				n++
+			}
+		}
+	}
+	for e := t.Free; e != nil; e = e.Next {
+		if !in(e) {
+			n++
+		}
+	}
+	return n
 }
 
 // streamCommitStates runs the stream parse of ParseStreamWith with the options o under a memory
@@ -46,7 +78,7 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 	p.StreamID = rule.ID
 	p.DiagnosticTail.Limit = o.DiagnosticLimit
 	observe := func() {
-		states = append(states, streamCommitState{p.TextFloor, p.Memo.Base, control.MemoryUsed()})
+		states = append(states, streamCommitState{p.TextFloor, p.Memo.Base, control.MemoryUsed(), unchargedEntries(p.Memo)})
 	}
 	p.Emit = func(*valueimpl.Node) error {
 		observe()
@@ -78,7 +110,8 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 // StreamCountSlack for a stream four times as long, apart from the recovered errors, which a stream
 // without a diagnostic limit retains. Each case whose sites keep records (skip-run, run or scan
 // sites) counts otherwise without them (Tuning.SkipOff), so the records it checks are held: more with
-// a record than without, or less where a scan record stands for memo entries of its rule. The
+// a record than without, or less where a scan record stands for memo entries of its rule. At the
+// end, every entry that the memo table holds is one that its count charges (unchargedEntries). The
 // generators' tests check the window on generated streams (StreamWindowCases).
 func TestStreamMemoryWindow(t *testing.T) {
 	if !state.BudgetControlsEnabled {
@@ -150,6 +183,14 @@ rule line = e [\n]*
 rule e = e "+" [n] / f
 rule f = f "*" [n] / e "-" [n] / ([n] ";") #recover(skip=[n]?)
 `, "n\n", 4096, 1, 2, false, false, 0},
+		// The same cycle with the recovery before the alternative that calls e: the result of f at the
+		// start of a line reads no seed, so the memo table stores the result that its growth in the
+		// context of e's made.
+		{"two leaders stored", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [n] / f
+rule f = f "*" [n] / ([n] ";") #recover(skip=[n]?) / e "-" [n]
+`, "n\n", 4096, 1, 2, false, false, 0},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)
@@ -165,6 +206,9 @@ rule f = f "*" [n] / e "-" [n] / ([n] ";") #recover(skip=[n]?)
 						}
 						if problem := streamWindowProblem(states); problem != "" {
 							t.Fatalf("%d lines: %s", n, problem)
+						}
+						if s := states[len(states)-1]; s.uncharged != 0 {
+							t.Fatalf("%d lines: the memo table holds %d entries that it does not count", n, s.uncharged)
 						}
 						var m uint64
 						for _, s := range states {
