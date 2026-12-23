@@ -18738,7 +18738,13 @@ theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
 quantities that depend on the history of the Document, and no bound of
-them by the input is claimed. Steps 3, 5 and 7 are proved. That the
+them by the input is claimed. Steps 3, 5 and 7 are proved. The steps
+also record a second route to the count of Lemma 4, through the links
+between the activations and the heads of the classes: the first three
+parts of step 1 and the fifth part of step 8 belong to it. (H2) takes
+the route through the fresh roots, which needs neither the covered keys
+nor the way in which the records are made, so the parts that are open
+on the other route alone are no hypotheses. That the
 work of a generated parser or of the bytecode machine is at most a
 constant times the cost is a requirement on the lowering
 ([Setting](#setting)) and no part of the theorem.
