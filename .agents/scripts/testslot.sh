@@ -38,6 +38,8 @@
 # first logs that to testslot-stalls.log and claims regardless, so the queue always progresses.
 # A waiter looks before it takes the claim flock (must_wait), and takes none while it cannot be admitted, so that the
 # jobs behind do not keep the flock from the first one, which waits for it in the kernel.
+# A waiter gives up (exit 143) when its caller, or the gate of a gate step (SXIR_GATE_PID), is gone
+# (hack/memguard-lib.sh mg_orphan_check): no one would read its outcome.
 # Compatibility: holders and waiters of earlier versions do not queue. A holder is respected as
 # before, and a live earlier waiter that polls just as a slot frees may still take it ahead of the
 # queue (it is not ranked; only waiters of this version are served in order). Earlier versions
@@ -331,6 +333,7 @@ child_gone() {
 ticket
 until claim_once; do
   [ -z "$term" ] || exit 143
+  mg_orphan_check
   mg_train_wait
   [ -z "$term" ] || exit 143
 done

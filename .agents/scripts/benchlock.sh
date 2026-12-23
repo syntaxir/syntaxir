@@ -99,6 +99,8 @@
 # that sees the lock free while it waits for BENCHLOCK_STALL seconds (default 300) logs the stall to
 # benchlock-stalls.log and takes the lock, so the queue always makes progress even if the ranking
 # were wrong.
+# A waiter gives up (exit 143) when its caller, or the gate of a gate step (SXIR_GATE_PID), is gone
+# (hack/memguard-lib.sh mg_orphan_check): no one would read its outcome.
 # shellcheck disable=SC2329  # the admission functions run through with_flock
 set -euo pipefail
 # The physical directory of this script, resolved once: a job keeps the version of the scripts it started with
@@ -402,6 +404,7 @@ until try_admit; do
   else
     free=$((free + poll))
   fi
+  mg_orphan_check
   sleep "$poll"
 done
 if [ "$free" -ge "$stall" ]; then
