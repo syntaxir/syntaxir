@@ -8187,6 +8187,24 @@ alternative of `R` is not committing against the later alternative `"a"`.
 The claim does not make that comparison, of what the cut left unevaluated
 with what the first step went on with.
 
+The refusal has the following reason, which is not turned into a proof here.
+The choice, the option or the repetition of the cut fails in the first
+step, which still gives a seed, so a unit $X$ around the cut fails in the
+first step while the evaluation that holds it goes on, and the seed is
+matched at $p$ by a continuation $D$ of $X$: a later alternative of the
+choice of $X$, or what follows its option or repetition. In step $j'$ what
+the cut left unevaluated is evaluated at $p$ too, inside $X$, on the input
+on which $D$ matched. When the seed is not empty and that part examines the
+character at $p$, the character is a first character of both $X$ and $D$,
+a path of $X$ and $D$ pass their first symbols on the same input, so that
+no word of the path excludes $D$, and $X$ holds the scanning source in
+question; when $X$ is an option or a repetition, it can evaluate a left
+call before it examines the input and contains a scanning source, and
+fails condition 2. What is
+not shown is that no decision parts $X$ from $D$ before the scanning source
+starts, and that statement 4 bounds the start of the source when the
+unevaluated part examines no input at $p$ first.
+
 **Values that change in a growth.** The claim above holds without its
 hypothesis on the values of the variables, in the following form. Let $g$,
 $R$, $p$ and $j'$ be as there, apart from that hypothesis, with the values
