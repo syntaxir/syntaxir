@@ -385,8 +385,9 @@ Memoization has the following observable consequences, and no others.
   Finding a memoized result costs in proportion to the size of the key (the
   number of variables and the length of their string values), not to the
   number of combinations of values that the position holds. In a parse of a
-  [Document](documents.md#reuse), a lookup also counts the edits it applies to the
-  entry it finds.
+  [Document](documents.md#reuse), applying pending edits to the entry that a
+  lookup finds is work of the Document, which no limit counts
+  ([Work of a Document Parse](documents.md#work-of-a-document-parse)).
 - **Actions run when a rule is evaluated.** An action is evaluated every time
   the body of its rule is evaluated and matches, even if the enclosing
   alternative later fails, and also inside a lookahead, under `#atomic` and under `-`.

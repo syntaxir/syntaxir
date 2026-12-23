@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-23
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -315,7 +315,7 @@ specification and the implementation of the engine support today:
 - item 3, with the work that the specification lists as exceeding it kept as
   separate terms, which are zero where it does not apply (Lemma 6);
 - the bound $D \le c \cdot U_0$ for every outcome but a success with
-  missing-token insertion (Lemma 7);
+  missing-token insertion and an interruption after one (Lemma 7);
 - item 2 given item 1 and the bound on $R$ that item 3 sets as a target
   (Corollary).
 
@@ -368,8 +368,10 @@ proofs below cite the rules, not the code.
 
 Let $P$ be a parse of the Document, and let $\varepsilon$ be an entry of its
 memo at its start, with the key position $p$ and the recorded range $[l, h)$ on
-the text of the parse $P'$ that stored it or last found it. Let
-$e_1, \dots, e_k$ be the edits since $P'$, edit $e_i$ replacing $[a_i, b_i)$ and
+the text at its last advance: the parse that stored it, the lookup that last
+found it, or the edit that last brought it up to date at its position
+([Reuse](../runtime/documents.md#reuse)). Let
+$e_1, \dots, e_k$ be the edits since that advance, edit $e_i$ replacing $[a_i, b_i)$ and
 changing the length by $\delta_i$, with no batch, no `ResetHistory`, no drop of
 the log and no parse that did not complete among them, and let $P$ not drop
 what the Document retains for its memory limit
@@ -412,12 +414,14 @@ $P$ holds the growing result of a left recursion: such a result lives only while
 its growth lasts, within one parse, and a parse that does not complete drops the
 whole memo ([Reuse](../runtime/documents.md#reuse), *Results that are stored* in
 [Reuse Model](../runtime/documents.md#reuse-model)); the engine's refusal of a
-growing entry when it applies edits (`AdvanceEntry`) is a guard that a lookup of
-$P$ does not reach. Edits apply to an entry in order, at once or when a lookup
+growing entry when it applies edits is a guard that a lookup of $P$ does not
+reach. Edits apply to an entry in order, at once or when a lookup
 finds it, with the same result. By the rule on lag in
 [Reuse](../runtime/documents.md#reuse), a lookup treats an entry as absent
-exactly when it lags behind by more than 128 edits, counted from the parse that
-stored it or last found it, which is case 2. The log is dropped only at the edit
+exactly when more than 128 edits came since its last advance, which is case 2.
+An edit at the position of an entry whose lag that edit takes past 128 drops it,
+which is case 2 as well: the entry answers no later call, and the call is
+evaluated. The log is dropped only at the edit
 that finds 65,536 edits in it, and the memo only at a batch, `ResetHistory`, a
 parse that does not complete or the memory limit
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
@@ -478,7 +482,7 @@ $$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slot
 for a constant $c$; $M$ is $0$ for $P$. The three terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names, apart from the generated TypeScript runtime, which the lemma does not
+names, apart from the generated runtimes, which the lemma does not
 cover; each is zero where its work does not arise.
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
@@ -569,8 +573,9 @@ values, which grows as any parse grows it and is work of (W1).
 of work beyond the examination of the input that the parse makes for it, so at
 most three for each examination, which the events above bound.
 
-*Diagnostics and texts.* Publishing the recovered errors copies each error, its
-expected items and its messages; an error lists each expected item and each
+*Diagnostics and texts.* Copying the recovered errors for publication, which
+a parse interrupted during or after the copy has done as well, copies each
+error, its expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
 the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
 
@@ -591,20 +596,28 @@ Summing the terms gives the bound. $\square$
 
 ## Lemma 7 (Published Errors)
 
-Let $P$ be as in Lemma 6. If it ends in a syntax error or a run-time error or
-is interrupted, $D \le c$; if it succeeds without missing-token insertion,
-$D \le c \cdot U_0$; for a constant $c$.
+Let $P$ be as in Lemma 6. If it ends in a syntax error or a run-time error,
+or is interrupted before its evaluation of the start rule completes,
+$D \le c$; if it succeeds without missing-token insertion, or is interrupted
+after it completed such a success, $D \le c \cdot U_0$; for a constant $c$.
 
-*Proof.* A parse that ends in a syntax error returns no recovered errors, only
-its final syntax error ([Results](../runtime/parsing.md#results)), whose
-expected items are at most the distinct expected items of the grammar, so
-$D \le c$. A parse that ends in a run-time error, an exhausted limit
-included, returns that error and no recovered errors
-([Results](../runtime/parsing.md#results)), so $D = 0$. A cancelled parse is
-not named by that table; the engine returns only the error of the
-interruption, as it does for an exhausted limit, so $D = 0$ there too,
-which the lemma takes as
-a property of the engine. These cases hold with or without insertion.
+*Proof.* $D$ counts the recovered errors that $P$ copies for publication,
+whether or not its outcome returns them
+([Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)).
+A parse copies only errors that its outcome would return, and only after its
+evaluation of the start rule completes. A parse that ends in a syntax error
+returns no recovered errors, only its final syntax error
+([Results](../runtime/parsing.md#results)), whose expected items are at most
+the distinct expected items of the grammar, so $D \le c$. A parse that ends in
+a run-time error, an exhausted limit or a cancellation included, returns that
+error and no recovered errors ([Results](../runtime/parsing.md#results)), so
+when it is interrupted before its evaluation completes it copies none and
+$D = 0$. A parse that is interrupted after its evaluation completed, during the
+copy or by a check that follows it, has copied at most the errors of that
+completed outcome, so $D$ is bounded as for that outcome: by $c$ after a syntax
+error, and as below after a success. These cases hold with or without
+insertion, apart from the bound after a success, which needs a parse without
+it.
 
 A parse that succeeds completes. By the theorem above, $P$ returns the recovered
 errors of a parse of $t$ from scratch, the ordinary parse of $U_0$ among them,
@@ -672,6 +685,10 @@ that needs it.
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is argued, not proved.
+- **$D$ with missing-token insertion.** In the missing-token mode, $D$ of a
+  success, and of a parse interrupted after one, is not bounded by $U_0$
+  (Lemma 7). Whether the limit $L$ of missing tokens bounds it, as
+  $D \le c \cdot (U_0 + L)$, is not shown.
 - **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, $X_{\text{search}}$ with the recorded
   iterations of the previous parse, and $X_{\text{slots}}$ with the length of the

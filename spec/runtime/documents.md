@@ -270,8 +270,8 @@ normative, and the same on every backend:
   defines it;
 - what each edit does to an entry: keep it, shift it or drop it
   ([Reuse Model](#reuse-model));
-- the entries that a lookup treats as absent: one that lags behind by more
-  than 128 edits, and every entry after the edit that finds 65,536 edits in the
+- the entries that a lookup treats as absent: one whose lag ([Reuse](#reuse))
+  is more than 128 edits, and every entry after the edit that finds 65,536 edits in the
   log or after a batch ([Edits](#edits));
 - the results that never reach a later parse: those that read the growing
   result of a left recursion, and every result of a parse that does not
@@ -293,17 +293,21 @@ index a chain or walk it, and unlink an entry that a lookup treats as absent
 whenever it meets it. Reuse is observable through the statistics and the
 compute units, not through results.
 
-A lookup that finds a memo entry
-applies the edits since the entry was stored or last found, one unit of work
+An entry **advances** when it accounts for every edit so far: when a parse
+stores it, when a lookup finds it and it takes the edits that it does not
+account for, and when an edit applies itself at once to it, which an edit of
+[a, b) does to the entries at the positions a to b, both included
+([Reuse Model](#reuse-model)), and it takes that edit and those before it. The
+**lag** of an entry is the number of edits since it last advanced. A lookup that
+finds a memo entry applies the edits since its last advance, one unit of work
 for each edit it applies, which no `Compute` limit counts
-([Work of a Document Parse](#work-of-a-document-parse)). An entry that lags behind by more than 128
-edits is treated as absent and the call evaluates again, so a lookup applies at most 128 edits and the
-[linear cost proof](../proofs/linear-cost.md#setting) bounds their work by that
-constant. An edit applies itself at once only to the entries at the positions it replaced
-([Reuse Model](#reuse-model)), so it costs time in proportion to them and to its distance from the
-previous edit, not to the memo. The number 128 is where reuse stops paying when the edits are
-spread over the whole text; it is one constant shared by every backend, and every backend counts
-the lag of each entry from the parse that stored it or last found it.
+([Work of a Document Parse](#work-of-a-document-parse)). An entry whose lag is more than 128 is treated
+as absent: the call evaluates again, and an edit at its position drops it. So a lookup applies at most
+128 edits and the [linear cost proof](../proofs/linear-cost.md#setting) bounds their work by that
+constant. An edit applies itself at once only to the entries at the positions it replaced, so it
+costs time in proportion to them and to its distance from the previous edit, not to the memo. The
+number 128 is where reuse stops paying when the edits are spread over the whole text; it is one
+constant shared by every backend, and every backend counts the lag of each entry in the same way.
 
 A result that read the growing result of a left recursion in progress when it
 started depends on that growth, not only on the text. A parse keeps it only
@@ -377,7 +381,7 @@ next looked up. Every backend applies them to an entry when a lookup finds it, a
 at once to the entries at the positions a to b, both included. An entry found to be
 dropped may stay where it is, where no lookup returns it, until a store under
 its key replaces it, a later edit whose positions include its position drops
-it, a walk of its chain finds that it lags behind by more than 128 edits
+it, a walk of its chain finds that its lag is more than 128 edits
 ([Work of a Document Parse](#work-of-a-document-parse)), or the whole memo is
 dropped. A batch is one edit for the text and drops
 every entry and run ([Edits](#edits)).
@@ -463,7 +467,7 @@ Document after the same operations does the same work for its next parse.
 
 A **chain** is the sequence of memo entries at one position, live or dropped
 ([Reuse Model](#reuse-model)), in the order a lookup passes them. An entry
-**lags** when it lags behind by more than 128 edits, the entry that a lookup
+**lags** when its lag is more than 128 edits, the entry that a lookup
 treats as absent ([Reuse](#reuse)).
 
 **Edits.** An edit does no work that a parse counts. A Document keeps a log of the edits since
@@ -630,8 +634,8 @@ Let:
   that places them under shifts, which visits no node of a reused value;
 - R be the number of recorded iterations that P reuses when it resumes runs
   ([Reuse Model](#reuse-model));
-- D be the number of recovered errors that P publishes, with their expected
-  items.
+- D be the number of recovered errors that P copies for publication, with
+  their expected items, whether or not its outcome returns them.
 
 Then, for a constant c:
 
