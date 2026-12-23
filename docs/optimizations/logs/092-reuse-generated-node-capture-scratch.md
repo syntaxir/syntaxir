@@ -18,7 +18,7 @@ unretained allocations rather than growing reusable scratch without bound.
 Arena growth during a parse remains proportional to captures; this is not a
 total per-parse heap bound.
 
-The constant `nodeFrameScratch` in the shared generated runtime selects the scratch allocator; the build tag
+The constant the node frame scratch constant in the shared generated runtime selects the scratch allocator; the build tag
 `sxir_reference_node_frames` selects the per-parse frame slab, the reference form. No parse option,
 generation option or runtime selector chooses between them. The mechanism changes the generated
 Go Node frame allocator; typed value capture storage, the core engine, VM paths
@@ -97,7 +97,7 @@ current generated `Parse` took 0.9478× the time in Bytes (range
 0.8973–0.9567) and 0.9414× in CodePoints (0.9368–0.9582); `Recognize` took
 0.948× (0.9313–0.9688).
 Allocated bytes and allocation counts were also lower in all three cases.
-Against a same-source reference with only `nodeFrameScratch` disabled, the
+Against a same-source reference with only the node frame scratch constant disabled, the
 current scratch version measured 0.9556× Bytes (0.8931–0.9651), 0.9453×
 CodePoints (0.8863–1.0109) and 0.9422× recognition
 (0.9215–0.9535). The full input and parsed Node JSON SHA-256 matched between

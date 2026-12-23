@@ -39,7 +39,7 @@ The `Parser.ParsePrefix` signature and `PrefixResult` fields shown above are acc
 
 `Parser.WithStart` already returns a parser configured with another rule as its start, and generated parsers expose `ParseRule` for whole-input parsing by name. Both require the selected rule to consume the entire supplied input. The missing contract is prefix parsing with a reliable consumed endpoint; a caller otherwise has to infer consumption from a returned node, which is not valid for nil or action-shaped results. A per-call named whole-input helper could be added as a convenience, but it does not provide this missing capability.
 
-The library's `Unit` covers byte and Unicode-code-point counts for node spans, action positions, syntax errors, and `len`. Editors also address text in UTF-16 code units. The language server has a private checkpointed `textIndex` that converts among byte, code-point, and UTF-16 columns. That implementation serves LSP requests but is not reusable by parser clients. Parser error line/column reporting follows parser-specific newline rules, so editor positions should be an explicit mapping rather than silently changing parse diagnostics.
+The library's `Unit` covers byte and Unicode-code-point counts for node spans, action positions, syntax errors, and `len`. Editors also address text in UTF-16 code units. The language server has a private checkpointed text index that converts among byte, code-point, and UTF-16 columns. That implementation serves LSP requests but is not reusable by parser clients. Parser error line/column reporting follows parser-specific newline rules, so editor positions should be an explicit mapping rather than silently changing parse diagnostics.
 
 ## Goals
 
@@ -75,7 +75,7 @@ To parse a source slice, map its start and end to byte offsets and slice the ori
 
 Extract the LSP checkpoint/index logic behind a small reusable package-level implementation, then have LSP and the public map share the same indexing machinery. Keep the map's source snapshot and checkpoints private. Build checkpoints at character boundaries and convert from the nearest checkpoint, validating both the input coordinate and resulting byte boundary. Keep the public method strict; an LSP adapter preserves the current clamping and surrogate-interior behavior instead of changing protocol results.
 
-Implement `Parser.ParsePrefix` through a runtime entry path that selects `name` and returns the final byte cursor before the whole-input check used by `Parse`. Reuse `parseOptions(opts)` exactly once; do not alter `Parser.start`. Preserve concurrent safety by keeping all parse state in the existing per-call runtime. Keep `Parse`'s whole-input contract unchanged. If a named whole-input convenience is added, implement it through the same named-start machinery and keep its contract separate from prefix parsing.
+Implement `Parser.ParsePrefix` through a runtime entry path that selects `name` and returns the final byte cursor before the whole-input check used by `Parse`. Reuse the option resolution of the engine exactly once; do not alter `Parser.start`. Preserve concurrent safety by keeping all parse state in the existing per-call runtime. Keep `Parse`'s whole-input contract unchanged. If a named whole-input convenience is added, implement it through the same named-start machinery and keep its contract separate from prefix parsing.
 
 ### Compatibility and Backend Support
 

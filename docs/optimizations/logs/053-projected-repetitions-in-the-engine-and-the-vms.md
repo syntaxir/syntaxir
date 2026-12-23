@@ -1,6 +1,6 @@
 # 53. Projected Repetitions in the Engine and the VMs
 
-- Change 52 in every backend. The analysis moved to `project.go` (shared by the closure backend, the bytecode
+- Change 52 in every backend. The analysis moved to the projection analysis (shared by the closure backend, the bytecode
   compiler and the code generator). It decides from the grammar alone (the engine compiles before type checking):
   a rule's value is never nil when it has a terminal type or its action makes a struct or returns such a capture,
   through `@error` and recursion. The closure backend records the projected `map` calls and its evaluator takes the

@@ -44,6 +44,6 @@
   `go test ./internal/runtime/document -run '^$' -bench '^BenchmarkDocumentReparse$' -benchtime=200ms -benchmem`
   and `go test ./bench -run '^$' -bench '^BenchmarkIncremental(Long)?$' -benchtime=200ms -benchmem`.
   Build separate baseline/candidate binaries with the same benchmark source;
-  restore only `internal/runtime/document.go` from the baseline via a Go overlay
+  restore only the Document package's source from the baseline via a Go overlay
   and alternate their runs. Raw samples remain local. The next full benchmark
   checkpoint follows the core compiler analysis optimization group.

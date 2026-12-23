@@ -69,7 +69,7 @@
 - Reproduce with
   `go test ./internal/compile -run '^$' -bench '^BenchmarkVariableDependencies$' -benchtime=200ms -benchmem`.
   Build both binaries with identical benchmark source, restoring only
-  `analysis.go` from `6d15c6f` via a Go overlay for the parent. Alternate five
+  the analysis source from `6d15c6f` via a Go overlay for the parent. Alternate five
   pairs with no concurrent tests/builds/probes. For allocation attribution,
   run `BenchmarkVariableDependencies/no-vars/caller-first-512` separately
   with `-benchtime=1s -memprofile=/tmp/sxir-compile.pprof`, and inspect

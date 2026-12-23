@@ -9,17 +9,17 @@ A generated parser that is used without a budget control still runs the runtime 
 charge one. Each such helper tests the control, and the compiler can inline it only when its body
 is small. The helpers are therefore split: the test, the call of a `...Controlled` function that
 holds the charging body, and the ordinary body stay in the helper; the controlled body is a
-separate unexported function. This covers `appendSpend`, `copySpend`, `clearSpend`, `growSpend`, the
-typed `memoGet` and `memoPut`, `valueField`, `setValueField`, `compareText`, `sortExpected` and
+separate unexported function. This covers the append, copy, clear and grow spend helpers, the
+typed memo get and put, value field access, text comparison, sorting of expectations and
 the constructor of the failure of an action expression. `Keep`, which
 compares an expectation set with the set kept last, charges each comparison through `Spend`,
 whose inlined test of the control does the same.
 
 The operations of action expressions are not split: the operators (`ActionBinary`, `ActionUnary`, `ActionLogic`), the
 member reads (`ActionMember`) and the walks and pushes of the list built-ins (`ActionItems`,
-`ActionItemAt`, `ActionPush`, `ActionPushItems`) are compositions printed once into `action_exec.go`, which
+`ActionItemAt`, `ActionPush`, `ActionPushItems`) are compositions printed once into the action execution file, which
 the lowered code of an action expression calls, with one body for both cases; the only
-tests of the control are in the string primitives `strCmp` and `strEq`, which charge a comparison
+tests of the control are in the string primitives the string comparison and equality, which charge a comparison
 of two strings, in the helper that appends the elements concat copies, which charges them, in the field
 read, which charges the fields it scans, and in the error constructor, which charges the pieces of
 a message.
@@ -29,9 +29,9 @@ from the lengths of its tables, so a controlled parse executes the same steps. T
 Rule loop of both runtimes replays the recovered errors of an operator match only when there are
 some (an empty append changes nothing).
 
-In the runtime build only `appendSpend`, `copySpend` and `clearSpend` inline; the other helpers
-lose a call layer or a large frame but stay calls (the typed `memoPut` costs 152 and
-`Parser.memoPut` 81 against a budget of 80 even without the check). Charges, cancellation points,
+In the runtime build only the append, copy and clear spend helpers inline; the other helpers
+lose a call layer or a large frame but stay calls (the typed memo put costs 152 and
+the node memo put 81 against a budget of 80 even without the check). Charges, cancellation points,
 limits and results of controlled parses are as in the unsplit helpers.
 
 ## Results
@@ -66,7 +66,7 @@ Bytes and allocations per operation are identical. The generated `parser.go` fil
 
 Of the gap to the control, between 28% (golang typed) and 69% (json node) is recovered; on most
 rows 65-72% remains. The json recognize control is slower than the build before, and cel
-recognize has no gap. What remains is the checks in `Expect`, `Text`, `memoEnv`, `bind` and the
-other helpers that do more than one thing, the helpers that stay calls (`memoGet`, `memoPut`,
-`valueField`), and code layout. Splitting those further needs a second call that costs as much
+recognize has no gap. What remains is the checks in `Expect`, `Text`, the memo environment, `bind` and the
+other helpers that do more than one thing, the helpers that stay calls (the memo get and put,
+value field access), and code layout. Splitting those further needs a second call that costs as much
 as the check.

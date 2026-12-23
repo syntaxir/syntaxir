@@ -23,7 +23,7 @@ that is found and one for a record that is made; the characters a record skips c
 
 | Execution profile | Applied / Partial / Not applied / Not applicable | Reason |
 |:--|:--|:--|
-| Closure, bytecode, iterative bytecode | Applied | `ScanRepeat` and `scanSiteList` of the closure builder and `SCANSITE` and `ITER` of the VMs, over the operations of `state/scan_sites.go`; always on |
+| Closure, bytecode, iterative bytecode | Applied | `ScanRepeat` and the scan-site list of the closure builder and `SCANSITE` and `ITER` of the VMs, over the operations of the scan-site operations of the state package; always on |
 | Generated Go and TypeScript | Not applied | The generated runtimes keep no records of scan sites |
 | Documents | Not applied | A repetition that a Document resumes neither looks up nor makes records; the records of the other parses last for one parse |
 | Streams | Applied | A record is made only for input that is loaded |
@@ -37,7 +37,7 @@ package (one per variant), `BenchmarkParse` (codepoints), `BenchmarkRecognize`, 
 length between the items) and `longstr`; variants ran interleaved, medians of the ratios to the base. Rounds: 10
 over 46 rows (A), 20 with separate binaries (B), and 20 with one binary and a switch that turns the marking off
 (C). A last check compared the final revision with the revision before the review fixes over 10 rounds. Tests:
-`internal/runtime/state/scan_sites_test.go` and the linear controls of the complexity test support.
+the scan-site tests of `internal/runtime/state` and the linear controls of the complexity test support.
 
 ## Results
 

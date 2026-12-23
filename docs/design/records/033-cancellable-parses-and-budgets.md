@@ -25,25 +25,25 @@ also need to abandon outdated work while preserving a Document for retry.
 Source inspection at `6fac14632cbf933d91fee7f8e5df9e82fb134c56` establishes the
 existing boundary:
 
-- [`ParseOptions`](../../../internal/runtime/state/input.go) carries unit, backend,
+- `ParseOptions` carries unit, backend,
   recognition, depth, and tracing; [`public APIs`](../../../pkg/runtime/) use functional
   ParseOption arguments. Document stores its construction settings; Parse has
   no per-call arguments today.
-- [`run`/`recoverParse`](../../../internal/runtime/engine/program_parse.go) distinguish completed
+- The run and its recovery distinguish completed
   syntax/recovery outcomes from fatal interruptions. Recognition skips actions
   whose values predicates do not need; predicate-dependent rules and callees
   can still execute actions. Streams synchronously call a caller-owned reader
   and emission callback.
-- [`Document.Parse`](../../../internal/runtime/document/document.go) discards memo, repetition,
+- `Document.Parse` discards memo, repetition,
   and VM scratch state after an aborted parse because completed entries can depend
   on unfinished LR seeds. Ordinary failures retain reusable caches.
-- [VM execution](../../../internal/runtime/vm/vm.go), [iterative frames](../../../internal/runtime/vm/ivm.go),
-  [input loops](../../../internal/runtime/state/input.go), and
-  [repetition resumption](../../../internal/runtime/state/resume.go) contain work outside a
+- VM execution, iterative frames,
+  input loops, and
+  repetition resumption contain work outside a
   rule-entry depth check.
-- [Generated Go](../../../pkg/runtime/libgo/lib.go) resolves options per
+- Generated Go resolves options per
   invocation, pools private scratch, and separately supports
-  [typed execution](../../../pkg/runtime/libgo/typed.go). Depth options already
+  typed execution. Depth options already
   apply to Node, recognition, and typed entry points under
   [design 022](022-generated-parser-depth-limits.md).
 

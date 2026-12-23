@@ -40,7 +40,7 @@ This design modifies the compilation of `ChoiceRule` to no longer produce a `Cho
 
 ### 1. Compiler Changes For `ChoiceRule`
 
-The `compileRule` function in `compiler.go` will be modified for `ChoiceRule`. The new compilation strategy will be as follows:
+The rule compilation of the compiler package will be modified for `ChoiceRule`. The new compilation strategy will be as follows:
 
 1.  **No `ChoiceNode` Creation**: The compiler will no longer emit `OpNewNode, NodeTypeChoice`.
 2.  **Direct Result**: Each alternative within the `ChoiceRule` will be compiled to leave its result(s) directly on the value stack.

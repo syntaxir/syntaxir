@@ -95,7 +95,7 @@ the immutable source and both digests. A build failure does not promote any cach
 
 ## Testing
 
-`site/assets_test.go` checks A→B→C retention, the step from an uncompressed generation to compressed ones, byte identity, matching runtimes, current selection, same-pair deduplication,
+The tests of the site check A→B→C retention, the step from an uncompressed generation to compressed ones, byte identity, matching runtimes, current selection, same-pair deduplication,
 immutable-source fetches, first deployment, legacy bootstrap, production/preview defaults, path/hash/HTTP/size failures
 and preservation of local output on retrieval failure. `worker_assets_test.mjs` executes the actual worker with controlled
 fetch/Go dependencies to check current/previous runtime selection and failures. Full site/link tests include the built

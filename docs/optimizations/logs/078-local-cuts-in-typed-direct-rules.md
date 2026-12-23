@@ -87,7 +87,7 @@ rule main Doc = rows:row+ $$ => Doc{Rows: $rows}
 rule row Row = "let" " " #cut key:[a-z]+ #atomic ":" value:[0-9]+ #atomic ";" / "var" " " #cut key:[a-z]+ #atomic ":" value:[0-9]+ #atomic ";" => Row{Key: $key, Value: $value}
 ```
 
-`cutInput(1)` contains two rows; `cutInput(256)` contains 512. The generated
+The cut input of size 1 contains two rows; the cut input of size 256 contains 512. The generated
 fixture also checks malformed rows, non-ASCII input, trailing input and reuse
 of a previously returned AST. These timings measure the specialized emitter
 against its same-revision general-route control, not against a historical

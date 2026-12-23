@@ -172,7 +172,7 @@ cannot be combined with equivalence. The command exits nonzero for fixture or
 equivalence failures; invalid suite/grammar input and compilation errors are
 command errors.
 
-The Go API is `fixture.Load(path)`, `fixture.Run(suite,
+The Go API is a load function, `fixture.Run(suite,
 fixture.RunOptions)`, and `fixture.UpdateGoldens(suite, report, backend)`. `Run`
 returns the same structured report used by the CLI. File loading and execution
 options are sufficient for the initial capability; a programmatic in-memory

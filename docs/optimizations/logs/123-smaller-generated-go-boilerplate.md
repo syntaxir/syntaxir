@@ -27,7 +27,7 @@ spans of the fields. One `FieldSpanOf(fN, &first, &start, &end)` call per field 
 address-taken locals alive and repeats a line per field. The variadic argument does not escape
 (`go build -gcflags=-m`), so no slice is allocated.
 
-**Rule table entries.** The generated package declares `ruleSpec` and `ruleExtra` with the layout of
+**Rule table entries.** The generated package declares the rule spec and rule extra tables with the layout of
 `RuleSpec` and `RuleExtra` and writes the entries positionally (`{"ws", &sh2, rt.RuleMemo, 1, 0, 0}`)
 rather than keyed (`{Name: "ws", Value: &sh2, Flags: rt.RuleMemo, Seen: 1}`). `go vet` rejects
 unkeyed fields of an imported struct type but accepts them for a type of the package, and
@@ -64,7 +64,7 @@ binary is a main that links the parser and parses one input, stripped with `-s -
 - The positional entries shrink the source of the large grammars by 1.1% to 1.3% and add 208 bytes
   of generic instantiation to the binaries.
 - The chunk helpers save their fixed 1.3 KB; the call sites are slightly longer (`rt.Alloc(` for
-  `astNew(`), so the net is 0.4% to 1.3% of the source for the small grammars and 0.02% for duckdb.
+  the new-value helper), so the net is 0.4% to 1.3% of the source for the small grammars and 0.02% for duckdb.
 
 Start-up (the time of a test binary that runs no test, 100 runs rotated three times) does not move
 with the table: duckdb 16.9, 17.0 and 21.4 ms before and 16.3, 17.0 and 22.1 ms after the positional

@@ -114,7 +114,7 @@ compiled grammar, and a loader lowers them in the same way before applying the
 stored rule flags, which are those of the lowered rules.
 
 A hidden rule without an action is a splice rule (`rule.splice`). The shape
-functions (`value_shape.go`) and the value types treat a call of it as the group of
+functions and the value types treat a call of it as the group of
 its body, and the rule itself returns its body's result as it is: the tuple node
 of its elements, which its callers flatten, or its one element. The bytecode
 instruction `SPREAD` pushes the elements of that result after the call, the
