@@ -2177,8 +2177,13 @@ The conditions below use these action expressions.
   contains or by a literal whose first character it contains, `.` by `.` or
   by a literal, and a call of `A` by an alike call that is cheap (below). A
   call or a repetition of that side that does not pass the symbol of `A` at
-  hand stands for its paths, each of which must pass the rest of `A`, and a
-  lookahead of that side is passed over when it contains no scanning source.
+  hand stands for its paths, each of which must pass the rest of `A`: a call
+  for the paths of the body of its rule, and a repetition for no iteration
+  when its minimum is 0 and for one iteration, after which the path of a
+  repetition that can repeat ends, so that the iteration must pass the rest
+  of `A`. So `[x]? [x] [x]` passes `[x] [x]`, while `[x]* [x] [x]` and
+  `[x]+ [x]` do not. A lookahead of that side is passed over when it contains
+  no scanning source.
   The check expands calls finitely, as every decision does: where the expansion comes
   back to a call of the same rule, `!K` decides nothing on that path. The rest of
   the other side then matches only where `A` matches. When `!K` is on the side

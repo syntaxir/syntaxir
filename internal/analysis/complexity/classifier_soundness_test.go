@@ -306,6 +306,26 @@ rule X = "d"
 rule Z = M
 rule W = "(" [(b] W / "("
 `, ClassLinear, -1, -1}, // e4
+	// The negative lookahead of the unit decides only where the rest of the later alternative
+	// passes [x] [x]. A repetition there stands for no iteration and, when it has iterations, for
+	// one, after which the path of a repetition that can repeat ends undecided: [x]? passes, [x]*
+	// and [x]+ do not. The control [x] does not pass either, so the class rests on the lookahead.
+	{"decided", "negative lookahead passed through an optional repetition", `@start
+rule main = E $$
+rule E = !([x] [x]) [x]? "(" E [a-z]* "!" / [x]? [x] [x] "(" E ")" / "n"
+`, ClassLinear, -1, -1},
+	{"decided", "negative lookahead not passed through a repetition that can repeat", `@start
+rule main = E $$
+rule E = !([x] [x]) [x]? "(" E [a-z]* "!" / [x]* [x] [x] "(" E ")" / "n"
+`, ClassUnknown, -1, -1},
+	{"decided", "negative lookahead not passed through a repetition of at least one", `@start
+rule main = E $$
+rule E = !([x] [x]) [x]? "(" E [a-z]* "!" / [x]+ [x] "(" E ")" / "n"
+`, ClassUnknown, -1, -1},
+	{"decided", "negative lookahead not passed, control", `@start
+rule main = E $$
+rule E = !([x] [x]) [x]? "(" E [a-z]* "!" / [x] "(" E ")" / "n"
+`, ClassUnknown, -1, -1},
 	{"decided", "deciding negative lookahead without a scan", `@start
 rule main = ( !(a "!" / a) a ";" / a )* $$
 rule a = "a"
