@@ -264,6 +264,33 @@ is no checkout or when the checkout is out of sync; `SXIR_ALPHA_PARSERS=skip` sk
 `generate.go` is edited by hand. Commit the regenerated files in the alpha-parsers repository whenever a change alters
 them.
 
+### Test Data
+
+Fixtures live beside the code that reads them. Shared fixtures are not all at the repository root; each one has one of
+these homes:
+
+- `testdata/grammars/` and `testdata/recovery/` hold the ready-made grammars (the source of the
+  [alpha-parsers](https://github.com/syntaxir/alpha-parsers) repository) and the recovery corpora.
+- `spec/language/testdata/` holds fixtures for the language specification.
+- `examples/` holds example grammars with their inputs.
+- `bench/grammars/` holds the workload grammars of the benchmarks.
+- `internal/testing/codegentest/testdata/typed/` holds the typed-generation corpus. Each case is a `.sxir` grammar
+  with a sibling `.json` file of inputs that has the same base name.
+- A package's own `testdata/` directory holds fixtures that only that package reads (for example
+  `internal/analysis/complexity/testdata/classify313/`, read by the complexity package's reproducer test).
+  `go build` ignores these directories. Some directories are shared although they sit in one package's tree: the
+  `routes/` grammars of `internal/backend/codegen/golang/print/testdata` are in the shared fact corpus, so several
+  packages read them.
+
+Tests find shared fixtures in two ways. Some resolve the module root (`moduleRoot()` in
+`internal/testing/codegentest`, and `factstest.Root`, which the fact corpus `Corpus` list is relative to), so they work
+from any package directory. Others use a path relative to their own package directory, such as `cmd/sxir/lint_test.go`.
+A package that moves can break the second kind, so a move must check the paths its tests read.
+
+The `f` variants in the typed corpus (`mixf`, `operators_rule1f`) repeat the grammar of their base case with different
+inputs. Their grammars are currently byte-identical to the base grammars, and their case names appear in golden
+outputs.
+
 ### Writing Tests
 
 - **Both forms of generated parsers.** A parser generated with limit controls and one generated without them are printed
