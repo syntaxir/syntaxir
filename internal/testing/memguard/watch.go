@@ -30,7 +30,7 @@ func envDeadline() (time.Time, error) {
 // waits for the job, is gone. See the package comment.
 func runWatch(pgid int, report string, wrapper int) int {
 	c := loadConfig()
-	swapGB := envInt("SXIR_MEM_SWAP_GB", 4)
+	pr := pressure{rule: pressureRule{availPct: envInt("SXIR_MEM_AVAIL_PCT", 10), swapBytes: uint64(envInt("SXIR_MEM_SWAP_GB", 1)) * gib}}
 	every := time.Duration(envInt("SXIR_MEM_WATCH_MS", 1000)) * time.Millisecond
 	deadline, err := envDeadline()
 	if err != nil {
@@ -50,7 +50,6 @@ func runWatch(pgid int, report string, wrapper int) int {
 		poll: every.Milliseconds(), label: "job " + c.job}
 	defer l.remove(me.owner)
 	var peak uint64
-	critical := 0
 	stop := ""
 	late := false
 	// The job's test binaries at the last poll (the children of the guards of memguard exec among its members,
@@ -86,6 +85,9 @@ func runWatch(pgid int, report string, wrapper int) int {
 	// for it.
 	wrapperStart := startTime(wrapper)
 	m0, err := machine()
+	if err == nil {
+		pr.observe(time.Now(), m0)
+	}
 	for err == nil {
 		var ps []proc
 		if ps, err = processes(); err != nil {
@@ -164,18 +166,9 @@ func runWatch(pgid int, report string, wrapper int) int {
 		if m, err = machine(); err != nil {
 			break
 		}
-		if m.critical {
-			critical++
-		} else {
-			critical = 0
-		}
-		if grown := int64(m.swapUsed) - int64(m0.swapUsed); whole >= c.budget/8 && (critical >= 2 || grown >= int64(swapGB)*gib) {
-			why := "the kernel reports critical memory pressure"
-			if critical < 2 {
-				why = fmt.Sprintf("swap grew %s GB since the job started", gb(uint64(grown)))
-			}
-			stop = fmt.Sprintf("machine memory pressure: %s (swap used %s of %s GB) while the job holds %s GB of the %s GB budget",
-				why, gb(m.swapUsed), gb(m.swapTotal), gb(whole), gb(c.budget))
+		if r := pr.observe(time.Now(), m); r.stop && whole >= c.budget/8 {
+			stop = fmt.Sprintf("machine memory pressure: %s (%s) while the job holds %s GB of the %s GB budget",
+				r.why, r.readouts(), gb(whole), gb(c.budget))
 			break
 		}
 		select {

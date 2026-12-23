@@ -79,8 +79,12 @@ jobs, and a different light slot count changes which light slots a job may take.
   SIGKILL, and `memory budget exceeded`), a watch its job (TERM, then KILL five seconds later).
   An owner that has not written its entry for three polls (hung) cannot act, so the next largest
   acts. The watch also stops a job that holds an eighth of the budget or more when the machine
-  runs out of memory: the kernel reports critical memory pressure twice in a row, or swap grew by
-  `SXIR_MEM_SWAP_GB` (default 4) since the job started.
+  runs out of memory: the kernel reports critical memory pressure twice in a row, or the memory it
+  counts available stays below `SXIR_MEM_AVAIL_PCT` (default 10) percent for two readouts while
+  swap grows by `SXIR_MEM_SWAP_GB` (default 1) within a minute. Used swap alone is no pressure:
+  macOS keeps swap allocated long after the pressure that grew it has ended. The stop's line in
+  `mem/events.log` lists the readouts behind it: the level, the available memory and the swap
+  growth of the last minute.
 - A killed guard leaves no uncounted binary: go test kills only its `-exec` program at its
   timeout, so the binary can outlive its guard. Its entry stays in the ledger, measured by the
   other guards and watches, until the binary ends, and they stop it when it is the largest entry

@@ -95,14 +95,15 @@ func startTime(pid int) uint64 {
 	return p.start
 }
 
-// machine reads the swap use from /proc/meminfo. Linux has no pressure level of the kind macOS
-// reports, so critical stays false.
+// machine reads the swap use and the available memory (MemAvailable over MemTotal) from
+// /proc/meminfo. Linux has no pressure level of the kind macOS reports, so the level stays 0.
 func machine() (m machineState, err error) {
 	b, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
 		return m, err
 	}
-	var free uint64
+	var free, total, avail uint64
+	seenAvail := false
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
@@ -115,9 +116,17 @@ func machine() (m machineState, err error) {
 			m.swapTotal = kb << 10
 		case "SwapFree:":
 			free = kb << 10
+		case "MemTotal:":
+			total = kb << 10
+		case "MemAvailable:":
+			avail, seenAvail = kb<<10, true
 		}
 	}
+	if total == 0 || !seenAvail {
+		return m, errors.New("/proc/meminfo has no MemTotal or MemAvailable")
+	}
 	m.swapUsed = m.swapTotal - free
+	m.availPct = int(avail * 100 / total)
 	return m, nil
 }
 
