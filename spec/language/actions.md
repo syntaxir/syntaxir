@@ -379,7 +379,7 @@ Expression `name [a-z]` with a space is a name and a character class, and
 
 `==` and `!=` compare two integers, two strings or two booleans by value, and any value with
 `nil`: `nil == nil` is true, and a node, struct, list, tuple or error value (the value of a recovered
-expression) is not equal to `nil`. Every other
+expression, or a `missing` value that `#missing` inserts) is not equal to `nil`. Every other
 comparison is an error: a node, a list node, a struct, a tuple or a list compared with anything
 but `nil`, and two values of different types, such as a node and a string or an `int` and a
 `string`. A comparison is a compile-time error unless the static types show that it is none: every

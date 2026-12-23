@@ -32,7 +32,10 @@ and its type is `*T` instead. A name captured more than once in a match
 has the join of the types of its captures, since the last of its captures that
 survives gives its value ([Capture](parser-expressions.md#capture)); when at least one of those captures is always made, the join is
 taken without nil, and otherwise each capture that may not be made contributes nil,
-so the type is optional, `*T`. When `T` is the [type that is not
+so the type is optional, `*T`. A choice counts the alternatives that capture a
+name, not its captures: a name that every alternative captures, with any
+operands and as often as each does, is made whichever alternative matched, and
+is optional only when some alternative does not capture it. When `T` is the [type that is not
 known](#types-that-are-not-known), `*T` is that type itself. A Predicate Action
 runs before the captures after it are made, so there a capture is optional
 unless one of its captures is made on every path to the predicate (see
@@ -43,6 +46,8 @@ rule r = x:"a"? y:("b" / z:"c") // $x: *node[string], $y: node[string], $z: *nod
 rule s = k:num "=" k:("x" "y")  // $k: num | node[(node[string], node[string])]
 rule t = (v:"a" "b") #recover(skip="z") "c"   // $v: *node[string]
 rule u = (v:"a" "b") #recover(skip="z") v:"c" // $v: node[string], the second v is always made
+rule w = (x:"a" / x:"b") "c"     // $x: node[string], every alternative captures x
+rule y = (x:"a" x:"b" / "c") "d" // $x: *node[string], the second alternative does not
 ```
 
 ## Action Expression Types
