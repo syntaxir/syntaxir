@@ -191,6 +191,13 @@ rule line = e [\n]*
 rule e = e "+" [n] / f
 rule f = f "*" [n] / ([n] ";") #recover(skip=[n]?) / e "-" [n]
 `, "n\n", 4096, 1, 2, false, false, 0},
+		// The same cycle with a missing semicolon in the seed of f: the seeds of the growths of both
+		// leaders keep the insertion until the growths replace or drop them.
+		{"missing two leaders", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [n] / f
+rule f = f "*" [n] / e "-" [n] / [n] ";" #missing
+`, "n\n", 4096, 1, 2, false, false, 1 << 20},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)
