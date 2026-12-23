@@ -13,10 +13,12 @@ import (
 // A reader parse prunes its record of first calls with its memo below its commit points, so that the
 // record holds the calls of its window, not of the input before it: the record of a long input held
 // at the end of a reader parse on a VM is bounded, while a string parse of the input keeps a call for
-// each element.
+// each element. The rule y, which calls itself, is called once at the start of each element, so its
+// memoization stays deferred and the record takes a call for each element: rules that call none take
+// no first-call record, and a rule called again at most positions turns eager and records no more.
 func TestReaderFirstCallsPruned(t *testing.T) {
 	t.Parallel()
-	prog, _ := compileReaderCommits(t, "rule main = xs:item* $$\nrule item = a / b\nrule a = [a-z] \"!\"\nrule b = [a-z] \"?\"", 1)
+	prog, _ := compileReaderCommits(t, "rule main = xs:item* $$\nrule item = y \"?\"\nrule y = [a-z] / \"(\" y \")\"", 1)
 	const n = 20000
 	in := strings.Repeat("x?", n)
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {
