@@ -119,7 +119,7 @@ var goRunOn = []string{exec.Document, exec.Units}
 // node library (the typed library has no streams).
 var goStreamSpecs = []goSpec{
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "EmitStream"},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit"},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "streamCommit"},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "StreamsIn"},
 }
 
@@ -505,6 +505,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.SetMissingActivation(" + a[0] + ")"
 		case "missing.reset":
 			return "p.ResetMissing(" + a[0] + ")"
+		case "missing.commit":
+			return "p.commitMissing(" + a[0] + ")"
 		case "missing.replayResult":
 			return fmt.Sprintf("p.ReplayMissing(%s.ins, %[1]s.errs, true)", a[0])
 		case "frame.markMissing":
