@@ -56,7 +56,7 @@
 - Reproduce with
   `go test ./internal/frontend/check -run '^$' -bench '^BenchmarkCaptureChecking$' -benchtime=200ms -benchmem`.
   Build parent/candidate binaries with the same benchmark source, restoring
-  `check.go` and `types.go` from `7c2d37b` through a Go overlay for the parent.
+  the checker and type sources from `7c2d37b` through a Go overlay for the parent.
   Run five alternating pairs for recursive sizes 1,024/8,192 and all
   record/mixed/unique/control cases, without concurrent tests/builds/probes.
   Large recursive cases use separate single-iteration diagnostics. Raw

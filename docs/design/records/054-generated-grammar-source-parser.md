@@ -569,7 +569,7 @@ measured.
 ### Frontend Baseline
 
 `BenchmarkFrontend` of the grammar parser parses each source with each frontend,
-and [`bench/sourceparser.sh`](../../../bench/sourceparser.sh) runs it in 20
+and `bench/sourceparser.sh` runs it in 20
 rounds of 500 ms per source and frontend, rotating the order of the frontends
 from round to round. `manual` is the hand-written lexer and parser returning the
 public grammar AST, `manual-aa` the same function again, whose difference from

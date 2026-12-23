@@ -29,7 +29,7 @@ In the VM-based implementation, the compiler analyzes the dependencies between g
 
 The implementation is split into two phases: an analysis phase at compile time and a processing phase in the VM at run time.
 
-### Phase 1: Grammar Analysis at Compile Time (`compiler.go`, `compiler_analysis.go`)
+### Phase 1: Grammar Analysis at Compile Time (compiler package)
 
 After receiving the `Grammar` object, and before generating VM bytecode, the compiler performs the following static analyses.
 
@@ -72,7 +72,7 @@ Each SCC is classified as follows:
     - Set only the leader to `LeftRecursiveMemo`.
     - Set the other members of the SCC to `NoMemo`. This guarantees that evaluation of the recursion always starts at the leader, which makes the VM's processing more efficient.
 
-### Phase 2: Run-Time Processing in the VM (`vm.go`)
+### Phase 2: Run-Time Processing in the VM
 
 The VM changes the behavior of the `OpCall` instruction according to the `MemoTypes` map in the `Program` object produced by the compiler.
 
@@ -143,11 +143,11 @@ When the VM executes `OpCall` (operand: `ruleID`), its logic branches on `progra
 
 The design was implemented in the following milestones:
 
-- **M1: Utilities**: graph structures, SCC detection (Tarjan) and nullability analysis in `compiler_analysis.go`, with unit tests (`compiler_analysis_test.go`).
-- **M2: Compiler**: integrate the static analysis into `Compile` in `compiler.go` and store the `MemoTypes` map in the `Program` struct.
-- **M3: VM data structures**: add the `memo` table and `lrStack` to the `VM` struct in `vm.go`.
+- **M1: Utilities**: graph structures, SCC detection (Tarjan) and nullability analysis in the compiler's analysis code, with unit tests.
+- **M2: Compiler**: integrate the static analysis into the compiler and store the `MemoTypes` map in the `Program` struct.
+- **M3: VM data structures**: add the `memo` table and `lrStack` to the state of the VM.
 - **M4: VM logic**: branch the handling of `OpCall` on the memoization type, and implement `handleLeftRecursiveMemo` and `evalRule`.
-- **M5: Tests**: add test cases for direct and indirect left recursion to `vm_left_recursion_handling_test.go` and confirm that they all pass.
+- **M5: Tests**: add test cases for direct and indirect left recursion to the VM tests of left recursion and confirm that they all pass.
 
 ## 6. Risks and Considerations
 

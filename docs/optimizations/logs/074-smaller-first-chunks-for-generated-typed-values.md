@@ -1,7 +1,7 @@
 # 74. Smaller First Chunks for Generated Typed Values
 
-- Previously, `astNew` allocated 256 values for the first struct or terminal
-  of each type, and `astSlice` allocated 1,024 elements for the first small
+- Previously, the new-value helper allocated 256 values for the first struct or terminal
+  of each type, and the slice helper allocated 1,024 elements for the first small
   list. These allocations dominate tiny `ParseValue` inputs. In the revision
   measured here, each type started with 8 values and doubled to 256; list
   chunks started at 64 and doubled to 1,024, satisfying each requested
@@ -42,7 +42,7 @@
 - Each owner grows from a 24-byte slice to a 32-byte slice-plus-size state
   on this architecture. The extra warm-up allocations are bounded by the
   maximum chunk sizes. Go's JSON compiler diagnostics still inline the
-  `astNew` shape but not the larger `astSlice` shape; timings above include
+  new-value helper shape but not the larger slice helper shape; timings above include
   that tradeoff. Input length was rejected as a per-type sizing proxy
   because it overestimates rare types; the existing maximum list chunk
   preserves large-output allocation amortization.
@@ -62,7 +62,7 @@
   Use the final benchmark sources on both production versions. For the
   ownership workloads, generate both paths with
   `SXIR_TYPED_CHUNK_DIR=/tmp/sxir-chunks go test ./internal/backend/codegen/golang/print -run '^TestGeneratedTypedChunkOwnership$' -count=1`,
-  using a Go overlay of baseline `internal/runtime/engine/gen_types.go` when building
+  using a Go overlay of the baseline's typed-value generator when building
   the parent. In each generated `false`/`true` directory, benchmark
   `BenchmarkChunkParseValue` with the same 300 ms flags. Alternate five pairs
   of the prebuilt binaries. Focused raw output remains local; a full-suite

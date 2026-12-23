@@ -37,7 +37,7 @@ There is no numbered optimization record or isolated timing/allocation
 measurement. Warm parse results do not quantify avoided setup, and first-use
 timing must separate preparation from steady-state matching.
 
-Source owners: the engine package.
+Source owners: the driver package, which builds the bytecode module once, and the engine package, which holds the program's bytecode module and recognizer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

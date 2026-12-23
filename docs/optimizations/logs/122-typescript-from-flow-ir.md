@@ -56,7 +56,7 @@ milliseconds:
 
 Recovery with stack capture would be 19% slower than before; the stack-free recovered errors and the
 in-place unisolate merge leave 4% to 6%, with ranges that do not overlap. The slowdown is spread over `e3`,
-`invoke` and `callBody` in the profile. A trace of deoptimizations shows nothing in the parser, outlining
+`invoke` and the call body in the profile. A trace of deoptimizations shows nothing in the parser, outlining
 every repeated node (`outlineDuplicate=6`) gives the same time, and removing the loop locals by hand does
 not change the fields workload; the cause is not identified.
 

@@ -53,7 +53,7 @@ As in Dubroy and Warth's "Incremental Packrat Parsing", each memo entry records 
 
 ### Resuming Repetitions
 
-The rule that contains an edit runs again, and with it any repetition in its body, element by element: for the `line*` of a file, a memo lookup per line, which is work in proportion to the document (performance.md change 54). A repetition run in a `Document` parse therefore records its run when it has 16 elements or more (`resume.go`): per element, its start and end, the range it examined, its farthest-failure expectations, and its value. When the repetition runs again after exactly one edit, at the same position or the one the edit moved it to, it takes over the old run:
+The rule that contains an edit runs again, and with it any repetition in its body, element by element: for the `line*` of a file, a memo lookup per line, which is work in proportion to the document (performance.md change 54). A repetition run in a `Document` parse therefore records its run when it has 16 elements or more: per element, its start and end, the range it examined, its farthest-failure expectations, and its value. When the repetition runs again after exactly one edit, at the same position or the one the edit moved it to, it takes over the old run:
 
 - The elements that examined only input before the edit are reused as they are, in order, as memo entries before the edit would be. A run that the edit moved (one that now starts after the inserted text) has none: even its empty elements may have looked behind, into the edit. A run that starts inside the inserted text takes over nothing.
 - From the first element that examined the edit, elements are parsed again. Before each one, if the current position, mapped back across the edit, is where an old element began, and that element and every one after it examined only input after the edit, the rest of the old run is reused, its nodes moved in place by the edit's delta as for a shifted memo entry (`moveValue`). The parse then continues from the end of the old run as usual, so the attempt that ended the repetition is made again.
@@ -63,4 +63,4 @@ An element is a function of the input it examined only under the conditions that
 
 ### Verification
 
-A test applies random edits repeatedly and checks that the result of incremental parsing (the node tree, including positions, and the syntax errors) equals the result of parsing the edited text from scratch (`internal/runtime/engine/document_test.go`).
+A test applies random edits repeatedly and checks that the result of incremental parsing (the node tree, including positions, and the syntax errors) equals the result of parsing the edited text from scratch (the tests of the engine package).

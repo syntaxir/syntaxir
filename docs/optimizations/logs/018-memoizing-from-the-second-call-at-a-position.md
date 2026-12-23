@@ -5,7 +5,7 @@
   that really backtrack over rules (left recursion: 110k reuses; XML: 12k) use them. Each entry costs 128 bytes,
   its slot, and the isolation of its expectations.
 - In whole-input parses (`ParseWith`, including recognition), a memoized rule is now not memoized on its first call
-  at a position: a bit set (`memoTable.seen`, one bit per position and per rule that can be deferred) records the
+  at a position: a bit set (the seen set of the memo table, one bit per position and per rule that can be deferred) records the
   call, and the rule is memoized when it is called there again. A rule is therefore evaluated at most twice per
   position.
 - Deferring costs an extra evaluation where a rule is called again. Per rule and per parse, the calls and repeated

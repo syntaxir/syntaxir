@@ -61,7 +61,7 @@ Evidence records:
 [060](../logs/060-direct-rules-in-the-typed-runtime.md),
 [153](../logs/153-the-plain-calls-setting.md).
 
-Source owners: the engine state package, the VM package, the Go code printer, and the TypeScript code printer.
+Source owners: the front end's check package, the front end's elaborate package, the engine state package, the VM package, the Go code printer, and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

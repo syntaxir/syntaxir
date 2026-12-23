@@ -6,7 +6,7 @@
     (`finish`, `lineResult`); on JSON this was over a third of all allocations;
   - field lists of struct nodes (`newStruct`) and of captures (`attachCaptures`) were separate `make` calls;
   - `function.apply(args ...any)` is an interface call, so the variadic argument slice escaped on every lambda call;
-  - `list`, `map` and `concat` built their element slices with `make`/`append` and `newList` then copied them;
+  - `list`, `map` and `concat` built their element slices with `make`/`append` and the list constructor then copied them;
   - an Operators Rule operator action allocated a `local` for each of `$op`, `$lhs`, `$rhs`.
 - Now: the one-element list is a buffer in the parser (`parser.one`; the list is only read during the action, and `$0`
   copies it); field lists come from chunks like nodes (`parser.fields`, with capacity limited to the list so an

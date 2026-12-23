@@ -9,7 +9,7 @@
   `p.cut`, publishes the resulting state on both returns, and keeps nested
   choice, optional and repetition scopes separate. A cut executed in
   lookahead is discarded when lookahead resets. Repetition rollback applies
-  `cutExpr` and `cutFail` after restoring its full mark and dropping children.
+  the cut expression and cut failure after restoring its full mark and dropping children.
 - The generation-only `disableTypedFramedCuts` reference control emits the
   same runtime with per-expression bodies. It adds no generated-parser option
   or matching-time selector. Recovery bodies have a separate route in

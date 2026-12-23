@@ -17,8 +17,8 @@ delivers, with typed elements through `createStreamValue`.
 
 ## Existing Contracts and Goals
 
-[Design 007](007-streaming-and-incremental-parsing.md), [Document](../../../internal/runtime/document/document.go),
-[resume.go](../../../internal/runtime/state/resume.go), and [stream pragma](../../../spec/language/pragmas.md#stream) define the
+[Design 007](007-streaming-and-incremental-parsing.md), Document,
+the repetition resumption, and [stream pragma](../../../spec/language/pragmas.md#stream) define the
 engine reference. The current generated Go path supports a Node `Document` with an optional typed `ParseValue`, and a
 Node Reader stream. Generated TS uses synchronous recursive expression functions
 ([design 013](013-typescript-generation.md)); a push stream needs a parse that can suspend, which
@@ -414,7 +414,7 @@ Node fixture found median candidate/main ratios of 0.984–1.003 across fresh ba
 cases in both units; paired ranges were 0.975–1.025. Allocations per operation were unchanged and bytes per
 operation differed by at most two bytes. This supports no measurable Node-path regression on that fixture.
 
-The new [typed benchmark fixture](../../../internal/backend/codegen/golang/print/testdata/generated_document_bench/typed_bench_test.go)
+The new typed benchmark fixture
 uses 256 or 4,096 records of `é😀=123;`. Five 200 ms samples of the same generated revision measured direct
 typed `ParseValue`, a warm `Document.ParseValue` without an edit, and near-EOF `Edit+Document.ParseValue`. The edit
 benchmark includes the edit and conversion; direct inputs are prebuilt. Values were compared against a fresh
@@ -459,9 +459,9 @@ At `GOMAXPROCS=1` the near-EOF edit ratios are 0.23 (CodePoints) and 0.15 (Bytes
 ratios are unchanged within that spread.
 
 The warm no-edit CodePoints time is about 12 times the Bytes time because each CodePoints parse decodes the whole
-input again. `setSource` builds a rune slice and an offset table on every call, about 272 KB per operation, while Bytes
+input again. Setting the source builds a rune slice and an offset table on every call, about 272 KB per operation, while Bytes
 reads the source string directly and allocates about 35 KB. In a CPU profile of the warm CodePoints benchmark,
-`setSource` accounts for about 90% of the time under `ParseValue`. This record does not change that cost.
+Setting the source accounts for about 90% of the time under `ParseValue`. This record does not change that cost.
 
 Per near-EOF edit at 4,096 records in CodePoints, cumulative allocation falls from 4,824,124 to 756,809 B/op, and the
 allocation count falls from 8,430 to 33. The control allocation is unchanged: 831,871 to 829,213 B/op for the batch typed control and
@@ -479,7 +479,7 @@ result dropped:
 
 The benchmark fixture is synthetic, and these are focused samples on one grammar. They do not establish a
 workload-wide gain. The allocation profile of the shared path is dominated by per-parse setup (`PushKid` and
-`setSource`), not by publication.
+setting the source), not by publication.
 
 Caller mutation is visible to later results, as with Node values. The shared-result tests cover immutability, prefix
 sharing, outer slices, interruption, random edits, left-recursion growth, operators, recovered error values and a `node[_]` field; each has a

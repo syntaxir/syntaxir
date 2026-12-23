@@ -53,7 +53,7 @@ Evidence records: [091](../logs/091-specialize-pure-literal-text-disjunctions.md
 Only predicates with two or more distinct literals become a switch: repeated literals collapse, and a single
 distinct literal stays the plain equality `ts == "x"`, which is shorter and says what it is.
 
-Source owners: the common code-generation package, with their tests.
+Source owners: the action pass package (the text-dispatch pass), the action lowering of the Exec IR, and the Go and TypeScript action targets, which print it as one switch; the common code-generation package, with its route and unsafe-shape tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

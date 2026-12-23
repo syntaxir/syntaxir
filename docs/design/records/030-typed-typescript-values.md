@@ -16,10 +16,10 @@ its own correctness and measurement gates.
 
 ## Motivation
 
-`internal/backend/codegen/typescript/print/generator.go` previously rejected `GenOptions.Types`. Generated TS
+The TypeScript generator package previously rejected `GenOptions.Types`. Generated TS
 returns `Node` values whose fields require runtime name lookup and consumer
 casts. Generated Go already maps grammar types to public values through
-`internal/backend/codegen/golang/print/types.go`; its metadata and converter semantics provide the reference
+the type printing of the Go generator package; its metadata and converter semantics provide the reference
 for the new TS mapping. The feature acceptance criterion requires actual
 consumer use, value equivalence and declaration exports, not merely compiling
 a generated module.
@@ -104,7 +104,7 @@ export interface Pair extends Span {
 ```
 
 Grammar struct fields currently must begin with an uppercase letter
-(`check.go`), so lowercase `type`, `start`, `end`, `text` and `message` metadata
+(the checker), so lowercase `type`, `start`, `end`, `text` and `message` metadata
 do not collide with valid fields. Preserve original grammar field spelling.
 Terminal interfaces use their original type-name discriminator and `text`.
 A recovered Error converts to a helper such as `RecoveredError`, containing
@@ -254,7 +254,7 @@ separately scoped API rather than an implicit lossy `toJSON` hook.
 3. Complete differential/ownership/depth gates and measure source/build and
    conversion costs before claiming readiness.
 4. Only later consider direct typed matching. Require a TS analogue of Go's
-   full `libOK` guard, including every struct field and field-reading
+   full typed-eligibility guard, including every struct field and field-reading
    action/predicate. Unsupported layouts must retain the converter path.
    Preserve action semantics, cuts, memoization, LR growth, Operators Rule attempts,
    recovery and public ownership. Compare direct output with the converter
@@ -435,7 +435,7 @@ To check inactive typed output, compare Node mode from `untyped/parser.ts` and
 Source/declaration checks cover all five fixture modules. Build comparisons
 stage typed and untyped modules under the same `parser.ts` filename, with an
 identical bounded Node-only adapter using `parse`, `parseWithOptions` and
-`recognize`; the strict flags match `runTypedTSFixture` and add
+`recognize`; the strict flags match the typed TypeScript fixtures of the generator tests and add
 `--declaration --emitDeclarationOnly`. Each observation uses a fresh compiler
 process and output directory; five alternating pairs cover fields,
 capture-free and fold. Typed-only API declaration checks are separate from

@@ -13,8 +13,8 @@ Extend `sxir lsp` to publish grammar lint findings, offer version-checked explan
 The VS Code extension exposes the opt-in setting
 `sxir.server.experimentalLint`, which defaults to `false` and requires a language
 server restart after it changes. When enabled, the extension advertises
-`experimental.sxir.lintDiagnostics`, `experimental.sxir.responsiveAnalysis`, and
-`experimental.sxir.showExplanation`. Other clients can advertise these
+the `experimental.sxir.lintDiagnostics`, `experimental.sxir.responsiveAnalysis`, and
+`experimental.sxir.showExplanation` capabilities. Other clients can advertise these
 capabilities independently: lint diagnostics also enable code actions, while
 responsive analysis alone enables the asynchronous analysis actor without lint.
 Without lint opt-in, diagnostics retain their existing syntax and compile/type
@@ -48,7 +48,7 @@ suppression needs an explicitly scoped action. Three findings also get a
 proven quick fix (see "Suggested Fixes"). No other grammar transformation is
 offered.
 
-`analysisQueue` connects immutable version/generation snapshots to one running
+The analysis queue connects immutable version/generation snapshots to one running
 analysis worker globally and one replaceable pending snapshot per document.
 The actor owns documents and JSON-RPC output, cancels superseded work, and
 publishes only results matching the current URI, version and generation. It
@@ -73,7 +73,7 @@ without beginning another read after decoding exit. An arbitrary reader blocked
 outside a normal exit sequence cannot be interrupted without a caller-provided
 close/cancellation contract; no input ownership change is introduced.
 
-`analyzeContext` builds the UTF-16 text index privately and polls cancellation
+The context analysis builds the UTF-16 text index privately and polls cancellation
 at bounded intervals while scanning input bytes; a cancelled build returns no
 partial index. Initial lexing also polls at bounded intervals while decoding
 source runes, scanning tokens, processing long strings and character classes,
@@ -138,7 +138,7 @@ validation in real editors other than Neovim remains open.
 
 References, document highlights, `prepareRename` and `rename` reuse the same
 request-local control. Polls cover full occurrence collection, unused-name
-scans (`checkUnused`), long new-name identifier checks and the loops that build
+scans (the unused-name check), long new-name identifier checks and the loops that build
 reference, highlight and rename results. Successful responses preserve
 declaration inclusion, source order, highlight kinds, exact rename error
 messages and null-versus-array shapes. Cancellation returns a `nil` result with
@@ -188,7 +188,7 @@ Design 017 deliberately has no code actions and always returns Markdown for hove
 
 ### Diagnostics and Source Mapping
 
-Keep push diagnostics. Add optional LSP diagnostic `code` and `data` fields; for a lint finding, `code` is the stable check name and `data` contains the analyzed document version plus a server-owned finding key. Map lint `Error`, `Warning` and `Hint` to LSP severities 1, 2 and 4 respectively, and use source `sxir-lint`. Existing syntax/compile diagnostics retain source `sxir` and error severity. Convert `grammar.Pos` through the existing `textIndex` byte-offset mapping before making a UTF-16 range. A finding without a valid source position remains available in CLI output but is not published as an editor diagnostic.
+Keep push diagnostics. Add optional LSP diagnostic `code` and `data` fields; for a lint finding, `code` is the stable check name and `data` contains the analyzed document version plus a server-owned finding key. Map lint `Error`, `Warning` and `Hint` to LSP severities 1, 2 and 4 respectively, and use source `sxir-lint`. Existing syntax/compile diagnostics retain source `sxir` and error severity. Convert `grammar.Pos` through the existing text index byte-offset mapping before making a UTF-16 range. A finding without a valid source position remains available in CLI output but is not published as an editor diagnostic.
 
 After syntax parsing and compilation succeed, run lint with the same start rule and default enabled checks as `sxir lint`. The linter's existing directive pass already removes suppressed findings and reports malformed, unknown, or unused directives. Do not run lint after syntax or compile failure. Preserve the last-good-analysis behavior for internal failures, but never publish lint findings from an older snapshot as if they belonged to the failed current version.
 
@@ -204,7 +204,7 @@ Provide these actions:
 - **Suppress finding** returns a versioned `WorkspaceEdit` adding `// lint:ignore <check>` on the finding line, using the document's line ending. The server offers this candidate only when the edited grammar remains valid and lint confirms its documented suppression scope. If a directive already covers the check, it does not offer a duplicate. A directive may suppress other findings in the same scope, which the action must make explicit; file-wide suppression is not the default. Clients that cannot enforce the document version atomically must not expose or apply the edit. The VS Code client applies it only through the guarded command described under "VS Code Suppression".
 - **Apply suggested fix** is offered only for the three findings under "Suggested Fixes", each with a proof that the edit changes neither what the grammar matches nor the values it builds. The string in `Finding.Fix` remains display-only.
 
-Use `WorkspaceEdit.documentChanges` with `TextDocumentEdit` and a `VersionedTextDocumentIdentifier` for every changing action. Do not return an unversioned `changes` fallback. A client that cannot apply a versioned edit atomically may still use the explanation action, but must not be offered suppression. Return no stale action if the document version changes while the request is being handled. Revalidate the finding key and version immediately before producing the response; after a capable editor applies an edit, normal `didChange` analysis establishes the resulting state.
+Use the `documentChanges` field of the workspace edit with `TextDocumentEdit` and a `VersionedTextDocumentIdentifier` for every changing action. Do not return an unversioned `changes` fallback. A client that cannot apply a versioned edit atomically may still use the explanation action, but must not be offered suppression. Return no stale action if the document version changes while the request is being handled. Revalidate the finding key and version immediately before producing the response; after a capable editor applies an edit, normal `didChange` analysis establishes the resulting state.
 
 ### Suggested Fixes
 
@@ -224,7 +224,7 @@ The server computes each fix from `lint.Rewrites` and then verifies it on a copy
 - Every other declared rule has the same type and the same shape signature (`Program.ShapeSignature`). The signature records, for every subexpression except lookaheads and what they hold, the elements and captures it contributes to the tuple of its scope. The type of a rule can hide a change inside it, such as a discard that moved to another element, but the signature shows it.
 - Every inline action has the same type and shape signature. An inline action is a rule that the compiler generates, so it is not among the declared rules. Both grammars are lowered, so that each inline action is a hidden rule named by its holder and number, which an edit does not change, and the lowered rules are compared like the declared ones. The inline actions of a deleted rule are not compared.
 
-It does not parse inputs. That the edit leaves the language and the values unchanged rests on the proof of each kind above, with these comparisons as the check on it. The budget polls the request context, so a newer edit cancels it, and the edit is a versioned `documentChanges` edit for the analyzed version. The VS Code client applies it under the same synchronous version check as a suppression (see "VS Code Suppression").
+It does not parse inputs. That the edit leaves the language and the values unchanged rests on the proof of each kind above, with these comparisons as the check on it. The budget polls the request context, so a newer edit cancels it, and the edit is a versioned document-changes edit for the analyzed version. The VS Code client applies it under the same synchronous version check as a suppression (see "VS Code Suppression").
 
 ### Resolved Edits
 
@@ -232,7 +232,7 @@ Verifying a suppression or a fix compiles and lints an edited copy, which costs 
 
 `codeAction/resolve` runs the same verification for one action and returns the action with its versioned edit. It returns the action without an edit if the edit cannot be proven, if the title is not the one the server lists for the finding, if the finding no longer has that index and check, or if the document is not at the version of the data. Clients without resolve support get the edits in the list. The server advertises `resolveProvider` only to a client that supports resolving; the responsive actor handles the request like a text-document request, on the snapshot of the document in the data.
 
-VS Code resolves only the edit of an action, and an edit it applies carries no check against the analyzed version, so the extension does not use the editor's resolve. It turns each listed action into the command `sxir.applyLintAction`, which sends `codeAction/resolve` itself and, when the answer arrives, requires the document to be at the analyzed version, the generation to be current, and the answer to be one text edit of that document stamped with that version and of the shape of its check. Then the check and the call of `workspace.applyEdit` are one synchronous step, as for an action listed with its edit. A failed request, a refused answer or a changed document applies nothing.
+VS Code resolves only the edit of an action, and an edit it applies carries no check against the analyzed version, so the extension does not use the editor's resolve. It turns each listed action into the command `sxir.applyLintAction`, which sends the code-action resolve request itself and, when the answer arrives, requires the document to be at the analyzed version, the generation to be current, and the answer to be one text edit of that document stamped with that version and of the shape of its check. Then the check and the call of `workspace.applyEdit` are one synchronous step, as for an action listed with its edit. A failed request, a refused answer or a changed document applies nothing.
 
 Focused timings used Go 1.27.1 on an Apple M3 Max (darwin/arm64), under the benchmark lock, with `TestCodeActionResolveProbe` (`SXIR_LSP_RESOLVE_PROBE=1`) on `testdata/grammars/duckdb/duckdb.sxir` (about 2,600 lines; its only own finding is a right-recursion hint). The probe appends one rule that nothing uses, with a class of overlapping ranges, so that a fixable finding exists. Each figure is the median of seven requests; three runs are given as a range.
 
@@ -279,7 +279,7 @@ Existing diagnostic fields and codes remain valid; the new `code` and `data` fie
 
 Add JSON-RPC tests for lint error/warning/hint severity, stable check codes, exact UTF-16 ranges, directive suppression, malformed/unused directives, syntax/compile failures, and CLI/LSP finding parity. Cover an analysis panic and ensure old findings are not published for a new version.
 
-For actions, test matching and mismatching version/check/range/data, suppression insertion with LF/CRLF/CR, existing applicable directives, no duplicate action, versioned `documentChanges`, advertised and unadvertised client command support, and the absence of automatic shadowed-alternative deletion. For each suggested fix, test the offered edit and the cases that get none, force a wrong rewrite to show each verification step (compile, finding set, start rules, rule types, cancellation) rejects it, and apply the edit to confirm the grammar recompiles without the finding and without a new one. Apply each returned edit to the captured source and verify it targets the intended finding.
+For actions, test matching and mismatching version/check/range/data, suppression insertion with LF/CRLF/CR, existing applicable directives, no duplicate action, versioned document changes, advertised and unadvertised client command support, and the absence of automatic shadowed-alternative deletion. For each suggested fix, test the offered edit and the cases that get none, force a wrong rewrite to show each verification step (compile, finding set, start rules, rule types, cancellation) rejects it, and apply the edit to confirm the grammar recompiles without the finding and without a new one. Apply each returned edit to the captured source and verify it targets the intended finding.
 
 For responsiveness, use controlled barriers in analysis phases to send a newer change, close, request cancellation, shutdown and exit while work is pending. Verify coalescing, bounded workers, cancellation latency at each polling boundary, exactly one response per request, no stale diagnostics or edits, and no writes from workers. Race-test actor/worker ownership. Exercise multi-file concurrency and a large generated grammar without timing assertions.
 
@@ -291,7 +291,7 @@ Focused measurements used Go 1.27.1 on an Apple M3 Max (darwin/arm64). In `Bench
 
 Synthetic bursts of 32 or 256 edits per document held two generations for one document and five for four documents: one running and one latest pending generation per document. At that held barrier, signed post-GC heap deltas against idle were about 74 KB and 295 KB. On the final integration branch, a protocol-level synthetic active-work cancellation probe measured mean cancel-to-reply of about 8.7–11.4 μs and cancel-to-synthetic-stop of about 6.3–7.3 μs. These probes do not measure cancellation within parser/lint phases or tail latency. No full-phase cancellation or peak-memory result is claimed. Preserve these limits when comparing editor behavior; benchmarks alone do not establish responsiveness.
 
-An additional paired comparison of `analyzeContext` used Go 1.27.1 on an Apple
+An additional paired comparison of the context analysis used Go 1.27.1 on an Apple
 M3 Max (darwin/arm64), `GOMAXPROCS=16`, `GOGC=100`, five alternating pairs, and
 300 ms per sample. It compared main `31f30c3` with the cancellable-lexer
 candidate. Median candidate time was 3.7% higher for the small input, with a
@@ -315,7 +315,7 @@ ASCII comment, the median was 1.0459× (1.031–1.069), with bytes/op
 was 1.0155× (1.006–1.024), with bytes/op 289,735→224,198 and allocations
 64→63. Thus these ordinary-parse workloads had modestly higher time while
 allocation volume was unchanged for many rules and lower for the comment
-inputs. This is separate from the `analyzeContext` results above and does not
+inputs. This is separate from the context analysis results above and does not
 measure cancellation latency or parser/compiler/lint interruption.
 
 A five-pair, 300 ms alternating comparison then measured `syntax.Parse` and
@@ -391,7 +391,7 @@ The Small validation median was 533.4→547.3 ns/op with no allocation change;
 other allocation counts were effectively unchanged, except for one additional
 allocation in the Go Analyze case. The larger validation fixtures and all LSP
 cases have paired ranges crossing parity, so they do not establish a stable
-time change. Sources are `grammar/validate_bench_test.go` and
+time change. Sources are the validation benchmark of `pkg/grammar/ast` and
 the responsive benchmark of the language server. These measurements do not cover the
 cancellable-context path, cancellation latency or input parsing.
 
@@ -422,7 +422,7 @@ a normalization-only operation, runtime parsing or cancellation latency.
 The measurements in this and the following sections name the internal entry points they
 measured: `Compile` and `CompileContext` of the engine, and `Run` and `RunContext` of the
 linter. `Run` is the uncancellable lint of a compiled grammar; `RunContext` is the cancellable
-form, the unexported `runContext` that `lint.Config.Run` and `lint.Config.RunUnchecked` call.
+form, the unexported run function that `lint.Config.Run` and `lint.Config.RunUnchecked` call.
 
 A separate comparison measured full `Compile`/`CompileContext` and
 `Run`/`RunContext` calls on already-parsed JSON, source-grammar, and
@@ -573,11 +573,9 @@ predicates added 93 allocations and 2,232 B/op; long-diagnostic lint used
 about 52% fewer bytes/op. Other lint fixtures were effectively unchanged.
 These focused measurements cover successful formatter and lint calls, not
 parsing, editor interaction, cancellation latency or peak memory. Benchmark
-drivers are `grammar/format_context_bench_test.go`,
-the format-context benchmark of the linter, the existing
-the context benchmark of the linter, and
-the format-context benchmark of the language server; the same drivers were applied to
-the baseline. Raw results remain outside the repository.
+drivers are the format benchmark of the syntax formatter, the format benchmark of the linter, the context
+benchmark of the linter, and the format benchmark of the language server; the same drivers were applied to the
+baseline. Raw results remain outside the repository.
 
 ### LSP Symbol, Hover, and Completion Rendering
 
@@ -627,7 +625,7 @@ cancellation change on Go 1.27.1, Apple M3 Max (darwin/arm64),
 document highlights, `prepareRename`, and rename. Inputs were analyzed before
 timing; request decoding, occurrence lookup and response construction were
 inside the timed call. The table shows paired-median candidate/main time ratios
-and ranges across pairs. The baseline used the exact parent `features.go` with
+and ranges across pairs. The baseline used the exact parent version of the request handlers with
 the new controlled wrappers omitted, under the same independent harness. Its
 handlers use unpolled response builders even when given a context; the
 candidate context path used a live context, with no cancellation triggered.
@@ -873,7 +871,7 @@ limit remain unchanged. This does not add FIFO fairness or establish an exact
 whole-process goroutine ceiling.
 
 A comparison against `2b030b0` used the same framed resource harness with only
-`responsive.go` restored for the baseline. Five alternating fresh-process pairs
+the responsive-analysis source restored for the baseline. Five alternating fresh-process pairs
 covered 1 and 64 requests, each with tiny hover or large code-action parameters
 (40 processes). The environment was Go 1.27.1, Apple M3 Max (darwin/arm64),
 `GOMAXPROCS=16`, `GOGC=100`, and no `GOMEMLIMIT`. Post-GC process heap deltas
@@ -1039,7 +1037,7 @@ channel is non-nil, so the controlled paths run. The longest interval bounds
 how long work continues after a cancellation, excluding the code before the
 first check and after the last. The probe covers responsive analysis with lint
 and every analysed request: semantic tokens, document symbols, formatting,
-hover, definition, highlights, completion, prepare-rename, references, rename
+hover, definition, highlights, completion, `prepareRename`, references, rename
 and code actions. Name-based requests use the middle occurrence of the
 most-referenced rule. Inputs are the repository's parser grammars, `sxir.sxir`,
 the 64 KiB benchmark grammar, and three 256 KiB single-token inputs: a string
@@ -1229,8 +1227,8 @@ as read from the sources; no real VS Code was run. The tests of `sxir.applyLintA
 ## Limitations and Open Questions
 
 - The responsive actor remains opt-in; ordinary clients retain the synchronous path. Neovim edits keep the server text in sync in both modes, and Neovim's cancellation is acknowledged by the responsive server; VS Code, Helix and Emacs remain unvalidated.
-- Syntax parsing, grammar AST validation, selected compiler rule/dependency/matcher/type traversals, and attribute/pragma normalization poll context within phases. Normalization polls argument, keyword-argument, attribute and field traversal plus copy-on-write chunks; ordinary `Compile` keeps its existing bulk-copy path. Shared success/failure/cut proofs poll recursive expression and attribute visits and fixed-point rule passes. Context-aware metadata collectors cover rule/type enumeration and attribute expression arguments in controlled compilation, plus comments and metadata in lint. Controlled compiler and lint paths propagate their invocation poll helper through nested metadata collection; the public `Attribute.ExpressionArgsContext` API supports standalone collection. Lint also polls selected metadata traversals, including group/wrapper unwrapping, attribute/type-group visits, structural comparisons, and capture, predicate, position and repetition analysis. Compiler class analysis polls descriptor construction, range copies, ASCII bitmap visits and first-terminal selection in chunks of up to 16 visits; lint polls range membership and normalization/sort/merge/equality scans. The context is invocation-scoped, and ordinary helper/runtime paths retain their previous behavior. The grammar package provides `FormatContext`, `FormatExprContext`, `FormatActionExprContext` and `FormatTypeContext`; they preserve ordinary formatting output and return an empty string with `ctx.Err()` when cancelled, including cancellation detected before publishing completed output. The LSP formatting request uses this path, preserves the document newline convention, polls newline conversion and minimal-edit scans, and returns `RequestCancelled` without edits when cancelled. Document-symbol, hover, completion, references, document-highlight, prepare-rename and rename requests poll through selected render or occurrence walks and controlled formatting; cancellation returns `RequestCancelled` with no partial result and preserves unrelated panics. Semantic-token classification and encoding also poll through token/occurrence traversal and multiline output construction while preserving exact token data. Occurrence-index lookup and 64-byte checkpoint conversions remain unchanged. JSON decoding, individual string comparisons, `fmt` calls, allocations, wire encoding and other large operations remain indivisible, so cancellation has no wall-clock bound. On the repository grammars no stretch longer than 0.4 ms between checks recurs in every analysis run (see "Compiler Poll Stride"); individual runs show longer intervals from scheduling and collection. Work on a single token, such as compiling a 256 KiB literal, runs about 1.1 ms between checks and grows with the token.
-- VS Code suppression relies on the extension host stamping `workspace.applyEdit` edits with the document version and the main thread refusing a mismatch. That is how current VS Code behaves, but it is not documented API, and it was verified by reading the VS Code sources, not by running an editor. Other clients that apply versioned `documentChanges` edits natively are unaffected.
+- Syntax parsing, grammar AST validation, selected compiler rule/dependency/matcher/type traversals, and attribute/pragma normalization poll context within phases. Normalization polls argument, keyword-argument, attribute and field traversal plus copy-on-write chunks; ordinary `Compile` keeps its existing bulk-copy path. Shared success/failure/cut proofs poll recursive expression and attribute visits and fixed-point rule passes. Context-aware metadata collectors cover rule/type enumeration and attribute expression arguments in controlled compilation, plus comments and metadata in lint. Controlled compiler and lint paths propagate their invocation poll helper through nested metadata collection; the public `Attribute.ExpressionArgsContext` API supports standalone collection. Lint also polls selected metadata traversals, including group/wrapper unwrapping, attribute/type-group visits, structural comparisons, and capture, predicate, position and repetition analysis. Compiler class analysis polls descriptor construction, range copies, ASCII bitmap visits and first-terminal selection in chunks of up to 16 visits; lint polls range membership and normalization/sort/merge/equality scans. The context is invocation-scoped, and ordinary helper/runtime paths retain their previous behavior. The grammar package provides `FormatContext`, `FormatExprContext`, `FormatActionExprContext` and `FormatTypeContext`; they preserve ordinary formatting output and return an empty string with `ctx.Err()` when cancelled, including cancellation detected before publishing completed output. The LSP formatting request uses this path, preserves the document newline convention, polls newline conversion and minimal-edit scans, and returns `RequestCancelled` without edits when cancelled. Document-symbol, hover, completion, references, document-highlight, `prepareRename` and rename requests poll through selected render or occurrence walks and controlled formatting; cancellation returns `RequestCancelled` with no partial result and preserves unrelated panics. Semantic-token classification and encoding also poll through token/occurrence traversal and multiline output construction while preserving exact token data. Occurrence-index lookup and 64-byte checkpoint conversions remain unchanged. JSON decoding, individual string comparisons, `fmt` calls, allocations, wire encoding and other large operations remain indivisible, so cancellation has no wall-clock bound. On the repository grammars no stretch longer than 0.4 ms between checks recurs in every analysis run (see "Compiler Poll Stride"); individual runs show longer intervals from scheduling and collection. Work on a single token, such as compiling a 256 KiB literal, runs about 1.1 ms between checks and grows with the token.
+- VS Code suppression relies on the extension host stamping `workspace.applyEdit` edits with the document version and the main thread refusing a mismatch. That is how current VS Code behaves, but it is not documented API, and it was verified by reading the VS Code sources, not by running an editor. Other clients that apply versioned document-changes edits natively are unaffected.
 - The worker count (4), admission cap (64) and compiler poll stride (16) follow from the measurements above on one machine; the longest stretch that recurs in every run on the largest grammar is about 0.4 ms. Clients that keep many requests outstanding were not measured.
 - **Open: lint scope.** All existing checks run for every compilable open grammar, with source directives as the suppression mechanism. A configurable lint set is not provided; it is open whether editor noise will call for one.
 - **Open: explanation command.** Explanations use the small `sxir.showExplanation` command handled by the VS Code extension. A portable protocol-only explanation request would add a custom request method and an editor UI contract, and is not provided.

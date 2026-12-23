@@ -75,7 +75,7 @@ negative-control test. This record gives that rule a mechanism.
 ### Pass Declarations
 
 A pass is a value of the type `Pass[M, X]` of `internal/pass`, generic over the unit `M` and the mode `X`; the Core
-passes are declared in `internal/middleend/corepass/pipeline.go`. The names are those of the pipeline code, not of any
+passes are declared in the `internal/middleend/corepass` package. The names are those of the pipeline code, not of any
 public API.
 
 | Field | Meaning |
@@ -89,7 +89,7 @@ public API.
 | `Run` | The function over the unit |
 
 Analyses are the data that passes read and that other passes make stale. The Core pipeline has one: `attributes`
-(`core.Analyze`: `Nullable`, `First`, `Eff`). The attributes that the builder sets (`Want`, `Shape`) are inputs, not
+(the analysis of Core IR: `Nullable`, `First`, `Eff`). The attributes that the builder sets (`Want`, `Shape`) are inputs, not
 analyses. No pass changes the calls between rules, so the call graph is checked by `Verify` and is not an analysis of
 the manager.
 
@@ -187,7 +187,7 @@ generated source larger, and only an optimization that is effective gets a flag.
 
 ### Verification Between Passes
 
-With verification on (`GenOptions.VerifyEachPass`), the manager makes `attributes` valid and calls `core.Verify` after
+With verification on (`GenOptions.VerifyEachPass`), the manager makes `attributes` valid and calls the Core IR verification after
 every pass and names the pass that produced the first violation. Off (the default), it verifies once at the end.
 Verification between passes can run more analyses than the default pipeline; the output does not change. The test
 helpers of the generator set it, so every fixture of the suite runs with the check between passes.
@@ -230,7 +230,7 @@ The word "profile" already names the rule profiler (`sxir profile`, `WithProfile
 ### Print After Pass
 
 The manager takes an optional `Dump func(pass string, m M)`, called with `core` before the first pass and with the name
-of each pass that ran, after it. The generator prints with `core.Print(m, true)` to `PrintTo` after the passes selected
+of each pass that ran, after it. The generator prints with the Core IR printer to `PrintTo` after the passes selected
 by `PrintAfter`: a comma-separated list of `core`, pass names, or `all`, as in LLVM's `-print-after`. Only the
 generation that writes the output prints. Each section starts with `-- Core IR of the <table> after <pass> --`, where
 `<table>` is `typed` for the typed rules, and `rules` or `recRules` for the Node and recognizer tables. The tests use
