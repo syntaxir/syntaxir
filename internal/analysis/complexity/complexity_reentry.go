@@ -76,7 +76,7 @@ func (k *classifier) withoutReentry(u *unit) []contSpec {
 			// with which they begin, while one of them can share its first call with the
 			// alternative.
 			for _, e := range examining {
-				separate = append(separate, contSpec{paths: []*cont{e}, what: cs.what})
+				separate = append(separate, contSpec{paths: []*cont{e.path}, what: cs.what, ended: e.ended})
 			}
 		}
 		if len(paths) > 0 {
@@ -105,7 +105,7 @@ var reentryPathsOn = true
 // position there, and otherwise what it examined first is what it is compared by. A path that has
 // consumed input is kept to its end. It fails when it meets a left call of the cycle that it does
 // not follow.
-func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok bool) {
+func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []reentryPath, ok bool) {
 	ok = true
 	again := u.choice.Alts[u.index].Body
 	budget := leadBudget
@@ -138,7 +138,7 @@ func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok 
 			d := done[i]
 			tail = &cont{items: d.items, next: tail, end: d.c.end, rule: d.c.rule, inner: d.c.inner}
 		}
-		out = append(out, tail)
+		out = append(out, reentryPath{tail, cut})
 	}
 	var visit func(p *cont, done []seg, kept []core.Node, leaders map[string]bool, examined, consumed bool, depth int)
 	visit = func(p *cont, done []seg, kept []core.Node, leaders map[string]bool, examined, consumed bool, depth int) {
@@ -225,6 +225,13 @@ func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok 
 	}
 	visit(p, nil, nil, map[string]bool{}, false, false, 0)
 	return out, ok
+}
+
+// reentryPath is a path of reentryPaths; ended marks one that ends where it reached the
+// alternative again or a leader whose body it was already in (contSpec.ended).
+type reentryPath struct {
+	path  *cont
+	ended bool
 }
 
 // reentryOn makes withoutReentry leave out the paths of a continuation that re-enter the cycle

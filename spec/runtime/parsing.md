@@ -2288,10 +2288,16 @@ The conditions below use these action expressions.
   compared with the alternative as any other path. One that has examined only
   what can match nothing goes on through the bodies of the rules of the cycle
   that it calls, and ends where it reaches the alternative again or a leader
-  whose body it is already in. The first step of that growth evaluates them at the position, and
-  they can examine the input that the alternative examined, as `K X "*"` does
-  in `X = "(" X ")" / R "+"` with `R = "n" / K X "*"`, `K = W W` and
-  `W = [(]*`.
+  whose body it is already in. The first step of that growth evaluates them at
+  the position, and they can examine the input that the alternative examined,
+  as `K X "*"` does in `X = "(" X ")" / R "+"` with `R = "n" / K X "*"`,
+  `K = W W` and `W = [(]*`. A path that ends where it reaches the alternative
+  again or such a leader is not committing when a call or literal that the
+  comparison removes from it as shared with the alternative can begin with a
+  character with which the rest of the alternative can begin: where that call
+  consumes input, the path reaches the alternative at the next position, which
+  runs again there, as in `X = T U ")" / R "+"` with `R = "n" / T X "*"`,
+  `T = "-"?`, `U = V V` and `V = [-]*`.
 
 A grammar's cost from a start rule is at most proportional to n, times a
 constant that depends only on the grammar, when every rule that the start rule
