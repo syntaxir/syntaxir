@@ -13,7 +13,8 @@ import (
 // examines the input from its position, or from the unit before it to tell a line or input start,
 // and never further back, so every entry's From is its position or the one before. The grammars
 // read the unit before a call (^ and ^^) inside memoized rules, left recursion and repetitions,
-// through random edits on every backend.
+// through random edits on every backend, and count the entries of each parse that examined the unit
+// before them as that parse stored them.
 func TestDocumentEntriesExamineFromTheirPosition(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ grammar, text string }{
@@ -32,14 +33,18 @@ func TestDocumentEntriesExamineFromTheirPosition(t *testing.T) {
 			rng := rand.New(rand.NewSource(11))
 			for i := 0; i < 300; i++ {
 				doc.Parse()
+				gen := uint32(doc.Edits().Len())
 				doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
-					if !state.AdvanceEntry(e, doc.Edits(), pos) {
+					// An entry of this parse is read as stored: a lookup applies the log only to an
+					// entry of an earlier parse, and moves it to the position it is found at.
+					current := e.Vgen() == gen
+					if !current && !state.AdvanceEntry(e, doc.Edits(), pos) {
 						return
 					}
 					if int(e.From) != pos && int(e.From) != pos-1 {
 						t.Fatalf("%v, edit %d: entry of rule %d at %d examined from %d", b, i, e.Rule, pos, e.From)
 					}
-					if int(e.From) < pos {
+					if current && int(e.From) < pos {
 						before++
 					}
 				})
