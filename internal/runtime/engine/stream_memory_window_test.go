@@ -198,6 +198,13 @@ rule line = e [\n]*
 rule e = e "+" [n] / f
 rule f = f "*" [n] / e "-" [n] / [n] ";" #missing
 `, "n\n", 4096, 1, 2, false, false, 1 << 20},
+		// Each line stores a result of x that the lookahead in the growth of e evaluated, under the key
+		// of the result evaluated outside the lookahead before it, which the store keeps.
+		{"kept store", `rule main = line* #stream !.
+rule line = x "!" "\n" / e "\n"
+rule x = [n] ";" / e "z"
+rule e = e "+" [n] / &x x
+`, "n;\n", 4096, 1, 0, false, false, 0},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)

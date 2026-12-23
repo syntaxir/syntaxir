@@ -59,6 +59,14 @@ rule main = line* #stream !.
 rule line = e [\n]*
 rule e = e "+" [a-z] / [a-z] ";" #missing
 `, "a+b+c\n", 2048, 1, 2, 1 << 20},
+	// Each line stores a result of x that the lookahead in the growth of e evaluated, under the key of
+	// the result evaluated outside the lookahead before it, which the store keeps.
+	{"kept store", `@start
+rule main = line* #stream !.
+rule line = x "!" "\n" / e "\n"
+rule x = [n] ";" / e "z"
+rule e = e "+" [n] / &x x
+`, "n;\n", 2048, 1, 0, 0},
 }
 
 // StreamCountSlack is how far the largest memory count of a stream of StreamWindowCases may rise
