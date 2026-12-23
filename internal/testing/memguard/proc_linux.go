@@ -130,6 +130,10 @@ func machine() (m machineState, err error) {
 	return m, nil
 }
 
+// awaitExit does not wait on Linux: an ended process has given up its memory before its parent reaps it, so
+// its /proc status has no peak to read, and its peak is ru_maxrss (maxRSS), the resident high-water mark.
+func awaitExit(int) error { return errors.ErrUnsupported }
+
 // maxRSS is the peak resident size of an ended process (ru_maxrss, in KiB on linux).
 func maxRSS(s *os.ProcessState) uint64 {
 	if ru, ok := s.SysUsage().(*syscall.Rusage); ok && ru.Maxrss > 0 {

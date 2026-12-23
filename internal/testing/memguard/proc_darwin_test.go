@@ -171,3 +171,34 @@ func must[T any](t *testing.T, f func() (T, error)) T {
 	}
 	return v
 }
+
+// awaitExit leaves an ended child a zombie, whose lifetime peak footprint the kernel still keeps: the read finds
+// the 128 MiB the hog touched, and Wait then reaps the child with its status. Once reaped, the peak cannot be
+// read, which is why exec reads it in between: the child's peak resident size, which outlives the reaping, leaves
+// out the pages that the system compressed or swapped out under memory pressure.
+func TestAwaitExitKeepsTheLifetimePeak(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(self)
+	cmd.Env = append(os.Environ(), "MEMGUARD_TEST_HOG=128")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := cmd.Process.Pid
+	if err := awaitExit(pid); err != nil {
+		cmd.Wait()
+		t.Fatalf("awaitExit: %v", err)
+	}
+	peak, err := peakFootprint(pid)
+	if err != nil || peak < 128<<20 {
+		t.Errorf("the zombie's lifetime peak footprint is %d bytes (%v), want at least the 128 MiB the hog touched", peak, err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("Wait after awaitExit: %v, want the hog's status 0", err)
+	}
+	if _, err := peakFootprint(pid); !gone(err) {
+		t.Errorf("the reaped child's peak footprint read %v, want ESRCH", err)
+	}
+}

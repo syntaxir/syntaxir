@@ -136,6 +136,27 @@ func machine() (m machineState, err error) {
 	return m, nil
 }
 
+// awaitExit waits until the process, a child of this one, has ended, and leaves it a zombie, so that its
+// information can still be read (waitid with WNOWAIT); the caller then reaps it.
+func awaitExit(pid int) error {
+	const (
+		sysWaitid = 173 // SYS_waitid
+		pPID      = 1   // P_PID
+		wExited   = 0x4 // WEXITED
+		wNoWait   = 0x20
+	)
+	var info [128]byte // siginfo_t (104 bytes)
+	for {
+		_, _, e := syscall.Syscall6(sysWaitid, pPID, uintptr(pid), uintptr(unsafe.Pointer(&info[0])), wExited|wNoWait, 0, 0)
+		if e != syscall.EINTR {
+			if e != 0 {
+				return e
+			}
+			return nil
+		}
+	}
+}
+
 // maxRSS is the peak resident size of an ended process (ru_maxrss, in bytes on darwin).
 func maxRSS(s *os.ProcessState) uint64 {
 	if ru, ok := s.SysUsage().(*syscall.Rusage); ok && ru.Maxrss > 0 {

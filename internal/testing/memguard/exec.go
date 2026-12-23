@@ -134,8 +134,19 @@ func runExec(bin string, args []string) int {
 		return 1
 	}
 	me.child, me.cstart = cmd.Process.Pid, startTime(cmd.Process.Pid)
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	done := make(chan exited, 1)
+	go func(pid int) {
+		// The kernel keeps the binary's lifetime peak footprint while the binary is a zombie and drops it when
+		// the binary is reaped, so it is read in between. Its peak resident size (ru_maxrss), which outlives
+		// the reaping, leaves out the pages that the system compressed or swapped out, so under memory pressure
+		// it falls short of the footprint.
+		var peak uint64
+		if awaitExit(pid) == nil {
+			peak, _ = peakFootprint(pid)
+		}
+		err := cmd.Wait()
+		done <- exited{err, max(peak, residentPeak(cmd.ProcessState))}
+	}(me.child)
 
 	ids := map[int]uint64{me.child: me.cstart}
 	desc := []int{me.child}
@@ -195,13 +206,13 @@ func runExec(bin string, args []string) int {
 	stop := measureOnce()
 	for stop == "" {
 		select {
-		case err := <-done:
+		case e := <-done:
 			if report {
-				// A binary that ends between polls still reports its peak resident size.
-				me.peak = max(me.peak, maxRSS(cmd.ProcessState))
+				// A binary that ends between polls still reports its peak, read as it ended.
+				me.peak = max(me.peak, e.peak)
 				fmt.Fprintf(os.Stderr, "memguard: %s: peak %s GB (the binary's own peak, or the largest sum of it and its children seen)\n", me.label, gb(me.peak))
 			}
-			return exitCode(err)
+			return exitCode(e.err)
 		case s := <-sigs:
 			cmd.Process.Signal(s)
 			continue
@@ -238,6 +249,17 @@ func runExec(bin string, args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "memguard: %s: stopped: %s\n", me.label, stop)
 	return 1
+}
+
+// residentPeak reads an ended binary's peak resident size (maxRSS). The tests replace it to stand for a machine
+// under memory pressure, where the resident size falls short of the footprint.
+var residentPeak = maxRSS
+
+// exited is how the binary ended: the status that Wait returned, and its peak as it ended (the larger of its
+// lifetime peak footprint and its peak resident size).
+type exited struct {
+	err  error
+	peak uint64
 }
 
 // shortenTimeout takes the admission wait off the binary's -test.timeout. go test's own timer for the

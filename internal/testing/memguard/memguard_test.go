@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,11 @@ import (
 func TestMain(m *testing.M) {
 	if os.Getenv("MEMGUARD_TEST_MAIN") == "1" {
 		os.Unsetenv("MEMGUARD_TEST_MAIN")
+		// MEMGUARD_TEST_NO_RSS=1 stands for a machine under memory pressure, whose ended binaries show a peak
+		// resident size far below their footprint: none at all.
+		if os.Getenv("MEMGUARD_TEST_NO_RSS") == "1" {
+			residentPeak = func(*os.ProcessState) uint64 { return 0 }
+		}
 		main()
 		return
 	}
@@ -171,6 +177,25 @@ func TestExecReportsThePeak(t *testing.T) {
 	fmt.Sscanf(r.out[i+len(": peak "):], "%g", &peak)
 	if peak < 0.12 {
 		t.Errorf("reported peak %.3f GB below the 128 MiB the hog touched", peak)
+	}
+}
+
+// The peak that exec reports for a binary that ends between polls is its footprint, read before the binary is
+// reaped, and not only its peak resident size, which leaves out the pages that the system compressed or swapped
+// out: with no resident size at all (MEMGUARD_TEST_NO_RSS), the report still shows the 128 MiB the hog touched.
+func TestExecReportsThePeakFootprintNotTheResidentSize(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only darwin keeps an ended binary's lifetime peak footprint until it is reaped")
+	}
+	r := execHog(t, t.TempDir(), "1", 128, "SXIR_MEM_REPORT=1", "SXIR_MEM_POLL_MS=60000", "MEMGUARD_TEST_NO_RSS=1")
+	i := strings.Index(r.out, ": peak ")
+	if r.status != 0 || i < 0 {
+		t.Fatalf("status %d, output %q; want 0 and a peak report", r.status, r.out)
+	}
+	var peak float64
+	fmt.Sscanf(r.out[i+len(": peak "):], "%g", &peak)
+	if peak < 0.12 {
+		t.Errorf("reported peak %.3f GB below the 128 MiB the hog touched, with no resident size to read", peak)
 	}
 }
 
