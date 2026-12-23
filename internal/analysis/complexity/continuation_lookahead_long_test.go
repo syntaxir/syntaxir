@@ -19,7 +19,8 @@ import (
 // input: the memo answers M at one position, not at the next. The cost of 4n levels is then at
 // least 12 times that of n on every backend, and the classifier does not call the grammar linear.
 // Each of them memoizes M, or it would not witness the rule. The control, whose lookahead calls a
-// recursion without a scanning source, costs at most 5 times as much and is linear. The reference build has no compute limit, so it checks the classes alone.
+// recursion without a scanning source, costs at most 5 times as much and is linear. The reference
+// build has no compute limit, so it checks the classes alone.
 func TestContinuationLookaheadScale(t *testing.T) {
 	const cxRules = "rule M = \"(\" [(b]* X\nrule X = \"d\"\nrule Z = M\nrule W = \"(\" [(b] W / \"(\"\n"
 	const nestRules = "rule F = \"[\" E \"]\" / \"x\"\nrule W = [a-z]*\nrule N = [^!]*\n"
