@@ -247,6 +247,10 @@ func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry
 // leader's growth is not retained.
 func (p *Parser) ctxPop(c *CtxState) int {
 	if !c.framed {
+		if p.grown != nil {
+			// The call replayed the result's insertions; nothing keeps them.
+			p.DropMissingSeed(p.grown)
+		}
 		p.grown = nil
 		return storeNowhere
 	}
