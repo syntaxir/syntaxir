@@ -201,3 +201,55 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 		t.Errorf("benchstop.sh t-gate stopped the job of another tag that shares its prefix: %v\n%s", err, out)
 	}
 }
+
+// TestGateRunsFmtOutsideItsWrapper checks the fmt step of a gate with a step wrapper: it runs without the wrapper,
+// so it waits for no queue, and it fails on a file that gofmt lists and on one that gofmt cannot read, which it
+// does not list.
+func TestGateRunsFmtOutsideItsWrapper(t *testing.T) {
+	needTools(t)
+	w := t.TempDir()
+	state := t.TempDir()
+	for _, f := range []string{"gate.sh", "gate-levels.sh", "gate-paths.sh"} {
+		copyHackFile(t, w, f)
+	}
+	stubGateEnv(t, w)
+	log := filepath.Join(state, "wrapper.log")
+	// The wrapper notes the job's tag and fails it, which ends the gate at its first job.
+	wrap := filepath.Join(state, "benchlock.sh")
+	write(t, wrap, "#!/bin/sh\necho \"$1\" >> '"+log+"'\nexit 1\n", 0o755)
+	affected := filepath.Join(state, "affected.sh")
+	write(t, affected, "#!/bin/sh\n", 0o755)
+	env := append(scriptEnv(t, state), "GATE_AFFECTED_CMD="+affected, "GATE_STEP_WRAP="+wrap, "GATE_STEP_TAG=t-gate")
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	for _, c := range []struct {
+		name, source, want, jobs string
+	}{
+		{"formatted", "package x\n", "fmt\texit 0", "t-gate.build\n"},
+		{"misformatted", "package x\nfunc  f() {}\n", "fmt\texit 1", ""},
+		{"unparsable", "package x\nfunc (\n", "fmt\texit 1", ""},
+	} {
+		write(t, filepath.Join(w, "x.go"), c.source, 0o644)
+		mustRun(t, w, env, "git", "add", "x.go")
+		if err := os.RemoveAll(log); err != nil {
+			t.Fatal(err)
+		}
+		sum := filepath.Join(state, "sum")
+		out, _ := runIn(t, w, env, "bash", "hack/gate.sh", "--base", "HEAD", "--summary", sum, "code")
+		s, err := os.ReadFile(sum)
+		if err != nil {
+			t.Fatalf("%s: no summary: %v\n%s", c.name, err, out)
+		}
+		if !strings.Contains(string(s), c.want) {
+			t.Errorf("%s: the summary lacks %q:\n%s\ngate output:\n%s", c.name, c.want, s, out)
+		}
+		jobs, err := os.ReadFile(log)
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if string(jobs) != c.jobs {
+			t.Errorf("%s: the wrapper ran the jobs %q, want %q\n%s", c.name, jobs, c.jobs, out)
+		}
+	}
+}

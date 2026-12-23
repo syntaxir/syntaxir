@@ -136,7 +136,8 @@ jobs, and a different light slot count changes which light slots a job may take.
   history again; a peak above that default costs one rerun. The integrator runs it after landing such a
   change, for the keys of the steps whose peak it lowers.
   A job may declare its reservation instead (`SXIR_MEM_RESERVE_GB`, GiB); the history does not count then.
-  A gate reserves no memory of its own: `run-gate.sh` runs each gate step as a job of its own (`hack/gate.sh`
+  A gate reserves no memory of its own: `run-gate.sh` runs each gate step but `fmt` (a file scan that the gate runs
+  itself, outside the queue) as a job of its own (`hack/gate.sh`
   `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
   A worktree whose `hack/gate.sh` predates the steps as jobs still runs its gate as one job, with a note to rebase onto main.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
@@ -284,7 +285,7 @@ too few threads waits, and takes the barrier like one that does not fit in memor
 The last `SXIR_CPU_LIGHT_RESERVE` threads of the budget (default 2) are the reserve of the light jobs: the heavy
 jobs together hold at most the budget less the reserve, even while the reserve is idle, so that a trivial step
 never waits hours behind heavy ones. A job is light only explicitly: a gate step named light in `hack/gate.sh`
-`run_step` (fmt, build, vet, vet-tags, the site steps, generate, and the archtest steps), a job queued with
+`run_step` (build, vet, vet-tags, the site steps, generate, and the archtest steps), a job queued with
 `SXIR_MEM_CLASS=light`, or a heavy command whose recorded history shows it small (a peak under
 `SXIR_MEM_SMALL_GB`, default 2 GiB, and runs that plan at most 2 threads; `hack/memguard.sh plan` prints the
 class it is admitted as). A light job takes threads from the whole budget and is admitted with at least 2, even

@@ -54,7 +54,8 @@ share one queue and one set of worktrees. `-h` prints usage. Heavy runs go throu
 Every queued job and gate counts in one machine-wide memory budget (`SXIR_MEM_BUDGET_GB`,
 default 44, of which heavy jobs together hold all but 4 GiB, kept for light steps) and a CPU share
 (`SXIR_CPU_BUDGET`, default the CPUs less 4, of which heavy jobs hold all but 2) before it runs,
-and jobs run together while the reservations fit; light steps wait in a slot and a line of their own. A command that
+and jobs run together while the reservations fit; light steps wait in a slot and a line of their own. A gate's `fmt` step
+only reads files and runs outside the queue. A command that
 passes its reservation reruns beside the others with the reservation of its peak, and alone only
 when that reaches the most its class may reserve; a timed run runs alone. A job that memory stopped exits 76.
 Each job keeps `-p` times `GOMAXPROCS` within its CPU share, timed runs included, and runs at nice 10.

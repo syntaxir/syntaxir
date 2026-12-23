@@ -4,11 +4,11 @@
 # class its heaviest level needs, logs to $SXIR_AGENT_STATE/gates/<tag>.log, and prints the per-step
 # summary with the exit status. The gate stops at the first failing step.
 #   docs   directly, as a light job (nice 15; a light memory reservation)
-#   code   each step through testslot.sh (GATE_STEP_WRAP)
+#   code   each step through testslot.sh (GATE_STEP_WRAP), except those that hack/gate.sh runs itself (fmt)
 #   engine, full, all   each step through benchlock.sh under <tag>, in its shared class (GATE_STEP_WRAP): never
 #                  beside an exclusive (timed) run. Only a landing train runs them (train.sh sets SXIR_TRAIN to
 #                  its name); a lane gates at code plus the long-tier tests of the packages it changed.
-# The gate itself holds no memory. Each step is a guarded job of its own with its own reservation (the history of
+# The gate itself holds no memory. Each step that goes through the queue is a guarded job of its own with its own reservation (the history of
 # its command, or the budget less the light jobs' memory reserve when it has none; hack/gate.sh run_step), so a targeted test or a docs gate runs
 # beside a gate's long step while their reservations fit. A step that memory stopped exits 76, and one that ran past
 # its time limit (at least 2 hours of run time for a gate step, 4 for a long-tier one; hack/memguard.sh plan tlim)

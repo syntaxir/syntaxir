@@ -122,9 +122,11 @@ sets `GOFLAGS` so that every test binary starts through `internal/testing/memgua
 watch that measures its other processes (the go command, compilers, linkers, scripts). Guards and watches write what
 they measure to one ledger for the machine; a binary starts only when the sum leaves room for it, and when the sum
 passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
-the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, with its own reservation: the peak of that step's
+the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, except `fmt`
+(and the `selftest` step of `GATE_SELFTEST_FAIL`), which compiles and tests nothing and runs at once, outside the queue.
+A job has with its own reservation: the peak of that step's
 command in the history (with a margin), or, when it has none, the budget less the memory reserve of the light jobs, so
-that the first run of a step runs alone among the heavy jobs (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, fmt, the site steps, generate and
+that the first run of a step runs alone among the heavy jobs (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, the site steps, generate and
 the archtest steps). Light jobs have reserves of their own: heavy jobs together hold at most `SXIR_CPU_BUDGET` less
 `SXIR_CPU_LIGHT_RESERVE` (default 2) threads and the memory budget less `SXIR_MEM_LIGHT_RESERVE_GB` (default 4 GiB), a
 light step that fits in both passes a heavy step waiting first in line, and light steps wait in a queue slot and a line of their own
@@ -135,7 +137,7 @@ that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`).
 other job takes the threads that free up (none may pass it, or others wait and none fits in them), starts with the threads
 that are free instead, at least half its plan, with its time limit grown by its plan over its share: no other job takes the threads that free up,
 so waiting would leave them idle while a long holder, such as another step of its gate, runs. `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
-run every step through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
+run these steps through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
 (the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
 test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
 for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it, unless
