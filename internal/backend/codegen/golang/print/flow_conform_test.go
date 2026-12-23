@@ -1032,8 +1032,10 @@ const flowUnbounded = 1 << 30
 // The range is one value, the units of the facts that the library recorded inside the call
 // (flowFactUnits) and those of the operation's own events:
 //
-//   - a terminal (flow.advance, flow.matchLit, flow.matchClass, flow.skipTerminal and
-//     flow.skipClasses) counts the position units it advances over, none when it fails;
+//   - a terminal (flow.advance, flow.matchLit, flow.matchClass and flow.skipClasses) counts the
+//     position units it advances over, none when it fails;
+//   - flow.skipTerminal counts those that the terminals of its program advance over, again after the
+//     program backtracks, which the model of the program (runTerminal) gives;
 //   - flow.makeError counts the syntax error that it builds for a recovery, one unit, and so does
 //     flow.insertMissing for the error of an insertion, where it inserts or the limit of missing
 //     tokens ends the parse;
@@ -1047,15 +1049,17 @@ const flowUnbounded = 1 << 30
 //
 // flow.pred, flow.bind and flow.eval run action code that the probes do not wrap, whose events
 // action_charges_test.go checks: they count at least their facts.
-func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
+func flowUnits(in *ref.Input, o *code.Op, c *code.Call, e *flowEvent) (lo, hi int) {
 	if !e.Counting {
 		return 0, 0
 	}
 	n := flowFactUnits(e)
 	switch o.Name {
-	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
+	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
+	case flow.OpSkipTerminal:
+		n += runTerminal(in, c.Imm.(prim.TerminalProgram), e.Pos).units
 	case flow.OpMakeError, flow.OpCallRule:
 		n++
 	case flow.OpInsertMissing:
@@ -1079,7 +1083,7 @@ func checkFlowCall(in *ref.Input, tab *prim.Tables, o *code.Op, c *code.Call, e 
 		fail("moved the position to %d without writing it", e.PosAfter)
 	}
 	self := int(e.UsedAfter-e.Used) - int(e.Nested)
-	switch lo, hi := flowUnits(in, o, e); {
+	switch lo, hi := flowUnits(in, o, c, e); {
 	case !units:
 	case lo == hi && self != lo:
 		fail("counted %d compute units, not %d", self, lo)
@@ -1461,12 +1465,15 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		}
 	},
 	flow.OpSkipTerminal: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
-		if ok, known := resBool(e, 0); known && !ok && e.PosAfter != e.Pos {
-			fail("failed and moved the position")
+		// The units are checked with those of the other operations (flowUnits). On failure the
+		// position is unspecified: the caller restores it.
+		want := runTerminal(in, c.Imm.(prim.TerminalProgram), e.Pos)
+		got, known := resBool(e, 0)
+		if known && got != want.ok {
+			fail("matched %v, the input %v", got, want.ok)
 		}
-		// The terminal program charges a unit for each code point it reads, at most one past its match.
-		if n := in.Position(e.PosAfter) - in.Position(e.Pos); int(e.UsedAfter-e.Used)-int(e.Nested) > n+1 {
-			fail("charged %d units for a match of %d", int(e.UsedAfter-e.Used)-int(e.Nested), n)
+		if known && got && want.ok && e.PosAfter != want.end {
+			fail("ended at %d, want %d", e.PosAfter, want.end)
 		}
 	},
 	flow.OpText: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
