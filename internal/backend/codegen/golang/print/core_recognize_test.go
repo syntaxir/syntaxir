@@ -57,18 +57,17 @@ func recognizerCorpus(t *testing.T) []codegentest.Case {
 // recognizers printed before they were printed from Flow IR: a capture that no predicate reads builds
 // nothing in Core IR, so the class it captures can be a guarded class, and a rule that recovers has a
 // class guard in Core IR that the printer did not write. Flow IR prints Core's guards, so the
-// freeze holds them and TestCoreRecognizerDecisionsFrozen requires the guarded class.
+// freeze holds them and checkCoreRecognizerDecisionsFrozen requires the guarded class.
 var recognizerKnownDifferences = []codegentest.Case{
 	{Name: "uncaptured class", Src: "rule main = (x:[a-z] \"1\" / \"b\") $$\n"},
 	{Name: "recovering rule", Src: "rule main = x* $$\nrule x = (\"a\" \"b\") #recover(skip=[^;]*) / [0-9]\n"},
 }
 
-// TestCoreRecognizerDecisionsFrozen compares the decisions of the Core IR of the recognizers of the
+// checkCoreRecognizerDecisionsFrozen compares the decisions of the Core IR of the recognizers of the
 // corpus with those frozen in testdata/decisions/recognizer, in each recognizer mode. The
 // grammars of recognizerKnownDifferences must have a guarded class in the lean and the logical modes,
 // and none in the one that charges budget steps. -update rewrites the golden (core_typed_decisions_test.go).
-func TestCoreRecognizerDecisionsFrozen(t *testing.T) {
-	t.Parallel()
+func checkCoreRecognizerDecisionsFrozen(t *testing.T) {
 	recognizerGolden.freeze(t, recognizerGenModes, func(t *testing.T, mode coreGenMode) []*coreGenCase {
 		corpus := recognizerCorpus(t)
 		built := codegentest.MapParallel(len(corpus), func(i int) *coreGenCase {
@@ -106,7 +105,7 @@ func TestCoreRecognizerDecisionsFrozen(t *testing.T) {
 			}
 		}
 		return cases
-	}, func(t *testing.T, mode coreGenMode, n *coreDecisionCounts) {
+	}, func(t *testing.T, mode coreGenMode, _ []*coreGenCase, n *coreDecisionCounts) {
 		lean := !budgetForm(mode.opts)
 		if n.guards == 0 || n.scans == 0 || n.scopes == 0 || (n.guardedClasses > 0) != lean {
 			t.Errorf("counts %+v", n)

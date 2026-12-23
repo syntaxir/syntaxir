@@ -403,14 +403,26 @@ func coreAspectErrors(errs []string, aspect string) []string {
 	return out
 }
 
-// TestCoreTypedDecisionsFrozen compares the decisions of the Core IR passes over the corpus in
-// each mode with the typed decisions frozen in testdata/decisions/typed, and checks that
-// every kind of decision is met. -update rewrites the golden (core_typed_decisions_test.go).
-func TestCoreTypedDecisionsFrozen(t *testing.T) {
+// TestCoreDecisions checks the decisions of the Core IR passes over the corpus, in three parts that
+// run one after the other: typed, recognizer and guards sound. A part, and in the first two each mode
+// of a part, generates the corpus and builds its Core IR for itself and drops them when it ends, so
+// the test holds the corpus of one mode at a time and shares it among the checks of that mode.
+// -update rewrites the goldens of the first two parts (core_typed_decisions_test.go).
+func TestCoreDecisions(t *testing.T) {
 	t.Parallel()
+	t.Run("typed", checkCoreTypedDecisionsFrozen)
+	t.Run("recognizer", checkCoreRecognizerDecisionsFrozen)
+	t.Run("guards sound", checkCoreGuardsAreSound)
+}
+
+// checkCoreTypedDecisionsFrozen compares the decisions of the Core IR passes over the corpus in each
+// mode with the typed decisions frozen in testdata/decisions/typed, and checks that every kind of
+// decision is met. In the lean mode it then runs the negative controls of every aspect
+// (coreAspects) over the same cases; a run with -update, which compares nothing, runs none.
+func checkCoreTypedDecisionsFrozen(t *testing.T) {
 	typedGolden.freeze(t, coreGenModes, func(t *testing.T, mode coreGenMode) []*coreGenCase {
 		return coreGenCases(t, mode, nil)
-	}, func(t *testing.T, mode coreGenMode, n *coreDecisionCounts) {
+	}, func(t *testing.T, mode coreGenMode, cases []*coreGenCase, n *coreDecisionCounts) {
 		// The observing bodies of a build with observability are its traced copies, which record every
 		// read and so are not lean: they have no terminal programs, class runs or guarded classes. Nor
 		// has the form that charges budget steps, which only a Document or a stream with limit controls
@@ -419,6 +431,12 @@ func TestCoreTypedDecisionsFrozen(t *testing.T) {
 		if n.guards == 0 || n.scans == 0 || n.scopes == 0 ||
 			(n.terminals > 0) != lean || (n.classRuns > 0) != lean || (n.guardedClasses > 0) != lean {
 			t.Errorf("counts %+v", n)
+		}
+		if mode.name != coreGenModes[0].name || *codegentest.UpdateGoldens {
+			return
+		}
+		for _, a := range coreAspects {
+			t.Run(a.name, func(t *testing.T) { checkCoreAspectControls(t, a, mode, cases) })
 		}
 	})
 }

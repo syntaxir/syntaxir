@@ -199,11 +199,10 @@ func firstRunes(s string, n int) string {
 	return s
 }
 
-// TestCoreGuardsAreSound checks, for every guarded alternative of the Core IR of the typed rules and of
+// checkCoreGuardsAreSound checks, for every guarded alternative of the Core IR of the typed rules and of
 // the recognizers of the corpus and the checked-in grammars, that the engine matches it only where its
 // guard accepts the first character, and that a mutant that narrows the guards fails the check.
-func TestCoreGuardsAreSound(t *testing.T) {
-	t.Parallel()
+func checkCoreGuardsAreSound(t *testing.T) {
 	if testing.Short() {
 		t.Skip("probes the corpus with the engine")
 	}

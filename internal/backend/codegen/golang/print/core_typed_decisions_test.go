@@ -26,16 +26,15 @@ import (
 // the decisions that coreDecisionLines encodes: Core's guard of every alternative, scans and scopes,
 // and the terminal programs, class runs and guarded classes that the Flow passes chose in the
 // functions the generator lowered (core_flow_decisions_test.go); a rule that no function is lowered
-// from has none of the latter. A run of TestCoreTypedDecisionsFrozen or
-// TestCoreRecognizerDecisionsFrozen compares every corpus grammar with its golden entry; the negative
-// controls of core_passes_test.go break a pass, or the decisions of one, and require the comparison
-// to notice.
+// from has none of the latter. A run of TestCoreDecisions compares every corpus grammar with its
+// golden entry; the negative controls of core_passes_test.go, which it runs in the lean mode, break a
+// pass, or the decisions of one, and require the comparison to notice.
 //
 // A golden is a regression freeze, not an oracle: regenerating it makes a changed decision pass.
 // Regenerate it only for a change of a pass's decisions that is intended and justified, and review
 // the diff. The run prints the changed, added and removed grammars per mode and their counts:
 //
-//	go test ./internal/backend/codegen/golang/print -run 'Test(CoreTypedDecisionsFrozen|CoreRecognizerDecisionsFrozen)$' -update
+//	go test ./internal/backend/codegen/golang/print -run '^TestCoreDecisions$/^(typed|recognizer)$' -update
 //
 // Run it on its own: the other tests of the Core passes read the golden as it was when they began.
 //
@@ -596,8 +595,10 @@ func (gd *decisionsGolden) staleEntries(mode string, ran map[string][]string, sk
 // freeze runs one frozen-decisions test over the cases of each mode: it compares the cases with the
 // golden (compareCoreDecisions) and the grammars of the golden with the cases (a missing or a stale
 // entry fails), or with -update rewrites the golden from the cases. cases builds the Core IR of the
-// grammars of a mode; check is run for every mode afterwards with the counts of its decisions.
-func (gd *decisionsGolden) freeze(t *testing.T, modes []coreGenMode, cases func(t *testing.T, mode coreGenMode) []*coreGenCase, check func(t *testing.T, mode coreGenMode, n *coreDecisionCounts)) {
+// grammars of a mode; check is run for every mode afterwards with its cases and the counts of their
+// decisions. Each mode is a subtest, so the cases of a mode, and what they hold, live only while it
+// runs.
+func (gd *decisionsGolden) freeze(t *testing.T, modes []coreGenMode, cases func(t *testing.T, mode coreGenMode) []*coreGenCase, check func(t *testing.T, mode coreGenMode, cases []*coreGenCase, n *coreDecisionCounts)) {
 	fresh := map[string]map[string][]string{}
 	var names []string
 	for _, mode := range modes {
@@ -605,7 +606,8 @@ func (gd *decisionsGolden) freeze(t *testing.T, modes []coreGenMode, cases func(
 		t.Run(mode.name, func(t *testing.T) {
 			fresh[mode.name] = map[string][]string{}
 			var n coreDecisionCounts
-			for _, c := range cases(t, mode) {
+			cs := cases(t, mode)
+			for _, c := range cs {
 				for _, err := range compareCoreDecisions(c, &n) {
 					t.Errorf("%s: %s", c.name, err)
 				}
@@ -617,7 +619,7 @@ func (gd *decisionsGolden) freeze(t *testing.T, modes []coreGenMode, cases func(
 					t.Errorf("%s: %s: stale entry in %s", mode.name, g, gd.dir)
 				}
 			}
-			check(t, mode, &n)
+			check(t, mode, cs, &n)
 		})
 	}
 	if *codegentest.UpdateGoldens {

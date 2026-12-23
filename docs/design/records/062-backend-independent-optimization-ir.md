@@ -169,7 +169,7 @@ more times: the closure evaluator in `closure/eval.go`, bytecode expression code
     the forms of terms) are frozen in `internal/backend/codegen/golang/print/testdata/decisions/typed` and `.../recognizer`,
     and negative controls break each pass and require the comparison to notice. Soundness is a property, checked
     with the engine as the oracle: over the positions of the corpus inputs, the engine never matches an alternative
-    at a character that its guard rejects (`TestCoreGuardsAreSound`), and a mutant that narrows the guards fails.
+    at a character that its guard rejects (the guards sound part of `TestCoreDecisions`), and a mutant that narrows the guards fails.
   The recognizer's Core pipeline runs `Analyze` before `Guards`, as the table's pipeline does: `Guards` reads the
   first terminals that `Analyze` computes, so the reverse order leaves the alternatives of choices unguarded.
 - Budget-control specialization exists twice in the compilers that duplicate code: the closure backend compiles a
