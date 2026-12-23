@@ -186,7 +186,7 @@ def load_runs(passes):
         if not os.path.isdir(d):
             continue
         run = {"plan": None}
-        steps, started, damaged = {}, {}, None
+        steps, begun, damaged = {}, {}, None
         try:
             files = sorted(f for f in os.listdir(d) if f != ".DS_Store")
             if not any(f == "run.json" or f.startswith(("started-", "step-")) for f in files):
@@ -203,13 +203,15 @@ def load_runs(passes):
                 expect(r["step"] == name_of[:-len(".json")], "%s is the record of another step" % f)
                 if kind == "started":
                     expect(isinstance(r["started"], (int, float)), "%s is incomplete" % f)
-                    started[r["step"]] = r["started"]
+                    begun[r["step"]] = r["started"]
                 else:
                     expect(isinstance(r["exit"], int) and isinstance(r["finished"], (int, float)), "%s is incomplete" % f)
                     steps[r["step"]] = r
         except (OSError, ValueError, LookupError, TypeError) as e:
             damaged = "%s: %s" % (type(e).__name__, e)
-        run.update(id=name, steps=steps, started=started, damaged=damaged)
+        # The marks of the steps go under a key of their own: run.json's started is the time the run started, which
+        # check orders the runs of a tip by.
+        run.update(id=name, steps=steps, begun=begun, damaged=damaged)
         runs.append(run)
     return runs
 
@@ -387,8 +389,8 @@ class Decider:
             elif name in run["steps"]:
                 r = run["steps"][name]
                 records.append((r["finished"], run, "passed" if r["exit"] == 0 else "failed"))
-            elif name in run["started"]:
-                records.append((run["started"][name], run, "started and has no result"))
+            elif name in run["begun"]:
+                records.append((run["begun"][name], run, "started and has no result"))
         for i, (_, run, how) in enumerate(sorted(records, key=lambda r: r[0], reverse=True)):
             verdict, d = self.verdict(name, run)
             if how == "passed":

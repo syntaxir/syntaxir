@@ -204,7 +204,7 @@ func TestGateCarryConditions(t *testing.T) {
 	}
 	damaged := mutant{`if self.verdict(name, run)[0] != DIFFERENT:`, "if False:"}
 	undecidable := mutant{"elif verdict != DIFFERENT:", "elif verdict == SAME:"}
-	unfinished := mutant{`elif name in run["started"]:`, "elif False:"}
+	unfinished := mutant{`elif name in run["begun"]:`, "elif False:"}
 	known := mutant{"    if unknown:\n", "    if False:\n"}
 	anywhere := mutant{"    if a.exit == 0:  #", "    if True:  #"}
 	for _, c := range []struct {
@@ -445,6 +445,71 @@ func TestGateCarryConditions(t *testing.T) {
 				if !carries(strings.Replace(string(src), c.mutant.old, c.mutant.new, 1)) {
 					t.Errorf("without %q the step is not carried either: the case does not test it", c.mutant.old)
 				}
+			}
+		})
+	}
+}
+
+// TestGateCarryCheckTakesTheNewestRunOfATip checks hack/gate-carry.py check on a tip that was gated twice at the same
+// levels, as when a gate is started again: it orders the two runs by the time each started (run.json's started, which the
+// marks of the steps must not replace), and the newest decides: a newer failure refuses the landing, a newer pass beside
+// an older failure lets it land. A stub of hack/gate.sh writes the plan that the check asks for.
+func TestGateCarryCheckTakesTheNewestRunOfATip(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		first, second int // the exit of long.a in the older and the newer run
+		refused       bool
+	}{
+		{"a newer failure", 0, 1, true},
+		{"a newer pass", 1, 0, false},
+		{"two passes", 0, 0, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			py, err := filepath.Abs(filepath.Join(moduleRoot, "hack", "gate-carry.py"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := newCarryRepo(t, py)
+			var b strings.Builder
+			for _, s := range r.plan {
+				for _, f := range s {
+					b.WriteString(f + "\x00")
+				}
+			}
+			plan := filepath.Join(filepath.Dir(r.w), "check-plan")
+			write(t, plan, b.String(), 0o644)
+			write(t, filepath.Join(r.w, "hack", "gate.sh"),
+				"while [ $# -gt 0 ]; do [ \"$1\" != --plan ] || cp '"+plan+"' \"$2\"; shift; done\n", 0o755)
+			r.commit("Gate")
+			var dirs []string
+			for _, exit := range []int{c.first, c.second} {
+				dir, _ := r.start()
+				for _, s := range r.plan {
+					if s[1] != "" {
+						continue
+					}
+					r.begin(dir, s[0])
+					e := 0
+					if s[0] == "long.a" {
+						e = exit
+					}
+					r.record(dir, s[0], e)
+				}
+				dirs = append(dirs, dir)
+			}
+			if dirs[0] == dirs[1] {
+				t.Fatalf("both gates opened the run %s", dirs[0])
+			}
+			out, err := r.run("check", "--passes", r.passes, "--repo", r.w, "--tip", r.head(), "--base", r.base, "--levels", r.levels)
+			if strings.Contains(out, "Traceback") || strings.Contains(out, "not supported between") {
+				t.Fatalf("check fails on two runs of one tip:\n%s", out)
+			}
+			if c.refused {
+				if want := "long.a failed in " + filepath.Base(dirs[1]); err == nil || !strings.Contains(out, want) {
+					t.Errorf("check: %v, want refused with %q\n%s", err, want, out)
+				}
+			} else if err != nil {
+				t.Errorf("check: %v, want the newer run to decide\n%s", err, out)
 			}
 		})
 	}
