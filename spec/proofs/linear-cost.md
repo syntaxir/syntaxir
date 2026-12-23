@@ -124,7 +124,9 @@ part at the position of its growth, repeats, which Lemma 5 counts before it, and
 evaluations in a context of growths. For a grammar without a
 left-recursion cycle the sum needs none of this: *Sources in a grammar
 without a left-recursion cycle* bounds the successful activations of such
-a source at a position by a constant in every parse of the
+a source at a position that are not nested by a constant, apart from the
+head prefix tries of the body evaluations of an Operators Rule that start
+there, which are counted with the nested ones, in every parse of the
 [Setting](#setting), from the reference parse and Lemma 3 alone, and parts
 (S) and (S′) of step 1 count the sources of the rules that call no rule
 there, so that step 1 of [Open Steps](#open-steps) is open only for the
@@ -2935,8 +2937,9 @@ rule Z = M
 `M` is called from two places, so the parse memoizes it, and its repetition
 is no bounded scan. Were the lookahead passed over, the unit `"(" E "c"`
 would decide the continuation `&M "["`, by `"("` against `"["`. On `(`
-$k$ times and `b`, the innermost `E` matches `b`, and every level then
-fails at `"c"`, the innermost first. The continuation of each level
+$k$ times and `b`, the innermost `E` matches `b`, the level around it
+fails at `"c"`, and every level around that one then fails in turn at its
+call of `E`, the inner ones first. The continuation of each level
 evaluates `M` at the start of that level, a position at which no earlier
 call of `M` was made, and its repetition walks the rest of the input: the
 successful iterations at the last `(` are $k - 1$, in evaluations of `M`
@@ -7413,18 +7416,30 @@ memoized at its calls, and let $q$ be a position. Then, in every parse of
 the [Setting](#setting), the successful activations of $\sigma$ at $q$
 that are not nested (*Nested activations of the operators*), the
 iterations that a resumed walk of a Document reuses among them, number at
-most $6J$, and those of $\sigma$ in the whole parse at most $6J(n + 1)$.
-The bound counts nothing else: it rests on Lemma 3, which counts no
-activation, and on claims that count nothing.
+most $6J$, and those of $\sigma$ in the whole parse at most $6J(n + 1)$,
+apart from the following when $\sigma$ is the operators of an Operators
+Rule: the activations of the prefix try of the head of the top level of a
+body evaluation of $R$ that starts at $q$, at most one for each such body
+evaluation. These are counted as the nested activations are, which have
+that form, by the body evaluations of $R$ and in the order that *Nested
+activations of the operators* states. The bound of $6J$ counts nothing
+else: it rests on Lemma 3, which counts no activation, and on claims that
+count nothing.
 
 *Proof.* No parse of such a grammar makes a growth, and neither does
 $\mathcal{R}$. So the parse has no growth step and no evaluation in a
 context of growths, and a memoized evaluation owns every activation
 (*Owners*); and none of the activations that the restarts leave out
 arises in $\mathcal{R}$, which are those of case 5, of the third case of
-*Dropped steps* and the repeats at the position of a growth. Let $\beta^m$
-with $m \ge 2$ be a successful activation of $\sigma$ at $q$ in
-$\mathcal{R}$ that is no sibling repeat, and $\beta$ the one before it or
+*Dropped steps* and the repeats at the position of a growth. The restarts
+hold of the activations that are not nested (*Restarts of the operators*),
+and the sequence of *Repeats*, with its sibling indices, is that of the
+successful activations of $\sigma$ at $q$ that are not nested; the roots
+of *Descent in the reference parse* are defined over all of them, so a
+nested activation without a reference link is a root. Let $\beta^m$
+be a successful activation of $\sigma$ at $q$ in
+$\mathcal{R}$ that is not nested, not the first such and no sibling
+repeat, and $\beta$ the one before it among those that are not nested, or
 the activation at the partner of its index. The restarts give the unit
 $w$ and its continuation $\kappa$, and *Repeats* places $\beta$ in the
 evaluation inside $w$ of a joint call or $\beta^m$ in the evaluation that
@@ -7436,16 +7451,35 @@ growth again hold with no growth. By the remark above the link is of a
 rule that the parse memoizes: a rule that calls no rule and whose
 evaluation holds the parent of $\beta^m$, which is then direct in it, is
 $R$, and $R$ then is memoized at its calls by the hypothesis, in the parse at hand as in
-every parse. So the roots at $q$ are $\beta^1$ and the sibling repeats,
-at most $J$, and by the third statement of *Descent in the reference
-parse* the successful activations of $\sigma$ at $q$ that the parse
-evaluates number at most $6J$. An iteration that a resumed walk reuses is
+every parse. So the roots at $q$ that are not nested are the first
+activation that is not nested and the sibling repeats, at most $J$, and
+every other root is nested. Let $\alpha$ be a successful activation of
+$\sigma$ at $q$ in the parse that is not nested. Its counterpart is not
+nested either: an activation of $\mathcal{R}$ around it at $q$ would
+contain it through evaluations that start at $q$, each the counterpart of
+an evaluation that the parse makes around $\alpha$ (*Counterparts in the
+reference parse*). When the root of that counterpart is not nested,
+$\alpha$ is one of at most six for that root, by the second and third
+statements of *Descent in the reference parse*, so these number at most
+$6J$. When the root $\rho$ is nested, $\rho$ is the activation of the
+prefix try of the head of the top level of the body evaluation of $R$ in
+which it is direct, which starts at $q$ (*Nested activations of the
+operators*, which holds of $\mathcal{R}$ as the restarts do). By the first
+statement of *Descent in the reference parse* the counterpart of $\alpha$
+lies in its owner call at the place where $\rho$ lies in its own, and the
+two owner calls, with keys of one class and no growth to read, take the
+same steps up to the variants of their calls. So the counterpart of
+$\alpha$ is the activation of the prefix try of the head of the top level
+of a body evaluation of $R$ that starts at $q$, and so is $\alpha$, in
+the body evaluation of the parse whose counterpart that one is: the
+exception of the claim, one for each body evaluation. An iteration that a resumed walk reuses is
 the evaluation of the parse whose counterpart is the iteration of
 $\mathcal{R}$ that it stands for (*Counterparts in the reference parse*).
 It lies in the own region of the evaluation that makes the walk, and the
 proof of the second statement of *Descent in the reference parse* uses of
 an activation only its counterpart and the evaluation in whose own region
-it lies, so the reused iterations are among the $6J$. $\square$
+it lies, so the reused iterations are among the $6J$; they are
+iterations of a repetition, of which none is nested. $\square$
 
 With the grammar after *Repeats* this bound would fail: there the
 activations at one position are roots of evaluations of `M` with distinct
@@ -13245,9 +13279,11 @@ $\kappa$ (case 6). Let $L$ be the leader that $g$ and $g'$ grow, and let each
 of the steps $\alpha$ and $\alpha'$ pass, outside the lookaheads, a left call
 of $L$ that reads its seed. Then, with the joint calls of *Repeats*, $c_1$
 lies in the evaluation inside $w$ of a call that the comparison passes alike,
-or $c_2$ lies in the evaluation that $\kappa$ makes of such a call. So,
-under these hypotheses, $\alpha$ and $\alpha'$ are not direct in one body
-evaluation $E$ of $Z$.
+or $c_2$ lies in the evaluation that $\kappa$ makes of such a call. The
+argument extends to two such activations that are direct in one body
+evaluation $E$ of $Z$, with the $w$ and $\kappa$ that the proof of *Direct
+growth activations* gives them: there neither place exists, so that $w$
+does not decide that $\kappa$.
 
 *Proof.* Let neither hold. Follow the comparison along the path of
 $w$ that leads to $c_1$, and then along the path of the body of $L$ that the
@@ -13300,7 +13336,16 @@ where the one before it ended. The same holds on the side of $\kappa$ with
 $c_2$, $\alpha'$ and the position of $g'$: a lookahead that only $\kappa$
 evaluates, which the comparison passes over, contains no scanning source,
 also inside the rules that it calls, so $c_2$, the start of a growth, lies
-in none. The parting is not at the end of the parse, which
+in none. When the parting reads a `!K` on the side of $\kappa$, with the
+alternative $A$ that the rest of the side of $w$ passes, $c_2$ lies
+nowhere inside `K`: the alternatives of `K` before $A$ contain no scanning
+source; every call of $A$ is passed by an alike call of $w$, which is the
+second of the two places when it holds $c_2$, and $A$ has nothing else
+that holds a call; and since the evaluation of $w$ gets past the parting,
+the symbols that pass $A$ match, so $A$ matches at the position of the
+parting unless an earlier alternative of `K` does, and $\kappa$ evaluates
+no alternative of `K` after $A$ (*Repeats*). So $c_2$ and $\alpha'$ come
+after `!K` on the path of $\kappa$, which then passed it. The parting is not at the end of the parse, which
 $\kappa$ passes only as the last thing that it evaluates, while $\alpha'$
 comes after the symbols that the parting reads. So both evaluations get past
 the parting, which contradicts *Decisive symbols*; its hypothesis on the
@@ -13314,8 +13359,11 @@ directly, contains $E$, so none lies inside $w$, and the first of the two
 does not hold. A call evaluation other than $c_2$ that contains $c_2$
 contains $E$ too, and $E$ started before $w$, so $\kappa$ makes none, and
 $c_2$, a call of a rule on a left-recursion cycle, is passed alike with
-nothing; so the second does not hold either, which contradicts the claim.
-$\square$
+nothing; so the second does not hold either. The argument above uses
+nothing of the body evaluations in which $\alpha$ and $\alpha'$ are
+direct, only that $w$ holds $c_1$ and $\kappa$ holds $c_2$ and that both
+steps read their seeds, so it gives the contradiction here too: $w$ does not decide
+$\kappa$. $\square$
 
 The claim asks that both steps read their seeds through a left call outside
 the lookaheads. A step that is kept without such a read, whose result does
@@ -13336,7 +13384,16 @@ activation.
 
 **Reference links of a decided growth activation.** The claim above reads
 of the parse only the paths that the two evaluations pass and *Decisive
-symbols*, nothing of the memo, so it holds of $\mathcal{R}$. In
+symbols*, nothing of the memo. Its setup, the unit $w$ and the
+continuation $\kappa$ of two growth activations in different body
+evaluations whose innermost common evaluation is no growth, comes from
+*Restarts of growth activations* and the first part of the argument for
+the last sentence of *Direct growth activations*, whose proofs read the
+conditions, the restarts and *Dropped steps*; the memo enters that
+argument only after the shared call is found, where it names the second
+outer growth. $\mathcal{R}$ is the instance of the parse that stores
+nothing, of which the restarts and *Dropped steps* hold (*Reference
+links*), so the setup and the claim above hold of $\mathcal{R}$. In
 $\mathcal{R}$, let $w$ decide $\kappa$, let $P$ and $Q$ be the paths that
 their evaluations pass, $c_1, c_2, \ldots$ here the calls of $P$ that the
 comparison passes alike before the two part and $c'_1, c'_2, \ldots$ the
@@ -13415,7 +13472,9 @@ since the call that starts the growth, of a rule on a left-recursion
 cycle, has no cheap body. $\square$
 
 The claim gives the reference link to the first plain activation of the
-continuation. An activation $\alpha_i$ of the sequence below is the first
+continuation, for a pair of plain activations. When $\alpha_i$ is plain
+and $\alpha_{i-1}$ is not, the claim above does not apply to the pair and
+no link is shown. An activation $\alpha_i$ of the sequence below is the first
 of the sequence after $\alpha_{i-1}$, and the evaluation of its
 continuation can hold, before it, plain activations that the sequence
 leaves out: the second one direct in a body evaluation, those whose growth
@@ -16756,8 +16815,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    link as any other. For the growth activations, *Direct growth
    activations of a decided continuation* in Lemma 5 gives the same two
    places when both steps read their seeds through a left call outside the
-   lookaheads, and so excludes two such activations in one body
-   evaluation, and *Reference links of a decided growth activation* gives
+   lookaheads, and shows that no unit that decides its continuation lies
+   between two such activations of one body evaluation, and *Reference links of a decided growth activation* gives
    the reference link of the first of them in the continuation; a kept
    step that does not read its seed so is open there, as is the reference
    link of an activation of the sequence before which the continuation
@@ -16765,7 +16824,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    In a grammar without a left-recursion cycle nothing of this step is
    open for a source in a rule that calls a rule or is memoized at its
    calls: *Sources in a grammar without a left-recursion cycle* gives at
-   most $6J$ successful activations of the source at a position in every
+   most $6J$ successful activations of the source at a position that are
+   not nested, apart from the head prefix tries of the body evaluations of
+   an Operators Rule that start there, which are counted with the nested
+   ones, in every
    parse of the [Setting](#setting), with records or without, in a
    Document parse that resumes runs or answers from the entries of an
    earlier parse as in any other, from *Descent in the reference parse*
