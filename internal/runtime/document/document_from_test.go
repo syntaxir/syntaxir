@@ -14,7 +14,8 @@ import (
 // and never further back, so every entry's From is its position or the one before. The grammars
 // read the unit before a call (^ and ^^) inside memoized rules, left recursion and repetitions,
 // through random edits on every backend, and count the entries of each parse that examined the unit
-// before them as that parse stored them.
+// before them as that parse stored them. Each parse matches a parse from scratch, which an entry whose
+// recorded start disagrees with how far before its position it examined does not.
 func TestDocumentEntriesExamineFromTheirPosition(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ grammar, text string }{
@@ -32,7 +33,10 @@ func TestDocumentEntriesExamineFromTheirPosition(t *testing.T) {
 			}
 			rng := rand.New(rand.NewSource(11))
 			for i := 0; i < 300; i++ {
-				doc.Parse()
+				// An entry whose recorded start is wrong is misplaced or kept past an edit before it.
+				if got, want := resultJSON(doc.Parse()), resultJSON(prog.ParseWith("main", doc.Text(), ParseOptions{Backend: b})); got != want {
+					t.Fatalf("%v, edit %d: the Document parsed\n%s\na parse from scratch\n%s", b, i, got, want)
+				}
 				gen := uint32(doc.Edits().Len())
 				doc.Memo().EachAt(func(pos int, e *state.MemoEntry) {
 					// An entry of this parse is read as stored: a lookup applies the log only to an

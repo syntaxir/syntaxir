@@ -339,6 +339,8 @@ func TestMemoStoreChargesNoSlotGrowth(t *testing.T) {
 // finds; the work is equal to it where the model is exact:
 //
 //   - a lookup of a key that no entry holds, live or dropped, decides no edit, and the model counts none;
+//   - a lookup of a key whose entry a walk of its chain unlinked, dead under its pending edits, decides
+//     no edit, and the model, which keeps the entry until a store replaces it, counts one step;
 //   - a lookup of the entry at the end of its chain decides its pending edits in one step, whether they
 //     keep it or drop it;
 //
@@ -372,6 +374,26 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 			}
 			return es
 		}
+		// unlinked holds the keys whose entries a walk of their chain unlinked, dead under their pending
+		// edits, before a lookup found them: the model keeps them as removed entries, which a lookup counts
+		// and a store replaces, and moves them with the input as a memo moves its entries. walk records the
+		// entries that f unlinked from the chain at pos, other than the one under the key that f stores.
+		unlinked := map[[2]int]bool{}
+		walk := func(pos, stored int, f func()) {
+			// A memo clears an entry it unlinks, so the keys are read before f.
+			before := chain(pos)
+			keys := make([]int, len(before))
+			for i, e := range before {
+				keys[i] = int(e.EnvKey()[0].(int64))
+			}
+			f()
+			after := chain(pos)
+			for i, e := range before {
+				if v := keys[i]; v != stored && !slices.Contains(after, e) {
+					unlinked[[2]int{pos, v}] = true
+				}
+			}
+		}
 		for range 80 {
 			pos, v := rng.IntN(positions), rng.IntN(2)
 			args := argsOf(pos, v)
@@ -382,6 +404,19 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				delta := rng.IntN(5) - (end - start)
 				model.Call(spliceOp, []any{int64(start), int64(end), int64(delta)})
 				p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: start, End: end, Delta: delta})
+				// The edit decides the entries at the positions [start, end] at once, and moves the others.
+				moved := map[[2]int]bool{}
+				for k := range unlinked {
+					switch {
+					case k[0] < start:
+					case k[0] > end:
+						k[0] += delta
+					default:
+						continue
+					}
+					moved[k] = true
+				}
+				unlinked = moved
 				p.Gen = uint32(p.Edits.Len())
 				p.Memo.Each(func(e *MemoEntry) {
 					if e.Vgen() == p.Gen {
@@ -398,12 +433,15 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				present := slices.ContainsFunc(chain(pos), func(e *MemoEntry) bool { return e.EnvKey()[0] == any(int64(v)) })
 				want := costBound(model, storeOp, args)
 				got := spent(p, func() {
-					e := p.Memo.Alloc()
-					*e = docEntry(MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
-					e.setBefore(b2i(before))
-					p.MemoPut(keyOf(pos, v), e)
-					delete(decided, e)
+					walk(pos, v, func() {
+						e := p.Memo.Alloc()
+						*e = docEntry(MemoEntry{Ok: true, End: int32(pos + 1), From: int32(from), Examined: uint32(examined)}, p.Gen, 0)
+						e.setBefore(b2i(before))
+						p.MemoPut(keyOf(pos, v), e)
+						delete(decided, e)
+					})
 				})
+				delete(unlinked, [2]int{pos, v})
 				if got > want || !present && got != want {
 					t.Fatalf("seed %d: a store at %d of a key that is %v charged %d, the model counts %d", seed, pos, map[bool]string{false: "absent", true: "present"}[present], got, want)
 				}
@@ -419,9 +457,12 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				}
 				want := costBound(model, lookupOp, args)
 				var found bool
+				wasUnlinked := unlinked[[2]int{pos, v}]
 				got := spent(p, func() {
-					e, ok := p.MemoGet(keyOf(pos, v))
-					found = ok && (e.Vgen() == p.Gen || p.AdvanceEntry(e, p.Edits, pos))
+					walk(pos, -1, func() {
+						e, ok := p.MemoGet(keyOf(pos, v))
+						found = ok && (e.Vgen() == p.Gen || p.AdvanceEntry(e, p.Edits, pos))
+					})
 				})
 				if modelFound := model.Call(lookupOp, args)[1].(bool); found != modelFound {
 					t.Fatalf("seed %d: a lookup at %d found %v, the model %v", seed, pos, found, modelFound)
@@ -438,11 +479,17 @@ func TestMemoChargesMatchTheModel(t *testing.T) {
 				switch {
 				case work > want:
 					t.Fatalf("seed %d: a lookup at %d took %d steps, more than the model counts, %d", seed, pos, work, want)
-				case at < 0 && want != 0:
-					// A walk of the chain removed the entry, which the pending edits dropped; the model keeps it
-					// until a lookup finds it, counts its edits and finds it invalid, as the lookup above checked.
+				case at < 0 && wasUnlinked:
+					// A walk of the chain unlinked the entry, which its pending edits dropped; the model keeps it
+					// until a store replaces it, and counts the step that decides them.
+					if want != 1 {
+						t.Fatalf("seed %d: a lookup at %d of an unlinked entry decided no edit, the model counts %d", seed, pos, want)
+					}
 					removed++
 				case at < 0:
+					if want != 0 {
+						t.Fatalf("seed %d: a lookup at %d of an absent key decided no edit, the model counts %d", seed, pos, want)
+					}
 					absent++
 				case at != len(es)-1:
 				case decided[es[at]]:
