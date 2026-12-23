@@ -10,12 +10,12 @@ does, so the original body of a rule that only such contexts reference is never 
 that only it calls. It printed every rule of the Node and recognizer tables anyway.
 
 The reachability of [record 120](120-unreachable-rule-bodies.md) now comes from one pass on the Core IR that both
-generators use (`core.Module.Reach`, `internal/ir/core/reach.go`). The call graph of the IR (`Module.Calls`) holds the
+generators use (the reachability function of Core IR modules in `internal/ir/core`). The call graph of the IR (`Module.Calls`) holds the
 calls of every rule body, and the pass takes the two things that differ by target: the roots and how a call of a rule
 is entered, through the rule constant (`p.call`, `p.invokePlain`) or through the plain function of a rule without
 captures (`r<N>(p)`).
 
-For TypeScript (`internal/backend/codegen/typescript/print/reach.go`):
+For TypeScript (in `internal/backend/codegen/typescript/print`):
 
 - The roots are every start rule of the Node table, which `parseRule` can name at run time and `starts` lists, the
   default start rule, and the recognizer's start rule. `startIn` accepts only names in `starts`, so no other rule can
@@ -71,5 +71,5 @@ A typed Go parser has nothing further to leave out at the level of functions: `t
 through its wrapper is already not printed (leaving it out of the slot test changes no parser generated from `testdata/grammars/`), and a
 reachability scan from `init`, the exported names and the methods finds no unreferenced top-level declaration in
 `cel`, `cue`, `duckdb`, `golang`, `python` or `typescript`. What remains per unreached rule is its row in the rule
-table (`rulesSpec`, `rulesStrs` and `rulesExtras`), 2.6% (`cel`) to 4.1% (`duckdb`) of `parser.go`. The rows stay: the
+table (the rule spec, string and extras tables), 2.6% (`cel`) to 4.1% (`duckdb`) of `parser.go`. The rows stay: the
 typed table is built from them and indexed by rule ID, and the rule names answer the start-rule errors.

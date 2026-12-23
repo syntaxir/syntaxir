@@ -60,20 +60,29 @@ type repoCode struct {
 	// specification and the design define them, so a page may name them, though a part of the
 	// name may match a Go identifier.
 	execOps map[string]bool
+	// lspNames holds the protocol names of the language server: the JSON keys of its struct
+	// types, the method names it dispatches (textDocument/codeAction and the like) and the
+	// segments of those method names. A span of exactly such a name, or a dotted capability path
+	// whose every part is one, names the protocol and not code. Other string literals, such as
+	// messages, are not protocol names.
+	lspNames map[string]bool
 }
 
 var (
-	declFuncRe  = regexp.MustCompile(`^func (?:\([^)]*\) )?([a-z_]\w*)\s*[\[(]`)
-	declTypeRe  = regexp.MustCompile(`^\s*type ([a-z_]\w*)\b`)
-	declVarRe   = regexp.MustCompile(`^\s*(?:var|const) ([a-z_]\w*)\b`)
-	goFileRe    = regexp.MustCompile(`[\w./-]*\w\.go\b`)
-	goLineRe    = regexp.MustCompile(`([\w./-]*\w\.go):\d+`)
-	lineOfRe    = regexp.MustCompile("(?i)\\blines? \\d+(?:\\s*(?:-|to|and)\\s*\\d+)? (?:of|in) `?([\\w./-]+\\.go|internal/[\\w./-]+)`?")
-	internalRe  = regexp.MustCompile(`\binternal/[\w./-]*[\w-]`)
-	nameLineRe  = regexp.MustCompile("`([a-z]\\w*)` (\\d{2,})\\b")
-	spanRe      = regexp.MustCompile("`([^`\\n]+)`")
-	identPartRe = regexp.MustCompile(`[A-Za-z_]\w*`)
-	qualifiedRe = regexp.MustCompile(`\b([a-z]\w*)\.([A-Z]\w*)`)
+	declFuncRe      = regexp.MustCompile(`^func (?:\([^)]*\) )?([a-z_]\w*)\s*[\[(]`)
+	declTypeRe      = regexp.MustCompile(`^\s*type ([a-z_]\w*)\b`)
+	declVarRe       = regexp.MustCompile(`^\s*(?:var|const) ([a-z_]\w*)\b`)
+	goFileRe        = regexp.MustCompile(`[\w./-]*\w\.go\b`)
+	goLineRe        = regexp.MustCompile(`([\w./-]*\w\.go):\d+`)
+	lineOfRe        = regexp.MustCompile("(?i)\\blines? \\d+(?:\\s*(?:-|to|and)\\s*\\d+)? (?:of|in) `?([\\w./-]+\\.go|internal/[\\w./-]+)`?")
+	internalRe      = regexp.MustCompile(`\binternal/[\w./-]*[\w-]`)
+	nameLineRe      = regexp.MustCompile("`([a-z]\\w*)` (\\d{2,})\\b")
+	jsonKeyRe       = regexp.MustCompile(`json:"([A-Za-z]\w*)`)
+	protocolChainRe = regexp.MustCompile(`\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\b`)
+	lspMethodRe     = regexp.MustCompile(`"((?:textDocument|workspace|window|codeAction|completionItem)/[A-Za-z/]+|\$/[A-Za-z/]+)"`)
+	spanRe          = regexp.MustCompile("`([^`\\n]+)`")
+	identPartRe     = regexp.MustCompile(`[A-Za-z_]\w*`)
+	qualifiedRe     = regexp.MustCompile(`\b([a-z]\w*)\.([A-Z]\w*)`)
 	// exportRe matches a top-level exported declaration or method, and exportSpecRe a spec
 	// in a parenthesized const, var or type block. Documents name a method of a public
 	// package's type as package.Method.
@@ -98,7 +107,7 @@ func loadRepoCode(t *testing.T, root string) *repoCode {
 	t.Helper()
 	c := &repoCode{root: root, goFiles: map[string]bool{}, goBases: map[string]bool{}, goDirs: map[string]bool{},
 		codeDirs: map[string]bool{}, declared: map[string]bool{}, unexported: map[string]bool{}, internalPkg: map[string]bool{},
-		publicExports: map[string]map[string]bool{}, internalExports: map[string]map[string]bool{}, execOps: map[string]bool{}}
+		publicExports: map[string]map[string]bool{}, internalExports: map[string]map[string]bool{}, execOps: map[string]bool{}, lspNames: map[string]bool{}}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -143,10 +152,22 @@ func loadRepoCode(t *testing.T, root string) *repoCode {
 		sc.Buffer(make([]byte, 1<<20), 1<<24)
 		inBlock := false
 		execIR := under(rel, "internal/ir/code")
+		lspPkg := under(rel, "internal/lsp") && !strings.HasSuffix(rel, "_test.go")
 		for sc.Scan() {
 			if execIR {
 				for _, m := range execOpDeclRe.FindAllStringSubmatch(sc.Text(), -1) {
 					c.execOps[m[1]] = true
+				}
+			}
+			if lspPkg {
+				for _, m := range jsonKeyRe.FindAllStringSubmatch(sc.Text(), -1) {
+					c.lspNames[m[1]] = true
+				}
+				for _, m := range lspMethodRe.FindAllStringSubmatch(sc.Text(), -1) {
+					c.lspNames[m[1]] = true
+					for _, seg := range strings.Split(m[1], "/") {
+						c.lspNames[seg] = true
+					}
 				}
 			}
 			if m := packageRe.FindStringSubmatch(sc.Text()); m != nil && (internal || public) && exports == nil {
@@ -384,9 +405,19 @@ func (c *repoCode) codeRefsIn(rel string, data []byte, internal bool) []codeRef 
 			if len(strings.Fields(m[1])) >= 3 {
 				continue // a quoted message
 			}
+			if c.lspNames[m[1]] {
+				continue // a protocol name of the language server
+			}
 			seen := map[string]bool{}
+			// A protocol name of the language server, or a dotted chain made only of them, is not code.
+			span := protocolChainRe.ReplaceAllStringFunc(m[1], func(d string) string {
+				if c.protocolPath(d) {
+					return strings.Repeat(" ", len(d))
+				}
+				return d
+			})
 			// An Exec IR operation's name is not code, whatever its parts match.
-			span := dottedRe.ReplaceAllStringFunc(m[1], func(d string) string {
+			span = dottedRe.ReplaceAllStringFunc(span, func(d string) string {
 				if c.execOps[d] {
 					return strings.Repeat(" ", len(d))
 				}
@@ -642,6 +673,18 @@ func TestCodeReferencesQualifiedNames(t *testing.T) {
 	}
 }
 
+// protocolPath reports whether every part of a dotted name is a protocol name of the language
+// server, such as the capability path textDocument.codeAction.dataSupport.
+func (c *repoCode) protocolPath(d string) bool {
+	parts := strings.Split(d, ".")
+	for _, part := range parts {
+		if !c.lspNames[part] {
+			return false
+		}
+	}
+	return len(parts) > 1
+}
+
 // TestCodeReferencesExecOps checks that a page may name an operation of Exec IR, whose parts may
 // match Go identifiers, and that the parts alone and a qualified Go name stay references to code.
 func TestCodeReferencesExecOps(t *testing.T) {
@@ -669,5 +712,65 @@ func TestCodeReferencesExecOps(t *testing.T) {
 	}
 	if !repo.unexported["dropCreated"] {
 		t.Error("the unexported Go function dropCreated is not code")
+	}
+}
+
+// TestCodeReferencesLSPNames checks which names the language server's package contributes as
+// protocol names: its JSON keys and its method names, not its messages, not the keys of other
+// packages or of its tests, and not a method-like literal without a protocol namespace.
+func TestCodeReferencesLSPNames(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, src string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("internal/lsp/fixture/fixture.go", "package fixture\n\n"+
+		"type params struct {\n\tCodeAction string `json:\"codeAction\"`\n}\n\n"+
+		"var methods = map[string]func(){\n\t\"textDocument/semanticTokens/full\": nil,\n\t\"textDocument/prepareRename\": nil,\n\t\"x/y\": nil,\n}\n\n"+
+		"func run() error { return errors.New(\"lintwords\") }\n")
+	write("internal/lsp/fixture/fixture_test.go", "package fixture\n\n"+
+		"type onlyInTests struct {\n\tKey string `json:\"testonlykey\"`\n}\n\n"+
+		"var m = \"textDocument/testonlymethod\"\n")
+	write("internal/other/other.go", "package other\n\n"+
+		"type outside struct {\n\tKey string `json:\"outsidekey\"`\n}\n\n"+
+		"var m = \"textDocument/outsidemethod\"\n")
+	c := loadRepoCode(t, root)
+	for _, name := range []string{"codeAction", "textDocument", "semanticTokens", "full", "prepareRename"} {
+		if !c.lspNames[name] {
+			t.Errorf("the protocol name %s is not collected", name)
+		}
+	}
+	for _, name := range []string{"lintwords", "params", "testonlykey", "testonlymethod", "outsidekey", "outsidemethod", "x/y", "x", "y"} {
+		if c.lspNames[name] {
+			t.Errorf("%s is collected as a protocol name, but it is not a JSON key or method name of the language server", name)
+		}
+	}
+	c.unexported = map[string]bool{"lintwords": true, "prepareRename": true, "outsidekey": true}
+	doc := "The message `lintwords` is printed; the Go function `lintwords` is code.\n" +
+		"The mixed chain `server.prepareRename` names a Go method part, so it is code.\n" +
+		"The key `outsidekey` is declared outside the language server.\n"
+	var got []string
+	for _, r := range c.codeRefsIn("docs/design/x.md", []byte(doc), true) {
+		got = append(got, fmt.Sprintf("%d %s %s", r.line, r.kind, r.token))
+	}
+	want := "1 unexport lintwords|1 unexport lintwords|2 unexport prepareRename|3 unexport outsidekey"
+	if strings.Join(got, "|") != want {
+		t.Errorf("references:\n got %q\nwant %q", got, want)
+	}
+}
+
+// TestCodeReferencesRepoLSPNames checks the protocol names that the repository's language server
+// declares, which the records keep verbatim.
+func TestCodeReferencesRepoLSPNames(t *testing.T) {
+	repo := loadRepoCode(t, "..")
+	for _, name := range []string{"codeAction", "documentChanges", "prepareRename", "semanticTokens", "lintDiagnostics"} {
+		if !repo.lspNames[name] {
+			t.Errorf("the protocol names of the language server lack %s", name)
+		}
 	}
 }

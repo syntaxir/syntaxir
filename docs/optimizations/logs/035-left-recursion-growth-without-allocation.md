@@ -1,6 +1,6 @@
 # 35. Left-Recursion Growth Without Allocation
 
-- Growing the seed of a left-recursive rule allocated a `growState` per call of the leader and a memo entry on the
+- Growing the seed of a left-recursive rule allocated a grow state per call of the leader and a memo entry on the
   heap for the seed and for every longer result, instead of taking entries from the memo table's chunks: 84k of the
   86k allocations per parse of the left-recursive calculator.
 - The grow state is now a value (in the caller's frame, or in the iterative VM's call frame) and the entries come from

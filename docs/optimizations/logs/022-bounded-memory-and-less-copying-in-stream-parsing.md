@@ -6,7 +6,7 @@
   (change 6), a chunk stays alive while anything in it is referenced, and it keeps alive what its objects point to.
   Consecutive elements shared chunks, so the chunk being filled reached the previous element's chunks, and so on back
   to the first element. At an element boundary, once the node chunk is nearly used up or the elements since the last
-  split filled more than one chunk, the parser now starts new chunks of every kind (`splitChunks`), so chains stay
+  split filled more than one chunk, the parser now starts new chunks of every kind (the chunk split), so chains stay
   within a group of elements. `TestParseStreamMemoryIsBounded` checks the reachable heap on every backend; it fails
   without the split.
 - **Copying.** `discard` copied the whole read-ahead buffer into a new slice at every committed element. It now

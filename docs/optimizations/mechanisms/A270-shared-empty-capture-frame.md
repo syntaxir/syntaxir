@@ -56,7 +56,7 @@ Evidence records:
 [019](../logs/019-a-plain-call-path-for-unmemoized-rules-without-captures.md),
 [161](../logs/161-the-empty-scopes-setting.md).
 
-Source owners: the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
+Source owners: the front end's elaborate package, the engine state package, the generated-parser library (`pkg/runtime/libgo`), and the TypeScript library of the code generator.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

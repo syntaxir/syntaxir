@@ -69,7 +69,7 @@ and the second alternative reuses it.
 | Closure, bytecode, iterative bytecode | Applied | One shared call-end rule and context tables in the engine |
 | Generated Go, ordinary and budget-controlled | Applied | The call paths, growths and context tables of the runtime, and the same steps in the Exec IR compositions |
 | Generated typed Go | Applied | The `TParser` call paths and growths share the context tables |
-| Generated TypeScript | Applied | `callBody`, `grow` and the context tables of the runtime |
+| Generated TypeScript | Applied | the call body, growth and the context tables of the runtime |
 | Documents | Applied | Results in the memo are reused across parses; results in a context table are dropped with the table |
 
 A member that is called from one place is still transient, so a grammar like the left-recursive calculator

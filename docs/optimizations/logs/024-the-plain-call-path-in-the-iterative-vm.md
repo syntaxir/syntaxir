@@ -4,7 +4,7 @@
   bookkeeping, state copies) and through the full `invokeBegin` / `invokeEnd`. Its call frame now takes the same paths
   as `parser.call`: unmemoized calls of rules without captures run the steps of `invokePlain`, other unmemoized calls
   skip the memo bookkeeping, and only memoized calls use `callBegin` and `callEnd`.
-- `callBegin` used to decide again whether to memoize, so the recursive backends called `firstCall` twice for each
+- `callBegin` used to decide again whether to memoize, so the recursive backends called the first-call test twice for each
   memoized call and counted every repeat twice (change 18). The caller now decides once. The threshold for eager
   memoization went from 8 to 16 so that rules switch as before (minilang allocates the same as before).
 - Effect (min of 6 interleaved runs, Apple M3 Max), iterative VM: full parses JSON 33.2 → 26.0 ms, XML 31.6 → 25.5 ms,

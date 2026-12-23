@@ -6,10 +6,10 @@
 
 ## Summary
 
-A parse can report every rule call to a function (`engine.WithTrace`): the rule, its position and binding level, the
+A parse can report every rule call to a function (the trace option of the engine): the rule, its position and binding level, the
 nesting depth, and at the end of the call its outcome, end position, whether the memo answered it, how many times it
 evaluated the body, how far it examined the input, and the farthest failure it recorded. A per-rule profile
-(`engine.WithProfile`, which fills a `Profile` of the package `core`) is built on the same events. The `sxir` command gains `trace`, `profile` and
+(the profile option, which fills a `Profile` of the package `pkg/runtime/instrument`) is built on the same events. The `sxir` command gains `trace`, `profile` and
 `explain`. Tracing works on the closure backend and both bytecode VMs, in recognition mode, in stream parses and in
 `Document`; the engine tracing API does not instrument standalone generated Go parsers (see [Generated Parser Tracing and Profiling](043-generated-parser-observability.md)). When tracing is off, an ordinary parse pays one nil check per call
 that goes through the general call path, and nothing on the plain call path. The user guide is
@@ -40,9 +40,9 @@ Every rule call of the engine goes through one of two paths:
 
 - `parser.call`, used by all backends (the closure backend's rule references, the recursive VM's `CALL`, the start rule,
   streams and documents), which decides between an unmemoized call, a memo lookup, and left-recursion growth; the
-  iterative VM performs the same steps when a Flow body's `CALL` starts a call, pushing a `callFrame` or a `plainCallFrame`.
+  iterative VM performs the same steps when a Flow body's `CALL` starts a call, pushing the frame of an ordinary call or the frame of a plain call.
 - The **plain call path**: calls of plain rules (never memoized outside `Document`, no captures) bypass `call` and
-  run `invokePlain` (or `plainCallFrame`) directly. This path was added for speed (performance.md, changes 19, 38, 42,
+  run the plain call (without its own frame) directly. This path was added for speed (performance.md, changes 19, 38, 42,
   43) and is the hottest in the engine.
 
 Tracing is attached to the first path only. `noPlain` is set by `Document` (as `memoAll` is) and by tracing, and a parse
@@ -51,11 +51,11 @@ family, which the other parses run, takes it without a test ([record 062](062-ba
 A traced parse therefore sends every call through `call`, where plain rules take the same steps they take on the plain
 path (`call` falls back to `invokePlain` for them), and an untraced parse runs exactly the instructions it ran before.
 
-`call` begins with `if p.tr != nil`. In a traced parse it hands the call to `tracedCall`, which reports the start,
+`call` begins with `if p.tr != nil`. In a traced parse it hands the call to the traced call, which reports the start,
 sets `tr.direct` and calls `call` again; `call` sees `direct`, clears it and proceeds as usual, so the call logic is not
 duplicated and calls nested in the body are traced in turn. In the iterative VM, a Flow body's `CALL` tests `p.tr` after the
-plain-call test and pushes a `traceFrame`, which reports the start, pushes the frame that the call would have pushed
-(`callChild`), and reports the end when that frame returns.
+plain-call test and pushes a trace frame, which reports the start, pushes the frame that the call would have pushed
+(the call of the child), and reports the end when that frame returns.
 
 Calls are reported before the memo is consulted, so a memo hit is a call like any other, with `Memo` set in its exit
 event.
@@ -63,7 +63,7 @@ event.
 ### What an Exit Event Knows
 
 - **Body evaluations** (`Evals`) come from the parse's evaluation counter (`Stats.Evaluated`, incremented once per body
-  evaluation by `invokeBegin`, `invokePlain` and `plainCallFrame`): the difference across the call, minus the
+  evaluation by the invoke steps and the plain call): the difference across the call, minus the
   difference across the calls nested in it. A memo hit is a call with no evaluation at all, so `Memo` needs no hook in
   the memo code. A left-recursion leader evaluates its body once per growth step; the recursive calls in its body are
   memo hits that return the seed.
@@ -88,12 +88,12 @@ during the trace function; the fields can be kept.
 
 ### Profile
 
-The engine and the generated parsers share one profile, the `Profile` of the package `core`; `engine.Profile` names
-it. A producer records a parse through a recorder that the profile hands out for that parse: the parser passes it every
-event of the parse in order, calling it before the trace functions handle the event and telling it after they have, so
-that their time is not counted, and closes it when the parse returns. The recorder keeps a stack of calls with their
-start times and the time of their nested calls, and per rule name (so that a value-free twin counts as its rule) it
-adds up:
+The engine and the generated parsers share one profile, the `Profile` of the package `pkg/runtime/instrument`; the
+profile option of the engine package takes it. A producer records a parse through a recorder that the profile hands out
+for that parse: the parser passes it every event of the parse in order, calling it before the trace functions handle the
+event and telling it after they have, so that their time is not counted, and closes it when the parse returns. The
+recorder keeps a stack of calls with their start times and the time of their nested calls, and per rule name (so that a
+value-free twin counts as its rule) it adds up:
 
 - calls, memo hits, matches, failures and body evaluations;
 - **reused elements** (`RuleProfile.ReusedElements`, JSON `reusedElements`): repetition elements reused during
@@ -165,7 +165,7 @@ What an ordinary parse executes in addition, exactly:
 Nothing changes in `invoke`, `invokePlain`, `callBegin`, `callEnd`, the memo, or the code of expressions. The
 generated parsers' runtimes (`runtime`) are untouched by this engine-side design; generated Go tracing is specified separately in [design 043](043-generated-parser-observability.md).
 
-With tracing on, every call also goes through `tracedCall`, isolates its expectations and examined range, and calls the
+With tracing on, every call also goes through the traced call, isolates its expectations and examined range, and calls the
 trace function; plain calls lose their shortcut. The trace function itself (formatting, or the profile's map of
 positions and clock reads) dominates.
 
@@ -174,10 +174,10 @@ positions and clock reads) dominates.
 - `check`, which nearly every engine test uses, now also parses each input with a trace on every backend, for the
   grammar and its unmemoized variant, and compares the results (trees, positions, errors) with untraced parses. It also
   checks that the events nest, that each exit matches its enter, and that `Memo` and `Evals` agree.
-  Each parse is also repeated through a copy of `ParseWith` that exposes the parser (`parseSpend`), and the work it did
+  Each parse is also repeated through a copy of the parse function that exposes the parser, and the work it did
   must be the same traced and untraced: `Stats` (evaluations and memo reuses), the number of memo entries, the first
   calls recorded and the rules memoized eagerly, that is, the memoization decisions.
-- `TestTraceKeepsResults` does the same for the backend corpus (`codegentest.GenCorpus`: the example grammars with their test
+- `TestTraceKeepsResults` does the same for the backend corpus (the generated-parser corpus of `internal/testing/codegentest`: the example grammars with their test
   inputs, the typed-runtime cases and others), in both position units and in recognition mode. For each input it also
   parses a `Document`, traced and untraced, before and after three edits, and compares the results and
   `Document.Stats`.

@@ -1,6 +1,6 @@
 # 66. No Memo Key Allocated for Variables Where None Is Defined
 
-- The memo key of a call of a rule that reads variables holds their current values, and `envValues` allocated a
+- The memo key of a call of a rule that reads variables holds their current values, and the environment values function allocated a
   slice for it on every memoized call. The set of variables a rule reads is transitive, so one variable used deep in
   a grammar (`alpha-parsers/cue` tracks the hashes of a raw string in `sv`) puts it on most rules, while in most calls no
   variable is defined at all. Where none is, the key is now a shared slice of nils (memo entries only compare keys).

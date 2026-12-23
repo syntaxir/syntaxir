@@ -5,7 +5,7 @@
 
 ## Problem and Mechanism
 
-`normalizeAttributes` builds the executable grammar before backend compilation. Its eager copying path currently allocates replacement nodes for expression trees even when normalization leaves a node and all of its children unchanged. A copy-on-change path can return the original node in that case and copy only nodes whose child, attribute, or lowering changes.
+attribute normalization builds the executable grammar before backend compilation. Its eager copying path currently allocates replacement nodes for expression trees even when normalization leaves a node and all of its children unchanged. A copy-on-change path can return the original node in that case and copy only nodes whose child, attribute, or lowering changes.
 
 The source AST must remain unchanged. If a nested node changes, copy each affected ancestor before storing the replacement. Keep attribute order, argument binding and validation, diagnostic positions, source metadata, and existing lowering behavior intact. Reuse unchanged nodes; do not describe the normalized result as a detached deep copy. The normalized grammar may be identical to, or share unchanged nodes with, the source AST; a compiled parser normalizes its own copy of the source AST, so the sharing never reaches the caller's AST.
 
@@ -56,7 +56,7 @@ attribute-heavy slowdown. Ordinary host noise is possible; retained peak heap
 was not measured. These comparisons do not establish a universal timing effect.
 
 The candidate test suite includes `BenchmarkAttributeNormalization` in
-`internal/compile/normalize_attributes_test.go`. From the repository root, build
+the attribute normalization tests of the compiler package. From the repository root, build
 the candidate test binary with:
 
 ```sh
@@ -64,11 +64,11 @@ go test -c -o /tmp/sxir-copy-candidate.test ./internal/compile
 ```
 
 Build the baseline binary from a candidate checkout using a Go overlay. The
-overlay JSON maps the checkout's `compile.go` and `normalize_attributes.go` to
+overlay JSON maps the compile and attribute normalization sources of the checkout to
 their original, byte-for-byte files from commit `ed427a6`, and maps
-`normalize_attributes_test.go` to a benchmark-only file containing its package
+the attribute normalization test file to a benchmark-only file containing its package
 declaration, required imports, benchmark globals, and adapted benchmark
-function. Keep calls on the original `normalizeAttributes(g)` and
+function. Keep calls on the original attribute normalization call and
 `Compile(g, Options{})` entry points; exclude the candidate's new non-benchmark
 tests and methods. The overlay changes which files the compiler reads without
 physically overwriting the checkout. Build the baseline binary with:
@@ -112,11 +112,11 @@ Pinned fingerprints (the baseline test binary includes the listed benchmark-only
 | Baseline test binary SHA-256 | `c675cd178618c8502a687f147de7f37e6ca4276803f26c9dd3547110ecc898c4` |
 | Baseline overlay manifest SHA-256 | `1f4dfcea350fce3bffa94984ae64c6412f8fc261f75fba84f8de818cc0f7c1dc` |
 | Baseline overlay test snippet SHA-256 | `c024148d25119aa868e27bb5c400f3a11b251b914f41e1d73821c9aa0b8ab35a` |
-| Baseline overlay `normalize_attributes.go` SHA-256 | `a1b588bf0803bb8d642ad63cccc19e5aede65b29cac7720e69a8a996c2fdc122` |
-| Baseline overlay `compile.go` SHA-256 | `54ff0bfd44271bb4bb9cf0f4ae0bc558b7ab5cbf9061f20700a2fa27f63e5790` |
-| Candidate `normalize_attributes.go` SHA-256 | `68b7f19aaae2bd0f374e78453ee3fcfe45127c856d28b49f9c178f8fdc2640bf` |
-| Candidate `normalize_attributes_test.go` SHA-256 | `5e8bcdfec6f319276ad2396c8f9ba129950fd39a0fc7208904c4d4d9d1480b5e` |
-| Candidate `compile.go` SHA-256 | `9ca60a5f32554ba6e99ab6c4018bdb4836ed9445bf581f7431598c94a9871242` |
+| Baseline overlay of the normalization source SHA-256 | `a1b588bf0803bb8d642ad63cccc19e5aede65b29cac7720e69a8a996c2fdc122` |
+| Baseline overlay of the compile source SHA-256 | `54ff0bfd44271bb4bb9cf0f4ae0bc558b7ab5cbf9061f20700a2fa27f63e5790` |
+| Candidate normalization source SHA-256 | `68b7f19aaae2bd0f374e78453ee3fcfe45127c856d28b49f9c178f8fdc2640bf` |
+| Candidate attribute normalization test file SHA-256 | `5e8bcdfec6f319276ad2396c8f9ba129950fd39a0fc7208904c4d4d9d1480b5e` |
+| Candidate compile source SHA-256 | `9ca60a5f32554ba6e99ab6c4018bdb4836ed9445bf581f7431598c94a9871242` |
 | `sxir.sxir` grammar SHA-256 | `7567b967bc19ee30b7ebd0b7f09cdef6df0fe5157468b73bad22a543e57e0774` |
 | JSON grammar SHA-256 | `a14e28c3dce151bc42aa1d676ad020059344871af20bb8e3282947a76108db4b` |
 | Minilang grammar SHA-256 | `bf466e1f677b9b8f00c2a4378c141545f648ecb9c22c2c33246bad4cb968f930` |

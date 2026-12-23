@@ -274,7 +274,7 @@ projects that do not want a kind of finding at all.
 
 ## Limitations
 
-- `matchPrefix` and `prefix` give up on predicates, Operators Rule declarations, level-restricted calls and left recursion, so
+- The prefix parses give up on predicates, Operators Rule declarations, level-restricted calls and left recursion, so
   shadowing through them is not reported.
 - Comment directives need source; for JSON and compiled grammars use `Config.Disable`.
 - The hints are heuristics: a right-recursive rule for a right-associative operator is correct, and a lookahead that

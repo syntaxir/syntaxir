@@ -38,7 +38,7 @@ The `Grammar` holds a `File` whose `decls` is a list of declarations. Each decla
 
 ### Go Data Structures
 
-The AST lives in the `grammar` package (`grammar/ast.go`). The interface types are:
+The AST lives in package `pkg/grammar/ast`. The interface types are:
 
 | Interface | Implementations |
 |:--|:--|
@@ -116,10 +116,10 @@ The example omits the optional `source` objects.
 
 ### Implementation Strategy
 
-1.  **Type registry**: Every concrete AST type is registered by name (`grammar/json.go`).
+1.  **Type registry**: Every concrete AST type is registered by name (in package `pkg/grammar/ast`).
 2.  **Reflection-based codec**: `MarshalJSON` and `UnmarshalJSON` walk the structures with reflection, adding or resolving `@type` for interface-typed values. New AST types only need to be registered.
 3.  **Two-way conversion**: `grammar.Format` prints a grammar as SyntaxIR source, so JSON and SyntaxIR source can be converted in both directions (`sxir convert`; `sxir fmt` formats `.sxir` source).
-4.  **Testing**: A round-trip test covers every AST type (`grammar/json_test.go`).
+4.  **Testing**: A round-trip test covers every AST type (in the tests of `pkg/grammar/ast`).
 
 ## Conclusion
 

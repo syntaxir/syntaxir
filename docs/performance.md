@@ -404,7 +404,7 @@ go test ./bench -run '^$' -bench '^BenchmarkRuntimeBackendCompile$' -count 10
 
 ### Generated Typed-Output Retention
 
-`internal/backend/codegen/golang/print/gengo_typed_output_retention_test.go` exports a generated fixture
+The typed output retention test of `internal/backend/codegen/golang/print` exports a generated fixture
 and checks escaped terminal, string-node, shared-structure and returned-list values
 in both position units. It exports `slabs`, `legacy`, `objects`, `slices` and
 `individual` subdirectories. `slabs` uses the first-three-object/first-nonempty-

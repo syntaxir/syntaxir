@@ -28,7 +28,7 @@ compositions as they stand; this record keeps the decision, the measurements and
 The algorithmic core of a SyntaxIR parse — memoization, left-recursion growth, expected-set merging, recovery bookkeeping,
 the variable environment, budget charges, stream commitment, Document reuse and the Operators Rule loop — is written
 once per runtime: in the engine (`internal/runtime/state`, shared by the closure backend and both bytecode VMs), twice in
-the generated Go runtime (the node `Parser` in `pkg/runtime/libgo/lib.go` and the typed `TParser` in `pkg/runtime/libgo/typed.go`), and
+the generated Go runtime (the node `Parser` and the typed `TParser` of `pkg/runtime/libgo`), and
 in the TypeScript runtime (`internal/backend/codegen/typescript/lib/lib.ts`). A fix to one of these mechanisms is a fix to up to four
 copies, and the copies already differ in algorithm where they should only differ in host.
 
@@ -75,7 +75,7 @@ covers 2026-10-07 to 2026-10-30: 1,263 commits.
 ### Four Copies of One Core
 
 The engine's closure backend and both VMs already share one core: they drive `CallBegin`, `CallEnd`, `GrowBegin`,
-`GrowStepVM` and `GrowEnd` in `internal/runtime/state/runtime.go`. The generated runtimes do not use it. The generated Go
+`GrowStepVM` and `GrowEnd` of the shared runtime state package. The generated runtimes do not use it. The generated Go
 runtime has one copy for node results and one for typed results, and the TypeScript runtime a fourth.
 [Appendix A](#appendix-a-inventory) lists every mechanism with its files, functions and sizes. In approximate lines:
 
@@ -484,7 +484,7 @@ for it, because the engine charges a traced call more units than an untraced one
 events. The model covers direct calls of rules that are not memoized and lead no cycle; it excludes cycle leaders. The silent depth is a register that functions assign, not an operation. *Shared*: when a charge interrupts and
 when each event reports. *Target*: counter representation, the cancellation interval and the sink.
 
-**Stream window.** A commit is the composition `streamCommit`: it makes everything before a position final.
+**Stream window.** A commit is the stream-commit composition: it makes everything before a position final.
 Discarding input, releasing the scratch and the node memory of the delivered elements, and dropping the records
 below the floor are host operations of the window, and pruning the memo is the specified `memo.prune`, under
 conformance together with the floor of the memo. The position the parse needs, which the default budget of a
@@ -640,7 +640,7 @@ backends' choice.
 **Go.**
 
 - State prints as structs with fields in the order the library declares, so that hot fields share a cache line and
-  packed `i32` fields stay adjacent, as in `memoEntry`; pooled entries print as a slab arena with a free list.
+  packed `i32` fields stay adjacent, as in the memo entry of the engine; pooled entries print as a slab arena with a free list.
 - Hot functions stay within the inlining budget (cost 80) by outlining cold paths; a test reads the inlining cost of
   each printed hot function from `go build -gcflags=-m=2`, so that a change that pushes one over the budget fails a
   check instead of a benchmark.
@@ -675,7 +675,7 @@ TypeScript printer's formatter.
 - **Bindings of existing runtimes.** Before a backend prints an operation library, an existing runtime is checked
   through a test binding that calls its functions. Where an operation is inline code of a composition, the binding
   does what that code does: in the generated Go runtime, `memo.store` allocates an entry and stores it with
-  `memoPut` as the call does.
+  the memo put as the call does.
 - **Mutation controls.** Each operation library has deliberately broken variants — an off-by-one prune, a lookup that
   ignores the binding level, a counter that wraps — that the suite must reject.
 - **Differential tests.** Within a stage the old and new paths run side by side behind a private switch, as record 062
@@ -767,7 +767,7 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
    `BenchmarkStream` is within noise except `generated`, 1.1% slower in two interleaved runs; a layout experiment
    that padded the window's fields to the offsets they had before the stage kept the difference, and a CPU profile
    spreads it over functions the stage does not change
-   (`bufio.Reader.ReadRune`, `SpendRead`, `streamPeek`), which points to code placement.
+   (`bufio.Reader.ReadRune`, `SpendRead`, the stream peek), which points to code placement.
 8. **Document reuse** (generated Go). An edit applies to the memo through `memo.splice`, which moves the entries
    after the edit instead of dropping them, as the engine does ([Decisions](#decisions)); `memo.examine`,
    `memo.before` and `memo.pin` record what that needs, under conformance on the node and typed runtimes, and the
@@ -808,8 +808,8 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
       `memo.splice`, and the repetition runs a host operation of the engine.
 
    In the first part, the compositions `engineCall`, `callBegin`, `callEnd` and `grow` print the engine's `Call`,
-   `CallBegin`, `CallEnd` and `grow` into `internal/runtime/state/call_exec.go`, the first three specialized for
-   Documents, the missing-token mode and budget controls; `call_ops.go` holds the engine's implementations of the operations they
+   `CallBegin`, `CallEnd` and `grow` into the call file of the state package, the first three specialized for
+   Documents, the missing-token mode and budget controls; the operations file of the state package holds the engine's implementations of the operations they
    call, and the split form keeps its state in a `CallState` that the caller holds. An entry's `From` is the low
    bound of the input its call examined: a call examines from its position, or from the unit before it to tell a
    line or input start, so `From` is the position or the one before, and edits move both alike. A call that
@@ -819,7 +819,7 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
    dependencies, as with missing tokens or without the context memo, sends its result nowhere, as the generated
    runtimes do, so it allocates no entry and takes no list of its recovered errors: on a left-recursive grammar with
    recovery, a call that is not recorded charges 6 fewer compute units and 48 fewer value bytes in the pinned
-   grammar on every backend, which a budget test pins. On `BytecodeIterative`, `callFrame` embeds the larger
+   grammar on every backend, which a budget test pins. On `BytecodeIterative`, the call frame embeds the larger
    `CallState` (440 to 464 bytes, charged per new frame), so peak memory grows by 24 bytes per nesting level: about
    1.4% at depth 5000 for `e = e "+" "a" / "(" e ")" / "a"` (8,688,908 to 8,808,956 bytes), and a Memory limit that
    passed before can fail there. `Closure` and `Bytecode` do not change. Budget counts depend on the version, so
@@ -851,7 +851,7 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
    that operation of the variable environment, and the engine has it from the first part.
 
    In the third part, the Operators Rule compositions print the engine's loop, longest match, skip of trivia and
-   `Reset` into `state/operators_exec.go`, specialized for budget controls and missing tokens, and the engine gains
+   `Reset` into the Operators Rule file of the state package, specialized for budget controls and missing tokens, and the engine gains
    `env.restore` with them. The iterative VM does not recurse, so the compositions gain split forms: steps between
    the points where it runs a line, a skip or an expression, built from the same builders as the recursive forms, with
    their state in records that its frames hold. One step ends a line of a longest match and starts the next, because
@@ -904,8 +904,8 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
    1.2%. The `sxir` binary grows by 201 KB, nearly all of it the builders of the split forms, which the generator
    links: their code grows by 78 KB and the engine's by 3.9 KB. Generated parsers are at most 0.8% slower.
 
-   In the fourth part, the compositions `streamEmit`, `streamCommit` and `streamsIn` print the engine's `EmitStream`,
-   `Commit` and `StreamsIn` into `state/stream_exec.go`, specialized for stream, and `state/stream_ops.go` holds the
+   In the fourth part, the stream compositions (emit, commit and streams-in) print the engine's `EmitStream`,
+   `Commit` and `StreamsIn` into the stream file of the state package, specialized for stream, and the stream operations file holds the
    engine's implementations of the operations. Delivery and commit run straight through on every backend, so the
    iterative VM needs no split form. The backends call `EmitStream`, whose delivery also freezes the element. The
    floor of the window is the memo's `Base`, so the parser keeps no second copy of it. The report and the delivery run
@@ -926,7 +926,7 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
    nothing. A test measures the release, the discard and the settling at those values.
 
    A long test builds 60 mutants through `-overlay`: each drops, reorders or moves one step of the printed functions,
-   of `state/stream_ops.go` or of the backends' calls, and each fails a named test. Four more edits are equivalent and
+   of the stream operations file or of the backends' calls, and each fails a named test. Four more edits are equivalent and
    left out; the test states why. Moving the first checkpoint after the report and dropping the checkpoint before each
    diagnostic are two of them, since each stands in for the other; one of the 60 takes both edits. The operations of
    the window are host operations without reference models, so the tests bind their behaviour directly: a delivered
@@ -950,9 +950,9 @@ Operators Rule, were bound to their models on generated Go, and the kind was rem
    shows them is not measured. `B/op` rises by at most 0.06% and `allocs/op` by at most 0.02%. The `sxir` binary grows
    by 240 bytes. Generated parsers run the same code as before: their significant changes range from -1.59% to +0.76%.
 
-   In the fifth part, the composition `memoAdvance` prints the engine's `AdvanceEntry` into `state/document_exec.go` in
+   In the fifth part, the memo-advance composition prints the engine's `AdvanceEntry` into the document file of the state package in
    two forms, one for a parse, which charges each edit, and one for an edit, which has no parse to charge.
-   `state/document_ops.go` holds `EditMemo`, the engine's `memo.splice`, and `doc.move`, which moves nodes in place. The
+   the document operations file holds `EditMemo`, the engine's `memo.splice`, and `doc.move`, which moves nodes in place. The
    generated runtimes apply an edit to every entry at once, so the decision is a condition of their own loop and they
    print no `memoAdvance`; conformance binds both to the contract of `memo.splice`. The repetition runs stay host code
    of the engine, declared as operations. The closure backend and the VMs drive them, each charging its own steps, and
@@ -1226,32 +1226,32 @@ in non-test sources, and include comments.
 
 | Implementation | Files | Non-test lines |
 |:--|:--|--:|
-| Engine core, shared by closures and both VMs | `internal/runtime/state/*.go` | 7,142 |
-| Engine backends (dispatch only) | `internal/backend/closure/*.go`, `internal/runtime/vm/vm.go`, `ivm.go` | 1,218 + 2,015 |
-| Engine Document API | `internal/runtime/document/*.go` | 1,784 |
-| Generated Go library | `pkg/runtime/libgo/*.go` | 11,475 |
-| TypeScript library | `internal/backend/codegen/typescript/lib/*.ts` | 4,444 |
+| Engine core, shared by closures and both VMs | `internal/runtime/state` | 7,142 |
+| Engine backends (dispatch only) | `internal/backend/closure` and `internal/runtime/vm` | 1,218 + 2,015 |
+| Engine Document API | `internal/runtime/document` | 1,784 |
+| Generated Go library | `pkg/runtime/libgo` | 11,475 |
+| TypeScript library | `internal/backend/codegen/typescript/lib` | 4,444 |
 
 ### Mechanisms
 
-| Mechanism | Kind | Engine | Go node (`lib.go`, `document.go`, `stream.go`) | Go typed (`typed.go`, `typed_document.go`) | TypeScript (`lib.ts`, `budget.ts`) |
+| Mechanism | Kind | Engine | Go node | Go typed | TypeScript |
 |:--|:--|:--|:--|:--|:--|
-| Memo table | Core | `MemoTable` `Get`, `Put`, `Alloc`, `Retire`, `Reset`, `Prune`, `Splice` (`memo.go`, ~410) | `memoTable` `get`, `put`, `alloc` (~120) | `memoGet`, `memoPut`, `…Controlled` (~110) | `memoGet`, `memoPut`, `newEntry` (~90) |
-| Deferred memoization | Core | `firstCall`, `MarkSeen`, `MarkSparseSeen`, seen pages (`memo.go`, `runtime.go` `FirstCall`, ~130) | `FirstCall`, `markSeen`, `markSparseSeen`, `seenPageArena` (~160) | shares the node code | `firstCall`, `markSeen`, `markSparseSeen` (~95) |
-| Call protocol | Core | `CallBegin`, `CallEnd`, `InvokePlain`, `InvokeBegin`, `InvokeEnd`, `Memoizes` (`runtime.go`, ~250) | `Call`, `callBody`, `callMemo`, `callUnmemoized`, `invoke`, `InvokePlain` (~300) | `Call`, `callBody`, `CallMemo`, `invoke`, `InvokePlain` (~190) | `call`, `callBody`, `invoke`, `invokePlain` (~200) |
-| Left-recursion growth | Core | `GrowBegin`, the growth steps, `GrowEnd` and the dependency memo (`context_memo.go`, ~730) | `grow` and the dependency memo (`context_memo.go`, ~1,200) | shares the node code | `grow` and the dependency memo (~970) |
-| Expected sets | Core | `Expect`, `Isolate`, `Unisolate`, `Keep`, `MergeExpected` (`runtime.go`, ~85) | `Expect`, `ExpectBudget`, `ExpectOrdinary`, `Isolate`, `Unisolate`, `Keep`, `MergeExpected`, `RenamedExpected` (~215) | `tracked`, `ErrorAttr`, `DiagnosticAttr` (~30) | `expect`, `keep`, `mergeExpected`, `isolate`, `unisolate`, `renameExpected`, `mergeKept` (~155) |
-| Recovery bookkeeping | Core | recovered lists in `CallEnd`, `GrowStepVM`, `applyRecovered`; `#missing` in `missing_token.go` (engine only, ~190) | `RecoverAttr`, `Restore`, `applyErrors` (~50) | `RecoverAttr`, `applyErrors` (~35) | recovery in `callBody`, `apply` (~20) |
-| Variable environment | Core | `Env.Lookup`, `Bind`, `EnvValues`, `memoEnv`, `SeedVars` (~90) | `bind`, `envValues`, `memoEnv`, `SetVars` (~145) | `Bind`, `Lookup` (~40) | `envValues`, `bind`, `bindValue` (~85) |
-| Capture frames and trail | Core | `Mark`, `Reset`, `SetCapture`, `Finish`, `AttachCaptures` (~90) | `NewFrame`, `frameScratch`, `Mark`, `Reset`, `SetCapture…`, `Finish` (~135) | `NewFrame`, `FreeFrame`, `DropTrail`, `Mark`, `Reset`, `Finish` (~185) | `newFrame`, `reset`, `setCapture`, `finish` (~120) |
-| Operators Rule loop | Core | `operators_rule.go` (~340) | `longest`, `operatorsRuleExpr`, `operatorsRuleNud`, `operatorsRuleBuild` (~260) | same names (~255) | same names (~310) |
-| Budget charges | Core (charges), host (cancellation) | `budget_*.go` (~1,800) | `budget.go` (~1,410, shared by node and typed) and 72 mode variants | shares `budget.go` | `budget.ts` (~500) and 28 `…Spend` variants |
-| Stream commitment | Core (commit, prune), host (readers) | `Commit`, `Discard` (`input.go`), `stream_*.go` (~350) | `streamCommit`, `streamDiscard`, `pruneStreamMemo`, `EmitStream` (~180 of 758) | — | none |
-| Document reuse | Core (reuse), host (edits, snapshots) | `resume.go`, `Splice`, `moveResult`, `MoveTree` (~540); Document API (1,784, host) | `callDocument`, `documentTouch`, `editReuse` (~200 of 423) | `DocumentCall`, `invalidate` (~250) | none |
-| Input access | Host | `input.go`, `input_pieces.go` | `Peek…`, `MatchLiteral…`, `stream…` readers | `MatchLiteral…` | `peek`, `decode…`, `matchLiteral…` |
-| Values and nodes | Host | `value_runtime.go` | `ActCtx`, `rt…` built-ins | `TActCtx`, `trt…` built-ins | `Actx`, `rt…` built-ins |
+| Memo table | Core | memo table with get, put, allocation, retirement, reset, pruning and splicing (~410) | memo table (~120) | memo get and put, with controlled variants (~110) | memo get and put, entry allocation (~90) |
+| Deferred memoization | Core | first-call test, seen marks, sparse seen marks, seen pages (~130) | the same, with a seen-page arena (~160) | shares the node code | the same marks (~95) |
+| Call protocol | Core | begin and end of a call, plain and ordinary invocation, the memoization test (~250) | call, body, memoized and unmemoized paths, invoke, plain invoke (~300) | the same, typed (~190) | call, body, invoke, plain invoke (~200) |
+| Left-recursion growth | Core | begin, steps and end of a growth, and the dependency memo (~730) | growth and the dependency memo (~1,200) | shares the node code | growth and the dependency memo (~970) |
+| Expected sets | Core | expect, isolate, unisolate, keep, merge (~85) | the same with budget and ordinary variants, and renamed expectations (~215) | tracked expectations, error and diagnostic attributes (~30) | the same operations (~155) |
+| Recovery bookkeeping | Core | recovered lists at the end of a call and of a growth step; `#missing` (engine only, ~190) | recovery attribute, restore, application of errors (~50) | the same, typed (~35) | recovery in the call body (~20) |
+| Variable environment | Core | lookup, bind, environment values, memo environment, seed variables (~90) | bind, environment values, memo environment, variable setup (~145) | bind and lookup (~40) | environment values and binding (~85) |
+| Capture frames and trail | Core | mark, reset, set capture, finish, attach captures (~90) | new frame, frame scratch, mark, reset, set capture, finish (~135) | new and free frame, drop trail, mark, reset, finish (~185) | new frame, reset, set capture, finish (~120) |
+| Operators Rule loop | Core | the Operators Rule file of the state package (~340) | longest match, expression, nud and build (~260) | the same (~255) | the same (~310) |
+| Budget charges | Core (charges), host (cancellation) | the budget files of the state package (~1,800) | the budget file (~1,410, shared by node and typed) and 72 mode variants | shares the budget file | the budget library (~500) and 28 spend variants |
+| Stream commitment | Core (commit, prune), host (readers) | commit and discard of the input, the stream files (~350) | stream commit, discard, memo pruning, stream emit (~180 of 758) | — | none |
+| Document reuse | Core (reuse), host (edits, snapshots) | repetition resumption, splice, result moving, tree moving (~540); Document API (1,784, host) | document call, touch, edit reuse (~200 of 423) | document call, invalidation (~250) | none |
+| Input access | Host | the input files of the state package | peek, literal matching, stream readers | literal matching | peek, decoding, literal matching |
+| Values and nodes | Host | the value runtime of the state package | action context and built-ins | typed action context and built-ins | action context and built-ins |
 | Terms | Core (Exec IR compositions over the value operations) | the term program and its printed compositions in the engine state package | the printed compositions in the library | shares the node code | the printed compositions |
-| Public API, I/O, tracing | Host | `internal/runtime/engine/program*.go`, `trace.go` | `RunParse…`, `WithLimits…`, JSON, `trace.go`, `profile.go` | `TParse…`, `TPub…` | `run`, `resolveOptions`, `trace.ts`, `profile.ts` |
+| Public API, I/O, tracing | Host | the program files and tracing of the engine package | parse entry points, limit options, JSON, tracing, profiling | typed parse and publication entry points | run, option resolution, tracing, profiling |
 
 ### Duplication Cost
 

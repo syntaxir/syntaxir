@@ -28,8 +28,8 @@ Without the option, this input fails as it does today.
 ## Motivation and Scope
 
 [Current recovery](../../../spec/language/pragmas.md#recover) rewinds a failed expression and consumes a nonempty skip.
-Both [design 006](006-error-reporting-and-recovery.md) and `recoverAttr` in
-[pkg/runtime/libgo/lib.go](../../../pkg/runtime/libgo/lib.go) deliberately reject an empty skip. Removing that check
+Both [design 006](006-error-reporting-and-recovery.md) and the recovery attribute handling in
+the Go library `pkg/runtime/libgo` deliberately reject an empty skip. Removing that check
 would neither identify an expected token nor give repetitions, memoization or backtracking an insertion contract.
 
 The first stage accepts `#missing` with no arguments on a nonempty literal only. It inserts that entire literal,

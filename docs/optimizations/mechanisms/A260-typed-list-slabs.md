@@ -45,7 +45,7 @@ Evidence records: [048](../logs/048-a-typed-runtime-for-parsevalue.md),
 [098](../logs/098-bootstrap-generated-typed-output-allocations.md); the growth past 1,024 elements is
 [A280](A280-typed-chunk-growth.md)'s.
 
-Source owners: the Go code printer, with their tests.
+Source owners: the Go code printer, with its tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
