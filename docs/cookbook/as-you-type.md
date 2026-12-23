@@ -157,8 +157,9 @@ The unit of reuse is the rule call, so:
 
 ## Variations and Limits
 
-- **Keep the last good tree.** A tree returned by `Parse` is changed in place by the next `Parse` (nodes that are reused
-  are moved to their new positions). To keep it, take `tree.Clone()` before editing again.
+- **Keep the last good tree.** A tree returned by `Parse` is not changed by the next `Parse`: a parse that reuses
+  nodes gives the new tree its own copies at their new positions. Keep the value that `Parse` returned; no `Clone` is
+  needed.
 - **Concurrency.** A `Document` is not safe for concurrent use; a `Parser` is. Use one document per editor buffer.
 - **Time limit per keystroke.** If a parse can take long, parse after the user pauses, and apply the edits made
   meanwhile together, with several `Edit` calls before one `Parse`.

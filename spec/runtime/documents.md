@@ -778,8 +778,8 @@ A cancellation, a memory limit, or a compute limit during the parse returns nil 
 continuity: the next successful capture reports `OutputMayHaveChanged`. Completed
 syntax failures stay comparable. Unsupported captures also report unavailable.
 
-Snapshots that consumers retain stay immutable. `Parse` still returns its mutable
-`Node`, which later parses of the document can change; a `Snapshot` never changes.
+Snapshots that consumers retain stay immutable. `Parse` returns a `Node` that a later
+parse of the document does not change, since a parse copies the nodes it reuses; a `Snapshot` never changes.
 The `To` of a `ChangeEdit` is the document version after the edit, and the `To` of a
 `ChangeOutcome` is the document version when the `Parse` or `Snapshot` ran. The
 version of the latest outcome can therefore be older than the version of the latest
