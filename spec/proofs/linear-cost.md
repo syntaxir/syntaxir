@@ -224,7 +224,9 @@ with the list of all the hypotheses of the theorem.
    itself or in a growth that it nests, a read across that fails: a call
    at $p$, inside a growth at $p$, of the leader of a growth around it
    that is still in its first step. Then the second step of the growth
-   consumes no input, which is (H3a) of [Open Steps](#open-steps); in
+   consumes no input, which is (H3a) of [Open Steps](#open-steps), and
+   which *The second step beside the first* in Lemma 5 reduces to the
+   units that it names; in
    every parse that the theorem covers it costs at most a constant times
    what the first step costs, which is (H3b); and in the reference parse
    every fresh activation in it of a scanning source whose rule the
@@ -13475,20 +13477,22 @@ child of that one, and so on.
    they match nothing, or what follows the option or the iteration, or
    the skip of the `#recover` and what follows it, through the ends of
    the expressions and of the bodies around $W$.
-3. In 2, $W$ is no alternative in the body of $X$ that matches nothing
-   in $\sigma_1$. When $W$ is an alternative in the body of $X$ that
-   consumes input in $\sigma_1$, the input at $p$ begins with the word
+3. In 2, $W$ is no option, iteration or base of a `#recover` that
+   reaches $\rho$ before it examines the input, and no alternative in
+   the body of $X$ that matches nothing in $\sigma_1$. When $W$ is an
+   alternative in the body of $X$ that consumes input in $\sigma_1$,
+   the input at $p$ begins with the word
    $w$ of the path of $W$ that $\sigma_1$ follows, and the match of
    $\sigma$ ends before the end of $w$: it has fewer characters than
    $w$.
 
 The claim leaves, to the hypothesis: a chain that passes a growth that
 the two steps start or the body of an Operators Rule; in 2, a unit $W$
-that is no alternative, or an alternative in the body of a rule of $C$
-that is no leader; and the match of 3 that is shorter than the word. It
-takes 4 of *Reads across leaders* and so leaves aside, as 4 does, a unit
-that decides its continuation through a negative lookahead on its own
-side.
+that is no alternative and examines the input before $\rho$, or an
+alternative in the body of a rule of $C$ that is no leader; and the
+match of 3 that is shorter than the word. It takes 4 of *Reads across
+leaders* and so leaves aside, as 4 does, a unit that decides its
+continuation through a negative lookahead on its own side.
 
 *Proof.* 1\. The body evaluation of $\sigma$ is common, and it answers
 otherwise in the two steps: the match of $\sigma_1$ is empty and that of
@@ -13546,7 +13550,13 @@ which is the first that the match of $\sigma$ consumes. In $\sigma_1$,
 $W$ succeeds, so $\sigma_1$ does not evaluate the later alternatives of
 its choice, and what follows $W$ it evaluates after the match of $W$.
 
-3\. Let $W$ be an alternative of a choice in the body of $X$. It reaches
+3\. A unit $W$ that is no alternative fails in $\sigma$ while the
+evaluation that holds it goes on, and reaches $\rho$, a call at $p$ of a
+leader, before it consumes input. By (a) of *Reads across leaders*, with
+$\rho$ for its call, the grammar fails condition 2 when $W$ reaches
+$\rho$ before it examines the input.
+
+Let $W$ be an alternative of a choice in the body of $X$. It reaches
 $\rho$, a left call of $X$, before it consumes input, directly or through
 left calls of rules of $C$ that are no leaders, so it is a growing unit
 of the leader $X$. It contains a scanning source through that call: the
@@ -19008,7 +19018,10 @@ hypothesis.
   on *Steps that begin anew*, *Growths inside a step*, *Results that do
   not include the seed* and *Failures at the position of the growth*. It
   holds in the grammar of case 5, and no grammar that is classified
-  linear is known in which it fails.
+  linear is known in which it fails. *The second step beside the first*
+  in Lemma 5 shows where a second step that consumes input parts from
+  the first step, and names the units that it leaves to this
+  hypothesis.
 - (H3b) *The cost of that second step* (steps 2 and 4). In every parse
   that the theorem covers, with records and resumed runs or without, in
   a growth $G$ as in (H3a), the second step
@@ -19710,6 +19723,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    empty seed, and shows a grammar that is classified linear and has such
    a first step. Open is a later step that consumes input in a
    continuation of a unit that fails in it and matched in the first step.
+   *The second step beside the first* shows that a second step that
+   consumes input has such a unit, when its way to it passes no nested
+   growth and no Operators Rule, and excludes two kinds of it.
    What *Open parts of the kept steps* lists is closed under that
    hypothesis, (H3a) of the list above, with (H3b) for the cost of the
    step and (H3c) for a unit that decides its continuation through a
