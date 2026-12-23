@@ -99,10 +99,12 @@ var reentryPathsOn = true
 // left call of the cycle. A path that reaches the alternative of u, or a leader whose body it is
 // already in, before it examines input is left out: there the call reads the growing result or
 // the alternative runs again at the position, as the steps of the growth count. A path that has
-// examined only what can match nothing when it reaches a call of a rule of the cycle ends there
-// (endNone): where that prefix matches nothing it re-enters at the position, and otherwise what it
-// examined first is what it is compared by. A path that has consumed input is kept to its end. It
-// fails when it meets a left call of the cycle that it does not follow.
+// examined only what can match nothing goes on through the bodies of the rules of the cycle that
+// it calls, with what it examined kept, and ends (endNone) where it reaches the alternative again
+// or a leader whose body it is already in: where that prefix matches nothing it re-enters at the
+// position there, and otherwise what it examined first is what it is compared by. A path that has
+// consumed input is kept to its end. It fails when it meets a left call of the cycle that it does
+// not follow.
 func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok bool) {
 	ok = true
 	again := u.choice.Alts[u.index].Body
@@ -177,7 +179,10 @@ func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok 
 				continue
 			case *core.Choice:
 				for _, alt := range n.Alts {
-					if alt.Body == again && !examined {
+					if alt.Body == again {
+						if examined {
+							emit(done, kept, nil, true)
+						}
 						continue
 					}
 					visit(rest.then(alt.Body), done, slices.Clip(kept), leaders, examined, consumed, depth)
@@ -190,16 +195,15 @@ func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []*cont, ok 
 			}
 			n := p.items[0]
 			if name, call := cycleCall(n); call {
-				if examined {
-					emit(done, kept, nil, true)
-					return
-				}
 				if _, plain := k.plainCall(n); !plain {
 					ok = false
 					return
 				}
 				if k.an.Leaders[name] {
 					if leaders[name] {
+						if examined {
+							emit(done, kept, nil, true)
+						}
 						return
 					}
 					leaders = maps.Clone(leaders)

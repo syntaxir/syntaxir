@@ -6,10 +6,11 @@ import (
 )
 
 // reentryPathCases are grammars in which a later alternative of the alternative "(" X ")" of the
-// rule X re-enters the growth of the cycle through the left call R of its leader. In the first two
-// the leader examines input with K before it reaches X again, so the first step of the growth
-// scans the parentheses that the alternative consumed, from each position of the nesting: the
-// cost is quadratic (TestReentryPathsScale), and the path K, compared with the alternative, does
+// rule X re-enters the growth of the cycle through the left call R of its leader. In the first
+// three the leader examines input with K before it reaches X again, in the third after an optional
+// space and through the call of a rule of the cycle, so the first step of the growth scans the
+// parentheses that the alternative consumed, from each position of the nesting: the cost is
+// quadratic (TestReentryPathsScale), and the path through K, compared with the alternative, does
 // not begin with other characters. In the others the paths that examine input first begin with
 // other characters, share their first call with the alternative, or examine nothing that scans.
 // An empty reason leaves the reasons open.
@@ -33,6 +34,15 @@ rule X = "(" X ")" / R "+"
 rule K = W W
 rule W = [(]*
 `, ClassUnknown, "the alternative at 5:10 in rule X is not committing against the later alternative R \"+\" at 5:22 in rule X"}, // f4
+	{"optional space before a call of a rule of the cycle that scans", `@start
+rule main = X $$ / "?" K "?" K
+rule R = "n" / C Y "*"
+rule Y = K X
+rule X = "(" X ")" / R "+"
+rule C = " "?
+rule K = W W
+rule W = [(]*
+`, ClassUnknown, "the alternative at 5:10 in rule X is not committing against the later alternative R \"+\" at 5:22 in rule X"}, // h1
 	{"call that scans other characters", `@start
 rule main = X $$ / "?" K "?" K
 rule R = "n" / K X "*"
@@ -76,8 +86,8 @@ rule V = [(mn]*
 }
 
 // TestReentryPaths checks the class of each grammar in reentryPathCases, and that without the
-// paths that take the place of the one that re-enters (the mutant) the two quadratic grammars are
-// classified linear.
+// paths that take the place of the one that re-enters (the mutant) the three quadratic grammars
+// are classified linear.
 func TestReentryPaths(t *testing.T) {
 	for _, tc := range reentryPathCases {
 		c := classifySource(t, tc.src)
@@ -98,7 +108,7 @@ func TestReentryPaths(t *testing.T) {
 	}
 	defer func() { reentryPathsOn = true }()
 	reentryPathsOn = false
-	for _, tc := range reentryPathCases[:2] {
+	for _, tc := range reentryPathCases[:3] {
 		if c := classifySource(t, tc.src); c.Class != ClassLinear {
 			t.Errorf("%s without the paths that examine input first: class %v, want linear\nreasons %v", tc.name, c.Class, c.Reasons)
 		}

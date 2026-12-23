@@ -28,6 +28,7 @@ func TestReentryPathsScale(t *testing.T) {
 	}{
 		{"scanning call before the left call", "rule R = \"n\" / K X \"*\"\nrule W = [(]*\n", true},
 		{"scanning call through a rule", "rule R = \"n\" / Y \"*\"\nrule Y = K X\nrule W = [(]*\n", true},
+		{"optional space before a call of the cycle", "rule R = \"n\" / C Y \"*\"\nrule Y = K X\nrule C = \" \"?\nrule W = [(]*\n", true},
 		{"control scanning brackets", "rule R = \"n\" / K X \"*\"\nrule W = [\\[]*\n", false},
 		{"control scanning spaces", "rule R = \"n\" / K X \"*\"\nrule W = [ ]*\n", false},
 	} {
