@@ -527,9 +527,8 @@ equivalence and the theorem applies to the AST read back, which is valid
 - That compilation reads an AST as the tree that it denotes, so that two ASTs that
   differ only in layout compile to the same grammar. Theorem 3 rests on the
   [Formatted Text](../language/grammar-files.md#formatted-text) clause that says so,
-  and the layout claim is pinned for a few cases only, by
-  `pkg/compiler/json_roundtrip_test.go`; the clause is stated for all layouts and
-  checked for those cases.
+  and the layout claim is checked by the conformance tests for a few cases only;
+  the clause is stated for all layouts.
 - That every file a compiler writes passes the checks of loading, which (P3)
   assumes; the conformance tests check it for the grammars they compile.
 - That the bytecode backends give the results of the closure backend.
