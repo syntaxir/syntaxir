@@ -137,9 +137,6 @@ func lowerTable(m *ir.Module, visits bool, ranges func(ir.Slot) bool, fuse func(
 		case action.SiteLine:
 			// The value of a line of an Operators Rule is a value of the rule.
 			at.Static = m.Rules[s.Rule].Static
-			if o, ok := m.Rules[s.Rule].Body.(*ir.OperatorsRule); ok {
-				at.Operand = slices.Contains(o.Operands, s.Line)
-			}
 		}
 		f.Attrs = at
 	}
