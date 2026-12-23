@@ -118,7 +118,7 @@ func TestReserveAdmitsHistorySizedJobsTogether(t *testing.T) {
 func TestMemguardEnvRestoreKeepsTheCallersValues(t *testing.T) {
 	needTools(t)
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+		return strings.HasPrefix(kv, "SXIR_MEM") || cpuSetting(kv) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
 	})
 	base = append(base, "SXIR_CPU_BUDGET=14", "GOFLAGS=-count=1")
 	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")

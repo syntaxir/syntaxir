@@ -69,7 +69,7 @@ func scriptEnv(t *testing.T, state string) []string {
 	reapProcesses(t)
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
-			strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
+			strings.HasPrefix(kv, "SXIR_MEM") || cpuSetting(kv) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
 			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_") ||
 			strings.HasPrefix(kv, "SXIR_BENCHLOCK_PASSES=") ||
 			strings.HasPrefix(kv, "SXIR_LIGHT_") || strings.HasPrefix(kv, "SXIR_TIME_") ||
@@ -164,10 +164,18 @@ func copyMemguardLib(t *testing.T, w string) {
 	write(t, filepath.Join(w, "hack", "memguard.sh"), memguardStub(t), 0o755)
 }
 
+// cpuSetting reports whether kv is a CPU setting of the queue (SXIR_CPU_BUDGET, SXIR_CPU_AT_PLAN and the
+// others) that the environment of a test drops, so that the share of the job running the tests does not reach
+// the scripts. SXIR_CPU_COUNT is kept: it is the machine that TestMain pins, not a setting of that job.
+func cpuSetting(kv string) bool {
+	return strings.HasPrefix(kv, "SXIR_CPU") && !strings.HasPrefix(kv, "SXIR_CPU_COUNT=")
+}
+
 func TestMain(m *testing.M) {
 	// The tests of the queue size the jobs of an 18-CPU machine (the CPU budget of 14 that they set is the
 	// default there); the scripts read the CPUs from SXIR_CPU_COUNT before the system, so the tests size the
-	// same machine on a host with fewer CPUs, such as a CI runner.
+	// same machine on a host with fewer CPUs, such as a CI runner. The environments that the tests build keep
+	// it (cpuSetting).
 	if err := os.Setenv("SXIR_CPU_COUNT", "18"); err != nil {
 		panic(err)
 	}
@@ -1044,7 +1052,7 @@ func TestMemguardEnvKeepsTheCPUBudget(t *testing.T) {
 			}
 		}
 		base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+			return strings.HasPrefix(kv, "SXIR_MEM") || cpuSetting(kv) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
 		})
 		out, err := runIn(t, ".", append(append(base, "SXIR_MEM_DIR="+t.TempDir(), "SXIR_MEM_BUILD_DIR="+memDir(t)), rest...), "bash", args...)
 		if err != nil {
@@ -1109,7 +1117,7 @@ func TestMemguardEnvKeepsTheCPUBudget(t *testing.T) {
 func TestMemguardShareSplitsTheBudget(t *testing.T) {
 	needTools(t)
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+		return strings.HasPrefix(kv, "SXIR_MEM") || cpuSetting(kv) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
 	})
 	base = append(base, "SXIR_MEM_DIR="+t.TempDir(), "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "M="+filepath.Join(moduleRoot, "hack", "memguard.sh"))
 	// split prints "-p GOMAXPROCS budget" after env and a share of each of the counts.
