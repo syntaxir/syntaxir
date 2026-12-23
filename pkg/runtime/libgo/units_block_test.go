@@ -288,14 +288,14 @@ func TestBlockUnitsStartPosition(t *testing.T) {
 	}
 }
 
-// TestBlockUnitsReplacementLiteral checks a literal that contains U+FFFD on an invalid byte, which it
-// matches as one position of one byte: it counts the positions it advanced over, as per-event counting
-// does, in both position units.
+// TestBlockUnitsReplacementLiteral checks a literal that contains U+FFFD, matched as such literals are
+// (MatchLiteralReplacementLogical), on an invalid byte, which it matches as one position of one byte:
+// it counts the positions it advanced over, as per-event counting does, in both position units.
 func TestBlockUnitsReplacementLiteral(t *testing.T) {
 	for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 		pair := newBlockPair("x\xff", unit)
 		pair.each(func(p *Parser) {
-			if _, ok := p.MatchLiteralLogical([]rune("x�"), "x�", 0, false); !ok {
+			if _, ok := p.MatchLiteralReplacementLogical([]rune("x�"), "x�", 0, false); !ok {
 				t.Fatalf("%v: the literal did not match", unit)
 			}
 		})

@@ -66,21 +66,26 @@ var staticLongest = []string{"longestLedOf", "longestPrefixOf"}
 // staticOperatorsFuncs names every function of the Operators Rules printed per rule.
 var staticOperatorsFuncs = []string{"longestLedOf", "longestPrefixOf", "operators", "skipTriviaOf"}
 
-// staticCheck is the check of the compute units that the library and the printed functions make.
-const staticCheck = "if p.Units > p.UnitsCheck {"
+// staticCheck is the check of the compute units that the printed functions make, in a parser that
+// counts each event; libCheck is that of the library's Operators Rule interpreter, which reads the
+// counter in either form of the units.
+const (
+	staticCheck = "if p.Units > p.UnitsCheck {"
+	libCheck    = "if p.unitsOver() {"
+)
 
-// countedChecks is the patch of the library's Operators Rule interpreter (operators_exec.go) and of the
-// functions printed per rule under which each check of the compute units that they make counts a unit
-// of its own: the units of a parse then count those checks, which the forms must make at the same
-// places.
+// countedChecks is the patch of the functions printed per rule, and countedLibChecks that of the
+// library's Operators Rule interpreter (operators_exec.go), under which each check of the compute units
+// that they make counts a unit of its own: the units of a parse then count those checks, which the forms
+// must make at the same places.
 func countedChecks(src string) string {
-	return strings.ReplaceAll(src, staticCheck, countedLibChecks.New)
+	return strings.ReplaceAll(src, staticCheck, "if p.Units++; p.Units > p.UnitsCheck {")
 }
 
 // countedLibChecks is countedChecks as the edit of the library's Operators Rule interpreter: each of its
 // checks of the compute units.
-var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.go", Old: staticCheck,
-	New: "if p.Units++; p.Units > p.UnitsCheck {", Count: 8}
+var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.go", Old: libCheck,
+	New: "if p.Units++; p.unitsOver() {", Count: 8}
 
 // TestStaticOperatorsMutants is the negative control of the comparisons of the Operators Rules printed
 // per rule (go-static-operators) with the engine and with the table interpreter: each mutant of the
