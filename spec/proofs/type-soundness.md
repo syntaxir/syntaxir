@@ -564,7 +564,8 @@ contribute theirs to the tuple of the enclosing sequence (M2, T5).
   alternative locates is located by the choice's record, at a location for
   the shape of the matched alternative's value, and has a type in the join.
   The record is always made only when every alternative that may match
-  captures the name and each of its records there is always made (T6), and
+  captures the name and makes it there, that is, has one of its records there
+  always made (T6), and
   its type when made, the join, admits `nil` when one of theirs does; so when
   (b) asks for a capture of the choice, (b) of the matched alternative gives
   one that survives. An
