@@ -792,7 +792,7 @@ op thr.mark(pos int)
   writes threshold
   cost <= 0
   contract:
-    // Marks pos in the start table. The first mark of a parse takes the table into use.
+    // Marks pos in the start table. The first mark of a parse takes the table into use. A long evaluation marks its start before it stores its entry (memo.store): the storage that a memo takes for a store may depend on the mark of its position, and nothing else of the memo does.
   requires:
     // pos >= 0, and the parse holds the input at pos.
 

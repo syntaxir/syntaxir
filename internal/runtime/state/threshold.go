@@ -40,7 +40,8 @@ func (p *Parser) ThrMarked(pos int) bool { return p.starts.marked(pos) }
 
 // thrMark is thr.mark.
 func (p *Parser) thrMark(pos int) {
-	p.starts.mark(pos, p.Base)
+	positions := p.memoPositions()
+	p.starts.mark(pos, p.Base, positions-1, positions > 0)
 	if s := p.tune.Stats; s != nil {
 		s.ThresholdStores.Add(1)
 	}
