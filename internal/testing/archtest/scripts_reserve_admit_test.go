@@ -883,7 +883,7 @@ echo "class=$mg_rerun_class bytes=$mg_rerun_bytes"`
 			write(t, filepath.Join(mem, "reserve", "history", historyName(key)), fmt.Sprintf("%d %s\n", c.history, key), 0o644)
 		}
 		env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+			return strings.HasPrefix(kv, "SXIR_MEM") || cpuSetting(kv)
 		})
 		reserve := "0"
 		if strings.HasPrefix(c.name, "reserve: ") {
