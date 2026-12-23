@@ -674,8 +674,14 @@ func (v *ValueInference) exprElems(e ast.Expr) []ValueElem {
 			} else {
 				valueless = true
 			}
-			for _, c := range el.caps {
-				count[c.Name]++
+			// A name made by the alternative counts once, however many of its captures there may not
+			// match: the alternative makes the name when one of them is always made.
+			made := map[string]bool{}
+			for _, c := range madeInAlt(el.caps) {
+				if !c.Maybe && !made[c.Name] {
+					made[c.Name] = true
+					count[c.Name]++
+				}
 				all = append(all, c)
 			}
 		}
@@ -904,6 +910,26 @@ func neverMade(caps []CapIndex) []CapIndex {
 	var out []CapIndex
 	for _, c := range caps {
 		out = MergeCap(out, maybeCap(CapIndex{Name: c.Name, Side: true, T: c.T, Maybe: c.Maybe, Set: c.Set}))
+	}
+	return out
+}
+
+// madeInAlt returns the captures of one alternative of a choice. A name that one of the captures
+// of the alternative always makes is not optional there, as in a sequence: the join of its
+// captures takes no nil, so the captures that may not match contribute their type without nil.
+func madeInAlt(caps []CapIndex) []CapIndex {
+	made := map[string]bool{}
+	for _, c := range caps {
+		if !c.Maybe {
+			made[c.Name] = true
+		}
+	}
+	out := make([]CapIndex, len(caps))
+	for i, c := range caps {
+		if made[c.Name] && c.Maybe {
+			c.T, c.Maybe, c.Set = setType(c), false, nil
+		}
+		out[i] = c
 	}
 	return out
 }
