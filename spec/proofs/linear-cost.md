@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-23
+Arata Furukawa · Last revised 2026-12-24
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -13428,10 +13428,17 @@ Let $V$ be an alternative in the body of $X$: (d). The path of $V$ in the
 first step matches nothing, and begins with every character, or it
 consumes $a$, which is then a first character of $C$; and $Q$ begins with
 every first character of $C$.
-If that path has a word $w$, then $Q$ stands, before it consumes input, at
-the call $\kappa$ of a rule of $C$, which can examine the first character
-of $w$ and which the check of the words neither passes over nor fails
-there, so $w$ does not exclude $Q$. The grammar fails condition 2.
+If that path has a word $w$, it consumes input and $w$ begins with $a$,
+and $Q$ stands, before it consumes input, at the call $\kappa$ of a rule
+of $C$ among whose first characters is $a$. The check of the words takes a
+call on the side of the continuation as the paths of the body of its rule
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). One of them
+reaches, through the left calls of the cycle and before it consumes input,
+a call of the same rule, facing $a$ again, so the paths of $Q$ through
+$\kappa$ do not end, and a continuation with a path that the check does
+not end is not excluded. So $w$ does not exclude $Q$. The grammar fails
+condition 2.
 
 Otherwise (a) or (b) holds of $V$. In (a), when $V$ reaches $\rho_0$
 before it examines the input, the grammar fails condition 2. In the other
@@ -13560,8 +13567,10 @@ that is no alternative, examines the input before $\rho$ and, when it
 lies in the body of $X$, matches nothing in $\sigma_1$, or an
 alternative in the body of a rule of $C$ that is no leader; and, for 4,
 the same hypothesis for the growths that $\sigma_1$ nests, which have
-fewer leaders of $C$ that do not grow at $p$ when they start, so that
-an induction on that number can take it. It takes 1 and 4 of *Reads
+fewer leaders of $C$ that do not grow at $p$ when they start: a
+counterexample to the hypothesis with the least such number has the
+hypothesis of the growths that its first step nests, so 4 holds of it,
+and the hypothesis is reduced to that least case. It takes 1 and 4 of *Reads
 across leaders* and so leaves aside, as they do, a unit that decides
 its continuation through a negative lookahead on its own side.
 
@@ -13700,10 +13709,14 @@ unit of a leader that contains a scanning source asks that this path is
 committing against the later alternatives at its own start, with no shared
 call or literal removed. The later alternatives, followed by what follows
 the choice when they match nothing, begin with $a$, as the path does. If
-the path has a word, $Q$ stands, before it consumes input, at $\kappa$,
-which can examine the first character of the word and which the check of
-the words neither passes over nor fails there, so the word does not
-exclude $Q$. The grammar fails condition 2.
+the path has a word, it begins with $a$, and $Q$ stands, before it
+consumes input, at $\kappa$, a call of a rule of $C$ among whose first
+characters is $a$. The check of the words takes $\kappa$ as the paths of
+the body of its rule, one of which reaches a call of the same rule
+through the left calls of the cycle, before it consumes input and facing
+$a$ again; the paths of $Q$ through $\kappa$ do not end, so the word does
+not exclude $Q$, as in the proof of statement 2 of *Reads across
+leaders*. The grammar fails condition 2.
 
 Let $F$ be no such alternative. If it is no alternative, (a) of the proof
 of *Reads across leaders* holds of it, with the call $\rho$: when $F$
@@ -13725,8 +13738,9 @@ the evaluations of $\sigma_1$ in the place of those of the later step:
   $p$, an evaluation inside it that holds the read of the seed fails while
   the one that holds it goes on, since that read fails in $\sigma_1$, and
   the argument is taken for it as there, under (a) or (b). After the
-  shared calls that hold no such call, which end at $p$, the first
-  characters of $C$ are first characters of both.
+  shared calls that hold no such call, which end at $p$, $a$ is a first
+  character of both: a positive lookahead on the way to $\kappa$ can keep
+  other first characters of $C$ from $Q$.
 - No scanning source remaining. The rest of $F$ holds a call of $X$.
 - Words. A word of the path of $F$ does not exclude $Q$, which stands at
   $\kappa$ before it consumes input, as above.
