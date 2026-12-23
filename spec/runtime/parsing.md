@@ -2502,6 +2502,12 @@ bound by these conditions, and has to say so.
    directly or through left calls of rules of the cycle, whether or not it
    examines the input first and whether or not it can fail after one of its
    scanning sources, is committing against what follows it.
+   In a cycle with more than one leader, a call of a rule of the cycle that
+   can run after a left call of a leader that can match nothing, before input
+   is consumed, in the same body or after the ends of the bodies of rules of
+   the cycle on the way, fails this condition: where the leader matches
+   nothing, the call runs at the position where the growth started, as in
+   `R = R S "y" / "c" / &"q"` with `S = S "w" / R "q"`.
    A step of a growth after the first is checked as a unit too. A step that
    fails is dropped, the growth ends with the seed, and the parser goes on at
    the end of the seed with what follows the calls that start the growth, which
