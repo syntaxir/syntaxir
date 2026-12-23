@@ -464,7 +464,9 @@ The theorem uses these rules of the specification, cited by letter.
   sites, scan sites and skip runs at positions before $c$, which a walk that
   ends after $c$ does not store either, and what converts the positions before
   $c - 1$ to lines and columns; in each case except what (A) and (F) keep. It
-  drops nothing else: not the values, the state of the
+  drops nothing else: not the counts of calls and of repeated calls of each
+  memoized rule, nor that the rule has begun to store every result, which
+  belong to no position, nor the values, the state of the
   open evaluations, the expected items, the recovered errors or the state of
   missing-token insertion
   ([Window](../runtime/parsing.md#window)).
@@ -475,7 +477,9 @@ The theorem uses these rules of the specification, cited by letter.
   ends the parse with the error of invalid bytecode, whether or not the parse
   has dropped it. An anchor recorded below the window, at the position of a
   held anchor that the commit point passed, takes the line and column of that
-  anchor and keeps no input of its own
+  anchor and keeps no input of its own. An anchor recorded at the unit before
+  the commit point where none is held ends the parse in the same way once the
+  parse has dropped the memo entries and the first evaluations there
   ([Accesses Below the Window](../runtime/parsing.md#accesses-below-the-window)).
 
 A runtime may run the callee of a committed call in a frame that is not
@@ -714,8 +718,10 @@ items, in $\mathcal{K}$, by the lemmas applied to $c_n$:
   The values built before are not dropped (W).
 - **Operations of commit points.** They read and write the marks of committed
   frames, the commit point of the parse and the anchors, which are covered. An
-  anchor recorded at a position below $c_n - 1$ is at the position of a
-  standing anchor (Lemma 6), from which it takes its line and column (A).
+  anchor recorded at a position below $c_n$ is at the position of a
+  standing anchor (Lemma 6), so none is recorded there where no anchor is
+  held (X); below $c_n - 1$ it takes its line and column from that anchor
+  (A).
 
 So the step reads the same items in both parses and has the same result,
 writes the same items, and counts the same units, since dropping counts none
