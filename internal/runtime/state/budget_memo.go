@@ -196,7 +196,8 @@ func (p *Parser) hashMemoKey(rule, min int32, silent bool, env []any) uint64 {
 }
 
 // MemoPut stores e for k, unless the join with the entry stored there keeps that entry (joinStored),
-// and returns the entry it keeps. The store charges nothing: it follows the evaluation of a body that
+// and returns the entry it keeps. An entry of the table that it does not keep, e or the one it replaced,
+// goes back to the table (Retire). The store charges nothing: it follows the evaluation of a body that
 // counted, and its walk of the chain at the position costs what MemoGet's walk does. Growing the table
 // charges nothing either.
 func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
@@ -267,6 +268,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
+		t.Retire(e)
 		return replaced
 	}
 	// No checkpoint may separate the link swap from retiring its old entry.

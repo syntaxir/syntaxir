@@ -194,3 +194,33 @@ func TestBudgetMemoFirstCallMatchesAdaptiveEstimator(t *testing.T) {
 	nearCeiling.markSeen(3, 1)
 	compareFirstCallParity(t, nearCeiling, [][2]int{{3, 1}, {3, 1}})
 }
+
+// A store that keeps the entry stored under the key, as the join of a silent result with one evaluated
+// outside a lookahead does (joinStored), gives the new entry back to the table, which counts it: the
+// next entry the table allocates is that one, on both store paths.
+func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
+	for _, controlled := range []bool{false, true} {
+		table := &MemoTable{}
+		p := &Parser{Memo: table}
+		if controlled {
+			p = memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
+		}
+		k := MemoKey{Rule: 7, Pos: 3}
+		x := table.Alloc()
+		x.reset(MemoEntry{Ok: true, End: 4})
+		if got := p.MemoPut(k, x); got != x {
+			t.Fatalf("controlled=%v: the first store kept %p, not the stored entry", controlled, got)
+		}
+		e := table.Alloc()
+		e.reset(MemoEntry{Ok: true, End: 4, silent: true})
+		if got := p.MemoPut(k, e); got != x {
+			t.Fatalf("controlled=%v: the silent store kept %p, not the entry stored before", controlled, got)
+		}
+		if table.Free != e {
+			t.Fatalf("controlled=%v: the entry the store did not keep is not back in the table", controlled)
+		}
+		if n := table.Alloc(); n != e {
+			t.Fatalf("controlled=%v: the table allocated %p, not the entry it took back", controlled, n)
+		}
+	}
+}
