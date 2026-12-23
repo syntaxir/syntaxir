@@ -43,7 +43,7 @@
 #
 # State, under SXIR_MEM_DIR (hack/memguard.sh: $SXIR_AGENT_STATE/mem by default): reserve/holders/<pid>, one
 # line per reserved job; reserve/barrier, the job that waits first for room; reserve/history/<sha1 of the
-# command key>, "<peak bytes> <key>", "class <class>", "cpu <runs>" and "wall <seconds> ..." (mg_history_note,
+# command key>, "<peak bytes> <key>", "class <class>", "peaks <bytes>/<class> ...", "cpu <runs>" and "wall <seconds> ..." (mg_history_note,
 # mg_history_cpu, mg_history_wall;
 # hack/memguard.sh reset-history forgets it); reserve/.lock (flock,
 # fd 8); reports/<job> (the watch's reason and peak); events.log (one line per stop); bin/ (memguard builds);
@@ -833,38 +833,54 @@ mg_res_release() {
   mg_res_unlock
 }
 
-# mg_history_note KEY BYTES [CLASS] adds a run's peak, BYTES, to the history of KEY (reserve/history/<sha1 of KEY>):
-# the line "<peak> <key>", where the peak is the largest of the last mg_peak_runs (8) runs, then "class <class>", the
-# class of the run that set that peak (or of a later run, once that peak has left the window), and "peaks <bytes> ..." (those runs' peaks, oldest first). A job's
-# reservation is planned from the first line (hack/memguard.sh plan), so a peak that the command no longer reaches
-# leaves its reservation after mg_peak_runs runs. A history without a peaks line (an older copy of this file wrote
-# it, keeping only the largest peak) counts its first line as one run's peak. A history without a class line takes
-# CLASS; the class line lets the plan of a command without history sample the peaks of its own class only. The cpu
-# and wall lines are kept. A KEY of several lines is folded to one line, as mg_key writes it, since the history holds
-# it on its first line.
+# mg_history_note KEY BYTES [CLASS] [RUN] adds a run's peak, BYTES, to the history of KEY (reserve/history/<sha1 of
+# KEY>): the line "<peak> <key>", where the peak is the largest of the command's last mg_peak_runs (8) clean runs,
+# then "class <class>", the class of the run that holds that peak (the newest of them when several do), and "peaks
+# <bytes>/<class> ..." (those runs' peaks and classes, oldest first). RUN is clean (the default: the job exited 0 and
+# nothing stopped it) or stopped (it failed, or memguard, its deadline or a signal stopped it). A clean run advances
+# the window: it is added, and the oldest leaves past mg_peak_runs. A stopped run ended early, so its peak is only a
+# lower bound of the command's: it never evicts a run, and it raises the newest run's peak (and class) to its own only
+# when that is above the window's largest; otherwise it notes nothing. A stopped run of a command without runs counts
+# as its one run. A job's reservation is planned from the first line (hack/memguard.sh plan), so a peak that the
+# command no longer reaches leaves its reservation after mg_peak_runs clean runs. A history without a peaks line (an
+# older copy of this file wrote it, keeping only the largest peak) counts its first line as one run's peak, of the
+# class on its class line (of CLASS when it has none). A run without CLASS takes the history's class; the class line
+# lets the plan of a command without history sample the peaks of its own class only. The cpu and wall lines are kept.
+# A KEY of several lines is folded to one line, as mg_key writes it, since the history holds it on its first line.
 mg_peak_runs=8
 mg_history_note() {
-  local f tmp class=${3:-} key=${1//$'\n'/ }
+  local f tmp class=${3:-} run=${4:-clean} key=${1//$'\n'/ }
   [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
+  case $run in clean | stopped) ;; *) mg_die "mg_history_note: a run is clean or stopped, not '$run'" ;; esac
   f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
   tmp=$f.$$
   mg_res_lock
   # The key reaches awk through the environment, as in hack/memguard.sh plan: -v would rewrite its backslashes.
-  K=$key awk -v P="$2" -v C="$class" -v N="$mg_peak_runs" '
+  # Peaks are printed with %.0f: %d of some awks wraps past 2^31.
+  K=$key awk -v P="$2" -v C="$class" -v N="$mg_peak_runs" -v R="$run" '
+    # n is a subscript before its first n++: it starts as the number 0, not the empty string.
+    BEGIN { n = 0 }
     NR == 1 { if ($1 ~ /^[0-9]+$/ && $1 > 0) first = $1; next }
     $1 == "class" && NR == 2 { oc = $2; next }
-    $1 == "peaks" { for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+$/) p[n++] = $i; seen = 1; next }
+    $1 == "peaks" {
+      for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+(\/[A-Za-z]+)?$/) { split($i, e, "/"); p[n] = e[1]; c[n++] = e[2] }
+      seen = 1; next
+    }
     $1 == "cpu" || $1 == "wall" { keep[k++] = $0 }
     END {
-      if (!seen && first != "") p[n++] = first
-      p[n++] = P
-      s = n > N ? n - N : 0; m = 0; line = "peaks"
-      for (i = s; i < n; i++) { if (p[i] + 0 > m) m = p[i] + 0; line = line " " p[i] }
-      # The class is that of the run whose peak the first line holds: a run sets it when its peak is the largest of
-      # the window, and a history without one takes it.
-      if (C == "" || (oc != "" && P + 0 < m)) C = oc
-      printf "%d %s\n", m, ENVIRON["K"]
-      if (C != "") print "class " C
+      if (C == "") C = oc
+      # The run of a history without a peaks line takes the class of its class line, or else that of this run.
+      if (!seen && first != "") { p[n] = first; c[n++] = oc != "" ? oc : C }
+      m = 0; for (i = 0; i < n; i++) if (p[i] + 0 > m) m = p[i] + 0
+      if (R == "clean" || n == 0) { p[n] = P; c[n++] = C }
+      else if (P + 0 > m) { p[n - 1] = P; c[n - 1] = C }
+      s = n > N ? n - N : 0; m = 0; mc = ""; line = "peaks"
+      for (i = s; i < n; i++) {
+        if (p[i] + 0 >= m) { m = p[i] + 0; mc = c[i] }
+        line = line sprintf(" %.0f", p[i]) (c[i] != "" ? "/" c[i] : "")
+      }
+      printf "%.0f %s\n", m, ENVIRON["K"]
+      if (mc != "") print "class " mc
       print line
       for (i = 0; i < k; i++) print keep[i]
     }' "$( [ -f "$f" ] && printf '%s' "$f" || printf /dev/null)" > "$tmp" && mv -f "$tmp" "$f" || rm -f "$tmp"
@@ -1032,9 +1048,10 @@ mg_watch_start() {
 # failed and memguard stopped one of its test binaries (which exits 1, so go test reports a failure)
 # or found that it could not measure. The reason is on stderr as the last lines of the job's output.
 # A stop for the job's reservation sets mg_reserve_stop: the wrapper reruns the job (mg_rerun_how). The job's peak
-# goes into its command's history (mg_history_note), whatever the stop, since it is a lower bound of the peak,
-# and so do the threads it kept busy on average, with the share it had (mg_history_cpu), for a run of at
-# least a second, and its wall time (mg_history_wall).
+# goes into its command's history (mg_history_note), whatever the stop, since it is a lower bound of the peak: as a
+# clean run when the job exited 0 and nothing stopped it, and as a stopped run otherwise. So do the threads it
+# kept busy on average, with the share it had (mg_history_cpu), for a run of at least a second, and its wall time
+# (mg_history_wall).
 mg_finish() {
   local rc=$1 wrc=0 why= ev= peak= st hc used= t1 ran
   mg_reserve_stop=
@@ -1065,7 +1082,7 @@ mg_finish() {
   # The class of the command, not of this run: a rerun alone is a rerun of a heavy or light command.
   hc=$mg_plan_class
   [ "$hc" != alone ] || hc=${SXIR_MEM_CLASS:-heavy}
-  [ -z "$peak" ] || mg_history_note "$mg_key" "$peak" "$hc"
+  [ -z "$peak" ] || mg_history_note "$mg_key" "$peak" "$hc" "$( [ "$rc" = 0 ] && [ -z "$why$ev" ] && echo clean || echo stopped)"
   # A run that memguard stopped ended early, so its threads and its wall time say little of the command's: they
   # are not noted.
   ran=$(awk -v t0="$mg_t0" -v t1="$t1" 'BEGIN { w = t1 - t0; s = int(w); if (s < w) s++; printf "%d", s }')

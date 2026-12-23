@@ -162,15 +162,15 @@ func TestMemguardHistoryKeepsTheLastRuns(t *testing.T) {
 		t.Errorf("a run without a history wrote %q", got)
 	}
 	run(`mg_history_note "key a" 100 heavy; mg_history_cpu "key a" 150 4; mg_history_cpu "key a" x 4; mg_history_cpu "key a" 150 0`)
-	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100\ncpu 150/4\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeaks 100/heavy\ncpu 150/4\n"; got != want {
 		t.Errorf("one run: %q, want %q", got, want)
 	}
 	run(`mg_history_note "key a" 200 heavy`)
-	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100 200\ncpu 150/4\n"; got != want {
+	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100/heavy 200/heavy\ncpu 150/4\n"; got != want {
 		t.Errorf("a higher peak: %q, want %q", got, want)
 	}
 	run(`for i in 1 2 3 4 5 6 7 8 9 10 11; do mg_history_cpu "key a" "$i" 12; done`)
-	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100 200\ncpu 2/12 3/12 4/12 5/12 6/12 7/12 8/12 9/12 10/12 11/12\n"; got != want {
+	if got, want := read("key a"), "200 key a\nclass heavy\npeaks 100/heavy 200/heavy\ncpu 2/12 3/12 4/12 5/12 6/12 7/12 8/12 9/12 10/12 11/12\n"; got != want {
 		t.Errorf("twelve runs: %q, want the last 10 in %q", got, want)
 	}
 	if m, _ := filepath.Glob(filepath.Join(mem, "reserve", "history", "*.*")); len(m) != 0 {
