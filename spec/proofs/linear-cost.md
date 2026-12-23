@@ -8454,6 +8454,40 @@ such a path, and the cost of the grammar is not linear: the comparison must
 not end a path after a shared call that can consume input where the rest of
 the alternative begins.
 
+Nor may the comparison take the end of such a path for the end of what it
+examines. A word of the alternative excludes a continuation every path of
+which fails, examines nothing more or meets a known negative lookahead
+before the end of the word, and a path that the comparison ends examines
+nothing more only as far as it is compared:
+
+```sxir
+@start
+rule main = X $$ / "?" U "?" U
+rule R = "n" / M X "*"
+rule X = "aa" U ")" / R "+"
+rule M = "a" / ""
+rule U = V V
+rule V = [-a]*
+```
+
+`R` is the leader, and the last alternative of `X` enters the growth again
+after `"aa" U ")"`. The path `M X "*"` of the body of `R` examines `M`,
+which can match nothing, and reaches the alternative again through `X`, so
+it is compared as `M` alone, and it shares no call with the alternative.
+The alternative begins with the word `aa`. Where the input begins with that
+word, `M` consumes one `a`, and the path ends there, before the end of the
+word; so the word excludes it, and the grammar meets the conditions. On `a`
+$k$ times and `n`, the alternative at each position $j$ matches `aa`, scans
+the rest in `U` and fails at `n`. The first step of the growth of `R` at
+$j$ evaluates `M`, which consumes one `a`, and calls `X` at $j + 1$, where
+the alternative matches `aa` again and calls `U` at $j + 3$. So `U` is
+evaluated at every position and scans to the end from each: the parse takes
+5854, 21704 and 83404 units for $k$ = 100, 200 and 400. The step evaluates
+the alternative again inside its own word, one character later. So the
+cost of the grammar is not linear, and a word must not exclude a path that
+the comparison ends when the path can consume a character of the word
+before its end.
+
 The claim does not treat an activation in a later step of $G$. One that
 follows no read of the seed is placed by *Fresh roots at the position of a
 growth*, and the next claim shows that none follows a read.
@@ -18005,7 +18039,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the bodies of the cycle that examine input before they reach the
    alternative again are compared with it; a second grammar there shows
    that a comparison which ends such a path where it reaches the
-   alternative again, after calls that the two share, is not enough. No
+   alternative again, after calls that the two share, is not enough, and
+   a third that a word of the alternative must not exclude a path at
+   such an end. No
    activation follows a read of the seed in a step of that growth (*No
    scanning source after a call of the cycle*). Nor is
    the count shown for the activations of the reference parse whose
