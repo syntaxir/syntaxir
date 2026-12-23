@@ -7774,12 +7774,13 @@ not fresh. $\square$
 
 Take a path that enters the growth again, under the hypothesis of the
 remark after *Earlier calls in the reference parse*, and an activation
-$\beta'$ of $\sigma$ at $q$ that it leads to. The innermost evaluation that
-holds $\beta'$ and the activation before it, in the abandoned unit, is no
-growth: this is no further hypothesis, since a pair whose innermost
-evaluation is a growth lies in two steps of that growth, the abandoned one
-a dropped step, and is a pair of *Dropped steps* and not of a path that
-enters the growth again (*Restarts*; case 5 of *Repeats*).
+$\beta'$ of $\sigma$ at $q$ that it leads to. The innermost evaluation $N$
+that holds $\beta'$ and the activation before it, which lies in the
+abandoned unit $w$ that $N$ holds, is no growth: this is no further
+hypothesis, since a pair whose innermost evaluation is a growth is outside
+the restarts (*Restarts*), which give the abandoned unit from which a path
+that enters the growth again leads (case 5); *Repeats inside a growth* in
+Lemma 5 treats it.
 From the failure of the alternative $A$ to $\beta'$, $\mathcal{R}$
 evaluates the later alternative up to its left call of the leader, through
 the bodies of the rules of the cycle that it passes on the way, then that
@@ -7805,9 +7806,9 @@ the cycle at $p$ holds the owner call of a fresh activation only in the
 first step of $G$ that evaluates it with the values of its variables, under
 the hypothesis of 2 on the growths of other cycles. An evaluation of (ii)
 follows a left call of the cycle and a step tail of (iii) a read, so each
-starts where the result of that call ends, which changes from step to
-step; the steps do not evaluate them at one place, and 2 is not taken for
-them. This does not bound the
+starts where the result of that call ends, which can change from step to
+step; the steps need not evaluate them at one place, and 2 is not taken
+for them. This does not bound the
 classes whose first evaluation is such an owner call over the positions
 $p$ at or before $q$, which stays open, as it does for the parts at the
 position of a growth of the second case of *Repeats inside a growth* and
