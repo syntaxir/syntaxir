@@ -550,8 +550,8 @@ reads it as today, and the conversion has a stated cost.
 pays the assertion. The library gains a split of it with the same policy and the same units: a lookup that returns a
 hit with its entry or a miss with the state to store, and a store. The generated code asserts on hits only and calls
 its body directly on misses. `CallMemo` remains for the off form and stays one implementation with the split: the
-library prints `CallMemo`, `CallMemoBegin` and `CallMemoEnd` from one Exec IR function of the `compose` package, so
-they share its steps, and `CallMemo` calls neither half.
+library prints `CallMemo`, `CallMemoBegin` and `CallMemoEnd` from three Exec IR functions of the `compose` package
+built from the same steps (reuse, evaluate, finish), and `CallMemo` calls neither half.
 
 ### How Values Flow Without Cells
 

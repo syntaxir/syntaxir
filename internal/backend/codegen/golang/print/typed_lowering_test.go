@@ -30,6 +30,8 @@ var typedLoweringCases = []codegentest.Case{
 	choiceNodes,
 	droppedJoins,
 	inlineCaptures,
+	replacementCaptures,
+	freshCaptures,
 	{Name: "static structs", Src: `type W = node[string]
 type P = { Name W; Value W }
 type L = { Items []P }
@@ -236,6 +238,22 @@ rule item P = eq / colon
 rule eq P = k:([a-zé😁]+ #atomic) "=" v:([0-9]+ #atomic) ks:(c:[a-z] ",")* => P{K: $k, V: $v, Ks: map($ks, (e) => e.$c)}
 rule colon P = k:([a-zé😁]+ #atomic) ":" v:"0" => P{K: $k, V: $v, Ks: list()}`, Inputs: []string{"x", "a=1;yz", "a=1b,c,;é:0;😁", "é😁:0;a=12;x",
 	"a:1;x", "a=;x", "a=1b;x", "a=1;", "a:0", "", "😁"}}
+
+// replacementCaptures is the case of captures of literals with U+FFFD, which keep the dynamic form, beside captures
+// that keep offsets, on inputs with invalid UTF-8, where the text of the literal is not the input's in byte units.
+var replacementCaptures = codegentest.Case{Name: "captures of literals with U+FFFD", Src: `type P = { K node[string]; L []node[string]; E node[string] }
+@start
+rule main P = k:"\u{fffd}" l:(c:"a\u{fffd}" ",")* e:("." / [!?]) $$ => P{K: $k, L: map($l, (x) => x.$c), E: $e}`, Inputs: []string{"\xff.", "\xef\xbf\xbd!",
+	"\xffa\xff,a\xef\xbf\xbd,?", "\xe2\x82a\xff,.", "\xff", "a.", ""}}
+
+// freshCaptures is the case of a rule of a named string node type whose body gives on the value of a capture, which a
+// local of the runtime takes, beside a capture that keeps offsets.
+var freshCaptures = codegentest.Case{Name: "captures that a rule's body gives on", Src: `type W = node[string]
+type O = { Ws []W; End node[string] }
+@start
+rule main O = ws:(x:w ",")* e:("." / "!") $$ => O{Ws: map($ws, (e) => e.$x), End: $e}
+rule w W = "a" / b
+rule b W = [0-9]+ #atomic`, Inputs: []string{".", "a,12,a,!", "a,", "b,.", "12.", ""}}
 
 // capturedMatch matches a capture that makes its match cell at the match: the form that inlineCaptures has with the
 // setting off.
@@ -491,35 +509,67 @@ func TestTypedLoweringShape(t *testing.T) {
 	}
 }
 
-// captureCells is a grammar whose two alternatives capture the same and differ only in the character after the
-// capture: a parse whose every item takes the second alternative captures twice as often as one whose every item
-// takes the first, and stores as much.
-const captureCells = `type P = { K node[string]; V node[string] }
+// captureCostChecks are the costs that the captures of plain string nodes keep with typed-lowering on, each a grammar
+// with a consumer that compares the parser on (ON) with the parser off (OFF) and a mutant of the parser on that the
+// consumer must catch. A consumer checks SAME: true for the parser on, false for the mutant.
+var captureCostChecks = []struct {
+	name, grammar, consumer string
+	// mutant matches what the mutant changes in the parser on, and new is its replacement.
+	mutant, new string
+}{
+	{
+		// Two alternatives capture the same and differ only in the character after the capture: items that take
+		// the second need the least Memory of items that take the first, so that the capture of the failed
+		// alternative leaves no match cell. The mutant makes the cell at the match as well.
+		name: "cells", grammar: `type P = { K node[string]; V node[string] }
 type Out = { Ps []P }
 @start
 rule main Out = ps:(p:item ";")* $$ => Out{Ps: map($ps, (e) => e.$p)}
 rule item P = eq / colon
 rule eq P = k:([a-z]+ #atomic) "=" v:([0-9]+ #atomic) => P{K: $k, V: $v}
-rule colon P = k:([a-z]+ #atomic) ":" v:([0-9]+ #atomic) => P{K: $k, V: $v}`
+rule colon P = k:([a-z]+ #atomic) ":" v:([0-9]+ #atomic) => P{K: $k, V: $v}`,
+		consumer: `func TestCost(t *testing.T) {
+	second, first := least(t, ON, strings.Repeat("ab:12;", 4000)), least(t, ON, strings.Repeat("ab=12;", 4000))
+	if (second == first) != SAME {
+		t.Errorf("least Memory %d with failed captures, %d without, want equal: %v", second, first, SAME)
+	}
+}`,
+		mutant: `(?m)^(\t+)(\w+ = tstr\{start: (x\d+), end: p\.Pos\})$`, new: "${1}${2}\n${1}_ = p.NewMatch(${3}, p.Pos, p.Text(${3}, p.Pos), true)",
+	},
+	{
+		// A rule of a named string node type whose body gives on the value of a capture: the runtime takes the
+		// fresh match cell of the capture as the rule's node in place, so a capture that a local of the runtime
+		// takes keeps its cell rather than one made of offsets, which a rule's end has made not fresh and the
+		// rule would copy. The mutant makes the capture's cell not fresh.
+		name: "fresh", grammar: `type W = node[string]
+type O = { Ws []W; End node[string] }
+@start
+rule main O = ws:(x:w ",")* e:("." / "!") $$ => O{Ws: map($ws, (e) => e.$x), End: $e}
+rule w W = "a" / b
+rule b W = [0-9]+ #atomic`,
+		consumer: `func TestCost(t *testing.T) {
+	in := strings.Repeat("a,", 4000) + "."
+	on := testing.AllocsPerRun(5, func() { ON(in) })
+	off := testing.AllocsPerRun(5, func() { OFF(in) })
+	if (on <= off) != SAME {
+		t.Errorf("%v allocations on, %v off, want at most: %v", on, off, SAME)
+	}
+}`,
+		mutant: `(NewMatchOrdinary\(x\d+, p\.Pos, "a", )true\)`, new: "${1}false)",
+	},
+}
 
-// captureCellsConsumer checks that the least Memory of a parse whose items take the second alternative of
-// captureCells is that of one whose items take the first, so that the capture of the failed alternative leaves no
-// match cell, or, with SAME false, that it is not.
-const captureCellsConsumer = `package capcells
-
-import (
-	"strings"
-	"testing"
-)
-
-func least(t *testing.T, in string) uint64 {
-	if _, err := ParseValue(in); err != nil {
+// captureCostHelpers are the helpers of the consumers of captureCostChecks.
+const captureCostHelpers = `
+func least(t *testing.T, parse func(string, ...sxirruntime.ParseOption) error, in string) uint64 {
+	t.Helper()
+	if err := parse(in); err != nil {
 		t.Fatal(err)
 	}
 	lo, hi := uint64(0), uint64(1<<40)
 	for hi-lo > 1 {
 		mid := lo + (hi-lo)/2
-		if _, err := ParseValue(in, WithLimits(Limits{Compute: Unlimited, Memory: mid})); err == nil {
+		if parse(in, sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: mid})) == nil {
 			hi = mid
 		} else {
 			lo = mid
@@ -527,48 +577,50 @@ func least(t *testing.T, in string) uint64 {
 	}
 	return hi
 }
-
-func TestCaptureCells(t *testing.T) {
-	second, first := least(t, strings.Repeat("ab:12;", 4000)), least(t, strings.Repeat("ab=12;", 4000))
-	if (second == first) != SAME {
-		t.Errorf("least Memory %d with failed captures, %d without, want equal: %v", second, first, SAME)
-	}
-}
 `
 
-// TestTypedLoweringCaptureCells checks with Memory that a capture keeps the offsets of its match, so that one in an
-// alternative that fails after it makes no match cell (captureCells), and that a parser that makes the cell at the
-// match, as without the setting, is caught.
-func TestTypedLoweringCaptureCells(t *testing.T) {
+// TestTypedLoweringCaptureCosts checks the costs of captureCostChecks: that a capture keeps the offsets of its match,
+// so that one in an alternative that fails after it makes no match cell, and that the captures that keep the dynamic
+// form keep the Memory and the allocations of the parser off. Each mutant must be caught.
+func TestTypedLoweringCaptureCosts(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds generated typed parsers")
 	}
-	g, err := parseTest(captureCells)
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := codegentest.Generate(t, g, common.GenOptions{Package: "capcells", Module: "capcells", Start: "main", Lib: common.LibImport, Types: true, Opt: typedLoweringOn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	code := string(codegentest.MergeGenerated(files))
-	// The mutant makes the match cell of each capture at the match, beside the offsets that it keeps.
-	mutant := regexp.MustCompile(`(?m)^(\t+)(\w+ = tstr\{start: (x\d+), end: p\.Pos\})$`).ReplaceAllString(code, "${1}${2}\n${1}_ = p.NewMatch(${3}, p.Pos, p.Text(${3}, p.Pos), true)")
-	if mutant == code {
-		t.Fatal("no capture keeps the offsets of its match")
+	files := map[string]string{"go.mod": codegentest.GoMod("capcosts")}
+	for _, c := range captureCostChecks {
+		g, err := parseTest(c.grammar)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gen := func(opt map[string]int) string {
+			t.Helper()
+			out, err := codegentest.Generate(t, g, common.GenOptions{Package: "capcosts", Module: "capcosts", Start: "main", Lib: common.LibImport, Types: true, Opt: opt})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(codegentest.MergeGenerated(out))
+		}
+		on, off := gen(typedLoweringOn), gen(nil)
+		mutant := regexp.MustCompile(c.mutant).ReplaceAllString(on, c.new)
+		if mutant == on {
+			t.Fatalf("%s: the mutant changes nothing", c.name)
+		}
+		files[c.name+"/off/parser.go"] = off
+		for pkg, p := range map[string]struct {
+			code string
+			same bool
+		}{"on": {on, true}, "mutant": {mutant, false}} {
+			files[c.name+"/"+pkg+"/parser.go"] = p.code
+			test := "package capcosts\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\n\toff \"capcosts/" + c.name + "/off\"\n\tsxirruntime \"syntaxir.dev/sxir/pkg/runtime\"\n)\n\n" +
+				"var _ = strings.Repeat\n\nfunc ON(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValue(s, o...); return err }\n\n" +
+				"func OFF(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValue(s, o...); return err }\n" + captureCostHelpers + "\n" + c.consumer + "\n"
+			files[c.name+"/"+pkg+"/cost_test.go"] = strings.ReplaceAll(test, "SAME", fmt.Sprint(p.same))
+		}
 	}
 	dir := t.TempDir()
-	files2 := map[string]string{"go.mod": codegentest.GoMod("capcells")}
-	for pkg, c := range map[string]struct {
-		code string
-		same bool
-	}{"held": {code, true}, "mutant": {mutant, false}} {
-		files2[pkg+"/parser.go"] = c.code
-		files2[pkg+"/cells_test.go"] = strings.ReplaceAll(captureCellsConsumer, "SAME", fmt.Sprint(c.same))
-	}
-	for name, text := range files2 {
+	for name, text := range files {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -580,7 +632,7 @@ func TestTypedLoweringCaptureCells(t *testing.T) {
 	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, codegentest.Clip(string(out), 0))
+		t.Fatalf("%v\n%s", err, out)
 	}
 }
 

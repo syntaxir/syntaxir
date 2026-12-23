@@ -181,7 +181,10 @@ func matchEnd(f *code.Func, a *prim.Attrs, id int) (ending, bool) {
 //	v = runtime.newMatch(x, runtime.text(x))
 //	v = runtime.newMatch(x, runtime.str["a"])
 //
-// A literal with U+FFFD gives runtime.literalText, whose text may be the literal rather than the input.
+// A literal with U+FFFD gives runtime.literalText, which capturedMatch does not accept: its node keeps the dynamic
+// form, since runtime.LiteralText returns the literal's text, and reads the input only in the bytes unit when the
+// match is not as long as the literal. This function names no reason beyond that; the costs of the two forms are
+// not measured (see record 229).
 func capturedMatch(s *code.Set) *code.Local {
 	if len(s.Dst) != 1 || s.Dst[0].Reg || len(s.Values) != 1 {
 		return nil
