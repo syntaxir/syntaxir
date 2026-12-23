@@ -12,9 +12,8 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. The proof is complete under the
-hypotheses (H1) to (H6) that [Open Steps](#open-steps) lists; (H1) is a
-hypothesis on the grammar beyond the conditions, without which the bound
-fails ([Open Cases](#open-cases)).
+hypotheses (H2) to (H6) that [Open Steps](#open-steps) lists; none of
+them is known to fail ([Open Cases](#open-cases)).
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -150,43 +149,45 @@ position where it grows.
 
 ## Open Cases
 
-The cases below are open and have an example grammar. Each names the
-claim that holds the example and what remains to show, and ends with the
-hypothesis under which the theorem is stated for it: a statement about
-the grammar or about its parses that can be checked without the proof.
-The steps of the outlines that are open without an example are in
-[Open Steps](#open-steps), which begins with the list of all the
-hypotheses of the theorem.
+The cases below have an example grammar. Cases 1 to 3 are closed for
+their grammars: condition 2 refuses each, and they stay here because the
+claims of Lemma 4 on a path that enters a growth again are built on
+them, and for what the claims leave open beyond them. Cases 4 and 5 are
+open. Each open case names the claim that holds the example and what
+remains to show, and ends with the hypothesis under which the theorem is
+stated for it: a statement about the grammar or about its parses that
+can be checked without the proof. The steps of the outlines that are
+open without an example are in [Open Steps](#open-steps), which begins
+with the list of all the hypotheses of the theorem.
 
 1. **A first step that does not reach the alternative** (Lemma 4, the
    claim of that name). `main = X $$ / "?" K "?" K` with
    `R = "n" / K X "*"`, `X = "(" X ")" / R "+"`, `K = W W` and `W = [(]*`
-   meets the conditions as they stand and costs in proportion to $k^2$ on
-   `(` $k$ times and `n`. The bound fails there; the conditions must
-   compare, with the alternative that failed, every path of the bodies of
-   the cycle that examines input before it reaches the alternative again.
-   Under that comparison the claim is proved. *Hypothesis:* (H1) of
-   [Open Steps](#open-steps), first sentence.
+   costs in proportion to $k^2$ on `(` $k$ times and `n`. Condition 2
+   refuses it: where a path that enters a growth again is left out, the
+   paths of the bodies of the cycle that examine input before they reach
+   the alternative again are compared with the alternative, and `K`
+   begins with `(` as the alternative does. Under that comparison the
+   claim is proved, and nothing remains.
 2. **An ended path after a shared call** (the same claim).
    `main = X $$ / "?" T "?" T / "?" U "?" U` with `R = "n" / T X "*"`,
-   `X = T U ")" / R "+"`, `T = "-"?`, `U = V V` and `V = [-]*` meets the
-   conditions when the comparison ends a path where it reaches the
-   alternative again and removes the shared calls, and costs in proportion
-   to $k^2$ on `-` $k$ times and `n`. The comparison must not remove a
-   shared call that can begin with a character with which the rest of the
-   alternative can begin. *A path that the comparison ends* treats the
+   `X = T U ")" / R "+"`, `T = "-"?`, `U = V V` and `V = [-]*` costs in
+   proportion to $k^2$ on `-` $k$ times and `n`. Condition 2 refuses it:
+   a path that ends where it reaches the alternative again is not
+   committing when a call that the comparison removes as shared can
+   begin with a character with which the rest of the alternative can
+   begin. *A path that the comparison ends* treats the
    activations beyond such an end for a cycle with one leader; a cycle
-   with more than one leader and what that claim leaves aside remain.
-   *Hypothesis:* (H1), second sentence, for the grammar, and (H2e) and
-   (H2f) for the activations beyond such an end.
+   with more than one leader and what that claim leaves aside remain,
+   without an example. *Hypothesis:* (H2e) and (H2f) of
+   [Open Steps](#open-steps), for the activations beyond such an end.
 3. **An ended path inside a word** (the same claim).
    `main = X $$ / "?" U "?" U` with `R = "n" / M X "*"`,
    `X = "aa" U ")" / R "+"`, `M = "a" / ""`, `U = V V` and `V = [-a]*`
-   meets the conditions when a word of the alternative excludes an ended
-   path, and costs in proportion to $k^2$ on `a` $k$ times and `n`. A word
-   must not exclude an ended path that has consumed a character of the
-   word. What remains is as in case 2. *Hypothesis:* (H1), third
-   sentence, and (H2e) and (H2f) as in case 2.
+   costs in proportion to $k^2$ on `a` $k$ times and `n`. Condition 2
+   refuses it: a word of the alternative does not exclude an ended path
+   once the path has consumed a character of the word. What remains is
+   as in case 2. *Hypothesis:* (H2e) and (H2f) as in case 2.
 4. **A cut turn that is a growing unit of the leader** (Lemma 4, *Fresh
    roots at the position of a growth*).
    `R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"` with `U = V V`,
@@ -8741,7 +8742,8 @@ growth* places for that growth under its hypotheses; such an alternative
 follows a turn of that step, and 4 places its activation within $c_w$ of
 the position or in what the continuation shares with the turn, but does
 not show that $\gamma$ is not fresh. A first step that does not reach
-the alternative is not bounded by the conditions as they stand:
+the alternative is bounded only because condition 2 compares the paths
+that it evaluates with the alternative, as this grammar shows:
 
 ```sxir
 @start
@@ -8759,8 +8761,8 @@ alternative makes no left call and evaluates its scanning sources inside
 the call of `X`, which is memoized at the call; the body of `R` evaluates
 its scanning source before the left call inside `K`, which is called from
 two places and so memoized at the call, and reads no variable; and no
-scanning source follows the call of `R`. So the conditions hold of the
-grammar. On `(` $k$ times and `n`, the call of `X` at each of the $k$
+scanning source follows the call of `R`. So the three conditions hold of
+the path. On `(` $k$ times and `n`, the call of `X` at each of the $k$
 positions $j$ fails in `"(" X ")"`, since no `)` follows, and then starts
 the growth of `R` at $j$. Its first step evaluates `K` at $j$, which
 consumes the $k - j$ parentheses that remain, so `X` is called after them
@@ -8772,19 +8774,23 @@ of the cases above does not hold of this path, and the cost of the
 grammar is not linear. A path of the bodies of the cycle that the first
 step of the growth evaluates, and that examines input before it reaches
 the alternative again, starts inside what the alternative examined, as a
-path of any other later alternative does, and the conditions for a path
-that enters the growth again do not compare it with the alternative. The
-bound needs that comparison, by which `K`, which begins with `(` as the
-alternative does, would not be committing; the theorem does not hold
-without it. The next claim takes the comparison as its hypothesis.
+path of any other later alternative does. So condition 2 lets the paths
+through the bodies of the rules of the cycle take the place of the path
+that is left out, and compares each that examines input before it
+reaches the alternative again with the alternative as any other path
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). `K`, which
+begins with `(` as the alternative does, is not committing, and the
+grammar fails the condition. The next claim rests on that comparison.
 
 **A first step that does not reach the alternative.** This claim is on
 $\mathcal{R}$, in the setting of the claim above: a body evaluation $E_X$
 at $p$ of a rule $X$ of a cycle, its alternative $A$, which fails, and a
 path of a later alternative that enters the growth again from $A$ and
-whose call of the leader starts a growth $G$ at $p$. Let every path of
+whose call of the leader starts a growth $G$ at $p$. By condition 2
+every path of
 the bodies of the cycle from that call that examines input before it
-reaches $A$ again be compared with $A$ as a path of any other later
+reaches $A$ again is compared with $A$ as a path of any other later
 alternative, so that $A$ is committing for it by case 1, 3, 4 or 6 of the
 cases above. Let $\gamma$ be a successful activation of $\sigma$ at $q$ in
 the first step of $G$, let that step evaluate $A$ in no body evaluation of
@@ -8803,7 +8809,7 @@ then the first step of $G$ down to $\gamma$, through bodies of the cycle
 and the calls that they make, without evaluating $A$ at $p$ on the way.
 $\gamma$ consumes input, so this is the evaluation of a path of the
 bodies of the cycle from the call of the leader that examines input
-before it reaches $A$ again, and by the hypothesis $A$ is committing for
+before it reaches $A$ again, and by condition 2 $A$ is committing for
 it in one of the ordinary ways. The proofs of the three claims use, of
 the hypothesis that no path that enters the growth again leads from $w$
 to the later activation, only that $w$ is committing for the continuation
@@ -8843,9 +8849,9 @@ rule V = [-]*
 after `T U ")"`. The path `T X "*"` of the body of `R` examines `T`, which
 can match nothing, and reaches the alternative again through `X`, so it is
 compared as `T` alone. Both begin with the call of `T`, which calls no
-rule, so the call is shared, and nothing remains of the path after it: the
-alternative is committing for it, and the grammar meets the conditions, as
-it does when the path is not compared at all. On `-` $k$ times and `n`, the
+rule, so the call is shared, and nothing remains of the path after it:
+were shared calls removed without more, the alternative would be
+committing for it. On `-` $k$ times and `n`, the
 alternative at each position $j$ consumes one `-` in `T`, scans the rest in
 `U` and fails at `n`. The first step of the growth of `R` at $j$ evaluates
 `T` again, which consumes that `-`, so it calls `X` at $j + 1$ and not at
@@ -8854,11 +8860,14 @@ every position and scans to the end from each: the parse takes 5962, 21912
 and 83812 units for $k$ = 100, 200 and 400. The step evaluates the path
 beyond the place where the comparison ends it, at a later position, inside
 the input that the alternative examined. The claim above does not apply to
-such a path, and the cost of the grammar is not linear: the comparison must
-not end a path after a shared call that can consume input where the rest of
-the alternative begins.
+such a path, and the cost of the grammar is not linear. So under
+condition 2 a path that ends where it reaches the alternative again is
+not committing when a call that the comparison removes from it as shared
+can begin with a character with which the rest of the alternative can
+begin; `T` can begin with `-`, as `U` can, and the grammar fails the
+condition.
 
-Nor may the comparison take the end of such a path for the end of what it
+Nor does the comparison take the end of such a path for the end of what it
 examines. A word of the alternative excludes a continuation every path of
 which fails, examines nothing more or meets a known negative lookahead
 before the end of the word, and a path that the comparison ends examines
@@ -8880,7 +8889,8 @@ which can match nothing, and reaches the alternative again through `X`, so
 it is compared as `M` alone, and it shares no call with the alternative.
 The alternative begins with the word `aa`. Where the input begins with that
 word, `M` consumes one `a`, and the path ends there, before the end of the
-word; so the word excludes it, and the grammar meets the conditions. On `a`
+word; so the word would exclude it, were an end taken for the end of what
+the path examines. On `a`
 $k$ times and `n`, the alternative at each position $j$ matches `aa`, scans
 the rest in `U` and fails at `n`. The first step of the growth of `R` at
 $j$ evaluates `M`, which consumes one `a`, and calls `X` at $j + 1$, where
@@ -8888,13 +8898,15 @@ the alternative matches `aa` again and calls `U` at $j + 3$. So `U` is
 evaluated at every position and scans to the end from each: the parse takes
 5854, 21704 and 83404 units for $k$ = 100, 200 and 400. The step evaluates
 the alternative again inside its own word, one character later. So the
-cost of the grammar is not linear, and a word must not exclude a path that
-the comparison ends when the path can consume a character of the word
-before its end.
+cost of the grammar is not linear. So under condition 2 a word with
+which the alternative begins does not exclude a path that the comparison
+ends once the path has consumed a character of the word, and the grammar
+fails the condition.
 
 **A path that the comparison ends.** This claim is on $\mathcal{R}$, in the
 setting of the two claims above, and treats an activation beyond the place
-where the comparison ends a path. Let the comparison be this one. Every
+where the comparison ends a path. The comparison of condition 2 is this
+one. Every
 path of the bodies of the cycle from the call of the leader that examines
 input before it reaches $A$ again or a left call of the cycle is compared
 with $A$ as the path of any other later alternative. A path that has
@@ -17806,11 +17818,8 @@ parse's own; in the class Linear both are constants. When no variable holds a st
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The proof below is complete under the hypotheses (H1) to (H6) of
-[Open Steps](#open-steps). (H1) is a hypothesis on the grammar beyond
-conditions 1 to 5, and the statement fails without it: the grammars of
-cases 1 to 3 of [Open Cases](#open-cases) meet the conditions and have a
-cost that is not linear. (H2) to (H6) are not known to fail.
+The proof below is complete under the hypotheses (H2) to (H6) of
+[Open Steps](#open-steps), none of which is known to fail.
 
 The theorem covers every parse whose records are exact and that keeps the
 records of the scan-only rules, which the [Setting](#setting) shows of the
@@ -18627,7 +18636,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H1) to (H6), of which (H2) is in eight
+lemmas under the hypotheses (H2) to (H6), of which (H2) is in eight
 parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -18635,22 +18644,6 @@ grammar or about the parses that the theorem covers, in the terms of the
 each of them and what is not; a part that they record as proved is no
 hypothesis.
 
-- (H1) *The comparison of a path that enters a growth again.* Let $A$ be
-  an alternative of a rule of a left-recursion cycle and let a path of a
-  later alternative enter the growth again from it ([Conditions for
-  Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)): it
-  reaches a call of the leader of the cycle before it examines input.
-  Then $A$ is committing, by its first characters,
-  because no scanning source remains in it, by its words or by a
-  decision, for every path of the bodies of the rules of the cycle from
-  that call on that examines input before it reaches $A$ again. In that
-  comparison no call that the two share is removed when it can begin
-  with a character with which the rest of $A$ can begin. And no word of
-  $A$ excludes a path that has consumed a character of the word. The
-  conditions as the specification states them do not ask this, and the
-  grammars of cases 1 to 3 of [Open Cases](#open-cases) meet them with a
-  cost that is not linear; the theorem is stated for the grammars that
-  meet (H1) as well.
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
   hypothesis is in the parts (H2a) to (H2f), (H2h) and (H2i) below, and
   its frame is proved. Let $\mathcal{R}$ be the reference parse of the
@@ -18734,14 +18727,13 @@ hypothesis.
   most $c_w$ after $p$, or in what a continuation shares with the unit
   that failed before it. No example is known.
 - (H2e) *An ended path in a cycle with more than one leader* (step 1;
-  cases 2 and 3 of [Open Cases](#open-cases)). In a grammar that meets
-  (H1), let the first step of the growth $G$ of (H2b) reach $A$ again, or
+  cases 2 and 3 of [Open Cases](#open-cases)). Let
+  the first step of the growth $G$ of (H2b) reach $A$ again, or
   a leader whose body it is already in, on a path that has examined only
   what can match nothing, and let $\gamma$ start after that place. Then
   $\gamma$ is no fresh root. *A path that the comparison ends* proves it
-  for a cycle with one leader, apart from (H2f). No example is known in
-  a grammar that meets (H1); without (H1) the grammars of cases 2 and 3
-  are examples.
+  for a cycle with one leader, apart from (H2f). No example is known:
+  condition 2 refuses the grammars of cases 2 and 3.
 - (H2f) *A path that the alternative decides at such an end* (step 1).
   The conclusion of (H2e), in a cycle with one leader, when the call at
   the end of the path starts a growth and $A$ decides, in the first step
@@ -18956,16 +18948,16 @@ records of scan sites is outside the theorem, which asks (R4) of the
    alternative*); the units that decide their continuation stay open,
    and, in a cycle with more than one leader, the steps after the first
    of the growths that the first step nests.
-   For a first step that does not reach the alternative, the grammar
-   after that claim is a counterexample to the bound under the
-   conditions as they stand, and *A first step that does not reach the
-   alternative* shows that the pair is an ordinary one once the paths of
-   the bodies of the cycle that examine input before they reach the
-   alternative again are compared with it; a second grammar there shows
-   that a comparison which ends such a path where it reaches the
-   alternative again, after calls that the two share, is not enough, and
-   a third that a word of the alternative must not exclude a path at
-   such an end. With a comparison that refuses those two, *A path that
+   For a first step that does not reach the alternative, *A first step
+   that does not reach the alternative* shows that the pair is an
+   ordinary one, since condition 2 compares the paths of the bodies of
+   the cycle that examine input before they reach the alternative again
+   with it; the grammar after *The first step after an entered
+   alternative* shows why the condition asks it, and two grammars after
+   that claim why it does not take a path for committing where a shared
+   call that it removes can begin as the rest of the alternative does,
+   or where a word excludes a path that has consumed a character of the
+   word. *A path that
    the comparison ends* shows that an activation beyond such an end is
    no fresh root, in a cycle with one leader, apart from a path that the
    alternative decides in the first step of a growth started at the
