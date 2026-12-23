@@ -177,8 +177,8 @@ hypotheses of the theorem.
    alternative can begin. *A path that the comparison ends* treats the
    activations beyond such an end for a cycle with one leader; a cycle
    with more than one leader and what that claim leaves aside remain.
-   *Hypothesis:* (H1), second sentence, for the grammar, and (H2) for the
-   activations beyond such an end.
+   *Hypothesis:* (H1), second sentence, for the grammar, and (H2e) and
+   (H2f) for the activations beyond such an end.
 3. **An ended path inside a word** (the same claim).
    `main = X $$ / "?" U "?" U` with `R = "n" / M X "*"`,
    `X = "aa" U ")" / R "+"`, `M = "a" / ""`, `U = V V` and `V = [-a]*`
@@ -186,7 +186,7 @@ hypotheses of the theorem.
    path, and costs in proportion to $k^2$ on `a` $k$ times and `n`. A word
    must not exclude an ended path that has consumed a character of the
    word. What remains is as in case 2. *Hypothesis:* (H1), third
-   sentence, and (H2) as in case 2.
+   sentence, and (H2e) and (H2f) as in case 2.
 4. **A cut turn that is a growing unit of the leader** (Lemma 4, *Fresh
    roots at the position of a growth*).
    `R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"` with `U = V V`,
@@ -202,7 +202,8 @@ hypotheses of the theorem.
    memoizes, on a path that follows no read of the seed, starts at a
    position $q \le p + c_w$, with its owner call at a position from $p$
    to $q$, as 4 of that claim states for the other steps; $c_w$ is the
-   length of the longest literal of the grammar. It is a part of (H2).
+   length of the longest literal of the grammar. This is (H2a) of
+   [Open Steps](#open-steps).
 5. **A first step that matches nothing after a read across leaders**
    (Lemma 5, *Reads across leaders*). `S = S "w" / R "z"` with
    `R = R "b" / "c" / T` and `T = (&"q" S "y")?` is classified linear, and
@@ -18521,8 +18522,8 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H1) to (H6), of which (H3) is in three
-parts. Each is a statement about the
+lemmas under the hypotheses (H1) to (H6), of which (H2) is in nine
+parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -18545,13 +18546,134 @@ hypothesis.
   grammars of cases 1 to 3 of [Open Cases](#open-cases) meet them with a
   cost that is not linear; the theorem is stated for the grammars that
   meet (H1) as well.
-- (H2) *The count of Lemma 4* (steps 1 and 8). In every parse that the
-  theorem covers, the activations of the scanning sources in all body
-  evaluations, other than the iterations of the recorded walks and the
-  bounded scans, number at most a constant times $K\hat{n}$. The bound is
-  taken on the count itself, so it uses no count of the iterations of the
-  recorded walks, as *Order* in Lemma 17 asks. Step 1 names the
-  grammars and the parses for which it is proved.
+- (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
+  hypothesis is in the parts (H2a) to (H2i) below, and its frame is
+  proved. Let $\mathcal{R}$ be the reference parse of the
+  [memoization proof](memoization.md#setting), the parse of the same
+  grammar and input that stores nothing, and $\sigma$ a scanning source,
+  no bounded scan, of a rule that calls a rule or is memoized at its
+  calls. A successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is
+  a **root** when it is the first one at $q$ or has no reference link of
+  a rule that the parse memoizes, and **fresh** when the innermost
+  evaluation around it of a call of a memoized rule reads no growth open
+  at its start and is the first such evaluation of its class in
+  $\mathcal{R}$ (*Descent in the reference parse*, *Fresh roots* in
+  Lemma 4). In every parse that the theorem covers, with records and
+  resumed runs or without, the successful activations of $\sigma$ at $q$
+  that memoized evaluations own are at most six times the fresh roots at
+  $q$ (3 of *Fresh roots*), and those that do not succeed and the
+  evaluations of the rules that are not memoized follow from the
+  successful ones (*Activations that do not succeed*). A fresh root is
+  the first activation at its position, one of at most $J - 1$ sibling
+  repeats there, or an activation to which a dropped step at the position
+  of its growth, a repeat at the position of a growth or a path that
+  enters a growth again leads (the remark after *Fresh roots*). In a
+  grammar without a left-recursion cycle only the first two occur, and
+  the count of Lemma 4 is proved (*Sources in a grammar without a
+  left-recursion cycle*). In a grammar with one, the count follows when
+  the fresh roots of the third kind, over all the positions, number at
+  most a constant times $K\hat{n}$, and the parts say where that is not
+  proved. Each part is a bound on a count of $\mathcal{R}$ or of a parse
+  without records, so none uses a count of the iterations of the
+  recorded walks, as *Order* in Lemma 17 asks.
+- (H2a) *A cut turn of the leader* (step 1; case 4 of
+  [Open Cases](#open-cases)). In a step after the first of a growth of a
+  leader $R$ at $p$ in $\mathcal{R}$, let a growing unit that is an
+  alternative of a choice in the body of $R$ fail
+  before a `#cut` that commits it, where the same unit failed after that
+  cut in the first step, so that the step goes on with a later
+  alternative that the first step did not evaluate. Then every fresh
+  root of the step on a path on which every read of the seed lies in a
+  unit abandoned before it starts at a position $q \le p + c_w$, with
+  its owner call at a position from $p$ to $q$, where $c_w$ is the
+  length of the longest literal of the grammar. *Fresh roots at the
+  position of a growth* proves this of every other step, as its
+  statement 4, and uses it to bound the fresh roots in the later steps
+  of a growth by the classes at $c_w + 1$ positions. The grammar of case
+  4 has such a step and a cost that is not linear, and fails condition
+  2 through another alternative; no grammar that meets the conditions is
+  known in which the bound fails.
+- (H2b) *A unit that decides on the way to an entered alternative*
+  (step 1). Let an alternative $A$ of a rule $X$ of a left-recursion
+  cycle fail at $p$ after a successful activation of $\sigma$ at $q$,
+  let a path of a later alternative enter the growth again and start a
+  growth $G$ of the leader at $p$, let the first step of $G$ evaluate
+  $A$ again in a body evaluation of $X$ at $p$, and let $\gamma$ be the
+  first successful activation of $\sigma$ at $q$ in that step. Then
+  $\gamma$ is no fresh root, unless it lies in a step after the first
+  of a growth that the first step of $G$ nests, where *Fresh roots at
+  the position of a growth* places it. *The first step after an entered
+  alternative* proves it, for a source whose rule the parse memoizes,
+  when $\gamma$ lies in the second evaluation of
+  $A$, and when $\gamma$ ends before it under these conditions on the
+  units that are abandoned around $\gamma$ before that evaluation
+  starts: each is an alternative, the expression of an option or of a
+  lookahead, an iteration or a base, none is a dropped step or a part of
+  a round or a head of an Operators Rule, none decides its continuation,
+  and no path that enters a growth again leads from one of them to the
+  second evaluation of $A$. The hypothesis is the same conclusion
+  without those conditions. No example is known.
+- (H2c) *An entered alternative after a left call* (step 1). The
+  conclusion of (H2b), when the part of the body of $X$ before $A$ makes
+  a left call of the cycle, or when the bodies between the two
+  evaluations of $A$ read a variable or a capture with other values in
+  the second. The remark after *Earlier calls in the reference parse*,
+  on which the proof of (H2b) rests, takes the contrary as its
+  hypothesis. No example is known.
+- (H2d) *An entered alternative in a later step of a nested growth*
+  (step 1). The conclusion of (H2b), in a cycle with more than one
+  leader, when the first step of $G$ first evaluates $A$ again inside a
+  step after the first of a growth of another leader that it nests at
+  $p$. Statement 4 of *The first step after an entered alternative*
+  shows that the activation in that evaluation of $A$ then starts at
+  most $c_w$ after $p$, or in what a continuation shares with the unit
+  that failed before it. No example is known.
+- (H2e) *An ended path in a cycle with more than one leader* (step 1;
+  cases 2 and 3 of [Open Cases](#open-cases)). In a grammar that meets
+  (H1), let the first step of the growth $G$ of (H2b) reach $A$ again, or
+  a leader whose body it is already in, on a path that has examined only
+  what can match nothing, and let $\gamma$ start after that place. Then
+  $\gamma$ is no fresh root. *A path that the comparison ends* proves it
+  for a cycle with one leader, apart from (H2f). No example is known in
+  a grammar that meets (H1); without (H1) the grammars of cases 2 and 3
+  are examples.
+- (H2f) *A path that the alternative decides at such an end* (step 1).
+  The conclusion of (H2e), in a cycle with one leader, when the call at
+  the end of the path starts a growth and $A$ decides, in the first step
+  of that growth, the path that the step follows. No example is known.
+- (H2g) *Fresh roots in an evaluation of a rule that is not memoized*
+  (steps 1 and 8). Let the parse not memoize the rule of $\sigma$. Then
+  the fresh roots of $\sigma$ at one position that have one owner call
+  are at most a constant, beside those that a path that enters a growth
+  again leads to. *Fresh roots in one evaluation* proves it, with the
+  constant $J$, for a source whose rule the parse memoizes and that is
+  no leader. No example is known.
+- (H2h) *Activations that growth steps own* (step 4). Let $\mathcal{P}$
+  be the parse of the same grammar and input that keeps no record,
+  resumes no run and answers nothing in a context of growths (*Families
+  in every parse* in Lemma 5). In $\mathcal{P}$, over all the positions
+  $q$, at most a constant times $K\hat{n}$ evaluations are the first of
+  their key and hold, as the first successful activation of $\sigma$ at
+  $q$ in the growths that their key starts, an activation to which a
+  dropped step or a path that enters a growth again leads in
+  $\mathcal{R}$, or one that follows a link, or has a reference link,
+  with case (a) or (b) of *Covered keys* on its path. *First activations
+  of heads* shows that the other first activations are the first at
+  their position or lie in a call of a rule that calls no rule, which
+  parts (S) and (S′) of step 1 count, and *Families in every parse*
+  carries the count from $\mathcal{P}$ to every parse. And when a unit
+  decides its continuation between two growth activations, the later one has a
+  reference link also when its step does not pass, outside the
+  lookaheads, a left call of its leader that reads its seed, or when the
+  continuation holds an activation before it that the sequence of the
+  activations leaves out; *Reference links of a decided growth
+  activation* proves it for the other steps. No example is known.
+- (H2i) *Resumed repetitions in a rule that calls no rule* (step 8,
+  eighth part). In a Document parse, the evaluations of the calls of the
+  scan-only rules and of the threshold rules that resume a repetition
+  cost, in all, at most a constant times $K(L + 1)\hat{n}$. (R4) and
+  (R4′) of the [Setting](#setting) bound the other evaluations of those
+  rules at each position and leave these out. No example is known.
 - (H3a) *The second step after a first step that matches nothing*
   (step 2; case 5 of [Open Cases](#open-cases)). In a left-recursion
   cycle with more than one leader, let the first step of a growth $G$ at
@@ -18592,7 +18714,7 @@ hypothesis.
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
   what its claims share with the count of Lemma 4: the parts of step 4
-  that rest on step 1, under (H2).
+  that rest on step 1, under (H2a) to (H2i).
 - (H4) *Steps of the walks that keep records* (step 8, seventh part). In
   every parse that the theorem covers, the steps that the walks of a
   repetition which keeps records and is no recorded site of the parse
