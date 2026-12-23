@@ -7872,9 +7872,8 @@ the statements below leave aside a step that holds one.
    longest literal of the grammar, outside the calls that it shares with
    $W$, which $W$ evaluated at $p$ before its read, and outside what
    follows a read that it shares with $W$. When $W$ is no lookahead and
-   decides a continuation otherwise than through a negative lookahead `!K`
-   on its own side, the evaluation of that continuation fails or ends the
-   parse, and it holds no successful activation of a scanning source
+   decides a continuation, the evaluation of that continuation fails or
+   ends the parse, and it holds no successful activation of a scanning source
    outside the calls and repetitions that it passes alike with $W$, which
    $W$ evaluated at $p$ before its read.
 4. So, when every turn of step $j'$ is a growing unit that is an
@@ -8066,8 +8065,7 @@ consumes input. So $W$ matches, against the definition of a turn. The
 character at $p$ is therefore a first character of $W$ after the shared
 calls, and the argument above applies with the empty seed.
 
-Let $W$, no lookahead, decide the continuation $\kappa$, at no negative
-lookahead of its own side. Step $j'$
+Let $W$, no lookahead, decide the continuation $\kappa$. Step $j'$
 evaluates both from $p$, with the same values of the variables. Take a
 read in $W$, and let $P$ be the path of $W$ whose symbols the evaluation
 of $W$ passes down to that read, which is a call of $R$ on $P$ that $P$
@@ -8082,7 +8080,8 @@ Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $P$ parts
 from every path of $\kappa$ at symbols that lie before the call of $R$ on
 $P$, or at that call read as a disjoint symbol; the symbols that the two
 pass alike before it consume nothing in $W$, so the parting is at $p$.
-The evaluation of $W$ passes the symbols of $P$ before the call, and the
+Let the parting be at no negative lookahead of $W$. The evaluation of $W$
+passes the symbols of $P$ before the call, and the
 read matches and consumes the character at $p$ when the call is read as a
 disjoint symbol, which cannot match nothing; so it gets past the parting.
 By *Decisive symbols* the evaluation of no path of $\kappa$ gets past it,
@@ -8093,10 +8092,33 @@ lookaheads that only $\kappa$ evaluates, which contain no scanning source
 (the strict conditions), and then fails at a symbol that the parting
 reads without consuming the character at $p$, or ends the parse. A
 successful activation consumes input at or after $p$, and so lies in none
-of this outside the calls and repetitions passed alike. A parting at a
-negative lookahead `!K` of $W$ reads, on the side of $\kappa$, symbols
-that pass an alternative of `K` and can consume input, and is left
-aside.
+of this outside the calls and repetitions passed alike.
+
+Let the parting be at a negative lookahead `!K` of $W$, which the rest of
+the path of $\kappa$ must match: every path of that rest passes the
+symbols of an alternative $A_K$ of `K` in order, a literal, a character
+class or `.` of $A_K$ by a literal, a class or `.` that matches no more
+than it does, and a call of $A_K$ by an alike call
+([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). The lookahead
+lies before the call of $R$ on $P$, after symbols that consume nothing, so
+$W$ evaluates it at $p$ and passes it: `K` fails at $p$, and so does
+$A_K$ there, which no cut of an earlier alternative keeps `K` from trying.
+A call of $A_K$ is passed alike, so it is of a rule off every
+left-recursion cycle and has one result at a position, and the literals
+and classes of $A_K$ read only the input; so $A_K$ fails at $p$ wherever
+it is evaluated in the step. The evaluation of $\kappa$ passes, from $p$,
+the symbols alike with those of $P$, which consume nothing, and lookaheads
+without a scanning source, and then symbols that pass those of $A_K$ from
+$p$. Were it to pass them all, $A_K$ would match at $p$. So it fails
+before it has passed them. `K` contains no scanning source, so no call of
+$A_K$ contains one, nor does the call that passes it alike; a call or a
+repetition of $\kappa$ that passes no symbol of $A_K$ stands for its
+paths, each of which passes the rest of $A_K$ by such symbols, and a
+symbol with a scanning source of its own ends a path before it parts, so
+that the unit would decide nothing on it. So what the evaluation of
+$\kappa$ evaluates before it fails holds no successful activation of a
+scanning source outside the calls and repetitions passed alike.
 
 4\. Let $\beta'$ be such an activation and $O$ its owner call. $O$ is no
 step of $g$, since an activation whose owner call a call of a leader makes
@@ -8136,8 +8158,7 @@ the turns that are expressions of lookaheads or hold a lookahead whose
 expression holds a read; a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
-note below); values of variables that change in the growth; a turn that
-decides a continuation through a negative lookahead of its own side; a unit
+note below); values of variables that change in the growth; a unit
 and its mate that fail on the two sides of a `#cut`; and a source whose rule
 the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
 Steps](#open-steps) count from the starts.
@@ -18232,9 +18253,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    of its cycle at its position, or do so under the hypotheses of *Reads
    across leaders*, and whose values of variables do not change; a turn
    of the step with the empty seed that is the expression of a lookahead
-   or holds a lookahead whose expression holds a read, a turn that decides through a negative lookahead of its
-   own side, and a unit and its mate that fail on the two sides of a
-   `#cut`, stay open there. The activation that such a path leads to is no
+   or holds a lookahead whose expression holds a read, and a unit and its
+   mate that fail on the two sides of a `#cut`, stay open there. The
+   activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
    alternative*); the units that decide their continuation stay open.
