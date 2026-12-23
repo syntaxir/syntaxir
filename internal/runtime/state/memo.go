@@ -162,7 +162,9 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).Next, n+1 {
 		if x := *link; same(x) {
 			if p != nil && p.joinStored(x, e) == x {
-				t.Retire(e)
+				if x != e {
+					t.Retire(e)
+				}
 				return x
 			}
 			setKey(e, k)
@@ -183,7 +185,9 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p != nil && p.joinStored(x, e) == x {
-			t.Retire(e)
+			if x != e {
+				t.Retire(e)
+			}
 			return x
 		}
 		setKey(e, k)

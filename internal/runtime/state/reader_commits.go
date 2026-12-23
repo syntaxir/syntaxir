@@ -405,7 +405,9 @@ func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table b
 		x := *link
 		if x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env) {
 			if p.joinStored(x, e) == x {
-				p.Memo.Retire(e)
+				if x != e {
+					p.Memo.Retire(e)
+				}
 				return x, false
 			}
 			setKey(e, k)

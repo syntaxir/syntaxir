@@ -254,3 +254,28 @@ func TestMemoPutBelowTheBaseRetiresTheEntry(t *testing.T) {
 		}
 	}
 }
+
+// A store of the entry already stored under the key keeps it linked: it retires nothing, on both store
+// paths.
+func TestMemoPutOfTheStoredEntryRetiresNothing(t *testing.T) {
+	for _, controlled := range []bool{false, true} {
+		table := &MemoTable{}
+		p := &Parser{Memo: table}
+		if controlled {
+			p = memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
+		}
+		k := MemoKey{Rule: 7, Pos: 3}
+		x := table.Alloc()
+		x.reset(MemoEntry{Ok: true, End: 4})
+		p.MemoPut(k, x)
+		if got := p.MemoPut(k, x); got != x {
+			t.Fatalf("controlled=%v: storing the stored entry again kept %p", controlled, got)
+		}
+		if table.Free != nil {
+			t.Fatalf("controlled=%v: storing the stored entry again retired an entry", controlled)
+		}
+		if got, ok := p.MemoGet(k); !ok || got != x {
+			t.Fatalf("controlled=%v: the lookup after the second store found %p", controlled, got)
+		}
+	}
+}
