@@ -2075,7 +2075,11 @@ The conditions below use these action expressions.
   A word excludes a continuation when every path of the continuation,
   evaluated at the same position on that input, fails, examines nothing more,
   or evaluates a negative lookahead `!K` where `K` is known to match, before
-  it reaches the end of `w`. Along a path, an expression that cannot examine
+  it reaches the end of `w`. Such a `!K` does not end a path that has
+  entered, through a call at the same position, the body of a rule of a
+  left-recursion cycle: the lookahead then guards calls of the cycle that the
+  parse does not evaluate there, and the continuation is not excluded. Along
+  a path, an expression that cannot examine
   the next character of `w` and can match nothing is passed
   over, and one that cannot match nothing fails there; a
   literal, a character class or `.` consumes the characters of `w` that it
