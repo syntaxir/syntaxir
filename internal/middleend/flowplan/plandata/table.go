@@ -227,7 +227,9 @@ var (
 	ExecTable = tableIR("table@exec", code.ExecStage, checkCalls)
 )
 
-// checkCalls checks the calls between the functions of the table t at the Exec stage.
+// checkCalls checks the calls between the functions of the table t at the Exec stage. The function that gives the
+// value of a rule is its body, or, for an Operators Rule, which has none, its first operand line: a typed
+// Operators Rule holds its values in the registers that its operand lines return.
 func checkCalls(t *Table[code.Exec]) error {
 	if t.Plan == nil || t.IR == nil {
 		return nil // a module on its own, whose callees are not known
@@ -235,6 +237,9 @@ func checkCalls(t *Table[code.Exec]) error {
 	m := t.Module.Module()
 	return tval.CheckCalls(m, t.IR.Actions.Module(), func(rule int) *code.Func {
 		if i, ok := t.Index(Key{Use: RuleBody, Rule: rule}); ok {
+			return m.Funcs[i]
+		}
+		if i, ok := t.Index(Key{Use: OperatorsLine, Rule: rule}); ok {
 			return m.Funcs[i]
 		}
 		return nil
