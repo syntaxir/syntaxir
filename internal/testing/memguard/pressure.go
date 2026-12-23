@@ -25,12 +25,13 @@ const swapWindow = time.Minute
 
 // pressureRule is when the machine is under memory pressure: the kernel reports the critical level at
 // two readouts in a row, or the available memory is below availPct at two readouts in a row while swap
-// grows at swapBytes per swapWindow or faster, so that the machine is paging memory out because it lacks
-// room. The rate is judged over the span from the last readout at least swapWindow old (the oldest
-// readout while the watch is younger) to the current one: growth of swapBytes within a shorter span
-// counts too, and over a longer span, as when the watch was stalled between polls, the growth must
-// reach swapBytes for every swapWindow of the span. Used swap alone is no pressure: macOS keeps swap allocated long after the pressure that
-// grew it has ended, and swaps idle pages out slowly on a machine with room to spare.
+// grows at swapBytes per swapWindow or faster, so that the machine is paging memory out because it
+// lacks room. The rate is judged over the span from the last readout at least swapWindow old (the
+// oldest readout while the watch is younger) to the current one: growth of swapBytes within a shorter
+// span counts too, and over a longer span, as when the watch was stalled between polls, the growth must
+// reach swapBytes for every swapWindow of the span. Used swap alone is no pressure: macOS keeps swap
+// allocated long after the pressure that grew it has ended, and swaps idle pages out slowly on a
+// machine with room to spare.
 type pressureRule struct {
 	availPct  int
 	swapBytes uint64
