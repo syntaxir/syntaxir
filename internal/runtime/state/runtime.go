@@ -516,6 +516,16 @@ func (p *Parser) entry(ctx bool) *MemoEntry {
 	return p.Memo.Alloc()
 }
 
+// sides returns the table that the records of an entry that entry(ctx) returned come from: the memo
+// table for an entry of its own, which it takes back when it retires the entry (MemoTable.Retire), and
+// nil, the heap, for an entry of a context, which a context or a growth drops without retiring it.
+func (p *Parser) sides(ctx bool) *MemoTable {
+	if ctx {
+		return nil
+	}
+	return p.Memo
+}
+
 // GrowingSeed returns the seed of the growth of the leader of key at its position, if it grows.
 func (p *Parser) GrowingSeed(key MemoKey) (*MemoEntry, bool) {
 	for i := len(p.gamma) - 1; i >= 0 && p.gamma[i].key.Pos == key.Pos; i-- {
@@ -576,7 +586,7 @@ func (p *Parser) GrowBegin(key MemoKey, r *Rule) GrowState {
 	g.inCtx = gp < g.gi
 	g.Best = p.entry(g.inCtx)
 	g.Best.reset(MemoEntry{Ok: false, End: int32(g.start), Examined: uint32(g.start), From: int32(g.start), Growing: true})
-	g.Best.setVgen(p.Memo, p.Gen)
+	g.Best.setVgen(p.sides(g.inCtx), p.Gen)
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -611,8 +621,8 @@ func (p *Parser) growAdopt(g *GrowState, v *valueimpl.Node, errs RecEntry) {
 		p.Memo.Retire(old)
 	}
 	g.Best.reset(MemoEntry{Node: v, Ok: true, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), Growing: true})
-	g.Best.setVgen(p.Memo, p.Gen)
-	g.Best.SetRecs(p.Memo, errs)
+	g.Best.setVgen(p.sides(g.inCtx), p.Gen)
+	g.Best.SetRecs(p.sides(g.inCtx), errs)
 	if p.Missing != nil {
 		p.RecordMissingSeed(g.Best, g.missing)
 	}
@@ -628,9 +638,10 @@ func (p *Parser) growKeepStep(g *GrowState, v *valueimpl.Node, ok bool, errs Rec
 	ds, st := p.growStepEnd(g)
 	res := new(MemoEntry)
 	*res = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(st.examined), From: int32(st.from), Growing: true, silent: st.silent}
-	res.setVgen(p.Memo, p.Gen)
+	// The table of the context keeps the step, and drops it with the table.
+	res.setVgen(nil, p.Gen)
 	if ok {
-		res.SetRecs(p.Memo, errs)
+		res.SetRecs(nil, errs)
 	} else {
 		res.End = int32(g.start)
 	}
@@ -673,8 +684,8 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 		// The seed may be shared by equal results of other growths (canonicalSeed).
 		cp := new(MemoEntry)
 		*cp = MemoEntry{Node: best.Node, Ok: best.Ok, End: best.End}
-		cp.setVgen(p.Memo, p.Gen)
-		cp.SetRecs(p.Memo, best.Recs())
+		cp.setVgen(nil, p.Gen)
+		cp.SetRecs(nil, best.Recs())
 		best = cp
 	}
 	best.Growing = false

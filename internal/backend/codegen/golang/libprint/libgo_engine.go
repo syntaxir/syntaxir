@@ -775,18 +775,20 @@ p.LastKept = p.Arena[off:len(p.Arena):len(p.Arena)]
 			// is the position or the unit before it (TestDocumentEntriesExamineFromTheirPosition).
 			return fmt.Sprintf("%[1]s.Examined, %[1]s.From, %[1]s.Positional = uint32(%s), int32(p.lw), false", a[0], a[2]), true
 		case "ctx.keep":
-			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept
+			// c, r, pos, min, key, ok, end, silent, value, errs, far, kept. The entry lives in the
+			// table of the context, which drops it with the table: its records come from the heap, not
+			// from the memo table, which takes back only the records of the entries it retires.
 			return fmt.Sprintf(`var e *MemoEntry
 if r.Leader {
 e = p.leaderEntry()
 } else {
 e = new(MemoEntry)
 *e = MemoEntry{Node: %s, Ok: %s, End: int32(%s), Examined: uint32(p.Hw), From: int32(p.lw), silent: %s, Positional: r.Positional}
-e.setVgen(p.Memo, p.Gen)
-e.SetRecs(p.Memo, %s)
+e.setVgen(nil, p.Gen)
+e.SetRecs(nil, %s)
 }
 e.Far = int32(%s)
-e.SetExps(p.Memo, %s)
+e.SetExps(nil, %s)
 p.ctxKeep(&%s, %s, %s, %s, %s, e)`, a[8], a[5], a[6], a[7], a[9], a[10], a[11], a[0], a[1], a[2], a[3], a[4]), true
 		}
 		return "", false
