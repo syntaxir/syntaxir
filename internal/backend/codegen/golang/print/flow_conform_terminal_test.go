@@ -46,12 +46,11 @@ func (r *terminalRun) op(in *ref.Input, p prim.TerminalProgram, pc, pos int) (bo
 		return r.seq(in, p, pc+2, end, pos)
 	case prim.TerminalOpChoice:
 		// The dispatch table at pc+2 selects among the guarded alternatives as their guards do.
+		// The units of a failed alternative stay: the program counts each advance, backtracked or not.
 		for at := pc + 3; at < end; at += int(code[at+1]) {
-			u := r.units
 			if ok, after := r.op(in, p, at, pos); ok {
 				return true, after
 			}
-			r.units = u
 		}
 		return false, pos
 	case prim.TerminalOpOptional:
