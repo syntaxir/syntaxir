@@ -50,7 +50,8 @@ with every literal going through the general matcher. With 0, parse time over th
 1.016 times that of the default and `parser.go` is 0.930 times its size (record 136), which is why the `size`
 profile uses 0. The build tag `sxir_reference_library_literals` builds the library with the general route
 of its match for every literal and the comparison through the standard library's prefix test, as before
-record 234; the results are the same, so the comparison is same-source. Record 234 measures what the
+record 234; its witnesses include parsers generated with every literal called, with and without the
+limit controls, and the results are the same, so the comparison is same-source. Record 234 measures what the
 in-place match gives the `size` profile.
 
 ## Evidence and Implementation

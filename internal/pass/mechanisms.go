@@ -199,7 +199,7 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "G370", Tag: "sxir_reference_vm_frame_reset", Backends: On(BackendIterativeVM), Witnesses: []string{"capture frames", "many memoized rules", "recovery", "stream records recover", "document recovered", "document runs"}, Record: 195},
 	{Mechanism: "M020", Tag: "sxir_reference_class_masks", Backends: On(BackendRecursiveVM, BackendIterativeVM), Witnesses: []string{"class forms"}, Record: 156},
 	{Mechanism: "M030", Tag: "sxir_reference_literals", Backends: Engines, Witnesses: []string{"literals", "guards", "outlined keywords", "recovery"}, Record: 32},
-	{Mechanism: "M130", Tag: "sxir_reference_library_literals", Backends: GeneratedGo, Witnesses: []string{"literals", "outlined keywords", "multibyte positions"}, Record: 234},
+	{Mechanism: "M130", Tag: "sxir_reference_library_literals", Backends: GeneratedGo, Witnesses: []string{"literals", "outlined keywords", "multibyte positions", "called literals literals", "called literals outlined keywords", "called literals multibyte positions"}, Record: 234},
 	{Mechanism: "M100", Tag: "sxir_reference_expectation_filter", Backends: Engines | GeneratedGo, Witnesses: []string{"guards", "literals", "many memoized rules", "recovery"}, Record: 75},
 	{Mechanism: "M170", Tag: "sxir_reference_expect_advance", Backends: Engines | GeneratedGo, Witnesses: []string{"capture frames", "many memoized rules"}, Record: 166},
 	{Mechanism: "R080", Tag: "sxir_reference_lazy_offsets", Backends: Engines, Witnesses: []string{"capture frames"}, Record: 165},
