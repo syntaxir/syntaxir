@@ -21,7 +21,7 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 A call of a threshold rule, in a parse that keeps threshold entries (`rule.threshold`), follows the
 [threshold policy](../runtime/parsing.md#evaluations-of-rules) instead: it looks its key up only where the start
 table marks the position (`thr.marked`), isolates its expectations at every call, and stores its result only if the
-evaluation was long (`thr.long`), marking its start (`thr.mark`). It counts the key of the rule where it looks it up
+evaluation was long (`thr.long`), after marking its start (`thr.mark`). It counts the key of the rule where it looks it up
 and where it stores, and nowhere else.
 
 | Declaration | Meaning |
@@ -183,6 +183,12 @@ row includes what its backends print into packages of their own.
 | call | `[document, observe, missing, units]` | `[document, observe, missing, typed, units]` |  | `[missing, units]` |
 | callMemo |  | `[document, observe, missing, typed, units]` |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
+| threshold | `[document, observe, units]` | `[document, observe, typed, units]` |  | `[units]` `[document, observe, units]` |
+| thresholdHit | `[document, observe, units]` | `[document, observe, typed, units]` |  |  |
+| thresholdStore | `[document, observe, units]` | `[document, observe, typed, units]` |  |  |
+| thresholdLeave | `[document, observe, units]` |  |  |  |
+| thresholdBegin |  |  | `[document, missing, units]` |  |
+| thresholdEnd |  |  | `[document, missing, units]` |  |
 | invoke |  |  |  | `[]` |
 | invokePlain |  |  |  | `[missing]` |
 | observed | `[document, observe]` | `[document, observe, typed]` |  |  |

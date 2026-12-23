@@ -1284,6 +1284,8 @@ type TParser struct {
 	// memoGap is the gap of memoSlots, which a typed Document parse takes from the Document with the
 	// slots (typedDocumentState); a parse from scratch has none.
 	memoGap memoGap
+	// memoWhere is the form of memoSlots: sparse while they hold only threshold entries.
+	memoWhere memoWhere
 	// stopped reports that the last run ended with a fatal stop (a limit, the context or the memory
 	// count) rather than a result or a syntax error, whatever type the stop's error has.
 	stopped bool
@@ -1495,6 +1497,12 @@ func (e *tmemoEntry) withExt(s *memoSides) *tmemoEntry {
 
 func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEntry {
 	p.use(featureMemo)
+	if p.memoWhere.byEntry {
+		// Kept by entry: the position has a slot if it has an entry.
+		if pos = p.memoWhere.find(pos); pos < 0 {
+			return nil
+		}
+	}
 	if p.memoControlled() {
 		return p.memoGetControlled(rule, pos, min, env, docOnly)
 	}
@@ -1588,9 +1596,45 @@ func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry
 // does, and an entry that kept its value would keep the values of the parse that stored it alive.
 func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with it
 
+// memoPlace is Parser.memoPlace for the typed memo, which counts its slots only under a memory limit
+// (memoPutControlled) and has no floor.
+func (p *TParser) memoPlace(pos int) int {
+	w, counted := &p.memoWhere, p.memoControlled()
+	if p.starts.marked(pos) {
+		w.byEntry = true
+		k, added := w.place(pos, len(p.memoSlots))
+		if added && counted {
+			p.memUsed += whereBytes
+		}
+		return k
+	}
+	if !w.byEntry {
+		return pos
+	}
+	if counted {
+		p.memUsed -= min(p.memUsed, uint64(len(p.memoSlots))*ptrBytes+uint64(len(w.where))*whereBytes)
+	}
+	var was []int32
+	p.memoSlots, was = densify(w, p.memoSlots, p.memoPositions())
+	if counted {
+		p.memUsed += uint64(len(p.memoSlots)) * ptrBytes
+	}
+	if p.memoIndexes != nil {
+		moved := make(map[int]memoIndex[tmemoEntry], len(p.memoIndexes))
+		for k, ix := range p.memoIndexes {
+			moved[int(was[k])] = ix
+		}
+		p.memoIndexes = moved
+	}
+	return pos
+}
+
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
+	if p.memoWhere.byEntry || len(p.memoSlots) == 0 {
+		pos = p.memoPlace(pos)
+	}
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
 	}

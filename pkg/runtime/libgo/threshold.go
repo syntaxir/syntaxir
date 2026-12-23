@@ -89,8 +89,8 @@ func (p *Parser) thrMarked(pos int) bool { return p.starts.marked(pos) }
 
 // thrMark is thr.mark.
 func (p *Parser) thrMark(pos int) {
-	floor, _ := p.heldInput()
-	p.starts.mark(pos, floor)
+	floor, loaded := p.heldInput()
+	p.starts.mark(pos, floor, loaded, p.Stream == nil)
 }
 
 // heldInput returns the offsets [floor, loaded) of the input that the parse holds: the whole input, or
