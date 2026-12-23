@@ -286,7 +286,6 @@ export interface OperatorsRuleCarry {
 export interface OperatorsRuleAttempt {`, false},
 	{refOwnFrames, "ts-frame-reuse", `    const closed = this.closedFrames[n];
     if (closed !== undefined && closed.length > 0) {
-      this.allocValue(arrayBytes(n));
       return closed.pop()!;
     }
 `, "", false},

@@ -12,6 +12,7 @@ type framePoisonState struct{}
 func (a *frameScratch) poisonAlloc(int, int) *CaptureFrame { return nil }
 func (a *frameScratch) poisonRewind(int)                   {}
 func frameMisnested(int, int)                              {}
+func poisonTrail(int)                                      {}
 
 // liveFrame checks, in the poisoning build, that the frame f has not been given back.
 func (p *Parser) liveFrame(*CaptureFrame) {}

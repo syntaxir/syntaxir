@@ -2620,6 +2620,9 @@ func (p *Parser) Mark() Mark {
 func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 	p.liveFrame(p.Frame)
 	p.Trail = append(p.Trail, undo{f: p.Frame, slot: slot, old: p.Frame.Vals[slot]})
+	if framePoison {
+		poisonTrail(len(p.Trail))
+	}
 	p.Frame.Vals[slot] = v
 }
 
