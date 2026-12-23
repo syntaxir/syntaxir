@@ -188,6 +188,17 @@ func TestExecTyping(t *testing.T) {
 			b.Let("n", code.C(OpStr, code.L("k")))
 			b.Let("u", code.CI(OpUp, Type("K"), code.L("n")))
 		}), ""},
+		{"eval of a held join, held", func(b *code.Builder) {
+			b.Var("k", code.TStr("K"))
+			b.Set("k", code.C(OpHold, code.CI(OpEval, evalOf(1, "K", nil, nil), code.L("c"), code.Int(0))))
+		}, ""},
+		{"eval of a held join in a register of the join", func(b *code.Builder) {
+			b.Var("k", code.TStr("K"))
+			b.Set("k", code.CI(OpEval, evalOf(1, "K", nil, nil), code.L("c"), code.Int(0)))
+		}, "K"},
+		{"eval of a string node type, made a node", func(b *code.Builder) {
+			b.Let("n", code.C(OpStr, code.CI(OpEval, evalOf(1, "S", nil, nil), code.L("c"), code.Int(0))))
+		}, ""},
 		{"struct value held in a join of the offsets form", func(b *code.Builder) { b.Let("k", code.C(OpHold, code.L("a"))) }, "not a held join"},
 		{"offsets of a join that is not held in a local", func(b *code.Builder) { b.Var("o", code.TStr("L")) }, "not a declared string node type or a held join"},
 		{"struct value held in a join that is not held", func(b *code.Builder) {

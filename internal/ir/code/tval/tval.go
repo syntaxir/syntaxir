@@ -388,6 +388,11 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 				return nil, fmt.Errorf("capture %s: type %s, want %s", e.Names[i], a, want)
 			}
 		}
+		if s := m.Static(e.Type); s != nil && s.Members != nil {
+			// The typed function of an action gives a value of a join as the value: a register of a held join
+			// takes it through tval.hold.
+			return named(m, e.Type)
+		}
 		return result(m, e.Type)
 	}
 }
