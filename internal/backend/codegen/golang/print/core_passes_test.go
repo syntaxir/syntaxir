@@ -37,37 +37,36 @@ type flowBreak struct {
 	apply func(c *coreGenCase, d *flowDecisions) bool
 }
 
-// checkCoreAspect compares the aspect of the Core IR with the frozen decisions over the corpus in
-// every mode, and runs the negative controls in the lean mode: breaks on the Core passes, flows on
-// the decisions of the Flow passes.
-func checkCoreAspect(t *testing.T, aspect string, breaks []coreBreak, flows ...flowBreak) {
+// coreAspect is an aspect of the decisions of the Core IR (compareCoreDecisions) with its negative
+// controls: breaks of the Core passes and changes of the decisions of the Flow passes (flows), each of
+// which the comparison with the frozen decisions must catch.
+type coreAspect struct {
+	name   string
+	breaks []coreBreak
+	flows  []flowBreak
+}
+
+// coreAspects are the aspects whose negative controls TestCoreDecisions runs in the lean mode.
+var coreAspects = []coreAspect{coreGuardAspect, coreTerminalAspect, coreClassRunAspect, coreScanAspect, coreScopeAspect}
+
+// checkCoreAspectControls runs the negative controls of the aspect over the corpus in the mode, whose
+// unbroken cases are cases: each break builds the Core IR of the corpus again with its pass broken,
+// and each flow changes a copy of the Flow decisions of every case. The cases a control broke are
+// dropped before the next control builds its own.
+func checkCoreAspectControls(t *testing.T, a coreAspect, mode coreGenMode, cases []*coreGenCase) {
 	t.Helper()
-	for _, mode := range coreGenModes {
-		var n coreDecisionCounts
-		for _, c := range coreGenCases(t, mode, nil) {
-			for _, err := range coreAspectErrors(compareCoreDecisions(c, &n), aspect) {
-				t.Errorf("%s: %s: %s", mode.name, c.name, err)
-			}
-		}
-	}
-	for _, b := range breaks {
+	for _, b := range a.breaks {
 		broken, caught := 0, 0
-		cases := coreGenCases(t, coreGenModes[0], func(c *coreGenCase, pass string, m *core.Module) {
+		for _, c := range coreGenCases(t, mode, func(c *coreGenCase, pass string, m *core.Module) {
 			if pass == b.pass && b.apply(c, m) {
 				c.broken = true
 			}
-		})
-		for _, c := range cases {
+		}) {
 			if !c.broken {
 				continue
 			}
 			broken++
-			errs := compareCoreDecisions(c, &coreDecisionCounts{})
-			found := false
-			for _, a := range b.aspects {
-				found = found || len(coreAspectErrors(errs, a)) > 0
-			}
-			if found {
+			if coreCaught(compareCoreDecisions(c, &coreDecisionCounts{}), b.aspects) {
 				caught++
 			} else {
 				t.Errorf("%s: %s: not caught", b.name, c.name)
@@ -78,20 +77,17 @@ func checkCoreAspect(t *testing.T, aspect string, breaks []coreBreak, flows ...f
 		}
 		t.Logf("%s: %d of %d broken modules caught", b.name, caught, broken)
 	}
-	for _, b := range flows {
+	for _, b := range a.flows {
 		broken, caught := 0, 0
-		for _, c := range coreGenCases(t, coreGenModes[0], nil) {
-			c.flow = c.flow.clone()
-			if !b.apply(c, c.flow) {
+		for _, c := range cases {
+			// The unbroken case stays as it is for the other controls: the flow changes a copy.
+			cc := *c
+			cc.flow, cc.lines = c.flow.clone(), nil
+			if !b.apply(&cc, cc.flow) {
 				continue
 			}
 			broken++
-			errs := compareCoreDecisions(c, &coreDecisionCounts{})
-			found := false
-			for _, a := range b.aspects {
-				found = found || len(coreAspectErrors(errs, a)) > 0
-			}
-			if found {
+			if coreCaught(compareCoreDecisions(&cc, &coreDecisionCounts{}), b.aspects) {
 				caught++
 			} else {
 				t.Errorf("%s: %s: not caught", b.name, c.name)
@@ -102,6 +98,16 @@ func checkCoreAspect(t *testing.T, aspect string, breaks []coreBreak, flows ...f
 		}
 		t.Logf("%s: %d of %d broken cases caught", b.name, caught, broken)
 	}
+}
+
+// coreCaught reports whether errs has a difference of one of the aspects.
+func coreCaught(errs, aspects []string) bool {
+	for _, a := range aspects {
+		if len(coreAspectErrors(errs, a)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // firstKey returns a key of the set, the first in the order of its rule and of the expression's
@@ -214,70 +220,65 @@ func firstAlt(c *coreGenCase, m *core.Module, f func(*core.Alt) bool) *core.Alt 
 	return found
 }
 
-// TestCoreGuardsFrozen compares the guards and guarded classes of the Core passes with the
-// frozen ones, and checks that a guard pass that drops a guard or a guarded class is caught.
-func TestCoreGuardsFrozen(t *testing.T) {
-	checkCoreAspect(t, "guard", []coreBreak{
-		{"guard dropped", "guards", []string{"guard"}, func(c *coreGenCase, m *core.Module) bool {
-			a := firstAlt(c, m, func(a *core.Alt) bool { return a.Guard != nil && !a.GuardedClass })
-			if a == nil {
-				return false
-			}
-			a.Guard = nil
-			return true
-		}},
-		{"wrong guard expectation", "guards", []string{"guard"}, func(c *coreGenCase, m *core.Module) bool {
-			// The literal that begins the alternative, and so its guard, record another
-			// expectation: the module stays valid, with a guard of the wrong expectation.
-			var lit *core.Lit
-			a := firstAlt(c, m, func(a *core.Alt) bool {
-				lit = nil
-				if a.Guard != nil && a.Guard.Lit && a.Guard.Depth == 0 {
-					lit = leadingLit(a.Body)
-				}
-				return lit != nil
-			})
-			if a == nil {
-				return false
-			}
-			g := *a.Guard
-			lit.Exp, g.Exp = 0, 0 // any character, which no literal records
-			a.Guard = &g
-			return true
-		}},
-	}, flowBreak{"guarded class dropped", []string{"guard"}, func(c *coreGenCase, d *flowDecisions) bool {
-		k, ok := firstKey(d.guarded)
-		delete(d.guarded, k)
-		return ok
-	}})
-}
-
-// TestCoreTerminalsFrozen compares the terminal regions that the Flow passes match as one program
-// with the frozen ones, and checks that a pass that leaves one out or matches a spurious one is
-// caught.
-func TestCoreTerminalsFrozen(t *testing.T) {
-	checkCoreAspect(t, "terminal", nil,
-		flowBreak{"terminal left out", []string{"terminal"}, func(c *coreGenCase, d *flowDecisions) bool {
-			k, ok := firstKey(d.terminals)
-			delete(d.terminals, k)
-			return ok
-		}},
-		flowBreak{"spurious terminal", []string{"terminal"}, func(c *coreGenCase, d *flowDecisions) bool {
-			for _, r := range c.m.Rules {
-				if !flowlower.LocalRule(r) {
-					continue
-				}
-				if seq := valueFreeSeq(r.Body, func(n core.Node) bool {
-					_, ok := c.origin.Exprs[n.Attrs().ID]
-					return ok
-				}); seq != nil {
-					d.terminals[flowKey{r.ID, c.origin.Of(seq.Items[0])}] = true
-					return true
-				}
-			}
+// coreGuardAspect compares the guards and guarded classes of the Core passes with the frozen ones,
+// and checks that a guard pass that drops a guard or a guarded class is caught.
+var coreGuardAspect = coreAspect{name: "guard", breaks: []coreBreak{
+	{"guard dropped", "guards", []string{"guard"}, func(c *coreGenCase, m *core.Module) bool {
+		a := firstAlt(c, m, func(a *core.Alt) bool { return a.Guard != nil && !a.GuardedClass })
+		if a == nil {
 			return false
-		}})
-}
+		}
+		a.Guard = nil
+		return true
+	}},
+	{"wrong guard expectation", "guards", []string{"guard"}, func(c *coreGenCase, m *core.Module) bool {
+		// The literal that begins the alternative, and so its guard, record another
+		// expectation: the module stays valid, with a guard of the wrong expectation.
+		var lit *core.Lit
+		a := firstAlt(c, m, func(a *core.Alt) bool {
+			lit = nil
+			if a.Guard != nil && a.Guard.Lit && a.Guard.Depth == 0 {
+				lit = leadingLit(a.Body)
+			}
+			return lit != nil
+		})
+		if a == nil {
+			return false
+		}
+		g := *a.Guard
+		lit.Exp, g.Exp = 0, 0 // any character, which no literal records
+		a.Guard = &g
+		return true
+	}},
+}, flows: []flowBreak{{"guarded class dropped", []string{"guard"}, func(c *coreGenCase, d *flowDecisions) bool {
+	k, ok := firstKey(d.guarded)
+	delete(d.guarded, k)
+	return ok
+}}}}
+
+// coreTerminalAspect compares the terminal regions that the Flow passes match as one program with
+// the frozen ones, and checks that a pass that leaves one out or matches a spurious one is caught.
+var coreTerminalAspect = coreAspect{name: "terminal", flows: []flowBreak{
+	{"terminal left out", []string{"terminal"}, func(c *coreGenCase, d *flowDecisions) bool {
+		k, ok := firstKey(d.terminals)
+		delete(d.terminals, k)
+		return ok
+	}},
+	{"spurious terminal", []string{"terminal"}, func(c *coreGenCase, d *flowDecisions) bool {
+		for _, r := range c.m.Rules {
+			if !flowlower.LocalRule(r) {
+				continue
+			}
+			if seq := valueFreeSeq(r.Body, func(n core.Node) bool {
+				_, ok := c.origin.Exprs[n.Attrs().ID]
+				return ok
+			}); seq != nil {
+				d.terminals[flowKey{r.ID, c.origin.Of(seq.Items[0])}] = true
+				return true
+			}
+		}
+		return false
+	}}}}
 
 // leadingLit returns the literal that n is or that begins the sequence n.
 func leadingLit(n core.Node) *core.Lit {
@@ -304,63 +305,57 @@ func valueFreeSeq(n core.Node, written func(core.Node) bool) *core.Seq {
 	return nil
 }
 
-// TestCoreClassRunsFrozen compares the class runs that the Flow passes make with the frozen ones,
-// and checks that a pass that leaves one out is caught.
-func TestCoreClassRunsFrozen(t *testing.T) {
-	checkCoreAspect(t, "class runs", nil,
-		flowBreak{"class run left out", []string{"class runs"}, func(c *coreGenCase, d *flowDecisions) bool {
-			k, ok := firstKey(d.runs)
-			delete(d.runs, k)
-			return ok
-		}})
-}
+// coreClassRunAspect compares the class runs that the Flow passes make with the frozen ones, and
+// checks that a pass that leaves one out is caught.
+var coreClassRunAspect = coreAspect{name: "class runs", flows: []flowBreak{
+	{"class run left out", []string{"class runs"}, func(c *coreGenCase, d *flowDecisions) bool {
+		k, ok := firstKey(d.runs)
+		delete(d.runs, k)
+		return ok
+	}}}}
 
-// TestCoreScansFrozen compares the scans of the Core passes with the frozen ones, and
-// checks that a scan pass that leaves one out is caught.
-func TestCoreScansFrozen(t *testing.T) {
-	checkCoreAspect(t, "scan", []coreBreak{
-		{"scan left out", "scans", []string{"scan"}, func(c *coreGenCase, m *core.Module) bool {
-			n, set := firstNode(m, func(n core.Node) bool { _, ok := n.(*core.Scan); return ok })
-			if n == nil {
-				return false
-			}
-			s := n.(*core.Scan)
-			var body core.Node = &core.Any{}
-			if s.Class != nil {
-				body = &core.ClassNode{Class: s.Class}
-			}
-			rep := &core.Repeat{Min: s.Min, Max: s.Max, Body: body}
-			rep.Attrs().ID = s.Attrs().ID
-			set(rep)
-			return true
-		}},
-	})
-}
+// coreScanAspect compares the scans of the Core passes with the frozen ones, and checks that a scan
+// pass that leaves one out is caught.
+var coreScanAspect = coreAspect{name: "scan", breaks: []coreBreak{
+	{"scan left out", "scans", []string{"scan"}, func(c *coreGenCase, m *core.Module) bool {
+		n, set := firstNode(m, func(n core.Node) bool { _, ok := n.(*core.Scan); return ok })
+		if n == nil {
+			return false
+		}
+		s := n.(*core.Scan)
+		var body core.Node = &core.Any{}
+		if s.Class != nil {
+			body = &core.ClassNode{Class: s.Class}
+		}
+		rep := &core.Repeat{Min: s.Min, Max: s.Max, Body: body}
+		rep.Attrs().ID = s.Attrs().ID
+		set(rep)
+		return true
+	}},
+}}
 
-// TestCoreScopesFrozen compares the scopes of repetition elements and Operators Rule lines
-// with the frozen ones, and checks that a scope with a slot too many is caught.
-func TestCoreScopesFrozen(t *testing.T) {
-	checkCoreAspect(t, "scope", []coreBreak{
-		{"element slot added", "elaborate", []string{"scope"}, func(c *coreGenCase, m *core.Module) bool {
-			n, _ := firstNode(m, func(n core.Node) bool { r, ok := n.(*core.Repeat); return ok && r.Scope != nil })
-			if n == nil {
-				return false
-			}
-			r := n.(*core.Repeat)
-			r.Scope = append(r.Scope, core.Slot{Name: "extra", Type: "extra"})
-			return true
-		}},
-		{"line slot added", "elaborate", []string{"scope"}, func(c *coreGenCase, m *core.Module) bool {
-			n, _ := firstNode(m, func(n core.Node) bool { _, ok := n.(*core.OperatorsRule); return ok })
-			if n == nil {
-				return false
-			}
-			l := n.(*core.OperatorsRule).Lines()[0]
-			l.Scope = append(l.Scope, core.Slot{Name: "extra", Type: "extra"})
-			return true
-		}},
-	})
-}
+// coreScopeAspect compares the scopes of repetition elements and Operators Rule lines with the
+// frozen ones, and checks that a scope with a slot too many is caught.
+var coreScopeAspect = coreAspect{name: "scope", breaks: []coreBreak{
+	{"element slot added", "elaborate", []string{"scope"}, func(c *coreGenCase, m *core.Module) bool {
+		n, _ := firstNode(m, func(n core.Node) bool { r, ok := n.(*core.Repeat); return ok && r.Scope != nil })
+		if n == nil {
+			return false
+		}
+		r := n.(*core.Repeat)
+		r.Scope = append(r.Scope, core.Slot{Name: "extra", Type: "extra"})
+		return true
+	}},
+	{"line slot added", "elaborate", []string{"scope"}, func(c *coreGenCase, m *core.Module) bool {
+		n, _ := firstNode(m, func(n core.Node) bool { _, ok := n.(*core.OperatorsRule); return ok })
+		if n == nil {
+			return false
+		}
+		l := n.(*core.OperatorsRule).Lines()[0]
+		l.Scope = append(l.Scope, core.Slot{Name: "extra", Type: "extra"})
+		return true
+	}},
+}}
 
 func TestCoreScans(t *testing.T) {
 	t.Parallel()
