@@ -7847,10 +7847,18 @@ the same expression at the same place, from the same position and with the
 same values of the variables; that evaluation is its **mate**. A **turn**
 is a unit $W$ of a body of the cycle that is mated, holds a read, is
 abandoned in step $j'$, and does not end as its mate does: $W$ fails and its
-mate matches, or $W$ is the expression of a lookahead and one of the two
-matches where the other fails. A unit that fails where its mate fails on
-the other side of a `#cut` that commits their choice is not treated, and
-the statements below leave aside a step that holds one.
+mate matches, or $W$ fails before a `#cut` that commits it and its mate
+fails after that cut, or $W$ is the expression of a lookahead and one of
+the two matches where the other fails. A `#cut` commits the alternative,
+the expression of the option or the iteration in which it lies, in the
+innermost choice, option or repetition around it. In the second kind, a
+**cut turn**, the choice, the option or the repetition of the mate fails in
+the first step, and step $j'$ goes on with a continuation of $W$ that the
+first step did not evaluate. A unit that fails after such a cut where its
+mate fails before it is no turn: its choice, option or repetition fails in
+step $j'$, which evaluates no continuation of it. A cut turn that is a
+growing unit and an alternative of a choice in the body of $R$ is not
+treated, and the statements below leave aside a step that holds one.
 
 1. A mated evaluation that holds no read takes the steps of its mate. So
    a mated evaluation that a call of a rule that the parse memoizes makes,
@@ -7909,7 +7917,9 @@ activation whose owner call is the evaluation is fresh.
 none. Then one of three holds: $c$ ends as its mate does, with the same
 success, end and values; or $c$ matches and holds a read that lies in no
 unit abandoned before $c$ ends, so that what follows $c$ follows a read; or
-$c$ fails after a read that lies in no unit abandoned before $c$ fails.
+$c$ fails after a read that lies in no unit abandoned before $c$ fails, or
+through a unit in it that holds a read and fails after a `#cut` that its
+mate did not pass.
 Here an evaluation ends as its mate does only when the two also pass the
 same cuts. This is shown by induction on the evaluations inside $c$. A
 read is of the second kind, and an evaluation that holds no read of the
@@ -7924,10 +7934,15 @@ hypothesis no call in the step starts a growth of a rule of the cycle at
 $p$. A child that is a unit, an alternative of a choice, the expression of
 an option, an iteration, the expression of a lookahead or the base of a
 `#recover`, and is of the third kind is abandoned and holds a read; it is no
-turn, so its mate fails as well, and the choice goes on to the next
-alternative, the option matches nothing, the repetition ends, the positive
-lookahead fails, the negative lookahead matches or the `#recover` goes on
-to its skip in both steps, from $p$ with the same values. The expression of a
+turn, so its mate fails as well, and not after a `#cut` that the child did
+not pass. When the child fails after a `#cut` that its mate did not pass,
+its choice, option or repetition fails in step $j'$ and is of the third
+kind. Otherwise the two fail on the same side of the cut that commits them,
+and the choice goes on to the next alternative, the option matches nothing,
+the repetition ends, the positive lookahead fails, the negative lookahead
+matches or the `#recover` goes on to its skip, or the choice, the option or
+the repetition fails after the cut, in both steps, from $p$ with the same
+values. The expression of a
 lookahead of the second kind is abandoned as well, and is no turn, so its
 mate matches too, and the lookahead ends at $p$ in both steps with the
 same values, by the hypothesis on the variables. So a choice, an option,
@@ -7953,7 +7968,9 @@ follows no read.
 
 If $d$ fails, $z$ goes on after it to $y_0$, so $z$ is a choice or a
 `#recover` and $d$ an alternative or the base, a unit. Its mate does not
-fail, so $d$ is a turn, and $y_0$ is a later alternative of its choice or
+fail, or fails after a `#cut` that $d$ did not pass, since the two do not
+end alike and $z$ goes on after $d$; so $d$ is a turn, and $y_0$ is a later
+alternative of its choice or
 the skip after it, or follows one. If $d$ matches, the following holds of
 it, by induction on the evaluations inside it: a mated evaluation $d$ that
 matches, does not end as its mate does and holds no read outside the
@@ -7963,8 +7980,9 @@ between them. Some child of $d$ does not end as its mate does, since $d$
 would otherwise end as its mate; let $d'$ be the first, which is mated and
 holds a read. If $d'$ fails, $d$ goes on after it and matches, so $d'$ is
 a unit of $d$, an alternative, the expression of an option or of a
-negative lookahead, an iteration or a base; its mate does not fail, so
-$d'$ is a turn, and $d$ ends through a continuation of $d'$: a later
+negative lookahead, an iteration or a base; its mate does not fail, or
+fails after a `#cut` that $d'$ did not pass, so $d'$ is a turn, and $d$ ends
+through a continuation of $d'$: a later
 alternative or the skip, or at once, as the option, the repetition or the
 lookahead around $d'$. If $d'$ matches and a read in it lies in no unit
 abandoned before $d'$ ends, that read is abandoned before $d$ ends in a
@@ -7983,7 +8001,8 @@ the scanning sources of $R$ through that call, which reaches every rule of
 the cycle.
 
 Let $W$ be a growing unit that is an alternative of a choice in the body
-of $R$. Its mate matched in the first step, where every left call of $R$
+of $R$; it is no cut turn, which the claim leaves aside. Its mate matched
+in the first step, where every left call of $R$
 fails, so on a path that goes on at the start of $W$ after its left calls
 fail; that path consumed the character at $p$ first or matched without
 consuming input, and a path that can match without consuming input begins
@@ -8020,10 +8039,13 @@ its continuations, as the expression of a lookahead or as a unit that can
 fail after its left call. If it is an alternative in the body of $R$ that
 is no growing unit, condition 2 checks it in the same way against the
 later alternatives of its choice. If it is an alternative in the body of
-another rule of the cycle, its mate matched where its left calls failed,
-so its paths can go on at its start, and condition 2 checks it as an
+another rule of the cycle, its mate matched, or passed its cut, where its
+left calls failed, so its paths can go on at its start, and condition 2
+checks it as an
 alternative that is not growing on all its paths, those through its left
-calls included, against the later alternatives of its choice. In each
+calls included, against the later alternatives of its choice. A cut turn
+fails before its cut, so not every way in which it can fail lies after a
+`#cut` in it, and these checks are made of it as of any other unit. In each
 case $W$ is committing for the continuation, in one of four ways. Each
 call that the two share before the read is one that $W$ evaluated at $p$
 before its read, and it ends at $p$. A call is shared only when each of
@@ -8160,10 +8182,24 @@ note below); values of variables that change in the growth; a turn that
 decides a continuation at a negative lookahead `!K` of its own while an
 iteration of a repetition of the continuation passes a symbol of the
 alternative of `K`, where that repetition makes a bounded number of
-iterations but its activation is not placed; a unit
-and its mate that fail on the two sides of a `#cut`; and a source whose rule
+iterations but its activation is not placed; a cut turn that is a growing
+unit and an alternative of a choice in the body of the leader; and a source
+whose rule
 the parse does not memoize, which parts (S) and (S′) of step 1 of [Open
 Steps](#open-steps) count from the starts.
+
+For a cut turn that is a growing unit of the leader, the first step gives no
+path that the conditions compare with what the cut left unevaluated. In
+`R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"`, with `U = V V` and
+`V = [a+k]*`, the first alternative of the inner choice passes its cut in
+the first step and fails at `"y"`, and in the second step it fails at
+`!"k"` after the seed, so that the step evaluates `"a+" U "!"`, which the
+first step did not reach and which begins with no character with which the
+unit begins at its own start. Under `main = (R "+k")* $$` the cost is
+quadratic on `a+k` repeated. The grammar is not classified linear, since an
+alternative of `R` is not committing against the later alternative `"a"`.
+The claim does not make that comparison, of what the cut left unevaluated
+with what the first step went on with.
 
 The claim does not ask that step $j'$ be kept, so it holds of the step
 that a growth drops, and of every fresh activation in a step after the
@@ -18255,8 +18291,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    of its cycle at its position, or do so under the hypotheses of *Reads
    across leaders*, and whose values of variables do not change; a turn
    that decides at a negative lookahead of its own whose symbols an
-   iteration of a repetition of the continuation passes, and a unit and
-   its mate that fail on the two sides of a `#cut`, stay open there. The
+   iteration of a repetition of the continuation passes, and a cut turn
+   that is a growing unit and an alternative of a choice in the body of
+   the leader, stay open there. The
    activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
