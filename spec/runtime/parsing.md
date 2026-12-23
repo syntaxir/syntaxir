@@ -2497,6 +2497,11 @@ bound by these conditions, and has to say so.
    lookahead succeeds, the unit around it goes on at its start, where it
    examines the input as an alternative that is not growing would, though no
    path through its left call failed.
+   In a cycle with more than one leader, a unit in a body of a rule of the
+   cycle that is not an alternative of a choice and can make a left call,
+   directly or through left calls of rules of the cycle, whether or not it
+   examines the input first and whether or not it can fail after one of its
+   scanning sources, is committing against what follows it.
    A step of a growth after the first is checked as a unit too. A step that
    fails is dropped, the growth ends with the seed, and the parser goes on at
    the end of the seed with what follows the calls that start the growth, which
