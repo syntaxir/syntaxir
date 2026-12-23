@@ -10,7 +10,7 @@ Expose a deterministic, versioned description of grammar-declared types and infe
 
 ## Motivation
 
-SyntaxIR parses declared `TypeDef` values in `grammar/ast.go`, checks and infers rule results internally, and generates typed Go and TypeScript results ([design 012](012-typed-values.md), [design 030](030-typed-typescript-values.md)). The public `core.Node` representation also includes reserved CST kinds (`Match`, `Seq`, `List`, `Operator`, `Error`), captures, and scalar fields. A schema consumer cannot treat every Node as a declared AST type or infer a complete schema from observed parses. `engine.Parser` is the public compiled-grammar boundary; `engine.Program` and its inference structures are internal implementation details.
+SyntaxIR parses declared `TypeDef` values in `grammar/ast.go`, checks and infers rule results internally, and generates typed Go and TypeScript results ([design 012](012-typed-values.md), [design 030](030-typed-typescript-values.md)). The public `Node` representation also includes reserved CST kinds (`Match`, `Seq`, `List`, `Operator`, `Error`), captures, and scalar fields. A schema consumer cannot treat every Node as a declared AST type or infer a complete schema from observed parses. The parser of the engine is the public compiled-grammar boundary; its program and its inference structures are internal implementation details.
 
 ## Goals and Non-Goals
 
@@ -126,7 +126,7 @@ The exit status of `sxir schema diff` does not depend on the class; a script rea
 
 ## Implementation and Determinism
 
-Build the export from the checked grammar/type information behind `engine.Parser`, not generated source, reflection over an arbitrary result, or observed samples. Keep ordering explicit and encode recursive references by identity. Resolve schema options once in order; absent the all-rules option, use the configured start rule. Reject unresolved or unchecked internal shapes rather than emitting partial output. The tests check repeated exports and round trips, with semantic comparisons separate from exact-byte determinism. A future cross-grammar identity field requires a separately specified canonicalization and digest before it is added to the versioned format.
+Build the export from the checked grammar/type information behind the parser of the engine, not generated source, reflection over an arbitrary result, or observed samples. Keep ordering explicit and encode recursive references by identity. Resolve schema options once in order; absent the all-rules option, use the configured start rule. Reject unresolved or unchecked internal shapes rather than emitting partial output. The tests check repeated exports and round trips, with semantic comparisons separate from exact-byte determinism. A future cross-grammar identity field requires a separately specified canonicalization and digest before it is added to the versioned format.
 
 ## Persistence
 
@@ -149,7 +149,7 @@ Structural queries are checked against the schema. The query compiler validates 
 
 ## Testing and Performance
 
-The tests cover the export, decoding and validation of the JSON contract, the semantic diff, the refusal of schema export by loaded compiled grammars and the backend agreement. They are in `schema/*_test.go` (decoding, validation, the diff and its classification), `internal/schema/*_test.go` (the export), `internal/runtime/engine/output_schema_*_test.go` and `internal/runtime/engine/compiled_schema_test.go`. Export time and allocations are measured separately from parse and code generation, with the output-schema export benchmark, `schema/output_schema_validate_bench_test.go` and `schema/diff_bench_test.go`.
+The tests cover the export, decoding and validation of the JSON contract, the semantic diff, the refusal of schema export by loaded compiled grammars, and the backend agreement. They are in package `internal/frontend/schemaexport` (export and its tests), in package `pkg/runtime/schema` (decoding, validation, the diff and its classification), and in the compiled-grammar schema tests of `internal/runtime/engine`. Export time and allocations are measured separately from parse and code generation, with the output-schema export benchmark of `internal/frontend/schemaexport` and the validation and diff benchmarks of `pkg/runtime/schema`.
 
 ## Performance and Results
 

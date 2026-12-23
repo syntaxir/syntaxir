@@ -47,7 +47,7 @@ list. Where a struct or terminal type is expected, an `Error` node becomes `nil`
 
 ### The Typed Runtime
 
-When every value `ParseValue` can return has a Go type of its own (`libOK`: no `Seq`, `List`, `Operator`, record,
+When every value `ParseValue` can return has a Go type of its own (the eligibility check of the Go generator: no `Seq`, `List`, `Operator`, record,
 `node`, `terminal` or `_` in the result type or in any struct field) and no action or predicate reads a field of a
 struct whose type has no plain form (a typed value keeps its fields converted, so reading back a `node`, a named node
 type, a join, an `any` or a record would differ from the node's field) other than to copy it, the generated parser
@@ -61,7 +61,7 @@ conversion of the node's field gives. A value of a named node type reads back th
 package completes in an `init` function, since the conversions of those values refer to the hooks themselves. A field of a plain type (an `int`, `string` or `bool`, an optional one, a struct, and a tuple or list of
 these, declared with one type by every struct that has a field of the name) reads as it does from a node: a list or
 struct field that a constructor leaves out is a nil slice or pointer, which a read turns into the zero value of the
-type, an empty list or the struct with no field set. `pkg/runtime/libgo/typed.go` is a second runtime that mirrors `pkg/runtime/libgo/lib.go` step by step, with values of type
+type, an empty list or the struct with no field set. The typed runtime of the Go library (package `pkg/runtime/libgo`) is a second runtime that mirrors its untyped runtime step by step, with values of type
 `any` instead of `*Node`: a value is a pointer to a struct or terminal type, `*Match`, `*Error`, an int, string or
 bool, nil, or a `*tnode` for the CST values that actions consume (Seq, List and Operator nodes, which never reach the
 result). `tparser` embeds the parser and redefines only the methods that handle values, so matching, expectations,
@@ -84,7 +84,7 @@ errors and memoization decisions are literally shared. The generator writes the 
   generated call methods. Live caller undo entries remain available. Recycling clears the full trail and Operators Rule
   saved-capture backing slices, since their lengths may have shrunk after retaining overwritten values. This releases
   discarded captures from pooled scratch while preserving returned terminals/structs; it does not rely on a later pool GC.
-- **Flat rules** (`internal/backend/codegen/golang/print/rule_shapes.go`). Eligible rule bodies are inlined into the
+- **Flat rules** (the rule shapes of the Go generator package). Eligible rule bodies are inlined into the
   method that calls the rule (`s<id>`, `v<id>` or `i<id>`), each expression
   jumping to a label when it fails, with captures in Go variables instead of a
   frame. Where the general code resets to a mark, which undoes the trail, a
@@ -188,8 +188,8 @@ built lists directly had taken 4.5 ms.
   slot metadata.
 - **Converting through JSON.** No generated code, but slower than the parse itself and lossy for joins (the
   member type would have to be decoded from `type`).
-- **Exposing typed values from the engine (`engine.Parser`).** Go types cannot be created at run time, so the engine
-  can only return `*Node`; typed values are a property of generated code.
+- **Exposing typed values.** Go types cannot be created at run time, so the engine can only return `*Node`; typed values
+  are a property of generated code.
 - **Sizing every type's first chunk from input length.** Input length does not predict how many values of each
   type will escape. Bounded geometric growth keeps unused types unallocated and limits the first-use cost of rare
   types. Keeping the previous 256-value and 1,024-list-element maximum chunks retains large-output amortization;

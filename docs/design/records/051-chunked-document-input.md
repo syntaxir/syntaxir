@@ -14,7 +14,7 @@ This design does not add a public rope, input callback, edit-batch API, or immut
 
 `input.replace` currently uses `slices.Replace` on the full `[]byte` or `[]rune` input. It also splices the source string and, for code-point input, the byte-offset table. A small edit can therefore move work proportional to the document size. This is distinct from the parser's memo invalidation and reparse work.
 
-`Document` owns fully loaded input and memo state. `Parser.Parse` uses a separate whole-input path, and stream parsing reads and discards a contiguous prefix. The earlier input-storage design already identifies chunked Document input as a separate internal stage; immutable snapshots and public storage callbacks remain out of scope here. See [design 019](019-incremental-document-and-tree-tooling.md), [design 032](032-versioned-document-snapshots.md), and the current [input implementation](../../../internal/runtime/state/input.go) and [Document implementation](../../../internal/runtime/document/document.go).
+`Document` owns fully loaded input and memo state. `Parser.Parse` uses a separate whole-input path, and stream parsing reads and discards a contiguous prefix. The earlier input-storage design already identifies chunked Document input as a separate internal stage; immutable snapshots and public storage callbacks remain out of scope here. See [design 019](019-incremental-document-and-tree-tooling.md), [design 032](032-versioned-document-snapshots.md), and the current input implementation and Document implementation.
 
 ## Goals
 
@@ -46,7 +46,7 @@ code-point mode retains decoded runes and normalized text. Edits split and
 replace ranges. The indexed sequence supports lookup by absolute logical
 position; adjacent ranges are not assumed to coalesce.
 
-Keep `input`'s contiguous representation for `Parser.Parse` and `ParseStream`. Do not route those paths through piece lookup or introduce an interface call per matched character. `Document` may use an internal source abstraction for `decode`, `byteAt`, `text`, `isNewline`, `lineCol`, and `loaded`; choose the narrowest adaptation that preserves the contiguous fast path. A parser cursor may cache the current piece for sequential reads, but absolute positions remain authoritative for memo entries, edits, diagnostics, and random lookups.
+Keep `input`'s contiguous representation for `Parser.Parse` and `ParseStream`. Do not route those paths through piece lookup or introduce an interface call per matched character. `Document` may use an internal source abstraction for decoding, byte access, text extraction, newline tests, line and column lookup, and loaded-range queries; choose the narrowest adaptation that preserves the contiguous fast path. A parser cursor may cache the current piece for sequential reads, but absolute positions remain authoritative for memo entries, edits, diagnostics, and random lookups.
 
 When the piece count exceeds 512, compact the logical text into one piece while retaining piece-based storage; this is not a fallback to the old flat input path. Compaction preserves current text and positions and may discard old chunk references only when no returned Node or other supported owner depends on them. The 4,096-position promotion threshold and 512-piece compaction bound are implementation details, not user-visible semantics.
 
@@ -76,7 +76,7 @@ must record the same examined range and EOF dependency as the flat input.
 In `CodePoints` mode, initial malformed bytes and each insertion are
 normalized independently to U+FFFD in the logical rune sequence. Joining
 pieces must not re-decode their raw bytes into a different rune. Boundary
-lookup, text extraction, line starts, and `lineCol` must agree with the
+lookup, text extraction, line starts, and line and column lookup must agree with the
 current flat-input semantics in each unit.
 
 ### Edit and Parser Ownership

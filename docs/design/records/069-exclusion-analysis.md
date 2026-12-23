@@ -569,7 +569,7 @@ In `internal/analysis/complexity`:
 - `TestExclusionBudget`: a grammar whose comparison grows as a power of the number of alternatives is decided for a
   small number and counted as over the budget for a large one, in milliseconds.
 - `TestExclusionControls`: the linear-cost controls, described in [Controls](#controls).
-- `TestSharedContinuationsFlip`: the grammars of `complexitytest.SharedContinuationGrammars`, a family whose
+- `TestSharedContinuationsFlip`: the grammars of the shared-continuation family of `internal/testing/complexitytest`, a family whose
   continuations share prefixes, trailing separators, trivia calls and lookaheads, include grammars that the classifier
   calls linear with decided units and trivia rules on and does not without them. `TestLinearClaims` in
   the complexity test support measures those claims on the input families of the family, so it fails when the analysis

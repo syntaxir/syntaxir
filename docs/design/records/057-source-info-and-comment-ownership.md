@@ -130,7 +130,7 @@ duplicate ownership merely because spans share a boundary. The root grammar and
 manual parser must produce the same owner paths.
 
 The executable fixture [`spec/language/testdata/comment-boundaries.sxir`](../../../spec/language/testdata/comment-boundaries.sxir)
-and focused test [`spec/language/comment_boundary_test.go`](../../../spec/language/comment_boundary_test.go)
+and the comment-boundary test of the language specification
 exercise the boundary record and package/rule owner construction directly. The
 focused matrix covers 34 boundary cases across three backends and two position
 units, plus direct package/rule construction and a generated typed Go consumer.

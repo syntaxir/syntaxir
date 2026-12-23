@@ -24,7 +24,7 @@
   path is faster. TS retained-state/semantic tests pass, but TS timing is not
   measured here. The full benchmark refresh follows the stream-memory work.
 - The baseline is daa364d (code unchanged from 9353e09), compared with the
-  action-reference cleanup in f259b37. Restore `eval.go`/`vm.go` and the
+  action-reference cleanup in f259b37. Restore the evaluator and VM sources and the
   generated benchmark parsers for the baseline overlay. Reproduce with
   `go test ./internal/runtime/engine -run '^$' -bench '^BenchmarkNilActionStream$' -benchmem`.
   Tests cover backing-array references and prefix ownership, stream heap on

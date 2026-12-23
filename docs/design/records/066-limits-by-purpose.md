@@ -69,18 +69,18 @@ as a run-time error, and it has a default. A caller cannot match it with `errors
 The budget counts work. It bounds memory only because every allocation the parser makes on behalf of a parse is
 preceded by a charge, so the bytes allocated by a batch parse are at most k times the compute spent, for a constant k
 that depends on the backend and the grammar. The argument, site by site, for the generated Go runtime (the engine has
-the same structure in `internal/runtime/state/alloc.go` and `memo.go`):
+the same structure in the allocation and memo code of `internal/runtime/state`):
 
 | Storage | Allocated where | Compute charged | Bytes per unit |
 |:--|:--|:--|:--|
 | Nodes | `NewNode`, `NewTerminal`, `NewBranch` (slab of 256) | one step per node (`Spend`) | 104 |
-| Child lists | `Nodes(n)` (pointer slab of 1,024; larger lists alone) | `copySpend` from `Kids`, one unit per element | 8 |
+| Child lists | `Nodes(n)` (pointer slab of 1,024; larger lists alone) | a charged copy from `Kids`, one unit per element | 8 |
 | Field lists | `fields(n)` (slab of 256) | one unit per field copied | 32 |
-| Memo entries | `memoTable.alloc` (slab of 256) | the rule call that stores the entry, one step | 96 |
-| Memo slots | `memoTable.put` (doubling array by position) | the input inspected to reach the position | ≤ 16 amortized |
-| First-call bit sets | `memoTable.markSeen`, `sparsePage` | the input inspected to reach the position | ≤ rules / 8 |
-| Decoded input (`CodePoints`) | `setSource` (rune array and offsets) | `setControlledSource`, one unit per byte | ≤ 8 |
-| Strings and lists built by actions | `spendValue`, `appendSpend`, `copySpend` | one unit per element or byte | element size |
+| Memo entries | memo entry allocation (slab of 256) | the rule call that stores the entry, one step | 96 |
+| Memo slots | memo slot insertion (doubling array by position) | the input inspected to reach the position | ≤ 16 amortized |
+| First-call bit sets | first-call marking and sparse pages | the input inspected to reach the position | ≤ rules / 8 |
+| Decoded input (`CodePoints`) | decoding the source (rune array and offsets) | the controlled decoding, one unit per byte | ≤ 8 |
+| Strings and lists built by actions | the charging helpers for values, appends and copies | one unit per element or byte | element size |
 | Typed values | generated slabs, `tarena` chunks | one step per value | the size of the value type |
 
 So for a batch parse, allocated bytes ≤ k · compute, where k is the largest bytes-per-unit ratio over the sites:
@@ -378,7 +378,7 @@ the first release.
 | TypeScript `budget`, `maxInput`, `maxDepth` | `limits: { compute, input, depth }`, plus `memory` |
 | TypeScript `"budget-limit"` | `"compute-limit"`, plus `"memory-limit"` and `"depth-limit"` |
 
-The rename touches `engine/`, `internal/runtime/limits`, `pkg/runtime/libgo/budget.go`, the generated `api.go` template, the TypeScript
+The rename touches `engine/`, `internal/runtime/limits`, the budget code of `pkg/runtime/libgo`, the generated `api.go` template, the TypeScript
 runtime, `cmd/sxir`, `cmd/playground`, and the specification pages for parsing, generated parsers, streaming and
 Documents. `Limits`, `WithLimits`, `LimitError`, `LimitKind`, `ErrLimit` and `Unlimited` keep their names
 ([decision 1](#decisions)).
@@ -397,16 +397,16 @@ Documents. `Limits`, `WithLimits`, `LimitError`, `LimitKind`, `ErrLimit` and `Un
 
 Memory is counted in four ways. Each keeps the allocators inlined and puts no work on a path that a parse without a
 finite `Memory` runs, except for additions in refill branches, in the insertions of a few tables, in the memo slot
-growth of `MemoTable.Put` and the generated `memoTable.put`, and in the diagnostic tail of a stream.
+growth of the memo slot insertion of the engine and the generated one, and in the diagnostic tail of a stream.
 
 **Refill counters.** An addition to a parser field (`Parser.memUsed` in generated Go, `Parser.MemUsed` in the engine),
 inside the branch that takes a new chunk or allocates a list too large for one:
 
-- generated Go (`pkg/runtime/libgo/lib.go`, `pkg/runtime/libgo/typed.go`): the node slab refills of `NewNode`, `NewTerminalOrdinary`
+- generated Go (the library `pkg/runtime/libgo`, node and typed): the node slab refills of `NewNode`, `NewTerminalOrdinary`
   and `NewBranchOrdinary` (256 × 104 bytes); `Nodes(n)`, its pointer slab refill (1,024 × 8 bytes) and its large-list
   path (n × 8); `fields(n)`, its slab refill (256 × 32 bytes) and its large-list path (n × 32); the capture frame slab;
   and the typed match slab of `NewMatch`;
-- the engine (`internal/runtime/state/alloc.go`, `memo.go`, `runtime.go`): the pointer and field slabs and
+- the engine (the allocation, memo and call code of `internal/runtime/state`): the pointer and field slabs and
   their large-list paths, the expectation arena, and, in `MemoTable.MemBytes`, the memo slot array by its logical
   length and the first-call tables and pages;
 - both: the run of a left-recursive growth and its observed lookaheads, when they grow.
@@ -414,11 +414,11 @@ inside the branch that takes a new chunk or allocates a list too large for one:
 **Table counters.** Tables that grow an element at a time keep a byte counter beside their data, added where an
 element is inserted, because summing them at each check would cost time proportional to their size:
 
-- the context tables, per table (`ctxTable.bytes`): heads, sets, result slots with their dependencies, values and
+- the context tables, per table: heads, sets, result slots with their dependencies, values and
   expectations, canonical seeds, and recorded jumps;
-- the hash indexes of long memo chains (`MemoTable.IndexBytes`, `memoTable.indexBytes` and the typed parser's
+- the hash indexes of long memo chains (the index-bytes accounting of the memo table, in the engine, the node library and the typed parser's
   `memoIndexBytes`), added when an index is built or takes a new position, and recomputed when a stream prunes it;
-- the expectations of skip-run records (`skipSlots.expBytes`) and the seeds of missing-token insertion.
+- the expectations of skip-run records (of the skip slots) and the seeds of missing-token insertion.
 
 `NewNodeOrdinary` and `NewMatchOrdinary` carry no addition: only a parser generated without limit controls calls them,
 and it rejects a finite `Memory`. `NewTerminal` and `NewBranch` call the ordinary helpers, so those keep it.
@@ -426,7 +426,7 @@ and it rejects a finite `Memory`. `NewTerminal` and `NewBranch` call the ordinar
 **State-derived counts.** Storage whose allocator already records how much it has taken is measured from that record
 when the limit is checked, and costs nothing between checks:
 
-- memo entry chunks, from the chunk index that `memoTable.alloc` keeps (`used` × 256 × 128 bytes), and the engine's
+- memo entry chunks, from the chunk index that the memo entry allocation keeps (`used` × 256 × 128 bytes), and the engine's
   node chunks, from `NodeChunks`, and first-call bit set, from its length;
 - the typed arenas (`tarena`), from their chunk index, offset and an element count of large allocations, and the
   typed-value chunks (`Chunk[T]`), from an element count that the generated `tslabs` sums in `MemoryBytes`;
@@ -454,11 +454,11 @@ when the limit is checked, and costs nothing between checks:
   same split as its node chunks;
 - the syntax errors with their expectation and message lists, into a counter of errors that a stream returns at a
   commit that hands its recovered errors to the diagnostic tail;
-- in generated Go, the memo slot array and first-call tables, through `memoPutControlled` and
+- in generated Go, the memo slot array and first-call tables, through the controlled memo insertion and
   `controlledFirstCallPrepare`, and the typed memo slots.
 
 Two additions sit outside refill branches and run on every parse: the memo slot array's growth in `MemoTable.Put`
-and in the generated `memoTable.put`, an addition when an insertion extends the slots. Deriving the slot bytes from
+and in the generated memo slot insertion, an addition when an insertion extends the slots. Deriving the slot bytes from
 the slot array's length at the check instead, and leaving the generated stream's text charge to parses with a control,
 was measured as an alternative: it made the closure backend's `inactive` rows 0.7 to 1.7 % slower than the base,
 while the additions are neutral ([Performance and Results](#performance-and-results)).
@@ -497,7 +497,7 @@ Inlining costs, from `go build -gcflags=-m=2`, of the allocators that must stay 
 | `NewBranchOrdinary` | 56 | 60 |
 | `Nodes` | 43 | 54 |
 | `fields` | 37 | 48 |
-| `memoTable.alloc` | 76 | 76 |
+| memo entry allocation | 76 | 76 |
 | `tarena.slice` (shape instantiation) | 75 | 79 |
 | generated `Alloc`, `AllocSlice` (concrete instantiation, JSON) | 63, 64 | 63, 64 |
 | engine `NewNode` | 77 | 77 |
@@ -506,13 +506,13 @@ Inlining costs, from `go build -gcflags=-m=2`, of the allocators that must stay 
 | engine `MemoTable.Alloc` | 77 | 77 |
 | engine `MemoTable.MarkSeen` | 69 | 69 |
 
-The memo chunks are counted from the existing index rather than by an addition, which keeps `memoTable.alloc` at 76,
+The memo chunks are counted from the existing index rather than by an addition, which keeps the memo entry allocation at 76,
 under the limit of 80; the engine's node chunks and first-call bit set are likewise counted from `NodeChunks` and the
 length of the set. The typed arenas and value chunks count elements, not bytes: a byte counter multiplies by the
 element size, which changed which instantiations inline. Instantiations that did not inline before still do not.
 
 Two call forms were tried first, and both broke inlining. A reservation call in the refill branch and an out-of-line
-refill function each put `NewNodeOrdinary`, `Nodes` and `memoTable.alloc` over the limit of 80, at costs of 87 to
+refill function each put `NewNodeOrdinary`, `Nodes` and the memo entry allocation over the limit of 80, at costs of 87 to
 103. A checked addition with a nil test (cost 23 per site) put `Nodes`, `fields`, `NewTerminalOrdinary` and
 `NewBranchOrdinary` over it.
 
@@ -646,10 +646,10 @@ base (`2ea0866f`), the implementation before these returns (`before`), and with 
 | geomean | 1.0101 | 1.0032 | 0.9932 |
 
 The generated stream's 0.8 % was profiled against the base: six interleaved runs of 5 s each per build, with CPU
-profiles merged per build. The medians differ by 0.5 %. No sample falls on a counter addition (`chargeValueBytes` is
-inlined into `streamCopy` and `streamText`, and its lines take under 10 ms of 37 s), and `heldBytes` and `memoryUsed`
+profiles merged per build. The medians differ by 0.5 %. No sample falls on a counter addition (the value-byte charge is
+inlined into the stream copy and stream text functions, and its lines take under 10 ms of 37 s), and the held-bytes and memory-used computations
 do not run with memory unlimited. The difference sits in code that did not change: the loop that fills the offsets of
-a text snapshot (120 ms against 270 ms of flat time on the same line), the string conversion in `streamCopy`, and the
+a text snapshot (120 ms against 270 ms of flat time on the same line), the string conversion in the stream copy, and the
 runtime's `madvise` and `kevent`, which move by more than 1 s each between the two profiles in opposite directions.
 It is attributed to code layout and to the collector and the operating system, not to the counts.
 
@@ -666,7 +666,7 @@ starts its chunks and stacks empty.
 Two regressions with memory unlimited were found by these runs and fixed before the numbers above:
 
 - The memory check made the slow path of the engine's `BudgetControl.Charge` larger, and inline it slowed every
-  reservation of a controlled engine parse by about 2 %. The slow path moved to `chargeSlow`, out of line, which
+  reservation of a controlled engine parse by about 2 %. The slow path moved to a slow-path function, out of line, which
   reduced the inlining cost of `Charge` from 201 to 158 and gives the 0.90 to 0.99 above.
 - Polling for a finite memory limit without a context made the generated runtime's `BudgetControl.refill` test two
   fields and lose inlining, and the generated stream, whose default budget refills as it reads, took about 5 % longer.

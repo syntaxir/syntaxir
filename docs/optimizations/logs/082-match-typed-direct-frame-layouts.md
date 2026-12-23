@@ -85,7 +85,7 @@ with `-test.run='^$' -test.benchtime=300ms -test.benchmem`, reversing
 direct/general order between pairs. The matching loop in
 [record 81](081-scoped-cuts-in-unfinished-typed-go-bodies.md) can be reused
 with `SXIR_TYPED_FRAMED_CUT_DIR="$SXIR_TYPED_FRAME_LAYOUT_DIR"`. The inputs
-use the same `lrInput(n)` and `operatorsRuleInput(n)` workloads: n=1/128 means two/129
+use the same left-recursion and Operators Rule workloads, which take a size n: n=1/128 means two/129
 LR groups and one/128 Operators Rule postfix groups after the base atom.
 
 To compare generation separately, keep `SXIR_REFERENCE_FRAME_LAYOUTS` fixed

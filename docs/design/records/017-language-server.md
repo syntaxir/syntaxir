@@ -51,7 +51,7 @@ neither is accumulated or allocated first.
 A panic in a request handler becomes an `InternalError` response instead of ending the server.
 A stack overflow cannot be recovered from, so nothing in the analysis recurses without bound: the lexer skips invalid
 characters in a loop, and the parser reports nesting deeper than about 500 levels of parentheses as an error
-(`syntax.maxNesting`).
+(the nesting limit of the parser package, `internal/frontend/parser`).
 A panic while analyzing a document (a bug) is published as its only diagnostic, and the analysis of the last version
 that did not fail keeps answering requests; formatting and rename, which would edit the text that analysis describes,
 are refused until the document analyzes again.
@@ -66,7 +66,7 @@ Three kinds of positions meet in the server:
 | SyntaxIR `grammar.Pos` (lexer, parser, compiler) | `\n`, `\r\n` or `\r` | code points, from 1 (the `\r` of `\r\n` is a column) |
 | byte offsets into the document text | | bytes |
 
-Every conversion goes through byte offsets (the text conversions of the language server): a `textIndex` holds the offsets at which lines
+Every conversion goes through byte offsets (the text conversions of the language server): a text index holds the offsets at which lines
 start and converts each kind of position to and from an offset.
 Columns come from checkpoints: every 64 bytes, the index records how many UTF-16 code units and code points precede
 that offset, so converting a position walks at most 64 bytes, however long its line (walking from the start of the
@@ -90,7 +90,7 @@ Each version of a document is analyzed once, when a request or a diagnostics not
 2. `syntax.ParsePartial` parses the text and returns the grammar even when there are errors.
    The parser skips from an error to the next `rule` or `type` declaration, so the grammar holds every definition that parsed;
    navigation, hover and symbols keep working in the rest of a file that has an error.
-3. If there is no syntax error, `engine.Compile` compiles and type checks the grammar, and `Program.RuleType` gives
+3. If there is no syntax error, the engine compiles and type checks the grammar, and the compiled program gives
    the declared or inferred type of each rule.
    A grammar with syntax errors is not compiled: the definitions the parser dropped would show up as undefined rules
    and types everywhere they are used.
@@ -129,7 +129,7 @@ Diagnostics are published after `didOpen`, every `didChange` and `didSave`, with
 | `hover` | For a rule, `rule name [Type] = expression` with the type declared or inferred, and its documentation comment: the comment lines directly above the definition, or the comment at the end of a one-line definition. For a type, its definition as `sxir fmt` prints it. Built-in types, functions, fields and attributes are described |
 | `prepareRename`, `rename` | Renames a rule or type defined in the file, everywhere it occurs. Refused, with a message, while the file has syntax errors (occurrences in the definitions the parser dropped would be missed), for built-in and undefined names, and for a new name that is not an identifier, is a keyword, is already defined or used (renaming to the name of an undefined rule would make its references refer to the renamed one), or (for a type) is reserved or does not start with an uppercase letter |
 | `completion` | See below |
-| `semanticTokens/full` | Tells rule names, type names (built-in ones as `defaultLibrary`), capture labels, predicate variables, fields, built-in functions, attributes, keywords, strings, numbers, character classes and comments apart. Punctuation is left to the TextMate grammar |
+| Semantic tokens | Tells rule names, type names (built-in ones as `defaultLibrary`), capture labels, predicate variables, fields, built-in functions, attributes, keywords, strings, numbers, character classes and comments apart. Punctuation is left to the TextMate grammar |
 
 Three capabilities of the client change the responses: without `completionItem.snippetSupport`, completion items
 insert their label instead of a snippet with placeholders (such as `foldl(${1:init}, ...)`); without

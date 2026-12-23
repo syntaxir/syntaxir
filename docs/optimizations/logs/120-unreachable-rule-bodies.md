@@ -17,7 +17,7 @@ source belonged to such bodies.
 
 Before the generator prints a table, the plan of the program (the step `plan`) computes, for
 each rule table (`rules`, `recRules`, and `trules` of typed output), the rule slots and wrapper functions that a parse
-can enter, with `core.Module.Reach` on the call graph of the Core IR: it follows the calls of the rule bodies, and
+can enter, with the reachability function of Core IR modules on the call graph of the Core IR: it follows the calls of the rule bodies, and
 the plan decides whether a call of a rule goes through its wrapper or its slot, which the printer follows.
 The roots are the start rules of the Node and recognizer tables, which the generated entry points and `Starts` reach,
 and the typed rules whose `Entry` a typed entry point runs; the stream body copies the start rule's calls. The
@@ -35,9 +35,9 @@ generator then prints only the entered (rule, slot or wrapper) pairs:
   table or action expression. The typed table has no rows of its own to keep (`NewTRules` builds it from the rule table), so the
   expectations and tables that only such rules would have used are not declared and the IDs of the rest are numbered
   without them. A typed rule has an `Entry` only if a typed entry point runs it;
-- the fixed conversion helpers (`astInt`, `astKid`, `astNew`, ...) and the package variables of a rule body (capture
+- the fixed conversion helpers (the integer, kid and new-value helpers, ...) and the package variables of a rule body (capture
   layouts, literals, shapers, class tables and steps) are kept only if the printed code names them, directly or through
-  another kept variable (`internal/backend/codegen/golang/print/shake.go`; a lexical scan of the identifiers, which can keep an unused one and never drops a
+  another kept variable (the tree shaker of the Go generator package; a lexical scan of the identifiers, which can keep an unused one and never drops a
   used one). The scan runs after the passes that edit the text of the functions, which can leave a variable unused.
 
 The generator fails if a printed call reaches a rule that was left out, and if an

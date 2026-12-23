@@ -40,9 +40,9 @@ grammar.Grammar ──Compile──▶ engine.Program ─┬─ backend: closure
                                                                Marshal ─┘  └─ Load (.sxirc)
 ```
 
-- `engine.Compile` performs syntax, type and static analysis as it does now, and then builds an executable form for each backend.
+- Compiling in the engine performs syntax, type and static analysis as it does now, and then builds an executable form for each backend.
 - The unit of bytecode is called a **module**. A module is a collection of instruction sequences and tables, and it is the only thing the runtime reads.
-- In the public API, the backend and execution model are chosen with an option (for example `p.Parse(input, engine.WithBackend(engine.BytecodeIterative))`). Based on the performance comparison ([decision 4](#4-default-backend)), the default is the closure backend when the AST is available and bytecode otherwise.
+- In the public API, the backend and execution model are chosen with an option (for example, a backend option of the engine that selects the iterative bytecode VM). Based on the performance comparison ([decision 4](#4-default-backend)), the default is the closure backend when the AST is available and bytecode otherwise.
 
 ## Execution Models
 
@@ -276,7 +276,7 @@ Inputs are generated in the tests from a fixed random seed so that results are r
 ## Implementation Order
 
 1. Selectable position units (closure backend and specification)
-2. Instruction set and module definitions, the compiler (`engine.Program` → module), and a disassembler (for debugging)
+2. Instruction set and module definitions, the compiler (program → module), and a disassembler (for debugging)
 3. The recursive VM: matching, control, values, and rule calls (memoization, left recursion)
 4. The VM for action and predicate expressions
 5. Operators Rule declarations, attributes, streams and incremental parsing

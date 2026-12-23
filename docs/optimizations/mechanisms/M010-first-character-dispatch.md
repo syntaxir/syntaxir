@@ -77,7 +77,7 @@ Evidence records:
 [112](../logs/112-guarded-first-classes.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: the Core pass package, the closure backend package, the Go code printer, and the TypeScript code printer.
+Source owners: the Core pass package, the Flow pass package (the `guarded-classes` pass), the closure backend package, the VM lowering package (the GUARD emission of the bytecode), the Go code printer, and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

@@ -50,16 +50,16 @@ The evidence below was measured at commit `34ea7a12` with Go 1.27.1 on an Apple 
 
 | Path | Lowering of parser expressions | Approximate lines |
 |:--|:--|--:|
-| Closure | `compiler.expr`/`exprMatcher` and helpers in `compile.go`, attributes in `attrs.go` | 720 |
-| Bytecode, shared by the recursive and iterative VMs | `bcompiler.match`/`elems`/`leaf`/`void` and helpers in `bcompile.go` | 490 |
-| Generated Go Node and recognizer | A printer in `gen.go` that wrote one Go function per expression | 455 |
+| Closure | `compiler.expr`/`exprMatcher` and helpers of the closure compiler | 720 |
+| Bytecode, shared by the recursive and iterative VMs | the bytecode compiler (the VM lowering package) | 490 |
+| Generated Go Node and recognizer | A printer of the Go generator that wrote one Go function per expression | 455 |
 | Generated typed Go | A printer that wrote Go text directly from the expression tree, with the typed paths of the Node printer and of the Go term lowering as its fallback | 1,770 |
-| Terminal programs | `terminalProgram` in `gen_terminal.go` | 260 |
-| Generated TypeScript | A printer that wrote TypeScript directly from the expression tree (`tsGen.expr` and helpers in `gen_ts.go`) | 400 |
+| Terminal programs | the terminal programs of the Go generator | 260 |
+| Generated TypeScript | A printer that wrote TypeScript directly from the expression tree (the TypeScript code printer) | 400 |
 
 Line counts are the lengths of the functions named in each row. Actions and predicates are lowered four
-more times: the closure evaluator in `closure/eval.go`, bytecode expression code in `bcompile.go`, Go terms in
-`gen.go` and `gen_types*.go`, and TypeScript terms in `gen_ts.go`. In the non-test files of
+more times: the closure evaluator in the closure backend package, bytecode expression code in the bytecode compiler, Go terms in
+the Go generator, and TypeScript terms in the TypeScript generator. In the non-test files of
 `internal/engine`, 123 function declarations in 23 files have a parameter of type `grammar.Expr` or
 `[]grammar.Expr` (counted with `go/ast`). Each lowering re-derives what an expression means for values
 (`build`, `isElems` and the count of valued elements), state (`mark`, `capSets`, `bindsVars`) and attributes (`#recover`,
@@ -76,9 +76,8 @@ more times: the closure evaluator in `closure/eval.go`, bytecode expression code
   [049](../../optimizations/logs/049-first-character-dispatch-in-generated-choices.md),
   [050](../../optimizations/logs/050-first-character-dispatch-in-the-closure-backend.md) and
   [051](../../optimizations/logs/051-first-character-dispatch-in-the-vms-instruction-set-3.md).
-- The first terminal of an expression is defined by three recursive functions (`firstTerminal` in
-  `compile.go` with a cancellable copy in `class_context.go`, `Generator.first` of the Go printer in `internal/backend/codegen/golang/print/generator.go`,
-  `terminalProgram.first` in `internal/backend/codegen/golang/print/terminal.go`), which a change to guard eligibility must keep in step.
+- The first terminal of an expression is defined by three recursive functions (the first-terminal function of the closure compiler, with a cancellable copy, the one of the Go printer
+  and the one of its terminal programs, both in `internal/backend/codegen/golang/print`), which a change to guard eligibility must keep in step.
   Guards are emitted in six places.
 - Generated Go is printed from Flow IR: the typed rules and Operators Rule lines, and the rules and lines of the
   Node and recognizer tables. Generation fails if Flow IR prints none of the forms below for a rule, a line or the
@@ -101,8 +100,7 @@ more times: the closure evaluator in `closure/eval.go`, bytecode expression code
   choice alternative, an optional, a repetition element), which the function reads from the runtime's cut flag on
   entry and publishes to it on return, so the runtime keeps the frame, memo, depth and finish of the rule and a cut
   changes no runtime semantics. The body of a left-recursion leader prints the same way, in both tables and as the
-  stream body of a start rule: the runtime owns the growth of the seed (`call`, `growBegin`, `growStep` and
-  `growEnd` around the body, the memo entry that a left-recursive call reads as the seed, the dependency counts of
+  stream body of a start rule: the runtime owns the growth of the seed (the call, and the begin, step and end of the growth around the body, the memo entry that a left-recursive call reads as the seed, the dependency counts of
   those reads and the merging of the expected sets of the iterations), and the generated code supplies the body
   that it evaluates for each iteration. A left-recursive alternative has no first set, so Flow never guards it and
   it always reads the seed. The bodies with a recovery print too: Node functions build the error node with
@@ -111,23 +109,23 @@ more times: the closure evaluator in `closure/eval.go`, bytecode expression code
   as framed bodies, including a line with `#recover`; Operators Rules have no projected repetitions, so Core IR and
   the tables agree on the shape of every capture.
 - The body of the start rule that `ParseStream` runs prints as a framed Node function lowered with
-  `Options.Stream`. `core.Stream` is lowered as the repetition of a stream parse: `StreamStart` before the loop,
+  `Options.Stream`. The stream node of Core IR is lowered as the repetition of a stream parse: `StreamStart` before the loop,
   and, in place of gathering the element, `EmitStream` of the committed element (nil for a value-free repetition)
   followed by the zero-width check, each guarded by `StreamOn` (a stream parse with a callback, at the top call of
   the start rule), so that a parse without a callback or at depth above one gathers as the batch body does. The
   operations exist only in framed Node functions (`Verify`), and the stream repetition is never projected. Labels,
   groups and captures around the `#stream` repetition are the Core nodes that lower as in batch bodies
-  (`streamTops`, `topNodes`).
+  (the top-node functions of the Go printer).
 - A Documents build (`-document`) prints the same rules, lowered with `Options.Document`. A Document parse reuses a
   rule's result after an edit only if the edit lies outside the range the rule examined, which the runtime reads
-  (`Peek`, `MatchLiteral`, `Call`, each calling `documentTouch`) record. Generated code also reads literals and
+  (`Peek`, `MatchLiteral`, `Call`, each recording the touch) record. Generated code also reads literals and
   characters in place, which records nothing, so the printers guard every in-place read with
   `p.Document == nil`; a Document parse takes the recording primitives that follow the guard. At the IR level, `Verify` states what keeps those reads recorded: in a function lowered with
   `Options.Document` a `HasLit` condition must stand alone and have a `MatchLit` in its alternative, and the
   printer, which prints the guard for exactly those functions, is not given another way to print it.
 - An observability build prints the same rules with the same observation hooks: the enter and exit events of rule
   calls come from the runtime and the rule wrappers, and the one report the matchers write, the skipped report of an
-  alternative that a choice guard skips (`ObserveSkip`), is a Flow statement printed by `traceSkip`.
+  alternative that a choice guard skips (`ObserveSkip`), is a Flow statement printed by the trace-skip printer.
 - A budget-control build prints the same rules with the charges Flow IR makes explicit: one `Step` for each iteration
   of a repetition, and the input spend of each `Peek`. The entry of a rule is one step charged by the method that
   holds the lowered function (`Func.Entered`), and no other point of straight-line code charges: between two
@@ -190,7 +188,7 @@ declares every variable of a rule at the top of the function in a `var` block, t
 tracks reads to avoid unused-variable errors, tracks reachability to satisfy `go vet`, and writes `_ = x`
 where a declared variable ends up unread. Actions become immediately invoked function literals
 (`func() any { c.P.Spend(); return … }()`). The resulting text then passes through `go/format` and four
-`go/ast` passes: ordinary-method specialization, charge stripping, typed-entry pruning (`gen_prune.go`) and
+`go/ast` passes: ordinary-method specialization, charge stripping, typed-entry pruning (in the Go code printer) and
 runtime-name qualification (`QualifyLib`). Removing the charges leaves `func() any { ; return … }()`
 behind, and blank lines, which the specialization deletes by replacing `"\n\n"` in the printed text.
 
@@ -224,9 +222,9 @@ func i0(p *sxirrt.TParser) (any, bool) {
 ```
 
 The post-passes also dominate generation time. `codegen.Go{Types: true}.Generate` on the DuckDB grammar took
-16.6 s per run (three runs); of the CPU samples under `generate`, `qualifyLib` had 51.6 %,
+16.6 s per run (three runs); of the CPU samples under `generate`, the library qualification step had 51.6 %,
 the ordinary-method specialization 24.5 %, the removal of unreached typed entries 8.6 %, the charge stripping 7.5 % and the final
-`go/format.Source` 5.4 %; compilation and emission had less than 2 %. `qualifyLib` inserts each
+`go/format.Source` 5.4 %; compilation and emission had less than 2 %. The library qualification step inserts each
 qualifier by copying the rest of the source, which is quadratic and can be fixed independently of this
 design. `sxir gen -types -typed-only` on the same grammar took 4.0 s; with Node output as well it took 14.9
 s and 412 MB of resident memory for a 6.9 MB `parser.go`.
@@ -399,7 +397,7 @@ call, and a Document parse memoizes transient rules ([Engine Tracing](../../../s
 shared between these parses and all others would decide at every call whether to take the plain path,
 testing the parse's `noPlain`, which tracing and every Document parse set. Recognition and, in the closure backend, work
 controls already select separate programs, built on first use under a `sync.Once` of the shared
-`Program` (`Program.Recognizer` in `program_parse.go`, `prepareControlledProgram` in `program_budget_setup.go`); a program
+`Program` (the recognizer of the program and its controlled preparation in the engine); a program
 saved in recognize mode stores the recognizer's module.
 
 Closures and bytecode therefore compile each program in two **families**:
@@ -418,10 +416,10 @@ leave the call protocol of a plain rule out of the count against a Document's de
 built on first use, each family once, under its own lock, because a `Program` is shared across
 goroutines. A user that only parses Documents, such as the language server, never builds the inlined
 family. Every compile error, such as `undefined rule`, which the closure lowering reports today
-(`compiler.errorf` in `compile.go`), is reported by the checker inside `Compile`, and the Core IR builder reports only internal errors, so
+(the error function of the closure compiler), is reported by the checker inside `Compile`, and the Core IR builder reports only internal errors, so
 building the Core IR or a family cannot fail on a grammar that compiled; an inconsistency found while building one is an
 internal error, not a user error. A first-use build runs inside the parse that needs it, which checks its
-context and budget control before and after the build, as `prepareControlledProgram` does today. The
+context and budget control before and after the build, as the controlled preparation of the engine does today. The
 parse's context also interrupts the build of the Core IR and its passes, which take the polls that
 `CompileContext` took while `Compile` built the Core IR; the closures themselves are built without
 interruption. The Core IR is built outside every lock, the first module published winning, so a
@@ -444,9 +442,9 @@ The family is independent of the other variants, which gives this matrix:
 [Performance and Results](#performance-and-results) measures the first-use cost of each family and the
 size of saved programs.
 
-Engine Documents memoize every rule that has a memo mark, transient or not (`memoAll` in `document.go`),
+Engine Documents memoize every rule that has a memo mark, transient or not (in the document package),
 and the compiler marks every rule outside a call-graph cycle unless memoization is disabled
-(`compile.go`). The only rules a Document parse does not memoize are non-leader rules on a cycle (and, while
+(in the compiler). The only rules a Document parse does not memoize are non-leader rules on a cycle (and, while
 `#missing` insertion is active, rules that can insert), and only a call from outside the cycle could
 inline them. A third family, inlined for Documents, would add
 `Compile` work, a saved mode and a variant to keep in step for that single case, so
@@ -617,14 +615,14 @@ separate interpreter is maintained.
 
 | Analysis today | In this design |
 |:--|:--|
-| Type checking, type resolution (`value_types.go`, `type_resolve.go`) | Runs on the grammar before Core IR; annotates nodes, slots and terms |
+| Type checking, type resolution  | Runs on the grammar before Core IR; annotates nodes, slots and terms |
 | Output schema (the schema types) | Unchanged; reads checker results |
-| Call graph, nullability, left calls, leaders, SCCs (`analysis.go`) | Computed once by the builder; rule policy and node attributes |
+| Call graph, nullability, left calls, leaders, SCCs  | Computed once by the builder; rule policy and node attributes |
 | Transient, plain, memoized rules, variables read; the run-time `noPlain` choice | Rule call policy; the family of the program |
 | First terminals (three implementations) | One Core attribute; `Guard` |
 | Character classes, class tables, VM ASCII masks | Interned Core classes; each emitter chooses its representation |
-| Value-needed rules, twins, lean bodies, projections (`project.go`) | Want and value elision; twin and recognition variants |
-| Terminal programs (`internal/backend/codegen/golang/print/terminal.go`) | `Terminal` nodes; the emitter keeps the runtime table format |
+| Value-needed rules, twins, lean bodies, projections  | Want and value elision; twin and recognition variants |
+| Terminal programs | `Terminal` nodes; the emitter keeps the runtime table format |
 | Recognizer program and recognize-mode modules | Recognition specialization of Core IR in each family; bytecode emitted from it |
 | Helper sharing by printed body ([record 090](../../optimizations/logs/090-share-identical-generated-helpers.md)) | Structural sharing of identical Flow IR functions before printing |
 | Compile-cancellation copies (`…Controlled`) | The pass driver polls the compile control between and within passes |
@@ -680,8 +678,8 @@ stage of its first consumer, so its differential tests and negative controls run
    table writes its actions without projections, so the decision goldens freeze no terms for its rules. Gate as
    stage 1 plus the Document and stream tests and the Node, recognition, Document and stream benchmarks. The
    direct Go printers are removed; the rest of the Go term lowering and the remaining `go/ast`
-   passes follow. Terminal programs (`internal/backend/codegen/golang/print/terminal.go`) are owned by no stage: `terminalTable` is called by the
-   Flow IR emitter (`internal/backend/codegen/golang/print/rules_typed.go`), so Node output keeps the program and does not fall back to straight-line
+   passes follow. Terminal programs are owned by no stage: the terminal table is built by the
+   Flow IR emitter (in `internal/backend/codegen/golang/print`), so Node output keeps the program and does not fall back to straight-line
    code, and the emitter stays where it is. Moving the emitter is not part of any stage here, because it is a Go
    emission helper shared by Flow IR, not a lowering of the AST.
 3. **TypeScript.** Gate: the TypeScript parity tests in `bench` and `internal/engine`, TypeScript event
@@ -708,7 +706,7 @@ stage of its first consumer, so its differential tests and negative controls run
    (decision 3).
 5. **Closures**, in both families. The closure backend is built from Core IR: one closure per node after
    the closure pipeline, with actions, predicates and bindings run as term programs compiled from Core IR
-   terms. The grammar-driven construction of closures is removed; `closure/builder.go` stays as the
+   terms. The grammar-driven construction of closures is removed; the closure builder stays as the
    Core-driven builder. The first build of a family builds Core IR and runs the closure pipeline, and
    the program keeps the module until both families are built; the closures of each family are built
    from that module, which the builds only read, on first use and without interruption (the parse's

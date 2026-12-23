@@ -1,10 +1,10 @@
 # 56. Applying a `Document` Edit to Memo Entries When They Are Looked Up
 
-- After change 54, an edit in the middle of a long document spent most of its time in `Edit`: `memoTable.splice`
+- After change 54, an edit in the middle of a long document spent most of its time in `Edit`: the memo table splice
   visited every memo entry to keep, shift or drop it (about 300,000 at 100,000 lines), and moved every chain after the
   edit. Now the memo table is a gap buffer with the gap at the last edit, so the positions after an edit move by moving
   the gap (the distance from the previous edit), and the edit decides only the entries at the edited positions. Every
-  other entry records how many edits it accounts for (`memoEntry.vgen`, 8 more bytes per entry), and `callBegin`
+  other entry records how many edits it accounts for (the version generation of the memo entry, 8 more bytes per entry), and the begin of a call
   applies the edits since, with the same rules in the same order, when it finds the entry (now the Exec IR composition `memoAdvance`); one that
   an edit invalidated is a miss. Lookups in other parses pay one comparison.
 - Effect (min of 6 interleaved runs, Apple M3 Max): `BenchmarkIncremental` (Minilang) 0.73 → 0.17 ms (closure, −77%),

@@ -45,7 +45,7 @@ parse speedup.
 
 Evidence records: [097](../logs/097-exact-document-snapshot-record-sharing.md).
 
-Source owners: the Document package.
+Source owners: the Document package, with its tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

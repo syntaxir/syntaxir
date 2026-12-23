@@ -41,7 +41,7 @@ attributed to that ratio.
 Evidence records: [020](../logs/020-splicing-the-memo-table-on-document-edits.md),
 [056](../logs/056-applying-a-document-edit-to-memo-entries-when-they-are-looked-up.md).
 
-Source owners: the engine state package, which advances memo entries over edits as the [Document composition](../../../spec/exec-ir/compositions.md#documents) of the Exec IR specification defines.
+Source owners: the engine state package, and the [Exec IR composition rules](../../../spec/exec-ir/compositions.md#documents).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

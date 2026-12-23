@@ -17,7 +17,7 @@ the backend.
 
 A text struct already keeps its text unboxed in the node. The field read, however,
 first tested whether the receiver was a node, then looked the struct type up by name
-(in the program's type table, or in the generated `structFields` map) to reject an
+(in the program's type table, or in the generated struct field map) to reject an
 undeclared field, before reaching the text. A text struct has exactly the field
 `Text`, so a read of `Text` from a text struct needs none of that: the closure, both
 VMs and generated Go Node parsers now return the text first. Under budget controls the
@@ -31,7 +31,7 @@ counts are unchanged. Typed generated Go already read string fields directly.
 | Closure, bytecode and iterative bytecode | Applied | Shared `evalCtx.memberOperand` |
 | Generated Go Node parsers and recognizers | Applied | `actx.memberOperand` in the runtime template |
 | Generated typed Go | Not applicable | String fields are already read without a lookup |
-| TypeScript | Not applied | `member` still looks the struct up in `structFields`; not measured |
+| TypeScript | Not applied | `member` still looks the struct up in the struct field map; not measured |
 | Budget-controlled parses | Not applied | Keeps the charged lookup |
 
 ## Reproduction

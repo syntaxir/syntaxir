@@ -8,7 +8,7 @@
 Budget-control checks add measurable cost to generated Go ordinary parsing and
 recognition. A broader ordinary-method specialization reduced part of that
 cost, but retained a sizable gap to the pre-budget-control baseline. The selected variant specializes emitted ordinary methods and clones only the
-`newNode`, `newMatch`, `setCapture` and `expect` helpers. It hardens the
+node, match, capture and expectation helpers. It hardens the
 generated-method registry and adds a generation-only ablation control. The
 internal emitter uses synchronous callbacks and preserves parser/call-local
 state rather than introducing escaping aliases or unrelated shadow state. It

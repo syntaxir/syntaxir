@@ -51,13 +51,18 @@ reference is a cost of keeping it in sync. `TestDocumentCodeReferences` enforces
 | Guide, cookbook, tutorial, README | Never, and no links to code. Public API names cite the specification that defines them |
 | Design pages and records, optimization records, performance documents | Only at the level of packages, such as "the cost view lives in the compiler package". No functions, types, fields, files or lines. Optimization records may link to commits, which never change |
 
-No page cites a line number: lines move with every edit. A reference to code in a reader-facing page is any link to
-a file or directory of the repository's code (the programs of `examples/` are written for readers and are not code in
-this sense), any name of a Go file of the repository, any path under `internal/`, a line of a source file and any
-identifier that matches an unexported Go declaration or an exported name that an internal package qualifies. The names
-of files that a reader creates or that `sxir gen` writes (`main.go`, `parser.go`, `types/types.go`), the line numbers of
+No page cites a line number: lines move with every edit. A reference to code in a reader-facing page is any link to a
+file or directory of the repository's code (the programs of `examples/` are written for readers and are not code in this
+sense), any name of a Go file of the repository, any path under `internal/`, a line of a source file and any identifier
+that matches an unexported Go declaration or an exported name that an internal package qualifies. The names of files
+that a reader creates or that `sxir gen` writes (`main.go`, `parser.go`, `types/types.go`), the line numbers of
 error-message examples, public API names and the names of Exec IR operations (`action.dropKids`), which the
-specification defines, are not references.
+specification defines, are not references. The protocol names of the language server are not references either: the JSON
+keys of its structs, the method names it dispatches (`textDocument/codeAction`), their segments, and a dotted chain made
+only of them (`textDocument.codeAction.dataSupport`). Nine of them also declare Go identifiers (`codeAction`,
+`documentChanges`, `documentHighlight`, `documentSymbol`, `lintDiagnostics`, `newText`, `prepareRename`,
+`publishDiagnostics`, `semanticTokens`); they are accepted as protocol names, because every span they suppress names the
+protocol. A chain with any part that is not a protocol name stays a reference.
 
 The test also checks the internal documents: a link to a file of the code, a Go file name, a path below a package, a
 line number and an unexported identifier are violations there too. Violations that existed when the rule was adopted

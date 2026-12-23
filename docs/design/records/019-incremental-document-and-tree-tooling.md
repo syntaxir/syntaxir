@@ -21,9 +21,8 @@ proposal addresses the surrounding costs and gives grammar authors reproducible 
 
 The comparison scope is SyntaxIR at `f29d1220cb87` and Tree-sitter at
 [`e9930e091568`](https://github.com/tree-sitter/tree-sitter/tree/e9930e0915685efb98a9d325b8f23dfdb9e99559).
-SyntaxIR's [input representation](../../../internal/runtime/state/input.go), [Document reuse](../../../internal/runtime/document/document.go),
-[incremental tests](../../../internal/runtime/engine/document_test.go) and
-[interruption tests](../../../internal/runtime/document/document_abort_test.go) establish the current behavior.
+SyntaxIR's input representation (the `internal/runtime/state` package), Document reuse (`internal/runtime/document`),
+the incremental tests of the engine and the interruption tests of the document package establish the current behavior.
 Equivalent SyntaxIR and Tree-sitter workloads have not been benchmarked for this proposal. Expected performance benefits
 remain hypotheses; existing engine memo retirement has focused measurements in [optimization 067](../../optimizations/logs/067-retire-memo-entries-when-their-lookup-slots-are-removed.md).
 

@@ -3,7 +3,7 @@
 - **Unmemoized calls** skip the memo bookkeeping: the examined range only grows, so it needs no save/restore, and
   expectations need no isolation.
 - **Single-character repetitions** (`[class]*`, `.+`, ...) in value-free positions run as a scan loop without
-  per-iteration backtracking state (closure: `scanRepeat`; bytecode: the new `SCAN` instruction).
+  per-iteration backtracking state (closure: the scan-repeat step; bytecode: the new `SCAN` instruction).
 - **Nesting limit.** Rule-call depth is capped (`Limits.Depth`, default 100,000; 10,000,000 for the iterative VM).
   This is a robustness fix rather than a speedup: a corrupted `.sxirc` (for example a cleared left-recursion flag)
   used to recurse until the Go stack overflowed.

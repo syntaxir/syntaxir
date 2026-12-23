@@ -47,7 +47,7 @@ cached-descriptor mechanism.
 
 Evidence records: [099](../logs/099-share-document-snapshot-child-runs.md).
 
-Source owners: the Document package.
+Source owners: the Document package, with its tests.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

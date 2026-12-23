@@ -16,4 +16,4 @@
 - Effect (min of 12 interleaved runs, Apple M3 Max, minilang, one-character edit and reparse): 1.34 → 0.90 ms on the
   closure backend, 1.30 → 0.92 ms (recursive VM), 1.24 → 0.94 ms (iterative VM); 2.4 MB → 0.34 MB and 151 → 49
   allocations per edit. Most of what remains is the `madvise` calls of the Go runtime reusing scavenged memory, which
-  is specific to macOS, and `memoTable.splice` walking every memo entry.
+  is specific to macOS, and the memo table splice walking every memo entry.

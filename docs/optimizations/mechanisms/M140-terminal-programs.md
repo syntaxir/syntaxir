@@ -44,7 +44,7 @@ tries, not other grammars.
 Evidence records: [111](../logs/111-terminal-programs.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: the Flow pass package and the generated-parser library (`pkg/runtime/libgo`).
+Source owners: the Flow pass package, the Core pass package (the region finder over Core IR), and the generated-parser library (`pkg/runtime/libgo`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
