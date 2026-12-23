@@ -13549,8 +13549,11 @@ first step of $G$ holds a read across, which is a call of a leader of $C$
 in the body of another rule, as in the proof of statement 1. In
 $\sigma_1$ every call of $X$ at $p$ fails, as a read of the seed or a
 read across, so the path on which $W$ succeeds there is one on which the
-unit goes on at its start after its left call fails, and condition 2
-asks that this path is committing against the later alternatives at its
+unit goes on at its start after its left call fails. For a unit of a
+leader that contains a scanning source, the [Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost), in their check
+of a growing unit under condition 2, ask that such a path is committing
+against the later alternatives at its
 own start, with no shared call or literal removed: no later alternative,
 followed by what follows the choice when it matches nothing, begins with
 a character with which the path can begin, unless the words of the paths
