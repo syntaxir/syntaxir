@@ -2955,10 +2955,7 @@ func (p *Parser) decodeChar() (r rune, size, end int, ok bool) {
 		if b[0] < utf8.RuneSelf {
 			return rune(b[0]), 1, p.Pos + 1, true
 		}
-		for !s.eof && !utf8.FullRune(b) {
-			p.streamMore()
-			b = s.bs[p.Pos-s.base:]
-		}
+		b = p.streamWhole(p.Pos, b)
 		r, size := utf8.DecodeRune(b)
 		return r, size, p.readEndBytes(b, p.Pos, size), true
 	}

@@ -10,10 +10,10 @@ import (
 // source and offsets privately: interruption must not corrupt the previous
 // cache record or any immutable string already returned from it.
 func (in *Input) controlledSnapshotText(start, end int) string {
-	if end-start > StreamTextChunk || in.Loaded()-start < 64 {
+	if end-start > StreamTextChunk || in.Window()-start < 64 {
 		return in.detachedText(start-in.Base, end-in.Base)
 	}
-	candidate := StreamTextSnapshot{Base: start, End: start + min(StreamTextChunk, in.Loaded()-start)}
+	candidate := StreamTextSnapshot{Base: start, End: start + min(StreamTextChunk, in.Window()-start)}
 	candidate.Source = in.detachedText(candidate.Base-in.Base, candidate.End-in.Base)
 	if in.Unit == input.Bytes {
 		in.StreamText = candidate
