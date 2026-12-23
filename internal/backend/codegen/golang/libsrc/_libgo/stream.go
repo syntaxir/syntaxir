@@ -568,7 +568,7 @@ func (p *Parser) pruneStreamMemo(pos int) {
 	if k <= 0 {
 		return
 	}
-	for _, head := range t.slots[:min(k, len(t.slots))] {
+	free := func(head *memoEntry) {
 		for e := head; e != nil; {
 			next := e.next
 			e.node = nil
@@ -576,6 +576,31 @@ func (p *Parser) pruneStreamMemo(pos int) {
 			e.next, t.free = t.free, e
 			e = next
 		}
+	}
+	if t.byEntry {
+		// A table kept by entry returns the slots and the map entries of the pruned positions, and keeps
+		// the others in their order (pruneSparse).
+		t.memBytes -= min(t.memBytes, uint64(len(t.slots))*ptrBytes+uint64(len(t.where))*whereBytes)
+		var moved []int32
+		t.slots, moved = pruneSparse(&t.memoWhere, t.slots, k, free)
+		t.memBytes += uint64(len(t.slots))*ptrBytes + uint64(len(t.where))*whereBytes
+		if t.index != nil {
+			kept := make(map[int]memoIndex[memoEntry], len(t.index))
+			t.indexBytes = 0
+			for at, ix := range t.index {
+				if moved[at] >= 0 {
+					kept[int(moved[at])] = ix
+					t.indexBytes += indexBytes(ix)
+				}
+			}
+			t.index = kept
+		}
+		s.memoBase = pos
+		p.releaseAtPrune(pos)
+		return
+	}
+	for _, head := range t.slots[:min(k, len(t.slots))] {
+		free(head)
 	}
 	// The slots of the pruned positions are returned; the entries go to the free list, whose
 	// reuse is not charged again.

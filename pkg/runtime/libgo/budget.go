@@ -444,10 +444,48 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 			return nil
 		}
 	}
+	if p.memo.byEntry {
+		// Kept by entry: the position has a slot if it has an entry.
+		if pos = p.memo.find(pos); pos < 0 {
+			return nil
+		}
+	}
 	if p.memoControlled() {
 		return p.memoGetControlled(rule, pos, min, key, docOnly)
 	}
 	return p.memo.get(rule, pos, min, key)
+}
+
+// memoPlace returns the slot of a store at the position pos, the offset at from the floor of the
+// memo, in a table that is kept by entry or has no slots (memoWhere). A store at a marked start is
+// that of a threshold entry: a table without slots becomes one kept by entry, and the position takes
+// its slot there, a new one if it has none. A store at another position makes a table kept by entry
+// dense, and its slot is that of the position.
+func (p *Parser) memoPlace(pos, at int) int {
+	t := &p.memo
+	if p.starts.marked(pos) {
+		t.byEntry = true
+		k, added := t.place(at, len(t.slots))
+		if added {
+			t.memBytes += whereBytes
+		}
+		return k
+	}
+	if !t.byEntry {
+		return at
+	}
+	t.memBytes -= min(t.memBytes, uint64(len(t.slots))*ptrBytes+uint64(len(t.where))*whereBytes)
+	var was []int32
+	t.slots, was = densify(&t.memoWhere, t.slots, p.memoPositions())
+	t.memBytes += uint64(len(t.slots)) * ptrBytes
+	if t.index != nil {
+		moved := make(map[int]memoIndex[memoEntry], len(t.index))
+		for k, ix := range t.index {
+			moved[int(was[k])] = ix
+		}
+		t.index = moved
+	}
+	return at
 }
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
@@ -551,6 +589,7 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
+	at := pos
 	if p.Stream != nil {
 		if p.countsMemory() {
 			p.Control.noteStored(pos)
@@ -558,6 +597,9 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 		if pos -= p.Stream.memoBase; pos < 0 {
 			return e
 		}
+	}
+	if p.memo.byEntry || len(p.memo.slots) == 0 {
+		pos = p.memoPlace(at, pos)
 	}
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, key, docOnly, e)
