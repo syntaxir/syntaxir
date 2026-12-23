@@ -90,3 +90,57 @@ func TestMemoPutReleasesReplacedEntry(t *testing.T) {
 		}
 	}
 }
+
+// TestMemoPutRetiresTheEntryItDoesNotKeep checks that a store whose join keeps the entry stored under
+// the key, as that of a silent result over one evaluated outside a lookahead does (joinStored), gives
+// the new entry back to the free list, with and without budget controls, as the engine's table does.
+// A stream that made such a store on every element held one more charged entry per element.
+func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
+	const pos, rule = 3, 1
+	for _, budgeted := range []bool{false, true} {
+		p := &Parser{}
+		if budgeted {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+		table := &p.memo
+		x := table.alloc()
+		x.node, x.ok, x.end = new(valueimpl.Node), true, pos+1
+		if got := p.memoPut(rule, pos, 0, nil, false, x); got != x {
+			t.Fatalf("budgeted=%v: the first store kept %p, not the stored entry", budgeted, got)
+		}
+		e := table.alloc()
+		e.node, e.ok, e.end, e.silent = new(valueimpl.Node), true, pos+1, true
+		if got := p.memoPut(rule, pos, 0, nil, false, e); got != x {
+			t.Fatalf("budgeted=%v: the silent store kept %p, not the entry stored before", budgeted, got)
+		}
+		if table.free != e || e.node != nil {
+			t.Fatalf("budgeted=%v: the entry the store did not keep is not back on the free list", budgeted)
+		}
+	}
+}
+
+// TestMemoPutBelowTheStreamFloorRetiresTheEntry checks that a store at a position that a stream prune
+// has passed keeps no entry: it gives the new entry back to the free list and returns one that no key
+// holds, so that what the caller writes in it does not reach the retired entry.
+func TestMemoPutBelowTheStreamFloorRetiresTheEntry(t *testing.T) {
+	for _, budgeted := range []bool{false, true} {
+		p := &Parser{Stream: &streamInput{memoBase: 10}}
+		if budgeted {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+		table := &p.memo
+		e := table.alloc()
+		e.node, e.ok, e.end = new(valueimpl.Node), true, 4
+		got := p.memoPut(1, 3, 0, nil, false, e)
+		if got == e {
+			t.Fatalf("budgeted=%v: a store below the floor returned the entry it stored", budgeted)
+		}
+		if table.free != e || e.node != nil {
+			t.Fatalf("budgeted=%v: the entry stored below the floor is not back on the free list", budgeted)
+		}
+		got.far = 9
+		if table.free.far != 0 || table.free.next != nil {
+			t.Fatalf("budgeted=%v: the writes after the store reached the retired entry", budgeted)
+		}
+	}
+}

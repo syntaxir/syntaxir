@@ -1364,6 +1364,10 @@ type memoTable struct {
 	indexBytes uint64
 	// memBytes counts the bytes of the slots the table has taken into use (chargedBytes).
 	memBytes uint64
+	// sink is the entry that a store at a position a stream prune has passed returns (discard): no
+	// key holds it, so what its caller writes in it is dropped. The table of the next parse (keep)
+	// starts without it.
+	sink memoEntry
 }
 
 // growSlots returns the slot array slots grown to hold slot i, and the number of slots it added, by
@@ -1825,6 +1829,9 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if kept(x) {
+				if x != e {
+					t.retire(e)
+				}
 				return x
 			}
 			e.rule, e.min = int32(rule), int32(min)
@@ -1844,6 +1851,9 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && kept(x) {
+			if x != e {
+				t.retire(e)
+			}
 			return x
 		}
 		e.rule, e.min = int32(rule), int32(min)
@@ -1968,6 +1978,16 @@ func (p *Parser) keyValues(slots []int) []any {
 
 // memoChunkEntries is the number of entries of a chunk of the memo table.
 const memoChunkEntries = 256
+
+// discard gives e back to the table for a store at a position that a stream prune has passed, which
+// keeps no entry, and returns the entry that the store's caller writes the rest of the result in
+// instead: the sink, cleared, which no key holds.
+func (t *memoTable) discard(e *memoEntry) *memoEntry {
+	t.retire(e)
+	t.sink.node, t.sink.next = nil, nil
+	t.sink.clear()
+	return &t.sink
+}
 
 func (t *memoTable) alloc() *memoEntry {
 	if e := t.free; e != nil {
