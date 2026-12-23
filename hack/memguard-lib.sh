@@ -217,46 +217,44 @@ mg_refuse_env_words() {
 mg_hack_dir_at_start=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 mg_hack_dir() { printf '%s\n' "$mg_hack_dir_at_start"; }
 
-# A waiting job whose caller is gone gives up (mg_orphan_check): the caller, the process that started the wrapper,
-# has ended (a wrapper started by init, pid 1, has no caller to lose), or the gate of a gate step has
-# (SXIR_GATE_PID and SXIR_GATE_START, its pid and start time, which hack/gate.sh run_step sets). No one would read the
-# job's outcome then, and its place in the line holds back the jobs behind it. Both are read when the library is
-# sourced, and the gate's are taken out of the environment, so that the jobs that the command starts do not take this
-# job's gate for theirs.
-mg_caller=$PPID mg_caller_start=
+# A waiting step of a gate gives up when its gate is gone (mg_orphan_check): no one would read its outcome then, and its
+# place in the line holds back the jobs behind it. hack/gate.sh run_step gives each step's job the gate's pid and start
+# time (SXIR_GATE_PID, SXIR_GATE_START); a job without them (no gate step, or one detached from the shell that started
+# it) never gives up. They are read when the library is sourced and taken out of the environment, so that the jobs
+# that the command starts do not take this job's gate for theirs; the wrapper passes mg_gate_pid and mg_gate_start on to
+# its own rerun. A gate
+# that could not record its start time is read here, once.
 mg_gate_pid=${SXIR_GATE_PID:-} mg_gate_start=${SXIR_GATE_START:-}
 unset SXIR_GATE_PID SXIR_GATE_START
+[ -z "$mg_gate_pid" ] || [ -n "$mg_gate_start" ] || mg_gate_start=$(mg_lstart "$mg_gate_pid")
 mg_orphan_looked=
 
-# mg_orphan_why CALLER CALLER_START CALLER_NOW GATE GATE_START GATE_NOW prints why a waiting job gives up, or nothing
-# when it waits on. CALLER is the pid of its caller and GATE that of its gate (empty for a job that is no gate step);
-# *_START is the process's start time as the job first saw it and *_NOW its start time now, empty when the pid is
-# gone (another start time is another process that took the pid). It reads nothing from the host.
+# mg_orphan_why GATE ALIVE START NOW prints why a waiting job gives up, or nothing when it waits on. GATE is the pid of
+# its gate (empty for a job that is no gate step), ALIVE 1 while kill -0 reaches it, START the gate's start time as the
+# job recorded it and NOW the one read at this look; either is empty when it could not be read. The job gives up only
+# when the pid is gone, or when both times are known and differ (another process took the pid); an unknown time counts
+# as the gate's. It reads nothing from the host.
 mg_orphan_why() {
-  if [ "$1" != 1 ] && [ "$3" != "$2" ]; then
-    echo "its caller (pid $1) is gone"
-  elif [ -n "$4" ] && [ "$6" != "$5" ]; then
-    echo "its gate (pid $4) is gone"
+  [ -n "$1" ] || return 0
+  if [ "$2" != 1 ]; then
+    echo "its gate (pid $1) is gone"
+  elif [ -n "$3" ] && [ -n "$4" ] && [ "$3" != "$4" ]; then
+    echo "its gate (pid $1) is gone: another process has its pid"
   fi
 }
 
-# mg_orphan_check exits 143, as a stop by TERM does (the EXIT traps give back what the job holds), when the waiting
-# job's caller or gate is gone (mg_orphan_why). It looks with kill -0 at every poll, and reads the start times, which
-# tell a reused pid from the process, at the first poll, when a pid is gone, and once a minute.
+# mg_orphan_check exits 143, as a stop by TERM does (the EXIT traps give back what the job holds and remove its
+# records), when the waiting job's gate is gone (mg_orphan_why). It looks with kill -0 at every poll, and reads the
+# gate's start time, which tells a reused pid from the gate, at the first look and once a minute after.
 mg_orphan_check() {
-  local cnow=$mg_caller_start gnow=$mg_gate_start why look=
-  if [ -z "$mg_orphan_looked" ] || [ $((SECONDS - mg_orphan_looked)) -ge 60 ]; then look=1 mg_orphan_looked=$SECONDS; fi
-  if [ "$mg_caller" != 1 ]; then
-    [ -n "$mg_caller_start" ] || mg_caller_start=$(mg_lstart "$mg_caller")
-    if ! kill -0 "$mg_caller" 2>/dev/null; then cnow=; elif [ -n "$look" ]; then cnow=$(mg_lstart "$mg_caller"); fi
-    [ -n "$mg_caller_start" ] || cnow=x
+  local alive=0 now= why
+  [ -n "$mg_gate_pid" ] || return 0
+  ! kill -0 "$mg_gate_pid" 2>/dev/null || alive=1
+  if [ "$alive" = 1 ] && { [ -z "$mg_orphan_looked" ] || [ $((SECONDS - mg_orphan_looked)) -ge 60 ]; }; then
+    mg_orphan_looked=$SECONDS
+    now=$(mg_lstart "$mg_gate_pid")
   fi
-  if [ -n "$mg_gate_pid" ]; then
-    # A gate that could not read its start time is taken as the process that runs at the job's first look.
-    [ -n "$mg_gate_start" ] || { mg_gate_start=$(mg_lstart "$mg_gate_pid"); gnow=${mg_gate_start:-x}; }
-    if ! kill -0 "$mg_gate_pid" 2>/dev/null; then gnow=; elif [ -n "$look" ]; then gnow=$(mg_lstart "$mg_gate_pid"); fi
-  fi
-  why=$(mg_orphan_why "$mg_caller" "${mg_caller_start:-}" "$cnow" "$mg_gate_pid" "$mg_gate_start" "$gnow")
+  why=$(mg_orphan_why "$mg_gate_pid" "$alive" "$mg_gate_start" "$now")
   [ -n "$why" ] || return 0
   echo "${0##*/}: gives up waiting: $why, so no one would read the job's outcome" >&2
   exit 143
