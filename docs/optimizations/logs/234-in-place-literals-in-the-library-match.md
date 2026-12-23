@@ -12,19 +12,19 @@ calls the library's match for the others: every literal of a parser generated in
 which sets `inline-literals` to 0, and the longer literals of the other profiles. With the limit
 controls that match is `MatchLiteralLogical`. It tested whether the parse tracks the input it examines,
 called `MatchLiteralOrdinary`, which tested for a stream and compared through `strings.HasPrefix`, and
-then counted the units of the input over the match again (`unitsIn`). In the `size` profile the parser
+then counted the units of the input over the match again. In the `size` profile the parser
 pays that path at every literal it tries, and the profile missed its speed check against `speed`.
 Instructions per byte of a typed `ParseValue` attribute the whole gap to `inline-literals`:
 `class-tables` at 5 alone changes them by less than 0.3% on JSON, CSV and XML.
 
 `MatchLiteralLogical` now makes, for a literal without a value in a parse that reads its whole input in
 place and does not track it (`Parser.UntrackedInPlace`), the comparison that a parser prints for a short
-literal: the first byte, then the rest (`literalAt`, which inlines into the match), a miss recorded
+literal: the first byte, then the rest, in a test that inlines into the match, a miss recorded
 directly as the literal's expectation, and as many units as the literal has code points, or bytes in
 the Bytes unit (`len(rs) + (len(text)-len(rs))&WideMask`). `MatchLiteralOrdinary` compares through
-`literalAt` too. The generated code and the protocol between it and the library are unchanged.
+the same test. The generated code and the protocol between it and the library are unchanged.
 
-The count is that of `unitsIn` over the match for every literal: read in place, `unitsIn` counts the
+The count is the general count of the input over the match for every literal: read in place, it counts the
 bytes in the Bytes unit and the code points in code points, the matched text is the literal's text, and
 the text of a literal is the encoding of its code points, one each, U+FFFD included. The generator gives
 a literal with U+FFFD the match of its own (`MatchLiteralReplacementLogical`), which this record leaves
@@ -91,7 +91,7 @@ size of the `speed` one, a stripped program 0.985 times.
 ## Correctness and Tradeoffs
 
 `TestMatchLiteralLogicalInPlace` compares the in-place path with the general one (the same parse with
-`UntrackedInPlace` off), with the literal's prefix test and with `unitsIn`, for literals of ASCII, of
+`UntrackedInPlace` off), with the literal's prefix test and with the general count of the input, for literals of ASCII, of
 two-, three- and four-byte characters, a byte order mark and U+FFFD, after ASCII, wide characters and
 invalid bytes, in both units, on matches, misses and shortened inputs. A count without the `WideMask`
 term fails it in the Bytes unit, and a comparison of the first byte alone fails it on a literal whose
