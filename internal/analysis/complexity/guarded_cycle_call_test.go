@@ -79,3 +79,42 @@ func TestGuardedCycleCallControls(t *testing.T) {
 		}
 	}
 }
+
+// TestGuardedCycleCallByWordAlone checks the rule where the word is the only way in which the
+// unit is committing, so that the class shows it. The alternative (X "z" / "ab") "c" of the leader
+// X has the word "ab", and its continuation reaches a call of Y, a left-recursive rule that can
+// begin with "a". Without a guard the grammar is refused. With !"ab" before the call, in the
+// alternative of X, the path of the continuation ends at the lookahead before it enters a rule of
+// a cycle, the word excludes the continuation, and the grammar is linear with and without the
+// rule. With the same lookahead at the start of the body of Y the path has entered Y at the
+// position: the grammar is refused, and it is linear only without the rule. The hook is a package
+// variable, so the test does not run in parallel.
+func TestGuardedCycleCallByWordAlone(t *testing.T) {
+	defer func() { guardedCycleCallOn = true }()
+	const head = "@start\nrule main = X .* $$\n"
+	for _, tc := range []struct {
+		name, src         string
+		linear, unguarded bool // linear with the rule, and without it
+	}{
+		{"no guard", head + `rule X = (X "z" / "ab") "c" / Y "k"
+rule Y = Y "m" / "ax"
+`, false, false},
+		{"guard before the call, outside the rule of the cycle that it calls", head + `rule X = (X "z" / "ab") "c" / !"ab" Y "k"
+rule Y = Y "m" / "ax"
+`, true, true},
+		{"guard in the body of the rule of the cycle", head + `rule X = (X "z" / "ab") "c" / Y "k"
+rule Y = !"ab" (Y "m" / "ax")
+`, false, true},
+	} {
+		for _, on := range []bool{true, false} {
+			guardedCycleCallOn = on
+			want := tc.linear
+			if !on {
+				want = tc.unguarded
+			}
+			if c := classifySource(t, tc.src); (c.Class == ClassLinear) != want {
+				t.Errorf("%s, rule %v: class %v, want linear %v\nreasons %v", tc.name, on, c.Class, want, c.Reasons)
+			}
+		}
+	}
+}
