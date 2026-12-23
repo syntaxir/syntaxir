@@ -38,7 +38,6 @@ func (c *typedDocumentMove) sliceKey(k DocumentSliceKey) any { return struct{ k 
 func (c *typedDocumentMove) TMoveForget() {
  c.M = nil
  clear(c.Values)
- clear(c.Slices)
 `)
 	for _, name := range t.structs {
 		fmt.Fprintf(b, " clear(c.seen%s)\n", name)
@@ -59,6 +58,17 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 		recv, helpers, prefix, pointer = "typedDocumentMove", &t.mhelpers, "mv", "typedDocumentMovePointer"
 		span = func(v string) string { return "c.M.Span(" + v + ".Span)" }
 	}
+	// valueKey is the key of the value v in c.Values: the value itself for a clone, and for a move the value with the
+	// shift of the move (c.key), since a move copies a value once per shift. lookup and remember are the statements
+	// that read and write that copy.
+	valueKey := func(v string) string {
+		if move {
+			return "c.key(" + v + ")"
+		}
+		return v
+	}
+	lookup := func(v string) string { return "c.Values[" + valueKey(v) + "]" }
+	remember := func(v, out string) string { return "c.Remember(" + valueKey(v) + ", " + out + ")" }
 	// spanLit is the field of a composite literal that copies the range of v, and spanAssign the statement
 	// that does, which a parser without ranges leaves out.
 	spanLit := func(v string) string { return t.rangeLit(span(v)) }
@@ -278,9 +288,9 @@ func (t *TypedGen) documentCopy(b *strings.Builder, result types.Ty, move bool) 
 }
 func (c *%[1]s) toNode(v *TNode[any]) *TNode[any] {
  if v == nil { return nil }
- if old, ok := c.Values[v]; ok { return old.(*TNode[any]) }
+ if old, ok := %[3]s; ok { return old.(*TNode[any]) }
  out := &TNode[any]{%[2]s}
- c.Remember(v, out)
+ %[4]s
  if elems, ok := v.Value.([]any); ok { out.Value = c.toElems(elems) } else { out.Value = v.Value }
  return out
 }
@@ -289,7 +299,7 @@ func (c *%[1]s) toElems(v []any) []any {
  for i, x := range v { out[i] = c.toOpen(x) }
  return out
 }
-`, recv, spanLit("v"))
+`, recv, spanLit("v"), lookup("v"), remember("v", "out"))
 	// The helpers of value-model types and the list cloners (more may be added while writing them).
 	written := 0
 	for i := 0; ; i++ {
@@ -321,10 +331,10 @@ func (c *%[1]s) toElems(v []any) []any {
 				}
 				if x.Name != "" {
 					// A node of a named node type clones the node it embeds.
-					fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{}\n c.Remember(v, out)\n if u := %s; u != nil { out.TNode = *u }\n return out\n", g, g[1:], clone(x.Underlying(), "&v.TNode"))
+					fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := %s; ok { return old.(%s) }\n out := &%s{}\n %s\n if u := %s; u != nil { out.TNode = *u }\n return out\n", lookup("v"), g, g[1:], remember("v", "out"), clone(x.Underlying(), "&v.TNode"))
 					break
 				}
-				fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := c.Values[v]; ok { return old.(%s) }\n out := &%s{%s}\n c.Remember(v, out)\n out.Value = %s\n return out\n", g, g[1:], spanLit("v"), clone(x.Value, "v.Value"))
+				fmt.Fprintf(&methods, " if v == nil { return nil }\n if old, ok := %s; ok { return old.(%s) }\n out := &%s{%s}\n %s\n out.Value = %s\n return out\n", lookup("v"), g, g[1:], spanLit("v"), remember("v", "out"), clone(x.Value, "v.Value"))
 			}
 			methods.WriteString("}\n")
 		}
@@ -433,28 +443,17 @@ type typedDocumentClone struct {
 		}
 		b.WriteString("\n}\n")
 	}
-	pointerText := fmt.Sprintf(`func %[1]s[T any](c *%[2]s, v *T) *T {
+	fmt.Fprintf(b, `func %[1]s[T any](c *%[2]s, v *T) *T {
  if v == nil { return nil }
- if old, ok := c.Values[v]; ok { return old.(*T) }
+ if old, ok := %[3]s; ok { return old.(*T) }
  out := new(T)
  *out = *v
- c.Remember(v, out)
+ %[4]s
  return out
 }
-`, pointer, recv)
-	b.WriteString(keyValues(move, pointerText))
-	b.WriteString(keyValues(move, methods.String()))
+`, pointer, recv, lookup("v"), remember("v", "out"))
+	b.WriteString(methods.String())
 	return publication
-}
-
-// keyValues rewrites the lookups of a copied value in c.Values for a move, so that the copy of a value
-// is keyed by the value and the shift of the move (key). A clone keeps its text: its values are keyed by
-// the value alone.
-func keyValues(move bool, s string) string {
-	if !move {
-		return s
-	}
-	return strings.NewReplacer("c.Values[v]", "c.Values[c.key(v)]", "c.Remember(v, out)", "c.Remember(c.key(v), out)").Replace(s)
 }
 
 // copyRanges returns the statement of the clone of the struct name that copies the ranges it keeps,
