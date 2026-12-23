@@ -225,11 +225,11 @@ const memoChunkMax = 1 << memoChunkLog
 var memoChunkBytes = [...]uint64{80, 144, 288, 640, 1280, 2688, 4864, 9472, 19072, 40960, 73728}
 
 // memoExtChunkBytes and memoRareChunkBytes are the bytes that the allocator takes for chunk i of the
-// records of edits and of the rare parts of the entries (24 bytes each), which have
+// records of edits (24 bytes each) and of the rare parts of the entries (40 bytes each), which have
 // memoChunkEntriesAt(i) records, as memoChunkBytes is for the entries.
 var (
 	memoExtChunkBytes  = [len(memoChunkBytes)]uint64{24, 48, 96, 192, 384, 896, 1792, 3200, 6528, 13568, 27264}
-	memoRareChunkBytes = [len(memoChunkBytes)]uint64{24, 48, 96, 192, 384, 896, 1792, 3200, 6528, 13568, 27264}
+	memoRareChunkBytes = [len(memoChunkBytes)]uint64{48, 80, 160, 320, 704, 1408, 2688, 5376, 10880, 21760, 40960}
 )
 
 // memoChunkPrefix[n] is the sum of memoChunkBytes over the first n chunks.

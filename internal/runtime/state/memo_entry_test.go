@@ -99,7 +99,7 @@ func TestMemoEntrySizes(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("sizes of 64-bit platforms")
 	}
-	if e, x, r := unsafe.Sizeof(MemoEntry{}), unsafe.Sizeof(memoExt{}), unsafe.Sizeof(memoRare{}); e != 72 || x != 24 || r != 24 {
-		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 72, 24 and 24", e, x, r)
+	if e, x, r := unsafe.Sizeof(MemoEntry{}), unsafe.Sizeof(memoExt{}), unsafe.Sizeof(memoRare{}); e != 72 || x != 24 || r != 40 {
+		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 72, 24 and 40", e, x, r)
 	}
 }

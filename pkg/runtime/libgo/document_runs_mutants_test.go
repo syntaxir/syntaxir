@@ -18,7 +18,7 @@ var runMutants = []goMutant{
 	{"a run resyncs at an old element that starts elsewhere", "call_exec.go", "runResync", "r.Seek == n || r.old[r.Seek].start != at", "r.Seek == n"},
 	{"a resumed element after the edit keeps the positions of its value", "document_runs.go", "runTake", "el.v = p.placeStep(el.v, int32(valueShift))\n", ""},
 	{"a value-less resumed element takes a step", "document_runs.go", "runTake", "if valueShift != 0 && el.v != nil {", "if valueShift != 0 {"},
-	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "r.add(after,", "r.add(false,"},
+	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "r.add(p, after,", "r.add(p, false,"},
 }
 
 // TestDocumentRunMutants is the proof that the run tests of document_runs_test.go, with the step

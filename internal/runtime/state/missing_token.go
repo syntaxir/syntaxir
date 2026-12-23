@@ -2,7 +2,6 @@ package state
 
 import (
 	"fmt"
-	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -27,14 +26,11 @@ type MissingTokenState struct {
 	Limit, Attempts int
 	Path            []MissingTokenEvent
 	installed       map[MissingTokenSite]bool
-	Seeds           map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
-	label           ExpID                              // outermost enclosing @error, or zero
+	label           ExpID // outermost enclosing @error, or zero
 	// Reached counts the arrivals at an insertion site outside a lookahead and the insertions
 	// replayed: what the parse did depends on the insertions while it changes, so a Document
 	// keeps no run of the repetition elements in which it changed (runClean).
 	Reached int
-	// seedBytes counts the events of the seeds recorded, for the memory limit.
-	seedBytes uint64
 	// events counts the events recorded on the path: the id of the last one.
 	events int
 	// activation is the start of the innermost rule activation that sets it: an Operators Rule's,
@@ -143,7 +139,13 @@ func (p *Parser) MissingEvents(mark int) []MissingTokenEvent {
 	}
 	events := p.Missing.Path[mark:]
 	p.countUnits(len(events))
-	return append([]MissingTokenEvent(nil), events...)
+	if len(events) == 0 {
+		return nil
+	}
+	// An exact copy, so that its holder counts what it keeps.
+	out := make([]MissingTokenEvent, len(events))
+	copy(out, events)
+	return out
 }
 
 func (p *Parser) InsertMissing(event MissingTokenEvent) bool {
@@ -172,30 +174,29 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	return true
 }
 
-// Only active/selected LR seeds need insertion snapshots. Keep these in the
-// opt-in invocation state rather than enlarging every ordinary memo entry.
+// MissingSeedEvents returns the insertions that the seed e of a growth made, which a reuse records
+// again: those that RecordMissingSeed gave it, nil for none.
 func (p *Parser) MissingSeedEvents(e *MemoEntry) []MissingTokenEvent {
 	if p.Missing == nil {
 		return nil
 	}
-	return p.Missing.Seeds[e]
+	return e.SeedEvents()
 }
 
+// RecordMissingSeed gives the seed e of a growth the insertions on the path after mark. They are part
+// of the entry, in its rare part, and go with it: an entry that is stored again or retired takes
+// none from its earlier result. Their bytes count as the entry's holdings (memoryCounts.memoHeld),
+// which a stream recounts at each memo prune (recountMemoHeld), so the count follows the entries that
+// remain, not every seed recorded.
 func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
 	if p.Missing == nil {
 		return
 	}
 	events := p.MissingEvents(mark)
-	if len(events) == 0 {
-		// Memo slabs recycle pointers; never inherit a retired seed's events.
-		delete(p.Missing.Seeds, e)
-		return
+	e.setSeed(p.Memo, events)
+	if len(events) != 0 {
+		p.chargeMemoHeld(e.seedBytes())
 	}
-	if p.Missing.Seeds == nil {
-		p.Missing.Seeds = make(map[*MemoEntry][]MissingTokenEvent)
-	}
-	p.Missing.Seeds[e] = events
-	p.Missing.seedBytes += uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on
