@@ -11847,11 +11847,13 @@ and the evaluation that the reading takes in place of an answered call is
 one of $\mathcal{R}$, which keeps no record and resumes no run. The proofs
 use nothing else of the parse. $\square$
 
-The claim keeps two hypotheses on the records of its own: that of the
+The claim keeps two conditions on the records of its own: that of the
 paragraph on three links in 3, and that of 6 on the units below, which
 asks the parse to make the call $f$ that the proof of *Shared calls of the
 units below* names; neither rests on 2 or 4 of *Iterations at one scan*,
-and the cases outside them are not shown.
+and the cases outside them are not shown. They are conditions of this
+claim and no hypotheses of the theorem, whose proof does not use the
+claim ([Open Steps](#open-steps)).
 Case (iii) of 8 is a pair of activations of $H$ between which a record or
 a resumed walk takes the place of the evaluation $P^\circ$ of $R$. The one
 more cases of 2 to 6, and the activations of 7 for which the
@@ -17853,8 +17855,9 @@ which is proved given step 1 of [Open Steps](#open-steps). For the sources
 of the threshold rules, step 1 counts the activations over the positions
 from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
 entries give; the proof assumes those rules of the language as stated
-there, which the specification does not state and no implementation keeps. It
-leaves the parts that step 8 lists. So
+there, which the specification does not state and no implementation keeps.
+What step 8 lists of the parses that keep records comes under the
+hypotheses (H2) and (H4) of that section. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
 
@@ -18912,10 +18915,38 @@ quantities that depend on the history of the Document, and no bound of
 them by the input is claimed. Steps 3, 5 and 7 are proved. The steps
 also record a second route to the count of Lemma 4, through the links
 between the activations and the heads of the classes: the first three
-parts of step 1 and the fifth part of step 8 belong to it. (H2) takes
-the route through the fresh roots, which needs neither the covered keys
-nor the way in which the records are made, so the parts that are open
-on the other route alone are no hypotheses. That the
+parts of step 1 belong to it, and so do the claims that the fifth and
+the eighth part of step 8 read for a parse that keeps records or
+resumes runs, from *Heads in a parse that keeps records* to *Breaks,
+frames and own regions in a parse that keeps records or resumes runs*.
+That route is no part of the proof of the theorem, and the parts that
+are open on it alone are no hypotheses. (H2) takes the route through
+the fresh roots. Of a parse that keeps records or resumes runs it
+reads *Counterparts in the reference parse*, *Descent in the reference
+parse* and *Fresh roots* in Lemma 4, which use of the records only that
+they are exact, (R1); *Activations that do not succeed in a parse that
+keeps records*, which uses that a record answers whole iterations of a
+walk; *Families in every parse*, *Copies in every parse* and *Suffix
+copies in every parse* in Lemma 5, which ask of the records that they
+are exact and of a Document that it stores and resumes its runs as its
+specification says; and Lemma 17. None of these reads the covered keys
+or the way in which the records are made.
+
+Three things that the claims of the second route assume of the records
+are therefore no hypotheses of the theorem. The first is that the
+records of the sites are made and found as (M1) and (M2) of *Covered
+keys through records* in Lemma 4 state, which (R1) does not ask: a
+parse whose records are exact and made in another way is a parse that
+the theorem covers. The second is the condition under which *Breaks,
+frames and own regions in a parse that keeps records or resumes runs*
+reads the paragraph on three links of *Consecutive restarts through
+frames*: that no call on the ways that the paragraph follows lies in an
+iteration that a record answers or that a resumed walk reuses. The
+third is the condition under which it reads *Shared calls of the units
+below*: that the parse makes the call $f$ which the proof of that claim
+names. Each is a condition in the statement of a claim of that route.
+The claims are not shown outside these conditions, no claim that the
+theorem uses cites them, and no bound of the theorem rests on them. That the
 work of a generated parser or of the bytecode machine is at most a
 constant times the cost is a requirement on the lowering
 ([Setting](#setting)) and no part of the theorem.
@@ -19746,8 +19777,16 @@ records of scan sites is outside the theorem, which asks (R4) of the
    value, and *Elements of reshaped captures* in Lemma 18 shows that this
    shape bounds the element of the written grammar.
 8. **What the records leave.** The theorem assumes that the records are
-   exact, (R1) of the [Setting](#setting). Eight parts follow; all but
-   the second are open. First, (R2) and (R3) are shown only for the sites
+   exact, (R1) of the [Setting](#setting). Eight parts follow, and none
+   leaves the theorem open beyond the hypotheses of the list above. The
+   sources of the first, the third and the sixth part are sources
+   without records, which step 1 counts under (H2). The second and the
+   fourth part are shown. The fifth part reads the claims of the second
+   route to the count of Lemma 4 for a parse that keeps records, on
+   which the theorem does not rest. The seventh part is (H4), with (H2)
+   for the iterations. The eighth part is (H2i), with the claims of
+   that route for a parse that resumes runs. First,
+   (R2) and (R3) are shown only for the sites
    that *Sites that meet the conditions* in the [Setting](#setting) names,
    the run sites in the parses of the backends of the engine and of the
    generated Go and TypeScript parsers: for a repetition of a single
@@ -19848,10 +19887,13 @@ records of scan sites is outside the theorem, which asks (R4) of the
    some statements for the activations that are no iterations of the kind
    and lie inside none, as it states, *Holders of the later links* with
    records made as (M1) and (M2), which (R1) does not state, and two
-   hypotheses on the records of its own: in the paragraph on three links
+   conditions on the records of its own: in the paragraph on three links
    of *Consecutive restarts through frames*, and in *Shared calls of the
    units below*, whose call $f$ the parse must make; the cases outside
-   those two hypotheses are not shown.
+   those two conditions are not shown. These claims belong to the
+   second route to the count of Lemma 4, so the three are conditions of
+   claims on which the theorem does not rest, and no hypotheses of it
+   (the paragraphs after the list above).
    *The position of a growth in a parse that keeps records or resumes runs* shows the claims of Lemma 5
    at the position of a growth, from *Sources at fixed offsets* to
    *Decided units at the position of the growth*, and with them the second
@@ -20029,7 +20071,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    *Consecutive activations in one own region* of such a parse as of a
    parse that keeps records, with a resumable iteration beside an
    iteration of the kind, *Holders of the later links* with runs stored
-   and resumed as (N1) and (N2), and with the two hypotheses on the
+   and resumed as (N1) and (N2), and with the two conditions on the
    records that the fifth part names, read with resumed walks too. A
    later step of a
    growth can resume a run that an earlier step of the same growth
