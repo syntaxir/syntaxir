@@ -142,4 +142,18 @@ func TestReaderAnchorAtPrunedPosition(t *testing.T) {
 			t.Errorf("%s at a first anchor recorded at 2047 after the prune: %v, want the error of invalid bytecode", read.name, err)
 		}
 	}
+
+	// The same anchor before the memo prunes anything is invalid all the same: the error does not
+	// depend on when the prune runs.
+	q := readerWatermarkParser(4096, input.Bytes, 0)
+	q.Memo.StartFirstCalls(2, false)
+	q.Pos = 100
+	q.MarkCommitPoint()
+	if q.Memo.Base != 0 {
+		t.Fatalf("memo base %d after a commit point at 100, want 0", q.Memo.Base)
+	}
+	q.Pos = 99
+	if err := floorPanic(func() { q.Anchor(99, 1) }); err == nil || !strings.Contains(err.Error(), "invalid bytecode") {
+		t.Errorf("a first anchor at 99 below the commit point 100 before any prune: %v, want the error of invalid bytecode", err)
+	}
 }
