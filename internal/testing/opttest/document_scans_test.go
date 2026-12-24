@@ -13,7 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 )
 
-// documentScanGrammars are grammars whose rule ws is a value-free repetition of one class, a scan,
+// documentScanGrammars are grammars whose rule ws is a value-free * or + repetition of one class, a scan,
 // where it is called without its value: inside and outside a stream, and called for its value and
 // discarded or through its value-free twin.
 var documentScanGrammars = []string{
@@ -21,6 +21,8 @@ var documentScanGrammars = []string{
 	"rule main = (-ws \"a\" / -ws \"b\")* $$\nrule ws = [ ]*\n",
 	"rule main = (ws \"a\" / ws \"b\")* $$\nrule ws = [ ]* #stream\n",
 	"rule main = (-ws \"a\" / -ws \"b\")* $$\nrule ws = [ ]* #stream\n",
+	"rule main = (ws \"a\" / ws \"b\")* $$\nrule ws = [ ]+\n",
+	"rule main = (ws \"a\" / ws \"b\")* $$\nrule ws = [ ]+ #stream\n",
 }
 
 // documentUnits parses text in a new Document of prog on the backend b, applies the edit [a, e) to
@@ -62,6 +64,7 @@ func TestDocumentsResumeScans(t *testing.T) {
 	edits := []edit{
 		{"at the end of a long run", 3000, 3000, 3001, "b", 1},
 		{"at the end of a short run", 4, 4, 5, "b", -1},
+		{"inside a long run", 3000, 1500, 1500, " ", 0},
 		{"across the start of the run", 3000, 0, 2, "b ", 0},
 	}
 	for _, src := range documentScanGrammars {
