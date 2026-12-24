@@ -49,11 +49,6 @@ Each assumption names the place where it is stated or argued, and what the repos
   visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
   is visited again is visited again. The assumption is that these units are at most a constant times
   $K_s (L_s + 1) \hat{n}$. It is not shown here.
-- **A3b, the bytes of string walk keys (narrow, assumed).** A walk key whose value is a string is
-  charged one unit for each UTF-8 byte at each lookup, and a lookup can repeat for each walk, so the
-  cost has no term that bounds these units. The assumption is that their sum is at most a constant
-  times $K_s (L_s + 1) \hat{n}$. It is not shown here. Walk keys whose values are not strings are not
-  part of A3b: Lemma 1 bounds them by Lemma 17.
 - **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{move}}$,
   $X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times $U + M + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes this as its
@@ -73,7 +68,7 @@ Each assumption names the place where it is stated or argued, and what the repos
 
 ## Lemma 1 (Units of the Parse From Scratch)
 
-Under A2, A3 and A3b, $U_0 \le c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$. The recovered-entry
+Under A2 and A3, $U_0 \le c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$. The recovered-entry
 units satisfy $E_s \le c \cdot C_s$ by
 [Lemma 14 of Linear Cost](linear-cost.md#lemma-14-shared-recovered-errors). The cost $C_s$ is at most
 $c \cdot K_s (L_s + 1)(n + 1)$ by the Linear Cost theorem, so $U_0 \le c' \cdot K_s (L_s + 1) \hat{n}$.
@@ -92,11 +87,13 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   once for each variable of its key, a constant for the grammar. Lemma 17 bounds the recorded walks
   by $c \Phi$ with $\Phi = K_R \hat{n} + B + A_u + 1$, where $B$ and $A_u$ are body evaluations and
   iterations that the cost counts. A lookup of a key variable happens at a walk start or at an
-  iteration, so it is covered by the same bound. For a key whose values are not strings, the walk-key
-  units are therefore at most $c \cdot (K_s \hat{n} + C_s + 1)$, since $B + A_u \le C_s$. A site that does
-  not yet keep records (a cold run site) walks without records, and the number of its walks is at most
-  $c \Phi$ by the proof of Lemma 17, so its key units are bounded the same way. The bytes of string keys
-  are not bounded here: they are the units of A3b.
+  iteration, so it is covered by the same bound. Each charge for a key is at most $c (L_s + 1)$ units,
+  since each variable of the key is a value of length at most $L_s$ and a string takes at most 4 bytes
+  for each unit of its length, and the number of the charges is at most $c \Phi$. The Linear Cost
+  proof gives $B \le c \cdot K \hat{n}$ (by Lemmas 3 and 5) and $A_u \le c \cdot K \hat{n}$ (by Lemmas 4, 13
+  and 17), so $\Phi \le c \cdot K \hat{n}$ and the walk-key units are at most $c \cdot K_s (L_s + 1) \hat{n}$. A site
+  that does not yet keep records (a cold run site) walks without records, and the number of its walks is
+  at most $c \Phi$ by the proof of Lemma 17, so its key units are bounded the same way.
 - **An advance of a terminal**, one unit for each position unit advanced over. The cost counts the
   input that terminals examine, counted again each time it is examined, and advancing over input
   examines it.
@@ -108,7 +105,6 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   comparing two strings costs at most the length of the shorter operand, plus a constant.
 - **`len` of a string**, its length in bytes. The cost counts the strings whose length `len` measures.
 - **A visit by `map`, `filter`, `foldl` or `foldr`**, one unit for each element visited. This is A3.
-- **A walk key whose value is a string**, one unit for each UTF-8 byte at each lookup. This is A3b.
 - **A suffix copy of a run site**, one unit for each element copied. The cost counts the elements
   that a walk of a run site copies from a record.
 - **A syntax error built**, one unit. A recovery sits in a rule body, whose evaluation the cost
@@ -118,7 +114,7 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   the parse has no missing-token insertion.
 - **A text value of a stream**: zero, since the parse is not a stream.
 
-Summing the rows, $U_0 \le (\text{the cost terms}) + (\text{walk-key units of non-string keys}) + E_s + 1 + (\text{A3 rows})$,
+Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{walk-key units}) + E_s + 1 + (\text{A3 rows})$,
 which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
 
 ## Theorem (Document Reparse Cost)
@@ -137,7 +133,7 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
    bound: $W \le c_1 \cdot (U_0 + J)$.
 
 2. **Units of the parse from scratch.** By A2 and the Linear Cost theorem, $C_s \le
-   c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3 and A3b, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
+   c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
    $U_0 \le c_4 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
 
 3. **Copies.** By the definition of the bound, $J \le c_5 \cdot n \le c_5 \cdot \hat{n}$.
@@ -148,14 +144,10 @@ $L_s \ge 0$. $\square$
 
 The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
 Documents proves from A1, A4, A5 and A6, is combined with the Linear Cost bound of the base $U_0$,
-which Lemma 1 derives from A2, A3 and A3b. The chapter proves none of the assumptions.
+which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions.
 
 ## What the Proof Does Not Show
 
-- **A3b, the bytes of string walk keys.** Lemma 17 does not bound the string bytes of the keys: its
-  bound $\Phi = K_R \hat{n} + B + A_u + 1$ counts walks, not bytes. It could be closed by Part 2 of
-  Lemma 17 with $\Phi$ bounded by $c \cdot K \hat{n}$ alone, if $B + A_u \le c \cdot K \hat{n}$ is provable from
-  the memo's body evaluations and iterations; that is not shown.
 - **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
   units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
   Document parse, which [Open Parts of Documents](documents.md#open-parts) describes.
