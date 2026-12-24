@@ -554,14 +554,29 @@ up or stores a memo entry or a first evaluation at a position below $c$,
 records a failure there, records an anchor there, or gives a node, an error or
 a text a range that starts there, does so at the position of a **standing
 anchor**: an anchor that was recorded before any commit point passed its
-position and is held at that step. No growth of left recursion is open at a
-position below $c$. The farthest position of the parse, and each one that an
+position and has been held at every step since, that step included. An anchor
+that (A) has released is never held again, so the proof shows for each anchor
+that none of the events that release it has happened since it was recorded. No
+growth of left recursion is open at a position below $c$. The farthest position of the parse, and each one that an
 open evaluation has set aside, is at every step after $c$ a position that was
 one of them when the parse reached $c$, a position of at least $c$, or a
 position at which an anchor was standing when the position became one of
 them.
 
-*Proof.* The evaluations that take steps after $c$ are of three kinds.
+*Proof.* First, the anchor that a path node or a committed call has recorded
+is held for as long as that evaluation is open. Let $E$ be the evaluation and
+$A$ its anchor. A release starts at an anchor $B$ whose expression matches or
+whose committed call has returned, and takes the anchors recorded after $B$
+with it (A). While $E$ is open, $B$ is not $A$, so a release of $A$ would start
+at an anchor $B$ recorded before $A$, by an evaluation $F$ that began before
+$E$. If $F$ encloses $E$, it is open while $E$ is, and has neither matched nor
+returned. If it does not, it ended before $E$ began. If it matched or
+returned, it released $B$ then. If it is an expression that failed, such as a
+path node in an alternative that failed before the choice around it took
+another, $B$ may still be held, but $F$ has ended and matches at no later
+step. So no release starts at $B$ while $E$ is open, and $A$ is held.
+
+The evaluations that take steps after $c$ are of three kinds.
 
 Evaluations that begin after the commit point, at or after it: they reset
 only to positions they have reached, and their calls, failures, anchors and
@@ -577,16 +592,17 @@ first evaluations are at $s$ and no growth begins; the failure of its terminal
 is recorded at $s$; and the anchors that it records, if it lies on the way to
 another commit site, are at $s$. $C$ recorded an anchor at $s$ when its frame
 entered it (A), before the taken alternative consumed anything, so before any
-commit point passed $s$. $C$ has not matched, and no anchor recorded before
-that of $C$ has been released, since the expressions and committed calls that
-recorded them enclose $C$ and are open by Lemma 1. So the anchor of $C$ is
-standing.
+commit point passed $s$. $C$ has been open at every step since then, so its
+anchor has been held at each of them, from before any commit point passed $s$
+to this one: it is standing.
 
 Evaluations open at the commit point: by Lemma 1 these are the committed frames and the
 path nodes in them. A path node, when it ends, gives its value the range from
 its start, where it recorded an anchor when its frame entered it (A), before
-it consumed anything, and it releases that anchor only when it has
-matched; a path node that fails builds nothing. A committed frame, when its
+it consumed anything and so before any commit point passed its start. It
+releases that anchor only when it has matched, after it has built the value, so
+the anchor has been held at every step since it was recorded and is standing; a
+path node that fails builds nothing. A committed frame, when its
 body ends, runs the action of its rule, whose result and whose run-time
 errors take the start of the frame, and its call stores the result at that
 start, with its first evaluation. A predicate or a binding that runs in the
@@ -770,6 +786,14 @@ $c_{n+1}$, a memo entry or a first evaluation at a standing anchor, is stored
 in both parses. Last,
 a drop of $\mathcal{R}$ after the step removes only items that are exposed
 after it (W). This is $H(n + 1)$.
+
+So an item that is exposed after a step stays exposed after every later step:
+the commit point does not decrease, and the cases above show that no exposed
+item becomes covered. Every step reads only covered items. An item that
+$\mathcal{R}$ drops is exposed when it drops it, so no later step of
+$\mathcal{R}$ or of $\mathcal{K}$ reads it: what $\mathcal{R}$ drops is never
+needed again, whichever of the exposed items it drops and whenever it drops
+them.
 
 By $H$ at the last step, $\mathcal{R}$ takes the steps of $\mathcal{K}$ and
 ends in the same covered state, which holds the value, the recovered errors
