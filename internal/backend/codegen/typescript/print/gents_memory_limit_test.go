@@ -209,7 +209,8 @@ func TestGeneratedTSMemoryLimitFields(t *testing.T) {
 }
 
 // memoryDefaultScript checks that the default memory limit, max(2^26, 1024 * n), bounds a parse
-// whose values outgrow its input, also with compute Unlimited, and that Unlimited disables it.
+// whose values outgrow its input, also with compute Unlimited, and that Unlimited disables it: the
+// parse that fails under the default completes.
 const memoryDefaultScript = `import * as p from "./parser.ts";
 const big = "a".repeat(26) + "b", small = "a".repeat(16) + "b";
 const e = p.parseWithOptions(big, { limits: { compute: p.Unlimited } }).error;
@@ -219,6 +220,8 @@ if (!(e instanceof p.ParseInterruptionError) || e.kind !== "memory-limit" || e.l
   console.log("a parse within the default fails");
 } else if (p.parseWithOptions(small, { limits: { compute: p.Unlimited, memory: p.Unlimited } }).error !== null) {
   console.log("Unlimited fails");
+} else if (p.parseWithOptions(big, { limits: { compute: p.Unlimited, memory: p.Unlimited } }).error !== null) {
+  console.log("Unlimited does not disable the default");
 } else {
   console.log("ok");
 }

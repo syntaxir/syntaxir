@@ -1,8 +1,10 @@
 package print_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -70,8 +72,23 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		files[c.pkg+"/parser.go"] = codegentest.MergeGenerated(out)
 		files[c.pkg+"/"+c.pkg+"_test.go"] = []byte(c.consumer)
 	}
+	// The parser whose ParseValue converts the Node result, which checks the memory limit after the
+	// parse gave its parser back to the pool.
+	gd, err := parseTest(memoryDefaultGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	convert, err := codegentest.Generate(t, gd, common.GenOptions{Package: "memconvert", Module: "mem/memconvert", Start: "main", Lib: common.LibImport, Types: true, NoOpt: codegentest.ConvertIf(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["memconvert/parser.go"] = codegentest.MergeGenerated(convert)
+	if !bytes.Contains(files["memconvert/parser.go"], []byte("RunParseConverted(")) {
+		t.Fatal("memconvert: ParseValue does not convert the Node result")
+	}
+	files["memconvert/memconvert_test.go"] = []byte(strings.NewReplacer("package memdefault", "package memconvert", "\t\"strings\"\n", "\t\"strings\"\n\t\"sync\"\n").Replace(memoryDefaultConsumer) + memoryConvertConcurrentTest)
 	dir := t.TempDir()
-	for _, sub := range []string{"memstream", "memconcat", "memrecover", "memdefault"} {
+	for _, sub := range []string{"memstream", "memconcat", "memrecover", "memdefault", "memconvert"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -86,18 +103,28 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
+	// Converting parses that run together share no parser through the pool.
+	cmd = childexec.Command("go", "test", "-race", "-count=1", "-run", "TestConvertConcurrent", "./memconvert")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
 }
 
-// memoryDefaultGrammar builds a value twice the size of the one it read for every unit of input.
+// memoryDefaultGrammar builds a value twice the size of the one it read for every unit of input. A
+// run of "é" after it lengthens the input without adding to the value.
 const memoryDefaultGrammar = `@start
-rule main = v:d $$ => $v
+rule main = v:d "é"* $$ => $v
 rule d = dbl / leaf
 rule leaf = "b" => "x"
 rule dbl = "a" r:d => $r + $r`
 
 // memoryDefaultConsumer checks that the default memory limit, max(2^26, 1024 * n), bounds a parse
 // whose values outgrow its input on every entry point, also with Compute Unlimited, and that
-// Unlimited disables it.
+// Unlimited disables it. The default of an input in code points is that of its length, also while
+// a lower bound of the length (a quarter of its bytes) stands in for it: the doubling of 26 units
+// counts about 134 MB, and each "é" is two bytes, so the default of the length is about twice that
+// of the lower bound.
 const memoryDefaultConsumer = `package memdefault
 
 import (
@@ -124,6 +151,62 @@ func TestMemoryDefault(t *testing.T) {
 		if _, err := ParseValue(small, WithLimits(Limits{Compute: Unlimited, Memory: mem})); err != nil {
 			t.Fatalf("Memory %d: %v", mem, err)
 		}
+	}
+	if _, err := ParseValue(big, WithLimits(Limits{Compute: Unlimited, Memory: Unlimited})); err != nil {
+		t.Fatalf("Unlimited does not disable the default: %v", err)
+	}
+}
+
+func TestMemoryDefaultLazyMultibyte(t *testing.T) {
+	head := strings.Repeat("a", 26) + "b"
+	noCompute := WithLimits(Limits{Compute: Unlimited})
+	// 150027 code points: a default of 153.6 MB, and a lower bound of 75007 (76.8 MB).
+	pass := head + strings.Repeat("é", 150000)
+	for name, parse := range map[string]func(string, ...ParseOption) error{
+		"Parse":      func(s string, o ...ParseOption) error { _, err := Parse(s, o...); return err },
+		"ParseValue": func(s string, o ...ParseOption) error { _, err := ParseValue(s, o...); return err },
+	} {
+		if err := parse(pass, noCompute); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var le *LimitError
+		lower := 1024 * uint64((len(pass)+3)/4)
+		if err := parse(pass, WithLimits(Limits{Compute: Unlimited, Memory: lower})); !errors.As(err, &le) || le.Kind != LimitMemory {
+			t.Fatalf("%s: the default of the lower bound does not stop the parse (%v): the test proves nothing", name, err)
+		}
+		// 100027 code points: a default of 102.4 MB, under the count; the lower bound's is the floor.
+		n := uint64(len(head) + 100000)
+		err := parse(head+strings.Repeat("é", 100000), noCompute)
+		if !errors.As(err, &le) || le.Kind != LimitMemory || le.Limit != 1024*n {
+			t.Fatalf("%s: %v, want LimitMemory at %d", name, err, 1024*n)
+		}
+	}
+}
+`
+
+// memoryConvertConcurrentTest runs converting parses together, under the default memory limit,
+// whose checks after the conversion must not read a parser that another parse took from the pool.
+const memoryConvertConcurrentTest = `
+func TestConvertConcurrent(t *testing.T) {
+	inputs := []string{strings.Repeat("a", 12) + "b", strings.Repeat("a", 18) + "b"}
+	errs := make(chan error, 8)
+	var wg sync.WaitGroup
+	for g := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 20 {
+				if _, err := ParseValue(inputs[g%2]); err != nil {
+					errs <- err
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
 	}
 }
 `
