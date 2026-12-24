@@ -26,7 +26,7 @@ of the aim is stated with its status today:
 | Selectable optimization profiles | Three profiles for generated Go, `speed`, `memory` and `size`, over named optimization flags ([design record 063](design/records/063-configurable-optimization-pass-pipeline.md), [Optimizations](guide/code-generation.md#optimizations)); none for TypeScript | A TypeScript profile, which needs a parse-time measurement |
 | Every use | Batch trees, typed values, recognition, recovery, `Document` and streaming, with per-target gaps ([What One Grammar Gives You](why-syntaxir.md#what-one-grammar-gives-you)); a language server for `.sxir` sources | Editor-grade tooling for the languages users define ([Editor-Grade Parsing](#editor-grade-parsing)) |
 | The best measured speed in each | Generated Go is slower than Go's hand-written standard-library parsers on every comparable workload (<!-- fig:typed-vs-std-short -->1.2–4.8×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.7–6.3×<!-- /fig --> for trees); no cross-tool benchmark yet | The targets of [Performance Leadership](#performance-leadership), first for the targets and uses that exist, then for each new one |
-| Safe by default | A nesting cap only | Compute limits on by default, in generated parsers too; optional input-length and memory caps ([Predictable Cost and Safety](#predictable-cost-and-safety)) |
+| Safe by default | Nesting and compute limits, in generated parsers too; input-length and memory limits opt-in | Input-length and memory limits on by default too ([Predictable Cost and Safety](#predictable-cost-and-safety)) |
 
 **Positioning.** The reason to choose SyntaxIR is breadth under one contract. One PEG-based grammar yields typed values,
 recognition, incremental documents and bounded streams, in every target that supports them. Every backend returns the
@@ -70,7 +70,7 @@ not narrow what SyntaxIR is for.
 | The same parser in a Go backend and in TypeScript | Identical results on both sides | ANTLR (Go, JavaScript and TypeScript targets), tree-sitter (Go binding or gotreesitter, plus `web-tree-sitter`), two hand-written parsers | Medium | Partial: positions are not UTF-16, and nesting is limited by Node's stack |
 | Stream and log processing of grammar-defined record formats | Bounded memory, throughput | Hand-written scanners, format-specific decoders | Low | Partial: memory is bounded; CSV streaming is slower than an `encoding/csv` read loop (`BenchmarkStream` of the `bench` package; not on the performance board) |
 | Editors needing highlighting for many languages | Grammar corpus, queries, editor embedding | tree-sitter, gotreesitter, Lezer, TextMate grammars | High: corpora, queries and editor integrations | Weak: no highlighting output, no corpus |
-| TypeScript DSLs with full IDE support | Typed AST, scoping, LSP | Langium, Chevrotain | High: Langium also generates the semantic layer | Weak: TypeScript output has no `Document` and no language server |
+| TypeScript DSLs with full IDE support | Typed AST, scoping, LSP | Langium, Chevrotain | High: Langium also generates the semantic layer | Weak: no semantic layer and no language server for user grammars |
 | Compilers of large programming languages | Best diagnostics and speed for one language | Hand-written front ends (Roslyn, rust-analyzer, `go/parser`) | Very high | Weak: ten ready-made parsers prove expressiveness, but generated Go is slower than `go/parser` |
 
 ## Incumbents
@@ -97,12 +97,11 @@ Checked against tree-sitter 0.27.1 and gotreesitter 0.56.0.
   and its nodes are dynamic. tree-sitter documents no worst-case bound; its GLR version count is capped by design, and
   an open report shows that the cap can drop a correct branch (issue 6057). SyntaxIR specifies classes of growth. Both
   SyntaxIR and gotreesitter count cost deterministically, but gotreesitter's limits and memory budget are on by default,
-  while SyntaxIR's compute limit is on by default in generated parsers too (`-no-limits` opts out) and it has no memory limit.
+  while SyntaxIR's compute limit is on by default in generated parsers too (`-no-limits` opts out) and its memory limit is opt-in.
 - **Can replace.** A tree-sitter grammar written only to parse one language a Go team owns, where typed values and
   generated TypeScript matter more than queries and an editor corpus.
 - **Loses today.** It loses on the corpus, queries, highlighting and editor distribution. It also loses on a tree for
-  every input with no recovery annotations, changed ranges, UTF-16 positions, and compute limits and a memory budget on
-  by default. All of these are available in pure Go through gotreesitter, so cgo alone is not an argument for SyntaxIR.
+  every input with no recovery annotations, changed ranges, UTF-16 positions, and a memory budget on by default. All of these are available in pure Go through gotreesitter, so cgo alone is not an argument for SyntaxIR.
   No speed comparison exists.
 - **Counter-move.** gotreesitter's v1 design plan requires incremental results to equal fresh parses; meeting it would
   remove the remaining difference in the incremental contract. Other tree-sitter issues are examples, not a pattern:
@@ -136,7 +135,7 @@ Checked against `@lezer/lr` 1.4.11.
   trees are compact.
 - **Difference.** Lezer trees are untyped by design, and the runtime is JavaScript only. SyntaxIR's TypeScript output is
   typed but has no `Document`.
-- **Can replace.** Little today. A CodeMirror integration would need TypeScript `Document`s and a tree adapter.
+- **Can replace.** Little today. A CodeMirror integration would need a tree adapter.
 - **Loses today.** Everything editor-facing in the browser.
 - **Counter-move.** None expected while SyntaxIR does not compete inside CodeMirror. Development moved off GitHub in April
   2026; npm releases continue.
@@ -335,10 +334,10 @@ they are not gates, and the release does not wait for them.
 - compute limits on by default: `sxir gen` generates parsers with limit controls by default (`-no-limits` opts
   out), one fixed budget proportional to the input length (c·n with a large constant), and a lint warning for
   grammars outside the specification's sufficient conditions for linear cost; at whatever overhead the limits have
-  then, plus a compute limit flag in `sxir parse` and [SECURITY.md](../SECURITY.md) updated to these defaults; published
+  then, plus the compute limit flag of `sxir parse` and [SECURITY.md](../SECURITY.md) updated to these defaults; published
   performance figures are measured with the limits on; reducing the overhead follows in the Performance track, and the
   release does not wait for the complexity classifier;
-- one budget in place of two counters;
+- one compute budget;
 - readable long expected lists;
 - typed entry points under their final names;
 - README and site claims that match this document's limits (tagline, untrusted input, tested runtimes);
@@ -356,10 +355,10 @@ condition.
 |:--|:--|:--|
 | Credibility (the gate) | The wedge benchmark; then the full cross-tool harness on the reference Apple M5 Max; recovery quality on two languages | Recovery quality on more languages |
 | Performance | The compute limit overhead first, then the targets below by impact; a `jsontext` baseline | A TypeScript optimization profile |
-| Safety | Default compute limits; the compute limit flag; `SECURITY.md`; optional input-length and memory caps; regression suites with step ratios | The complexity classifier (research, not on the critical path to release) |
+| Safety | Input-length and memory limits on by default; `SECURITY.md`; regression suites with step ratios | The complexity classifier (research, not on the critical path to release) |
 | Editor | A language server for one user grammar; a public position map with UTF-16; tree-producing recovery in a `Document` | Semantic tokens through the server; an action-free concrete tree; text query syntax and standalone highlighting output |
-| TypeScript parity | UTF-16 positions | `Document` and streaming in generated TypeScript |
-| Adoption | `llms.txt` and a compact grammar reference; pigeon and participle migration recipes; a contributor guide | A pigeon grammar converter |
+| TypeScript parity | UTF-16 positions | None |
+| Adoption | `llms.txt` and a compact grammar reference; pigeon and participle migration recipes | A pigeon grammar converter |
 | Targets and engines | None before the release | A third target language, once every backend is on the Core IR and the conformance suite runs independent of the target; a second implementation of the bytecode in another language, once the bytecode is stable and versioned |
 | Deferred by policy | None | go-gettable ready-made parsers; 32-bit Go |
 
@@ -464,8 +463,6 @@ A target that the first cross-tool baseline shows to be wrong is revised in this
 
 - **Statically typed generated Go.** Typed parsers pass every value as `any` and build values through dynamic helpers,
   although the type checker knows each type; removing the boxing targets typed time and bytes.
-- **One budget.** Two counters are charged today; one budget simplifies the API and the charging code on the
-  controlled path.
 - **Cheaper budget spending.** A controlled generated parse counts
   [compute units](../spec/runtime/parsing.md#compute-units) at logical events: each is a plain addition to one counter,
   often of a static count for a whole block, and the counter is compared with the limit only at the entries of rules on
@@ -542,25 +539,21 @@ for untrusted input; the goals below make it so.
   - For a given artifact, input and options, the counts are deterministic. With `Compute` set, a parse stops once
     its spent budget exceeds it, whatever its class of growth.
   - Cancellation follows the caller's clock, and a blocked reader or callback cannot be interrupted.
-  - There is no memory or input-size limit. Compute limits do not bound memory, and the specification has a grammar with
-    a linear number of evaluations and exponential value size.
-  - `sxir parse` has no compute limit flag. [SECURITY.md](../SECURITY.md) states what a parse bounds today and what the
-    caller must bound.
-- **Goal: compute limits on by default.** Every parse gets a budget proportional to the input length (c·n). At the
-  release, c is one fixed, large constant, calibrated on the repository grammars and ready-made parsers so that
-  ordinary grammars stay well below it, and a lint warns about grammars outside the specification's sufficient
-  conditions for linear cost. An unlimited parse has to be requested explicitly. The complexity classifier of the
-  research track can later refine c per grammar; the release does not wait for it. Generated parsers are included:
-  `sxir gen` generates them with limit controls by default (`-no-limits` opts out),
-  and published performance figures are measured with the limits on. The default ships at the overhead the limits
-  have then; the overhead target follows separately.
-- **Goal: one place for production limits.** Optional caps on input length and on estimated memory (memo entries and
-  result trees) fail with the same kind of error as the compute limit.
+  - Memory and input-length limits (`Limits.Memory`, `Limits.Input`) are opt-in; generated TypeScript has both too.
+    Compute limits do not bound memory, and the specification has a grammar with a linear number of evaluations and
+    exponential value size.
+  - `sxir` commands that parse take `-max-compute`, `-max-memory` and `-max-input`.
+    [SECURITY.md](../SECURITY.md) states what a parse bounds today and what the caller must bound.
+  - `sxir lint` warns about a variable that can double its value on itself
+    ([`growing-variable`](guide/linting.md#growing-variable)).
+- **Goal: memory and input-length limits on by default.** Every parse gets them without asking, beside the compute
+  limit, whose default is `max(2^20, 1024 * n)` for an input of n units; an unlimited parse has to be requested
+  explicitly. The complexity classifier of the research track can later refine the compute constant per grammar; the
+  release does not wait for it. The default ships at the overhead the limits have then; the overhead target follows
+  separately.
 - **Other goals.**
-  - A lint for self-growing variables.
+  - A lint warning, on by default, for grammars outside the specification's sufficient conditions for linear cost.
   - A regression suite that asserts step ratios at n, 2n, 4n and 8n.
-  - One budget.
-  - A compute limit flag in `sxir parse`.
 - **Research track.** A sound classifier labels each start rule as linear, linear given an environment bound,
   unknown, polynomial of degree k or exponential, with a witness, through `sxir lint -classify`
   ([design record 064](design/records/064-grammar-complexity.md)). Making it precise on the ready-made parsers is
@@ -571,8 +564,8 @@ for untrusted input; the goals below make it so.
 - **Today.** `node[T]` in the language; Go structs, `TNode[T]` and sealed interfaces in generated Go; TypeScript
   interfaces; stdlib-only Go; dependency-free TypeScript; a published bytecode specification implemented by the Go
   VMs.
-- **Goals.** Static types through generated Go; union interfaces generated from value types; `Document` and streaming
-  in TypeScript; UTF-16 positions in TypeScript; then more target languages and a second VM implementation, each
+- **Goals.** Static types through generated Go; union interfaces generated from value types; UTF-16 positions in
+  TypeScript; then more target languages and a second VM implementation, each
   held to the same contract.
 
 ### Editor-Grade Parsing
@@ -587,8 +580,8 @@ for untrusted input; the goals below make it so.
   - Edit application grows with document size, and memory is 5.6× the tree.
   - There is no changed-range API, no language server or highlighting for user grammars, and no UTF-16 position map.
   - SyntaxIR is therefore not recommended for reparsing on every keystroke without these qualifiers.
-- **Goal: editor-grade error tolerance.** A tree for every buffer state in a `Document`, through `#missing`, which
-  engine `Document`s run and generated parsers do not yet, or through recovery that needs fewer annotations. Further goals: a language
+- **Goal: editor-grade error tolerance.** A tree for every buffer state in a `Document`, through `#missing` or
+  through recovery that needs fewer annotations. Further goals: a language
   server for a user grammar, a public position map including UTF-16, an action-free concrete-tree mode, measured
   recovery quality and an end-to-end edit-latency benchmark.
 
@@ -598,18 +591,18 @@ for untrusted input; the goals below make it so.
 |:--|:--|:--|:--|
 | Users can depend on a version | Tagged v0.x release; compatibility policy naming stable and unstable surfaces | No tag | Release |
 | Generated code states its requirements | Minimum Go version documented; `go get -tool` effect on consumers stated | Documented in [Releasing](releasing.md#go-versions): Go 1.27.1 for SyntaxIR and generated code; `go get -tool` raises a consumer's `go` line to 1.27.1 | Release |
-| Untrusted input is bounded by default | Default budget (one fixed c·n budget, and a lint warning for grammars outside the sufficient conditions for linear cost); limit controls generated by default; `SECURITY.md`; compute limit flag in `sxir parse` | Compute limits on by default, in generated parsers too (`-no-limits` opts out); `SECURITY.md` states today's policy; no flag | Release |
-| Limits are simple | One budget across Go API, engine, generated Go and TypeScript | Two counters | Release |
-| Errors are readable | Long expected lists capped or grouped, with a test on a large grammar | Full lists | Release |
+| Untrusted input is bounded by default | Default budget (one fixed c·n budget, and a lint warning for grammars outside the sufficient conditions for linear cost); limit controls generated by default; `SECURITY.md`; compute limit flag in `sxir parse` | Compute limits on by default, in generated parsers too (`-no-limits` opts out); `sxir parse -max-compute`; memory and input-length limits opt-in; `SECURITY.md` states today's policy | Release |
+| Limits are simple | One budget across Go API, engine, generated Go and TypeScript | One `Compute` counter | Release |
+| Errors are readable | Long expected lists capped or grouped, with a test on a large grammar | Messages list ten items and count the rest; `SyntaxError.Expected` keeps every item | Release |
 | Public claims match measurements | README and site claims match this document's limits (tagline, untrusted input, tested runtimes) and [Benchmark Results](benchmarks.md) | The README's figures, tagline, runtime list and untrusted-input statement match; site pages not audited | Release |
 | The wedge is measured | Wedge benchmark against pigeon, participle and ANTLR Go published | None | Release (credibility work) |
 | Speed is comparable across tools | Cross-tool report on two machines | None | Credibility (gate) |
 | Recovery is measured | Repair rate and time on a corpus of invalid inputs, two languages first | Unmeasured | Credibility track |
 | Performance improves | The targets of [Performance Leadership](#performance-leadership), tracked per report | See baseline | Performance track |
-| Cost is classified | Classifier labels every grammar in `examples/` and `testdata/grammars/` | Specification only; classifier proposed | Safety track (research) |
+| Cost is classified | Classifier labels every grammar in `examples/` and `testdata/grammars/` | `sxir lint -classify` classifies a grammar | Safety track (research) |
 | A user grammar gets editor support | Language server for one ready-made language, setup documented for VS Code and Neovim | `.sxir` only | Editor track |
-| TypeScript reaches parity | UTF-16 positions, then `Document` and streaming in generated TypeScript | None of these | TypeScript parity track |
-| Every change is checked automatically | Automated checks run on each change | Paused; local validation only | Ongoing |
+| TypeScript reaches parity | UTF-16 positions, `Document` and streaming in generated TypeScript | `Document` and streaming; no UTF-16 positions | TypeScript parity track |
+| Every change is checked automatically | Automated checks run on each change | Vet and generated files on each push to main; test suites on demand | Ongoing |
 | The test suite runs often | Root suite time measured and published | Not measured | Ongoing |
 | More than one person can release | A second maintainer with review and release rights; documented release process | One maintainer | Ongoing |
 

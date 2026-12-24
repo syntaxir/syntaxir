@@ -167,4 +167,26 @@ In the commands below, `vX.Y.Z` is the version being released and the module pat
     GOPROXY=https://proxy.golang.org go list -m syntaxir.dev/sxir@vX.Y.Z
     ```
 
-11. Publish the release notes on the GitHub release of the tag.
+11. Build the prebuilt `sxir` binaries from a clean checkout of the tag, one archive for each
+    [tested platform](#supported-platforms) with the licence beside the binary, and their checksums:
+
+    ```bash
+    git switch --detach vX.Y.Z && git status --short   # prints nothing
+    out=$(mktemp -d)   # outside the checkout, so that the binaries record a clean tree
+    for target in darwin/arm64 linux/amd64; do
+      name="sxir_vX.Y.Z_${target%/*}_${target#*/}"
+      mkdir "$out/$name" && cp LICENCE "$out/$name/" &&
+        CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o "$out/$name/sxir" ./cmd/sxir &&
+        tar -C "$out" -czf "$out/$name.tar.gz" "$name" || break
+    done
+    (cd "$out" && shasum -a 256 *.tar.gz > checksums.txt)
+    ```
+
+    Unpack the archive of the machine you are on and run `sxir` once before publishing.
+
+12. Publish the release notes on the GitHub release of the tag, with the archives and `checksums.txt` attached:
+
+    ```bash
+    gh release create vX.Y.Z --verify-tag --title "SyntaxIR vX.Y.Z" --notes-file NOTES.md \
+      "$out"/*.tar.gz "$out/checksums.txt"
+    ```

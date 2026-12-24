@@ -17,8 +17,7 @@ once releases exist, and how a change to one of them is announced.
 
 ## Making a Change
 
-Open an issue before a change that adds a feature, changes the language or a public API, or is large, so that the design
-is agreed before the code is written. A change of the language or of the runtime behavior updates its
+Please open an issue to discuss large changes first. A change of the language or of the runtime behavior updates its
 [specification](spec/README.md) and guides together with the code.
 
 [Development](docs/development.md) states how the repository is built, which checks a change needs and what every test
