@@ -110,8 +110,9 @@ tests are the ones that pin them. Such a change needs the `engine` level, whose 
 train: `train.sh land` refuses the train without it. The lane itself runs a `code` gate and the long-tier tests of the
 packages it changed: `ready.sh` refuses the branch until `run-gate.sh code` has passed on its exact tip (`engine` counts
 too; `docs` and `full` do not, because they leave out steps of `code`), and names the golden paths in the READY line.
-`run-gate.sh` writes the record of the branch (`sxir_gate_record` in `lib.sh`, the branch's `/` and `%` percent-encoded)
-with the tip, the base the gate ran from, and the levels, after a passing run on a clean branch. `ready.sh` accepts it only when
+`run-gate.sh` writes the record of the commit (`sxir_gate_record` in `lib.sh`, keyed by the tip, so that it holds under
+any branch name) with the tip, the base the gate ran from, the branch and the levels, after a passing run on a clean
+worktree; the latest run on a commit decides its record. `ready.sh` accepts it only when
 its base is at or before the merge base with `origin/main`, so the run must use the default base, that merge base (a `-b` nearer
 the tip covers less and is refused). The default stays an ancestor of the tip when `origin/main` moves past the branch, so
 a gate that tested the exact tip is accepted without a rebase. The record names the levels as run-gate.sh was given them, so a run with `docs code` covers a golden change (it is not `auto`, which run-gate.sh does not take). Renames count as the

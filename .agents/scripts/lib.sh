@@ -106,10 +106,10 @@ sxir_need_node() {
 # sxir_branch_ok BRANCH: the branch prefixes of AGENTS.md.
 sxir_branch_ok() { case $1 in feat/* | fix/* | perf/* | docs/*) return 0 ;; *) return 1 ;; esac; }
 
-# sxir_gate_record BRANCH prints the file that run-gate.sh writes after a passing gate on BRANCH and that ready.sh
-# reads: gates/<branch>.ok with '%' then '/' percent-encoded ('%' first), so that no two branches share a file
-# (fix/a_b and fix/a/b do not collide).
-sxir_gate_record() { local e=${1//%/%25}; e=${e//\//%2F}; printf '%s/gates/%s.ok\n' "$sxir_state" "$e"; }
+# sxir_gate_record TIP prints the file that run-gate.sh writes after a passing gate on the commit TIP (its full name)
+# and that ready.sh reads. What a gate checked is a commit, so the record is keyed by it and holds under every branch
+# name; the base, the levels and the branch of the run are its content.
+sxir_gate_record() { printf '%s/gates/tips/%s.ok\n' "$sxir_state" "$1"; }
 
 # sxir_lstart PID prints the start time of the process, which tells a process from a later one
 # that reuses its pid. Empty when the process is gone.

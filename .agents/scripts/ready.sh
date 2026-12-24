@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: ready.sh [--base REV] "<scope, Refs #N>" "<checks run, each with its exit status>" ["<review verdict file>"]
+#        ready.sh --withdraw <branch> <sha> "<reason>"
 # Run in your worktree after pushing. Appends the READY line to $SXIR_AGENT_STATE/landing-train.md:
 #   READY <branch> <sha> base <sha> | <scope> | <checks>[ golden: <paths>] | <review>
 # The base is the merge base with origin/main. For a branch stacked on another, --base REV (the
@@ -7,13 +8,37 @@
 #   base <sha> (parent <REV>)
 # Refuses a dirty worktree, a branch that is not pushed at HEAD, a bad branch prefix, and a range
 # that fails hack/check-commits.sh on base..HEAD.
+# --withdraw takes back the READY line of <branch> at <sha> (at least 7 digits of it) by appending
+#   WITHDRAWN <branch> <sha> <date> | <reason>
+# to the same file, which is append-only; it needs no worktree of the branch, and refuses when the file has no
+# READY line of them that is not withdrawn already.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=lib.sh
 . "$here/lib.sh"
+usage() { echo 'usage: ready.sh [--base REV] "<scope>" "<checks with exit status>" ["<review file>"] | ready.sh --withdraw <branch> <sha> "<reason>"' >&2; exit 2; }
+if [ "${1:-}" = --withdraw ]; then
+  [ $# -eq 4 ] || usage
+  branch=$2 sha=$3 reason=$4
+  [[ $sha =~ ^[0-9a-f]{7,40}$ ]] || die "not a commit name of at least 7 digits: $sha"
+  case $reason in '' | *$'\n'*) die "the reason must be one non-empty line" ;; esac
+  train=$sxir_state/landing-train.md
+  [ -f "$train" ] || die "no queue file $train"
+  # The state of the last line that names the branch at this commit, and the commit as that line writes it.
+  found=$(B=$branch S=$sha awk '($1 == "READY" || $1 == "WITHDRAWN") && $2 == ENVIRON["B"] && (index($3, ENVIRON["S"]) == 1 || index(ENVIRON["S"], $3) == 1) && length($3) >= 7 { last = $1 " " $3 } END { print last }' "$train")
+  case $found in
+    "READY "*) ;;
+    "WITHDRAWN "*) die "$branch $sha is withdrawn already" ;;
+    *) die "$train has no READY line of $branch at $sha" ;;
+  esac
+  line="WITHDRAWN $branch ${found#* } $(date +%F) | $reason"
+  printf '%s\n' "$line" >> "$train"
+  echo "$line"
+  exit 0
+fi
 pbase=
 if [ "${1:-}" = --base ]; then [ $# -ge 2 ] || die "--base needs a revision"; pbase=$2; shift 2; fi
-[ $# -ge 2 ] && [ $# -le 3 ] || { echo 'usage: ready.sh [--base REV] "<scope>" "<checks with exit status>" ["<review file>"]' >&2; exit 2; }
+[ $# -ge 2 ] && [ $# -le 3 ] || usage
 scope=$1; checks=$2; review=${3:-none}
 branch=$(git symbolic-ref --short HEAD) || die "detached HEAD"
 sxir_branch_ok "$branch" || die "branch $branch has no prefix feat/, fix/, perf/ or docs/"
@@ -34,7 +59,7 @@ fi
 "$here/../../hack/check-commits.sh" "$range" HEAD
 # A change to the golden paths (hack/gate-paths.sh) needs a passing gate that covers code (hack/gate-levels.sh
 # --covers) on this exact tip, whose base covers the branch's range since main: run-gate.sh writes that record
-# (sxir_gate_record) with the tip, the base and the levels. A lane gates at code plus the long-tier tests of the
+# (sxir_gate_record), keyed by the tip, with the base and the levels. A lane gates at code plus the long-tier tests of the
 # packages it changed; the long tier that pins the goldens runs once per train, on GitHub Actions (train.sh actions),
 # and train.sh land requires it for a stack that touches golden paths. The READY line names the golden paths it
 # touches (`golden: <paths>` after the checks, the first three and "…" for more), so that the train knows. The range is origin/main's merge base with
@@ -47,7 +72,7 @@ mb=$(git merge-base origin/main "$sha")
 touched=$(git diff --no-renames --name-only "$mb" "$sha" | grep -E "$GATE_GOLDEN_PATHS" | awk 'NR <= 3 { print } END { if (NR > 3) print "…" }' || true)
 golden=
 if [ -n "$touched" ]; then
-  rec=$(sxir_gate_record "$branch")
+  rec=$(sxir_gate_record "$sha")
   rtip= rbase= rlev=
   if [ -f "$rec" ]; then
     rtip=$(sed -n 's/^tip=\([0-9a-f]*\) .*/\1/p' "$rec")

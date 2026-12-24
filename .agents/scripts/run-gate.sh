@@ -44,17 +44,19 @@ wt=$(cd "$wt" && git rev-parse --show-toplevel)
 if [ -z "$base" ]; then
   base=$(git -C "$wt" merge-base HEAD origin/main) || die "no merge base of HEAD and origin/main in $wt: fetch origin, or pass -b"
 fi
-# record_gate RECORD WT TIP BASE LEVEL...: after a passing gate on a clean branch at TIP, write RECORD (see
-# sxir_gate_record in lib.sh) with the tip, the resolved base the gate ran from, and the levels. ready.sh accepts it
-# for a change to the golden paths (hack/gate-paths.sh) only when the base covers the branch's range since main.
-# Nothing is written for a detached HEAD, a worktree that moved during the gate, or uncommitted changes.
+# record_gate RECORD WT TIP BASE BRANCH LEVEL...: after a passing gate on a clean worktree at TIP, write RECORD (see
+# sxir_gate_record in lib.sh) with the tip, the resolved base the gate ran from, the branch and the levels. ready.sh
+# accepts it for a change to the golden paths (hack/gate-paths.sh) only when the base covers the branch's range since
+# main. Nothing is written for a worktree that moved during the gate or has uncommitted changes.
 record_gate() {
-  local rec=$1 wt=$2 tip=$3 bsha=$4
-  shift 4
-  [ -n "$rec" ] && [ -n "$bsha" ] || return 0
+  local rec=$1 wt=$2 tip=$3 bsha=$4 br=$5
+  shift 5
+  [ -n "$bsha" ] || return 0
   [ "$(git -C "$wt" rev-parse HEAD)" = "$tip" ] || return 0
   [ -z "$(git -C "$wt" status --porcelain --untracked-files=no)" ] || return 0
-  echo "tip=$tip base=$bsha levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$rec"
+  # Renamed into place: gates of two worktrees at one commit share the file.
+  echo "tip=$tip base=$bsha branch=$br levels=$(printf '%s\n' "$@" | sort -u | tr '\n' ' ')" > "$rec.$$"
+  mv -f "$rec.$$" "$rec"
 }
 class=docs
 for l in "$@"; do
@@ -91,13 +93,16 @@ fi
 echo "run-gate: $* in $wt (class $class), log $log"
 tip=$(git -C "$wt" rev-parse HEAD)
 bsha=$(git -C "$wt" rev-parse -q --verify "$base^{commit}" 2>/dev/null || true)
-# The record of the branch is removed before the run, so that a failed run leaves none for its tip.
-rec=
-if br=$(git -C "$wt" symbolic-ref -q --short HEAD); then rec=$(sxir_gate_record "$br"); rm -f "$rec"; fi
+# The latest run on a commit decides: its record is removed before the run, so that a run that is killed leaves none,
+# and again after a failed one, in case a run of another worktree at the same commit wrote it meanwhile.
+br=$(git -C "$wt" symbolic-ref -q --short HEAD) || br='(detached)'
+rec=$(sxir_gate_record "$tip")
+mkdir -p "${rec%/*}"
+rm -f "$rec"
 rc=0
 ${wrap[@]+"${wrap[@]}"} "${run[@]}" > "$log" 2>&1 || rc=$?
 [ -f "$sum" ] && cat "$sum"
 echo "run-gate: exit $rc (log $log)"
 [ "$rc" = 0 ] || tail -n 15 "$log"
-[ "$rc" != 0 ] || record_gate "$rec" "$wt" "$tip" "$bsha" "$@"
+if [ "$rc" = 0 ]; then record_gate "$rec" "$wt" "$tip" "$bsha" "$br" "$@"; else rm -f "$rec"; fi
 exit "$rc"
