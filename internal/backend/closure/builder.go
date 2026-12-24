@@ -431,7 +431,7 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 
 func (b *Builder) optional(body ir.Node, m state.Matcher, build bool) state.Matcher {
 	if build {
-		m = b.carry(body, singleMatcher(body.Attrs().Shape, m))
+		m = singleMatcher(body.Attrs().Shape, m)
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
@@ -539,10 +539,9 @@ func (b *Builder) capture(n *ir.Capture, m state.Matcher, build bool) state.Matc
 
 // carry returns the matcher m of the value of body where it takes one element, which gives that
 // value the captures made inside body when the value is the tuple of body's elements and body may set
-// slots of the scope. A sequence that is captured, an alternative of a choice, the operand of ? or the
-// expression of a #recover carries the captures made inside it (spec/language/actions.md): those whose
-// writes to the frame since body began the trail still holds, which backtracking inside body has not
-// undone.
+// slots of the scope. A sequence that is captured or an alternative of a choice carries the captures
+// made inside it (spec/language/actions.md): those whose writes to the frame since body began the trail
+// still holds, which backtracking inside body has not undone.
 func (b *Builder) carry(body ir.Node, m state.Matcher) state.Matcher {
 	slots := body.Attrs().Eff.Slots
 	if check.SingleMode(body.Attrs().Shape.Mode) != check.SingleTuple || len(slots) == 0 {
@@ -1008,7 +1007,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 
 func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build bool) state.Matcher {
 	if build {
-		m = b.carry(body, captureMatcher(body.Attrs().Shape, m))
+		m = captureMatcher(body.Attrs().Shape, m)
 	}
 	return recoverAttr(m, skip, build)
 }

@@ -17,37 +17,25 @@ var (
 	captureAccessTSRun = engineObservationRun{"./internal/backend/codegen/typescript/print", "TestCaptureAccessGeneratedTypeScriptParity", "--- FAIL: TestCaptureAccessGeneratedTypeScriptParity"}
 )
 
-// innerCaptureMutants stop the node of an alternative of a choice, of the operand of ? or of the expression
-// of a #recover from carrying the captures made inside it, in the closure backend and in the Flow lowering
-// that the bytecode backends and the generated Go and TypeScript parsers share.
+// innerCaptureMutants stop the node of an alternative of a choice from carrying the captures made inside it,
+// in the closure backend and in the Flow lowering that the bytecode backends and the generated Go and
+// TypeScript parsers share. The operand of ? and the expression of a #recover need no carry of their own:
+// their captures reach a read through the enclosing node, which carries them.
 var innerCaptureMutants = []engineObservationMutant{
 	{name: "closure alternative", edit: mutanttest.Edit{File: "internal/backend/closure/builder.go",
 		Old: "ms[i] = b.carry(alt.Body, singleMatcher(alt.Body.Attrs().Shape, ms[i]))", New: "ms[i] = singleMatcher(alt.Body.Attrs().Shape, ms[i])"},
 		runs: []engineObservationRun{captureAccessEngineRun}},
-	{name: "closure optional", edit: mutanttest.Edit{File: "internal/backend/closure/builder.go",
-		Old: "m = b.carry(body, singleMatcher(body.Attrs().Shape, m))", New: "m = singleMatcher(body.Attrs().Shape, m)"},
-		runs: []engineObservationRun{captureAccessEngineRun}},
-	{name: "closure recovery", edit: mutanttest.Edit{File: "internal/backend/closure/builder.go",
-		Old: "m = b.carry(body, captureMatcher(body.Attrs().Shape, m))", New: "m = captureMatcher(body.Attrs().Shape, m)"},
-		runs: []engineObservationRun{captureAccessEngineRun}},
 	{name: "flow alternative", edit: mutanttest.Edit{File: "internal/middleend/flowlower/lower.go",
 		Old: "if build && carriesBody(a.Body) {", New: "if false && carriesBody(a.Body) {"},
 		runs: []engineObservationRun{captureAccessEngineRun, captureAccessGoRun, captureAccessTSRun}},
-	{name: "flow optional", edit: mutanttest.Edit{File: "internal/middleend/flowlower/lower.go",
-		Old: "if build && carriesBody(n.Body) {\n\t\t\tc = l.carryBegin(n.Body, s)\n\t\t}\n\t\tx, cut", New: "if false && carriesBody(n.Body) {\n\t\t\tc = l.carryBegin(n.Body, s)\n\t\t}\n\t\tx, cut"},
-		runs: []engineObservationRun{captureAccessEngineRun, captureAccessGoRun, captureAccessTSRun}},
-	{name: "flow recovery", edit: mutanttest.Edit{File: "internal/middleend/flowlower/lower.go",
-		Old: "if build && carriesBody(n.Body) {\n\t\tc = l.carryBegin(n.Body, s)\n\t}\n\tinner :=", New: "if false && carriesBody(n.Body) {\n\t\tc = l.carryBegin(n.Body, s)\n\t}\n\tinner :="},
-		runs: []engineObservationRun{captureAccessEngineRun, captureAccessGoRun}},
 	// The control changes nothing the tests observe, so that a failure of the others is their change.
 	{name: "control", edit: mutanttest.Edit{File: "internal/middleend/flowlower/lower.go",
 		Old: "if build && carriesBody(a.Body) {", New: "if build && (carriesBody(a.Body) || false) {"},
 		runs: []engineObservationRun{{captureAccessEngineRun.pkg, captureAccessEngineRun.test, ""}, {captureAccessGoRun.pkg, captureAccessGoRun.test, ""}}},
 }
 
-// TestInnerCaptureMutants checks that the capture access tests fail when the node of an alternative, of the
-// operand of ? or of a recovered expression does not carry the captures made inside it, on each backend
-// that builds that node.
+// TestInnerCaptureMutants checks that the capture access tests fail when the node of an alternative does
+// not carry the captures made inside it, on each backend that builds that node.
 func TestInnerCaptureMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()

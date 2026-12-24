@@ -275,8 +275,7 @@ type lowerer struct {
 
 // carry is an expression being lowered whose value where it takes one element is the tuple of its
 // elements, which carries the captures made inside it (spec/language/actions.md: a sequence that is
-// captured, an alternative of a choice, the operand of ? or the expression of a #recover carries the
-// captures made inside it). A capture inside it sets its slot of the scope s and also the variable of the
+// captured or an alternative of a choice carries the captures made inside it). A capture inside it sets its slot of the scope s and also the variable of the
 // slot in vars, which starts empty and which a backtracking point inside it saves and restores with
 // the slot, so that the value takes exactly the captures that its match made, and not the earlier
 // value of a slot that a capture outside it of the same name set.
@@ -310,9 +309,9 @@ func carries(n *core.Capture) bool {
 	return n.Project == "" && carriesBody(n.Body)
 }
 
-// carriesBody reports whether the value of n where it takes one element (a captured, alternative,
-// optional or recovered expression) carries the captures made inside it: that value is the tuple of
-// n's elements, and n may set slots of the scope.
+// carriesBody reports whether the value of n where it takes one element (a captured or alternative
+// expression) carries the captures made inside it: that value is the tuple of n's elements, and n may
+// set slots of the scope.
 func carriesBody(n core.Node) bool {
 	return n.Attrs().Shape.Mode == core.SingleTuple && len(n.Attrs().Eff.Slots) > 0
 }
@@ -359,7 +358,7 @@ func (l *lowerer) carryEnd(c *carry, v, start code.Expr) code.Expr {
 	return use(attached)
 }
 
-// carried1 returns v, matched from start, with the captures made in the carrying expression c
+// carriedValue returns v, matched from start, with the captures made in the carrying expression c
 // attached, and v when c is nil.
 func (l *lowerer) carriedValue(c *carry, v, start code.Expr) code.Expr {
 	if c == nil {
@@ -822,13 +821,9 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		f, done := l.label(), l.label()
 		bd := l.open(done)
 		bf := l.open(f)
-		var c *carry
-		if build && carriesBody(n.Body) {
-			c = l.carryBegin(n.Body, s)
-		}
 		x, cut := l.cutNode(n.Body, s, build, f)
 		if build {
-			l.set(v, l.carriedValue(c, l.shapeOne(n.Body, x, m.at(), false), m.at()))
+			l.set(v, l.shapeOne(n.Body, x, m.at(), false))
 		}
 		if l.used[f] {
 			l.exit(done)
@@ -2238,13 +2233,9 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 	}
 	bd := l.open(done)
 	bf := l.open(f)
-	var c *carry
-	if build && carriesBody(n.Body) {
-		c = l.carryBegin(n.Body, s)
-	}
 	inner := l.node(n.Body, s, build, f)
 	if build {
-		l.set(v, l.carriedValue(c, l.shapeOne(n.Body, inner, m.at(), true), m.at()))
+		l.set(v, l.shapeOne(n.Body, inner, m.at(), true))
 	}
 	l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
 	l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
