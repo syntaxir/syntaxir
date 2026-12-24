@@ -33,7 +33,7 @@ library keeps a row as two 32-bit words.
 
 ```sh
 go test -run 'TestLineFirsts|TestNewOpTable|TestVerifyRefusesAWrongOpTable' ./internal/ir/core
-go test -run 'TestOperatorDispatchEngines' ./internal/testing/opttest
+go test -run 'TestOperatorDispatchEngines|TestOperatorDispatchLimits|TestOperatorDispatchStream' ./internal/testing/opttest
 go test -run 'TestOperatorDispatchUnits' ./internal/backend/codegen/golang/print
 go test -run 'TestOperatorDispatchTSUnits' ./internal/backend/codegen/typescript/print
 go test -run 'TestModelPassesOprCases|TestOprMutantsFail' ./internal/ir/code/exec/conform
@@ -49,7 +49,10 @@ expectations or belongs to the other list. The engine test compares the closure 
 with the setting on and off on the grammars at the edges of a table and on the Operators Rules of
 record 087: parses, recognitions and parses that insert tokens with their expectations and units,
 the exits of a traced parse with the input that each call examined, and Documents parsed again after
-an insertion at every position. The edges are a next character that is not ASCII, a byte that is no
+an insertion at every position. It also compares, with the setting on and off, the result, error and units
+of every parse at each compute limit from 1 to the units of the unlimited parse and at each nesting limit up to
+the depth at which the parse succeeds, of the input read one byte at a time, and of a stream parse of an Operators
+Rule under `#stream`, unlimited and at each compute limit. The edges are a next character that is not ASCII, a byte that is no
 character, the end of the input, lines that begin with choices, classes, negated classes,
 case-insensitive literals, calls, predicates and empty literals, a cut after a first terminal, and
 lists of 64 and of 65 operators. The units tests compare the generated Go parsers, in the form
@@ -68,6 +71,7 @@ input that a parse must and must not notice.
 | Compute units, results, expectations, examined input | The grammars at the edges of a table, the Operators Rules of record 087 | Equal with the setting on and off |
 | Instructions per parse (counted, one thread, no collection) | The 20,000-term calculator input, generated Go | With the setting off and on: typed parse 91.9 M and 82.7 M (0.900); node parse 95.3 M and 87.3 M (0.916); recognition 52.9 M and 45.0 M (0.850) |
 | Time | — | Not measured yet; the next measurement window times the setting |
+| Memory (the count of the memory limit) | Every parse that passes over an operator | At most the count with the setting off: an operator passed over opens no capture frame, so the frame storage that its line would take is not counted. The memory limit can therefore end a parse with the setting off that fits with it on; counts depend on the generated artifact ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)) |
 | Generated Go source | The calculator | Each operator list gains a table of 130 words and each operator the expectations of its first terminals |
 
 ## Decision
