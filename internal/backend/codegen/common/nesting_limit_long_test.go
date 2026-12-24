@@ -100,9 +100,17 @@ func testGeneratedNestingLimitCall(t *testing.T) {
 func TestGeneratedNestingLimitCallMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
-	file, src := mutanttest.Source(t, "internal/backend/codegen/golang/print/deep.go")
 	edit := mutanttest.Edit{File: "internal/backend/codegen/golang/print/deep.go",
 		Old: "\tt.Type = func(x code.Type) string { return p.varType(l.Module, x) }\n", New: ""}
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, filepath.FromSlash(edit.File))
+	src, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
 	text, err := edit.Apply(string(src))
 	if err != nil {
 		t.Fatal(err)
