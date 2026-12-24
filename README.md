@@ -18,7 +18,7 @@ Typed, incremental, cost-bounded DSL parsing for Go, with the same grammar in Ty
 </div>
 
 **Never write a parser again.** Describe your language once as a typed grammar, and SyntaxIR builds the parsers you
-need: generated Go or TypeScript code or a VM, safe on any input and ready for your editor. Try it in the
+need: generated Go or TypeScript code or a VM, bounded on untrusted input and ready for your editor. Try it in the
 [playground](https://syntaxir.dev/playground/) without installing anything, or follow the [quick start](#quick-start).
 
 <!-- BEGIN landing:diagram (generated from site/templates/landing.html: run go generate in site, do not edit) -->
@@ -113,7 +113,8 @@ Both print the tree that `sxir parse` printed, and `-types` adds Go and TypeScri
 - **Performance pushed to the limit.** A multi-stage IR optimizes at every level, from grammar-wide rewrites down to
   the generated code. Incremental parsing reuses everything an edit did not touch, so a fresh tree is ready between
   keystrokes.
-- **Safe on any input.** Cost analysis proves linear time for your grammar or names the rules that grow faster.
+- **Bounded on untrusted input.** Cost analysis can prove that your grammar parses in linear time, and reports the
+  causes of faster growth that it finds.
   Compute and nesting limits, on by default, keep hostile input from hanging the parser or blowing its stack.
 - **A grammar anyone can write.** A grammar is short enough to review, even when an LLM writes it. Lint and cost
   classification report problems at their positions, and sampling and edit fuzzing exercise the parser before it ships.
