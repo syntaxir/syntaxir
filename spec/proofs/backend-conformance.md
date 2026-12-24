@@ -158,7 +158,7 @@ of the contract.
 ## Evidence
 
 The tests that check each contract below are listed, as implemented, in
-[Proof Evidence](../../docs/design/proof-evidence.md), by proof. The closure backend is compared with a
+Proof Evidence (`docs/design/proof-evidence.md`), by proof. The closure backend is compared with a
 reference that shares no code with it, and the bytecode machines are compared with the closure backend.
 Mutation tests of the comparisons, which must fail on a broken backend, are listed there too.
 

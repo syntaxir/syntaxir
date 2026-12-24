@@ -1336,7 +1336,7 @@ carries the theorem from the functions to the text.
 
 The contracts above are checked by the tests of the repository, which compare the generated parsers
 with the engine; the test function of each contract is listed, as implemented, in
-[Proof Evidence](../../docs/design/proof-evidence.md). Those tests are evidence, not proof.
+Proof Evidence (`docs/design/proof-evidence.md`). Those tests are evidence, not proof.
 
 ### Stated Gaps
 

@@ -576,6 +576,7 @@
             "docs/design/host-code-generation.md",
             "docs/design/observability.md",
             "docs/design/cost-analysis.md",
+            "docs/design/proof-evidence.md",
             "docs/design/implementation/*.md",
             "docs/ref-cpython-pegen-packrat-parsing.md"
           ],
@@ -589,6 +590,7 @@
             "docs/design/host-code-generation.md",
             "docs/design/observability.md",
             "docs/design/cost-analysis.md",
+            "docs/design/proof-evidence.md",
             "docs/design/implementation/README.md",
             "docs/ref-cpython-pegen-packrat-parsing.md"
           ]
