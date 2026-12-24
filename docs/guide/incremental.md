@@ -94,7 +94,7 @@ have already been replaced with U+FFFD; editing that normalized text does not re
 A `Document` is not safe for concurrent use; a `Parser` is, so use one `Document` per goroutine and share the `Parser`.
 Several `Edit` calls can precede one `Parse`. Each successful `Edit` advances `Version` once, including a no-op; parsing does not. Both `Edit` and `EditBatch` are outside parse-compute limits.
 
-Use `EditBatch` when one editor transaction contains several replacements. All ranges are measured in the unchanged base text, not adjusted after earlier edits in the batch. Starts must be strictly increasing and ranges nonoverlapping; insertions at the same position are rejected. A failed batch changes nothing. A successful nonempty batch advances the version once, clears reusable parse state, and leaves parsing to the next `Parse` call. It preserves the existing `Node` behavior: previously returned Nodes are not moved until a later parse. Cache reset means batches do not promise the reuse cost of a sequence of `Edit` calls.
+Use `EditBatch` when one editor transaction contains several replacements. All ranges are measured in the unchanged base text, not adjusted after earlier edits in the batch. Starts must be strictly increasing and ranges nonoverlapping; insertions at the same position are rejected. A failed batch changes nothing. A successful nonempty batch advances the version once, clears reusable parse state, and leaves parsing to the next `Parse` call. Previously returned Nodes keep their positions. Cache reset means batches do not promise the reuse cost of a sequence of `Edit` calls.
 
 ```go
 base := doc.Version()
@@ -138,9 +138,10 @@ error handling.
 
 ## Keeping a Result While Editing
 
-A `Document` reuses and moves the nodes of earlier results on later parses. If a UI
-must keep the exact tree, text, diagnostics, and revision visible while the
-Document advances, capture them together:
+A tree that `Parse` returned keeps its positions, but the text, the diagnostics
+and the version of the Document advance with each edit and parse. If a UI must
+keep the tree, text, diagnostics, and revision of one parse visible together
+while the Document advances, capture them together:
 
 ```go
 snapshot, err := doc.Snapshot(runtime.WithContext(ctx), runtime.WithLimits(limits))
@@ -189,7 +190,7 @@ existing API requires a `Node`; each call creates a separate graph.
 
 ## Managing Reuse History
 
-An editor can choose when to release a document's incremental reuse history. For example, after a large replacement or when a file has been idle, call `doc.ResetHistory()` and let the next `doc.Parse()` build a fresh memo. This is an explicit policy decision; the parser applies no automatic byte threshold. Reset keeps the text, its version, the selected unit and backend, construction defaults and the last parse's `Stats`. Earlier returned trees stop moving through future reuse after reset, though movement from parses before reset is not undone. See [design record 035](../design/records/035-incremental-cache-controls.md) for the cache-control contract.
+An editor can choose when to release a document's incremental reuse history. For example, after a large replacement or when a file has been idle, call `doc.ResetHistory()` and let the next `doc.Parse()` build a fresh memo. This is an explicit policy decision; the parser applies no automatic byte threshold. Reset keeps the text, its version, the selected unit and backend, construction defaults and the last parse's `Stats`. Trees returned earlier keep the positions of their revisions, before and after a reset. See [design record 035](../design/records/035-incremental-cache-controls.md) for the cache-control contract.
 
 ```go
 before := doc.CacheStats()
@@ -322,12 +323,14 @@ rule line =  [a-z]+ "\n" `), compiler.WithStart("main"))
 	t2, _ := d.Parse()
 	l1, l2 := t1.Elem(0), t2.Elem(0)
 	fmt.Println("line 50 starts at", l1.Elem(50).Start(), "and then at", l2.Elem(51).Start())
+	fmt.Println("same handle:", l1.Elem(50) == l2.Elem(51))
 	fmt.Println("earlier tree unchanged:", js(t1) == before)
 }
 ```
 
 ```text
 line 50 starts at 150 and then at 155
+same handle: false
 earlier tree unchanged: true
 ```
 

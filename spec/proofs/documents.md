@@ -323,7 +323,10 @@ and the terms of Lemma 6 that grow with what the Document retains.
 
 ## Setting of the Cost
 
-$P$ is a parse of a Document of the engine, on any of its three backends, of
+$P$ is a parse of a Document of the engine as built for release, on any of
+its three backends, whose actions read neither the elements of a shifted list
+nor the children of a shifted node
+([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)), of
 its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
 **units** are those of [Compute Units](../runtime/parsing.md#compute-units); $U$
 is its total, the units that it counts from the start of `Parse` to its outcome
@@ -455,7 +458,9 @@ there ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 
 ## Lemma 6 (Work Beyond the Units)
 
-Let $P$ be a parse of a Document of the engine, in either position unit, with
+Let $P$ be a parse of a Document of the engine as built for release, whose
+actions read neither the elements of a shifted list nor the children of a
+shifted node, in either position unit, with
 or without the recording of expectations and with or without missing-token
 insertion, made by `Parse` without change notifications, that completes, ends
 in a syntax error or a run-time error of an action, or is interrupted, its work
@@ -474,9 +479,8 @@ $$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slot
 for a constant $c$. The three terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names, apart from the reads of an element or a member of a shifted value and
-the runtimes that copy reused values, which the lemma does not cover; each is
-zero where its work does not arise.
+names, apart from the reads of shifted values and the runtimes that copy reused
+values, which the lemma excludes; each is zero where its work does not arise.
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
 and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
@@ -544,9 +548,10 @@ accounts for every pending edit; there is at most one lookup for each call and
 step, so these come to at most $A$. A run places the value of each recorded
 iteration that it reuses after the edit under one shift, at one unit, at most
 $R$ in all. A shift visits no node of the value and replays no edit for one.
-So the shifts come to at most $U + R$. A read of an element or a member of a
-shifted value by an action is outside the lemma: it builds every element of the
-shifted list or node, which no term here bounds.
+So the shifts come to at most $U + R$. An action reads a member of a shifted
+node at one shift, a constant, which is work of (W1); the reads of the elements
+of a shifted list and of the children of a shifted node, which build every
+element at its distance, are excluded by the hypothesis.
 
 *Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
 when it reuses one, the merge of its expected items and the shift of its value,
@@ -683,7 +688,7 @@ that needs it.
   Lemma 6: they resume no run, the `ParseValue` of a generated Go parser copies
   a reused value once for each distinct value in a parse, and the TypeScript
   runtime copies it at each reuse.
-- **Reads of shifted values.** A read of an element or a member of a shifted
-  value builds every element of the shifted list or node, so its work grows
-  with the length of the value, not with the units; Lemma 6 needs these reads
-  to take constant work.
+- **Reads of shifted values.** A read of the elements of a shifted list or of
+  the children of a shifted node builds every element at its distance, so its
+  work grows with the length of the value, not with the units; Lemma 6 excludes
+  these reads until they take constant work.

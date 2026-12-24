@@ -135,7 +135,7 @@ the same.
 |:--|:--|
 | `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
 | `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, read by the owner of the document |
-| `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier stop moving through reuse; movement from parses before the reset is not undone |
+| `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier keep the positions of their revisions |
 
 `CacheStats` has the fields `LiveMemoEntries` (memo entries linked for reuse),
 `RetiredMemoEntries` (retired entries retained for reuse), `RepetitionElements`
@@ -517,10 +517,12 @@ the same way, at one unit. A parse visits no node of a reused value to bring its
 positions up to date and changes no stored node: a node of a result is a stored
 node read at a distance ([Identity](nodes.md#identity)). This is the work of the
 engine as built for release and of the `Parse` of a generated Go parser; a build
-of the engine that copies for comparison copies a reused value at each reuse
-instead. An action that reads a member or an element of a shifted value reads it
-at the same distance. Until these reads take constant work, such a read builds
-every element of the shifted list or node, in work proportional to their number.
+of the engine that copies for comparison copies instead each stored node that a
+result reaches at a distance, once for each node and distance in a parse. An
+action reads a member of a shifted node at the same distance, at one shift. Until
+the reads of the elements of a shifted list and of the children of a shifted node
+take constant work, such a read builds every element at its distance, in work
+proportional to their number.
 The `ParseValue` of a generated Go parser copies a reused value that an edit
 shifted, in one pass and at most once for each distinct value in a parse, at one
 unit of work for each value it copies and one for each child and field of it. A
@@ -653,7 +655,10 @@ reused iteration and builds the list of its values again with every element
 (R); the dropped entries after an edit are evaluated again (U); and a text
 that crosses the pieces of an edited text is copied, so that a parse after
 each edit that takes such a text, the text of the whole result for one, copies
-up to the whole text (J).
+up to the whole text (J). Beyond item 3, the reads of the elements of a shifted
+list or of the children of a shifted node, and the backends that copy reused
+values, do work that grows with the length of the reused value (see the lists
+below).
 
 The constant c depends only on the grammar and the backend. It does not depend
 on n, on the edits since the previous parse or on the length of the edit log,
@@ -693,9 +698,12 @@ grow with what the Document retains:
 - the search in a recorded run of the previous parse, which passes the
   recorded iterations of that parse;
 - the growth of the slots of the memo table, which grows with the slots that
-  deletions leave;
-- the reads of an element or a member of a shifted value, which build every
-  element of the shifted list or node;
+  deletions leave.
+
+These exceed items 2 and 3, since they grow with the length of a reused value:
+
+- the reads of the elements of a shifted list and of the children of a shifted
+  node, which build every element at its distance;
 - the `ParseValue` of a generated Go parser and the generated TypeScript
   runtime, which copy a reused value instead of placing it under a shift.
 
