@@ -461,17 +461,14 @@ sharing changes no list.
 
 Last, the sharing across [document](../runtime/documents.md) parses. The records are in the tables of
 one parse and are dropped with it; no record is carried to the next parse. What persists is a tree,
-whose lists may share elements. A reused tree is moved in place when an edit comes before
-it, and a node moves only if its generation is below the current one and takes the current one when it
-moves, so a node that two lists share moves once. Both lists cover the same range, as the walks began
-at one position and ended at one, so the shift that an edit gives to the one is the shift it gives to
-the other (the nodes of a reused result move together; an edit never falls inside the input that a
-reused result examined). The elements are not empty (a character is at least one unit), so none is
-copied as an empty node is, which would break the sharing, and the write of the moved pointer into the
-shared slice of children stores the pointer already there. The same sharing of elements between lists
-already happens for the nodes that rule memo entries and the records of run sites share. A parser
-generated as Go source moves a reused tree of a document by copying the nodes that move into new ones,
-so no node that two lists share is written in place. $\square$
+whose lists may share elements. A parse after an edit places a reused tree under a shift and changes
+no node of it ([Shifts](../runtime/documents.md#work-of-a-document-parse)), and a backend that copies a
+reused value instead makes new nodes, so no node that two lists share is written. Both lists cover the
+same range, as the walks began at one position and ended at one, so the shift that an edit gives to the
+one is the shift it gives to the other (the nodes of a reused result shift together; an edit never falls
+inside the input that a reused result examined), and a copy that keeps the sharing of the value keeps
+it within each copy. The same sharing of elements between lists already happens for the nodes that rule
+memo entries and the records of run sites share. $\square$
 
 Which positions have records, and the hot state of the site, decide only which walks find a record,
 never what a record holds, so none changes the result of a parse. A record is looked up and made only

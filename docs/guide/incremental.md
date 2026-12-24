@@ -289,9 +289,9 @@ break line 1                 {Evaluated:2 Reused:0}  error: 1:2: syntax error: e
   rest of the memo table is simply left for later.
 
 Reused results are not copied. Unchanged subtrees before an edit are shared with the new tree as they are, and
-subtrees after it are shared too, **moved in place** to their new positions. A tree returned by an earlier `Parse`
-therefore changes: the nodes the new parse reused carry their new positions. To keep a tree as it was (for example,
-to keep showing the last good state), take a `Clone` before the next `Parse`:
+subtrees after it are shared too: the new tree reaches them under a shift by the edit's change in length, so their
+nodes are not changed. A tree returned by an earlier `Parse` keeps the positions and the text of its revision, and it
+can be read, also from another goroutine, while the Document edits and parses:
 
 ```go
 package main
@@ -317,29 +317,23 @@ rule main =  line* $$
 rule line =  [a-z]+ "\n" `), compiler.WithStart("main"))
 	d, _ := p.NewDocument(strings.Repeat("ab\n", 100))
 	t1, _ := d.Parse()
-	snapshot := t1.Clone()
 	before := js(t1)
 	d.Edit(0, 0, "zzzz\n")
 	t2, _ := d.Parse()
 	l1, l2 := t1.Elem(0), t2.Elem(0)
-	fmt.Println("line 50 shared:", l1.Elem(50) == l2.Elem(51), "now starts at", l2.Elem(51).Start())
+	fmt.Println("line 50 starts at", l1.Elem(50).Start(), "and then at", l2.Elem(51).Start())
 	fmt.Println("earlier tree unchanged:", js(t1) == before)
-	fmt.Println("snapshot unchanged:", js(snapshot) == before)
 }
 ```
 
 ```text
-line 50 shared: true now starts at 155
-earlier tree unchanged: false
-snapshot unchanged: true
+line 50 starts at 150 and then at 155
+earlier tree unchanged: true
 ```
 
-Pointer comparison tells which nodes the new tree reused from the old one (`l1.Elem(50) == l2.Elem(51)`); compare `Start()`, `End()`
-and content to see what else is the same. After the next `Parse`, an earlier tree is a mix: the nodes the new tree
-reused are at their new positions, the others at their old ones, so a child can even lie outside its parent's range.
-Use it only for such comparisons, or keep a `Clone`, which copies the whole tree (keeping subtrees shared within it
-shared) and costs about as much memory as the tree. `Parse` writes the nodes it moves, so do not read an earlier
-tree while `Parse` runs.
+A node handle carries the shift under which it is reached, so `==` on handles of the two trees reports false for a
+reused node that an edit moved; compare `Start()`, `End()` and content to see what is the same.
+`Clone` is not needed to keep an earlier tree.
 
 ## Related Topics
 

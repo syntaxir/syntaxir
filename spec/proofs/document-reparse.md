@@ -49,7 +49,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
   is visited again is visited again. The assumption is that these units are at most a constant times
   $K_s (L_s + 1) \hat{n}$. It is not shown here.
-- **A4, the Lemma 6 terms (narrowed).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
+- **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
   $X_{\text{slots}}$ are each at most a constant times $U + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
   of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
@@ -226,9 +226,10 @@ counterexample shows that A5 does not hold without A2.
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
   says.
-- **Other backends.** The generated Go and TypeScript Documents are outside Lemma 6, as
-  [Open Parts of Documents](documents.md#open-parts) says, so A4 is not shown for them. The theorem
-  is stated for the engine only.
+- **Other backends and reads of shifted values.** The generated Go and TypeScript Documents, a
+  build of the engine that copies reused values, and the reads of an element or a member of a
+  shifted value are outside Lemma 6, as [Open Parts of Documents](documents.md#open-parts) says. The
+  theorem is stated for the engine as built for release, for a parse whose actions make no such read.
 - **The implementation.** The specification marks items 2 and 3 of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the whole units of a Document parse, including the Document units of its pending edits,
