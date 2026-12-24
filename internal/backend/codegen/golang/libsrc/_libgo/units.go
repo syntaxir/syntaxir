@@ -83,17 +83,17 @@ func (p *Parser) startUnits(o parseOptions) {
 	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.stream && o.unitsDefault, memAdaptive: o.stream && o.memDefault,
 		lazy: o.lazyCount, lazyCompute: o.unitsDefault, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
-	if c := p.units.mem; c != nil {
-		c.lazyMem, c.lazyCtx = lazyCount{}, nil
-		if p.units.lazy.pending() && o.memDefault {
-			c.lazyMem, c.lazyCtx = p.units.lazy, p.units.ctx
-		}
-	}
 	if p.units.ctx != nil {
 		if p.units.ctx.Done() == nil {
 			p.units.ctx = nil
 		} else if err := contextErr(p.units.ctx); err != nil {
 			panic(fatal{err: err})
+		}
+	}
+	if c := p.units.mem; c != nil {
+		c.lazyMem, c.lazyCtx = lazyCount{}, nil
+		if p.units.lazy.pending() && o.memDefault {
+			c.lazyMem, c.lazyCtx = p.units.lazy, p.units.ctx
 		}
 	}
 	p.setUnitsCheck()
