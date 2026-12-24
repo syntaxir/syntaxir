@@ -164,12 +164,16 @@ var runnerPackages = []string{"./internal/backend/...", "./pkg/runtime/libgo/...
 // the reference builds (runnerTagSets): the default (files under !sxir_long, !sxir_feature_witness and
 // !sxir_budget_controls_reference), the long tier with the charge log and the feature witness, the
 // long tier with the budget-control reference, and the long tier with the frame poisoning of the node
-// library (sxir_frame_poison).
+// library (sxir_frame_poison), and the long tier with each threshold build of the node library's deep
+// forms (sxir_deep_at0, sxir_deep_at1, sxir_deep_off: deep_from*.go).
 var fixedTagSets = [][]string{
 	nil,
 	{"sxir_long", "sxir_charge_log", "sxir_feature_witness"},
 	{"sxir_long", "sxir_budget_controls_reference"},
 	{"sxir_long", "sxir_frame_poison"},
+	{"sxir_long", "sxir_deep_at0"},
+	{"sxir_long", "sxir_deep_at1"},
+	{"sxir_long", "sxir_deep_off"},
 }
 
 // referenceTag matches a reference tag of the module, which selects the simpler or the former form of
