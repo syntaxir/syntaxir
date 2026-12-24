@@ -561,7 +561,7 @@ variants of each rule, the levels, the positions and at most $K$ combinations
 at each position gives the bound. The bound holds in each parse of a
 [Document](../runtime/documents.md), whose memo entries from earlier parses
 evaluate no body: they answer calls, and what an answer does beyond that, such
-as moving the value of the entry, makes no evaluation and is counted by
+as shifting the value of the entry, makes no evaluation and is counted by
 Lemma 12. It also holds in a [stream](../runtime/streaming.md), which discards
 memo entries only before the elements it has delivered, where the input is
 gone and no later call is made. $\square$
@@ -15252,9 +15252,8 @@ Document unit of work, so its bound covers the units that the parse charges and
 the time of that work alike.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus
-the size of the key of each memo entry, the number of iterations of the run
-records, and one plus the number of children and fields of each distinct node
-that the values of those entries and iterations reach. Let $G$ be the number of
+the size of the key of each memo entry and the number of iterations of the run
+records. Let $G$ be the number of
 slots of the gap of the memo. Let $Q$ be the greatest length
 of a chain during the parse if it exceeds 32, and $0$ otherwise. Given Lemmas 4
 and 5, the Document units number at most
@@ -15417,8 +15416,8 @@ take one unit for each byte, error and string. So the capture comes to at most
 a constant times $N + V + D$. No lemma bounds $V$ by the counted units: the
 graph includes the values that the Document reused.
 
-A node counts in $W$ whichever text it was built for, and whether or not a call
-of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
+An entry counts in $W$ whichever text it was stored for, and whether or not a
+call of the parse reaches it. No lemma bounds $W$, $G$ or $Q$ by $n$, $K$ and $L$: see step 6 of
 [Open Steps](#open-steps). A chain has at most $E + 1$ entries under one key
 of a rule that a parse from scratch memoizes too ([Setting](#setting)), so $Q$ is
 at most $E + 1$ times the number of such keys at its position, plus the entries
@@ -15541,9 +15540,9 @@ notifications, and the publication of diagnostics. Nor does it cover the
 generated Document runtimes, which resume no run and of which the `ParseValue`
 of generated Go and the TypeScript runtime copy reused values, nor a build of
 the engine that copies reused values for comparison. Nor does it cover the
-reads of an element or a member of a shifted value by an action, which build
-every element of the shifted list or node: work that no unit counts and that
-grows with the length of the value
+reads of the elements of a shifted list or of the children of a shifted node by
+an action, which build every element at its distance: work that no unit counts
+and that grows with the length of the value
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
 ## Lemma 14 (Shared Recovered Errors)
@@ -16560,8 +16559,9 @@ theorem covers such a parse.
    recorded iterations it reuses, the errors it publishes and the text it
    joins. Reaching it leaves these obligations: bound $G_j$, $Q_j$ and
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
-   make a read of an element or a member of a shifted value take constant work,
-   where today it builds every element of the shifted list or node; prove the units claim, that the counted units of a Document parse
+   make a read of the elements of a shifted list or of the children of a
+   shifted node take constant work, where today it builds every element at its
+   distance; prove the units claim, that the counted units of a Document parse
    are at most those of a parse from scratch, which the argument after
    Lemma 12 leaves unproved because the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run

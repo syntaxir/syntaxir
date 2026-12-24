@@ -13,8 +13,9 @@ of its assumptions, and this proof does not show it.
 
 ## Setting
 
-$P$ is a parse of a [Document](../runtime/documents.md) of the engine, on any of its backends,
-after any sequence of edits. Its current text is $t$, of length $n$, and $\hat{n} = n + 1$. The
+$P$ is a parse of a [Document](../runtime/documents.md) of the engine as built for release, on any
+of its backends, whose actions read neither the elements of a shifted list nor the children of a
+shifted node, after any sequence of edits. Its current text is $t$, of length $n$, and $\hat{n} = n + 1$. The
 Document has no missing-token insertion, and $P$ runs with no change notifications. The
 [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated
 for parses without them, so both restrictions are part of the setting.
@@ -227,9 +228,10 @@ counterexample shows that A5 does not hold without A2.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
   says.
 - **Other backends and reads of shifted values.** The generated Go and TypeScript Documents, a
-  build of the engine that copies reused values, and the reads of an element or a member of a
-  shifted value are outside Lemma 6, as [Open Parts of Documents](documents.md#open-parts) says. The
-  theorem is stated for the engine as built for release, for a parse whose actions make no such read.
+  build of the engine that copies reused values, and the reads of the elements of a shifted list
+  or of the children of a shifted node are outside Lemma 6, as
+  [Open Parts of Documents](documents.md#open-parts) says. The theorem is stated for the engine as
+  built for release, for a parse whose actions make no such read.
 - **The implementation.** The specification marks items 2 and 3 of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the whole units of a Document parse, including the Document units of its pending edits,

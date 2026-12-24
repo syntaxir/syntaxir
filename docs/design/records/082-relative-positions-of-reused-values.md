@@ -856,8 +856,8 @@ record; the correction of record 081 lands in record 081's train.
    4, the last backend, since the contract of Decision 2 and the bound without M hold only then. (Amended 2026-12-24:
    they land per stage instead, from stage 2 on. The specification states the shifts of the backends that place
    reused values under a shift and drops M, and lists what a later stage removes as work that exceeds the bound: the
-   copies of the typed Go and TypeScript Documents until stages 3 and 4, and the reads of an element or a member of
-   a shifted value until they take constant work. Decision 2 holds on every backend from stage 2 on, since the
+   copies of the typed Go and TypeScript Documents until stages 3 and 4, and the reads of the elements of a shifted
+   list and of the children of a shifted node until they take constant work. Decision 2 holds on every backend from stage 2 on, since the
    copying backends copy and change no stored node.)
 6. **Snapshots**: shift records and handles with a distance; the overlay experiment's tag, code and page removed and
    its record closed as superseded.
