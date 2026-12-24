@@ -1,6 +1,7 @@
 # 093. The Bytecode VM's Call Protocol and Engine
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-24: the owner accepted S4 with its `Memory` consequence and asked for it to start
+  at once; see [Decisions](#decisions))
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -80,7 +81,8 @@ growth that [record 094](094-explicit-frames-for-nested-rule-calls.md) bounds fo
 - The calls that are common in practice run inside the dispatch loop, with no host call and no host recursion.
 - **Acceptance per stage.** A stage that claims speed lands only if the instructions per byte of the recursive VM, and
   after S4 of the one engine, do not rise on any board workload, recognize and parse, and fall on the workloads it
-  targets. The counts are deterministic and need no timing window.
+  targets. The counts are deterministic and need no timing window. Each milestone of S4 records them for JSON,
+  Minilang, XML, CSV and Operators Rule arithmetic.
 - Each optimization that a parse can do without is a mechanism with a setting, under
   [record 080](080-optimization-management.md). An implementation design that has no observable effect but speed and
   memory needs no setting.
@@ -201,6 +203,28 @@ target's prototypes, comes from the 24-byte frame over word registers, so the ca
 Before S4 is built in full, a prototype of the 24-byte frame and word registers runs on the S1 prototypes' harness,
 and S4 goes ahead only if it wins there.
 
+#### The Prototype
+
+The prototype is the first cut of S4's loader and loop, not a separate program, so that what it measures is what S4
+builds on. It runs real modules, not hand-assembled programs:
+
+- **Scope.** The loader turns a decoded Flow body into compact instructions with failure targets, word-register
+  windows on one stack and a node side bank, and gives each rule a call kind. The loop keeps the position, the units
+  and the farthest failure in locals and leaves for an outer loop for every host call. A call that is not of the plain
+  or first-call memoized kind runs through the generic protocol of package `state` from the outer loop. The loader
+  refuses a module with an operation that it does not lower, and the parse then runs on the recursive driver, so the
+  prototype never changes the result of a parse it does not serve.
+- **Workloads.** JSON, CSV, XML, Minilang and Operators Rule arithmetic, recognize and parse, in both position units.
+- **Arms.** Two arms attribute the saving: frames and word registers over today's operations, which read the
+  position and charge units through the parser's primitives; and the same with the position, the units and the
+  farthest failure in loop locals for the terminal operations.
+- **Measures.** Instructions retired per byte, as in [S1 Prototypes](#s1-prototypes), against the recursive driver of
+  the same revision; and, on every corpus case of the conformance suites that the loader accepts, the outcome, the
+  value, the error with its expectations and the exact units against the reference.
+- **Pass bar.** Every accepted case agrees with the reference. The second arm runs JSON in at most half the
+  instructions per byte of the recursive driver in both modes, and no workload above 0.7 times. A miss on JSON stops S4
+  for a new design, which goes to the owner with the counts.
+
 #### Call Kinds
 
 When the program is prepared, each rule gets a call kind from its rule information and a summary of its Flow body:
@@ -312,10 +336,14 @@ Units are the exact Cost of the specification on every backend and optimization.
 ## Implementation Sequence
 
 1. S1, the shared stack. It unblocks record 094's engine stage, which adds its threshold handover on it.
-2. S2a and S2b, after the analyses of record 095 land; then S2c, S2d, S3a, and S3b after record 088. Each lands when
-   it lowers the instructions per byte.
-3. A prototype count of S4's frame and registers on the JSON harness.
-4. S4, with the call kinds.
+2. The primitives that the VM calls for each terminal (`Peek`, `Expect` and `Reset` of package `state`) get fast paths
+   that inline, with the rest split into a cold function as the Go library splits it (the pass `go-cold-path`). They
+   serve the closure backend and the slow paths of S4 as well. A host route that runs plain calls without the generic
+   protocol is not built: S4's frames replace it.
+3. [The prototype](#the-prototype), with its pass bar.
+4. S4, with the call kinds, in parallel with S2 and S3: S2a and S2b after the analyses of record 095 land, then S2c,
+   S2d, S3a, and S3b after record 088. Each S2 or S3 stage lands when it lowers the instructions per byte, and S4
+   lowers its instructions once it has landed.
 
 ## Decisions
 
@@ -328,6 +356,9 @@ Units are the exact Cost of the specification on every backend and optimization.
 - **`Memory` of the frame stack.** The pool formula in S1; the stack's capacity in S4. The capture-frame working
   stacks are counted the same way.
 - **Leaf reuse and frames.** A reused leaf call reserves the frame depth of the evaluation it replaces.
+- **S4 goes ahead now (owner, 2026-12-24).** It starts with the prototype, before S2 and S3 land, and its higher
+  `Memory` count of a VM parse is accepted. Outcomes, values, errors and units stay those of the reference on every
+  case.
 
 ## Consequences
 
