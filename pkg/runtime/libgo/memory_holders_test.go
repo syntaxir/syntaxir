@@ -113,15 +113,16 @@ func TestScanRecordWithElementsIsHolder(t *testing.T) {
 	}
 }
 
-// The insertions of a growth's seed are counted while a growth in progress holds them: a seed that
-// the growth replaces or that ends with it is no longer counted.
+// The insertions of a growth's seed are counted while a growth in progress holds them, by their
+// number, not by the capacity that the copy of the path got from the allocator: a seed that the growth
+// replaces or that ends with it is no longer counted.
 func TestSeedInsertionsCountedWhileHeld(t *testing.T) {
 	p := &Parser{}
 	if p.seedHeldBytes() != 0 {
 		t.Fatal("no growth holds insertions")
 	}
 	p.gamma = append(p.gamma, growRec{}, growRec{})
-	p.gamma[0].inl.ins = make(missingSeed, 2)
+	p.gamma[0].inl.ins = make(missingSeed, 2, 8)
 	p.gamma[1].inl.ins = make(missingSeed, 3)
 	if got := p.seedHeldBytes(); got != 5*missingTokenBytes {
 		t.Fatalf("two growths hold %d bytes of insertions, want %d", got, 5*missingTokenBytes)

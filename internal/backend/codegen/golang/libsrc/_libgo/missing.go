@@ -349,7 +349,7 @@ func (p *Parser) MissingSince(n int) missingSeed {
 func (p *Parser) seedHeldBytes() uint64 {
 	var n uint64
 	for i := range p.gamma {
-		n += uint64(cap(p.gamma[i].inl.ins)) * missingTokenBytes
+		n += uint64(len(p.gamma[i].inl.ins)) * missingTokenBytes
 	}
 	return n
 }
