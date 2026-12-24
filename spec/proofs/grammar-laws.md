@@ -1070,13 +1070,19 @@ final, failing attempts of the parts where the first call ended.
 [Lemma 1](linear-cost.md#lemma-1-local-cost) of the Linear Cost proof bounds
 the steps of those attempts in the body itself, but not in the rules that they
 call: one attempt of a part that calls `t = "(" t ")" / "x"` can nest calls of
-`t` as deep as the input. Those calls are made at positions where the first
-call already made them, so the memo answers the calls of memoized rules
-([Memoization](memoization.md)), and
+`t` as deep as the input. The body evaluations of those nested calls are not
+repeated per dropped call, by the amortized bound of
+[Lemma 3 (Body Evaluations)](linear-cost.md#lemma-3-body-evaluations) of the
+Linear Cost proof: in a parse, the body evaluations of memoized rules that are
+neither growth steps nor in a context of growths are at most
+$6 \cdot |\text{rules}| \cdot |\text{levels}| \cdot K \hat{n}$ in all. That bound
+does not rest on the memo answering every repeated call, since a first evaluation
+may leave no result in the memo
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The calls
+and the body evaluations of the rules that are not memoized are bounded by
 [Lemma 2](linear-cost.md#lemma-2-calls) and
-[Lemma 10](linear-cost.md#lemma-10-rules-that-are-not-memoized) bound the
-calls and the body evaluations of the rules that are not memoized by the body
-evaluations of the memoized ones.
+[Lemma 10](linear-cost.md#lemma-10-rules-that-are-not-memoized). So a dropped call
+adds a constant to the total of that bound, and not a depth of the input.
 
 ## Cut
 
