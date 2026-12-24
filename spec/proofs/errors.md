@@ -36,12 +36,14 @@ parses that return one result for the whole input, and the
 [streaming proof](streaming.md) relates the errors of a stream to them.
 
 A [parse from a reader](../runtime/parsing.md#reader-input) whose reader
-returns no error is covered when it keeps all the input that it has read: it
+returns no error is covered. When it keeps all the input that it has read, it
 examines the input $t$ that the reader yields, whatever the sizes of the
-reads, so it is a parse of $t$. A reader parse that drops input below commit
-points makes the steps of the parse of $t$ as a string and returns its errors,
-by the theorem of the [Reader Input](reader-input.md) proof, so the theorem
-here holds of it within the scope of that proof.
+reads, so it is a parse of $t$. When it drops input below commit points, it
+makes the steps of the parse of $t$ as a string, apart from the operations of
+commit points, and ends with the errors of that parse, by the theorem of the
+[Reader Input](reader-input.md) proof, whose scope, parses that no limit,
+cancellation or read error stops, contains that of this proof. Either way the
+proof treats it as the parse of $t$ as a string.
 
 **Outcomes.** The evaluations of expressions and calls have the outcomes
 $\omega = (s, q, v, \varepsilon, o)$ of the [memoization
@@ -332,8 +334,7 @@ alternative began.
 Every parse of the grammar from the start rule on the input, in a recording
 mode, with or without the insertion of `#missing` tokens, that no limit
 stops, that is not a parse of a Document with insertion, that is not a
-stream parse and that is not a reader parse that drops input below
-commit points,
+stream parse and, if it reads a reader, whose reader returns no error,
 reports the errors that $\mathcal{R}$ reports, whichever calls it answers
 from its memo, whichever records it reuses, whichever Document it parses
 without insertion,
@@ -341,10 +342,13 @@ whichever calls evaluate a twin and whichever alternatives it skips by the
 next character or through leading trivia. These errors are a function of the grammar, the start rule, the position unit,
 the input, the recording mode and whether the parse inserts missing tokens.
 
-*Proof.* Lemmas 2 to 5 compose: the induction of the memoization theorem
-holds with the twins of Lemma 3, whose outcomes differ only in values that
-nothing reads, and with the skips of Lemmas 4 and 5, which leave every outcome
-as the evaluation would, and Lemma 1 gives the function. $\square$
+*Proof.* A reader parse reports the errors of the parse of its input as a
+string, by the paragraph on reader parses above, so it suffices to show the
+theorem for the other parses. Lemmas 2 to 5 compose: the induction of the
+memoization theorem holds with the twins of Lemma 3, whose outcomes differ
+only in values that nothing reads, and with the skips of Lemmas 4 and 5, which
+leave every outcome as the evaluation would, and Lemma 1 gives the function.
+$\square$
 
 ## The Nesting Limit
 
