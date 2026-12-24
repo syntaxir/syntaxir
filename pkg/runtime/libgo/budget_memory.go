@@ -58,10 +58,11 @@ const (
 type memoryCounter interface{ MemoryBytes() uint64 }
 
 // attachMemory makes the memory check of c read the counters and buffers of p. With a finite
-// limit, p takes no partially used chunk or stack from an earlier parse, so the count does not
-// depend on what a pooled parser was used for. The memo table is read whole: a pooled table
-// starts at zero (release), and a Document's table carries the bytes it retains from earlier
-// parses. It is safe on a nil receiver.
+// limit, the count does not depend on what a pooled parser was used for: p takes no partially used
+// chunk of values from an earlier parse, and the working stacks and the expectation arena, which it
+// keeps, count what a parse that started without them holds (stackBytes, keepExp). The memo table
+// is read whole: a pooled table starts at zero (release), and a Document's table carries the bytes
+// it retains from earlier parses. It is safe on a nil receiver.
 func (c *BudgetControl) attachMemory(p *Parser) {
 	if c == nil || c.limits.Memory == 0 {
 		return
@@ -69,8 +70,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	c.memP = p
 	p.memUsed, p.memKept = 0, 0
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab, p.frameSlab = nil, nil, nil, nil, nil, nil
-	p.KidStack, p.Trail, p.Saved, p.exp, p.arena = nil, nil, nil, nil, nil
-	p.captureScratch = frameScratch{}
+	p.arenaChunk, p.arenaRoom, p.stackPeak = 0, 0, 0
 }
 
 // attachTypedMemory is attachMemory for a typed parse, whose values come from the arenas of p and
@@ -82,12 +82,16 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	c.attachMemory(p.Parser)
 	c.memT = p
 	c.memExt, _ = ext.(memoryCounter)
-	p.Trail, p.KidStack, p.Saved, p.stacks = nil, nil, nil, nil
+	p.tstackPeak = 0
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
-	if used := c.memoryUsed(); used > c.limits.Memory {
+	used := c.memoryUsed()
+	if used > c.limits.Memory && c.lazyP != nil {
+		c.lazyP.resolveLazy()
+	}
+	if used > c.limits.Memory {
 		c.interrupted = true
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: c.limits.Memory, Used: used}})
 	}
@@ -99,7 +103,6 @@ func (c *BudgetControl) memoryUsed() uint64 {
 	if p := c.memP; p != nil {
 		used = saturatingAdd(used, saturatingAdd(p.memUsed, p.memKept))
 		used = saturatingAdd(used, p.memo.chargedBytes())
-		used = saturatingAdd(used, p.captureScratch.bytes())
 		used = saturatingAdd(used, p.heldBytes())
 	}
 	if t := c.memT; t != nil {
@@ -118,10 +121,27 @@ func (t *memoTable) chargedBytes() uint64 {
 	return t.memBytes + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes + t.sides.bytes
 }
 
-// bytes returns the bytes of the capture-frame stack, counted by its capacity: its frame and slot
-// chunks, whether in use or kept for the next frames.
+// bytes returns the bytes of the capture-frame stack in use: its frame chunks and slot chunks up to
+// the top, which a parse that started without the stack holds there.
 func (a *frameScratch) bytes() uint64 {
-	return uint64(len(a.frames))*nodeChunk*frameBytes + uint64(a.slotWords)*ptrBytes
+	t := a.top
+	n := uint64((t.frames+nodeChunk-1)/nodeChunk) * nodeChunk * frameBytes
+	if t.frames > 0 {
+		for _, c := range a.slots[:min(t.chunk+1, len(a.slots))] {
+			n += uint64(len(c)) * ptrBytes
+		}
+	}
+	return n
+}
+
+// stackBytes returns the count of the working stacks that a pooled parser keeps for later parses:
+// the largest of their bytes in use at an observation of the memory count, whatever the capacity
+// kept from earlier parses, so that the count is that of a parse that started without them.
+func (p *Parser) stackBytes() uint64 {
+	n := uint64(len(p.KidStack)+len(p.Saved))*ptrBytes + uint64(len(p.Trail))*uint64(unsafe.Sizeof(undo{}))
+	n += uint64(len(p.exp))*expIDBytes + p.captureScratch.bytes()
+	p.stackPeak = max(p.stackPeak, n)
+	return p.stackPeak
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
@@ -143,9 +163,7 @@ func (p *Parser) heldBytes() uint64 {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envDepth+1) * envNodeBytes
 	}
-	n += uint64(cap(p.KidStack)+cap(p.Saved)+cap(p.created))*ptrBytes + uint64(cap(p.Recovered))*recEntryBytes
-	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(undo{}))
-	n += uint64(cap(p.exp)) * expIDBytes
+	n += p.stackBytes() + uint64(cap(p.created))*ptrBytes + uint64(cap(p.Recovered))*recEntryBytes
 	n += uint64(cap(p.gamma)) * uint64(unsafe.Sizeof(growRec{}))
 	n += uint64(cap(p.frames)) * uint64(unsafe.Sizeof(depFrame{}))
 	n += uint64(cap(p.deps)+cap(p.popped)) * uint64(unsafe.Sizeof(dep{}))
@@ -179,10 +197,11 @@ func (p *Parser) heldBytes() uint64 {
 func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
-	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
-	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(tundo{}))
-	return n
+	// The working stacks, which the pooled parser keeps, as stackBytes counts those of Parser.
+	s := uint64(len(p.KidStack)+len(p.Saved))*anyBytes + uint64(len(p.Trail))*uint64(unsafe.Sizeof(tundo{}))
+	p.tstackPeak = max(p.tstackPeak, s)
+	return n + p.tstackPeak
 }
 
 // bytes returns the bytes of the chunks of a in use and of its large allocations.

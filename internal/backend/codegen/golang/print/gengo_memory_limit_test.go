@@ -49,16 +49,21 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		"memstream/parser.go":         codegentest.MergeGenerated(stream),
 		"memstream/memstream_test.go": []byte(memoryLimitStreamConsumer),
 	}
-	// Streams whose elements carry concatenated strings in struct values, and that recover.
-	for _, c := range []struct{ pkg, grammar, consumer string }{
-		{"memconcat", codegentest.RecordsConcat, memoryLimitConcatConsumer},
-		{"memrecover", codegentest.RecordsRecover, memoryLimitRecoverConsumer},
+	// Streams whose elements carry concatenated strings in struct values, and that recover, and a
+	// batch parser whose values outgrow its input.
+	for _, c := range []struct {
+		pkg, grammar, consumer string
+		stream                 bool
+	}{
+		{"memconcat", codegentest.RecordsConcat, memoryLimitConcatConsumer, true},
+		{"memrecover", codegentest.RecordsRecover, memoryLimitRecoverConsumer, true},
+		{"memdefault", memoryDefaultGrammar, memoryDefaultConsumer, false},
 	} {
 		g, err := parseTest(c.grammar)
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := codegentest.Generate(t, g, common.GenOptions{Package: c.pkg, Module: "mem/" + c.pkg, Start: "main", Lib: common.LibImport, Stream: true, Types: true})
+		out, err := codegentest.Generate(t, g, common.GenOptions{Package: c.pkg, Module: "mem/" + c.pkg, Start: "main", Lib: common.LibImport, Stream: c.stream, Types: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +71,7 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		files[c.pkg+"/"+c.pkg+"_test.go"] = []byte(c.consumer)
 	}
 	dir := t.TempDir()
-	for _, sub := range []string{"memstream", "memconcat", "memrecover"} {
+	for _, sub := range []string{"memstream", "memconcat", "memrecover", "memdefault"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -82,6 +87,46 @@ func TestGeneratedMemoryLimit(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
+
+// memoryDefaultGrammar builds a value twice the size of the one it read for every unit of input.
+const memoryDefaultGrammar = `@start
+rule main = v:d $$ => $v
+rule d = dbl / leaf
+rule leaf = "b" => "x"
+rule dbl = "a" r:d => $r + $r`
+
+// memoryDefaultConsumer checks that the default memory limit, max(2^26, 1024 * n), bounds a parse
+// whose values outgrow its input on every entry point, also with Compute Unlimited, and that
+// Unlimited disables it.
+const memoryDefaultConsumer = `package memdefault
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestMemoryDefault(t *testing.T) {
+	big, small := strings.Repeat("a", 26)+"b", strings.Repeat("a", 16)+"b"
+	noCompute := WithLimits(Limits{Compute: Unlimited})
+	check := func(name string, err error) {
+		t.Helper()
+		var le *LimitError
+		if !errors.As(err, &le) || le.Kind != LimitMemory || le.Limit != 1<<26 {
+			t.Fatalf("%s: %v, want LimitMemory at the default 2^26", name, err)
+		}
+	}
+	_, err := Parse(big, noCompute)
+	check("Parse", err)
+	_, err = ParseValue(big, noCompute)
+	check("ParseValue", err)
+	for _, mem := range []uint64{0, Unlimited} {
+		if _, err := ParseValue(small, WithLimits(Limits{Compute: Unlimited, Memory: mem})); err != nil {
+			t.Fatalf("Memory %d: %v", mem, err)
+		}
+	}
+}
+`
 
 const memoryLimitHelpers = `
 // minMemory returns the smallest Memory under which parse succeeds, by bisection: the count of a
@@ -185,7 +230,7 @@ func TestMemoryLimitThreshold(t *testing.T) {
 	}
 }
 
-// A finite Memory alone makes the parse controlled; zero and Unlimited leave it unlimited.
+// A finite Memory alone makes the parse controlled; zero, the default, and Unlimited let the parse pass.
 func TestMemoryLimitAlone(t *testing.T) {
 	text := input(50)
 	_, err := Parse(text, WithLimits(Limits{Memory: 1}))

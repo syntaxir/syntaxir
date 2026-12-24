@@ -1,6 +1,6 @@
 # 066. Limits Chosen by Purpose
 
-- **Status**: Implemented
+- **Status**: Implemented; the default of `Memory` (decision 4) is superseded by [106](106-default-memory-limit.md)
 - **Author**: @ornew
 - **Date**: 2026-11-01
 
@@ -211,7 +211,7 @@ Unlike the cumulative measures, it is a level: it rises on entry and falls on re
 | Field | Unit | Zero selects | `Unlimited` |
 |:--|:--|:--|:--|
 | `Compute` | cost units | `max(2^20, 1024 · n)`, or the classifier's `c_G · (n + 1) + k` once that default lands | no compute bound |
-| `Memory` | bytes | `Unlimited` | no memory bound |
+| `Memory` | bytes | `Unlimited`; `max(2^26, 1024 · n)` since [record 106](106-default-memory-limit.md) | no memory bound |
 | `Input` | position units | `Unlimited` | no input bound |
 | `Depth` | counted entries | 100,000 on every backend, or the generated default ([decision 13](#decisions)) | no depth bound, on the iterative VM only; an option error elsewhere ([decision 6](#decisions)) |
 
@@ -921,7 +921,8 @@ the prototype leaves out, in particular the decoded input, at 8 bytes per input 
    holds at every point, costs nothing on hot paths, and bounds a stream's window. Counting allocation without returns
    was rejected: it would make a cap also cap a stream's length. Live bytes with refunds on backtracking were rejected:
    they charge every failure path and need reachability for memoized nodes.
-4. **`Memory` defaults to `Unlimited`.** Compute already bounds memory for every budgeted parse, and a second default
+4. **`Memory` defaults to `Unlimited`.** Superseded by [record 106](106-default-memory-limit.md), which gives
+   `Memory` the default `max(2^26, 1024 · n)`. Compute already bounds memory for every budgeted parse, and a second default
    would add a failure mode no caller asked for. A multiple of the input was rejected because any factor is a guess
    that fails for grammars that build large values. A default derived from compute was rejected because it adds no
    guarantee.

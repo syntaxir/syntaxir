@@ -367,10 +367,17 @@ func (p *Parser) Keep(s []ExpID) []ExpID {
 	}
 	return last
 copy:
+	if p.arenaRoom < len(s) {
+		// The chunk a parse that started without one takes now, which the memory count counts
+		// whatever a pooled parser kept: it does not depend on earlier parses.
+		p.arenaChunk = max(1024, len(s))
+		p.arenaRoom = p.arenaChunk
+		p.memUsed += uint64(p.arenaChunk) * expIDBytes
+	}
+	p.arenaRoom -= len(s)
 	if cap(p.arena)-len(p.arena) < len(s) {
 		// A new chunk; the previous one lives while sets in it remain.
 		p.arena = make([]ExpID, 0, max(1024, len(s)))
-		p.memUsed += uint64(cap(p.arena)) * expIDBytes
 	}
 	off := len(p.arena)
 	p.arena = appendSpend(p, p.arena, s)

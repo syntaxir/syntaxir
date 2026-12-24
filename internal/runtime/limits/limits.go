@@ -37,6 +37,22 @@ func DefaultBudget(n uint64) uint64 {
 	return max(DefaultBudgetFloor, n*DefaultBudgetPerUnit)
 }
 
+// The default memory limit of a parse is DefaultMemoryPerUnit bytes for each unit of input, and at
+// least DefaultMemoryFloor bytes (design record 106).
+const (
+	DefaultMemoryFloor   = 1 << 26
+	DefaultMemoryPerUnit = 1024
+)
+
+// DefaultMemory returns the memory limit of a parse whose Memory is zero, in bytes, for an input of n
+// units of the position unit of the parse.
+func DefaultMemory(n uint64) uint64 {
+	if n > math.MaxUint64/DefaultMemoryPerUnit {
+		return math.MaxUint64 - 1
+	}
+	return max(DefaultMemoryFloor, n*DefaultMemoryPerUnit)
+}
+
 // Merge returns l with every nonzero field of o in place of the field of l: the limits of a later
 // WithLimits over those of an earlier one. A zero field of o keeps the field of l.
 func Merge(l, o runtime.Limits) runtime.Limits {
