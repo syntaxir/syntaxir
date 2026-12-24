@@ -254,7 +254,7 @@ for f in $GOFLAGS; do case $f in -tags=*) tag=${f#-tags=} ;; -p=*) p=$f ;; esac;
 echo "$tag $p $GOMAXPROCS $SXIR_CPU_BUDGET" >> "$LOG"
 `, 0o755)
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=") || strings.HasPrefix(kv, "TAG_JOBS=")
+		return (strings.HasPrefix(kv, "SXIR_") && kv != cpuCountPin) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=") || strings.HasPrefix(kv, "TAG_JOBS=")
 	})
 	for i, kv := range base {
 		if strings.HasPrefix(kv, "PATH=") {
