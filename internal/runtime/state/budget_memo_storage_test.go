@@ -226,31 +226,44 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 }
 
 // A store at a position before the base of the table, which no longer holds it, keeps no entry: it
-// gives the new entry back to the table, on both store paths, and returns one that no key holds, so
-// that what the caller writes in it is dropped.
-func TestMemoPutBelowTheBaseRetiresTheEntry(t *testing.T) {
+// returns its own entry, which no key holds and which reads the result it stored, on both store
+// paths, so that two such stores return two entries; the next prune gives them back to the table
+// (spec/exec-ir/operations.md, memo.prune).
+func TestMemoPutBelowTheBaseKeepsTheEntryUntilThePrune(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		table := &MemoTable{Base: 10}
 		p := &Parser{Memo: table}
 		if controlled {
 			p = memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
 		}
-		k := MemoKey{Rule: 7, Pos: 3}
+		inner, outer := MemoKey{Rule: 7, Pos: 5}, MemoKey{Rule: 8, Pos: 3}
 		e := table.Alloc()
-		e.reset(MemoEntry{Ok: true, End: 4})
-		got := p.MemoPut(k, e)
-		if got == e {
-			t.Fatalf("controlled=%v: a store below the base returned the entry it stored", controlled)
+		e.reset(MemoEntry{Ok: true, End: 12})
+		if got := p.MemoPut(inner, e); got != e {
+			t.Fatalf("controlled=%v: a store below the base returned %p, not its entry %p", controlled, got, e)
 		}
-		if table.Free != e {
-			t.Fatalf("controlled=%v: the entry stored below the base is not back in the table", controlled)
+		f := table.Alloc()
+		f.reset(MemoEntry{Ok: true, End: 14})
+		if got := p.MemoPut(outer, f); got != f {
+			t.Fatalf("controlled=%v: the second store below the base returned %p, not its entry %p", controlled, got, f)
 		}
-		got.Far = 9 // the writes of the caller go to the returned entry, which no key holds
-		if x, ok := p.MemoGet(k); ok || x != nil {
-			t.Fatalf("controlled=%v: a lookup below the base found %p", controlled, x)
+		if !e.Ok || e.End != 12 || f.End != 14 {
+			t.Fatalf("controlled=%v: the entries stored below the base read ends %d and %d, want 12 and 14", controlled, e.End, f.End)
 		}
-		if table.Free.Far != 0 || table.Free.Next != nil {
-			t.Fatalf("controlled=%v: the writes after the store reached the retired entry", controlled)
+		for _, k := range []MemoKey{inner, outer} {
+			if x, ok := p.MemoGet(k); ok || x != nil {
+				t.Fatalf("controlled=%v: a lookup below the base found %p", controlled, x)
+			}
+		}
+		if table.Free != nil {
+			t.Fatalf("controlled=%v: an entry stored below the base went back to the table before the prune", controlled)
+		}
+		table.Prune(10)
+		if table.discarded != nil || table.Free == nil || e.Ok || f.Ok {
+			t.Fatalf("controlled=%v: the prune did not give the entries stored below the base back", controlled)
+		}
+		if a, b := table.Alloc(), table.Alloc(); (a != e || b != f) && (a != f || b != e) {
+			t.Fatalf("controlled=%v: the table allocated %p and %p, not the entries it took back", controlled, a, b)
 		}
 	}
 }

@@ -148,10 +148,11 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 	}
 }
 
-// TestMemoPutBelowTheStreamFloorRetiresTheEntry checks that a store at a position that a stream prune
-// has passed keeps no entry: it gives the new entry back to the free list and returns one that no key
-// holds, so that what the caller writes in it does not reach the retired entry.
-func TestMemoPutBelowTheStreamFloorRetiresTheEntry(t *testing.T) {
+// TestMemoPutBelowTheStreamFloorKeepsTheEntryUntilThePrune checks that a store at a position that a
+// stream prune has passed keeps no entry: it returns its own entry, which no key holds and which reads
+// the result it stored, so that two such stores return two entries, and the next prune gives them
+// back to the free list (spec/exec-ir/operations.md, memo.prune).
+func TestMemoPutBelowTheStreamFloorKeepsTheEntryUntilThePrune(t *testing.T) {
 	for _, budgeted := range []bool{false, true} {
 		p := &Parser{Stream: &streamInput{memoBase: 10}}
 		if budgeted {
@@ -159,17 +160,27 @@ func TestMemoPutBelowTheStreamFloorRetiresTheEntry(t *testing.T) {
 		}
 		table := &p.memo
 		e := table.alloc()
-		e.node, e.ok, e.end = new(valueimpl.Node), true, 4
-		got := p.memoPut(1, 3, 0, nil, false, e)
-		if got == e {
-			t.Fatalf("budgeted=%v: a store below the floor returned the entry it stored", budgeted)
+		e.node, e.ok, e.end = new(valueimpl.Node), true, 12
+		if got := p.memoPut(1, 5, 0, nil, false, e); got != e {
+			t.Fatalf("budgeted=%v: a store below the floor returned %p, not its entry %p", budgeted, got, e)
 		}
-		if table.free != e || e.node != nil {
-			t.Fatalf("budgeted=%v: the entry stored below the floor is not back on the free list", budgeted)
+		f := table.alloc()
+		f.node, f.ok, f.end = new(valueimpl.Node), true, 14
+		if got := p.memoPut(2, 3, 0, nil, false, f); got != f {
+			t.Fatalf("budgeted=%v: the second store below the floor returned %p, not its entry %p", budgeted, got, f)
 		}
-		got.far = 9
-		if table.free.far != 0 || table.free.next != nil {
-			t.Fatalf("budgeted=%v: the writes after the store reached the retired entry", budgeted)
+		if !e.ok || e.end != 12 || e.node == nil || f.end != 14 {
+			t.Fatalf("budgeted=%v: the entries stored below the floor read ends %d and %d, want 12 and 14", budgeted, e.end, f.end)
+		}
+		if table.free != nil {
+			t.Fatalf("budgeted=%v: an entry stored below the floor went back to the table before the prune", budgeted)
+		}
+		p.pruneStreamMemo(10)
+		if table.discarded != nil || e.node != nil || f.node != nil || e.ok || f.ok {
+			t.Fatalf("budgeted=%v: the prune did not give the entries stored below the floor back", budgeted)
+		}
+		if a, b := table.alloc(), table.alloc(); (a != e || b != f) && (a != f || b != e) {
+			t.Fatalf("budgeted=%v: the table allocated %p and %p, not the entries it took back", budgeted, a, b)
 		}
 	}
 }

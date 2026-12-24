@@ -42,9 +42,10 @@ type MemoTable struct {
 	// missing is the missing-token state of the parse, which holds the insertions of the entries that
 	// are seeds of left recursion (formSeed), or nil (Parser.StartMissing).
 	missing *MissingTokenState
-	// sink is the entry that a store at a position the table no longer holds returns (discard): no
-	// key holds it, so what its caller writes in it is dropped. Reset clears it.
-	sink MemoEntry
+	// discarded chains, through Next, the entries of the stores at positions before the base
+	// (discard): no key holds them, and each keeps its result for the handle its store returned
+	// until the next Prune gives them back (retireDiscarded). Reset drops them.
+	discarded *MemoEntry
 }
 
 // assign returns the stamp of an assignment of a string variable in a Document parse: one that no other
@@ -317,13 +318,29 @@ func (t *MemoTable) Retire(e *MemoEntry) {
 	t.Free = e
 }
 
-// discard gives e back to the table for a store at a position before the base, which keeps no entry,
-// and returns the entry that the store's caller writes the rest of the result in instead: the sink,
-// cleared, which no key holds.
+// discard keeps e under no key, for a store at a position before the base, and returns it, so that
+// the handle the store returns reads the result it stored (memo.store). e waits among the discarded
+// entries until the next Prune, which ends its handle and gives it back to the table
+// (retireDiscarded). Only the calls in progress at a prune began before its floor, and each stores
+// once, so between two prunes the discarded entries are at most the calls nested at the first.
 func (t *MemoTable) discard(e *MemoEntry) *MemoEntry {
-	t.Retire(e)
-	t.sink.clear()
-	return &t.sink
+	e.Next, t.discarded = t.discarded, e
+	return e
+}
+
+// retireDiscarded gives the entries of the stores before the base back to the table (discard): a
+// prune ends their handles, as it ends those of the entries it removes. A growing entry stays with
+// the growth that owns it, as in Prune.
+func (t *MemoTable) retireDiscarded() {
+	for e := t.discarded; e != nil; {
+		next := e.Next
+		e.Next = nil
+		if !e.Growing {
+			t.Retire(e)
+		}
+		e = next
+	}
+	t.discarded = nil
 }
 
 // Reset empties the table for another parse, keeping of its storage what fits the budget b: the
@@ -355,6 +372,7 @@ func (t *MemoTable) Reset(b *KeepBudget) {
 
 // Prune discards the entries at positions before pos.
 func (t *MemoTable) Prune(pos int) {
+	t.retireDiscarded()
 	k := pos - t.Base
 	if k <= 0 {
 		return

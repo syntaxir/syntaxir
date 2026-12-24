@@ -564,6 +564,7 @@ func (p *Parser) streamDiscard(keep int) {
 // which lookups find nothing and stores keep nothing (memo.prune).
 func (p *Parser) pruneStreamMemo(pos int) {
 	s, t := p.Stream, &p.memo
+	t.retireDiscarded()
 	k := pos - s.memoBase
 	if k <= 0 {
 		return

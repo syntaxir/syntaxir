@@ -115,6 +115,9 @@ type Model struct {
 	at      map[int64]int // live entries per position
 	covered int64         // one more than the largest position stored at, at least floor
 	floor   int64         // the memo keeps no entries before floor (memo.prune)
+	// discarded are the entries that stores before the floor returned without keeping them; the next
+	// memo.prune ends them.
+	discarded []*Entry
 	// held are the entries that memo.splice removed and that a memo with Config.LazyEdits still holds,
 	// with the edits before each was stored or last found. They count in the charge of memo.lookup
 	// (exec.QPending); no lookup finds them.
@@ -710,6 +713,7 @@ func (m *Model) charge(n uint64) {
 // put stores e under its key, replacing the entry there; before the floor it keeps nothing.
 func (m *Model) put(e *Entry) *Entry {
 	if e.key.pos < m.floor {
+		m.discarded = append(m.discarded, e)
 		return e
 	}
 	if old := m.entries[e.key]; old == nil {
@@ -750,6 +754,11 @@ func (m *Model) moveGap(start, end, delta int64) {
 
 // prune removes the entries before pos and makes pos the floor.
 func (m *Model) prune(pos int64) {
+	// The entries that stores before the floor returned are before pos too.
+	for _, e := range m.discarded {
+		e.pruned = true
+	}
+	m.discarded = nil
 	for k := range m.entries {
 		if k.pos < pos {
 			m.entries[k].pruned = true
