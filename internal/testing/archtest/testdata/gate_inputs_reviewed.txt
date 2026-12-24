@@ -13,6 +13,7 @@ internal/analysis/complexity/exclusion_test.go TestExclusionReport: "../../../" 
 internal/analysis/complexity/view_equiv_test.go writtenInputs: os.ReadDir(d) => -
 internal/analysis/complexity/view_test.go corpus: "../../../" => -
 internal/analysis/complexity/view_test.go corpus: filepath.Glob(pattern) => -
+internal/backend/codegen/common/nesting_limit_long_test.go TestGeneratedNestingLimitCallMutants: filepath.Join("..", "..", "..", "..") => -
 internal/backend/codegen/common/version_repo_test.go TestCommittedGeneratedFilesAreDevel: "../../../.." => -
 internal/backend/codegen/common/version_repo_test.go TestCommittedGeneratedFilesAreDevel: filepath.WalkDir(root) => *.go *.ts
 internal/backend/codegen/golang/print/action_exports_test.go TestActionExportsGolden: parser.ParseDir(dir) => -
