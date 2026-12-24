@@ -396,8 +396,8 @@ does. A call or iteration that $P$ answers and $S$ evaluates removes from $P$ th
 nests.
 
 For the keys: a walk of $P$ counts its key $k$ only where it takes a record, and then counts
-$\min(k, I)$, where $I$ is the number of iterations of the rest that the record holds from that
-position. The rest, its iterations and its outcome are the same in every parse, since a record holds
+$\min(k, I)$, where $I$ is the number of iterations of the rest of the walk from the position of
+the record, those that the walk of the record took from a record of a later position included. The rest, its iterations and its outcome are the same in every parse, since a record holds
 the rest exactly (A1). Each iteration of the rest but the last advances the position, by a terminal
 or a call, so it counts at least one unit in any parse, whatever the memo answers inside it. The walk
 of $S$ at the same place evaluates $j \le I$ iterations of that rest and, if $j < I$, takes a record
@@ -460,7 +460,7 @@ of the assumptions; its counterexample shows that A5 does not hold without A2.
   $U_0$ is a target of [Compute Units](../runtime/parsing.md#compute-units), which rests on two of
   its rules: a store of a Document takes the entries of recovered errors at 0 units where an
   ordinary parse would make no store, and the key of a walk counts only where it takes a record,
-  and then at most the iterations of the record. Without them it is false: a Document stores the result of every evaluation, and it looks up
+  and then at most the iterations of the rest of the walk from the position of the record. Without them it is false: a Document stores the result of every evaluation, and it looks up
   the slot of each iteration after the minimum of a walk keyed by variables. With them Lemma 3 shows
   part of it, and the rest is not shown.
 - **Item 1 without A1.** Lemma 2 needs the site records of A1. A Document parse that walks a site in

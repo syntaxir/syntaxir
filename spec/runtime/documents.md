@@ -616,7 +616,8 @@ Then, for a constant c:
    Compute Units: a store of a Document takes the entries of recovered
    errors at 0 units where an ordinary parse would make no store, and the
    key of a walk counts only where it takes a record, and then at most the
-   number of iterations that the record holds. It is shown
+   number of iterations of the rest of the walk from the position of the
+   record. It is shown
    only in part
    ([Document Reparse Cost](../proofs/document-reparse.md#lemma-3-units-of-the-first-parse)).
    A later parse counts at most c · U₀, together with the keys of its walks,
