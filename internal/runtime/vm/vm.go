@@ -14,6 +14,7 @@ import (
 // bodies and Operators Rule lines and skips run as Flow bodies, and actions and predicates as action
 // code.
 type Program struct {
+	s4       *s4prog // the program of the S4 engine, when it runs the module (s4Attach)
 	m        *bytecode.Module
 	rules    []*state.Rule
 	byName   map[string]*state.Rule
@@ -83,7 +84,11 @@ type vmBodies func(vm *Program, r *state.Rule) func(p *state.Parser, min int) (*
 // New prepares a module for execution with the recursive model, in the family f; action expressions are the
 // programs of its action expressions (LoadActions).
 func New(m *bytecode.Module, actionExprs []*state.ActionProgram, f state.Family) *Program {
-	return buildVMProgram(m, actionExprs, f, execBody)
+	vm := buildVMProgram(m, actionExprs, f, execBody)
+	if s4Enabled {
+		s4Attach(vm)
+	}
+	return vm
 }
 
 // Rule returns the rule called name, or nil when the module has none.
