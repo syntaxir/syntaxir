@@ -98,11 +98,20 @@ func mergedRecords(l *execdata.Lowered) {
 	addOp(l, &code.Op{Name: tsprim.MergeOp, Params: []code.Param{code.P("m", code.THandle(prim.TExpMark))},
 		Reads: []string{prim.Component}, Writes: []string{prim.Component}, NoReturn: true,
 		Contract: "Ends the expectation record m and merges its expectations into the enclosing record."})
+	// The operation keeps no local: the two locals that the end sets are dropped, so each must be read
+	// by the merge alone in the function, where no other statement reads it.
+	reads := map[string]int{}
+	code.RewriteExprs(l.Func.Body, func(e code.Expr) code.Expr {
+		if v, ok := e.(*code.Local); ok {
+			reads[v.Name]++
+		}
+		return e
+	})
 	rewrite(l, func(ss []code.Stmt) []code.Stmt {
 		var out []code.Stmt
 		for i := 0; i < len(ss); i++ {
 			if i+1 < len(ss) {
-				if end, ok := mergedRecord(ss[i], ss[i+1]); ok {
+				if end, ok := mergedRecord(ss[i], ss[i+1], reads); ok {
 					out = append(out, &code.Do{Call: &code.Call{Callee: tsprim.MergeOp, Args: end.Args}})
 					i++
 					continue
@@ -153,8 +162,9 @@ func testedFlag(s *code.If) (string, bool) {
 }
 
 // mergedRecord reports whether a and b end an expectation record and merge its expectations into the
-// enclosing record, and returns the call that ends the record.
-func mergedRecord(a, b code.Stmt) (*code.Call, bool) {
+// enclosing record, with reads counting the reads of each local of the function, and returns the call
+// that ends the record.
+func mergedRecord(a, b code.Stmt, reads map[string]int) (*code.Call, bool) {
 	set, ok := a.(*code.Set)
 	if !ok || len(set.Dst) != 2 || len(set.Values) != 1 {
 		return nil, false
@@ -171,6 +181,10 @@ func mergedRecord(a, b code.Stmt) (*code.Call, bool) {
 	f, fok := do.Call.Args[0].(*code.Local)
 	e, eok := do.Call.Args[1].(*code.Local)
 	if !fok || !eok || far.Reg || ids.Reg || far.Name == "" || ids.Name == "" || f.Name != far.Name || e.Name != ids.Name {
+		return nil, false
+	}
+	// The end drops far and ids, so a statement that reads either of them keeps the record.
+	if reads[far.Name] != 1 || reads[ids.Name] != 1 {
 		return nil, false
 	}
 	return c, true
