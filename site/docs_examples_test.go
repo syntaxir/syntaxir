@@ -38,8 +38,15 @@ import (
 //	<!-- example: skip: <reason> -->  the block is not run, for the reason given
 //	<!-- example: use <page.md> -->   anywhere on a page: the files that page saves are available here
 //	<!-- example: repository -->     anywhere on a page: its programs run in the repository
-//	<!-- example: program <name> [module <path>] -->
-//	                                  a go or ts block is a program to run (docs_programs_test.go)
+//	<!-- example: program <name> [module <path>] [unchecked] [args <words>] -->
+//	                                  a go or ts block is a program to run, with the words as its
+//	                                  arguments (docs_programs_test.go); unchecked: the shown
+//	                                  output varies between runs, and the program only has to succeed
+//	<!-- example: alpha-parsers program <name> -->
+//	                                  a program that uses the ready-made parsers, run by
+//	                                  TestReadyMadeParserExamples
+//	<!-- example: copy <path> -->     anywhere on a page: the file of the repository at path is
+//	                                  saved beside the files of the page, under its base name
 //
 // In a shown output, a line of only "..." stands for any number of lines.
 //
@@ -47,10 +54,11 @@ import (
 // text is the content of the file), and by a bash block that is a `cat > <name> <<'EOF'` here
 // document.
 var (
-	exampleMarkerRe  = regexp.MustCompile(`^<!--\s*example:\s*(error|file\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*(?:\s+module\s+\S+)?|skip:\s*\S.*?)\s*-->$`)
+	exampleMarkerRe  = regexp.MustCompile(`^<!--\s*example:\s*(error|file\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*(?:\s+module\s+\S+)?(?:\s+unchecked)?(?:\s+alone)?(?:\s+args\s+[^<>|&;]+?)?|alpha-parsers\s+program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|skip:\s*\S.*?)\s*-->$`)
 	exampleFileRe    = regexp.MustCompile(`^//\s*([A-Za-z0-9_][A-Za-z0-9_./-]*\.sxir)(\s+\(changed rules\))?\s*$`)
 	exampleSourceRe  = regexp.MustCompile(`^//\s*([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:go|ts))\s*$`)
 	exampleUseRe     = regexp.MustCompile(`^<!--\s*example:\s*use\s+(\S+\.md)\s*-->$`)
+	exampleCopyRe    = regexp.MustCompile(`^<!--\s*example:\s*copy\s+([A-Za-z0-9_][A-Za-z0-9_./-]*)\s*-->$`)
 	exampleRepoRe    = regexp.MustCompile(`^<!--\s*example:\s*repository\s*-->$`)
 	exampleCatRe     = regexp.MustCompile(`^cat\s+([A-Za-z0-9_][A-Za-z0-9_./-]*)$`)
 	exampleHereRe    = regexp.MustCompile(`^cat\s*>\s*([A-Za-z0-9_][A-Za-z0-9_./-]*)\s*<<\s*'?(\w+)'?$`)
@@ -353,6 +361,9 @@ func fileOfBlock(blocks []exampleBlock, i int, files map[string]string) (name, t
 	}
 	if strings.HasPrefix(b.Marker, "program ") {
 		p := parseProgramMarker(b.Marker)
+		if p.Alone {
+			return "", "", false // checkProgram saves it elsewhere
+		}
 		return p.Name, programText(b, p), true
 	}
 	switch {
@@ -434,6 +445,7 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 		}
 	}
 	inRepository := pageInRepository(t, rel)
+	copyPageFiles(t, rel, dir)
 	files := map[string]string{}
 	for i, b := range blocks {
 		at := fmt.Sprintf("%s:%d", rel, b.Line)
@@ -506,15 +518,17 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 			if inRepository {
 				repositoryModule(t, bin, dir)
 			}
-			got, err := runProgramCommands(t, bin, dir, b.Body)
+			got, failed, err := runProgramCommands(t, bin, dir, b.Body)
 			if err != nil {
 				t.Errorf("%s: %s: %v", at, command, err)
 				continue
 			}
 			st.Programs++
-			// A program that prints JSON may show it as a json block.
-			if i+1 < len(blocks) && (blocks[i+1].Lang == "text" || blocks[i+1].Lang == "json") {
+			if i+1 < len(blocks) && isProgramOutput(blocks[i+1].Lang) {
 				checkShownOutput(t, at, command, got, blocks, i, nil)
+			} else if failed != "" {
+				// Nothing on the page shows a failure, so the commands must succeed.
+				t.Errorf("%s: %s failed:\n%s", at, failed, got)
 			}
 		case strings.HasPrefix(b.Marker, "program "):
 			st.Programs++

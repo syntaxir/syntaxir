@@ -30,7 +30,7 @@ import (
 //     A Go program without a go.mod of the page gets one for module path (example.com/app if the
 //     marker names none). The output is the text block after the program, or else the trailing
 //     `// ` comments of its lines, one line of output each, where "..." inside a line stands for
-//     any text.
+//     any text. With neither, or with unchecked, the program must succeed.
 //
 // Programs run against the worktree: after `go mod init`, and in the go.mod of a fragment, the
 // module requires syntaxir.dev/sxir replaced by the repository, so `go get -tool` and `go tool sxir`
@@ -57,12 +57,24 @@ func isProgramBlock(body []string) bool {
 }
 
 // programMarker is the content of a program marker.
-type programMarker struct{ Name, Module string }
+type programMarker struct {
+	Name, Module string
+	Unchecked    bool   // the output is not compared
+	Alone        bool   // runs in a module of its own, with copies of the page's other files
+	Args         string // the arguments, as words of a command line
+}
 
-// parseProgramMarker parses "program <name> [module <path>]".
+// parseProgramMarker parses "program <name> [module <path>] [unchecked] [alone] [args <words>]".
 func parseProgramMarker(marker string) programMarker {
+	marker, args, _ := strings.Cut(marker, " args ")
 	f := strings.Fields(marker)
-	p := programMarker{Name: f[1], Module: "example.com/app"}
+	p := programMarker{Name: f[1], Module: "example.com/app", Args: strings.TrimSpace(args)}
+	if f[len(f)-1] == "alone" {
+		p.Alone, f = true, f[:len(f)-1]
+	}
+	if f[len(f)-1] == "unchecked" {
+		p.Unchecked, f = true, f[:len(f)-1]
+	}
 	if len(f) == 4 && f[2] == "module" {
 		p.Module = f[3]
 	}
@@ -129,6 +141,28 @@ func commentOutput(body []string) []string {
 		}
 	}
 	return out
+}
+
+// isProgramOutput reports whether a block of the language lang after a program shows its output.
+// A program that prints JSON or HTML may show it as such a block.
+func isProgramOutput(lang string) bool { return lang == "text" || lang == "json" || lang == "html" }
+
+// copyPageFiles saves in dir the files of the repository that the page asks for with a copy marker.
+func copyPageFiles(t *testing.T, rel, dir string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split(string(data), "\n") {
+		if m := exampleCopyRe.FindStringSubmatch(strings.TrimSpace(l)); m != nil {
+			text, err := os.ReadFile(filepath.Join("..", filepath.FromSlash(m[1])))
+			if err != nil {
+				t.Fatalf("%s: copy: %v", rel, err)
+			}
+			saveExampleFile(t, dir, filepath.Base(m[1]), string(text))
+		}
+	}
 }
 
 // lineMatches reports whether got is the line want, where "..." in want stands for any text.
@@ -258,20 +292,26 @@ func telemetryOff(home string) error {
 // runProgramLine runs one line with bash, the language command blocks are tagged with, in dir
 // and returns its standard output and standard error together. A nonzero exit status is part of what a page shows, so it is not an error.
 func runProgramLine(env []string, dir, line string) (string, error) {
+	out, _, err := runProgramStatus(env, dir, line)
+	return out, err
+}
+
+// runProgramStatus is runProgramLine that also reports whether the line exited with a nonzero status.
+func runProgramStatus(env []string, dir, line string) (out string, failed bool, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", "-c", line)
 	cmd.Dir, cmd.Env = dir, env
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
-	err := cmd.Run()
+	err = cmd.Run()
 	if ctx.Err() != nil {
-		return buf.String(), ctx.Err()
+		return buf.String(), true, ctx.Err()
 	}
 	if _, ok := err.(*exec.ExitError); ok {
-		err = nil
+		return buf.String(), true, nil
 	}
-	return buf.String(), err
+	return buf.String(), false, err
 }
 
 // requireWorktree makes the module in dir require syntaxir.dev/sxir from the repository.
@@ -284,11 +324,11 @@ func requireWorktree(env []string, dir string) error {
 }
 
 // runProgramCommands runs the program commands of a bash block in dir, in order, and returns their
-// output.
-func runProgramCommands(t *testing.T, bin, dir string, lines []string) (string, error) {
+// output, and the first of them that failed, or "".
+func runProgramCommands(t *testing.T, bin, dir string, lines []string) (output, failed string, err error) {
 	env, err := programEnv(t, bin, dir)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	var out strings.Builder
 	for _, line := range lines {
@@ -296,25 +336,57 @@ func runProgramCommands(t *testing.T, bin, dir string, lines []string) (string, 
 			prog := filepath.Join(t.TempDir(), "program")
 			build, err := runProgramLine(env, dir, "go build -o '"+prog+"' "+m[2])
 			if err != nil {
-				return out.String(), err
+				return out.String(), failed, err
 			}
 			if _, err := os.Stat(prog); err != nil {
-				return out.String() + build, nil // the build failed; its errors are the output
+				return out.String() + build, line, nil // the build failed; its errors are the output
 			}
 			line = m[1] + "'" + prog + "'" + m[3]
 		}
-		got, err := runProgramLine(env, dir, line)
+		got, bad, err := runProgramStatus(env, dir, line)
 		out.WriteString(got)
 		if err != nil {
-			return out.String(), err
+			return out.String(), failed, err
+		}
+		if bad && failed == "" {
+			failed = line
 		}
 		if exampleGoModInitRe.MatchString(line) {
 			if err := requireWorktree(env, dir); err != nil {
-				return out.String(), err
+				return out.String(), failed, err
 			}
 		}
 	}
-	return out.String(), nil
+	return out.String(), failed, nil
+}
+
+// programOfItsOwn returns a new directory that holds the program text as name and copies of the
+// files of the page's directory dir, except its Go and module files, so that the program's module is
+// not the one that the page's later commands create.
+func programOfItsOwn(t *testing.T, dir, name, text string) string {
+	t.Helper()
+	own := t.TempDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		n := e.Name()
+		if !e.Type().IsRegular() || filepath.Ext(n) == ".go" || n == "go.mod" || n == "go.sum" {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(own, n), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(own, name), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return own
 }
 
 // checkProgram runs the program of block i, which a program marker names, and compares its output
@@ -325,6 +397,9 @@ func checkProgram(t *testing.T, bin, dir, at string, b exampleBlock, blocks []ex
 	env, err := programEnv(t, bin, dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if p.Alone {
+		dir = programOfItsOwn(t, dir, p.Name, programText(b, p))
 	}
 	var command string
 	switch b.Lang {
@@ -343,18 +418,25 @@ func checkProgram(t *testing.T, bin, dir, at string, b exampleBlock, blocks []ex
 	default:
 		t.Fatalf("%s: a program is a go or ts block, not %q", at, b.Lang)
 	}
-	got, err := runProgramCommands(t, bin, dir, []string{command})
+	if p.Args != "" {
+		command += " " + p.Args
+	}
+	got, failed, err := runProgramCommands(t, bin, dir, []string{command})
 	if err != nil {
 		t.Errorf("%s: %s: %v", at, command, err)
 		return
 	}
-	if i+1 < len(blocks) && blocks[i+1].Lang == "text" {
-		checkShownOutput(t, at, command, got, blocks, i, nil)
+	want := commentOutput(b.Body)
+	shown := i+1 < len(blocks) && isProgramOutput(blocks[i+1].Lang)
+	if p.Unchecked || !shown && len(want) == 0 {
+		// Nothing on the page shows a failure, so the program must succeed.
+		if failed != "" {
+			t.Errorf("%s: %s failed:\n%s", at, failed, got)
+		}
 		return
 	}
-	want := commentOutput(b.Body)
-	if len(want) == 0 {
-		t.Errorf("%s: the program shows no output: no text block after it and no trailing comments", at)
+	if i+1 < len(blocks) && isProgramOutput(blocks[i+1].Lang) {
+		checkShownOutput(t, at, command, got, blocks, i, nil)
 		return
 	}
 	gotLines := strings.Split(trimOutput(got), "\n")
@@ -398,10 +480,10 @@ func TestProgramMarker(t *testing.T) {
 	if len(blocks) != 2 {
 		t.Fatalf("exampleBlocks found %d blocks, want 2", len(blocks))
 	}
-	if got, want := parseProgramMarker(blocks[0].Marker), (programMarker{"main.go", "example.com/app"}); got != want {
+	if got, want := parseProgramMarker(blocks[0].Marker), (programMarker{Name: "main.go", Module: "example.com/app"}); got != want {
 		t.Errorf("first marker = %+v, want %+v", got, want)
 	}
-	if got, want := parseProgramMarker(blocks[1].Marker), (programMarker{"check.ts", "example.com/app"}); got != want {
+	if got, want := parseProgramMarker(blocks[1].Marker), (programMarker{Name: "check.ts", Module: "example.com/app"}); got != want {
 		t.Errorf("second marker = %+v, want %+v", got, want)
 	}
 	name, _, ok := fileOfBlock(blocks, 0, map[string]string{})
@@ -424,20 +506,27 @@ func TestGoFragmentProgram(t *testing.T) {
 		`fmt.Println(node, err) // Num("1") <nil>`,
 	}}
 	want := "package main\n\nimport (\n\t\"fmt\"\n\t\"example.com/app/calc\"\n)\n\nfunc main() {\n\n\tnode, err := calc.Parse(\"1\")\n\tfmt.Println(node, err) // Num(\"1\") <nil>\n}\n"
-	if got := programText(b, programMarker{"main.go", "example.com/app"}); got != want {
+	if got := programText(b, programMarker{Name: "main.go", Module: "example.com/app"}); got != want {
 		t.Errorf("programText:\n%s\nwant\n%s", got, want)
 	}
 	grouped := exampleBlock{Lang: "go", Body: []string{"import (", `	"errors"`, `	"fmt"`, ")", "fmt.Println(errors.New(\"x\"))"}}
-	if got := programText(grouped, programMarker{"main.go", ""}); !strings.Contains(got, "import (\n\t\"errors\"\n\t\"fmt\"\n)") || strings.Count(got, `"fmt"`) != 1 {
+	if got := programText(grouped, programMarker{Name: "main.go"}); !strings.Contains(got, "import (\n\t\"errors\"\n\t\"fmt\"\n)") || strings.Count(got, `"fmt"`) != 1 {
 		t.Errorf("programText of a grouped import:\n%s", got)
 	}
 	whole := exampleBlock{Lang: "go", Body: []string{"package main", "func main() {}"}}
-	if got := programText(whole, programMarker{"main.go", ""}); got != "package main\nfunc main() {}\n" {
+	if got := programText(whole, programMarker{Name: "main.go"}); got != "package main\nfunc main() {}\n" {
 		t.Errorf("a complete program is changed:\n%s", got)
 	}
 	ts := exampleBlock{Lang: "ts", Body: []string{`console.log(1); // 1`}}
-	if got := programText(ts, programMarker{"main.ts", ""}); got != "console.log(1); // 1\n" {
+	if got := programText(ts, programMarker{Name: "main.ts"}); got != "console.log(1); // 1\n" {
 		t.Errorf("a TypeScript program is changed:\n%s", got)
+	}
+}
+
+func TestProgramMarkerOptions(t *testing.T) {
+	want := programMarker{Name: "m.go", Module: "example.com/m", Unchecked: true, Alone: true, Args: "a.sxir 'x=1'"}
+	if got := parseProgramMarker("program m.go module example.com/m unchecked alone args a.sxir 'x=1'"); got != want {
+		t.Errorf("parseProgramMarker = %+v, want %+v", got, want)
 	}
 }
 
