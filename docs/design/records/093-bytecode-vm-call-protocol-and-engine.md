@@ -195,8 +195,13 @@ target's prototypes, comes from the 24-byte frame over word registers, so the ca
 - **The position, the units and the farthest failure live in loop locals.** Today every operation reads the position
   and charges units through the parser's primitives, so a loop local would have to be written back before nearly
   every operation and read after it. S4 rewrites the operations to take them as operands, which is where they move.
-- Registers are word windows on one stack, assigned at load. Values and nodes live in side banks that only parse
-  mode has. They replace today's register banks of ten types, the used-bank marks and the frame reset.
+- Registers are word windows on one stack, assigned at load. Values and other typed registers live in typed side
+  banks, windows on stacks of their Go types, never in untyped pointer words: a slot-typing error of the loader then
+  panics instead of corrupting memory. They replace today's register banks of ten types, the used-bank marks and the
+  frame reset.
+- Every stack of the engine (frames, word windows, typed banks and the records of the generic protocol) is chunked and
+  never moves, as today's banks, because an operation that leaves the loop may start a nested run that pushes on
+  them. An operation that leaves the loop also computes its result before it stores it into a register.
 - The recursive driver, the pair fusion of G270 and the bank machinery retire. The iterative engine becomes the only
   driver, on S1's stack.
 
@@ -238,13 +243,23 @@ When the program is prepared, each rule gets a call kind from its rule informati
   key and the memo's test-and-set of the rule's seen bit at the position. The test keeps the per-parse deferral switch
   (a parse that memoizes on the first call defers nothing), and a rule without a seen index is memoized at once. A
   call whose memoization is not deferred goes on through the generic memo protocol.
-- **Generic.** Every other rule: leaders, step rules, left calls, rules with captures, rules whose body is the
-  expression of an Operators Rule, and rules that have a stream body. Whether a call runs the stream body is decided
-  per parse; a rule that has one is generic in every parse.
+- **Step, invoke and bare.** A step call of a direct left recursion; the body that the generic protocol runs between
+  `CallBegin` and `CallEnd` or as a step of a growth, which counts no unit and does not restore the position of a
+  failed result, since `CallEnd` stores its end; and the lines and skips of an Operators Rule, which count no unit,
+  save nothing and pass the value through.
+- **Document direct.** In a Document parse, a call of a rule that is neither a leader nor memoized there
+  (`DirectCallDoc`, static per rule and missing-token mode) runs as a frame that charges as `CallCharge` does.
+- **Generic.** Every other rule: leaders, left calls and rules that have a stream body. Whether a call runs the stream
+  body is decided per parse; a rule that has one is generic in every parse.
 
-A call of a plain rule runs as a frame in every parse. A call of a first-call memoized rule runs as a frame in a parse
-that reads no Document, takes no trace and is not in missing-token mode (the parser inserts no missing tokens). Every
-other call takes the generic protocol of package `state`, which stays the reference of the semantics.
+A kind is a set of flags of its frame (the charge, the restores on failure, the save set, whether the frame is always
+taken, and how the value is finished), so rules with captures and rules whose body is the expression of an Operators
+Rule are frame calls of their own kinds. The generic protocol runs as instructions that the loader writes for each
+protocol (`CallBegin`, `CallEnd`, growth and the Operators Rule loop), with one instruction that leaves the loop for
+each split form of package `state`; its records live on stacks of their own. A call of a plain rule runs as a frame
+in every parse. A call of a first-call memoized or step rule runs as a frame in a parse that reads no Document, takes no
+trace or profile and is not in missing-token mode (the parser inserts no missing tokens); the loop holds that as one
+bit per parse. Package `state` stays the reference of the semantics.
 
 #### The Frame
 
@@ -257,7 +272,9 @@ A frame call does what the plain route (`InvokePlain`) does, in the same order:
 3. When the body returns, on either outcome, it leaves the depth, restores the cut flag and cuts the trail back to its
    saved length. On success it builds the value as the rule's finish does. On failure it restores the start position,
    cuts the recovered errors back, and in missing-token mode resets the missing-token record. Then, on either outcome,
-   it gives back the capture frames that the body took and restores the environment.
+   it gives back the capture frames that the body took and restores the environment. The return has two phases around
+   the finish: the finish may run an action, which starts a nested run, so the frame stays on the stack until the
+   finish is done, and only then are the capture frames given back and the environment restored.
 
 A committed call anchors the callee's start and runs the callee in a committed frame, as today.
 
@@ -267,8 +284,9 @@ at load, as the least fixpoint of each rule's own operations and those of the ru
 | State | Saved when | Restored |
 |:--|:--|:--|
 | Start position | always | on failure |
-| Recovered errors | the callee or a rule it calls can recover an error (`#recover`) | on failure |
-| Missing-token mark | the parse is in missing-token mode | on failure |
+| Recovered errors | the callee or a rule it calls can recover an error (`#recover`) or reach a `#missing` site, which records one | on failure |
+| Missing-token mark | the callee or a rule it calls can reach a `#missing` site | on failure, and only when the record changed |
+| Current capture frame | the callee has captures | always |
 | Trail | the callee or a rule it calls can extend the trail | always |
 | Environment | the callee or a rule it calls can bind a variable | always |
 | Cut flag | the callee's body reads or sets the cut flag | always (cleared at entry) |
@@ -282,14 +300,15 @@ target), the base of the caller's register window, the start position and the ca
 all. A kind whose save set holds more than the start position has its saved states after the record, in a layout that
 the kind fixes, on the same stack; the plain kind of a rule that saves nothing else uses the 24 bytes alone.
 
-**Memory.** S4's frames are values on the stack, so the stack is counted by its capacity, which is now known exactly,
-in place of S1's pool formula.
+**Memory.** S4 counts its call stack as every backend counts it under
+[record 094](094-explicit-frames-for-nested-rule-calls.md): the deepest depth of the parse times the bytes of a level
+of the grammar, where a level of S4 holds the frame record, its saved states, the word window, the windows of the typed
+banks and the records of the generic protocol. Neither the capacity of the stacks nor their own peak is counted.
 
-**Leaf reuse.** Record 095's leaf reuse answers a call of a leaf rule from the last evaluation at the position. Its
-counted storage replays the evaluation's, but the frame stack is counted by its high-water capacity, not by a stored
-delta. A leaf calls only leaves, so the frame depth of its evaluation is a constant of the grammar, k. A reused call
-therefore grows the stack to at least the current depth plus k, exactly as the evaluation would, and adds nothing else
-for frames. `Memory` is then the same with and without reuse.
+**Documents.** A Document's machine keeps one fixed first block of each stack, so a kept machine starts with what a
+fresh one allocates at its first push and `Memory` is the same with and without the reuse of the machine. The states of
+resumed repetition runs live by value in a run window of the body, one slot for each site, in place of a record
+allocated at each start.
 
 ### Units
 
@@ -331,7 +350,14 @@ Units are the exact Cost of the specification on every backend and optimization.
   that recovers, the depth of a rule on a cycle); the environment, the cut flag or the trail restored only on failure;
   the cut flag not cleared at entry; the seen bit tested but not set; the capture-frame rewind left out for a body that
   opens a capture frame; a frame call that leaves out the memo key charge.
-- S4 with record 095: the `Memory` count of a parse with leaf reuse equals that of the same parse without it.
+- A checker build (`sxir_vm_save_check`) whose frames save every state, restore only the save set and assert at each
+  return that every state outside it is unchanged. In the same build, an assertion that the demanded end of a stream or
+  reader parse is written back before every compute check, and a mutant that moves a check before the write-back.
+- A plain rule that fails after a missing-token insertion restores the recovered errors and the missing-token record.
+- A host case that grows every stack during a nested run stores its result where the run that left the loop reads it.
+- Against the recursive VM, at every limit: the same totals, the same `Used` and `Hotspot` of the limit error, the same
+  `Used` at each check and the same nesting-limit outcomes. A batched charge (`BudgetControl.ChargeBatch`) keeps the
+  order of the checks of the lazy budget, and a charge log in a test build compares the sequence of checks.
 - The nesting limit trips at the same input on the frame path as on the generic path.
 - Instruction and dispatch counts per byte on the board workloads are reported against the base for each stage.
 
@@ -355,9 +381,12 @@ Units are the exact Cost of the specification on every backend and optimization.
 - **Run-site walks.** The walk of hot run sites is kept on every engine.
 - **Where the position and the units live.** In loop locals from S4, for the reason given there.
 - **Call kinds.** In S4, not S1, for the counts of [S1 Prototypes](#s1-prototypes).
-- **`Memory` of the frame stack.** The pool formula in S1; the stack's capacity in S4. The capture-frame working
-  stacks are counted the same way.
-- **Leaf reuse and frames.** A reused leaf call reserves the frame depth of the evaluation it replaces.
+- **`Memory` of the frame stack.** The pool formula in S1; in S4 the deepest depth times the bytes of a level, as
+  record 094 counts the call stack on every backend. The capture-frame working stacks are counted by their peak.
+- **Typed banks, not pointer words.** Typed registers stay in banks of their Go types. Untyped pointer windows would
+  save instructions only if a measured gap justified them, with reference slot tags and pointer checks.
+- **Stacks that never move.** Every stack of the engine is chunked, and an operation that leaves the loop computes
+  before it stores.
 - **S4 goes ahead now (owner, 2026-12-24).** It starts with the prototype, before S2 and S3 land, and its higher
   `Memory` count of a VM parse is accepted. Outcomes, values, errors and units stay those of the reference on every
   case.
