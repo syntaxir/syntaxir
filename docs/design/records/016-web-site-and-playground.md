@@ -79,6 +79,14 @@ that nesting of 400 and 5,000 levels ends with these errors and leaves the progr
 
 ### The Page
 
+Streaming and incremental parsing are shown on the one input editor: a stream reads the text in chunks of a chosen size,
+and with a `Document` each change of the text is sent as the one range that differs. A method that parses runs on its
+own goroutine under a context whose `Err` blocks every 50 milliseconds until a message that it posted to itself arrives,
+which returns control to JavaScript; this is the only way the single thread can receive `cancel`. A sleep would do the
+same, but browsers delay a timer that is set from another timer by about 4 milliseconds, 6% to 8% of a parse of one
+second; a message is not delayed. Terminating the worker would also stop a parse, but it loses the compiled grammar and
+any `Document`.
+
 The playground runs `sxir.wasm` in a **Web Worker**. A long parse cannot freeze the page, and a parse that runs longer
 than 10 seconds is stopped by terminating the worker. The page compiles the module once
 (`WebAssembly.compileStreaming`) and sends the compiled module to each worker, so a restart takes milliseconds.
@@ -232,7 +240,5 @@ example is about to become visible.
 
 ## Limitations and Future Work
 
-- The playground does not offer streaming (`ParseStream`) or incremental parsing (`Document`), which have no natural
-  form in a single editor; it could show `#stream` elements as they are emitted.
 - Very large inputs are shown without highlighting, and very large trees are expanded only partly.
 - The JavaScript API could be published on its own for other tools that want to run SyntaxIR in the browser.

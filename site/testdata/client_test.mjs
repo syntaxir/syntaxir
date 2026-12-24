@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // fakeWorkers returns a Worker class whose instances, like the real worker, handle one message at a
 // time: they answer {method: "echo"} after req.ms milliseconds, never finish "hang", and fail fatally
-// on "overflow".
+// on "overflow"; "crash" raises the error event of the worker instead of answering.
 function fakeWorkers() {
   const workers = [];
   class FakeWorker {
@@ -35,6 +35,7 @@ function fakeWorkers() {
         return reply({ id: msg.id, out: JSON.stringify(msg.req) });
       }
       if (msg.method === "overflow") return reply({ id: msg.id, error: "InternalError: too much recursion" });
+      if (msg.method === "crash") return !this.terminated && this.onerror?.({ message: "too much recursion", preventDefault() {} });
       await new Promise(() => {}); // "hang"
     }
     terminate() {
@@ -151,6 +152,14 @@ test("a stack overflow restarts the worker", async () => {
   assert.equal(workers.length, 2);
 });
 
+test("an error the worker did not catch restarts it", async () => {
+  const { FakeWorker, workers } = fakeWorkers();
+  const c = client({ Worker: FakeWorker });
+  await assert.rejects(c.call("crash", {}), /more stack than the browser provides/);
+  assert.deepEqual(await c.call("echo", { n: 1 }), { n: 1 });
+  assert.equal(workers.length, 2);
+});
+
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -230,4 +239,25 @@ test("a compressed binary is fetched once, decompressed and compiled", async (t)
   assert.deepEqual(fetched, ["https://gz.test/playground/wasm/sxir-0123456789abcdef.wasm.gz"]);
   assert.deepEqual(compiled, [fakeModule]);
   assert.deepEqual(workers[0].received[0].module, { binary: "gz" });
+});
+
+test("cancel reaches the worker only while it runs a call", async () => {
+  const { FakeWorker, workers } = fakeWorkers();
+  const c = client({ Worker: FakeWorker });
+  c.cancel();
+  const call = c.call("echo", { ms: 20 });
+  while (!c.active) await sleep(1);
+  c.cancel();
+  await call;
+  assert.deepEqual(workers[0].received.map((m) => m.type), ["init", undefined, "cancel"]);
+});
+
+test("an error that escapes a resumed parse restarts the worker and explains it", async () => {
+  const { FakeWorker, workers } = fakeWorkers();
+  const c = client({ Worker: FakeWorker });
+  const call = c.call("hang", {});
+  while (!c.active) await sleep(1);
+  workers[0].onmessage({ data: { type: "exit", error: "Uncaught RangeError: Maximum call stack size exceeded" } });
+  await assert.rejects(call, /more stack than the browser provides/);
+  assert.ok(workers[0].terminated);
 });

@@ -32,7 +32,7 @@ export class Element {
 }
 
 export async function playground({ state, app, decode = decodeState, encode = encodeState,
-  waitForInit = true, fetchExamples, compiler = "go", tinygoWasm = "" } = {}) {
+  waitForInit = true, fetchExamples, compiler = "go", tinygoWasm = "", reply } = {}) {
   const elements = new Map();
   let document;
   const el = (id) => {
@@ -68,7 +68,8 @@ export async function playground({ state, app, decode = decodeState, encode = en
     async call(method, req) {
       calls.push({ method, req: structuredClone(req) });
       if (method === "generate") return { code: "package parser", diagnostics: [] };
-      return {
+      // reply answers a call in place of the default parse response, when it returns one.
+      return reply?.(method, req) ?? {
         compile: { ok: true, diagnostics: [], rules: [{ name: "main" }, { name: "alt" }], types: [], start: "main" },
         matched: true, start: req.start || "main", nodes: 0, json: "", sexpr: "", errors: [],
       };
@@ -76,7 +77,7 @@ export async function playground({ state, app, decode = decodeState, encode = en
   }
   const context = vm.createContext({
     ...highlighting, decodeState: decode, encodeState: encode, describeResult, fmtTime, TreeView,
-    SXIRClient, siteRoot: () => "/", document, location, URL,
+    SXIRClient, siteRoot: () => "/", document, location, URL, TextEncoder,
     console: { ...console, warn: (...args) => warnings.push(args) },
     navigator: { clipboard: { writeText: async (text) => copies.push(text) } },
     window: { addEventListener: (name, fn) => { listeners[name] = fn; } },

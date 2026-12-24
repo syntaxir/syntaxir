@@ -30,9 +30,17 @@
         <label class="check"><input type="checkbox" id="pg-recognize"> Recognize only</label>
         <label class="check" title="Show the rule of each node and the names of captures (sxir parse -source-info)"><input type="checkbox" id="pg-source-info"> Source info</label>
         <label class="check" title="Drop value actions and declared rule types, and show the default node tree (sxir parse -default-value)"><input type="checkbox" id="pg-default-value"> Default value</label>
+        <label class="check" title="Keep an incremental Document and reparse it after each edit of the input"><input type="checkbox" id="pg-incremental"> Incremental</label>
+        <fieldset class="pg-limits"><legend>Limits (empty: the default)</legend>
+          <label class="field"><span>Compute</span><input type="number" min="1" id="pg-limit-compute" size="8"></label>
+          <label class="field"><span>Memory</span><input type="number" min="1" id="pg-limit-memory" size="8"></label>
+          <label class="field"><span>Input</span><input type="number" min="1" id="pg-limit-input" size="8"></label>
+          <label class="field"><span>Depth</span><input type="number" min="1" id="pg-limit-depth" size="8"></label>
+        </fieldset>
       </div>
     </details>
     <span class="spacer"></span>
+    <button type="button" class="button small" id="pg-cancel" title="Cancel the parse that is running" hidden>Cancel</button>
     <button type="button" class="button small" id="pg-format" title="Format the grammar (sxir fmt)">Format</button>
     <button type="button" class="button small" id="pg-share" title="Copy a link to this grammar and input">Share</button>
   </div>
@@ -68,6 +76,9 @@
       <button role="tab" type="button" id="tab-tree" aria-controls="panel-tree" aria-selected="true">Tree</button>
       <button role="tab" type="button" id="tab-json" aria-controls="panel-json" aria-selected="false">JSON</button>
       <button role="tab" type="button" id="tab-sexpr" aria-controls="panel-sexpr" aria-selected="false">S-expression</button>
+      <button role="tab" type="button" id="tab-trace" aria-controls="panel-trace" aria-selected="false">Trace</button>
+      <button role="tab" type="button" id="tab-profile" aria-controls="panel-profile" aria-selected="false">Profile</button>
+      <button role="tab" type="button" id="tab-stream" aria-controls="panel-stream" aria-selected="false">Stream</button>
       <button role="tab" type="button" id="tab-grammar" aria-controls="panel-grammar" aria-selected="false">Rules &amp; types</button>
       <button role="tab" type="button" id="tab-go" aria-controls="panel-go" aria-selected="false">Generated parser</button>
       <button role="tab" type="button" id="tab-compare" aria-controls="panel-compare" aria-selected="false">Compare backends</button>
@@ -80,6 +91,26 @@
     </div>
     <div class="panel" role="tabpanel" id="panel-json" aria-labelledby="tab-json" hidden><div class="tree-tools"><button type="button" id="pg-json-prev">Previous</button> <span id="pg-json-page"></span> <button type="button" id="pg-json-next">Next</button></div><pre class="code" id="pg-json"></pre></div>
     <div class="panel" role="tabpanel" id="panel-sexpr" aria-labelledby="tab-sexpr" hidden><div class="tree-tools"><button type="button" id="pg-sexpr-prev">Previous</button> <span id="pg-sexpr-page"></span> <button type="button" id="pg-sexpr-next">Next</button></div><pre class="code wrap" id="pg-sexpr"></pre></div>
+    <div class="panel" role="tabpanel" id="panel-trace" aria-labelledby="tab-trace" hidden>
+      <div class="gen-options">
+        <label class="field"><span>Rules</span><input id="pg-trace-rules" size="16" spellcheck="false" placeholder="all, or name,name"></label>
+        <label class="field"><span>Show depth</span><input type="number" min="0" id="pg-trace-depth" size="4"></label>
+      </div>
+      <div class="tree-tools"><button type="button" id="pg-trace-prev">Previous</button> <span id="pg-trace-page"></span> <button type="button" id="pg-trace-next">Next</button></div>
+      <pre class="code" id="pg-trace"></pre>
+    </div>
+    <div class="panel" role="tabpanel" id="panel-profile" aria-labelledby="tab-profile" hidden>
+      <div class="tree-tools"><button type="button" id="pg-profile-prev">Previous</button> <span id="pg-profile-page"></span> <button type="button" id="pg-profile-next">Next</button></div>
+      <pre class="code" id="pg-profile"></pre>
+    </div>
+    <div class="panel" role="tabpanel" id="panel-stream" aria-labelledby="tab-stream" hidden>
+      <p>Parses a grammar with a <code>#stream</code> repetition from a reader that returns the input a chunk at a time, and shows each element with the input read when it was delivered.</p>
+      <div class="gen-options">
+        <label class="field"><span>Chunk size</span><input type="number" min="1" id="pg-stream-chunk" value="16" size="4"></label>
+      </div>
+      <div class="tree-tools"><button type="button" id="pg-stream-prev">Previous</button> <span id="pg-stream-page"></span> <button type="button" id="pg-stream-next">Next</button></div>
+      <pre class="code wrap" id="pg-stream"></pre>
+    </div>
     <div class="panel" role="tabpanel" id="panel-grammar" aria-labelledby="tab-grammar" hidden><div id="pg-outline"></div></div>
     <div class="panel" role="tabpanel" id="panel-go" aria-labelledby="tab-go" hidden>
       <div class="gen-options">

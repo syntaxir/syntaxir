@@ -46,7 +46,7 @@ function compileModule(url) {
 // it exited, trapped, or overflowed the JavaScript stack ("Maximum call stack size exceeded" in
 // Chromium and Safari, "too much recursion" in Firefox).
 export function fatalError(message) {
-  return /exited|unreachable|call stack|too much recursion|stack overflow/i.test(message);
+  return /exited|unreachable|indirect call|call_indirect|null function|call stack|too much recursion|stack overflow/i.test(message);
 }
 
 // friendlyError explains a fatal error.
@@ -118,6 +118,13 @@ export class SXIRClient {
       }
       throw err;
     }
+    // Once the worker runs, its error event reports an error that no handler in it caught, such as a
+    // stack overflow that Firefox reports only here: the program cannot continue.
+    worker.onerror = (e) => {
+      if (this.worker !== worker) return;
+      e.preventDefault?.();
+      this.restart(e.message || "the parser stopped unexpectedly");
+    };
     return this.version;
   }
 
@@ -159,6 +166,12 @@ export class SXIRClient {
     this.worker.postMessage({ id: c.id, method: c.method, req: c.req });
   }
 
+  // cancel cancels the parse that the worker is running, if any: its call then resolves with a
+  // response whose cancelled is true.
+  cancel() {
+    if (this.active) this.worker?.postMessage({ type: "cancel" });
+  }
+
   onTimeout(c) {
     if (this.active !== c) return;
     this.active = null;
@@ -176,7 +189,7 @@ export class SXIRClient {
         reject(new Error(msg.error));
         return;
       case "exit":
-        this.restart("the parser stopped unexpectedly");
+        this.restart(msg.error || "the parser stopped unexpectedly");
         return;
     }
     const c = this.active;

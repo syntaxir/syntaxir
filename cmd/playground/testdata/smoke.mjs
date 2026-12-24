@@ -59,7 +59,8 @@ if (!globalThis.sxir) {
   console.error("sxir.wasm did not install globalThis.sxir");
   process.exit(1);
 }
-const call = (method, req) => JSON.parse(globalThis.sxir[method](JSON.stringify(req ?? {})));
+// The methods that parse return a promise; the others return the response.
+const call = async (method, req) => JSON.parse(await globalThis.sxir[method](JSON.stringify(req ?? {})));
 
 // cli runs the sxir command and returns its standard output, error (without the "sxir: " prefix) and
 // exit status.
@@ -86,11 +87,11 @@ for (const ex of manifest) {
   const input = readFileSync(path.join(args.repo, ex.input), "utf8");
   const tag = `${ex.name}:`;
 
-  const info = call("compile", { grammar });
+  const info = await call("compile", { grammar });
   check(`${tag} compile`, info.ok && info.diagnostics.length === 0, JSON.stringify(info.diagnostics));
   check(`${tag} rules`, info.rules.some((r) => r.name === "main") && info.start === "main");
 
-  const res = call("parse", { grammar, input });
+  const res = await call("parse", { grammar, input });
   const want = cli("parse", "-g", ex.grammar, "-i", input);
   check(`${tag} json`, (res.json ?? "") + (res.json ? "\n" : "") === want.out, diff(res.json, want.out.replace(/\n$/, "")));
   check(`${tag} errors`, (res.error || errorText(res)) === want.err, `  got  ${errorText(res)}\n  want ${want.err}`);
@@ -99,25 +100,25 @@ for (const ex of manifest) {
   const sexpr = cli("parse", "-g", ex.grammar, "-f", "sexpr", "-i", input);
   check(`${tag} sexpr`, (res.sexpr ? res.sexpr + "\n" : "") === sexpr.out, diff(res.sexpr, sexpr.out.replace(/\n$/, "")));
 
-  const rec = call("parse", { grammar, input, recognize: true });
+  const rec = await call("parse", { grammar, input, recognize: true });
   const wantRec = cli("parse", "-g", ex.grammar, "-recognize", "-i", input);
   check(`${tag} recognize`, (rec.matched && rec.errors === undefined) === (wantRec.out === "ok\n") && rec.json === undefined,
     `  got ${JSON.stringify(rec)}\n  want ${JSON.stringify(wantRec)}`);
 
   for (const backend of ["closure", "bytecode", "bytecode-iterative"]) {
-    const b = call("parse", { grammar, input, backend });
+    const b = await call("parse", { grammar, input, backend });
     check(`${tag} backend ${backend}`, b.json === res.json && errorText(b) === errorText(res), diff(b.json, res.json));
   }
 
-  const bytes = call("parse", { grammar, input, unit: "bytes" });
+  const bytes = await call("parse", { grammar, input, unit: "bytes" });
   const wantBytes = cli("parse", "-g", ex.grammar, "-unit", "bytes", "-i", input);
   check(`${tag} bytes`, (bytes.json ? bytes.json + "\n" : "") === wantBytes.out && errorText(bytes) === wantBytes.err,
     diff(bytes.json, wantBytes.out.replace(/\n$/, "")));
 
-  const fmt = call("format", { grammar });
+  const fmt = await call("format", { grammar });
   check(`${tag} fmt`, fmt.formatted === cli("fmt", ex.grammar).out, diff(fmt.formatted, cli("fmt", ex.grammar).out));
 
-  const gen = call("generate", { grammar, package: "parser", types: true });
+  const gen = await call("generate", { grammar, package: "parser", types: true });
   // The playground shows the generated files one after another, each under a banner, and offers each on its own.
   const outDir = mkdtempSync(path.join(os.tmpdir(), "sxir-smoke-"));
   const wantGen = cli("gen", "-g", ex.grammar, "-module", "example.com/parser", "-lib", "import", "-types", "-o", outDir);
@@ -141,7 +142,7 @@ for (const ex of manifest) {
     for (const backend of ["", "closure", "bytecode"]) {
       let res;
       try {
-        res = call("parse", { grammar, input, backend });
+        res = await call("parse", { grammar, input, backend });
       } catch (err) {
         res = { crash: String(err) };
       }
@@ -150,27 +151,59 @@ for (const ex of manifest) {
     }
     let res;
     try {
-      res = call("parse", { grammar, input, backend: "bytecode-iterative" });
+      res = await call("parse", { grammar, input, backend: "bytecode-iterative" });
     } catch (err) {
       res = { crash: String(err) };
     }
     check(`nesting ${n} bytecode-iterative`, res.matched === true && res.json === undefined && /^the tree is nested \d+ levels deep/.test(res.error),
       JSON.stringify(res).slice(0, 300));
-    const rec = call("parse", { grammar, input, backend: "bytecode-iterative", recognize: true });
+    const rec = await call("parse", { grammar, input, backend: "bytecode-iterative", recognize: true });
     check(`nesting ${n} recognize`, rec.matched === true && !rec.error, JSON.stringify(rec).slice(0, 300));
   }
-  const ok = call("parse", { grammar, input: "[".repeat(100) + "]".repeat(100) });
+  const ok = await call("parse", { grammar, input: "[".repeat(100) + "]".repeat(100) });
   check("moderate nesting", ok.matched && ok.json && !ok.error, JSON.stringify(ok).slice(0, 300));
 }
 
+// The runtime features: a Document edit, a stream, a trace, a profile and limits.
+{
+  const grammar = readFileSync(path.join(args.repo, "testdata/grammars/json/json.sxir"), "utf8");
+  const input = "[" + "1,".repeat(100) + "2]";
+  const opened = await call("documentOpen", { grammar, input });
+  const edited = await call("documentEdit", { start: 1, end: 2, text: "7" });
+  const fresh = await call("parse", { grammar, input: "[7" + input.slice(2) });
+  check("document edit", opened.matched && edited.json === fresh.json && edited.stats.reused > 0, JSON.stringify(edited.stats));
+  await call("documentClose");
+  check("document closed", (await call("documentEdit", { start: 0, end: 0, text: "" })).error === "no document is open");
+
+  const csv = readFileSync(path.join(args.repo, "testdata/grammars/csv/csv.sxir"), "utf8");
+  const records = readFileSync(path.join(args.repo, "testdata/grammars/csv/basic.txt"), "utf8");
+  const stream = await call("stream", { grammar: csv, input: records, chunkSize: 4 });
+  check("stream", stream.matched && stream.elements.length > 1 && stream.elements[0].read < stream.elements.at(-1).read, JSON.stringify(stream).slice(0, 300));
+
+  const trace = await call("trace", { grammar, input: "[1]" });
+  check("trace", trace.events.length > 0 && trace.events[0].rule === "main", JSON.stringify(trace).slice(0, 300));
+  const profile = await call("profile", { grammar, input: "[1]" });
+  check("profile", profile.profile.calls > 0 && profile.hints.length > 0, JSON.stringify(profile).slice(0, 300));
+  const limited = await call("parse", { grammar, input, limits: { compute: 10 } });
+  check("compute limit", limited.limit?.kind === "compute", JSON.stringify(limited).slice(0, 300));
+
+  // A parse that takes long returns control, so that cancel stops it.
+  const long = "[" + "1,".repeat(1_000_000) + "2]";
+  const running = call("parse", { grammar, input: long });
+  setTimeout(() => globalThis.sxir.cancel(), 100);
+  const cancelled = await running;
+  check("cancel", cancelled.cancelled === true && !cancelled.matched, JSON.stringify(cancelled).slice(0, 300));
+  check("parse after cancel", (await call("parse", { grammar, input: "[1]" })).matched);
+}
+
 // Grammar errors come back as diagnostics with positions.
-const bad = call("compile", { grammar: "rule main = (\n" });
+const bad = await call("compile", { grammar: "rule main = (\n" });
 check("diagnostic position", bad.ok === false && bad.diagnostics[0]?.line === 2 && bad.diagnostics[0]?.col === 1,
   JSON.stringify(bad));
 // The program keeps running after an error response.
-const invalid = JSON.parse(globalThis.sxir.parse("{"));
+const invalid = JSON.parse(await globalThis.sxir.parse("{"));
 check("invalid request", invalid.error?.startsWith("invalid request"), JSON.stringify(invalid));
-check("version", call("version").go?.startsWith("go"));
+check("version", (await call("version")).go?.startsWith("go"));
 
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

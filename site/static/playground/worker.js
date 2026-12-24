@@ -1,6 +1,7 @@
 // Web Worker that runs sxir.wasm, so that a long parse never freezes the page. The page sends
 // {type: "init", base, wasm, module?} once, then {id, method, req}; each call is answered with
-// {id, out} (the JSON response) or {id, error}.
+// {id, out} (the JSON response) or {id, error}. {type: "cancel"} cancels the parse that runs: a
+// parse returns control to the worker as it runs, so the message is received while it does.
 
 let ready = null;
 
@@ -45,6 +46,12 @@ async function init(msg) {
   self.postMessage({ type: "ready", version: v });
 }
 
+// A parse resumes from a message after it has returned control, so an error such as a stack overflow
+// can then escape every caller: report it, so that the page restarts the worker.
+self.onerror = (message) => {
+  self.postMessage({ type: "exit", error: String(message) });
+};
+
 self.onmessage = async (e) => {
   const msg = e.data;
   if (msg.type === "init") {
@@ -56,7 +63,11 @@ self.onmessage = async (e) => {
   }
   try {
     await ready;
-    const out = self.sxir[msg.method](JSON.stringify(msg.req ?? {}));
+    if (msg.type === "cancel") {
+      self.sxir.cancel();
+      return;
+    }
+    const out = await self.sxir[msg.method](JSON.stringify(msg.req ?? {}));
     self.postMessage({ id: msg.id, out });
   } catch (err) {
     self.postMessage({ id: msg.id, error: String(err && err.message ? err.message : err) });

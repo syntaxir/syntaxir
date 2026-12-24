@@ -3,11 +3,21 @@
 // Built with GOOS=js GOARCH=wasm, it installs a global object sxir whose methods take a request
 // encoded as JSON and return a response encoded as JSON:
 //
-//	sxir.compile(req)  -> grammar info and diagnostics          (req: {grammar})
-//	sxir.parse(req)    -> tree as JSON and S-expression, errors (req: parseRequest)
-//	sxir.format(req)   -> formatted grammar                     (req: {grammar})
-//	sxir.generate(req) -> generated Go or TypeScript code       (req: generateRequest)
-//	sxir.version(req)  -> versions of Go and of this module
+//	sxir.compile(req)       -> grammar info and diagnostics          (req: {grammar})
+//	sxir.parse(req)         -> tree as JSON and S-expression, errors (req: parseRequest)
+//	sxir.trace(req)         -> the rule calls of a parse             (req: traceRequest)
+//	sxir.profile(req)       -> the cost of each rule                 (req: parseRequest)
+//	sxir.stream(req)        -> the elements of a #stream parse       (req: streamRequest)
+//	sxir.documentOpen(req)  -> a parse, and an incremental Document  (req: parseRequest)
+//	sxir.documentEdit(req)  -> a reparse after an edit, with reuse   (req: editRequest)
+//	sxir.documentClose(req) -> discards the Document
+//	sxir.format(req)        -> formatted grammar                     (req: {grammar})
+//	sxir.generate(req)      -> generated Go or TypeScript code       (req: generateRequest)
+//	sxir.version(req)       -> versions of Go and of this module
+//	sxir.cancel()           -> cancels the parse that is running
+//
+// In WebAssembly the methods that parse return a promise, and the parse returns control to
+// JavaScript as it runs, so that cancel can be received; the others return the response.
 //
 // Requests and responses are plain JSON so that the API is easy to call from a Web Worker and from
 // Node, and so that it can be tested natively. Everything is implemented with the public sxir and
@@ -17,6 +27,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -91,12 +102,30 @@ type parseRequest struct {
 	// DefaultValue drops value actions and declared rule types, so the tree is the default node
 	// tree, as sxir parse -default-value does. Predicates still run.
 	DefaultValue bool `json:"defaultValue,omitempty"`
-	// MaxDepth limits the nesting of recursive rule calls (runtime.Limits.Depth); 0 selects the
-	// playground's limit, maxDepth, for the backends that nest rule calls on the stack.
-	MaxDepth int `json:"maxDepth,omitempty"`
+	// Limits are the parse's limits (runtime.Limits); a field that is 0 takes the engine's default.
+	// A Depth of 0 selects the playground's limit, maxDepth, for the backends that nest rule calls
+	// on the stack.
+	Limits limitsRequest `json:"limits,omitzero"`
 	// Runs is the number of times the parse is timed (Micros is then the median); 0 or 1 parses once.
 	// It is limited to maxParseRuns.
 	Runs int `json:"runs,omitempty"`
+}
+
+// limitsRequest mirrors runtime.Limits.
+type limitsRequest struct {
+	Compute uint64 `json:"compute,omitempty"`
+	Memory  uint64 `json:"memory,omitempty"`
+	Input   uint64 `json:"input,omitempty"`
+	Depth   uint64 `json:"depth,omitempty"`
+}
+
+// limitError mirrors runtime.LimitError.
+type limitError struct {
+	Kind      string `json:"kind"` // compute, memory, input or depth
+	Limit     uint64 `json:"limit"`
+	Used      uint64 `json:"used"`
+	Requested uint64 `json:"requested"`
+	Hotspot   string `json:"hotspot,omitempty"`
 }
 
 // syntaxError mirrors value.SyntaxError. Pos is in the unit of the parse; Message is the description
@@ -127,6 +156,10 @@ type parseResult struct {
 	Recovered bool          `json:"recovered,omitempty"`
 	// Error is any other error, such as a runtime error in an action or an invalid option.
 	Error string `json:"error,omitempty"`
+	// Limit describes the limit that stopped the parse; Error then holds its message.
+	Limit *limitError `json:"limit,omitempty"`
+	// Cancelled reports that cancel stopped the parse.
+	Cancelled bool `json:"cancelled,omitempty"`
 	// Micros is the time the parse took, in microseconds: the median of the Runs timed parses.
 	Micros int64 `json:"micros"`
 	// Runs is the number of parses that Micros is measured over.
@@ -170,9 +203,12 @@ type versionResult struct {
 	Modified bool   `json:"modified,omitempty"`
 }
 
+// errBusy is the response to a request made while a parse runs.
+var errBusy = errors.New("a parse is running: cancel it or wait for it to end")
+
 // handle runs the method with the JSON request req and returns the JSON response. A panic is turned
 // into an error response so that a bug in a parse does not stop the WebAssembly program.
-func handle(method string, req []byte) (resp []byte) {
+func handle(ctx context.Context, method string, req []byte) (resp []byte) {
 	defer func() {
 		if r := recover(); r != nil {
 			resp = errorResponse(fmt.Errorf("internal error: %v", r))
@@ -189,8 +225,36 @@ func handle(method string, req []byte) (resp []byte) {
 	case "parse":
 		var r parseRequest
 		if err = decode(req, &r); err == nil {
-			v = runParse(r)
+			v = runParse(ctx, r)
 		}
+	case "trace":
+		var r traceRequest
+		if err = decode(req, &r); err == nil {
+			v = runTrace(ctx, r)
+		}
+	case "profile":
+		var r parseRequest
+		if err = decode(req, &r); err == nil {
+			v = runProfile(ctx, r)
+		}
+	case "stream":
+		var r streamRequest
+		if err = decode(req, &r); err == nil {
+			v = runStream(ctx, r)
+		}
+	case "documentOpen":
+		var r parseRequest
+		if err = decode(req, &r); err == nil {
+			v = openDocument(ctx, r)
+		}
+	case "documentEdit":
+		var r editRequest
+		if err = decode(req, &r); err == nil {
+			v, err = editDocument(ctx, r)
+		}
+	case "documentClose":
+		document = nil
+		v = struct{}{}
 	case "format":
 		var r grammarRequest
 		if err = decode(req, &r); err == nil {
@@ -371,21 +435,23 @@ func diagnostics(err error) []diagnostic {
 	return ds
 }
 
-func runParse(req parseRequest) parseResult {
+// prepare compiles the grammar of req and selects the parser and the options of its parse. It
+// returns a nil parser, with the reason in res, if the request cannot be parsed.
+func prepare(ctx context.Context, req parseRequest) (p *engine.Parser, opts []engine.ParseOption, res parseResult) {
 	c := compileSource(req.Grammar)
-	res := parseResult{Compile: c.info}
+	res.Compile = c.info
 	if c.parser == nil {
-		return res
+		return nil, nil, res
 	}
 	// The playground shows what a syntax error expected.
-	opts := []engine.ParseOption{engine.WithExpectations()}
+	opts = []engine.ParseOption{engine.WithExpectations(), engine.WithContext(ctx)}
 	switch req.Unit {
 	case "", "codepoints":
 	case "bytes":
 		opts = append(opts, engine.WithUnit(input.Bytes))
 	default:
 		res.Error = fmt.Sprintf("unknown unit %q", req.Unit)
-		return res
+		return nil, nil, res
 	}
 	switch req.Backend {
 	case "":
@@ -397,34 +463,40 @@ func runParse(req parseRequest) parseResult {
 		opts = append(opts, engine.WithBackend(engine.BytecodeIterative))
 	default:
 		res.Error = fmt.Sprintf("unknown backend %q", req.Backend)
-		return res
+		return nil, nil, res
 	}
 	if req.Recognize {
 		opts = append(opts, engine.WithRecognize())
 	}
+	l := sxirruntime.Limits{Compute: req.Limits.Compute, Memory: req.Limits.Memory, Input: req.Limits.Input, Depth: req.Limits.Depth}
 	// The iterative backend keeps rule calls on its own stack, so only the others need maxDepth.
-	if d := req.MaxDepth; d > 0 {
-		opts = append(opts, engine.WithLimits(sxirruntime.Limits{Depth: uint64(d)}))
-	} else if maxDepth > 0 && req.Backend != "bytecode-iterative" {
-		opts = append(opts, engine.WithLimits(sxirruntime.Limits{Depth: maxDepth}))
+	if l.Depth == 0 && req.Backend != "bytecode-iterative" {
+		l.Depth = maxDepth
 	}
-	p := c.parser
+	opts = append(opts, engine.WithLimits(l))
+	p = c.parser
+	var err error
 	if req.SourceInfo || req.DefaultValue {
-		var err error
 		if p, err = c.variantParser(compileVariant{req.SourceInfo, req.DefaultValue}); err != nil {
 			res.Error = err.Error()
-			return res
+			return nil, nil, res
 		}
 	}
 	if req.Start != "" && req.Start != p.Start() {
-		var err error
 		if p, err = p.WithStart(req.Start); err != nil {
 			res.Error = err.Error() // rule X is not a start rule, or is not defined
-			return res
+			return nil, nil, res
 		}
 	}
 	res.Start = p.Start()
+	return p, opts, res
+}
 
+func runParse(ctx context.Context, req parseRequest) parseResult {
+	p, opts, res := prepare(ctx, req)
+	if p == nil {
+		return res
+	}
 	// The first run provides the result; the others only add timings.
 	runs := min(max(req.Runs, 1), maxParseRuns)
 	t0 := time.Now()
@@ -437,7 +509,12 @@ func runParse(req parseRequest) parseResult {
 	}
 	res.Micros = medianMicros(times)
 	res.Runs = len(times)
+	res.fill(node, err)
+	return res
+}
 
+// fill records the tree and the errors of a parse.
+func (res *parseResult) fill(node value.Node, err error) {
 	// The input matched if the parse succeeded, possibly after recovering from errors. A start rule
 	// that produces no value (a discarded match) returns a nil node and no error.
 	res.Matched = !isFailure(err)
@@ -456,27 +533,47 @@ func runParse(req parseRequest) parseResult {
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(node); err != nil {
 			res.Error = err.Error()
-			return res
+			return
 		}
 		res.JSON = strings.TrimSuffix(b.String(), "\n")
 		res.SExpr = node.String()
 	}
-	if err != nil {
-		var list value.SyntaxErrors
-		var one *value.SyntaxError
-		switch {
-		case errors.As(err, &list):
-			for _, e := range list {
-				res.Errors = append(res.Errors, convertError(e))
+	res.fail(err)
+}
+
+// fail records the errors of err.
+func (res *parseResult) fail(err error) {
+	if err == nil {
+		return
+	}
+	var list value.SyntaxErrors
+	var one *value.SyntaxError
+	var limit *sxirruntime.LimitError
+	switch {
+	case errors.As(err, &list):
+		for _, e := range list {
+			res.Errors = append(res.Errors, convertError(e))
+		}
+		res.Recovered = res.Matched
+	case errors.As(err, &one):
+		res.Errors = []syntaxError{convertError(one)}
+	default:
+		res.Error = err.Error()
+		res.Cancelled = errors.Is(err, context.Canceled)
+		if errors.As(err, &limit) {
+			res.Limit = &limitError{
+				Kind: limitKinds[limit.Kind], Limit: limit.Limit, Used: limit.Used,
+				Requested: limit.Requested, Hotspot: limit.Hotspot,
 			}
-			res.Recovered = res.Matched
-		case errors.As(err, &one):
-			res.Errors = []syntaxError{convertError(one)}
-		default:
-			res.Error = err.Error()
 		}
 	}
-	return res
+}
+
+var limitKinds = map[sxirruntime.LimitKind]string{
+	sxirruntime.LimitCompute: "compute",
+	sxirruntime.LimitMemory:  "memory",
+	sxirruntime.LimitInput:   "input",
+	sxirruntime.LimitDepth:   "depth",
 }
 
 // medianMicros returns the median of the non-empty list of durations, the lower one of the two middle

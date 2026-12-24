@@ -15,7 +15,7 @@ func call[T any](t *testing.T, method string, req any) T {
 		t.Fatal(err)
 	}
 	var v T
-	resp := handle(method, b)
+	resp := handle(t.Context(), method, b)
 	if err := json.Unmarshal(resp, &v); err != nil {
 		t.Fatalf("%s: %v: %s", method, err, resp)
 	}
@@ -251,7 +251,7 @@ func TestBadRequests(t *testing.T) {
 		{"parse", "{"},
 	} {
 		var v map[string]any
-		if err := json.Unmarshal(handle(tc.method, []byte(tc.req)), &v); err != nil || v["error"] == nil {
+		if err := json.Unmarshal(handle(t.Context(), tc.method, []byte(tc.req)), &v); err != nil || v["error"] == nil {
 			t.Errorf("%s %s: %v %v", tc.method, tc.req, v, err)
 		}
 	}
@@ -289,7 +289,7 @@ rule list = "[" value* "]"
 	if !r.Matched || r.Error != "" || r.Depth != 22 || r.Nodes != 42 || r.JSON == "" {
 		t.Errorf("within the limits: %+v", r)
 	}
-	r = call[parseResult](t, "parse", parseRequest{Grammar: src, Input: nested(10), MaxDepth: 5})
+	r = call[parseResult](t, "parse", parseRequest{Grammar: src, Input: nested(10), Limits: limitsRequest{Depth: 5}})
 	if r.Matched || !strings.Contains(r.Error, "more than 5 nested recursive rule calls") {
 		t.Errorf("explicit limit: %+v", r)
 	}

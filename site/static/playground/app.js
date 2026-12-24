@@ -237,6 +237,7 @@ const backendSelect = $("pg-backend");
 const recognizeBox = $("pg-recognize");
 const sourceInfoBox = $("pg-source-info");
 const defaultValueBox = $("pg-default-value");
+const incrementalBox = $("pg-incremental");
 const exampleSelect = $("pg-example");
 const statusEl = $("pg-status");
 const errorsEl = $("pg-errors");
@@ -332,7 +333,7 @@ function renderPage(id) {
   $(id + "-prev").disabled = state.page === 0;
   $(id + "-next").disabled = state.page === pages - 1;
 }
-for (const id of ["pg-json", "pg-sexpr", "pg-go", "pg-compare"]) {
+for (const id of ["pg-json", "pg-sexpr", "pg-go", "pg-compare", "pg-trace", "pg-profile", "pg-stream"]) {
   for (const [suffix, step] of [["prev", -1], ["next", 1]]) $(id + "-" + suffix).addEventListener("click", () => {
     const state = textPages.get(id);
     if (state) { state.page += step; renderPage(id); }
@@ -357,24 +358,95 @@ function scheduleParse(delay = 150) {
   parseTimer = setTimeout(parse, delay);
 }
 
-async function parse() {
-  const n = ++seq;
-  const grammar = grammarEditor.value;
-  const input = inputEditor.value;
-  const req = {
-    grammar,
-    input,
+// limits returns the limits that are set in the options.
+function limits() {
+  const l = {};
+  for (const name of limitNames) {
+    const v = Number($("pg-limit-" + name).value);
+    if (Number.isSafeInteger(v) && v > 0) l[name] = v;
+  }
+  return l;
+}
+const limitNames = ["compute", "memory", "input", "depth"];
+
+function parseRequest() {
+  return {
+    grammar: grammarEditor.value,
+    input: inputEditor.value,
     start: requestedStart,
     unit: unitSelect.value,
     backend: backendSelect.value,
     recognize: recognizeBox.checked,
     sourceInfo: sourceInfoBox.checked,
     defaultValue: defaultValueBox.checked,
+    limits: limits(),
   };
+}
+
+// run calls a method that parses, and offers to cancel it while it runs.
+let running = 0;
+async function run(method, req, options) {
+  const show = setTimeout(() => ($("pg-cancel").hidden = false), 300);
+  running++;
+  try {
+    return await client.call(method, req, options);
+  } finally {
+    clearTimeout(show);
+    if (--running === 0) $("pg-cancel").hidden = true;
+  }
+}
+$("pg-cancel").addEventListener("click", () => client.cancel());
+
+// The incremental Document that the worker holds: the request it was opened with, without the
+// input, and the text it has now. A Document is edited by one call at a time.
+let documentKey = "";
+let documentText = "";
+let documentBusy = false;
+
+// textEdit returns the edit that turns before into after, with offsets in the unit.
+function textEdit(before, after, unit) {
+  const a = [...before], b = [...after];
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  const length = (chars) => unit === "bytes" ? new TextEncoder().encode(chars.join("")).length : chars.length;
+  const from = length(a.slice(0, start));
+  return { start: from, end: from + length(a.slice(start, a.length - end)), text: b.slice(start, b.length - end).join("") };
+}
+
+// parseDocument parses req through the Document: it edits the open one if only the input changed,
+// and opens one otherwise.
+async function parseDocument(req) {
+  const key = JSON.stringify({ ...req, input: undefined });
+  const open = documentKey !== key;
+  documentKey = "";
+  let res = open
+    ? await run("documentOpen", req)
+    : await run("documentEdit", textEdit(documentText, req.input, req.unit));
+  // An edit that the worker refuses has no parse in its response: open the Document again.
+  if (!res.compile) res = await run("documentOpen", req);
+  if (res.compile?.ok && res.stats) {
+    documentKey = key;
+    documentText = req.input;
+  }
+  return res;
+}
+
+async function parse() {
+  if (documentBusy) return; // the call that runs parses again when it ends
+  const n = ++seq;
+  const req = parseRequest();
   const slow = setTimeout(() => n === seq && setStatus("busy", "Parsing…"), 300);
   let res;
+  const incremental = incrementalBox.checked;
   try {
-    res = await client.call("parse", req, { key: "parse" });
+    if (incremental) {
+      documentBusy = true;
+      res = await parseDocument(req);
+    } else {
+      res = await run("parse", req, { key: "parse" });
+    }
   } catch (err) {
     clearTimeout(slow);
     if (n !== seq) return;
@@ -382,6 +454,10 @@ async function parse() {
     return;
   } finally {
     clearTimeout(slow);
+    if (incremental) {
+      documentBusy = false;
+      if (JSON.stringify(req) !== JSON.stringify(parseRequest()) || incremental !== incrementalBox.checked) scheduleParse(0);
+    }
   }
   if (n !== seq) return;
   apply(res, req);
@@ -429,6 +505,8 @@ function apply(res, req) {
 
   const tree0 = res.json ? JSON.parse(res.json) : null;
   const { status, empty } = describeResult(res, req);
+  if (res.cancelled) Object.assign(status, { kind: "warn", text: "⚠ Cancelled" });
+  else if (res.stats) status.text += ` · ${res.stats.reused} results reused, ${res.stats.evaluated} rules evaluated`;
   tree.set(tree0, empty);
   pagedText("pg-json", res.json || "", "json");
   pagedText("pg-sexpr", res.sexpr || "", "sexpr");
@@ -452,7 +530,64 @@ function apply(res, req) {
   ]);
   $("pg-input-info").textContent = `${[...req.input].length} characters`;
   if (activeTab === "go") scheduleGenerate();
+  if (runtimeTabs.includes(activeTab)) showRuntime();
 }
+
+// ---------------------------------------------------------------- Trace, profile and stream
+
+const runtimeTabs = ["trace", "profile", "stream"];
+let runtimeSeq = 0;
+
+// showRuntime fills the trace, profile or stream tab that is shown.
+async function showRuntime() {
+  const n = ++runtimeSeq;
+  const name = activeTab;
+  const req = parseRequest();
+  if (name === "trace") {
+    req.rules = $("pg-trace-rules").value.split(",").map((r) => r.trim()).filter(Boolean);
+    req.showDepth = Number($("pg-trace-depth").value) || 0;
+  }
+  if (name === "stream") req.chunkSize = Number($("pg-stream-chunk").value) || 0;
+  let text;
+  try {
+    const res = await run(name, req, { key: name });
+    text = runtimeText(name, req, res);
+  } catch (err) {
+    if (err.name === "SupersededError") return;
+    text = err.message || String(err);
+  }
+  if (n === runtimeSeq) pagedText("pg-" + name, text);
+}
+
+// runtimeText renders the response of trace, profile or stream.
+function runtimeText(name, req, res) {
+  const problems = [
+    ...(res.compile?.diagnostics ?? []).map((d) => d.message),
+    ...(res.errors ?? []).map((e) => `${e.line}:${e.col}: ${e.message}`),
+    ...(res.error ? [res.error] : []),
+  ];
+  const lines = [];
+  if (name === "trace") {
+    for (const e of res.events ?? []) {
+      const call = `${"  ".repeat(Math.max(0, e.depth - 1))}${e.rule}${e.level ? ":" + e.level : ""} @${e.pos}`;
+      if (e.kind === "enter") lines.push(call);
+      else if (e.kind === "skipped") lines.push(`${call} skipped (${e.skipReason})`);
+      else lines.push(`${call} ${e.matched ? "matched to " + e.end : "failed"}${e.memo ? " (memo)" : ""}`);
+    }
+    if (res.truncated) lines.push(`… the first ${res.events.length} events are shown`);
+  } else if (name === "profile" && res.profile) {
+    const columns = ["calls", "evals", "memoHits", "matched", "failed", "repeats", "consumed", "wasted"];
+    const rows = [["rule", ...columns], ...[...res.profile.rules].sort((a, b) => b.selfTime - a.selfTime).map((r) => [r.rule, ...columns.map((c) => String(r[c]))])];
+    const widths = rows[0].map((_, i) => rows.reduce((w, row) => Math.max(w, row[i].length), 0));
+    for (const row of rows) lines.push(row.map((c, i) => i ? c.padStart(widths[i]) : c.padEnd(widths[i])).join("  "));
+    lines.push("", ...(res.hints ?? []).map((h) => "- " + h));
+  } else if (name === "stream" && res.compile?.ok) {
+    for (const el of res.elements ?? []) lines.push(`after ${el.read} ${req.unit === "bytes" ? "bytes" : "code points"}: ${el.sexpr}`);
+    lines.push(`${res.count ?? 0} elements`);
+  }
+  return [...problems, ...(problems.length && lines.length ? [""] : []), ...lines].join("\n");
+}
+for (const id of ["pg-trace-rules", "pg-trace-depth", "pg-stream-chunk"]) $(id).addEventListener("change", () => showRuntime());
 
 let rulesKey = "";
 let defaultStart = "";
@@ -675,7 +810,8 @@ function setCompareSummary(kind, lines) {
   });
 }
 function comparisonRequest() {
-  return { grammar: grammarEditor.value, input: inputEditor.value, start: requestedStart, unit: unitSelect.value, recognize: recognizeBox.checked, sourceInfo: sourceInfoBox.checked, defaultValue: defaultValueBox.checked };
+  const { backend, ...req } = parseRequest();
+  return req;
 }
 $("pg-compare-run").addEventListener("click", async () => {
   const n = ++compareSeq;
@@ -719,7 +855,7 @@ $("pg-compare-run").addEventListener("click", async () => {
 // ---------------------------------------------------------------- Tabs
 
 let activeTab = "tree";
-const tabs = ["tree", "json", "sexpr", "grammar", "go", "compare"];
+const tabs = ["tree", "json", "sexpr", "trace", "profile", "stream", "grammar", "go", "compare"];
 function selectTab(name, persist = true) {
   if (persist) changeState();
   activeTab = name;
@@ -729,6 +865,7 @@ function selectTab(name, persist = true) {
     $("panel-" + t).hidden = t !== name;
   }
   if (name === "go") generate();
+  if (runtimeTabs.includes(name)) showRuntime();
   if (persist) saveState();
 }
 for (const t of tabs) $("tab-" + t).addEventListener("click", () => selectTab(t));
@@ -751,6 +888,9 @@ $("pg-copy").addEventListener("click", async () => {
     grammar: $("pg-outline").innerText,
     go: textPages.get("pg-go")?.text || "",
     compare: textPages.get("pg-compare")?.text || "",
+    trace: textPages.get("pg-trace")?.text || "",
+    profile: textPages.get("pg-profile")?.text || "",
+    stream: textPages.get("pg-stream")?.text || "",
   }[activeTab];
   await copyText(text, $("pg-copy"));
 });
@@ -813,6 +953,8 @@ async function writeHash() {
   if (recognizeBox.checked) s.r = 1;
   if (sourceInfoBox.checked) s.si = 1;
   if (defaultValueBox.checked) s.dv = 1;
+  if (incrementalBox.checked) s.in = 1;
+  if (Object.keys(limits()).length) s.l = limits();
   if (activeTab !== "tree") s.t = activeTab;
   s.gen = { language: $("gen-language").value || "go", package: $("gen-package").value, types: $("gen-types").checked, recognize: $("gen-recognize").checked };
   let hash;
@@ -859,7 +1001,9 @@ function applyState(s) {
   const recognize = !!s.r;
   const sourceInfo = !!s.si;
   const defaultValue = !!s.dv;
-  const changed = grammar !== grammarEditor.value || input !== inputEditor.value ||
+  const incremental = !!s.in;
+  const wanted = limitNames.map((name) => String(s.l?.[name] ?? ""));
+  const changed = incremental !== incrementalBox.checked || limitNames.some((name, i) => wanted[i] !== $("pg-limit-" + name).value) || grammar !== grammarEditor.value || input !== inputEditor.value ||
     start !== requestedStart || unit !== unitSelect.value ||
     backend !== backendSelect.value || recognize !== recognizeBox.checked ||
     sourceInfo !== sourceInfoBox.checked || defaultValue !== defaultValueBox.checked;
@@ -872,7 +1016,9 @@ function applyState(s) {
   recognizeBox.checked = recognize;
   sourceInfoBox.checked = sourceInfo;
   defaultValueBox.checked = defaultValue;
-  if (s.u || s.b || s.r || s.si || s.dv) document.querySelector(".pg-options").open = true;
+  incrementalBox.checked = incremental;
+  limitNames.forEach((name, i) => ($("pg-limit-" + name).value = wanted[i]));
+  if (s.u || s.b || s.r || s.si || s.dv || s.in || s.l) document.querySelector(".pg-options").open = true;
   const gen = s.gen || {};
   $("gen-language").value = gen.language === "typescript" ? "typescript" : "go";
   $("gen-package").value = typeof gen.package === "string" ? gen.package : "parser";
@@ -908,7 +1054,7 @@ inputEditor.ta.addEventListener("input", () => {
   scheduleParse();
   saveState();
 });
-for (const el of [unitSelect, backendSelect, recognizeBox, sourceInfoBox, defaultValueBox]) el.addEventListener("change", () => {
+for (const el of [unitSelect, backendSelect, recognizeBox, sourceInfoBox, defaultValueBox, incrementalBox, ...limitNames.map((name) => $("pg-limit-" + name))]) el.addEventListener("change", () => {
   changeState();
   scheduleParse(0);
   saveState();
@@ -966,6 +1112,7 @@ window.addEventListener("hashchange", () => {
 });
 
 client.onrestart = (reason) => {
+  documentKey = ""; // the Document was in the worker that ended
   if (reason !== "timeout") console.warn("sxir: restarting the parser:", reason);
 };
 
