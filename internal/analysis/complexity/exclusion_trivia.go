@@ -25,7 +25,7 @@ import (
 // bound: the second call at one position is cheap only where the memo answers it, which
 // triviaMemo provides by treating the trivia rules as memoized per position, and a dropped call,
 // which starts where the first ended and repeats its final, failing attempt of X, only when that
-// attempt contains no scanning source (triviaSettles), so that it costs a constant.
+// attempt contains no scanning source (triviaSettles), so that it costs an amortized constant.
 //
 // triviaOnly, when not nil, limits the trivia rules to the names that it lists. All are test
 // hooks.
@@ -154,8 +154,8 @@ func (x excl) triviaCall(s sym) bool {
 	return ok && c.Level == 0 && x.k.isTrivia(x.k.rules[c.Rule].Name)
 }
 
-// triviaSettles reports whether a call of the trivia rule of s, where a call of it ended, costs a
-// constant: it makes only the final attempts of the parts of the body, which fail, and those
+// triviaSettles reports whether a call of the trivia rule of s, where a call of it ended, costs an
+// amortized constant: it makes only the final attempts of the parts of the body, which fail, and those
 // contain no scanning source. Lemma 1 of spec/proofs/linear-cost.md bounds their steps in the body;
 // the rules that they call, which a recursive rule such as t = "(" t ")" / "x" can nest as deep as
 // the input, add body evaluations that Lemma 3 (Body Evaluations) of spec/proofs/linear-cost.md
