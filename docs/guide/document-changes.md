@@ -4,13 +4,16 @@ A tool that keeps derived data (an outline, an index, highlights) next to a `Doc
 instead of comparing trees itself. This guide shows how to enable the notifications, what the events say, and how a
 consumer should treat them. It assumes the `Document` API of [Incremental Parsing](incremental.md).
 
-Tracking is off by default; enable it before the edits and parses you want to observe:
+Tracking is off by default; enable it before the edits and parses you want to observe. Notifications belong to the
+engine's `Document`, `*vm.Document`, which the `NewDocument` of a parser of `compiler.Compile` or `vm.LoadParser`
+returns as a `runtime.Document`:
 
 ```go
-doc, err := parser.NewDocument(source)
+created, err := parser.NewDocument(source)
 if err != nil {
 	return err
 }
+doc := created.(*vm.Document)
 if err := doc.EnableChanges(64); err != nil {
 	return err
 }

@@ -599,7 +599,7 @@ src, err := os.ReadFile("grammar.sxir")
 if err != nil {
 	t.Fatal(err)
 }
-err = editfuzz.Fuzz(src, editfuzz.Options{Start: "main", Backend: editfuzz.BytecodeIterative, Unit: input.Bytes,
+_, err = editfuzz.Fuzz(src, editfuzz.Options{Start: "main", Backend: editfuzz.BytecodeIterative, Unit: input.Bytes,
 	Seed: 1, SaveFailures: t.TempDir()})
 if err != nil {
 	t.Fatal(err) // a *editfuzz.Failure, with the saved path
