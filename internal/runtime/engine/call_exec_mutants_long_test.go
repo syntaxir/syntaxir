@@ -55,6 +55,10 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 				{"\t\t\te.SetRecs(p.Memo, p.RecSince(rec))", "\t\t\te.SetRecs(p.Memo, errs)"},
 			},
 			"^TestBudgetCallEndChargesErrorsAfterExpectations$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"a Document's store of a deferred first call counts the errors it takes",
+			[]printedEdit{{route + "\t\tif !(p.MemoAll && (p.docOnlyMemo(r) || r.Seen >= 0)) {\n",
+				route + "\t\tif !(p.MemoAll && p.docOnlyMemo(r)) {\n"}},
+			"^TestDocumentFirstParseTakesRecoveredErrorsFree$", []string{"."}},
 	})
 }
 

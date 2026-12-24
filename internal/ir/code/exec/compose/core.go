@@ -337,14 +337,21 @@ func Build() *Module {
 		// memoizes takes are Document work, like the rest of its memo protocol, which a parse from scratch
 		// does not make: a parse that counts compute units counts them only for the other rules, as the
 		// engine's call leaves them out of the reported units.
+		//
+		// Likewise a Document parse stores the first call of a rule at a position, which a parse from
+		// scratch defers (firstCall) and so neither stores nor takes the entries of: the store of a
+		// rule whose memoization a parse from scratch may defer (rule.seen) takes its entries at no
+		// unit, and the store of the caller that a parse from scratch makes takes the list as one
+		// entry, where the parse from scratch takes at least one, so the first parse of a Document
+		// counts no more than the parse from scratch.
 		takeCounted := take
-		if doc == nodeDoc || doc == typedDoc {
-			var docOnly Expr = C("rule.docOnlyMemo", r)
-			if doc == nodeDoc {
-				docOnly = And(C("doc.active"), docOnly)
+		if doc != typedTrack {
+			free := Bin("||", C("rule.docOnlyMemo", r), Bin(">=", C("rule.seen", r), Int(0)))
+			if doc != typedDoc {
+				free = And(C("doc.active"), free)
 			}
 			takeCounted = func(b *Builder, rec Expr) {
-				b.If(Not(docOnly), func(b *Builder) { take(b, rec) })
+				b.If(Not(free), func(b *Builder) { take(b, rec) })
 			}
 		}
 		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))

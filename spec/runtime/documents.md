@@ -668,7 +668,11 @@ Then, for a constant c:
 1. **Units.** U is at most U₀. P counts the events that it performs: a result
    that it reuses counts its call, and its key if an ordinary parse memoizes
    the rule, which the parse from scratch counts at that call too, and a
-   result that it evaluates again counts its evaluation ([Reuse](#reuse)).
+   result that it evaluates again counts its evaluation ([Reuse](#reuse)). A
+   store that the parse from scratch would not make at that call, of a rule
+   that only a Document memoizes or of a rule whose memoization the parse
+   from scratch may defer to its second call at a position, takes its recovered errors at
+   no unit ([Compute Units](parsing.md#compute-units)).
    This is argued and checked by the tests on random edits, not proved: which
    calls a parse evaluates also depends on the state of that parse, the memo
    entries that it stores, the evaluations of a key that it keeps and the

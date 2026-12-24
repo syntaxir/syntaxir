@@ -300,9 +300,11 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		store = p.ctxPop(&c)
 	}
 	if store == storeMemo {
-		if (len(p.Recovered) - rec) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - rec))
-			p.CheckUnits()
+		if !(p.MemoAll && (p.docOnlyMemo(r) || r.Seen >= 0)) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.SpendN(uint64(len(p.Recovered) - rec))
+				p.CheckUnits()
+			}
 		}
 		var entry *MemoEntry
 		if r.Leader {
@@ -324,9 +326,11 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			}
 		}
 	} else if store == storeCtx {
-		if (len(p.Recovered) - rec) > 0 {
-			p.SpendN(uint64(len(p.Recovered) - rec))
-			p.CheckUnits()
+		if !(p.MemoAll && (p.docOnlyMemo(r) || r.Seen >= 0)) {
+			if (len(p.Recovered) - rec) > 0 {
+				p.SpendN(uint64(len(p.Recovered) - rec))
+				p.CheckUnits()
+			}
 		}
 		var e *MemoEntry
 		if r.Leader {
