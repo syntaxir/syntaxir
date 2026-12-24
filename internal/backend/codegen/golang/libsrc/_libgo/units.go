@@ -31,11 +31,12 @@ type unitsState struct {
 	// its default memory limit: they rise with the furthest position the parse demands (unitsDemand).
 	adaptive, memAdaptive bool
 	// lazy is the input whose code points the parse has not counted, under default limits that are
-	// those of a lower bound of them (parseOptions.lazyCount); lazyCompute and lazyMemory are set for
-	// the limits that are defaults.
-	lazy                    lazyCount
-	lazyCompute, lazyMemory bool
-	ctx                     context.Context
+	// those of a lower bound of them (parseOptions.lazyCount); lazyCompute is set when the compute
+	// limit is a default. The control holds the input as well when the memory limit is a default
+	// (BudgetControl.lazyMem).
+	lazy        lazyCount
+	lazyCompute bool
+	ctx         context.Context
 	// mem is the control that holds a finite memory limit, nil for none.
 	mem *BudgetControl
 	// obsAt is the count at which the next check observes the context and the memory count.
@@ -80,12 +81,12 @@ func (p *Parser) startUnits(o parseOptions) {
 	}
 	p.Units = 0
 	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.stream && o.unitsDefault, memAdaptive: o.stream && o.memDefault,
-		lazy: o.lazyCount, lazyCompute: o.unitsDefault, lazyMemory: o.memDefault, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
+		lazy: o.lazyCount, lazyCompute: o.unitsDefault, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
-	if p.units.mem != nil {
-		p.units.mem.lazyP = nil
+	if c := p.units.mem; c != nil {
+		c.lazyMem, c.lazyCtx = lazyCount{}, nil
 		if p.units.lazy.pending() && o.memDefault {
-			p.units.mem.lazyP = p
+			c.lazyMem, c.lazyCtx = p.units.lazy, p.units.ctx
 		}
 	}
 	if p.units.ctx != nil {
@@ -152,11 +153,9 @@ func (p *Parser) resolveLazy() {
 	if p.units.lazyCompute {
 		p.units.limit = max(p.units.limit, defaultBudget(n))
 	}
-	if c := p.units.mem; c != nil {
-		c.lazyP = nil
-		if p.units.lazyMemory {
-			c.limits.Memory = max(c.limits.Memory, defaultMemory(n))
-		}
+	if c := p.units.mem; c != nil && c.lazyMem.pending() {
+		c.lazyMem = lazyCount{}
+		c.limits.Memory = max(c.limits.Memory, defaultMemory(n))
 	}
 	p.setUnitsCheck()
 }
