@@ -234,7 +234,7 @@ func (b *Builder) choice(alts []*ir.Alt, ms []state.Matcher, build bool) state.M
 	guarded := false
 	for i, alt := range alts {
 		if build {
-			ms[i] = singleMatcher(alt.Body.Attrs().Shape, ms[i])
+			ms[i] = b.carry(alt.Body, singleMatcher(alt.Body.Attrs().Shape, ms[i]))
 		}
 		guards[i] = b.guard(alt.Guard)
 		if alt.Guard != nil {
@@ -431,7 +431,7 @@ func (t *triviaGuard) skips(p *state.Parser) bool {
 
 func (b *Builder) optional(body ir.Node, m state.Matcher, build bool) state.Matcher {
 	if build {
-		m = singleMatcher(body.Attrs().Shape, m)
+		m = b.carry(body, singleMatcher(body.Attrs().Shape, m))
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
@@ -522,30 +522,42 @@ func (b *Builder) capture(n *ir.Capture, m state.Matcher, build bool) state.Matc
 	if n.Project == "" && !n.Text {
 		m = captureMatcher(n.Body.Attrs().Shape, m)
 	}
-	// A captured sequence carries the captures made inside it (spec/language/actions.md): those whose
-	// writes to the frame since the body began the trail still holds, which backtracking inside the
-	// body has not undone.
-	var slots []int
-	var carried *program.Scope
-	if n.Project == "" && check.SingleMode(n.Body.Attrs().Shape.Mode) == check.SingleTuple {
-		slots = n.Body.Attrs().Eff.Slots
-		names := make([]string, len(slots))
-		for i, s := range slots {
-			names[i] = b.scope.Names[s]
-		}
-		carried = program.ScopeOf(names)
+	if n.Project == "" {
+		m = b.carry(n.Body, m)
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
-		f, trail, start := p.Frame, len(p.Trail), p.Pos
 		v, ok := m(p)
-		if ok && len(slots) > 0 {
-			v = attachMade(p, v, f, trail, slots, carried, start)
-		}
 		if ok {
 			p.SetCapture(slot, v)
 		}
 		if !build {
 			return nil, ok
+		}
+		return v, ok
+	}
+}
+
+// carry returns the matcher m of the value of body where it takes one element, which gives that
+// value the captures made inside body when the value is the tuple of body's elements and body may set
+// slots of the scope. A sequence that is captured, an alternative of a choice, the operand of ? or the
+// expression of a #recover carries the captures made inside it (spec/language/actions.md): those whose
+// writes to the frame since body began the trail still holds, which backtracking inside body has not
+// undone.
+func (b *Builder) carry(body ir.Node, m state.Matcher) state.Matcher {
+	slots := body.Attrs().Eff.Slots
+	if check.SingleMode(body.Attrs().Shape.Mode) != check.SingleTuple || len(slots) == 0 {
+		return m
+	}
+	names := make([]string, len(slots))
+	for i, s := range slots {
+		names[i] = b.scope.Names[s]
+	}
+	carried := program.ScopeOf(names)
+	return func(p *state.Parser) (*valueimpl.Node, bool) {
+		f, trail, start := p.Frame, len(p.Trail), p.Pos
+		v, ok := m(p)
+		if ok {
+			v = attachMade(p, v, f, trail, slots, carried, start)
 		}
 		return v, ok
 	}
@@ -996,7 +1008,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 
 func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build bool) state.Matcher {
 	if build {
-		m = captureMatcher(body.Attrs().Shape, m)
+		m = b.carry(body, captureMatcher(body.Attrs().Shape, m))
 	}
 	return recoverAttr(m, skip, build)
 }

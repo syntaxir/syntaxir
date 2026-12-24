@@ -288,8 +288,10 @@ has no range members: `.Start` on a struct is a compile-time error.
 `y`, and the result type is the join of their capture types; an unmatched
 capture reads as `nil`. A struct value has no captures, so `x.$y` on one is a
 compile-time error, or a runtime action error for a receiver of the [type
-that is not known](type-checking.md#types-that-are-not-known). A captured sequence carries the captures inside it, so `$x.$y` for
-`x:(y:a b)` reads the same node as `$y`. The captures in the elements of a
+that is not known](type-checking.md#types-that-are-not-known). The node of a sequence that is captured, an alternative of a choice, the operand of `?` or the
+expression of a `#recover` carries the captures made inside it, at their places within it, as the scope
+does: `$x.$y` reads the same node as `$y` for `x:(y:a b)`, and for `x:(y:a b / y:c d)` reads the `y`
+of the alternative that matched. The captures in the elements of a
 repetition inside it are those of each element, not of the sequence: for
 `x:(ys:(z:a)* c)`, `$x.$ys[0].$z` reads the first `z`, and `$x` carries `ys`
 but no `z`.
