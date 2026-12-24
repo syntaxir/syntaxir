@@ -218,6 +218,7 @@ _ = err
 
 ## A Walkthrough With `Stats`
 
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -297,6 +298,7 @@ subtrees after it are shared too: the new tree reaches them under a shift by the
 nodes are not changed. A tree returned by an earlier `Parse` keeps the positions and the text of its revision, and it
 can be read, also from another goroutine, while the Document edits and parses:
 
+<!-- example: program main.go -->
 ```go
 package main
 

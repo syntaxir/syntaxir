@@ -125,6 +125,7 @@ predicates read keep their actions. The exact rules are in [Default Values](../.
 
 The program below parses a left-associative sum and prints every node with its range, reading struct fields by name:
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -141,10 +142,10 @@ import (
 
 const src = `type Bin = {
     Left  Expr
-    Op    node
+    Op    node[string]
     Right Expr
 }
-type Expr ~ node | Bin
+type Expr ~ node[string] | Bin
 
 @start
 rule sum Expr = (

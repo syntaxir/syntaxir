@@ -61,6 +61,7 @@ program inserts a digit on line 500 and prints `Stats`:
 <details>
 <summary>The program</summary>
 
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -178,13 +179,13 @@ func main() {
 
 ```text
 grammar                      first parse          after editing line 500
-one rule per line            evaluated 3003     evaluated 3     reused 1001
-line start anchor ^          evaluated 3003     evaluated 3     reused 1001
-variable read in each line   evaluated 3003     evaluated 3     reused 1001
-.Start in an action          evaluated 3003     evaluated 1004  reused 1001
+one rule per line            evaluated 3004     evaluated 3     reused 1002
+line start anchor ^          evaluated 3004     evaluated 3     reused 1002
+variable read in each line   evaluated 3004     evaluated 3     reused 1002
+.Start in an action          evaluated 3004     evaluated 1004  reused 1002
 right-recursive list         evaluated 4004     evaluated 503   reused 501
-lookahead to the end of text evaluated 3003     evaluated 502   reused 1500
-#recover, bad line 900       evaluated 3002     evaluated 4     reused 1001
+lookahead to the end of text evaluated 3004     evaluated 502   reused 1501
+#recover, bad line 900       evaluated 3003     evaluated 4     reused 1002
 everything in one rule       evaluated 1        evaluated 1     reused 999
 ```
 

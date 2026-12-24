@@ -705,6 +705,12 @@ func TestLoadedMatchesCompiled(t *testing.T) {
 }
 ```
 
+Both tests pass for the grammar of this page:
+
+```bash
+go test .
+```
+
 **Generated code** ([code generation](code-generation.md#keeping-generated-code-up-to-date)) has two tests: one that
 the committed file is up to date, and one that it matches the engine on the inputs above.
 

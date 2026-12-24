@@ -4,6 +4,7 @@
 spans, in the same order. This program parses a short sequence, visits its nodes, selects the nodes that overlap an
 input range and writes the tree as JSON:
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
