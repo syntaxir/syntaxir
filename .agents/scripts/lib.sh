@@ -111,6 +111,10 @@ sxir_branch_ok() { case $1 in feat/* | fix/* | perf/* | docs/*) return 0 ;; *) r
 # (fix/a_b and fix/a/b do not collide).
 sxir_gate_record() { local e=${1//%/%25}; e=${e//\//%2F}; printf '%s/gates/%s.ok\n' "$sxir_state" "$e"; }
 
+# sxir_gate_live_record WORKTREE prints the file of the gate that runs in the worktree (run-gate.sh): the
+# worktree's path, '%' and '/' percent-encoded as in sxir_gate_record, under gates/live/.
+sxir_gate_live_record() { local e=${1//%/%25}; e=${e//\//%2F}; printf '%s/gates/live/%s\n' "$sxir_state" "$e"; }
+
 # sxir_lstart PID prints the start time of the process, which tells a process from a later one
 # that reuses its pid. Empty when the process is gone.
 sxir_lstart() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }

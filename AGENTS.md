@@ -42,6 +42,8 @@ The gate runs only what the change can affect and lists each step it leaves out.
 `docs` for documentation only, and at `code` for Go changes, plus the long-tier tests of the
 packages it changed. `engine`, `full` and `all` run only in a landing train (run-gate.sh refuses
 them elsewhere), whose long tier runs once per train on GitHub Actions (train.sh actions). A
+worktree has one live gate: run-gate.sh refuses a second gate of the same tip (exit 2), stops the
+gate of an older tip and runs, and stops its gate when HEAD moves (exit 3). A
 mechanical rewrite (a rename, a formatting pass) is checked by its invariants instead of a full
 run: build and vet under every build tag, generation without drift, unchanged test-file counts per
 tag, and the tests of the packages edited by hand. `all` is for a release. New slow tests go to
