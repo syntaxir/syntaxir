@@ -76,3 +76,55 @@ func TestActionChecksItsSignature(t *testing.T) {
 		t.Errorf("with the declared signature: %v", err)
 	}
 }
+
+// TestHullTakesGatheredElements holds the elements that hull takes over to those that action.elemsAbove returned,
+// which is what lets val.seq take them over as they are: a lowered list and tuple pass, and the negative controls,
+// which hand hull the elements of another value or reassign the local of the elements, are rejected.
+func TestHullTakesGatheredElements(t *testing.T) {
+	one := &core.Const{Value: 1}
+	for _, x := range []core.ActionExpr{
+		&core.Builtin{Func: "list", Args: []core.ActionExpr{one, one}},
+		&core.Tuple{Elems: []core.ActionExpr{one, one}},
+	} {
+		l, err := Lower(x, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := checkHullKids(l.Func); err != nil {
+			t.Fatalf("%s: %v", core.ActionExprString(x), err)
+		}
+		kids := hullKidsLet(t, l.Func)
+		saved := kids.Value
+		kids.Value = code.C("seq.items", code.L(CtxParam))
+		if err := checkHullKids(l.Func); err == nil || !strings.Contains(err.Error(), "action.elemsAbove") {
+			t.Errorf("%s with the elements of another value: err = %v, want it rejected", core.ActionExprString(x), err)
+		}
+		kids.Value = saved
+		l.Func.Body.Stmts = append(l.Func.Body.Stmts, &code.Set{Dst: []code.Place{{Name: kids.Names[0]}}, Values: []code.Expr{saved}})
+		if err := checkHullKids(l.Func); err == nil || !strings.Contains(err.Error(), "action.elemsAbove") {
+			t.Errorf("%s with the elements reassigned: err = %v, want it rejected", core.ActionExprString(x), err)
+		}
+	}
+}
+
+// hullKidsLet returns the let of the local that the one call of hull in f takes its elements from.
+func hullKidsLet(t *testing.T, f *code.Func) *code.Let {
+	t.Helper()
+	lets := map[string]*code.Let{}
+	var kids *code.Let
+	code.Walk(f.Body, func(s code.Stmt) {
+		if s, ok := s.(*code.Let); ok && len(s.Names) == 1 {
+			lets[s.Names[0]] = s
+		}
+	}, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == "hull" {
+			if k, ok := c.Args[2].(*code.Local); ok {
+				kids = lets[k.Name]
+			}
+		}
+	})
+	if kids == nil {
+		t.Fatalf("%s calls no hull with a local", f.Name)
+	}
+	return kids
+}

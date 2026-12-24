@@ -109,7 +109,52 @@ func lowerFunc(m *code.Module, name string, t ir.ActionExpr, o Options) (*code.F
 	if err := checkActionSignature(m, fn); err != nil {
 		return nil, nil, err
 	}
+	if err := checkHullKids(fn); err != nil {
+		return nil, nil, err
+	}
 	return fn, l, nil
+}
+
+// checkHullKids reports an error unless every call of hull in f takes over elements that action.elemsAbove
+// returned: a local that one let binds to it and nothing assigns again. val.seq takes over its elements as
+// they are, which the targets can do without copying only for the elements gathered for the value (a
+// target reads the elements of another value at the distance of that value).
+func checkHullKids(f *code.Func) error {
+	lets := map[string]code.Expr{}
+	bound := map[string]int{}
+	var hulls []*code.Call
+	code.Walk(f.Body, func(s code.Stmt) {
+		switch s := s.(type) {
+		case *code.Let:
+			for _, n := range s.Names {
+				bound[n]++
+			}
+			if len(s.Names) == 1 {
+				lets[s.Names[0]] = s.Value
+			}
+		case *code.Set:
+			for _, d := range s.Dst {
+				if !d.Reg && d.Name != "" {
+					bound[d.Name]++
+				}
+			}
+		}
+	}, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == "hull" {
+			hulls = append(hulls, c)
+		}
+	})
+	for _, h := range hulls {
+		k, ok := h.Args[len(h.Args)-1].(*code.Local)
+		if ok {
+			c, isCall := lets[k.Name].(*code.Call)
+			ok = isCall && c.Callee == action.OpActionElemsAbove && bound[k.Name] == 1
+		}
+		if !ok {
+			return fmt.Errorf("lower action expression: %s calls hull with elements that action.elemsAbove did not return", f.Name)
+		}
+	}
+	return nil
 }
 
 // checkActionSignature reports an error unless the parameters and results of f are those of the callable
