@@ -154,6 +154,17 @@ A hit ends the walk, so a walk makes at most one full comparison of its key with
 hash collisions; the lookups that miss compare hashes. The charge stays a property of the grammar, so every backend
 agrees on it.
 
+(Amended 2026-12-25: the two charges above are replaced. A walk counts its key only when it takes a record, once, and
+at most the number of iterations of the rest of the walk that the record holds, those that the walk of the record took
+from a later record included: min(K, iterations). A lookup that finds no record counts nothing. The reason is the bound
+on the first parse of a `Document` ([Documents](#documents)): a `Document` keeps the records of every site from the
+start of its first parse, so each of its walks took a record and paid the key where a parse from scratch walked the
+cold site and paid none; with a key of 64 bytes walked from each of 50 positions the first parse counted 3533 units
+against 1443. Every iteration but the last advances by a terminal or a call, so a walk that evaluates the rest counts
+at least one unit for each iteration, and a walk that takes a record never counts more than one that evaluates the
+same rest. Capping at the units of the rest would not do: a parse from scratch takes the element of a later walk
+from the memo for fewer units than the walk that made the record counted.)
+
 This changes the Go library, whose skip runs read, hash and charge the key at every hit and every visit today,
 whatever the site. The prototype of step 2 implements the change.
 
@@ -417,7 +428,13 @@ The first parse of a `Document` counts at most the total of an ordinary parse of
 evaluate the rule again at the next call there
 ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)), while a `Document` stores every
 evaluation and also memoizes the transient rules, so its first parse can count less; the total of the ordinary parse is
-the U₀ of [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse).) A later parse
+the U₀ of [Bound of a Document Parse](../../../spec/runtime/documents.md#bound-of-a-document-parse).) (Amended
+2026-12-25: the entries of recovered errors that a store takes count one unit each only where a parse from scratch
+would store too. A `Document` stores the first call of a rule whose memoization a parse from scratch may defer, and
+the result of a transient rule, and such a store now takes its entries at no unit; this replaces the charge of the
+table above for those stores. The caller's store that a parse from scratch makes too takes the list as one entry, where
+the parse from scratch takes at least one. Without it, a memoized rule recovering an error at each of N positions made
+the first parse count N units more than the parse from scratch.) A later parse
 counts the events it performs: a reused result is one call, and its key is counted if the rule is memoized. The work of
 the `Document` itself (pending edits, moves, chain steps and copies of diagnostics) is not an event. It stays bounded by
 [Work of a Document Parse](../../../spec/runtime/documents.md#work-of-a-document-parse), and no `Compute` limit counts

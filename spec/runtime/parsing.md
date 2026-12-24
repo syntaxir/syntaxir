@@ -486,7 +486,8 @@ without limit controls counts no units.
 | Event | Units |
 |:--|:--|
 | A call of a rule: every call, one that the memo or a growing seed answers included, a call of a value-free twin, the entry of the parse into its start rule and each step of a growing left-recursive rule that evaluates the rule's body | 1 |
-| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up, and the key of a walk of a [run site](#run-sites) keyed by variables | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
+| The key of a call of a rule that an ordinary parse memoizes ([Evaluations of Rules](#evaluations-of-rules)), whether or not the call looks it up | 1 for each variable of the key, and 1 for each byte of the UTF-8 encoding of each string value among them |
+| The key of a walk of a [run site](#run-sites) keyed by variables that takes a record (below) | The units of the key, counted as those of a call, but at most the number of iterations of the rest of the walk that the record holds |
 | The input that a terminal advances over: a literal, a character class or `.`, inside a lookahead and inside an alternative that later fails too | 1 for each position unit it advances over |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list and each byte of a string that it builds |
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
@@ -521,9 +522,13 @@ that it takes. Taking it is not a reuse of a stored result: the insertions
 copied into the carried attempt and its entries of recovered errors count once,
 where the level that evaluated the operator parts stores the attempt, and
 applying the attempt records them as the application of any attempt does. The key of a
-walk of a run site is counted once, when the walk starts, if the element of the
-site binds no variable of the key, so that the key keeps its values for the
-whole walk; otherwise it is counted at each lookup of the walk.
+walk of a run site is counted only by a walk that takes a record, once, when it
+takes it: a lookup that finds none counts nothing. It counts at most the number
+of iterations of the rest of the walk from the record's position, those that
+the walk of the record took from a record of a later position included. A walk
+that evaluates those iterations instead counts at least one unit for each,
+since each advances by a terminal or a call, so a walk that takes a record never
+counts more than one that evaluates the same rest, in any parse.
 
 Every other piece of work is at most a constant of the grammar for each event,
 so it counts nothing:
@@ -538,7 +543,7 @@ so it counts nothing:
   parser skips an alternative, the entries of lookaheads, cuts and `#atomic`
   frames;
 - the lookups and records of skip runs, run sites and scan sites, other than
-  the key of a walk;
+  the key of a walk that takes a record;
 - finding and keeping the results of left-recursion contexts and the steps of
   growths, with their dependencies, taking the steps that a context keeps,
   one at a time or as a run, instead of evaluating the body, and comparing

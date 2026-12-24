@@ -2784,6 +2784,11 @@ interface SkipRecord {
   // each iteration's start, end, value and the input it examined; null outside a Document parse.
   starts: StartBuf | null;
   si: number;
+  // rest is the number of iterations of the rest of the walk from the position, those that the walk
+  // of the record took from the record of a later position included, at most 2^32 - 1: what a walk
+  // that takes the record counts its key against (skipHit), since a walk that evaluates those
+  // iterations instead counts at least one unit for each.
+  rest: number;
 }
 
 // IterElem is an iteration that a walk of a Document parse collected: its start, the input range
@@ -2878,7 +2883,7 @@ const noKey: WalkKey = { vals: null, h: 0 };
 
 // skipRecordBytes returns the storage of a record with its map entry, for the memory limit. (A
 // function: the bundle may define mapEntryBytes after this module's constants.)
-function skipRecordBytes(): number { return objectBytes(10) + mapEntryBytes; }
+function skipRecordBytes(): number { return objectBytes(11) + mapEntryBytes; }
 
 // SkipSlots holds the slots of a site: a bit for each position from base on in the 32-bit words
 // marks, set when the slot is not fresh, and the records of the recorded slots by the hash of the
@@ -3023,6 +3028,9 @@ interface SkipVisit {
   // recorded nowhere. end is where its last iteration ended.
   seg: boolean;
   end: number;
+  // n is the number of iterations of the visit: one for an iteration, and for a segment those that
+  // skipSegmentElem added.
+  n: number;
 }
 
 // SkipWalk is a walk in progress. Walks nest: the element of a run site can call rules that walk
@@ -4640,17 +4648,12 @@ export class Parser {
   // records, null for a site free of the environment (SkipWalk.key).
   runBegin(site: number, build: boolean, key: RunKey | null): void {
     this.walkBegin(site, build, key);
-    if (key !== null && key.bind.length === 0 && this.walk().on) {
-      // The element binds no variable of the key, so the key keeps its values for the whole walk:
-      // it is counted once, when the walk starts (spec/runtime/parsing.md, Compute Units).
-      this.walkKeyUnits(this.envValues(key.vars));
-    }
   }
 
-  // walkKeyUnits counts the units of a walk's key with the values vals: one for each variable, and
-  // one for each byte of the UTF-8 encoding of each string value among them. A parse without limit
-  // controls counts nothing.
-  walkKeyUnits(vals: Value[] | null): void {
+  // walkKeyUnits counts the units of a walk's key with the values vals, at most most: one for each
+  // variable, and one for each byte of the UTF-8 encoding of each string value among them. A parse
+  // without limit controls counts nothing.
+  walkKeyUnits(vals: Value[] | null, most: number): void {
     if (this.control === null || vals === null) {
       return;
     }
@@ -4660,7 +4663,7 @@ export class Parser {
         n += utf8Len(v);
       }
     }
-    this.unitsSized(n);
+    this.unitsSized(Math.min(n, most));
   }
 
   walkBegin(site: number, build: boolean, key: RunKey | null): void {
@@ -4748,14 +4751,15 @@ export class Parser {
     }
     this.skipClose();
     const k = this.walkKey();
-    if (w.key !== null && w.key.bind.length > 0) {
-      // The element binds variables of the key, whose values may differ at each position: the key
-      // is counted at each lookup (spec/runtime/parsing.md, Compute Units).
-      this.walkKeyUnits(k.vals);
-    }
     const r = w.slots?.get(this.pos, k);
     if (r === undefined || (w.build && !r.list)) {
       return false;
+    }
+    if (w.key !== null) {
+      // A walk that takes a record counts its key, but no more than the iterations of the rest that
+      // it takes, each of which a walk that evaluates them counts at least one unit for
+      // (spec/runtime/parsing.md, Compute Units).
+      this.walkKeyUnits(k.vals, r.rest);
     }
     this.documentTouch(r.examined);
     this.documentTouchFrom(r.from);
@@ -4785,7 +4789,7 @@ export class Parser {
       return;
     }
     this.skipClose();
-    w.visits.push({ pos: this.pos, key: this.walkKey(), vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, it: null, seg: false, end: 0 });
+    w.visits.push({ pos: this.pos, key: this.walkKey(), vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, it: null, seg: false, end: 0, n: 1 });
     w.open = true;
     // The visit measures the input it examines from its position on.
     w.savedLow = this.docLow;
@@ -4891,13 +4895,13 @@ export class Parser {
       // The last iteration failed or matched nothing: the walk ended at its start. A segment that a
       // Document run reused last ends the walk where its last iteration ended.
       const v = vs[--n]!;
-      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0 };
+      next = { end: v.seg ? v.end : v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: v.seg ? v.n : 0 };
       this.skipLink(w, next, v, null);
       if (!v.seg) this.skipPut(v.pos, v.key, next);
     }
     for (let i = n - 1; i >= 0; i--) {
       const v = vs[i]!;
-      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0 };
+      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null, starts: null, si: 0, rest: Math.min(next!.rest + v.n, 0xffffffff) };
       if (v.far > r.far) {
         r.far = v.far;
         r.exp = v.exp;
@@ -5029,7 +5033,7 @@ export class Parser {
       return false;
     }
     this.skipClose();
-    w.visits.push({ pos: this.pos, key: noKey, vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, it: null, seg: true, end: 0 });
+    w.visits.push({ pos: this.pos, key: noKey, vi: w.vals.length, e0: this.recovered.length, far: 0, exp: noExp, from: 0, examined: 0, errs: null, si: w.starts.length, it: null, seg: true, end: 0, n: 0 });
     return true;
   }
 
@@ -5041,6 +5045,7 @@ export class Parser {
     const w = this.walk();
     if (!w.on) return;
     if (w.slots === undefined || !w.slots.marked(start)) this.skipSlot(start, noKey, null);
+    if (w.recording) w.visits[w.visits.length - 1]!.n++;
     if (w.recording && w.doc) {
       this.alloc(objectBytes(5));
       w.starts.push({ start, from, examined, far, exp });

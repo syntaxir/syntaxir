@@ -251,11 +251,6 @@ func (p *Parser) skipBegin(site int, build, keyEnv bool) {
 	w.key = nil
 	if keyEnv {
 		w.key = p.runKeyOf(site)
-		if len(w.key.bind) == 0 && !p.skipMut(skipIgnoreEnv) && p.countsWalkKeys() {
-			// The element binds no variable of the key, so the key keeps its values for the whole
-			// walk: it is counted once, when the walk starts (spec/runtime/parsing.md#compute-units).
-			p.countWalkKey(walkKeyUnits(p.envSlotValues(w.key.vars)))
-		}
 	}
 	i := p.runIndex(site)
 	w.table, w.slots = i, nil
@@ -280,7 +275,8 @@ func (p *Parser) skipTable() *skipSlots {
 
 // walkKey returns the key of the walk at the current position: the values of the variables of the key
 // and their hash for a site keyed by them, none otherwise. Reading and hashing the values are no event
-// (hashWalkKey may charge budget steps); skipBegin or SkipHit counts the key (countWalkKey).
+// (hashWalkKey may charge budget steps); SkipHit counts the key of a walk that takes a record
+// (countWalkKey).
 func (p *Parser) walkKey() walkKey {
 	k := p.walk().key
 	if k == nil || p.skipMut(skipIgnoreEnv) {
@@ -348,15 +344,16 @@ func (p *Parser) SkipHit() bool {
 	}
 	p.skipStep()
 	k := p.walkKey()
-	if w.key != nil && len(w.key.bind) > 0 && p.countsWalkKeys() {
-		// The element binds variables of the key, whose values may differ at each position: the key
-		// is counted at each lookup (spec/runtime/parsing.md#compute-units).
-		p.countWalkKey(walkKeyUnits(k.vals))
-	}
 	p.recordFloor(p.Pos)
 	r := p.getSkip(w.slots, p.Pos, k)
 	if r.state != skipRecorded || w.build && !r.list && !p.skipMut(skipAnyList) {
 		return false
+	}
+	if w.key != nil && p.countsWalkKeys() {
+		// A walk that takes a record counts its key, but no more than the iterations of the rest
+		// that it takes, each of which a walk that evaluates them counts at least one unit for
+		// (spec/runtime/parsing.md#compute-units).
+		p.countWalkKey(min(walkKeyUnits(k.vals), uint64(r.rest)))
 	}
 	p.skipStep()
 	p.mutateSkipRecord(&r, p.Pos)
@@ -508,6 +505,20 @@ func (p *Parser) skipEnd() {
 	if w.build && (len(vs) > 0 || w.hitOK) && !p.docList(w) {
 		w.valPlace(p, w.hitOK)
 	}
+	// si is the index of the segment of the last visit that is one, among the walk's segments.
+	si := -1
+	if p.docWalks() {
+		si = len(p.docWalk().segs) - 1
+	}
+	// its returns the number of iterations of the visit i: those of its segment for a segment, which
+	// it then passes, and one otherwise.
+	its := func(i int) int {
+		if p.docVisitOf(i).seg {
+			si--
+			return p.docWalk().segs[si+1].span.Len()
+		}
+		return 1
+	}
 	switch {
 	case w.hitOK:
 		next = w.hit
@@ -523,6 +534,9 @@ func (p *Parser) skipEnd() {
 			end = dv.end
 		}
 		next = skipRecord{end: end, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind}
+		if dv.seg {
+			next.rest = restAfter(next, its(ei))
+		}
 		p.skipLink(w, &next, v, nil)
 		if !dv.seg && !dv.plain {
 			p.skipPut(v.pos, v.key, next, seq, ei)
@@ -530,7 +544,8 @@ func (p *Parser) skipEnd() {
 	}
 	for i := len(vs) - 1; i >= 0; i-- {
 		v := vs[i]
-		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind}
+		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind,
+			rest: restAfter(next, its(i))}
 		switch {
 		case v.far > next.far:
 			r.far, r.exp = v.far, v.exp

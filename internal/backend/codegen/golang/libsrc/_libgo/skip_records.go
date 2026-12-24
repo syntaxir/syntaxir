@@ -66,6 +66,11 @@ type skipRecord struct {
 	// docParts holds at most one part for each record stored, which uint32 counts: addDocPart checks
 	// it.
 	doc uint32
+	// rest is the number of iterations of the rest of the walk from the position, those that the walk
+	// of the record took from the record of a later position included, at most math.MaxUint32: what a
+	// walk that takes the record counts its key against (SkipHit), since a walk that evaluates those
+	// iterations instead counts at least one unit for each.
+	rest uint32
 	// key holds the values of the variables of the key that the walk from the position started with.
 	key, bind []any
 	vals      recVals
@@ -88,13 +93,20 @@ const maxRecErrBytes = errListBytes + 3*recEntryBytes
 
 const _ = uint16(maxRecErrBytes)
 
-// recordFieldsFit holds the fields from state up to key to the 8 bytes that state, list and errBytes
-// took with their padding before the record kept its Document ordinal (doc): the array lengths are
-// negative, and fail to build, unless the ordinal makes the record no larger.
+// recordFieldsFit holds the fields from state up to key to 16 bytes: the 8 that state, list and
+// errBytes took with their padding before the record kept its Document ordinal (doc), which takes
+// none of more, and the 8 of the count of its rest (rest) with its padding. The array lengths are
+// negative, and fail to build, unless the fields take exactly that.
 var (
-	_ [unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state) - 8]struct{}
-	_ [8 - (unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state))]struct{}
+	_ [unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state) - 16]struct{}
+	_ [16 - (unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state))]struct{}
 )
+
+// restAfter returns the count of the rest of a walk from a position whose iterations before the
+// position of next number n: next's rest and n, at most math.MaxUint32.
+func restAfter(next skipRecord, n int) uint32 {
+	return uint32(min(uint64(next.rest)+uint64(n), math.MaxUint32))
+}
 
 // docPart returns the Document part of r, a record of the skip tables: none for a record without one
 // (skipRecord.doc).

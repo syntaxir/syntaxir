@@ -32,12 +32,12 @@ func TestGeneratedDocumentSiteRecordsAgreeWithEngine(t *testing.T) {
 
 // TestGeneratedDocumentFirstParseUnitsAgreeWithEngine holds the first parse of generated Go Documents
 // to the engine's on the cases where a Document stores results that a parse from scratch does not
-// (codegentest.FirstParseUnitsCases), which the engine holds to the units of the parse from scratch.
+// (codegentest.FirstParseUnitsCases and codegentest.WalkKeyUnitsCases), which the engine holds to the units of the parse from scratch.
 func TestGeneratedDocumentFirstParseUnitsAgreeWithEngine(t *testing.T) {
 	t.Parallel()
 	goBin := skipRunsGoBin(t)
 	codegentest.NeedsBudgetControls(t)
-	for _, c := range codegentest.FirstParseUnitsCases {
+	for _, c := range append(append([]codegentest.FirstParseUnitsCase(nil), codegentest.FirstParseUnitsCases...), codegentest.WalkKeyUnitsCases...) {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
 			contextUnitsAgree(t, goBin, c.Grammar, c.Text, nil)

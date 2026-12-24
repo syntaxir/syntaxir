@@ -62,6 +62,22 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 	})
 }
 
+// TestWalkKeyMutantsFail is the negative control of the tests that hold the first parse of a Document
+// to the units of the parse from scratch where walks of keyed run sites take records: the engine's
+// walks (internal/runtime/state/skip_walks.go, copied from the library) count the key of a walk that
+// takes a record at most at the iterations of the rest it takes, and only then.
+func TestWalkKeyMutantsFail(t *testing.T) {
+	const take = "p.countWalkKey(min(walkKeyUnits(k.vals), uint64(r.rest)))"
+	runPrintedMutants(t, "internal/runtime/state/skip_walks.go", []printedMutant{
+		{"a walk that takes a record counts its whole key",
+			[]printedEdit{{take, "p.countWalkKey(walkKeyUnits(k.vals))"}},
+			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
+		{"a record counts each iteration of its rest twice",
+			[]printedEdit{{"rest: restAfter(next, its(i))}", "rest: restAfter(next, 2*its(i))}"}},
+			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
+	})
+}
+
 // TestExpectationRecordMutantsFail is the negative control of the tests of the engine's expectation
 // record, which is printed from Exec IR into the same file as the call protocol. The conformance cases
 // bind the record's operations, not the compositions printed from them, so these mutants are what
