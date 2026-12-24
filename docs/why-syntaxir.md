@@ -369,7 +369,10 @@ one of them.
 ## Sources
 
 SyntaxIR facts are from this repository at the commit of this page. Performance figures are from
-[Benchmark Results](benchmarks.md) and [Performance](performance.md). Other tools, accessed on 2026-10-29:
+[Benchmark Results](benchmarks.md) and [Performance](performance.md). Other tools, accessed on 2026-10-29. The rows of [Choosing a Tool](#choosing-a-tool) were checked again on 2026-12-24
+against the releases current then: tree-sitter 0.27.3, gotreesitter 0.59.0, `@lezer/lr` 1.4.14, ANTLR 4.13.2,
+Langium 4.5.0, pigeon 1.3.0, participle 2.1.4, gpeg `d601f967`, grmtools 0.15.0, cel-go 0.30.0 and Expr 1.18.2. The
+links below and the other sections of this page refer to the versions of 2026-10-29:
 
 - tree-sitter 0.27.1: [documentation and README](https://github.com/tree-sitter/tree-sitter/tree/v0.27.1),
   [`api.h`](https://github.com/tree-sitter/tree-sitter/blob/v0.27.1/lib/include/tree_sitter/api.h),

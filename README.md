@@ -9,14 +9,16 @@
 
 **One Grammar, Every Parser.**
 
+Typed, incremental, cost-bounded DSL parsing for Go, with the same grammar in TypeScript.
+
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENCE) [![Go Reference](https://pkg.go.dev/badge/syntaxir.dev/sxir/pkg/compiler.svg)](https://pkg.go.dev/syntaxir.dev/sxir/pkg/compiler) [![Go](https://img.shields.io/badge/go-1.27.1+-00ADD8?logo=go&logoColor=white)](go.mod)
 
 [Website](https://syntaxir.dev/) · [Playground](https://syntaxir.dev/playground/) · [Quick start](docs/tutorial/getting-started.md) · [Guides](docs/guide/README.md) · [Specification](spec/README.md) · [Examples](examples/)
 
 </div>
 
-**Never write a parser again.** Describe your language once as a typed grammar, and SyntaxIR builds every parser you
-need: generated code in any target language or a VM, fast, safe on any input and ready for your editor. Try it in the
+**Never write a parser again.** Describe your language once as a typed grammar, and SyntaxIR builds the parsers you
+need: generated Go or TypeScript code or a VM, safe on any input and ready for your editor. Try it in the
 [playground](https://syntaxir.dev/playground/) without installing anything, or follow the [quick start](#quick-start).
 
 <!-- BEGIN landing:diagram (generated from site/templates/landing.html: run go generate in site, do not edit) -->
@@ -102,7 +104,7 @@ Both print the tree that `sxir parse` printed, and `-types` adds Go and TypeScri
 
 ## Why SyntaxIR
 
-- **Runs anywhere, any way.** One grammar becomes generated code in your language, a bytecode VM or WebAssembly in the
+- **Runs anywhere, any way.** One grammar becomes generated Go or TypeScript code, a bytecode VM or WebAssembly in the
   browser, tuned for speed, memory or size. Every one of them returns the same tree, positions and errors.
 - **Unmatched expressive power.** Build values of any type you define, carry state for indentation and other
   context-sensitive syntax, and write a whole operator precedence table, left recursion included, as one rule. Recover
@@ -291,9 +293,9 @@ Lezer, pigeon, participle and other parser tools, feature by feature and with so
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Run `go test ./...` before sending changes, and follow the
-[commit message guidelines](docs/commit-messages.md). Report security vulnerabilities privately, as the
-[security policy](SECURITY.md) describes.
+Bug reports, ideas and pull requests are welcome; SyntaxIR has one maintainer. [Contributing](CONTRIBUTING.md) says how
+to report a problem and make a change, and what may still change before v1. Report security vulnerabilities privately, as
+the [security policy](SECURITY.md) describes.
 
 ## Sponsoring
 

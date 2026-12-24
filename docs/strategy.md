@@ -613,6 +613,26 @@ for untrusted input; the goals below make it so.
 | The test suite runs often | Root suite time measured and published | Not measured | Ongoing |
 | More than one person can release | A second maintainer with review and release rights; documented release process | One maintainer | Ongoing |
 
+## Launch
+
+The message and plan of the first release. The date is set by the release tag.
+
+- **Message.** "One Grammar, Every Parser." stays the statement of the vision. Under it, the wedge is named: typed,
+  incremental, cost-bounded DSL parsing for Go, with the same grammar in TypeScript. Claims name the targets that exist,
+  Go and TypeScript.
+- **Safety.** Memory and input-length limits are on by default at the release, beside the nesting and compute limits. The
+  README and [SECURITY.md](../SECURITY.md) claim safety on untrusted input only together with those defaults.
+- **Speed.** The benchmark table is published with its losses, and the launch does not lead with speed.
+- **Hand-written parsers from language models.** A secondary section, with a short demonstration of verifying a grammar
+  that a model wrote, answers them.
+- **Comparisons.** [Choosing a Tool](why-syntaxir.md#choosing-a-tool) is the comparison page; its checks are refreshed
+  before a release, and no other page is added.
+- **Trust.** The release states that there is a single maintainer and what compatibility means before v1
+  ([Releasing](releasing.md#version-numbers)); [CONTRIBUTING.md](../CONTRIBUTING.md) states how to take part.
+- **First thirty seconds.** Go 1.27.1 stays the minimum, and prebuilt `sxir` binaries ship with the tag.
+- **Channels, in order.** A Show HN post linking a launch page, then r/golang and the Go Forum, then Japan (Zenn and
+  Hatena Bookmark). Each gets one angle, with the limits and the measured numbers shown.
+
 ## Risks
 
 Each risk has a trigger that forces a decision, not only a signal to watch.
