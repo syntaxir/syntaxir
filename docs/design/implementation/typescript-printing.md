@@ -30,9 +30,28 @@ The printer keeps the text small and the functions few:
 Budget charges follow the budget model of the IR: one at rule entry and one for each loop iteration. A parser generated
 with `-no-limits` prints none.
 
+**Typed tables.** With `-types`, the typed entry points of a start rule whose every value has a TypeScript type of its
+own run the typed tables (`T` rows, and `U` rows in the insertion program), the tables that typed Go prints, planned
+and lowered the same way. They are printed by the same printer with the typed forms of the value operations, and run
+on `TParser` of the typed library (`typed.ts`), which extends the Parser of `lib.ts`:
+
+- A flat rule's function makes the rule's value itself: its captures are locals, its actions run in place on a context
+  without a frame, and it converts its result to the rule's named node type by the rule's name, so its row has no
+  action, captures or node type, and is declared only where something enters the rule through it.
+- Framed bodies (left-recursion leaders, rules that recover, Operators Rule lines and skips) run under the frames of
+  the library, as the Node tables' do. The library's compositions that build values (the Operators Rule parse and its
+  deep form) are printed a second time with the typed forms, as `TParser` methods with the suffix `Typed`, where their
+  text differs from the untyped methods.
+- The values are classes of the typed library: matches, sequences (tuples, lists and nodes with children), recovered
+  errors and missing values; a struct is the object it is published as, `{type, start, end, ...fields}` in the order
+  of the conversion. `trun` publishes the result once: each value becomes the object that converting the Node result
+  gives, through the same recipes, and caches it, so a value reached twice is published once.
+- Documents and streams convert the Node results of their parses. With `typed-direct-rules` off, every typed entry
+  point converts the Node result, the reference route.
+
 ## Scope
 
-Generated TypeScript, Node and recognizer tables, with and without `-types`.
+Generated TypeScript, Node, recognizer and typed tables, with and without `-types`.
 
 ## Why It Is a Design
 

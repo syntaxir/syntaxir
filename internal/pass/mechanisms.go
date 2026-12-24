@@ -13,7 +13,7 @@ var mechanisms = []Mechanism{
 	{ID: "A040", Title: "Action Operand Scratch", Page: "A040-action-operand-scratch.md",
 		Scope: "Operands of actions", Full: Engines | Generated},
 	{ID: "A060", Title: "Direct Typed Output Construction", Page: "A060-direct-typed-output-construction.md",
-		Scope: "Typed output of the rules the typed plan prints directly", Partial: On(BackendTypedGo)},
+		Scope: "Typed output of the rules the typed plan prints directly", Partial: On(BackendTypedGo, BackendTypeScript)},
 	{ID: "A070", Title: "Typed Output Bootstrap", Page: "A070-typed-output-bootstrap.md",
 		Scope: "Typed Go output", Full: On(BackendTypedGo)},
 	{ID: "A080", Title: "Generated Node Capture Scratch", Page: "A080-generated-node-capture-scratch.md",

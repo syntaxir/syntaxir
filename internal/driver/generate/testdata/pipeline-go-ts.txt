@@ -90,7 +90,7 @@ pipeline program -> []output {
     branch ts {
       with target=ts {
         with reach=none {
-          each ts-tables {
+          each ts-tables[typed-direct-rules] {
             shared core-config {
               elaborate![plain-calls,empty-scopes,direct-left-calls,operator-terminals]
               slot core-passes {
@@ -110,8 +110,10 @@ pipeline program -> []output {
               }
               func funcs@action {
                 slot action-target-passes {
+                  struct-call!
                 }
               }
+              in-place!
               func funcs@action {
                 action-finish!
               }

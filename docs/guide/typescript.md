@@ -37,7 +37,7 @@ the other side would have built.
 | Dependencies | `syntaxir.dev/sxir` | Standard library | None |
 | Trees and errors | Reference | Identical | Identical (also as JSON, byte for byte) |
 | Recognition (no tree) | `Recognize` | `Recognize` | `recognize`, with `-recognize` |
-| Typed values (`-types`) | — | Yes | Yes: Node conversion |
+| Typed values (`-types`) | — | Yes | Yes |
 | Incremental Documents | Yes | Yes, with `-document` | Yes, with `-document` |
 | Streaming | Yes | Yes, with `-stream` | Push stream, with `-stream` |
 | [Backend](backends.md) choice | Yes | No | No |
@@ -161,7 +161,7 @@ files, err = compiler.GenerateTypeScript(src, compiler.TSConfig{Lib: compiler.Li
 lib, err := compiler.GenerateTypeScriptLib() // lib.ts alone
 ```
 
-`Types: true` enables typed TypeScript declarations and result conversion: `compiler.GenerateTypeScript(src, compiler.TSConfig{Types: true}, compiler.WithStart("main"))`.
+`Types: true` enables typed TypeScript declarations and the typed entry points: `compiler.GenerateTypeScript(src, compiler.TSConfig{Types: true}, compiler.WithStart("main"))`.
 
 ## The Generated API
 
@@ -667,6 +667,7 @@ in strict TypeScript builds.
   generated parser for formats that have no native parser.
 - **Stack.** Deep nesting reaches the depth limit on the default stack; your own recursion over a deep tree does not (see
   [above](#deep-nesting-and-the-javascript-stack)).
-- **Typed conversion costs.** With `-types`, `parseValue` builds the Node result and then converts it. Both graphs can
-  remain live during conversion, and per-call caching adds bookkeeping. Shared fold/LR subgraphs stay shared; ordinary
-  tree workloads still pay conversion allocation and lookup costs. This API does not imply a parsing speedup.
+- **Typed values.** With `-types`, `parseValue` builds the values of a start rule while it parses when every value of
+  the rule has a TypeScript type of its own, and then copies them into the objects it returns. Otherwise, and in
+  Documents and streams, it builds the Node result and then converts it: both graphs can remain live during the
+  conversion, and per-call caching adds bookkeeping. Shared fold/LR subgraphs stay shared either way.

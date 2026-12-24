@@ -54,7 +54,7 @@ func streamBodyGens(table string) string {
 // parser of a deep nesting (deepRules).
 func (g *Generator) genSignature() string {
 	if g.deepGen {
-		return "(p: Parser): Generator<number, R, void>"
+		return fmt.Sprintf("(p: %s): Generator<number, %s, void>", g.parserType(), g.resultType())
 	}
 	return "(p: StreamParser): Generator<number, R, void>"
 }
@@ -121,7 +121,12 @@ func (g *Generator) genRules(deep bool) {
 		g.Cur = r
 		if e, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			if g.operatorsRuleGens(r, e) && g.slotReached(r) {
-				gens[i] = fmt.Sprintf("(p: %s, min: number) => p.operatorsRuleParseGen(%s, min)", g.genParser(), g.ruleVar(r))
+				// A typed table parses with the typed form of the Operators Rule loop (typed_lib.go).
+				parse := "operatorsRuleParse"
+				if g.typed() {
+					parse += "Typed"
+				}
+				gens[i] = fmt.Sprintf("(p: %s, min: number) => p.%sGen(%s, min)", g.genParser(), parse, g.ruleVar(r))
 			}
 			continue
 		}
@@ -152,12 +157,12 @@ func (g *Generator) genRules(deep bool) {
 		// The table is declared only where a plain call reads it (plainCall), as the checker rejects an unread constant.
 		defer func() {
 			if g.deepGensRead {
-				fmt.Fprintf(&g.Init, "const %s: (BodyGen<Parser> | null)[] = [%s];\n", g.deepGensName(), strings.Join(table, ", "))
+				fmt.Fprintf(&g.Init, "const %s: (BodyGen<%s> | null)[] = [%s];\n", g.deepGensName(), g.parserType(), strings.Join(table, ", "))
 			}
 		}()
 		for i, r := range all {
 			if gens[i] != "null" {
-				fmt.Fprintf(&g.Init, "%s.gen = %s;\n", g.ruleVar(r), gens[i])
+				fmt.Fprintf(&g.Init, "%s.gen = %s;\n", g.ruleVar(r), g.rowFn("tgen", gens[i]))
 			}
 		}
 	} else {
@@ -271,7 +276,7 @@ func (g *Generator) plainGenCall(r *common.Rule) {
 		g.printErr(err)
 		return
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), g.genBodies[r], r.Rec, r.Novalue, tplGen, ""), 1)
+	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), g.genBodies[r], r.Rec, r.Novalue, g.flatRow(r), tplGen, ""), 1)
 	if err != nil {
 		g.printErr(err)
 		return
@@ -319,6 +324,9 @@ func (p *tsPrimPrinter) streamParser() string {
 
 // genParser returns the type of the parser of a resumable function: the StreamParser, or the Parser in a deep nesting.
 func (g *Generator) genParser() string {
+	if g.typed() {
+		return "TParser" // a typed table runs no stream, only deep nestings
+	}
 	if g.deepGen {
 		return "Parser"
 	}

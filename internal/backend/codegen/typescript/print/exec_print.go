@@ -131,6 +131,32 @@ func Statements(m *code.Module, f *code.Func, t *Target, depth int) (string, err
 	return p.b.String(), nil
 }
 
+// StatementsWithLocals is Statements for a function whose locals the statements declare first, for a
+// body printed in place in the code of its caller, such as a lowered action expression that assigns
+// its result to a local of its own.
+func StatementsWithLocals(m *code.Module, f *code.Func, t *Target, depth int) (string, error) {
+	if f.Body.Label != "" {
+		return "", fmt.Errorf("tsgen: function %s: statements of a function with a labeled body", f.Name)
+	}
+	p := &printer{m: m, t: t, f: f, labels: map[string]int{}, depth: depth, types: map[string]code.Type{}, partner: map[string]string{}}
+	for _, x := range append(append([]code.Param(nil), f.Params...), f.Locals...) {
+		p.types[x.Name] = x.Type
+	}
+	if err := p.pairs(); err != nil {
+		return "", fmt.Errorf("tsgen: function %s: %v", f.Name, err)
+	}
+	for _, l := range f.Locals {
+		if _, ok := p.partner[l.Name]; !ok {
+			p.line("let %s: %s = %s;", l.Name, p.typ(l.Type), p.zero(l.Type))
+		}
+	}
+	p.stmts(f.Body)
+	if p.err != nil {
+		return "", fmt.Errorf("tsgen: function %s: %v", f.Name, p.err)
+	}
+	return p.b.String(), nil
+}
+
 type printer struct {
 	// types holds the types of the locals declared so far; a later declaration of a name in a
 	// sibling block replaces the earlier one, whose reads are printed by then.
@@ -338,12 +364,17 @@ func (p *printer) fn() error {
 	} else {
 		p.block(f.Body)
 	}
-	// A part of a parameter that the body does not read, such as a part that only some specializations
-	// read, is marked used, as an unread local is.
+	// A parameter or a part of one that the body does not read, such as a part that only some
+	// specializations read or a context that a target's form of an operation does without, is marked
+	// used, as an unread local is.
 	var unread strings.Builder
 	body := p.b.String()[head:]
 	for _, x := range f.Params {
-		for _, q := range p.parts(x.Type) {
+		parts := p.parts(x.Type)
+		if parts == nil && !mentions(body, x.Name) {
+			fmt.Fprintf(&unread, "%svoid %s;\n", strings.Repeat("  ", p.depth), x.Name)
+		}
+		for _, q := range parts {
 			if name := x.Name + q.Suffix; !mentions(body, name) {
 				fmt.Fprintf(&unread, "%svoid %s;\n", strings.Repeat("  ", p.depth), name)
 			}
@@ -812,10 +843,24 @@ func (p *printer) ifStmt(s *code.If, kw string) {
 		}
 		return
 	}
+	start := p.b.Len()
 	p.line("%s (%s) {", kw, p.expr(s.Cond, 0))
+	head := p.b.Len()
 	p.depth++
 	p.blockBody(s.Then)
 	p.depth--
+	if p.b.Len() == head && s.Else != nil && s.Else.Label == "" {
+		// The target dropped every statement of Then: test the negated condition instead.
+		out := p.b.String()[:start]
+		p.b.Reset()
+		p.b.WriteString(out)
+		p.line("%s (%s) {", kw, p.expr(code.Not(s.Cond), 0))
+		p.depth++
+		p.blockBody(s.Else)
+		p.depth--
+		p.line("}")
+		return
+	}
 	if s.Else != nil && len(s.Else.Stmts) == 1 && s.Else.Label == "" {
 		if e, ok := s.Else.Stmts[0].(*code.If); ok && e.Init == nil {
 			if _, folded := p.constCond(e); folded {

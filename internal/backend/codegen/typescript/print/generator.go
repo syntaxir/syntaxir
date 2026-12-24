@@ -18,6 +18,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/frontend/types"
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
@@ -119,9 +120,11 @@ func (tsg *Generator) generate(p *Parser) error {
 	tsg.Desc(core.FixedDescs[0]) // the fixed expectations come first
 	prog := tsg.Prog
 	defer func() { tsg.Prog, tsg.Table = prog, "rules" }()
+	tsg.noNodes = p.NoNodes
 	for _, t := range p.tables() {
 		tsg.Prog, tsg.Table = t.prog, t.table
 		tsg.deepGensRead = false
+		tsg.keyUsed, tsg.keyDeclared = nil, nil
 		tsg.rules()
 		tsg.runKeys()
 		if tsg.PrintErr != nil {
@@ -142,6 +145,8 @@ func (tsg *Generator) generate(p *Parser) error {
 				return tsg.PrintErr
 			}
 		}
+		// The keys that only the resumable functions of the table refer to.
+		tsg.runKeys()
 	}
 	return nil
 }
@@ -152,11 +157,16 @@ type tsTable struct {
 	prog  *common.Program
 }
 
-// tables returns the rule tables of p in the order in which they are generated: the Node table, the
-// recognizer, the insertion table and the recognizer of the insertion program, as far as p has them.
+// tables returns the rule tables of p in the order in which they are generated (TableLabels): the
+// Node table, the recognizer, the typed table, the insertion table, the recognizer of the insertion
+// program and its typed table, as far as p has them.
 func (p *Parser) tables() []tsTable {
+	var typed, insTyped *common.Program
+	if p.Typed {
+		typed, insTyped = p.Prog, p.Ins
+	}
 	var out []tsTable
-	for _, t := range []tsTable{{"rules", p.Prog}, {"recRules", p.Rec}, {"insRules", p.Ins}, {"insRecRules", p.InsRec}} {
+	for _, t := range []tsTable{{"rules", p.Prog}, {"recRules", p.Rec}, {TypedTable, typed}, {"insRules", p.Ins}, {"insRecRules", p.InsRec}, {InsTypedTable, insTyped}} {
 		if t.prog != nil {
 			out = append(out, t)
 		}
@@ -245,7 +255,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	if opts.Types {
 		var typed string
 		var err error
-		if types, typed, err = tsg.typedTS(start, opts.Stream); err != nil {
+		if types, typed, err = tsg.typedTS(p); err != nil {
 			return nil, err
 		}
 		out.WriteString(typed)
@@ -314,8 +324,10 @@ func (tsg *Generator) useSparseMemo(p *Parser) bool {
 // insertionLinks writes the links of the entry points of the parser p to their rules in the tables of
 // the insertion program (setInsertion), which a parse or a recognition with missing-token insertion
 // enabled runs in their place (forMissing): every start rule of the Node table, which parse,
-// parseRule, the typed entry points, a Document and a stream enter, to its rule of the insertion
-// table, with the resumable bodies of the insertion table's stream for the stream's start rule; and
+// parseRule, the typed entry points that convert, a Document and a stream enter, to its rule of the
+// insertion table, with the resumable bodies of the insertion table's stream for the stream's start
+// rule; every start rule of the typed table that a typed entry point enters (Parser.Direct) to its
+// rule of the typed table of the insertion program; and
 // the rule that recognize runs to its rule of the recognizer of the insertion program.
 func (tsg *Generator) insertionLinks(out *strings.Builder, p *Parser) {
 	if p.Ins != nil {
@@ -324,11 +336,21 @@ func (tsg *Generator) insertionLinks(out *strings.Builder, p *Parser) {
 			names = append(names, p.Start.Name)
 		}
 		for _, name := range names {
+			if p.NoNodes {
+				break // no entry point enters the Node table
+			}
 			gens := "null"
 			if tsg.streamParser && name == p.Start.Name {
 				gens = streamBodyGens("insRules")
 			}
 			fmt.Fprintf(out, "setInsertion(R%d, I%d, insNseen, %s);\n", p.Prog.ByName[name].ID, p.Ins.ByName[name].ID, gens)
+		}
+		// The typed entry points that build their values directly enter the typed table, and with
+		// insertion enabled the typed table of the insertion program.
+		for _, name := range names {
+			if id := p.Prog.ByName[name].ID; p.Typed && p.Direct[id] {
+				fmt.Fprintf(out, "setInsertion(T%d, U%d, insTnseen, null);\n", id, p.Ins.ByName[name].ID)
+			}
 		}
 	}
 	if p.InsRec != nil {
@@ -357,14 +379,16 @@ var TsPrintRuns = sync.OnceValue(func() string {
 	return b.String()
 })
 
-// fieldCheckSource returns the run-time type check the parser uses: castFailure if called, which
-// the library's fieldConforms serves.
+// fieldCheckSource returns the run-time type checks the parser uses: castFailure and, for the typed
+// tables, tcastFailure, each if called, which the library's fieldConforms serves.
 func (g *Generator) fieldCheckSource() string {
-	const f = "castFailure"
-	if strings.Contains(g.Init.String(), f+"(") || strings.Contains(g.Vars.String(), f+"(") || strings.Contains(g.Methods.String(), f+"(") {
-		return "\n" + tsCastFailure + "\n"
+	var b strings.Builder
+	for _, f := range []struct{ name, ctx, typeName string }{{"castFailure", "Actx", "typeName"}, {"tcastFailure", "TActx", "ttypeName"}} {
+		if mentions(g.Init.String(), f.name) || mentions(g.Vars.String(), f.name) || mentions(g.Methods.String(), f.name) {
+			b.WriteString("\n" + tsCastFailure(f.name, f.ctx, f.typeName) + "\n")
+		}
 	}
-	return ""
+	return b.String()
 }
 
 // tsFieldTypeDecl declares the check type variable v.
@@ -389,6 +413,11 @@ func tsFieldType(t *types.FieldType) string {
 // generator through common.Generator.
 type Generator struct {
 	common.Generator
+	// caps, while an action expression of a flat function of a typed table is printed in place, maps
+	// the names of the captures it reads to the locals that hold them (prim.OpEval).
+	caps map[string]string
+	// ctors holds the struct types whose constructors (typedConstructor) the typed tables call.
+	ctors map[string]bool
 	// plainUsed holds the plain rules whose function (plainCall) is called.
 	plainUsed map[*common.Rule]bool
 	// streamParser reports a -stream parser, which prints the resumable functions of its stream after
@@ -406,6 +435,9 @@ type Generator struct {
 	// keyUsed holds the run sites of the rule table being generated whose key constant
 	// (runKeyName) the emitted code refers to; runKeys writes only those.
 	keyUsed map[int]bool
+	// keyDeclared holds the run sites of the rule table being generated whose key constant runKeys
+	// has written.
+	keyDeclared map[int]bool
 	// limits reports a parser with limit controls, which counts logical compute units (Logical) and
 	// the storage that the memory limit counts.
 	limits bool
@@ -435,6 +467,9 @@ type Generator struct {
 	// prints no parse, parseRule or parseWithOptions. The rule table stays for parseRuleValue, unless
 	// the parser is recognize-only.
 	parseEntries bool
+	// noNodes is Parser.NoNodes: the parser has no Node rule bodies, so the Node tables declare no
+	// rows, and the typed table holds the rows of the start rules that parseRuleValue looks up.
+	noNodes bool
 	// table is the table being generated, planned and lowered to the Exec stage (lowerTable), whose
 	// functions the printer prints; nil if its Core IR or its lowering failed (PrintErr).
 	table *plandata.Table[code.Exec]
@@ -509,6 +544,8 @@ var tsTableNames = map[string]struct{ rule, plain, seen string }{
 	"recRules":    {"Q", "q", "recNseen"},
 	"insRules":    {"I", "i", "insNseen"},
 	"insRecRules": {"J", "j", "insRecNseen"},
+	TypedTable:    {"T", "t", "tnseen"},
+	InsTypedTable: {"U", "u", "insTnseen"},
 }
 
 func (g *Generator) seenVar() string { return tsTableNames[g.Table].seen }
@@ -524,11 +561,58 @@ func (g *Generator) plainPrefix() string { return tsTableNames[g.Table].plain }
 // only the parses in the missing-token mode run and whose #missing sites insert (Rule.missing).
 func (g *Generator) insertionTable() bool { return g.Table == "insRules" || g.Table == "insRecRules" }
 
+// entryTable returns the table whose rows parseRule and parseRuleValue look up by the name of a start
+// rule (rules): the Node table, or the typed table of a parser without Node rule bodies (noNodes),
+// all of whose start rules build their values directly.
+func (g *Generator) entryTable() string {
+	if g.noNodes {
+		return TypedTable
+	}
+	return "rules"
+}
+
+// typed reports whether the table being generated is a typed table (TypedTable, InsTypedTable), whose
+// functions run on the parser of the typed library (TParser) and return its values.
+func (g *Generator) typed() bool { return g.Table == TypedTable || g.Table == InsTypedTable }
+
+// rowFn returns the function f (a name or an arrow function, or null) for a field of a row of the
+// table being generated: f itself in the Node table, and in a typed table f as the library's type of
+// the field by the typed library's function conv (tbody, tgen, tmatcher, taction), since the functions
+// of a typed table take a TParser and the context of its actions.
+func (g *Generator) rowFn(conv, f string) string {
+	if !g.typed() || f == "null" {
+		return f
+	}
+	return conv + "(" + f + ")"
+}
+
+// parserType returns the type of the parser that the functions of the table being generated take, and
+// result the type of their result: the Node library's Parser and R, or the typed library's TParser and
+// TR.
+func (g *Generator) parserType() string {
+	if g.typed() {
+		return "TParser"
+	}
+	return "Parser"
+}
+
+func (g *Generator) resultType() string {
+	if g.typed() {
+		return "TR"
+	}
+	return "R"
+}
+
+// methodSpace returns the name space of the functions of the table being generated
+// (common.Generator.MethodName): functions of the same text share a name only if they take the same
+// parser.
+func (g *Generator) methodSpace() string { return g.parserType() + "/" + g.resultType() }
+
 // Method emits a function of an expression with the given body and returns its name.
 //
 // fn turns a call expression into a function.
 func (g *Generator) Method(comment, body string) string {
-	name, shared := g.MethodName("Parser/R", body)
+	name, shared := g.MethodName(g.methodSpace(), body)
 	if shared {
 		return name
 	}
@@ -539,7 +623,7 @@ func (g *Generator) Method(comment, body string) string {
 	if !strings.Contains(body, "p.") && !strings.Contains(body, "(p)") {
 		param = "_p" // not reported as unused (the body is in generated code only, without user text)
 	}
-	fmt.Fprintf(&g.Methods, "function %s(%s: Parser): R {\n%s}\n\n", name, param, body)
+	fmt.Fprintf(&g.Methods, "function %s(%s: %s): %s {\n%s}\n\n", name, param, g.parserType(), g.resultType(), body)
 	return name
 }
 
@@ -609,10 +693,17 @@ func (g *Generator) rules() {
 		if _, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			value = 0 // the lines build the rule's value
 		}
+		scope := scopes[r].Names
+		flat := g.flatRow(r)
+		if flat {
+			// The flat function of a typed rule makes the rule's value itself: its action, captures and
+			// node type are the function's, and the row passes the value on (TParser.finish).
+			value, scope = int(check.SinglePass)<<2, nil
+		}
 		fmt.Fprintf(init, "const %s = mkRule(%d, %s, %s, %d, %v, %v, %d, %v, %s);\n", g.ruleVar(r),
-			r.ID, TsString(r.Name), TsStrings(scopes[r].Names), value, r.Memo && !r.Transient, r.Leader, r.Seen, r.Novalue, tsIntList(g.Prog.Vars.Slots(r.Vars)))
+			r.ID, TsString(r.Name), TsStrings(scope), value, r.Memo && !r.Transient, r.Leader, r.Seen, r.Novalue, tsIntList(g.Prog.Vars.Slots(r.Vars)))
 		vars = append(vars, g.ruleVar(r))
-		if r.Splice {
+		if r.Splice && !flat {
 			fmt.Fprintf(init, "%s.splice = true;\n", g.ruleVar(r))
 		}
 		if g.Document && (r.Leader || r.Memo) {
@@ -650,14 +741,14 @@ func (g *Generator) rules() {
 		if w := r.WhereName(); w != r.Name {
 			fmt.Fprintf(init, "%s.where = %s;\n", g.ruleVar(r), TsString(w))
 		}
-		if r.NodeType != "" {
+		if r.NodeType != "" && !flat {
 			fmt.Fprintf(init, "%s.nodeType = %s;\n", g.ruleVar(r), TsString(r.NodeType))
 		}
 		if r.OpNodeType != "" {
 			fmt.Fprintf(init, "%s.opNodeType = %s;\n", g.ruleVar(r), TsString(r.OpNodeType))
 		}
 	}
-	if g.Table == "rules" && !g.recognizeOnly {
+	if g.Table == g.entryTable() && !g.recognizeOnly {
 		// The table and the start rules, for parseRule and parseRuleValue (a recognize-only parser has none).
 		fmt.Fprintf(init, "const rules: Rule[] = [%s];\n", strings.Join(vars, ", "))
 		var names []string
@@ -668,7 +759,9 @@ func (g *Generator) rules() {
 		fmt.Fprintf(init, "const starts = %s;\n", TsStrings(g.Prog.StartRules))
 		fmt.Fprintf(init, "const defaultStart = %s;\n", TsString(g.Prog.DefaultStartRule))
 	}
-	fmt.Fprintf(init, "const %s = %d;\n", g.seenVar(), g.Prog.Run.NSeen)
+	if !g.noNodes || g.Table != "rules" && g.Table != "insRules" {
+		fmt.Fprintf(init, "const %s = %d;\n", g.seenVar(), g.Prog.Run.NSeen)
+	}
 	for _, r := range all {
 		if pr, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			g.Cur = r
@@ -676,15 +769,15 @@ func (g *Generator) rules() {
 			if r.Action != nil && !r.Novalue {
 				// The whole-rule action, which the library runs on the folded value after each call.
 				locals := map[string]string{rprogram.OperatorsRuleValue: "c.value"}
-				fmt.Fprintf(init, "%s.action = %s;\n", g.ruleVar(r), g.action(g.RuleSite(r), check.NewScope(), locals))
+				fmt.Fprintf(init, "%s.action = %s;\n", g.ruleVar(r), g.rowFn("taction", g.action(g.RuleSite(r), check.NewScope(), locals)))
 			}
 			continue
 		}
 		if g.slotReached(r) {
-			fmt.Fprintf(init, "%s.body = %s;\n", g.ruleVar(r), g.fn(bodies[r]))
+			fmt.Fprintf(init, "%s.body = %s;\n", g.ruleVar(r), g.rowFn("tbody", g.fn(bodies[r])))
 		}
-		if r.Action != nil && g.tableRow(r) {
-			fmt.Fprintf(init, "%s.action = %s;\n", g.ruleVar(r), g.action(g.RuleSite(r), scopes[r], nil))
+		if r.Action != nil && g.tableRow(r) && !g.flatRow(r) {
+			fmt.Fprintf(init, "%s.action = %s;\n", g.ruleVar(r), g.rowFn("taction", g.action(g.RuleSite(r), scopes[r], nil)))
 		}
 	}
 	// The functions of plain rules that are called (all calls are generated by now).
@@ -714,6 +807,17 @@ func (g *Generator) rules() {
 	}
 }
 
+// flatRow reports whether the body of the rule r in the table being generated is the flat function of
+// a typed table, which makes the rule's value itself (prim.Attrs.Result): the body of every rule of a
+// typed table but those of left-recursion leaders, of the rules of #recover and of Operators Rules.
+func (g *Generator) flatRow(r *common.Rule) bool {
+	if !g.typed() || g.table == nil {
+		return false
+	}
+	l, ok := execdata.Func(g.table, plandata.Key{Use: plandata.RuleBody, Rule: r.ID})
+	return ok && !prim.AttrsOf(l.Func).Frame
+}
+
 // plainCall writes the function r<id>, which does what invokePlain does for the rule r (a rule never
 // memoized and without captures) with a direct call of its body: the template invokePlain (tsTemplates)
 // printed for r.
@@ -726,13 +830,13 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	if r.Rec && g.deepCalls {
 		g.deepGensRead = true
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
+	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.flatRow(r), g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
 	if err != nil {
 		g.printErr(err)
 		return
 	}
 	name := g.tracePlainCall(r, fmt.Sprintf("%s%d", g.plainPrefix(), r.ID))
-	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunction %s(p: Parser): R {\n%s}\n\n", r.Name, name, text)
+	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunction %s(p: %s): %s {\n%s}\n\n", r.Name, name, g.parserType(), g.resultType(), text)
 }
 
 // plainTemplate returns the template of the plain function of the rule r (plainCall, plainGenCall):
@@ -786,7 +890,7 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 			g.noFunction("the skip of the Operators Rule " + r.Name)
 			m = "null"
 		}
-		fmt.Fprintf(&b, "  skip: %s,\n", g.fn(m))
+		fmt.Fprintf(&b, "  skip: %s,\n", g.rowFn("tmatcher", g.fn(m)))
 	} else {
 		b.WriteString("  skip: null,\n")
 	}
@@ -819,7 +923,12 @@ func (g *Generator) operatorsRule(r *common.Rule, e *ast.OperatorsRule) {
 	fmt.Fprintf(&b, "  prefix: [\n%s  ],\n", strings.Join(prefix, ""))
 	fmt.Fprintf(&b, "  led: [\n%s  ],\n", strings.Join(led, ""))
 	b.WriteString("};\n")
-	fmt.Fprintf(&b, "%s.body = (p: Parser, min: number): R => p.operatorsRuleParse(%s, min);\n", g.ruleVar(r), g.ruleVar(r))
+	// A typed table parses with the typed form of the library's Operators Rule methods (typed_lib.go).
+	parse := "operatorsRuleParse"
+	if g.typed() {
+		parse += "Typed"
+	}
+	fmt.Fprintf(&b, "%s.body = %s;\n", g.ruleVar(r), g.rowFn("tbody", fmt.Sprintf("(p: %s, min: number): %s => p.%s(%s, min)", g.parserType(), g.resultType(), parse, g.ruleVar(r))))
 	g.Init.WriteString(b.String())
 }
 
@@ -840,14 +949,14 @@ func (g *Generator) operatorsRuleLine(e ast.Expr, action ast.ActionExpr, operato
 		g.noFunction(fmt.Sprintf("the line %d of the Operators Rule %s", k.Line, g.Cur.Name))
 		m = "null"
 	}
-	m = g.fn(m)
+	m = g.rowFn("tmatcher", g.fn(m))
 	act := "null"
 	if action != nil && !g.Cur.Novalue {
 		var locals map[string]string
 		if operator {
 			locals = map[string]string{"lhs": "c.lhs", "rhs": "c.rhs", "op": "c.op"}
 		}
-		act = g.action(g.LineSite(l), s, locals)
+		act = g.rowFn("taction", g.action(g.LineSite(l), s, locals))
 	}
 	// Every line literal has the same fields in the same order, so that the library's reads of lines
 	// see one shape.
@@ -943,18 +1052,22 @@ export function createStream(options?: %[2]s): { stream: Stream | null; error: E
 
 // runKeys writes the constants of the keys of the run sites of the program being generated that are
 // not free of the environment (runKeyName), as the slots of their variables: those of the sites
-// whose code the rules emitted refer to (keyUsed), so that no constant goes unread. It runs after
-// the rules of the table, and the constants are initialized before a parse starts.
+// whose code the functions printed so far refer to (keyUsed) and that are not declared yet
+// (keyDeclared), so that no constant goes unread. It runs after the rules of the table and again
+// after its resumable functions, and the constants are initialized before a parse starts.
 func (g *Generator) runKeys() {
 	keys := g.Prog.Run.RunKeys
 	for _, site := range slices.Sorted(maps.Keys(keys)) {
-		if !g.keyUsed[site] {
+		if !g.keyUsed[site] || g.keyDeclared[site] {
 			continue
 		}
+		if g.keyDeclared == nil {
+			g.keyDeclared = map[int]bool{}
+		}
+		g.keyDeclared[site] = true
 		k := keys[site]
 		fmt.Fprintf(&g.Init, "const %s = runKey(%s, %s);\n", g.runKeyName(site), tsIntList(g.Prog.Vars.Slots(k.Vars)), tsIntList(g.Prog.Vars.Slots(k.Bind)))
 	}
-	g.keyUsed = nil
 }
 
 // runKeyName names the constant of the key of the run site in the rule table being generated, and

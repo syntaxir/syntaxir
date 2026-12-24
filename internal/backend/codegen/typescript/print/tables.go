@@ -19,6 +19,16 @@ type Parser struct {
 	Ins, InsRec *common.Program
 	Start       *common.Rule
 	Opts        common.GenOptions
+	// Direct holds the IDs of the rules whose typed entry points build their values directly with the
+	// typed library, as TypedEntries decided them; every other typed entry point converts the Node
+	// result of its rule. Typed reports that the parser has the typed table (TypedTable), and that of
+	// its insertion program if it has one; Converts that an entry point converts the Node result of
+	// its rule (a typed entry point not in Direct, a Document or a stream); NoNodes that it has no Node
+	// rule bodies: it is typed-only and no entry point converts a Node result.
+	Direct   map[int]bool
+	Typed    bool
+	Converts bool
+	NoNodes  bool
 }
 
 // Tables returns the rule tables of the parser as the feature analysis reads them: the Node table,

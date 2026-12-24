@@ -190,9 +190,9 @@ func tsDeepTarget(base *Target) *Target {
 		return base.Op(c, a)
 	}
 	t.Call = func(callee string, a []string, call string) (string, bool) {
-		if callee == "operatorsLevel" {
+		if callee == "operatorsLevel" || callee == "operatorsLevelTyped" {
 			// A level of the recursion of the Operators Rule loop past the nesting runs on the stack of generators.
-			return fmt.Sprintf("(this.depth > this.deepAt ? this.drive(this.operatorsRuleLevelGen(%s, %s)) : %s)", a[0], a[1], call), true
+			return fmt.Sprintf("(this.depth > this.deepAt ? this.drive(this.%sGen(%s, %s)) : %s)", t.FuncName(callee), a[0], a[1], call), true
 		}
 		return "", false
 	}
@@ -300,7 +300,7 @@ func tsMethodsFor(lib *library.Library, deep bool) ([]tsMethod, error) {
 		out = append(out, gens...)
 	}
 	kind, name := tsMemberKind()
-	out = append(out, tsMethod{Name: "actionError", Text: tsActionError()}, tsMethod{Name: "memberKind", Text: kind},
+	out = append(out, tsMethod{Name: "actionError", Text: tsActionError("", "typeName")}, tsMethod{Name: "memberKind", Text: kind},
 		tsMethod{Name: "memberName", Text: name})
 	return out, nil
 }
@@ -518,9 +518,9 @@ func tsGenTarget(base *Target, res map[string]bool) *Target {
 		return base.Op(c, a)
 	}
 	t.Call = func(callee string, a []string, call string) (string, bool) {
-		if callee == "operatorsLevel" {
+		if level, ok := strings.CutPrefix(callee, "operatorsLevel"); ok && (level == "" || level == "Typed") {
 			// The recursion of the Operators Rule loop runs on the stack of generators of the driver, not nested.
-			return fmt.Sprintf("(yield* this.enterLevel(%s, %s))", a[0], a[1]), true
+			return fmt.Sprintf("(yield* this.enterLevel%s(%s, %s))", level, a[0], a[1]), true
 		}
 		return "", false
 	}
@@ -569,10 +569,11 @@ func tsMemberKind() (kind, name string) {
 		action.MemberCapture, len(k.Spelling))
 }
 
-// tsActionError returns the method that makes the text of a failure of an action expression from action.ActionErrors.
-func tsActionError() string {
+// tsActionError returns the method that makes the text of a failure of an action expression from action.ActionErrors,
+// with head the start of its declaration, which names the types of its operands with the function typeName.
+func tsActionError(head, typeName string) string {
 	var b strings.Builder
-	b.WriteString("  actionError(code: number, a: Value, b: Value, op: number, n: number): string {\n    switch (code) {\n")
+	b.WriteString("  " + head + "actionError(code: number, a: Value, b: Value, op: number, n: number): string {\n    switch (code) {\n")
 	for code, e := range action.ActionErrors {
 		var t strings.Builder
 		for _, seg := range e.Segments() {
@@ -580,7 +581,7 @@ func tsActionError() string {
 			case "":
 				t.WriteString(strings.NewReplacer("\\", "\\\\", "`", "\\`", "$", "\\$").Replace(seg.Text))
 			case "a", "b":
-				t.WriteString("${typeName(" + seg.Hole + ")}")
+				t.WriteString("${" + typeName + "(" + seg.Hole + ")}")
 			case "op":
 				t.WriteString("${" + tsOpTable(code) + "[op]}")
 			case "name":

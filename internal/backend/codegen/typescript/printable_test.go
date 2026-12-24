@@ -41,7 +41,7 @@ func TestPrintableAdmitsPrintedFunction(t *testing.T) {
 		do(prim.OpPred, prim.Predicate{Capture: prim.Capture{Frame: true}}),
 		do(prim.OpBind, prim.Binding{Capture: prim.Capture{Frame: true}}),
 		do(prim.OpAdvance, nil, &code.Local{Name: "n"}))
-	if what := unprintable(f); what != "" {
+	if what := unprintable(f, false); what != "" {
 		t.Errorf("unprintable = %q, want none", what)
 	}
 }
@@ -78,9 +78,35 @@ func TestPrintableRejectsEachProperty(t *testing.T) {
 			"the variable x of the type ctx"},
 	}
 	for _, c := range cases {
-		if got := unprintable(c.f); got != c.want {
+		if got := unprintable(c.f, false); got != c.want {
 			t.Errorf("%s: unprintable = %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// A function of a typed table may evaluate the rule's action in place, read the start and the context
+// and keep the context and an environment in variables, as the flat functions of a typed table do; an
+// operation that no table prints stays rejected, and the typed operations stay rejected in another table.
+func TestPrintableTypedTable(t *testing.T) {
+	flat := grammarFunc(&prim.Attrs{Start: "s", Ctx: "c"},
+		[]code.Param{local("c", prim.TypeCtx), local("e", prim.TypeEnv)},
+		do(prim.OpUseCtx, nil),
+		do(prim.OpEval, prim.Action{}),
+		do(prim.OpAdvance, nil, &code.Local{Name: "s"}),
+		do(prim.OpCtxFinish, nil, &code.Local{Name: "c"}))
+	if what := unprintable(flat, true); what != "" {
+		t.Errorf("typed: unprintable = %q, want none", what)
+	}
+	if got, want := unprintable(flat, false), "the variable c of the type ctx"; got != want {
+		t.Errorf("untyped: unprintable = %q, want %q", got, want)
+	}
+	other := grammarFunc(&prim.Attrs{}, nil, do("no.such", nil))
+	if got, want := unprintable(other, true), "the operation no.such"; got != want {
+		t.Errorf("typed: unprintable = %q, want %q", got, want)
+	}
+	eval := grammarFunc(&prim.Attrs{}, nil, do(prim.OpEval, prim.Action{}))
+	if got, want := unprintable(eval, false), "the operation "+prim.OpEval; got != want {
+		t.Errorf("untyped: unprintable = %q, want %q", got, want)
 	}
 }
 

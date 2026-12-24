@@ -119,12 +119,12 @@ func admittedPanic(f func()) (msg string) {
 	return ""
 }
 
-// A primitive outside the printed set reaches the panic of an admitted construct, as a statement and
-// as a value.
+// A primitive outside the printed sets of every table and of typed tables reaches the panic of an
+// admitted construct, as a statement and as a value.
 func TestPrinterPanicsOnUnprintedPrimitives(t *testing.T) {
 	n := 0
 	for _, op := range prim.OpNames() {
-		if tsprim.Printed(op) {
+		if tsprim.Printed(op) || tsprim.TypedPrinted(op) {
 			continue
 		}
 		n++
@@ -165,19 +165,27 @@ func TestPrinterDemandsOnlyInResumableFunctions(t *testing.T) {
 }
 
 // The printer declares a variable of each declared type but a mark, which it declares as the four
-// variables of its parts (printTSFunc), and of no other type.
+// variables of its parts (printTSFunc), and of no other type: in a typed table, of the types that a
+// typed table declares (tsprim.TypedDeclared).
 func TestPrinterDeclaresTheDeclaredTypes(t *testing.T) {
-	for _, typ := range prim.Types() {
-		got := admittedPanic(func() { tsPrimType(typ) })
-		switch {
-		case typ == prim.TypeMark:
-			if !tsprim.Declared(typ) {
-				t.Errorf("a mark is not declared")
+	for _, c := range []struct {
+		table    string
+		declared func(prim.Type) bool
+	}{{"rules", tsprim.Declared}, {TypedTable, tsprim.TypedDeclared}} {
+		g := &Generator{}
+		g.Table = c.table
+		for _, typ := range prim.Types() {
+			got := admittedPanic(func() { g.tsPrimType(typ) })
+			switch {
+			case typ == prim.TypeMark:
+				if !c.declared(typ) {
+					t.Errorf("%s: a mark is not declared", c.table)
+				}
+			case c.declared(typ) && got != "":
+				t.Errorf("%s: tsPrimType(%s) panics %q, but the type is declared", c.table, typ, got)
+			case !c.declared(typ) && got != "tsgen: the analysis admitted a variable of the type "+typ.String():
+				t.Errorf("%s: tsPrimType(%s) panics %q, but the type is not declared", c.table, typ, got)
 			}
-		case tsprim.Declared(typ) && got != "":
-			t.Errorf("tsPrimType(%s) panics %q, but the type is declared", typ, got)
-		case !tsprim.Declared(typ) && got != "tsgen: the analysis admitted a variable of the type "+typ.String():
-			t.Errorf("tsPrimType(%s) panics %q, but the type is not declared", typ, got)
 		}
 	}
 }

@@ -112,7 +112,7 @@ func (g *Generator) funcName(l *execdata.Lowered, slots []string, scope *check.S
 	if gen {
 		key = "function*\n" + key
 	}
-	name, shared := g.MethodName("Parser/R", key)
+	name, shared := g.MethodName(g.methodSpace(), key)
 	if !shared {
 		for _, d := range decls {
 			if tsNamesIdentifier(b.String(), d.name) {
@@ -126,7 +126,7 @@ func (g *Generator) funcName(l *execdata.Lowered, slots []string, scope *check.S
 		if gen {
 			fmt.Fprintf(&g.Methods, "// %s\nfunction* %s%s {\n%s}\n\n", comment, name, strings.Replace(g.genSignature(), "p:", param+":", 1), b.String())
 		} else {
-			fmt.Fprintf(&g.Methods, "// %s\nfunction %s(%s: Parser): R {\n%s}\n\n", comment, name, param, b.String())
+			fmt.Fprintf(&g.Methods, "// %s\nfunction %s(%s: %s): %s {\n%s}\n\n", comment, name, param, g.parserType(), g.resultType(), b.String())
 		}
 	}
 	return name, gen
@@ -142,7 +142,22 @@ var (
 	tsMarkZero  = [tsMarkLen]string{"0", "null as Env | null", "0", "0", "0"}
 )
 
-func tsPrimType(t prim.Type) string {
+// tsPrimType returns the TypeScript type of a variable of the type t of a function of the table being
+// generated: in a typed table, a value is one of the typed library (TV) and a context its action
+// context (TActx).
+func (g *Generator) tsPrimType(t prim.Type) string {
+	if g.typed() {
+		switch t {
+		case prim.TypeValue:
+			return "TV"
+		case prim.TypeVals:
+			return "TV[]"
+		case prim.TypeCtx:
+			return "TActx"
+		case prim.TypeEnv:
+			return "Env | null"
+		}
+	}
 	switch t {
 	case prim.TypeInt, prim.TypeRune:
 		return "number"
@@ -179,7 +194,7 @@ func tsPrimZero(t prim.Type) string {
 		return "emptyFrame"
 	case prim.TypeExpIDs:
 		return "noExp"
-	case prim.TypeError:
+	case prim.TypeError, prim.TypeEnv:
 		return "null"
 	case prim.TypeRun:
 		// A run is read only where flow.resumeOn held, after flow.resumeStart set it.

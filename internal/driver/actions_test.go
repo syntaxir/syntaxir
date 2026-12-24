@@ -99,7 +99,7 @@ func TestActionSitesLoweredOncePerMode(t *testing.T) {
 	if _, err := driver.Compile(context.Background(), p, driver.Options{Settings: flags, Observers: []pipe.Observer{w}}, targets...); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int{"go/rules": 1, "go/typed": 1, "ts/rules": 1, "vm/rules": 1, "closure/rules": 1}
+	want := map[string]int{"go/rules": 1, "go/typed": 1, "ts/rules": 1, "ts/typed": 1, "vm/rules": 1, "closure/rules": 1}
 	if !maps.Equal(runs, want) {
 		t.Errorf("actionlower ran %v times per table, want %v", runs, want)
 	}

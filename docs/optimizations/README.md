@@ -28,7 +28,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [A020](mechanisms/A020-node-and-list-slabs.md) | Node and List Slabs | Nodes and child lists of the engine and of generated Go Node parsers | ✓ | ✓ | ✓ | ✓ | — | — | — | none yet |
 | [A030](mechanisms/A030-parser-frame-reuse.md) | Iterative VM Frame Reuse | Frames of the iterative VM | — | — | ✓ | — | — | — | — | none yet |
 | [A040](mechanisms/A040-action-operand-scratch.md) | Action Operand Scratch | Operands of actions | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none yet |
-| [A060](mechanisms/A060-direct-typed-output-construction.md) | Direct Typed Output Construction | Typed output of the rules the typed plan prints directly | — | — | — | — | — | Partial | — | `typed-direct-rules` |
+| [A060](mechanisms/A060-direct-typed-output-construction.md) | Direct Typed Output Construction | Typed output of the rules the typed plan prints directly | — | — | — | — | — | Partial | Partial | `typed-direct-rules` |
 | [A070](mechanisms/A070-typed-output-bootstrap.md) | Typed Output Bootstrap | Typed Go output | — | — | — | — | — | ✓ | — | `typed-output-bootstrap` |
 | [A080](mechanisms/A080-generated-node-capture-scratch.md) | Generated Node Capture Scratch | Capture frames of generated Go Node parsers and recognizers | — | — | — | ✓ | Partial | — | — | `sxir_reference_node_frames` (reference) |
 | [A100](mechanisms/A100-document-vm-value-stack.md) | Document VM Value Stack | Document parses of the VMs | — | ✓ | ✓ | — | — | — | — | `sxir_reference_document_vm_values` (reference) |
@@ -135,7 +135,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `class-forms` | M020 | backend | adopted (speed, memory, size) | closure | [156](logs/156-the-class-forms-setting.md) |
 | `fused-fields` | A320 | backend | adopted (speed, memory, size) | closure, recursive VM, iterative VM | [179](logs/179-the-fused-fields-setting.md) |
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
-| `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
+| `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go, TypeScript | [211](logs/211-typed-direct-rules-in-typescript.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
 | `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](logs/175-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |

@@ -254,6 +254,15 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.write(fmt.Sprintf("p.resumeEnd(%s, %s, %s);\n", a[0], a[1], a[2]))
 	case prim.OpResumeFinish:
 		p.write(fmt.Sprintf("p.resumeFinish(%s);\n", args()[0]))
+	case prim.OpSetWhere:
+		// The rule that a failure of an action printed in place names (TActx.raise).
+		p.write(fmt.Sprintf("p.where = %s;\n", TsString(string(c.Imm.(prim.Chars)))))
+	case prim.OpDropCreated:
+		p.read(c.Args...)
+		p.write(fmt.Sprintf("p.dropCreated(%s.cbase);\n", args()[0]))
+	case prim.OpUnfresh:
+		p.read(c.Args...)
+		p.write(fmt.Sprintf("tunfresh(%s);\n", args()[0]))
 	case prim.OpObserveSkip:
 		if p.dead || p.dry {
 			return
@@ -405,26 +414,30 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.attachCaptures(%s, %s, %s, %s, p.pos)", a[0], p.scopeNames(c.Imm.(prim.Attach).Names), a[2], a[1])
 	case prim.OpPred:
 		x := c.Imm.(prim.Predicate)
-		if !x.Frame {
-			admitted("a predicate that reads variables")
-		}
-		// The action expression reads the current frame.
 		if p.dry {
 			return "p.predicate(a)"
 		}
-		return fmt.Sprintf("p.predicate(%s)", p.g.predicateFunc(x.Action, common.FrameScope(x.Names)))
+		if !x.Frame {
+			// The action expression reads the captures in the locals of a flat function of a typed table.
+			defer p.caps(x.Names, args())()
+			return fmt.Sprintf("p.predicate(%s)", p.g.rowFn("taction", p.g.predicateFunc(x.Action, check.NewScope())))
+		}
+		// The action expression reads the current frame.
+		return fmt.Sprintf("p.predicate(%s)", p.g.rowFn("taction", p.g.predicateFunc(x.Action, common.FrameScope(x.Names))))
 	case prim.OpBind:
 		x := c.Imm.(prim.Binding)
-		if !x.Frame {
-			admitted("a bind that reads variables")
-		}
 		if p.dry {
 			return "p.bind(a)"
+		}
+		if !x.Frame {
+			// The action expression reads the captures in the locals of a flat function of a typed table.
+			defer p.caps(x.Names, args())()
+			return fmt.Sprintf("p.bind(%d, %s)", p.g.Prog.Vars.Index(x.Var), p.g.rowFn("taction", p.g.predicateFunc(x.Action, check.NewScope())))
 		}
 		// The function is declared only if the rule keeps the printed text.
 		name := p.g.Name("a")
 		p.decl(name, p.g.actionFunc(name, x.Action, common.FrameScope(x.Names), nil))
-		return fmt.Sprintf("p.bind(%d, %s)", p.g.Prog.Vars.Index(x.Var), name)
+		return fmt.Sprintf("p.bind(%d, %s)", p.g.Prog.Vars.Index(x.Var), p.g.rowFn("taction", name))
 	case prim.OpCallOutline:
 		return p.outline(c)
 	case prim.OpMarkPos:
@@ -438,6 +451,44 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.newFrame(%d)", len(c.Imm.(*prim.Names).List))
 	case prim.OpFrameVal:
 		return fmt.Sprintf("%s[%d]!", args()[0], c.Imm.(prim.Slot))
+	// The values of the typed library (typed.ts), which the flat functions of a typed table build
+	// and finish themselves.
+	case prim.OpNewMatch:
+		a := args()
+		return fmt.Sprintf("p.newMatch(%s, p.pos, %s)", a[0], a[1])
+	case prim.OpNewNode:
+		kind := "tuple"
+		if c.Imm.(prim.List) {
+			kind = "list"
+		}
+		a := args()
+		return fmt.Sprintf("p.newTNode(%s, %s, p.pos, %s)", TsString(kind), a[0], a[1])
+	case prim.OpErrorValue:
+		a := args()
+		return fmt.Sprintf("p.newTError(%s, p.pos, %s!.message)", a[0], a[1])
+	case prim.OpMissingValue:
+		a := args()
+		return fmt.Sprintf("p.newTMissing(%s, %s, %s!.message)", a[0], TsString(c.Imm.(prim.Insertion).Lit.Text), a[1])
+	case prim.OpFreshNode:
+		return fmt.Sprintf("tfreshNode(%s)", args()[0])
+	case prim.OpConvertResult:
+		// The row of a flat function names no node type (TParser.finish): the conversion names it, and
+		// the rule by its name, so that the function does not read the row.
+		x := c.Imm.(prim.Conversion)
+		r := g.RuleOf(x.Rule)
+		a := args()
+		if x.Owned {
+			return fmt.Sprintf("p.tconvertResultOwned(%s, %s, %s, %s)", TsString(r.WhereName()), TsString(r.NodeType), a[0], a[1])
+		}
+		return fmt.Sprintf("p.tconvertResult(%s, %s, %s)", TsString(r.WhereName()), TsString(r.NodeType), a[0])
+	case prim.OpUseCtx:
+		return fmt.Sprintf("p.useTCtx(%s)", args()[0])
+	case prim.OpCtxFinish:
+		a := args()
+		return fmt.Sprintf("%s.finish(%s)", a[0], a[1])
+	case prim.OpAttachCaptures:
+		a := args()
+		return fmt.Sprintf("p.attachCaptures(%s, %s, [%s], %s, p.pos)", a[0], p.scopeNames(c.Imm.(prim.Attach).Names), strings.Join(a[2:], ", "), a[1])
 	}
 	admitted("the operation " + c.Callee)
 	return ""
@@ -560,13 +611,16 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 		valRead, okRead := p.isRead(vv), p.isRead(ov)
 		switch {
 		case valRead && okRead:
-			return fmt.Sprintf("%s = %s as Node | null%s%s = %s !== undefined%s", vv, x, stmtSep(stmt), ov, vv, end)
+			return fmt.Sprintf("%s = %s%s%s%s = %s !== undefined%s", vv, x, p.valueCast(), stmtSep(stmt), ov, vv, end)
 		case valRead:
-			return fmt.Sprintf("%s = %s as Node | null%s", vv, x, end)
+			return fmt.Sprintf("%s = %s%s%s", vv, x, p.valueCast(), end)
 		case okRead:
 			return fmt.Sprintf("%s = %s !== undefined%s", ov, x, end)
 		}
 		return x + end
+	}
+	if name == prim.OpEval {
+		return p.eval(s, expr, end)
 	}
 	if !used && tsPure(c) {
 		return ""
@@ -602,12 +656,78 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 	return strings.Join(parts, stmtSep(stmt)) + end
 }
 
+// caps makes the captures of the slots names, whose printed arguments are args ("null" for a slot that
+// the action expression does not read), the locals that the action expressions printed until the
+// returned function runs read them from (Generator.caps). Only a flat function of a typed table passes
+// its captures in locals.
+func (p *tsPrimPrinter) caps(names, args []string) func() {
+	if !p.g.typed() {
+		admitted("an action expression that reads captures from variables")
+	}
+	caps := map[string]string{}
+	for i, a := range args {
+		if a != "null" {
+			caps[names[i]] = a
+		}
+	}
+	prev := p.g.caps
+	p.g.caps = caps
+	return func() { p.g.caps = prev }
+}
+
+// eval returns the assignment s of the value of an action that a flat function of a typed table
+// evaluates in place (prim.OpEval) as a block of the action's statements, which read the captures it
+// passes in the locals that hold them and fail the parse where the action fails. The action reads its
+// evaluation context as c, the context local of the function (prim.Attrs.Ctx).
+func (p *tsPrimPrinter) eval(s *code.Set, expr func(code.Expr) string, end string) string {
+	if end == "" {
+		admitted("an action evaluated in an expression")
+	}
+	c := s.Values[0].(*code.Call)
+	p.read(c)
+	if p.dry {
+		return "eval;\n"
+	}
+	x := c.Imm.(prim.Action)
+	ctx := expr(c.Args[0])
+	caps := map[string]string{}
+	for i, a := range c.Args[1:] {
+		if v := expr(a); v != "null" {
+			caps[x.Names[i]] = v
+		}
+	}
+	stmts, res := p.g.actionInPlace(x.Action, caps)
+	var b strings.Builder
+	b.WriteString("{\n")
+	if ctx != "c" {
+		fmt.Fprintf(&b, "  const c = %s;\n", ctx)
+	}
+	b.WriteString(indent(stmts))
+	// An action whose value is not read still runs, for its failure.
+	if d := s.Dst[0]; d.Reg {
+		admitted("an action whose value is assigned to a register")
+	} else if d.Name != "" && p.isRead(d.Name) {
+		fmt.Fprintf(&b, "  %s = %s;\n", d.Name, res)
+	}
+	b.WriteString("}\n")
+	return b.String()
+}
+
 // reg returns the TypeScript expression of the register name.
 func (p *tsPrimPrinter) reg(name string) string {
 	if name == prim.Cut {
 		return "p.cut"
 	}
 	return "p.pos"
+}
+
+// valueCast returns the cast of the value of a call of two results to the type of a value: a Node or
+// null, which the result R leaves undefined for a failure; in a typed table a value is any (TV).
+func (p *tsPrimPrinter) valueCast() string {
+	if p.g.typed() {
+		return ""
+	}
+	return " as Node | null"
 }
 
 // testedCond returns the condition that the call, which has two results, fails: the call and its
@@ -617,7 +737,7 @@ func (p *tsPrimPrinter) testedCond(call *code.Call, v string, expr func(code.Exp
 	p.read(call)
 	cond := expr(call) + " === undefined"
 	if p.isRead(v) {
-		cond = fmt.Sprintf("(%s = %s as Node | null) === undefined", v, expr(call))
+		cond = fmt.Sprintf("(%s = %s%s) === undefined", v, expr(call), p.valueCast())
 	}
 	return cond
 }

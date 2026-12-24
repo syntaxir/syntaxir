@@ -128,13 +128,13 @@ func GenerateTSStream(g *ast.Grammar, opts common.GenOptions) ([]common.Generate
 	return generate.TypeScriptWith(Compile, g, opts, driver.Options{}, &print.Hooks{Stream: true})
 }
 
-// ConvertIf returns the optimizations to turn off (common.GenOptions.NoOpt) for a typed Go parser whose
-// entry points convert their Node results instead of building their typed values directly, if convert
-// holds: the setting typed-direct-rules.
+// ConvertIf returns the optimizations to turn off (common.GenOptions.NoOpt) for a typed Go or
+// TypeScript parser whose entry points convert their Node results instead of building their typed
+// values directly, if convert holds: the setting typed-direct-rules.
 func ConvertIf(convert bool) []string { return NoOptIf(convert, codegen.TypedDirectRules) }
 
-// ConvertRoute is the reference route of the differential tests of the typed Go parsers: the parser
-// whose entry points convert their Node results (ConvertIf).
+// ConvertRoute is the reference route of the differential tests of the typed Go and TypeScript
+// parsers: the parser whose entry points convert their Node results (ConvertIf).
 func ConvertRoute() common.GenOptions { return common.GenOptions{NoOpt: ConvertIf(true)} }
 
 // NoOptIf returns the optimizations to turn off (common.GenOptions.NoOpt) if cond holds, and none

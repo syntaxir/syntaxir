@@ -39,6 +39,11 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 			reads[name] = true
 		}
 	}
+	// A flat function of a typed table returns its result, which is read so.
+	typedFlat := g.typed() && !a.Frame && a.Result != ""
+	if typedFlat {
+		reads[a.Result] = true
+	}
 	// The parts of the marks that are read: the reads of a pass do not depend on them, but which
 	// parts a mark saves does.
 	parts := map[string]*[tsMarkLen]string{}
@@ -79,15 +84,23 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 	}
 	p := newPrinter(false)
 	res := Body(l.Module, l.Func, p.bodyTarget(), st)
-	for _, v := range []string{a.Start, a.Ctx} {
-		if v != "" && (st.Read[v] || p.next[v]) {
-			admitted("a read of the start or the context of the rule")
+	// read reports whether the function reads the local v.
+	read := func(v string) bool { return v != "" && (st.Read[v] || p.next[v]) }
+	if !typedFlat {
+		for _, v := range []string{a.Start, a.Ctx} {
+			if read(v) {
+				admitted("a read of the start or the context of the rule")
+			}
 		}
 	}
 	body := res.Text
 	if !a.Frame {
 		inner := ""
-		if res.End {
+		switch {
+		case typedFlat && res.End:
+			// The flat function of a typed rule makes the rule's value (prim.Attrs.Result).
+			inner = "return " + a.Result + ";\n"
+		case res.End:
 			inner = "return null;\n"
 		}
 		if res.Exited {
@@ -97,7 +110,23 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 		}
 	}
 	var decl []string
+	declared := map[string]bool{}
+	if typedFlat {
+		// The start of the rule is the position at which its flat function begins; its context and its
+		// result are locals of their own (prim.Attrs), which VarsOf does not list.
+		if read(a.Start) {
+			decl = append(decl, fmt.Sprintf("  const %s = p.pos;\n", a.Start))
+		}
+		if a.Ctx != "" && read(a.Ctx) {
+			decl = append(decl, fmt.Sprintf("  let %s!: TActx;\n", a.Ctx))
+		}
+		decl = append(decl, fmt.Sprintf("  let %s: TV = null;\n", a.Result))
+		declared[a.Start], declared[a.Ctx], declared[a.Result] = true, true, true
+	}
 	for _, v := range prim.VarsOf(l.Func) {
+		if declared[v.Name] {
+			continue
+		}
 		t := prim.TypeOf(v.Type)
 		if t == prim.TypeMark {
 			// A mark of the whole parser state is four variables, declared as far as they are read.
@@ -110,11 +139,15 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 			}
 			continue
 		}
-		if st.Read[v.Name] {
-			if typ := tsPrimType(t); typ == "number" || typ == "boolean" {
+		if st.Read[v.Name] || reads[v.Name] && v.Name == a.Result {
+			switch typ := g.tsPrimType(t); {
+			case typ == "number" || typ == "boolean":
 				// The initial value gives the type.
 				decl = append(decl, fmt.Sprintf("  let %s = %s;\n", v.Name, tsPrimZero(t)))
-			} else {
+			case t == prim.TypeCtx:
+				// The context of an action is set before it is read (prim.OpUseCtx).
+				decl = append(decl, fmt.Sprintf("  let %s!: %s;\n", v.Name, typ))
+			default:
 				decl = append(decl, fmt.Sprintf("  let %s: %s = %s;\n", v.Name, typ, tsPrimZero(t)))
 			}
 		}

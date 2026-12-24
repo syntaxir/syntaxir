@@ -54,7 +54,7 @@ var LibraryLens = pipe.RegisterLens(execdata.TablesIR, execdata.TablesIR, librar
 // requests of the TypeScript library for the features of the parser of the target, as the plan's
 // used-features analysis reports them (common.ParserFeatures); with used-features off, for every
 // feature. The requests of the templates that the parser's code prints (print.TemplateRequests)
-// follow them. The step decides the features of the parser: each feature that the analysis leaves out
+// follow them, and those of the typed library (print.TypedRequests) if the parser has the typed table. The step decides the features of the parser: each feature that the analysis leaves out
 // is a decision of the pattern used-features, and the library records the features it decided
 // (library.Library.Features), for which print-ts prints the parser.
 var Library = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
@@ -81,6 +81,14 @@ var Library = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 			return nil, pass.PreserveNone(), err
 		}
 		rs = append(rs, print.TemplateRequests(!target.Opts.NoLimitControls, fs.Has(common.FeatureMissing))...)
+		if p.Typed {
+			// A parser with the typed table has the methods of the typed library (typed.ts).
+			trs, err := print.TypedRequests(compositions(), fs)
+			if err != nil {
+				return nil, pass.PreserveNone(), err
+			}
+			rs = append(rs, trs...)
+		}
 		out := *t
 		out.Library = &library.Library{Module: compositions(), Requests: rs, Features: uint64(fs)}
 		return &out, pass.PreserveNone(), nil
@@ -88,12 +96,18 @@ var Library = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 })
 
 // LibrarySource returns the source unit of the TypeScript library alone: the compositions with the
-// requests of the library for every feature.
+// requests of the library and of its typed library for every feature.
 func LibrarySource() (*library.Library, error) {
 	rs, err := print.LibraryRequests(common.FeatureSet(common.AllFeatures))
 	if err != nil {
 		return nil, err
 	}
+	// The library alone serves typed parsers too.
+	trs, err := print.TypedRequests(compositions(), common.FeatureSet(common.AllFeatures))
+	if err != nil {
+		return nil, err
+	}
+	rs = append(rs, trs...)
 	return &library.Library{Module: compositions(), Requests: rs, Features: common.AllFeatures}, nil
 }
 

@@ -294,10 +294,11 @@ of a parser that reads only values (configuration, data extraction):
 
 Typed TypeScript output (`-types`) exports an interface for every struct
 and alias and the functions `parseValue` and `parseValueWithOptions`, which parse the
-configured start rule and convert the node result. They return `{ value, error }`:
-a successful nil result has a null value and a null error; a failure has a null
-value and the error; recovery keeps the converted value and `SyntaxErrors`. The
-mapping is:
+configured start rule and return its value: the value that converting the node result
+of `parse` gives, whether the parser builds it while parsing or converts that result.
+They return `{ value, error }`: a successful nil result has a null value and a null
+error; a failure has a null value and the error; recovery keeps the value and
+`SyntaxErrors`. The mapping is:
 
 | Grammar type | TypeScript value |
 |:--|:--|
@@ -606,12 +607,12 @@ export function marshal(n: Node | null): string;
   [memory limit](parsing.md#memory-limit) defines it, with the polls, order of checks and
   accounting given there. The count is an estimate from a model of the sizes of the
   runtime's objects in a 64-bit JavaScript engine: the nodes, child lists and fields the
-  parse builds, memo entries, slots and hash indexes, first-call sets, the decoded input
+  parse builds, the typed values that `parseValue` builds while parsing, memo entries, slots and hash indexes, first-call sets, the decoded input
   and its line table, the records of left recursion and of scan and skip sites, variable
   environments and frames, syntax errors, the text copied out of the input and the strings
   that actions concatenate, and the slots of the working stacks at their largest length
-  at a poll. Not counted are the caller's input, the values of the typed conversion that
-  `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
+  at a poll. Not counted are the caller's input, the values that `parseValue` hands to the
+  caller (the conversion of a node result or the published form of the typed values), and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
   memory limit, `used` the count and `requested` zero.
@@ -622,7 +623,7 @@ export function marshal(n: Node | null): string;
   `"compute-limit"` `hotspot` is the `Hotspot` of that error, the empty string without a profile; for cancellation, `cause` is the
   `reason` of the signal. Recovery does not turn an interruption into a partial result,
   and the parser keeps no reference to the signal after the call returns. Typed
-  conversion (`parseValue`) and recognition report interruptions the same way.
+  parsing (`parseValue`) and recognition report interruptions the same way.
 - A synchronous parse does not yield to the event loop: a signal that changes only
   through timers or other tasks of the same thread is not observed during the call. A
   signal that is already aborted is observed at the first poll, and the compute limits do not

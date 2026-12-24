@@ -70,6 +70,8 @@ func libraryFuncs(lib *library.Library) (methods []library.Request, templates ma
 			methods = append(methods, r)
 		case tsParserFile:
 			templates[r.Name] = lib.Funcs[i]
+		case tsTypedFile:
+			// The methods of the typed library (typedFuncs).
 		default:
 			return nil, nil, fmt.Errorf("tslib: the request %s is for the file %q, which a TypeScript parser does not have", r.Name, r.File)
 		}
@@ -110,8 +112,9 @@ const (
 // parser's code with the parser p as the receiver of the operations, the rule's constant rule for the
 // parameter r, the call of the rule's body body for rule.body, and what the rule is as constants: rec
 // for rule.cyclic (a rule on a cycle of calls) and novalue for rule.novalue, so that the printer keeps
-// only the branches of the rule.
-func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens string) *Target {
+// only the branches of the rule. The body of a flat rule of a typed table (Generator.flatRow) makes
+// the rule's value itself, which rule.finish leaves as it is: the template does not print it.
+func tsTemplateTarget(rule, body string, rec, novalue, flat bool, mode tplMode, gens string) *Target {
 	t := *tsTarget
 	self := func(s string) string { return tsThis.ReplaceAllString(s, "p") }
 	t.Self = "p"
@@ -136,6 +139,9 @@ func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens s
 		return self(tsTarget.Op(c, a))
 	}
 	t.Stmt = func(c *code.Call, a []string, dst []string, decl string) (string, bool) {
+		if flat && c.Callee == "rule.finish" && decl == "" && len(dst) == 1 && dst[0] == a[2] {
+			return "", true
+		}
 		if c.Callee == "units.check" {
 			// A statement of its own, which needs no semicolon after its block.
 			return self(tsTarget.Op(c, a)), true

@@ -73,9 +73,9 @@ func (e TypedEntry) SiteLabel() string { return string(e) }
 
 func init() {
 	pass.Register(
-		pass.Flag{Name: TypedDirectRules, Kind: pass.KindBackend, Default: 1, Doc: "build the typed values of an entry point's rule directly while parsing, for a rule whose every value has a Go type of its own (typed Go)",
+		pass.Flag{Name: TypedDirectRules, Kind: pass.KindBackend, Default: 1, Doc: "build the typed values of an entry point's rule directly while parsing, for a rule whose every value has a type of its own in the target (typed Go and TypeScript)",
 			Tradeoff:  "A typed table beside the Node rules against a Node tree and a conversion walk of it: far fewer allocations, more memory retained by the values; a typed-only parser is smaller with it",
-			Mechanism: "A060", Record: 160, Backends: pass.On(pass.BackendTypedGo),
+			Mechanism: "A060", Record: 211, Backends: pass.On(pass.BackendTypedGo, pass.BackendTypeScript),
 			Witnesses: []string{"guards"}},
 	)
 }

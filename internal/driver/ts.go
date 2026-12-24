@@ -37,8 +37,9 @@ import (
 //	  print-ts!
 //	}
 //
-// ts-tables splits the program into the tables that the TypeScript parser of the target has: the Node table
-// and, with Recognize, the recognizer (tsbackend.Target.Sources). Its join gives what the program and
+// ts-tables splits the program into the tables that the TypeScript parser of the target has (tsbackend.Target.Decide):
+// the Node table, with Recognize the recognizer, and with typed entry points that build their values directly the typed
+// table (tsbackend.Target.Sources). Its join gives what the program and
 // its tables are planned from (cores). action-tables lowers the actions of each table into its Action module (actions),
 // the pass dispatch chooses the guards that the tables keep
 // (flowplan.Dispatching), the pass outline the nodes of the tables that run as functions of their own
@@ -70,12 +71,19 @@ func tsTarget(x pipe.SplitCtx) (*tsbackend.Target, error) {
 }
 
 // tsTables is the split ts-tables. It splits the program for the TypeScript target of the scope it
-// runs in (codegen.TargetFeature).
+// runs in (codegen.TargetFeature), whose parser it decides: the typed entry points of a rule build its
+// values directly where codegen.TypedDirectRules is on and its decision at the rule applies.
 var tsTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.CoresIR, &pipe.Split[*Program, common.TableSource, *core.Module, *plandata.Cores]{
 	Name: "ts-tables", Labels: tsbackend.TableLabels, Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
+	Params: []string{codegen.TypedDirectRules}, Patterns: []string{codegen.TypedDirectRules},
 	Parts: func(x pipe.SplitCtx, _ *Program) ([]common.TableSource, []string, error) {
 		t, err := tsTarget(x)
 		if err != nil {
+			return nil, nil, err
+		}
+		if _, err := t.Decide(func(r *common.Rule) bool {
+			return x.Value(codegen.TypedDirectRules) != 0 && x.Allow(codegen.TypedDirectRules, codegen.TypedEntry(r.Name))
+		}); err != nil {
 			return nil, nil, err
 		}
 		return t.Sources()

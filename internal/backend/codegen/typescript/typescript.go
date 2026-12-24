@@ -34,14 +34,16 @@ import (
 var FlowTarget = flowpass.Target{}
 
 // TableLabels are the names of the tables that a TypeScript parser can have, in the order in which
-// they are built: the Node table and the recognizer, the tables of the insertion program and of its
-// recognizer, and the tables of the stream, which are the Node table and the insertion table lowered
-// for a suspended stream (print.StreamTable, print.InsStreamTable).
-var TableLabels = []string{"rules", "recRules", "insRules", "insRecRules", print.StreamTable, print.InsStreamTable}
+// they are built: the Node table, the recognizer and the typed table (print.TypedTable), the tables of
+// the insertion program, of its recognizer and its typed table (print.InsTypedTable), and the tables of
+// the stream, which are the Node table and the insertion table lowered for a suspended stream
+// (print.StreamTable, print.InsStreamTable).
+var TableLabels = []string{"rules", "recRules", print.TypedTable, "insRules", "insRecRules", print.InsTypedTable, print.StreamTable, print.InsStreamTable}
 
 // Target is the TypeScript target of a compilation (common.Target), which print-ts reads: the
 // program, the builds of the programs derived from it that the parser has, the start rule, the
-// options of the target, which print.Validate checked, and the hooks of a test.
+// options of the target, which print.Validate checked, and the hooks of a test. The parser is decided
+// once from them (Target.Decide).
 type Target struct {
 	Prog  codegen.Checked
 	Start *common.Rule
@@ -51,6 +53,10 @@ type Target struct {
 	rec, ins, insRec func() (*codegen.Checked, error)
 	// hooks are the hooks of a test, or nil.
 	hooks *print.Hooks
+	// once makes the decision, or the error of reading it before it is made (Target.parser).
+	once     sync.Once
+	decision *print.Parser
+	err      error
 }
 
 // NewTarget returns the TypeScript target of the program prog with the builds of the programs derived
@@ -85,10 +91,32 @@ func NewTarget(prog codegen.Checked, derived codegen.Derived, start *common.Rule
 	return t
 }
 
-// parser returns the parser of the target as the TypeScript printer reads it: the program, the
-// programs derived from it that the parser has, the start rule and the options.
+// Decide returns the parser of the target as the TypeScript printer reads it, which the first call
+// decides: the program, the programs derived from it that the parser has, the start rule, the options
+// and the typed entry points, asking direct once about each rule whose typed entry points may build
+// its values directly (print.TypedEntries); a later call returns that decision and asks nothing.
+func (t *Target) Decide(direct func(*common.Rule) bool) (*print.Parser, error) {
+	t.once.Do(func() { t.decision, t.err = t.decide(direct) })
+	return t.decision, t.err
+}
+
+// parser returns the parser that Target.Decide decided. Reading it before is an internal error, which
+// stays the target's.
 func (t *Target) parser() (*print.Parser, error) {
+	t.once.Do(func() { t.err = fmt.Errorf("internal error: the TypeScript parser of the target is read before it is decided") })
+	return t.decision, t.err
+}
+
+// decide decides the parser of the target (Decide).
+func (t *Target) decide(direct func(*common.Rule) bool) (*print.Parser, error) {
 	p := &print.Parser{Prog: t.Prog.View, Start: t.Start, Opts: t.Opts}
+	if t.Opts.Types {
+		var err error
+		if p.Direct, p.Typed, p.Converts, err = print.TypedEntries(p, direct); err != nil {
+			return nil, err
+		}
+		p.NoNodes = t.Opts.TypedOnly && !p.Converts
+	}
 	for _, d := range []struct {
 		build func() (*codegen.Checked, error)
 		view  **common.Program
@@ -105,18 +133,41 @@ func (t *Target) parser() (*print.Parser, error) {
 }
 
 // tables returns the rule tables of the parser that the target builds, in the order of TableLabels,
-// with the checked program of each: the Node table, the recognizer, the insertion table and the
-// recognizer of the insertion program, as far as the parser has them.
+// with the checked program of each: the Node table, the recognizer, the typed table, the insertion
+// table, the recognizer of the insertion program and the typed table of the insertion program, as far
+// as the parser has them. The Node table is built also when the parser has no Node rule bodies: the
+// framed bodies of the typed table have the frame layouts of its rules.
 func (t *Target) tables() ([]string, []codegen.Checked, error) {
+	p, err := t.parser()
+	if err != nil {
+		return nil, nil, err
+	}
 	labels, progs := []string{"rules"}, []codegen.Checked{t.Prog}
-	for i, build := range []func() (*codegen.Checked, error){t.rec, t.ins, t.insRec} {
-		c, err := build()
-		if err != nil {
-			return nil, nil, err
-		}
+	add := func(label string, c *codegen.Checked) {
 		if c != nil {
-			labels, progs = append(labels, TableLabels[i+1]), append(progs, *c)
+			labels, progs = append(labels, label), append(progs, *c)
 		}
+	}
+	rec, err := t.rec()
+	if err != nil {
+		return nil, nil, err
+	}
+	add("recRules", rec)
+	if p.Typed {
+		add(print.TypedTable, &t.Prog)
+	}
+	ins, err := t.ins()
+	if err != nil {
+		return nil, nil, err
+	}
+	add("insRules", ins)
+	insRec, err := t.insRec()
+	if err != nil {
+		return nil, nil, err
+	}
+	add("insRecRules", insRec)
+	if p.Typed {
+		add(print.InsTypedTable, ins)
 	}
 	return labels, progs, nil
 }
@@ -140,7 +191,10 @@ func (t *Target) Sources() ([]common.TableSource, []string, error) {
 			s[i] = common.TableSource{Build: flowplan.TableBuild(progs[i].Elab, plandata.TableConfig{Values: !t.Opts.RecognizeOnly}), Key: "program", Origin: true}
 		case "recRules":
 			s[i] = common.TableSource{Build: flowplan.TableBuild(progs[i].Elab, plandata.TableConfig{}), Key: "recognizer", Origin: true}
-		case "insRules":
+		case print.TypedTable:
+			// The typed table is built from the program as the Node table is.
+			s[i] = common.TableSource{Build: flowplan.TableBuild(progs[i].Elab, plandata.TableConfig{Values: true}), Key: "program", Origin: true}
+		case "insRules", print.InsTypedTable:
 			s[i] = common.TableSource{Build: flowplan.TableBuild(progs[i].Elab, plandata.TableConfig{Values: true}), Key: "insertion", Origin: true}
 		case "insRecRules":
 			s[i] = common.TableSource{Build: flowplan.TableBuild(progs[i].Elab, plandata.TableConfig{}), Key: "insertion-recognizer", Origin: true}
@@ -163,6 +217,10 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 	if err != nil {
 		return nil, err
 	}
+	p, err := t.parser()
+	if err != nil {
+		return nil, err
+	}
 	o := t.Opts
 	if o.Stream && !t.Start.Stream {
 		return nil, fmt.Errorf("stream generation needs a #stream repetition at the top level of the start rule %s", t.Start.Name)
@@ -170,11 +228,29 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 	c := &plandata.Cores{}
 	for i, table := range labels {
 		pr := progs[i].View
-		// parseRule and parseRuleValue enter the other start rules, so only a recognize-only parser has
-		// no such roots; the insertion table is entered where the Node table is (Generator.insertionLinks).
-		if !o.RecognizeOnly && (table == "rules" || table == "insRules") {
-			for _, name := range pr.StartRules {
-				c.Roots = append(c.Roots, plandata.Entry{Table: table, ID: pr.ByName[name].ID})
+		switch table {
+		case print.TypedTable, print.InsTypedTable:
+			// The typed entry points enter the rules that build their values directly, the typed table of
+			// the insertion program where the typed table does.
+			for _, name := range append([]string{t.Start.Name}, pr.StartRules...) {
+				id := pr.ByName[name].ID
+				if e := (plandata.Entry{Table: table, ID: id}); p.Direct[id] && !slices.Contains(c.Roots, e) {
+					c.Roots = append(c.Roots, e)
+				}
+			}
+			continue
+		case "rules", "insRules":
+			if p.NoNodes {
+				// The Node table of a parser without Node rule bodies is built for the frame layouts
+				// of its rules alone.
+				continue
+			}
+			// parseRule and parseRuleValue enter the other start rules, so only a recognize-only parser has
+			// no such roots; the insertion table is entered where the Node table is (Generator.insertionLinks).
+			if !o.RecognizeOnly {
+				for _, name := range pr.StartRules {
+					c.Roots = append(c.Roots, plandata.Entry{Table: table, ID: pr.ByName[name].ID})
+				}
 			}
 		}
 		c.Roots = append(c.Roots, plandata.Entry{Table: table, ID: pr.ByName[t.Start.Name].ID})
@@ -182,8 +258,10 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 	var streams []plandata.Unit
 	for i, table := range labels[:len(mods)] {
 		pr := progs[i].View
-		inserts := table == "insRules" || table == "insRecRules"
+		inserts := table == "insRules" || table == "insRecRules" || table == print.InsTypedTable
 		all := append(append([]*common.Rule(nil), pr.RuleList...), pr.Twins...)
+		// The typed table enters the rules as the Node table does: through their slots, or the wrappers
+		// of the plain rules (CoreTable.Typed is the routing of the Go typed table).
 		ct := plandata.CoreTable{Name: table, M: mods[i], Slots: o.Document && (table == "rules" || table == "insRules")}
 		// A parser with limit controls counts logical compute units, with the exact guards
 		// (lowerdata.GuardsExact); a parser with Documents resumes the runs of its repetitions
@@ -191,12 +269,24 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		// missing tokens run, lower the #missing sites with their insertions and keep no guard
 		// (lowerdata.GuardsNone), as the insertion modules of the VMs do; the other tables lower them
 		// as their literals, so that the parses without insertion pay nothing for them.
+		typed := table == print.TypedTable || table == print.InsTypedTable
 		cfg := plandata.TableConfig{Values: table == "rules" && !o.RecognizeOnly || table == "insRules", Logical: !o.NoLimitControls, Observe: o.Observability,
 			Document: o.Document, Resume: o.Document, Inserts: inserts, Deep: true}
 		if inserts {
 			cfg.Guards = lowerdata.GuardsNone
 		}
-		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true, IR: flowplan.TableOf(mods[i], cfg)}
+		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true}
+		if typed {
+			// The typed table runs no Document parse: a Document converts the Node results that it keeps.
+			// Its framed bodies have the frame layouts of the Node table of their program.
+			cfg.Document, cfg.Resume = false, false
+			u.IR, u.Typed, u.Frames = flowplan.TypedTableOf(mods[i], cfg), true, "rules"
+			if table == print.InsTypedTable {
+				u.Frames = "insRules"
+			}
+		} else {
+			u.IR = flowplan.TableOf(mods[i], cfg)
+		}
 		for j, r := range all {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 			ct.Rules = append(ct.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})

@@ -25,6 +25,16 @@ var libModules = []struct{ file, heading string }{
 	{"profile.ts", "Profiling"},
 }
 
+// tsTypedModule is the file of the typed library (typed_lib.go), which follows libModules in the library
+// of a parser with the typed table and in the library alone, with the heading that introduces it; the
+// methods of TParser printed from the library's compositions (tsTypedMethods) replace its marker
+// tsTypedMarker.
+const (
+	tsTypedModule  = "typed.ts"
+	tsTypedHeading = "Typed values"
+	tsTypedMarker  = "  // --- Printed methods ---\n"
+)
+
 // libRef is a set of the library's reference forms: the text that a setting of the library's own code
 // leaves in place of its optimized form when it is off.
 type libRef uint
@@ -107,9 +117,20 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs 
 	if err != nil {
 		return nil, err
 	}
+	tms, err := tsTypedMethods(lib, ms, refs&refNoDeep == 0)
+	if err != nil {
+		return nil, err
+	}
+	typed := len(typedFuncsOf(lib)) > 0
 	var key strings.Builder
 	for _, m := range ms {
 		key.WriteString(m.Name + "\x00" + m.Text + "\x00")
+	}
+	if typed {
+		key.WriteString("\x01typed\x00")
+		for _, m := range tms {
+			key.WriteString(m.Name + "\x00" + m.Text + "\x00")
+		}
 	}
 	k := reflect.TypeOf(fsys).Kind()
 	cacheable := k == reflect.String || k == reflect.Pointer
@@ -121,7 +142,7 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs 
 			return lib, nil
 		}
 	}
-	out, err := assembleLib(fsys, features, ms, refs)
+	out, err := assembleLib(fsys, features, ms, typed, tms, refs)
 	if err != nil {
 		return nil, err
 	}
@@ -135,9 +156,10 @@ func loadLib(fsys fs.FS, features common.FeatureSet, lib *library.Library, refs 
 }
 
 // assembleLib returns the generated lib.ts of the library in fsys for parsers with the features fs:
-// lib.ts after its marker, with the printed methods ms substituted, followed by libModules, narrowed
+// lib.ts after its marker, with the printed methods ms substituted, followed by libModules and, with
+// typed, by the typed library with the printed methods tms of TParser in place of its marker, narrowed
 // to fs (narrowLib) unless fs has every feature, and the exported names of the result.
-func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs libRef) (*tsLib, error) {
+func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, typed bool, tms []tsMethod, refs libRef) (*tsLib, error) {
 	read := func(name string) (string, error) {
 		data, err := fs.ReadFile(fsys, name)
 		return string(data), err
@@ -173,6 +195,28 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs lib
 		}
 		b.WriteString("\n// --- " + m.heading + " ---\n")
 		b.WriteString(text)
+	}
+	if typed {
+		text, err := read(tsTypedModule)
+		if err != nil {
+			return nil, err
+		}
+		if strings.Count(text, tsTypedMarker) != 1 {
+			return nil, fmt.Errorf("the TypeScript library's %s has not one marker %q", tsTypedModule, strings.TrimSpace(tsTypedMarker))
+		}
+		var methods strings.Builder
+		for _, m := range tms {
+			methods.WriteString("\n" + m.Text)
+		}
+		printed := methods.String()
+		// A setting that is off has the reference form of its text in the printed methods too.
+		for _, sw := range libSwitches {
+			if refs&sw.bit != 0 {
+				printed = strings.ReplaceAll(printed, sw.fast, sw.ref)
+			}
+		}
+		b.WriteString("\n// --- " + tsTypedHeading + " ---\n")
+		b.WriteString(strings.Replace(text, tsTypedMarker, tsTypedMarker+printed, 1))
 	}
 	text := b.String()
 	if features != common.FeatureSet(common.AllFeatures) {

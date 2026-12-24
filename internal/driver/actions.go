@@ -67,9 +67,10 @@ type actionTarget struct {
 	logical bool
 }
 
-// The Action segments of the targets. Go and TypeScript print the text dispatch of predicates; Go
-// compares fields and constructs structs in the typed table and prints the actions of flat rules in
-// place. The bytecode VM and the closures run the functions as the lowering made them.
+// The Action segments of the targets. Go and TypeScript print the text dispatch of predicates,
+// construct structs in the typed table and print the actions of flat rules in place; Go also compares
+// fields and gives list fields their elements in the typed table. The bytecode VM and the closures run
+// the functions as the lowering made them.
 var (
 	goActions = actionTarget{
 		passes:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch},
@@ -77,7 +78,11 @@ var (
 		steps:   []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.InPlace},
 		logical: true,
 	}
-	tsActions = actionTarget{passes: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch}}
+	tsActions = actionTarget{
+		passes: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.TextDispatch},
+		target: []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.StructCall},
+		steps:  []*pipe.Pass[code.At[code.Action], code.At[code.Action]]{actionpass.InPlace},
+	}
 	vmActions = actionTarget{}
 )
 

@@ -40,41 +40,14 @@ func qualifyTypes(typ string) string {
 	})
 }
 
-// typedTS returns the declarations of types.ts and the code that parser.ts adds for typed values. With
-// stream, it also resolves the type of the elements of the stream of the start rule (streamEntry).
-func (g *Generator) typedTS(start *common.Rule, stream bool) (typesSrc, parser string, err error) {
-	if g.Prog.Typed == nil {
-		return "", "", fmt.Errorf("typed values need the grammar's types (type checking did not run)")
-	}
-	t := &tsTypedGen{info: g.Prog.Typed, names: map[string]string{}, joins: map[string]bool{}, ids: map[string]int{}, missing: g.Prog.MissingType}
-	t.ValueResolver = common.NewValueResolver(g.Prog, func(x types.Ty) bool { return t.joins[x.String()] })
-	reservedNames := TsReservedTypes
-	if t.missing {
-		reservedNames = append(slices.Clip(reservedNames), TsMissingReservedTypes...)
-	}
-	reserved := map[string]bool{}
-	for _, n := range reservedNames {
-		reserved[n] = true
-	}
-	for name := range g.Prog.Types {
-		t.all = append(t.all, name)
-	}
-	sort.Strings(t.all)
-	for _, name := range t.all {
-		if reserved[name] {
-			return "", "", fmt.Errorf("the grammar type %s cannot be generated for TypeScript: types.ts declares a type with that name (reserved: %s)", name, strings.Join(reservedNames, ", "))
-		}
-		t.names[name] = name
-		if a, ok := t.info.Aliases[name].(types.JoinTy); ok && common.NodeJoin(a) {
-			t.joins[a.String()] = true
-		}
-	}
-	// A join that no alias declares is a union of its members, too.
-	for _, j := range t.AnonJoins() {
-		t.joins[j.Members.String()] = true
-		for _, s := range j.Spellings {
-			t.joins[s] = true
-		}
+// typedTS returns the declarations of types.ts and the code that parser.ts adds for typed values to the
+// parser p. With a stream, it also resolves the type of the elements of the stream of the start rule
+// (streamEntry).
+func (g *Generator) typedTS(p *Parser) (typesSrc, parser string, err error) {
+	start, stream := p.Start, p.Opts.Stream
+	t, err := newTypedGen(g.Prog)
+	if err != nil {
+		return "", "", err
 	}
 	var b strings.Builder
 	b.WriteString(tsTypedDeclarations)
@@ -126,18 +99,19 @@ func (g *Generator) typedTS(start *common.Rule, stream bool) (typesSrc, parser s
 	}
 	b.WriteString("\n// --- Typed values (sxir gen -types) ---\n\n")
 	// With limit controls every parse is controlled, so parseValue takes the path of parseValueWithOptions.
-	astBody := fmt.Sprintf("astResult<%s>(run(G, R%d, nseen, input, unit), %d)", stType, start.ID, repr)
+	astBody := typedValueCall(p, start, repr, stType, "unit", "", "")
 	if g.limits {
 		astBody = "parseValueWithOptions(input, { unit: unit ?? CodePoints })"
 	}
-	fmt.Fprintf(&b, tsTypedAPI, stType, start.ID, repr, g.optionsType, astBody)
-	// parseRuleValue converts a result by the type of its start rule, selected by the rule's ID as in Go. A name
-	// written as a literal narrows to the type of its rule: each start rule has an overload of each entry point.
+	fmt.Fprintf(&b, tsTypedAPI, stType, g.optionsType, astBody, typedValueCall(p, start, repr, stType, "o.unit", ", o.maxDepth, control, o", ", control"))
+	// parseRuleValue parses with a start rule and returns its value by the type of the rule, selected by the
+	// rule's ID as in Go. A name written as a literal narrows to the type of its rule: each start rule has an
+	// overload of each entry point.
 	var cases, overloads, optionOverloads strings.Builder
 	for _, name := range g.Prog.StartRules {
 		rt := t.RuleRef(name)
 		ty := qualifyTypes(t.tsType(rt))
-		fmt.Fprintf(&cases, "    case %d: return astResult<%s>(parsed, %d, control);\n", g.Prog.ByName[name].ID, ty, t.recipe(rt))
+		fmt.Fprintf(&cases, "    case %d: return %s;\n", g.Prog.ByName[name].ID, typedValueCall(p, g.Prog.ByName[name], t.recipe(rt), ty, "unit", ", maxDepth, control, o", ", control"))
 		names := []string{name}
 		if name == g.Prog.DefaultStartRule {
 			// An empty name selects the default start rule.
@@ -148,12 +122,16 @@ func (g *Generator) typedTS(start *common.Rule, stream bool) (typesSrc, parser s
 			fmt.Fprintf(&optionOverloads, "export function parseRuleValueWithOptions(name: %s, input: string | Uint8Array, options?: %s): Types.TypedParseResult<%s>;\n", TsString(n), g.optionsType, ty)
 		}
 	}
-	ruleBody := "const r = startIn(rules, ruleNames, starts, defaultStart, name);\n  if (r instanceof Error) return { value: null, error: r };\n  return convertRule(r.id, run(G, r, nseen, input, unit));"
+	ruleBody := "const r = startIn(rules, ruleNames, starts, defaultStart, name);\n  if (r instanceof Error) return { value: null, error: r };\n  return ruleValue(r.id, input, unit, G.maxDepth, null, null);"
 	if g.limits {
 		ruleBody = "return parseRuleValueWithOptions(name, input, { unit: unit ?? CodePoints });"
 	}
 	fmt.Fprintf(&b, tsTypedRuleAPI, g.optionsType, ruleBody, overloads.String(), optionOverloads.String(), cases.String())
+	g.typedConstructors(&b, t)
 	b.WriteString(tsTypedLib)
+	if p.Converts {
+		b.WriteString(tsTypedConversion)
+	}
 	// recipe() reserves an ID before visiting child types, so recursive fields
 	// reference the same representation. Write the table after all registration.
 	stringID, errorID := t.recipe(types.TyStringNode), t.recipe(types.TyErr)
@@ -189,6 +167,57 @@ func (g *Generator) typedTS(start *common.Rule, stream bool) (typesSrc, parser s
 	}
 	b.WriteString("]);\n\n")
 	return typesSrc, b.String(), nil
+}
+
+// typedValueCall returns the expression of a typed entry point of the parser p that parses the input
+// with the start rule r and returns its value by the recipe repr, of the TypeScript type ty: the typed
+// table builds the value directly if p.Direct has r (trun), and otherwise the conversion converts the
+// Node result of the Node table (astResult). unit is the unit argument; rest are the arguments of run
+// after it, and control the argument of the conversion after the recipe.
+func typedValueCall(p *Parser, r *common.Rule, repr int, ty, unit, rest, control string) string {
+	if p.Direct[r.ID] {
+		return fmt.Sprintf("trun(G, T%d, tnseen, input, %s, valueRecipes, astNodeRecipes, %d%s) as Types.TypedParseResult<%s>", r.ID, unit, repr, rest, ty)
+	}
+	return fmt.Sprintf("astResult<%s>(run(G, R%d, nseen, input, %s%s), %d%s)", ty, r.ID, unit, rest, repr, control)
+}
+
+// newTypedGen returns the writer of the typed values of the program prog, with the TypeScript names of
+// the grammar's types and the joins that are unions of their members.
+func newTypedGen(prog *common.Program) (*tsTypedGen, error) {
+	if prog.Typed == nil {
+		return nil, fmt.Errorf("typed values need the grammar's types (type checking did not run)")
+	}
+	t := &tsTypedGen{info: prog.Typed, names: map[string]string{}, joins: map[string]bool{}, ids: map[string]int{}, missing: prog.MissingType}
+	t.ValueResolver = common.NewValueResolver(prog, func(x types.Ty) bool { return t.joins[x.String()] })
+	reservedNames := TsReservedTypes
+	if t.missing {
+		reservedNames = append(slices.Clip(reservedNames), TsMissingReservedTypes...)
+	}
+	reserved := map[string]bool{}
+	for _, n := range reservedNames {
+		reserved[n] = true
+	}
+	for name := range prog.Types {
+		t.all = append(t.all, name)
+	}
+	sort.Strings(t.all)
+	for _, name := range t.all {
+		if reserved[name] {
+			return nil, fmt.Errorf("the grammar type %s cannot be generated for TypeScript: types.ts declares a type with that name (reserved: %s)", name, strings.Join(reservedNames, ", "))
+		}
+		t.names[name] = name
+		if a, ok := t.info.Aliases[name].(types.JoinTy); ok && common.NodeJoin(a) {
+			t.joins[a.String()] = true
+		}
+	}
+	// A join that no alias declares is a union of its members, too.
+	for _, j := range t.AnonJoins() {
+		t.joins[j.Members.String()] = true
+		for _, s := range j.Spellings {
+			t.joins[s] = true
+		}
+	}
+	return t, nil
 }
 
 type tsTypedGen struct {
@@ -577,27 +606,29 @@ export type ErrorValue = RecoveredError | Missing;
 
 `
 
-const tsTypedAPI = `/** Parses the configured start rule once and converts its completed Node result.
+// tsTypedAPI takes the type of the start rule, the options type, the body of parseValue and the expression of
+// parseValueWithOptions.
+const tsTypedAPI = `/** Parses the configured start rule once and returns its value.
  * Recovery preserves SyntaxErrors; absent values and incompatible recovered fields are null.
- * Positions and integer/text representations are those of parse. Conversion is invocation-local.
+ * Positions and integer/text representations are those of parse. The value is invocation-local.
  */
 export function parseValue(input: string | Uint8Array, unit?: Unit): Types.TypedParseResult<%[1]s> {
-  return %[5]s;
+  return %[3]s;
 }
 
 /** Typed configured-start parsing with options read and validated once. */
-export function parseValueWithOptions(input: string | Uint8Array, options?: %[4]s): Types.TypedParseResult<%[1]s> {
+export function parseValueWithOptions(input: string | Uint8Array, options?: %[2]s): Types.TypedParseResult<%[1]s> {
   const o = resolveOptions(G, options, input);
   if (o instanceof Error) return { value: null, error: o };
   return withObservedOptions<Types.TypedParseResult<%[1]s>>(o,
-    control => astResult<%[1]s>(run(G, R%[2]d, nseen, input, o.unit, o.maxDepth, control, o), %[3]d, control),
+    control => %[4]s,
     error => ({ value: null, error }));
 }
 
 `
 
 // tsTypedRuleAPI takes the options type, the body of parseRuleValue, the per-rule overloads of parseRuleValue and of
-// parseRuleValueWithOptions, and the cases of convertRule. The last overload of each function takes any name.
+// parseRuleValueWithOptions, and the cases of ruleValue. The last overload of each function takes any name.
 const tsTypedRuleAPI = `/** Parses the whole input with the start rule name, a rule marked @start; "" selects the default start rule.
  * A name written as a literal has the value type of its rule. Any other name has the value type unknown, as Go
  * returns any, so narrow it by the type of the rule. Unknown names and rules that are not start rules are errors
@@ -616,12 +647,12 @@ export function parseRuleValueWithOptions(name: string, input: string | Uint8Arr
   const r = startIn(rules, ruleNames, starts, defaultStart, name);
   if (r instanceof Error) return { value: null, error: r };
   return withObservedOptions<Types.TypedParseResult<unknown>>(o,
-    control => convertRule(r.id, run(G, r, nseen, input, o.unit, o.maxDepth, control, o), control),
+    control => ruleValue(r.id, input, o.unit, o.maxDepth, control, o),
     error => ({ value: null, error }));
 }
 
-// convertRule converts the result of the start rule with the ID id by the type of that rule.
-function convertRule(id: number, parsed: ParseResult, control: BudgetControl | null = null): Types.TypedParseResult<unknown> {
+// ruleValue parses the input with the start rule with the ID id and returns its value by the type of that rule.
+function ruleValue(id: number, input: string | Uint8Array, unit: Unit | undefined, maxDepth: number, control: BudgetControl | null, o: ResolvedParseOptions | null): Types.TypedParseResult<unknown> {
   switch (id) {
 %[5]s    default: throw new Error("rule " + id + " is not a start rule");
   }
@@ -634,6 +665,7 @@ const tsTypedValueDeclaration = "export type TypedValue = "
 const tsTypedRecipeTable = "\nconst valueRecipes: readonly ValueRecipe[] = [\n"
 const tsTypedNodeRecipeTable = "];\nconst astNodeRecipes: ReadonlyMap<string, number> = new Map([\n"
 
+// tsTypedLib declares the recipes of the values (valueRecipes).
 const tsTypedLib = `interface ValueRecipe {
   readonly kind: string;
   readonly name?: string;
@@ -646,7 +678,11 @@ const tsTypedLib = `interface ValueRecipe {
   readonly fallback?: number;
   readonly missing?: number;
 }
-type ValueObject = { [name: string]: unknown };
+`
+
+// tsTypedConversion is the conversion of the Node result of a parse to its value (astResult), which the
+// typed entry points that do not build their values directly, a Document and a stream run.
+const tsTypedConversion = `type ValueObject = { [name: string]: unknown };
 interface ValuePending { readonly node: Node; readonly repr: number; readonly out: ValueObject | unknown[] }
 
 // astKid returns the value of the i-th element of a tuple or list node.
@@ -797,3 +833,49 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
   return out;
 }
 `
+
+// typedConstructor returns the name of the constructor of the struct type typ, which an action of a
+// typed table calls to make a value of the type (tmk_T, printed by typedConstructors).
+func (g *Generator) typedConstructor(typ string) string {
+	if g.ctors == nil {
+		g.ctors = map[string]bool{}
+	}
+	g.ctors[typ] = true
+	return "tmk_" + typ
+}
+
+// typedConstructors writes the constructors of the struct types that the typed tables call
+// (typedConstructor): tmk_T(c, final, f0, ...) makes the T of an action, an object of the keys of its
+// published form in the order of conversion (astConvert), with the published forms of its field values
+// f0, ... in the order of the type's fields. A final struct, the value of the rule's action itself, has
+// the range of the rule; another covers its field values that have a range, or has the build range
+// if none has (TParser.actionCover, TParser.actionMade).
+func (g *Generator) typedConstructors(b *strings.Builder, t *tsTypedGen) {
+	names := make([]string, 0, len(g.ctors))
+	for name := range g.ctors {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		fields := t.info.Fields[name]
+		params := []string{"c: TActx", "final: boolean"}
+		keys := []string{"type: " + TsString(name), "start: 0", "end: 0"}
+		for i, f := range fields {
+			params = append(params, fmt.Sprintf("f%d: TV", i))
+			keys = append(keys, fmt.Sprintf("%s: p.tpub(f%d, %d)", TsString(f.Name), i, t.recipe(f.T)))
+		}
+		fmt.Fprintf(b, "// tmk_%[1]s makes a %[1]s in an action of a typed rule.\nfunction tmk_%[1]s(%[2]s): TV {\n", name, strings.Join(params, ", "))
+		// A struct that is the action's value takes the range of the action's input; one that the
+		// action goes on with covers the ranges of its field values, or takes the build range if none
+		// has one (TActCtx.MadeOf of the Go library), and is recorded so that the rule's finish gives
+		// it the rule's range if it ends up the value.
+		b.WriteString("  const p = c.p;\n")
+		fmt.Fprintf(b, "  const v = { %s };\n", strings.Join(keys, ", "))
+		b.WriteString("  if (final) {\n    v.start = c.start;\n    v.end = c.end;\n    return v;\n  }\n")
+		b.WriteString("  let first = true;\n")
+		for i := range fields {
+			fmt.Fprintf(b, "  first = p.actionCover(v, f%d, first);\n", i)
+		}
+		b.WriteString("  p.actionMade(c, v, first);\n  return v;\n}\n\n")
+	}
+}

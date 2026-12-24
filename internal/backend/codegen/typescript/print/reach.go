@@ -23,7 +23,7 @@ import (
 // Rule IDs and the numbering of memoized rules (Seen) are those of the compiled program, so the
 // remaining rules keep their values. The printer checks that no printed call reaches a rule left out.
 
-// tsLive holds, for each table ("rules", "recRules", "insRules" or "insRecRules"), the ways in which
+// tsLive holds, for each table (TableLabels without the tables of the stream), the ways in which
 // the rules are entered.
 type tsLive struct {
 	reach map[string][]core.Entry
@@ -32,7 +32,8 @@ type tsLive struct {
 // printedReach returns the rules that a parse can enter through the calls that the generated code
 // prints (checkCall), from the entry points of the parser p: every start rule of the Node table and of
 // the insertion table, which parseRule can name, and the start rule that parse and recognize run, in
-// each table. Printing leaves out the calls that Core IR has at points that the lowered code never
+// each table but the typed ones, whose entry points are the start rules that build their values
+// directly (Parser.Direct); a parser without Node rule bodies enters no rule of a Node table. Printing leaves out the calls that Core IR has at points that the lowered code never
 // reaches, such as after a lookahead that always fails.
 func (g *Generator) printedReach(p *Parser) *tsLive {
 	l, _ := reachFrom(p, g.Document, func(table string, id int) bool {
@@ -60,12 +61,25 @@ func reachFrom(parser *Parser, document bool, plain func(table string, id int) b
 			return nil, err
 		}
 		var roots []core.Root
-		if table == "rules" || table == "insRules" {
+		switch table {
+		case TypedTable, InsTypedTable:
+			// The typed entry points enter the rules that build their values directly.
+			for _, name := range append([]string{start.Name}, p.StartRules...) {
+				if id := p.ByName[name].ID; parser.Direct[id] {
+					roots = append(roots, core.Root{Rule: id, Entry: core.EnterSlot})
+				}
+			}
+		case "rules", "insRules":
+			if parser.NoNodes {
+				break // no entry point runs a Node rule body
+			}
 			for _, name := range p.StartRules {
 				roots = append(roots, core.Root{Rule: p.ByName[name].ID, Entry: core.EnterSlot})
 			}
+			roots = append(roots, core.Root{Rule: p.ByName[start.Name].ID, Entry: core.EnterSlot})
+		default:
+			roots = append(roots, core.Root{Rule: p.ByName[start.Name].ID, Entry: core.EnterSlot})
 		}
-		roots = append(roots, core.Root{Rule: p.ByName[start.Name].ID, Entry: core.EnterSlot})
 		rules := append(append([]*common.Rule(nil), p.RuleList...), p.Twins...)
 		l.reach[table] = m.Reach(roots, func(id int) core.Entry {
 			if callsPlain(rules[id], plain(table, id), document) {
@@ -148,12 +162,17 @@ func (g *Generator) valueOnly(r *common.Rule) bool {
 // valueRow reports whether a text capture of a rule of the current table that a parse can enter
 // builds the value of the rule r (core.Capture.Of): the capture calls the twin of r and finishes
 // the value with r's constant (flow.textValue), so the constant is declared even where nothing
-// enters r.
+// enters r. In a typed table the capture builds the match itself and converts it to the named node
+// type of r by the rule's name (flow.convertResult), so it reads no constant.
 func (g *Generator) valueRow(r *common.Rule) bool {
+	if g.typed() {
+		return false
+	}
 	rows, ok := g.valueRows[g.Table]
 	if !ok {
 		rows = map[int]bool{}
-		for id, cr := range g.tables.Table(g.Table).IR.M.Rules {
+		m := g.tables.Table(g.Table).IR.M
+		for id, cr := range m.Rules {
 			if cr == nil || g.live.reach[g.Table][id] == 0 {
 				continue
 			}
@@ -179,9 +198,10 @@ func (g *Generator) slotReached(r *common.Rule) bool {
 
 // tableRow reports whether the constant of the rule r is declared: something reads it, which is
 // the entry through its slot, or the plain function of a rule with a value (it finishes the value
-// with the rule). A rule without a value that only its plain function enters needs no constant.
+// with the rule). A rule without a value, or a flat rule of a typed table (whose body makes its
+// value), that only its plain function enters needs no constant.
 func (g *Generator) tableRow(r *common.Rule) bool {
-	return g.slotReached(r) || !r.Novalue
+	return g.slotReached(r) || !r.Novalue && !g.flatRow(r)
 }
 
 // checkCall checks that the callee of a printed call was not left out.
