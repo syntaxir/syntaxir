@@ -183,6 +183,7 @@ default start rule):
 <details>
 <summary>The measuring program</summary>
 
+<!-- example: program main.go unchecked alone args pairs.sxir 'abc=1' -->
 ```go
 package main
 

@@ -25,6 +25,7 @@ go install syntaxir.dev/sxir/cmd/sxir@latest    # command-line tool
 Running `sxir` without arguments lists its commands, among them `parse`, `test`, `fmt`, `lint`, `gen` and `compile`. To use the library
 from your own program, add it to your module:
 
+<!-- example: skip: installs the library into the reader's own module -->
 ```bash
 go get syntaxir.dev/sxir                        # library
 ```

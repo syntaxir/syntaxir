@@ -222,6 +222,7 @@ them.
 The following program parses three inputs with the finished `toy.sxir` and handles each outcome. Run it in the directory
 that contains `toy.sxir` (the module that contains it must depend on `syntaxir.dev/sxir`).
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -314,7 +315,7 @@ recovered from 2 error(s); tree: Program{Body: [error("1:5: expected a name") er
   error value [9,21): 2:11: expected an expression
 --- "print 1;\n}\n"
 failed: 2:1: syntax error: expected end of input, "let", "print", "{", [^;{}\n] (node is nil: true)
-  expected=["\"let\"" "\"print\"" "\"{\"" "[^;{}\\n]" "end of input"] messages=[]
+  expected=["end of input" "\"let\"" "\"print\"" "\"{\"" "[^;{}\\n]"] messages=[]
 ```
 
 ## Do Not Let the Skip Eat the Closer

@@ -7,6 +7,7 @@ actual parse result. Together they let a tool inspect the shape of a grammar and
 serializing a result. Structural queries are in package `syntaxir.dev/sxir/pkg/runtime/query`. These Go APIs are experimental; the schema JSON format is versioned. The contract is defined in
 [Output Schemas and Structural Queries](../../spec/runtime/schemas-and-queries.md).
 
+<!-- example: program main.go -->
 ```go
 package main
 

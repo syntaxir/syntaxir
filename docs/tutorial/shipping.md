@@ -12,6 +12,7 @@ accepts in place of the source.
 
 ## Before You Start
 
+<!-- example: use docs/tutorial/typed-trees.md -->
 Complete [Building Typed Trees](typed-trees.md): you need `config.sxir` and a Go module (`go mod init example.com/hello`).
 
 ## Generating a Standalone Go Parser
@@ -27,6 +28,7 @@ sxir gen -g config.sxir -module example.com/hello/config -o config
 
 and call it:
 
+<!-- example: program main.go module example.com/hello -->
 ```go
 package main
 

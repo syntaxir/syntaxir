@@ -217,6 +217,7 @@ _ = err
 
 ## A Walkthrough With `Stats`
 
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -291,11 +292,12 @@ break line 1                 {Evaluated:2 Reused:0}  error: 1:2: syntax error: e
 - **Breaking line 1:** the result is the syntax error, as from a fresh parse. Nothing after the error is examined, so the
   rest of the memo table is simply left for later.
 
-Reused results are not copied. Unchanged subtrees before an edit are shared with the new tree as they are, and
-subtrees after it are shared too, **moved in place** to their new positions. A tree returned by an earlier `Parse`
-therefore changes: the nodes the new parse reused carry their new positions. To keep a tree as it was (for example,
-to keep showing the last good state), take a `Clone` before the next `Parse`:
+Reused results are not copied. The new tree may hold the same stored nodes as an earlier one, read at their new
+positions, and a later `Parse` may move the nodes that an earlier `Parse` returned in place. The positions in an earlier
+tree are therefore unspecified once you edit the text and parse again. To keep a tree as it was (for example, to keep
+showing the last good state), take a `Clone` before the next `Parse`:
 
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -324,25 +326,20 @@ rule line =  [a-z]+ "\n" `), compiler.WithStart("main"))
 	before := js(t1)
 	d.Edit(0, 0, "zzzz\n")
 	t2, _ := d.Parse()
-	l1, l2 := t1.Elem(0), t2.Elem(0)
-	fmt.Println("line 50 shared:", l1.Elem(50) == l2.Elem(51), "now starts at", l2.Elem(51).Start())
-	fmt.Println("earlier tree unchanged:", js(t1) == before)
+	// The line that was at index 50 follows the new one.
+	fmt.Println("line 50 now starts at", t2.Elem(0).Elem(51).Start())
 	fmt.Println("snapshot unchanged:", js(snapshot) == before)
 }
 ```
 
 ```text
-line 50 shared: true now starts at 155
-earlier tree unchanged: false
+line 50 now starts at 155
 snapshot unchanged: true
 ```
 
-Pointer comparison tells which nodes the new tree reused from the old one (`l1.Elem(50) == l2.Elem(51)`); compare `Start()`, `End()`
-and content to see what else is the same. After the next `Parse`, an earlier tree is a mix: the nodes the new tree
-reused are at their new positions, the others at their old ones, so a child can even lie outside its parent's range.
-Use it only for such comparisons, or keep a `Clone`, which copies the whole tree (keeping subtrees shared within it
-shared) and costs about as much memory as the tree. `Parse` writes the nodes it moves, so do not read an earlier
-tree while `Parse` runs.
+A `Clone` copies the whole tree, keeping the subtrees that are shared within it shared, and costs about as much memory
+as the tree. `Parse` may write the nodes that it moves, so do not read an earlier tree while `Parse` runs; read the
+clone instead.
 
 ## Related Topics
 

@@ -10,6 +10,7 @@ evaluates again.
 
 ## Before You Start
 
+<!-- example: use docs/tutorial/typed-trees.md -->
 Complete [Building Typed Trees](typed-trees.md): you need `config.sxir` and a Go module that requires `syntaxir.dev/sxir`.
 
 ## Streaming
@@ -66,6 +67,7 @@ again, reusing the results that the edit did not affect. This program, which als
 `ParseStream`, parses `example.conf`-like text, changes `8080` to `9090` and reparses. Put `stream.sxir` and `config.sxir`
 next to it:
 
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -134,12 +136,12 @@ func main() {
 [0,19) host
 [19,31) port
 [31,44) debug
-first parse evaluated 46 rule bodies
-after the edit: evaluated 7 reused 7
+first parse evaluated 57 rule bodies
+after the edit: evaluated 8 reused 7
 9090
 ```
 
-The first parse evaluates every rule body; after the edit only seven are evaluated again and seven results are reused.
+The first parse evaluates every rule body; after the edit only eight are evaluated again and seven results are reused.
 The result is always the one a fresh parse of the new text would give; reuse only changes the cost.
 
 ## Next Steps

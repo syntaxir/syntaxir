@@ -186,6 +186,7 @@ sequence does not wait for unrelated future bytes. An incomplete UTF-8 prefix wa
 the reader's actual EOF; a non-EOF reader error terminates the parse (see [Errors](#errors)).
 This program feeds a pipe in chunks 200 ms apart and shows when each element is delivered:
 
+<!-- example: program main.go unchecked -->
 ```go
 package main
 
@@ -317,6 +318,7 @@ the text.
 
 ## Errors
 
+<!-- example: program main.go -->
 ```go
 package main
 

@@ -9,6 +9,7 @@ defines the packages that this guide imports and the functions and options of `c
 
 All examples use one small grammar, `pairs.sxir`, that reads `key=value` pairs separated by optional semicolons:
 
+<!-- example: file pairs.sxir -->
 ```sxir
 type Pair = { Key node[string]; Value node[string] }
 
@@ -56,6 +57,7 @@ From a checkout of the repository, `go run ./cmd/sxir ...` is equivalent to `sxi
 
 `compiler.Compile(grammar.FromString("grammar.sxir", src), compiler.WithStart(start))` does everything in one call:
 
+<!-- example: program main.go -->
 ```go
 package main
 
