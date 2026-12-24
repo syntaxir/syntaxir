@@ -31,7 +31,6 @@ var (
 // the value of a valueless rule nil, and the level pushes the frame of the expression of an untyped
 // Operators Rule.
 const (
-	deepExecFile = "pkg/runtime/libgo/deep_exec.go"
 	// invokeEnd is the end of the Step of deepInvokeFrame, from its nesting given back to the value made.
 	invokeEnd = "\tp.Depth--\n\tgoto l4\nl3:\nl4:\n\tp.Frame = prevFrame\n\tp.Cut = prevCut\n\tp.Trail = p.Trail[:trail]\n" +
 		"\tif !ok {\n\t\tgoto l5\n\t}\n\tv = p.Finish(r, f, v, start)\n"
@@ -90,18 +89,18 @@ func TestDeepFormMutants(t *testing.T) {
 		{name: "level never resumable", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep.go",
 			Old: "(*valueimpl.Node, bool) {\n\tif p.Depth > p.deep.at {", New: "(*valueimpl.Node, bool) {\n\tif false {"},
 			runs: []engineObservationRun{expecting(deepThresholdRun, "no parse past the threshold took a frame")}},
-		{name: "plain invocation keeps its nesting", edit: mutanttest.Edit{File: deepExecFile, Old: plainEnd, New: plainEndNoDepth},
+		{name: "plain invocation keeps its nesting", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep_exec.go", Old: plainEnd, New: plainEndNoDepth},
 			runs: []engineObservationRun{expecting(deepNestingRun, "FAIL plain paren")}},
-		{name: "invoke keeps its nesting", edit: mutanttest.Edit{File: deepExecFile, Old: invokeEnd, New: invokeEndNoDepth},
+		{name: "invoke keeps its nesting", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep_exec.go", Old: invokeEnd, New: invokeEndNoDepth},
 			runs: []engineObservationRun{expecting(deepNestingRun, "FAIL captured paren")}},
-		{name: "level keeps its nesting", edit: mutanttest.Edit{File: deepExecFile, Old: levelEnd,
+		{name: "level keeps its nesting", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep_exec.go", Old: levelEnd,
 			New: "\tp.deep.driver.push(p.deepTakeOperatorsRuleExpr(r, min))\n\treturn false\nr1:\n"},
 			runs: []engineObservationRun{expecting(deepNestingRun, "FAIL prefix operator")}},
 		// The frames of a call that a resumable form ends one after another past the threshold, which
 		// the memory count shows when the form never gives them back.
-		{name: "invoke keeps its frames", edit: mutanttest.Edit{File: deepExecFile, Old: invokeRewind, New: "l6:\n\tp.Env = prevEnv\n"},
+		{name: "invoke keeps its frames", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep_exec.go", Old: invokeRewind, New: "l6:\n\tp.Env = prevEnv\n"},
 			runs: []engineObservationRun{expecting(deepMemoryRun, "in the default build")}},
-		{name: "plain invocation keeps its frames", edit: mutanttest.Edit{File: deepExecFile, Old: plainRewind, New: "l7:\n\tp.Env = prevEnv\n"},
+		{name: "plain invocation keeps its frames", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep_exec.go", Old: plainRewind, New: "l7:\n\tp.Env = prevEnv\n"},
 			runs: []engineObservationRun{expecting(deepMemoryRun, "in the default build")}},
 		{name: "levels not counted", edit: mutanttest.Edit{File: "pkg/runtime/libgo/budget_memory.go",
 			Old: "\t\tn = saturatingAdd(n, saturatingMul(uint64(p.depthPeak), p.g.levelBytes))\n", New: ""},
@@ -155,7 +154,7 @@ func TestDeepFormMutants(t *testing.T) {
 		// A live local left out of a frame: in the library's printed resumable form of invoke, the start of
 		// the rule's match, which the value's range reads after the body; in the printer, the locals live
 		// only along the branch of a conditional.
-		{name: "a live local left out of a frame", edit: mutanttest.Edit{File: deepExecFile, Old: invokeSuspend,
+		{name: "a live local left out of a frame", edit: mutanttest.Edit{File: "pkg/runtime/libgo/deep_exec.go", Old: invokeSuspend,
 			New: "\tfr_.pc = 1\n\tp.deepBody(r, min)\n\treturn false\nr1:\n\tif !r.Rec {\n\t\tgoto l3\n\t}\n" + invokeEnd},
 			runs: []engineObservationRun{expecting(deepParityRun, "differs from the default build")}},
 		{name: "a local live along a branch left out of a frame", edit: mutanttest.Edit{File: "internal/backend/codegen/golang/print/exec_resume.go",
