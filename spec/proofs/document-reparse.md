@@ -382,98 +382,111 @@ then about the units of one evaluation of $k$. Step 3 allows exactly this factor
 ## Lemma 3 (Units of the First Parse)
 
 Let $P$ be the first parse of a Document, so that no entry or record of an earlier parse exists, and
-let $S$ be as in Lemma 2. Under A1 and the rules of
+let $S$ be as in Lemma 2. Assume A1 and the rules of
 [Compute Units](../runtime/parsing.md#compute-units) for the keys of walks and for the entries of
-recovered errors that a Document store takes, $P$ counts at most $U_0$.
+recovered errors that a Document store takes, and assume that no comparison of $P$ finds two equal
+results different by its cap of 64 pairs. Then $P$ counts at most $U_0$.
 
 *Proof.* Both parses follow the same logical path of calls, steps and iterations, the calls of the
 reference parse ([memoization proof](memoization.md#setting)), each with the outcome and the value
-that it has there. A **place** is a point of that path. Two results **share** a value when both hold
-one value, built once. For a value that a result of $S$ holds, the **corresponding** value of $P$ is
-the one that the result at the same place holds in $P$. A place of $S$ inside a call that $P$
-answers from its memo has no evaluation of $P$ there; it is read at the place with the same step in
-the evaluation of $P$ that stored the entry, which takes the same steps as the evaluation that the
-call would make ([Lemma 1 of the memoization proof](memoization.md#lemma-1-context)), as
-*Images of owners* in [Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) follows a path through
-the calls that a parse answers. That evaluation comes earlier on the path, so the induction below,
-on the order of the path, reaches it first, and a jump of this kind repeats only finitely often.
-By induction along the path, four claims
-hold at every place, in contexts of growths as outside them.
+that it has there. A **place** is a point of that path. For a value that a result of $S$ holds, the
+**corresponding** value of $P$ is the one that the result at the same place holds in $P$; it is equal
+to it as a value, since what a parse reuses never changes a result.
+
+A place of $S$ inside a call or a step that $P$ answers, from its memo or from a result kept in a
+context of growths, has no evaluation of $P$ there. It is **read** at the place with the same step
+in the evaluation of $P$ that made the entry or the kept result, and its corresponding values are
+those of the read place. That evaluation takes the same steps as the one that the call would make:
+for an entry by [Lemma 1 of the memoization proof](memoization.md#lemma-1-context), and for a kept
+result because a lookup that finds it is an instance of the memo of that proof
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), as *Images of owners* in
+[Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) follows a path through the calls that a
+parse answers. The read place comes earlier on the path, so the induction below, on the order of
+the path, reaches it first, and a jump of this kind repeats only finitely often. By induction along
+the path, three claims hold at every place, in contexts of growths as outside them.
 
 1. *Answers.* Every call or step that $S$ answers, from the memo, from a result kept in a context of
    growths or from a growing result, $P$ answers too; every iteration that $S$ takes from a record,
    $P$ takes from a record or skips with the walk.
 2. *Entries.* For each key of the memo, the entry of $P$ answers every call that the entry of $S$
-   answers.
-3. *Sharing.* Two results of $S$ that share a value hold values of $P$ that are shared too.
-4. *Comparisons.* A comparison of growing results or of outcomes of lookaheads that finds two
+   answers, and for each record of $S$ the records of $P$ hold one with the same signature.
+3. *Comparisons.* A comparison of growing results or of outcomes of lookaheads that finds two
    results of $S$ equal finds the corresponding results of $P$ equal.
 
-Claim 2 at a place gives claim 1 for the memo there. Neither parse has an entry from an earlier
-parse, and an entry neither lags nor is dropped within one parse. A Document stores the result of
-every evaluation that the memo can hold, where an ordinary parse leaves at most the first
-evaluation of a rule at a position without a result
+Claim 2 at a place gives claim 1 for the memo and the records there. In a Document an entry of a
+rule also answers a call of its value-free twin that no entry of the twin answers, which only adds
+answers of $P$; for a twin, claim 2 is read with the entries of its rule included.
+
+*Claim 2 at a place that the Document parse reaches.* Neither parse has an entry from an earlier parse, and an
+entry neither lags nor is dropped within one parse. A Document stores the result of every
+evaluation that the memo can hold, where an ordinary parse leaves at most the first evaluation of a
+rule at a position without a result
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). A store never narrows the
-calls that an entry answers, and records the growths of the context of the call that stored it;
-a call in a context reuses an entry only if the entry records every growth in that context. Where
-$S$ stores at a place, $P$ either stores there too, recording the same growths, or answers the call,
-and then its entry already records every growth of that context. So claim 2 holds after the place.
-For a result kept in a context of growths and for a growing result, both parses keep the same
-results by the same rule and reuse them after the same comparisons, so claim 4 gives claim 1 there.
-For records, by A1 every walk of $P$ records from its first iteration and every site is hot from the
-start, so every record of $S$ at a lookup is matched by a record of $P$ with the same signature.
+calls that an entry answers, and records the growths of the context of the call that stored it; a
+call in a context reuses an entry only if the entry records every growth in that context. Where $S$
+stores at a place that $P$ reaches, $P$ either stores there too, in the same lookahead state and
+recording the same growths, or answers the call, and then its entry already answers that state and
+records every growth of that context. For records, by A1 every walk of $P$ records from its first
+iteration and every site is hot from the start, so a record that $S$ makes at a place that $P$
+reaches is made by $P$ there too, unless $P$ takes a record or skips the iteration there, which
+leaves a record with that signature in place.
 
-Claim 3 gives claim 4. The comparison visits pairs depth first, finds two values equal without
-looking inside them when they are shared, and finds results different when it would visit a 65th
-pair ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The corresponding values of
-$P$ are equal as values to those of $S$, and by claim 3 shared wherever those of $S$ are, so the
-comparison in $P$ visits only pairs that the one in $S$ visits. Where $S$ finds equal, $P$ visits no
-more pairs and finds equal. Where $S$ finds different by the cap, $P$ may find equal and reuse what
-$S$ evaluates again. That skipped part of $S$ can store entries and keep results that answer later
-calls of $S$, which $P$ then evaluates. Claims 1 and 2 hold apart from these calls, and each of them
-is charged to the evaluation of $S$ in the skipped part that stored the entry or kept the result
-answering it, which has its signature and so its own events. $P$ stores or keeps the result of that
-evaluation by the same rules, so at most one call of $P$ is charged to each evaluation of $S$, and
-no evaluation in the skipped part is the evaluation of $S$ at the place of one of $P$. The claims
-below hold with this charge in place of the place.
+*Claim 2 at a read place.* Let $S$ store, or record, at a place $x$ inside a call or step $c$ that
+$P$ answered, read at $x_0$ in the evaluation $e_0$ of $P$. At $x_0$, $P$ stores or records too,
+since it stores every evaluation and records every walk, or it answers there from an entry or a
+record made earlier; either way its entry or record is in place before $x$. Its lookahead state
+answers that of $x$: an entry or a kept result made inside a lookahead answers only calls inside
+one, so $e_0$ is outside every lookahead where $c$ is, and the lookaheads between $c$ and $x$ are
+those between $e_0$ and $x_0$. Its growths cover the context of $x$: the growths of that context
+that started below $c$ started at the same step below $e_0$, and the others are growths of the
+context of $c$. For a kept result these are the growths of the context of $e_0$. For an entry, each
+of them is recorded by the entry of $P$ that answered $c$, so a store of $P$ under the key of $c$
+was made in a context that has it, and its evaluation, which takes the steps of $e_0$, stored or
+answered the key of $x$ at the step of $x_0$ in a context that has it too. So claim 2 holds after $x$.
 
-Claim 3 holds at a place where the two results get their value by the same step: an action, a
-binding or a capture that passes on a value it read does so in both parses, and a growing result
-that a comparison finds equal to an earlier one stands for both in $P$ wherever it does in $S$, by
-claim 4. The other way for two results of $S$ to share is a call that the memo of $S$ answers, with
-the value of the result that the entry holds. Take two calls $c_1$ before $c_2$ of one key that get
-one value of $S$ from the memo, or of which one is the evaluation that stored it. An entry
-computed outside a lookahead answers every call, and a store keeps the result computed outside
-a lookahead when one of the two was, so after the first evaluation of the key outside a lookahead
-every call of the key in $P$ gets its value; before it, every call in $P$ gets the value of the
-first evaluation inside one. If the value of $S$ was computed outside a lookahead, the first
-evaluation of $P$ outside a lookahead comes at or before its store, since $P$ evaluates where $S$
-does, and both calls get its value in $P$. If it was computed inside a lookahead, $S$ has no entry
-outside a lookahead at $c_2$. Every evaluation of $S$ but the first of the key at the position stores
-its result, so no call outside a lookahead lies between the store of $S$ and $c_2$, and the first
-evaluation of $S$, if it was outside one, came before $c_1$. Either way both calls get one value in
-$P$: that of its first evaluation outside a lookahead if one came before $c_1$, and that of its first
-evaluation inside one otherwise. The same holds of the value-free twin.
+*Claim 3.* A comparison finds two results equal only when they have the same end and equal values
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so where $S$ finds two results
+equal, the corresponding results of $P$ are equal, and by the assumption $P$ finds them equal. A
+growing result that a comparison of $S$ finds equal to an earlier one stands for both; the
+corresponding results of $P$ were found equal too, so they stand for one growing result of $P$.
+Where $S$ finds two results different by its cap and $P$ finds them equal, $S$ makes a new growing
+result where $P$ keeps the one it had, and both growing results of $S$ correspond to that one of
+$P$. A lookup of a kept result that finds the growing results and outcomes that it recorded in $S$
+therefore finds the corresponding ones in $P$, and so does the lookup of a step that an earlier
+growth took, so claim 3 with claim 2 gives claim 1 for the results kept in contexts of growths and
+for growing results. The calls and steps that $S$ then evaluates again and $P$ answers are read as
+above.
 
-By claim 1 and the charge above, each call, step or iteration that $P$ evaluates is matched with a
-distinct evaluation of $S$ with the same signature, so with the same own events by Step 1 of Lemma 2, apart from the keys of walks and the
-entries of recovered errors. A call or iteration that $P$ answers and $S$ evaluates removes from $P$
-the events of what it nests. A Document counts no suffix copy, and the key of a call counts only for
-a rule that an ordinary parse memoizes, which $S$ counts at the same call. The keys of walks and the
-entries are bounded below.
+By claim 1, each call, step or iteration that $P$ evaluates is evaluated by $S$ at the same place,
+with the same signature, so with the same own events by Step 1 of Lemma 2, apart from the keys of
+walks and the entries of recovered errors; distinct places of $P$ give distinct evaluations of $S$.
+A call or iteration that $P$ answers and $S$ evaluates removes from $P$ the events of what it nests.
+A Document counts no suffix copy, and the key of a call counts only for a rule that an ordinary
+parse memoizes, which $S$ counts at the same call. The keys of walks and the entries are bounded
+below.
 
-For the keys: a walk of $P$ counts its key $k$ only where it takes a record, and then counts
-$\min(k, I)$, where $I$ is the number of iterations of the rest of the walk from the position of
-the record that matched, those that the walk of the record took from a record of a later position
-included; the attempt that fails or matches nothing at the end of the walk is not among them. The
-rest, its iterations and its outcome are the same in every parse, since a record holds the rest
-exactly (A1). Each iteration that matched advances the position, by a terminal or a call, so it
-counts at least one unit in any parse, whatever the memo answers inside it. The walk of $S$ at the
-same place evaluates $j \le I$ of those iterations and, if $j < I$, takes a record for the other
-$I - j$ and counts at least $\min(k, I - j)$ for it, by induction on $I$. So $S$ counts at least
-$j + \min(k, I - j) \ge \min(k, I)$ units in that rest when $j < I$, and at least $I$ when
-$j = I$. $P$ counts nothing else in that rest, which it skips, so its key is charged to units of
-$S$ that no other event of $P$ is charged to.
+For the keys: a walk of $P$ counts its key only where it takes a record, at a position $p$ with the
+key $k_p$, and then counts $\min(k_p, B)$, where $B$ is the bound that the record keeps
+([Run Sites](../runtime/parsing.md#run-sites)). A walk gives each position that it visits a bound:
+0 to its last visit, which failed or matched nothing, since a first parse reuses no segment;
+$1 + \min(k_q, B_q)$ to the visit before a record that it takes at $q$, with $B_q$ the bound of that
+record; and $1 + \min(k_{p'}, b')$ to every other visit, with $b'$ the bound of the next visit, at
+$p'$. The rest of a walk from a position, its positions and the keys at them are the same in every
+parse, since a record holds the rest exactly (A1). So, by induction on the length of the rest, a
+visit at $p$ of a walk with a given signature gets the same bound $B(p)$ in every parse, whether
+the walk took a record later on or not, and so does a record made there. Each iteration that matched
+advances the position, by a terminal or a call, so it counts at least one unit in any parse,
+whatever the memo answers inside it. Again by induction on the length of the rest, a walk of any
+parse that reaches $p$ with that signature counts at least $\min(k_p, B(p))$ from $p$ to its end: if
+it takes the record at $p$, exactly that; if the rest is empty, $B(p) = 0$; otherwise at least one
+unit for the iteration at $p$ and at least $\min(k_{p'}, B(p'))$ from the next position $p'$, which
+together make $B(p) \ge \min(k_p, B(p))$. The walk of $S$ at the place of the walk of $P$ reaches
+$p$, since by claim 1 it evaluates every iteration that $P$ evaluates before $p$. $P$ counts nothing
+else in that rest, which it skips, so its key is charged to units of $S$ that no other event of
+$P$ is charged to. The bound is needed where the element of a site binds a variable of the key:
+there the key at a later position can be smaller, and a walk of $S$ that evaluates one iteration
+and then takes a record under the smaller key counts less than $\min(k_p, I)$ for the $I$ iterations
+of the rest.
 
 For the entries of recovered errors: by
 [Compute Units](../runtime/parsing.md#compute-units), a store of $P$ takes its entries at no unit
@@ -490,6 +503,14 @@ its errors otherwise. Distinct entries of $P$ give distinct entries of $S$, so t
 $P$ counts are at most those that $S$ counts at the same stores. The store of a leader at the end
 of its growth outside every context takes the entries recorded in the steps of the growth, which
 lie in a context of growths; claim 1 holds there too, so the same argument covers it. $\square$
+
+The assumption on comparisons is where the proof stops. $P$ finds two equal results different only
+when its comparison visits more pairs than the one of $S$, which happens only where fewer of the
+values of $P$ are one value built once. That can happen: $P$ can answer a call from the result of
+an evaluation that $S$ did not store, the first at its position, while $S$ evaluates the call again
+and takes a value inside it from another evaluation, which a later result of $S$ shares and the
+corresponding one of $P$ does not. Whether a comparison then stops at the cap in $P$ and not in $S$,
+and $P$ counts more than $U_0$, is not shown either way.
 
 ## Theorem (Document Reparse Cost)
 
@@ -532,10 +553,14 @@ of the assumptions; its counterexample shows that A5 does not hold without A2.
   Document counts at most $U_0$ under two rules of
   [Compute Units](../runtime/parsing.md#compute-units): a store of a Document takes the entries of
   recovered errors at 0 units where an ordinary parse would make no store, and the key of a walk
-  counts only where it takes a record, and then at most the iterations of the rest of the walk from
-  the position of the record. Without them the bound is false: a Document stores the result of
-  every evaluation, and it looks up the slot of each iteration after the minimum of a walk keyed by
+  counts only where it takes a record, and then at most the bound that the record keeps for the
+  rest of the walk. Without them the bound is false: a Document stores the result of every
+  evaluation, and it looks up the slot of each iteration after the minimum of a walk keyed by
   variables.
+- **The first parse where a comparison stops at its cap.** Lemma 3 assumes that no comparison of
+  the first parse finds two equal results different by its cap of 64 pairs. A Document can share
+  fewer values than the parse from scratch, as the remark after the lemma shows, and whether its
+  comparisons then stop at the cap where those of the parse from scratch do not is open.
 - **Item 1 without A1.** Lemma 2 needs the site records of A1. A Document parse that walks a site in
   full where the parse from scratch takes its records is not bounded by it.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost

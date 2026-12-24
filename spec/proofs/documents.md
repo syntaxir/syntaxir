@@ -670,7 +670,9 @@ that needs it.
   [Compute Units](../runtime/parsing.md#compute-units) states, rests on its
   rules for the entries of recovered errors of a Document store and for the
   keys of walks, and is shown under them by
-  [Lemma 3 of Document Reparse Cost](document-reparse.md#lemma-3-units-of-the-first-parse).
+  [Lemma 3 of Document Reparse Cost](document-reparse.md#lemma-3-units-of-the-first-parse) for a
+  parse none of whose comparisons finds two equal results different by its cap of 64 pairs; the
+  case where one does is open.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
