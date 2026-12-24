@@ -14,7 +14,7 @@ type StreamReaderObserver struct {
 }
 
 func (r *StreamReaderObserver) Read(dst []byte) (int, error) {
-	r.Control.Check() // a read of the caller's reader is no event: it counts no unit
+	r.Control.ObserveRead()
 	n, err := r.Reader.Read(dst)
 	*r.Result = err
 	r.Control.checkAfterReader(err)
@@ -34,7 +34,6 @@ func (c *BudgetControl) checkAfterReader(returned error) {
 		}
 		panic(Fatal{Err: err})
 	}
-	c.SinceCheck = 0
 }
 
 // CopyStreamPrefix compacts src to dst, an earlier address in the same slice, and returns the number

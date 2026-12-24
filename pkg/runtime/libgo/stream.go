@@ -699,7 +699,7 @@ func (p *Parser) streamFillTo(n int) bool {
 // streamRead reads a byte of the reader, waiting for it, and the bytes that the reader holds
 // already, into the window. An error of the reader in code points waits in failed (streamFillTo).
 func (p *Parser) streamRead() {
-	p.Control.Check()
+	p.Control.observeRead()
 	s := p.Stream
 	b, err := s.reader.ReadByte()
 	if err == io.EOF {

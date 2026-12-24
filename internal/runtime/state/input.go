@@ -538,7 +538,7 @@ func (in *Input) fill(n int) bool {
 
 func (in *Input) read() {
 	if BudgetControlsEnabled && in.Control != nil {
-		in.Control.Check() // reading the input is no event: it counts no unit
+		in.Control.ObserveRead()
 	}
 	var err error
 	var b byte

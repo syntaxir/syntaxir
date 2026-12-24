@@ -181,6 +181,20 @@ func (c *BudgetControl) Check() {
 	}
 }
 
+// observeRead observes cancellation before a read of the caller's reader, which is no event and
+// counts no unit. It does not observe the memory count: how the reader splits the input into reads
+// decides when reads happen, and the memory limit is observed only at the checks that the events and
+// the deliveries place, so that its decision does not depend on the reads (spec/runtime/parsing.md,
+// Memory Limit). It is safe on a nil receiver.
+func (c *BudgetControl) observeRead() {
+	if c == nil || c.ctx == nil {
+		return
+	}
+	if err := contextErr(c.ctx); err != nil {
+		panic(fatal{err: err})
+	}
+}
+
 // conversionControl returns the control that a conversion to typed values passes to the converter,
 // whose steps observe it every 256 steps (Check): the control c of the parse's memory limit, which
 // carries the context ctx of the parse while the conversion runs, or a control of the context alone.

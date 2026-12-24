@@ -3551,7 +3551,7 @@ field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, the read buffer of a stream
 or a reader parse at its fixed size and the window of its input (below), the
-working stacks by their capacity, the
+held anchors of a reader parse (below), the working stacks by their capacity, the
 records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
@@ -3600,6 +3600,19 @@ to serve the texts of nodes from it ends at `min(start + 1024, min(d,
 loaded))`; a text longer than 1024 units, or one that starts fewer than 64
 units before the end of the window, is copied alone. `d`, the commit points
 and so `base` depend on the input and the grammar only.
+
+A reader parse with commit points also counts its held
+[anchors](#anchors): their stack by the most anchors that it has held at
+once, and what each anchor keeps of its own, the input that it copied for the
+later alternatives of a choice at the size of the element type of the buffer
+and the first evaluations that it holds. The memo entries that an anchor holds
+are counted as memo entries.
+
+A read of the reader of a stream or a reader parse is no check: it may
+observe the context, but it neither observes the memory count nor starts the
+interval of the observations again. The count, the points at which it is
+observed and so the decision of the limit therefore depend on the input and
+the grammar, and not on how the reader splits the input into reads.
 
 A finite `Memory` makes a parse controlled, and its checks
 ([Checks and Interruptions](#checks-and-interruptions)) then observe even
