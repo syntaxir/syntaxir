@@ -102,7 +102,7 @@ func TestMemoryLimitThreshold(t *testing.T) {
 	}
 }
 
-// A finite Memory alone makes the parse controlled; Unlimited and zero leave it unlimited.
+// A finite Memory alone makes the parse controlled; zero, the default, and Unlimited let the parse pass.
 func TestMemoryLimitAlone(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, memoryGrammar)

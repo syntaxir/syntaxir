@@ -24,13 +24,15 @@ type BudgetControl struct {
 	Used       uint64
 	SinceCheck uint64
 
-	// Adaptive is set for a stream whose budget is the default: the budget follows the furthest
-	// position the parser has demanded from the stream (Demand).
+	// Defaults are the limits that took their defaults (ResolveLimits). Adaptive is set for a stream:
+	// its default limits follow the furthest position the parser has demanded from the stream
+	// (Demand).
+	Defaults Defaulted
 	Adaptive bool
-	// Lazy, when not nil, counts the input of a parse whose default budget is that of a lower bound of
-	// its length (LazyBound): the check that finds the units past the limit counts the input once, sets
-	// the default budget of the count and compares again, so that the decision and the LimitError are
-	// those of the exact budget (resolveLazy).
+	// Lazy, when not nil, counts the input of a parse whose default limits are those of a lower bound
+	// of its length (LazyBound): the check that finds the units or the memory count past its limit
+	// counts the input once, sets the default limits of the count and compares again, so that the
+	// decision and the LimitError are those of the exact limits (resolveLazy).
 	Lazy func() uint64
 
 	// Doc is the part of Used that only a Document parse reserves: its work on pending edits, entries,
@@ -53,30 +55,43 @@ type BudgetControl struct {
 	hotP *Parser
 }
 
+// Defaulted records which limits of a parse took their defaults.
+type Defaulted struct{ Compute, Memory bool }
+
 // ResolveLimits returns the limits a parse runs under for an input of n units of its position
-// unit: a zero Compute selects the default (limits.DefaultBudget), and Unlimited disables the
-// budget, which the result leaves zero. An Input of zero, Unlimited or above limits.MaxInput is
-// limits.MaxInput. A stream does not know n: its default starts at the floor
-// and grows with the furthest position the parser demands (BudgetControl.Demand), which adaptive reports. The reference
+// unit: a zero Compute selects the default budget (limits.DefaultBudget) and a zero Memory the
+// default memory limit (limits.DefaultMemory), and Unlimited disables either, which the result
+// leaves zero; def reports the fields that took their defaults. An Input of zero, Unlimited or above
+// limits.MaxInput is limits.MaxInput. A stream does not know n: its defaults start at their floors
+// and grow with the furthest position the parser demands (BudgetControl.Demand). The reference
 // build has no controls to charge, so no default applies there.
-func ResolveLimits(l runtime.Limits, n uint64, stream bool) (resolved runtime.Limits, adaptive bool) {
+func ResolveLimits(l runtime.Limits, n uint64, stream bool) (resolved runtime.Limits, def Defaulted) {
 	l.Input = ResolveInput(l.Input)
-	if l.Memory == runtime.Unlimited {
-		l.Memory = 0 // the default of Memory is Unlimited
+	switch l.Memory {
+	case runtime.Unlimited:
+		l.Memory = 0
+	case 0:
+		if BudgetControlsEnabled {
+			def.Memory = true
+			l.Memory = limits.DefaultMemory(n)
+			if stream {
+				l.Memory = limits.DefaultMemoryFloor
+			}
+		}
 	}
 	switch l.Compute {
 	case runtime.Unlimited:
 		l.Compute = 0
 	case 0:
-		switch {
-		case !BudgetControlsEnabled:
-		case stream:
-			l.Compute, adaptive = limits.DefaultBudgetFloor, true
-		default:
+		if BudgetControlsEnabled {
+			def.Compute = true
 			l.Compute = limits.DefaultBudget(n)
+			if stream {
+				l.Compute = limits.DefaultBudgetFloor
+			}
 		}
 	}
-	return l, adaptive
+	return l, def
 }
 
 // ResolveInput returns the Input limit a parse runs under for an Input option of n: limits.MaxInput,
@@ -88,16 +103,19 @@ func ResolveInput(n uint64) uint64 {
 	return n
 }
 
-// Demand raises the default budget of a stream to that of n units, where n is the number of
-// units up to the furthest position the parser has asked the stream for. The number depends on the
-// input and the grammar only, not on how the reader chunks the input. It does nothing for any
-// other budget, and on a nil receiver; the budget never shrinks.
+// Demand raises the default limits of a stream to those of n units, where n is the number of units
+// up to the furthest position the parser has asked the stream for. The number depends on the input
+// and the grammar only, not on how the reader chunks the input. It does nothing for a limit that
+// was set, for any parse but a stream, and on a nil receiver; the limits never shrink.
 func (c *BudgetControl) Demand(n int) {
 	if c == nil || !c.Adaptive || n <= 0 {
 		return
 	}
-	if b := limits.DefaultBudget(uint64(n)); b > c.Limits.Compute {
+	if b := limits.DefaultBudget(uint64(n)); c.Defaults.Compute && b > c.Limits.Compute {
 		c.Limits.Compute = b
+	}
+	if m := limits.DefaultMemory(uint64(n)); c.Defaults.Memory && m > c.Limits.Memory {
+		c.Limits.Memory = m
 	}
 }
 
@@ -256,7 +274,7 @@ func (c *BudgetControl) chargeSlow() {
 	if c.SinceCheck >= BudgetCheckInterval {
 		c.Check()
 	}
-	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute && c.Lazy != nil {
+	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute && c.Lazy != nil && c.Defaults.Compute {
 		c.resolveLazy()
 	}
 	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute {
@@ -267,20 +285,27 @@ func (c *BudgetControl) chargeSlow() {
 	}
 }
 
-// resolveLazy counts the input of a parse whose default budget is that of a lower bound of its length
-// and sets the default budget of the count. The budget does not decrease with the length, so the
-// budget of the bound is at most the exact one: a parse within it is within the exact one. Counting is
-// no event: it counts no unit.
+// resolveLazy counts the input of a parse whose default limits are those of a lower bound of its
+// length and sets the default limits of the count. The defaults do not decrease with the length, so
+// the limits of the bound are at most the exact ones: a parse within them is within the exact ones.
+// Counting is no event: it counts no unit.
 func (c *BudgetControl) resolveLazy() {
 	count := c.Lazy
 	c.Lazy = nil
-	c.Limits.Compute = max(c.Limits.Compute, limits.DefaultBudget(count()))
+	n := count()
+	if c.Defaults.Compute {
+		c.Limits.Compute = max(c.Limits.Compute, limits.DefaultBudget(n))
+	}
+	if c.Defaults.Memory {
+		c.Limits.Memory = max(c.Limits.Memory, limits.DefaultMemory(n))
+	}
 }
 
 // LazyBound returns a lower bound of the code points of an input of n bytes of UTF-8, ⌈n/4⌉ since a
-// character has at most four bytes, and reports whether its default budget can be smaller than that
+// character has at most four bytes, and reports whether its default limits can be smaller than those
 // of the count: an input of at most 1,024 bytes, or one whose bound and byte length give the same
-// budget, has the budget of its count whatever it is, and needs no count.
+// budget, has the default limits of its count whatever it is (the default memory limit leaves its
+// floor later than the budget does), and needs no count.
 func LazyBound(n uint64) (uint64, bool) {
 	if n <= limits.DefaultBudgetFloor/limits.DefaultBudgetPerUnit {
 		return n, false

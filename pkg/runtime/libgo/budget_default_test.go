@@ -36,22 +36,23 @@ func TestDefaultBudget(t *testing.T) {
 // compute report or a context that can be cancelled), as in the TypeScript library.
 func TestPrepareOptionsDefault(t *testing.T) {
 	o := prepareOptions(parseOptions{controls: true}, 5000, false)
-	// The default compute limit is a limit control: the parse has a control, which counts no memory.
-	if o.unitsLimit != 5000*1024 || o.control == nil || o.control.limits.Memory != 0 {
+	// The default limits are limit controls: the parse has a control, with the default memory limit.
+	if o.unitsLimit != 5000*1024 || o.control == nil || o.control.limits.Memory != defaultMemoryFloor {
 		t.Fatalf("default: limit %d, control %+v", o.unitsLimit, o.control)
 	}
-	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}}, 5000, false)
+	unlimited := sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: sxirruntime.Unlimited}
+	o = prepareOptions(parseOptions{controls: true, limits: unlimited}, 5000, false)
 	if o.unitsLimit != 0 || o.control != nil {
 		t.Fatalf("Unlimited: limit %d, control %+v", o.unitsLimit, o.control)
 	}
 	var used uint64
-	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}, computeOut: &used}, 5000, false)
+	o = prepareOptions(parseOptions{controls: true, limits: unlimited, computeOut: &used}, 5000, false)
 	if o.control == nil {
 		t.Fatalf("Unlimited with a compute report: no control")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}, context: ctx}, 5000, false)
+	o = prepareOptions(parseOptions{controls: true, limits: unlimited, context: ctx}, 5000, false)
 	if o.control == nil {
 		t.Fatalf("Unlimited with a context: no control")
 	}
@@ -63,7 +64,7 @@ func TestPrepareOptionsDefault(t *testing.T) {
 	if o.unitsLimit != 0 || o.control != nil {
 		t.Fatalf("a parser without controls got a default: limit %d, control %+v", o.unitsLimit, o.control)
 	}
-	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: 9}}, 5000, false)
+	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: 9, Memory: sxirruntime.Unlimited}}, 5000, false)
 	if o.unitsLimit != 9 || o.control == nil || o.control.limits.Memory != 0 {
 		t.Fatalf("explicit: limit %d, control %+v", o.unitsLimit, o.control)
 	}
@@ -71,15 +72,24 @@ func TestPrepareOptionsDefault(t *testing.T) {
 	if o.control == nil || o.control.limits.Memory != 7 {
 		t.Fatalf("memory: %+v", o.control)
 	}
+	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: 9}}, 5000, false)
+	if o.unitsLimit != 9 || o.control == nil || o.control.limits.Memory != defaultMemoryFloor || !o.memDefault || o.unitsDefault {
+		t.Fatalf("default memory: limit %d, control %+v", o.unitsLimit, o.control)
+	}
+	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}}, 1<<20, false)
+	if o.unitsLimit != 0 || o.control == nil || o.control.limits.Memory != 1<<30 {
+		t.Fatalf("unlimited compute keeps the default memory limit: limit %d, control %+v", o.unitsLimit, o.control)
+	}
 	o = prepareOptions(parseOptions{controls: true}, 0, true)
-	if o.unitsLimit != 1<<20 || !o.unitsAdaptive {
-		t.Fatalf("stream: limit %d, adaptive %t", o.unitsLimit, o.unitsAdaptive)
+	if o.unitsLimit != 1<<20 || !o.unitsDefault || !o.memDefault || !o.stream || o.control.limits.Memory != defaultMemoryFloor {
+		t.Fatalf("stream: limit %d, defaults %t %t", o.unitsLimit, o.unitsDefault, o.memDefault)
 	}
 	p := &Parser{}
+	p.setControl(o.control)
 	p.startUnits(o)
 	p.unitsDemand(3 << 20)
-	if p.units.limit != 3<<30 {
-		t.Fatalf("grown: %d", p.units.limit)
+	if p.units.limit != 3<<30 || o.control.limits.Memory != 3<<30 {
+		t.Fatalf("grown: %d, memory %d", p.units.limit, o.control.limits.Memory)
 	}
 }
 

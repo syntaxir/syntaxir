@@ -272,8 +272,9 @@ Limits: parse, test, trace, profile, explain and edit-fuzz take -max-compute,
 -max-memory, -max-input and -max-depth. -max-compute bounds the cost of a parse in
 units; 0, the default, selects max(2^20, 1024 times the input length).
 -max-memory bounds the bytes of storage the parser holds for the parse; 0, the
-default, sets no bound. -max-input bounds the length of the input in the
-position unit; 0, the default, sets no bound.
+default, selects max(2^26, 1024 times the input length). -max-input bounds the
+length of the input in the position unit; 0, the default, selects 2^31−1, the
+longest input of any parse.
 -max-depth bounds the nesting of recursive rule calls; 0, the default, selects
 100000 on every backend. Each also takes the word unlimited,
 which disables the limit; an unlimited depth needs bytecode-iterative. A parse

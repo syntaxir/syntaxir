@@ -3,8 +3,10 @@
 SyntaxIR parses input that a program often does not control. This page says how to report a vulnerability, what counts as
 one, what happens after a report, and what a parse bounds today and what the caller must bound.
 
-SyntaxIR is not safe by default for untrusted input yet. The nesting limit and the compute limit are on by default,
-and input length and memory are bounded only when you set their limits. The [resource policy](#resource-policy) below says what to set.
+A parse that sets no limit is bounded on any input: the nesting, compute and memory limits are on by default, and the
+compute and memory limits grow in proportion to the input length. The length of the input is bounded only by the
+longest input of any parse, 2^31−1 units, so bound it yourself when the time and memory a parse may take must not grow
+with the input. The [resource policy](#resource-policy) below says what each limit bounds and what to set.
 
 ## Reporting a Vulnerability
 
@@ -94,12 +96,16 @@ These behaviors are documented, so they are limits of SyntaxIR today, not vulner
   `-no-limits` (TypeScript: `signal` and `limits.compute`) ([Default Limits](#default-limits)). For a given artifact, input and options, the counts are the same on every run.
   The `sxir` commands that parse take `-max-compute`
   ([Cancellation and Compute Limits](docs/guide/cancellation-and-limits.md)).
-- **Input length, opt-in.** `Limits.Input` (TypeScript `limits.input`, `sxir -max-input`) rejects a longer input before
-  any parsing, in every parser; a stream fails when the parser reaches a unit beyond the limit.
-- **Memory, opt-in.** `Limits.Memory` (`sxir -max-memory`) bounds the bytes of storage a parse takes into use, in the
-  engine and in generated Go parsers generated without `-no-limits`; a stream counts its window and a `Document` the caches
-  it keeps ([Bounding Memory](docs/guide/cancellation-and-limits.md#bounding-memory)). Generated TypeScript takes
-  `limits.memory` on the same condition.
+- **Memory, on by default.** A parse stops once the bytes of storage it takes into use exceed its memory limit. A zero
+  `Memory` selects `max(2^26, 1024 * n)` for an input of `n` units (a stream: of the furthest position the parser has
+  asked for), `Limits.Memory` (TypeScript `limits.memory`, `sxir -max-memory`) sets another limit and `Unlimited`
+  disables it. The engine and generated Go and TypeScript parsers have it unless they are generated with `-no-limits`;
+  a stream counts its window and a `Document` the caches it keeps
+  ([Bounding Memory](docs/guide/cancellation-and-limits.md#bounding-memory)). Each backend counts its own storage, so
+  near the limit one backend can stop a parse that another completes.
+- **Input length, up to 2^31−1 units.** No parse accepts a longer input. `Limits.Input` (TypeScript `limits.input`,
+  `sxir -max-input`) sets a shorter limit, which rejects a longer input before any parsing, in every parser; a stream
+  fails when the parser reaches a unit beyond the limit.
 - **Stream memory, by working set.** A `ParseStream` parse releases the input, the memo entries and each element as it
   goes, so its memory is bounded by the working set (the largest element, the memo entries of the last few elements
   and your callback's own state), not by the input length. It keeps the list of recovered errors until the end unless
@@ -107,9 +113,10 @@ These behaviors are documented, so they are limits of SyntaxIR today, not vulner
 
 ### What the Caller Must Bound
 
-- **Input length.** Nothing limits it unless `Limits.Input` is set. A whole parse of a 27 MiB CSV file peaked at about 1.0 GB.
-- **Memory.** Nothing limits it in bytes unless `Limits.Memory` is set; compute limits bound it only indirectly,
-  through the budget spent building it.
+- **Input length.** Only the longest input of any parse, 2^31−1 units, limits it unless `Limits.Input` is set, and the
+  default compute and memory limits grow with it. A whole parse of a 27 MiB CSV file peaked at about 1.0 GB.
+- **Memory, in absolute bytes.** The default memory limit is 1 KiB per unit of input, at least 64 MiB; set
+  `Limits.Memory`, or bound the input, when a parse must stay within a fixed number of bytes.
 - **The size of one stream element.** Nothing limits it, and one element that spans the input defeats streaming.
 - **Open `Document`s.** A `Document` keeps its text and memo table between parses: at 100,000 lines (1.9 MiB of
   text), a `Document` with its tree holds about 151 MiB
@@ -134,7 +141,7 @@ reports the class of a grammar ([Classifying the Parse Cost](docs/guide/linting.
    Generate parsers without `-no-limits`, which is the default.
 2. Set a context deadline.
 3. Set `Input`, or limit the input length before parsing; for a stream, also bound what the reader buffers.
-4. Set `Memory` when a parse must stay within a number of bytes.
+4. Keep the default memory limit, or set `Memory` when a parse must stay within a fixed number of bytes.
 5. Keep the default nesting limit or lower it. For input that nests deeply, use the iterative VM instead of raising
    the limit.
 6. Bound recovered errors in a stream with `engine.WithDiagnosticLimit`, and bound the number of open `Document`s.
@@ -142,12 +149,13 @@ reports the class of a grammar ([Classifying the Parse Cost](docs/guide/linting.
 
 ### Default Limits
 
-- **Today.** Every parse has a default compute limit proportional to the input length: the engine, and generated
-  parsers, which `sxir gen` generates with limit controls by default (`-no-limits` and `NoLimitControls` opt out, and a
-  parser generated with them has no compute limit). An unlimited parse has to be requested explicitly. The input length
-  and memory have no default limit.
+- **Today.** Every parse has a default compute limit and a default memory limit proportional to the input length: the
+  engine, and generated parsers, which `sxir gen` generates with limit controls by default (`-no-limits` and
+  `NoLimitControls` opt out, and a parser generated with them has no compute or memory limit). An unlimited parse has
+  to be requested explicitly. The input length is limited to 2^31−1 units.
 - **Planned for the first release.** A lint warns about grammars outside the specification's sufficient conditions
   for linear cost.
 - **Later.** Compute limits refined per grammar by a complexity analysis.
 
-Until the planned defaults ship, the limits above that have no default are the caller's to set.
+A grammar outside the sufficient conditions can still take time quadratic or worse within the default compute limit's
+proportion to the input; bound the input and set a deadline for such a grammar.

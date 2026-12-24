@@ -112,15 +112,17 @@ runs and even before a canceled context is noticed. A `Document` checks the text
 that makes the text too long fails the next `Parse` and a later edit that shortens it makes the `Parse` succeed. A
 stream fails when the parser asks for a unit beyond the limit and the stream has one, however your reader chunks the
 input, and the error reports the number of units the parser asked for. A finite `Input` needs no budget: with
-`Compute: runtime.Unlimited` and no context the parse still runs without a control.
+`Compute` and `Memory` both `runtime.Unlimited` and no context the parse still runs without a control.
 
 ## Bounding Memory
 
 `Limits.Memory` bounds, in bytes, the storage a parse takes into use: nodes and their lists, memo entries and
 their indexes, typed values, the decoded input or the index of positions in it, the working stacks, the parser's bookkeeping tables, and the strings
-that actions concatenate. Its default is
-`runtime.Unlimited`, because the default compute limit already bounds memory in proportion to the work. Set it when you
-want a bound in bytes that does not also cut the time a parse may take:
+that actions concatenate. Its default is `max(2^26, 1024 * n)` bytes for an input of `n` units: 64 MiB, or 1 KiB per
+unit for an input of more than 64 Ki units. A parse of the grammars in this repository counts at most about a ninth of
+that per unit, so the default ends only a parse whose storage grows far past its input, such as one that a hostile
+input drives. With the default compute limit, it makes a parse that sets no limit bounded in time and in memory on any
+input. Set it to bound a parse in bytes more tightly, or to `runtime.Unlimited` to remove the bound:
 
 ```go
 node, err := p.Parse(input, runtime.WithLimits(runtime.Limits{Memory: 64 << 20}))
@@ -133,13 +135,16 @@ if errors.As(err, &le) && le.Kind == runtime.LimitMemory {
 The count is checked every 256 compute units, so a parse can pass the limit by what it allocates in that interval
 before it fails; a parse whose final count is at most the limit succeeds. It counts the parser's own buffers from the
 sizes of their elements, not the bytes the Go allocator hands out, and it does not count your input string, which
-`Input` bounds. A finite `Memory` makes the parse controlled, like a finite `Compute`, so a parser generated with
-`-no-limits` rejects it. A stream returns what it has delivered, so its count follows the largest element and the
+`Input` bounds. The memory limit makes the parse controlled, like the compute limit, so only `Compute` and `Memory` both
+`runtime.Unlimited`, with no context, run a parse without a control; `Compute: runtime.Unlimited` alone keeps the default
+memory limit. A parser generated with `-no-limits` counts no memory and rejects a finite `Memory`. A stream's default is
+`max(2^26, 1024 * d)` for the furthest position `d` the parser has asked for, as for its compute limit. A stream returns what it has delivered, so its count follows the largest element and the
 working set around it, not the length of the stream, except for recovered errors, which it keeps for the result
 unless `WithDiagnosticLimit` keeps only the latest ones ([Streaming](streaming.md#memory)). A `Document` counts the caches it keeps from earlier parses:
 when they alone pass the limit it drops them and parses from scratch, and when a parse that reuses them passes the
-limit, the next parse starts without them. Counts differ between backends and position units, as compute counts do,
-but they are the same on every run of the same parse.
+limit, the next parse starts without them. Counts are the bytes of each backend's own storage, so they differ between
+backends and position units, and a parse whose count is close to the limit may fit on one backend and not on another;
+they are the same on every run of the same parse, whatever a pooled parser held before.
 
 ## Bounding the Nesting Depth
 

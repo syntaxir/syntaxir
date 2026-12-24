@@ -170,7 +170,7 @@ brackets or AST nodes, and raising the limit does not guarantee host-stack capac
 
 A Go parser generated with limit controls, which is the default, also accepts invocation-local
 cancellation and compute and memory limits, and a parse that sets no limit runs with the default
-`Compute` limit of `max(2^20, 1024 * n)`. Use the generated package's options and error
+`Compute` limit of `max(2^20, 1024 * n)` and the default `Memory` limit of `max(2^26, 1024 * n)`. Use the generated package's options and error
 types; a package generated with `-no-limits` exports no `WithContext`, and a parse
 that passes a context, a compute report or a finite `Compute` or `Memory` limit returns an error saying that the parser
 was generated without limit controls (a nil context, a nil report and `Compute` and `Memory` limits that are zero or
@@ -188,11 +188,11 @@ node, err := pairsparser.Parse(input,
 
 A nil context has no deadline or cancellation signal. A zero limit selects its default: a zero `Compute` is
 `max(2^20, 1024 * n)` for an input of `n` units, so every parse of a controlled parser has a budget. The generated
-package exports `Unlimited`, which disables a limit; `Limits{Compute: Unlimited}` with no context runs without
-a control. `Limits.Input` bounds the input length in the position unit; its default, and its largest value, is 2^31−1 units, the longest input of any parse, and a longer input fails
+package exports `Unlimited`, which disables a limit; `Limits{Compute: Unlimited, Memory: Unlimited}` with no context
+runs without a control. `Limits.Input` bounds the input length in the position unit; its default, and its largest value, is 2^31−1 units, the longest input of any parse, and a longer input fails
 before any parsing with a `*LimitError` of kind `LimitInput` (a generated stream fails when the parser reaches a unit beyond it).
 `Limits.Memory` bounds the bytes of storage the parse takes into use, typed values included, and fails the parse with
-kind `LimitMemory`; its default is `Unlimited`, and it works as in the engine
+kind `LimitMemory`; its default is `max(2^26, 1024 * n)` bytes, and it works as in the engine
 ([Bounding Memory](cancellation-and-limits.md#bounding-memory)). Options apply once in
 order; the last context wins, and a nonzero field of a later `WithLimits` overrides the same field of an earlier
 one while a zero field leaves it unchanged. The counter

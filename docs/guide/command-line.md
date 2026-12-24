@@ -65,7 +65,7 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 | `-stream` | off | Print each `#stream` element as soon as it matches, one per line (see [streaming.md](streaming.md)) |
 | `-optimize`, `-opt`, `-no-opt` | the `speed` profile | The [optimization settings](../../spec/runtime/optimization-settings.md) that the grammar is compiled under, as in `gen`. None changes what the parse returns. Not accepted with a compiled grammar (`.sxirc`), which holds the bytecode that its own settings built |
 | `-max-compute` | `0` | `Limits.Compute`: the cost a parse may spend, in compute units. `0` selects the default and `unlimited` disables the limit |
-| `-max-memory` | `0` | `Limits.Memory`: the bytes of storage a parse may take into use. `0` and `unlimited` disable the limit |
+| `-max-memory` | `0` | `Limits.Memory`: the bytes of storage a parse may take into use. `0` selects the default of `max(2^26, 1024 * n)` and `unlimited` disables the limit |
 | `-max-input` | `0` | `Limits.Input`: the longest input accepted, in the position unit. `0` and `unlimited` select the longest input of any parse, 2^31−1 units |
 | `-max-depth` | `0` | `Limits.Depth`: the deepest nesting of recursive rule calls. `0` selects the default (100,000 on every backend), and `unlimited`, accepted only with `bytecode-iterative`, disables the limit |
 

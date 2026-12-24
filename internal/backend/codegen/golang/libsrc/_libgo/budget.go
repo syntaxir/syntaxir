@@ -29,6 +29,22 @@ func defaultBudget(n uint64) uint64 {
 	return max(defaultBudgetFloor, n*defaultBudgetPerUnit)
 }
 
+// The default memory limit of a parse is defaultMemoryPerUnit bytes for each unit of input, and at
+// least defaultMemoryFloor bytes.
+const (
+	defaultMemoryFloor   = 1 << 26
+	defaultMemoryPerUnit = 1024
+)
+
+// defaultMemory returns the memory limit of a parse whose Memory is zero, in bytes, for an input of n
+// units of the position unit of the parse.
+func defaultMemory(n uint64) uint64 {
+	if n > math.MaxUint64/defaultMemoryPerUnit {
+		return math.MaxUint64 - 1
+	}
+	return max(defaultMemoryFloor, n*defaultMemoryPerUnit)
+}
+
 // inputUnits returns the length of s in units of the position unit. Below the size at which the
 // default budget leaves its floor the byte length stands in for the count of code points, which it
 // bounds from above.
@@ -107,6 +123,10 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
+	// lazyP is the parser whose count of the input is still to be made (unitsState.lazy), when the
+	// memory limit is the default of a lower bound of the input's length: a count above the limit
+	// first counts the input and sets the limits of its length (resolveLazy).
+	lazyP *Parser
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or

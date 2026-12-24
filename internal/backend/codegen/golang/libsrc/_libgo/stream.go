@@ -299,7 +299,7 @@ func (p *Parser) streamRelease() {
 		// The chunks let go of hold the elements delivered so far, and so does the text copied
 		// for them: their bytes are returned, except those of the expectation chunk in use and
 		// the frame chunk kept.
-		p.memUsed = uint64(cap(p.arena))*expIDBytes + uint64(cap(p.frameSlab))*frameBytes
+		p.memUsed = uint64(p.arenaChunk)*expIDBytes + uint64(cap(p.frameSlab))*frameBytes
 		if p.countsMemory() {
 			// The text snapshot in use stays held; the values before it were delivered.
 			letGo += p.Control.values
@@ -616,9 +616,10 @@ func (p *Parser) streamFill(n int) bool {
 	s := p.Stream
 	u := n
 	if p.unit == sxirinput.CodePoints && n > p.posFast &&
-		(p.units.adaptive && defaultBudget(uint64(n)) > p.units.limit || s.maxInput > 0 && n > s.maxInput) {
+		(p.units.adaptive && defaultBudget(uint64(n)) > p.units.limit ||
+			p.units.memAdaptive && p.units.mem != nil && defaultMemory(uint64(n)) > p.units.mem.limits.Memory || s.maxInput > 0 && n > s.maxInput) {
 		// A character is at least one byte, so the units demanded are at most n: only a demand
-		// that n would raise the budget for or fail is counted.
+		// that n would raise a default limit for or fail is counted.
 		u = p.streamPosition(n-1) + 1
 	}
 	p.unitsDemand(u)

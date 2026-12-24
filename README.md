@@ -114,7 +114,8 @@ Both print the tree that `sxir parse` printed, and `-types` adds Go and TypeScri
   the generated code. Incremental parsing reuses everything an edit did not touch, so a fresh tree is ready between
   keystrokes.
 - **Safe on any input.** Cost analysis proves linear time for your grammar or names the rules that grow faster.
-  Compute and nesting limits, on by default, keep hostile input from hanging the parser or blowing its stack.
+  Compute, memory and nesting limits, on by default, keep hostile input from hanging the parser, exhausting its memory
+  or blowing its stack.
 - **A grammar anyone can write.** A grammar is short enough to review, even when an LLM writes it. Lint and cost
   classification report problems at their positions, and sampling and edit fuzzing exercise the parser before it ships.
 - **Complete support for building your language.** A built-in language server brings diagnostics, completion,

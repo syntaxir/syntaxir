@@ -8,7 +8,11 @@ import "unsafe"
 // parses (StackSet).
 //
 // Stack is for generated parsers; not a stable API.
-type Stack[T any] struct{ vals []T }
+type Stack[T any] struct {
+	vals []T
+	// peak is the largest height of the stack at an observation of the memory count (MemoryBytes).
+	peak int
+}
 
 // StackRange is the range [Start, End) of the elements of a Stack.
 //
@@ -39,6 +43,7 @@ func (s *Stack[T]) Take(out []T, start int) []T {
 func (s *Stack[T]) Keep(b *StackBudget) {
 	var v T
 	s.vals = keepStack(b, s.vals, uint64(unsafe.Sizeof(v)))
+	s.peak = 0
 }
 
 // StackBudget is what remains of the storage that a pooled parser may keep.
@@ -48,8 +53,8 @@ type StackBudget = keepBudget
 
 // StackSet is implemented by the storage of the typed values of a generated parser that has scratch
 // stacks. The pooled parser hands the stacks of an earlier parse of the same parser to LendStacks before
-// the parse, nil if it has none, and takes what KeepStacks returns after it. Under a finite Memory limit
-// it has none, as for its own stacks, so that the count does not depend on earlier parses.
+// the parse, nil if it has none, and takes what KeepStacks returns after it. The memory count of a
+// stack does not depend on earlier parses (Stack.MemoryBytes).
 //
 // StackSet is for generated parsers; not a stable API.
 type StackSet interface {
@@ -57,8 +62,11 @@ type StackSet interface {
 	KeepStacks(b *StackBudget) any
 }
 
-// MemoryBytes returns the bytes that the stack holds.
+// MemoryBytes returns the memory count of the stack: the bytes of the most elements it has held at an
+// observation of the count, which a parse that started without the stack holds, whatever capacity
+// the pooled parser kept from earlier parses.
 func (s *Stack[T]) MemoryBytes() uint64 {
 	var v T
-	return uint64(cap(s.vals)) * uint64(unsafe.Sizeof(v))
+	s.peak = max(s.peak, len(s.vals))
+	return uint64(s.peak) * uint64(unsafe.Sizeof(v))
 }

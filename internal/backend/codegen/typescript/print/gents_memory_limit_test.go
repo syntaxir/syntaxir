@@ -207,3 +207,36 @@ func TestGeneratedTSMemoryLimitFields(t *testing.T) {
 		})
 	}
 }
+
+// memoryDefaultScript checks that the default memory limit, max(2^26, 1024 * n), bounds a parse
+// whose values outgrow its input, also with compute Unlimited, and that Unlimited disables it.
+const memoryDefaultScript = `import * as p from "./parser.ts";
+const big = "a".repeat(26) + "b", small = "a".repeat(16) + "b";
+const e = p.parseWithOptions(big, { limits: { compute: p.Unlimited } }).error;
+if (!(e instanceof p.ParseInterruptionError) || e.kind !== "memory-limit" || e.limit !== 2 ** 26) {
+  console.log("default: " + e);
+} else if (p.parseWithOptions(small, { limits: { compute: p.Unlimited } }).error !== null) {
+  console.log("a parse within the default fails");
+} else if (p.parseWithOptions(small, { limits: { compute: p.Unlimited, memory: p.Unlimited } }).error !== null) {
+  console.log("Unlimited fails");
+} else {
+  console.log("ok");
+}
+`
+
+// The default memory limit of a generated TypeScript parser bounds a parse whose values outgrow its
+// input, as on the other backends.
+func TestGeneratedTSMemoryDefault(t *testing.T) {
+	t.Parallel()
+	g, err := parseTest(`@start
+rule main = v:d $$ => $v
+rule d = dbl / leaf
+rule leaf = "b" => "x"
+rule dbl = "a" r:d => $r + $r`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := codegentest.RunTSGrammarScriptWith(t, g, memoryDefaultScript, common.GenOptions{Start: "main"}); out != "ok\n" {
+		t.Fatalf("got %q", out)
+	}
+}

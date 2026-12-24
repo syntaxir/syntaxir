@@ -578,13 +578,13 @@ type parseOptions struct {
 	// the control holds the memory limit.
 	controls   bool
 	unitsLimit uint64
-	// unitsAdaptive is set for a stream under its default compute limit, which rises with the
-	// furthest position the parse demands.
-	unitsAdaptive bool
-	unitsCtx      context.Context
-	// eagerCount is grammar.EagerInputCount. lazyCount is the input of a parse under the default
-	// compute budget whose code points it has not counted: the budget is that of a lower bound of
-	// them until the units pass it (lazyInputUnits).
+	// unitsDefault and memDefault are set when the compute limit and the memory limit are the
+	// defaults, which a stream raises with the furthest position the parse demands (stream).
+	unitsDefault, memDefault, stream bool
+	unitsCtx                         context.Context
+	// eagerCount is grammar.EagerInputCount. lazyCount is the input of a parse under a default
+	// compute or memory limit whose code points it has not counted: the limits are those of a lower
+	// bound of them until the units or the memory count pass them (lazyInputUnits).
 	eagerCount bool
 	lazyCount  lazyCount
 	// computeOut receives the units that the parse spent (WithComputeReport).
@@ -706,27 +706,34 @@ func (o *parseOptions) validateDiagnostics() error {
 
 // prepareOptions is called after fixed option and rule-name validation. n is the length of the
 // input in units of the position unit; a stream, whose length is not known, passes stream instead.
-// A zero Compute selects the default budget of n (or the floor, growing with the input read, for a
-// stream) in a parser generated with limit controls, and Unlimited disables the budget. The counter
-// of the parse holds the compute limit and the context (startUnits); the control holds the memory
-// limit only. The resolved state can be shared with a result converter without new counters.
+// In a parser generated with limit controls a zero Compute selects the default budget of n and a
+// zero Memory the default memory limit of n (or their floors, growing with the input read, for a
+// stream), and Unlimited disables either. The counter of the parse holds the compute limit and the
+// context (startUnits); the control holds the memory limit only. The resolved state can be shared
+// with a result converter without new counters.
 func prepareOptions(o parseOptions, n uint64, stream bool) parseOptions {
 	if !o.prepared {
 		o.prepared = true
-		l, adaptive := o.limits, false
+		l := o.limits
 		o.maxInput = int(resolveInput(l.Input))
-		if l.Memory == sxirruntime.Unlimited {
-			l.Memory = 0 // the default of Memory is Unlimited
+		o.stream = stream
+		switch {
+		case l.Memory == sxirruntime.Unlimited:
+			l.Memory = 0
+		case l.Memory == 0 && o.controls && stream:
+			l.Memory, o.memDefault = defaultMemoryFloor, true
+		case l.Memory == 0 && o.controls:
+			l.Memory, o.memDefault = defaultMemory(n), true
 		}
 		switch {
 		case l.Compute == sxirruntime.Unlimited:
 			l.Compute = 0
 		case l.Compute == 0 && o.controls && stream:
-			l.Compute, adaptive = defaultBudgetFloor, true
+			l.Compute, o.unitsDefault = defaultBudgetFloor, true
 		case l.Compute == 0 && o.controls:
-			l.Compute = defaultBudget(n)
+			l.Compute, o.unitsDefault = defaultBudget(n), true
 		}
-		o.unitsLimit, o.unitsAdaptive, o.unitsCtx = l.Compute, adaptive, o.context
+		o.unitsLimit, o.unitsCtx = l.Compute, o.context
 		o.control = parseControl(l, o.computeOut, o.context)
 	}
 	o.control.Check()
@@ -773,7 +780,7 @@ func prepareText(o parseOptions, text string) parseOptions {
 	if n > max {
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: max, Requested: n}})
 	}
-	if o.unit == sxirinput.Bytes || o.eagerCount || o.limits.Compute != 0 || !o.controls {
+	if o.unit == sxirinput.Bytes || o.eagerCount || o.limits.Compute != 0 && o.limits.Memory != 0 || !o.controls {
 		return prepareOptions(o, inputUnits(text, o.unit), false)
 	}
 	n, lazy := lazyInputUnits(text)
@@ -1118,6 +1125,11 @@ type Parser struct {
 	// arena holds expectation sets kept by memo entries and recoveries (append-only chunks).
 	arena    []ExpID
 	lastKept []ExpID
+	// arenaChunk and arenaRoom are the size of the chunk of the arena that a parse that started
+	// without one holds now, and the room left in it, which the memory count counts (keepExp).
+	arenaChunk, arenaRoom int
+	// stackPeak is the largest count of the working stacks at an observation (stackBytes).
+	stackPeak uint64
 
 	// missing is the state of the missing-token mode, nil outside it (missing.go).
 	missing *missingState

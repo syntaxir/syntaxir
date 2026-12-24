@@ -134,7 +134,7 @@ at the start of the next element. No construct of the language looks further bac
 | Option | Effect in a stream parse |
 |:--|:--|
 | `WithUnit`, `Limits.Depth` | Apply |
-| `WithContext`, `WithLimits` | Apply to the whole stream invocation, including diagnostic callbacks and the retained tail of a [diagnostic limit](#recovered-errors), which the memory count holds ([Memory](#memory)) and which spends no compute units. A zero `Compute` selects the [default budget of a stream](parsing.md#default-limits): `max(2^20, 1024 * d)` for the furthest demanded position `d`, which does not depend on how the reader chunks the input; `Unlimited` disables it. The resolved `Input`, at most the [longest input](parsing.md#default-limits) of 2^31−1 units, fails the stream with `LimitInput` when the parse [demands](parsing.md#checks-and-interruptions) a unit beyond it and the stream has one; a parser that reads ahead past it fails only at that demand. A finite `Memory` bounds the window of the stream, as [Memory](#memory) describes |
+| `WithContext`, `WithLimits` | Apply to the whole stream invocation, including diagnostic callbacks and the retained tail of a [diagnostic limit](#recovered-errors), which the memory count holds ([Memory](#memory)) and which spends no compute units. A zero `Compute` selects the [default budget of a stream](parsing.md#default-limits): `max(2^20, 1024 * d)` for the furthest demanded position `d`, which does not depend on how the reader chunks the input; `Unlimited` disables it. A zero `Memory` selects the default memory limit of a stream, `max(2^26, 1024 * d)` bytes for the same `d`; `Unlimited` disables it. The resolved `Input`, at most the [longest input](parsing.md#default-limits) of 2^31−1 units, fails the stream with `LimitInput` when the parse [demands](parsing.md#checks-and-interruptions) a unit beyond it and the stream has one; a parser that reads ahead past it fails only at that demand. The memory limit bounds the window of the stream, as [Memory](#memory) describes |
 | `Recognize` | An error |
 | `WithDiagnosticCallback`, `WithDiagnosticLimit` | Stream-only; see [Recovered errors](#recovered-errors) |
 
@@ -241,7 +241,7 @@ returns the memo entries, slots and skip records it discards, and recounts the
 memo keys and the lists of recovered errors that the remaining entries hold.
 What the start rule built before its `#stream` repetition stays counted for the
 whole stream. The count keeps the input buffer, the memo entries and the working
-stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of
+stacks the stream holds. The memory limit therefore bounds the largest window, not the length of
 the stream, with one exception: recovered errors. Without a diagnostic limit
 they are retained for the result, so the count grows with every recovered error
 of the stream, whether or not a diagnostic callback receives them. With a

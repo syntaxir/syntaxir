@@ -127,5 +127,19 @@ func (s *frameStack) rewind(m FrameMark) {
 	s.top = m
 }
 
+// inUse returns the bytes of the chunks of frames and of slots up to the top, which a stack that
+// started empty holds there.
+func (s *frameStack) inUse() uint64 {
+	t := s.top
+	if t.frames == 0 {
+		return 0
+	}
+	n := uint64((t.frames+frameChunk-1)/frameChunk) * frameChunk * frameBytes
+	for _, c := range s.slots[:min(t.chunk+1, len(s.slots))] {
+		n += uint64(len(c)) * ptrBytes
+	}
+	return n
+}
+
 // reset gives back every frame, as at the start of a parse.
 func (s *frameStack) reset() { s.rewind(FrameMark{}) }

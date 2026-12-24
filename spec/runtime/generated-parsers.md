@@ -175,8 +175,8 @@ const (
   generated with limit controls unless it opts out (`-no-limits`, `NoLimitControls`), and one generated
   with them also exports `WithContext`. A parser generated with limit controls has the controlled form
   only, and a parse that sets no limit runs it with the [default budget](parsing.md#default-limits):
-  a generated parser applies the default limits, `Compute` of `max(2^20, 1024 * n)` among them, unless it
-  opts out. A parser generated without them (`-no-limits`) holds no code that spends budget or reads a
+  a generated parser applies the default limits, `Compute` of `max(2^20, 1024 * n)` and `Memory` of
+  `max(2^26, 1024 * n)` among them, unless it opts out. A parser generated without them (`-no-limits`) holds no code that spends budget or reads a
   control: one form of each function; with `-document` it is the form that serves a Document, without
   charges. Such a parser, given a context, `WithComputeReport` or a finite `Compute` or `Memory` limit, returns an error
   that the parser was generated without limit controls; no option is ignored. A nil context,
@@ -598,7 +598,8 @@ export function marshal(n: Node | null): string;
   matching, that says the parser was generated without limit controls; no option is
   ignored. An absent or null signal or compute report, zero or `Unlimited` compute and memory limits, and the input
   and depth limits set no control and are accepted. A parser generated without `-no-limits`, the default, has the controlled form only, and a call
-  that sets no limit runs it with the [default budget](parsing.md#default-limits), `compute` of `max(2^20, 1024 * n)` among its defaults. The rest of this list describes the controlled form.
+  that sets no limit runs it with the [default budget](parsing.md#default-limits), `compute` of `max(2^20, 1024 * n)` and `memory` of
+  `max(2^26, 1024 * n)` among its defaults. The rest of this list describes the controlled form.
 - `signal` is a structural cancellation signal: any object with `aborted` and an optional
   `reason`, such as an `AbortSignal`. `limits.compute`, `limits.memory` and `limits.input` MUST be finite
   nonnegative safe integers; zero selects the [default](parsing.md#default-limits) and
@@ -609,7 +610,7 @@ export function marshal(n: Node | null): string;
   `kind` is `"input-limit"`, with `limit` the input limit, `used` zero and `requested` the length
   of the input. The units of the limits are those of
   [Cancellation and Compute Limits](parsing.md#cancellation-and-compute-limits).
-- A finite `limits.memory` bounds the storage the parse takes into use, in bytes, as the
+- The memory limit, finite unless `limits.memory` is `Unlimited`, bounds the storage the parse takes into use, in bytes, as the
   [memory limit](parsing.md#memory-limit) defines it, with the polls, order of checks and
   accounting given there. The count is an estimate from a model of the sizes of the
   runtime's objects in a 64-bit JavaScript engine: the nodes, child lists and fields the

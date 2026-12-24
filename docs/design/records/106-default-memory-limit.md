@@ -1,6 +1,6 @@
 # 106. A Default Memory Limit
 
-- **Status**: Proposed
+- **Status**: Implemented
 - **Author**: @ornew
 - **Date**: 2026-12-24
 
@@ -142,11 +142,16 @@ per unit of input, where the compute default lets it run to 1024 units per unit 
   the last observation, and at the end, after the context and before the compute limit
   ([Checks and Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions)). That is unchanged; the
   default makes the observation run on every controlled parse, which is the overhead to measure.
-- **Pooled storage.** With a finite limit, a pooled parser today starts its chunks and stacks empty, so that the count
-  does not depend on what the parser parsed before. Under a default that applies to every parse, that discards the
-  pool on every parse. The count instead takes the storage a parse takes from the pool at the size a fresh parse would
-  take it (a chunk that the parse starts to use counts as a whole chunk, a stack by the capacity its growth policy gives
-  its largest length), so that the pool is kept and the count still depends only on the parse.
+- **Pooled storage.** With a finite limit, a pooled parser started its working stacks empty, so that the count did not
+  depend on what the parser parsed before. Under a default that applies to every parse, that discarded the pool on
+  every parse. The count instead takes the storage a parse takes from the pool at the size a parse that started
+  without it holds: a working stack that a pooled parser keeps (the stack of children, the trail, the saved captures,
+  the expectation stack, the capture-frame stack and the typed scratch stacks) counts the largest storage it has had
+  in use at an observation, the elements below its top or the chunks up to its top for a chunked stack, and the
+  expectation arena of generated Go counts the chunks that a parse without a kept arena takes. Generated TypeScript
+  already counts its working stacks by their largest length at a poll. The pool is kept and the count depends only on
+  the parse. The partially used chunks of values are still not taken from the pool: they cost no allocation measurably
+  (below).
 - **Order of decisions.** Context first, then memory, then compute, at every check, as today.
 - **`LimitError.Limit`** reports the resolved default, as it does for `Compute`.
 - **Missing-token insertion** is bounded by the default as by an explicit limit.
@@ -264,11 +269,43 @@ costs), main at `7ed4037b4`. No timed run yet.
 | Minilang | 237 → 254 | 1,020,544 → 1,043,600 (+2.3%) | 551 → 569 | 3,603,736 → 3,621,416 (+0.5%) |
 
 The instructions grow by 0.6 to 3.0 % on the typed rows and by at most 0.6 % on the VM rows: the observation every
-256 units and the measuring of the held storage at it. The allocations grow by 14 to 30 objects and by up to 17 % of the
-bytes on every parse, because a finite limit makes a pooled parser start its chunks and stacks empty. Counting pooled
-storage at the size a fresh parse would take it ([Interaction with the Existing Defaults](#interaction-with-the-existing-defaults))
-removes that part; what remains is the observation. Streams, Documents and generated TypeScript are not measured yet.
+256 units and the measuring of the held storage at it. The allocations grew by 14 to 30 objects and by up to 17 % of the
+bytes on every parse, because a finite limit made a pooled parser start its stacks empty; keeping the partially used
+chunks of values instead changed no count. With the working stacks counted at their use
+([Interaction with the Existing Defaults](#interaction-with-the-existing-defaults)), the allocations of the default are
+those of an unlimited parse on every row of the table, objects and bytes alike, measured on the implementation in the
+same way:
+
+| Workload | typed objects, `Unlimited` and default | typed bytes | iterative VM objects | iterative VM bytes |
+|:--|--:|--:|--:|--:|
+| JSON | 214 | 1,894,184 | 549 | 3,945,640 |
+| CSV | 150 | 1,376,728 | 296 | 2,351,192 |
+| XML | 191 | 2,157,912 | 642 | 4,642,760 |
+| Arith, Operators Rule | 183 | 2,248,888 | 708 | 3,821,712 |
+| Minilang | 237 | 1,020,560 | 555 | 3,603,968 |
+
+What remains is the observation: on the implementation the instructions grow by 0.3 to 2.6 % on the typed rows and
+by at most 0.5 % on the VM rows, measured as above. Streams, Documents and generated TypeScript are not measured.
 
 ## Decisions
 
-_Open; see the questions to the owner._
+Decided on 2026-12-24, as recommended:
+
+1. **The default is `max(M₀, k · n)` with `M₀ = 2^26` bytes and `k = 1024` bytes per unit.** The largest count measured
+   is 111 bytes per unit, so `k` leaves a margin of about nine over it, and `M₀` covers small inputs, whose counts are
+   dominated by constant storage.
+2. **`n` is that of the compute default.** The length of the input in the position unit, the text of a `Document` at
+   each `Parse`, and for a stream or a reader of chunks the furthest demanded position `d`, so a stream's default is
+   `max(M₀, k · d)` and never shrinks. A lower bound of `n` may stand in for it until a count passes its default, as for
+   compute.
+3. **Counts stay the bytes of each backend's storage.** The specification states that the decision may differ between
+   backends only near the limit, and a conformance test parses the corpus under the default on every backend. A
+   logical memory model was rejected because it changes what an explicit `Memory` means and every counter.
+4. **A stream's default follows `d`**, as its compute default does, independent of the read sizes.
+5. **`Input` keeps its default of 2^31−1 units.** The security policy and the README are corrected to say so.
+6. **`Compute: Unlimited` alone does not remove the memory default.** A parse without a control needs
+   `Memory: Unlimited` as well.
+7. **Pooled storage is counted at its size in a parse that started without it**, so the pool is kept
+   ([Interaction with the Existing Defaults](#interaction-with-the-existing-defaults)).
+8. **No new API.** Zero selects the default and `Unlimited` disables it; a parser generated with `-no-limits` has no
+   memory limit and no default.
