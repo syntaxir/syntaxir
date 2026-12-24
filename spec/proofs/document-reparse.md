@@ -19,7 +19,7 @@ Document has no missing-token insertion, and $P$ runs with no change notificatio
 [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated
 for parses without them, so both restrictions are part of the setting.
 
-Write $U$ for the compute units of $P$, $W$ for its work, $M$, $R$ and $J$ for the quantities of the
+Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the quantities of the
 bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
 units of an ordinary parse of $t$ from scratch with the grammar, the start rule, the position unit,
 the expectation mode and the missing-token limit of the Document, with no limit, as the bound
@@ -51,11 +51,11 @@ Each assumption names the place where it is stated or argued, and what the repos
   $K_s (L_s + 1) \hat{n}$. It is not shown here.
 - **A4, the Lemma 6 terms (narrowed).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
   $X_{\text{slots}}$ are each at most a constant times $U + R$. The
-  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the four terms of
-  [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + M + R$
-  as its hypothesis. Lemma 2 below shows that the fourth, $X_{\text{move}}$, and the moved size $M$
-  are zero in the engine, so only these three remain. Each of them is bounded by what the Document
-  retains, and none is shown bounded by the units of the parse:
+  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
+  of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
+  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
+  three is bounded by what the Document retains, and none is shown bounded by the units of the
+  parse:
   - $X_{\text{chain}}$: by the part *Long chains* of
     [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals of lagging
     entries are at most the retained size $W_r$ of that lemma, since each entry is removed once,
@@ -77,8 +77,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
   bound of these three terms in one parse is known.
 - **A5, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
-  that A5 also stated on the moved size, $M \le c \cdot U_0$, is Lemma 2: $M = 0$ in the engine.
-  The bound on $R$ fails without A2: the
+  fails without A2: the
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
   refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
@@ -142,39 +141,6 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
 Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{walk-key units}) + E_s + 1 + (\text{A3 rows})$,
 which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
 
-## Lemma 2 (Shifts of Reused Values)
-
-In the engine, $P$ moves and copies no node to bring a reused value up to date, so its moved size
-$M$ is $0$ and $X_{\text{move}}$ is $0$. The work of bringing the positions of reused values up to
-date is at most one unit for each lookup that returns an entry that an edit shifted and one for
-each recorded iteration that $P$ reuses, so at most $U + R$.
-
-*Proof.* The engine runs the Document operations of the
-[Exec IR](../exec-ir/operations.md#memo-table), and its values are references: a node of a result
-is a stored node read at a distance, which is added to every range that it and the values it
-reaches hold ([Identity](../runtime/nodes.md#identity)). The operation `doc.move` of such a target
-places the value of a shifted entry under one shift, which the entry keeps, visits no node of the
-value, and costs one step; the shift is the distance by which the edits since the value was made
-valid moved the entry, so no edit is replayed for a node of the value. The operation `run.take`
-places the value of a reused recorded iteration in the same way, at one step
-([Repetition Runs](../exec-ir/operations.md#repetition-runs)). Neither visits or copies a node, so
-$M = 0$, and the work that the part *Moves* of
-[Lemma 6](documents.md#lemma-6-work-beyond-the-units) bounds by $2M + X_{\text{move}}$ is these
-steps alone: no group of nodes replays edits and no empty node is copied, so $X_{\text{move}} = 0$.
-
-A lookup moves the value of the entry that it returns, once, after which the entry accounts for
-every pending edit, and there is at most one lookup for each call and step of a growth, each an
-event of one unit, so the lookups that move are at most $U$. A run takes each reused iteration
-once, so the takes are at most $R$. Reading a member or an element of a shifted value adds the
-distance to the ranges that the read returns, a constant for each read, which (W1) of the
-[Setting of the Cost](documents.md#setting-of-the-cost) counts with the event that reads it. The
-edits that a lookup applies to the entry itself are the part *Edits applied* of Lemma 6, not a
-move. $\square$
-
-The [Moves](../runtime/documents.md#work-of-a-document-parse) bound of the specification allows a
-move to visit each node of the value; the engine does less, which every bound there allows, and the
-lemma uses the bound of the operation that it runs.
-
 ## Counterexample (Reused Iterations)
 
 Take the grammar
@@ -232,9 +198,8 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 *Proof.* The argument has three steps.
 
-1. **Work of $P$ in units of the parse from scratch.** By Lemma 2, $M = 0$ and
-   $X_{\text{move}} = 0$. With A1, A4, A5 and A6, the
-   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) then gives item 2 of the
+1. **Work of $P$ in units of the parse from scratch.** By A1, A4, A5 and A6, the
+   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
    bound: $W \le c_1 \cdot (U_0 + J)$.
 
 2. **Units of the parse from scratch.** By A2 and the Linear Cost theorem, $C_s \le
@@ -248,9 +213,9 @@ which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since
 $L_s \ge 0$. $\square$
 
 The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
-Documents proves from A1, A4, A5, A6 and Lemma 2, is combined with the Linear Cost bound of the base
-$U_0$, which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions; Lemma 2
-removes the bound on $M$ from A5 and the term $X_{\text{move}}$ from A4.
+Documents proves from A1, A4, A5 and A6, is combined with the Linear Cost bound of the base
+$U_0$, which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions; its
+counterexample shows that A5 does not hold without A2.
 
 ## What the Proof Does Not Show
 
