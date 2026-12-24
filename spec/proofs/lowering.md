@@ -1165,9 +1165,8 @@ patterns.
   merge of its expectations one operation of the TypeScript target, whose
   contract is the two operations in order. Nothing runs between the two that
   it merges. The pass applies only where each of the end's two locals is read
-  once in the whole function, by the merge itself (`reads == 1` for both):
-  the end drops them, so any other read would lose its value. Elsewhere the
-  pass keeps the two statements.
+  once in the whole function, by the merge itself: the end drops them, so any
+  other read would lose its value. Elsewhere the pass keeps the two statements.
 - **`ts-tested-inits`** makes an `If` that tests whether its first call
   matched test the result of the call in its condition, so that the condition
   no longer reads the bool local that the call sets. The Init keeps setting
@@ -1350,6 +1349,8 @@ with the engine. Those tests are evidence, not proof.
   is not found.
 - The memory count of a generated parser is specified per artifact and is
   compared with no other backend.
+- Lemma 6 at the nesting limit is tested for batch parses only: no test runs
+  a kept guard at the nesting limit in a Document parse.
 
 ## What the Proof Does Not Show
 
