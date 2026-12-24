@@ -157,44 +157,10 @@ of the contract.
 
 ## Evidence
 
-A test is named by its function. The
-closure backend is compared with a reference that shares no code with it;
-the bytecode machines are compared with the closure backend.
-
-### The Closure Backend Against the Specification
-
-| Contract | Test | What it compares |
-|:--|:--|:--|
-| (B1), (B2), in part | `TestExaminedOracle` | The calls of the engine's observed parses with an evaluator written from the language specification, which uses no lowering, IR, memo or runtime code: every reported exit is an exit of the reference with the same match, end and examined range, every skipped call fails in the reference, and the start call matches and ends as the reference's does. On every backend and position unit. It compares no tree, no capture, no position of an error, no expected item and no `@error` message |
-| (B1) | `TestActionEngineBackends`, `TestActionReferenceEvaluator` | The values and failures of action expressions with a reference evaluator of the action language |
-| (B1) | The conformance tests of [Type Soundness](type-soundness.md) | The value of every successful evaluation of a rule against the rule's type, by a relation that shares no code with the backends |
-| The operations of the parser state | `TestEngineExecConformance`, `TestEngineCallConformance`, `TestEngineRuleConformance`, `TestEngineFrameConformance`, `TestEngineExpConformance`, `TestEngineValueConformance`, `TestEngineDocConformance`, `TestEngineOprConformance`, `TestEngineMissingConformance`, `TestEngineCtxConformance`, `TestEngineActionStateConformance` | The engine's implementation of each operation of the abstract machine with the reference model, call by call, including the units charged. Each has a test that a broken engine fails |
-
-### The Bytecode Machines Against the Closure Backend
-
-| Contract | Test | What it compares |
-|:--|:--|:--|
-| (B1), (B2) | `TestBackendsMatchOnCorpus` | The value, positions and errors of every grammar and input of the corpus, in both position units, with and without memoization, with and without a compute limit |
-| (B1), (B2), stream | `TestBackendsMatchOnStream` | The elements, their ranges and the error of a stream |
-| (B1), (B2), statistics | `TestVMFamiliesMatchOnCorpus`; `TestClosureFamiliesMatchOnCorpus` | The two families of each backend: results, errors, expectations, recovered errors, positions and statistics |
-| (B1), (B2), (B3) of Flow bodies | `TestFlowBodiesTestdataGrammars`, `TestFlowBodyJSONValueDifferential`, `TestFlowBodyDifferentialDetectsMutations`; `TestFlowBodyRecoveryCorpora` | The trees, errors and units of both machines running every rule from its Flow body, and that mutations of a body are detected |
-| (B2), insertion | `TestBackendsMatchOnMissingWithoutInsertion`, `TestBackendsMatchOnInsertion` | Results and errors with `#missing`, with and without insertion |
-| (B3), in part | `TestChargeAgreementEngine`, `TestChargeAgreementDocument`; `TestChargeAgreementCorpora` | The total of each ordinary parse across the closure backend and both machines, and what it reports at the limits below the total: every limit when the total is at most 400, and a sample of them otherwise; for Documents the totals only. A difference of a grammar and backend on the test's list of known divergences is logged and does not fail |
-| (B3), the error | `TestEngineLimitErrors` | The compute `LimitError` under every limit: the closure backend keeps the contract, and the machines report exactly what it reports |
-| (B3), (B7) | `TestEqualUnitsEngines`, `TestEqualUnitsSettingsKeepTheEngines`; `TestBuildSettingsKeepTheEngines` | Results, expectations and units of the three backends, at the default settings and with each setting off |
-| (B7), reference controls | `TestReferenceTranscript` | The results of a build with each reference tag with those of the default build |
-| (B4) | `TestMemoryLimitThreshold`, `TestMemoryLimitAlone`, `TestMemoryLimitStream` | On each backend by itself: a parse succeeds at its final count and fails one below it, a reused parser counts as a fresh one, and the count of a stream follows its window |
-| (B5), nesting | `TestMaxDepthCountsRecursion`, `TestMaxDepthBeforeSkippedAlternative`, `TestUnlimitedDepth`; `TestOperatorsRuleNestingLimit`, `TestOperatorsRuleDepthBoundaries`; `TestTriviaGuardsAtTheNestingLimit` | The nesting at which each backend meets the limit, the error, and that a skip is taken only within the limit |
-| (B5), nesting where an entry that a skip stored answers a call at the limit, on the three engine backends with and without limit controls | `TestSkipStoresAtTheNestingLimit` |
-| (B5), input | `TestMaxInputBatch`, `TestMaxInputStream`, `TestMaxInputDocument`; `TestMaxInputBound` | The input limit of batch, stream and Document parses |
-| (B6) | `TestTracesAgreeAcrossBackends`, `TestTraceKeepsResults` | That the traces of the backends differ only in the calls that a skip may pass, and that tracing keeps the results |
-| Loaded modules | `TestCompiledRoundTrip`; `TestCompiledCanonicalRoundTrip`; `TestTriviaGuardsInLoadedModules` | That a module written and loaded gives the results of the module in memory |
-| Documents | `TestDocumentMatchesFreshParse` | A Document after edits with a parse of its text |
-
-Mutation tests show that the comparisons find a broken backend: among them
-`TestVMUnitsMutantsFail`,
-`TestCallProtocolMutantsFail`
-and `TestMemoStorePolicyMutantsFail`.
+The tests that check each contract below are listed, as implemented, in
+[Proof Evidence](../../docs/design/proof-evidence.md), by proof. The closure backend is compared with a
+reference that shares no code with it, and the bytecode machines are compared with the closure backend.
+Mutation tests of the comparisons, which must fail on a broken backend, are listed there too.
 
 ## Stated Gaps
 
@@ -211,7 +177,7 @@ The evidence above does not cover the following.
   shows is not found. This is the gap that a proof of the backends would
   close.
 - **The units of a whole parse against an independent count.** The reference
-  evaluator of `TestExaminedOracle` checks matches, ends and examined
+  evaluator checks matches, ends and examined
   ranges; it does not count compute units. The units of the closure backend
   are checked against the reference model operation by operation, and the
   totals of the backends against one another. No evaluator that shares no
@@ -219,7 +185,7 @@ The evidence above does not cover the following.
 - **Memory counts across backends.** (B4) requires a decision of each
   backend, and the tests check each backend against itself. That a count
   includes every kind of storage that Memory Limit lists is checked for the
-  kinds that the grammar of `TestMemoryLimitThreshold` builds and for streams,
+  kinds that the threshold tests of Memory Limit build and for streams,
   not kind by kind.
 - **The memory decision of a reader parse against the sizes of its reads.**
   The table names no test that sweeps `Memory` over read sizes on each
@@ -228,7 +194,7 @@ The evidence above does not cover the following.
   context, the memory limit and the compute limit are exceeded at one check
   on each backend.
 - **Values and errors against an independent reference.** The reference
-  evaluator of `TestExaminedOracle` checks matches, ends and examined
+  evaluator of the independent reference evaluator checks matches, ends and examined
   ranges. No test compares the trees, the captures, the positions of
   errors, the expected items or the `@error` messages of the closure
   backend with a reference that shares no code with it; they are compared
@@ -240,7 +206,7 @@ The evidence above does not cover the following.
   grammars and backends on it.
 - **Loaded modules under limits.** The round-trip tests compare the results
   of loaded modules; the tests of units, memory and nesting run modules in
-  memory, except `TestTriviaGuardsInLoadedModules`.
+  memory, except the trivia guard tests of loaded modules.
 
 ## What This Document Is Not
 

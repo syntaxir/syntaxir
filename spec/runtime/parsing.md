@@ -2287,11 +2287,8 @@ a memoized rule, or of its twin, at a position outside every context of
 growths, only the first may leave no result.
 The reference implementation and the generated parsers store so in every
 parse outside the contexts of growths, apart from the entries that a
-Document keeps from earlier parses. The conformance tests `TestMemoStorePolicy`
-(the engine's closure and bytecode backends, and streams),
-`TestMemoStorePolicyDocument` (the engine's Documents),
-`TestGeneratedStorePolicy` (generated Go, streams and Documents) and
-`TestGeneratedTSStorePolicy` (generated TypeScript, Documents) hold the evaluations
+Document keeps from earlier parses. The conformance tests of the memo store policy, for the engine's backends, its Documents,
+generated Go and generated TypeScript, including streams, hold the evaluations
 of a rule to what a memo that stores every first call and one that defers each
 leave, and each has a mutant of the memo that it must fail. A mode that leaves
 other results out of the memo, such as one that evicts entries, gives no linear

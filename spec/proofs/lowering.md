@@ -689,7 +689,8 @@ and the units of the function before it.*
   tests it against the literals at once. The test is true exactly when one
   of the comparisons of the expression is, which is the value of a predicate
   of that form. With limit controls the body runs as lowered, so the units
-  are unchanged; without them no units are counted.
+  are unchanged; without them no units are counted. The lowering assumes that
+  the read of the text and the text itself cannot fail in that branch.
 - **`field-compare`.** A comparison of which an operand reads a field of a
   value is one call that compares the field where it is stored. The result
   is the comparison of the same two values, and the call counts the units of
@@ -706,7 +707,9 @@ and the units of the function before it.*
   would have been made.
 - **`go-in-place`.** The pass adds, beside the function of a rule's action,
   a function that assigns the value to a local of the rule and raises the
-  failure, instead of returning them. It evaluates the same statements.
+  failure, instead of returning them. It evaluates the same statements. The
+  lowering assumes that the raise of a failure has the effect of the returned
+  failure that it replaces.
 - **`typed-actions`.** With `typed-lowering` off, and in every table that is
   not the typed table of Go, the step returns the module unchanged. With it
   on, it adds a second function beside some functions of the typed table and
@@ -989,15 +992,16 @@ examines a slot is replaced by something that does not.
   body, and a call that an entry answers adds the range that the entry
   records, which is the range of the evaluation that stored it.
 
-The steps after the lowering keep the operations and their order (Lemmas 13
-to 17), so the claim holds of the functions that are printed. $\square$
+The steps after the lowering keep the effects and the order of the operations
+(Lemmas 13 to 17), though not every call of an operation, so the claim holds of
+the functions that are printed. $\square$
 
 This part carries the lowering's share of what the Documents proof takes as
 given of a backend: that an entry's recorded range is the examined range of
 the specification, on which its Lemma 1 (Locality) and the rule of reuse
 rest. The share of the libraries, that each operation records what its
 contract says, is (P2) of [The Printing Contract](#the-printing-contract);
-`TestExaminedOracle` compares the recorded ranges of whole parses with an
+The independent examined-range oracle of the backend conformance proof compares the recorded ranges of whole parses with an
 independent reference.
 
 ## Lemma 13 (Form Passes)
@@ -1037,7 +1041,8 @@ other statements for the same form ([Forms](../flow-ir/passes.md#forms)).
   of matching them one by one, the units of input that it advances over
   again after it backtracks included. The pass applies only to a local
   function that is not observed, records no examined input and reads no
-  stream.
+  stream. The last is the real reason: a Go stream runs the Node table, not
+  the printed function, so a region of its stream is not the code that runs.
 - **`class-tables`** and **`inline-literals`** change how a membership or a
   literal is tested: by a table of the class, or by comparisons written in
   the function. The test has the same result on every character, and the
@@ -1080,11 +1085,15 @@ order, and its way of ending.*
 
 - `fold-constants` replaces an operator or a conversion on constants by its
   value, computed as running it computes it; a division or a remainder by
-  zero stays. An operand that is dropped from `&&` or `||` is one that
+  zero stays, since the Code IR specification makes it unspecified and a
+  function must not reach it, and since only calls have effects, an operator
+  on constants has no other effect to keep. An operand that is dropped from `&&` or `||` is one that
   running would not evaluate, or a constant, and never holds a call.
 - `fold-branches` replaces an `If` whose condition is a constant by its Init
-  and the branch that the condition selects, and removes a loop whose
-  condition is the constant false, keeping its Init. Running does the same.
+  and the branch that the condition selects, removes a loop whose
+  condition is the constant false, keeping its Init, and removes the
+  condition of a loop whose condition is the constant true, which leaves a
+  loop without one. Running does the same.
 - `drop-after-exit` removes statements after an `Exit`, `Break`, `Continue`
   or `Return` in the same block, which running never reaches.
 - `drop-unused-labels` removes a label that no `Exit` names, and
@@ -1100,7 +1109,9 @@ patterns terminate, since each removes a node of the function.
 `flow-finish` splices the blocks of the forms into the statement lists
 around them, drops the variables that only replaced forms named, and orders
 the variables. Splicing a block that the passes made, which declares no
-local of its own, does not change which statements run. A dropped variable
+local of its own, does not change which statements run. This relies on the
+  form blocks declaring no local, which the forms make; `flow-finish` does not
+  check it. A dropped variable
 is named by no statement, and the order of the declarations of variables
 has no effect on running. $\square$
 
@@ -1154,9 +1165,9 @@ patterns.
   contract is the two operations in order. Nothing runs between the two that
   it merges.
 - **`ts-tested-inits`** makes an `If` that tests whether its first call
-  matched test the result of the call in its condition, without the boolean
-  local that the call set, where nothing else reads the local. The call
-  runs at the same point, once.
+  matched test the result of the call in its condition, so that the condition
+  no longer reads the bool local that the call sets. The Init keeps setting
+  the local, and the call runs at the same point, once.
 - **`go-operators`** gives the library of the Go tables the functions of
   their Operators Rules. With `go-static-operators` off the library has no
   request, and every Operators Rule runs the library's composition of the
@@ -1188,7 +1199,9 @@ patterns.
 - **`go-cold-path`**, in the pipeline of the Go library, splits a function
   into a guard, which returns where the function returns before its first
   effect, and a cold function that runs the rest with the same parameters.
-  The pair runs the statements of the function in order.
+  The pair runs the statements of the function in order. A body that leaves
+  to its own label after its guards is refused, since the cold function has no
+  label to leave to; the pass reports the refusal and changes nothing.
 - **`ts-library`** requests the compositions that the features of the parser
   need, and **`ts-printable`** checks that the printer can print every
   function; neither changes a function. The step reads the printer setting
@@ -1201,7 +1214,7 @@ patterns.
   no function of the parser reaches such a branch when the analysis is
   right. That the analysis finds every feature that the parser uses is a
   fact of its code, not shown here; the tests that compare the parsers with
-  and without the setting (`TestUsedFeaturesTSParity`) are its evidence, and (P4) lists the
+  and without the setting (the TypeScript parity test of the used features) are its evidence, and (P4) lists the
   setting among those that keep (S). $\square$
 
 ## Typed Lowering
@@ -1265,8 +1278,7 @@ both values, but for `typed-lowering`, whose steps are the identity when it
 is off ([Typed Lowering](#typed-lowering)); the steps are composed in a
 fixed order, so the theorem holds for every such combination.
 
-The total is the same on every backend because it is the total of the
-specification on each: Theorem 2 gives it for the bytecode machines and the
+The total of each backend is the total of the specification: Theorem 2 gives it for the bytecode machines and the
 generated parsers with limit controls, given the contracts, and
 [Backend Conformance](backend-conformance.md) requires it of the closure
 backend, which leaves the pipeline at Core IR. That the backends as
@@ -1322,30 +1334,9 @@ carries the theorem from the functions to the text.
 
 ### Evidence
 
-The tests below compare the generated parsers with the engine, whose own
-contract and evidence are in [Backend Conformance](backend-conformance.md).
-A test is named by its function.
-
-| Contract | Test |
-|:--|:--|
-| (P1), (P2): the trees, positions and errors of generated Go and of its recognition are the engine's, on the corpus | `TestGeneratedParsersMatchEngine` |
-| (P1), (P2): the same for generated TypeScript | `TestGeneratedTSParsersMatchEngine` |
-| (P1): printed functions do what the reference interpreter of Code IR does | `TestPrintedFunctionsRun` |
-| (P2): the Go library's implementation of the operations of the abstract machine agrees with the reference model, call by call, and a broken library is detected | `TestLibExecConformance`, which runs `TestExecConformance` and the suites for calls of rules, frames, expectations, values, contexts and Documents |
-| (P2): the same for the TypeScript library and the printed TypeScript operations | `TestTypeScriptConformanceRule` and the suites of the same prefix for frames, expectations, contexts, actions, Documents, observations and Operators Rules, with tests that mutants fail |
-| (P2): action expressions have the engine's values and failures in each target, and broken targets and passes are detected | `TestActionGeneratedTargets`, `TestActionPassesDetectBrokenTargets` |
-| Units: the totals of generated Go, its typed parser and generated TypeScript, with the default settings and with every setting off, are the closure backend's | `TestChargeAgreementGenerated` |
-| Lemma 6 at the nesting limit: a parser with guards, with or without limit controls and with or without Documents, ends as the parser without guards under each nesting limit | `TestSkipStoresAtTheNestingLimitGenerated`, `TestSkipStoresAtTheNestingLimitTS`, `TestSkipStoresAtTheNestingLimit` |
-| (P5): the decision of the compute limit is the closure backend's at every limit | `TestLimitErrorAgreement` |
-| (P4), and (S) for every setting: with each setting off, the generated parsers give the engine's results | `TestOptimizationDisabledParity`, `TestOptimizationDisabledUnits`; `TestOptimizationDisabledTSParity` |
-| (S) for the settings of Lemma 2 and of the engine: with each off, the engines give the result and the units of the default build | `TestBuildSettingsKeepTheEngines`; `TestEqualUnitsSettingsKeepTheEngines` |
-| Lemma 13, `literal-misses`: the generated Go parsers with the pass on and off give the engine's values, errors, expectations and units, in Node and typed parsers, Documents and reader parses, on literals with and without U+FFFD | `TestLiteralMisses` |
-| Lemma 17, `go-operators`: the Go parsers with the Operators Rules printed per rule and through the composition give the engine's results, expectations, errors and units, also inserting and recognizing only, and agree with each other on reader parses, limits, traces and Documents; mutants of the printed functions fail | `TestStaticOperatorsUnits`, `TestStaticOperatorsInsertion`, `TestStaticOperatorsRecognizeOnly`, `TestStaticOperatorsAgree`; `TestStaticOperatorsMutants` |
-| [Typed Lowering](#typed-lowering), open: with the setting on, the typed parsers give the engine's errors, units and typed values, also on sampled and edited inputs, the same least compute limit as with it off, the same observed parses and the same results in every storage form; the verifier rejects a typed call that does not fit its callee | `TestTypedLowering`, `TestTypedLoweringValues`, `TestTypedLoweringSampled`, `TestTypedLoweringLimitBoundary`, `TestTypedLoweringObserved`, `TestTypedLoweringStorage`; `TestTypedRulesCallsAreVerified` |
-| Lemma 3: the guards of the corpus are sound | `TestCoreGuardsAreSound` |
-| Lemma 5 and 6: guards through trivia at the nesting limit, and mutants of them | `TestTriviaGuardsAtTheNestingLimit`; `TestTriviaGuardMutantsFail` |
-| Streams and Documents of generated parsers | `TestGeneratedStreamMatchesEngine`; `TestGeneratedDocumentsMatchBatchOnCorpus`; `TestTSDocumentMatchesFreshParse` |
-| The order of the steps of each backend, as text | `TestPipelineTextGolden` (generated parsers), `TestRunTimePipelineTextGolden` (engine) |
+The contracts above are checked by the tests of the repository, which compare the generated parsers
+with the engine; the test function of each contract is listed, as implemented, in
+[Proof Evidence](../../docs/design/proof-evidence.md). Those tests are evidence, not proof.
 
 ### Stated Gaps
 
@@ -1375,6 +1366,13 @@ A test is named by its function.
   Flow and Exec dialects. That the runtime of a backend implements them is
   (P2) for a generated parser and
   [Backend Conformance](backend-conformance.md) for the engine.
+- **The constants of `go-operators`.** That each constant that the library
+  takes from a table is the value the table holds is a fact of the step's code.
+  It is not proved; the tests that compare both forms check it.
+- **The completeness of `used-features`.** The analysis that finds the features
+  a parser needs is not proved complete. A feature that it misses would be left
+  out of the copies that `specialize` makes, so the claim of Lemma 17 for such
+  a parser is not shown.
 - **Typed lowering.** With the experiment `typed-lowering` on, the steps
   `typed-actions` and `typed-rules` are not proved
   ([Typed Lowering](#typed-lowering)).
@@ -1410,7 +1408,7 @@ A test is named by its function.
 | Action sites have the value, failure and units of their expressions | Lemmas 10, 11 | Proved given the values of the compositions |
 | The lowered functions give the outcome and the units | Lemma 12 | Proved given the contracts of the operations |
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations |
-| The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations |
+| The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations; not proved: the constants of `go-operators` and the completeness of `used-features` |
 | `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome and the units | Typed Lowering | Open, with evidence |
 | The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts and the hypothesis of Lemma 7, with `typed-lowering` off |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |
