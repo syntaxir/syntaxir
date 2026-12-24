@@ -144,8 +144,9 @@ The **signature** of an evaluation is its rule or twin, its position, its bindin
 of the variables that the rule reads, and, in a context of growths, the growths of its context
 together with the growing results and outcomes of lookaheads that it reads. The signature leaves out
 whether the evaluation is inside a lookahead or a `skip`. The signature of an iteration is its site,
-its position, the values of the key of the site, and the signature of the evaluation that holds its
-walk, without the position of that evaluation.
+its position and the values that the variables of the key of the site hold at its start: the rest
+of a walk is a function of these and of the input ([Run Sites](../runtime/parsing.md#run-sites)), and
+the records of a site are kept under them.
 
 *Step 1 (same signature, same evaluation).* Two evaluations of $t$ with one signature, in $P$ or in
 $S$, make the same calls with the same signatures in the same order, and have the same outcome. They
