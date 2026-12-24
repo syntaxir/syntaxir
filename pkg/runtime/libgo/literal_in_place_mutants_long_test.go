@@ -9,22 +9,36 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
+// literalInPlaceMutants are the mutants of the literal matches that TestLiteralInPlaceMutantsFail runs:
+// the in-place charge without the term of the Bytes unit or in bytes, the general path's count of the
+// input in bytes, which only a parse that is not UntrackedInPlace reaches, and a prefix test of the
+// first byte alone.
+var literalInPlaceMutants = []struct {
+	name string
+	edit mutanttest.Edit
+}{
+	{"charge without the Bytes term", mutanttest.Edit{File: "units.go",
+		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)",
+		New: "p.Units += uint64(len(rs))"}},
+	{"charge in bytes", mutanttest.Edit{File: "units.go",
+		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)",
+		New: "p.Units += uint64(len(text))"}},
+	{"general count in bytes", mutanttest.Edit{File: "units.go",
+		Old: "\t\tv, ok = p.MatchLiteralOrdinary(rs, text, desc, build)\n\t}\n\tif ok {\n\t\tp.Units += p.unitsIn(start, p.Pos)",
+		New: "\t\tv, ok = p.MatchLiteralOrdinary(rs, text, desc, build)\n\t}\n\tif ok {\n\t\tp.Units += uint64(p.Pos - start)"}},
+	{"first byte alone", mutanttest.Edit{File: "budget.go",
+		Old: " && (len(text) == 1 || p.Src[p.Pos+1:end] == text[1:])",
+		New: ""}},
+}
+
 // TestLiteralInPlaceMutantsFail checks that TestLiteralMatchesInPlace fails with each mutant of the
-// literal matches: the in-place charge without the term of the Bytes unit or in bytes, the general
-// path's count of the input in bytes, which only a parse that is not UntrackedInPlace reaches, and a
-// prefix test of the first byte alone.
+// literal matches.
 func TestLiteralInPlaceMutantsFail(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
-	charge := "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)"
-	for _, m := range []struct{ name, file, head, fn, old, new string }{
-		{"charge without the Bytes term", "units.go", "func (p *Parser) ", "MatchLiteralLogical", charge, "p.Units += uint64(len(rs))"},
-		{"charge in bytes", "units.go", "func (p *Parser) ", "MatchLiteralLogical", charge, "p.Units += uint64(len(text))"},
-		{"general count in bytes", "units.go", "func (p *Parser) ", "MatchLiteralLogical", "p.Units += p.unitsIn(start, p.Pos)", "p.Units += uint64(p.Pos - start)"},
-		{"first byte alone", "budget.go", "func (p *Parser) ", "hasLiteralPrefix", " && (len(text) == 1 || p.Src[p.Pos+1:end] == text[1:])", ""},
-	} {
+	for _, m := range literalInPlaceMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			overlay := mutatedLib(t, m.file, m.head, m.fn, m.old, m.new)
+			overlay := editedLib(t, m.edit)
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
 			out, err := goTestLib(overlay, "-count=1", "-vet=off", "-run", "^TestLiteralMatchesInPlace$").CombinedOutput()
 			if err == nil {
@@ -35,4 +49,25 @@ func TestLiteralInPlaceMutantsFail(t *testing.T) {
 			}
 		})
 	}
+}
+
+// editedLib returns an overlay of the library in which the edit is applied to its file once; the
+// edit's old text must occur there exactly once.
+func editedLib(t *testing.T, e mutanttest.Edit) string {
+	t.Helper()
+	done := false
+	overlay := libOverlay(t, func(name, src string) string {
+		if name != e.File {
+			return src
+		}
+		if n := strings.Count(src, e.Old); n != e.Copies() {
+			t.Fatalf("%s: the old text occurs %d times, want %d", e.File, n, e.Copies())
+		}
+		done = true
+		return strings.Replace(src, e.Old, e.New, e.Copies())
+	})
+	if !done {
+		t.Fatalf("%s is not in the library", e.File)
+	}
+	return overlay
 }
