@@ -45,9 +45,11 @@ Each assumption names the place where it is stated or argued, and what the repos
   iterations that it evaluates. [Skip-run sites](../runtime/parsing.md#skip-runs) keep their records
   in every parse. So the element of a run site or a skip-run site is evaluated at a position at most
   once by walks without values and once by walks with values in each lookahead state, besides the
-  iterations up to the minimum and the last iteration of each walk. A walk of a scan site from a
-  start scans in full at most once in each lookahead state, and every later walk from that start
-  takes the record of the start once it has matched `T` characters. The records of $P$ are exact,
+  iterations up to the minimum and the last iteration of each walk. The characters that a walk of
+  a scan site matches from a start are a function of the site, the start and the input. A walk that
+  matches more than `T` characters from a start looks up the record of the start once it has matched
+  `T` of them and takes it if there is one, so at most one such walk from a start in each lookahead
+  state takes no record. The records of $P$ are exact,
   as (R1) of the [Setting](linear-cost.md#setting) of Linear Cost requires and
   [Run Sites](../runtime/parsing.md#run-sites) states. Lemma 2 takes these rules as given. Without
   them $U$ is not bounded by $U_0$: a first parse that evaluates every walk of a site in full where
@@ -238,7 +240,9 @@ site hold at its start: the rest of a walk is a function of these and of the inp
 signature of a walk of a scan site is its site and its start. An iteration of a walk of a run site or
 a skip-run site is an **end iteration** when it is one of the iterations up to the minimum of the
 repetition or the last iteration of the walk, and an **inner iteration** otherwise. A walk of a scan
-site is **full** when it takes no record, and **short** otherwise.
+site is **full** when it matches more than `T` characters and takes no record, and **short**
+otherwise: a short walk matches at most `T` characters before it ends or takes the record of its
+start.
 
 The **covered part** of $P$ is made of the evaluations outside every context of growths that are not
 growth steps, the inner iterations and the full walks of scan sites, each of them contained in no
@@ -246,8 +250,11 @@ evaluation or iteration that is outside the covered part. The evaluation where $
 rule is covered. An evaluation called at a step of a growth, such as the call of `t` after `"+"` in
 `e = e "+" t / t`, is outside the covered part even when it is outside every context of growths.
 
-*Step 1 (same signature, same events).* Two evaluations of $t$ outside every context of growths with
-one signature, in $P$ or in $S$, make the same calls with the same signatures in the same order, and
+*Step 1 (same signature, same events).* Call an evaluation **context-free** when it is outside every
+context of growths, or in one but reads no growing result and observes no lookahead that read one;
+such an evaluation takes the steps that its call takes outside every context
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and the memo stores only the
+results of such evaluations. Two context-free evaluations of $t$ with one signature, in $P$ or in $S$, make the same calls with the same signatures in the same order, and
 have the same outcome. They also count the same own events, apart from the entries of recovered
 errors that their stores take. The outcome of an evaluation is a function of its signature and of
 $t$. A call that a memo entry, a kept result or a record answers returns what its evaluation returns,
@@ -275,9 +282,9 @@ evaluates $k'$, or its memo answers it. That entry was stored by an evaluation o
 signature, since a memo key fixes the signature, and an entry computed outside a lookahead also
 answers calls inside one. The claim for inner iterations is the same argument at a walk. For a full
 walk of a scan site from a start $q$ in a covered $e'$, $f'$ walks the site from $q$ at the same
-place, and the first walk of $S$ from $q$ is full, since a walk takes only the record of its own
-start, which an earlier walk from that start made
-([Scan Sites](../runtime/parsing.md#scan-sites)). So "the calls that $P$ evaluates" are calls whose
+place. Every walk from $q$ matches the same characters, more than `T` of them, and the first walk of
+$S$ from $q$ finds no record of $q$, since a walk takes only the record of its own start, which an
+earlier walk from that start made ([Scan Sites](../runtime/parsing.md#scan-sites)); so it is full. So "the calls that $P$ evaluates" are calls whose
 signatures $S$ evaluates, not calls that $S$ makes at the same place.
 
 *Step 3 (multiplicity).* There is a map $\varphi$ from the evaluations of the covered part of $P$ to
@@ -383,7 +390,14 @@ recovered errors that a Document store takes, $P$ counts at most $U_0$.
 reference parse ([memoization proof](memoization.md#setting)), each with the outcome and the value
 that it has there. A **place** is a point of that path. Two results **share** a value when both hold
 one value, built once. For a value that a result of $S$ holds, the **corresponding** value of $P$ is
-the one that the result at the same place holds in $P$. By induction along the path, four claims
+the one that the result at the same place holds in $P$. A place of $S$ inside a call that $P$
+answers from its memo has no evaluation of $P$ there; it is read at the place with the same step in
+the evaluation of $P$ that stored the entry, which takes the same steps as the evaluation that the
+call would make ([Lemma 1 of the memoization proof](memoization.md#lemma-1-context)), as
+*Images of owners* in [Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) follows a path through
+the calls that a parse answers. That evaluation comes earlier on the path, so the induction below,
+on the order of the path, reaches it first, and a jump of this kind repeats only finitely often.
+By induction along the path, four claims
 hold at every place, in contexts of growths as outside them.
 
 1. *Answers.* Every call or step that $S$ answers, from the memo, from a result kept in a context of
@@ -450,15 +464,16 @@ entries are bounded below.
 
 For the keys: a walk of $P$ counts its key $k$ only where it takes a record, and then counts
 $\min(k, I)$, where $I$ is the number of iterations of the rest of the walk from the position of
-the record, those that the walk of the record took from a record of a later position included. The rest, its iterations and its outcome are the same in every parse, since a record holds
-the rest exactly (A1). Each iteration of the rest but the last advances the position, by a terminal
-or a call, so it counts at least one unit in any parse, whatever the memo answers inside it. The walk
-of $S$ at the same place evaluates $j \le I$ iterations of that rest and, if $j < I$, takes a record
-for the other $I - j$ and counts at least $\min(k, I - j)$ for it, by induction on $I$. So $S$
-counts at least $j + \min(k, I - j) \ge \min(k, I)$ units in that rest when $j < I$, and at least
-$I$ when $j = I$, the last iteration counting at least its first call or terminal. $P$ counts nothing else in
-that rest, which it skips, so its key is charged to units of $S$ that no other event of $P$ is
-charged to.
+the record that matched, those that the walk of the record took from a record of a later position
+included; the attempt that fails or matches nothing at the end of the walk is not among them. The
+rest, its iterations and its outcome are the same in every parse, since a record holds the rest
+exactly (A1). Each iteration that matched advances the position, by a terminal or a call, so it
+counts at least one unit in any parse, whatever the memo answers inside it. The walk of $S$ at the
+same place evaluates $j \le I$ of those iterations and, if $j < I$, takes a record for the other
+$I - j$ and counts at least $\min(k, I - j)$ for it, by induction on $I$. So $S$ counts at least
+$j + \min(k, I - j) \ge \min(k, I)$ units in that rest when $j < I$, and at least $I$ when
+$j = I$. $P$ counts nothing else in that rest, which it skips, so its key is charged to units of
+$S$ that no other event of $P$ is charged to.
 
 For the entries of recovered errors: by
 [Compute Units](../runtime/parsing.md#compute-units), a store of $P$ takes its entries at no unit
@@ -472,7 +487,9 @@ same error at the same place, since it evaluates there every call that $P$ evalu
 that $P$ does not memoize is not memoized by $S$. A nested call whose list is not empty gives the
 store of $S$ at least one entry of its own: one when $S$ answers or stores the call, and each of
 its errors otherwise. Distinct entries of $P$ give distinct entries of $S$, so the entries that
-$P$ counts are at most those that $S$ counts at the same stores. $\square$
+$P$ counts are at most those that $S$ counts at the same stores. The store of a leader at the end
+of its growth outside every context takes the entries recorded in the steps of the growth, which
+lie in a context of growths; claim 1 holds there too, so the same argument covers it. $\square$
 
 ## Theorem (Document Reparse Cost)
 
