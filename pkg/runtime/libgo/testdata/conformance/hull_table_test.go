@@ -36,14 +36,14 @@ func TestValueHullTable(t *testing.T) {
 				}
 				items := slices.Clone(c.P.KidStack[base:])
 				c.P.DropKids(base)
-				n = c.NewList(items)
+				n = c.NewList(valueimpl.SeqOf(items))
 			}
 			rng := fmt.Sprintf("%d-%d", D(n).Start, D(n).End)
 			var before uint64
 			if controlled {
 				before = c.P.Units
 			}
-			c.P.ActionHull(c, kind == "tuple", D(n).MaterializeElems(c.P.shift))
+			c.P.ActionHull(c, kind == "tuple", valueimpl.ElemsOf(n))
 			if units := c.P.Units - before; controlled && units != 0 {
 				t.Errorf("node: %s(%v): counted %d units, want 0", kind, elems, units)
 			}

@@ -25,7 +25,13 @@ stored node. A hit places one shift that the memo entry keeps; a run places
 one per element it takes over after the edit. No stored node changes, so trees
 of earlier parses keep their positions. A field read from a shifted node is read
 at the node's distance, including the nodes in a slice that a graph built by
-hand stores in a field.
+hand stores in a field. An action reads the elements of a list or a tuple
+under a shift one at a time, without a slice of them: its length takes
+constant time, an element read places one shift for that element, and an
+iteration (`map`, `filter`, a fold, `concat`) or a cast places one for each
+element it visits. A chunked list is read leaf by leaf, so that a pass over it
+is constant work per element and a read at an index takes time logarithmic in
+its length.
 
 A run does not yet place the part it resumes after the edit under one distance
 on the entry of the chunked list that holds it: that needs the records of runs

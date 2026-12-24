@@ -88,7 +88,7 @@ func TestValueBuiltinTable(t *testing.T) {
 				case conform.CallConvert:
 					return fxValue(c.P.ActionConvert(c.P.g.NodeTypes[conform.BuiltinType], v))
 				}
-				return c.listNode(c.fxItems(conform.BuiltinFn(call), v))
+				return c.listNode(c.fxNodes(c.fxItems(conform.BuiltinFn(call), v)))
 			}, memberCanon)
 		}); err != nil {
 			t.Errorf("controlled=%v: %v", controlled, err)

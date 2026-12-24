@@ -148,8 +148,8 @@ func (m *actionStateMachine) Call(o *code.Op, args []any) []any {
 	return m.binder.Call(o, args)
 }
 
-// actionStateConv converts the elements of a list to the slice that the bindings take, and the slice that
-// action.elemsAbove returns to the elements of a list.
+// actionStateConv converts the elements of a list to the elements that the bindings take, and the elements
+// that action.elemsAbove returns to the elements of a list.
 type actionStateConv struct{}
 
 func (actionStateConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
@@ -160,6 +160,9 @@ func (actionStateConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 	if t == reflect.TypeOf(b.vals) {
 		return reflect.ValueOf(b.vals), true
 	}
+	if t == reflect.TypeOf(valueimpl.Seq{}) {
+		return reflect.ValueOf(valueimpl.SeqOf(b.nodes)), true
+	}
 	return reflect.ValueOf(b.nodes), true
 }
 
@@ -167,6 +170,8 @@ func (actionStateConv) FromImpl(v reflect.Value) (any, bool) {
 	switch x := v.Interface().(type) {
 	case []*valueimpl.Node:
 		return &itemsBox{nodes: x}, true
+	case valueimpl.Seq:
+		return &itemsBox{nodes: seqNodes(x)}, true
 	case []any:
 		return &itemsBox{vals: x}, true
 	}
@@ -322,4 +327,20 @@ func TestExecConformanceActionStateDetectsBrokenLib(t *testing.T) {
 			}
 		}
 	}
+}
+
+// seqNodes returns the elements of items, each at the distance at which items reads it.
+func seqNodes(items valueimpl.Seq) []*valueimpl.Node {
+	if ns, ok := items.Slice(); ok {
+		return ns
+	}
+	ns := make([]*valueimpl.Node, items.Len())
+	for i := range ns {
+		n, d := items.Ref(i)
+		if n != nil && d != 0 {
+			n = valueimpl.ShiftHeap(n, d)
+		}
+		ns[i] = n
+	}
+	return ns
 }

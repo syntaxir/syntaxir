@@ -21,7 +21,7 @@ func TestEngineValueItemAtOpensBoxes(t *testing.T) {
 	c := &EvalCtx{P: p}
 	one, _ := element(c, "list", 1)
 	two, _ := element(c, "list", 2)
-	items := []*valueimpl.Node{one, two}
+	items := valueimpl.SeqOf([]*valueimpl.Node{one, two})
 	for _, tc := range []struct {
 		i     int
 		right bool

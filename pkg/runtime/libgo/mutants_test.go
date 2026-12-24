@@ -49,9 +49,10 @@ var goMutants = []goMutant{
 	{"a function is an element", "action_exec.go", "ActionPush", "return p.actionError(11, v, any(fn), 0, 0)", "return nil"},
 	{"nil pushes no element", "action_exec.go", "ActionPush", "p.KidStack = append(p.KidStack, nil)\n", ""},
 	{"a node pushes no element", "action_exec.go", "ActionPush", "p.KidStack = append(p.KidStack, n)\n", "_ = n\n"},
-	{"concat pushes no elements", "action_exec.go", "ActionPushItems", "\t\tp.KidStack = appendSpend(", "\t\t_ = appendSpend("},
+	{"concat pushes no elements", "action_exec.go", "ActionPushItems", "\t\tp.KidStack = p.appendSeq(", "\t\t_ = p.appendSeq("},
+	{"typed concat pushes no elements", "action_exec.go", "ActionPushItems", "\t\tp.KidStack = appendSpend(p.Parser,", "\t\t_ = appendSpend(p.Parser,"},
 	{"concat takes a value that is not a list", "action_exec.go", "ActionPushItems", "if ok {", "if ok || true {"},
-	{"concat counts the elements it pushes", "action_exec.go", "ActionPushItems", "p.KidStack = appendSpend(p, p.KidStack, items)", "p.unitsSized(len(items))\n\t\tp.KidStack = appendSpend(p, p.KidStack, items)"},
+	{"concat counts the elements it pushes", "action_exec.go", "ActionPushItems", "p.KidStack = p.appendSeq(p.KidStack, items)", "p.unitsSized(items.Len())\n\t\tp.KidStack = p.appendSeq(p.KidStack, items)"},
 	{"typed concat counts the elements it pushes", "action_exec.go", "ActionPushItems", "p.KidStack = appendSpend(p.Parser, p.KidStack, items)", "p.unitsSized(len(items))\n\t\tp.KidStack = appendSpend(p.Parser, p.KidStack, items)"},
 	{"concat takes any value", "action_exec.go", "ActionItems", "return items, p.actionError(12, v, any(fn), 0, 0)", "return items, nil"},
 	{"the text of a string is empty", "action_exec.go", "ActionText", "return x.(string), nil", "return \"\", nil"},
@@ -71,7 +72,7 @@ var goMutants = []goMutant{
 	{"an empty hull is not at the start of the rule", "action_exec.go", "ActionHull", "lo := rs", "lo := 0"},
 	{"foldr passes the elements from the first", "action_exec.go", "ActionItemAt", "if right {", "if false {"},
 	{"the folds pass the elements in each other's order", "action_exec.go", "ActionItemAt", "if right {", "if !right {"},
-	{"an iteration passes a box", "action_exec.go", "ActionItemAt", "return UnboxNode(items[i])", "return items[i]"},
+	{"an iteration passes a box", "action_value.go", "seqAt", "v := valueimpl.Unbox(x)", "v := any(x)"},
 	{"filter takes a result that is not a bool", "action_exec.go", "ActionFilterKeep", "if valKind(v) != 3 {", "if valKind(v) == 0 {"},
 	{"filter drops what it keeps", "action_exec.go", "ActionFilterKeep", "return v.(bool), nil", "return !v.(bool), nil"},
 	{"an element of a list counts a unit", "action_exec.go", "actionElemsConform", "for j = 0; j < count; j++ {", "for j = 0; j < count; j++ {\n\t\tp.unitsSized(1)"},
@@ -101,7 +102,7 @@ func TestPrintedOperatorMutants(t *testing.T) {
 		if m.file == "action_value.go" || m.fn == "memberKind" {
 			heads = []string{"func "}
 		}
-		if m.file == "budget.go" || m.file == "value_spend.go" || m.file == "lib.go" || m.fn == "strAdd" {
+		if m.file == "budget.go" || m.file == "value_spend.go" || m.file == "lib.go" || m.fn == "strAdd" || m.fn == "seqAt" {
 			heads = []string{"func (p *Parser) "}
 		}
 		if strings.Contains(m.old, "UnboxValue") || strings.Contains(m.old, "UnboxNode") {
@@ -109,7 +110,7 @@ func TestPrintedOperatorMutants(t *testing.T) {
 		}
 		if strings.Contains(m.old, "(p.Parser,") {
 			heads = heads[1:] // the typed library passes its embedded parser
-		} else if strings.Contains(m.old, "Spend(p,") {
+		} else if strings.Contains(m.old, "Spend(p,") || strings.Contains(m.old, "p.appendSeq(") {
 			heads = heads[:1]
 		}
 		for _, head := range heads {

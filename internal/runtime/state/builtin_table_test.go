@@ -58,9 +58,9 @@ func TestEngineValueBuiltinTable(t *testing.T) {
 			case conform.CallConvert:
 				got, err = p.Convert(nt, vals[v])
 			default:
-				var items []*valueimpl.Node
+				var items valueimpl.Seq
 				items, err = p.ValueListItems(conform.BuiltinFn(call), vals[v])
-				got = c.ListNode(items)
+				got = c.NewList(items)
 			}
 			if err != nil {
 				return "error: " + err.Error()

@@ -317,7 +317,7 @@ func init() {
 			return nil, tf3
 		}
 		tj4 := 0
-		for ; tj4 < len(ti3); tj4++ {
+		for ; tj4 < ti3.Len(); tj4++ {
 			c.P.Units++
 			tbs6, tbe6 := c.P.ActionEnter(c, ti3, tj4)
 			tp7 := c.P.ActionItemAt(ti3, tj4, false)
@@ -340,7 +340,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs6, tbe6)
 		}
-		tk13 := c.P.Kids(tm2)
+		tk13 := c.P.ActionElemsAbove(tm2)
 		tn14 := c.P.ActionHullLogical(c, false, tk13)
 		ti15, tf15 := c.P.ActionItems("foldl", any(tn14))
 		if tf15 != nil {
@@ -348,7 +348,7 @@ func init() {
 		}
 		ta16 := any(0)
 		tj17 := 0
-		for ; tj17 < len(ti15); tj17++ {
+		for ; tj17 < ti15.Len(); tj17++ {
 			c.P.Units++
 			tp19 := ta16
 			tp20 := c.P.ActionItemAt(ti15, tj17, false)
@@ -365,7 +365,7 @@ func init() {
 			return nil, tf24
 		}
 		tj25 := 0
-		for ; tj25 < len(ti24); tj25++ {
+		for ; tj25 < ti24.Len(); tj25++ {
 			c.P.Units++
 			tbs27, tbe27 := c.P.ActionEnter(c, ti24, tj25)
 			tp28 := c.P.ActionItemAt(ti24, tj25, false)
@@ -388,7 +388,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs27, tbe27)
 		}
-		tk34 := c.P.Kids(tm23)
+		tk34 := c.P.ActionElemsAbove(tm23)
 		tn35 := c.P.ActionHullLogical(c, false, tk34)
 		tm36 := len(c.P.KidStack)
 		ti37, tf37 := c.P.ActionItems("filter", any(tn35))
@@ -396,7 +396,7 @@ func init() {
 			return nil, tf37
 		}
 		tj38 := 0
-		for ; tj38 < len(ti37); tj38++ {
+		for ; tj38 < ti37.Len(); tj38++ {
 			c.P.Units++
 			tbs40, tbe40 := c.P.ActionEnter(c, ti37, tj38)
 			tp41 := c.P.ActionItemAt(ti37, tj38, false)
@@ -410,11 +410,11 @@ func init() {
 				return nil, tf44
 			}
 			if tb44 {
-				c.P.KidStack = append(c.P.KidStack, ti37[tj38])
+				c.P.ActionKeep(ti37, tj38)
 			}
 			c.ActionSetSpan(tbs40, tbe40)
 		}
-		tk45 := c.P.Kids(tm36)
+		tk45 := c.P.ActionElemsAbove(tm36)
 		tn46 := c.P.ActionHullLogical(c, false, tk45)
 		tv47, tf47 := c.P.ActionLength(any(tn46))
 		if tf47 != nil {
@@ -426,7 +426,7 @@ func init() {
 			return nil, tf49
 		}
 		tj50 := 0
-		for ; tj50 < len(ti49); tj50++ {
+		for ; tj50 < ti49.Len(); tj50++ {
 			c.P.Units++
 			tbs52, tbe52 := c.P.ActionEnter(c, ti49, tj50)
 			tp53 := c.P.ActionItemAt(ti49, tj50, false)
@@ -445,7 +445,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs52, tbe52)
 		}
-		tk58 := c.P.Kids(tm48)
+		tk58 := c.P.ActionElemsAbove(tm48)
 		tn59 := c.P.ActionHullLogical(c, false, tk58)
 		ti60, tf60 := c.P.ActionItems("foldl", any(tn59))
 		if tf60 != nil {
@@ -453,7 +453,7 @@ func init() {
 		}
 		ta61 := any("")
 		tj62 := 0
-		for ; tj62 < len(ti60); tj62++ {
+		for ; tj62 < ti60.Len(); tj62++ {
 			c.P.Units++
 			tp64 := ta61
 			tp65 := c.P.ActionItemAt(ti60, tj62, false)
@@ -470,7 +470,7 @@ func init() {
 			return nil, tf69
 		}
 		tj70 := 0
-		for ; tj70 < len(ti69); tj70++ {
+		for ; tj70 < ti69.Len(); tj70++ {
 			c.P.Units++
 			tbs72, tbe72 := c.P.ActionEnter(c, ti69, tj70)
 			tp73 := c.P.ActionItemAt(ti69, tj70, false)
@@ -493,7 +493,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs72, tbe72)
 		}
-		tk79 := c.P.Kids(tm68)
+		tk79 := c.P.ActionElemsAbove(tm68)
 		tn80 := c.P.ActionHullLogical(c, false, tk79)
 		ti81, tf81 := c.P.ActionItems("foldl", any(tn80))
 		if tf81 != nil {
@@ -501,7 +501,7 @@ func init() {
 		}
 		ta82 := any(0)
 		tj83 := 0
-		for ; tj83 < len(ti81); tj83++ {
+		for ; tj83 < ti81.Len(); tj83++ {
 			c.P.Units++
 			tp85 := ta82
 			tp86 := c.P.ActionItemAt(ti81, tj83, false)
@@ -1342,4 +1342,4 @@ fail:
 
 const _ = types.SXIRSchema_1725152233c3da6d
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

@@ -443,7 +443,7 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tk3 := c.P.Kids(tm1)
+		tk3 := c.P.ActionElemsAbove(tm1)
 		tn4 := c.P.ActionHull(c, false, tk3)
 		tf5 := any(tn4)
 		tn6 := c.ActionStruct(structKind34, 1)
@@ -464,7 +464,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		return any(tn5), nil
 	}
@@ -488,7 +488,7 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tk3 := c.P.Kids(tm1)
+		tk3 := c.P.ActionElemsAbove(tm1)
 		tn4 := c.P.ActionHull(c, false, tk3)
 		tf5 := any(tn4)
 		tn6 := c.ActionStruct(structKind36, 1)
@@ -509,7 +509,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		return any(tn5), nil
 	}
@@ -2485,4 +2485,4 @@ fail:
 
 const _ = types.SXIRSchema_c70711e4fe421783
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

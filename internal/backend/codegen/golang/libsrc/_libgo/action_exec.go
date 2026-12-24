@@ -200,19 +200,19 @@ func (p *Parser) actionEqual(l any, r any) (bool, bool) {
 //
 // Printed from Exec IR function index of internal/ir/code/exec/compose.
 func (p *Parser) actionIndex(l any, r any) (any, any) {
-	items, ok := p.valItems(l)
+	items, ok := valItems(l)
 	if !ok {
 		return nil, p.actionError(5, l, nil, 11, 0)
 	}
 	if valKind(r) != 1 {
 		return nil, p.actionError(6, r, nil, 0, 0)
 	}
-	n := len(items)
+	n := items.Len()
 	i, inside := intIndex(r, n)
 	if !inside {
 		return nil, p.actionError(7, r, nil, 0, n)
 	}
-	return UnboxNode(items[i]), nil
+	return p.seqAt(items, i), nil
 }
 
 // ActionBinary applies the binary operator that op indexes in exec.BinaryOps to l and r. Ints combine with + - *
@@ -398,9 +398,9 @@ func (p *Parser) ActionPush(c *ActCtx, fn string, v any) any {
 //
 // Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
 func (p *Parser) ActionPushItems(c *ActCtx, fn string, v any) any {
-	items, ok := p.valItems(v)
+	items, ok := valItems(v)
 	if ok {
-		p.KidStack = appendSpend(p, p.KidStack, items)
+		p.KidStack = p.appendSeq(p.KidStack, items)
 		return nil
 	}
 	return p.actionError(12, v, any(fn), 0, 0)
@@ -411,8 +411,8 @@ func (p *Parser) ActionPushItems(c *ActCtx, fn string, v any) any {
 // ActionItems is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function items of internal/ir/code/exec/compose.
-func (p *Parser) ActionItems(fn string, v any) ([]*valueimpl.Node, any) {
-	items, ok := p.valItems(v)
+func (p *Parser) ActionItems(fn string, v any) (valueimpl.Seq, any) {
+	items, ok := valItems(v)
 	if ok {
 		return items, nil
 	}
@@ -425,11 +425,11 @@ func (p *Parser) ActionItems(fn string, v any) ([]*valueimpl.Node, any) {
 // ActionItemAt is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function itemAt of internal/ir/code/exec/compose.
-func (p *Parser) ActionItemAt(items []*valueimpl.Node, i int, right bool) any {
+func (p *Parser) ActionItemAt(items valueimpl.Seq, i int, right bool) any {
 	if right {
-		return UnboxNode(items[len(items)-1-i])
+		return p.seqAt(items, items.Len()-1-i)
 	}
-	return UnboxNode(items[i])
+	return p.seqAt(items, i)
 }
 
 // ActionFilterKeep returns whether filter keeps an element for which its function returned v. A v that is not a bool fails.
@@ -554,16 +554,16 @@ func (p *Parser) ActionMade(c *ActCtx, n *valueimpl.Node, first bool) {
 // ActionHull is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
-func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
+func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids valueimpl.Seq) *valueimpl.Node {
 	var j int
-	n := p.NewNodeElems(valueimpl.NewData(seqKind(tuple), 0, 0, 0), kids)
+	n := p.NewNodeElems(valueimpl.NewData(seqKind(tuple), 0, 0, 0), kids.Flat())
 	rs, _ := c.span()
 	lo := rs
 	hi := rs
 	first := true
-	count := len(kids)
+	count := kids.Len()
 	for j = 0; j < count; j++ {
-		es, ee, has := c.elemSpan(kids[j])
+		es, ee, has := c.elemSpan(kids.Ref(j))
 		if has {
 			if first || es < lo {
 				lo = es
@@ -584,9 +584,9 @@ func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valu
 // ActionEnter is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function enter of internal/ir/code/exec/compose.
-func (p *Parser) ActionEnter(c *ActCtx, items []*valueimpl.Node, i int) (int, int) {
+func (p *Parser) ActionEnter(c *ActCtx, items valueimpl.Seq, i int) (int, int) {
 	rs, re := c.span()
-	es, ee, has := c.elemSpan(items[i])
+	es, ee, has := c.elemSpan(items.Ref(i))
 	if has {
 		c.setSpan(es, ee)
 	}
@@ -664,13 +664,13 @@ func (p *Parser) ActionConforms(t *FieldType, v any) bool {
 		if !(shape == 6) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, p.nodeElems(n))
+		return p.actionElemsConform(t.Elem, nodeElems(n))
 	}
 	if kt == 116 {
 		if !(shape == 5) {
 			return false
 		}
-		return p.actionTupleConform(t, p.nodeElems(n))
+		return p.actionTupleConform(t, nodeElems(n))
 	}
 	// node[T] takes a node whose value is of type T.
 	if kt == 118 {
@@ -697,13 +697,13 @@ func (p *Parser) actionValueConforms(t *FieldType, n *valueimpl.Node, shape int)
 		if !(shape == 2) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, p.nodeElems(n))
+		return p.actionElemsConform(t.Elem, nodeElems(n))
 	}
 	if kt == 116 {
 		if !(shape == 1) {
 			return false
 		}
-		return p.actionTupleConform(t, p.nodeElems(n))
+		return p.actionTupleConform(t, nodeElems(n))
 	}
 	if kt == 111 {
 		return p.actionValueConforms(t.Elem, n, shape)
@@ -724,14 +724,14 @@ func (p *Parser) actionValueConforms(t *FieldType, n *valueimpl.Node, shape int)
 // of the list, taking a step (seq.step) for each element it examines; the type _ takes every element, and takes none.
 //
 // Printed from Exec IR function elemsConform of internal/ir/code/exec/compose.
-func (p *Parser) actionElemsConform(t *FieldType, items []*valueimpl.Node) bool {
+func (p *Parser) actionElemsConform(t *FieldType, items valueimpl.Seq) bool {
 	var j int
 	if int(t.Kind) == 95 {
 		return true
 	}
-	count := len(items)
+	count := items.Len()
 	for j = 0; j < count; j++ {
-		if !p.ActionConforms(t, UnboxNode(items[j])) {
+		if !p.ActionConforms(t, p.seqAt(items, j)) {
 			return false
 		}
 	}
@@ -742,14 +742,14 @@ func (p *Parser) actionElemsConform(t *FieldType, items []*valueimpl.Node) bool 
 // as many, and each of its own type, taking a step (seq.step) for each element it examines.
 //
 // Printed from Exec IR function tupleConform of internal/ir/code/exec/compose.
-func (p *Parser) actionTupleConform(t *FieldType, items []*valueimpl.Node) bool {
+func (p *Parser) actionTupleConform(t *FieldType, items valueimpl.Seq) bool {
 	var j int
-	count := len(items)
+	count := items.Len()
 	if count != len(t.Alts) {
 		return false
 	}
 	for j = 0; j < count; j++ {
-		if !p.ActionConforms(t.Alts[j], UnboxNode(items[j])) {
+		if !p.ActionConforms(t.Alts[j], p.seqAt(items, j)) {
 			return false
 		}
 	}

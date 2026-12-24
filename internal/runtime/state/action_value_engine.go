@@ -98,9 +98,9 @@ func (c *EvalCtx) span() (int, int) {
 // setSpan is the operation act.setSpan.
 func (c *EvalCtx) setSpan(start, end int) { c.bs, c.be, c.built = start, end, true }
 
-// elemSpan is the operation seq.span.
-func (c *EvalCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
-	s, e, box, has := elemSpan(it)
+// elemSpan is the operation seq.span: the range that the element it, read at the distance dist, adds.
+func (c *EvalCtx) elemSpan(it *valueimpl.Node, dist int32) (int, int, bool) {
+	s, e, box, has := elemSpan(it, dist)
 	if box {
 		s, e = c.span()
 	}
