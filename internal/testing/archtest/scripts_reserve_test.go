@@ -68,7 +68,7 @@ func reservePlanRun(t *testing.T, key, class string, history map[string]string, 
 	needTools(t)
 	mem := t.TempDir()
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "SXIR_TIME_")
+		return strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv) || strings.HasPrefix(kv, "SXIR_TIME_")
 	})
 	// The memory reserve of the light jobs is off unless a test sets it (TestMemguardPlanKeepsTheLightMemoryReserve).
 	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
@@ -180,7 +180,7 @@ func TestMemguardPlanRerun(t *testing.T) {
 	for _, bad := range []string{"0", "012", "1.5", "x"} {
 		mem := t.TempDir()
 		env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+			return strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv)
 		})
 		env = append(env, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
 			"SXIR_MEM_RERUN="+bad)
@@ -357,7 +357,7 @@ func TestMemguardHistoryOfSeveralLines(t *testing.T) {
 	needTools(t)
 	mem := t.TempDir()
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+		return strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv)
 	})
 	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
 	script := `source "$1"; for i in 1 2 3 4 5; do mg_history_note "$(printf 'bash -c a=%s\ngo test ./x' "$i")" $((i * 1073741824)) heavy; done
@@ -421,7 +421,7 @@ func TestMemguardResetHistoryForgetsThePeak(t *testing.T) {
 	needTools(t)
 	mem := t.TempDir()
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU")
+		return strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv)
 	})
 	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32")
 	guard := filepath.Join(moduleRoot, "hack", "memguard.sh")

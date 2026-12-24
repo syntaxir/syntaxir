@@ -91,7 +91,7 @@ func TestReserveAdmitsHistorySizedJobsTogether(t *testing.T) {
 func TestMemguardEnvRestoreKeepsTheCallersValues(t *testing.T) {
 	needTools(t)
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
+		return strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMAXPROCS=")
 	})
 	base = append(base, "SXIR_CPU_BUDGET=14", "GOFLAGS=-count=1")
 	lib := filepath.Join(moduleRoot, "hack", "memguard-lib.sh")
@@ -225,6 +225,17 @@ func TestCPUCountIsADecimalCount(t *testing.T) {
 			} else if !c.ok && !strings.Contains(out, "SXIR_CPU_COUNT must be a decimal integer of at least 1") {
 				t.Errorf("%s with SXIR_CPU_COUNT=%s does not name the setting: %s", filepath.Base(cmd[0]), c.value, out)
 			}
+		}
+	}
+	// Unset, the count is the system's, which getconf gives on macOS and on Linux.
+	host := append(scriptEnv(t, state), "PATH="+hostPath, "SXIR_CPU_COUNT=")
+	want := mustRun(t, ".", host, "getconf", "_NPROCESSORS_ONLN")
+	for _, cmd := range [][]string{
+		{"-c", `source "$1"; sxir_cpu_count`, "_", scriptPath(t, "lib.sh")},
+		{"-c", `eval "$(sed -n '/^mg_cpu_count()/,/^}/p' "$1")"; mg_cpu_count`, "_", memguard},
+	} {
+		if out, err := runIn(t, ".", host, "bash", cmd...); err != nil || out != want {
+			t.Errorf("%s: the count of the host: %q, %v, want %q", filepath.Base(cmd[len(cmd)-1]), out, err, want)
 		}
 	}
 }
