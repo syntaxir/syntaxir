@@ -782,9 +782,9 @@ func TestAffectedTestsDeletedPackages(t *testing.T) {
 // imports a middle-end package and whose catalog generator, internal/optcatalog, imports the registry package. A change
 // of a non-test file of the middle-end package, or of a file it embeds, changes what the generator prints, so it
 // affects go generate and alpha-parsers ("# generate" and "# alpha") although no path rule names the package. A
-// change of a non-test Go file of the registry package, or of a catalog page, changes only what the catalog generator
-// writes, so it affects go generate and not alpha-parsers. A change of a test or of a package neither generator
-// imports affects neither, and a module without either generator fails the script instead of printing neither.
+// change of a non-test Go file of the registry package changes only what the catalog generator writes, so it affects
+// go generate and not alpha-parsers. A change of a test, of a package neither generator imports or of a page that the
+// catalog generator does not read affects neither, and a module without either generator fails the script instead of printing neither.
 func TestAffectedTestsGeneratorDependencies(t *testing.T) {
 	needTools(t)
 	for _, tool := range []string{"go", "python3"} {
@@ -825,7 +825,7 @@ func TestAffectedTestsGeneratorDependencies(t *testing.T) {
 		{"internal/lsp/sxirls", "s.go", false, false},
 		{"internal/pass", "r.go", true, false},
 		{"internal/optcatalog", "c.go", true, false},
-		{"docs/optimizations", "p.md", true, false},
+		{"docs/optimizations", "p.md", false, false},
 		{"internal/pass", "r_test.go", false, false},
 	} {
 		mustRun(t, w, env, "git", "checkout", "-q", "--detach", base)

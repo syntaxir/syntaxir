@@ -18,7 +18,14 @@
 # Both run the generator, cmd/sxir: a change of a non-test Go file of cmd/sxir or of a package it depends on, or of a
 # file such a package embeds, affects both, besides the paths that the rules below name (the grammars, the generate
 # targets and their inputs). go generate is also affected by a change of a non-test Go file of a package that the
-# catalog generator, internal/optcatalog, depends on, or of the catalog pages it reads and writes.
+# catalog generator, internal/optcatalog, depends on, or of what it reads under docs/: a change that leaves all of it
+# as it was cannot change what the generator writes. It reads
+#   - of the records docs/optimizations/logs/NNN-*.md but the template 000: that they exist, their names, and the
+#     title, list item and Status lines before the first "## " section;
+#   - of the catalog, docs/optimizations/README.md, of docs/guide/code-generation.md and of the pages under
+#     docs/optimizations/mechanisms/: that they exist, and the generated regions with their marker lines (it keeps
+#     the rest as it is);
+#   - of the pages docs/design/**/*.md: the former-mechanism markers and, on a page with one, its title.
 set -eu
 why=0
 [ "${1:-}" = -why ] && { why=1; shift; }
@@ -35,6 +42,7 @@ go list -json ./... > "$tmp.pkgs"
 python3 -I -c '
 import json, sys, os, re, subprocess
 why = int(sys.argv[1]); files = [l.strip() for l in open(sys.argv[2]) if l.strip()]
+base, head = sys.argv[4], sys.argv[5]
 root = os.getcwd(); mod = "syntaxir.dev/sxir"
 dec = json.JSONDecoder(); s = open(sys.argv[3]).read(); i = 0; pk = {}
 while i < len(s):
@@ -69,6 +77,39 @@ def add(p, f, up=False):
     sel.setdefault(p, f)
     if up: prop.add(p)
 allp = False; gen = False; alpha = False
+# What internal/optcatalog reads of a file under docs/ (see the header above), as a view of its content: equal views
+# at both revisions mean that the change cannot reach the generator. Each view keeps at least the lines that the
+# generator matches. None stands for an absent file, whose presence the generator sees.
+def record_view(t):
+    if t is None: return None
+    out = []
+    for l in t.split(b"\n"):
+        if l.startswith(b"## "): break
+        if l.startswith((b"# ", b"- **", b"**Status**")): out.append(l)
+    return out
+def region_view(t):
+    if t is None: return None
+    out = []; inside = False
+    for l in t.split(b"\n"):
+        o = l.rfind(b"<!-- generated:"); c = l.rfind(b"<!-- /generated:")
+        if inside or o >= 0 or c >= 0: out.append(l)
+        if o >= 0 or c >= 0: inside = o > c
+    return out
+def former_view(t):
+    lines = [] if t is None else t.split(b"\n")
+    if not any(b"former-mechanism" in l for l in lines): return []
+    title = next((i for i, l in enumerate(lines) if re.match(rb"# .", l)), -1)
+    return [l for i, l in enumerate(lines) if i == title or b"former-mechanism" in l]
+def content(rev, f):
+    entry = subprocess.run(["git", "ls-tree", rev, "--", f], check=True, capture_output=True).stdout.split()
+    if not entry: return None
+    return subprocess.run(["git", "cat-file", "blob", entry[2]], check=True, capture_output=True).stdout
+def catalog_input_changed(f):
+    if re.fullmatch(r"docs/optimizations/logs/(?!000-)\d{3}-[^/]+\.md", f): view = record_view
+    elif f in ("docs/optimizations/README.md", "docs/guide/code-generation.md") or f.startswith("docs/optimizations/mechanisms/"): view = region_view
+    elif f.startswith("docs/design/") and f.endswith(".md"): view = former_view
+    else: return False
+    return view(content(base, f)) != view(content(head, f))
 sxir = pk.get(mod + "/cmd/sxir")
 if sxir is None: sys.exit("affected-tests: no package cmd/sxir, the generator")
 gdeps = set(sxir.get("Deps") or []) | {mod + "/cmd/sxir"}
@@ -94,7 +135,7 @@ for f in files:
                 if a in t: add(p, f)
     if (own in gdeps and f.endswith((".go", ".s")) and not f.endswith("_test.go")) or any(p in gdeps for p in embed.get(f, ())):
         gen = True; alpha = True
-    if (own in odeps and f.endswith(".go") and not f.endswith("_test.go")) or f.startswith(("docs/optimizations/", "docs/guide/code-generation.md")):
+    if (own in odeps and f.endswith(".go") and not f.endswith("_test.go")) or catalog_input_changed(f):
         gen = True
     if f.startswith("pkg/runtime/libgo/"):
         for c in COPIES: add(mod + "/" + c, f, True)
@@ -115,4 +156,4 @@ for p in sorted(p for p in sel if p in pk):
     print((p + "\t" + sel[p]) if why else p)
 if gen: print("# generate")
 if alpha: print("# alpha")
-' "$why" "$tmp.files" "$tmp.pkgs"
+' "$why" "$tmp.files" "$tmp.pkgs" "$base" "$head"
