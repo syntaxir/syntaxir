@@ -454,7 +454,7 @@ rule main = "a" {x := (y) => 1}`, "functions can only be passed to filter, foldl
 		{"type Int = { Text string }\nrule main = d:dyn => []Int{$d}\nrule dyn _ = ds / di\nrule ds = \"b\" => \"s\"\nrule di = _ => 1", "cannot use _ as Int in list constructor: the type of the value is not known; convert it with a cast, as in value.(Int)"},
 		{"type E = { X node[string] }\nrule e E = #operators {\n    operand v1:\"1\" => E{X: $v1}\n    level { infix left \"+\" }\n}",
 			"operators of e without an action produce a tuple node, which is not assignable to E"},
-		{"type E = { X node[string] }\nrule e E = #operators {\n    operand \"1\"\n}", "operatorsRule e produces node[string], which is not assignable to E"},
+		{"type E = { X node[string] }\nrule e E = #operators {\n    operand \"1\"\n}", "Operators Rule e produces node[string], which is not assignable to E"},
 	} {
 		_, errs := valueTypesOf(t, tc.src)
 		found := false

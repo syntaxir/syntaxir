@@ -547,7 +547,7 @@ prefix, infix and postfix operator it applies instead, at every nesting level, w
 action or builds the tuple node of its operands; it converts no operand value.
 
 A value that cannot be converted to `N` is a compile-time error, `rule r produces X, which cannot be converted to N`
-(for an operator of an Operators Rule, `operatorsRule r produces X, which cannot be converted to N`), when its
+(for an operator of an Operators Rule, `Operators Rule r produces X, which cannot be converted to N`), when its
 type is known. A value whose type is not known well enough is rejected as well, with a hint to
 cast it first, as in `N{value.(node[string])}`.
 

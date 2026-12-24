@@ -979,7 +979,7 @@ func (v *ValueInference) operatorsRule(rd *ast.RuleDef, pr *ast.OperatorsRule) T
 				if tuples[i] {
 					v.errorf(rd.Diagnostic(), "operators of %s without an action produce a tuple node, which cannot be converted to %s", rd.Name, d)
 				} else {
-					v.errorf(rd.Diagnostic(), "operatorsRule %s produces %s, which cannot be converted to %s", rd.Name, v.display(t), d)
+					v.errorf(rd.Diagnostic(), "Operators Rule %s produces %s, which cannot be converted to %s", rd.Name, v.display(t), d)
 				}
 				continue
 			}
@@ -992,7 +992,7 @@ func (v *ValueInference) operatorsRule(rd *ast.RuleDef, pr *ast.OperatorsRule) T
 			} else if converts && !operators[i] {
 				v.errorf(rd.Diagnostic(), "operand of %s produces %s, which is not assignable to %s; an operand is not converted: declare the operand rule as %s, or declare %s as a join that includes %s", rd.Name, v.display(t), d, d, rd.Name, v.display(t))
 			} else {
-				v.errorf(rd.Diagnostic(), "operatorsRule %s produces %s, which is not assignable to %s", rd.Name, v.display(t), d)
+				v.errorf(rd.Diagnostic(), "Operators Rule %s produces %s, which is not assignable to %s", rd.Name, v.display(t), d)
 			}
 		}
 		if bad || converts {

@@ -123,7 +123,7 @@ func (c *walker) Expr(e ast.Expr, s *Scope, build bool) {
 		c.attributed(e, s, build)
 
 	case *ast.OperatorsRule:
-		c.errorf(e.Diagnostic(), "operatorsRule is only allowed as the whole body of a rule")
+		c.errorf(e.Diagnostic(), "an Operators Rule is only allowed as the whole body of a rule")
 
 	default:
 		c.errorf(ast.Pos{}, "unsupported expression %T", e)
@@ -198,7 +198,7 @@ func (c *walker) compileOperatorsRule(r *Rule, e *ast.OperatorsRule) {
 		c.Expr(e.Skip, r.Scope, false)
 	}
 	if len(e.Operands) == 0 {
-		c.errorf(e.Diagnostic(), "operatorsRule needs at least one operand")
+		c.errorf(e.Diagnostic(), "an Operators Rule needs at least one operand")
 	}
 	for i, o := range e.Operands {
 		// A loaded compiled grammar (no facts) has already been checked. A grammar must be valid
@@ -228,7 +228,7 @@ func (c *walker) compileOperatorsRule(r *Rule, e *ast.OperatorsRule) {
 			scope := c.operatorsRuleLine(op.Expr, op.Action, locals)
 			for _, name := range scope.Names {
 				if name == "lhs" || name == "rhs" || name == "op" {
-					c.errorf(op.Diagnostic(), "capture name %s is reserved in operatorsRule operators", name)
+					c.errorf(op.Diagnostic(), "capture name %s is reserved in Operators Rule operators", name)
 				}
 			}
 			c.checkValueCaptures(op.Diagnostic(), scope)

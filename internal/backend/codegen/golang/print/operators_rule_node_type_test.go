@@ -61,7 +61,7 @@ func TestOperatorsRuleNamedNodeTypeRuntimeError(t *testing.T) {
 	t.Parallel()
 	const defs = "type Expr = node[string]\nrule num Expr = [0-9]+ #atomic\n"
 	for _, tc := range []struct{ src, static string }{
-		{"rule expr Expr = #operators {\n operand num\n level { infix left \"+\" => 1 }\n}", "operatorsRule expr produces int, which cannot be converted to Expr"},
+		{"rule expr Expr = #operators {\n operand num\n level { infix left \"+\" => 1 }\n}", "Operators Rule expr produces int, which cannot be converted to Expr"},
 		{"rule expr Expr = #operators {\n operand num\n level { infix left \"+\" }\n}", "operators of expr without an action produce a tuple node"},
 		{"rule expr Expr = #operators {\n operand num\n level { prefix \"-\" }\n}", "operators of expr without an action produce a tuple node"},
 	} {

@@ -381,7 +381,7 @@ applies to `N`, as an ordinary rule converts its value (see
   of an operator without an action must therefore fit the underlying type, as
   `node[_]` does. Otherwise it is a compile-time error, `operators of r
   without an action produce a tuple node, which cannot be converted to N`
-  or `operatorsRule r produces X, which cannot be converted to N`.
+  or `Operators Rule r produces X, which cannot be converted to N`.
   With type checking off, an operator value that does not fit fails the
   parse.
 - The converted node has no rule name, as for an ordinary rule.

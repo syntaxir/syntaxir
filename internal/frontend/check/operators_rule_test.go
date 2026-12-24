@@ -19,7 +19,7 @@ func TestOperatorsRuleCompileErrors(t *testing.T) {
 		{`rule e = #operators {
     operand "1"
     level { infix left lhs:"+" }
-}`, `capture name lhs is reserved in operatorsRule operators`},
+}`, `capture name lhs is reserved in Operators Rule operators`},
 		{`rule e = #operators {
     operand "1"
     level { prefix "-" => $lhs }
@@ -31,7 +31,7 @@ func TestOperatorsRuleCompileErrors(t *testing.T) {
 }`, `duplicate level name a`},
 		{`rule e = #operators {
     level { prefix "-" }
-}`, `operatorsRule needs at least one operand`},
+}`, `an Operators Rule needs at least one operand`},
 		{`rule main = level(e, nope)
 rule e = #operators {
     operand "1"

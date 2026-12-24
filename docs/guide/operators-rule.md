@@ -600,7 +600,7 @@ sxir parse -g raw-typed.sxir -s t -i '1+2'
 ```
 
 ```text
-sxir: raw-typed.sxir:4:1: operatorsRule t produces node[string], which is not assignable to Bin
+sxir: raw-typed.sxir:4:1: Operators Rule t produces node[string], which is not assignable to Bin
 raw-typed.sxir:4:1: operators of t without an action produce a tuple node, which is not assignable to Bin
 ```
 
