@@ -19,7 +19,7 @@ a result panel. Every edit re-parses after a short pause; the grammar is compile
 |:--|:--|
 | **Example** | Loads one of the grammars of [`examples/`](../../examples/README.md) or [`parsers/`](https://github.com/syntaxir/alpha-parsers/blob/main/README.md) with a sample input: the calculator (Operators Rule and left-recursive), JSON, CSV, XML (and an XML error), the indentation outline, and minilang (and a minilang input that `#recover` recovers from) |
 | **Start** | The start rule (`sxir parse -s`), one of the rules marked `@start`. The default is the grammar's default start rule. A selected rule that is not a start rule, as in a shared link or after an edit of the grammar, stays selected and is reported as an error |
-| **Options** | The position unit (code points or bytes, `-unit`), the backend (`-backend`) and recognition mode (`Recognize`, which builds no tree), **Default value** (`-default-value`: drops value actions and declared rule types, so the tree is the default node tree; predicates still run), and **Source info** (`-source-info`: the rule of each node and the names of its captures, which `sxir parse` leaves out by default). Like `sxir parse -recognize`, recognition reports the same syntax errors as a full parse; where the command prints `ok` only for an input without errors, the playground also shows an input that `#recover` recovered from as a match, with its errors |
+| **Options** | The position unit (code points or bytes, `-unit`), the backend (`-backend`; the playground's default is bytecode, where `sxir` uses closure) and recognition mode (`Recognize`, which builds no tree), **Default value** (`-default-value`: drops value actions and declared rule types, so the tree is the default node tree; predicates still run), and **Source info** (`-source-info`: the rule of each node and the names of its captures, which `sxir parse` leaves out by default). Like `sxir parse -recognize`, recognition reports the same syntax errors as a full parse; where the command prints `ok` only for an input without errors, the playground also shows an input that `#recover` recovered from as a match, with its errors |
 | **WASM compiler** | Go is the default. Sites built in dual mode also offer TinyGo. The selection stays in the shared URL's `compiler` query parameter; a TinyGo link on a Go-only site shows an unavailable message |
 | **Format** | Formats the grammar like `sxir fmt`, keeping comments. The change can be undone |
 | **Share** | Copies a link that holds the grammar, the input and the options (see [shared links](#shared-links)) |
@@ -75,16 +75,19 @@ the median time of each backend over five parses of the same input.
 In the browser, the Go code runs on the JavaScript engine's stack, which is far smaller than the stack of a native Go
 program. The playground therefore limits nesting more than the engine does:
 
-- With the closure and bytecode backends (and the default), recursive rule calls may nest at most **600** deep, instead of
-  100,000 (`runtime.Limits.Depth`). Deeper input ends with the engine's error `nesting too deep: more than 600 nested recursive rule calls`.
-  A JSON array nests three recursive rule calls per level, so this allows about 200 nested arrays, where `sxir parse` handles
-  thousands. The bytecode-iterative backend keeps rule calls on its own stack and has no such limit.
-- Trees nested more than **400** levels deep are not shown: the input matches, and the status says how deep the tree
+- With the bytecode backend (the default) and the closure backend, recursive rule calls may nest at most **350** deep,
+  instead of 100,000 (`runtime.Limits.Depth`). Deeper input ends with the engine's error
+  `nesting too deep: more than 350 nested recursive rule calls`. A JSON array nests three recursive rule calls per level,
+  so this allows about 115 nested arrays, where `sxir parse` handles thousands. The bytecode-iterative backend keeps rule
+  calls on its own stack and has no such limit.
+- Trees nested more than **350** levels deep are not shown: the input matches, and the status says how deep the tree
   is. Encoding a tree as JSON or an S-expression takes stack for each level.
 
-The limits leave a margin of more than two over what overflowed in measurements (see
-[design record 016](../design/records/016-web-site-and-playground.md#nesting-and-the-browsers-stack)). If a parse still
-overflows the stack, the worker is restarted and the status says so.
+The limits leave a margin of at least two over what overflowed in measurements with the example grammars, and with the
+bytecode backend also for rules with nested expressions (see
+[design record 016](../design/records/016-web-site-and-playground.md#nesting-and-the-browsers-stack)). With the closure
+backend, a rule call takes more stack the more deeply the rule's expressions nest, so a rule with a few nested
+expressions can overflow below the limit. If a parse overflows the stack, the worker is restarted and the status says so.
 
 ### Shared Links
 
@@ -124,7 +127,7 @@ nodes of the tree and how deeply they nest. `runs` (default 1, at most 100) pars
 is then the median time of those parses and `runs` is the number of parses it is measured over. An empty `start` selects the grammar's default start rule; a `start` that is not a start rule is reported as the
 error `rule X is not a start rule; parsing can begin only at a rule marked @start`, or `rule X is not defined` if
 the grammar does not define it (in `error` for `parse`, in `diagnostics` for `generate`). `unit` is `codepoints` (the
-default) or `bytes`; `backend` is empty (the default), `closure`, `bytecode` or `bytecode-iterative`. Grammar diagnostics
+default) or `bytes`; `backend` is `closure`, `bytecode`, `bytecode-iterative` or empty, which selects bytecode. Grammar diagnostics
 count columns in code points. A request that cannot be decoded, or an internal error, returns `{error}`.
 
 In Node:

@@ -58,18 +58,30 @@ engine's native stack, which is about 1 MB and cannot be raised by a page. When 
 own limit of 100,000 nested rule calls is far beyond that, and three things recurse: the closure and bytecode backends
 (once or more per rule call), `encoding/json` and `Node.String` (once per tree level).
 
-Measured with the examples (nested JSON arrays, parenthesized calculator and minilang expressions, nested minilang
-blocks), with the limits disabled:
+The thresholds are measured with a probe kept in the test data of `cmd/playground`, on the examples (nested JSON arrays,
+parenthesized calculator and minilang expressions, nested minilang blocks and XML elements) in a Web Worker of each
+browser engine, on macOS arm64: WebKit 18.4 and Chromium 136.0.7103.25 as playwright-core 1.52.0 downloads them, and
+Firefox 162.0.1 (Playwright revision 1589, from playwright-core 1.66.1). The smallest of each, over the grammars:
 
-| Where | Rule calls at overflow (closure, bytecode) | Tree depth at overflow |
-|:--|--:|--:|
-| Web Worker in desktop Chromium (October 2026) | about 1,460–1,690 | about 880–980 |
-| Node 24 | about 2,900–3,400 | about 1,900–1,970 |
+| Engine (measured December 2026) | Rule calls at overflow, closure | Rule calls at overflow, bytecode | Tree depth at overflow |
+|:--|--:|--:|--:|
+| WebKit 18.4 (Safari's engine) | 751 | 1,367 | 711 |
+| Chromium 136 | 1,367 | 2,656 | 1,308 |
+| Firefox 162 | 2,401 | 3,046 | 2,579 |
 
-The playground sets `WithMaxDepth(600)` for the backends that recurse, and refuses to encode trees nested more than
-400 levels (measured without recursion, and reported with the depth). Both leave a margin of more than two over
-Chromium's worker, because a rule call takes more stack in rules with deeply nested expressions and other browsers have
-other stack sizes (Firefox and Safari were not measured). The iterative backend gets no rule limit: its rule calls do
+The playground sets a depth limit of 350 for the backends that recurse, and refuses to encode trees nested more than
+350 levels (measured without recursion, and reported with the depth). Both leave a margin of at least two over the
+smallest stack for the example grammars, and Safari itself and mobile browsers were not measured.
+
+**The default backend is bytecode**, not the engine's closure backend. The stack that a rule call takes on the closure
+backend grows with the nesting of the rule's expressions: in WebKit, a rule whose body nests 1, 3, 6 and 10 groups of
+captures, choices and repetitions overflowed after 346, 243, 134 and 84 rule calls, below the limit, and no limit low
+enough for every grammar would leave the examples usable. On bytecode the same rules all held 1,659 rule calls, 4.7
+times the limit, and over the example grammars it held at least 1,367, 3.9 times. Closure stays selectable, to compare
+the backends; a rule with nested expressions can overflow below the limit on it, after which the page restarts the
+worker.
+
+One limit for every browser makes a shared link behave the same everywhere. The iterative backend gets no rule limit: its rule calls do
 not recurse, and its trees are caught by the tree limit. Natively, the tree limit is 4,000, below what `encoding/json`
 accepts (10,000 levels of JSON, two per node level). As a last resort, the page restarts the worker when a call fails
 with a stack overflow and says that the parse needed more stack than the browser provides. The smoke test checks in Node

@@ -7,14 +7,15 @@ import "syscall/js"
 func init() {
 	// In WebAssembly, Go function calls nest on the stack of the JavaScript engine, which is much
 	// smaller than a goroutine's: a parse that nests too deeply, or the recursive encoding of a deep
-	// tree, ends with "Maximum call stack size exceeded" and stops the program. Measured with the
-	// examples (json, calculator, minilang), the stack of a Web Worker in Chromium 2026 overflowed
-	// at about 1,450 nested recursive rule calls with the closure and bytecode backends and at trees nested
-	// about 880 levels deep; Node 24's stack holds about twice as much. The limits leave a margin
-	// of more than two, because a rule call takes more stack in rules with more deeply nested
-	// expressions. See docs/design/records/016-web-site-and-playground.md.
-	maxDepth = 600
-	maxTreeDepth = 400
+	// tree, overflows it and stops the program. The smallest stack measured with testdata/stackprobe.mjs
+	// is that of a Web Worker of WebKit 18.4, which overflowed at about 750 nested recursive rule calls
+	// with the closure backend and at trees nested about 710 levels deep; Chromium and Firefox hold
+	// more. The limits leave a margin of at least two for the example grammars. On bytecode, the
+	// playground's default, a rule call takes no more stack in a rule with more deeply nested
+	// expressions; on closure it does, so such a rule can overflow below the limit there, after which
+	// the page restarts the worker. See docs/design/records/016-web-site-and-playground.md.
+	maxDepth = 350
+	maxTreeDepth = 350
 }
 
 func main() {
