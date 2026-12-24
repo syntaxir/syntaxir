@@ -15,6 +15,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   exit status>" ["<review verdict file>"]` after pushing (it appends the line with the SHA and
   base), then messages the integrator. A
   new READY line for the same work says which line it supersedes.
+- **Withdraw**: `.agents/scripts/ready.sh --withdraw <branch> <sha> "<reason>"` appends the `WITHDRAWN` line that
+  takes a READY line back. Don't edit a line by hand.
 - **LEADER go**: the leader appends `LEADER go <branch> <sha> (<why: review verdict, perf
   result>)`, and names the train when ordering matters. A candidate enters a train only after
   its acceptance conditions are met: review, perf and the leader's go.
@@ -38,7 +40,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
   code, the generators, `internal/analysis/lint/`) needs a `code` gate to pass on the exact tip first (`engine`
   counts too). `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh` writes the record it
-  reads. Run it without `-b` (the base must be `origin/main`, or a commit at or before its merge base with the
+  reads. The record is of the commit, so it holds for the same tip pushed under another branch name; the latest
+  gate run on a commit decides it. Run it without `-b` (the base must be `origin/main`, or a commit at or before its merge base with the
   branch); a nearer base is refused. The READY line then names the golden paths (`golden: <paths>` after the
   checks), and `train.sh land` requires the train's `engine` level, whose Actions run pins the goldens.
 - A change to evaluation charges, emitted code or generated output runs the golden and

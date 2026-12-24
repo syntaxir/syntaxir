@@ -120,17 +120,17 @@ func (r *goldenRepo) runGate(env []string, args ...string) (string, error) {
 	return runIn(r.t, r.work, append(append([]string{}, r.env...), env...), "bash", all...)
 }
 
-// recordPath is the file that sxir_gate_record names for branch.
-func (r *goldenRepo) recordPath(branch string) string {
+// recordPath is the file that sxir_gate_record names for the commit that ref names.
+func (r *goldenRepo) recordPath(ref string) string {
 	r.t.Helper()
 	out := mustRun(r.t, r.work, r.env, "bash", "-c", `. "$0" && sxir_gate_record "$1"`,
-		filepath.Join(r.work, ".agents", "scripts", "lib.sh"), branch)
+		filepath.Join(r.work, ".agents", "scripts", "lib.sh"), r.rev(ref))
 	return strings.TrimSpace(out)
 }
 
-func (r *goldenRepo) writeRecord(branch, content string) {
+func (r *goldenRepo) writeRecord(ref, content string) {
 	r.t.Helper()
-	write(r.t, r.recordPath(branch), content, 0o644)
+	write(r.t, r.recordPath(ref), content, 0o644)
 }
 
 func (r *goldenRepo) mustExist(path string) string {
@@ -175,26 +175,26 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		tip := r.rev("HEAD")
 		main := r.rev("origin/main")
 
-		r.writeRecord("fix/golden-check", "tip=0000000000000000000000000000000000000000 base="+main+" levels=code \n")
+		r.writeRecord("HEAD", "tip=0000000000000000000000000000000000000000 base="+main+" levels=code \n")
 		r.readyRefused("Refs #1", "checks")
 
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs \n")
+		r.writeRecord("HEAD", "tip="+tip+" base="+main+" levels=docs \n")
 		r.readyRefused("Refs #1", "checks")
 
 		// The full level runs the long tier only, without fmt, build or vet: it does not cover code.
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=full \n")
+		r.writeRecord("HEAD", "tip="+tip+" base="+main+" levels=full \n")
 		r.readyRefused("Refs #1", "checks")
 
 		// The shape of the bypass: a gate over the empty range from the tip itself.
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+tip+" levels=code \n")
+		r.writeRecord("HEAD", "tip="+tip+" base="+tip+" levels=code \n")
 		r.readyRefused("Refs #1", "checks")
 
 		// A record that covers the range from main at the tip, with code (the level a lane runs, with the long-tier
 		// tests of the packages it changed) or engine (a train's), is accepted, and the READY line names the golden
 		// paths for the train.
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=docs code \n")
+		r.writeRecord("HEAD", "tip="+tip+" base="+main+" levels=docs code \n")
 		r.readyOK("Refs #1", "checks")
-		r.writeRecord("fix/golden-check", "tip="+tip+" base="+main+" levels=engine \n")
+		r.writeRecord("HEAD", "tip="+tip+" base="+main+" levels=engine \n")
 		r.readyOK("Refs #1", "checks")
 		if line := r.mustExist(filepath.Join(r.state, "landing-train.md")); !strings.Contains(line, "| checks golden: testdata/grammars/golang/hello.txt | ") {
 			t.Fatalf("no READY line with the golden paths was appended:\n%s", line)
@@ -211,7 +211,7 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		r.commit("Add three golden inputs")
 		r.push("fix/many")
 		record := func() {
-			r.writeRecord("fix/many", "tip="+r.rev("HEAD")+" base="+r.rev("origin/main")+" levels=code \n")
+			r.writeRecord("HEAD", "tip="+r.rev("HEAD")+" base="+r.rev("origin/main")+" levels=code \n")
 		}
 		const three = "golden: testdata/grammars/golang/a.txt testdata/grammars/golang/b.txt testdata/grammars/golang/c.txt"
 		record()
@@ -236,7 +236,7 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		if out, err := r.runGate(nil, "-b", "HEAD", "code"); err != nil {
 			t.Fatalf("run-gate.sh -b HEAD code: %v\n%s", err, out)
 		}
-		r.mustExist(r.recordPath("fix/bypass"))
+		r.mustExist(r.recordPath("HEAD"))
 		r.readyRefused("Refs #1", "checks")
 	})
 
@@ -251,8 +251,8 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		if out, err := r.runGate(nil, "code"); err != nil {
 			t.Fatalf("run-gate.sh code: %v\n%s", err, out)
 		}
-		got := r.mustExist(r.recordPath("fix/golden-e2e"))
-		if want := "tip=" + tip + " base=" + main + " levels=code \n"; got != want {
+		got := r.mustExist(r.recordPath("HEAD"))
+		if want := "tip=" + tip + " base=" + main + " branch=fix/golden-e2e levels=code \n"; got != want {
 			t.Fatalf("record = %q, want %q", got, want)
 		}
 		r.readyOK("Refs #1", "checks")
@@ -282,7 +282,7 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		if got := strings.TrimSpace(r.mustExist(log)); got != fork {
 			t.Errorf("the gate ran from base %s, want the merge base %s", got, fork)
 		}
-		if got, want := r.mustExist(r.recordPath("fix/golden-behind")), "tip="+tip+" base="+fork+" levels=code \n"; got != want {
+		if got, want := r.mustExist(r.recordPath("HEAD")), "tip="+tip+" base="+fork+" branch=fix/golden-behind levels=code \n"; got != want {
 			t.Fatalf("record = %q, want %q", got, want)
 		}
 		r.readyOK("Refs #1", "checks")
@@ -299,13 +299,13 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 			if err == nil || !strings.Contains(out, "runs only in a landing train") {
 				t.Errorf("run-gate.sh %s outside a train: %v\n%s", level, err, out)
 			}
-			r.mustNotExist(r.recordPath("fix/heavy"))
+			r.mustNotExist(r.recordPath("HEAD"))
 		}
 		// train.sh names the train in SXIR_TRAIN.
 		if out, err := r.runGate([]string{"SXIR_TRAIN=t"}, "full"); err != nil {
 			t.Fatalf("run-gate.sh full in a train: %v\n%s", err, out)
 		}
-		r.mustExist(r.recordPath("fix/heavy"))
+		r.mustExist(r.recordPath("HEAD"))
 	})
 
 	t.Run("a failed or memory-stopped gate writes no record", func(t *testing.T) {
@@ -323,7 +323,7 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 			if !errors.As(err, &ee) || ee.ExitCode() != c.code {
 				t.Fatalf("GATE_RC=%s: run-gate.sh exit %v, want %d\n%s", c.rc, err, c.code, out)
 			}
-			r.mustNotExist(r.recordPath("fix/failing"))
+			r.mustNotExist(r.recordPath("HEAD"))
 		}
 	})
 
@@ -361,10 +361,78 @@ func TestReadyRefusesGoldenChangeWithoutCodeGate(t *testing.T) {
 		r.readyRefused("--base", "fix/parent", "Refs #1", "checks")
 	})
 
-	t.Run("branches whose names differ only in '/' or '_' get different records", func(t *testing.T) {
+	t.Run("a record holds for its commit under any branch name, and for no other commit", func(t *testing.T) {
 		r := newGoldenRepo(t)
-		if a, b := r.recordPath("fix/a_b"), r.recordPath("fix/a/b"); a == b {
-			t.Fatalf("fix/a_b and fix/a/b share the record %s", a)
+		r.branch("fix/golden")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/golden")
+		if out, err := r.runGate(nil, "code"); err != nil {
+			t.Fatalf("run-gate.sh code: %v\n%s", err, out)
 		}
+		r.branch("fix/golden-r2")
+		r.push("fix/golden-r2")
+		r.readyOK("Refs #1", "checks")
+		r.writeFile("docs/development.md", "text\n")
+		r.commit("Add a document")
+		r.push("fix/golden-r2")
+		r.readyRefused("Refs #1", "checks")
 	})
+
+	t.Run("a later run on the commit that fails, under another name, removes the record", func(t *testing.T) {
+		r := newGoldenRepo(t)
+		r.branch("fix/golden")
+		r.writeFile("testdata/grammars/golang/hello.txt", "a golden input\n")
+		r.commit("Change a golden input")
+		r.push("fix/golden")
+		if out, err := r.runGate(nil, "code"); err != nil {
+			t.Fatalf("run-gate.sh code: %v\n%s", err, out)
+		}
+		r.branch("fix/golden-r2")
+		r.push("fix/golden-r2")
+		if out, err := r.runGate([]string{"GATE_RC=1"}, "code"); err == nil {
+			t.Fatalf("the failing gate passed:\n%s", out)
+		}
+		r.mustNotExist(r.recordPath("HEAD"))
+		r.readyRefused("Refs #1", "checks")
+	})
+}
+
+// TestReadyWithdraw checks ready.sh --withdraw: it appends a WITHDRAWN line for a READY line that is in the queue
+// file and not withdrawn, and otherwise refuses and leaves the file as it is.
+func TestReadyWithdraw(t *testing.T) {
+	r := newGoldenRepo(t)
+	r.branch("fix/docs")
+	r.writeFile("docs/development.md", "text\n")
+	r.commit("Add a document")
+	r.push("fix/docs")
+	train := filepath.Join(r.state, "landing-train.md")
+	r.readyOK("Refs #1", "checks")
+	short := r.git("rev-parse", "--short=9", "HEAD")
+	full := r.rev("HEAD")
+	queued := r.mustExist(train)
+	for _, args := range [][]string{
+		{"fix/other", short, "reason"},
+		{"fix/docs", "0000000", "reason"},
+		{"fix/docs", short[:6], "reason"},
+		{"fix/docs", short, ""},
+		{"fix/docs", short, "two\nlines"},
+		{"fix/docs", short},
+	} {
+		r.readyRefused(append([]string{"--withdraw"}, args...)...)
+	}
+	if got := r.mustExist(train); got != queued {
+		t.Fatalf("a refused withdrawal changed the queue file:\n%s", got)
+	}
+	r.readyOK("--withdraw", "fix/docs", full, `replaced; see \n of the review`)
+	got := r.mustExist(train)
+	if !strings.HasPrefix(got, queued+"WITHDRAWN fix/docs "+short+" ") || !strings.HasSuffix(got, ` | replaced; see \n of the review`+"\n") {
+		t.Fatalf("the queue file does not end with the WITHDRAWN line:\n%s", got)
+	}
+	if out := r.readyRefused("--withdraw", "fix/docs", short, "again"); !strings.Contains(out, "withdrawn already") {
+		t.Errorf("the second withdrawal:\n%s", out)
+	}
+	// Submitted again, it can be withdrawn again.
+	r.readyOK("Refs #1", "checks")
+	r.readyOK("--withdraw", "fix/docs", short[:7], "again")
 }
