@@ -28,3 +28,16 @@ func TestTSDocumentSiteRecordsAgreeWithEngine(t *testing.T) {
 		})
 	}
 }
+
+// TestTSDocumentFirstParseUnitsAgreeWithEngine holds the first parse of TypeScript Documents to the
+// engine's on the cases where a Document stores results that a parse from scratch does not
+// (codegentest.FirstParseUnitsCases), which the engine holds to the units of the parse from scratch.
+func TestTSDocumentFirstParseUnitsAgreeWithEngine(t *testing.T) {
+	node := tooltest.RequireNode(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range codegentest.FirstParseUnitsCases {
+		t.Run(c.Name, func(t *testing.T) {
+			tsDocumentParsesAgree(t, node, c.Grammar, c.Text, nil)
+		})
+	}
+}

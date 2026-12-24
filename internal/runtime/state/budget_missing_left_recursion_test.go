@@ -105,7 +105,9 @@ func TestBudgetCallEndChargesErrorsAfterExpectations(t *testing.T) {
 	end := func(limit uint64) (err error, kept, stored bool) {
 		p := &state.Parser{Memo: state.NewMemoTable(), MemoAll: true, Expectations: true}
 		r := &state.Rule{}
-		r.ID, r.Memo = 1, true
+		// Seen -1: a parse from scratch memoizes the rule at its first call too, so the store of a
+		// parse that memoizes every call counts the errors it takes.
+		r.ID, r.Memo, r.Seen = 1, true, -1
 		st := &state.CallState{}
 		p.CallBegin(r, 0, st)
 		p.Expect(0, 7)
