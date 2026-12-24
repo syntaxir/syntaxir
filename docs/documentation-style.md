@@ -167,16 +167,25 @@ Every example is run, and its output is pasted from that run. An example that a 
 - The test also builds and runs the Go and TypeScript programs that call generated parsers. Name a program file in the
   first line of its block, `// main.go` or `// main.ts`, and run it from a command block of `go mod init`, `go get`,
   `go generate`, `go run`, `go build`, `go test`, `go vet`, `go tool` or `node` lines, with its output after it (a
-  text block, or a json block for JSON). Show the steps that a reader takes, from `go mod init` on; a `cat` line in
+  text block, or a json or html block for JSON or HTML). Program commands with no shown output must succeed. Show the steps that a reader takes, from `go mod init` on; a `cat` line in
   such a block shows a file that the commands wrote. Run TypeScript with `node main.ts` (Node.js 22.18 or later strips
   the types; mention other runtimes such as tsx, Deno or Bun in a sentence). The module of the page requires SyntaxIR from the checkout, offline. A short program with no command
   block of its own is marked `<!-- example: program NAME [module PATH] -->`: it runs with `go run NAME` (a Go
   fragment without a package clause becomes the body of `main`, in a module PATH, `example.com/app` by default) or
   `node NAME`, and its output is the text block after it or, without one, the trailing `// ` comments of its lines,
   where `...` inside a line stands for any text, as it does in every shown output: write times and memory sizes as
-  `...` and give the measured values in the prose. A page whose programs run from the root of the repository is
+  `...` and give the measured values in the prose. Output whose measurements are the point of the page keeps
+  its values, and its program is marked `measured`, which compares the rest; `unchecked` compares nothing, for a
+  program whose output the page does not show; `args WORDS` gives a program its arguments, and `alone` runs it in a
+  module of its own, with copies of the page's other files, when the page's commands set up a module afterwards. A page whose programs run from the root of the repository is
   marked `<!-- example: repository -->`: they run in a module that stands in for it, with the paths of the
-  repository that the commands name.
+  repository that the commands name. A page that needs a file of the repository beside its own says
+  `<!-- example: copy PATH -->`.
+- Every Go block with a package clause is a program that a test runs, through a program marker or a later `go run`,
+  `go build` or `go test` command of the page. `TestEveryGoProgramRuns` fails for any other, unless `unrunPrograms`
+  lists it with the reason. A program that uses the ready-made parsers is marked
+  `<!-- example: alpha-parsers program NAME -->`; `TestReadyMadeParserExamples` runs it, and is skipped unless
+  `$SXIR_ALPHA_PARSERS` names a checkout (`hack/test-alpha-parsers.sh` sets it).
 - Mark what the test cannot know with an HTML comment on the line before the fence, which readers do not see:
   `<!-- example: error -->` for a grammar that is rejected on purpose (it must not compile),
   `<!-- example: file NAME -->` for any block that is a file to save (a JSON input, a text input),
