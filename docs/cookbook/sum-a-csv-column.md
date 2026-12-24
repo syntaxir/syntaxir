@@ -8,6 +8,14 @@ them one at a time. Copy `csv.sxir` next to this program, which sums the third c
 with its offset; with `-whole` it uses `Parse` instead, to compare. See [Process a file that does not fit in
 memory](big-files.md) for the same method on a log.
 
+<!-- example: copy testdata/grammars/csv/csv.sxir -->
+In a module of its own:
+
+```bash
+go mod init example.com/csvsum
+go get syntaxir.dev/sxir
+```
+
 ```go
 // main.go
 package main
@@ -22,6 +30,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -65,7 +74,7 @@ func main() {
 			os.Exit(1)
 		}
 		// main returns a File whose Records field holds all the records.
-		tree, err := p.Parse(string(data))
+		tree, err := p.Parse(string(data), runtime.WithExpectations())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -76,7 +85,7 @@ func main() {
 				os.Exit(1)
 			}
 		}
-	} else if err := p.ParseStream(os.Stdin, sum); err != nil {
+	} else if err := p.ParseStream(os.Stdin, sum, runtime.WithExpectations()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -117,8 +126,8 @@ from run to run):
 Errors carry enough to locate the bad input, both from the callback and from the parser:
 
 ```bash
-printf 'id,name,amount\n1,a,2.5\n2,b,oops\n3,c,1\n' | ./csvsum
-printf 'id,name,amount\n1,a,2.5\n2,"b\n' | ./csvsum
+printf 'id,name,amount\n1,a,2.5\n2,b,oops\n3,c,1\n' | go run .
+printf 'id,name,amount\n1,a,2.5\n2,"b\n' | go run .
 ```
 
 ```text

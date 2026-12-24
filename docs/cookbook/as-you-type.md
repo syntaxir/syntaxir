@@ -35,6 +35,7 @@ rule ws = (&[ \t\r\n] .)*
 The program builds a text of 10,000 settings, then types `timeout = 30;` on a new line in the middle of it, one
 character at a time, and prints what each `Parse` cost.
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -101,30 +102,30 @@ func main() {
 }
 ```
 
-On an Apple M3 Max with Go 1.27.1 (the times differ from run to run; `evaluated` and `reused` do not much):
+On an Apple M3 Max with Go 1.27.1 (the times, shown as `...`, differ from run to run; `evaluated` and `reused` do not much):
 
 ```text
-first parse         18.96ms  evaluated 90005  reused     0
-typed "t"           2.374ms  evaluated     6  reused 20002  errors 1
-typed "i"           1.823ms  evaluated     4  reused 20004  errors 1
-typed "m"           2.599ms  evaluated     4  reused 20004  errors 1
-typed "e"           1.369ms  evaluated     4  reused 20004  errors 1
-typed "o"           1.178ms  evaluated     4  reused 20004  errors 1
-typed "u"           1.348ms  evaluated     4  reused 20004  errors 1
-typed "t"           1.798ms  evaluated     4  reused 20004  errors 1
-typed " "            2.32ms  evaluated     5  reused 20003  errors 1
-typed "="           2.791ms  evaluated     6  reused 20005  errors 1
-typed " "           1.447ms  evaluated     4  reused 20006  errors 1
-typed "3"           1.397ms  evaluated     6  reused 20006  errors 1
-typed "0"           1.243ms  evaluated     5  reused 20007  errors 1
-typed ";"           1.523ms  evaluated     6  reused 20006  errors 0
-parse from scratch  5.243ms
+first parse ...  evaluated 90005  reused     0
+typed "t" ...  evaluated     6  reused 20002  errors 1
+typed "i" ...  evaluated     4  reused 20004  errors 1
+typed "m" ...  evaluated     4  reused 20004  errors 1
+typed "e" ...  evaluated     4  reused 20004  errors 1
+typed "o" ...  evaluated     4  reused 20004  errors 1
+typed "u" ...  evaluated     4  reused 20004  errors 1
+typed "t" ...  evaluated     4  reused 20004  errors 1
+typed " " ...  evaluated     5  reused 20003  errors 1
+typed "=" ...  evaluated     7  reused 20005  errors 1
+typed " " ...  evaluated     4  reused 20006  errors 1
+typed "3" ...  evaluated     6  reused 20006  errors 1
+typed "0" ...  evaluated     5  reused 20007  errors 1
+typed ";" ...  evaluated     6  reused 20006  errors 0
+parse from scratch ...
 ```
 
 ## How It Works
 
 - **`Stats` shows what was reused.** `Evaluated` is the number of rule bodies that ran, `Reused` the number of results
-  taken from the last parse. The first parse ran 90,005 rule bodies. After a keystroke, 4 to 6 ran: the root, the
+  taken from the last parse. The first parse ran 90,005 rule bodies. After a keystroke, 4 to 7 ran: the root, the
   setting being typed and the rules inside it, and the 20,000 or so other results were reused. The first parse is slower
   than a plain `Parse` (19 ms against 5 ms here), because a `Document` memoizes every rule call so that an edit can reuse
   any of them.
@@ -157,8 +158,8 @@ The unit of reuse is the rule call, so:
 
 ## Variations and Limits
 
-- **Keep the last good tree.** A tree returned by `Parse` is changed in place by the next `Parse` (nodes that are reused
-  are moved to their new positions). To keep it, take `tree.Clone()` before editing again.
+- **Keep the last good tree.** The next `Parse` may change a tree that `Parse` returned (it may move the nodes that
+  it reuses to their new positions). To keep it, take `tree.Clone()` before editing again.
 - **Concurrency.** A `Document` is not safe for concurrent use; a `Parser` is. Use one document per editor buffer.
 - **Time limit per keystroke.** If a parse can take long, parse after the user pauses, and apply the edits made
   meanwhile together, with several `Edit` calls before one `Parse`.

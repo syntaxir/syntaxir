@@ -35,6 +35,7 @@ rule name Name = ([a-z_]+) #atomic
 rule ws = (&[ \t\r\n] .)*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -49,6 +50,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/vm"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -112,7 +114,7 @@ func render(p *vm.Parser, template string, vars map[string]float64) (string, err
 		}
 		out.WriteString(template[pos : pos+i])
 		base := pos + i + len("{{")
-		res, err := p.ParsePrefix("fragment", template[base:])
+		res, err := p.ParsePrefix("fragment", template[base:], runtime.WithExpectations())
 		if err != nil {
 			var se *value.SyntaxError
 			if errors.As(err, &se) {

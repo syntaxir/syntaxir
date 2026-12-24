@@ -31,6 +31,7 @@ rule string = "\"" [^"\n]* "\"" @error(message="unterminated string")
 rule ws = (&[ \t\r\n] .)*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -45,6 +46,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -89,7 +91,7 @@ func main() {
 		"port = 8080;\nwidth 12;\n",
 		"port = 80 80;\n",
 	} {
-		if _, err := p.Parse(src); err != nil {
+		if _, err := p.Parse(src, runtime.WithExpectations()); err != nil {
 			fmt.Println(report("app.conf", src, err))
 			fmt.Println()
 		}

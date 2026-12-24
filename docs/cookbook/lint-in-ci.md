@@ -4,6 +4,8 @@
 You want every change to be checked for formatting, lint findings and the fixtures, and the build to fail when one of
 them breaks.
 
+<!-- example: repository -->
+
 Run three commands, each of which exits with a nonzero status when it finds something: `sxir fmt -check`,
 `sxir lint -strict` and `sxir test`. Put them in one script that CI and developers both run.
 

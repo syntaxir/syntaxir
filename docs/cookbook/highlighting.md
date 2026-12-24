@@ -37,6 +37,7 @@ rule unknown Unknown = (.) #atomic
 rule wordchar = [a-z0-9_]
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -51,7 +52,6 @@ import (
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
 	"syntaxir.dev/sxir/pkg/runtime"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 //go:embed tokens.sxir

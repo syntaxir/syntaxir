@@ -38,6 +38,7 @@ rule name Name = ([a-z_]+) #atomic
 rule ws = [ \t\r\n]*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -51,6 +52,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -147,7 +149,7 @@ func main() {
 	}
 
 	for _, src := range []string{"1 +", "sqrt(1, 2)", "z * 2", "1 / (2 - 2)", "2 ^ 3 ^ 2", "(1 + 2) * 3 % 4"} {
-		tree, err := p.Parse(src)
+		tree, err := p.Parse(src, runtime.WithExpectations()) // so that errors say what was expected
 		if err != nil {
 			fmt.Printf("%-16s syntax error: %v\n", src, err)
 			continue

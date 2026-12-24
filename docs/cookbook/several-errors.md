@@ -33,6 +33,7 @@ rule ws = (&[ \t\r\n] .)*
 The program reads this `app.conf`, in which three settings are wrong (`name` has no value, `width` has no `=`, and
 `true` is not a value of this grammar):
 
+<!-- example: file app.conf -->
 ```text
 port = 8080;
 name = ;
@@ -42,6 +43,7 @@ debug = true;
 timeout = 30;
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -74,7 +76,7 @@ func main() {
 	}
 
 	// Bytes positions index src directly.
-	tree, err := p.Parse(string(src), runtime.WithUnit(input.Bytes))
+	tree, err := p.Parse(string(src), runtime.WithUnit(input.Bytes), runtime.WithExpectations())
 
 	// With recovery, err is not nil even though there is a tree: SyntaxErrors holds every error that was recovered
 	// from. Any other error means that there is no tree.

@@ -35,6 +35,7 @@ rule blank = [ \t\r\n]+
 rule comment = "#" [^\n]*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -108,7 +109,7 @@ func asStrings(v value.Node) ([]string, error) {
 func Load(p runtime.Parser, src string) (Config, error) {
 	var c Config
 	// Bytes, so that Start() is an offset into src.
-	tree, err := p.Parse(src, runtime.WithUnit(input.Bytes))
+	tree, err := p.Parse(src, runtime.WithUnit(input.Bytes), runtime.WithExpectations())
 	if err != nil {
 		return c, err
 	}

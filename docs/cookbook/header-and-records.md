@@ -6,6 +6,7 @@ to read the header and process the records one at a time without loading the fil
 `ParseStream` does not return what comes before the repetition. Make the header an element of the repetition, and tell the
 kinds of element apart by the type of the value in the callback.
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main

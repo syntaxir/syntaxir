@@ -135,6 +135,16 @@ func TestGeneratedIsUpToDate(t *testing.T) {
 }
 ```
 
+It passes on the committed files:
+
+```bash
+go test .
+```
+
+```text
+ok  	example.com/ship	...
+```
+
 If somebody changes the grammar (here, the characters of `ident`) and does not run `go generate`:
 
 ```text
