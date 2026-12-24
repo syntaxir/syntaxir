@@ -39,6 +39,7 @@ rule sp = [ \t]+
 rule ws = (&[ \t\r\n] .)*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -52,6 +53,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -76,7 +78,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	root, err := p.Parse(source)
+	root, err := p.Parse(source, runtime.WithExpectations()) // with the messages of @error
 	var errs value.SyntaxErrors
 	if err != nil && !errors.As(err, &errs) {
 		fmt.Fprintln(os.Stderr, err) // not a recovered parse: no tree

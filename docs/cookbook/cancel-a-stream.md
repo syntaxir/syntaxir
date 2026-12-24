@@ -8,6 +8,7 @@ still blocks inside `Read`, and a context cannot make an arbitrary reader return
 when the context ends, make the reader fail from outside, and the parse returns that error. The parser never closes your
 reader or starts a goroutine of its own.
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main

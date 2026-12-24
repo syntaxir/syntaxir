@@ -10,6 +10,7 @@ reports what the parse cost. For a grammar that recovers from errors and returns
 line in the middle of a 1,000-line settings file and types a new setting one key at a time, with an error after almost
 every key, and then retypes a value:
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -68,7 +69,7 @@ func (e *Editor) Apply(start, end int, text string) error {
 	}
 	node, err := e.doc.Parse()
 	st := e.doc.Stats()
-	if node != nil {
+	if node.IsValid() {
 		e.last = node // a tree, possibly with recovered errors
 	}
 	var status string
@@ -143,30 +144,30 @@ func main() {
 ```
 
 ```text
-(first parse)      evaluated 3003 reused    0  ok, 1000 entries
-"\n"               evaluated    4 reused 1001  ok, 1001 entries
-"t"                evaluated    3 reused  499  error at 500:2, keeping the last good tree
-"i"                evaluated    3 reused  499  error at 500:3, keeping the last good tree
-"m"                evaluated    3 reused  499  error at 500:4, keeping the last good tree
-"e"                evaluated    3 reused  499  error at 500:5, keeping the last good tree
-"o"                evaluated    3 reused  499  error at 500:6, keeping the last good tree
-"u"                evaluated    3 reused  499  error at 500:7, keeping the last good tree
-"t"                evaluated    3 reused  499  error at 500:8, keeping the last good tree
-" "                evaluated    3 reused  499  error at 500:8, keeping the last good tree
-"="                evaluated    2 reused  500  error at 500:8, keeping the last good tree
-" "                evaluated    3 reused  500  error at 500:11, keeping the last good tree
-"3"                evaluated    3 reused 1002  ok, 1001 entries
-"0"                evaluated    3 reused 1002  ok, 1001 entries
-"45"               evaluated    3 reused 1002  ok, 1001 entries
+(first parse)      evaluated 3004 reused    0  ok, 1000 entries
+"\n"               evaluated    4 reused 1002  ok, 1001 entries
+"t"                evaluated    4 reused  499  error at 500:2, keeping the last good tree
+"i"                evaluated    3 reused  500  error at 500:3, keeping the last good tree
+"m"                evaluated    3 reused  500  error at 500:4, keeping the last good tree
+"e"                evaluated    3 reused  500  error at 500:5, keeping the last good tree
+"o"                evaluated    3 reused  500  error at 500:6, keeping the last good tree
+"u"                evaluated    3 reused  500  error at 500:7, keeping the last good tree
+"t"                evaluated    3 reused  500  error at 500:8, keeping the last good tree
+" "                evaluated    3 reused  500  error at 500:8, keeping the last good tree
+"="                evaluated    2 reused  501  error at 500:8, keeping the last good tree
+" "                evaluated    3 reused  501  error at 500:11, keeping the last good tree
+"3"                evaluated    3 reused 1003  ok, 1001 entries
+"0"                evaluated    3 reused 1003  ok, 1001 entries
+"45"               evaluated    3 reused 1003  ok, 1001 entries
 same as a fresh parse: true
 ```
 
 ## How It Works
 
 - Every keystroke is one `Edit` and one `Parse`. While the line is incomplete, `Parse` returns a `*SyntaxError` and no
-  tree, so the editor keeps the last good tree. The first 499 settings are still reused (the parser stops at the first
-  error and does not touch the rest); the cost is the same 3 evaluations.
-- When the line becomes valid (after `3`), everything after it is reused again: 1,002 reuses, 3 evaluations.
+  tree, so the editor keeps the last good tree. The settings before the cursor are still reused (the parser stops at the first
+  error and does not touch the rest); the cost stays at a few evaluations.
+- When the line becomes valid (after `3`), everything after it is reused again: 1,003 reuses, 3 evaluations.
 - The last line of the output checks the contract: the incremental tree equals a fresh parse of the same text (the
   comparison here is by JSON, which includes positions).
 
@@ -178,7 +179,7 @@ same as a fresh parse: true
 - If the grammar uses `#recover`, `Parse` returns a tree and a `value.SyntaxErrors` together: keep the tree, show the
   errors.
 - Debounce: reparse after the user pauses, not after every key, and merge the edits that arrived meanwhile.
-- The kept tree shares its nodes with the document, and later parses move the nodes they reuse to their new
+- The kept tree shares its nodes with the document, and later parses may move the nodes they reuse to their new
   positions. If the editor needs the last good tree exactly as it was (for example, to map positions in the text it
   was parsed from), keep `node.Clone()` instead.
 - If something looks wrong, compare with `Parser.Parse` on `doc.Text()`. The two must agree.

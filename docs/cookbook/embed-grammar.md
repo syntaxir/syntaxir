@@ -91,6 +91,8 @@ package main
 import (
 	"fmt"
 	"sync"
+
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 func main() {
@@ -109,7 +111,7 @@ func main() {
 			if j.kind == "size" {
 				p = sizeParser
 			}
-			n, err := p.Parse(j.input)
+			n, err := p.Parse(j.input, runtime.WithExpectations())
 			if err != nil {
 				results[i] = fmt.Sprintf("%-8s %-8q error: %v", j.kind, j.input, err)
 				return
@@ -126,7 +128,16 @@ func main() {
 
 ## Expected Output
 
-The results are printed in the order of the jobs, whatever order the goroutines finish in. Run `go run .` and `go test -race`:
+The results are printed in the order of the jobs, whatever order the goroutines finish in. In a module of its own:
+
+```bash
+go mod init example.com/units
+go get syntaxir.dev/sxir
+```
+
+```bash
+go run .
+```
 
 ```text
 duration "1h30m"  [Quantity{Unit: Unit("h"), Value: Number("1")} Quantity{Unit: Unit("m"), Value: Number("30")}]
@@ -134,6 +145,12 @@ size     "10MiB"  Quantity{Unit: Unit("MiB"), Value: Number("10")}
 duration "250ms"  [Quantity{Unit: Unit("ms"), Value: Number("250")}]
 size     "10 MiB" error: 1:3: syntax error: expected "GiB", "KiB", "MiB", "h", "m", "ms", "s", [0-9]
 duration "90"     error: 1:3: syntax error: expected "GiB", "KiB", "MiB", "h", "m", "ms", "s", [0-9]
+```
+
+The test passes too, with the race detector:
+
+```bash
+go test -race .
 ```
 
 ## How It Works

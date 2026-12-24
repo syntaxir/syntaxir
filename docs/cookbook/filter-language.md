@@ -43,6 +43,7 @@ rule wordchar = [a-z0-9_]
 rule ws = [ \t\r\n]*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
@@ -68,14 +69,14 @@ var grammarSrc string
 // Record is what a filter looks at.
 type Record map[string]any
 
-// value computes the value of a subexpression for a record.
-type value func(Record) any
+// evaluator computes the value of a subexpression for a record.
+type evaluator func(Record) any
 
 // text returns the text of a Num, Str, Bool or Field node.
 func text(n value.Node) string { return n.Text() }
 
 // compile turns a tree into closures, so that the tree is walked once, not once per record.
-func compile(n value.Node) value {
+func compile(n value.Node) evaluator {
 	switch n.Type() {
 	case "Num":
 		v, _ := strconv.ParseFloat(text(n), 64)
@@ -152,7 +153,7 @@ func compare(op string, a, b any) bool {
 
 // Compile parses a filter and returns a predicate.
 func Compile(p runtime.Parser, src string) (func(Record) bool, error) {
-	tree, err := p.Parse(src)
+	tree, err := p.Parse(src, runtime.WithExpectations())
 	if err != nil {
 		return nil, err
 	}

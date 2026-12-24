@@ -28,6 +28,7 @@ rule number Num = ([0-9]+) #atomic
 rule ws = (&[ \t\r\n] .)*
 ```
 
+<!-- example: program main.go -->
 ```go
 // main.go
 package main
