@@ -1320,7 +1320,7 @@ func init() {
 		if tf4 != nil {
 			return nil, tf4
 		}
-		tk5 := c.P.Kids(tm2)
+		tk5 := c.P.ActionElemsAbove(tm2)
 		tn6 := c.P.ActionHull(c, false, tk5)
 		tf7 := any(tn6)
 		tf8 := c.Cap(2)
@@ -1404,7 +1404,7 @@ func init() {
 		if tf4 != nil {
 			return nil, tf4
 		}
-		tk5 := c.P.Kids(tm3)
+		tk5 := c.P.ActionElemsAbove(tm3)
 		tn6 := c.P.ActionHull(c, false, tk5)
 		tf7 := any(tn6)
 		tn8 := c.ActionStruct(structKind155, 3)
@@ -1480,7 +1480,7 @@ func init() {
 			return nil, tf2
 		}
 		tj3 := 0
-		for ; tj3 < len(ti2); tj3++ {
+		for ; tj3 < ti2.Len(); tj3++ {
 			tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
 			tp6 := c.P.ActionItemAt(ti2, tj3, false)
 			tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp6), "$n", "n")
@@ -1494,7 +1494,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs5, tbe5)
 		}
-		tk10 := c.P.Kids(tm1)
+		tk10 := c.P.ActionElemsAbove(tm1)
 		tn11 := c.P.ActionHull(c, false, tk10)
 		tf12 := any(tn11)
 		tn13 := c.ActionStruct(structKind159, 1)
@@ -1515,7 +1515,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -1539,7 +1539,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -1613,7 +1613,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind165, 1)
@@ -1634,7 +1634,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind166, 1)
@@ -1726,7 +1726,7 @@ func init() {
 		if tf5 != nil {
 			return nil, tf5
 		}
-		tk6 := c.P.Kids(tm4)
+		tk6 := c.P.ActionElemsAbove(tm4)
 		tn7 := c.P.ActionHull(c, false, tk6)
 		tf8 := any(tn7)
 		tn9 := c.ActionStruct(structKind170, 3)
@@ -12406,4 +12406,4 @@ fail:
 
 const _ = types.SXIRSchema_6aff1d23aca0dba5
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

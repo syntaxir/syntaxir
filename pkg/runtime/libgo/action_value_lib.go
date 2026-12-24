@@ -41,9 +41,9 @@ func (c *TActCtx) elemSpan(it any) (int, int, bool) {
 	return 0, 0, false
 }
 
-// elemSpan is the operation seq.span.
-func (c *ActCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
-	s, e, box, has := elemSpan(it)
+// elemSpan is the operation seq.span: the range that the element it, read at the distance dist, adds.
+func (c *ActCtx) elemSpan(it *valueimpl.Node, dist int32) (int, int, bool) {
+	s, e, box, has := elemSpan(it, dist)
 	if box {
 		s, e = c.span()
 	}

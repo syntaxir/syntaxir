@@ -1,4 +1,4 @@
-protocol 56
+protocol 79
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -45,6 +45,7 @@ func CaptureLocationsOf(n *Node) []CaptureLocation
 func Counters() RepresentationCounters
 func ElementPath(d *Data[Node], x *Node) ([]int, bool)
 func ElementPathOf(n *Node, x *Node) ([]int, bool)
+func ElemsOf(x *Node) Seq
 func FlagIf(cond bool, f Flags) Flags
 func Follow(x *Node, d int32) (*Node, int32)
 func Join[N any](a *Chunked[N], b *Chunked[N], shift Shifter[N]) *Chunked[N]
@@ -55,6 +56,7 @@ func NewElems(k *Kind, start int32, end int32, elems []*Node, f Flags) Data[Node
 func NewRuleKinds(rule string) RuleKinds
 func NewString(k *Kind, start int32, end int32, s string, f Flags) Data[Node]
 func NodeTypeKind(typ string, base int) *Kind
+func SeqOf(elems []*Node) Seq
 func SetField(fs *Fields, name string, v any)
 func ShapeOfKind(k *Kind, terminal bool) Shape
 func Shift(x *Node, d int32, new func() *Node) *Node
@@ -64,6 +66,7 @@ func Target(x *Node) *Node
 func Unbox(n *Node) any
 func checkLen(n int)
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
+func chunkedSeq(c *Chunked[Node], d int32) Seq
 func evenParts(n int) [][2]int
 func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
 func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N]
@@ -91,6 +94,7 @@ method (*Chunked[N]) AppendToAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Chunked[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) Cursor() ElemCursor[N]
 method (*Chunked[N]) Elem(i int) (*N, int32)
+method (*Chunked[N]) Leaf(i int) ([]*N, int, int32)
 method (*Chunked[N]) Len() int
 method (*Chunked[N]) Shifted(d int32) *Chunked[N]
 method (*Chunked[N]) Split(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
@@ -194,6 +198,7 @@ method (*chunkNode[N]) kidDist(j int) int32
 method (*chunkNode[N]) with(i int, x *N, d int32, shift Shifter[N]) *chunkNode[N]
 method (*fieldShifter) keep(key sliceKey, out any)
 method (*fieldShifter) value(v any) any
+method (*seqLeaf) ref(i int) (*Node, int32)
 method (Data[N]) WithBox(v any) Data[N]
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Data[N]) WithFields(fs Fields) Data[N]
@@ -202,6 +207,10 @@ method (Data[N]) WithValues(vals []any) Data[N]
 method (Fields) Get(name string) (any, bool)
 method (Fields) Sorted() Fields
 method (LengthError) Error() string
+method (Seq) Flat() []*Node
+method (Seq) Len() int
+method (Seq) Ref(i int) (*Node, int32)
+method (Seq) Slice() ([]*Node, bool)
 type CaptureLocation struct{Name string; Path []int; Side bool; Value any}
 type Chunked[N any] struct{root *chunkNode[N]; height int; dist int32}
 type Copies struct{copies map[Ref[Node]]*Node}
@@ -219,6 +228,7 @@ type NodeField struct{Name string; Value any}
 type Ref[N any] struct{Node *N; Dist int32}
 type RepresentationCounters struct{HeapSides uint64; BoxCells uint64; FieldGrowth uint64; ValuesConverted uint64}
 type RuleKinds struct{reserved [9]*Kind}
+type Seq struct{flat []*Node; d int32; c *seqLeaf}
 type Shape uint8
 type Shifter[N any] func(x *N, d int32) *N
 type Side struct{p unsafe.Pointer; fields unsafe.Pointer; fn uint32; fcap uint32}
@@ -227,6 +237,7 @@ type StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; Values
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]; dists []int32}
 type cursorStep[N any] struct{n *chunkNode[N]; d int32; next int}
 type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey]any}
+type seqLeaf struct{list *Chunked[Node]; d int32; leaf []*Node; first int; ld int32}
 type sliceKey struct{first any; length int; capacity int}
 type sub[N any] struct{n *chunkNode[N]; d int32}
 var BoxKind *Kind

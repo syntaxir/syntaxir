@@ -4,6 +4,7 @@ package print_test
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,25 +13,32 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
-// hullUnitsCount is the count of the elements of a list or tuple that an action expression builds
-// from the values it gathered, as the library writes it in ActionHullLogical (units.go) for the node
-// and the typed Parser alike.
-const hullUnitsCount = "p.unitsSized(len(kids))"
+// hullUnitsCounts are the counts of the elements of a list or tuple that an action expression builds
+// from the values it gathered, as the library writes them in the two forms of ActionHullLogical
+// (units.go): p.unitsSized of kids.Len() for the node Parser and of len(kids) for the typed Parser.
+var hullUnitsCounts = []string{"kids.Len()", "len(kids)"}
 
 // libWithoutHullUnits returns a library copy whose ActionHullLogical builds lists and tuples without
-// counting their elements, failing if units.go has no such count.
+// counting their elements in either form, failing if units.go lacks one of the counts.
 func libWithoutHullUnits(t *testing.T) string {
 	t.Helper()
-	patched := false
+	missing := slices.Clone(hullUnitsCounts)
 	rt := codegentest.LibCopyWith(t, func(name, src string) string {
-		if name != "units.go" || !strings.Contains(src, hullUnitsCount) {
+		if name != "units.go" {
 			return src
 		}
-		patched = true
-		return strings.ReplaceAll(src, hullUnitsCount, "_ = len(kids)")
+		missing = nil
+		for _, n := range hullUnitsCounts {
+			count := "p.unitsSized(" + n + ")"
+			if !strings.Contains(src, count) {
+				missing = append(missing, n)
+			}
+			src = strings.ReplaceAll(src, count, "_ = "+n)
+		}
+		return src
 	}, nil)
-	if !patched {
-		t.Fatalf("units.go has no %s", hullUnitsCount)
+	if len(missing) > 0 {
+		t.Fatalf("units.go counts no units of %q", missing)
 	}
 	return rt
 }
