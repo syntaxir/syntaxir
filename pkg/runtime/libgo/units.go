@@ -408,51 +408,69 @@ func (p *Parser) KeyUnits(r *Rule) {
 // examined input, that counts the input it advances over.
 //
 // MatchLiteralLogical is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
+func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
+	var ok bool
 	if p.track {
-		v, ok = p.MatchLiteralTraced(rs, text, desc, build)
+		ok = p.advanceLiteralTraced(rs, text)
 	} else {
-		v, ok = p.MatchLiteralOrdinary(rs, text, desc, build)
+		ok = p.advanceLiteralOrdinary(rs, text)
 	}
-	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
+	if !ok {
+		p.Expect(start, desc)
+		return nil, false
 	}
-	return v, ok
+	p.Units += p.unitsIn(start, p.Pos)
+	if !build {
+		return nil, true
+	}
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralReplacementLogical is MatchLiteralLogical for a literal that has U+FFFD
 // (MatchLiteralReplacement).
 //
 // MatchLiteralReplacementLogical is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralReplacementLogical(rs []rune, text string, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
+func (p *Parser) MatchLiteralReplacementLogical(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
+	var ok bool
 	if p.track {
-		v, ok = p.MatchLiteralReplacementTraced(rs, text, desc, build)
+		ok = p.advanceLiteralReplacementTraced(rs, text)
 	} else {
-		v, ok = p.MatchLiteralReplacementOrdinary(rs, text, desc, build)
+		ok = p.advanceLiteralReplacementOrdinary(rs, text)
 	}
-	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
+	if !ok {
+		p.Expect(start, desc)
+		return nil, false
 	}
-	return v, ok
+	p.Units += p.unitsIn(start, p.Pos)
+	if !build {
+		return nil, true
+	}
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchLiteralFoldLogical is MatchLiteralFoldOrdinary, or MatchLiteralFoldTraced in a parse that
 // tracks the examined input, that counts the input it advances over.
 //
 // MatchLiteralFoldLogical is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (v *valueimpl.Node, ok bool) {
+func (p *Parser) MatchLiteralFoldLogical(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
+	var ok bool
 	if p.track {
-		v, ok = p.MatchLiteralFoldTraced(rs, desc, build)
+		ok = p.advanceLiteralFoldTraced(rs)
 	} else {
-		v, ok = p.MatchLiteralFoldOrdinary(rs, desc, build)
+		ok = p.advanceLiteralFoldOrdinary(rs)
 	}
-	if ok {
-		p.Units += p.unitsIn(start, p.Pos)
+	if !ok {
+		p.Expect(start, desc)
+		return nil, false
 	}
-	return v, ok
+	p.Units += p.unitsIn(start, p.Pos)
+	if !build {
+		return nil, true
+	}
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
 // MatchAnyLogical is MatchAnyOrdinary, or MatchAny in a parse that tracks the examined input, that

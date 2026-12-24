@@ -841,25 +841,51 @@ func (p *Parser) PeekTraced() (rune, int, bool) {
 //
 // MatchLiteralTraced is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
-	if p.Stream == nil {
-		return p.MatchLiteral(rs, text, desc, build)
+	start := p.Pos
+	if !p.advanceLiteralTraced(rs, text) {
+		p.Expect(start, desc)
+		return nil, false
 	}
-	return p.streamMatchLiteralTraced(rs, text, desc, build, false)
+	if !build {
+		return nil, true
+	}
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+}
+
+// advanceLiteralTraced is the advance of MatchLiteralTraced.
+func (p *Parser) advanceLiteralTraced(rs []rune, text string) bool {
+	if p.Stream == nil {
+		return p.advanceLiteral(rs, text)
+	}
+	return p.streamAdvanceLiteralTraced(rs, text, false)
 }
 
 // MatchLiteralReplacementTraced is MatchLiteralReplacement in a traced rule body.
 //
 // MatchLiteralReplacementTraced is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralReplacementTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
-	if p.Stream == nil {
-		return p.MatchLiteralReplacement(rs, text, desc, build)
+	start := p.Pos
+	if !p.advanceLiteralReplacementTraced(rs, text) {
+		p.Expect(start, desc)
+		return nil, false
 	}
-	return p.streamMatchLiteralTraced(rs, text, desc, build, true)
+	if !build {
+		return nil, true
+	}
+	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
-// streamMatchLiteralTraced is MatchLiteralTraced on a stream, and MatchLiteralReplacementTraced with
-// replacement, which says that the literal has U+FFFD.
-func (p *Parser) streamMatchLiteralTraced(rs []rune, text string, desc ExpID, build, replacement bool) (*valueimpl.Node, bool) {
+// advanceLiteralReplacementTraced is the advance of MatchLiteralReplacementTraced.
+func (p *Parser) advanceLiteralReplacementTraced(rs []rune, text string) bool {
+	if p.Stream == nil {
+		return p.advanceLiteralReplacement(rs, text)
+	}
+	return p.streamAdvanceLiteralTraced(rs, text, true)
+}
+
+// streamAdvanceLiteralTraced is the advance of MatchLiteralTraced on a stream, and of
+// MatchLiteralReplacementTraced with replacement, which says that the literal has U+FFFD.
+func (p *Parser) streamAdvanceLiteralTraced(rs []rune, text string, replacement bool) bool {
 	start := p.Pos
 	if p.unit == sxirinput.Bytes {
 		for i := 0; i < len(text); i++ {
@@ -867,10 +893,9 @@ func (p *Parser) streamMatchLiteralTraced(rs []rune, text string, desc ExpID, bu
 				p.documentTouch(p.Pos + 1)
 				p.Pos = start
 				if replacement {
-					return p.matchReplacementLiteralTraced(rs, text, desc, build)
+					return p.advanceReplacementLiteralTraced(rs)
 				}
-				p.Expect(start, desc)
-				return nil, false
+				return false
 			}
 			p.Pos++
 		}
@@ -881,57 +906,62 @@ func (p *Parser) streamMatchLiteralTraced(rs []rune, text string, desc ExpID, bu
 			if !ok || got != r {
 				p.documentTouch(end)
 				p.Pos = start
-				p.Expect(start, desc)
-				return nil, false
+				return false
 			}
 			p.Pos += size
 		}
 	}
 	p.documentTouch(p.Pos)
-	if !build {
-		return nil, true
-	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return true
 }
 
-// matchReplacementLiteralTraced is matchReplacementLiteral on a stream in a traced rule body.
-func (p *Parser) matchReplacementLiteralTraced(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+// advanceReplacementLiteralTraced is advanceReplacementLiteral on a stream in a traced rule body.
+func (p *Parser) advanceReplacementLiteralTraced(rs []rune) bool {
 	start := p.Pos
 	for _, want := range rs {
 		size, ok := p.MatchCharTraced(want, false)
 		if !ok {
-			p.Expect(start, desc)
 			p.Pos = start
-			return nil, false
+			return false
 		}
 		p.Pos += size
 	}
-	if !build {
-		return nil, true
-	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return true
 }
 
 // MatchLiteralFoldTraced is MatchLiteralFold in a traced rule body.
 //
 // MatchLiteralFoldTraced is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralFoldTraced(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
-	if p.Stream == nil {
-		return p.MatchLiteralFold(rs, desc, build)
-	}
 	start := p.Pos
-	for _, want := range rs {
-		size, ok := p.MatchCharTraced(want, true)
-		if !ok {
-			p.Expect(start, desc)
-			return nil, false
-		}
-		p.Pos += size
+	if !p.advanceLiteralFoldTraced(rs) {
+		p.Expect(start, desc)
+		return nil, false
 	}
 	if !build {
 		return nil, true
 	}
 	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+}
+
+// advanceLiteralFoldTraced is the advance of MatchLiteralFoldTraced.
+func (p *Parser) advanceLiteralFoldTraced(rs []rune) bool {
+	if p.Stream == nil {
+		return p.advanceLiteralFold(rs)
+	}
+	return p.streamAdvanceLiteralFoldTraced(rs)
+}
+
+// streamAdvanceLiteralFoldTraced is the advance of MatchLiteralFoldTraced on a stream.
+func (p *Parser) streamAdvanceLiteralFoldTraced(rs []rune) bool {
+	for _, want := range rs {
+		size, ok := p.MatchCharTraced(want, true)
+		if !ok {
+			return false
+		}
+		p.Pos += size
+	}
+	return true
 }
 
 // AtLineEndTraced is AtLineEnd in a traced rule body.
@@ -974,19 +1004,19 @@ func (p *Parser) streamByte(i int) (byte, bool) {
 	return s.bs[i-s.base], true
 }
 
-// streamMatchLiteral is MatchLiteral on a stream, and MatchLiteralReplacement with replacement,
-// which says that the literal has U+FFFD. It reads only as far as the literal matches.
-func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build, replacement bool) (*valueimpl.Node, bool) {
+// streamAdvanceLiteral is the advance of MatchLiteral on a stream, and of MatchLiteralReplacement
+// with replacement, which says that the literal has U+FFFD. It reads only as far as the literal
+// matches.
+func (p *Parser) streamAdvanceLiteral(rs []rune, text string, replacement bool) bool {
 	start := p.Pos
 	if p.unit == sxirinput.Bytes {
 		for i := 0; i < len(text); i++ {
 			if c, ok := p.streamByte(p.Pos); !ok || c != text[i] {
 				p.Pos = start
 				if replacement {
-					return p.matchReplacementLiteral(rs, text, desc, build)
+					return p.advanceReplacementLiteral(rs)
 				}
-				p.Expect(start, desc)
-				return nil, false
+				return false
 			}
 			p.Pos++
 		}
@@ -996,16 +1026,12 @@ func (p *Parser) streamMatchLiteral(rs []rune, text string, desc ExpID, build, r
 			got, size, _, ok := p.decodeChar()
 			if !ok || got != r {
 				p.Pos = start
-				p.Expect(start, desc)
-				return nil, false
+				return false
 			}
 			p.Pos += size
 		}
 	}
-	if !build {
-		return nil, true
-	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return true
 }
 
 // streamAtLineStart reports whether a line starts at the position. The unit before it was read

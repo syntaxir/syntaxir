@@ -65,10 +65,10 @@ for (const [name, input, unit, text, fold] of cases) {
 // its encoding and an invalid byte of the input, and compares its characters one by one only where
 // the input does not hold its bytes; a literal without it never does, whether it matches or fails.
 let byCharacter = 0;
-const compare = Parser.prototype.matchReplacementLiteral;
-Parser.prototype.matchReplacementLiteral = function (this: Parser, l: Lit, desc: number, build: boolean) {
+const compare = Parser.prototype.advanceReplacementLiteral;
+Parser.prototype.advanceReplacementLiteral = function (this: Parser, l: Lit) {
   byCharacter++;
-  return compare.call(this, l, desc, build);
+  return compare.call(this, l);
 };
 const enc = new TextEncoder();
 const forms: [string, Uint8Array, string, number, number][] = [
