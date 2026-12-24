@@ -44,21 +44,19 @@ Each assumption names the place where it is stated or argued, and what the repos
   from scratch of $t$ has exact records, as (R1) of the setting requires. The theorem rests on
   [Lemmas 4 and 5](linear-cost.md#lemma-4-scanned-cost), which the Linear Cost proof outlines and
   does not complete.
-- **A3, the visits of lists and the calls answered without evaluation (narrow, assumed).** Two rows
-  of [Compute Units](../runtime/parsing.md#compute-units) are not one-to-one with a term of the cost.
-  The first is the visit of each element by `map`, `filter`, `foldl` and `foldr`, which counts one
-  unit per visit, and a list that is visited again is visited again. The second is the one unit of a
-  call that a seed of a growing left-recursive rule answers, which the cost counts only where it
-  evaluates a step. The assumption is that each of these units is at most a constant times the
-  cost of the parse from scratch, through the local cost of [Lemma 1 of Linear Cost](linear-cost.md)
-  and the [lambdas over bounded lists](linear-cost.md#lemma-7-lambdas-over-bounded-lists). It is not
-  shown here.
+- **A3, the visits of lists (narrow, assumed).** One row of
+  [Compute Units](../runtime/parsing.md#compute-units) is not one-to-one with a term of the cost:
+  the visit of each element by `map`, `filter`, `foldl` and `foldr`, which counts one unit per visit,
+  and a list that is visited again is visited again. The assumption is that these units are at most a
+  constant times the cost of the parse from scratch, through the local cost of
+  [Lemma 1 of Linear Cost](linear-cost.md) and the
+  [lambdas over bounded lists](linear-cost.md#lemma-7-lambdas-over-bounded-lists). It is not shown here.
 - **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{move}}$,
   $X_{\text{search}}$ and $X_{\text{slots}}$ are each at most a constant times $U + M + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes this as its
   hypothesis. [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units) bounds the Document
-  units in terms of the retained state of the Document (the sizes $W$, $E$, $B$, the growth of the
-  slots $G$, the slots of the gap of the memo, and the chains $Q$) and not in terms of $U$, so it does
+  units in terms of the retained state of the Document (the sizes $W$, $E$, $B$, the slots of the gap
+  of the memo $G$, and the chains $Q$) and not in terms of $U$, so it does
   not give this hypothesis. Its amortized claim over the edits of one Document is a separate
   paragraph of that proof. The lagging chains are $X_{\text{chain}}$ and the growth of the slots is
   $X_{\text{slots}}$.
@@ -72,23 +70,34 @@ Each assumption names the place where it is stated or argued, and what the repos
 
 ## Lemma 1 (Units of the Parse From Scratch)
 
-Under A2 and A3, $U_0 \le c \cdot (C_s + E_s)$ for a constant $c$, and $E_s \le c \cdot C_s$ by
-[Lemma 14 of Linear Cost](linear-cost.md#lemma-14-shared-recovered-errors). So $U_0 \le c' \cdot C_s$.
+Under A2 and A3, $U_0 \le c \cdot (C_s + K_s \hat{n} + E_s)$ for a constant $c$. The recovered-entry
+units satisfy $E_s \le c \cdot C_s$ by
+[Lemma 14 of Linear Cost](linear-cost.md#lemma-14-shared-recovered-errors), and $K_s \hat{n} \le
+K_s (L_s + 1) \hat{n}$, so the cost of the theorem bounds $U_0$ as well.
 
 *Proof.* The parse from scratch is neither a Document nor a stream, and it has no missing-token
 insertion. Go through the rows of the [Compute Units](../runtime/parsing.md#compute-units) table, in
 this setting, and compare each with a term of the [cost](../runtime/parsing.md#cost) of the parse:
 
-- **A call of a rule**, one unit each. A call that is evaluated is one of the calls that the cost
-  counts. A call that a memo answers is counted by the cost at the size of its memo key, and the
-  units of its key are the next row. The call that a seed answers is A3.
-- **The key of a memoized call, and of a walk of a run site keyed by variables.** Each unit is one
-  unit of the memo key size, which the cost counts for each call of a memoized rule.
+- **A call of a rule**, one unit each. Every call of a rule is one of the calls that the cost counts,
+  including a call that a memo or a seed answers, so the cost counts each unit of this row.
+- **The key of a memoized call**, one unit for each unit of the memo key size, which the cost counts
+  for each call of a memoized rule.
+- **The key of a walk of a run site keyed by variables.** The cost has no term for these units, so
+  they are argued from [Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks). Each walk
+  starts at a call of its repetition, or at one of the walks of a recorded site, and it is charged
+  once for each variable of its key, a constant for the grammar. Lemma 17 bounds the recorded walks
+  by $c \Phi$ with $\Phi = K_R \hat{n} + B + A_u + 1$, where $B$ and $A_u$ are body evaluations and
+  iterations that the cost counts. A lookup of a key variable happens at a walk start or at an
+  iteration, so it is covered by the same bound. The walk-key units are therefore at most
+  $c \cdot (K_s \hat{n} + C_s + 1)$.
 - **An advance of a terminal**, one unit for each position unit advanced over. The cost counts the
   input that terminals examine, counted again each time it is examined, and advancing over input
   examines it.
 - **A value that an action, a predicate or a binding builds**, one unit for each element of a list
   and each byte of a string. The cost counts the size of the values that actions and predicates build.
+  A binding builds a value only as the action expression, or the literal or variable of finite value,
+  that it binds, and each of those is counted at its size by the cost.
 - **A comparison of two strings**, the length of the shorter operand in bytes. The cost states that
   comparing two strings costs at most the length of the shorter operand, plus a constant.
 - **`len` of a string**, its length in bytes. The cost counts the strings whose length `len` measures.
@@ -102,8 +111,8 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   the parse has no missing-token insertion.
 - **A text value of a stream**: zero, since the parse is not a stream.
 
-Summing the rows, $U_0 \le (\text{the cost terms}) + E_s + 1 + (\text{A3 rows})$, which is at most
-$c \cdot (C_s + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
+Summing the rows, $U_0 \le (\text{the cost terms}) + (\text{walk-key units}) + E_s + 1 + (\text{A3 rows})$,
+which is at most $c \cdot (C_s + K_s \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
 
 ## Theorem (Document Reparse Cost)
 
@@ -121,7 +130,7 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
    bound: $W \le c_1 \cdot (U_0 + J)$.
 
 2. **Units of the parse from scratch.** By A2 and the Linear Cost theorem, $C_s \le
-   c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot C_s$, so
+   c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s \hat{n})$, so
    $U_0 \le c_4 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
 
 3. **Copies.** By the definition of the bound, $J \le c_5 \cdot n \le c_5 \cdot \hat{n}$.
