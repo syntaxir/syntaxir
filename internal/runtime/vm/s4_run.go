@@ -139,6 +139,9 @@ func (s *s4prog) mutate(name string) {
 // run runs the body b as the root of a run of the engine, and the bodies of the calls it makes as
 // frames above it where their kinds allow, until the root returns.
 func (s *s4prog) run(p *state.Parser, b int32) (*valueimpl.Node, bool) {
+	if s4Arm2 {
+		return s.run2(p, b)
+	}
 	return s.run1(p, b)
 }
 
