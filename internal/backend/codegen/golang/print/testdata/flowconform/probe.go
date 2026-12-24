@@ -75,8 +75,8 @@ type ConfEvent struct {
 // recorded forms (confVal) of the values of a key. The test derives the units from them.
 //
 //   - "key": the key of a call of a memoized rule, with the values of its variables;
-//   - "walkStart" and "walkLookup": the key of a keyed run walk where the walk starts and where it
-//     looks a position up, with N 1 if the element binds a variable of the key, else 0;
+//   - "walkTake": the key of a keyed run walk that takes a record, with N the number of iterations
+//     of the rest that the record holds;
 //   - "taken": N recovered entries taken into a result that is stored;
 //   - "step": a growth step of a left-recursive rule;
 //   - "call": N calls that a skip makes in place of the alternative it skips;

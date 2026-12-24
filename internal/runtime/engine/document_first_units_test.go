@@ -42,6 +42,27 @@ func TestDocumentFirstParseTakesRecoveredErrorsFree(t *testing.T) {
 		for _, back := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			t.Run(fmt.Sprintf("%s/%v", c.Name, back), func(t *testing.T) {
 				fresh, doc := firstUnits(t, prog, c.Text, back)
+				t.Logf("units: from scratch %d, first parse of the Document %d", fresh, doc)
+				if doc > fresh {
+					t.Errorf("the first parse of the Document counts %d units, the parse from scratch %d", doc, fresh)
+				}
+			})
+		}
+	}
+}
+
+// TestDocumentFirstParseCountsWalkKeysAtMostTheRest checks that the first parse of a Document counts
+// at most the units of the parse from scratch where the walks of a run site keyed by a string variable
+// take records that the parse from scratch has not made (codegentest.WalkKeyUnitsCases): a walk that
+// takes a record counts its key, but at most the iterations of the rest that it takes, each of which
+// the parse from scratch counts at least one unit for.
+func TestDocumentFirstParseCountsWalkKeysAtMostTheRest(t *testing.T) {
+	for _, c := range codegentest.WalkKeyUnitsCases {
+		prog := mustCompile(t, c.Grammar)
+		for _, back := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			t.Run(fmt.Sprintf("%s/%v", c.Name, back), func(t *testing.T) {
+				fresh, doc := firstUnits(t, prog, c.Text, back)
+				t.Logf("units: from scratch %d, first parse of the Document %d", fresh, doc)
 				if doc > fresh {
 					t.Errorf("the first parse of the Document counts %d units, the parse from scratch %d", doc, fresh)
 				}
