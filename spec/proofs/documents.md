@@ -647,9 +647,11 @@ named by the item of
 that needs it.
 
 - **Item 1.** [Lemma 2 of Document Reparse Cost](document-reparse.md#lemma-2-units-of-a-document-parse)
-  shows $U \le c \cdot U_0$ apart from the suffix copies of the walks of $P$
-  and the iterations at the ends of each walk, which are at most a constant
-  times $K (L + 1) \hat{n}$ under the conditions for linear cost. It needs
+  shows $U \le c \cdot U_0$ outside contexts of growths, apart from the keys
+  of walks and the iterations at the ends of each walk. Under the conditions
+  for linear cost, the keys and the units in contexts add at most a constant
+  times $K (L + 1) \hat{n}$. The end iterations are an open assumption of that
+  lemma. It needs
   the rules of [Run Sites](../runtime/parsing.md#run-sites) by which every
   site of a Document parse is hot from the start and every walk records from
   its first iteration, and growing results and outcomes in contexts of
