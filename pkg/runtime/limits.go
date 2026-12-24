@@ -22,8 +22,9 @@ const Unlimited = math.MaxUint64
 // Memory bounds the bytes of storage the parser holds for the parse, counted when the parser
 // takes it into use and returned when it lets it go at a point it controls (a stream's commit, a
 // Document's history reset). Storage dropped by backtracking is not returned. The default is
-// Unlimited. The count is checked with the compute polls, so a parse can pass the limit by what it
-// allocates between two polls before it fails with a LimitError of kind LimitMemory. A
+// max(2^26, 1024*n) bytes for an input of n units, and Unlimited disables it. The count is
+// checked with the compute polls, so a parse can pass the limit by what it allocates between two
+// polls before it fails with a LimitError of kind LimitMemory. A
 // Document's count starts at the bytes it retains from earlier parses. What is counted depends on
 // the parser and its version.
 //

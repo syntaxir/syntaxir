@@ -1138,6 +1138,10 @@ var tpool sync.Pool
 // that order.
 func (p *TParser) recycle() {
 	q := p.Parser
+	if c := q.Control; c != nil && c.memT == p {
+		// As Parser.release: the control stops reading the parser that goes back to the pool.
+		c.memP, c.memT = nil, nil
+	}
 	q.Observation.release()
 	b := newKeepBudget()
 	memoSlots := keepStack(&b, p.memoSlots, ptrBytes)

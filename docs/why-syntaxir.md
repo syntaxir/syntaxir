@@ -266,8 +266,10 @@ planned to reach them.
     compares; it counts these logical events identically on every backend.
   - The budget counts are deterministic for a given artifact, input and options. Context cancellation is
     as timely as the caller's clock, and a blocked reader or callback cannot be interrupted.
-  - The input-length and memory caps are off by default; a whole parse of 27 MiB of CSV peaked at about 1.0 GB. Set
-    `Input` or `Memory`, or the `-max-input` and `-max-memory` flags of the commands that run a parse, to bound them.
+  - The memory limit is on by default at 1 KiB per unit of input, at least 64 MiB, and the input length is limited
+    only to the longest input of any parse, 2^31−1 units; a whole parse of 27 MiB of CSV peaked at about 1.0 GB. Set
+    `Input` or `Memory`, or the `-max-input` and `-max-memory` flags of the commands that run a parse, to bound them
+    more tightly.
 - **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify` proves
   linear cost only for grammars that meet the
   [sufficient conditions](../spec/runtime/parsing.md#conditions-for-linear-cost), and estimates the growth of the

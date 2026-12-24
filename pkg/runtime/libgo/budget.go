@@ -123,10 +123,12 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
-	// lazyP is the parser whose count of the input is still to be made (unitsState.lazy), when the
-	// memory limit is the default of a lower bound of the input's length: a count above the limit
-	// first counts the input and sets the limits of its length (resolveLazy).
-	lazyP *Parser
+	// lazyMem is the input whose code points are still to be counted when the memory limit is the
+	// default of a lower bound of its length: a count above the limit first counts the input and sets
+	// the default of its length (checkMemory). lazyCtx is the context the count observes. The control
+	// holds them itself, as the converter of a result checks it after the parser went back to its pool.
+	lazyMem lazyCount
+	lazyCtx context.Context
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or

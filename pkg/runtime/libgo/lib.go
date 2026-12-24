@@ -911,6 +911,11 @@ var ppool sync.Pool
 // memo storage, capture scratch, construction stacks, expectation buffers and the storage of its
 // position index what fits the scratch budget (keepBudget), in that order.
 func (p *Parser) release() {
+	if c := p.Control; c != nil && c.memP == p {
+		// The control outlives the parse when a converter checks it, and stops reading p, which goes
+		// back to the pool: the storage of the parse is let go of with it.
+		c.memP = nil
+	}
 	if out := storageReport.Load(); out != nil {
 		*out = valueimpl.StorageCounts{SideRecords: p.sideRecords, BoxCells: p.boxCells, FieldGrowth: p.fieldGrowth, ValuesConverted: p.valuesConverted, FieldMemory: p.fieldMemory}
 	}
@@ -1130,6 +1135,9 @@ type Parser struct {
 	arenaChunk, arenaRoom int
 	// stackPeak is the largest count of the working stacks at an observation (stackBytes).
 	stackPeak uint64
+	// kidsKept is set when KidStack is the stack that a Document keeps between parses, which the
+	// count holds by its capacity, as the Document retains it.
+	kidsKept bool
 
 	// missing is the state of the missing-token mode, nil outside it (missing.go).
 	missing *missingState

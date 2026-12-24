@@ -109,9 +109,14 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 // stackBytes returns the count of the working stacks that a pooled parser keeps for later parses,
 // the stack of children and the capture-frame stack: the largest of their bytes in use at an
 // observation of the memory count, whatever the capacity kept from earlier parses, so that the count
-// is that of a parse that started without them.
+// is that of a parse that started without them. The child stack that a Document keeps is counted by
+// its capacity, which the Document retains.
 func (p *Parser) stackBytes() uint64 {
-	p.stackPeak = max(p.stackPeak, uint64(len(p.KidStack))*ptrBytes+p.frameStack.inUse())
+	kids := len(p.KidStack)
+	if p.KidsKept {
+		kids = cap(p.KidStack)
+	}
+	p.stackPeak = max(p.stackPeak, uint64(kids)*ptrBytes+p.frameStack.inUse())
 	return p.stackPeak
 }
 

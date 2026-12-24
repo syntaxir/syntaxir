@@ -499,10 +499,10 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	// reaches the limit panics, which drops the memo and the runs.
 	p.startMissing(o)
 	o.control.attachMemory(p)
-	// The parse takes the kept stack, after attachMemory, which gives a pooled parser no stack: this
-	// one is the Document's, and the parse counts it as it holds it (heldBytes). A parse that stops
-	// on a panic does not give it back.
-	p.KidStack, d.kids = d.kids, nil
+	// The parse takes the kept stack: it is the Document's, which keeps it for later parses, so the
+	// parse counts it by its capacity (stackBytes, kidsKept). A parse that stops on a panic does not
+	// give it back.
+	p.KidStack, d.kids, p.kidsKept = d.kids, nil, true
 	if o.control != nil && o.control.limits.Memory != 0 {
 		o.control.retained = d.historyBytes()
 	}

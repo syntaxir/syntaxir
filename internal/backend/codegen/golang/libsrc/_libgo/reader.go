@@ -128,9 +128,9 @@ func countCodePoints(ctx context.Context, r io.ReaderAt, size int64) (uint64, er
 	return n, nil
 }
 
-// lazyCount is an input whose code points a parse under the default compute budget has not
-// counted: the budget is that of a lower bound of them until the units pass it (lazyInputUnits). It
-// is a string, or a source with a size, which the count reads.
+// lazyCount is an input whose code points a parse under a default compute or memory limit has not
+// counted: the limits are those of a lower bound of them until the units or the memory count pass
+// them (lazyInputUnits). It is a string, or a source with a size, which the count reads.
 type lazyCount struct {
 	text string
 	at   io.ReaderAt

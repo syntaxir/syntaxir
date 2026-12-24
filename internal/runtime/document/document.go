@@ -184,7 +184,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		runs = map[state.RunKey]*state.RunRecord{}
 	}
 	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
-		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
+		Runs: runs, LastRuns: lastRuns, KidStack: d.kids, KidsKept: true}
 	p.Control = c
 	p.SetTuning(o.Tune)
 	if o.MissingTokens > 0 && p.Prog.HasMissing {
