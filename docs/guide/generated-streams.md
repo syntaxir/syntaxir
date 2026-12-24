@@ -8,7 +8,7 @@ In TypeScript, `-stream` adds the push stream `createStream`; see [TypeScript st
 ## Parsing a Stream
 
 ```go
-err := parser.ParseStream(r, func(n *parser.Node) error {
+err := parser.ParseStream(r, func(n parser.Node) error {
 	fmt.Println(n.Kind(), n.Start(), n.End())
 	return nil
 }, parser.WithUnit(parser.Bytes))
@@ -73,7 +73,7 @@ not of the start rule:
 // rule main = item* #stream
 // type Pair = { Key string; Value string }
 // rule item Pair = k:[a-z]+ "=" v:[0-9]+ "\n" => Pair{Key: text($k), Value: text($v)}
-err := parser.ParseStreamValue(r, func(p *parser.Pair) error {
+err := parser.ParseStreamValue(r, func(p *types.Pair) error {
 	fmt.Println(p.Key, p.Value)
 	return nil
 })

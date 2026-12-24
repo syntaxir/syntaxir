@@ -1,7 +1,7 @@
 # Parsing a Prefix
 
 `Parser.Parse` requires its start rule to consume the complete supplied input.
-`Parser.ParsePrefix` selects a start rule for one call (an empty name selects
+The `ParsePrefix` method of the bytecode parser, `vm.Parser`, selects a start rule for one call (an empty name selects
 the grammar's default start rule) and returns its successful
 endpoint without imposing an additional end-of-input check. This is useful
 when a larger document contains a contiguous fragment described by another
@@ -9,6 +9,10 @@ rule.
 
 ## Values and Consumption
 
+`compiler.Compile` returns a `runtime.Parser`, whose concrete type is `*vm.Parser`; assert it to call `ParsePrefix`.
+`vm.LoadParser` returns a `*vm.Parser` directly.
+
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -18,10 +22,11 @@ import (
 
     "syntaxir.dev/sxir/pkg/compiler"
     "syntaxir.dev/sxir/pkg/grammar"
+    "syntaxir.dev/sxir/pkg/runtime/vm"
 )
 
 func main() {
-    parser, err := compiler.Compile(grammar.FromString("grammar.sxir", `
+    compiled, err := compiler.Compile(grammar.FromString("grammar.sxir", `
 @start(default)
 rule main = value $$
 @start
@@ -30,6 +35,7 @@ rule value = x:"é😀" "!" => $x
     if err != nil {
         log.Fatal(err)
     }
+    parser := compiled.(*vm.Parser)
 
     source := "before:é😀!remaining"
     start := len("before:") // Byte offset of a contiguous fragment.
@@ -37,9 +43,14 @@ rule value = x:"é😀" "!" => $x
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println(result.Consumed, result.ConsumedBytes) // 3 7
-    fmt.Println(source[start+result.ConsumedBytes:]) // remaining
+    fmt.Println(result.Consumed, result.ConsumedBytes)
+    fmt.Println(source[start+result.ConsumedBytes:])
 }
+```
+
+```text
+3 7
+remaining
 ```
 
 `PrefixResult.Node` is the selected rule's value. `Consumed` is the successful

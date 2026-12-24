@@ -14,15 +14,18 @@ the new text from scratch.
 | You get | A full tree for every version of the text |
 | Saves | Time: unchanged parts are not parsed again |
 
+`NewDocument` returns a `runtime.Document`, which has `Text`, `Unit`, `Edit`, `Parse`, `Stats`, `CacheStats` and
+`ResetHistory`. The engine's `Document`, `*vm.Document`, adds `EditBatch`, `Version`, `Snapshot` and change
+notifications; assert the returned value to use them, as in `doc := created.(*vm.Document)`.
+
 An engine `Document` works with every backend ([Runtime](running-parsers.md)) and with both position units. It does
 not work with `Recognize` (`NewDocument` returns an error). Standalone generated Go parsers support an opt-in
 Document with the [`-document` option](generated-documents.md). With `-types`, they
 also expose `Document.ParseValue`: eligible grammars use direct typed incremental matching, while other results use
 the existing Node conversion path. Returned typed values belong to that invocation, though Node members may
 share the mutable Document graph. The model, history APIs, performance examples and recipes in these guides describe the engine
-Document. Generated Go provides `NewDocument`, `Text`, `Edit`, `Parse`, `Stats` and `Node.Clone`, without the engine's
-`EditBatch`, `Version`, `Unit`, `Snapshot`, `CacheStats` or `ResetHistory` controls. Its `Stats` exposes only
-`Evaluated` and `Reused`; it does not resume repetitions. If the problem is an input too big to hold, see
+Document. A generated Go Document has the methods of `runtime.Document`, and its nodes have `Node.Clone`, without the
+engine's `EditBatch`, `Version`, `Snapshot` or change notifications. If the problem is an input too big to hold, see
 [Streaming](streaming.md): a `Document` is always parsed as a whole and
 `#stream` has no effect on it, so the two do not combine.
 

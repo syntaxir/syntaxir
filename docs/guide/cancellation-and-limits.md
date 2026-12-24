@@ -36,8 +36,8 @@ case errors.Is(err, runtime.ErrLimit):
     // A compute limit was reached; use errors.As for *runtime.LimitError details.
 case err != nil:
     // Syntax or another parse error.
-case node != nil:
-    // The parse completed.
+case node.IsValid():
+    // The parse completed with a value.
 }
 ```
 

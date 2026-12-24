@@ -415,29 +415,33 @@ Do not mix units: if you parse with `Bytes` and report to an editor that counts 
 
 ## Errors
 
-A parse that fails returns a `*SyntaxError` of the parser's own package (not `value.SyntaxError`: the parsers do not
-import SyntaxIR). Use `errors.As`:
+A parse that fails returns a `*SyntaxError` of the parser's package, an alias of `value.SyntaxError`. Use
+`errors.As`:
 
 ```go
 _, err := json.ParseValue(`{"a": [1, 2,]}`)
 var se *json.SyntaxError
 if errors.As(err, &se) {
 	fmt.Println(se.Line, se.Col, se.Message())
-	// 1 13 syntax error: expected "-", "0", "[", "\"", "false", "null", "true", "{", [ \t\r\n], [1-9]
+	// 1 13 syntax error
 }
 ```
 
-`Line` and `Col` are 1-based, `Pos` is the offset, `Expected` lists the tokens that would have been accepted at the
-farthest position reached, and `Message()` is the text without the position. These are the same fields as the engine's
-(see [error messages](error-messages.md#in-go)); the parsers report the first error and do not recover from it.
+`Line` and `Col` are 1-based and `Pos` is the offset of the farthest position reached. These are the same fields as the
+engine's (see [error messages](error-messages.md#in-go)); the parsers report the first error and do not recover from it.
+
+The Go, Python, TypeScript and XML parsers can also say what they expected. Pass `WithExpectations()` to the call, and
+`Expected` lists the tokens that would have been accepted at that position, which `Message()` then includes (see
+[recording expectations](error-messages.md#recording-expectations)). The other parsers have no expectation table, so
+their `Expected` is empty.
 
 Some parsers return other errors as well, for what the grammar cannot decide: `yaml.SemanticError` (anchors, tags,
 `Load`), `csv.FieldCountError` (a record of `Table` with another number of fields than the header), and the errors of the
 checks of CEL, Python and CUE. Tell them from syntax errors with `errors.As`, as above.
 
-The messages are made from the grammar, so they read like `expected "\"", [ \t\r\n]` rather than like a compiler's: good
-enough to point at the place, and not always good enough to show a user as they are. Show `Line`, `Col` and the line of
-the input, and treat `Expected` as a hint.
+Expectations are made from the grammar, so a message reads like `expected "\"", [ \t\r\n]` rather than like a compiler's:
+good enough to point at the place, and not always good enough to show a user as it is. Show `Line`, `Col` and the line
+of the input, and treat `Expected` as a hint.
 
 ## Conformance and Limits
 

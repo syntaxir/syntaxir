@@ -118,8 +118,9 @@ sxir: 2:7: expected a number, a string or true/false
 
 From Go, a recovered parse returns the tree together with an error of type `value.SyntaxErrors`, and a parse that could
 not recover returns a `*value.SyntaxError`. Tell them apart with `errors.As`, as this program, which reads `robust.sxir`
-from the same directory, does:
+from the same directory and passes `runtime.WithExpectations()` to record what each error expected, does:
 
+<!-- example: program main.go -->
 ```go
 package main
 
@@ -131,6 +132,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -144,7 +146,7 @@ func main() {
 	}
 
 	input := "host = \"localhost\"\nport == 8080\ndebug = tru\n"
-	cfg, err := p.Parse(input)
+	cfg, err := p.Parse(input, runtime.WithExpectations())
 
 	var recovered value.SyntaxErrors
 	var fatal *value.SyntaxError
@@ -163,7 +165,7 @@ func main() {
 	}
 
 	for _, e := range cfg.Field("Entries").Elems() {
-		if e.Field("Key") == nil {
+		if !e.Field("Key").IsValid() {
 			continue // an entry that was skipped
 		}
 		fmt.Println("entry:", e.Field("Key").Text())
