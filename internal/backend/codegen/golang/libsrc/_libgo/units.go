@@ -27,13 +27,15 @@ import (
 type unitsState struct {
 	on    bool
 	limit uint64 // the resolved compute limit; 0 sets none
-	// adaptive is set for a stream under its default limit, which rises with the furthest position
-	// the parse demands (unitsDemand).
-	adaptive bool
-	// lazy is the input whose code points the parse has not counted, under a default limit that is
-	// the budget of a lower bound of them (parseOptions.lazyCount).
-	lazy lazyCount
-	ctx  context.Context
+	// adaptive is set for a stream under its default compute limit, and memAdaptive for one under
+	// its default memory limit: they rise with the furthest position the parse demands (unitsDemand).
+	adaptive, memAdaptive bool
+	// lazy is the input whose code points the parse has not counted, under default limits that are
+	// those of a lower bound of them (parseOptions.lazyCount); lazyCompute and lazyMemory are set for
+	// the limits that are defaults.
+	lazy                    lazyCount
+	lazyCompute, lazyMemory bool
+	ctx                     context.Context
 	// mem is the control that holds a finite memory limit, nil for none.
 	mem *BudgetControl
 	// obsAt is the count at which the next check observes the context and the memory count.
@@ -77,8 +79,15 @@ func (p *Parser) startUnits(o parseOptions) {
 		return
 	}
 	p.Units = 0
-	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
+	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.stream && o.unitsDefault, memAdaptive: o.stream && o.memDefault,
+		lazy: o.lazyCount, lazyCompute: o.unitsDefault, lazyMemory: o.memDefault, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
+	if p.units.mem != nil {
+		p.units.mem.lazyP = nil
+		if p.units.lazy.pending() && o.memDefault {
+			p.units.mem.lazyP = p
+		}
+	}
 	if p.units.ctx != nil {
 		if p.units.ctx.Done() == nil {
 			p.units.ctx = nil
@@ -124,15 +133,32 @@ func (p *Parser) observeUnits() {
 // lower bound of the input's length first counts the input and sets the limit of its length.
 func (p *Parser) unitsExceeded() {
 	if p.units.limit != 0 && p.Units > p.units.limit {
-		if p.units.lazy.pending() {
-			p.units.limit = defaultBudget(p.units.lazy.count(p.units.ctx))
-			p.units.lazy = lazyCount{}
+		if p.units.lazy.pending() && p.units.lazyCompute {
+			p.resolveLazy()
 			if p.Units <= p.units.limit {
 				return
 			}
 		}
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot()}})
 	}
+}
+
+// resolveLazy counts the input of a parse whose default limits are those of a lower bound of its
+// length, and sets the default limits of the count. The defaults do not decrease with the length, so
+// the limits of the bound are at most the exact ones. Counting is no event: it counts no unit.
+func (p *Parser) resolveLazy() {
+	n := p.units.lazy.count(p.units.ctx)
+	p.units.lazy = lazyCount{}
+	if p.units.lazyCompute {
+		p.units.limit = max(p.units.limit, defaultBudget(n))
+	}
+	if c := p.units.mem; c != nil {
+		c.lazyP = nil
+		if p.units.lazyMemory {
+			c.limits.Memory = max(c.limits.Memory, defaultMemory(n))
+		}
+	}
+	p.setUnitsCheck()
 }
 
 // PollUnits is the slow path of a check of the counter, which the generated code makes when the
@@ -199,7 +225,16 @@ func (p *Parser) endUnits(failed bool) {
 // has matched, so the demands inside it come before it. Under any other limit a demand checks
 // nothing.
 func (p *Parser) unitsDemand(n int) {
-	if !p.units.adaptive || n <= 0 {
+	if n <= 0 {
+		return
+	}
+	if p.units.memAdaptive && p.units.mem != nil {
+		// The memory count is compared at observations, with the limit of the input demanded by then.
+		if m := defaultMemory(uint64(n)); m > p.units.mem.limits.Memory {
+			p.units.mem.limits.Memory = m
+		}
+	}
+	if !p.units.adaptive {
 		return
 	}
 	if p.Units > p.UnitsCheck {

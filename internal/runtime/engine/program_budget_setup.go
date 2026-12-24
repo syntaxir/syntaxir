@@ -28,7 +28,7 @@ func (prog *Program) admitParse(start string, o ParseOptions, f state.Family, st
 	if _, err := state.DepthLimit(o, prog.backend(o.Backend)); err != nil {
 		return nil, nil, nil, err
 	}
-	lim, adaptive, lazy, err := src.limits(o)
+	lim, def, adaptive, lazy, err := src.limits(o)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -73,7 +73,7 @@ func (prog *Program) admitParse(start string, o ParseOptions, f state.Family, st
 		return nil, nil, nil, state.ErrNoControls
 	}
 	if c != nil {
-		c.Adaptive, c.Lazy = adaptive, lazy
+		c.Defaults, c.Adaptive, c.Lazy = def, adaptive, lazy
 	}
 	c.Check()
 	active := prog

@@ -17,7 +17,7 @@ SyntaxIR is pre-release, and much of that aim is still ahead. Each part is paire
 | Selectable optimization profiles | Three profiles for generated Go, `speed`, `memory` and `size`, over named optimization flags ([Optimizations](guide/code-generation.md#optimizations)); none for TypeScript | A TypeScript profile |
 | Every use | Trees, typed values, recognition, recovery, `Document` and streaming, with per-target gaps ([What One Grammar Gives You](#what-one-grammar-gives-you)) | Editor support for the languages you define |
 | The best measured speed in each | Slower than Go's hand-written parsers on every comparable workload so far: <!-- fig:typed-vs-std-short -->1.2–4.8×<!-- /fig --> for typed values, <!-- fig:tree-vs-std-short -->1.7–6.3×<!-- /fig --> for trees ([Measured Today](#measured-today)) | Match, then beat them, and show it in a public cross-tool benchmark with every loss published ([Commitments and Targets](#commitments-and-targets)) |
-| Safe by default | A nesting cap and compute limits, on by default (`-no-limits` opts out); optional input-length and memory caps | Performance figures measured with the limits on; a compute budget refined per grammar |
+| Safe by default | A nesting cap and compute and memory limits, on by default (`-no-limits` opts out); an optional input-length cap | Performance figures measured with the limits on; a compute budget refined per grammar |
 
 **Best fit today:** a Go program, alone or with a TypeScript front end, that parses its own DSL, configuration, query
 or policy language and wants typed values, declared recovery and incremental reparsing from one grammar. The reason to

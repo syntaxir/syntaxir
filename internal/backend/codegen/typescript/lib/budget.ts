@@ -56,6 +56,8 @@ export interface ResolvedParseOptions {
   /** Whether budget is the floor of the default compute limit, which the parser settles from the length of its input (BudgetControl.settle). */
   readonly settle: boolean;
   readonly memory: number;
+  /** Whether memory is the floor of the default memory limit, which the parser settles from the length of its input (BudgetControl.settle) or a stream raises with the input it demands. */
+  readonly memoryDefault: boolean;
   /** The report of the invocation, or null. */
   readonly report: ComputeReport | null;
   /** The limit of missing tokens that the parse may insert (ParseOptions.missingTokens); zero disables insertion. */
@@ -87,7 +89,9 @@ export class BudgetControl {
   // limit is the resolved compute limit; 0 sets none. The default limit of a stream rises with the
   // input that its parse demands (raise).
   private limit: number;
-  private readonly memory: number;
+  // memory is the resolved memory limit; 0 sets none. The default limit rises to that of the length of
+  // the input (settle), or with the input that a stream's parse demands (raiseMemory).
+  private memory: number;
   private readonly profile: Profile | null;
   // obsAt is the count at which the next check observes the signal and the memory count.
   private obsAt = unitsCheckInterval;
@@ -107,12 +111,15 @@ export class BudgetControl {
 
   // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
   private pending: boolean;
+  // memoryPending is pending for the default memory limit.
+  private memoryPending: boolean;
 
   constructor(o: ResolvedParseOptions) {
     this.signal = o.signal;
     this.limit = o.budget;
     this.pending = o.settle === true;
     this.memory = o.memory;
+    this.memoryPending = o.memoryDefault === true;
     this.profile = o.profiles[0] ?? null;
   }
 
@@ -196,9 +203,18 @@ export class BudgetControl {
     return true;
   }
 
-  // settle raises a default compute limit, set at its floor, to the default limit of an input of n units, once, and reports
-  // whether it changed the limit. The parser settles it when it has prepared its input, before it counts a unit.
+  // raiseMemory raises the memory limit to limit if that is higher, for the default limit of a stream.
+  raiseMemory(limit: number): void {
+    if (limit > this.memory) this.memory = limit;
+  }
+
+  // settle raises the default limits, set at their floors, to the default limits of an input of n units, once, and reports
+  // whether it changed the compute limit. The parser settles them when it has prepared its input, before it counts a unit.
   settle(n: number): boolean {
+    if (this.memoryPending) {
+      this.memoryPending = false;
+      this.raiseMemory(defaultMemory(n));
+    }
     if (!this.pending) return false;
     this.pending = false;
     return this.raise(defaultBudget(n));

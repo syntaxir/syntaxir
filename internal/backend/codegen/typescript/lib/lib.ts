@@ -1434,7 +1434,7 @@ export function startIn(table: Rule[], defined: readonly string[], starts: reado
 export interface Limits {
   /** The cost of the parse. Zero selects the default of max(2^20, 1024 times the input length in the position unit). */
   compute?: number;
-  /** Bytes of storage the parse takes into use, estimated from the sizes of the runtime's objects. Zero and Unlimited, the default, set no bound; a parse whose count passes it fails at the next poll with a ParseInterruptionError of kind "memory-limit". */
+  /** Bytes of storage the parse takes into use, estimated from the sizes of the runtime's objects. Zero selects the default of max(2^26, 1024 times the input length in the position unit), and Unlimited sets no bound; a parse whose count passes it fails at the next poll with a ParseInterruptionError of kind "memory-limit". */
   memory?: number;
   /** Longest input accepted, in the position unit. Zero, Unlimited and any value above 2^31−1 select 2^31−1, the default and the longest input of any parse; a longer input fails before any work with a ParseInterruptionError of kind "input-limit". */
   input?: number;
@@ -1567,6 +1567,16 @@ function defaultBudget(n: number): number {
   return Math.min(Math.max(defaultBudgetFloor, n * defaultBudgetPerUnit), Unlimited - 1);
 }
 
+// The default memory limit of a parse is defaultMemoryPerUnit bytes for each unit of input, and at
+// least defaultMemoryFloor bytes.
+const defaultMemoryFloor = 1 << 26;
+const defaultMemoryPerUnit = 1024;
+
+// defaultMemory returns max(2^26, 1024*n), kept below Unlimited.
+function defaultMemory(n: number): number {
+  return Math.min(Math.max(defaultMemoryFloor, n * defaultMemoryPerUnit), Unlimited - 1);
+}
+
 /** The limits of a parser generated without limit controls: the input and depth limits. */
 export type PlainLimits = Omit<Limits, "compute" | "memory">;
 
@@ -1660,7 +1670,10 @@ export function resolveOptions(g: Grammar, options: StreamOptions | undefined, i
   // has prepared it (BudgetControl.settle), so the input is not read to count it.
   const budget = requested === Unlimited ? 0 : requested !== 0 ? requested : g.controlled ? defaultBudgetFloor : 0;
   const settle = requested === 0 && g.controlled;
-  return { unit, maxDepth: depth === 0 ? g.maxDepth : depth, expectations: options?.expectations === true, signal, report, budget, settle, memory: memory === Unlimited ? 0 : memory, traces, traceRules, traceMaxDepth, profiles, profileClock, missingTokens };
+  // The default memory limit starts at its floor as well, settled with the compute limit.
+  const memoryDefault = memory === 0 && g.controlled;
+  const memoryLimit = memory === Unlimited ? 0 : memoryDefault ? defaultMemoryFloor : memory;
+  return { unit, maxDepth: depth === 0 ? g.maxDepth : depth, expectations: options?.expectations === true, signal, report, budget, settle, memory: memoryLimit, memoryDefault, traces, traceRules, traceMaxDepth, profiles, profileClock, missingTokens };
 }
 
 // diagnosticOptions returns the error of the diagnostic options of options, a stream's if stream is set,
@@ -1713,9 +1726,10 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
     }
     if ((usedFeatures & featureDocument) !== 0 && document !== null) {
       // Under a memory limit the count starts at what the Document keeps; if that alone passes the
-      // limit, the Document drops it and the parse runs from scratch.
-      if (control !== null && !control.retain(() => document.retainedBytes())) document.clear();
+      // limit, which the parser has settled from the length of the text, the Document drops it and
+      // the parse runs from scratch.
       const d = new DocumentParser(g, input, u, seen, maxDepth, control);
+      if (control !== null && !control.retain(() => document.retainedBytes())) document.clear();
       d.memoState = document;
       d.slots = document.slots;
       d.gap = document.gap;
@@ -7435,6 +7449,8 @@ export class StreamParser extends Parser {
   // stream, which rises with the furthest position that the parse demands (demanded).
   maxInput = 0;
   adaptive = false;
+  // memAdaptive says the same of the default memory limit (demanded).
+  memAdaptive = false;
   // diagnostic receives the committed recovered errors (StreamOptions.diagnostic), and tail retains the
   // latest of them under a positive diagnostic limit. diagnosed counts the entries of recovered that were
   // reported. The entries before it stay as they are until a commit forgets them (streamSettleErrors) or
@@ -7529,6 +7545,8 @@ export class StreamParser extends Parser {
   // held the unit or ended (demandUnits, demandChar), so the input holds d units unless it ended.
   demanded(d: number): void {
     const c = this.control;
+    // The memory count is compared at observations, with the limit of the input demanded by then.
+    if (this.memAdaptive && c !== null) c.raiseMemory(defaultMemory(d));
     if (this.adaptive && c !== null) {
       if (this.units > this.unitsCheck) this.pollUnits();
       if (c.raise(defaultBudget(d))) this.unitsCheck = c.unitsCheck();
@@ -8316,6 +8334,7 @@ export function createStreamBase<E = Node | null>(g: Grammar, start: Rule, seen:
   // A stream under the default compute limit starts at its floor, which rises with the input that the
   // parse demands (StreamParser.demanded).
   p.adaptive = control !== null && g.controlled && requested === 0;
+  p.memAdaptive = control !== null && o.memoryDefault;
   p.diagnostic = snapshot?.diagnostic ?? null;
   const limit = snapshot?.diagnosticLimit ?? 0;
   if (limit > 0) p.tail = new DiagnosticTail(limit);

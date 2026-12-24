@@ -3300,17 +3300,20 @@ error.
 | Field | Bounds | Default |
 | --- | --- | --- |
 | `Compute` | the [compute units](#compute-units) of the parse | `max(2^20, 1024 * n)` |
-| `Memory` | the storage the parse takes into use, in bytes ([Memory Limit](#memory-limit)) | `Unlimited` |
+| `Memory` | the storage the parse takes into use, in bytes ([Memory Limit](#memory-limit)) | `max(2^26, 1024 * n)` |
 | `Input` | the length of the input | `2^31−1`, the longest input of any parse |
 | `Depth` | the nesting of recursive rule calls ([Limits](#limits)) | 100,000; the generated default |
 
 Here `n` is the length of the input in the position unit of the parse: bytes
 for `Bytes`, code points for `CodePoints`. `Input` has no smaller default
-because the default `Compute` already grows with `n`, and `Memory` has none
-because, outside missing-token insertion, the memory a parse allocates is at
-most proportional to its cost plus the input
-([Time and Memory](#time-and-memory)). `Memory` does not count the list
-of reported errors, which the parse hands to the caller.
+because the defaults of `Compute` and `Memory` already grow with `n`. Outside
+missing-token insertion, the memory a parse allocates is at most proportional
+to its cost plus the input ([Time and Memory](#time-and-memory)); the default
+`Memory` bounds that constant, so that a parse under the defaults alone is
+bounded in time and in memory on any input. The floor of 2^26 bytes and the
+1024 bytes per unit leave room for every backend: a parse of the grammars of
+the corpus counts at most about 111 bytes per unit. `Memory` does not
+count the list of reported errors, which the parse hands to the caller.
 
 `WithLimits` sets the fields field by field. A nonzero field overrides the
 value an earlier `WithLimits` of the same invocation set, and a zero field
@@ -3319,11 +3322,12 @@ options of a `Document` call apply in the same way over the limits the
 `Document` was constructed with. No value resets a field to its default once
 an option has set it.
 
-Every parse has a budget. A
+Every parse has a budget and a memory limit. A
 parse that has neither a limit nor a context therefore runs controlled. The
 value `Unlimited` (the largest `uint64` in Go, `Number.MAX_SAFE_INTEGER` in
-TypeScript) disables the budget; with no context and no finite `Memory`
-either, the parse runs without a control. `LimitError.Limit` reports the resolved limit, and the
+TypeScript) disables the budget in `Compute` and the memory limit in
+`Memory`; a parse that disables both and has no context runs without a
+control. Disabling one leaves the default of the other. `LimitError.Limit` reports the resolved limit, and the
 default is `Unlimited - 1` at most. One constant disables every field of
 `Limits` but `Input`, for which it selects the longest input, and a field added
 to `Limits` takes the same zero and `Unlimited` meaning.
@@ -3371,22 +3375,22 @@ all if the parse ends first. A stream of exactly `Input` units completes. As
 with the default budget, the outcome does not depend on how the reader splits
 the input into reads.
 
-The default is resolved once per entry point, from the input the entry point
-receives. It is the budget of the exact `n` however a parser obtains it: a
-parser may start with the default of a lower bound of `n`, such as ⌈L/4⌉ for
-an input of L bytes of UTF-8 in `CodePoints`, which is at most the default of
-`n` since the default does not decrease with `n`, and count `n` when the units
-pass it, before it decides. The decision and `LimitError.Limit` are those of
-the default of `n`. A [reader parse](#reader-input) with a size takes the
-default of its length, and one from a reader of chunks the default of a stream.
-A stream does not know `n` up front, so its default is
-`max(2^20, 1024 * d)`, where `d` is the number of units up to the furthest
-position that the parse has demanded so far, and it never shrinks. A demand is
+The defaults are resolved once per entry point, from the input the entry point
+receives. They are those of the exact `n` however a parser obtains it: a
+parser may start with the defaults of a lower bound of `n`, such as ⌈L/4⌉ for
+an input of L bytes of UTF-8 in `CodePoints`, which are at most the defaults of
+`n` since they do not decrease with `n`, and count `n` when the units or the
+memory count pass them, before it decides. The decision and `LimitError.Limit`
+are those of the defaults of `n`. A [reader parse](#reader-input) with a size takes the
+defaults of its length, and one from a reader of chunks the defaults of a stream.
+A stream does not know `n` up front, so its defaults are
+`max(2^20, 1024 * d)` units and `max(2^26, 1024 * d)` bytes, where `d` is the number of units up to the furthest
+position that the parse has demanded so far, and they never shrink. A demand is
 a point of the plain evaluation ([Checks and Interruptions](#checks-and-interruptions)),
 not a read: `d` depends on the input and the grammar, not on how the reader
 splits the input into reads, on what a parser reads ahead or on which
-alternatives it skips. A parser generated without limit controls spends no
-budget and accepts only a zero `Compute` and `Unlimited`.
+alternatives it skips. A parser generated without limit controls spends no budget, counts no
+memory, and accepts only a zero or `Unlimited` `Compute` and `Memory`.
 
 For a `Document`, `n` is the length of the text at each `Parse`. The first
 parse of a `Document` counts at most the total of a parse of its text from
@@ -3478,7 +3482,7 @@ its element type, and for a map the size of its keys and values: node, list,
 field and capture-frame storage, memo entries, slots, first-call sets and hash
 indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
-input that a reader parse holds, the working stacks by their capacity, the
+input that a reader parse holds, the working stacks, the
 records of left recursion,
 context memoization, skipped runs, missing-token insertion and Document
 reuse, the variable environments and syntax errors the parse builds, and the
@@ -3494,8 +3498,12 @@ at the bytes the Go allocator takes for it, the size class of the request with
 the header of an object that holds pointers and is larger than 512 bytes, or
 the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
-took when it ends, form a working stack, counted by its capacity, so a reused
-frame is counted once. A stream returns the storage of the elements it has
+took when it ends, form a working stack, so a reused frame is counted once. A
+working stack that a parser keeps for later parses, such as the stack of
+children and the capture-frame stack, counts the largest storage it has had in
+use at an observation of the count: the elements below its top, or the chunks
+up to its top for a chunked stack, which a parse that started without the
+stack holds there, whatever capacity an earlier parse left. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow
@@ -3503,7 +3511,10 @@ the count of a stream
 ([Streaming](streaming.md#memory)). Counts depend on the backend, the position
 unit and the generated artifact, and for a given artifact, input and options
 they are the same on every run, whatever an earlier parse left in a reused
-parser.
+parser. Since the counts differ between backends, so can the decision of a
+parse whose count is near `Memory`: under the default the backends decide
+alike for every parse whose count on each is well below 1024 bytes per unit,
+as every grammar of the corpus is.
 
 A finite `Memory` makes a parse controlled, and its checks
 ([Checks and Interruptions](#checks-and-interruptions)) then observe even

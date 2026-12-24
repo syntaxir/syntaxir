@@ -63,9 +63,10 @@ const (
 
 // AttachMemory makes the memory check of c read the counters and buffers of p. The memo table's
 // counter is read whole: a pooled table starts at zero (MemoTable.Reset), and a Document's table
-// carries the bytes it retains from earlier parses. With a finite limit, p takes no partially used
-// chunk or stack from an earlier parse, so the count does not depend on what a pooled parser was
-// used for. It is safe on a nil receiver.
+// carries the bytes it retains from earlier parses. With a finite limit, the count does not depend
+// on what a pooled parser was used for: p takes no partially used chunk of nodes from an earlier
+// parse, and the working stacks, which it keeps, count what a parse that started without them
+// holds (stackBytes). It is safe on a nil receiver.
 func (c *BudgetControl) AttachMemory(p *Parser) {
 	if c == nil {
 		return
@@ -77,15 +78,16 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	c.memP = p
 	p.MemUsed, p.MemKept = 0, 0
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
-	if p.Scratch != nil {
-		p.KidStack = nil
-		p.frameStack = frameStack{}
-	}
+	p.stackPeak = 0
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
-	if used := c.MemoryUsed(); used > c.Limits.Memory {
+	used := c.MemoryUsed()
+	if used > c.Limits.Memory && c.Lazy != nil && c.Defaults.Memory {
+		c.resolveLazy()
+	}
+	if used > c.Limits.Memory {
 		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitMemory, Limit: c.Limits.Memory, Used: used}})
 	}
 }
@@ -104,16 +106,25 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 	return used
 }
 
+// stackBytes returns the count of the working stacks that a pooled parser keeps for later parses,
+// the stack of children and the capture-frame stack: the largest of their bytes in use at an
+// observation of the memory count, whatever the capacity kept from earlier parses, so that the count
+// is that of a parse that started without them.
+func (p *Parser) stackBytes() uint64 {
+	p.stackPeak = max(p.stackPeak, uint64(len(p.KidStack))*ptrBytes+p.frameStack.inUse())
+	return p.stackPeak
+}
+
 // heldBytes returns the bytes of the storage measured from its state: the decoded or buffered input
 // and the table of line starts by their lengths, a stream's read buffer, the working stacks by
-// their capacity (the capture-frame stack among them), the context tables and skip-run records by the counts they keep, and the state
+// their capacity, or those a pooled parser keeps by their use (stackBytes), the context tables and skip-run records by the counts they keep, and the state
 // of missing-token insertion, and the maps of moved nodes and shifts of a Document parse.
 func (p *Parser) heldBytes() uint64 {
 	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}
-	n += uint64(cap(p.KidStack))*ptrBytes + p.actionExprs.bytes() + p.frameStack.bytes
+	n += p.stackBytes() + p.actionExprs.bytes()
 	n += uint64(cap(p.Trail))*uint64(unsafe.Sizeof(Undo{})) + uint64(cap(p.Recovered))*recEntryBytes
 	n += uint64(cap(p.Created))*ptrBytes + uint64(cap(p.Exp))*expIDBytes
 	n += uint64(cap(p.gamma))*uint64(unsafe.Sizeof(growRec{})) + uint64(cap(p.seedReadLog))*intBytes

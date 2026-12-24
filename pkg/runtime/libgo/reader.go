@@ -184,7 +184,7 @@ func prepareSource(o parseOptions, src *ReaderSource) parseOptions {
 	if n > max {
 		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: max, Requested: n}})
 	}
-	if o.unit == sxirinput.Bytes || counted || o.limits.Compute != 0 || !o.controls {
+	if o.unit == sxirinput.Bytes || counted || o.limits.Compute != 0 && o.limits.Memory != 0 || !o.controls {
 		return prepareOptions(o, n, false)
 	}
 	lower, lazy := lazyBound(n)

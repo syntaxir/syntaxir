@@ -10,12 +10,18 @@ import (
 )
 
 func TestResolveLimits(t *testing.T) {
-	l, adaptive := ResolveLimits(runtime.Limits{}, 10, false)
-	if l.Compute != limits.DefaultBudgetFloor || adaptive {
-		t.Fatalf("short input: %+v adaptive=%t", l, adaptive)
+	l, def := ResolveLimits(runtime.Limits{}, 10, false)
+	if l.Compute != limits.DefaultBudgetFloor || l.Memory != limits.DefaultMemoryFloor || def != (Defaulted{true, true}) {
+		t.Fatalf("short input: %+v defaults %+v", l, def)
 	}
-	if l, _ := ResolveLimits(runtime.Limits{}, 1<<20, false); l.Compute != 1<<30 {
+	if l, _ := ResolveLimits(runtime.Limits{}, 1<<20, false); l.Compute != 1<<30 || l.Memory != 1<<30 {
 		t.Fatalf("large input: %+v", l)
+	}
+	if l, def := ResolveLimits(runtime.Limits{Memory: 5}, 1<<20, false); l.Memory != 5 || def != (Defaulted{Compute: true}) {
+		t.Fatalf("explicit memory: %+v defaults %+v", l, def)
+	}
+	if l, def := ResolveLimits(runtime.Limits{Memory: runtime.Unlimited}, 1<<20, false); l.Memory != 0 || def.Memory {
+		t.Fatalf("unlimited memory: %+v defaults %+v", l, def)
 	}
 	if l, _ := ResolveLimits(runtime.Limits{Compute: 7}, 1<<20, false); l.Compute != 7 {
 		t.Fatalf("explicit: %+v", l)
@@ -23,24 +29,24 @@ func TestResolveLimits(t *testing.T) {
 	if l, _ := ResolveLimits(runtime.Limits{Compute: runtime.Unlimited}, 1<<20, false); l.Compute != 0 {
 		t.Fatalf("unlimited: %+v", l)
 	}
-	l, adaptive = ResolveLimits(runtime.Limits{}, 0, true)
-	if l.Compute != limits.DefaultBudgetFloor || !adaptive {
-		t.Fatalf("stream: %+v adaptive=%t", l, adaptive)
+	l, def = ResolveLimits(runtime.Limits{}, 0, true)
+	if l.Compute != limits.DefaultBudgetFloor || l.Memory != limits.DefaultMemoryFloor || def != (Defaulted{true, true}) {
+		t.Fatalf("stream: %+v defaults %+v", l, def)
 	}
 }
 
-// A stream's default budget follows the furthest position demanded, and never shrinks.
+// A stream's default limits follow the furthest position demanded, and never shrink.
 func TestDemand(t *testing.T) {
-	l, adaptive := ResolveLimits(runtime.Limits{}, 0, true)
+	l, def := ResolveLimits(runtime.Limits{}, 0, true)
 	c := NewBudgetControl(nil, l)
-	c.Adaptive = adaptive
+	c.Defaults, c.Adaptive = def, true
 	c.Demand(100)
 	if c.Limits.Compute != limits.DefaultBudgetFloor {
 		t.Fatalf("below the floor: %d", c.Limits.Compute)
 	}
 	c.Demand(3 << 20)
-	if c.Limits.Compute != 3<<30 {
-		t.Fatalf("grown: %d", c.Limits.Compute)
+	if c.Limits.Compute != 3<<30 || c.Limits.Memory != 3<<30 {
+		t.Fatalf("grown: %+v", c.Limits)
 	}
 	c.Demand(5)
 	if c.Limits.Compute != 3<<30 {
@@ -56,5 +62,13 @@ func TestDemand(t *testing.T) {
 	fixed.Demand(1 << 30)
 	if fixed.Limits.Compute != 9 {
 		t.Fatalf("explicit budget grew: %d", fixed.Limits.Compute)
+	}
+	// An explicit memory limit stays while the default budget grows.
+	l, def = ResolveLimits(runtime.Limits{Memory: 7}, 0, true)
+	mixed := NewBudgetControl(nil, l)
+	mixed.Defaults, mixed.Adaptive = def, true
+	mixed.Demand(1 << 21)
+	if mixed.Limits.Memory != 7 || mixed.Limits.Compute != 1<<31 {
+		t.Fatalf("explicit memory with the default budget: %+v", mixed.Limits)
 	}
 }

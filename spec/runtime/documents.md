@@ -112,10 +112,10 @@ its generated `CloneValue` returns an independent copy (see
 the same invocation controls. If publication is interrupted, no result is returned and reusable
 execution state is cleared for retry.
 
-Under a finite [memory limit](parsing.md#memory-limit), the count of a `Parse`
+Under the [memory limit](parsing.md#memory-limit), finite unless `Memory` is `Unlimited`, the count of a `Parse`
 starts at the bytes the document retains from earlier parses: its memo table,
 its repetition records and edits, and the stacks it keeps. If they alone exceed
-`Memory`, the document drops them before parsing, as `ResetHistory` does, and the
+the limit, which by default is that of the length of the text, the document drops them before parsing, as `ResetHistory` does, and the
 parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained

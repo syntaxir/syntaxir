@@ -1262,12 +1262,14 @@ type TParser struct {
 	ac       TActCtx
 	Saved    []any
 	// Scratch memory, kept for the next parse (recycle).
-	stacks   any // the scratch stacks of the generated parser (StackSet)
-	nodes    tarena[TSeq]
-	vals     tarena[any]
-	frames   tarena[TCaptureFrame]
-	fields   tarena[tfield]
-	memoSlab tarena[tmemoEntry]
+	stacks any // the scratch stacks of the generated parser (StackSet)
+	// tstackPeak is the largest count of the working stacks at an observation (heldBytes).
+	tstackPeak uint64
+	nodes      tarena[TSeq]
+	vals       tarena[any]
+	frames     tarena[TCaptureFrame]
+	fields     tarena[tfield]
+	memoSlab   tarena[tmemoEntry]
 	// memoSides holds the records of the entries of memoSlab (memoSide.x).
 	memoSides memoSides
 	matches   cellArena[TMatch]  // the match cells: scratch, the result holds their published nodes
