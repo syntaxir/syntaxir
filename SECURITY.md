@@ -59,8 +59,8 @@ These behaviors are documented, so they are limits of SyntaxIR today, not vulner
 
 - Unbounded time or memory when the limits are off: a compute limit set to `Unlimited`, a parser generated with
   `-no-limits`, or an input length or memory left without a limit.
-- Memory use within the compute limits that were set. Compute limits are not a memory limit: their counters are not bytes,
-  and their units differ between backends. The memory a parse allocates is at most proportional to its spent budget
+- Memory use within the compute limits that were set. Compute limits are not a memory limit: their counters are not bytes. The
+  memory a parse allocates is at most proportional to its spent budget
   plus the input ([Time and Memory](spec/runtime/parsing.md#time-and-memory)), so `Compute` bounds memory only
   indirectly.
 - Memory that the memory limit does not count: allocator overhead, garbage that the collector has not yet freed, the
@@ -98,8 +98,8 @@ These behaviors are documented, so they are limits of SyntaxIR today, not vulner
   any parsing, in every parser; a stream fails when the parser reaches a unit beyond the limit.
 - **Memory, opt-in.** `Limits.Memory` (`sxir -max-memory`) bounds the bytes of storage a parse takes into use, in the
   engine and in generated Go parsers generated without `-no-limits`; a stream counts its window and a `Document` the caches
-  it keeps ([Bounding Memory](docs/guide/cancellation-and-limits.md#bounding-memory)). Generated TypeScript has no
-  memory limit.
+  it keeps ([Bounding Memory](docs/guide/cancellation-and-limits.md#bounding-memory)). Generated TypeScript takes
+  `limits.memory` on the same condition.
 - **Stream memory, by working set.** A `ParseStream` parse releases the input, the memo entries and each element as it
   goes, so its memory is bounded by the working set (the largest element, the memo entries of the last few elements
   and your callback's own state), not by the input length. It keeps the list of recovered errors until the end unless
@@ -123,8 +123,9 @@ These behaviors are documented, so they are limits of SyntaxIR today, not vulner
 SyntaxIR does not promise linear time. Memoization bounds how often a rule body runs at one position, but some grammars do
 quadratic, cubic or exponential cost, and with such a grammar, input chosen by an attacker can reach the worst case.
 The specification defines the classes of growth, with examples, and sufficient conditions for linear cost
-([Time and Memory](spec/runtime/parsing.md#time-and-memory)). No tool classifies a grammar yet, so set compute limits
-for any grammar that parses untrusted input.
+([Time and Memory](spec/runtime/parsing.md#time-and-memory)). `sxir lint -classify`
+reports the class of a grammar ([Classifying the Parse Cost](docs/guide/linting.md#classifying-the-parse-cost)); only its
+`linear` and `linear-env` classes are promises, so set compute limits for any grammar that parses untrusted input.
 
 ### Parsing Untrusted Input
 

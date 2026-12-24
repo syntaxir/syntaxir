@@ -85,7 +85,7 @@ features and fixes.
 | Platform | Status |
 |:--|:--|
 | macOS on Apple silicon (darwin/arm64) | Tested: the repository tests and the benchmarks run on it |
-| Linux on x86-64 (linux/amd64) | Tested by the continuous-integration workflow when it runs. Workflows are paused at present, so a release runs the checks on linux/amd64 before it is tagged |
+| Linux on x86-64 (linux/amd64) | Tested by the suites of the continuous-integration workflow, which are started by hand; a push to `main` runs only vet and the generated-file check. A release runs the suites before it is tagged |
 | WebAssembly (js/wasm) | Tested: the playground's WebAssembly build has a smoke test under Node.js, which runs when Node.js is installed |
 | Windows | Not tested. The module builds and passes `go vet` for windows/amd64 |
 | 32-bit platforms | Not supported. The module builds for linux/386, but known integer-overflow defects on 32-bit platforms are open; the work is deferred |
@@ -143,7 +143,8 @@ In the commands below, `vX.Y.Z` is the version being released and the module pat
    ```
 
 5. Run the checks of step 4 on linux/amd64 as well, on a Linux machine or by a run of the continuous-integration
-   workflow. While workflows are paused, this run is a precondition of the release.
+   workflow, which is started by hand (`gh workflow run ci.yml --ref main -f suite=all`). This run is a precondition of
+   the release: a push to `main` runs only vet and the generated-file check, and no run starts for a tag.
 6. Check the figures in the README and in [Why SyntaxIR](why-syntaxir.md) against the board version that
    `site/benchmarks.json` pins ([benchmark results](benchmarks.md)); capture and pin a new board version only if the
    pinned one is older than the changes it describes.
@@ -158,8 +159,8 @@ In the commands below, `vX.Y.Z` is the version being released and the module pat
    git push origin vX.Y.Z
    ```
 
-   Signing the tag (`git tag -s` in place of `git tag -a`) is optional. When workflows are enabled, pushing the tag
-   starts the continuous-integration workflow. The local checks of steps 4 and 5 are the release gate either way.
+   Signing the tag (`git tag -s` in place of `git tag -a`) is optional. Pushing the tag starts no workflow; the checks
+   of steps 4 and 5 are the release gate.
 
 10. Ask the Go module proxy for the new version, so that `go get` and pkg.go.dev see it:
 
