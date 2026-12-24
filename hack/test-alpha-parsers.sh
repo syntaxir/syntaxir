@@ -36,5 +36,6 @@ for d in "$root"/testdata/grammars/*/; do
 done
 [ "$bad" = 0 ] || { echo "alpha-parsers: run hack/sync-alpha-parsers.sh to copy and regenerate; the options of generate.go are edited by hand (testdata/grammars is the source of truth)" >&2; exit 1; }
 [ "${1:-}" != --check ] || exit 0
-cd "$dir" || exit 1
-GOWORK="$work/go.work" ./test.sh "$@"
+(cd "$dir" && GOWORK="$work/go.work" ./test.sh "$@") || exit 1
+# The documentation's programs that use the ready-made parsers.
+cd "$root/site" && SXIR_ALPHA_PARSERS="$dir" go test -count=1 -run '^TestReadyMadeParserExamples$' .

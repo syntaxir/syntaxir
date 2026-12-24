@@ -15,6 +15,7 @@ go work use ~/src/alpha-parsers
 
 The alpha-parsers module is not published yet, so `go get` cannot fetch it; use it from a checkout. The [install notes](../guide/ready-made-parsers.md#install) show the `replace` form too.
 
+<!-- example: alpha-parsers program main.go -->
 ```go
 // main.go
 package main
@@ -25,6 +26,7 @@ import (
 	"strconv"
 
 	"syntaxir.dev/alpha-parsers/yaml"
+	"syntaxir.dev/alpha-parsers/yaml/types"
 )
 
 // lineCol converts an offset in code points, the unit of the spans, to a line and a column.
@@ -56,22 +58,22 @@ func check(src string) error {
 	if err != nil {
 		return err
 	}
-	root, ok := stream.Documents[0].Root.(*yaml.Mapping)
+	root, ok := stream.Documents[0].Root.(*types.Mapping)
 	if !ok {
 		return errors.New("the configuration must be a mapping")
 	}
 	for _, p := range root.Pairs {
-		if k, ok := p.Key.(*yaml.Scalar); !ok || k.Value() != "port" {
+		if k, ok := p.Key.(*types.Scalar); !ok || k.Value() != "port" {
 			continue
 		}
 		span := p.Span
-		if v, ok := p.Value.(*yaml.Scalar); ok {
+		if v, ok := p.Value.(*types.Scalar); ok {
 			span = v.Span // point at the value, not at the whole pair
 			if n, err := strconv.Atoi(v.Value()); err == nil && n >= 1 && n <= 65535 {
 				return nil
 			}
 		}
-		line, col := lineCol(src, span.Start)
+		line, col := lineCol(src, int(span.Start))
 		return fmt.Errorf("%d:%d: port must be an integer from 1 to 65535", line, col)
 	}
 	return errors.New("port is missing")
@@ -95,7 +97,7 @@ func main() {
 "name: api\nport: 8080\n"                <nil>
 "name: api\nport: 80a80\n"               2:7: port must be an integer from 1 to 65535
 "name: api\nport: 70000\n"               2:7: port must be an integer from 1 to 65535
-"name: \"api\nport: 8080\n"              2:1: syntax error: expected " ", "\n", "\r", "\r\n"
+"name: \"api\nport: 8080\n"              2:1: syntax error
 "name: api\nport: 8080\nname: web\n"     yaml: 3:1: duplicate key "name"
 "- just\n- a list\n"                     the configuration must be a mapping
 ```
