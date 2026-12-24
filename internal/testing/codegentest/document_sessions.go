@@ -439,6 +439,10 @@ type W = { E N }
 ` + movedStructRules + `rule ws W = e:("" "") => W{E: N{$e}}`
 	const movedAny = `type W = { E _ }
 ` + movedStructRules + `rule ws W = e:("" "") => W{E: $e}`
+	// movedNodeTuple holds the empty match as a node of a tuple type: an unnamed node type that is neither _ nor
+	// string, the third branch of the move's node copy.
+	const movedNodeTuple = `type W = { E node[(node[string],node[string])] }
+` + movedStructRules + `rule ws W = e:("" "") => W{E: $e}`
 	// A struct keeps the range of a list that an action reads from a field of it (Row.Cells), which moves
 	// with the struct and gives the struct that the action makes its range.
 	const ranges = `type Cell = { V string }
@@ -471,6 +475,8 @@ rule cell Cell = c:[a-z] #atomic => Cell{V: text($c)}`
 		DocumentSession{Name: "moved struct node field", Grammar: movedNodeOnly, Text: "ab",
 			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
 		DocumentSession{Name: "moved struct any field", Grammar: movedAny, Text: "ab",
+			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
+		DocumentSession{Name: "moved struct tuple node field", Grammar: movedNodeTuple, Text: "ab",
 			Steps: []DocumentStep{parse, edit(1, 1, "z"), edit(0, 0, "h"), parse}},
 		// The runs of at least 16 elements resume across one edit, reusing the elements before it and,
 		// back in step after it, the moved elements after it.
