@@ -30,8 +30,9 @@ The proof has three parts.
   that write Go and TypeScript source, and the bytecode and closures of the
   engine, leave Code IR for a host language that the specifications do not
   define. They are not proved. This proof states what they must keep, as a
-  contract, and names the tests that are its evidence; the contract of the
-  engine's backends is [Backend Conformance](backend-conformance.md).
+  contract, and gives the evidence for it in [Evidence](#evidence); the
+  contract of the engine's backends is
+  [Backend Conformance](backend-conformance.md).
 
 ## The Pipeline
 
@@ -502,9 +503,9 @@ backend lowers it: the tables of the generated parsers keep the guards whose
 calls on the way are known; the tables of the bytecode machines keep only the
 guards with no call on the way, and the guards through trivia; and the tables
 that parse inserting missing tokens keep none. The generator of Go also takes
-an internal variant of the logical units for tests and measurements
-(`LogicalVariant`, not a setting), which it accepts only with limit
-controls, and the generator of TypeScript takes none: `event` keeps the
+an internal variant of the logical units, for tests and measurements, which
+is not a setting and which it accepts only with limit controls; the generator
+of TypeScript takes none: `event` keeps the
 guards of the bytecode machines, a subset of the first choice, and
 `keep-guards` keeps every guard without the effects of the calls it skips.
 A table lowered with either and without Logical would keep the guards of
@@ -903,9 +904,8 @@ demand of input reads and counts nothing, and a resumable function runs its
 statements. $\square$
 
 That `flowlower` makes, for each node, the statements of the node's row is
-checked by the Flow verifier and by the tests that
-[The Printing Contract](#the-printing-contract) names; the proof is about
-the rows.
+checked by the Flow verifier and by the tests of [Evidence](#evidence); the
+proof is about the rows.
 
 ### Routes and Outlined Nodes
 
@@ -1041,7 +1041,7 @@ other statements for the same form ([Forms](../flow-ir/passes.md#forms)).
   of matching them one by one, the units of input that it advances over
   again after it backtracks included. The pass applies only to a local
   function that is not observed, records no examined input and reads no
-  stream. The last is the real reason: a Go stream runs the Node table, not
+  stream. The last is the decisive reason: a Go stream runs the Node table, not
   the printed function, so a region of its stream is not the code that runs.
 - **`class-tables`** and **`inline-literals`** change how a membership or a
   literal is tested: by a table of the class, or by comparisons written in
@@ -1087,8 +1087,9 @@ order, and its way of ending.*
   value, computed as running it computes it; a division or a remainder by
   zero stays, since the Code IR specification makes it unspecified and a
   function must not reach it, and since only calls have effects, an operator
-  on constants has no other effect to keep. An operand that is dropped from `&&` or `||` is one that
-  running would not evaluate, or a constant, and never holds a call.
+  on constants has no other effect to keep. An operand that is dropped from
+  `&&` or `||` is one that running would not evaluate, or a constant, and
+  never holds a call.
 - `fold-branches` replaces an `If` whose condition is a constant by its Init
   and the branch that the condition selects, removes a loop whose
   condition is the constant false, keeping its Init, and removes the
@@ -1163,7 +1164,10 @@ patterns.
 - **`ts-merged-records`** makes the end of an expectation record and the
   merge of its expectations one operation of the TypeScript target, whose
   contract is the two operations in order. Nothing runs between the two that
-  it merges.
+  it merges. The pass applies only where each of the end's two locals is read
+  once in the whole function, by the merge itself (`reads == 1` for both):
+  the end drops them, so any other read would lose its value. Elsewhere the
+  pass keeps the two statements.
 - **`ts-tested-inits`** makes an `If` that tests whether its first call
   matched test the result of the call in its condition, so that the condition
   no longer reads the bool local that the call sets. The Init keeps setting
@@ -1207,15 +1211,16 @@ patterns.
   function; neither changes a function. The step reads the printer setting
   `used-features` as a parameter. Off, it requests the
   compositions for every feature. On, it requests them for the features
-  that the analysis of the parser finds: those that a rule that a
-  start rule can enter, in some table, may need. `specialize` then makes the
+  that the analysis of the parser finds: those that the rules a start
+  rule can enter, in some table, may need. `specialize` then makes the
   copies with each feature left out as the constant false. A copy differs
   from the composition only on the branches of a feature that is false, and
   no function of the parser reaches such a branch when the analysis is
   right. That the analysis finds every feature that the parser uses is a
-  fact of its code, not shown here; the tests that compare the parsers with
-  and without the setting (the TypeScript parity test of the used features) are its evidence, and (P4) lists the
-  setting among those that keep (S). $\square$
+  fact of its code, not shown here. Its evidence is the comparison of the
+  TypeScript parsers with the setting on and off on the same inputs, which
+  must give the same results and units, and (P4) lists the setting among
+  those that keep (S). $\square$
 
 ## Typed Lowering
 
@@ -1242,10 +1247,9 @@ The claim needs two parts, neither of which is shown here:
   properties of that proof. This is an amendment of Typed Direct Route, due
   before the setting leaves the experiment state.
 
-Until then the evidence is the tests named in
-[The Printing Contract](#evidence): the typed values, errors and units of
-the parsers with the setting on against the engine and against the parsers
-with it off, and the verifier of the typed table, which checks every typed
+Until then the evidence is the tests of [Evidence](#evidence) that compare
+the typed values, errors and units of the parsers with the setting on against
+the engine and against the parsers with it off, and the verifier of the typed table, which checks every typed
 call against the function it calls and every way through a function that
 uses the scratch stacks.
 
@@ -1355,7 +1359,8 @@ with the engine. Those tests are evidence, not proof.
   [Lowering From Core IR](../flow-ir/lowering.md), the patterns of
   [Passes](../exec-ir/passes.md). That the compiler's code of a step does
   what the definition says is checked by the verifiers of the stages, which
-  run after the steps, and by the tests above; it is not proved.
+  run after the steps, and by the tests of [Evidence](#evidence); it is not
+  proved.
 - **The checker's facts.** Lemma 1 takes the twins, the projections, the
   memoized rules, the leaders and the cycles from the checker. The
   definitions are sound ([Termination](termination.md),

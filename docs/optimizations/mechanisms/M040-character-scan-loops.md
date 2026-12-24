@@ -25,8 +25,8 @@ produce an equivalent loop. Stream scans must retain reader loading behavior.
 
 A scan keeps Document resumption: it resumes the runs of its repetition as the
 repetition does, so a reparse after an edit does not walk a long run again. A
-Document parse takes the resuming walk in place of the fused loop; every other
-parse runs the fused loop.
+Document parse outside a lookahead or a skip takes the resuming walk in place of
+the fused loop; every other parse runs the fused loop.
 
 ## Scope
 

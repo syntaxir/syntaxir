@@ -1,15 +1,14 @@
 # Proof Evidence
 
 This page lists, as implemented, the tests that check each contract of the proofs in
-[spec/proofs](../../spec/proofs/README.md): the names of the test functions, which the proofs
-no longer carry. A test is named by its function. The contracts are named as the proofs name them.
+[spec/proofs](../../spec/proofs/README.md): the names of the test functions. The proofs name the
+contracts only, and a test is named by its function.
 
 ## Lowering
 
 
 The tests below compare the generated parsers with the engine, whose own
 contract and evidence are in [Backend Conformance](../../spec/proofs/backend-conformance.md).
-A test is named by its function.
 
 | Contract | Test |
 |:--|:--|
@@ -20,7 +19,7 @@ A test is named by its function.
 | (P2): the same for the TypeScript library and the printed TypeScript operations | `TestTypeScriptConformanceRule` and the suites of the same prefix for frames, expectations, contexts, actions, Documents, observations and Operators Rules, with tests that mutants fail |
 | (P2): action expressions have the engine's values and failures in each target, and broken targets and passes are detected | `TestActionGeneratedTargets`, `TestActionPassesDetectBrokenTargets` |
 | Units: the totals of generated Go, its typed parser and generated TypeScript, with the default settings and with every setting off, are the closure backend's | `TestChargeAgreementGenerated` |
-| Lemma 6 at the nesting limit: a parser with guards, with or without limit controls and with or without Documents, ends as the parser without guards under each nesting limit | `TestSkipStoresAtTheNestingLimitGenerated`, `TestSkipStoresAtTheNestingLimitTS`, `TestSkipStoresAtTheNestingLimit` |
+| Lemma 6 at the nesting limit: a parser with guards, with or without limit controls, ends as the parser without guards under each nesting limit, for batch parses; Document parses are not covered | `TestSkipStoresAtTheNestingLimitGenerated`, `TestSkipStoresAtTheNestingLimitTS`, `TestSkipStoresAtTheNestingLimit` |
 | (P5): the decision of the compute limit is the closure backend's at every limit | `TestLimitErrorAgreement` |
 | (P4), and (S) for every setting: with each setting off, the generated parsers give the engine's results | `TestOptimizationDisabledParity`, `TestOptimizationDisabledUnits`; `TestOptimizationDisabledTSParity` |
 | (S) for the settings of Lemma 2 and of the engine: with each off, the engines give the result and the units of the default build | `TestBuildSettingsKeepTheEngines`; `TestEqualUnitsSettingsKeepTheEngines` |
@@ -34,9 +33,7 @@ A test is named by its function.
 
 ## Backend Conformance
 
-
-A test is named by its function. The
-closure backend is compared with a reference that shares no code with it;
+The closure backend is compared with a reference that shares no code with it;
 the bytecode machines are compared with the closure backend.
 
 ### The Closure Backend Against the Specification
@@ -63,16 +60,14 @@ the bytecode machines are compared with the closure backend.
 | (B7), reference controls | `TestReferenceTranscript` | The results of a build with each reference tag with those of the default build |
 | (B4) | `TestMemoryLimitThreshold`, `TestMemoryLimitAlone`, `TestMemoryLimitStream` | On each backend by itself: a parse succeeds at its final count and fails one below it, a reused parser counts as a fresh one, and the count of a stream follows its window |
 | (B5), nesting | `TestMaxDepthCountsRecursion`, `TestMaxDepthBeforeSkippedAlternative`, `TestUnlimitedDepth`; `TestOperatorsRuleNestingLimit`, `TestOperatorsRuleDepthBoundaries`; `TestTriviaGuardsAtTheNestingLimit` | The nesting at which each backend meets the limit, the error, and that a skip is taken only within the limit |
-| (B5), nesting where an entry that a skip stored answers a call at the limit, on the three engine backends with and without limit controls | `TestSkipStoresAtTheNestingLimit` |
+| (B5), nesting where an entry that a skip stored answers a call at the limit, on the three engine backends with and without limit controls | `TestSkipStoresAtTheNestingLimit` | The results of a call at the nesting limit that an entry stored by a skip answers, against a parse without the skip, on each engine backend |
 | (B5), input | `TestMaxInputBatch`, `TestMaxInputStream`, `TestMaxInputDocument`; `TestMaxInputBound` | The input limit of batch, stream and Document parses |
 | (B6) | `TestTracesAgreeAcrossBackends`, `TestTraceKeepsResults` | That the traces of the backends differ only in the calls that a skip may pass, and that tracing keeps the results |
 | Loaded modules | `TestCompiledRoundTrip`; `TestCompiledCanonicalRoundTrip`; `TestTriviaGuardsInLoadedModules` | That a module written and loaded gives the results of the module in memory |
 | Documents | `TestDocumentMatchesFreshParse` | A Document after edits with a parse of its text |
 
-Mutation tests show that the comparisons find a broken backend: among them
-`TestVMUnitsMutantsFail`,
-`TestCallProtocolMutantsFail`
-and `TestMemoStorePolicyMutantsFail`.
+The mutation tests that show the comparisons find a broken backend are listed in
+[Mutation Tests](#mutation-tests).
 
 ## Memo Store Policy
 
@@ -83,8 +78,7 @@ and `TestMemoStorePolicyMutantsFail`.
 | The store policy of generated Go, streams and Documents | `TestGeneratedStorePolicy` |
 | The store policy of generated TypeScript, Documents | `TestGeneratedTSStorePolicy` |
 
-
 ## Mutation Tests
 
-The mutation tests of the backend conformance proof, which must fail on a broken backend, are
-`TestVMUnitsMutantsFail`, `TestCallProtocolMutantsFail` and `TestMemoStorePolicyMutantsFail`.
+The mutation tests that must fail on a broken backend are `TestVMUnitsMutantsFail`,
+`TestCallProtocolMutantsFail` and `TestMemoStorePolicyMutantsFail`.

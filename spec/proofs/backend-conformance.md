@@ -9,8 +9,8 @@ makes. The reference implementation runs a grammar on three backends of its
 engine: the closure backend, and the recursive and the iterative bytecode
 machine ([Modes](../runtime/parsing.md#modes)). None of the three is proved
 to follow the specification. This document states, as a normative contract,
-exactly what each of them MUST equal, names the tests that are the evidence
-that it does, and lists what no test covers.
+exactly what each of them MUST equal, gives the evidence that it does in
+[Evidence](#evidence), and lists what no test covers.
 
 Where a proof says that a statement holds of a backend given its conformance,
 this contract is what it is given. The generated Go and TypeScript parsers
@@ -187,22 +187,19 @@ The evidence above does not cover the following.
   kinds that the threshold tests of Memory Limit build and for streams,
   not kind by kind.
 - **The memory decision of a reader parse against the sizes of its reads.**
-  The table names no test that sweeps `Memory` over read sizes on each
-  backend.
-- **The order of a check.** The table names no test in which two of the
-  context, the memory limit and the compute limit are exceeded at one check
-  on each backend.
-- **Values and errors against an independent reference.** The reference
-  evaluator of the independent reference evaluator checks matches, ends and examined
-  ranges. No test compares the trees, the captures, the positions of
+  No test sweeps `Memory` over read sizes on each backend.
+- **The order of a check.** No test exceeds two of the context, the
+  memory limit and the compute limit at one check on each backend.
+- **Values and errors against an independent reference.** The independent
+  reference evaluator checks matches, ends and examined ranges. No test compares the trees, the captures, the positions of
   errors, the expected items or the `@error` messages of the closure
   backend with a reference that shares no code with it; they are compared
   across the backends.
 - **Units at every limit, and of Documents.** The agreement of the units is
   checked at every limit only for parses whose total is at most 400 and at
-  a sample of the limits otherwise, and for Documents by the totals. The differences on the list of known divergences
-  of the test are open: until the list is empty, (B3) is not met for the
-  grammars and backends on it.
+  a sample of the limits otherwise, and for Documents by the totals. The known divergences that the test lists
+  are open: until the list is empty, (B3) is not met for the grammars and
+  backends on it.
 - **Loaded modules under limits.** The round-trip tests compare the results
   of loaded modules; the tests of units, memory and nesting run modules in
   memory, except the trivia guard tests of loaded modules.
@@ -211,5 +208,5 @@ The evidence above does not cover the following.
 
 It is not a proof. A statement of another proof that is "given the
 conformance of the backend" holds of a backend exactly as far as the backend
-keeps this contract, and the evidence for that is the tests above with the
-gaps stated.
+keeps this contract, and the evidence for that is the tests of
+[Evidence](#evidence), with the gaps stated.
