@@ -256,7 +256,8 @@ func TestCPUCountIsADecimalCount(t *testing.T) {
 	}
 	// Unset, the count is the system's, which getconf gives on macOS and on Linux.
 	host := append(scriptEnv(t, state), "PATH="+hostPath, "SXIR_CPU_COUNT=")
-	want := mustRun(t, ".", host, "getconf", "_NPROCESSORS_ONLN")
+	// bash looks getconf up on the PATH of host; the test binary would look it up on its own.
+	want := mustRun(t, ".", host, "bash", "-c", "getconf _NPROCESSORS_ONLN")
 	for _, cmd := range [][]string{
 		{"-c", `source "$1"; sxir_cpu_count`, "_", scriptPath(t, "lib.sh")},
 		{"-c", `eval "$(sed -n '/^mg_cpu_count()/,/^}/p' "$1")"; mg_cpu_count`, "_", memguard},
