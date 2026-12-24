@@ -264,8 +264,8 @@ type lowerer struct {
 	stream bool
 	// streaming is the repetition of the Stream node being lowered in a stream parse (lowerdata.Func.Stream).
 	streaming *core.Repeat
-	// carried holds the captured sequences being lowered whose values carry the captures made in
-	// them (carry), innermost last.
+	// carried holds the expressions being lowered whose values carry the captures made in them
+	// (carry), innermost last.
 	carried []*carry
 	// counts holds the variables of the counts of the repetitions being lowered, which the guards of
 	// commit points read, and anchoring the node whose anchor was emitted last (commits.go).
@@ -273,9 +273,10 @@ type lowerer struct {
 	anchoring core.Node
 }
 
-// carry is a captured expression being lowered whose value is the tuple of its elements, which
-// carries the captures made inside it (spec/language/actions.md: a captured sequence carries the
-// captures inside it). A capture inside it sets its slot of the scope s and also the variable of the
+// carry is an expression being lowered whose value where it takes one element is the tuple of its
+// elements, which carries the captures made inside it (spec/language/actions.md: a sequence that is
+// captured, an alternative of a choice, the operand of ? or the expression of a #recover carries the
+// captures made inside it). A capture inside it sets its slot of the scope s and also the variable of the
 // slot in vars, which starts empty and which a backtracking point inside it saves and restores with
 // the slot, so that the value takes exactly the captures that its match made, and not the earlier
 // value of a slot that a capture outside it of the same name set.
@@ -285,7 +286,7 @@ type carry struct {
 	vars  map[int]string
 }
 
-// carryVars returns the variables of the slot of the scope s in the captured sequences being lowered.
+// carryVars returns the variables of the slot of the scope s in the carrying expressions being lowered.
 func (l *lowerer) carryVars(s *scope, slot int) []string {
 	var vars []string
 	for _, c := range l.carried {
@@ -296,7 +297,7 @@ func (l *lowerer) carryVars(s *scope, slot int) []string {
 	return vars
 }
 
-// setCarried sets the variables of the slot of the scope s in the captured sequences being lowered
+// setCarried sets the variables of the slot of the scope s in the carrying expressions being lowered
 // to the captured value v.
 func (l *lowerer) setCarried(s *scope, slot int, v code.Expr) {
 	for _, cv := range l.carryVars(s, slot) {
@@ -304,15 +305,22 @@ func (l *lowerer) setCarried(s *scope, slot int, v code.Expr) {
 	}
 }
 
-// carries reports whether the capture n gives its value the captures made inside it: its body's value
-// where it is captured is the tuple of the body's elements, and the body may set slots of the scope.
+// carries reports whether the capture n gives its value the captures made inside it (carriesBody).
 func carries(n *core.Capture) bool {
-	return n.Project == "" && n.Body.Attrs().Shape.Mode == core.SingleTuple && len(n.Body.Attrs().Eff.Slots) > 0
+	return n.Project == "" && carriesBody(n.Body)
 }
 
-// carryBegin begins the captured sequence n of the scope s, whose captures its value carries.
-func (l *lowerer) carryBegin(n *core.Capture, s *scope) *carry {
-	c := &carry{s: s, slots: n.Body.Attrs().Eff.Slots, vars: map[int]string{}}
+// carriesBody reports whether the value of n where it takes one element (a captured, alternative,
+// optional or recovered expression) carries the captures made inside it: that value is the tuple of
+// n's elements, and n may set slots of the scope.
+func carriesBody(n core.Node) bool {
+	return n.Attrs().Shape.Mode == core.SingleTuple && len(n.Attrs().Eff.Slots) > 0
+}
+
+// carryBegin begins the expression n of the scope s, whose captures its value where it takes one
+// element carries.
+func (l *lowerer) carryBegin(n core.Node, s *scope) *carry {
+	c := &carry{s: s, slots: n.Attrs().Eff.Slots, vars: map[int]string{}}
 	for _, slot := range c.slots {
 		v := l.decl("k", prim.TypeValue)
 		l.set(v, null())
@@ -322,7 +330,7 @@ func (l *lowerer) carryBegin(n *core.Capture, s *scope) *carry {
 	return c
 }
 
-// carryEnd ends the captured sequence c, whose value v matched from start, and returns v with the
+// carryEnd ends the carrying expression c, whose value v matched from start, and returns v with the
 // captures made in it attached.
 func (l *lowerer) carryEnd(c *carry, v, start code.Expr) code.Expr {
 	l.carried = l.carried[:len(l.carried)-1]
@@ -349,6 +357,15 @@ func (l *lowerer) carryEnd(c *carry, v, start code.Expr) code.Expr {
 	l.set(attached, call(flow.OpAttachFrame, prim.Attach{Names: declared, Frame: true}, v, start, use(frame)))
 	l.emit(do(flow.OpDeclareNames, declared))
 	return use(attached)
+}
+
+// carriedValue returns v, matched from start, with the captures made in the carrying expression c
+// attached, and v when c is nil.
+func (l *lowerer) carriedValue(c *carry, v, start code.Expr) code.Expr {
+	if c == nil {
+		return v
+	}
+	return l.carryEnd(c, v, start)
 }
 
 // newLowerer returns a lowerer of the function name with the attributes at, whose body is the block
@@ -805,9 +822,13 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		f, done := l.label(), l.label()
 		bd := l.open(done)
 		bf := l.open(f)
+		var c *carry
+		if build && carriesBody(n.Body) {
+			c = l.carryBegin(n.Body, s)
+		}
 		x, cut := l.cutNode(n.Body, s, build, f)
 		if build {
-			l.set(v, l.shapeOne(n.Body, x, m.at(), false))
+			l.set(v, l.carriedValue(c, l.shapeOne(n.Body, x, m.at(), false), m.at()))
 		}
 		if l.used[f] {
 			l.exit(done)
@@ -904,7 +925,7 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 			l.set(start, pos())
 			var c *carry
 			if carries(n) {
-				c = l.carryBegin(n, s)
+				c = l.carryBegin(n.Body, s)
 			}
 			v = l.captured(n, s, use(start), fail)
 			if c != nil {
@@ -1198,9 +1219,13 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 		f := l.label()
 		bf := l.open(f)
 		l.guarded, l.guardedAlt, l.guardedChoice = guarded, a.Body, form
+		var c *carry
+		if build && carriesBody(a.Body) {
+			c = l.carryBegin(a.Body, s)
+		}
 		x, cut := l.cutNode(a.Body, s, build, f)
 		if build {
-			l.set(v, l.shapeOne(a.Body, x, m.at(), false))
+			l.set(v, l.carriedValue(c, l.shapeOne(a.Body, x, m.at(), false), m.at()))
 		}
 		l.exit(done)
 		l.close(bf)
@@ -2036,7 +2061,7 @@ func (l *lowerer) frameCapture(n *core.Capture, s *scope, build bool, fail strin
 		l.set(start, pos())
 		var c *carry
 		if carries(n) {
-			c = l.carryBegin(n, s)
+			c = l.carryBegin(n.Body, s)
 		}
 		v = l.captured(n, s, use(start), fail)
 		if c != nil {
@@ -2213,9 +2238,13 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 	}
 	bd := l.open(done)
 	bf := l.open(f)
+	var c *carry
+	if build && carriesBody(n.Body) {
+		c = l.carryBegin(n.Body, s)
+	}
 	inner := l.node(n.Body, s, build, f)
 	if build {
-		l.set(v, l.shapeOne(n.Body, inner, m.at(), true))
+		l.set(v, l.carriedValue(c, l.shapeOne(n.Body, inner, m.at(), true), m.at()))
 	}
 	l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
 	l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
