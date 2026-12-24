@@ -88,8 +88,10 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
 	used := c.memoryUsed()
-	if used > c.limits.Memory && c.lazyP != nil {
-		c.lazyP.resolveLazy()
+	if used > c.limits.Memory && c.lazyMem.pending() {
+		n := c.lazyMem.count(c.lazyCtx)
+		c.lazyMem = lazyCount{}
+		c.limits.Memory = max(c.limits.Memory, defaultMemory(n))
 	}
 	if used > c.limits.Memory {
 		c.interrupted = true
@@ -136,9 +138,14 @@ func (a *frameScratch) bytes() uint64 {
 
 // stackBytes returns the count of the working stacks that a pooled parser keeps for later parses:
 // the largest of their bytes in use at an observation of the memory count, whatever the capacity
-// kept from earlier parses, so that the count is that of a parse that started without them.
+// kept from earlier parses, so that the count is that of a parse that started without them. The
+// child stack that a Document keeps is counted by its capacity, which the Document retains.
 func (p *Parser) stackBytes() uint64 {
-	n := uint64(len(p.KidStack)+len(p.Saved))*ptrBytes + uint64(len(p.Trail))*uint64(unsafe.Sizeof(undo{}))
+	kids := len(p.KidStack)
+	if p.kidsKept {
+		kids = cap(p.KidStack)
+	}
+	n := uint64(kids+len(p.Saved))*ptrBytes + uint64(len(p.Trail))*uint64(unsafe.Sizeof(undo{}))
 	n += uint64(len(p.exp))*expIDBytes + p.captureScratch.bytes()
 	p.stackPeak = max(p.stackPeak, n)
 	return p.stackPeak
@@ -146,7 +153,7 @@ func (p *Parser) stackBytes() uint64 {
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
 // text, a stream's window, its conversion marks and the tables of line starts by their
-// length, the position index, the working stacks by their capacity, and the context tables and skip-run records by the
+// length, the position index, the working stacks (stackBytes), and the context tables and skip-run records by the
 // counts they keep.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(cap(p.lines))*intBytes

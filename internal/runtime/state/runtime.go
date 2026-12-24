@@ -218,6 +218,9 @@ type Parser struct {
 	Scratch *scratch
 	// stackPeak is the largest count of the working stacks at an observation (stackBytes).
 	stackPeak uint64
+	// KidsKept is set when KidStack is the stack that a Document keeps between parses, which the
+	// count holds by its capacity, as the Document retains it.
+	KidsKept bool
 	// MemUsed counts the bytes of the chunks the parse has taken (budget_memory.go), apart from
 	// node chunks, which NodeChunks counts. A stream returns those of the elements it has
 	// delivered when it splits its chunks. MemKept counts what a stream keeps across its commits:

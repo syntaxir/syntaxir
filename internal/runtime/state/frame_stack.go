@@ -17,8 +17,8 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Frames and their slots are in chunks that never move, so a frame's address and its slots stay
 // valid until it is given back. The slots above the top of the stack are nil: giving frames back
 // clears their slots, so a new frame starts with no captures and the stack keeps no value of an
-// earlier frame alive. The memory count holds the stack by its capacity, as the other working
-// stacks (heldBytes).
+// earlier frame alive. The memory count holds the chunks up to the top that it has had in use, as the
+// other working stacks a pooled parser keeps (stackBytes).
 
 // FrameMark is the top of the capture-frame stack at a point of the parse: the number of frames
 // taken, and the chunk and offset of the next free slot.
