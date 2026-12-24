@@ -59,7 +59,7 @@ type kindFlags uint8
 const (
 	kFrame     kindFlags = 1 << iota // the call runs as a frame
 	kCharge                          // the frame counts the unit of the call
-	kFailReset                       // the frame restores its save set's failure states
+	kCaps                            // the frame takes the capture frame of the rule (InvokeBegin)
 	kSeen                            // the frame tests and sets the rule's seen bit (FirstCall)
 	kFastParse                       // the frame runs only in a parse that is not slow (s4Slow)
 	kPlainCall                       // the reference of the call is CallPlain
@@ -71,10 +71,10 @@ const (
 // left in the inlined family is a left call, and a call of a step rule is a step call only at
 // binding level 0 (Program.step).
 const (
-	kindPlain   = kFrame | kCharge | kFailReset | kPlainCall // CallPlain of a plain rule
-	kindFirst   = kFrame | kCharge | kFailReset | kFastParse // Call of an unmemoized rule
-	kindFirstM  = kindFirst | kSeen                          // Call of a rule whose memoization the first call defers
-	kindStep    = kFrame | kCharge | kFailReset | kFastParse | kStepCall
+	kindPlain   = kFrame | kCharge | kPlainCall // CallPlain of a plain rule
+	kindFirst   = kFrame | kCharge | kFastParse // Call of an unmemoized rule
+	kindFirstM  = kindFirst | kSeen             // Call of a rule whose memoization the first call defers
+	kindStep    = kFrame | kCharge | kFastParse | kStepCall
 	kindGeneric = kindFlags(0)
 	kindLeft    = kLeftCall
 )

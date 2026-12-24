@@ -318,7 +318,8 @@ func (s *s4prog) callKinds() {
 	vm := s.vm
 	for i, r := range vm.rules {
 		sr := &s.rules[i]
-		sr.body, sr.rec, sr.novalue = s.flows[i], r.Rec, r.Novalue
+		// The finish of a rule with captures takes its capture frame, whatever its value.
+		sr.body, sr.rec, sr.novalue = s.flows[i], r.Rec, r.Novalue && len(r.Scope.Names) == 0
 		for k := range sr.slots {
 			sr.slots[k] = -1
 		}
@@ -327,8 +328,12 @@ func (s *s4prog) callKinds() {
 			sr.kind, sr.why = kindGeneric, "operators rule"
 		case vm.streams[i] != nil:
 			sr.kind, sr.why = kindGeneric, "stream body"
-		case sr.save&(svFrame|svUnknown) != 0:
-			sr.kind, sr.why = kindGeneric, "captures"
+		case sr.save&svUnknown != 0:
+			sr.kind, sr.why = kindGeneric, "stream operations"
+		case sr.save&svFrame != 0 && len(r.Scope.Names) == 0:
+			sr.kind, sr.why = kindGeneric, "frame operations"
+		case vm.direct[i] && len(r.Scope.Names) > 0:
+			sr.kind, sr.why = kindGeneric, "plain with captures"
 		case r.Leader:
 			sr.kind, sr.why = kindGeneric, "leader"
 		case vm.direct[i]:
@@ -346,6 +351,10 @@ func (s *s4prog) callKinds() {
 		}
 		if sr.kind&kFrame == 0 {
 			continue
+		}
+		if len(r.Scope.Names) > 0 {
+			// A rule with captures runs its body in a capture frame of its own, as invoke runs it.
+			sr.kind |= kCaps
 		}
 		b := &s.bodies[sr.body]
 		next := b.words
@@ -388,7 +397,7 @@ func (s *s4prog) callKinds() {
 			// A plain rule is called plainly, a left call or not (execFlow).
 		case x.flag && vm.inlined:
 			k = kindLeft
-		case k == kindStep && x.x[1] != 0:
+		case k&kStepCall != 0 && x.x[1] != 0:
 			k = kindGeneric
 		}
 		in.fl = uint8(k)

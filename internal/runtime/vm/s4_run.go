@@ -25,6 +25,8 @@ type s4frame struct {
 	miss  int
 	env   *state.Env
 	ftop  state.FrameMark
+	prev  *state.Frame // the capture frame of the caller, for a rule with captures (kCaps)
+	scope *state.Frame // the capture frame of the rule
 	cut   bool
 	chk   s4Saved // all the states, in the checker build (s4SaveCheck)
 }
@@ -129,8 +131,8 @@ func (s *s4prog) mutate(name string) {
 	}
 	if name == "seen" {
 		for pc := range s.code {
-			if in := &s.code[pc]; in.op == sCall && kindFlags(in.fl) == kindFirstM {
-				in.fl = uint8(kindFirst)
+			if in := &s.code[pc]; in.op == sCall && kindFlags(in.fl)&kSeen != 0 {
+				in.fl &^= uint8(kSeen)
 			}
 		}
 	}
@@ -310,15 +312,15 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				res, ok = nil, false
 				break inner
 			case sCall:
-				k := kindFlags(in.fl)
+				kf := kindFlags(in.fl)
 				x := &xs[pc]
-				if k&kFrame == 0 || slow && k&kFastParse != 0 || x.x[2] != 0 && fr.committed {
+				if kf&kFrame == 0 || slow && kf&kFastParse != 0 || x.x[2] != 0 && fr.committed {
 					ev = evGeneric
 					break inner
 				}
 				r := vm.rules[in.x]
 				p.Spend()
-				if k&kSeen != 0 {
+				if kf&kSeen != 0 {
 					p.ChargeKey(r)
 					if !p.FirstCall(r) {
 						ev = evSeen
@@ -327,7 +329,7 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 				sr := &s.rules[in.x]
 				cf, ci := sm.push()
-				cf.rule, cf.sr, cf.up, cf.call, cf.start = r, sr, int32(fi), int32(pc), p.Pos
+				cf.rule, cf.sr, cf.up, cf.call, cf.start, cf.scope = r, sr, int32(fi), int32(pc), p.Pos, nil
 				sv := sr.save
 				if s4SaveCheck {
 					cf.chk = s4SaveAll(p)
@@ -349,6 +351,11 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 				if sv&svCut != 0 {
 					cf.cut, p.Cut = p.Cut, false
+				}
+				if kf&kCaps != 0 {
+					cf.prev = p.Frame
+					cf.scope = p.ScopeFrame(r.Scope)
+					p.Frame = cf.scope
 				}
 				if sr.rec {
 					p.Enter()
@@ -459,6 +466,9 @@ func (s *s4prog) ret(p *state.Parser, f *s4frame, v *valueimpl.Node, ok bool) (*
 	if sr.rec {
 		p.Depth--
 	}
+	if f.scope != nil {
+		p.Frame = f.prev
+	}
 	if sv&svCut != 0 {
 		p.Cut = f.cut
 	}
@@ -469,7 +479,12 @@ func (s *s4prog) ret(p *state.Parser, f *s4frame, v *valueimpl.Node, ok bool) (*
 		if sr.novalue {
 			v = nil
 		} else {
-			v = p.Finish(f.rule, state.EmptyFrame, v, f.start)
+			fv := state.EmptyFrame
+			if f.scope != nil {
+				state.LiveFrame(f.scope)
+				fv = f.scope
+			}
+			v = p.Finish(f.rule, fv, v, f.start)
 		}
 	} else {
 		p.Pos = f.start

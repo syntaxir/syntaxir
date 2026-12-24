@@ -398,7 +398,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 				sr := &s.rules[in.x]
 				cf, ci := sm.push()
-				cf.rule, cf.sr, cf.up, cf.call, cf.start = r, sr, int32(fi), int32(pc), pos
+				cf.rule, cf.sr, cf.up, cf.call, cf.start, cf.scope = r, sr, int32(fi), int32(pc), pos, nil
 				sv := sr.save
 				if s4SaveCheck {
 					cf.chk = s4SaveAll(p)
@@ -420,6 +420,11 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 				if sv&svCut != 0 {
 					cf.cut, p.Cut = p.Cut, false
+				}
+				if kf&kCaps != 0 {
+					cf.prev = p.Frame
+					cf.scope = p.ScopeFrame(r.Scope)
+					p.Frame = cf.scope
 				}
 				if sr.rec {
 					if p.Depth >= p.MaxDepth {

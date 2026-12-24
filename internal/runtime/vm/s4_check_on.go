@@ -17,12 +17,13 @@ const s4SaveCheck = true
 type s4Saved struct {
 	rec, trail, miss, depth int
 	env                     *state.Env
+	frame                   *state.Frame
 	ftop                    state.FrameMark
 	cut                     bool
 }
 
 func s4SaveAll(p *state.Parser) s4Saved {
-	return s4Saved{rec: len(p.Recovered), trail: len(p.Trail), miss: p.MissingLen, depth: p.Depth, env: p.Env, ftop: p.FrameTop(), cut: p.Cut}
+	return s4Saved{rec: len(p.Recovered), trail: len(p.Trail), miss: p.MissingLen, depth: p.Depth, env: p.Env, frame: p.Frame, ftop: p.FrameTop(), cut: p.Cut}
 }
 
 // s4CheckSaved checks at the return of the frame f, whose body ended with ok, that the states
@@ -43,6 +44,9 @@ func s4CheckSaved(p *state.Parser, f *s4frame, ok bool) {
 	}
 	if sv&svFrameTop == 0 && p.FrameTop() != c.ftop {
 		bad("frametop", p.FrameTop(), c.ftop)
+	}
+	if p.Frame != c.frame {
+		bad("frame", p.Frame, c.frame)
 	}
 	if sv&svEnv == 0 && p.Env != c.env {
 		bad("env", p.Env, c.env)
