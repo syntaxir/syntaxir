@@ -1,0 +1,3544 @@
+# cel.sxir
+main: first+caps {frame trail frametop}
+expr: generic (operators rule) {trail cut frametop depth}
+unary: plain {trail depth}
+not_unary: first+caps {frame trail frametop depth}
+neg_unary: first+caps {frame trail frametop depth}
+member: generic (operators rule) {trail cut frametop depth}
+primary: first+caps {frame trail frametop depth}
+expected_start: plain {}
+word_lit: first+caps {frame trail frametop}
+paren: first+caps {frame trail frametop depth}
+ident_only: first+caps {frame trail frametop}
+ident: firstm {}
+call: firstm+caps {frame trail frametop depth}
+args: firstm+caps {frame trail frametop depth}
+list: first+caps {frame trail frametop depth}
+elems: first+caps {frame trail frametop depth}
+elem: firstm {trail depth}
+optional: first+caps {frame trail frametop depth}
+map: first+caps {frame trail frametop depth}
+entries: first+caps {frame trail frametop depth}
+entry: firstm {trail depth}
+opt_entry: first+caps {frame trail frametop depth}
+plain_entry: first+caps {frame trail frametop depth}
+message: firstm+caps {frame trail frametop depth}
+type_name: plain {}
+fields: first+caps {frame trail frametop depth}
+field: firstm {trail depth}
+opt_field: first+caps {frame trail frametop depth}
+plain_field: first+caps {frame trail frametop depth}
+bool: plain {}
+null: plain {}
+int_plain: plain {}
+sign: firstm {}
+double: firstm {}
+exponent: plain {}
+uint: plain {}
+int: firstm {}
+string: firstm {}
+bytes: plain {}
+raw_body: plain {}
+str_body: plain {}
+bytes_body: plain {}
+bytes_esc: firstm {}
+str_esc: firstm {}
+hex: plain {}
+name_plain: plain {}
+name_global: plain {}
+name: firstm {}
+ws: plain {}
+ws: plain {}
+name_global: plain {}
+name_plain: plain {}
+sign: firstm {}
+exponent: plain {}
+raw_body: plain {}
+str_body: plain {}
+bytes_body: plain {}
+str_esc: firstm {}
+bytes_esc: firstm {}
+hex: plain {}
+# csv.sxir
+main: generic (stream body) {frame trail frametop unknown}
+record: first+caps {frame trail frametop}
+field: plain {}
+eol: plain {}
+eol: plain {}
+# cue.sxir
+main: plain {trail env}
+main_fast: first+caps {frame trail env frametop}
+file: generic (memo key) {frame trail env frametop}
+package_clause: first+caps {frame trail frametop}
+import_decl: plain {trail env}
+import_paren: first+caps {frame trail env frametop}
+import_single: first+caps {frame trail env frametop}
+import_spec: generic (memo key) {frame trail env frametop}
+import_name: first+caps {frame trail frametop}
+import_path: first+caps {frame trail env frametop}
+isep: plain {}
+bind: plain {}
+sp: plain {}
+nlws: plain {}
+ws: firstm {}
+comment: plain {}
+comma: firstm {}
+icomma: plain {}
+sep: firstm {}
+colon_ec: firstm {}
+colon_ec0: firstm {}
+colon_ne: firstm {}
+colon_ahead: plain {}
+decls: generic (memo key) {frame trail env frametop depth}
+decl_item: plain {trail env depth}
+item_normal: first+caps {frame trail env frametop depth}
+item_tail: first+caps {frame trail env frametop depth}
+embed_tail: first+caps {frame trail env frametop depth}
+tail_end: plain {}
+tail_mark_end: plain {}
+after_ec: firstm {}
+after_ne: firstm {}
+tail_mark: plain {}
+decl: plain {trail env depth}
+comp_decl: generic (memo key) {frame trail env frametop depth}
+ellipsis_decl: plain {frametop}
+let_decl: generic (memo key) {frame trail env frametop depth}
+embed_decl: plain {trail env depth}
+embed_plain: first+caps {frame trail env frametop depth}
+embed_bare: first+caps {frame trail frametop}
+kw4: plain {}
+func_bare: plain {}
+bare_for: plain {}
+bare_if: plain {}
+bare_let: plain {}
+field: plain {trail env depth}
+field_plain: first+caps {frame trail env frametop depth}
+field_alias: first+caps {frame trail env frametop depth}
+nfield: plain {trail env depth}
+nfield_plain: first+caps {frame trail env frametop depth}
+nfield_alias: first+caps {frame trail env frametop depth}
+field_value: generic (memo key) {trail env depth}
+fv_label: first+caps {frame trail env frametop depth}
+fv_choice: plain {trail env depth}
+let_skip: first+caps {frame trail env frametop depth}
+let_value: plain {}
+expr_nolet: first+caps {frame trail env frametop depth}
+nested: first+caps {frame trail env frametop depth}
+alias_value: first+caps {frame trail env frametop depth}
+attrs: generic (memo key) {frame trail env frametop}
+postfix_alias_at: firstm+caps {frame trail frametop}
+postfix_alias: plain {trail}
+alias_dual: first+caps {frame trail frametop}
+alias_paren: first+caps {frame trail frametop}
+alias_simple: first+caps {frame trail frametop}
+label_plain: generic (memo key) {trail env depth}
+ident_label: firstm {}
+kw_label: plain {}
+for_label: plain {}
+if_label: plain {}
+let_label: firstm {}
+alias_label: first+caps {frame trail env frametop depth}
+nlabel_plain: plain {trail env depth}
+nident_label: firstm {}
+nkw_label: plain {}
+alias_nlabel: first+caps {frame trail env frametop depth}
+alias_rhs: generic (memo key) {trail env depth}
+ident_any: firstm {}
+comprehension: plain {trail env depth}
+comp_single: first+caps {frame trail env frametop depth}
+comp_multi: first+caps {frame trail env frametop depth}
+fb_else: first+caps {frame trail env frametop depth}
+fb_other: first+caps {frame trail env frametop depth}
+else_clause: first+caps {frame trail env frametop depth}
+otherwise_clause: first+caps {frame trail env frametop depth}
+clause_gap: firstm {}
+gate_for_if: firstm {}
+start_clause: first+caps {frame trail env frametop depth}
+clause: plain {trail env depth}
+for_clause: generic (memo key) {trail env depth}
+for_kv: first+caps {frame trail env frametop depth}
+for_v: first+caps {frame trail env frametop depth}
+if_clause: generic (memo key) {frame trail env frametop depth}
+try_clause: generic (memo key) {trail env depth}
+try_assign: first+caps {frame trail env frametop depth}
+try_plain: plain {frametop}
+struct_lit: generic (memo key) {frame trail env frametop depth}
+list_lit: generic (memo key) {frame trail env frametop depth}
+esep: firstm {}
+list_elem: plain {trail env depth}
+elem_expr: first+caps {frame trail env frametop depth}
+gate_kw3: plain {}
+bare_for_if: firstm {}
+alias_elem: first+caps {frame trail env frametop depth}
+list_dots: first+caps {frame trail env frametop depth}
+dots_type: first+caps {frame trail env frametop depth}
+paren_expr: generic (memo key) {frame trail env frametop depth}
+expr: generic (memo key) {trail env depth}
+atom_expr: first+caps {frame trail env frametop depth}
+operand_any: generic (memo key) {trail env depth}
+operand_word: first+caps {frame trail env frametop depth}
+word_any: plain {trail env depth}
+operand_digit: first+caps {frame trail frametop}
+operand_other: plain {trail env depth}
+ident_q: first+caps {frame trail frametop}
+full_expr: generic (operators rule) {frame trail env cut frametop depth}
+asep: plain {}
+selector: firstm {trail}
+bool_ident_sel: plain {}
+sel_string: first+caps {frame trail frametop}
+interp_expr: generic (memo key) {frame trail env frametop depth}
+attribute: generic (memo key) {trail env depth}
+attribute_d: generic (memo key) {trail env}
+attr_body: generic (memo key) {trail env depth}
+attr_group: plain {trail env depth}
+attr_tok: plain {trail env depth}
+attr_num: plain {trail}
+num_exp: plain {}
+num_mult: plain {}
+bad_num: plain {}
+zero_ok: plain {}
+attr_str: plain {trail env}
+idchar: firstm {}
+uidchar: firstm {}
+idchars: firstm {}
+idstart: plain {}
+digit_any: plain {}
+ident_text: firstm {}
+hashrest: firstm {}
+ident: firstm {}
+kw: plain {}
+kwident: firstm {}
+bool_lit: firstm {}
+null_lit: firstm {}
+bottom: plain {}
+number: firstm+caps {frame trail frametop}
+number_any: plain {}
+hexd: plain {}
+based: firstm {}
+d10: plain {}
+dec_ip: plain {}
+fracpart: plain {}
+exppart: plain {}
+mult: plain {}
+float_lit: plain {}
+int_lit: plain {}
+strlit: generic (memo key) {frame trail env frametop depth}
+str_any: plain {trail env depth}
+hexd4: firstm {}
+bigu: firstm {}
+esc_dq: firstm {}
+esc_sq: firstm {}
+dqbody: firstm {}
+dq_plain: firstm+caps {frame trail frametop}
+dq_open: first+caps {frame trail frametop}
+dq_mid: first+caps {frame trail frametop}
+dq_end: first+caps {frame trail frametop}
+dq_interp: first+caps {frame trail env frametop depth}
+dq_rest: generic (memo key) {trail env depth}
+dq_more: first+caps {frame trail env frametop depth}
+dq_last: first+caps {frame trail env frametop depth}
+sqbody: firstm {}
+sq_plain: firstm+caps {frame trail frametop}
+sq_open: first+caps {frame trail frametop}
+sq_mid: first+caps {frame trail frametop}
+sq_end: first+caps {frame trail frametop}
+sq_interp: first+caps {frame trail env frametop depth}
+sq_rest: generic (memo key) {trail env depth}
+sq_more: first+caps {frame trail env frametop depth}
+sq_last: first+caps {frame trail env frametop depth}
+gstring: plain {trail env depth}
+qc: plain {}
+hq: generic (memo key) {env depth}
+g_escbody: plain {}
+gs_esc: generic (memo key) {frame trail frametop}
+g_interp_open: first+caps {frame trail frametop}
+ml_nl: plain {}
+ml_open_tail: generic (memo key) {frame trail frametop}
+ml_close_tail: generic (memo key) {env}
+gtriple: generic (memo key) {frame trail env frametop}
+gs_body: generic (memo key) {trail}
+gs_quote: first+caps {frame trail frametop}
+gsl_plain: generic (memo key) {frame trail env frametop}
+gsl_open: generic (memo key) {frame trail frametop}
+gsl_mid: first+caps {frame trail frametop}
+gsl_end: first+caps {frame trail env frametop}
+gsl_interp: first+caps {frame trail env frametop depth}
+gsl_interp_s: first+caps {frame trail env frametop depth}
+gsl_rest: generic (memo key) {trail env depth}
+gsl_more: first+caps {frame trail env frametop depth}
+gsl_last: first+caps {frame trail env frametop depth}
+ml_body: plain {trail}
+ml_line: first+caps {frame trail env frametop}
+ml_close: first+caps {frame trail env frametop}
+gml_plain: generic (memo key) {frame trail env frametop}
+ml_frag: generic (memo key) {trail env}
+gml_open: generic (memo key) {frame trail env frametop}
+gml_mid: first+caps {frame trail env frametop}
+gml_end: first+caps {frame trail env frametop}
+gml_interp: first+caps {frame trail env frametop depth}
+gml_interp_s: first+caps {frame trail env frametop depth}
+gml_rest: generic (memo key) {trail env depth}
+gml_more: first+caps {frame trail env frametop depth}
+gml_last: first+caps {frame trail env frametop depth}
+gstr_plain: generic (memo key) {frame trail env frametop}
+uletter: plain {}
+udigit: plain {}
+ws: firstm {}
+idchar: firstm {}
+sep: firstm {}
+sp: plain {}
+isep: plain {}
+tail_mark: plain {}
+tail_end: plain {}
+tail_mark_end: plain {}
+bind: plain {}
+kw4: plain {}
+func_bare: plain {}
+ident: firstm {}
+colon_ec: firstm {}
+colon_ne: firstm {}
+colon_ec0: firstm {}
+comma: firstm {}
+kw_label: plain {}
+for_label: plain {}
+if_label: plain {}
+let_label: firstm {}
+nkw_label: plain {}
+kwident: firstm {}
+gate_for_if: firstm {}
+clause_gap: firstm {}
+esep: firstm {}
+gate_kw3: plain {}
+colon_ahead: plain {}
+dqbody: firstm {}
+icomma: plain {}
+idchars: firstm {}
+attr_body: generic (memo key) {trail env depth}
+bad_num: plain {}
+based: firstm {}
+zero_ok: plain {}
+digit_any: plain {}
+kw: plain {}
+ident_text: firstm {}
+hexd: plain {}
+dec_ip: plain {}
+d10: plain {}
+fracpart: plain {}
+exppart: plain {}
+mult: plain {}
+sqbody: firstm {}
+qc: plain {}
+gs_body: generic (memo key) {trail}
+g_interp_open: first+caps {frame trail frametop}
+hq: generic (memo key) {env depth}
+ml_close_tail: generic (memo key) {env}
+ml_body: plain {trail}
+ml_open_tail: generic (memo key) {frame trail frametop}
+ml_frag: generic (memo key) {trail env}
+comment: plain {}
+uidchar: firstm {}
+after_ec: firstm {}
+after_ne: firstm {}
+nlws: plain {}
+esc_dq: firstm {}
+attr_group: plain {trail env depth}
+attr_tok: plain {trail env depth}
+udigit: plain {}
+hashrest: firstm {}
+idstart: plain {}
+esc_sq: firstm {}
+gs_quote: first+caps {frame trail frametop}
+gs_esc: generic (memo key) {frame trail frametop}
+ml_nl: plain {}
+uletter: plain {}
+hexd4: firstm {}
+bigu: firstm {}
+attr_str: plain {trail env}
+attr_num: plain {trail}
+attribute: generic (memo key) {trail env depth}
+g_escbody: plain {}
+num_exp: plain {}
+num_mult: plain {}
+# duckdb.sxir
+ws: firstm {}
+comment: plain {}
+block_comment: firstm {depth}
+wc: plain {}
+ident_start: plain {}
+word: firstm {}
+quoted_ident: plain {}
+uquoted_ident: firstm {}
+col_id: firstm {}
+type_function_name: plain {}
+function_name_token: firstm {}
+type_name_token: plain {}
+ident_only: firstm {}
+col_label: firstm {}
+non_reserved_word: firstm {}
+sq_cont: plain {}
+sq_string: plain {}
+e_body: firstm {}
+e_string: plain {}
+u_string: plain {}
+hex4: plain {}
+dollar_string: first+caps {frame trail env frametop}
+dq_close: generic (memo key) {frame trail frametop}
+dq_tag: plain {}
+bit_string: plain {}
+sconst: generic (memo key) {trail env}
+bit_lit: plain {}
+digits: plain {}
+number: firstm+caps {frame trail frametop}
+exp: plain {}
+iconst: firstm+caps {frame trail frametop}
+int_lit: plain {}
+opc: plain {}
+cut: plain {}
+rc: firstm {}
+pm_end: firstm {}
+op_plus: firstm {}
+op_minus: firstm {}
+op_star: firstm {}
+op_slash: firstm {}
+op_lt: firstm {}
+op_gt: firstm {}
+op_eq: firstm {}
+op_le: firstm {}
+op_ge: firstm {}
+op_ne: firstm {}
+op_eq_gt: firstm {}
+op_percent: firstm {}
+op_caret: firstm {}
+op_pow: firstm {}
+op_idiv: firstm {}
+op_arrow: plain {}
+op_darrow: plain {}
+op_generic: firstm+caps {frame trail frametop}
+op_special: plain {}
+op_plain: plain {}
+core: firstm {}
+core_long: plain {}
+col_id_or_string: generic (memo key) {trail env}
+name: generic (memo key) {trail env}
+attr_name: firstm {}
+param_name: firstm {}
+qualified_name: generic (memo key) {trail env}
+qn_dotted: first+caps {frame trail frametop}
+qn_string: first+caps {frame trail env frametop}
+any_name: firstm+caps {frame trail frametop}
+name_list: generic (memo key) {frame trail env frametop}
+name_list_opt_comma: generic (memo key) {frame trail env frametop}
+col_id_list: firstm+caps {frame trail frametop}
+func_name: firstm {trail}
+fn_dotted: firstm+caps {frame trail frametop}
+fn_single: first+caps {frame trail frametop}
+expr: generic (operators rule) {trail env cut frametop depth}
+op_rhs_prefix: generic (memo key) {frame trail env frametop depth}
+b_expr: generic (operators rule) {trail env cut frametop depth}
+colon: plain {}
+cmp_op: firstm {}
+like_start: firstm {}
+is_start: firstm {}
+qual_op: firstm {trail}
+operator_call: firstm {trail}
+any_operator: plain {trail}
+all_op: firstm {trail}
+subquery_op: plain {trail}
+any_source: plain {trail env depth}
+any_source_query: first+caps {frame trail env frametop depth}
+in_source: plain {trail env depth}
+in_column: generic (operators rule) {trail env cut frametop depth}
+c_expr: generic (memo key) {trail env depth}
+chained: generic (memo key) {trail env depth}
+col_chained: generic (operators rule) {trail env cut frametop depth}
+call_chained: generic (operators rule) {trail env cut frametop depth}
+primary_other: plain {trail env depth}
+literal_primary: plain {trail env}
+plain_literal: first+caps {frame trail frametop}
+string_literal: first+caps {frame trail env frametop}
+param: firstm {}
+dollar_name: plain {}
+positional_ref: first+caps {frame trail frametop}
+plain_column: first+caps {frame trail frametop}
+column_ref: firstm+caps {frame trail frametop}
+dotted_idents: firstm+caps {frame trail frametop}
+paren_primary: plain {trail env depth}
+subquery_expr: first+caps {frame trail env frametop depth}
+row_expr: first+caps {frame trail env frametop depth}
+paren_expr: generic (memo key) {frame trail env frametop depth}
+indirection_expr: generic (memo key) {trail env depth}
+func_expr: first+caps {frame trail env frametop depth}
+func_call_plain: first+caps {frame trail env frametop depth}
+list_lit: first+caps {frame trail env frametop depth}
+array_expr: plain {trail env depth}
+array_subquery: first+caps {frame trail env frametop depth}
+array_lit: first+caps {frame trail env frametop depth}
+struct_lit: first+caps {frame trail env frametop depth}
+struct_field: generic (memo key) {frame trail env frametop depth}
+map_lit: first+caps {frame trail env frametop depth}
+map_entries: first+caps {frame trail env frametop depth}
+map_entry: generic (memo key) {frame trail env frametop depth}
+list_comprehension: plain {trail env depth}
+list_comp_if: first+caps {frame trail env frametop depth}
+list_comp: first+caps {frame trail env frametop depth}
+case_expr: first+caps {frame trail env frametop depth}
+when_clause_list: first+caps {frame trail env frametop depth}
+when_clause: generic (memo key) {frame trail env frametop depth}
+qualified_row: first+caps {frame trail env frametop depth}
+expr_list: generic (memo key) {frame trail env frametop depth}
+expr_list_opt_comma: generic (memo key) {frame trail env frametop depth}
+star_primary: plain {trail env depth}
+default_expr: plain {}
+columns_expr: first+caps {frame trail env frametop depth}
+star_columns: first+caps {frame trail env frametop depth}
+unpack_expr: first+caps {frame trail env frametop depth}
+star_expr: first+caps {frame trail env frametop depth}
+qualified_star: first+caps {frame trail env frametop depth}
+lambda_expr: first+caps {frame trail env frametop depth}
+except_name: generic (memo key) {frame trail env frametop}
+except_name_list: first+caps {frame trail env frametop}
+exclude_list: generic (memo key) {trail env}
+exclude_paren: first+caps {frame trail env frametop}
+exclude_single: first+caps {frame trail env frametop}
+replace_item: generic (memo key) {frame trail env frametop depth}
+replace_list: generic (memo key) {trail env depth}
+replace_paren: first+caps {frame trail env frametop depth}
+replace_single: first+caps {frame trail env frametop depth}
+rename_item: generic (memo key) {frame trail env frametop}
+rename_list: generic (memo key) {trail env}
+rename_paren: first+caps {frame trail env frametop}
+rename_single: first+caps {frame trail env frametop}
+keyword_primary: first+caps {frame trail env frametop depth}
+bool_lit: plain {}
+null_lit: plain {}
+exists_expr: first+caps {frame trail env frametop depth}
+grouping_expr: first+caps {frame trail env frametop depth}
+cast_expr: generic (memo key) {trail env depth}
+cast_plain: first+caps {frame trail env frametop depth}
+cast_try: first+caps {frame trail env frametop depth}
+interval_lit: plain {trail env depth}
+interval_paren: first+caps {frame trail env frametop depth}
+interval_const: first+caps {frame trail env frametop}
+interval_unit: firstm {}
+interval_to: plain {}
+interval_field: plain {}
+special_call: generic (memo key) {trail env depth}
+sc_coalesce: first+caps {frame trail env frametop depth}
+sc_nullif: first+caps {frame trail env frametop depth}
+sc_extract: first+caps {frame trail env frametop depth}
+sc_extract_empty: first+caps {frame trail frametop}
+sc_overlay: first+caps {frame trail env frametop depth}
+sc_position: first+caps {frame trail env frametop depth}
+sc_position_empty: first+caps {frame trail frametop}
+sc_substring_from: first+caps {frame trail env frametop depth}
+sc_substring_for_from: first+caps {frame trail env frametop depth}
+sc_substring_for: first+caps {frame trail env frametop depth}
+sc_substring_list: first+caps {frame trail env frametop depth}
+sc_substring_empty: first+caps {frame trail frametop}
+sc_treat: first+caps {frame trail env frametop depth}
+sc_trim_chars: first+caps {frame trail env frametop depth}
+sc_trim: first+caps {frame trail env frametop depth}
+sc_collation: first+caps {frame trail env frametop depth}
+extract_arg: plain {trail env}
+year_kw: plain {}
+trim_from: first+caps {frame trail env frametop depth}
+func_call: generic (memo key) {frame trail env frametop depth}
+typed_literal_args: first+caps {frame trail env frametop depth}
+func_name_type: firstm {trail}
+func_arg_list: generic (memo key) {frame trail env frametop depth}
+func_arg_expr: generic (memo key) {trail env depth}
+named_arg: generic (memo key) {frame trail env frametop depth}
+opt_ignore_nulls: firstm {}
+filter_clause: first+caps {frame trail env frametop depth}
+over_clause: first+caps {frame trail env frametop depth}
+window_specification: generic (memo key) {frame trail env frametop depth}
+frame_clause: first+caps {frame trail env frametop depth}
+frame_conflict: plain {}
+frame_shift: plain {trail}
+frame_single: first+caps {frame trail env frametop depth}
+frame_between: first+caps {frame trail env frametop depth}
+frame_bound: generic (memo key) {trail env depth}
+frame_bound_kw: first+caps {frame trail frametop}
+frame_bound_expr: first+caps {frame trail env frametop depth}
+window_exclusion: firstm {}
+type_list: generic (memo key) {frame trail env frametop depth}
+typename: generic (memo key) {frame trail env frametop depth}
+type_base: plain {trail env depth}
+type_setof: plain {trail env depth}
+type_simple: generic (memo key) {trail env depth}
+type_setof_qualified: first+caps {frame trail frametop}
+array_dims: firstm {trail}
+array_dim: first+caps {frame trail frametop}
+array_dims_only: firstm+caps {frame trail frametop}
+array_keyword_sized: first+caps {frame trail frametop}
+array_keyword: plain {frametop}
+type_mods: generic (memo key) {frame trail env frametop depth}
+type_struct: first+caps {frame trail env frametop depth}
+colid_type_list: first+caps {frame trail env frametop depth}
+colid_type: generic (memo key) {frame trail env frametop depth}
+type_map: first+caps {frame trail env frametop depth}
+type_interval: first+caps {frame trail frametop}
+type_datetime: first+caps {frame trail frametop}
+time_zone_spec: firstm {}
+type_char: first+caps {frame trail frametop}
+char_name: firstm {}
+type_bit: first+caps {frame trail env frametop depth}
+type_numeric: plain {trail env depth}
+type_double: first+caps {frame trail frametop}
+type_numeric_mods: plain {trail env depth}
+type_float: first+caps {frame trail frametop}
+type_decimal: first+caps {frame trail env frametop depth}
+type_numeric_plain: first+caps {frame trail frametop}
+type_qualified: first+caps {frame trail frametop}
+type_generic: first+caps {frame trail env frametop depth}
+typed_literal: first+caps {frame trail env frametop depth}
+typed_literal_nchar: first+caps {frame trail env frametop}
+typed_literal_const: first+caps {frame trail env frametop depth}
+typed_literal_name: first+caps {frame trail env frametop}
+const_type: plain {trail env depth}
+type_numeric_const: plain {trail env depth}
+type_double_const: first+caps {frame trail frametop}
+type_numeric_mods_const: plain {trail env depth}
+type_float_const: first+caps {frame trail frametop}
+type_decimal_const: first+caps {frame trail env frametop depth}
+type_numeric_plain_const: first+caps {frame trail frametop}
+type_char_const: first+caps {frame trail frametop}
+type_bit_const: first+caps {frame trail env frametop depth}
+type_datetime_const: first+caps {frame trail frametop}
+select_stmt: generic (memo key) {trail env depth}
+select_paren_stmt: first+caps {frame trail env frametop depth}
+select_with_parens: generic (memo key) {frame trail env frametop depth}
+paren_content: plain {trail env depth}
+select_no_parens: generic (memo key) {frame trail env frametop depth}
+with_clause: generic (memo key) {trail env depth}
+with_recursive: first+caps {frame trail env frametop depth}
+with_plain: first+caps {frame trail env frametop depth}
+cte: generic (memo key) {frame trail env frametop depth}
+materialized: plain {}
+select_body: generic (operators rule) {trail env cut frametop depth}
+select_core: first+caps {frame trail env frametop depth}
+from_first: first+caps {frame trail env frametop depth}
+distinct_clause: generic (memo key) {frame trail env frametop depth}
+target_list_opt_comma: generic (memo key) {frame trail env frametop depth}
+select_item: generic (memo key) {trail env depth}
+item_prefixed: first+caps {frame trail env frametop depth}
+item_plain: first+caps {frame trail env frametop depth}
+col_label_or_string: generic (memo key) {trail env}
+into_clause: generic (memo key) {frame trail env frametop}
+opt_temp_table_name: plain {trail env}
+into_temp: first+caps {frame trail env frametop}
+into_table: first+caps {frame trail env frametop}
+into_plain: first+caps {frame trail env frametop}
+group_clause: generic (memo key) {trail env depth}
+group_all: plain {frametop}
+group_list: first+caps {frame trail env frametop depth}
+group_by_item: generic (memo key) {trail env depth}
+group_expr: first+caps {frame trail env frametop depth}
+grouping_set: plain {trail env depth}
+gs_rollup: first+caps {frame trail env frametop depth}
+gs_sets: first+caps {frame trail env frametop depth}
+gs_empty: plain {frametop}
+group_by_list_opt_comma: first+caps {frame trail env frametop depth}
+window_clause: generic (memo key) {frame trail env frametop depth}
+window_definition: generic (memo key) {frame trail env frametop depth}
+values_clause: generic (memo key) {frame trail env frametop depth}
+values_row: generic (memo key) {frame trail env frametop depth}
+table_query: first+caps {frame trail env frametop}
+pivot_query: first+caps {frame trail env frametop depth}
+pivot_keyword: plain {}
+unpivot_keyword: plain {}
+unpivot_query: first+caps {frame trail env frametop depth}
+name_list_opt_comma_opt_bracket: generic (memo key) {trail env}
+bracketed_names: generic (memo key) {frame trail env frametop}
+pivot_column_list: first+caps {frame trail env frametop depth}
+pivot_column_entry: generic (memo key) {frame trail env frametop depth}
+sort_clause: generic (memo key) {trail env depth}
+sort_all: first+caps {frame trail frametop}
+sort_list: first+caps {frame trail env frametop depth}
+sortby: generic (memo key) {trail env depth}
+sortby_using: first+caps {frame trail env frametop depth}
+sortby_plain: first+caps {frame trail env frametop depth}
+asc_desc: firstm {}
+nulls_order: firstm {}
+qual_all_op: firstm {trail}
+limit_clause: generic (memo key) {trail env depth}
+limit_comma: first+caps {frame trail env frametop depth}
+limit_all: first+caps {frame trail frametop}
+limit_percent: first+caps {frame trail frametop}
+limit_percent_sign: first+caps {frame trail env frametop depth}
+limit_plain: first+caps {frame trail env frametop depth}
+fetch_value_clause: first+caps {frame trail env frametop depth}
+fetch_clause: first+caps {frame trail frametop}
+fetch_value: generic (memo key) {trail env depth}
+fetch_signed: first+caps {frame trail frametop}
+offset_clause: generic (memo key) {trail env depth}
+offset_plain: first+caps {frame trail env frametop depth}
+offset_rows: first+caps {frame trail env frametop depth}
+locking_clauses: generic (memo key) {frame trail env frametop}
+locking_clause: generic (memo key) {trail env}
+lock_read_only: first+caps {frame trail frametop}
+lock_for: first+caps {frame trail env frametop}
+qualified_name_list: first+caps {frame trail env frametop}
+sample_clause: firstm+caps {frame trail frametop}
+tablesample_clause: firstm+caps {frame trail frametop}
+sample_value: firstm {trail}
+tablesample_entry: firstm {trail}
+sample_func: first+caps {frame trail frametop}
+sample_seeded: first+caps {frame trail frametop}
+sample_count: first+caps {frame trail frametop}
+sample_unit: firstm {}
+from_list: first+caps {frame trail env frametop depth}
+from_list_opt_comma: generic (memo key) {frame trail env frametop depth}
+table_ref: generic (operators rule) {trail env cut frametop depth}
+join_type: firstm {}
+join_qual_on: generic (memo key) {frame trail env frametop depth}
+join_qual_using: generic (memo key) {frame trail env frametop}
+include_nulls: plain {}
+unpivot_header: generic (memo key) {trail env}
+unpivot_single: first+caps {frame trail env frametop}
+unpivot_value_list: first+caps {frame trail env frametop depth}
+unpivot_value: generic (memo key) {frame trail env frametop depth}
+pivot_value_list: first+caps {frame trail env frametop depth}
+pivot_value: generic (memo key) {frame trail env frametop depth}
+pivot_header: plain {trail env depth}
+pivot_header_list: first+caps {frame trail env frametop depth}
+pivot_header_single: first+caps {frame trail env frametop depth}
+c_expr_list_opt_comma: first+caps {frame trail env frametop depth}
+table_primary: generic (memo key) {trail env depth}
+alias_prefix: generic (memo key) {frame trail env frametop}
+base_ref: first+caps {frame trail env frametop depth}
+at_clause: first+caps {frame trail env frametop depth}
+subquery_ref: first+caps {frame trail env frametop depth}
+paren_table: first+caps {frame trail env frametop depth}
+join_start: plain {}
+values_ref: first+caps {frame trail env frametop depth}
+func_ref: first+caps {frame trail env frametop depth}
+rows_from_ref: first+caps {frame trail env frametop depth}
+rowsfrom_item: generic (memo key) {frame trail env frametop depth}
+func_expr_windowless: generic (memo key) {trail env depth}
+func_call_bare: first+caps {frame trail env frametop depth}
+alias_clause: generic (memo key) {trail env}
+alias_as_cols: generic (memo key) {frame trail env frametop}
+alias_as: generic (memo key) {frame trail env frametop}
+alias_cols: generic (memo key) {frame trail env frametop}
+alias_bare: firstm+caps {frame trail frametop}
+func_alias_clause: generic (memo key) {trail env depth}
+falias_as_defs: first+caps {frame trail env frametop depth}
+falias_defs_only: first+caps {frame trail env frametop depth}
+falias_defs: first+caps {frame trail env frametop depth}
+table_func_element_list: generic (memo key) {frame trail env frametop depth}
+table_func_element: generic (memo key) {frame trail env frametop depth}
+target_list: generic (memo key) {frame trail env frametop depth}
+insert_stmt: generic (memo key) {frame trail env frametop depth}
+insert_columns: first+caps {frame trail frametop}
+insert_column_list: first+caps {frame trail frametop}
+set_target: firstm {trail}
+overriding: plain {}
+on_conflict: first+caps {frame trail env frametop depth}
+index_params: generic (memo key) {frame trail env frametop depth}
+index_elem: generic (memo key) {trail env depth}
+index_elem_col: first+caps {frame trail frametop}
+index_elem_func: first+caps {frame trail env frametop depth}
+index_elem_expr: first+caps {frame trail env frametop depth}
+opt_class: firstm+caps {frame trail frametop}
+set_clause_list_opt_comma: generic (memo key) {frame trail env frametop depth}
+set_clause: generic (memo key) {trail env depth}
+set_clause_one: first+caps {frame trail env frametop depth}
+set_clause_paren: first+caps {frame trail env frametop depth}
+target_table: generic (memo key) {frame trail env frametop}
+update_stmt: generic (memo key) {frame trail env frametop depth}
+delete_stmt: generic (memo key) {frame trail env frametop depth}
+truncate_stmt: generic (memo key) {frame trail env frametop}
+merge_stmt: generic (memo key) {frame trail env frametop}
+merge_when: generic (memo key) {trail env}
+merge_when_matched: first+caps {frame trail env frametop}
+merge_when_not: first+caps {frame trail env frametop}
+merge_action: generic (memo key) {trail env}
+ma_update_set: first+caps {frame trail env frametop}
+ma_update_star: first+caps {frame trail frametop}
+ma_update: first+caps {frame trail frametop}
+ma_delete: first+caps {frame trail frametop}
+ma_insert_values: first+caps {frame trail env frametop}
+insert_column_ident_list: first+caps {frame trail frametop}
+ma_insert_default: first+caps {frame trail frametop}
+ma_insert: first+caps {frame trail frametop}
+ma_nothing: first+caps {frame trail frametop}
+ma_error: first+caps {frame trail env frametop}
+opt_temp: firstm {}
+if_not_exists: firstm {}
+if_exists: firstm {}
+or_replace: firstm {}
+create_table_stmt: generic (memo key) {frame trail env frametop}
+table_element_list: first+caps {frame trail env frametop}
+table_element: generic (memo key) {trail env}
+partition_sorted_option: generic (memo key) {frame trail env frametop}
+opt_with_options: generic (memo key) {trail env}
+with_reloptions: first+caps {frame trail env frametop}
+with_oids: plain {frametop}
+on_commit_option: firstm {}
+reloption_list: generic (memo key) {frame trail env frametop}
+reloption_elem: generic (memo key) {trail env}
+reloption_def: first+caps {frame trail env frametop}
+reloption_expr: first+caps {frame trail env frametop}
+reloption_name: first+caps {frame trail env frametop}
+def_arg: generic (memo key) {trail env}
+numeric_only: firstm {trail}
+def_list: first+caps {frame trail env frametop}
+def_elem: generic (memo key) {frame trail env frametop}
+definition: first+caps {frame trail env frametop}
+opt_definition: generic (memo key) {frame trail env frametop}
+column_def: plain {trail env}
+column_def_regular: first+caps {frame trail env frametop}
+column_def_generated: first+caps {frame trail env frametop}
+generated_constraint: generic (memo key) {trail env}
+gen_identity: first+caps {frame trail env frametop}
+gen_expr: first+caps {frame trail env frametop}
+gen_as: first+caps {frame trail env frametop}
+generated_when: firstm {}
+generated_storage: firstm {}
+constraint_name: generic (memo key) {frame trail env frametop}
+col_constraint: generic (memo key) {trail env}
+cc_not_null: first+caps {frame trail env frametop}
+cc_null: first+caps {frame trail env frametop}
+cc_unique: first+caps {frame trail env frametop}
+cc_primary: first+caps {frame trail env frametop}
+cc_check: first+caps {frame trail env frametop}
+cc_compression: first+caps {frame trail env frametop}
+cc_default: first+caps {frame trail env frametop}
+cc_references: first+caps {frame trail env frametop}
+cc_attr: first+caps {frame trail frametop}
+cc_collate: first+caps {frame trail frametop}
+constraint_attr: plain {}
+reference: generic (memo key) {frame trail env frametop}
+column_list: firstm {trail}
+column_list_opt_comma: firstm+caps {frame trail frametop}
+key_match: plain {}
+key_update: firstm {}
+key_delete: firstm {}
+key_action: firstm {}
+table_constraint: generic (memo key) {trail env}
+constraint_attrs: firstm+caps {frame trail frametop}
+constraint_attribute: plain {}
+tc_check: first+caps {frame trail env frametop}
+tc_unique: first+caps {frame trail env frametop}
+tc_unique_index: first+caps {frame trail env frametop}
+tc_primary: first+caps {frame trail env frametop}
+tc_primary_index: first+caps {frame trail env frametop}
+tc_foreign: first+caps {frame trail env frametop}
+table_like: first+caps {frame trail env frametop}
+table_like_option: plain {}
+create_table_as_stmt: generic (memo key) {frame trail env frametop}
+with_data: plain {}
+create_view_stmt: generic (memo key) {frame trail env frametop}
+check_option: plain {}
+create_index_stmt: generic (memo key) {frame trail env frametop}
+create_schema_stmt: generic (memo key) {frame trail env frametop}
+schema_stmt: plain {trail env}
+create_sequence_stmt: generic (memo key) {frame trail env frametop}
+seq_opt_list: generic (memo key) {frame trail env frametop}
+seq_opt_elem: generic (memo key) {trail env}
+so_as: first+caps {frame trail env frametop}
+so_num: first+caps {frame trail frametop}
+so_flag: first+caps {frame trail frametop}
+so_owned: first+caps {frame trail frametop}
+so_seqname: first+caps {frame trail frametop}
+so_restart: firstm+caps {frame trail frametop}
+create_type_stmt: generic (memo key) {frame trail env frametop}
+enum_val_list: first+caps {frame trail env frametop}
+create_macro_stmt: generic (memo key) {frame trail env frametop}
+macro_definitions: plain {trail env}
+macro_expr_list: first+caps {frame trail env frametop}
+macro_expr_def: generic (memo key) {frame trail env frametop}
+macro_table_list: plain {trail env}
+macro_table_one_end: first+caps {frame trail env frametop}
+macro_table_one: first+caps {frame trail env frametop}
+macro_table_many: first+caps {frame trail env frametop}
+macro_table_paren: generic (memo key) {frame trail env frametop}
+param_list: generic (memo key) {frame trail env frametop}
+macro_params: first+caps {frame trail env frametop}
+macro_param: generic (memo key) {frame trail env frametop}
+create_secret_stmt: first+caps {frame trail env frametop}
+secret_options: first+caps {frame trail env frametop}
+secret_option: generic (memo key) {frame trail env frametop}
+alter_table_stmt: generic (memo key) {trail env}
+alter_relation_stmt: first+caps {frame trail env frametop}
+alter_name_stmt: first+caps {frame trail env frametop}
+alter_table_cmds: generic (memo key) {frame trail env frametop}
+qualified_column: firstm+caps {frame trail frametop}
+alter_table_cmd: generic (memo key) {trail env}
+ac_add_constraint: first+caps {frame trail env frametop}
+ac_add_column: first+caps {frame trail env frametop}
+ac_add_generated: first+caps {frame trail env frametop}
+ac_set_partitioned: first+caps {frame trail env frametop}
+ac_reset_partitioned: first+caps {frame trail frametop}
+ac_set_sorted: first+caps {frame trail env frametop}
+ac_reset_sorted: first+caps {frame trail frametop}
+sortby_list: first+caps {frame trail env frametop}
+ac_alter_column: plain {trail env}
+alter_column_head: firstm {}
+ac_col_default: first+caps {frame trail env frametop}
+ac_col_drop_default: first+caps {frame trail frametop}
+ac_col_not_null: first+caps {frame trail frametop}
+ac_col_statistics: first+caps {frame trail frametop}
+ac_col_set_options: first+caps {frame trail env frametop}
+ac_col_reset_options: first+caps {frame trail env frametop}
+ac_col_storage: first+caps {frame trail frametop}
+ac_col_add_identity: first+caps {frame trail env frametop}
+ac_col_drop_identity: first+caps {frame trail frametop}
+ac_col_identity: first+caps {frame trail env frametop}
+identity_options: first+caps {frame trail env frametop}
+identity_option: generic (memo key) {trail env}
+io_set: first+caps {frame trail env frametop}
+io_generated: first+caps {frame trail frametop}
+ac_col_type: first+caps {frame trail env frametop}
+ac_col_generic: first+caps {frame trail env frametop}
+signed_iconst: plain {trail}
+ac_drop_column: first+caps {frame trail frametop}
+ac_alter_constraint: first+caps {frame trail env frametop}
+ac_validate: first+caps {frame trail env frametop}
+ac_drop_constraint: first+caps {frame trail env frametop}
+ac_set_logged: first+caps {frame trail frametop}
+ac_set_options: first+caps {frame trail env frametop}
+ac_reset_options: first+caps {frame trail env frametop}
+ac_generic: first+caps {frame trail env frametop}
+alter_generic_options: first+caps {frame trail env frametop}
+alter_generic_list: generic (memo key) {frame trail env frametop}
+alter_generic_option: generic (memo key) {trail env}
+ago_value: first+caps {frame trail env frametop}
+ago_drop: first+caps {frame trail frametop}
+drop_behavior: firstm {}
+alter_sequence_stmt: generic (memo key) {frame trail env frametop}
+alter_database_stmt: first+caps {frame trail frametop}
+alter_object_schema_stmt: generic (memo key) {trail env}
+alter_schema_relation: first+caps {frame trail env frametop}
+alter_schema_name: first+caps {frame trail env frametop}
+rename_stmt: generic (memo key) {trail env}
+rename_schema: first+caps {frame trail env frametop}
+rename_object: plain {trail env}
+rename_relation: first+caps {frame trail env frametop}
+rename_name: first+caps {frame trail env frametop}
+rename_column: first+caps {frame trail env frametop}
+rename_constraint: first+caps {frame trail env frametop}
+drop_stmt: generic (memo key) {trail env}
+drop_any_name: first+caps {frame trail frametop}
+drop_name: first+caps {frame trail env frametop}
+drop_on: first+caps {frame trail env frametop}
+drop_type_any_name: plain {}
+drop_type_name: plain {}
+any_name_list: first+caps {frame trail frametop}
+name_as_name_list: first+caps {frame trail env frametop}
+drop_secret_stmt: first+caps {frame trail frametop}
+copy_stmt: generic (memo key) {trail env depth}
+copy_table: first+caps {frame trail env frametop depth}
+copy_query: first+caps {frame trail env frametop depth}
+copy_database: first+caps {frame trail frametop}
+copy_database_flag: plain {}
+copy_file: generic (memo key) {trail env depth}
+copy_ident_file: first+caps {frame trail frametop}
+generic_opt_list: generic (memo key) {frame trail env frametop depth}
+generic_opt_elem: generic (memo key) {frame trail env frametop depth}
+copy_opt_item: generic (memo key) {trail env}
+co_flag: first+caps {frame trail frametop}
+co_string: first+caps {frame trail env frametop}
+co_force_cols: first+caps {frame trail frametop}
+co_force_star: first+caps {frame trail frametop}
+co_partition_cols: first+caps {frame trail frametop}
+co_partition_star: first+caps {frame trail frametop}
+export_stmt: first+caps {frame trail env frametop}
+import_stmt: first+caps {frame trail env frametop}
+attach_stmt: first+caps {frame trail env frametop}
+detach_stmt: plain {trail}
+detach_database: first+caps {frame trail frametop}
+detach_plain: first+caps {frame trail frametop}
+use_stmt: first+caps {frame trail env frametop}
+load_stmt: generic (memo key) {trail env}
+load_load: first+caps {frame trail env frametop}
+load_install: first+caps {frame trail env frametop}
+pragma_stmt: generic (memo key) {trail env}
+pragma_call: first+caps {frame trail env frametop}
+pragma_set: first+caps {frame trail env frametop}
+pragma_plain: first+caps {frame trail frametop}
+var_name: firstm+caps {frame trail frametop}
+set_scope: firstm {}
+set_stmt: generic (memo key) {trail env}
+set_scoped: first+caps {frame trail env frametop}
+set_unscoped: first+caps {frame trail env frametop}
+zone_value: generic (memo key) {trail env}
+reset_stmt: firstm {trail}
+reset_scoped: first+caps {frame trail frametop}
+reset_unscoped: first+caps {frame trail frametop}
+show_stmt: generic (memo key) {trail env depth}
+show_word: firstm {}
+show_query: first+caps {frame trail env frametop depth}
+summarize_query: first+caps {frame trail env frametop depth}
+summarize_table: first+caps {frame trail env frametop}
+show_tables: first+caps {frame trail env frametop}
+show_time_zone: first+caps {frame trail frametop}
+show_isolation: first+caps {frame trail frametop}
+show_all: first+caps {frame trail frametop}
+show_name: first+caps {frame trail env frametop}
+show_bare: first+caps {frame trail frametop}
+explain_stmt: plain {trail env}
+explain_options: first+caps {frame trail env frametop}
+explain_analyze: first+caps {frame trail env frametop}
+explain_verbose: first+caps {frame trail env frametop}
+explain_plain: first+caps {frame trail env frametop}
+explain_option_list: first+caps {frame trail env frametop}
+explain_option: generic (memo key) {frame trail env frametop}
+explainable: generic (memo key) {trail env}
+prepare_stmt: generic (memo key) {frame trail env frametop}
+preparable: generic (memo key) {trail env depth}
+execute_stmt: generic (memo key) {frame trail env frametop}
+execute_params: first+caps {frame trail env frametop}
+execute_param: generic (memo key) {trail env}
+deallocate_stmt: generic (memo key) {trail env}
+deallocate_prepare: first+caps {frame trail env frametop}
+deallocate_plain: first+caps {frame trail env frametop}
+transaction_stmt: firstm {trail}
+tx_start: first+caps {frame trail frametop}
+tx_end: first+caps {frame trail frametop}
+vacuum_stmt: generic (memo key) {trail env}
+vacuum_options: first+caps {frame trail env frametop}
+vacuum_option_list: first+caps {frame trail frametop}
+vacuum_option: firstm {}
+vacuum_plain: first+caps {frame trail env frametop}
+analyze_stmt: generic (memo key) {frame trail env frametop}
+checkpoint_stmt: firstm+caps {frame trail frametop}
+call_stmt: generic (memo key) {frame trail env frametop}
+comment_stmt: plain {trail env}
+comment_column: first+caps {frame trail env frametop}
+comment_object: first+caps {frame trail env frametop}
+comment_value: generic (memo key) {trail env}
+null_text: plain {}
+update_extensions_stmt: generic (memo key) {frame trail env frametop}
+stmt_end: plain {}
+main: first+caps {frame trail env frametop}
+statement: generic (memo key) {trail env}
+ABORT: plain {}
+ACCESS: plain {}
+ACTION: plain {}
+ADD: plain {}
+ALL: plain {}
+ALTER: plain {}
+ALWAYS: plain {}
+ANALYSE: plain {}
+ANALYZE: plain {}
+AND: plain {}
+ANTI: plain {}
+ANY: plain {}
+ARRAY: plain {}
+AS: plain {}
+ASC: plain {}
+ASOF: plain {}
+ASYMMETRIC: plain {}
+AT: plain {}
+ATTACH: plain {}
+BEGIN: plain {}
+BETWEEN: plain {}
+BIGINT: plain {}
+BINARY: plain {}
+BIT: plain {}
+BOOLEAN: plain {}
+BOTH: plain {}
+BY: plain {}
+CACHE: plain {}
+CALL: plain {}
+CASCADE: plain {}
+CASCADED: plain {}
+CASE: plain {}
+CAST: plain {}
+CENTURIES: plain {}
+CENTURY: plain {}
+CHAR: plain {}
+CHARACTER: plain {}
+CHECK: plain {}
+CHECKPOINT: plain {}
+COALESCE: plain {}
+COLLATE: plain {}
+COLLATION: plain {}
+COLUMN: plain {}
+COLUMNS: plain {}
+COMMENT: plain {}
+COMMENTS: plain {}
+COMMIT: plain {}
+COMPRESSION: plain {}
+CONCURRENTLY: plain {}
+CONFIGURATION: plain {}
+CONFLICT: plain {}
+CONSTRAINT: plain {}
+CONSTRAINTS: plain {}
+CONVERSION: plain {}
+COPY: plain {}
+CREATE: plain {}
+CROSS: plain {}
+CSV: plain {}
+CUBE: plain {}
+CURRENT: plain {}
+CYCLE: plain {}
+DATA: plain {}
+DATABASE: plain {}
+DAY: plain {}
+DAYS: plain {}
+DEALLOCATE: plain {}
+DEC: plain {}
+DECADE: plain {}
+DECADES: plain {}
+DECIMAL: plain {}
+DEFAULT: plain {}
+DEFAULTS: plain {}
+DEFERRABLE: plain {}
+DEFERRED: plain {}
+DELETE: plain {}
+DELIMITER: plain {}
+DELIMITERS: plain {}
+DESC: plain {}
+DESCRIBE: plain {}
+DETACH: plain {}
+DICTIONARY: plain {}
+DISTINCT: plain {}
+DO: plain {}
+DOUBLE: plain {}
+DROP: plain {}
+ELSE: plain {}
+ENCODING: plain {}
+END: plain {}
+ENUM: plain {}
+ERROR: plain {}
+ESCAPE: plain {}
+EVENT: plain {}
+EXCEPT: plain {}
+EXCLUDE: plain {}
+EXCLUDING: plain {}
+EXECUTE: plain {}
+EXISTS: plain {}
+EXPLAIN: plain {}
+EXPORT: plain {}
+EXPORT_STATE: plain {}
+EXTENSION: plain {}
+EXTENSIONS: plain {}
+EXTRACT: plain {}
+FALSE: plain {}
+FETCH: plain {}
+FILTER: plain {}
+FIRST: plain {}
+FLOAT: plain {}
+FOLLOWING: plain {}
+FOR: plain {}
+FORCE: plain {}
+FOREIGN: plain {}
+FREEZE: plain {}
+FROM: plain {}
+FULL: plain {}
+FUNCTION: plain {}
+GENERATED: plain {}
+GLOB: plain {}
+GLOBAL: plain {}
+GROUP: plain {}
+GROUPING: plain {}
+GROUPING_ID: plain {}
+GROUPS: plain {}
+HAVING: plain {}
+HEADER: plain {}
+HOUR: plain {}
+HOURS: plain {}
+IDENTITY: plain {}
+IF: plain {}
+IGNORE: plain {}
+ILIKE: plain {}
+IMMEDIATE: plain {}
+IMPORT: plain {}
+IN: plain {}
+INCLUDE: plain {}
+INCLUDING: plain {}
+INCREMENT: plain {}
+INDEX: plain {}
+INDEXES: plain {}
+INHERIT: plain {}
+INITIALLY: plain {}
+INNER: plain {}
+INSERT: plain {}
+INSTALL: plain {}
+INT: plain {}
+INTEGER: plain {}
+INTERSECT: plain {}
+INTERVAL: plain {}
+INTO: plain {}
+IS: plain {}
+ISNULL: plain {}
+ISOLATION: plain {}
+JOIN: plain {}
+KEY: plain {}
+LAMBDA: plain {}
+LAST: plain {}
+LATERAL: plain {}
+LEADING: plain {}
+LEFT: plain {}
+LEVEL: plain {}
+LIKE: plain {}
+LIMIT: plain {}
+LOAD: plain {}
+LOCAL: plain {}
+LOCKED: plain {}
+LOGGED: plain {}
+MACRO: plain {}
+MAP: plain {}
+MATCH: plain {}
+MATCHED: plain {}
+MATERIALIZED: plain {}
+MAXVALUE: plain {}
+MERGE: plain {}
+METHOD: plain {}
+MICROSECOND: plain {}
+MICROSECONDS: plain {}
+MILLENNIA: plain {}
+MILLENNIUM: plain {}
+MILLISECOND: plain {}
+MILLISECONDS: plain {}
+MINUTE: plain {}
+MINUTES: plain {}
+MINVALUE: plain {}
+MONTH: plain {}
+MONTHS: plain {}
+NAME: plain {}
+NATIONAL: plain {}
+NATURAL: plain {}
+NCHAR: plain {}
+NEXT: plain {}
+NO: plain {}
+NONE: plain {}
+NOT: plain {}
+NOTHING: plain {}
+NOTNULL: plain {}
+NOWAIT: plain {}
+NULL: plain {}
+NULLIF: plain {}
+NULLS: plain {}
+NUMERIC: plain {}
+OF: plain {}
+OFFSET: plain {}
+OIDS: plain {}
+ON: plain {}
+ONLY: plain {}
+OPERATOR: plain {}
+OPTION: plain {}
+OPTIONS: plain {}
+OR: plain {}
+ORDER: plain {}
+ORDINALITY: plain {}
+OTHERS: plain {}
+OUTER: plain {}
+OVER: plain {}
+OVERLAY: plain {}
+OVERRIDING: plain {}
+OWNED: plain {}
+PARSER: plain {}
+PARTIAL: plain {}
+PARTITION: plain {}
+PARTITIONED: plain {}
+PERCENT: plain {}
+PERSISTENT: plain {}
+PIVOT: plain {}
+PIVOT_LONGER: plain {}
+PIVOT_WIDER: plain {}
+PLACING: plain {}
+POLICY: plain {}
+POSITION: plain {}
+POSITIONAL: plain {}
+PRAGMA: plain {}
+PRECEDING: plain {}
+PRECISION: plain {}
+PREPARE: plain {}
+PRESERVE: plain {}
+PRIMARY: plain {}
+PROGRAM: plain {}
+PUBLICATION: plain {}
+QUALIFY: plain {}
+QUARTER: plain {}
+QUARTERS: plain {}
+QUOTE: plain {}
+RANGE: plain {}
+READ: plain {}
+REAL: plain {}
+RECURSIVE: plain {}
+REFERENCES: plain {}
+RENAME: plain {}
+REPEATABLE: plain {}
+REPLACE: plain {}
+RESET: plain {}
+RESPECT: plain {}
+RESTART: plain {}
+RESTRICT: plain {}
+RETURNING: plain {}
+RIGHT: plain {}
+ROLLBACK: plain {}
+ROLLUP: plain {}
+ROW: plain {}
+ROWS: plain {}
+RULE: plain {}
+SAMPLE: plain {}
+SCHEMA: plain {}
+SEARCH: plain {}
+SECOND: plain {}
+SECONDS: plain {}
+SECRET: plain {}
+SELECT: plain {}
+SEMI: plain {}
+SEQUENCE: plain {}
+SERVER: plain {}
+SESSION: plain {}
+SET: plain {}
+SETOF: plain {}
+SETS: plain {}
+SHARE: plain {}
+SHOW: plain {}
+SIMILAR: plain {}
+SIMPLE: plain {}
+SKIP: plain {}
+SMALLINT: plain {}
+SOME: plain {}
+SORTED: plain {}
+SOURCE: plain {}
+START: plain {}
+STATISTICS: plain {}
+STDIN: plain {}
+STDOUT: plain {}
+STORAGE: plain {}
+STORED: plain {}
+STRUCT: plain {}
+SUBSTRING: plain {}
+SUMMARIZE: plain {}
+SYMMETRIC: plain {}
+SYSTEM: plain {}
+TABLE: plain {}
+TABLES: plain {}
+TABLESAMPLE: plain {}
+TARGET: plain {}
+TEMP: plain {}
+TEMPLATE: plain {}
+TEMPORARY: plain {}
+TEXT: plain {}
+THEN: plain {}
+TIES: plain {}
+TIME: plain {}
+TIMESTAMP: plain {}
+TO: plain {}
+TRAILING: plain {}
+TRANSACTION: plain {}
+TREAT: plain {}
+TRIGGER: plain {}
+TRIM: plain {}
+TRUE: plain {}
+TRUNCATE: plain {}
+TRY_CAST: plain {}
+TYPE: plain {}
+UNBOUNDED: plain {}
+UNION: plain {}
+UNIQUE: plain {}
+UNKNOWN: plain {}
+UNLOGGED: plain {}
+UNPACK: plain {}
+UNPIVOT: plain {}
+UPDATE: plain {}
+USE: plain {}
+USER: plain {}
+USING: plain {}
+VACUUM: plain {}
+VALID: plain {}
+VALIDATE: plain {}
+VALUE: plain {}
+VALUES: plain {}
+VARCHAR: plain {}
+VARIABLE: plain {}
+VARIADIC: plain {}
+VARYING: plain {}
+VERBOSE: plain {}
+VERSION: plain {}
+VIEW: plain {}
+VIRTUAL: plain {}
+WEEK: plain {}
+WEEKS: plain {}
+WHEN: plain {}
+WHERE: plain {}
+WINDOW: plain {}
+WITH: plain {}
+WITHIN: plain {}
+WITHOUT: plain {}
+WORK: plain {}
+WRAPPER: plain {}
+WRITE: plain {}
+YEAR: plain {}
+YEARS: plain {}
+ZONE: plain {}
+kw_r: plain {}
+kw_c: plain {}
+kw_cf: plain {}
+kw_ct: plain {}
+kw_t: plain {}
+kw_tf: plain {}
+kw_u: plain {}
+kw_not_col_id: plain {}
+kw_not_func_name: plain {}
+kw_not_type_name: plain {}
+kw_not_type_func: plain {}
+kw_reserved: firstm {}
+kw_any: plain {}
+NULLS: plain {}
+ws: firstm {}
+FIRST: plain {}
+LAST: plain {}
+quoted_ident: plain {}
+uquoted_ident: firstm {}
+kw_not_col_id: plain {}
+word: firstm {}
+kw_not_type_func: plain {}
+kw_not_func_name: plain {}
+kw_not_type_name: plain {}
+kw_any: plain {}
+NOT: plain {}
+BETWEEN: plain {}
+IN: plain {}
+LIKE: plain {}
+ILIKE: plain {}
+SIMILAR: plain {}
+kw_reserved: firstm {}
+hex4: plain {}
+dq_close: generic (memo key) {frame trail frametop}
+e_string: plain {}
+sq_string: plain {}
+dollar_string: first+caps {frame trail env frametop}
+u_string: plain {}
+bit_string: plain {}
+digits: plain {}
+exp: plain {}
+cut: plain {}
+rc: firstm {}
+pm_end: firstm {}
+opc: plain {}
+op_special: plain {}
+op_plain: plain {}
+core_long: plain {}
+col_id: firstm {}
+sconst: generic (memo key) {trail env}
+col_id_or_string: generic (memo key) {trail env}
+col_label: firstm {}
+type_function_name: plain {}
+OR: plain {}
+AND: plain {}
+is_start: firstm {}
+cmp_op: firstm {}
+TO: plain {}
+like_start: firstm {}
+ESCAPE: plain {}
+AT: plain {}
+qual_op: firstm {trail}
+op_lt: firstm {}
+op_gt: firstm {}
+op_eq: firstm {}
+op_le: firstm {}
+op_ge: firstm {}
+op_ne: firstm {}
+OPERATOR: plain {}
+any_operator: plain {trail}
+attr_name: firstm {}
+dollar_name: plain {}
+DOUBLE: plain {}
+PRECISION: plain {}
+CHARACTER: plain {}
+CHAR: plain {}
+NCHAR: plain {}
+NATIONAL: plain {}
+BIT: plain {}
+VARYING: plain {}
+INTERVAL: plain {}
+ARRAY: plain {}
+colon: plain {}
+MAP: plain {}
+FOR: plain {}
+IF: plain {}
+CASE: plain {}
+WHEN: plain {}
+ELSE: plain {}
+END: plain {}
+THEN: plain {}
+ROW: plain {}
+DEFAULT: plain {}
+COLUMNS: plain {}
+op_star: firstm {}
+UNPACK: plain {}
+LAMBDA: plain {}
+EXCLUDE: plain {}
+AS: plain {}
+REPLACE: plain {}
+RENAME: plain {}
+TRUE: plain {}
+FALSE: plain {}
+NULL: plain {}
+EXISTS: plain {}
+GROUPING_ID: plain {}
+GROUPING: plain {}
+CAST: plain {}
+TRY_CAST: plain {}
+interval_to: plain {}
+interval_field: plain {}
+FROM: plain {}
+PLACING: plain {}
+COLLATION: plain {}
+ident_only: firstm {}
+year_kw: plain {}
+VARIADIC: plain {}
+WITHIN: plain {}
+GROUP: plain {}
+function_name_token: firstm {}
+op_eq_gt: firstm {}
+IGNORE: plain {}
+RESPECT: plain {}
+FILTER: plain {}
+WHERE: plain {}
+OVER: plain {}
+PARTITION: plain {}
+RANGE: plain {}
+ROWS: plain {}
+GROUPS: plain {}
+BY: plain {}
+frame_conflict: plain {}
+frame_shift: plain {trail}
+UNBOUNDED: plain {}
+PRECEDING: plain {}
+FOLLOWING: plain {}
+CURRENT: plain {}
+TIES: plain {}
+NO: plain {}
+OTHERS: plain {}
+SETOF: plain {}
+STRUCT: plain {}
+UNION: plain {}
+interval_unit: firstm {}
+TIMESTAMP: plain {}
+TIME: plain {}
+WITH: plain {}
+WITHOUT: plain {}
+ZONE: plain {}
+VARCHAR: plain {}
+FLOAT: plain {}
+DECIMAL: plain {}
+DEC: plain {}
+NUMERIC: plain {}
+INTEGER: plain {}
+INT: plain {}
+SMALLINT: plain {}
+BIGINT: plain {}
+REAL: plain {}
+BOOLEAN: plain {}
+type_name_token: plain {}
+RECURSIVE: plain {}
+USING: plain {}
+KEY: plain {}
+MATERIALIZED: plain {}
+SELECT: plain {}
+ALL: plain {}
+HAVING: plain {}
+QUALIFY: plain {}
+DISTINCT: plain {}
+ON: plain {}
+INTO: plain {}
+TEMPORARY: plain {}
+TEMP: plain {}
+LOCAL: plain {}
+GLOBAL: plain {}
+UNLOGGED: plain {}
+TABLE: plain {}
+CUBE: plain {}
+ROLLUP: plain {}
+SETS: plain {}
+WINDOW: plain {}
+VALUES: plain {}
+pivot_keyword: plain {}
+unpivot_keyword: plain {}
+NAME: plain {}
+VALUE: plain {}
+ORDER: plain {}
+op_percent: firstm {}
+NEXT: plain {}
+ONLY: plain {}
+op_plus: firstm {}
+op_minus: firstm {}
+OFFSET: plain {}
+READ: plain {}
+UPDATE: plain {}
+SHARE: plain {}
+OF: plain {}
+SKIP: plain {}
+LOCKED: plain {}
+SAMPLE: plain {}
+TABLESAMPLE: plain {}
+REPEATABLE: plain {}
+CROSS: plain {}
+NATURAL: plain {}
+join_type: firstm {}
+POSITIONAL: plain {}
+ASOF: plain {}
+FULL: plain {}
+OUTER: plain {}
+LEFT: plain {}
+RIGHT: plain {}
+SEMI: plain {}
+ANTI: plain {}
+INNER: plain {}
+INCLUDE: plain {}
+VERSION: plain {}
+table_primary: generic (memo key) {trail env depth}
+join_start: plain {}
+COLLATE: plain {}
+INSERT: plain {}
+POSITION: plain {}
+RETURNING: plain {}
+OVERRIDING: plain {}
+USER: plain {}
+SYSTEM: plain {}
+CONFLICT: plain {}
+CONSTRAINT: plain {}
+DO: plain {}
+SET: plain {}
+DELETE: plain {}
+TRUNCATE: plain {}
+MERGE: plain {}
+MATCHED: plain {}
+SOURCE: plain {}
+TARGET: plain {}
+NOTHING: plain {}
+CREATE: plain {}
+PARTITIONED: plain {}
+SORTED: plain {}
+OIDS: plain {}
+COMMIT: plain {}
+DROP: plain {}
+PRESERVE: plain {}
+qual_all_op: firstm {trail}
+numeric_only: firstm {trail}
+NONE: plain {}
+GENERATED: plain {}
+IDENTITY: plain {}
+ALWAYS: plain {}
+PRIMARY: plain {}
+INHERIT: plain {}
+COMPRESSION: plain {}
+DEFERRABLE: plain {}
+INITIALLY: plain {}
+DEFERRED: plain {}
+IMMEDIATE: plain {}
+MATCH: plain {}
+PARTIAL: plain {}
+SIMPLE: plain {}
+key_action: firstm {}
+VALID: plain {}
+INDEX: plain {}
+FOREIGN: plain {}
+REFERENCES: plain {}
+INCLUDING: plain {}
+EXCLUDING: plain {}
+COMMENTS: plain {}
+CONSTRAINTS: plain {}
+DEFAULTS: plain {}
+INDEXES: plain {}
+STATISTICS: plain {}
+STORAGE: plain {}
+DATA: plain {}
+VIEW: plain {}
+CASCADED: plain {}
+CHECK: plain {}
+OPTION: plain {}
+SCHEMA: plain {}
+SEQUENCE: plain {}
+CACHE: plain {}
+INCREMENT: plain {}
+MAXVALUE: plain {}
+MINVALUE: plain {}
+START: plain {}
+CYCLE: plain {}
+OWNED: plain {}
+TYPE: plain {}
+ENUM: plain {}
+MACRO: plain {}
+stmt_end: plain {}
+PERSISTENT: plain {}
+SECRET: plain {}
+ALTER: plain {}
+ADD: plain {}
+COLUMN: plain {}
+RESET: plain {}
+VALIDATE: plain {}
+LOGGED: plain {}
+OPTIONS: plain {}
+DATABASE: plain {}
+POLICY: plain {}
+RULE: plain {}
+TRIGGER: plain {}
+FUNCTION: plain {}
+CONVERSION: plain {}
+TEXT: plain {}
+SEARCH: plain {}
+PARSER: plain {}
+DICTIONARY: plain {}
+TEMPLATE: plain {}
+CONFIGURATION: plain {}
+ACCESS: plain {}
+METHOD: plain {}
+EVENT: plain {}
+EXTENSION: plain {}
+WRAPPER: plain {}
+PUBLICATION: plain {}
+SERVER: plain {}
+COPY: plain {}
+STDIN: plain {}
+STDOUT: plain {}
+DELIMITERS: plain {}
+FORCE: plain {}
+QUOTE: plain {}
+EXPORT: plain {}
+IMPORT: plain {}
+ATTACH: plain {}
+DETACH: plain {}
+USE: plain {}
+LOAD: plain {}
+INSTALL: plain {}
+PRAGMA: plain {}
+TRANSACTION: plain {}
+ISOLATION: plain {}
+LEVEL: plain {}
+TABLES: plain {}
+EXPLAIN: plain {}
+VERBOSE: plain {}
+non_reserved_word: firstm {}
+ANALYZE: plain {}
+ANALYSE: plain {}
+PREPARE: plain {}
+EXECUTE: plain {}
+DEALLOCATE: plain {}
+WRITE: plain {}
+VACUUM: plain {}
+FREEZE: plain {}
+CHECKPOINT: plain {}
+CALL: plain {}
+COMMENT: plain {}
+IS: plain {}
+null_text: plain {}
+EXTENSIONS: plain {}
+comment: plain {}
+kw_r: plain {}
+kw_t: plain {}
+kw_tf: plain {}
+ident_start: plain {}
+wc: plain {}
+kw_c: plain {}
+kw_ct: plain {}
+kw_cf: plain {}
+kw_u: plain {}
+e_body: firstm {}
+sq_cont: plain {}
+core: firstm {}
+ISNULL: plain {}
+NOTNULL: plain {}
+GLOB: plain {}
+operator_call: firstm {trail}
+all_op: firstm {trail}
+YEARS: plain {}
+YEAR: plain {}
+MONTHS: plain {}
+MONTH: plain {}
+DAYS: plain {}
+DAY: plain {}
+HOURS: plain {}
+HOUR: plain {}
+MINUTES: plain {}
+MINUTE: plain {}
+SECONDS: plain {}
+SECOND: plain {}
+MILLISECONDS: plain {}
+MILLISECOND: plain {}
+MICROSECONDS: plain {}
+MICROSECOND: plain {}
+WEEKS: plain {}
+WEEK: plain {}
+QUARTERS: plain {}
+QUARTER: plain {}
+DECADES: plain {}
+DECADE: plain {}
+CENTURIES: plain {}
+CENTURY: plain {}
+MILLENNIA: plain {}
+MILLENNIUM: plain {}
+PIVOT_WIDER: plain {}
+PIVOT: plain {}
+PIVOT_LONGER: plain {}
+UNPIVOT: plain {}
+JOIN: plain {}
+ACTION: plain {}
+RESTRICT: plain {}
+CASCADE: plain {}
+block_comment: firstm {depth}
+op_slash: firstm {}
+op_idiv: firstm {}
+op_caret: firstm {}
+op_pow: firstm {}
+# golang.sxir
+main: first+caps {frame trail frametop}
+topDecl: plain {trail}
+importDecl: first+caps {frame trail frametop}
+importOne: first+caps {frame trail frametop}
+importGroup: first+caps {frame trail frametop}
+importSpec: firstm+caps {frame trail frametop}
+importName: first+caps {frame trail frametop}
+dotName: plain {}
+constDecl: firstm+caps {frame trail frametop depth}
+constOne: first+caps {frame trail frametop depth}
+constGroup: first+caps {frame trail frametop depth}
+constSpec: firstm+caps {frame trail frametop depth}
+typeSp: first+caps {frame trail frametop depth}
+identList: firstm+caps {frame trail frametop}
+valuesSp: firstm+caps {frame trail frametop depth}
+varDecl: firstm+caps {frame trail frametop depth}
+varOne: first+caps {frame trail frametop depth}
+varGroup: first+caps {frame trail frametop depth}
+varSpec: firstm {trail depth}
+varSpecTyped: first+caps {frame trail frametop depth}
+varSpecUntyped: first+caps {frame trail frametop depth}
+typeDecl: firstm+caps {frame trail frametop depth}
+typeOne: first+caps {frame trail frametop depth}
+typeGroup: first+caps {frame trail frametop depth}
+typeSpec: firstm {trail depth}
+typeSpecGeneric: first+caps {frame trail frametop depth}
+typeSpecArray: first+caps {frame trail frametop depth}
+typeSpecPlain: first+caps {frame trail frametop depth}
+aliasEq: firstm+caps {frame trail frametop}
+genericStart: plain {trail depth}
+generalStart: firstm {trail}
+genericParams: first+caps {frame trail frametop depth}
+splitParams: first+caps {frame trail frametop depth}
+splitType: first+caps {frame trail frametop depth}
+splitHead: plain {trail depth}
+splitStar: first+caps {frame trail frametop depth}
+splitParen: first+caps {frame trail frametop depth}
+splitDecision: firstm {trail depth}
+splitHeadShape: firstm {trail depth}
+splitHeadTE: plain {trail depth}
+unaryTE: firstm {trail depth}
+exprTE: firstm {trail depth}
+termTE: firstm {trail depth}
+funcDecl: first+caps {frame trail frametop}
+recvSp: first+caps {frame trail frametop}
+typeParamsSp: first+caps {frame trail frametop}
+bodySp: first+caps {frame trail frametop}
+params: firstm+caps {frame trail frametop depth}
+paramList: plain {trail depth}
+namedParams: first+caps {frame trail frametop depth}
+paramGroup: firstm+caps {frame trail frametop depth}
+variadicGroup: first+caps {frame trail frametop depth}
+namedGroup: firstm+caps {frame trail frametop depth}
+namedParamType: first+caps {frame trail frametop depth}
+variadicType: firstm+caps {frame trail frametop depth}
+unnamedParams: first+caps {frame trail frametop depth}
+unnamedParam: firstm+caps {frame trail frametop depth}
+unnamedType: firstm+caps {frame trail frametop depth}
+resultsSp: firstm+caps {frame trail frametop depth}
+results: plain {trail depth}
+resultType: first+caps {frame trail frametop depth}
+resultParams: first+caps {frame trail frametop depth}
+resultList: plain {trail depth}
+namedResults: first+caps {frame trail frametop depth}
+unnamedResults: first+caps {frame trail frametop depth}
+unnamedResult: firstm+caps {frame trail frametop depth}
+typeParams: firstm+caps {frame trail frametop depth}
+typeParam: firstm+caps {frame trail frametop depth}
+constraint: first+caps {frame trail frametop depth}
+constraintFirst: first+caps {frame trail frametop depth}
+embeddedTerm: firstm {trail depth}
+tildeTerm: firstm+caps {frame trail frametop depth}
+arrayFieldType: firstm+caps {frame trail frametop depth}
+exprSp: firstm+caps {frame trail frametop depth}
+identIndex: firstm+caps {frame trail frametop depth}
+identIndexList: firstm+caps {frame trail frametop depth}
+typ: firstm+caps {frame trail frametop depth}
+typeGuard: plain {}
+typeStart: firstm {}
+parenType: first+caps {frame trail frametop depth}
+pointerType: first+caps {frame trail frametop depth}
+typeName: firstm+caps {frame trail frametop depth}
+qualifiedInstance: firstm {trail depth}
+typeInstance: first+caps {frame trail frametop depth}
+typeInstanceList: first+caps {frame trail frametop depth}
+qualifiedIdent: firstm+caps {frame trail frametop}
+selectorIdent: first+caps {frame trail frametop}
+arrayType: firstm+caps {frame trail frametop depth}
+arrayLen: first+caps {frame trail frametop depth}
+ellipsisLen: plain {frametop}
+mapType: firstm+caps {frame trail frametop depth}
+chanType: firstm {trail depth}
+sendChanType: first+caps {frame trail frametop depth}
+bothChanType: first+caps {frame trail frametop depth}
+recvChanTypeT: firstm+caps {frame trail frametop depth}
+funcType: firstm+caps {frame trail frametop depth}
+structType: firstm+caps {frame trail frametop depth}
+fieldBlock: first+caps {frame trail frametop depth}
+fieldDecl: plain {trail depth}
+embeddedField: first+caps {frame trail frametop depth}
+starField: first+caps {frame trail frametop depth}
+starEmbedded: first+caps {frame trail frametop depth}
+multiNameField: first+caps {frame trail frametop depth}
+arrayNameField: first+caps {frame trail frametop depth}
+oneNameField: first+caps {frame trail frametop depth}
+instanceField: first+caps {frame trail frametop depth}
+tagSp: firstm+caps {frame trail frametop}
+interfaceType: firstm+caps {frame trail frametop depth}
+methodBlock: first+caps {frame trail frametop depth}
+interfaceElem: plain {trail depth}
+methodSpec: first+caps {frame trail frametop depth}
+signature: first+caps {frame trail frametop depth}
+embeddedElem: first+caps {frame trail frametop depth}
+embeddedFirst: plain {trail depth}
+embeddedIndex: first+caps {frame trail frametop depth}
+embeddedIndexList: first+caps {frame trail frametop depth}
+block: firstm+caps {frame trail frametop depth}
+stmt: plain {trail depth}
+terminatedStmt: first+caps {frame trail frametop depth}
+emptyStmt: plain {frametop}
+implicitEmpty: plain {frametop}
+labeledEmpty: firstm+caps {frame trail frametop depth}
+labeledStmt: firstm+caps {frame trail frametop depth}
+clauseBody: firstm+caps {frame trail frametop depth}
+clauseStmt: first+caps {frame trail frametop depth}
+clauseTerminated: first+caps {frame trail frametop depth}
+lastClauseStmt: first+caps {frame trail frametop depth}
+lastClauseTerminated: first+caps {frame trail frametop depth}
+clauseEnd: plain {}
+plainStmt: firstm+caps {frame trail frametop depth}
+declStmt: first+caps {frame trail frametop depth}
+simpleStmt: plain {trail depth}
+assignStmt: first+caps {frame trail frametop depth}
+sendStmt: firstm+caps {frame trail frametop depth}
+incDecStmt: first+caps {frame trail frametop depth}
+exprStmt: firstm+caps {frame trail frametop depth}
+hsimpleStmt: firstm {trail depth}
+hassignStmt: first+caps {frame trail frametop depth}
+hsendStmt: first+caps {frame trail frametop depth}
+hincDecStmt: first+caps {frame trail frametop depth}
+hexprStmt: first+caps {frame trail frametop depth}
+goStmt: first+caps {frame trail frametop depth}
+deferStmt: first+caps {frame trail frametop depth}
+goCall: firstm {trail depth}
+goCallEmpty: first+caps {frame trail frametop depth}
+goCallArgs: first+caps {frame trail frametop depth}
+dotsWs: firstm+caps {frame trail frametop}
+returnStmt: first+caps {frame trail frametop depth}
+returnValues: first+caps {frame trail frametop depth}
+branchStmt: plain {trail}
+breakStmt: first+caps {frame trail frametop}
+continueStmt: first+caps {frame trail frametop}
+gotoStmt: first+caps {frame trail frametop}
+fallthroughStmt: plain {frametop}
+labelSp: firstm+caps {frame trail frametop}
+ifStmt: firstm+caps {frame trail frametop depth}
+hsimpleSemi: first+caps {frame trail frametop depth}
+elseSp: first+caps {frame trail frametop depth}
+switchStmt: plain {trail depth}
+switchInit: firstm+caps {frame trail frametop depth}
+exprSwitchStmt: first+caps {frame trail frametop depth}
+typeSwitchStmt: first+caps {frame trail frametop depth}
+typeSwitchGuard: plain {trail depth}
+guardAssign: first+caps {frame trail frametop depth}
+guardExpr: first+caps {frame trail frametop depth}
+guardAssert: firstm+caps {frame trail frametop depth}
+caseBlock: firstm+caps {frame trail frametop depth}
+caseClause: plain {trail depth}
+caseClauseList: first+caps {frame trail frametop depth}
+caseClauseDefault: first+caps {frame trail frametop depth}
+selectStmt: first+caps {frame trail frametop depth}
+commBlock: first+caps {frame trail frametop depth}
+commClause: plain {trail depth}
+commClauseCase: first+caps {frame trail frametop depth}
+commClauseDefault: first+caps {frame trail frametop depth}
+commStmt: plain {trail depth}
+commRecv: first+caps {frame trail frametop depth}
+forStmt: plain {trail depth}
+forInfinite: first+caps {frame trail frametop depth}
+forCond: first+caps {frame trail frametop depth}
+forClause: first+caps {frame trail frametop depth}
+forRange: first+caps {frame trail frametop depth}
+rangeValue: first+caps {frame trail frametop depth}
+expr: firstm+caps {frame trail frametop depth}
+exprList: firstm+caps {frame trail frametop depth}
+orExpr: first+caps {frame trail frametop depth}
+andExpr: firstm+caps {frame trail frametop depth}
+cmpExpr: firstm+caps {frame trail frametop depth}
+addExpr: firstm+caps {frame trail frametop depth}
+mulExpr: firstm+caps {frame trail frametop depth}
+unaryExpr: firstm+caps {frame trail frametop depth}
+recvChanType: firstm+caps {frame trail frametop depth}
+recvExpr: first+caps {frame trail frametop depth}
+unaryOpExpr: first+caps {frame trail frametop depth}
+starExpr: first+caps {frame trail frametop depth}
+primaryExpr: first+caps {frame trail frametop depth}
+operatorsExpr: generic (operators rule) {trail cut frametop depth}
+primaryOperand: firstm+caps {frame trail frametop depth}
+operandGuard: plain {}
+literalOperand: plain {trail depth}
+indexList: firstm+caps {frame trail frametop depth}
+parenExpr: firstm+caps {frame trail frametop depth}
+funcLit: firstm+caps {frame trail frametop depth}
+litValue: firstm+caps {frame trail frametop depth}
+elements: first+caps {frame trail frametop depth}
+element: firstm {trail depth}
+keyValue: first+caps {frame trail frametop depth}
+elementValue: firstm {trail depth}
+elidedLit: first+caps {frame trail frametop depth}
+goPrimary: generic (operators rule) {trail cut frametop depth}
+goEnd: firstm {trail}
+hexpr: firstm+caps {frame trail frametop depth}
+hexprList: firstm+caps {frame trail frametop depth}
+horExpr: first+caps {frame trail frametop depth}
+handExpr: firstm+caps {frame trail frametop depth}
+hcmpExpr: firstm+caps {frame trail frametop depth}
+haddExpr: firstm+caps {frame trail frametop depth}
+hmulExpr: firstm+caps {frame trail frametop depth}
+hunaryExpr: firstm+caps {frame trail frametop depth}
+hrecvExpr: first+caps {frame trail frametop depth}
+hunaryOpExpr: first+caps {frame trail frametop depth}
+hstarExpr: first+caps {frame trail frametop depth}
+hprimaryExpr: first+caps {frame trail frametop depth}
+hoperatorsExpr: generic (operators rule) {trail cut frametop depth}
+hoperand: firstm+caps {frame trail frametop depth}
+compositeLitH: first+caps {frame trail frametop depth}
+parenCompositeType: firstm {trail depth}
+guardPrimary: generic (operators rule) {trail cut frametop depth}
+dot: plain {}
+binaryOp: firstm {}
+orOp: plain {}
+andOp: plain {}
+relOp: plain {}
+addOp: plain {}
+mulOp: plain {}
+unaryOp: plain {}
+assignOp: plain {}
+incDecOp: plain {}
+semi: firstm {trail}
+stmtTerm: firstm {trail}
+fieldTerm: firstm {trail}
+groupTerm: firstm {trail}
+hsemi: firstm {trail}
+sp: generic (frame operations) {frame trail frametop}
+ws: generic (frame operations) {frame trail frametop}
+blockComment: firstm {trail}
+blockText: plain {trail}
+validFFFD: first+caps {frame trail frametop}
+dirBlock: plain {trail}
+dirCharBlock: plain {trail}
+dirSegBlock: firstm {trail}
+dirMidBlock: plain {trail}
+dirNum: first+caps {frame trail frametop}
+dirUint: first+caps {frame trail frametop}
+ident: firstm {}
+idStart: plain {}
+idRest: plain {}
+idChar: plain {}
+keyword: firstm {}
+kw_break: plain {}
+kw_case: firstm {}
+kw_chan: firstm {}
+kw_const: plain {}
+kw_continue: plain {}
+kw_default: firstm {}
+kw_defer: plain {}
+kw_else: plain {}
+kw_fallthrough: plain {}
+kw_for: firstm {}
+kw_func: firstm {}
+kw_go: plain {}
+kw_goto: plain {}
+kw_if: plain {}
+kw_import: plain {}
+kw_interface: firstm {}
+kw_map: firstm {}
+kw_package: plain {}
+kw_range: plain {}
+kw_return: plain {}
+kw_select: plain {}
+kw_struct: firstm {}
+kw_switch: firstm {}
+kw_type: firstm {}
+kw_var: plain {}
+basicLit: firstm {trail}
+intLit: plain {}
+floatLit: plain {}
+imagLit: plain {}
+imagInt: plain {}
+decimalFloat: firstm {}
+decimalExp: firstm {}
+hexFloat: firstm {}
+decDigits: firstm {}
+hexDigits: firstm {}
+octDigits: firstm {}
+binDigits: plain {}
+digitRun: plain {}
+hexRun: plain {}
+octRun: plain {}
+binRun: plain {}
+charLit: plain {trail}
+rawRun: plain {}
+stringLit: firstm {trail}
+srcChar: plain {trail}
+charEscape: plain {}
+stringEscape: plain {}
+escapeValue: firstm {}
+hexDigit: plain {}
+uLetter: plain {}
+uDigit: plain {}
+ws: generic (frame operations) {frame trail frametop}
+kw_package: plain {}
+sp: generic (frame operations) {frame trail frametop}
+semi: firstm {trail}
+kw_import: plain {}
+groupTerm: firstm {trail}
+kw_const: plain {}
+kw_var: plain {}
+kw_type: firstm {}
+genericStart: plain {trail depth}
+binaryOp: firstm {}
+dot: plain {}
+ident: firstm {}
+generalStart: firstm {trail}
+splitDecision: firstm {trail depth}
+termTE: firstm {trail depth}
+unaryTE: firstm {trail depth}
+exprTE: firstm {trail depth}
+kw_func: firstm {}
+typeStart: firstm {}
+typeGuard: plain {}
+kw_map: firstm {}
+kw_chan: firstm {}
+kw_struct: firstm {}
+fieldTerm: firstm {trail}
+kw_interface: firstm {}
+stmtTerm: firstm {trail}
+clauseEnd: plain {}
+keyword: firstm {}
+kw_go: plain {}
+kw_defer: plain {}
+kw_return: plain {}
+kw_break: plain {}
+kw_continue: plain {}
+kw_goto: plain {}
+kw_fallthrough: plain {}
+kw_if: plain {}
+hsemi: firstm {trail}
+kw_else: plain {}
+kw_switch: firstm {}
+kw_case: firstm {}
+kw_default: firstm {}
+kw_select: plain {}
+kw_for: firstm {}
+kw_range: plain {}
+chanType: firstm {trail depth}
+operandGuard: plain {}
+goEnd: firstm {trail}
+parenCompositeType: firstm {trail depth}
+dirSegBlock: firstm {trail}
+dirUint: first+caps {frame trail frametop}
+idStart: plain {}
+idRest: plain {}
+idChar: plain {}
+hexDigits: firstm {}
+octDigits: firstm {}
+binDigits: plain {}
+digitRun: plain {}
+decimalFloat: firstm {}
+hexFloat: firstm {}
+imagInt: plain {}
+charEscape: plain {}
+srcChar: plain {trail}
+rawRun: plain {}
+validFFFD: first+caps {frame trail frametop}
+stringEscape: plain {}
+blockComment: firstm {trail}
+orOp: plain {}
+andOp: plain {}
+relOp: plain {}
+addOp: plain {}
+mulOp: plain {}
+splitHeadShape: firstm {trail depth}
+splitHeadTE: plain {trail depth}
+uLetter: plain {}
+uDigit: plain {}
+hexRun: plain {}
+octRun: plain {}
+binRun: plain {}
+decDigits: firstm {}
+decimalExp: firstm {}
+escapeValue: firstm {}
+dirBlock: plain {trail}
+blockText: plain {trail}
+hexDigit: plain {}
+dirCharBlock: plain {trail}
+dirMidBlock: plain {trail}
+dirNum: first+caps {frame trail frametop}
+# json.sxir
+main: first+caps {frame trail frametop}
+value: firstm {trail depth}
+object: first+caps {frame trail frametop depth}
+members: first+caps {frame trail frametop depth}
+member: firstm+caps {frame trail frametop depth}
+array: first+caps {frame trail frametop depth}
+elements: first+caps {frame trail frametop depth}
+string: firstm+caps {frame trail frametop}
+chars: plain {}
+escape: plain {}
+hex: plain {}
+number: plain {}
+int: plain {}
+frac: plain {}
+exp: plain {}
+bool: plain {}
+null: plain {}
+ws: plain {}
+ws: plain {}
+escape: plain {}
+int: plain {}
+frac: plain {}
+exp: plain {}
+hex: plain {}
+# python.sxir
+main: first+caps {frame trail env frametop}
+first_stmts: first+caps {frame trail env frametop}
+module_end: plain {}
+stmts: generic (memo key) {frame trail env frametop depth}
+stmt_sep: first+caps {frame trail frametop}
+block: generic (memo key) {frame trail env frametop depth}
+indented_block: first+caps {frame trail env frametop depth}
+simple_stmts: first+caps {frame trail env frametop}
+clause_sep: generic (memo key) {frame trail frametop}
+indentation: firstm+caps {frame trail frametop}
+blank: firstm {}
+eol: generic (memo key) {}
+newline: plain {}
+comment: plain {}
+ws: plain {}
+stmt: generic (memo key) {trail env depth}
+simple_stmt: generic (memo key) {trail env}
+expr_stmt: first+caps {frame trail env frametop}
+assignment: plain {trail env}
+ann_simple: first+caps {frame trail env frametop}
+ann_complex: first+caps {frame trail env frametop}
+assign_one: first+caps {frame trail env frametop}
+assign_chain: first+caps {frame trail env frametop}
+aug_assign: first+caps {frame trail env frametop}
+augassign_op: plain {}
+annotated_rhs: generic (memo key) {trail env depth}
+pass_stmt: plain {frametop}
+break_stmt: plain {frametop}
+continue_stmt: plain {frametop}
+return_stmt: first+caps {frame trail env frametop}
+raise_stmt: first+caps {frame trail env frametop}
+global_stmt: first+caps {frame trail frametop}
+nonlocal_stmt: first+caps {frame trail frametop}
+del_stmt: first+caps {frame trail env frametop}
+assert_stmt: first+caps {frame trail env frametop}
+yield_stmt: first+caps {frame trail env frametop}
+type_alias: first+caps {frame trail env frametop}
+import_stmt: first+caps {frame trail frametop}
+dotted_as_name: generic (memo key) {frame trail frametop}
+dotted_name: first+caps {frame trail frametop}
+from_stmt: first+caps {frame trail env frametop}
+from_module: first+caps {frame trail frametop}
+import_from_targets: plain {trail env}
+paren_import_names: first+caps {frame trail env frametop}
+plain_import_names: first+caps {frame trail frametop}
+star_import: first+caps {frame trail frametop}
+star_alias: plain {frametop}
+import_from_as_name: generic (memo key) {frame trail frametop}
+compound_stmt: plain {trail env depth}
+if_stmt: first+caps {frame trail env frametop depth}
+elif_part: generic (memo key) {frame trail env frametop depth}
+elif_stmt: first+caps {frame trail env frametop depth}
+else_part: generic (memo key) {frame trail env frametop depth}
+while_stmt: first+caps {frame trail env frametop depth}
+for_stmt: first+caps {frame trail env frametop depth}
+async_for: first+caps {frame trail env frametop depth}
+with_stmt: first+caps {frame trail env frametop depth}
+async_with: first+caps {frame trail env frametop depth}
+with_items: generic (memo key) {trail env}
+paren_with_items: first+caps {frame trail env frametop}
+plain_with_items: first+caps {frame trail env frametop}
+with_item: generic (memo key) {trail env}
+with_item_as: first+caps {frame trail env frametop}
+with_item_plain: first+caps {frame trail env frametop}
+try_stmt: first+caps {frame trail env frametop depth}
+finally_part: first+caps {frame trail env frametop depth}
+except_handler: plain {trail env depth}
+except_as: first+caps {frame trail env frametop depth}
+except_plain: first+caps {frame trail env frametop depth}
+except_bare: first+caps {frame trail env frametop depth}
+except_star_handler: plain {trail env depth}
+except_star_as: first+caps {frame trail env frametop depth}
+except_star_plain: first+caps {frame trail env frametop depth}
+decorators: generic (memo key) {frame trail env frametop}
+dec_sep: first+caps {frame trail frametop}
+funcdef: first+caps {frame trail env frametop depth}
+async_funcdef: first+caps {frame trail env frametop depth}
+def_params: generic (memo key) {frame trail env frametop}
+classdef: plain {trail env depth}
+classdef_args: first+caps {frame trail env frametop depth}
+classdef_plain: first+caps {frame trail env frametop depth}
+match_stmt: first+caps {frame trail env frametop depth}
+subject_expr: plain {trail env}
+subject_tuple: first+caps {frame trail env frametop}
+case_blocks: first+caps {frame trail env frametop depth}
+case_block: generic (memo key) {frame trail env frametop depth}
+patterns: plain {trail env}
+open_sequence_pattern: first+caps {frame trail env frametop}
+open_seq_items: generic (memo key) {frame trail env frametop depth}
+pattern: generic (memo key) {trail env depth}
+as_pattern: first+caps {frame trail env frametop depth}
+or_pattern: generic (memo key) {frame trail env frametop depth}
+closed_pattern: generic (memo key) {trail env depth}
+literal_pattern: plain {trail env}
+signed_number_pattern: first+caps {frame trail frametop}
+complex_pattern: first+caps {frame trail frametop}
+string_pattern: first+caps {frame trail env frametop}
+singleton_pattern: first+caps {frame trail frametop}
+singleton: firstm {}
+literal_expr: plain {trail env}
+signed_number_lit: first+caps {frame trail frametop}
+signed_number: generic (memo key) {trail}
+neg_number: first+caps {frame trail frametop}
+complex_number: generic (memo key) {frame trail frametop}
+signed_real_number: plain {trail}
+neg_real_number: first+caps {frame trail frametop}
+minus_op: plain {}
+plus_minus_op: plain {}
+capture_pattern: first+caps {frame trail frametop}
+capture_name: generic (memo key) {frame trail frametop}
+wildcard_pattern: plain {frametop}
+value_pattern: first+caps {frame trail frametop}
+attr: generic (memo key) {frame trail frametop}
+name_or_attr: plain {trail}
+group_pattern: first+caps {frame trail env frametop depth}
+sequence_pattern: plain {trail env depth}
+empty_tuple_pattern: plain {env frametop}
+list_pattern: first+caps {frame trail env frametop depth}
+star_patterns: first+caps {frame trail env frametop depth}
+tuple_pattern: first+caps {frame trail env frametop depth}
+maybe_star_pattern: generic (memo key) {trail env depth}
+star_pattern: first+caps {frame trail frametop}
+mapping_pattern: first+caps {frame trail env frametop depth}
+kv_patterns: first+caps {frame trail env frametop depth}
+key_value_pattern: generic (memo key) {frame trail env frametop depth}
+class_pattern: first+caps {frame trail env frametop depth}
+positional_patterns: first+caps {frame trail env frametop depth}
+keyword_patterns: generic (memo key) {frame trail env frametop depth}
+keyword_pattern: generic (memo key) {frame trail env frametop depth}
+type_params: generic (memo key) {frame trail env frametop}
+type_param: generic (memo key) {trail env}
+type_var: first+caps {frame trail env frametop}
+type_var_tuple: first+caps {frame trail env frametop}
+param_spec: first+caps {frame trail env frametop}
+params: first+caps {frame trail env frametop}
+param_nd: generic (memo key) {frame trail env frametop}
+param_wd: generic (memo key) {frame trail env frametop}
+slash: first+caps {frame trail frametop}
+star_etc: first+caps {frame trail env frametop}
+kwds: first+caps {frame trail env frametop}
+param: generic (memo key) {frame trail env frametop}
+vararg_param: first+caps {frame trail env frametop}
+pend: generic (memo key) {}
+expressions: generic (memo key) {frame trail env frametop}
+star_expressions: generic (memo key) {frame trail env frametop depth}
+star_expression: generic (memo key) {trail env depth}
+star_named_expression: generic (memo key) {trail env depth}
+starred_bitor: generic (memo key) {frame trail env frametop depth}
+starred_expression: generic (memo key) {frame trail env frametop depth}
+named_expression: generic (memo key) {trail env depth}
+plain_named_expression: first+caps {frame trail env frametop depth}
+walrus: generic (memo key) {frame trail env frametop depth}
+expression: generic (memo key) {trail env depth}
+conditional: first+caps {frame trail env frametop depth}
+lambdef: first+caps {frame trail env frametop depth}
+lambda_params: first+caps {frame trail env frametop depth}
+lparam_nd: generic (memo key) {frame trail frametop}
+lparam_wd: generic (memo key) {frame trail env frametop depth}
+lslash: first+caps {frame trail frametop}
+lstar_etc: first+caps {frame trail env frametop depth}
+lkwds: first+caps {frame trail frametop}
+lparam: firstm+caps {frame trail frametop}
+lpend: generic (memo key) {}
+yield_expr: generic (memo key) {trail env depth}
+yield_from: first+caps {frame trail env frametop depth}
+yield_plain: first+caps {frame trail env frametop depth}
+disjunction: generic (memo key) {frame trail env frametop depth}
+conjunction: generic (memo key) {frame trail env frametop depth}
+or_op: firstm {}
+and_op: firstm {}
+inversion: generic (memo key) {trail env depth}
+not_expr: first+caps {frame trail env frametop depth}
+not_op: plain {}
+comparison: first+caps {frame trail env frametop depth}
+comp_op: plain {}
+bitwise_or: generic (operators rule) {trail env cut frametop depth}
+bor_op: plain {}
+bxor_op: plain {}
+band_op: plain {}
+shift_op: plain {}
+sum_op: plain {}
+term_op: plain {}
+unary_op: plain {}
+pow_op: plain {}
+await_expr: first+caps {frame trail env frametop depth}
+primary: generic (memo key) {trail env depth}
+atom_only: first+caps {frame trail env frametop depth}
+primary_chain: generic (operators rule) {trail env cut frametop depth}
+call_args: generic (memo key) {frame trail env frametop depth}
+arg_sep: generic (memo key) {}
+pos_arg: plain {trail env depth}
+positional_named: first+caps {frame trail env frametop depth}
+kwarg_list: first+caps {frame trail env frametop depth}
+starred_list: first+caps {frame trail env frametop depth}
+kwarg: generic (memo key) {frame trail env frametop depth}
+dstar_arg: first+caps {frame trail env frametop depth}
+genexp: generic (memo key) {frame trail env frametop depth}
+subscript: generic (memo key) {frame trail env frametop depth}
+slices: plain {trail env depth}
+star_first_slices: first+caps {frame trail env frametop depth}
+plain_slices: first+caps {frame trail env frametop depth}
+slice_or_star: generic (memo key) {trail env depth}
+slice: generic (memo key) {trail env depth}
+slice_colon: first+caps {frame trail env frametop depth}
+for_if_clauses: generic (memo key) {frame trail env frametop depth}
+for_if_clause: generic (memo key) {frame trail env frametop depth}
+atom: generic (memo key) {trail env depth}
+name: firstm+caps {frame trail frametop}
+constant_kw: plain {}
+ellipsis: plain {}
+paren: plain {trail env depth}
+empty_tuple: plain {env frametop}
+yield_group: first+caps {frame trail env frametop depth}
+star_first_tuple: first+caps {frame trail env frametop depth}
+paren_named: first+caps {frame trail env frametop depth}
+list_display: plain {trail env depth}
+empty_list: plain {env frametop}
+list_items: first+caps {frame trail env frametop depth}
+braces: plain {trail env depth}
+empty_dict: plain {env frametop}
+dict_unpack_first: first+caps {frame trail env frametop depth}
+set_star_first: first+caps {frame trail env frametop depth}
+brace_items: first+caps {frame trail env frametop depth}
+star_targets: generic (memo key) {frame trail env frametop depth}
+star_target: generic (memo key) {trail env depth}
+starred_target: first+caps {frame trail env frametop depth}
+target_with_star_atom: generic (memo key) {trail env depth}
+attr_target: generic (memo key) {frame trail env frametop depth}
+subscript_target: generic (memo key) {frame trail env frametop depth}
+star_atom: plain {trail env depth}
+paren_target: first+caps {frame trail env frametop depth}
+empty_tuple_target: plain {env frametop}
+star_tuple_target: first+caps {frame trail env frametop depth}
+empty_list_target: plain {env frametop}
+star_list_target: first+caps {frame trail env frametop depth}
+single_target: generic (memo key) {trail env depth}
+single_subscript_attribute_target: generic (memo key) {trail env}
+paren_single_target: generic (memo key) {frame trail env frametop depth}
+store_name: firstm+caps {frame trail frametop}
+t_primary: generic (operators rule) {trail env cut frametop depth}
+t_lookahead: plain {}
+del_target: generic (memo key) {trail env depth}
+del_attr: first+caps {frame trail env frametop}
+del_subscript: first+caps {frame trail env frametop}
+del_name: first+caps {frame trail frametop}
+paren_del_target: first+caps {frame trail env frametop depth}
+del_tuple: first+caps {frame trail env frametop depth}
+del_list: first+caps {frame trail env frametop depth}
+del_targets: generic (memo key) {frame trail env frametop depth}
+strings: generic (memo key) {frame trail env frametop depth}
+string_start: plain {}
+plain_strings: plain {}
+bytes_strings: plain {}
+fjoined: first+caps {frame trail env frametop depth}
+fjoin_item: generic (memo key) {trail env depth}
+str_part: first+caps {frame trail frametop}
+str_constant: plain {}
+tstrings: first+caps {frame trail env frametop depth}
+str_lit: firstm {}
+bytes_lit: firstm {}
+str_body: firstm {}
+str_esc: firstm {}
+raw_str_body: plain {}
+bytes_body: plain {}
+bytes_esc: firstm {}
+raw_bytes_body: plain {}
+hex: plain {}
+fstring: first+caps {frame trail env frametop depth}
+tstring: generic (memo key) {frame trail env frametop depth}
+fclose: plain {}
+fpart: plain {trail env depth}
+tpart: plain {trail env depth}
+ftext: generic (memo key) {}
+fraw_text: generic (memo key) {}
+fquote: generic (memo key) {}
+fesc: firstm {}
+frawesc: plain {}
+ffield: generic (memo key) {frame trail env frametop depth}
+tfield: first+caps {frame trail env frametop depth}
+fdebug: generic (memo key) {}
+fconv: firstm+caps {frame trail frametop}
+fspec: generic (memo key) {frame trail env frametop depth}
+fspec_part: plain {trail env depth}
+fspec_text: plain {}
+fspec_raw_text: plain {}
+number: firstm {}
+real_number: firstm {}
+imag_number: plain {}
+hex_lit: plain {}
+oct_lit: plain {}
+bin_lit: plain {}
+dec_number: plain {}
+dec_real: plain {}
+pointfloat: firstm {}
+exponent: firstm {}
+digitpart: plain {}
+nonzero_int: plain {}
+zero_int: plain {}
+num_end: plain {}
+ident: firstm {}
+identifier: firstm {}
+idstart: plain {}
+idcont: firstm {}
+keyword: plain {}
+kw_as: firstm {}
+kw_assert: plain {}
+kw_async: firstm {}
+kw_await: plain {}
+kw_break: plain {}
+kw_case: plain {}
+kw_class: firstm {}
+kw_continue: plain {}
+kw_def: firstm {}
+kw_del: plain {}
+kw_elif: plain {}
+kw_else: firstm {}
+kw_except: firstm {}
+kw_finally: plain {}
+kw_for: firstm {}
+kw_from: firstm {}
+kw_global: plain {}
+kw_if: firstm {}
+kw_import: firstm {}
+kw_in: firstm {}
+kw_lambda: plain {}
+kw_match: plain {}
+kw_nonlocal: plain {}
+kw_pass: plain {}
+kw_raise: plain {}
+kw_return: plain {}
+kw_try: plain {}
+kw_type: plain {}
+kw_while: plain {}
+kw_with: firstm {}
+kw_yield: firstm {}
+idstart_other: plain {}
+idcont_other: plain {}
+blank: firstm {}
+module_end: plain {}
+ws: plain {}
+stmt_sep: first+caps {frame trail frametop}
+eol: generic (memo key) {}
+newline: plain {}
+augassign_op: plain {}
+kw_pass: plain {}
+kw_break: plain {}
+kw_continue: plain {}
+kw_return: plain {}
+kw_raise: plain {}
+kw_from: firstm {}
+kw_global: plain {}
+kw_nonlocal: plain {}
+kw_del: plain {}
+kw_assert: plain {}
+kw_type: plain {}
+kw_import: firstm {}
+kw_as: firstm {}
+kw_if: firstm {}
+clause_sep: generic (memo key) {frame trail frametop}
+kw_elif: plain {}
+kw_else: firstm {}
+kw_while: plain {}
+kw_for: firstm {}
+kw_in: firstm {}
+kw_async: firstm {}
+kw_with: firstm {}
+kw_try: plain {}
+kw_finally: plain {}
+kw_except: firstm {}
+dec_sep: first+caps {frame trail frametop}
+kw_def: firstm {}
+kw_class: firstm {}
+kw_match: plain {}
+kw_case: plain {}
+idcont: firstm {}
+pend: generic (memo key) {}
+kw_lambda: plain {}
+lpend: generic (memo key) {}
+kw_yield: firstm {}
+or_op: firstm {}
+and_op: firstm {}
+kw_await: plain {}
+arg_sep: generic (memo key) {}
+t_lookahead: plain {}
+string_start: plain {}
+str_lit: firstm {}
+bytes_lit: firstm {}
+fclose: plain {}
+fquote: generic (memo key) {}
+fesc: firstm {}
+frawesc: plain {}
+hex_lit: plain {}
+oct_lit: plain {}
+bin_lit: plain {}
+dec_number: plain {}
+num_end: plain {}
+dec_real: plain {}
+pointfloat: firstm {}
+exponent: firstm {}
+digitpart: plain {}
+keyword: plain {}
+idstart: plain {}
+ident: firstm {}
+comment: plain {}
+idcont_other: plain {}
+str_body: firstm {}
+raw_str_body: plain {}
+raw_bytes_body: plain {}
+bytes_body: plain {}
+hex: plain {}
+nonzero_int: plain {}
+zero_int: plain {}
+idstart_other: plain {}
+str_esc: firstm {}
+bytes_esc: firstm {}
+# typescript.sxir
+main: first+caps {frame trail env frametop}
+sourceFile: first+caps {frame trail env frametop}
+topLevelStatement: plain {trail env}
+otherTopLevelStatement: first+caps {frame trail env frametop}
+awaitFreeTopLevelStatement: first+caps {frame trail env frametop}
+topLevelAwaitFreeStart: firstm {}
+endOfFile: plain {}
+hashbang: plain {}
+statement: generic (memo key) {frame trail env frametop depth}
+specialStatement: plain {trail env depth}
+statementSpecialStart: firstm {}
+statementKeyword: plain {}
+plainStatement: first+caps {frame trail env frametop depth}
+plainFunctionDeclaration: first+caps {frame trail env frametop depth}
+plainClassDeclaration: first+caps {frame trail env frametop depth}
+decoratedDeclaration: first+caps {frame trail env frametop depth}
+contextualDeclaration: first+caps {frame trail env frametop depth}
+declarationKeyword: plain {}
+block: generic (memo key) {frame trail env frametop depth}
+emptyStatement: plain {}
+variableStatement: first+caps {frame trail env frametop depth}
+variableStatementStart: firstm {trail}
+letFollows: plain {trail}
+usingFollows: firstm {trail}
+ifStatement: first+caps {frame trail env frametop depth}
+doStatement: first+caps {frame trail env frametop depth}
+whileStatement: first+caps {frame trail env frametop depth}
+withStatement: first+caps {frame trail env frametop depth}
+forStatement: plain {trail env depth}
+forOfStatement: first+caps {frame trail env frametop depth}
+forInStatement: first+caps {frame trail env frametop depth}
+forClassicStatement: first+caps {frame trail env frametop depth}
+awaitToken: plain {}
+forInitializer: generic (memo key) {frame trail env frametop depth}
+forDeclarationList: first+caps {frame trail env frametop depth}
+forUsingFollows: plain {trail}
+continueStatement: first+caps {frame trail frametop}
+breakStatement: first+caps {frame trail frametop}
+returnStatement: first+caps {frame trail env frametop depth}
+throwStatement: first+caps {frame trail env frametop depth}
+missingIdentifier: plain {}
+debuggerStatement: plain {}
+switchStatement: first+caps {frame trail env frametop depth}
+caseBlock: first+caps {frame trail env frametop depth}
+caseOrDefaultClause: plain {trail env depth}
+caseClause: first+caps {frame trail env frametop depth}
+defaultClause: first+caps {frame trail env frametop depth}
+clauseStatement: generic (memo key) {frame trail env frametop depth}
+tryStatement: first+caps {frame trail env frametop depth}
+catchClause: first+caps {frame trail env frametop depth}
+expressionOrLabeledStatement: first+caps {frame trail env frametop depth}
+labeledStatement: generic (memo key) {frame trail env frametop depth}
+expressionStatement: generic (memo key) {frame trail env frametop depth}
+declareStatement: first+caps {frame trail env frametop depth}
+declareIdentifier: plain {}
+eos: firstm {}
+canParseSemicolon: firstm {}
+nlAhead: firstm {}
+declarationStart: generic (memo key) {trail depth}
+declaration: generic (memo key) {trail env depth}
+variableStatementWithModifiers: first+caps {frame trail env frametop depth}
+variableDeclarationList: generic (memo key) {frame trail env frametop depth}
+declarationListKeyword: plain {}
+variableDeclarations: first+caps {frame trail env frametop depth}
+variableDeclaration: generic (memo key) {frame trail env frametop depth}
+initializer: generic (memo key) {frame trail env frametop depth}
+typeAnnotation: generic (memo key) {frame trail env frametop depth}
+bindingName: generic (memo key) {trail env depth}
+bindingPattern: generic (memo key) {trail env depth}
+objectBindingPattern: first+caps {frame trail env frametop depth}
+bindingElement: generic (memo key) {trail env depth}
+bindingElementWithPropertyName: first+caps {frame trail env frametop depth}
+bindingElementShorthand: generic (memo key) {frame trail env frametop depth}
+arrayBindingPattern: first+caps {frame trail env frametop depth}
+arrayBindingElement: generic (memo key) {trail env depth}
+omittedExpression: plain {}
+functionDeclaration: generic (memo key) {frame trail env frametop depth}
+defaultModifierScan: first+caps {frame trail env frametop depth}
+asyncModifierScan: generic (memo key) {frame trail env frametop depth}
+parameterList: generic (memo key) {frame trail env frametop depth}
+parameters: generic (memo key) {frame trail env frametop depth}
+parameter: generic (memo key) {trail env depth}
+thisParameter: first+caps {frame trail env frametop depth}
+thisIdentifier: plain {}
+regularParameter: first+caps {frame trail env frametop depth}
+returnType: generic (memo key) {frame trail env frametop depth}
+classDeclaration: generic (memo key) {frame trail env frametop depth}
+classExpression: first+caps {frame trail env frametop depth}
+className: firstm+caps {frame trail frametop}
+heritageClauses: generic (memo key) {frame trail env frametop depth}
+heritageClause: generic (memo key) {frame trail env frametop depth}
+heritageElementStart: generic (memo key) {}
+leftHandSideExpressionStart: plain {}
+heritageTypes: first+caps {frame trail env frametop depth}
+expressionWithTypeArguments: generic (memo key) {frame trail env frametop depth}
+classMembers: generic (memo key) {frame trail env frametop depth}
+classMemberStart: plain {}
+nonMemberModifier: firstm {}
+memberModifier: plain {}
+classMemberNameFollows: firstm {}
+classElement: plain {trail env depth}
+classAccessor: first+caps {frame trail env frametop depth}
+classMemberNotAccessor: first+caps {frame trail env frametop depth}
+accessorKeyword: firstm {}
+semicolonClassElement: plain {}
+classStaticBlock: first+caps {frame trail env frametop depth}
+getAccessor: first+caps {frame trail env frametop depth}
+setAccessor: first+caps {frame trail env frametop depth}
+canFollowGetOrSet: firstm {}
+constructorDeclaration: first+caps {frame trail env frametop depth}
+constructorName: firstm {}
+classIndexSignature: first+caps {frame trail env frametop depth}
+methodDeclaration: first+caps {frame trail env frametop depth}
+propertyDeclaration: first+caps {frame trail env frametop depth}
+interfaceDeclaration: first+caps {frame trail env frametop depth}
+typeAliasDeclaration: first+caps {frame trail env frametop depth}
+intrinsicKeyword: plain {}
+enumDeclaration: first+caps {frame trail env frametop depth}
+enumMember: generic (memo key) {frame trail env frametop depth}
+moduleDeclaration: plain {trail env depth}
+namespaceDeclaration: first+caps {frame trail env frametop depth}
+namespaceBody: generic (memo key) {frame trail env frametop depth}
+nestedNamespace: first+caps {frame trail env frametop depth}
+externalModuleDeclaration: first+caps {frame trail env frametop depth}
+globalDeclaration: first+caps {frame trail env frametop depth}
+globalIdentifier: plain {}
+moduleBlock: generic (memo key) {frame trail env frametop depth}
+importEqualsDeclaration: first+caps {frame trail env frametop depth}
+moduleReference: plain {trail env depth}
+externalModuleReference: first+caps {frame trail env frametop depth}
+importDeclaration: first+caps {frame trail env frametop depth}
+importClause: first+caps {frame trail frametop}
+importPhase: plain {trail}
+namedImportBindings: generic (memo key) {trail}
+namespaceImport: first+caps {frame trail frametop}
+namedImports: first+caps {frame trail frametop}
+importSpecifier: generic (memo key) {trail}
+importSpecifierTypeAsAs: first+caps {frame trail frametop}
+importSpecifierTypeAsName: first+caps {frame trail frametop}
+importSpecifierTypeAs: first+caps {frame trail frametop}
+importSpecifierType: first+caps {frame trail frametop}
+importSpecifierPlain: first+caps {frame trail frametop}
+typeIdentifier: firstm {}
+importedName: generic (memo key) {trail}
+privateName: plain {}
+asIdentifier: firstm {}
+moduleExportName: firstm {}
+moduleExportNameStart: firstm {}
+moduleSpecifier: generic (memo key) {trail env depth}
+importAttributes: generic (memo key) {frame trail env frametop depth}
+importAttributesBraces: generic (memo key) {frame trail env frametop depth}
+importAttribute: generic (memo key) {frame trail env frametop depth}
+exportAssignment: first+caps {frame trail env frametop depth}
+namespaceExportDeclaration: first+caps {frame trail env frametop depth}
+exportDeclaration: plain {trail env depth}
+exportStarDeclaration: first+caps {frame trail env frametop depth}
+exportNamedDeclaration: first+caps {frame trail env frametop depth}
+namespaceExport: first+caps {frame trail frametop}
+namedExports: first+caps {frame trail frametop}
+exportSpecifier: firstm {trail}
+exportSpecifierTypeAsAs: first+caps {frame trail frametop}
+exportSpecifierTypeAsName: first+caps {frame trail frametop}
+exportSpecifierTypeAs: first+caps {frame trail frametop}
+exportSpecifierType: first+caps {frame trail frametop}
+exportSpecifierPlain: first+caps {frame trail frametop}
+modifiers: generic (memo key) {frame trail env frametop depth}
+decoratorList: generic (memo key) {frame trail env frametop depth}
+modifierList: firstm+caps {frame trail frametop}
+staticModifierList: firstm+caps {frame trail frametop}
+modifier: firstm {}
+staticModifier: firstm {}
+exportModifierFollows: plain {}
+canFollowExportModifier: firstm {}
+defaultModifierFollows: firstm {}
+canFollowModifier: firstm {}
+literalPropertyNameStart: firstm {}
+classModifiers: generic (memo key) {frame trail env frametop depth}
+classModifierList: firstm+caps {frame trail frametop}
+classStaticModifierList: first+caps {frame trail frametop}
+classModifier: firstm {}
+classStaticModifier: plain {}
+typeMemberModifiers: firstm+caps {frame trail frametop}
+typeParameterModifiers: first+caps {frame trail frametop}
+decorator: generic (memo key) {frame trail env frametop depth}
+expression: generic (memo key) {frame trail env frametop depth}
+expressionAllowIn: generic (memo key) {frame trail env frametop depth}
+commaExpression: generic (memo key) {frame trail env frametop depth}
+assignmentExpression: generic (memo key) {frame trail env frametop depth}
+assignmentExpressionAllowIn: generic (memo key) {frame trail env frametop depth}
+assignmentExpressionInner: generic (memo key) {frame trail env frametop depth}
+yieldExpression: first+caps {frame trail env frametop depth}
+identifierOrKeywordOrLiteralStart: firstm {}
+nlStart: plain {}
+assignment: first+caps {frame trail env frametop depth}
+assignmentOperator: plain {}
+conditionalOrBinaryExpression: first+caps {frame trail env frametop depth}
+conditionalWhenTrue: first+caps {frame trail env frametop depth}
+conditionalWhenFalse: first+caps {frame trail env frametop depth}
+conditionalQuestionToken: plain {}
+arrowFunction: first+caps {frame trail env frametop depth}
+arrowAsyncModifier: first+caps {frame trail frametop}
+asyncKeywordModifier: firstm {}
+arrowTypeParameters: first+caps {frame trail env frametop depth}
+tsxArrowTypeParametersStart: plain {trail}
+arrowParenthesisIsNotParameterList: plain {trail}
+simpleArrowFunction: first+caps {frame trail env frametop depth}
+simpleArrowParameter: generic (memo key) {frame trail frametop}
+asyncSimpleArrowFunction: first+caps {frame trail env frametop depth}
+arrowBody: generic (memo key) {trail env depth}
+binaryExpression: generic (operators rule) {trail env cut frametop depth}
+coalesceOrToken: plain {}
+ampersandAmpersandToken: plain {}
+barToken: plain {}
+caretToken: plain {}
+ampersandToken: plain {}
+equalityToken: plain {}
+relationalToken: generic (memo key) {}
+shiftToken: plain {}
+additiveToken: plain {}
+multiplicativeToken: plain {}
+asteriskAsteriskToken: plain {}
+binaryOperatorStart: generic (memo key) {}
+unaryExpression: generic (memo key) {frame trail env frametop depth}
+unaryOperatorStart: generic (memo key) {}
+simpleUnaryExpression: generic (memo key) {trail env depth}
+prefixUnaryExpression: first+caps {frame trail env frametop depth}
+deleteExpression: first+caps {frame trail env frametop depth}
+typeOfExpression: first+caps {frame trail env frametop depth}
+voidExpression: first+caps {frame trail env frametop depth}
+awaitExpression: first+caps {frame trail env frametop depth}
+typeAssertion: first+caps {frame trail env frametop depth}
+jsxUnaryExpression: first+caps {frame trail env frametop depth}
+updateExpression: generic (memo key) {frame trail env frametop depth}
+postfixOrLeftHandSideExpression: first+caps {frame trail env frametop depth}
+prefixUpdateExpression: first+caps {frame trail env frametop depth}
+jsxPrimaryExpression: first+caps {frame trail env frametop depth}
+leftHandSideExpression: generic (operators rule) {trail env cut frametop depth}
+heritageExpression: generic (operators rule) {trail env cut frametop depth}
+newTarget: generic (operators rule) {trail env cut frametop depth}
+memberName: firstm {}
+questionDotToken: plain {}
+typeArgumentsInExpression: generic (memo key) {frame trail env frametop depth}
+typeArgumentsCanFollow: plain {}
+expressionStart: generic (memo key) {}
+arguments: generic (memo key) {frame trail env frametop depth}
+argumentList: first+caps {frame trail env frametop depth}
+argument: generic (memo key) {trail env depth}
+spreadElement: generic (memo key) {frame trail env frametop depth}
+superExpression: firstm {}
+superKeyword: plain {}
+importCallee: firstm {}
+importMetaProperty: firstm+caps {frame trail frametop}
+primaryExpression: generic (memo key) {frame trail env frametop depth}
+wordPrimary: first+caps {frame trail env frametop depth}
+symbolPrimary: plain {trail env depth}
+numericOrBigIntLiteral: first+caps {frame trail frametop}
+thisKeyword: plain {}
+nullKeyword: firstm {}
+booleanKeyword: firstm {}
+parenthesizedExpression: first+caps {frame trail env frametop depth}
+arrayLiteralExpression: first+caps {frame trail env frametop depth}
+arrayElement: generic (memo key) {trail env depth}
+objectLiteralExpression: first+caps {frame trail env frametop depth}
+objectLiteralElement: generic (memo key) {trail env depth}
+objectAccessor: first+caps {frame trail env frametop depth}
+objectMemberNotAccessor: first+caps {frame trail env frametop depth}
+objectLiteralElementStart: firstm {}
+spreadAssignment: first+caps {frame trail env frametop depth}
+objectGetAccessor: first+caps {frame trail env frametop depth}
+objectSetAccessor: first+caps {frame trail env frametop depth}
+objectMethod: first+caps {frame trail env frametop depth}
+shorthandPropertyAssignment: first+caps {frame trail env frametop depth}
+propertyAssignment: first+caps {frame trail env frametop depth}
+functionExpression: first+caps {frame trail env frametop depth}
+asyncFunctionModifier: first+caps {frame trail frametop}
+classExpressionPrimary: generic (memo key) {frame trail env frametop depth}
+newExpression: plain {trail env depth}
+newTargetMetaProperty: first+caps {frame trail frametop}
+newExpressionWithTarget: first+caps {frame trail env frametop depth}
+templateExpression: first+caps {frame trail env frametop depth}
+templateSpans: first+caps {frame trail env frametop depth}
+templateSpanMiddle: first+caps {frame trail env frametop depth}
+templateSpanTail: first+caps {frame trail env frametop depth}
+taggedTemplate: generic (memo key) {trail env depth}
+rawTemplateExpression: first+caps {frame trail env frametop depth}
+rawTemplateSpans: first+caps {frame trail env frametop depth}
+rawTemplateSpanMiddle: first+caps {frame trail env frametop depth}
+rawTemplateSpanTail: first+caps {frame trail env frametop depth}
+jsxElementOrFragment: generic (memo key) {trail env depth}
+jsxSelfClosingElement: generic (memo key) {frame trail env frametop depth}
+jsxElement: generic (memo key) {frame trail env frametop depth}
+jsxOpeningElement: first+caps {frame trail env frametop depth}
+jsxClosingElement: first+caps {frame trail frametop}
+jsxFragment: generic (memo key) {frame trail env frametop depth}
+jsxOpeningFragment: plain {}
+jsxClosingFragment: plain {}
+jsxElementName: firstm {trail}
+jsxMemberName: first+caps {frame trail frametop}
+jsxTagNameStart: plain {}
+jsxThis: plain {}
+jsxIdentifier: firstm {}
+jsxNamespacedName: firstm+caps {frame trail frametop}
+jsxAttributes: generic (memo key) {frame trail env frametop depth}
+jsxAttributeLike: generic (memo key) {trail env depth}
+jsxAttribute: first+caps {frame trail env frametop depth}
+jsxAttributeName: plain {trail}
+jsxAttributeValue: plain {trail env depth}
+jsxElementOrFragmentValue: plain {trail env depth}
+jsxAttributeString: plain {}
+jsxAttributeExpression: first+caps {frame trail env frametop depth}
+jsxSpreadAttribute: first+caps {frame trail env frametop depth}
+jsxChild: generic (memo key) {trail env depth}
+jsxText: plain {}
+jsxChildExpression: first+caps {frame trail env frametop depth}
+jsxChildElement: first+caps {frame trail env frametop depth}
+typeNode: generic (memo key) {frame trail env frametop depth}
+typeInner: generic (memo key) {trail env depth}
+typeNoConditional: generic (memo key) {frame trail env frametop depth}
+typeAllowConditional: generic (memo key) {frame trail env frametop depth}
+conditionalOrHigher: first+caps {frame trail env frametop depth}
+typeOrTypePredicate: generic (memo key) {trail env depth}
+typePredicate: first+caps {frame trail env frametop depth}
+functionType: first+caps {frame trail env frametop depth}
+constructorType: first+caps {frame trail env frametop depth}
+abstractModifier: first+caps {frame trail frametop}
+abstractKeywordModifier: plain {}
+returnTypeOfType: generic (memo key) {frame trail env frametop depth}
+unionOrHigher: first+caps {frame trail env frametop depth}
+leadingUnionType: first+caps {frame trail env frametop depth}
+plainOrUnionType: first+caps {frame trail env frametop depth}
+intersectionOrHigher: generic (memo key) {frame trail env frametop depth}
+leadingIntersectionType: first+caps {frame trail env frametop depth}
+plainOrIntersectionType: first+caps {frame trail env frametop depth}
+typeOperatorOrHigher: generic (memo key) {frame trail env frametop depth}
+postfixTypeAllowConditional: first+caps {frame trail env frametop depth}
+typeOperator: first+caps {frame trail env frametop depth}
+inferType: first+caps {frame trail env frametop depth}
+inferTypeParameter: first+caps {frame trail env frametop depth}
+postfixType: generic (operators rule) {trail env cut frametop depth}
+postfixTypeNoQuestion: generic (operators rule) {trail env cut frametop depth}
+nonArrayType: generic (memo key) {frame trail env frametop depth}
+wordType: first+caps {frame trail env frametop depth}
+specialWordType: plain {trail env depth}
+symbolType: plain {trail env depth}
+keywordType: plain {}
+literalType: firstm+caps {frame trail frametop}
+negativeLiteral: first+caps {frame trail frametop}
+thisType: firstm {}
+thisTypePredicate: first+caps {frame trail env frametop depth}
+assertsTypePredicate: first+caps {frame trail env frametop depth}
+assertsToken: plain {}
+identifierOrKeywordStart: firstm {}
+typeQuery: first+caps {frame trail env frametop depth}
+importType: first+caps {frame trail env frametop depth}
+importTypeAttributes: first+caps {frame trail env frametop depth}
+typeReference: generic (memo key) {frame trail env frametop depth}
+functionTypeReference: first+caps {frame trail frametop}
+functionIdentifier: plain {}
+parenthesizedType: first+caps {frame trail env frametop depth}
+unambiguousFunctionTypeStart: generic (memo key) {trail env depth}
+templateLiteralType: first+caps {frame trail env frametop depth}
+templateTypeSpans: first+caps {frame trail env frametop depth}
+templateTypeSpanMiddle: first+caps {frame trail env frametop depth}
+templateTypeSpanTail: first+caps {frame trail env frametop depth}
+jsdocAllType: plain {}
+jsdocUnknownType: plain {}
+jsdocNullableType: first+caps {frame trail env frametop depth}
+jsdocNonNullableType: first+caps {frame trail env frametop depth}
+jsdocFunctionType: first+caps {frame trail env frametop depth}
+jsdocParameter: generic (memo key) {frame trail env frametop depth}
+jsdocParameterName: plain {}
+entityName: first+caps {frame trail frametop}
+entityNameAllowReserved: firstm+caps {frame trail frametop}
+typeArguments: generic (memo key) {frame trail env frametop depth}
+typeList: generic (memo key) {frame trail env frametop depth}
+typeParameters: generic (memo key) {frame trail env frametop depth}
+typeParameter: generic (memo key) {frame trail env frametop depth}
+tupleType: first+caps {frame trail env frametop depth}
+tupleElement: generic (memo key) {trail env depth}
+namedTupleMember: first+caps {frame trail env frametop depth}
+tupleElementType: generic (memo key) {trail env depth}
+restType: first+caps {frame trail env frametop depth}
+optionalType: first+caps {frame trail env frametop depth}
+typeLiteral: first+caps {frame trail env frametop depth}
+objectTypeMembers: generic (memo key) {frame trail env frametop depth}
+typeMemberStart: firstm {}
+typeMemberNameFollows: firstm {}
+literalPropertyNameToken: firstm {}
+mappedTypeStart: generic (memo key) {trail}
+mappedType: first+caps {frame trail env frametop depth}
+mappedTypeParameter: first+caps {frame trail env frametop depth}
+mappedReadonlyToken: first+caps {frame trail frametop}
+mappedPlusMinusReadonly: first+caps {frame trail frametop}
+mappedQuestionToken: first+caps {frame trail frametop}
+mappedPlusMinusQuestion: first+caps {frame trail frametop}
+plusMinusToken: plain {}
+readonlyToken: plain {}
+typeMember: generic (memo key) {trail env depth}
+typeAccessor: first+caps {frame trail env frametop depth}
+typeMemberNotAccessor: first+caps {frame trail env frametop depth}
+callSignature: first+caps {frame trail env frametop depth}
+constructSignature: first+caps {frame trail env frametop depth}
+typeGetAccessor: first+caps {frame trail env frametop depth}
+typeSetAccessor: first+caps {frame trail env frametop depth}
+typeIndexSignature: first+caps {frame trail env frametop depth}
+indexSignatureStart: generic (memo key) {trail}
+modifierKeyword: firstm {}
+methodSignature: first+caps {frame trail env frametop depth}
+propertySignature: first+caps {frame trail env frametop depth}
+typeMemberSemicolon: firstm {}
+typeStart: firstm {trail depth}
+propertyName: generic (memo key) {trail env depth}
+computedPropertyName: first+caps {frame trail env frametop depth}
+questionToken: plain {}
+exclamationToken: plain {}
+asteriskToken: plain {}
+dotDotDotToken: plain {}
+equalsGreaterThanToken: plain {}
+colonToken: plain {}
+equalsToken: plain {}
+commaToken: plain {}
+identifier: generic (memo key) {frame trail frametop}
+bindingIdentifier: firstm+caps {frame trail frametop}
+identifierName: firstm {}
+privateIdentifier: firstm {}
+identifierNameOrPrivate: firstm {}
+anyKeyword: firstm {}
+reservedWord: firstm {}
+identifierRest: firstm {}
+idStart: firstm {}
+idStartOther: firstm {}
+idPart: firstm {}
+identifierStartEscape: plain {}
+identifierPartEscape: firstm {}
+surrogate: plain {}
+asciiIdentifierStartHex: plain {}
+nonASCIIBraced: firstm {}
+unicodeEscape: plain {}
+unicodeBraced: plain {}
+hex: plain {}
+numericLiteral: firstm {}
+bigIntLiteral: firstm {}
+decimalLiteral: plain {}
+decimalInteger: plain {}
+decimalDigits: plain {}
+exponentPart: firstm {}
+hexLiteral: firstm {}
+binaryLiteral: plain {}
+octalLiteral: plain {}
+stringLiteral: firstm {}
+escapeSequence: firstm {}
+noSubstitutionTemplateLiteral: firstm {}
+templateHead: firstm {}
+templateMiddle: firstm {}
+templateTail: firstm {}
+templateCharacters: firstm {}
+rawNoSubstitutionTemplateLiteral: plain {}
+rawTemplateHead: plain {}
+rawTemplateMiddle: plain {}
+rawTemplateTail: plain {}
+rawTemplateCharacters: plain {}
+regularExpressionLiteral: plain {}
+ws: plain {}
+sp: plain {}
+arrayBindingElementList: first+caps {frame trail env frametop depth}
+arrayElementList: first+caps {frame trail env frametop depth}
+bindingElementList: first+caps {frame trail env frametop depth}
+enumMemberList: first+caps {frame trail env frametop depth}
+exportSpecifierList: first+caps {frame trail frametop}
+importAttributeList: first+caps {frame trail env frametop depth}
+importSpecifierList: first+caps {frame trail frametop}
+jsdocParameterList: first+caps {frame trail env frametop depth}
+jsxAttributeLikeList: first+caps {frame trail env frametop depth}
+objectLiteralElementList: first+caps {frame trail env frametop depth}
+tupleElementList: first+caps {frame trail env frametop depth}
+typeParameterList: first+caps {frame trail env frametop depth}
+typeParameterStart: generic (memo key) {trail}
+uniIdStart: plain {}
+uniIdPart: plain {}
+hashbang: plain {}
+ws: plain {}
+topLevelAwaitFreeStart: firstm {}
+idPart: firstm {}
+statementSpecialStart: firstm {}
+declarationKeyword: plain {}
+declarationStart: generic (memo key) {trail depth}
+variableStatementStart: firstm {trail}
+eos: firstm {}
+forUsingFollows: plain {trail}
+usingFollows: firstm {trail}
+canParseSemicolon: firstm {}
+nlAhead: firstm {}
+identifierRest: firstm {}
+anyKeyword: firstm {}
+sp: plain {}
+modifier: firstm {}
+staticModifier: firstm {}
+idStart: firstm {}
+heritageElementStart: generic (memo key) {}
+expressionStart: generic (memo key) {}
+reservedWord: firstm {}
+classMemberStart: plain {}
+accessorKeyword: firstm {}
+canFollowGetOrSet: firstm {}
+constructorName: firstm {}
+indexSignatureStart: generic (memo key) {trail}
+typeMemberSemicolon: firstm {}
+moduleExportNameStart: firstm {}
+privateName: plain {}
+idStartOther: firstm {}
+exportModifierFollows: plain {}
+defaultModifierFollows: firstm {}
+canFollowModifier: firstm {}
+identifierOrKeywordOrLiteralStart: firstm {}
+nlStart: plain {}
+arrowParenthesisIsNotParameterList: plain {trail}
+tsxArrowTypeParametersStart: plain {trail}
+modifierKeyword: firstm {}
+unaryOperatorStart: generic (memo key) {}
+typeArgumentsCanFollow: plain {}
+jsxElementName: firstm {trail}
+unambiguousFunctionTypeStart: generic (memo key) {trail env depth}
+barToken: plain {}
+ampersandToken: plain {}
+typeStart: firstm {trail depth}
+identifierOrKeywordStart: firstm {}
+mappedTypeStart: generic (memo key) {trail}
+typeMemberStart: firstm {}
+surrogate: plain {}
+hexLiteral: firstm {}
+binaryLiteral: plain {}
+octalLiteral: plain {}
+decimalLiteral: plain {}
+decimalInteger: plain {}
+escapeSequence: firstm {}
+templateCharacters: firstm {}
+rawTemplateCharacters: plain {}
+uniIdPart: plain {}
+objectLiteralElementStart: firstm {}
+typeParameterStart: generic (memo key) {trail}
+identifierPartEscape: firstm {}
+statementKeyword: plain {}
+identifierName: firstm {}
+letFollows: plain {trail}
+leftHandSideExpressionStart: plain {}
+binaryOperatorStart: generic (memo key) {}
+nonMemberModifier: firstm {}
+memberModifier: plain {}
+literalPropertyNameToken: firstm {}
+classMemberNameFollows: firstm {}
+literalPropertyNameStart: firstm {}
+identifierStartEscape: plain {}
+uniIdStart: plain {}
+canFollowExportModifier: firstm {}
+bindingPattern: generic (memo key) {trail env depth}
+typeMemberNameFollows: firstm {}
+hex: plain {}
+decimalDigits: plain {}
+exponentPart: firstm {}
+unicodeEscape: plain {}
+asciiIdentifierStartHex: plain {}
+nonASCIIBraced: firstm {}
+coalesceOrToken: plain {}
+ampersandAmpersandToken: plain {}
+caretToken: plain {}
+equalityToken: plain {}
+relationalToken: generic (memo key) {}
+shiftToken: plain {}
+additiveToken: plain {}
+multiplicativeToken: plain {}
+asteriskAsteriskToken: plain {}
+privateIdentifier: firstm {}
+stringLiteral: firstm {}
+numericLiteral: firstm {}
+bigIntLiteral: firstm {}
+unicodeBraced: plain {}
+declarationListKeyword: plain {}
+importPhase: plain {trail}
+# xml.sxir
+main: first+caps {frame trail frametop}
+misc_list: firstm+caps {frame trail frametop}
+misc: plain {trail}
+xml_decl: first+caps {frame trail frametop}
+version_info: first+caps {frame trail frametop}
+version_num: plain {}
+encoding_decl: first+caps {frame trail frametop}
+enc_name: plain {}
+sd_decl: first+caps {frame trail frametop}
+yes_no: plain {}
+eq: firstm {}
+comment: firstm+caps {frame trail frametop}
+comment_text: plain {}
+pi: firstm+caps {frame trail frametop}
+pi_data: plain {}
+doctype: first+caps {frame trail frametop}
+int_subset: first+caps {frame trail frametop}
+decl: plain {trail}
+pe_ref: plain {}
+external_id: firstm {trail}
+system_id: firstm+caps {frame trail frametop}
+public_id: first+caps {frame trail frametop}
+system_literal: firstm+caps {frame trail frametop}
+system_dq: plain {}
+system_sq: plain {}
+pubid_literal: firstm+caps {frame trail frametop}
+pubid_dq: plain {}
+pubid_sq: plain {}
+element_decl: first+caps {frame trail frametop}
+content_spec: plain {trail}
+kw_empty: plain {}
+kw_any: plain {}
+mixed: first+caps {frame trail frametop}
+choice: firstm+caps {frame trail frametop depth}
+sequence: firstm+caps {frame trail frametop depth}
+cp: firstm {trail depth}
+name_particle: first+caps {frame trail frametop}
+occurrence: plain {}
+attlist_decl: first+caps {frame trail frametop}
+att_def: first+caps {frame trail frametop}
+kw_required: plain {}
+kw_fixed: plain {}
+att_type: plain {trail}
+kw_type: plain {}
+notation_type: first+caps {frame trail frametop}
+enumeration: first+caps {frame trail frametop}
+entity_decl: plain {trail}
+ge_decl: first+caps {frame trail frametop}
+pe_decl: first+caps {frame trail frametop}
+entity_value: firstm+caps {frame trail frametop}
+entity_dq: plain {}
+entity_sq: plain {}
+notation_decl: first+caps {frame trail frametop}
+notation_id: plain {trail}
+public_notation: first+caps {frame trail frametop}
+element: firstm+caps {frame trail frametop depth}
+attribute: first+caps {frame trail frametop}
+att_value: firstm+caps {frame trail frametop}
+att_dq: plain {}
+att_sq: plain {}
+content: plain {trail depth}
+content_item: plain {trail depth}
+markup: first+caps {frame trail frametop depth}
+char_data: plain {}
+cdsect: first+caps {frame trail frametop}
+cdata: plain {}
+reference: firstm {}
+char_ref: plain {}
+entity_ref: plain {}
+name: plain {}
+name_char: plain {}
+nmtoken: firstm {}
+s: plain {}
+ws: plain {}
+ws: plain {}
+s: plain {}
+eq: firstm {}
+name: plain {}
+reference: firstm {}
+name_char: plain {}
+char_ref: plain {}
+entity_ref: plain {}
+# yaml.sxir
+main: plain {trail env}
+l_yaml_stream: first+caps {frame trail env frametop}
+l_document_prefix: firstm {}
+l_document_suffix: firstm {}
+c_directives_end: plain {}
+c_document_end: plain {}
+c_forbidden: plain {}
+l_any_document: generic (memo key) {trail env}
+l_directive_document: first+caps {frame trail env frametop}
+l_explicit_document: generic (memo key) {frame trail env frametop}
+explicit_root: generic (memo key) {trail env}
+l_bare_document: first+caps {frame trail env frametop}
+bare_root: generic (memo key) {frame trail env frametop}
+document_end: firstm+caps {frame trail frametop}
+l_directive: first+caps {frame trail frametop}
+ns_yaml_directive: first+caps {frame trail frametop}
+yaml_name: plain {}
+ns_yaml_version: plain {}
+ns_tag_directive: first+caps {frame trail frametop}
+tag_name: plain {}
+tag_handle: plain {}
+ns_tag_prefix: plain {}
+ns_reserved_directive: first+caps {frame trail frametop}
+ns_directive_name: plain {}
+ns_directive_parameter: plain {}
+c_ns_properties: generic (memo key) {frame trail frametop}
+c_ns_tag_property: firstm {}
+c_tag_handle: plain {}
+c_ns_anchor_property: firstm {}
+c_ns_alias_node: plain {}
+ns_anchor_char: plain {}
+ns_uri_char: firstm {}
+ns_tag_char: firstm {}
+ns_hex_digit: plain {}
+s_l_block_node: generic (memo key) {frame trail env frametop depth}
+s_l_flow_in_block: generic (memo key) {frame trail env frametop}
+flow_out_node: first+caps {frame trail env frametop}
+plain_out_node: first+caps {frame trail frametop}
+s_l_block_collection: generic (memo key) {trail env depth}
+block_sequence_node: first+caps {frame trail env frametop depth}
+block_mapping_node: first+caps {frame trail env frametop depth}
+block_collection_start: first+caps {frame trail env frametop}
+block_sequence_start: first+caps {frame trail env frametop}
+block_collection_properties: generic (memo key) {frame trail env frametop}
+block_collection_property: generic (memo key) {frame trail env frametop}
+seq_space: first+caps {frame trail env frametop depth}
+l_block_sequence: first+caps {frame trail env frametop depth}
+c_l_block_seq_entry: generic (memo key) {frame trail env frametop depth}
+s_l_block_indented: generic (memo key) {trail env depth}
+compact_collection: first+caps {frame trail env frametop depth}
+ns_l_compact_sequence: first+caps {frame trail env frametop depth}
+l_block_mapping: first+caps {frame trail env frametop depth}
+ns_l_compact_mapping: first+caps {frame trail env frametop depth}
+ns_l_block_map_entry: generic (memo key) {trail env depth}
+c_l_block_map_explicit_entry: first+caps {frame trail env frametop depth}
+c_l_block_map_explicit_key: first+caps {frame trail env frametop depth}
+l_block_map_explicit_value: first+caps {frame trail env frametop depth}
+ns_l_block_map_implicit_entry: first+caps {frame trail env frametop depth}
+ns_s_block_map_implicit_key: first+caps {frame trail env frametop}
+plain_key_node: first+caps {frame trail frametop}
+c_l_block_map_implicit_value: first+caps {frame trail env frametop depth}
+block_out_node: first+caps {frame trail env frametop depth}
+s_l_block_scalar: generic (memo key) {frame trail env frametop}
+s_separate_n1: plain {trail env}
+block_scalar_properties: first+caps {frame trail env frametop}
+l_block_content: plain {trail}
+l_nb_literal_text: generic (memo key) {frame trail frametop}
+l_empty_block: generic (memo key) {frame trail frametop}
+l_trail_comments: first+caps {frame trail frametop}
+ns_flow_node: generic (memo key) {frame trail env frametop depth}
+ns_flow_yaml_node: generic (memo key) {trail}
+c_flow_json_node: generic (memo key) {trail env depth}
+properties_node: first+caps {frame trail frametop}
+properties_separate: generic (memo key) {frame trail frametop}
+e_node: plain {frametop}
+e_node_comments: firstm+caps {frame trail frametop}
+c_flow_sequence: first+caps {frame trail env frametop depth}
+ns_s_flow_seq_entries: first+caps {frame trail env frametop depth}
+ns_flow_seq_entry: generic (memo key) {trail env depth}
+c_flow_mapping: first+caps {frame trail env frametop depth}
+ns_s_flow_map_entries: first+caps {frame trail env frametop depth}
+ns_flow_map_entry: generic (memo key) {trail env depth}
+flow_map_explicit: generic (memo key) {frame trail env frametop depth}
+ns_flow_map_explicit_entry: plain {trail env depth}
+empty_pair: first+caps {frame trail frametop}
+ns_flow_map_implicit_entry: generic (memo key) {trail env depth}
+ns_flow_map_yaml_key_entry: first+caps {frame trail env frametop depth}
+separate_value: first+caps {frame trail env frametop depth}
+c_ns_flow_map_empty_key_entry: generic (memo key) {frame trail env frametop depth}
+c_ns_flow_map_separate_value: generic (memo key) {frame trail env frametop depth}
+separated_flow_node: first+caps {frame trail env frametop depth}
+c_ns_flow_map_json_key_entry: first+caps {frame trail env frametop depth}
+adjacent_value: first+caps {frame trail env frametop depth}
+c_ns_flow_map_adjacent_value: generic (memo key) {frame trail env frametop depth}
+optionally_separated_flow_node: first+caps {frame trail env frametop depth}
+ns_flow_pair: first+caps {frame trail env frametop depth}
+ns_flow_pair_entry: plain {trail env depth}
+ns_flow_pair_yaml_key_entry: first+caps {frame trail env frametop depth}
+flow_pair_yaml_key: first+caps {frame trail env frametop}
+c_ns_flow_pair_json_key_entry: first+caps {frame trail env frametop depth}
+flow_pair_json_key: first+caps {frame trail env frametop depth}
+plain_node: first+caps {frame trail frametop}
+ns_plain: plain {trail}
+ns_plain_safe: plain {}
+ns_plain_safe_in: plain {}
+ns_plain_one_out: firstm {}
+nb_ns_plain_in_line_out: firstm {}
+ns_plain_multi_out: generic (memo key) {trail}
+ns_plain_one_in: firstm {}
+nb_ns_plain_in_line_in: firstm {}
+ns_plain_multi_in: plain {trail}
+c_double_quoted: first+caps {frame trail frametop}
+double_quoted: plain {trail}
+nb_double_one_line: plain {}
+c_ns_esc_char: firstm {}
+nb_double_multi_line: plain {trail}
+nb_ns_double_in_line: firstm {}
+ns_double_char: firstm {}
+s_double_break: plain {trail}
+c_single_quoted: first+caps {frame trail frametop}
+single_quoted: plain {trail}
+nb_single_one_line: plain {}
+nb_single_multi_line: plain {trail}
+nb_ns_single_in_line: firstm {}
+ns_single_char: plain {}
+s_flow_folded: generic (memo key) {trail}
+l_empty_flow: generic (memo key) {frame trail frametop}
+s_flow_line_prefix: first+caps {frame trail frametop}
+s_separate: generic (memo key) {trail}
+s_separate_lines: generic (memo key) {trail}
+s_separate_in_line: plain {}
+s_l_comments: firstm {}
+s_b_comment: firstm {}
+l_comment: firstm {}
+c_nb_comment_text: plain {}
+b_comment: plain {}
+s_indent: first+caps {frame trail frametop}
+b_break: plain {}
+ns_char: plain {}
+nb_char: plain {}
+l_document_prefix: firstm {}
+l_document_suffix: firstm {}
+s_l_comments: firstm {}
+s_separate_in_line: plain {}
+c_tag_handle: plain {}
+ns_uri_char: firstm {}
+ns_tag_char: firstm {}
+ns_char: plain {}
+s_separate: generic (memo key) {trail}
+ns_anchor_char: plain {}
+s_separate_lines: generic (memo key) {trail}
+b_break: plain {}
+ns_plain_multi_out: generic (memo key) {trail}
+s_indent: first+caps {frame trail frametop}
+ns_plain_one_out: firstm {}
+s_separate_n1: plain {trail env}
+s_b_comment: firstm {}
+l_trail_comments: first+caps {frame trail frametop}
+c_forbidden: plain {}
+ns_plain_safe: plain {}
+ns_plain: plain {trail}
+ns_plain_safe_in: plain {}
+double_quoted: plain {trail}
+ns_double_char: firstm {}
+single_quoted: plain {trail}
+ns_single_char: plain {}
+l_comment: firstm {}
+c_document_end: plain {}
+ns_hex_digit: plain {}
+s_flow_line_prefix: first+caps {frame trail frametop}
+s_flow_folded: generic (memo key) {trail}
+nb_ns_plain_in_line_out: firstm {}
+c_nb_comment_text: plain {}
+b_comment: plain {}
+ns_plain_multi_in: plain {trail}
+ns_plain_one_in: firstm {}
+nb_double_multi_line: plain {trail}
+nb_double_one_line: plain {}
+c_ns_esc_char: firstm {}
+nb_single_multi_line: plain {trail}
+nb_single_one_line: plain {}
+l_empty_flow: generic (memo key) {frame trail frametop}
+nb_ns_plain_in_line_in: firstm {}
+nb_ns_double_in_line: firstm {}
+s_double_break: plain {trail}
+nb_ns_single_in_line: firstm {}
+# calc.sxir
+main: first+caps {frame trail frametop}
+expr: generic (operators rule) {trail cut frametop depth}
+number: plain {}
+ws: plain {}
+ws: plain {}
+# calc_lr.sxir
+main: first+caps {frame trail frametop}
+expr: generic (leader) {trail depth}
+add: step+caps {frame trail frametop depth}
+term: generic (leader) {trail depth}
+mul: step+caps {frame trail frametop depth}
+unary: firstm {trail depth}
+neg: first+caps {frame trail frametop depth}
+power: plain {trail depth}
+pow: first+caps {frame trail frametop depth}
+primary: firstm+caps {frame trail frametop depth}
+group: first+caps {frame trail frametop depth}
+number: plain {}
+ws: plain {}
+ws: plain {}
+# minilang.sxir
+main: first+caps {rec frame trail frametop}
+stmts: firstm+caps {rec frame trail frametop depth}
+block: firstm+caps {rec frame trail frametop depth}
+stmt: first+caps {rec frame trail frametop depth}
+let: first+caps {rec frame trail frametop}
+assign: first+caps {rec frame trail frametop}
+if: firstm+caps {rec frame trail frametop depth}
+else: first+caps {rec frame trail frametop depth}
+while: first+caps {rec frame trail frametop depth}
+return: first+caps {rec frame trail frametop}
+func: first+caps {rec frame trail frametop depth}
+params: first+caps {rec frame trail frametop}
+exprStmt: first+caps {rec frame trail frametop}
+expr: firstm+caps {rec frame trail frametop depth}
+operation: generic (operators rule) {rec trail cut frametop depth}
+args: firstm+caps {rec frame trail frametop depth}
+ident: firstm {rec}
+name: firstm+caps {rec frame trail frametop}
+keyword: plain {}
+idchar: plain {}
+number: plain {}
+string: first+caps {frame trail frametop}
+strchars: plain {}
+bool: plain {}
+kw_let: plain {}
+kw_fn: plain {}
+kw_if: plain {}
+kw_else: plain {}
+kw_while: plain {}
+kw_return: plain {}
+ws: plain {}
+ws: plain {rec}
+kw_let: plain {rec}
+kw_if: plain {rec}
+kw_else: plain {rec}
+kw_while: plain {rec}
+kw_return: plain {rec}
+kw_fn: plain {rec}
+keyword: plain {rec}
+idchar: plain {}
+# outline.sxir
+main: first+caps {frame trail env frametop}
+block: generic (memo key) {frame trail env frametop depth}
+item: first+caps {frame trail env frametop depth}
+children: first+caps {frame trail env frametop depth}
+spaces: plain {}
+line: plain {}
+eol: plain {}
+blank: plain {}
+blank: plain {}
+eol: plain {}
