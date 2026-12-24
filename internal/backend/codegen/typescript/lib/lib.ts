@@ -7631,15 +7631,24 @@ export class StreamParser extends Parser {
     this.pending = i === b.length ? new Uint8Array(0) : b.slice(i);
   }
 
-  // room returns buf, or a larger copy of its first have units, with room for k more. The memory
-  // count holds the buffer in use: a larger copy replaces the bytes of buf.
+  // room returns buf, or a larger copy of its first have units, with room for k more. Its capacity
+  // and the input past the furthest demand are not counted: the memory count holds the window of the
+  // buffer (window, heldBytes).
   room(buf: Uint8Array | Int32Array, have: number, k: number): Uint8Array | Int32Array {
     if (have + k <= buf.length) return buf;
     const size = Math.max(have + k, 2 * buf.length, 64);
     const grown = buf instanceof Uint8Array ? new Uint8Array(size) : new Int32Array(size);
     grown.set(buf.subarray(0, have));
-    this.alloc(typedBytes(grown.byteLength) - (buf.byteLength === 0 ? 0 : typedBytes(buf.byteLength)));
     return grown;
+  }
+
+  // window returns the end of the window of the stream: the input fed so far up to the furthest
+  // position demanded of it (demand), and never before base. The input that a feed brought beyond it
+  // is read-ahead, which neither the memory count nor the compaction of the buffer sees, so that
+  // neither depends on how the caller splits the input into chunks (spec/runtime/parsing.md, Memory
+  // Limit), as in the Go runtime (streamInput.window).
+  window(): number {
+    return Math.max(Math.min(this.demand, this.n), this.base);
   }
 
   // demanded is the demand of a read for the input up to the position d, as the stream reads of the Go
@@ -7649,6 +7658,7 @@ export class StreamParser extends Parser {
   // limit, with the unit at d - 1 fed, the parse fails. The demand suspended the parse until the input
   // held the unit or ended (demandUnits, demandChar), so the input holds d units unless it ended.
   demanded(d: number): void {
+    if (d > this.demand) this.demand = d;
     const c = this.control;
     if (this.adaptive && c !== null) {
       if (this.units > this.unitsCheck) this.pollUnits();
@@ -7658,6 +7668,11 @@ export class StreamParser extends Parser {
       throw new Fatal(new ParseInterruptionError("input-limit", this.maxInput, 0, Math.min(d, this.n)));
     }
   }
+
+  // demand is the end of the furthest input the parse has demanded (demanded): the position after
+  // each unit that a read examines and, in bytes, after the bytes that decoding a character there
+  // examined. The window of the memory count ends there (window).
+  demand = 0;
 
   // demandUnits returns the number of the k units past the position that a read needs, those of a
   // literal, that the input lacks: 0 if the input holds them or is final. It suspends the parse for
@@ -7698,6 +7713,10 @@ export class StreamParser extends Parser {
       }
       const r = decodeRune(this.bs, i, this.n - this.base);
       this.psize = decodedSize;
+      // Decoding examined the bytes up to the first that completes the character or makes it
+      // invalid: they extend the window, as in the Go runtime (streamWhole), without the checks of
+      // a demand, which the read made for its first byte.
+      this.demand = Math.max(this.demand, this.base + decodedEnd(this.bs, i, this.n - this.base, decodedSize));
       return r;
     }
     this.psize = 1;
@@ -8009,10 +8028,14 @@ export class StreamParser extends Parser {
     this.memoHeld += n;
   }
 
-  // heldBytes adds the slots of the diagnostic tail: the errors in them are counted from when they are
-  // built (makeError), once, with the holders that a prune recounts (recountMemoHeld).
+  // heldBytes adds the window of the input and the slots of the diagnostic tail: the errors in the
+  // slots are counted from when they are built (makeError), once, with the holders that a prune
+  // recounts (recountMemoHeld).
   override heldBytes(): number {
-    return super.heldBytes() + (this.tail === null ? 0 : 8 * this.tail.retained().length);
+    // The window of the input, at the size of an element of the buffer; the header of the buffer is
+    // counted with the input of the parse, in the constructor.
+    const w = (this.window() - this.base) * (this.unit === Bytes ? 1 : 4);
+    return super.heldBytes() + w + (this.tail === null ? 0 : 8 * this.tail.retained().length);
   }
 
   // makeError counts the error in errs as well, which a settling moves to memoHeld.
@@ -8096,11 +8119,12 @@ export class StreamParser extends Parser {
   }
 
   // streamDiscard is stream.discard: it discards the input before keep, once at least half of the
-  // buffer can go, keeping the line and column of the new base.
+  // window (window) can go, keeping the line and column of the new base. The window, not the input
+  // fed, decides, so that the base and with it the memory count do not depend on the chunks.
   streamDiscard(keep: number): void {
     const k = keep - this.base;
     const have = this.n - this.base;
-    if (k <= 0 || 2 * k < have) return;
+    if (k <= 0 || 2 * k < this.window() - this.base) return;
     this.baseLine = this.errorLine(keep);
     this.baseCol = this.errorCol;
     let drop = 0;
