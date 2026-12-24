@@ -65,7 +65,7 @@ All ten have the API of a parser generated with `sxir gen -types -recognize`
 | `ParseValue(input, opts...)` | The document as the Go types the grammar declares, each with its `Span` in the input |
 | `Parse(input, opts...)` | The document as a tree of `Node`, as the engine returns it |
 | `Recognize(input, opts...)` | Only checks the input; returns the error, builds nothing |
-| `*SyntaxError` | The position (`Line`, `Col`, `Pos`) and the expected tokens of a syntax error |
+| `*SyntaxError` | The position (`Line`, `Col`, `Pos`) of a syntax error; the Go, Python, TypeScript and XML parsers also list the expected tokens when `WithExpectations()` is passed ([Errors](#errors)) |
 | `Span`, `PositionUnit`, `Bytes`, `CodePoints` | Positions: the start and end of a node, and the unit they are counted in |
 
 On top of that each parser has functions written for its language: the decoded values, the checks the language
@@ -86,6 +86,7 @@ reference does after parsing, helpers to walk the tree. The entry points you nor
 
 For example, a table and a document as Go values, and an error of the table:
 
+<!-- example: alpha-parsers program main.go -->
 ```go
 package main
 
@@ -155,10 +156,11 @@ How these compare with the engine's backends is in [benchmarks.md](../benchmarks
 
 ## Reading the Tree
 
-`ParseValue` returns Go types: a struct for each type of the grammar, and an interface for each join. Walk them with
+`ParseValue` returns Go types, declared in the `types` package of the parser (`alpha-parsers/json/types`): a struct for each type of the grammar, and an interface for each join. Walk them with
 type switches, and ask the node for its `Span`. A small program that reports every `port` member of a JSON document that
 is not a number, at the line and column where it starts:
 
+<!-- example: alpha-parsers program main.go -->
 ```go
 // jsoncheck reports every "port" member of a JSON document whose value is not a number, with its position.
 package main
@@ -169,6 +171,7 @@ import (
 	"os"
 
 	"syntaxir.dev/alpha-parsers/json"
+	"syntaxir.dev/alpha-parsers/json/types"
 )
 
 // lineCol converts an offset in code points to a 1-based line and column.
@@ -197,18 +200,18 @@ func check(src string) error {
 		return err
 	}
 	// Visit every object, whatever its depth.
-	var walk func(json.Value)
-	walk = func(v json.Value) {
+	var walk func(types.Value)
+	walk = func(v types.Value) {
 		switch v := v.(type) {
-		case *json.Object:
+		case *types.Object:
 			for _, m := range v.Members {
-				if _, isNumber := m.Value.(*json.Number); m.Key.Value() == "port" && !isNumber {
+				if _, isNumber := m.Value.(*types.Number); m.Key.Value() == "port" && !isNumber {
 					line, col := lineCol(src, int(m.Span.Start))
 					fmt.Printf("%d:%d: %q must be a number\n", line, col, m.Key.Value())
 				}
 				walk(m.Value)
 			}
-		case *json.Array:
+		case *types.Array:
 			for _, e := range v.Elements {
 				walk(e)
 			}
@@ -233,13 +236,13 @@ func main() {
 ```text
 3:14: "port" must be a number
 4:33: "port" must be a number
-error: 4:1: syntax error: expected "\"", [ \t\r\n]
+error: 4:1: syntax error
 ```
 
 The second document has a trailing comma, so `ParseValue` fails and `check` returns the `SyntaxError`'s position and
 message.
 
-The `Value()` method of `*json.String` decodes the escapes of the source text, which `Text` keeps as written. The other
+The `Value()` method of `*types.String` (of `alpha-parsers/json/types`) decodes the escapes of the source text, which `Text` keeps as written. The other
 parsers have methods of this kind for their literals (`StringLit.Value()`, `Number.Int64()`, `Constant.Value()`). Most
 also have a function that visits every node in source order: `duckdb.Inspect`, `python.Inspect`, `cel.Inspect`,
 `cue.Inspect` and `typescript.Inspect` take a function that returns `false` to skip a node's children. Use them rather
@@ -247,6 +250,7 @@ than recursing by hand when the tree is large.
 
 The Go parser can also give you the tree of the standard library's `go/ast`, which every Go tool understands:
 
+<!-- example: alpha-parsers program main.go -->
 ```go
 // gofuncs lists the exported functions of a Go source with go/ast, parsed by alpha-parsers/golang.
 package main
@@ -257,6 +261,7 @@ import (
 	"go/token"
 
 	"syntaxir.dev/alpha-parsers/golang"
+	"syntaxir.dev/alpha-parsers/golang/types"
 )
 
 const src = `package shapes
@@ -292,7 +297,7 @@ func main() {
 		panic(err)
 	}
 	for _, d := range file.Decls {
-		if fn, ok := d.(*golang.FuncDecl); ok {
+		if fn, ok := d.(*types.FuncDecl); ok {
 			fmt.Println(fn.Name.Value, fn.Start, fn.End)
 		}
 	}
@@ -317,6 +322,7 @@ typed values of the grammar instead, with spans in the unit you ask for (here by
 
 A last example, a DuckDB script cut into statements, with the tables each one reads:
 
+<!-- example: alpha-parsers program main.go -->
 ```go
 // sqltables lists the statements of a DuckDB script and the tables each one reads.
 package main
@@ -328,6 +334,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/alpha-parsers/duckdb"
+	"syntaxir.dev/alpha-parsers/duckdb/types"
 )
 
 const script = `
@@ -343,7 +350,7 @@ func main() {
 	for _, s := range statements {
 		tables := map[string]bool{}
 		duckdb.Inspect(s.Statement, func(n any) bool {
-			if t, ok := n.(*duckdb.BaseTable); ok {
+			if t, ok := n.(*types.BaseTable); ok {
 				tables[strings.Join(t.Name.Names(), ".")] = true
 			}
 			return true
@@ -360,7 +367,7 @@ INSERT bytes 168-203  reads []
 ```
 
 `Split` cuts the script as DuckDB does (it needs no running DuckDB), `Kind` gives each statement's type, and `Walk`
-visits every node of a statement, so a `*duckdb.BaseTable` is found wherever it occurs: in a `FROM`, a `JOIN`, a
+visits every node of a statement, so a `*types.BaseTable` (of `alpha-parsers/duckdb/types`) is found wherever it occurs: in a `FROM`, a `JOIN`, a
 subquery. (The target of an `INSERT` is not a `BaseTable`, so the third statement reads nothing.)
 
 ## Positions
@@ -369,6 +376,7 @@ Every node has a `Span` with `Start` and `End`, a half-open range of the input. 
 default; pass `WithUnit(Bytes)` to generated entry points for byte offsets, which is what you want when you slice the input as a Go string or when another
 tool counts bytes (`ToGoAST` of the Go parser needs bytes). `ParseValue`, `Parse` and `Recognize` accept functional options, and it applies to `Span`, to `SyntaxError.Pos` and to `Col` alike (`Line` is the same in both):
 
+<!-- example: alpha-parsers program main.go -->
 ```go
 package main
 
@@ -377,6 +385,7 @@ import (
 	"fmt"
 
 	"syntaxir.dev/alpha-parsers/json"
+	"syntaxir.dev/alpha-parsers/json/types"
 )
 
 func main() {
@@ -392,8 +401,8 @@ func main() {
 			fmt.Printf("%-11s error at pos %d, line %d, col %d\n", u.name, se.Pos, se.Line, se.Col)
 		}
 		v, _ := json.ParseValue(`["あい", 1]`, json.WithUnit(unit))
-		last := v.(*json.Array).Elements[1]
-		fmt.Printf("%-11s the number 1 is at %d-%d\n", u.name, last.(*json.Number).Start, last.(*json.Number).End)
+		last := v.(*types.Array).Elements[1]
+		fmt.Printf("%-11s the number 1 is at %d-%d\n", u.name, last.(*types.Number).Start, last.(*types.Number).End)
 	}
 }
 ```
@@ -439,7 +448,7 @@ Some parsers return other errors as well, for what the grammar cannot decide: `y
 `Load`), `csv.FieldCountError` (a record of `Table` with another number of fields than the header), and the errors of the
 checks of CEL, Python and CUE. Tell them from syntax errors with `errors.As`, as above.
 
-Expectations are made from the grammar, so a message reads like `expected "\"", [ \t\r\n]` rather than like a compiler's:
+Expectations are made from the grammar, so a message reads like `expected "(", [0-9]` rather than like a compiler's:
 good enough to point at the place, and not always good enough to show a user as it is. Show `Line`, `Col` and the line
 of the input, and treat `Expected` as a hint.
 
