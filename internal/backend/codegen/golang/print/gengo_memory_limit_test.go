@@ -481,12 +481,14 @@ func TestMemoryLimitStreamRecover(t *testing.T) {
 }
 `
 
-// readSizesStreamParse and readSizesReaderParse are the parses of memoryLimitReadSizesConsumer: the
-// stream, as a tree and as typed values, and the reader parse.
+// readSizesNodeStreamParse, readSizesStreamParse and readSizesReaderParse are the parses of
+// memoryLimitReadSizesConsumer: the stream as a tree, the stream as a tree and as typed values, and
+// the reader parse.
 const (
-	readSizesStreamParse = `{"stream", func(r io.Reader, mem uint64) error {
+	readSizesNodeStreamParse = `{"stream", func(r io.Reader, mem uint64) error {
 			return ParseStream(r, func(Node) error { return nil }, memory(mem, WithUnit(unit))...)
-		}},
+		}},`
+	readSizesStreamParse = readSizesNodeStreamParse + `
 		{"stream-value", func(r io.Reader, mem uint64) error {
 			return ParseStreamValue(r, func(StreamValue) error { return nil }, memory(mem, WithUnit(unit))...)
 		}},`

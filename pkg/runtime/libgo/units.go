@@ -212,8 +212,8 @@ func (p *Parser) unitsDemand(n int) {
 }
 
 // unitsObserve observes the context, then the memory count, whatever the units counted since they
-// were last observed, as a stream does around the delivery of an element and before a read of its
-// reader, and starts the interval to the next observation again.
+// were last observed, as a stream does around the delivery of an element, and starts the interval to
+// the next observation again.
 func (p *Parser) unitsObserve() {
 	p.observeUnits()
 	p.setUnitsCheck()

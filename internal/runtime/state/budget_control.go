@@ -142,6 +142,24 @@ func contextErr(ctx context.Context) error {
 	return ctx.Err()
 }
 
+// ObserveRead observes cancellation before or after a read of the caller's reader, which is no event
+// and counts no unit. It observes neither the memory count nor starts the interval of Charge's polls
+// again: how the reader splits the input into reads decides when reads happen, and the memory limit
+// is observed only at the checks that the events and the deliveries place, so that its decision does
+// not depend on the reads (spec/runtime/parsing.md, Memory Limit). It is safe on a nil receiver.
+func (c *BudgetControl) ObserveRead() {
+	if c != nil && c.memP != nil && c.memP.tune.MemoryMut == MemoryObservesReads {
+		c.Check()
+		return
+	}
+	if c == nil || c.Ctx == nil {
+		return
+	}
+	if err := contextErr(c.Ctx); err != nil {
+		panic(Fatal{Err: err})
+	}
+}
+
 // Check observes cancellation, then the memory limit, whatever the units counted since they were
 // last observed, as the check at the end of a parse and the engine's explicit checkpoints do. An
 // observation that finds neither starts the interval of Charge's polls again. It is safe on a nil

@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -109,29 +110,28 @@ type streamTextSnapshot struct {
 // streamMark is a character boundary of a stream's window and its position in code points.
 type streamMark struct{ off, pos int }
 
-// unitsReader is the reader of a stream whose parse counts logical compute units and observes a
-// context or a memory limit. A read of the caller's reader is no event: it counts no unit. Before the
-// read it observes the context, then the memory count; after it, the context again, where an error
-// other than the end of the input that the read returned with its data wins over a cancellation
-// first observed then (spec/runtime/parsing.md, Checks and Interruptions).
-type unitsReader struct {
+// contextReader is the reader of a stream or of a reader parse that counts logical compute units and
+// observes a context. A read of the caller's reader is no event: it counts no unit. It observes the
+// context before the read and after it, where an error other than the end of the input that the read
+// returned with its data wins over a cancellation first observed then. It observes neither the memory
+// count nor the interval of the checks, which the events and the deliveries place, so that the
+// decision of the memory limit does not depend on how the reader splits the input
+// (spec/runtime/parsing.md, Checks and Interruptions, Memory Limit).
+type contextReader struct {
 	reader io.Reader
-	p      *Parser
+	ctx    context.Context
 }
 
-func (r *unitsReader) Read(dst []byte) (int, error) {
-	p := r.p
-	p.unitsObserve()
+func (r *contextReader) Read(dst []byte) (int, error) {
+	if err := contextErr(r.ctx); err != nil {
+		panic(fatal{err: err})
+	}
 	n, err := r.reader.Read(dst)
-	if ctx := p.units.ctx; ctx != nil {
-		if cerr := contextErr(ctx); cerr != nil {
-			if err != nil && err != io.EOF {
-				cerr = err
-			}
-			panic(fatal{err: cerr})
+	if cerr := contextErr(r.ctx); cerr != nil {
+		if err != nil && err != io.EOF {
+			cerr = err
 		}
-		p.units.obsAt = p.Units + budgetCheckInterval
-		p.setUnitsCheck()
+		panic(fatal{err: cerr})
 	}
 	return n, err
 }
@@ -182,8 +182,8 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	p.setControl(o.control)
 	p.startUnits(o)
 	defer p.reportUnits()
-	if p.units.on && p.units.observes() {
-		reader = &unitsReader{reader: reader, p: p}
+	if p.units.ctx != nil {
+		reader = &contextReader{reader: reader, ctx: p.units.ctx}
 	}
 	p.Observation = newObservation(&o.observe, p, nil)
 	if usedFeatures&featureObserve != 0 && p.Observation != nil {
@@ -699,7 +699,6 @@ func (p *Parser) streamFillTo(n int) bool {
 // streamRead reads a byte of the reader, waiting for it, and the bytes that the reader holds
 // already, into the window. An error of the reader in code points waits in failed (streamFillTo).
 func (p *Parser) streamRead() {
-	p.Control.Check()
 	s := p.Stream
 	b, err := s.reader.ReadByte()
 	if err == io.EOF {
