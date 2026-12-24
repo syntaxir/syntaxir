@@ -339,8 +339,7 @@ Let an invocation be interrupted. The state that outlives it is one of:
    the runs, and publishes no partial table
    ([Results that are stored](../runtime/documents.md#reuse-model)). The state
    is dropped, not repaired, so it does not matter that the entries could
-   depend on a growth that had not ended, or that a result that was being
-   moved in place was left partly moved
+   depend on a growth that had not ended
    ([Interruption](../runtime/documents.md#interruption)). The memory limit
    is no exception. A parse whose retained caches alone exceed `Memory` drops
    them before it runs, as `ResetHistory` does, and then parses from scratch;
@@ -348,16 +347,13 @@ Let an invocation be interrupted. The state that outlives it is one of:
    the next parse starts without them (C).
 4. **Delivered elements** of a stream (Lemma 4).
 5. **Nodes that the caller holds from earlier parses.** A tree that an
-   earlier `Parse` returned may share its nodes with the Document, and a later
-   parse may move the nodes it reuses in place. A parse that is interrupted
-   while it moves them can leave a tree partly moved, and no later parse moves
-   them again ([Parsing](../runtime/documents.md#parsing)). Take a tree $T$
-   from `Parse`, then `Edit`, then a `Parse` with a compute limit small enough
-   to stop inside the move of a reused value: $T$ can be left partly moved. The
-   interruption promises the caller nothing about the positions in $T$, which
-   are unspecified once a parse after an edit has started (the Document proof
-   does not make them part of the outcome), only that the next parse returns
-   the result of parsing the current text from scratch (C).
+   earlier `Parse` returned may share its nodes with the Document. A later
+   parse changes no node that it reuses: it places a reused value under a
+   shift, or copies it ([Parsing](../runtime/documents.md#parsing)). So a
+   tree $T$ from `Parse`, then `Edit`, then a `Parse` with a compute limit
+   small enough to stop it, keeps the positions and the text of its revision,
+   and the next parse returns the result of parsing the current text from
+   scratch (C).
 
 *Proof.* Item 1: as stated. Item 2: by (C). Item 3: by (C) and the rule for a
 parse that does not complete. Item 4: Lemma 4. Item 5: by

@@ -292,8 +292,8 @@ theorem holds for a Document parse, whose calls are answered from the entries
 and records that it uses, as it holds for a parse that answers calls from its
 memo. $\square$
 
-The statistics of a parse, the identity of nodes and whether nodes returned
-earlier are moved in place are not part of the outcome
+The statistics of a parse and the identity of nodes are not part of the
+outcome
 ([Parsing](../runtime/documents.md#parsing)).
 
 ## Cost of a Document Parse
@@ -474,8 +474,9 @@ $$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slot
 for a constant $c$. The three terms are the work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names, apart from the generated runtimes that copy reused values, which the
-lemma does not cover; each is zero where its work does not arise.
+names, apart from the reads of an element or a member of a shifted value and
+the runtimes that copy reused values, which the lemma does not cover; each is
+zero where its work does not arise.
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
 and $I$ the number of iterations of repetitions that $P$ evaluates, as opposed to
@@ -542,10 +543,10 @@ places the value under one shift, at one unit, once, after which the entry
 accounts for every pending edit; there is at most one lookup for each call and
 step, so these come to at most $A$. A run places the value of each recorded
 iteration that it reuses after the edit under one shift, at one unit, at most
-$R$ in all. A shift visits no node of the value and replays no edit for one,
-and an action that reads a member or an element of a shifted value does a
-constant more for the read, which is work of (W1). So the shifts come to at
-most $U + R$.
+$R$ in all. A shift visits no node of the value and replays no edit for one.
+So the shifts come to at most $U + R$. A read of an element or a member of a
+shifted value by an action is outside the lemma: it builds every element of the
+shifted list or node, which no term here bounds.
 
 *Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
 when it reuses one, the merge of its expected items and the shift of its value,
@@ -629,7 +630,7 @@ $U_0$; item 2 keeps $D$ as a term there.
 Let $P$ satisfy Lemma 6. Then its work is at most
 $c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{search}}$ and
 $X_{\text{slots}}$ are each at most a constant times $U + R$, which is item 3. If
-in addition $U \le c \cdot U_0$ (item 1) and $R \le c \cdot U_0$, then the work
+in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
 is at most
 $c \cdot (U_0 + J)$, which is item 2, for every outcome but a success with
 missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
@@ -679,5 +680,10 @@ that needs it.
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: they resume no run, and the `ParseValue` of a generated Go parser and
-  the TypeScript runtime copy a reused value at each reuse.
+  Lemma 6: they resume no run, the `ParseValue` of a generated Go parser copies
+  a reused value once for each distinct value in a parse, and the TypeScript
+  runtime copies it at each reuse.
+- **Reads of shifted values.** A read of an element or a member of a shifted
+  value builds every element of the shifted list or node, so its work grows
+  with the length of the value, not with the units; Lemma 6 needs these reads
+  to take constant work.

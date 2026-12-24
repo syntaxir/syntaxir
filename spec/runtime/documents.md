@@ -515,14 +515,18 @@ lookup in the same parse returns the same value. A run that reuses a recorded
 iteration after the edit places the value of the iteration under one shift in
 the same way, at one unit. A parse visits no node of a reused value to bring its
 positions up to date and changes no stored node: a node of a result is a stored
-node read at a distance ([Identity](nodes.md#identity)). An action that reads a
-member or an element of a shifted value reads it at the same distance, at a
-constant number of units of work. This is the work of the engine and of the
-`Parse` of a generated Go parser. The `ParseValue` of a generated Go parser and a
-generated TypeScript parser instead copy a reused value that an edit shifted, at
-each reuse, in two passes, one that checks the value and one that copies it, each
-of which does one unit of work for each distinct node it visits and one for each
-child and field of it.
+node read at a distance ([Identity](nodes.md#identity)). This is the work of the
+engine as built for release and of the `Parse` of a generated Go parser; a build
+of the engine that copies for comparison copies a reused value at each reuse
+instead. An action that reads a member or an element of a shifted value reads it
+at the same distance. Until these reads take constant work, such a read builds
+every element of the shifted list or node, in work proportional to their number.
+The `ParseValue` of a generated Go parser copies a reused value that an edit
+shifted, in one pass and at most once for each distinct value in a parse, at one
+unit of work for each value it copies and one for each child and field of it. A
+generated TypeScript parser copies it at each reuse, in two passes, one that
+checks the value and one that copies it, each of which does one unit of work for
+each distinct node it visits and one for each child and field of it.
 
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into
@@ -690,9 +694,10 @@ grow with what the Document retains:
   recorded iterations of that parse;
 - the growth of the slots of the memo table, which grows with the slots that
   deletions leave;
+- the reads of an element or a member of a shifted value, which build every
+  element of the shifted list or node;
 - the `ParseValue` of a generated Go parser and the generated TypeScript
-  runtime, which copy a reused value at each reuse instead of placing it under a
-  shift.
+  runtime, which copy a reused value instead of placing it under a shift.
 
 The engine also clears, at the end of each Document parse, the whole capacity
 of its stack of repetition values, which grows with the longest stack of an
