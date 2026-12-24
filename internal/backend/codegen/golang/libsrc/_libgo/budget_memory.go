@@ -175,9 +175,10 @@ func (p *Parser) heldBytes() uint64 {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
 		n += uint64(cap(m.path))*missingTokenBytes + p.seedHeldBytes()
-		// The sites hold one entry per insertion on the path, and a map keeps the buckets of its
-		// largest size after deletions, so they count by the capacity of the path, as the path does.
-		n += uint64(cap(m.path)) * uint64(unsafe.Sizeof(missingSite{})+1)
+		// The sites count by the keys and values the map holds, as every backend counts a map
+		// (spec/runtime/parsing.md, Memory Limit): the buckets that a Go map keeps after deletions
+		// are allocator overhead, which no count holds.
+		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(missingSite{})+1)
 	}
 	return n + p.runBytes + p.copies.bytes()
 }

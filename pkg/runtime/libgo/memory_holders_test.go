@@ -177,9 +177,10 @@ func TestScanTablesRebuiltAtPrune(t *testing.T) {
 	}
 }
 
-// The sites of the insertions on the path count by the capacity of the path, as the path does: the
-// map that holds them keeps the buckets of its largest size after the path shrinks.
-func TestInstalledSitesCountedByPathCapacity(t *testing.T) {
+// The sites of the insertions on the path count by the entries the map holds, as the engine and the
+// TypeScript library count them: a reset that drops insertions from the path drops their sites from
+// the count, while the path itself, a working stack, keeps its capacity.
+func TestInstalledSitesCountedByEntries(t *testing.T) {
 	if usedFeatures&featureMissing == 0 {
 		t.Skip("a build without missing-token insertion keeps no path")
 	}
@@ -188,13 +189,14 @@ func TestInstalledSitesCountedByPathCapacity(t *testing.T) {
 	for i := range 10 {
 		p.installMissing(missingToken{site: i, pos: i}, true)
 	}
-	peak := p.heldBytes()
-	p.ResetMissing(2)
-	if got := p.heldBytes(); got != peak {
-		t.Fatalf("after the path shrank from 10 to 2 insertions the count is %d, at 10 it was %d", got, peak)
+	site := uint64(unsafe.Sizeof(missingSite{}) + 1)
+	path := uint64(cap(p.missing.path)) * missingTokenBytes
+	if got, want := p.heldBytes()-base, path+10*site; got != want {
+		t.Fatalf("10 insertions count %d bytes, want %d", got, want)
 	}
-	if want := uint64(cap(p.missing.path)) * (missingTokenBytes + uint64(unsafe.Sizeof(missingSite{})+1)); peak-base != want {
-		t.Fatalf("10 insertions count %d bytes, want %d", peak-base, want)
+	p.ResetMissing(2)
+	if got, want := p.heldBytes()-base, path+2*site; got != want {
+		t.Fatalf("after the path shrank from 10 to 2 insertions the count is %d bytes, want %d", got, want)
 	}
 }
 
