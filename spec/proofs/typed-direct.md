@@ -201,7 +201,7 @@ holds values.
   its typed memo and repetition records, and never writes to a value that a
   result holds: a reused value whose positions an edit moved is a copy with
   every range moved by the shift, and a value that the moved values share is
-  copied once. Without positions (R7), a typed struct holds no range and
+  copied once per shift. Without positions (R7), a typed struct holds no range and
   publication gives nodes none; cells hold no range when no action or
   predicate can read the range of a node (S5), and hold it during the parse
   otherwise.
