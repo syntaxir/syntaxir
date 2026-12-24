@@ -23,6 +23,11 @@ actions or compound expressions that require per-element state remain on the
 general repetition path. The bytecode compiler emits `SCAN`; generated emitters
 produce an equivalent loop. Stream scans must retain reader loading behavior.
 
+A scan keeps Document resumption: it resumes the runs of its repetition as the
+repetition does, so a reparse after an edit does not walk a long run again. A
+Document parse takes the resuming walk in place of the fused loop; every other
+parse runs the fused loop.
+
 ## Scope
 
 Eligible value-free repetitions in closure, both VMs,
