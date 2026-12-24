@@ -213,7 +213,9 @@ builds on. It runs real modules, not hand-assembled programs:
   and the farthest failure in locals and leaves for an outer loop for every host call. A call that is not of the plain
   or first-call memoized kind runs through the generic protocol of package `state` from the outer loop. The loader
   refuses a module with an operation that it does not lower, and the parse then runs on the recursive driver, so the
-  prototype never changes the result of a parse it does not serve.
+  prototype never changes the result of a parse it does not serve. The refusal is scaffolding of the build: when S4
+  is complete it lowers every module, the refusal and the recursive driver are removed, and the VM has exactly one
+  engine.
 - **Workloads.** JSON, CSV, XML, Minilang and Operators Rule arithmetic, recognize and parse, in both position units.
 - **Arms.** Two arms attribute the saving: frames and word registers over today's operations, which read the
   position and charge units through the parser's primitives; and the same with the position, the units and the
