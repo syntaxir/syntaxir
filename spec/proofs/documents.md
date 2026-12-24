@@ -645,27 +645,25 @@ named by the item of
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 that needs it.
 
-- **Item 1, $U \le U_0$.** No lemma shows it. Lemma 5 shows which calls $P$
-  evaluates again, and each call that a kept entry answers counts at most what
-  its evaluation counts. But how often $P$ evaluates a call also depends on
-  state that $P$ builds during the parse and that differs from that of the
-  parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, which a site keeps only once its walks in the same parse have
-  turned it hot ([Run Sites](../runtime/parsing.md#run-sites)), and the results
-  kept in contexts of growths, which a Document compares together with their
-  examined ranges ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
-  A walk inside a call that a kept entry answers in $P$ does not count toward
-  turning its site hot, so a later walk of that site may be evaluated in $P$
-  where the parse from scratch takes a record, though the walk that $P$ skipped
-  counted at least as much in the parse from scratch where the two walks start
-  at one position. No example is known in which $U$ exceeds $U_0$. A proof needs
-  a simulation of the parse from scratch by $P$ that bounds these effects, or a
-  rule of the specification that excludes them. This holds of the first parse
-  of a Document too. It stores every evaluation and memoizes the transient
-  rules, where the ordinary parse defers the first memoization of a rule at a
-  position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
-  which makes it count less, but it also compares the growing results of left
-  recursion with their examined ranges, which can make it reuse less.
+- **Item 1.** [Lemma 2 of Document Reparse Cost](document-reparse.md#lemma-2-units-of-a-document-parse)
+  shows $U \le c \cdot U_0$ apart from the suffix copies of the walks of $P$,
+  which the Linear Cost proof bounds for every parse. It needs a Document
+  parse to keep the records of every run site and scan site from its first
+  walk, and to compare growing results and outcomes in contexts of growths by
+  value and outcome alone. Without that rule, $U$ exceeds $U_0$ by more than a
+  constant. In the first parse of `main = y* $$`, `y = e* "!" / "x"`,
+  `e = "x"` on $n$ times `x`, each walk of `e*` is evaluated in full. A parse
+  from scratch instead takes the records of the site once it is hot, so its
+  units are linear in $n$ where those of the Document parse are quadratic. With
+  the rule, the constant still exceeds 1 after edits: an entry that a reused
+  result covers can lag, and $P$ then evaluates its call both inside and
+  outside a lookahead, where the parse from scratch evaluates it once. Whether
+  the first parse counts at most $U_0$, as
+  [Compute Units](../runtime/parsing.md#compute-units) states, is not shown.
+  The first parse stores the result of every evaluation where the ordinary parse
+  defers the first memoization of a rule at a position. That makes it count
+  fewer evaluations, but each store takes the entries of recovered errors
+  recorded since its evaluation began, and a deferred store takes none.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another

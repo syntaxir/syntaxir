@@ -614,16 +614,27 @@ Let:
 
 Then, for a constant c:
 
-1. **Units.** U is at most U₀. P counts the events that it performs: a result
-   that it reuses counts its call, and its key if an ordinary parse memoizes
-   the rule, which the parse from scratch counts at that call too, and a
-   result that it evaluates again counts its evaluation ([Reuse](#reuse)).
-   This is argued and checked by the tests on random edits, not proved: which
-   calls a parse evaluates also depends on the state of that parse, the memo
-   entries that it stores, the evaluations of a key that it keeps and the
-   records of its run sites with the walks that make a site keep them
-   ([Run Sites](parsing.md#run-sites)), and that state differs between P and
-   the parse from scratch.
+1. **Units.** The first parse of a Document counts at most U₀
+   ([Compute Units](parsing.md#compute-units)). A later parse counts at
+   most c · U₀ together with the suffix copies of its walks
+   ([Run Sites](parsing.md#run-sites)). P counts the events that it
+   performs: a result that it reuses counts its call, and its key if an
+   ordinary parse memoizes the rule, which the parse from scratch counts at
+   that call too, and a result that it evaluates again counts its evaluation
+   ([Reuse](#reuse)). P evaluates only calls that the parse from scratch
+   evaluates, each at most twice for one rule, position, binding level and
+   combination of the values of variables that a parse from scratch
+   memoizes: once inside and once outside lookaheads. Each iteration of a
+   walk of a site is evaluated at most a constant number of times, since a
+   Document parse is to keep the records of every site from its first walk
+   (not implemented: the engine walks a site in full where a parse from
+   scratch takes its records, which makes the units of a Document parse
+   grow faster than U₀ for some grammars). The
+   constant can exceed 1 after edits. When a reused result covers an entry
+   that no parse looks up, that entry lags, and the parse can then evaluate
+   the call twice, inside a lookahead and outside it, where the parse from
+   scratch evaluates it once
+   ([Document Reparse Cost](../proofs/document-reparse.md#lemma-2-units-of-a-document-parse)).
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost

@@ -2,14 +2,14 @@
 
 Arata Furukawa · Last revised 2026-12-24
 
-This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
+This proof composes three bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
 [Corollary of Documents](documents.md#corollary-work-of-a-document-parse), which bounds the work of
-a Document parse by a constant times the units of the parse from scratch, under four assumptions.
-The second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost
-of a parse from scratch. The theorem is conditional. Item 1 of the
-[bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one
-of its assumptions, and this proof does not show it.
+a Document parse by a constant times its own units and the moves, reuses, errors and copies it does.
+The second is Lemma 2 below, which bounds the units of a Document parse by a constant times those of
+the parse of its text from scratch, together with the suffix copies that its walks take. The third
+is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost of a parse
+from scratch. The theorem is conditional on the assumptions listed below.
 
 ## Setting
 
@@ -37,8 +37,16 @@ theorem uses.
 
 Each assumption names the place where it is stated or argued, and what the repository shows of it.
 
-- **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
-  and no lemma of the repository's proofs shows it.
+- **A1, the site records of Documents (to be specified).** Within $P$, every
+  [run site](../runtime/parsing.md#run-sites) and [scan site](../runtime/parsing.md#scan-sites) keeps
+  records from the start of the parse, every walk of a site records from its first iteration, a
+  repetition that resumes a run walks its site with the iterations it evaluates, and growing results
+  and the outcomes of lookaheads in a context of growths are compared by value and outcome alone, as
+  in an ordinary parse. These are the rules that a Document parse is to follow. The text of
+  [Run Sites](../runtime/parsing.md#run-sites) and
+  [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) does not state them yet, and
+  without them $U$ is not bounded by $U_0$: a first parse that evaluates every walk of a site in full
+  where the parse from scratch takes the site's records is quadratic where $U_0$ is linear.
 - **A2, the Linear Cost hypotheses (outlined).** Every rule that the start rule reaches satisfies
   conditions 1 to 5 of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse
   from scratch of $t$ has exact records, as (R1) of the setting requires. The theorem rests on
@@ -117,6 +125,108 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
 Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{walk-key units}) + E_s + 1 + (\text{A3 rows})$,
 which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
 
+## Lemma 2 (Units of a Document Parse)
+
+Under A1 and A2, $U \le c \cdot (U_0 + K_s (L_s + 1) \hat{n})$ for a constant $c$ of the grammar.
+Apart from the suffix copies of the walks of $P$, the units of $P$ are at most $c \cdot U_0$.
+
+Write $S$ for the parse from scratch of $U_0$. An **evaluation** is the evaluation of a body of a
+rule or of its value-free twin: at a call, at a step of a growth, or where the parse enters its
+start rule. The **own events** of an evaluation are the events of
+[Compute Units](../runtime/parsing.md#compute-units) that it counts outside the evaluations nested
+in it and outside the iterations of the walks of sites. Among them are the call and the key of each
+call that it makes, the walks that it enters, and the entries of recovered errors that its store
+takes. The own events of an iteration of a walk of a site are defined in the same way. Every event of
+a parse is an own event of exactly one evaluation or iteration, or is a suffix copy, so the units of
+a parse are the sum of these.
+
+The **signature** of an evaluation is its rule or twin, its position, its binding level, the values
+of the variables that the rule reads, and, in a context of growths, the growths of its context
+together with the growing results and outcomes of lookaheads that it reads. The signature leaves out
+whether the evaluation is inside a lookahead or a `skip`. The signature of an iteration is its site,
+its position, the values of the key of the site, and the signature of the evaluation that holds its
+walk, without the position of that evaluation.
+
+*Step 1 (same signature, same evaluation).* Two evaluations of $t$ with one signature, in $P$ or in
+$S$, make the same calls with the same signatures in the same order, and have the same outcome. They
+also count the same own events, apart from the entries of recovered errors that their stores take.
+The outcome of an evaluation is a function of its signature and of $t$. A call that a memo entry, a
+kept result or a record answers returns what its evaluation returns, by the
+[Theorem of Documents](documents.md#theorem-document-parses-equal-fresh-parses) in $P$ and by the
+[memoization proof](memoization.md#setting) in $S$. So each step of the body sees the same values
+and positions in both evaluations. Being inside a lookahead changes which results answer a call,
+whether recovered errors remain after the lookahead, and the expectations recorded. None of these
+changes a call, a terminal, a value built or a syntax error built. The same holds of two iterations
+with one signature.
+
+*Step 2 (inclusion).* For every evaluation $e$ of $P$, $S$ evaluates the signature of $e$, and for
+every iteration that $P$ evaluates, $S$ evaluates its signature. By induction on the nesting of
+evaluations in $P$: both parses enter the start rule at 0 with the initial values of the variables.
+Let $e$ be nested in $e'$ at a call $k$, directly or inside an iteration $i$ of $e'$. By induction
+$S$ has an evaluation $f'$ of the signature of $e'$. By Step 1 the walk of $f'$ at the place of the
+walk of $i$ makes the iteration of the signature of $i$ logically. $f'$ either evaluates that
+iteration or takes it from a record, and a record of $S$ is made by an iteration of $S$ that it
+evaluated with that signature ([Run Sites](../runtime/parsing.md#run-sites)). That iteration, or
+$f'$ itself when $k$ is in no iteration, makes the call $k'$ that corresponds to $k$, with the
+signature of $e$. $S$ evaluates $k'$, or its memo or a result kept in the context answers it. That
+entry or result was stored by an evaluation of $S$ with the same signature, since a memo key and a
+kept result fix the signature, and an entry computed outside a lookahead also answers calls inside
+one. The claim for iterations is the same argument at a walk.
+
+*Step 3 (multiplicity).* There is a map $\varphi$ from the evaluations of $P$ to those of $S$, with
+equal signatures, under which each evaluation of $S$ has at most a constant number of preimages.
+
+- For a rule that $S$ memoizes, $\varphi(e)$ is an evaluation of $S$ with the signature of $e$ (Step 2).
+  $P$ evaluates each such signature at most twice, once inside and once outside lookaheads and
+  `skip`s. A Document stores the result of every evaluation
+  ([Reuse Model](../runtime/documents.md#reuse-model)), and a store never narrows the calls that an
+  entry answers ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Within one
+  parse an entry that it stores neither lags nor is dropped, since edits come between parses. A
+  lookup of a rule that a parse from scratch memoizes finds the entry of its key in a chain of any
+  length ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)). In a context
+  of growths, the rule of [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) evaluates
+  a call or step at most once in each lookahead state for each combination of the growing results and
+  outcomes that it reads, which A1 compares as $S$ does.
+- For a transient rule, which $S$ evaluates at every call, $\varphi(e)$ is the evaluation of $S$ at the
+  call $k'$ of Step 2. Its preimages are evaluations at the place of $k'$ in the preimages of the
+  evaluation or iteration of $S$ that makes $k'$. By A1, $P$ evaluates each signature of an iteration
+  at most four times: once in each lookahead state, with and without values. After that the record
+  that the walk made at that position answers every later walk that reaches it. The calls of rules
+  called from one place, followed from a memoized rule or the start rule, form chains of at most a
+  constant length, since a cycle of such calls passes through the start rule
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So the number of preimages is
+  at most a constant: 2 for a memoized rule, and for a transient rule at most the number of
+  preimages of its caller plus 4 for each such link.
+
+The same argument bounds the iterations: each signature of an iteration has at most four evaluations
+in $P$ and at least one in $S$.
+
+*Step 4 (summing).* By Step 1, the own events of $e$ apart from the entries are those of
+$\varphi(e)$, and those of an iteration of $P$ are those of an iteration of $S$ with the same
+signature. By Step 3, these own events of $P$ add up to at most a constant times those of $S$, which
+are at most $U_0$. The entries that a store of $P$ takes are entries that the evaluation recorded at
+its own level. Each is an error that a recovery of that evaluation or of a nested evaluation that
+stored nothing built, or the list of a nested result that a call answered or evaluated. Each error is
+taken at most once in a list, where the first store above it takes it. So the entries of $P$ are at
+most its syntax errors built plus its calls, which are among the own events already bounded. This
+leaves the suffix copies of the walks of $P$. *Suffix copies in every parse* of
+[Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) covers a Document parse that keeps records and
+resumes runs. It bounds them by a constant times the iterations of the parse $\mathcal{P}$ of
+*Families in every parse*, which keeps no record and is a parse of the Setting of that proof. Under A2
+those iterations are at most $c \cdot K_s (L_s + 1) \hat{n}$, as in the proof of the
+[Linear Cost theorem](linear-cost.md#theorem-linear-cost). $\square$
+
+The constant cannot be 1 for a parse after edits. Take a rule $k$ that a parse from scratch memoizes,
+called once by a rule $r$ at a position $q$ and later, at $q$ again, first inside a lookahead and
+then outside it, as `&k k`. Take a text on which an ordinary parse stores the first evaluation of
+$k$, because its calls have repeated often enough before $q$. $S$ evaluates $k$ once, inside $r$,
+and that entry, made outside every lookahead, answers both later calls. In a Document, let the entry
+of $r$ at $q$ be found by every parse while more than 128 edits elsewhere pass. The entry of $k$ at
+$q$ is never looked up, since the reused result of $r$ makes no call, so it lags and is absent. If
+the last edit makes the text reach `&k k`, then $P$ reuses $r$ and evaluates $k$ twice: inside the
+lookahead, where it stores an entry that answers no call outside one, and outside it. $U - U_0$ is
+then about the units of one evaluation of $k$. Step 3 allows exactly this factor of two.
+
 ## Theorem (Document Reparse Cost)
 
 Let $P$ be a Document parse as in the setting, and assume A1 to A6. Then, for a constant $c$ that
@@ -128,9 +238,11 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 *Proof.* The argument has three steps.
 
-1. **Work of $P$ in units of the parse from scratch.** By A1, A4, A5 and A6, the
-   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
-   bound: $W \le c_1 \cdot (U_0 + J)$.
+1. **Work of $P$ in its own units.** By A4, the
+   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 3 of the
+   bound: $W \le c_0 \cdot (U + M + R + D_P + J)$. By A5 and A6, $M + R + D_P \le c \cdot U_0$.
+   By Lemma 2, under A1 and A2, $U \le c \cdot (U_0 + K_s (L_s + 1) \hat{n})$. So
+   $W \le c_1 \cdot (U_0 + K_s (L_s + 1) \hat{n} + J)$.
 
 2. **Units of the parse from scratch.** By A2 and the Linear Cost theorem, $C_s \le
    c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
@@ -138,19 +250,23 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 3. **Copies.** By the definition of the bound, $J \le c_5 \cdot n \le c_5 \cdot \hat{n}$.
 
-Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_4 K_s (L_s + 1) \hat{n} + c_5 \hat{n})$,
+Substituting steps 2 and 3 into step 1 gives $W \le c_1 ((c_4 + 1) K_s (L_s + 1) \hat{n} + c_5 \hat{n})$,
 which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
 $L_s \ge 0$. $\square$
 
-The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
-Documents proves from A1, A4, A5 and A6, is combined with the Linear Cost bound of the base $U_0$,
-which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions.
+The contribution of this chapter is Lemma 2 and the composition: item 3 of the bound, which the
+Corollary of Documents proves from A4, is combined with Lemma 2 for the units of $P$ and with the
+Linear Cost bound of the base $U_0$, which Lemma 1 derives from A2 and A3. The chapter proves none
+of the assumptions.
 
 ## What the Proof Does Not Show
 
-- **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
-  units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
-  Document parse, which [Open Parts of Documents](documents.md#open-parts) describes.
+- **Item 1 with the constant 1.** Lemma 2 bounds $U$ by a constant times $U_0$ and the suffix
+  copies, and its remark shows that the constant is more than 1 for a parse after edits. Whether the
+  first parse of a Document counts at most $U_0$, as
+  [Compute Units](../runtime/parsing.md#compute-units) states, is not shown here.
+- **Item 1 without A1.** Lemma 2 needs the site records of A1. A Document parse that walks a site in
+  full where the parse from scratch takes its records is not bounded by it.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
@@ -162,5 +278,4 @@ which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the whole units of a Document parse, including the Document units of its pending edits,
   against those of a parse from scratch: at most 4.3 times on the test grammar. That measurement does
-  not isolate item 1, the ratio $U / U_0$ of the units that $P$ counts, so it neither shows nor
-  refutes A1.
+  not isolate the ratio $U / U_0$ of the units that $P$ counts.
