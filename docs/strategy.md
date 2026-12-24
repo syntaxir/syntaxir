@@ -65,9 +65,9 @@ not narrow what SyntaxIR is for.
 
 | Segment | What they need | Incumbents | Switching cost | SyntaxIR today |
 |:--|:--|:--|:--|:--|
-| Go teams that own a DSL, configuration, query or policy language | Typed values, good errors, bounded cost, plain `go build` | Hand-written parsers, goyacc, pigeon, pointlander/peg, participle, ANTLR Go runtime; embedding CEL (cel-go) or Expr where an expression language fits | Low to medium: a grammar rewrite per language | Partial fit: typed generated Go, declared recovery, a default depth cap, stdlib only. Compute limits must be generated in and enabled (1.30–1.47× slower on generated Go); no memory or input-size cap; no grammar classifier |
+| Go teams that own a DSL, configuration, query or policy language | Typed values, good errors, bounded cost, plain `go build` | Hand-written parsers, goyacc, pigeon, pointlander/peg, participle, ANTLR Go runtime; embedding CEL (cel-go) or Expr where an expression language fits | Low to medium: a grammar rewrite per language | Partial fit: typed generated Go, declared recovery, a default depth cap, stdlib only. Compute limits are on by default (1.30–1.47× slower on generated Go); memory and input-length limits are opt-in; `sxir lint -classify` classifies a grammar |
 | Go developer tools for a custom language (linters, formatters, servers) | Incremental trees that tolerate errors, in pure Go | tree-sitter through cgo, gotreesitter, gpeg, hand-written | Medium: tree-sitter grammars and queries are reusable assets | Partial: engine `Document` and declared recovery, `#missing` included, ship; an unclosed construct with no `#recover` or `#missing` path yields no tree. There is no language server for user grammars and no UTF-16 position map |
-| The same parser in a Go backend and in TypeScript | Identical results on both sides | ANTLR (Go, JavaScript and TypeScript targets), tree-sitter (Go binding or gotreesitter, plus `web-tree-sitter`), two hand-written parsers | Medium | Partial: positions are not UTF-16, and nesting is limited by Node's stack |
+| The same parser in a Go backend and in TypeScript | Identical results on both sides | ANTLR (Go, JavaScript and TypeScript targets), tree-sitter (Go binding or gotreesitter, plus `web-tree-sitter`), two hand-written parsers | Medium | Partial: positions are not UTF-16 |
 | Stream and log processing of grammar-defined record formats | Bounded memory, throughput | Hand-written scanners, format-specific decoders | Low | Partial: memory is bounded; CSV streaming is slower than an `encoding/csv` read loop (`BenchmarkStream` of the `bench` package; not on the performance board) |
 | Editors needing highlighting for many languages | Grammar corpus, queries, editor embedding | tree-sitter, gotreesitter, Lezer, TextMate grammars | High: corpora, queries and editor integrations | Weak: no highlighting output, no corpus |
 | TypeScript DSLs with full IDE support | Typed AST, scoping, LSP | Langium, Chevrotain | High: Langium also generates the semantic layer | Weak: no semantic layer and no language server for user grammars |
@@ -134,7 +134,7 @@ Checked against `@lezer/lr` 1.4.11.
   2026-10-27. Parsing is step-wise (`PartialParse.advance()` with `stopAt`), mixed-language parsing is built in, and
   trees are compact.
 - **Difference.** Lezer trees are untyped by design, and the runtime is JavaScript only. SyntaxIR's TypeScript output is
-  typed but has no `Document`.
+  typed, and its `Document` has no batches or snapshots.
 - **Can replace.** Little today. A CodeMirror integration would need a tree adapter.
 - **Loses today.** Everything editor-facing in the browser.
 - **Counter-move.** None expected while SyntaxIR does not compete inside CodeMirror. Development moved off GitHub in April
@@ -331,12 +331,12 @@ they are not gates, and the release does not wait for them.
   API) and the unstable ones (`.sxirc`, bytecode, JSON forms);
 - the Go version that generated code needs, documented: Go 1.27.1, the same as the module, with the effect of
   `go get -tool` on a consumer module ([Go Versions](releasing.md#go-versions));
-- compute limits on by default: `sxir gen` generates parsers with limit controls by default (`-no-limits` opts
-  out), one fixed budget proportional to the input length (c·n with a large constant), and a lint warning for
-  grammars outside the specification's sufficient conditions for linear cost; at whatever overhead the limits have
-  then, plus the compute limit flag of `sxir parse` and [SECURITY.md](../SECURITY.md) updated to these defaults; published
-  performance figures are measured with the limits on; reducing the overhead follows in the Performance track, and the
-  release does not wait for the complexity classifier;
+- compute, memory, input-length and nesting limits on by default: `sxir gen` generates parsers with limit controls by
+  default (`-no-limits` opts out), one fixed budget proportional to the input length (c·n with a large constant), and a
+  lint warning for grammars outside the specification's sufficient conditions for linear cost; at whatever overhead the
+  limits have then, plus the compute limit flag of `sxir parse` and [SECURITY.md](../SECURITY.md) updated to these
+  defaults; published performance figures are measured with the limits on; reducing the overhead follows in the
+  Performance track, and the release does not wait for the complexity classifier;
 - one compute budget;
 - readable long expected lists;
 - typed entry points under their final names;
@@ -345,8 +345,9 @@ they are not gates, and the release does not wait for them.
   participle and the ANTLR Go runtime. It reports time on short and long inputs, allocations, generated code size,
   binary-size delta and compute limit overhead, with every loss published. This is the first credibility work and the
   cheapest one;
-- a minimal launch with the tag: an announcement, a Go forum post, and a benchmark page with the wedge results and the
-  playground link. The metric clocks start on the launch date.
+- the launch of the [Launch](#launch) section with the tag: prebuilt `sxir` binaries, a launch page and the posts in its
+  channel order, and a benchmark page with the wedge results and the playground link. The metric clocks start on the
+  launch date.
 
 Ready-made parsers stay in-repo test workloads; making them go-gettable is deferred by policy and is not a release
 condition.
@@ -591,7 +592,7 @@ for untrusted input; the goals below make it so.
 |:--|:--|:--|:--|
 | Users can depend on a version | Tagged v0.x release; compatibility policy naming stable and unstable surfaces | No tag | Release |
 | Generated code states its requirements | Minimum Go version documented; `go get -tool` effect on consumers stated | Documented in [Releasing](releasing.md#go-versions): Go 1.27.1 for SyntaxIR and generated code; `go get -tool` raises a consumer's `go` line to 1.27.1 | Release |
-| Untrusted input is bounded by default | Default budget (one fixed c·n budget, and a lint warning for grammars outside the sufficient conditions for linear cost); limit controls generated by default; `SECURITY.md`; compute limit flag in `sxir parse` | Compute limits on by default, in generated parsers too (`-no-limits` opts out); `sxir parse -max-compute`; memory and input-length limits opt-in; `SECURITY.md` states today's policy | Release |
+| Untrusted input is bounded by default | Default budget (one fixed c·n budget, and a lint warning for grammars outside the sufficient conditions for linear cost); memory and input-length limits on by default; limit controls generated by default; `SECURITY.md`; compute limit flag in `sxir parse` | Compute limits on by default, in generated parsers too (`-no-limits` opts out); `sxir parse -max-compute`; memory and input-length limits opt-in; `SECURITY.md` states today's policy | Release |
 | Limits are simple | One budget across Go API, engine, generated Go and TypeScript | One `Compute` counter | Release |
 | Errors are readable | Long expected lists capped or grouped, with a test on a large grammar | Messages list ten items and count the rest; `SyntaxError.Expected` keeps every item | Release |
 | Public claims match measurements | README and site claims match this document's limits (tagline, untrusted input, tested runtimes) and [Benchmark Results](benchmarks.md) | The README's figures, tagline, runtime list and untrusted-input statement match; site pages not audited | Release |
@@ -621,7 +622,8 @@ The message and plan of the first release. The date is set by the release tag.
 - **Comparisons.** [Choosing a Tool](why-syntaxir.md#choosing-a-tool) is the comparison page; its checks are refreshed
   before a release, and no other page is added.
 - **Trust.** The release states that there is a single maintainer and what compatibility means before v1
-  ([Releasing](releasing.md#version-numbers)); [CONTRIBUTING.md](../CONTRIBUTING.md) states how to take part.
+  ([Releasing](releasing.md#what-a-v0x-release-promises)); [CONTRIBUTING.md](../CONTRIBUTING.md) states how to take
+  part.
 - **First thirty seconds.** Go 1.27.1 stays the minimum, and prebuilt `sxir` binaries ship with the tag.
 - **Channels, in order.** A Show HN post linking a launch page, then r/golang and the Go Forum, then Japan (Zenn and
   Hatena Bookmark). Each gets one angle, with the limits and the measured numbers shown.

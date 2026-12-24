@@ -84,8 +84,8 @@ These behaviors are documented, so they are limits of SyntaxIR today, not vulner
 - **Nesting, on by default.** A parse fails with `nesting too deep: more than N nested recursive rule calls` once recursive rule calls (rules on a cycle of calls) nest deeper
   than 100,000, on every backend: the engine's three backends, generated Go and generated TypeScript. The iterative VM
   (`engine.BytecodeIterative`), which keeps rule calls on its own stack, accepts a larger `Limits.Depth` or `Unlimited`. `Limits.Depth`, `sxir gen -max-depth`
-  and the TypeScript `limits.depth` option change it. On Node.js's default stack, generated TypeScript reaches a few
-  hundred to a few thousand nested recursive rule calls and then returns an error
+  and the TypeScript `limits.depth` option change it. Generated TypeScript reaches the same limit on Node.js's default
+  stack: it runs the calls of a deep nesting on a stack that it keeps on the heap
   ([TypeScript](docs/guide/typescript.md#deep-nesting-and-the-javascript-stack)).
 - **Compute, on by default.** A parse stops once its spent budget exceeds its compute limit, whatever the grammar's
   class of growth. A zero `Compute` selects `max(2^20, 1024 * n)` for an input of `n` units,

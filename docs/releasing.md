@@ -151,7 +151,8 @@ In the commands below, `vX.Y.Z` is the version being released and the module pat
    `sxir gen` generates parsers with limit controls by default (`-no-limits` opts out), and published
    performance figures are measured with the limits on; a figure measured on the form without them says so.
 7. Update the resource policy of [SECURITY.md](../SECURITY.md) to the defaults that this release ships.
-8. Write the release notes ([Announcing Changes](#announcing-changes)).
+8. Write the release notes ([Announcing Changes](#announcing-changes)) to `../NOTES.md`, beside the checkout rather
+   than in it.
 9. Tag the commit checked in steps 3 to 5 with an annotated tag and push it:
 
    ```bash
@@ -174,20 +175,23 @@ In the commands below, `vX.Y.Z` is the version being released and the module pat
     ```bash
     git switch --detach vX.Y.Z && git status --short   # prints nothing
     out=$(mktemp -d)   # outside the checkout, so that the binaries record a clean tree
-    for target in darwin/arm64 linux/amd64; do
-      name="sxir_vX.Y.Z_${target%/*}_${target#*/}"
-      mkdir "$out/$name" && cp LICENCE "$out/$name/" &&
-        CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o "$out/$name/sxir" ./cmd/sxir &&
-        tar -C "$out" -czf "$out/$name.tar.gz" "$name" || break
-    done
-    (cd "$out" && shasum -a 256 *.tar.gz > checksums.txt)
+    (
+      for target in darwin/arm64 linux/amd64; do
+        name="sxir_vX.Y.Z_${target%/*}_${target#*/}"
+        mkdir "$out/$name" && cp LICENCE "$out/$name/" &&
+          CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o "$out/$name/sxir" ./cmd/sxir &&
+          tar -C "$out" -czf "$out/$name.tar.gz" "$name" || exit 1
+      done
+      cd "$out" && shasum -a 256 *.tar.gz > checksums.txt
+    )
     ```
 
-    Unpack the archive of the machine you are on and run `sxir` once before publishing.
+    The block fails at the first platform that does not build; publish nothing then. Unpack the archive of the machine
+    you are on and run `sxir` once before publishing.
 
 12. Publish the release notes on the GitHub release of the tag, with the archives and `checksums.txt` attached:
 
     ```bash
-    gh release create vX.Y.Z --verify-tag --title "SyntaxIR vX.Y.Z" --notes-file NOTES.md \
+    gh release create vX.Y.Z --verify-tag --title "SyntaxIR vX.Y.Z" --notes-file ../NOTES.md \
       "$out"/*.tar.gz "$out/checksums.txt"
     ```

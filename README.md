@@ -105,7 +105,8 @@ Both print the tree that `sxir parse` printed, and `-types` adds Go and TypeScri
 ## Why SyntaxIR
 
 - **Runs anywhere, any way.** One grammar becomes generated Go or TypeScript code, a bytecode VM or WebAssembly in the
-  browser, tuned for speed, memory or size. Every one of them returns the same tree, positions and errors.
+  browser; generated Go can be tuned for speed, memory or size. Every one of them returns the same tree, positions and
+  errors.
 - **Unmatched expressive power.** Build values of any type you define, carry state for indentation and other
   context-sensitive syntax, and write a whole operator precedence table, left recursion included, as one rule. Recover
   from errors with a complete tree, and parse endless streams as they arrive.

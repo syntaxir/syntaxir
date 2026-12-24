@@ -20,9 +20,9 @@ import (
 // the page's architecture diagram, generated from this template by site/readme.go.
 
 // landingDescription is the lead of the landing page and its meta description.
-const landingDescription = "Write one typed grammar. SyntaxIR compiles it through a multi-stage IR into a parser for any " +
-	"target: generated code in your language (Go and TypeScript today), a bytecode VM or WebAssembly in the browser, " +
-	"with cost analysis, compute limits and a full language toolchain."
+const landingDescription = "Write one typed grammar. SyntaxIR compiles it through a multi-stage IR into generated Go " +
+	"or TypeScript code, a bytecode VM or WebAssembly in the browser, with cost analysis, compute limits and a full " +
+	"language toolchain."
 
 // landingData is the data of the landing template.
 type landingData struct {
@@ -74,7 +74,7 @@ var compareTools = []string{"SyntaxIR", "Tree-sitter", "ANTLR 4", "Participle / 
 
 var compareRows = []compareRow{
 	{"Target languages", []compareCell{
-		{Kind: "pos", Text: "Any target language from one grammar, as generated code, a bytecode VM or WebAssembly"},
+		{Kind: "pos", Text: "Go and TypeScript from one grammar, as generated code, a bytecode VM or WebAssembly"},
 		{Kind: "pos", Text: "C runtime with bindings for Go, Rust, Node, Wasm and others"},
 		{Kind: "pos", Text: "Ten targets; the tool needs Java"},
 		{Kind: "neg", Text: "Go only"},

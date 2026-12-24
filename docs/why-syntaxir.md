@@ -37,7 +37,7 @@ competitors, it is checked against the versions listed under [Sources](#sources)
 | A small Go grammar whose types are the grammar | participle | The grammar is struct tags on your Go types, with no generated parser |
 | An existing grammar for a mainstream language, or many target languages | ANTLR 4 | A large grammar library, ten runtime targets (the Go runtime is pure Go) and automatic error recovery |
 | A parser for a language you own (a DSL, configuration, query or policy language), with typed values, declared recovery and no cgo | SyntaxIR | One grammar gives typed values in Go or TypeScript, `#recover`, a default depth cap and a generated parser that needs no engine. Compute limits are on by default (`-no-limits` opts out); set them per call |
-| The same parser in a Go backend and in a browser or Node | SyntaxIR, ANTLR (Go, JavaScript and TypeScript targets) or tree-sitter (Go binding or gotreesitter, plus `web-tree-sitter`) | SyntaxIR's generated Go and TypeScript need no engine at run time and are tested against one engine. Its TypeScript has the incremental `Document` subset and push streams, counts positions in code points or UTF-8 bytes (not UTF-16), and reaches a few hundred to a few thousand nested recursive rule calls on Node's default stack. The repository tests run it under Node; Deno, Bun and browsers are documented but not exercised by the tests |
+| The same parser in a Go backend and in a browser or Node | SyntaxIR, ANTLR (Go, JavaScript and TypeScript targets) or tree-sitter (Go binding or gotreesitter, plus `web-tree-sitter`) | SyntaxIR's generated Go and TypeScript need no engine at run time and are tested against one engine. Its TypeScript has the incremental `Document` subset and push streams, counts positions in code points or UTF-8 bytes (not UTF-16), and reaches the same default nesting limit of 100,000 recursive rule calls on Node's default stack. The repository tests run it under Node; Deno, Bun and browsers are documented but not exercised by the tests |
 | A Go tool that reparses a grammar you write after small edits, on inputs that usually parse | SyntaxIR | `Document` reuses rule results with no grammar annotations. Recovery must be declared: an unclosed construct that no `#recover` rule covers yields an error, not a tree. There is no language server for your language |
 | Highlighting and structural editing for many existing languages | tree-sitter, or gotreesitter in pure Go | Hundreds of community grammars with highlight and injection queries, a tree for every input, and editors that load them |
 | Language support inside CodeMirror 6 | Lezer | It is CodeMirror's parser system, with incremental parsing, recovery and step-wise parsing built for the editor |
@@ -168,7 +168,7 @@ Status is per backend. "Engine" covers the closure backend and the two bytecode 
 | Streaming (`#stream`) | Shipped | Shipped (`-stream`) | Shipped (`-stream`, a push stream) |
 | Recovery with `#recover` | Shipped | Shipped | Shipped |
 | Missing-literal insertion (`#missing`) | Opt-in, on every backend, in whole-input parses, streams and `Document`s | Opt-in, in whole-input parses, streams and `Document`, typed values included | Opt-in, in whole-input parses, streams and `Document`, typed values included |
-| Nesting limit, on by default | 100,000 calls (iterative VM: larger on request) | 100,000 calls, `-max-depth` | 100,000 calls; on Node's default stack, a few hundred to a few thousand calls (an error, not a crash) |
+| Nesting limit, on by default | 100,000 calls (iterative VM: larger on request) | 100,000 calls, `-max-depth` | 100,000 calls, `-max-depth` |
 | Cancellation and compute limits, on by default | Shipped | Shipped (`-no-limits` opts out) | Shipped (`-no-limits` opts out) |
 | Tracing and profiling | Shipped | Shipped (`-observability`) | Batch parsers (`-observability`) |
 | Output schema and structural queries | Go API, programmatic patterns | Not available | Not available |
@@ -369,10 +369,11 @@ one of them.
 ## Sources
 
 SyntaxIR facts are from this repository at the commit of this page. Performance figures are from
-[Benchmark Results](benchmarks.md) and [Performance](performance.md). Other tools, accessed on 2026-10-29. The rows of [Choosing a Tool](#choosing-a-tool) were checked again on 2026-12-24
-against the releases current then: tree-sitter 0.27.3, gotreesitter 0.59.0, `@lezer/lr` 1.4.14, ANTLR 4.13.2,
-Langium 4.5.0, pigeon 1.3.0, participle 2.1.4, gpeg `d601f967`, grmtools 0.15.0, cel-go 0.30.0 and Expr 1.18.2. The
-links below and the other sections of this page refer to the versions of 2026-10-29:
+[Benchmark Results](benchmarks.md) and [Performance](performance.md). The rows of [Choosing a Tool](#choosing-a-tool)
+were checked again on 2026-12-24 against the releases current then: tree-sitter 0.27.3, gotreesitter 0.59.0,
+`@lezer/lr` 1.4.14, ANTLR 4.13.2, Langium 4.5.0, pigeon 1.3.0, participle 2.1.4, gpeg `d601f967`, grmtools 0.15.0,
+cel-go 0.30.0 and Expr 1.18.2. The other sections of this page and the links below describe the other tools as accessed
+on 2026-10-29:
 
 - tree-sitter 0.27.1: [documentation and README](https://github.com/tree-sitter/tree-sitter/tree/v0.27.1),
   [`api.h`](https://github.com/tree-sitter/tree-sitter/blob/v0.27.1/lib/include/tree_sitter/api.h),
