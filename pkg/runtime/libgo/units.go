@@ -634,8 +634,8 @@ func (p *Parser) MakeErrorLogical(pos int, expected []ExpID) *sxirvalue.SyntaxEr
 // ActionHullLogical is ActionHull that counts one unit for each element of the list or tuple it builds.
 //
 // ActionHullLogical is for generated parsers; not a stable API.
-func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
-	p.unitsSized(len(kids))
+func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids valueimpl.Seq) *valueimpl.Node {
+	p.unitsSized(kids.Len())
 	return p.ActionHull(c, tuple, kids)
 }
 
@@ -657,8 +657,8 @@ func (p *Parser) TextEqualLogical(l, r string) bool {
 // map visits and those of the list it builds.
 //
 // NewListLogical is for generated parsers; not a stable API.
-func (c *ActCtx) NewListLogical(items []*valueimpl.Node) *valueimpl.Node {
-	c.P.unitsSized(2 * len(items))
+func (c *ActCtx) NewListLogical(items valueimpl.Seq) *valueimpl.Node {
+	c.P.unitsSized(2 * items.Len())
 	return c.NewList(items)
 }
 
