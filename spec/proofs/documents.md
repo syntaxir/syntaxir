@@ -652,28 +652,26 @@ named by the item of
 that needs it.
 
 - **Item 1.** [Lemma 2 of Document Reparse Cost](document-reparse.md#lemma-2-units-of-a-document-parse)
-  shows $U \le c \cdot U_0$ outside contexts of growths, apart from the keys
-  of walks and the iterations at the ends of each walk. Under the conditions
-  for linear cost, the keys and the units in contexts add at most a constant
-  times $K (L + 1) \hat{n}$. The end iterations are an open assumption of that
-  lemma. It needs
+  shows $U \le c \cdot U_0$ for its covered part, outside contexts of growths
+  and growth steps and apart from the keys of walks and the iterations at the
+  ends of each walk. Under the conditions for linear cost, the rest adds at
+  most a constant times $K (L + 1) \hat{n}$. It needs
   the rules of [Run Sites](../runtime/parsing.md#run-sites) by which every
   site of a Document parse is hot from the start and every walk records from
-  its first iteration, and growing results and outcomes in contexts of
-  growths compared by value and outcome alone. Without those rules, $U$ exceeds $U_0$ by more than a
+  its first iteration. Without those rules, $U$ exceeds $U_0$ by more than a
   constant. In the first parse of `main = y* $$`, `y = e* "!" / "x"`,
   `e = "x"` on $n$ times `x`, each walk of `e*` is evaluated in full. A parse
   from scratch instead takes the records of the site once it is hot, so its
   units are linear in $n$ where those of the Document parse are quadratic. With
   the rule, the constant still exceeds 1 after edits: an entry that a reused
   result covers can lag, and $P$ then evaluates its call both inside and
-  outside a lookahead, where the parse from scratch evaluates it once. Whether
+  outside a lookahead, where the parse from scratch evaluates it once. That
   the first parse counts at most $U_0$, as
-  [Compute Units](../runtime/parsing.md#compute-units) states, is not shown.
-  The first parse stores the result of every evaluation where the ordinary parse
-  defers the first memoization of a rule at a position. That makes it count
-  fewer evaluations, but each store takes the entries of recovered errors
-  recorded since its evaluation began, and a deferred store takes none.
+  [Compute Units](../runtime/parsing.md#compute-units) states, rests on its
+  rules for the entries of recovered errors of a Document store and for the
+  keys of walks, and is shown only in part, outside contexts of growths and
+  apart from those entries, by
+  [Lemma 3 of Document Reparse Cost](document-reparse.md#lemma-3-units-of-the-first-parse).
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another

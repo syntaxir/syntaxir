@@ -43,12 +43,16 @@ Each assumption names the place where it is stated or argued, and what the repos
   is hot from the start of the parse in each lookahead state, and every walk of a run site records
   from its first iteration. A repetition that the Document resumes walks its site with the
   iterations that it evaluates. [Skip-run sites](../runtime/parsing.md#skip-runs) keep their records
-  in every parse. So the element of a site is evaluated at a position at most once by walks without
-  values and once by walks with values in each lookahead state, besides the iterations up to the
-  minimum and the last iteration of each walk. Lemma 2 takes these rules as given. Without them $U$
-  is not bounded by $U_0$: a first parse that evaluates every walk of a site in full where the parse
-  from scratch takes the site's records is quadratic where $U_0$ is linear, as on the grammar of the
-  [Counterexample](#counterexample-reused-iterations).
+  in every parse. So the element of a run site or a skip-run site is evaluated at a position at most
+  once by walks without values and once by walks with values in each lookahead state, besides the
+  iterations up to the minimum and the last iteration of each walk. A walk of a scan site from a
+  start scans in full at most once in each lookahead state, and every later walk from that start
+  takes the record of the start once it has matched `T` characters. The records of $P$ are exact,
+  as (R1) of the [Setting](linear-cost.md#setting) of Linear Cost requires and
+  [Run Sites](../runtime/parsing.md#run-sites) states. Lemma 2 takes these rules as given. Without
+  them $U$ is not bounded by $U_0$: a first parse that evaluates every walk of a site in full where
+  the parse from scratch takes the site's records is quadratic where $U_0$ is linear, as on the
+  grammar of the [Counterexample](#counterexample-reused-iterations).
 - **A2, the Linear Cost hypotheses (outlined).** Every rule that the start rule reaches satisfies
   conditions 1 to 5 of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse
   from scratch of $t$ has exact records, as (R1) of the setting requires. The theorem rests on
@@ -58,7 +62,8 @@ Each assumption names the place where it is stated or argued, and what the repos
   [Compute Units](../runtime/parsing.md#compute-units) has no term of the cost that bounds it: the
   visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
   is visited again is visited again. The assumption is that these units are at most a constant times
-  $K_s (L_s + 1) \hat{n}$. It is not shown here.
+  $K_s (L_s + 1) \hat{n}$, in the parse from scratch and in the parse $\mathcal{P}$ of Lemma 2, which
+  keeps no record. It is not shown here.
 - **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
   $X_{\text{slots}}$ are each at most a constant times $U + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
@@ -99,13 +104,6 @@ Each assumption names the place where it is stated or argued, and what the repos
 - **A6, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
   by [Lemma 7 of Documents](documents.md#lemma-7-published-errors) for a parse without missing-token
   insertion, which the setting requires.
-- **A7, the end iterations of walks (open).** The own events of the iterations of the walks of $P$
-  up to the minimum of the repetition and of the last iteration of each walk, with the evaluations
-  nested in them, are at most $c \cdot (U_0 + K_s (L_s + 1) \hat{n})$. A1 leaves these iterations to
-  every walk. A walk of the parse from scratch at the same place can take a record before its first
-  iteration, and the element of a site can examine input of any length before it fails, by a
-  repetition of one character inside it that is no site. So the number of walks of $P$ alone does
-  not bound them, and no lemma here does.
 
 ## Lemma 1 (Units of the Parse From Scratch)
 
@@ -205,119 +203,163 @@ own, not that the theorem fails.
 
 ## Lemma 2 (Units of a Document Parse)
 
-Under A1, A2 and A7, $U \le c \cdot (U_0 + K_s (L_s + 1) \hat{n})$ for a constant $c$ of the grammar.
-The units of $P$ outside contexts of growths, apart from the keys of walks and the iterations at the
-ends of walks, are at most $c \cdot U_0$.
+Under A1 to A3, $U \le c \cdot (U_0 + K_s (L_s + 1) \hat{n})$ for a constant $c$ of the grammar.
+The units of the covered part of $P$, defined below, are at most $c \cdot U_0$.
 
-Write $S$ for the parse from scratch of $U_0$. An **evaluation** is the evaluation of a body of a
-rule or of its value-free twin: at a call, at a step of a growth, or where the parse enters its
-start rule. A **site** is a [skip-run site](../runtime/parsing.md#skip-runs), a
-[run site](../runtime/parsing.md#run-sites) or a [scan site](../runtime/parsing.md#scan-sites). The
-**own events** of an evaluation are the events of [Compute Units](../runtime/parsing.md#compute-units)
-that it counts outside the evaluations nested in it and outside the iterations of the walks of sites.
-Among them are the call and the key of each call that it makes, the walks that it enters, and the
-entries of recovered errors that its store takes. The own events of an iteration of a walk are
-defined in the same way. The key of a walk, counted at its start or at a lookup of a slot, is an own
-event of no evaluation or iteration. Every other event of $P$ is an own event of exactly one
-evaluation or iteration, since a Document parse counts no suffix copy
-([Compute Units](../runtime/parsing.md#compute-units)). So $U$ is the sum of these own events and
-the keys of walks.
+A limit only stops $P$ earlier, and the units it counts up to then are those that the same parse
+without the limit counts up to that point, so the lemma takes $P$ to stop at no limit. Write $S$ for
+the parse from scratch of $U_0$, and $\mathcal{P}$ for the parse that
+[*Families in every parse*](linear-cost.md#lemma-5-growth) in Lemma 5 of Linear Cost pairs with $P$:
+the parse of the same text, of the same kind, with the same entries from earlier parses, that keeps no
+record of any site, resumes no run and answers nothing in contexts of growths. That claim applies to
+$P$: $P$ is a Document parse whose records are exact (A1) and that stops at no limit, and the claim
+asks nothing of what $P$ stores, answers or finds equal in a context of growths, so the identity
+shortcut and the cap of 64 pairs of growth comparisons do not matter.
 
-The **signature** of an evaluation is its rule or twin, its position, its binding level, the values
-of the variables that the rule reads, and, in a context of growths, the growths of its context
-together with the growing results and outcomes of lookaheads that it reads. The signature leaves out
-whether the evaluation is inside a lookahead or a `skip`. The signature of an iteration is its site,
-its position and the values that the variables of the key of the site hold at its start: the rest
-of a walk is a function of these and of the input ([Run Sites](../runtime/parsing.md#run-sites)), and
-the records of a site are kept under them. An iteration of a walk is an **end iteration** when it
-is one of the iterations up to the minimum of the repetition or the last iteration of the walk, and
-an **inner iteration** otherwise.
+An **evaluation** is the evaluation of a body of a rule or of its value-free twin: at a call, at a
+step of a growth, or where the parse enters its start rule. A **site** is a
+[skip-run site](../runtime/parsing.md#skip-runs), a [run site](../runtime/parsing.md#run-sites) or a
+[scan site](../runtime/parsing.md#scan-sites). The **own events** of an evaluation are the events of
+[Compute Units](../runtime/parsing.md#compute-units) that it counts outside the evaluations nested in
+it and outside the iterations of the walks of sites. Among them are the call and the key of each call
+that it makes, and the entries of recovered errors that its store takes. The own events of an
+iteration of a walk are defined in the same way. The key of a walk, counted at its start or at a
+lookup of a slot, is an own event of no evaluation or iteration. Every other event of $P$ is an own
+event of exactly one evaluation or iteration, since a Document parse counts no suffix copy
+([Compute Units](../runtime/parsing.md#compute-units)). So $U$ is the sum of these own events and the
+keys of walks.
 
-*Step 1 (same signature, same evaluation).* Two evaluations of $t$ with one signature, in $P$ or in
-$S$, make the same calls with the same signatures in the same order, and have the same outcome. They
-also count the same own events, apart from the entries of recovered errors that their stores take.
-The outcome of an evaluation is a function of its signature and of $t$. A call that a memo entry, a
-kept result or a record answers returns what its evaluation returns, by the
-[Theorem of Documents](documents.md#theorem-document-parses-equal-fresh-parses) in $P$ and by the
-[memoization proof](memoization.md#setting) in $S$. So each step of the body sees the same values
+The **signature** of an evaluation outside every context of growths is its rule or twin, its
+position, its binding level and the values of the variables that the rule reads. It leaves out
+whether the evaluation is inside a lookahead or a `skip`. The signature of an iteration of a run site
+or a skip-run site is its site, its position and the values that the variables of the key of the
+site hold at its start: the rest of a walk is a function of these and of the input
+([Run Sites](../runtime/parsing.md#run-sites)), and the records of a site are kept under them. The
+signature of a walk of a scan site is its site and its start. An iteration of a walk of a run site or
+a skip-run site is an **end iteration** when it is one of the iterations up to the minimum of the
+repetition or the last iteration of the walk, and an **inner iteration** otherwise. A walk of a scan
+site is **full** when it takes no record, and **short** otherwise.
+
+The **covered part** of $P$ is made of the evaluations outside every context of growths that are not
+growth steps, the inner iterations and the full walks of scan sites, each of them contained in no
+evaluation or iteration that is outside the covered part. The evaluation where $P$ enters its start
+rule is covered. An evaluation called at a step of a growth, such as the call of `t` after `"+"` in
+`e = e "+" t / t`, is outside the covered part even when it is outside every context of growths.
+
+*Step 1 (same signature, same events).* Two evaluations of $t$ outside every context of growths with
+one signature, in $P$ or in $S$, make the same calls with the same signatures in the same order, and
+have the same outcome. They also count the same own events, apart from the entries of recovered
+errors that their stores take. The outcome of an evaluation is a function of its signature and of
+$t$. A call that a memo entry, a kept result or a record answers returns what its evaluation returns,
+by the [Theorem of Documents](documents.md#theorem-document-parses-equal-fresh-parses) in $P$ and by
+the [memoization proof](memoization.md#setting) in $S$. So each step of the body sees the same values
 and positions in both evaluations. Being inside a lookahead changes which results answer a call,
 whether recovered errors remain after the lookahead, and the expectations recorded. None of these
 changes a call, a terminal, a value built or a syntax error built. The same holds of two iterations
-with one signature. Their own events leave out the keys of walks, which differ between the parses:
-a Document looks up the slot of each iteration after the minimum, and a parse from scratch only
-those of a site that it keeps records for.
+of a run site or a skip-run site with one signature, and of two full walks of a scan site with one
+signature, which match the same characters. These own events leave out the keys of walks, which
+differ between the parses: a Document looks up the slot of each iteration after the minimum, and a
+parse from scratch only those of a site that it keeps records for.
 
-*Step 2 (inclusion).* For every evaluation $e$ of $P$ outside every context of growths, $S$
-evaluates the signature of $e$, and for every iteration that $P$ evaluates there, $S$ evaluates its
-signature. By induction on the nesting of evaluations in $P$: both parses enter the start rule at 0
-with the initial values of the variables. Let $e$ be nested in $e'$ at a call $k$, directly or
-inside an iteration $i$ of $e'$. By induction $S$ has an evaluation $f'$ of the signature of $e'$. By
-Step 1 the walk of $f'$ at the place of the walk of $i$ makes the iteration of the signature of $i$
-logically. $f'$ either evaluates that iteration or takes it from a record, and a record of $S$ is
-made by an iteration of $S$ that it evaluated with that signature
-([Run Sites](../runtime/parsing.md#run-sites), [Scan Sites](../runtime/parsing.md#scan-sites)). That
-iteration, or $f'$ itself when $k$ is in no iteration, makes the call $k'$ that corresponds to $k$,
-with the signature of $e$. $S$ evaluates $k'$, or its memo answers it. That entry was stored by an
-evaluation of $S$ with the same signature, since a memo key fixes the signature, and an entry
-computed outside a lookahead also answers calls inside one. The claim for iterations is the same
-argument at a walk. So "the calls that $P$ evaluates" are calls whose signatures $S$ evaluates, not
-calls that $S$ makes at the same place.
+*Step 2 (inclusion).* For every evaluation and every inner iteration of the covered part of $P$, $S$
+evaluates its signature, and for every full walk of a scan site there, $S$ walks the scan site in
+full from its start. By induction on the nesting in $P$: both parses enter the start rule at 0 with
+the initial values of the variables. Let $e$ be covered and nested in $e'$ at a call $k$, directly or
+inside an inner iteration $i$ of $e'$. Then $e'$ and $i$ are covered, and by induction $S$ has an
+evaluation $f'$ of the signature of $e'$. By Step 1 the walk of $f'$ at the place of the walk of $i$
+makes the iteration of the signature of $i$ logically. $f'$ either evaluates that iteration or takes
+it from a record, and a record of $S$ is made by an iteration of $S$ that it evaluated with that
+signature ([Run Sites](../runtime/parsing.md#run-sites)). That iteration, or $f'$ itself when $k$ is
+in no iteration, makes the call $k'$ that corresponds to $k$, with the signature of $e$. $S$
+evaluates $k'$, or its memo answers it. That entry was stored by an evaluation of $S$ with the same
+signature, since a memo key fixes the signature, and an entry computed outside a lookahead also
+answers calls inside one. The claim for inner iterations is the same argument at a walk. For a full
+walk of a scan site from a start $q$ in a covered $e'$, $f'$ walks the site from $q$ at the same
+place, and the first walk of $S$ from $q$ is full, since a walk takes only the record of its own
+start, which an earlier walk from that start made
+([Scan Sites](../runtime/parsing.md#scan-sites)). So "the calls that $P$ evaluates" are calls whose
+signatures $S$ evaluates, not calls that $S$ makes at the same place.
 
-*Step 3 (multiplicity).* There is a map $\varphi$ from the evaluations of $P$ outside every context
-of growths to those of $S$, with equal signatures, under which each evaluation of $S$ has at most a
-constant number of preimages.
+*Step 3 (multiplicity).* There is a map $\varphi$ from the evaluations of the covered part of $P$ to
+those of $S$, with equal signatures, under which each evaluation of $S$ has at most a constant number
+of preimages.
 
 - For a rule that $S$ memoizes, $\varphi(e)$ is an evaluation of $S$ with the signature of $e$ (Step 2).
-  $P$ evaluates each such signature at most twice, once inside and once outside lookaheads and
-  `skip`s. A Document stores the result of every evaluation outside contexts of growths
-  ([Reuse Model](../runtime/documents.md#reuse-model)), and a store never narrows the calls that an
-  entry answers ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Within one
-  parse an entry that it stores neither lags nor is dropped, since edits come between parses. A
+  $P$ evaluates each such signature outside contexts of growths at most twice, once inside and once
+  outside lookaheads and `skip`s. A Document stores the result of every evaluation outside contexts of
+  growths ([Reuse Model](../runtime/documents.md#reuse-model)), and a store never narrows the calls
+  that an entry answers ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Within
+  one parse an entry that it stores neither lags nor is dropped, since edits come between parses. A
   lookup of a rule that a parse from scratch memoizes finds the entry of its key in a chain of any
   length ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 - For a transient rule, which $S$ evaluates at every call, $\varphi(e)$ is the evaluation of $S$ at the
-  call $k'$ of Step 2. Its preimages are evaluations at the place of $k'$ in the preimages of the
-  evaluation or inner iteration of $S$ that makes $k'$. By A1, $P$ evaluates each signature of an
-  inner iteration at most four times, once in each lookahead state with and without values. The
-  calls of rules called from one place, followed from a memoized rule or the start rule, form chains
-  of at most a constant length, since a cycle of such calls passes through the start rule
+  call $k'$ of Step 2. Its caller in $P$ is covered, an evaluation or an inner iteration. Its
+  preimages are evaluations at the place of $k'$ in the covered preimages of the evaluation or inner
+  iteration of $S$ that makes $k'$. By A1, $P$ evaluates each signature of an inner iteration at most
+  four times, once in each lookahead state with and without values. The calls of rules called from
+  one place, followed from a memoized rule or the start rule, form chains of at most a constant
+  length, since a cycle of such calls passes through the start rule
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So the number of preimages
   is at most a constant: 2 for a memoized rule, and for a transient rule at most the number of
-  preimages of its caller plus 4 for each such link. Transient evaluations nested in end iterations
-  are counted with those iterations in A7.
+  preimages of its caller plus 4 for each such link.
 
-By A1, each signature of an inner iteration has at most four evaluations in $P$, and by Step 2 at
-least one in $S$.
+By A1, each signature of an inner iteration has at most four evaluations in $P$, and each signature
+of a full walk of a scan site at most two, one in each lookahead state. By Step 2, $S$ has at least
+one of each.
 
-*Step 4 (summing).* Five groups of events make up $U$.
+*Step 4 (images in the record-free parse).* By
+[*Copies in every parse*](linear-cost.md#lemma-5-growth) in Lemma 5 of Linear Cost, every
+evaluation $e$ of $P$ has an image $\bar{e}$, an evaluation of $\mathcal{P}$ whose counterpart in the
+reference parse takes the steps of that of $e$, and each evaluation of $\mathcal{P}$ is the image of
+at most a constant number of evaluations of $P$. So $e$ and $\bar{e}$ make the same calls, terminals,
+values, comparisons, uses of `len`, visits and syntax errors, and count the same keys of calls, since
+both parses memoize the same rules. A call that one of them answers and the other evaluates counts
+its call in both, and the evaluation that follows is an evaluation of its own with an image. Let a
+walk of $P$ lie, at a place, in the innermost evaluation $e$ that contains it. $\bar{e}$ has a walk of
+the same site at that place with the same steps, and $\mathcal{P}$, which keeps no record and resumes
+no run, evaluates each of its iterations. So each iteration that $P$ evaluates has an image, the
+iteration of that walk of $\bar{e}$ at its position, with the same own events apart from the keys of
+walks, and each walk of $P$ has an image, that walk of $\bar{e}$. Distinct walks of one evaluation lie
+at distinct places, and the iterations of one walk at distinct positions, so each walk and each
+iteration of $\mathcal{P}$ is the image of at most a constant number of those of $P$.
 
-1. *Outside contexts, apart from entries, walk keys and end iterations.* By Step 1, the own events
-   of $e$ apart from the entries are those of $\varphi(e)$, and those of an inner iteration of $P$
-   are those of an iteration of $S$ with the same signature. By Step 3 they add up to at most a
-   constant times those of $S$, which are at most $U_0$.
+$\mathcal{P}$ is a parse of the [Setting](linear-cost.md#setting) of Linear Cost, by *Families in
+every parse*. Its $K$ is at most that of the text, the $K$ of the parse from scratch
+([The $K$ of a parse](linear-cost.md#setting)); its $K_R$ is 1, since it records no site; and its $L$
+is that of the text. Under A2, the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) bounds
+its cost by $c \cdot K_s (L_s + 1) \hat{n}$, and as in the proof of Lemma 1 its body evaluations and
+iterations are at most $c \cdot K_s \hat{n}$. The rows of Lemma 1 hold of $\mathcal{P}$ as of the
+parse from scratch, with A3 for its visits of lists, so the own events of $\mathcal{P}$ apart from
+entries of recovered errors are at most $c \cdot K_s (L_s + 1) \hat{n}$.
+
+*Step 5 (summing).* Four groups of events make up $U$.
+
+1. *The covered part, apart from entries.* By Step 1, the own events of a covered evaluation $e$
+   apart from the entries are those of $\varphi(e)$, those of an inner iteration are those of an
+   iteration of $S$ with the same signature, and those of a full walk of a scan site are those of a
+   full walk of $S$ with the same signature. By Step 3 they add up to at most a constant times those
+   of $S$, which are at most $U_0$.
 2. *Entries.* The entries that a store of $P$ takes are entries that the evaluation recorded at its
    own level. Each is an error that a recovery of that evaluation or of a nested evaluation that
    stored nothing built, or the list of a nested result that a call answered or evaluated. Each error
    is taken in a list at most once, by the first store above it. So the entries of $P$ are at most its
    syntax errors built plus its calls, which the other groups bound.
-3. *Keys of walks.* $P$ counts the key of a walk at most once at its start and once for each
-   iteration after the minimum. A key is at most a constant times $L_s + 1$ units, as in Lemma 1.
-   There are at most a constant times as many walks of $P$ as of $S$, since each lies in an
-   evaluation or iteration of $P$ whose image holds the walk at its place. By Step 3 there are also
-   at most a constant times as many inner iterations as $S$ evaluates. Both counts are at most
-   $c \cdot K_s \hat{n}$ by Lemma 1, from Lemma 17 of Linear Cost, so the keys are at most
+3. *Walks.* $P$ counts the key of a walk at most once at its start and once for each iteration after
+   the minimum, where it looks up a slot. A key is at most a constant times $L_s + 1$ units, as in
+   Lemma 1. A short walk of a scan site matches at most `T` characters before it takes the record of
+   its start ([Scan Sites](../runtime/parsing.md#scan-sites)), a constant number of units. This
+   covers every walk of $P$, the walks that evaluations in contexts of growths and end iterations
+   hold included. By Step 4 the walks and the iterations of $P$ are at most a constant times those
+   of $\mathcal{P}$, at most $c \cdot K_s \hat{n}$, so this group is at most
    $c \cdot K_s (L_s + 1) \hat{n}$.
-4. *Contexts of growths.* *Families in every parse* of
-   [Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) covers a Document parse that answers
-   calls in a context of growths from the memo, from kept results or from runs of steps. It asks
-   nothing of what that parse finds equal, so the identity shortcut and the cap of 64 pairs do not
-   matter, and neither do the values that a Document shares differently from a parse from scratch.
-   It bounds the activations that growth steps and evaluations in contexts own by those of a parse
-   of the Setting. Under A2 those are at most $c \cdot K_s (L_s + 1) \hat{n}$ units, as in the proof
-   of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost).
-5. *End iterations.* These are A7.
+4. *Outside the covered part.* These are the own events, apart from entries, of the evaluations in
+   contexts of growths, of the growth steps, of the end iterations and of every evaluation and
+   iteration contained in one of them, transient evaluations included. By Step 4 each of them has the
+   own events of its image in $\mathcal{P}$, and each evaluation or iteration of $\mathcal{P}$ is the
+   image of at most a constant number of them. So this group is at most a constant times the own
+   events of $\mathcal{P}$, at most $c \cdot K_s (L_s + 1) \hat{n}$.
 
-Adding the five groups gives the bound. $\square$
+Adding the four groups gives the bound. $\square$
 
 The constant cannot be 1 for a parse after edits. Take a rule $k$ that a parse from scratch memoizes,
 called once by a rule $r$ at a position $q$ and later, at $q$ again, first inside a lookahead and
@@ -330,9 +372,57 @@ the last edit makes the text reach `&k k`, then $P$ reuses $r$ and evaluates $k$
 lookahead, where it stores an entry that answers no call outside one, and outside it. $U - U_0$ is
 then about the units of one evaluation of $k$. Step 3 allows exactly this factor of two.
 
+## Lemma 3 (Units of the First Parse)
+
+Let $P$ be the first parse of a Document, so that no entry or record of an earlier parse exists, and
+let $S$ be as in Lemma 2. Outside every context of growths, every call that $P$ evaluates is a call
+that $S$ evaluates at the same place, and every iteration that $P$ evaluates is one that $S$ evaluates
+at the same place. Under the rule for the keys of walks of
+[Compute Units](../runtime/parsing.md#compute-units), the keys that $P$ counts are at most the units
+that $S$ counts in the iterations that those keys let $P$ skip. That $P$ counts at most $U_0$ needs
+two further steps, which are not shown.
+
+*Proof of the part shown.* Both parses follow the same logical path of calls and iterations, the
+calls of the reference parse ([memoization proof](memoization.md#setting)). By induction along that
+path, at each call outside every context of growths, every entry of $S$ that answers the call is
+matched by an entry of $P$ that answers it: neither parse has an entry from an earlier parse, a
+Document stores the result of every evaluation outside contexts of growths
+([Reuse Model](../runtime/documents.md#reuse-model)) where an ordinary parse stores a subset of them,
+an entry neither lags nor is dropped within one parse, and a store never narrows the calls that an
+entry answers ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). So $P$ evaluates
+the call only where $S$ evaluates it. The same holds of an iteration: by A1 every walk of $P$ records
+from its first iteration and every site is hot from the start, so every record of $S$ at a lookup is
+matched by a record of $P$ with the same signature, and $P$ evaluates an iteration only where $S$
+does. A call or iteration that $P$ answers and $S$ evaluates removes from $P$ the events of what it
+nests.
+
+For the keys: a walk of $P$ counts its key $k$ only where it takes a record, and then counts
+$\min(k, I)$, where $I$ is the number of iterations of the rest that the record holds from that
+position. The rest, its iterations and its outcome are the same in every parse, since a record holds
+the rest exactly (A1). Each iteration of the rest but the last advances the position, by a terminal
+or a call, so it counts at least one unit in any parse, whatever the memo answers inside it. The walk
+of $S$ at the same place evaluates $j \le I$ iterations of that rest and, if $j < I$, takes a record
+for the other $I - j$ and counts at least $\min(k, I - j)$ for it, by induction on $I$. So $S$
+counts at least $j + \min(k, I - j) \ge \min(k, I)$ units in that rest when $j < I$, and at least
+$I$ when $j = I$, the last iteration counting at least its first call or terminal. $P$ counts nothing else in
+that rest, which it skips, so its key is charged to units of $S$ that no other event of $P$ is
+charged to. $\square$
+
+The two steps that remain are these.
+
+- **Contexts of growths.** A Document compares the examined ranges of growing results and of
+  lookahead outcomes in contexts of growths, which an ordinary parse does not
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so there it can evaluate a
+  step or a call that $S$ answers.
+- **Entries of recovered errors.** Under the rule that a store of a Document takes the entries of
+  recovered errors at 0 units where an ordinary parse would make no store, the entries that $P$
+  counts are those that $S$ counts at the same stores. The path argument above gives the stores of
+  $S$, but not that the entries a store of $P$ holds are those of the store of $S$ at that place,
+  since an evaluation that $P$ answers leaves its entries in the entry it answers from.
+
 ## Theorem (Document Reparse Cost)
 
-Let $P$ be a Document parse as in the setting, and assume A1 to A7. Then, for a constant $c$ that
+Let $P$ be a Document parse as in the setting, and assume A1 to A6. Then, for a constant $c$ that
 depends only on the grammar and the backend,
 
 $$W \le c \cdot K_s \cdot (L_s + 1) \cdot \hat{n},$$
@@ -344,7 +434,7 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 1. **Work of $P$ in its own units.** By A4, the
    [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 3 of the
    bound: $W \le c_0 \cdot (U + R + D_P + J)$. By A5 and A6, $R + D_P \le c \cdot U_0$.
-   By Lemma 2, under A1, A2 and A7, $U \le c \cdot (U_0 + K_s (L_s + 1) \hat{n})$. So
+   By Lemma 2, under A1 to A3, $U \le c \cdot (U_0 + K_s (L_s + 1) \hat{n})$. So
    $W \le c_1 \cdot (U_0 + K_s (L_s + 1) \hat{n} + J)$.
 
 2. **Units of the parse from scratch.** By A2 and the Linear Cost theorem, $C_s \le
@@ -367,9 +457,13 @@ of the assumptions; its counterexample shows that A5 does not hold without A2.
 - **Item 1 with the constant 1.** Lemma 2 bounds $U$ by a constant times $U_0$ plus
   $K_s (L_s + 1) \hat{n}$, and its remark shows that the constant is more than 1 for a parse after
   edits.
-- **The end iterations of walks.** A7 is open. Whether the
-  first parse of a Document counts at most $U_0$, as
-  [Compute Units](../runtime/parsing.md#compute-units) states, is not shown here.
+- **The first parse with the constant 1.** That the first parse of a Document counts at most
+  $U_0$ is a target of [Compute Units](../runtime/parsing.md#compute-units), which rests on two of
+  its rules: a store of a Document takes the entries of recovered errors at 0 units where an
+  ordinary parse would make no store, and the key of a walk counts only where it takes a record,
+  and then at most the iterations of the record. Without them it is false: a Document stores the result of every evaluation, and it looks up
+  the slot of each iteration after the minimum of a walk keyed by variables. With them Lemma 3 shows
+  part of it, and the rest is not shown.
 - **Item 1 without A1.** Lemma 2 needs the site records of A1. A Document parse that walks a site in
   full where the parse from scratch takes its records is not bounded by it.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
