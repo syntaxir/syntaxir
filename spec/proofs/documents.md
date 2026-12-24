@@ -664,8 +664,7 @@ that needs it.
   the first parse counts at most $U_0$, as
   [Compute Units](../runtime/parsing.md#compute-units) states, rests on its
   rules for the entries of recovered errors of a Document store and for the
-  keys of walks, and is shown only in part, outside contexts of growths and
-  apart from those entries, by
+  keys of walks, and is shown outside contexts of growths, by
   [Lemma 3 of Document Reparse Cost](document-reparse.md#lemma-3-units-of-the-first-parse).
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
