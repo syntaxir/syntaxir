@@ -40,7 +40,7 @@ func (c *ActCtx) fxTuple(args ...any) any {
 	for _, a := range args {
 		c.fxPush("tuple", a)
 	}
-	return c.P.ActionHull(c, true, c.P.Kids(base))
+	return c.P.ActionHull(c, true, c.P.ActionElemsAbove(base))
 }
 
 func (c *ActCtx) fxStruct(typ string, kv ...any) any {
@@ -68,13 +68,22 @@ func (c *ActCtx) fxMember(x any, name string) any {
 	return fxValue(c.P.ActionMember(c, kind, x, name, field))
 }
 
-func (c *ActCtx) fxItems(fn string, v any) []*valueimpl.Node { return fxValue(c.P.ActionItems(fn, v)) }
+func (c *ActCtx) fxItems(fn string, v any) valueimpl.Seq { return fxValue(c.P.ActionItems(fn, v)) }
+
+// fxNodes returns the elements of items, each at the distance at which items reads it.
+func (c *ActCtx) fxNodes(items valueimpl.Seq) []*valueimpl.Node {
+	ns := make([]*valueimpl.Node, items.Len())
+	for i := range ns {
+		ns[i] = c.P.seqElem(items, i)
+	}
+	return ns
+}
 
 func (c *ActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, "concat", v)) }
 
 func (c *ActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item any) any) any {
 	items := c.fxItems(fn, list)
-	for i := range items {
+	for i := range items.Len() {
 		acc = f(acc, c.P.ActionItemAt(items, i, right))
 	}
 	return acc
@@ -83,7 +92,7 @@ func (c *ActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item a
 func (c *ActCtx) fxMap(list any, f func(item any) any) any {
 	base := len(c.P.KidStack)
 	items := c.fxItems("map", list)
-	for i := range items {
+	for i := range items.Len() {
 		c.fxPush("map", f(c.P.ActionItemAt(items, i, false)))
 	}
 	return c.listNode(c.P.Kids(base))
@@ -92,9 +101,9 @@ func (c *ActCtx) fxMap(list any, f func(item any) any) any {
 func (c *ActCtx) fxFilter(list any, f func(item any) any) any {
 	base := len(c.P.KidStack)
 	items := c.fxItems("filter", list)
-	for i := range items {
+	for i := range items.Len() {
 		if fxValue(c.P.ActionFilterKeep(f(c.P.ActionItemAt(items, i, false)))) {
-			c.P.KidStack = append(c.P.KidStack, items[i])
+			c.P.ActionKeep(items, i)
 		}
 	}
 	return c.listNode(c.P.Kids(base))

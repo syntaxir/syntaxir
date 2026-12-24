@@ -47,26 +47,69 @@ func intIndex(x any, n int) (int, bool) {
 	return k, true
 }
 
-// valItems is the operation seq.items in the node library.
-func (p *Parser) valItems(x any) ([]*valueimpl.Node, bool) {
+// valItems is the operation seq.items in the node library: the elements of a list or a tuple at
+// the distance of the slot that holds it, which it reads without materializing them
+// (valueimpl.Seq), and none for nil.
+func valItems(x any) (valueimpl.Seq, bool) {
 	switch x := x.(type) {
 	case nil:
-		return nil, true
+		return valueimpl.Seq{}, true
 	case *valueimpl.Node:
-		if x == nil {
-			return nil, true
-		}
-		// The operations on the elements take a slice, so a chunked list, or a list at a distance, is
-		// materialized here.
-		t, d := valueimpl.Follow(x, 0)
-		// A flat list at distance 0 is its own slice: MaterializeElems returns it without calling the Shifter,
-		// which is nil here, so no shifter (a function value that escapes at each call) is made for it.
-		if d == 0 && D(t).Chunked() == nil {
-			return D(t).MaterializeElems(nil), true
-		}
-		return D(t).MaterializeElemsAt(d, p.shift), true
+		return valueimpl.ElemsOf(x), true
 	}
-	return nil, false
+	return valueimpl.Seq{}, false
+}
+
+// seqAt is the operation seq.at in the node library: the element i of items with a box opened, a
+// node under the distance at which items reads it. Only the element read is shifted.
+func (p *Parser) seqAt(items valueimpl.Seq, i int) any {
+	x, d := items.Ref(i)
+	v := valueimpl.Unbox(x)
+	if d != 0 {
+		if n, ok := v.(*valueimpl.Node); ok {
+			return p.shift(n, d)
+		}
+	}
+	return v
+}
+
+// seqElem is the element i of items as a slot holds it, a box as a box, under the distance at which
+// items reads it (action.keep).
+func (p *Parser) seqElem(items valueimpl.Seq, i int) *valueimpl.Node {
+	x, d := items.Ref(i)
+	return p.shift(x, d)
+}
+
+// appendSeq is the operation act.pushAll in the node library: dst with the elements of items
+// appended in order, each under the distance at which items reads it, charged as appendSpend
+// charges a slice. The flat elements of a value at the distance 0 are appended as a slice.
+func (p *Parser) appendSeq(dst []*valueimpl.Node, items valueimpl.Seq) []*valueimpl.Node {
+	if flat, ok := items.Slice(); ok {
+		return appendSpend(p, dst, flat)
+	}
+	at := len(dst)
+	dst = append(dst, make([]*valueimpl.Node, items.Len())...)
+	p.copySeq(dst[at:], items)
+	return dst
+}
+
+// copySeq copies the elements of items into dst, which has room for them, each under the distance
+// at which items reads it, charged as copySpend charges a slice.
+func (p *Parser) copySeq(dst []*valueimpl.Node, items valueimpl.Seq) {
+	if flat, ok := items.Slice(); ok {
+		copySpend(p, dst, flat)
+		return
+	}
+	for off := 0; off < len(dst); {
+		m := min(spendValueChunk, len(dst)-off)
+		if p.countsMemory() {
+			p.spendValue(m)
+		}
+		for i := off; i < off+m; i++ {
+			dst[i] = p.seqElem(items, i)
+		}
+		off += m
+	}
 }
 
 // valLen is the number of the elements that valItems returns for x, and whether it returns them,
@@ -98,12 +141,12 @@ func seqKind(tuple bool) *valueimpl.Kind {
 }
 
 // elemSpan is the operation seq.span without the build range of its context: an element of a list or a tuple
-// is a node, boxed if it was a scalar. A node that is not a box adds its range, resolved at its distance; a box
+// is a node, boxed if it was a scalar, read at the distance dist (valueimpl.Seq.Ref). A node that is not a box adds its range, resolved at its distance; a box
 // adds the build range of the context whatever range it holds, which elemSpan reports with box for the caller
 // to read; and nil adds no range. The context reads its build range only for a box, so that a hull of many
 // nodes resolves each element once and nothing else.
-func elemSpan(it *valueimpl.Node) (start, end int, box, has bool) {
-	t, d := valueimpl.Follow(it, 0)
+func elemSpan(it *valueimpl.Node, dist int32) (start, end int, box, has bool) {
+	t, d := valueimpl.Follow(it, dist)
 	if t == nil {
 		return
 	}
@@ -128,14 +171,9 @@ func nodeWidth(n *valueimpl.Node) int {
 // nodeCount is the operation node.count: the number of the elements of the node n.
 func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
 
-// nodeElems is the operation node.children: the elements of the node n at its distance.
-func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
-	t, d := valueimpl.Follow(n, 0)
-	if d == 0 && D(t).Chunked() == nil {
-		return D(t).MaterializeElems(nil)
-	}
-	return D(t).MaterializeElemsAt(d, p.shift)
-}
+// nodeElems is the operation node.children: the elements of the node n at its distance, which it
+// reads without materializing them (valueimpl.Seq).
+func nodeElems(n *valueimpl.Node) valueimpl.Seq { return valueimpl.ElemsOf(n) }
 
 // nodeField is the operation node.field: the field name of the node n, read at the distance of n
 // (valueimpl.ShiftField).

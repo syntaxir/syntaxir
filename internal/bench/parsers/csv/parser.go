@@ -374,7 +374,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind16, 1)
@@ -1797,4 +1797,4 @@ fail:
 
 const _ = types.SXIRSchema_e196bb263166aa3c
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

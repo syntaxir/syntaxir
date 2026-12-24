@@ -9,12 +9,14 @@ Parser.ActionBinary
 Parser.ActionConforms
 Parser.ActionConvert
 Parser.ActionCover
+Parser.ActionElemsAbove
 Parser.ActionEnter
 Parser.ActionFilterKeep
 Parser.ActionHull
 Parser.ActionHullLogical
 Parser.ActionItemAt
 Parser.ActionItems
+Parser.ActionKeep
 Parser.ActionLength
 Parser.ActionLogic
 Parser.ActionMade

@@ -138,8 +138,8 @@ func (p *Parser) Kids(base int) []*valueimpl.Node {
 // ElemsAbove is action.elemsAbove (spec/exec-ir/values.md): it returns the elements that an action expression
 // gathered above base as Kids does. Taking them off is no event; the list or the tuple that takes
 // them over counts its elements (hull).
-func (p *Parser) ElemsAbove(base int) []*valueimpl.Node {
-	return p.Kids(base)
+func (p *Parser) ElemsAbove(base int) valueimpl.Seq {
+	return valueimpl.SeqOf(p.Kids(base))
 }
 
 // DropKids discards p.KidStack[base:], as action.dropKids does (spec/exec-ir/values.md). Dropping

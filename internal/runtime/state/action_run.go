@@ -13,13 +13,13 @@ import (
 type actionRegs struct {
 	a []any
 	n []int
-	s [][]*valueimpl.Node
+	s []valueimpl.Seq
 	t []string
 }
 
 func (r *actionRegs) bytes() uint64 {
 	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
-		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
+		uint64(cap(r.s))*uint64(unsafe.Sizeof(valueimpl.Seq{})) + uint64(cap(r.t))*uint64(unsafe.Sizeof(""))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -69,7 +69,7 @@ func b2i(b bool) int {
 	return 0
 }
 
-func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node, ts []string) (any, error) {
+func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []valueimpl.Seq, ts []string) (any, error) {
 	p := c.P
 	code := t.Code
 	var err error
@@ -166,7 +166,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 		case TAbove:
 			s[in.Dst] = p.ElemsAbove(n[in.A])
 		case THull:
-			p.countUnits(len(s[in.A]))
+			p.countUnits(s[in.A].Len())
 			a[in.Dst] = p.actionHull(c, in.B != 0, s[in.A])
 		case TItems:
 			if s[in.Dst], err = p.actionItems(t.Names[in.B], a[in.A]); err != nil {
@@ -176,16 +176,16 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			// The loader cannot prove the index (it is not a loop index in general), so the module may hold a
 			// wrong one, and the parse ends with the error of invalid bytecode. The check is here and not in
 			// actionItemAt, which the generated parsers also use, from code that the compiler made.
-			if i := n[in.B]; uint(i) >= uint(len(s[in.A])) {
-				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, len(s[in.A]))
+			if i := n[in.B]; uint(i) >= uint(s[in.A].Len()) {
+				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, s[in.A].Len())
 			}
 			a[in.Dst] = p.actionItemAt(s[in.A], n[in.B], in.C != 0)
 		case TSeqLen:
-			n[in.Dst] = len(s[in.A])
+			n[in.Dst] = s[in.A].Len()
 		case TStep:
 			p.Spend()
 		case TKeep:
-			p.KidStack = append(p.KidStack, s[in.A][n[in.B]])
+			p.KidStack = append(p.KidStack, p.seqElem(s[in.A], n[in.B]))
 		case TFilter:
 			var b bool
 			if b, err = p.actionFilterKeep(a[in.A]); err != nil {
@@ -194,7 +194,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			n[in.Dst] = b2i(b)
 		case TCopy:
 			// The elements that map visits and those of the list that it builds.
-			p.countUnits(2 * len(s[in.A]))
+			p.countUnits(2 * s[in.A].Len())
 			a[in.Dst] = c.NewList(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
@@ -216,7 +216,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				pc = int(in.Dst) - 1
 			}
 		case TLoop:
-			n[in.C], n[in.B] = len(s[in.A]), 0
+			n[in.C], n[in.B] = s[in.A].Len(), 0
 			if n[in.C] == 0 {
 				pc = int(in.Dst) - 1
 			}

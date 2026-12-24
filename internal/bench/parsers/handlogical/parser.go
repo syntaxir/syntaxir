@@ -125,7 +125,7 @@ func init() {
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := c.P.ActionElemsAbove(tm1)
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tm6 := len(c.P.KidStack)
 		ti7, tf7 := c.P.ActionItems("filter", any(tn5))
@@ -133,7 +133,7 @@ func init() {
 			return nil, tf7
 		}
 		tj8 := 0
-		for ; tj8 < len(ti7); tj8++ {
+		for ; tj8 < ti7.Len(); tj8++ {
 			c.P.Units++
 			tbs10, tbe10 := c.P.ActionEnter(c, ti7, tj8)
 			tp11 := c.P.ActionItemAt(ti7, tj8, false)
@@ -151,11 +151,11 @@ func init() {
 				return nil, tf15
 			}
 			if tb15 {
-				c.P.KidStack = append(c.P.KidStack, ti7[tj8])
+				c.P.ActionKeep(ti7, tj8)
 			}
 			c.ActionSetSpan(tbs10, tbe10)
 		}
-		tk16 := c.P.Kids(tm6)
+		tk16 := c.P.ActionElemsAbove(tm6)
 		tn17 := c.P.ActionHullLogical(c, false, tk16)
 		return any(tn17), nil
 	}
@@ -429,4 +429,4 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79
