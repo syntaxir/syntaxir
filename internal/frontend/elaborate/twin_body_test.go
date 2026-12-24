@@ -18,18 +18,12 @@ import (
 // values that it builds (Evaluations of Rules in spec/runtime/parsing.md).
 func TestTwinBodies(t *testing.T) {
 	callee := regexp.MustCompile(`call \d+:`)
-	// Resume numbers count the repetitions as built, so they differ. A value-free repetition of
-	// one character matches as a scan and is never resumed, so a repetition of the twin may lack
-	// the resume facts of the rule's; where both are resumed, they agree on shiftable.
+	// Resume numbers count the repetitions as built, so they differ between a rule and its twin; the
+	// numbers are compared as the word resume. Every resumable repetition has its resume facts in both,
+	// since a scan resumes like the repetition it replaces, so the shiftable facts are compared as they are.
 	resume := regexp.MustCompile(` resume=\d+`)
-	resumeFacts := regexp.MustCompile(` resume=\d+( shiftable)?`)
 	normalize := func(body, twin string) (string, string) {
 		bl, tl := strings.Split(callee.ReplaceAllString(body, "call "), "\n"), strings.Split(callee.ReplaceAllString(twin, "call "), "\n")
-		for i := range min(len(bl), len(tl)) {
-			if !resume.MatchString(tl[i]) {
-				bl[i] = resumeFacts.ReplaceAllString(bl[i], "")
-			}
-		}
 		join := func(lines []string) string { return resume.ReplaceAllString(strings.Join(lines, "\n"), " resume") }
 		return join(bl), join(tl)
 	}
