@@ -107,7 +107,7 @@ func TestBudgetActionCollectionHelpersCountNoUnits(t *testing.T) {
 		name string
 		run  func(*state.EvalCtx) error
 	}{
-		{"newList", func(c *state.EvalCtx) error { _ = c.NewList(items); return nil }},
+		{"newList", func(c *state.EvalCtx) error { _ = c.NewList(valueimpl.SeqOf(items)); return nil }},
 		{"listNode", func(c *state.EvalCtx) error { _ = c.ListNode(items); return nil }},
 		{"local copy", func(c *state.EvalCtx) error { _ = c.Keep(); return nil }},
 	}

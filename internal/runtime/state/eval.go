@@ -166,7 +166,7 @@ func (c *EvalCtx) zeroFrom(d string) (any, string, error) {
 	case 'b':
 		return false, d[1:], nil
 	case 'l':
-		return c.ListNode(c.P.ElemsAbove(len(c.P.KidStack))), d[1:], nil
+		return c.ListNode(c.P.Kids(len(c.P.KidStack))), d[1:], nil
 	case '(':
 		p := c.P
 		kb := len(p.KidStack)
@@ -183,7 +183,7 @@ func (c *EvalCtx) zeroFrom(d string) (any, string, error) {
 				return nil, d, err
 			}
 		}
-		return c.TupleNode(p.ElemsAbove(kb)), strings.TrimPrefix(d, ")"), nil
+		return c.TupleNode(p.Kids(kb)), strings.TrimPrefix(d, ")"), nil
 	case '{':
 		// The zero value of a struct type is a struct with no field set, whose fields read as their own
 		// zero values, so that making it costs the same whatever the type holds.
@@ -211,26 +211,28 @@ func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*valueimpl.
 	return n, nil
 }
 
-func (c *EvalCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
-	kids := c.P.Nodes(len(items))
-	copy(kids, items)
+// NewList returns a list value of the elements of items, each under the distance at which items
+// reads it.
+func (c *EvalCtx) NewList(items valueimpl.Seq) *valueimpl.Node {
+	kids := c.P.Nodes(items.Len())
+	c.P.copySeq(kids, items)
 	return c.ListNode(kids)
 }
 
 // ListNode returns a list value with the child slice kids (which it takes over). Its range,
 // which the value model does not show, covers the elements that are nodes.
 func (c *EvalCtx) ListNode(kids []*valueimpl.Node) *valueimpl.Node {
-	return c.P.actionHull(c, false, kids)
+	return c.P.actionHull(c, false, valueimpl.SeqOf(kids))
 }
 
 // TupleNode is ListNode for a tuple value.
 func (c *EvalCtx) TupleNode(kids []*valueimpl.Node) *valueimpl.Node {
-	return c.P.actionHull(c, true, kids)
+	return c.P.actionHull(c, true, valueimpl.SeqOf(kids))
 }
 
 // ValueListItems returns the items of the list node v that the built-in fn reads: none for nil, and
 // an error for a value that is not a list.
-func (p *Parser) ValueListItems(fn string, v any) ([]*valueimpl.Node, error) {
+func (p *Parser) ValueListItems(fn string, v any) (valueimpl.Seq, error) {
 	return p.actionItems(fn, v)
 }
 

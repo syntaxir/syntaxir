@@ -2212,6 +2212,21 @@ func (p *Parser) Kids(base int) []*valueimpl.Node {
 	return ks
 }
 
+// ActionElemsAbove is action.elemsAbove: the elements that an action expression gathered above base,
+// which it takes off p.KidStack as Kids does, for the list or the tuple that takes them over
+// (ActionHull).
+//
+// ActionElemsAbove is for generated parsers; not a stable API.
+func (p *Parser) ActionElemsAbove(base int) valueimpl.Seq { return valueimpl.SeqOf(p.Kids(base)) }
+
+// ActionKeep is action.keep: it pushes the element i of items as its slot holds it, a box as a box,
+// under the distance at which items reads it.
+//
+// ActionKeep is for generated parsers; not a stable API.
+func (p *Parser) ActionKeep(items valueimpl.Seq, i int) {
+	p.KidStack = append(p.KidStack, p.seqElem(items, i))
+}
+
 // DropKids pops p.KidStack[base:].
 func (p *Parser) DropKids(base int) {
 	clear(p.KidStack[base:])
@@ -3962,16 +3977,20 @@ func (c *ActCtx) ActionSetField(n *valueimpl.Node, name string, v any) {
 	c.P.setValueField(n, name, v)
 }
 
-func (c *ActCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
-	kids := c.P.Nodes(len(items))
-	copySpend(c.P, kids, items)
+// NewList returns a list value of the elements of items, each under the distance at which items
+// reads it (action.copyList).
+//
+// NewList is for generated parsers; not a stable API.
+func (c *ActCtx) NewList(items valueimpl.Seq) *valueimpl.Node {
+	kids := c.P.Nodes(items.Len())
+	c.P.copySeq(kids, items)
 	return c.listNode(kids)
 }
 
 // listNode returns a list value with the child list kids (which it takes over). Its range, which
 // the value model does not show, covers the elements that are nodes.
 func (c *ActCtx) listNode(kids []*valueimpl.Node) *valueimpl.Node {
-	return c.P.ActionHull(c, false, kids)
+	return c.P.ActionHull(c, false, valueimpl.SeqOf(kids))
 }
 
 // TOperand is an operand of a comparison: a string field read without boxing it (Str, with
@@ -4026,7 +4045,7 @@ func (c *ActCtx) zeroValue(d string) (any, string) {
 				panic("runtime: a zero value is not a tuple element") // zero values are never functions
 			}
 		}
-		return c.P.ActionHull(c, true, c.P.Kids(base)), strings.TrimPrefix(d, ")")
+		return c.P.ActionHull(c, true, c.P.ActionElemsAbove(base)), strings.TrimPrefix(d, ")")
 	case '{':
 		// The zero value of a struct type is a struct with no field set, whose fields read as their own
 		// zero values, so that making it costs the same whatever the type holds.

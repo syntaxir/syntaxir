@@ -267,7 +267,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
-		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
+		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "valueimpl.Seq",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
@@ -387,9 +387,15 @@ func goTarget(s goSpec) *print.Target {
 		case "action.dropKids":
 			return fmt.Sprintf("clear(p.KidStack[%s:])\np.KidStack = p.KidStack[:%[1]s]", a[0])
 		case "action.elemsAbove":
-			return "p.Kids(" + a[0] + ")"
+			if typed {
+				return "p.Kids(" + a[0] + ")"
+			}
+			return "valueimpl.SeqOf(p.Kids(" + a[0] + "))"
 		case "action.keep":
-			return fmt.Sprintf("p.KidStack = append(p.KidStack, %s[%s])", a[0], a[1])
+			if typed {
+				return fmt.Sprintf("p.KidStack = append(p.KidStack, %s[%s])", a[0], a[1])
+			}
+			return fmt.Sprintf("p.KidStack = append(p.KidStack, p.seqElem(%s, %s))", a[0], a[1])
 		case "opr.led":
 			return a[0] + ".OperatorsRule.Led"
 		case "opr.prefix":
