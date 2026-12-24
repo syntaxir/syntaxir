@@ -6735,18 +6735,37 @@ export class Parser {
   // The terminals count the input they advance over (Parser.units).
 
   // matchLiteral matches the literal at the position. A literal that fails leaves the position where
-  // it was, also after matching a part of its text (flow.matchLit); so do matchLiteralFold,
-  // matchLiteralDiffers and matchReplacementLiteral.
+  // it was, also after matching a part of its text (flow.matchLit); so does matchLiteralFold. Each is
+  // a wrapper of an advance: advanceLiteral and advanceLiteralFold match the literal and move past
+  // it, or fail and record nothing; the wrapper records the expectation desc of a failure, counts
+  // the units of a match and builds its node.
   matchLiteral(lit: Lit, desc: number, build: boolean): R {
+    const start = this.pos;
+    if (!this.advanceLiteral(lit)) {
+      this.expect(start, desc);
+      return undefined;
+    }
+    this.units += this.pos - start;
+    if (!build) {
+      return null;
+    }
+    this.allocValue(nodeBytes);
+    // A literal that has U+FFFD may have matched an invalid byte of the input, whose text is not the
+    // literal's.
+    return new Node("string", "", start, this.pos, lit.replacement ? this.text(start, this.pos) : lit.text, noNodes, noFields, true, true);
+  }
+
+  // advanceLiteral is the advance of matchLiteral.
+  advanceLiteral(lit: Lit): boolean {
     const start = this.pos;
     if (this.unit === Bytes) {
       const b = lit.bytes;
       if (this.pos + b.length > this.n) {
-        return this.matchLiteralDiffers(lit, desc, build);
+        return this.advanceLiteralDiffers(lit);
       }
       for (let i = 0; i < b.length; i++) {
         if (this.bs[this.pos + i] !== b[i]) {
-          return this.matchLiteralDiffers(lit, desc, build);
+          return this.advanceLiteralDiffers(lit);
         }
       }
       this.pos += b.length;
@@ -6754,18 +6773,12 @@ export class Parser {
       for (const r of lit.cps) {
         if (this.pos >= this.n || this.cps[this.pos] !== r) {
           this.pos = start;
-          this.expect(start, desc);
-          return undefined;
+          return false;
         }
         this.pos++;
       }
     }
-    this.units += this.pos - start;
-    if (!build) {
-      return null;
-    }
-    this.allocValue(nodeBytes);
-    return new Node("string", "", start, this.pos, lit.text, noNodes, noFields, true, true);
+    return true;
   }
 
   // matchLiteralFold matches a case-insensitive literal. lit.cps holds the literal with each ASCII
@@ -6773,14 +6786,9 @@ export class Parser {
   // the input folded the same way.
   matchLiteralFold(lit: Lit, desc: number, build: boolean): R {
     const start = this.pos;
-    for (const want of lit.cps) {
-      const size = this.matchChar(want, true);
-      if (size < 0) {
-        this.pos = start;
-        this.expect(start, desc);
-        return undefined;
-      }
-      this.pos += size;
+    if (!this.advanceLiteralFold(lit)) {
+      this.expect(start, desc);
+      return undefined;
     }
     this.units += this.pos - start;
     if (!build) {
@@ -6790,37 +6798,44 @@ export class Parser {
     return new Node("string", "", start, this.pos, this.text(start, this.pos), noNodes, noFields, true, true);
   }
 
-  // matchLiteralDiffers ends the match of a literal in bytes where the input does not hold its
-  // bytes: only a literal that has U+FFFD (lit.replacement, which the generator sets) can still
-  // match, an invalid byte of the input, so every other literal fails here.
-  matchLiteralDiffers(lit: Lit, desc: number, build: boolean): R {
-    if (!lit.replacement) {
-      this.expect(this.pos, desc);
-      return undefined;
+  // advanceLiteralFold is the advance of matchLiteralFold.
+  advanceLiteralFold(lit: Lit): boolean {
+    const start = this.pos;
+    for (const want of lit.cps) {
+      const size = this.matchChar(want, true);
+      if (size < 0) {
+        this.pos = start;
+        return false;
+      }
+      this.pos += size;
     }
-    return this.matchReplacementLiteral(lit, desc, build);
+    return true;
   }
 
-  // matchReplacementLiteral matches a literal that has U+FFFD in bytes where the input does not
-  // hold its bytes: it compares the characters one by one, which keeps the decoding off the
+  // advanceLiteralDiffers ends the advance of a literal in bytes where the input does not hold its
+  // bytes: only a literal that has U+FFFD (lit.replacement, which the generator sets) can still
+  // match, an invalid byte of the input, so every other literal fails here.
+  advanceLiteralDiffers(lit: Lit): boolean {
+    if (!lit.replacement) {
+      return false;
+    }
+    return this.advanceReplacementLiteral(lit);
+  }
+
+  // advanceReplacementLiteral advances past a literal that has U+FFFD in bytes where the input does
+  // not hold its bytes: it compares the characters one by one, which keeps the decoding off the
   // successful comparison of the bytes.
-  matchReplacementLiteral(lit: Lit, desc: number, build: boolean): R {
+  advanceReplacementLiteral(lit: Lit): boolean {
     const start = this.pos;
     for (const want of lit.cps) {
       const size = this.matchChar(want, false);
       if (size < 0) {
         this.pos = start;
-        this.expect(start, desc);
-        return undefined;
+        return false;
       }
       this.pos += size;
     }
-    this.units += this.pos - start;
-    if (!build) {
-      return null;
-    }
-    this.allocValue(nodeBytes);
-    return new Node("string", "", start, this.pos, this.text(start, this.pos), noNodes, noFields, true, true);
+    return true;
   }
 
   // matchChar compares the character want of a literal with the input at the position, as a literal
@@ -7622,7 +7637,7 @@ export class StreamParser extends Parser {
     return this.cps[i]!;
   }
 
-  override matchLiteral(lit: Lit, desc: number, build: boolean): R {
+  override advanceLiteral(lit: Lit): boolean {
     const start = this.pos;
     const i = start - this.base;
     if (this.unit === Bytes) {
@@ -7630,7 +7645,7 @@ export class StreamParser extends Parser {
       for (let k = 0; k < b.length; k++) {
         this.demanded(start + k + 1);
         if (start + k >= this.n || this.bs[i + k] !== b[k]) {
-          return this.matchLiteralDiffers(lit, desc, build);
+          return this.advanceLiteralDiffers(lit);
         }
       }
       this.pos += b.length;
@@ -7639,18 +7654,12 @@ export class StreamParser extends Parser {
         this.demanded(this.pos + 1);
         if (this.pos >= this.n || this.cps[this.pos - this.base] !== r) {
           this.pos = start;
-          this.expect(start, desc);
-          return undefined;
+          return false;
         }
         this.pos++;
       }
     }
-    this.units += this.pos - start;
-    if (!build) {
-      return null;
-    }
-    this.allocValue(nodeBytes);
-    return new Node("string", "", start, this.pos, lit.text, noNodes, noFields, true, true);
+    return true;
   }
 
   override matchChar(want: number, fold: boolean): number {
@@ -8440,12 +8449,11 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       return c;
     }
 
-    override matchLiteral(lit: Lit, desc: number, build: boolean): R {
+    override advanceLiteral(lit: Lit): boolean {
       const start = this.pos;
-      const v = super.matchLiteral(lit, desc, build);
-      if (v !== undefined) {
+      if (super.advanceLiteral(lit)) {
         this.documentTouch(this.pos);
-        return v;
+        return true;
       }
       // A mismatch examined the literal up to its first unit that differs, or the end of the input.
       let k = 0;
@@ -8458,7 +8466,7 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
         while (k < cps.length && start + k < this.n && this.cps[i + k] === cps[k]) k++;
       }
       this.documentTouch(start + k + 1);
-      return v;
+      return false;
     }
 
     // documentTouchLine records that a line start test at the position examined the unit before it.

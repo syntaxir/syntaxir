@@ -126,7 +126,7 @@ var flowConformMutants = []flowConformMutant{
 	{name: "an append of a recovered error that counts a unit", op: flow.OpAppendError, from: "p.PushRecovered(", to: "p.Units++\np.PushRecovered(",
 		cases: []string{"recover"}},
 	{name: "a literal that keeps the position it reached where it fails", op: flow.OpMatchLit, file: "lib.go",
-		from: "p.Expect(start, desc)\n\t\t\tp.Pos = start\n", to: "p.Expect(start, desc)\n",
+		from: "p.MatchChar(want, false)\n\t\tif !ok {\n\t\t\tp.Pos = start\n", to: "p.MatchChar(want, false)\n\t\tif !ok {\n",
 		cases: []string{"plain"}},
 	{name: "a memo key that counts its variables but not the bytes of their strings", op: flow.OpCallRule, file: "budget.go",
 		from: "n += uint64(len(s))", to: "_ = s",

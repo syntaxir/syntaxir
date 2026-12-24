@@ -3461,52 +3461,74 @@ func (p *Parser) LiteralText(start int, text string) string {
 	return text
 }
 
+// The literal matchers below are each a wrapper of an advance: advanceLiteral and the others match the
+// literal at the position and move past it, or fail and record nothing, with the position at the
+// start except after a case-insensitive literal; the wrapper records the expectation desc of a
+// failure and builds the node of a match.
+
 // MatchLiteral matches the literal text, whose characters are rs, at the position. The literal has
 // no U+FFFD, so it matches only where the input holds its text unit by unit; the generated code
 // matches a literal that has one with MatchLiteralReplacement.
 func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
-	if p.Stream != nil {
-		return p.streamMatchLiteral(rs, text, desc, build, false)
-	}
 	start := p.Pos
-	if !p.hasLiteralPrefix(text) {
-		if p.track {
-			p.documentTouchLiteral(text)
-		}
+	if !p.advanceLiteral(rs, text) {
 		p.Expect(start, desc)
 		return nil, false
 	}
-	p.Pos += len(text)
-	p.documentTouch(p.Pos)
 	if !build {
 		return nil, true
 	}
 	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
-// MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD. In bytes an invalid byte
-// of the input matches that character as its valid encoding does, at another size, so where the
-// input does not hold the text of the literal the characters are compared one by one
-// (matchReplacementLiteral).
-//
-// MatchLiteralReplacement is for generated parsers; not a stable API.
-func (p *Parser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+// advanceLiteral is the advance of MatchLiteral.
+func (p *Parser) advanceLiteral(rs []rune, text string) bool {
 	if p.Stream != nil {
-		return p.streamMatchLiteral(rs, text, desc, build, true)
+		return p.streamAdvanceLiteral(rs, text, false)
 	}
-	start := p.Pos
 	if !p.hasLiteralPrefix(text) {
 		if p.track {
 			p.documentTouchLiteral(text)
 		}
-		return p.matchReplacementLiteral(rs, text, desc, build)
+		return false
 	}
 	p.Pos += len(text)
 	p.documentTouch(p.Pos)
+	return true
+}
+
+// MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD. In bytes an invalid byte
+// of the input matches that character as its valid encoding does, at another size, so where the
+// input does not hold the text of the literal the characters are compared one by one
+// (advanceReplacementLiteral).
+//
+// MatchLiteralReplacement is for generated parsers; not a stable API.
+func (p *Parser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+	start := p.Pos
+	if !p.advanceLiteralReplacement(rs, text) {
+		p.Expect(start, desc)
+		return nil, false
+	}
 	if !build {
 		return nil, true
 	}
 	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+}
+
+// advanceLiteralReplacement is the advance of MatchLiteralReplacement.
+func (p *Parser) advanceLiteralReplacement(rs []rune, text string) bool {
+	if p.Stream != nil {
+		return p.streamAdvanceLiteral(rs, text, true)
+	}
+	if !p.hasLiteralPrefix(text) {
+		if p.track {
+			p.documentTouchLiteral(text)
+		}
+		return p.advanceReplacementLiteral(rs)
+	}
+	p.Pos += len(text)
+	p.documentTouch(p.Pos)
+	return true
 }
 
 // MatchLiteralFold is MatchLiteral for a case-insensitive literal. rs is the literal with each ASCII
@@ -3516,13 +3538,9 @@ func (p *Parser) MatchLiteralReplacement(rs []rune, text string, desc ExpID, bui
 // bookkeeping of its own.
 func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
-	for _, want := range rs {
-		size, ok := p.MatchChar(want, true)
-		if !ok {
-			p.Expect(start, desc)
-			return nil, false
-		}
-		p.Pos += size
+	if !p.advanceLiteralFold(rs) {
+		p.Expect(start, desc)
+		return nil, false
 	}
 	if !build {
 		return nil, true
@@ -3530,9 +3548,23 @@ func (p *Parser) MatchLiteralFold(rs []rune, desc ExpID, build bool) (*valueimpl
 	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
+// advanceLiteralFold is the advance of MatchLiteralFold.
+func (p *Parser) advanceLiteralFold(rs []rune) bool {
+	for _, want := range rs {
+		size, ok := p.MatchChar(want, true)
+		if !ok {
+			return false
+		}
+		p.Pos += size
+	}
+	return true
+}
+
 // MatchLiteralFoldOrdinary is MatchLiteralFold in an ordinary parse.
 func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*valueimpl.Node, bool) {
 	start := p.Pos
+	// The advance is inline (advanceLiteralFoldOrdinary), so that a literal of a parse without limits
+	// costs no call besides its characters.
 	for _, want := range rs {
 		size, ok := p.matchCharOrdinary(want, true)
 		if !ok {
@@ -3547,6 +3579,18 @@ func (p *Parser) MatchLiteralFoldOrdinary(rs []rune, desc ExpID, build bool) (*v
 	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.Text(start, p.Pos), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
+// advanceLiteralFoldOrdinary is the advance of MatchLiteralFoldOrdinary.
+func (p *Parser) advanceLiteralFoldOrdinary(rs []rune) bool {
+	for _, want := range rs {
+		size, ok := p.matchCharOrdinary(want, true)
+		if !ok {
+			return false
+		}
+		p.Pos += size
+	}
+	return true
+}
+
 // foldASCIIRune maps A-Z to a-z and leaves every other rune as it is.
 func foldASCIIRune(r rune) rune {
 	if 'A' <= r && r <= 'Z' {
@@ -3555,59 +3599,92 @@ func foldASCIIRune(r rune) rune {
 	return r
 }
 
-// matchReplacementLiteral matches a literal that has U+FFFD where the input does not hold its text:
-// it compares the characters one by one, since an invalid input byte and a valid U+FFFD decode
+// advanceReplacementLiteral advances past a literal that has U+FFFD where the input does not hold its
+// text: it compares the characters one by one, since an invalid input byte and a valid U+FFFD decode
 // alike, but occupy different sizes.
-func (p *Parser) matchReplacementLiteral(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
+func (p *Parser) advanceReplacementLiteral(rs []rune) bool {
 	start := p.Pos
 	for _, want := range rs {
 		size, ok := p.MatchChar(want, false)
 		if !ok {
-			p.Expect(start, desc)
 			p.Pos = start
-			return nil, false
+			return false
 		}
 		p.Pos += size
 	}
-	if !build {
-		return nil, true
-	}
-	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+	return true
 }
 
 // MatchLiteralOrdinary is MatchLiteral in an ordinary parse.
 func (p *Parser) MatchLiteralOrdinary(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
-	if p.Stream != nil {
-		return p.streamMatchLiteral(rs, text, desc, build, false)
-	}
 	start := p.Pos
-	if !strings.HasPrefix(p.Src[p.Pos:], text) {
+	// The advance is inline (advanceLiteralOrdinary), so that a literal of a parse without limits
+	// costs no call in the whole input.
+	var ok bool
+	if p.Stream != nil {
+		ok = p.streamAdvanceLiteral(rs, text, false)
+	} else if ok = strings.HasPrefix(p.Src[p.Pos:], text); ok {
+		p.Pos += len(text)
+	}
+	if !ok {
 		p.Expect(start, desc)
 		return nil, false
 	}
-	p.Pos += len(text)
 	if !build {
 		return nil, true
 	}
 	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+}
+
+// advanceLiteralOrdinary is the advance of MatchLiteralOrdinary.
+func (p *Parser) advanceLiteralOrdinary(rs []rune, text string) bool {
+	if p.Stream != nil {
+		return p.streamAdvanceLiteral(rs, text, false)
+	}
+	if !strings.HasPrefix(p.Src[p.Pos:], text) {
+		return false
+	}
+	p.Pos += len(text)
+	return true
 }
 
 // MatchLiteralReplacementOrdinary is MatchLiteralReplacement in an ordinary parse.
 //
 // MatchLiteralReplacementOrdinary is for generated parsers; not a stable API.
 func (p *Parser) MatchLiteralReplacementOrdinary(rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool) {
-	if p.Stream != nil {
-		return p.streamMatchLiteral(rs, text, desc, build, true)
-	}
 	start := p.Pos
-	if !strings.HasPrefix(p.Src[p.Pos:], text) {
-		return p.matchReplacementLiteral(rs, text, desc, build)
+	// The advance is inline (advanceLiteralReplacementOrdinary), so that a literal of a parse without
+	// limits costs no call where the input holds its text.
+	var ok bool
+	switch {
+	case p.Stream != nil:
+		ok = p.streamAdvanceLiteral(rs, text, true)
+	case strings.HasPrefix(p.Src[p.Pos:], text):
+		p.Pos += len(text)
+		ok = true
+	default:
+		ok = p.advanceReplacementLiteral(rs)
 	}
-	p.Pos += len(text)
+	if !ok {
+		p.Expect(start, desc)
+		return nil, false
+	}
 	if !build {
 		return nil, true
 	}
 	return p.NewNodeOrdinary(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
+}
+
+// advanceLiteralReplacementOrdinary is the advance of MatchLiteralReplacementOrdinary.
+func (p *Parser) advanceLiteralReplacementOrdinary(rs []rune, text string) bool {
+	if p.Stream != nil {
+		return p.streamAdvanceLiteral(rs, text, true)
+	}
+	if !strings.HasPrefix(p.Src[p.Pos:], text) {
+		return p.advanceReplacementLiteral(rs)
+	}
+	p.Pos += len(text)
+	return true
 }
 
 // MatchAnyOrdinary is MatchAny in an ordinary parse.
