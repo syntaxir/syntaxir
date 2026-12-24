@@ -150,3 +150,18 @@ func TestColdPathKeepsTheNamesApart(t *testing.T) {
 		t.Errorf("two files: %+v, %v", l, err)
 	}
 }
+
+// TestColdPathRejectsExitToBodyLabel checks that a body which leaves to its own label after its guards is
+// refused, since the cold function it would split into has no label to leave to.
+func TestColdPathRejectsExitToBodyLabel(t *testing.T) {
+	m, f := coldModule("expect", nil, func(b *code.Builder) {
+		b.If(code.Lt(code.L("pos"), code.Int(0)), func(b *code.Builder) { b.Return() })
+		b.Set("n", code.L("pos"))
+		b.Do("o", code.L("n"))
+	})
+	f.Body.Label = "body"
+	f.Body.Stmts = append(f.Body.Stmts, &code.Exit{Label: "body"})
+	if _, err := runCold(t, m, f); err == nil || !strings.Contains(err.Error(), "leaves to its label") {
+		t.Fatalf("err = %v, want the refusal of an exit to the body label", err)
+	}
+}

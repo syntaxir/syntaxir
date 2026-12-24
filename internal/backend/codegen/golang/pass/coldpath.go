@@ -85,6 +85,18 @@ func splitColdPath(f *code.Func, fn, cold string) (guard, slow *code.Func, err e
 	for i, p := range f.Params {
 		args[i] = code.L(p.Name)
 	}
+	// The cold function has no label of its own, so an Exit to the label of the body would name nothing.
+	if label := f.Body.Label; label != "" {
+		exits := false
+		code.Walk(&code.Block{Stmts: f.Body.Stmts[n:]}, func(s code.Stmt) {
+			if e, ok := s.(*code.Exit); ok && e.Label == label {
+				exits = true
+			}
+		}, nil)
+		if exits {
+			return nil, nil, fmt.Errorf("go cold path: the body of %s leaves to its label %s after its guards", f.Name, label)
+		}
+	}
 	slow = &code.Func{
 		Name: cold, Params: slices.Clone(f.Params), Results: slices.Clone(f.Results), Locals: slices.Clone(f.Locals),
 		Features: slices.Clone(f.Features), Body: &code.Block{Stmts: slices.Clone(f.Body.Stmts[n:])},
