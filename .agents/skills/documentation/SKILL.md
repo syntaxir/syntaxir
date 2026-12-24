@@ -26,7 +26,8 @@ description: Maintain SyntaxIR user documentation, contracts, design records and
 - Design pages (`docs/design/`) describe only the target architecture; migration plans live in the issue tracker.
   They contain no code: no code listings, signatures or code blocks. Public API names are allowed, as the style guide's
   Code References rule states; internal code is named only at the level of packages (no internal functions, types,
-  fields, files or lines). They describe language-specific parts in terms of the host language, the language of the
+  fields, files or lines). The one exception is `docs/design/proof-evidence.md`, which names the test functions of the
+  proofs; `TestProofEvidenceNames` checks that each exists. They describe language-specific parts in terms of the host language, the language of the
   generated parser, naming Go and TypeScript only as current instances.
   Design pages describe what the target has; they do not deny what the target lacks (no "there is no layer",
   "nothing else", "not a utility"). Keep the negative statements that are contracts the target enforces, such as

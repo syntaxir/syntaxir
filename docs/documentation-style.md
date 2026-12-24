@@ -51,6 +51,10 @@ reference is a cost of keeping it in sync. `TestDocumentCodeReferences` enforces
 | Guide, cookbook, tutorial, README | Never, and no links to code. Public API names cite the specification that defines them |
 | Design pages and records, optimization records, performance documents | Only at the level of packages, such as "the cost view lives in the compiler package". No functions, types, fields, files or lines. Optimization records may link to commits, which never change |
 
+The one exception is `docs/design/proof-evidence.md`, which lists the test functions that check the proofs: it may name
+them, and `TestProofEvidenceNames` fails the docs gate for a name that no file declares. Every other design page keeps to
+the rule above.
+
 No page cites a line number: lines move with every edit. A reference to code in a reader-facing page is any link to
 a file or directory of the repository's code (the programs of `examples/` are written for readers and are not code in
 this sense), any name of a Go file of the repository, any path under `internal/`, a line of a source file and any
