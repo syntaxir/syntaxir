@@ -3503,7 +3503,9 @@ working stack that a parser keeps for later parses, such as the stack of
 children and the capture-frame stack, counts the largest storage it has had in
 use at an observation of the count: the elements below its top, or the chunks
 up to its top for a chunked stack, which a parse that started without the
-stack holds there, whatever capacity an earlier parse left. A stream returns the storage of the elements it has
+stack holds there, whatever capacity an earlier parse left. The stack of children
+that a Document keeps between its parses counts its capacity, which the Document
+retains (documents.md). A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow
