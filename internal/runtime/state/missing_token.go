@@ -2,7 +2,6 @@ package state
 
 import (
 	"fmt"
-	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -37,16 +36,11 @@ type MissingTokenState struct {
 	// (ResetMissing).
 	ended     bool
 	installed map[MissingTokenSite]bool
-	// Seeds holds the insertions of the memo entries that are seeds of left recursion (formSeed), so
-	// that no ordinary entry is larger; seedBytes counts their bytes, for the memory limit. A seed's
-	// insertions go when another replaces it or its entry is retired (dropSeed).
-	Seeds map[*MemoEntry][]MissingTokenEvent
-	label ExpID // outermost enclosing @error, or zero
+	label     ExpID // outermost enclosing @error, or zero
 	// Reached counts the arrivals at an insertion site outside a lookahead and the insertions
 	// replayed: what the parse did depends on the insertions while it changes, so a Document
 	// keeps no run of the repetition elements in which it changed (runClean).
-	Reached   int
-	seedBytes uint64
+	Reached int
 	// events counts the events recorded on the path: the id of the last one.
 	events int
 	// activation is the start of the innermost rule activation that sets it: an Operators Rule's,
@@ -128,9 +122,6 @@ func (p *Parser) pathChanged() {
 // path.
 func (p *Parser) StartMissing(limit int) {
 	p.Missing, p.MissingLen, p.missingNewest = &MissingTokenState{Limit: limit}, 0, 0
-	if p.Memo != nil {
-		p.Memo.missing = p.Missing
-	}
 }
 
 func (p *Parser) missingMark() int {
@@ -191,7 +182,13 @@ func (p *Parser) MissingEvents(mark int) []MissingTokenEvent {
 	}
 	events := p.Missing.Path[p.heldMissing(mark):]
 	p.countUnits(len(events))
-	return append([]MissingTokenEvent(nil), events...)
+	if len(events) == 0 {
+		return nil
+	}
+	// An exact copy, so that its holder counts what it keeps.
+	out := make([]MissingTokenEvent, len(events))
+	copy(out, events)
+	return out
 }
 
 // heldMissing returns the index in Path of the mark, which is not before a dropped event.
@@ -232,65 +229,30 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	return true
 }
 
-// Only active/selected LR seeds need insertion snapshots. Keep these in the
-// opt-in invocation state rather than enlarging every ordinary memo entry.
+// MissingSeedEvents returns the insertions that the seed e of a growth made, which a reuse records
+// again: those that RecordMissingSeed gave it, nil for none.
 func (p *Parser) MissingSeedEvents(e *MemoEntry) []MissingTokenEvent {
 	if p.Missing == nil {
 		return nil
 	}
-	return p.Missing.Seeds[e]
+	return e.SeedEvents()
 }
 
-// RecordMissingSeed records the insertions on the path after mark as those of the seed e, in place of
-// any it held.
+// RecordMissingSeed gives the seed e of a growth the insertions on the path after mark. They are part
+// of the entry, in its rare part, and go with it: an entry that is stored again or retired takes
+// none from its earlier result. Their bytes count as the entry's holdings (memoryCounts.memoHeld),
+// which a stream recounts at each memo prune (recountMemoHeld), so the count follows the entries that
+// remain, not every seed recorded.
 func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
 	s := p.Missing
 	if s == nil {
 		return
 	}
 	events := p.MissingEvents(mark)
-	s.dropSeed(e)
-	if len(events) == 0 {
-		return
+	e.setSeed(p.Memo, events)
+	if len(events) != 0 {
+		p.chargeMemoHeld(e.seedBytes())
 	}
-	if s.Seeds == nil {
-		s.Seeds = make(map[*MemoEntry][]MissingTokenEvent)
-	}
-	s.Seeds[e] = events
-	s.seedBytes += seedEventBytes(events)
-	e.form |= formSeed
-}
-
-// DropMissingSeed releases the insertions of the seed e, which no step reads any more.
-func (p *Parser) DropMissingSeed(e *MemoEntry) {
-	if p.Missing != nil {
-		p.Missing.dropSeed(e)
-	}
-}
-
-// MoveMissingSeed gives the insertions of the seed e to its copy cp, which replaces it.
-func (p *Parser) MoveMissingSeed(e, cp *MemoEntry) {
-	s := p.Missing
-	if s == nil || e.form&formSeed == 0 {
-		return
-	}
-	if events, ok := s.Seeds[e]; ok {
-		delete(s.Seeds, e)
-		s.Seeds[cp] = events
-	}
-}
-
-// dropSeed releases the insertions of the seed e, if it holds any.
-func (s *MissingTokenState) dropSeed(e *MemoEntry) {
-	if events, ok := s.Seeds[e]; ok {
-		s.seedBytes -= seedEventBytes(events)
-		delete(s.Seeds, e)
-	}
-	e.form &^= formSeed
-}
-
-func seedEventBytes(events []MissingTokenEvent) uint64 {
-	return uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on

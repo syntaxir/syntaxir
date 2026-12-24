@@ -18,8 +18,8 @@ func TestGeneratedStreamMemoryWindowMutants(t *testing.T) {
 		{"the buffers of dropped run-site records stay counted", "skip_walks.go", "\tp.recountSkipBytes()\n", "", "run sites:"},
 		{"a stream never drops its records", "stream_exec.go", "\t\tp.streamDropRecords(pos)\n", "", "skip records limited:"},
 		{"a stream never drops its insertions", "stream_exec.go", "\t\tp.commitMissing(pos)\n", "", "missing:"},
-		{"a growth keeps counting the seeds it replaced", "missing.go", "\tp.releaseMissingSeed(old)\n", "", "missing left recursion:"},
-		{"a growth keeps counting its last seed", "context_memo.go", "\tp.releaseMissingSeed(best.ins)\n", "", "missing seed:"},
+		{"a growth keeps counting the seeds it replaced", "context_memo.go", "\tp.gamma[g.gi].inl = ctxResult{", "\tp.memUsed += uint64(len(p.gamma[g.gi].inl.ins)) * missingTokenBytes\n\tp.gamma[g.gi].inl = ctxResult{", "missing left recursion:"},
+		{"a growth keeps counting its last seed", "context_memo.go", "\tclear(p.gamma[g.gi:]) // release the seeds\n", "\tp.memUsed += uint64(len(best.ins)) * missingTokenBytes\n\tclear(p.gamma[g.gi:]) // release the seeds\n", "missing seed:"},
 		{"a stream prunes after two windows", "stream_exec.go", "pos-p.Stream.memoBase >= 1024", "pos-p.Stream.memoBase >= 2048", "memo:"},
 	} {
 		t.Run(m.name, func(t *testing.T) {

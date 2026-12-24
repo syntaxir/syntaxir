@@ -68,9 +68,6 @@ const (
 	expRare         = 2 // memoRare.expp and memoRare.expN, of more than one
 	formExps        = 3 // the bits that hold one of the above
 	formWidePresent = 4 // the present set is memoRare.present, not MemoEntry.present
-	// formSeed reports that the missing-token state holds the insertions of the entry, a seed of left
-	// recursion (Parser.RecordMissingSeed), which retiring the entry releases (MemoTable.Retire).
-	formSeed = 8
 )
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
@@ -100,6 +97,39 @@ type memoRare struct {
 	expN uint32
 	// present is the present set of the entry when it has a bit of 16 or more (MemoEntry.Present).
 	present uint32
+	// seedp and seedN are the insertions that a seed of a growth made in the missing-token mode
+	// (RecordMissingSeed): the pointer to the first element of their slice and its length.
+	seedp *MissingTokenEvent
+	seedN uint32
+}
+
+// SeedEvents returns the insertions that the seed e made (RecordMissingSeed), nil for none.
+func (e *MemoEntry) SeedEvents() []MissingTokenEvent {
+	if r := e.rareOrNil(); r != nil && r.seedN != 0 {
+		return unsafe.Slice(r.seedp, r.seedN)
+	}
+	return nil
+}
+
+// setSeed gives e the insertions events, which it keeps whole: a copy whose capacity is its length.
+// None takes no rare part.
+func (e *MemoEntry) setSeed(t *MemoTable, events []MissingTokenEvent) {
+	if len(events) == 0 {
+		if r := e.rareOrNil(); r != nil {
+			r.seedp, r.seedN = nil, 0
+		}
+		return
+	}
+	r := e.rare(t)
+	r.seedp, r.seedN = unsafe.SliceData(events), uint32(len(events))
+}
+
+// seedBytes returns the bytes of the insertions that e keeps.
+func (e *MemoEntry) seedBytes() uint64 {
+	if r := e.rareOrNil(); r != nil {
+		return uint64(r.seedN) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
+	}
+	return 0
 }
 
 // sideErrList is the bit of memoRare.expN that says errp points to an errList. An expectation set

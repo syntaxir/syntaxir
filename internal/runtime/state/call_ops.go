@@ -228,10 +228,6 @@ func (p *Parser) ctxLookup(c *CtxState, r *Rule, min int, kv KeyVals) *MemoEntry
 // leader's growth is not retained.
 func (p *Parser) ctxPop(c *CtxState) int {
 	if !c.framed {
-		if p.grown != nil {
-			// The call replayed the result's insertions; nothing keeps them.
-			p.DropMissingSeed(p.grown)
-		}
 		p.grown = nil
 		return storeNowhere
 	}
@@ -263,9 +259,7 @@ func (p *Parser) leaderEntry() *MemoEntry {
 	if p.tune.MemoMut == CtxKeepInPlace {
 		return e
 	}
-	cp := e.clone(nil)
-	p.MoveMissingSeed(e, cp)
-	return cp
+	return e.clone(nil)
 }
 
 // grownEntry returns the entry that the store of a leader's result in the memo table stores: the
@@ -279,7 +273,6 @@ func (p *Parser) grownEntry() *MemoEntry {
 	}
 	n := p.Memo.Alloc()
 	e.copyInto(n, p.Memo)
-	p.MoveMissingSeed(e, n)
 	return n
 }
 

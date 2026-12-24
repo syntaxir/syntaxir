@@ -18,8 +18,8 @@ func TestStreamMemoryWindowStreamsMutants(t *testing.T) {
 	t.Parallel()
 	for _, m := range []struct{ name, c, old, new string }{
 		{"a stream never drops its insertions", "missing", "this.commitMissing(pos);", ""},
-		{"a growth keeps counting the seeds it replaced", "missing left recursion", "this.releaseMissingSeed(old);", ""},
-		{"a growth keeps counting its last seed", "missing seed", "this.releaseMissingSeed(best.ins);", ""},
+		{"a growth keeps counting the seeds it replaced", "missing left recursion", "    seed.ins = this.missingSeedOf(g.missing);\n", "    if (seed.ins !== null) this.alloc(arrayBytes(seed.ins.length));\n    seed.ins = this.missingSeedOf(g.missing);\n"},
+		{"a growth keeps counting its last seed", "missing seed", "    const best = this.gamma[g.gi]!.seed;\n", "    const best = this.gamma[g.gi]!.seed;\n    if (best.ins !== null) this.alloc(arrayBytes(best.ins.length));\n"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()

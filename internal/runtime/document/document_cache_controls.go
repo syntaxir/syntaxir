@@ -24,11 +24,7 @@ func (d *Document) ResetHistory() {
 // parse under a memory limit counts them. The memo table, the child stack and the backend's stacks
 // are counted by the parse itself (state.BudgetControl.MemoryUsed).
 func (d *Document) historyBytes() uint64 {
-	var n uint64
-	for _, run := range d.runs {
-		n += uint64(unsafe.Sizeof(state.RunRecord{})) + uint64(cap(run.Elems))*uint64(unsafe.Sizeof(state.RunElem{}))
-	}
-	return n + uint64(cap(d.edits))*uint64(unsafe.Sizeof(state.DocEdit{}))
+	return state.RunsBytes(d.runs) + uint64(cap(d.edits))*uint64(unsafe.Sizeof(state.DocEdit{}))
 }
 
 // retainedBytes returns the bytes a parse under a memory limit starts with: the history, the memo
@@ -67,9 +63,8 @@ func (d *Document) CacheStats() runtime.CacheStats {
 	}
 	for _, run := range d.runs {
 		s.RepetitionElements += len(run.Elems)
-		s.EstimatedBytes += uint64(unsafe.Sizeof(state.RunRecord{}))
-		s.EstimatedBytes += uint64(cap(run.Elems)) * uint64(unsafe.Sizeof(state.RunElem{}))
 	}
+	s.EstimatedBytes += state.RunsBytes(d.runs)
 	s.EstimatedBytes += uint64(cap(d.edits)) * uint64(unsafe.Sizeof(state.DocEdit{}))
 	s.EstimatedBytes += uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	if d.machine != nil {

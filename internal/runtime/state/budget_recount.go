@@ -7,21 +7,22 @@ package state
 // (diagnosticLimited) and its memory limit (BudgetControl.memoryLimit).
 
 // recountMemoHeld replaces memoryCounts.memoHeld, at a memo prune, with the bytes that the
-// holders that remain reach: the keys of the memo entries, and the lists of recovered errors of
-// the entries, the skip records and the record, with, under a diagnostic limit, the errors
-// themselves, which Recovered counts through errs otherwise. Each shared key and list counts once.
-// It runs only for a finite memory limit and only if something was charged, so it costs the
-// unlimited path nothing. It is not a charged step: its units would depend on the representation
-// of the lists, and the compute total is the same with or without a memory limit. The sets it
-// builds are working space that the check does not count.
+// holders that remain reach: the keys of the memo entries and the insertions of the seeds they hold,
+// and the lists of recovered errors of the entries, the skip records and the record, with, under a
+// diagnostic limit, the errors themselves, which Recovered counts through errs otherwise. Each
+// shared key and list counts once. It runs only for a finite memory limit and only if something was
+// charged, so it costs the unlimited path nothing. It is not a charged step: its units would depend
+// on the representation of the lists, and the compute total is the same with or without a memory
+// limit. The sets it builds are working space that the check does not count.
 func (p *Parser) recountMemoHeld() {
 	if !p.countsMemory() || p.Control.memoryLimit() == 0 || p.Control.memoHeld == 0 {
 		return
 	}
 	r := errReach{withErrors: p.diagnosticLimited()}
 	keys := make(map[*any]struct{})
-	p.eachMemoHolder(func(errs recEntry, env []any) {
+	p.eachMemoHolder(func(errs recEntry, env []any, seed uint64) {
 		r.add(errs)
+		r.bytes += seed
 		if len(env) > 0 {
 			if _, met := keys[&env[0]]; !met {
 				keys[&env[0]] = struct{}{}

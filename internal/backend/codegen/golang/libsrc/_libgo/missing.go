@@ -59,8 +59,6 @@ type missingState struct {
 	// label is the message of the outermost @error label entered around #missing sites (MissingScope),
 	// or 0 outside one.
 	label ExpID
-	// seedBytes counts the bytes of the insertions that seeds hold (missingSeed), for the memory limit.
-	seedBytes uint64
 	// events counts the insertions recorded on the path: the id of the last one.
 	events int
 	// activation is the start of the innermost activation of an Operators Rule, which the #missing sites
@@ -344,24 +342,16 @@ func (p *Parser) MissingSince(n int) missingSeed {
 	return missingSeed(append([]missingToken(nil), s.path[i:]...))
 }
 
-// missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
-// of a growth that replaces the seed old: the parse keeps the new seed's insertions until another
-// replaces it or the growth ends (releaseMissingSeed), and their bytes count against the memory limit
-// while it does.
-func (p *Parser) missingSeedOf(n int, old missingSeed) missingSeed {
-	p.releaseMissingSeed(old)
-	seed := p.MissingSince(n)
-	if seed != nil {
-		p.missing.seedBytes += uint64(cap(seed)) * missingTokenBytes
+// seedHeldBytes returns the bytes of the insertions that the seeds of the growths in progress hold
+// (growAdopt): a growth holds its seed's until it adopts another seed or ends, and only the growth
+// holds them. A growth that inserts takes its steps outside a context (growStart), so its seed is its
+// own (inl).
+func (p *Parser) seedHeldBytes() uint64 {
+	var n uint64
+	for i := range p.gamma {
+		n += uint64(cap(p.gamma[i].inl.ins)) * missingTokenBytes
 	}
-	return seed
-}
-
-// releaseMissingSeed stops counting the insertions of a seed that the parse no longer keeps.
-func (p *Parser) releaseMissingSeed(seed missingSeed) {
-	if seed != nil {
-		p.missing.seedBytes -= uint64(cap(seed)) * missingTokenBytes
-	}
+	return n
 }
 
 // ReplayMissing records again the insertions seed that a reused result made and the errors errs that it

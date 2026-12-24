@@ -347,7 +347,7 @@ type growState struct {
 	ms    bool
 	start int
 	// missing is the number of insertions on the path when the growth began, after which the insertions
-	// of a step are its seed's (missingSince).
+	// of a step are its seed's (MissingSince).
 	missing int
 	gi      int // the index of the growth in gamma
 	gp      int // the index in gamma of the first growth of the leader's cycle at the position
@@ -420,7 +420,7 @@ func (p *Parser) growLonger(g *growState, ok bool) bool {
 // caller drops the errors after the growth's mark.
 func (p *Parser) growAdopt(g *growState, node *valueimpl.Node, val any, errs recEntry) {
 	p.gamma[g.gi].inl = ctxResult{node: node, val: val, ok: true, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), errs: errs,
-		ins: p.missingSeedOf(g.missing, p.gamma[g.gi].inl.ins)}
+		ins: p.MissingSince(g.missing)}
 	p.gamma[g.gi].id = p.nextSeedID()
 	p.Pos = g.start
 }
@@ -470,8 +470,6 @@ func (p *Parser) growEnd(g *growState) ctxResult {
 	p.recordJumps(g)
 	p.dropTable(g.gi)
 	best := *p.seedAt(g.gi)
-	// The call records the insertions of the result again; the growth keeps them no longer.
-	p.releaseMissingSeed(best.ins)
 	clear(p.gamma[g.gi:]) // release the seeds
 	p.gamma = p.gamma[:g.gi]
 	if g.gi == 0 && len(p.interned) > 0 {

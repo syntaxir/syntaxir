@@ -116,8 +116,8 @@ export type Action = (c: Actx) => [Value, Value];`, false},
     seed.errs = errs;
     seed.examined = this.examinedNow();
     seed.from = this.fromNow();
-    seed.ins = this.missingSeedOf(g.missing, seed.ins);
-`, `    rec.seed = newCtxResult(v, true, this.pos, false, errs, 0, noExp, this.examinedNow(), this.fromNow(), this.missingSeedOf(g.missing, rec.seed.ins));
+    seed.ins = this.missingSeedOf(g.missing);
+`, `    rec.seed = newCtxResult(v, true, this.pos, false, errs, 0, noExp, this.examinedNow(), this.fromNow(), this.missingSeedOf(g.missing));
 `, false},
 	{refEagerFields, "ts-lazy-fields", `function keepFieldRecords(_n: Node): void {}
 `, `function keepFieldRecords(n: Node): void {

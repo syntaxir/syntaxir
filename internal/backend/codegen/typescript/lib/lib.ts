@@ -1155,8 +1155,6 @@ export interface MissingState {
   // label is the message of the outermost @error label entered around #missing sites (missingScope),
   // or 0 outside one.
   label: number;
-  // seedBytes counts the bytes of the insertions that seeds hold (missingSeedOf), for the memory limit.
-  seedBytes: number;
   // activation is the start of the innermost activation of an Operators Rule, which the #missing sites
   // of its lines insert for (missingActivation).
   activation: number;
@@ -3319,6 +3317,10 @@ function newSlot(e: CtxResult | null, id: number, env: Binding[] | null): CtxSlo
 // for the memory limit.
 const ctxSlotBytes = objectBytes(10);
 const ctxResultBytes = objectBytes(10);
+
+// releasedSeed is the seed of a growth record whose growth ended (growEnd): no growth reads it before
+// growAt gives the record a seed of its own.
+const releasedSeed: CtxResult = newCtxResult(undefined, false, 0, false, noErrs, 0, noExp, 0, 0);
 const growHeldBytes = objectBytes(9) + objectBytes(16) + ctxResultBytes;
 
 // JumpRec takes a growth from a seed to the seed at the end of a run of steps that read no other
@@ -3638,7 +3640,7 @@ export class Parser {
     if (m !== null) {
       // The insertions on the path with their ids, the sites they installed and the insertions that
       // seeds hold.
-      n += m.path.length * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + m.seedBytes;
+      n += m.path.length * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + this.seedHeldBytes();
     }
     return n;
   }
@@ -5311,7 +5313,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], dropped: 0, droppedNewest: 0, ended: false, installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], dropped: 0, droppedNewest: 0, ended: false, installed: new Set(), ids: [], events: 0, label: 0, activation: 0 };
     }
     void limit;
   }
@@ -5516,23 +5518,21 @@ export class Parser {
   }
 
   // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
-  // of a growth that replaces the seed old: the parse keeps the new seed's insertions until another
-  // replaces it or the growth ends (releaseMissingSeed), and their bytes count against the memory limit
-  // while it does.
-  missingSeedOf(n: number, old: MissingToken[] | null): MissingToken[] | null {
-    this.releaseMissingSeed(old);
-    const seed = this.missingSince(n);
-    if (seed !== null) {
-      this.missing!.seedBytes += arrayBytes(seed.length);
-    }
-    return seed;
+  // of a growth, which holds them while the growth is in progress (seedHeldBytes).
+  missingSeedOf(n: number): MissingToken[] | null {
+    return this.missingSince(n);
   }
 
-  // releaseMissingSeed stops counting the insertions of a seed that the parse no longer keeps.
-  releaseMissingSeed(seed: MissingToken[] | null): void {
-    if (seed !== null) {
-      this.missing!.seedBytes -= arrayBytes(seed.length);
+  // seedHeldBytes returns the bytes of the insertions that the seeds of the growths in progress hold,
+  // as the Go library counts them (seedHeldBytes there): a growth holds its seed's until it adopts
+  // another seed or ends (growEnd lets them go), and only the growth holds them. The count is derived
+  // from the growths in progress, so no release can fall out of step with the seeds.
+  seedHeldBytes(): number {
+    let n = 0;
+    for (const g of this.gamma) {
+      if (g.seed.ins !== null) n += arrayBytes(g.seed.ins.length);
     }
+    return n;
   }
 
   // replayMissing records again the insertions seed that a reused result made and the errors errs that
@@ -6291,7 +6291,7 @@ export class Parser {
     seed.errs = errs;
     seed.examined = this.examinedNow();
     seed.from = this.fromNow();
-    seed.ins = this.missingSeedOf(g.missing, seed.ins);
+    seed.ins = this.missingSeedOf(g.missing);
     rec.id = this.nextSeedID();
     this.pos = g.start;
   }
@@ -6391,8 +6391,9 @@ export class Parser {
     this.recordJumps(g);
     this.dropTable(g.gi);
     const best = this.gamma[g.gi]!.seed;
-    // The call records the insertions of the result again; the growth keeps them no longer.
-    this.releaseMissingSeed(best.ins);
+    // The records stay for the next growths at their indexes (growAt), so they let go of their seeds,
+    // and with them of the insertions, which the call records again.
+    for (let i = g.gi; i < this.gamma.length; i++) this.gamma[i]!.seed = releasedSeed;
     truncate(this.gamma, g.gi);
     if (g.gi === 0 && this.interned.size > 0) {
       this.interned.clear();
