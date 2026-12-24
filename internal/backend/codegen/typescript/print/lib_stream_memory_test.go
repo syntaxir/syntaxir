@@ -283,7 +283,7 @@ for (const limit of [0, 4]) {
   p.streamStart();
   const onPath = p.makeError(1, [], true), inSeed = p.makeError(2, [], true), inTail = p.makeError(3, [], true);
   const b1 = syntaxErrorBytes(onPath), b2 = syntaxErrorBytes(inSeed), b3 = syntaxErrorBytes(inTail);
-  p.missing = { limit: 10, attempts: 0, reached: 0, path: [{ site: 0, act: 0, pos: 1, err: onPath }], installed: new Set(), ids: [1], events: 1, label: 0, seedBytes: 0, activation: 0 };
+  p.missing = { limit: 10, attempts: 0, reached: 0, path: [{ site: 0, act: 0, pos: 1, err: onPath }], dropped: 0, droppedNewest: 0, ended: false, installed: new Set(), ids: [1], events: 1, label: 0, activation: 0 };
   p.gamma.push({ seed: newCtxResult(null, true, 0, false, null, 0, [], 0, 0, [{ site: 1, act: 0, pos: 2, err: inSeed }]) } as any);
   p.recovered.push(inTail);
   p.streamReport();
