@@ -113,7 +113,7 @@ page or Node:
 | `compile` | `{grammar}` | `{ok, package, rules: [{name, type, line, col}], types: [{name, kind, spec, line, col}], start, diagnostics: [{line, col, message}]}` |
 | `parse` | `{grammar, input, start, unit, backend, recognize, sourceInfo, defaultValue, maxDepth, runs}` | `{compile, start, matched, json, sexpr, nodes, depth, errors: [{pos, line, col, expected, messages, message}], recovered, error, micros, runs}` |
 | `format` | `{grammar}` | `{formatted, diagnostics}` |
-| `generate` | `{grammar, language, package, start, types, recognize}` | `{code, diagnostics}` |
+| `generate` | `{grammar, language, package, start, types, recognize}` | `{code, files: [{path, content}], diagnostics}` |
 | `version` | | `{go, module, revision, modified}` |
 
 `matched` is true when the parse succeeded, including a start rule that matches without producing a value (then
@@ -137,4 +137,4 @@ go.run(instance);
 const res = JSON.parse(sxir.parse(JSON.stringify({ grammar: '@start\nrule main =  "a"+ ', input: "aaa" })));
 ```
 
-The binary is about 8.3 MB before compression (2.2 MB with gzip or 1.6 MB with Brotli). The landing page loads it only when its live example scrolls into view.
+The binary is about 34 MB before compression (8 MB with gzip). The landing page loads it only when its live example scrolls into view.
