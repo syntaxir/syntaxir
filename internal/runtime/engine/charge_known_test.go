@@ -6,13 +6,6 @@ package engine
 // abstract units that spec/runtime/parsing.md requires; each change that makes a backend charge
 // them removes its pairs, and a new divergence fails the tests.
 var knownChargeDivergences = map[string]bool{
-	"choice of sequences|table":     true,
-	"class repetition|table":        true,
-	"class sequence|table":          true,
-	"literal|table":                 true,
-	"lookahead|table":               true,
-	"repeat or class|table":         true,
-	"rules|table":                   true,
 	"duckdb|bytecode":               true,
 	"duckdb|bytecode-iterative":     true,
 	"golang|bytecode":               true,
