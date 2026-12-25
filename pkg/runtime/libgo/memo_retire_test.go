@@ -150,7 +150,8 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 
 // TestMemoPutBelowTheStreamFloorRetiresTheEntry checks that a store at a position that a stream prune
 // has passed keeps no entry: it gives the new entry back to the free list and returns one that no key
-// holds, so that what the caller writes in it does not reach the retired entry.
+// holds and that carries the result (memo.store), so that what the caller writes in it does not reach
+// the retired entry.
 func TestMemoPutBelowTheStreamFloorRetiresTheEntry(t *testing.T) {
 	for _, budgeted := range []bool{false, true} {
 		p := &Parser{Stream: &streamInput{memoBase: 10}}
@@ -164,12 +165,20 @@ func TestMemoPutBelowTheStreamFloorRetiresTheEntry(t *testing.T) {
 		if got == e {
 			t.Fatalf("budgeted=%v: a store below the floor returned the entry it stored", budgeted)
 		}
+		if got.node == nil || !got.ok || got.end != 4 {
+			t.Fatalf("budgeted=%v: a store below the floor returned ok %v, end %d, not the result it stored", budgeted, got.ok, got.end)
+		}
 		if table.free != e || e.node != nil {
 			t.Fatalf("budgeted=%v: the entry stored below the floor is not back on the free list", budgeted)
 		}
 		got.far = 9
 		if table.free.far != 0 || table.free.next != nil {
 			t.Fatalf("budgeted=%v: the writes after the store reached the retired entry", budgeted)
+		}
+		e2 := table.alloc()
+		e2.end = 5
+		if again := p.memoPut(1, 3, 0, nil, false, e2); again == got || got.end != 4 || again.end != 5 {
+			t.Fatalf("budgeted=%v: a second store below the floor changed the entry the first returned", budgeted)
 		}
 	}
 }
