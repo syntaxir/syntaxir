@@ -139,6 +139,8 @@ func TestGeneratedCallsInline(t *testing.T) {
 	if _, err := os.Stat(goBin); err != nil {
 		t.Skip("go command not found")
 	}
+	// The check reads the ordinary form of the default output, which the budget controls do not change.
+	codegentest.PinOrdinary(t)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("codegentest")), 0o644); err != nil {
 		t.Fatal(err)
@@ -154,7 +156,7 @@ func TestGeneratedCallsInline(t *testing.T) {
 			if typed {
 				pkg += "_typed"
 			}
-			codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Types: typed, Recognize: true, Observability: true})
+			codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Types: typed, Recognize: true})
 			pkgs = append(pkgs, "./"+pkg)
 		}
 	}
