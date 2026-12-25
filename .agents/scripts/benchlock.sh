@@ -24,7 +24,7 @@
 #   benchlock/owner         "<tag> <pid>" of the exclusive holder; the directory is the lock.
 #   benchlock/shared/<tag>.<pid>   one file per shared holder. Earlier versions see benchlock/
 #                           without an owner while it is shared, so they wait and never take it over.
-#   runs/<tag>.<pid>        the record: state= seq= class= tag= wrapper= ... cmd=. A record without
+#   runs/<tag>.<pid>        the record: state= seq= class= tag= wrapper= goflags= ... cmd=. A record without
 #                           class= (written by an earlier version) is exclusive.
 #   benchlock/shared/light.<tag>.<pid>   one file per holder of the light lane (below), beside the shared
 #                           holders, so that every version sees benchlock/ held while a light job runs.
@@ -129,7 +129,32 @@ tag=$1; shift
 case $tag in light.*) echo "benchlock.sh: the owner tag '$tag' starts with light., which names the holders of the light lane; name the job otherwise" >&2; exit 2 ;; esac
 case $tag in testslot.*) echo "benchlock.sh: the owner tag '$tag' starts with testslot., which names the jobs of testslot.sh (benchstop.sh testslot.<pid>); name the job otherwise" >&2; exit 2 ;; esac
 mg_tag=$tag
+# flags_agree WORDS...: the SyntaxIR trees that hold the working directory or a directory that WORDS name (a word, or
+# the value of a word name=value) declare the same build flags; it says which differ otherwise.
+flags_agree() {
+  local w top seen= first= first_top= this
+  for w in . "$@"; do
+    w=${w#*=}
+    [ -d "$w" ] || continue
+    top=$(git -C "$w" rev-parse --show-toplevel 2>/dev/null) || continue
+    grep -qx 'module syntaxir.dev/sxir' "$top/go.mod" 2>/dev/null || continue
+    this=$("$(mg_hack_dir)/build-flags.sh" declared "$top") || return 1
+    if [ -z "$seen" ]; then
+      seen=1 first=$this first_top=$top
+    elif [ "$this" != "$first" ]; then
+      echo "benchlock.sh: $tag not started: a timed run builds both sides with the same flags, but $first_top declares '$first' and $top declares '$this' (hack/goflags). Bring both trees to one hack/goflags." >&2
+      return 1
+    fi
+  done
+}
 mg_refuse_env_words "$@" || exit 2
+# The build flags of the job: those of the tree it runs in (hack/build-flags.sh) with the caller's GOFLAGS, without the
+# -exec and -p that the wiring sets. The job's record holds them, and benchlock-flags.log those of every timed run.
+jflags=$("$(mg_hack_dir)/build-flags.sh" merge .) || exit 2
+jflags=$(set -f; out=; for w in $jflags; do case $w in (-exec=* | -p=*) ;; (*) out="${out:+$out,}$w" ;; esac; done; printf '%s' "$out")
+# A timed run compares builds, so both sides must be built with the same flags: the SyntaxIR trees that the command
+# names (the working directory's included) must declare the same build flags.
+if [ "$class" = exclusive ]; then flags_agree "$@" || exit 2; fi
 P=$D/power
 plog=$D/benchlock-power.log
 ppoll=${BENCHLOCK_POWER_POLL:-30}
@@ -183,7 +208,7 @@ fi
 mkdir -p "$R"
 seq=$(perl -e 'use Fcntl qw(:flock); open(my $f, "+>>", $ARGV[0]) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; $n = int($n) + 1; truncate($f, 0); print $f "$n\n"; close $f; print $n' "$D/benchlock.seq") || { echo "benchlock: cannot allocate a ticket" >&2; exit 125; }
 rec=$R/$tag.$$
-recline="state=queued seq=$seq class=$class tag=$tag wrapper=$$ cwd=$PWD start=$(date +%FT%T) cmd=$*"
+recline="state=queued seq=$seq class=$class tag=$tag wrapper=$$ goflags=$jflags cwd=$PWD start=$(date +%FT%T) cmd=$*"
 printf '%s\n' "$recline" > "$rec"
 [ -z "$lane" ] || : > "$LQ/$tag.$$"
 # A wrapper is live only if its PID still runs this script with its own tag: PIDs are reused, and a
@@ -474,6 +499,7 @@ if [ "$class" = exclusive ]; then
   powerlog=$P/$tag.$$.log
   printf '%s %s\n' "$(date +%FT%T)" "$power_now" > "$powerlog"
   export SXIR_POWER_LOG=$powerlog SXIR_POWER_START=$power_now
+  printf '%s %s.%s goflags=%s cwd=%s cmd=%s\n' "$(date +%FT%T)" "$tag" "$$" "$jflags" "$PWD" "$*" >> "$D/benchlock-flags.log"
   stopfile=$powerlog.stopped
   # The sampler writes nothing to this script's output, so that a caller reading it is not held open.
   # kill -0 $$ ends the sampler when the wrapper dies without running its EXIT trap (SIGKILL). On the
@@ -498,7 +524,7 @@ set -m
 SXIR_MEM_RESERVED="$reserved" nice -n "$mg_nice" "$@" < /dev/null &
 child=$!
 set +m
-printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$child cwd=$PWD start=$(date +%FT%T) cmd=$*" > "$rec"
+printf '%s\n' "state=running seq=$seq class=$class tag=$tag wrapper=$$ pgid=$child goflags=$jflags cwd=$PWD start=$(date +%FT%T) cmd=$*" > "$rec"
 if [ -n "$term" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 mg_watch_start "$child"
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).

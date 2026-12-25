@@ -35,6 +35,20 @@ rerunning it.
 
 ## Testing
 
+### Build Flags
+
+`hack/goflags` declares the build flags of the tree's go commands, `-trimpath`: without it the build cache keys a package
+by the directory of its worktree, so that every worktree builds and keeps its own copy. The queue scripts and
+`hack/gate.sh` add the flags to every job. Give them to each go build, vet, list, run or test command that you run
+outside the queue, on the command itself:
+
+```sh
+GOFLAGS=-trimpath go vet ./...
+```
+
+Do not set them in a shell profile or with `go env -w`, which would change every Go project of the machine. Under
+`-trimpath`, `runtime.GOROOT` is empty, so a test runs the `go` of `PATH`, where `go test` puts its toolchain.
+
 ### Test Tiers
 
 The tests come in two tiers:
