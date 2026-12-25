@@ -16,9 +16,13 @@ func TestGeneratedLimitHotspot(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a standalone generated parser")
 	}
-	g, err := parseTest(`rule main = y / x "a" / x "b" / x "c"
+	// k calls no rule and has no repetition, so it is no threshold rule: each of its three calls at
+	// position 0 evaluates, and its MaxEvals is 3. The repetition in x of the earlier form is a threshold
+	// rule, whose later calls take its threshold entry as memo hits, so x evaluates once and the
+	// profile names no hotspot (parsing.md, Threshold Entries; observability.md, MaxEvals).
+	g, err := parseTest(`rule main = y / k "a" / k "b" / k "c"
 rule y = "x"+ "!"
-rule x = "x"+`)
+rule k = "x" "x"`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +57,7 @@ import (
 )
 
 func TestHotspot(t *testing.T) {
-	in := strings.Repeat("x", 40) + "c"
+	in := "xxc"
 	// One unit less than the parse needs, so the check that fails comes after every evaluation.
 	need := uint64(1)
 	for {
@@ -71,7 +75,7 @@ func TestHotspot(t *testing.T) {
 	if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute {
 		t.Fatalf("got %v, want a compute limit error", err)
 	}
-	if le.Hotspot != "x" || !strings.Contains(le.Error(), "hotspot rule x") {
+	if le.Hotspot != "k" || !strings.Contains(le.Error(), "hotspot rule k") {
 		t.Errorf("hotspot %q, error %q", le.Hotspot, le.Error())
 	}
 	_, err = Parse(in, limits)
