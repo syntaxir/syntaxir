@@ -54,10 +54,11 @@ func s4Attach(vm *Program) bool {
 
 // mutate makes s the mutant name of its call kinds and save sets or of its code, which the suites
 // must detect (design record 093, Testing): a save set that leaves out a row, a frame that does not
-// enter the depth of a rule on a cycle, a call of kindFirstM that neither charges the key nor tests
-// and sets the seen bit, or one of the code mutants (s4MutantKeepPos...).
+// enter the depth of a rule on a cycle, a call of kindFirstM that does not test and set the seen
+// bit, or one of the code mutants (s4MutantKeepPos...). The mutant no-charge-key acts in the
+// loader instead (callKinds), which must refuse the frame it makes.
 func (s *s4prog) mutate(name string) {
-	codes := map[string]uint8{"keep-pos": s4MutantKeepPos, "depth-leave": s4MutantDepthLeave, "no-charge-key": s4MutantNoChargeKey, "drop-ok-missing": s4MutantDropOkMissing}
+	codes := map[string]uint8{"keep-pos": s4MutantKeepPos, "depth-leave": s4MutantDepthLeave, "drop-ok-missing": s4MutantDropOkMissing}
 	s.mut |= codes[name]
 	rows := map[string]saveSet{"rec": svRec, "missing": svMissing, "trail": svTrail, "env": svEnv, "cut": svCut, "frametop": svFrameTop}
 	for i := range s.rules {
@@ -260,9 +261,6 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 				p.Spend()
 				if kf&kSeen != 0 {
-					if s.mut&s4MutantNoChargeKey == 0 {
-						p.ChargeKey(vm.rules[in.x])
-					}
 					if !p.FirstCall(vm.rules[in.x]) {
 						ev = evSeen
 						break inner

@@ -459,11 +459,6 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				k.add(1)
 				if kf&kSeen != 0 {
 					r := vm.rules[in.x]
-					k.flush()
-					if s.mut&s4MutantNoChargeKey == 0 {
-						p.ChargeKey(r)
-					}
-					k.reload()
 					p.Pos = pos
 					if !p.FirstCall(r) {
 						ev = evSeen
