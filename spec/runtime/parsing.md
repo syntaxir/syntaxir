@@ -698,10 +698,11 @@ call. What the body calls is then outside them too, up to a lookahead or a
 `skip` inside the body. Otherwise, once the parse drops an entry that lags
 behind too many edits, a result that it computes again inside a lookahead would
 not answer the call outside the lookahead that follows, which would evaluate the
-body once more where a parse from scratch may answer from its memo. This does not
-hold of a call of a leader, which grows its result as the item on contexts
-below describes, of a call in the context of a growth, whose result the context
-keeps, or of a call in a parse with missing-token insertion, which inserts
+body once more where a parse from scratch may answer from its memo. This holds
+of a call of a leader, whose growth then runs as outside them, and of a call in
+the context of a growth, whose result the context keeps as one computed outside
+them, so that no result of a Document parse answers only calls inside lookaheads.
+It does not hold of a call in a parse with missing-token insertion, which inserts
 tokens only outside lookaheads. The memo answers a call from one entry of its key. A store under a
 key whose entry the parse can use keeps one entry that answers every call
 that the entry or the new result answered: the result computed outside a

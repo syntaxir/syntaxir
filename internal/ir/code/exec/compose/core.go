@@ -210,9 +210,11 @@ func Build() *Module {
 	// leaves as it is. A parse from scratch keeps a result computed inside a lookahead for the calls
 	// inside lookaheads only; a Document parse stores every result, and an entry that answered only those
 	// would make a later call outside a lookahead evaluate the body again, which the parse from scratch
-	// may not. The calls that keep the lookaheads are those of the missing-token mode, which inserts
-	// tokens only outside lookaheads, those in the context of a growth, whose results the context keeps
-	// and not the memo, and those of a leader, whose growth stores its own entries.
+	// may not. Leaders and the calls in the context of a growth set the lookaheads aside as well: were
+	// they to keep them, the entries they store and the results their contexts keep would answer only
+	// calls inside lookaheads, which a call in a body that set its lookaheads aside is not, so that it
+	// would evaluate again what the parse from scratch, inside the lookahead, reuses. Only the calls of
+	// the missing-token mode keep the lookaheads, as it inserts tokens only outside them.
 	//
 	// The local aside holds the depth set aside, 0 for none, which the aside register adds to while the
 	// body runs, so that a trace still reports the lookaheads around the call.
@@ -227,8 +229,7 @@ func Build() *Module {
 			active = And(C("doc.active"), silent)
 		}
 		b.Let("aside", Int(0))
-		cond := And(And(active, Not(C("ctx.active", c))), Not(C("rule.leader", r)))
-		cond = And(cond, Not(And(F(exec.Missing), C("missing.active"))))
+		cond := And(active, Not(And(F(exec.Missing), C("missing.active"))))
 		b.If(cond, func(b *Builder) {
 			b.Set("aside", R(exec.Silent))
 			b.SetReg(exec.Aside, Add(R(exec.Aside), L("aside")))

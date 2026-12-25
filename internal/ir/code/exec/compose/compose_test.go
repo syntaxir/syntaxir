@@ -1087,8 +1087,7 @@ func TestTypedDocument(t *testing.T) {
 		t.Errorf("the reuse outside the lookahead gives %v %v at %d after %d evaluations, %d reuses, the examined end %d and forgot %v; want v true at 5, 1, 1, 9 and none",
 			v, ok, m.pos(), r.runs, m.reused, m.examinedEnd, m.forgot)
 	}
-	// A leader keeps the lookahead: its grown entry answers only calls inside one, and the call outside
-	// replaces it and forgets its record.
+	// A leader sets the lookahead aside too: its grown entry answers the call outside, which reuses it.
 	m = newMachine()
 	m.docMemo = true
 	n := 0
@@ -1103,9 +1102,13 @@ func TestTypedDocument(t *testing.T) {
 	}}
 	run(m, leader, nil, 3, 1)
 	grown := m.lastEntry(t)
+	if m.regs[exec.Aside].(int64) != 0 || !m.silent() {
+		t.Errorf("after the leader's call aside %v and silent %v, want 0 and true", m.regs[exec.Aside], m.silent())
+	}
 	run(m, leader, nil, 3, 0)
-	if m.lastEntry(t) == grown || len(m.forgot) != 1 {
-		t.Errorf("replacing the grown entry forgot %v, want its record", m.forgot)
+	if m.lastEntry(t) != grown || len(m.forgot) != 0 || m.reused != 1 {
+		t.Errorf("the call outside the lookahead left entry %v (grown %v), forgot %v and reused %d, want the grown entry, none and 1",
+			m.lastEntry(t), grown, m.forgot, m.reused)
 	}
 }
 

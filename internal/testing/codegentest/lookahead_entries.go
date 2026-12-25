@@ -70,7 +70,10 @@ const lookaheadRecovered = "rule item = (\"a\" @error(\"need a\") #recover(skip=
 //   - growth negative lookahead: each step tests `!("+" e "!")`, which calls the leader e;
 //   - item lookahead: s calls item, which recovers an error, inside `&item` and then outside it;
 //   - item negative lookahead: s calls item inside `!(item "!")`, which fails, and then outside it;
-//   - list lookahead: a growth of lists tests `&(r "-")` before it takes r.
+//   - list lookahead: a growth of lists tests `&(r "-")` before it takes r;
+//   - cycle through lookaheads: a left-recursive cycle whose calls pass through lookaheads (R0 calls
+//     R1 inside `!R1`, and R3 calls R0 inside `&R0`), so that leaders and calls in the context of a
+//     growth are evaluated inside lookaheads, where calls that set lookaheads aside reuse their results.
 var LookaheadFirstParseCases = []FirstParseUnitsCase{
 	{"growth lookahead", "rule main = e $$\nrule e = e \"+\" &t t / t\nrule t = \"x\"", "x" + strings.Repeat("+x", 200)},
 	{"growth lookahead before the step", "rule main = e $$\nrule e = e \"+\" &(t \"+\") t / e \"+\" t / t\nrule t = \"x\"", "x" + strings.Repeat("+x", 200)},
@@ -80,6 +83,8 @@ var LookaheadFirstParseCases = []FirstParseUnitsCase{
 	{"list lookahead", "rule main = e $$\n" +
 		"rule e []_ = (a:r \"+\" b:\"x\" => concat($a, list($b))) / (&(r \"-\") a:r \"-\" b:\"x\" => concat($a, list($b))) / (b:\"x\" => list($b))\n" +
 		"rule r []_ = x:e => concat($x)", "x" + strings.Repeat("-x", 200)},
+	{"cycle through lookaheads", "rule main = R0 !.\nrule R0 = !R1 / \"a\"\nrule R1 = R3 \"b\" / \"a\"\n" +
+		"rule R2 = !R0 \"b\" / \"a\" / (\"c\")+ R0 / \"b\"\nrule R3 = &R0 / R2 !R3 / ((R2)?)* R2 \"c\" / \"a\"", "acbcab"},
 }
 
 // LookaheadReplayCase is a grammar Grammar whose start rule calls the memoized rule k inside a

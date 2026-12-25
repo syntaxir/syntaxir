@@ -271,7 +271,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	p.Hw, p.lw = start, start
 	m := p.Isolate(start)
 	aside := 0
-	if p.MemoAll && p.Silent > 0 && !c.ctx && !r.Leader && !(p.Missing != nil) {
+	if p.MemoAll && p.Silent > 0 && !(p.Missing != nil) {
 		aside = p.Silent
 		p.Aside = p.Aside + aside
 		p.Silent = 0

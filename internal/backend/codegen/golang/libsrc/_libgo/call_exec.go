@@ -978,7 +978,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
 	aside := 0
-	if (p.Document != nil) && p.Silent > 0 && !c.ctx && !r.Leader && !p.Inserting() {
+	if (p.Document != nil) && p.Silent > 0 && !p.Inserting() {
 		aside = p.Silent
 		p.aside = p.aside + aside
 		p.Silent = 0
@@ -1213,7 +1213,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
 	aside := 0
-	if p.Silent > 0 && !c.ctx && !r.Leader && !p.Inserting() {
+	if p.Silent > 0 && !p.Inserting() {
 		aside = p.Silent
 		p.aside = p.aside + aside
 		p.Silent = 0
