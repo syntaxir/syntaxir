@@ -6,68 +6,6 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// s4Chunk is the number of frames in a chunk of the engine's call stack.
-const s4Chunk = 32
-
-// s4frame is a frame of a run of the engine: the run of its body over its register windows, the
-// marks of the banks before the windows, the call that made it and the states that its save set
-// holds (design record 093, The Frame). The root of a run has no rule.
-type s4frame struct {
-	fr    flowRun
-	marks regMark
-	rule  *state.Rule
-	sr    *srule
-	up    int32 // the caller's frame, or -1 for the root of a run
-	call  int32 // the call instruction in the caller
-	start int
-	rec   int
-	trail int
-	miss  int
-	env   *state.Env
-	ftop  state.FrameMark
-	prev  *state.Frame // the capture frame of the caller, for a rule with captures (kCaps)
-	scope *state.Frame // the capture frame of the rule
-	cut   bool
-	chk   s4Saved // all the states, in the checker build (s4SaveCheck)
-}
-
-// s4Machine is the engine's call stack of a parse: chunks of frames that never move, so that a
-// frame stays where it is while the runs above it push and pop theirs.
-type s4Machine struct {
-	chunks []*[s4Chunk]s4frame
-	sp     int // the frames in use
-}
-
-func (m *s4Machine) reset() {
-	for _, c := range m.chunks {
-		clear(c[:])
-	}
-	m.sp = 0
-}
-
-func (m *s4Machine) at(i int) *s4frame { return &m.chunks[i/s4Chunk][i%s4Chunk] }
-
-// push returns a new frame at the top of the stack and its index.
-func (m *s4Machine) push() (*s4frame, int) {
-	i := m.sp
-	if i/s4Chunk == len(m.chunks) {
-		m.chunks = append(m.chunks, new([s4Chunk]s4frame))
-	}
-	m.sp++
-	return &m.chunks[i/s4Chunk][i%s4Chunk], i
-}
-
-// s4MachineOf returns the engine's call stack of the parse p, making it on first use. It is the
-// driver state of the VM's machine, which only the iterative model uses otherwise.
-func s4MachineOf(mc *Machine) *s4Machine {
-	if sm, ok := mc.driver.(*s4Machine); ok {
-		return sm
-	}
-	sm := &s4Machine{}
-	mc.driver = sm
-	return sm
-}
-
 // The events by which the inner loop leaves for the outer loop, at the instruction pc.
 const (
 	evHost    = iota // run the instruction through its slow twin
@@ -158,18 +96,18 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 	slow := s4Slow(p)
 
 	bd := &s.bodies[b]
-	f, fi := sm.push()
-	root := fi
-	f.fr = flowRun{xf: bd.xf, committed: p.TakeCommitCall()}
-	f.rule, f.sr, f.up, f.call = nil, nil, -1, -1
-	regs.take(&f.fr, bd.xf, &f.marks)
+	committed := p.TakeCommitCall()
+	root := sm.recs.sp
+	var win s4win
+	s.push(regs, sm, bd, -1-b, p.Pos, &win)
+	cb := bd // the body of the running frame
 	pc := int(bd.entry)
 
 	var res *valueimpl.Node
 	var ok bool
 	for {
-		fr := &f.fr
-		w, n, vs, t, m := fr.w, fr.n, fr.v, fr.t, fr.m
+		w, n, vs, t, m := win.w, win.n, win.vs, win.t, win.m
+		atRoot := sm.recs.sp-1 == root
 		ev := evHost
 	inner:
 		for {
@@ -285,7 +223,7 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			case sStep:
 				r := &xs[pc].r
 				if last := *at(w, r[1]); p.Pos <= last {
-					noProgress(p, fr.xf.srcPC(pc-int(s.bodies[s.bodyOf[pc]].entry)), last)
+					noProgress(p, cb.xf.srcPC(pc-int(cb.entry)), last)
 				}
 				*at(w, r[0]) = p.Pos
 			case sRecLen:
@@ -314,60 +252,22 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			case sCall:
 				kf := kindFlags(in.fl)
 				x := &xs[pc]
-				if kf&kFrame == 0 || slow && kf&kFastParse != 0 || x.x[2] != 0 && fr.committed {
+				if kf&kFrame == 0 || slow && kf&kFastParse != 0 || x.x[2] != 0 && committed && atRoot {
 					ev = evGeneric
 					break inner
 				}
-				r := vm.rules[in.x]
 				p.Spend()
 				if kf&kSeen != 0 {
-					p.ChargeKey(r)
-					if !p.FirstCall(r) {
+					p.ChargeKey(vm.rules[in.x])
+					if !p.FirstCall(vm.rules[in.x]) {
 						ev = evSeen
 						break inner
 					}
 				}
-				sr := &s.rules[in.x]
-				cf, ci := sm.push()
-				cf.rule, cf.sr, cf.up, cf.call, cf.start, cf.scope = r, sr, int32(fi), int32(pc), p.Pos, nil
-				sv := sr.save
-				if s4SaveCheck {
-					cf.chk = s4SaveAll(p)
-				}
-				if sv&svRec != 0 {
-					cf.rec = len(p.Recovered)
-				}
-				if sv&svMissing != 0 {
-					cf.miss = p.MissingLen
-				}
-				if sv&svTrail != 0 {
-					cf.trail = len(p.Trail)
-				}
-				if sv&svEnv != 0 {
-					cf.env = p.Env
-				}
-				if sv&svFrameTop != 0 {
-					cf.ftop = p.FrameTop()
-				}
-				if sv&svCut != 0 {
-					cf.cut, p.Cut = p.Cut, false
-				}
-				if kf&kCaps != 0 {
-					cf.prev = p.Frame
-					cf.scope = p.ScopeFrame(r.Scope)
-					p.Frame = cf.scope
-				}
-				if sr.rec {
-					p.Enter()
-				}
-				p.Stats.Evaluated++
-				cb := &s.bodies[sr.body]
-				cf.fr = flowRun{xf: cb.xf}
-				regs.take(&cf.fr, cb.xf, &cf.marks)
-				f, fi = cf, ci
+				cb = s.enter(p, regs, sm, pc, in.x, kf, p.Pos, &win)
 				pc = int(cb.entry)
-				fr = &f.fr
-				w, n, vs, t, m = fr.w, fr.n, fr.v, fr.t, fr.m
+				w, n, vs, t, m = win.w, win.n, win.vs, win.t, win.m
+				atRoot = false
 				continue
 			default:
 				break inner // sHost
@@ -376,22 +276,17 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 		}
 		switch {
 		case isReturn(code[pc].op):
-			if fi == root {
-				regs.leave(f.fr.xf, &f.marks)
-				sm.sp = root
+			if atRoot {
+				s.pop(regs, sm, cb)
 				return res, ok
 			}
-			res, ok = s.ret(p, f, res, ok)
-			call := int(f.call)
-			regs.leave(f.fr.xf, &f.marks)
-			sm.sp = fi
-			fi = int(f.up)
-			f = sm.at(fi)
+			call, v, cok := s.leave(p, regs, sm, res, ok, &win)
+			cb = s.frameBody(sm.recs.top())
 			x := &xs[call]
-			*at(f.fr.n, x.r[0]) = res
-			*at(f.fr.w, x.r[1]) = b2i(ok)
+			*at(win.n, x.r[0]) = v
+			*at(win.w, x.r[1]) = b2i(cok)
 			pc = call + 1
-			if !ok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
+			if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 				pc = int(code[call].fail)
 			}
 		case ev == evGeneric || ev == evSeen:
@@ -402,18 +297,20 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			if ev == evSeen {
 				v, cok = s4CallMemo(p, rule, int(x.x[1]))
 			} else {
-				v, cok = s4Generic(vm, p, s.callOf(fr, p, x))
+				fr := s.view(regs, sm, cb, &win, committed && atRoot)
+				v, cok = s4Generic(vm, p, s.callOf(&fr, p, x))
 				fr.endCommitCall(p)
 			}
-			*at(f.fr.n, x.r[0]) = v
-			*at(f.fr.w, x.r[1]) = b2i(cok)
+			*at(win.n, x.r[0]) = v
+			*at(win.w, x.r[1]) = b2i(cok)
 			if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 				pc = int(code[pc].fail)
 			} else {
 				pc++
 			}
 		default:
-			pc = s.slowOp(p, fr, &xs[pc], pc+1)
+			fr := s.view(regs, sm, cb, &win, committed && atRoot)
+			pc = s.slowOp(p, &fr, &xs[pc], pc+1)
 		}
 	}
 }
@@ -456,53 +353,4 @@ func s4CallMemo(p *state.Parser, r *state.Rule, min int) (*valueimpl.Node, bool)
 	v, ok = r.Body(p, min)
 	v, ok = p.InvokeEnd(r, &ist, v, ok)
 	return p.CallEnd(r, st, v, ok)
-}
-
-// ret ends the frame f of a rule whose body returned v and ok, as InvokePlain ends its call: the
-// states of its save set are restored, its value is finished while the frame is still on the stack,
-// and only then are the capture frames given back and the environment restored.
-func (s *s4prog) ret(p *state.Parser, f *s4frame, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
-	sr, sv := f.sr, f.sr.save
-	if sr.rec {
-		p.Depth--
-	}
-	if f.scope != nil {
-		p.Frame = f.prev
-	}
-	if sv&svCut != 0 {
-		p.Cut = f.cut
-	}
-	if sv&svTrail != 0 {
-		p.Trail = p.Trail[:min(f.trail, len(p.Trail))]
-	}
-	if ok {
-		if sr.novalue {
-			v = nil
-		} else {
-			fv := state.EmptyFrame
-			if f.scope != nil {
-				state.LiveFrame(f.scope)
-				fv = f.scope
-			}
-			v = p.Finish(f.rule, fv, v, f.start)
-		}
-	} else {
-		p.Pos = f.start
-		if sv&svRec != 0 {
-			p.Recovered = p.Recovered[:f.rec]
-		}
-		if sv&svMissing != 0 && p.Missing != nil {
-			p.ResetMissing(f.miss)
-		}
-	}
-	if sv&svFrameTop != 0 {
-		p.RewindFrames(f.ftop)
-	}
-	if sv&svEnv != 0 {
-		p.Env = f.env
-	}
-	if s4SaveCheck {
-		s4CheckSaved(p, f, ok)
-	}
-	return v, ok
 }
