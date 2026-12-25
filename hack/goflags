@@ -1,0 +1,5 @@
+# The build flags that this tree's go commands use: one or more flags a line. hack/build-flags.sh
+# reads them; the queue scripts and hack/gate.sh add them to GOFLAGS for every job of the tree.
+# -trimpath keeps the worktree directory out of the build cache keys, so that worktrees share the
+# cache entries of packages with the same sources.
+-trimpath
