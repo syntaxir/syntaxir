@@ -410,13 +410,14 @@ func TestRunGateKilledWithItsGroupStopsItsGate(t *testing.T) {
 	waitFor(t, 10*time.Second, "the testslot records to go", func() bool { return len(queueLeft(t, r.state)) == 0 })
 }
 
-// TestRunGateJudgesALeaderlessGroup checks a live record whose run-gate.sh and group leader are gone while the group
-// is not, and no process of it runs the gate's scripts: the record counts as live while it is newer than the
-// machine's start, and is stale, with the group left alone, when it is older.
-func TestRunGateJudgesALeaderlessGroup(t *testing.T) {
-	r := newLiveRepo(t)
-	tip := r.rev("HEAD")
-	lead := exec.Command("bash", "-c", "sleep 300 > /dev/null 2>&1 & echo $!")
+// leaderlessGroup starts a process group whose leader ends at once and whose one member runs on: a bash whose command
+// line holds names (sleep 300 when it is empty). It returns the group id and the member's pid.
+func leaderlessGroup(t *testing.T, names string) (int, int) {
+	t.Helper()
+	lead := exec.Command("bash", "-c", `bash -c 'sleep 300; :' x "$1" > /dev/null 2>&1 & echo $!`, "_", names)
+	if names == "" {
+		lead = exec.Command("bash", "-c", "sleep 300 > /dev/null 2>&1 & echo $!")
+	}
 	lead.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	out, err := lead.Output()
 	if err != nil {
@@ -428,26 +429,53 @@ func TestRunGateJudgesALeaderlessGroup(t *testing.T) {
 	}
 	pg := lead.Process.Pid
 	t.Cleanup(func() { syscall.Kill(-pg, syscall.SIGKILL) })
+	return pg, member
+}
+
+// TestRunGateJudgesALeaderlessGroup checks a live record whose run-gate.sh and group leader are gone while the group
+// is not: it counts as live only while the record is newer than the machine's start and a process of the group names
+// the worktree followed by '/'. A record from before the start, or one whose group names no such path (another
+// command, or a worktree whose path only starts with this one's), is stale, and its group is left alone.
+func TestRunGateJudgesALeaderlessGroup(t *testing.T) {
+	r := newLiveRepo(t)
+	tip := r.rev("HEAD")
+	wt := strings.TrimSpace(mustRun(t, r.work, r.env, "git", "rev-parse", "--show-toplevel"))
 	gone := childexec.Command("true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}
-	record := "pid=" + strconv.Itoa(gone.Process.Pid) + " start=Thu_Jan_1_00:00:00_2026 pgid=" + strconv.Itoa(pg) +
-		" gstart=Thu_Jan_1_00:00:00_2026 tag=leaderless tip=" + tip + " log=/dev/null\n"
-	write(t, r.live, record, 0o644)
-	if out, code := r.startGate(nil, "-t", "live-b", "code").wait(t, 60*time.Second); code != 2 || !strings.Contains(out, "tag leaderless") {
-		t.Fatalf("a gate beside a fresh record of a leaderless group exited %d, want 2:\n%s", code, out)
-	}
-	write(t, r.live, record, 0o644)
 	old := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
-	if err := os.Chtimes(r.live, old, old); err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name, names string
+		fresh       bool
+		want        int
+	}{
+		{"fresh record naming the worktree", filepath.Join(wt, "hack", "gate.sh"), true, 2},
+		{"record from before the start", filepath.Join(wt, "hack", "gate.sh"), false, 0},
+		{"fresh record naming nothing", "", true, 0},
+		{"fresh record naming a longer worktree", wt + "-r2/hack/gate.sh", true, 0},
 	}
-	if out, code := r.startGate(nil, "-t", "live-c", "code").wait(t, 60*time.Second); code != 0 {
-		t.Fatalf("a gate beside a record from before the machine's start exited %d, want 0:\n%s", code, out)
-	}
-	if !alive(member) {
-		t.Errorf("a gate signalled the group of a stale record")
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			pg, member := leaderlessGroup(t, c.names)
+			write(t, r.live, "pid="+strconv.Itoa(gone.Process.Pid)+" start=Thu_Jan_1_00:00:00_2026 pgid="+strconv.Itoa(pg)+
+				" gstart=Thu_Jan_1_00:00:00_2026 tag=leaderless tip="+tip+" log=/dev/null\n", 0o644)
+			if !c.fresh {
+				if err := os.Chtimes(r.live, old, old); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, code := r.startGate(nil, "-t", "live-"+strconv.Itoa(i), "code").wait(t, 60*time.Second)
+			if code != c.want || (c.want == 2) != strings.Contains(out, "tag leaderless") {
+				t.Fatalf("exit %d, want %d:\n%s", code, c.want, out)
+			}
+			if !alive(member) {
+				t.Errorf("a gate signalled the group of the record")
+			}
+			if c.want == 0 {
+				r.noLive("the gate")
+			}
+		})
 	}
 }
 

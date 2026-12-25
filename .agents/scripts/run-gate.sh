@@ -34,7 +34,7 @@
 # line names its worktree first (run-gate.sh -w WORKTREE; a run without that form runs again with it), and a record
 # counts as live only while its run-gate.sh runs with that command line and start time, or while its group does (the
 # leader running this worktree's hack/gate.sh with the recorded start, or gone while the group is not and the record is
-# newer than the machine's start or a process of the group runs the gate's scripts). Any other record, a corrupt one
+# newer than the machine's start and a process of the group names the worktree). Any other record, a corrupt one
 # included, is stale and replaced, and is never signalled; start times are compared in UTC (sxir_lstart_utc), and a
 # process for which ps prints nothing counts as live without being signalled.
 # When the worktree already has a live gate of the same tip, run-gate.sh refuses with exit 2 and names that gate; give
@@ -171,13 +171,13 @@ boot_time() {
   sysctl -n kern.boottime 2>/dev/null | sed -n 's/^{ *sec = \([0-9][0-9]*\),.*/\1/p' || true
   [ ! -r /proc/stat ] || sed -n 's/^btime //p' /proc/stat 2>/dev/null || true
 }
-# group_names_gate PGID: a process of the group runs something of this worktree's gate: its command line names the
-# worktree or a queue wrapper of the steps (testslot.sh, benchlock.sh).
+# group_names_gate PGID: a process of the group runs something of this worktree: its command line holds the
+# worktree's path followed by '/' (so that wt/x does not match wt/x-r2).
 group_names_gate() {
   local pg cmd
   while read -r pg cmd; do
     [ "$pg" = "$1" ] || continue
-    case $cmd in *"$wt"* | *testslot.sh* | *benchlock.sh*) return 0 ;; esac
+    case $cmd in *"$wt/"*) return 0 ;; esac
   done <<< "$(ps -ax -ww -o pgid= -o command= 2>/dev/null || true)"
   return 1
 }
@@ -191,8 +191,8 @@ gate_proc_alive() {
 # gate_group_alive PGID GSTART returns 0 when the group of a gate of this worktree (as the live record names it) has
 # a process, 1 when not, and 2 when that is unknown. While its leader runs, that is the leader running this worktree's
 # hack/gate.sh with the start GSTART. A group whose leader has ended is the gate's only while the record is newer than
-# the machine's start (a group id is not reused while the group has a process, but a record from before a restart
-# names nothing) or while a process of the group runs something of the gate (group_names_gate); else it is stale.
+# the machine's start (a record from before a restart names nothing) and a process of the group runs something of this
+# worktree (group_names_gate); else it is stale, and nothing of it is signalled.
 gate_group_alive() {
   local m b
   num_ok "$1" && [ -n "$2" ] || return 1
@@ -201,9 +201,9 @@ gate_group_alive() {
     proc_state "$1" "$2" "$wt/hack/gate.sh"
     return
   fi
-  m=$(stat -f %m "$live" 2>/dev/null || stat -c %Y "$live" 2>/dev/null || true)
+  m=$(perl -e 'print((stat shift)[9] // "")' "$live" 2>/dev/null || true)
   b=$(boot_time | head -n 1)
-  if [ -n "$m" ] && [ -n "$b" ] && [ "$m" -gt "$b" ]; then return 0; fi
+  [ -n "$m" ] && [ -n "$b" ] && [ "$m" -gt "$b" ] || return 1
   group_names_gate "$1"
 }
 # live_alive: the record just read names a gate that runs, or may: its run-gate.sh, or its group when run-gate.sh is
