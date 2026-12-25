@@ -42,7 +42,11 @@ until a run on a stated tip has passed:
   characters of its terminal programs) and the fold of a move, and the existing mutant of a literal
   that keeps the position it reached where it fails runs on it too; each fails it.
 - **The check.** `TestBlockUnitsCheckBound` stops a long parse within the overshoot of a small limit,
-  and its mutant, a check that reads only the base of the counter, does not.
+  and its mutant, a check that reads only the base of the counter, does not. In the Operators Rule
+  functions printed per rule, `TestStaticOperatorsBlockCheckBound` does the same on a chain of
+  operators with a one-character operand, so that no other loop prints the check, and its mutant
+  changes only those functions; `TestStaticOperatorsMutants` compares the block-form counted parity
+  of those functions with the engine and the table interpreter.
 - **The library.** `TestBlockUnitsShadow` runs random terminals, moves and events against a per-event
   shadow counter on ASCII, multi-byte and invalid input; `TestBlockUnitsStreamTerminalLiteral` runs
   the literal `"abc"` on the stream `abx` with the counter one below the default limit, which fails
