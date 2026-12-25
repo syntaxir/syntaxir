@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/frontend/schemaexport"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -34,6 +35,7 @@ func UseEngine() {
 	codegentest.Compile = CompileForGenerator
 	codegentest.Reference = Reference
 	codegentest.ReferenceStream = ReferenceStream
+	codegentest.ReferenceWithSettings = ReferenceWithSettings
 	codegentest.ReferenceTraced = ReferenceTraced
 }
 
@@ -86,15 +88,25 @@ func MustCompile(t testing.TB, src string, opts ...check.Options) *engine.Progra
 // unless they request it.
 func CompileBare(t testing.TB, src string, opts ...check.Options) *engine.Program {
 	t.Helper()
+	return compileWith(t, src, entry.Options{Compile: firstOptions(opts)})
+}
+
+// firstOptions returns the first of opts, or the zero check options.
+func firstOptions(opts []check.Options) check.Options {
+	if len(opts) > 0 {
+		return opts[0]
+	}
+	return check.Options{}
+}
+
+// compileWith compiles the grammar src with the options o.
+func compileWith(t testing.TB, src string, o entry.Options) *engine.Program {
+	t.Helper()
 	g, err := Parse(src)
 	if err != nil {
 		t.Fatalf("syntax error: %v\n%s", err, src)
 	}
-	var o check.Options
-	if len(opts) > 0 {
-		o = opts[0]
-	}
-	prog, err := entry.Compile(g, entry.Options{Compile: o})
+	prog, err := entry.Compile(g, o)
 	if err != nil {
 		t.Fatalf("compile error: %v\n%s", err, src)
 	}
@@ -133,7 +145,19 @@ func CompileMessage(t testing.TB, src string, opts ...check.Options) string {
 // parses record expectations, as the generated parsers' do.
 func Reference(t *testing.T, src string, opts check.Options) codegentest.ReferenceParse {
 	t.Helper()
-	prog := CompileBare(t, src, opts)
+	return referenceOf(CompileBare(t, src, opts))
+}
+
+// ReferenceWithSettings is Reference for a program built with the optimization settings s, for the
+// experiments that change the units of the parses they control (threshold-store-all): the engine is
+// then compared in the same mode as the generated parser (record 229).
+func ReferenceWithSettings(t *testing.T, src string, opts check.Options, s pass.Settings) codegentest.ReferenceParse {
+	t.Helper()
+	return referenceOf(compileWith(t, src, entry.Options{Compile: opts, Settings: s}))
+}
+
+// referenceOf returns the parse function of the rule main of prog (Reference).
+func referenceOf(prog *engine.Program) codegentest.ReferenceParse {
 	return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
 		unit := sxirinput.CodePoints
 		if bytes {
