@@ -226,8 +226,8 @@ func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
 }
 
 // A store at a position before the base of the table, which no longer holds it, keeps no entry: it
-// gives the new entry back to the table, on both store paths, and returns one that no key holds, so
-// that what the caller writes in it is dropped.
+// gives the new entry back to the table, on both store paths, and returns one that no key holds and
+// that carries the result (memo.store), so that what the caller writes in it is dropped.
 func TestMemoPutBelowTheBaseRetiresTheEntry(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		table := &MemoTable{Base: 10}
@@ -242,6 +242,9 @@ func TestMemoPutBelowTheBaseRetiresTheEntry(t *testing.T) {
 		if got == e {
 			t.Fatalf("controlled=%v: a store below the base returned the entry it stored", controlled)
 		}
+		if !got.Ok || got.End != 4 {
+			t.Fatalf("controlled=%v: a store below the base returned ok %v, end %d, not the result it stored", controlled, got.Ok, got.End)
+		}
 		if table.Free != e {
 			t.Fatalf("controlled=%v: the entry stored below the base is not back in the table", controlled)
 		}
@@ -251,6 +254,11 @@ func TestMemoPutBelowTheBaseRetiresTheEntry(t *testing.T) {
 		}
 		if table.Free.Far != 0 || table.Free.Next != nil {
 			t.Fatalf("controlled=%v: the writes after the store reached the retired entry", controlled)
+		}
+		e2 := table.Alloc()
+		e2.reset(MemoEntry{End: 5})
+		if again := p.MemoPut(k, e2); again == got || got.End != 4 || again.End != 5 {
+			t.Fatalf("controlled=%v: a second store below the base changed the entry the first returned", controlled)
 		}
 	}
 }
