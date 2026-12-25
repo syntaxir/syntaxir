@@ -130,8 +130,9 @@ func engineChargeBackendsTraced(t testing.TB, src string, unit input.PositionUni
 type chargeDivergence struct{ backend, msg string }
 
 // chargeDivergences compares the backends on the inputs: the first backend is the reference. It
-// returns one divergence for each backend and input whose units differ, or whose report differs at
-// a limit below the reference's units (the first such limit).
+// returns one divergence for each backend and input whose units differ, or whose report at a limit
+// below the reference's units makes another decision than the reference's (sameLimitDecision; the
+// first such limit).
 func chargeDivergences(backends []chargeBackend, inputs []string) []chargeDivergence {
 	var out []chargeDivergence
 	for i, in := range inputs {
@@ -141,6 +142,10 @@ func chargeDivergences(backends []chargeBackend, inputs []string) []chargeDiverg
 		wantAt := make([]string, len(limits))
 		for k, l := range limits {
 			wantAt[k] = ref.run(in, l)
+			if !sameLimitDecision(wantAt[k], wantAt[k], l, want) {
+				out = append(out, chargeDivergence{ref.name, fmt.Sprintf("input %d (%d bytes): limit %d: %s %s, total %d", i, len(in), l, ref.name, wantAt[k], want)})
+				break
+			}
 		}
 		for _, b := range backends[1:] {
 			if got := chargeTotal(b.run, in); got != want {
@@ -148,7 +153,7 @@ func chargeDivergences(backends []chargeBackend, inputs []string) []chargeDiverg
 				continue
 			}
 			for k, l := range limits {
-				if got := b.run(in, l); got != wantAt[k] {
+				if got := b.run(in, l); !sameLimitDecision(got, wantAt[k], l, want) {
 					out = append(out, chargeDivergence{b.name, fmt.Sprintf("input %d (%d bytes): limit %d: %s %s, %s %s", i, len(in), l, b.name, got, ref.name, wantAt[k])})
 					break
 				}
@@ -156,6 +161,23 @@ func chargeDivergences(backends []chargeBackend, inputs []string) []chargeDiverg
 		}
 	}
 	return out
+}
+
+// sameLimitDecision reports whether the limit report got of a parse that counts total units under the
+// Compute limit l makes the decision of the reference report want (limitReportOf): both complete, or
+// both stop with Used in (l, total] and Requested 0. The totals and the decisions are the same on every
+// backend, but Used is the counter at the check that stopped the parse, and the backends check at
+// different points within the overshoot (spec/runtime/parsing.md#checks-and-interruptions), so two
+// backends need not report the same Used.
+func sameLimitDecision(got, want string, l, total uint64) bool {
+	if got == "ok" || want == "ok" {
+		return got == want
+	}
+	var used, requested uint64
+	if n, _ := fmt.Sscanf(got, "%d/%d", &used, &requested); n != 2 {
+		return false
+	}
+	return used > l && used <= total && requested == 0
 }
 
 // chargeCase is a grammar with its inputs.
