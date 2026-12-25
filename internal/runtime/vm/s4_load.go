@@ -219,6 +219,12 @@ func (s *s4prog) rewriteFused(kind map[bytecode.FlowOp]int, op func(kind int) (b
 			in.op, x.op = sHost, opTrap
 		} else {
 			in.op, x.op = first, to
+			if oldIn.op == sMatchClassAdvance {
+				// The fused instruction may pass the size to the ADVANCE in a local and write no
+				// register (fuse); the MATCHCLASS alone writes every destination, as the head of a
+				// decoded fused run does (s4LiveDsts).
+				in.fl = 0xFF
+			}
 		}
 		counts[fusions[k].name]++
 		undo = append(undo, func() { *in, x.op = oldIn, oldX })

@@ -237,7 +237,7 @@ func (s *s4prog) enter(p *state.Parser, regs *regFiles, sm *s4Machine, pc int, r
 	bd := &s.bodies[sr.body]
 	s.push(regs, sm, bd, int32(pc), start, win)
 	if s4SaveCheck {
-		*sm.saved.push() = s4SaveAll(p)
+		*sm.saved.push() = s4SaveAll(p, start)
 	}
 	sv, w := sr.save, win.w
 	if sv&svRec != 0 {
