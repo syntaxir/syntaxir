@@ -44,3 +44,37 @@ func TestGeneratedDocumentFirstParseUnitsAgreeWithEngine(t *testing.T) {
 		})
 	}
 }
+
+// TestGeneratedDocumentLookaheadEntriesAgreeWithEngine holds generated Go Documents whose memoized
+// rules are called inside lookaheads to the engine's Documents, which store for such a call an entry
+// that answers the calls outside the lookahead too: over the edits after which an entry that lagged is
+// dropped and the rule is evaluated again inside a lookahead (codegentest.LookaheadEntryCases), and on
+// the first parse (codegentest.LookaheadFirstParseCases and the grammars of
+// codegentest.LookaheadReplayCases). The engine holds them to the units of the parse from scratch.
+func TestGeneratedDocumentLookaheadEntriesAgreeWithEngine(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range codegentest.LookaheadEntryCases {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			edits := make([]contextEdit, len(c.Edits))
+			for i, e := range c.Edits {
+				edits[i] = contextEdit{e.Start, e.End, e.Text}
+			}
+			contextUnitsAgree(t, goBin, c.Grammar, c.Text, edits)
+		})
+	}
+	first := append([]codegentest.FirstParseUnitsCase(nil), codegentest.LookaheadFirstParseCases...)
+	for _, c := range codegentest.LookaheadReplayCases {
+		for _, text := range c.Texts {
+			first = append(first, codegentest.FirstParseUnitsCase{Name: c.Name + " " + text, Grammar: c.Grammar, Text: text})
+		}
+	}
+	for _, c := range first {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			contextUnitsAgree(t, goBin, c.Grammar, c.Text, nil)
+		})
+	}
+}

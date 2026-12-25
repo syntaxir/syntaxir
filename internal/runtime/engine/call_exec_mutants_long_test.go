@@ -59,6 +59,13 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 			[]printedEdit{{route + "\t\tif !(p.MemoAll && (p.docOnlyMemo(r) || r.Seen >= 0)) {\n",
 				route + "\t\tif !(p.MemoAll && p.docOnlyMemo(r)) {\n"}},
 			"^TestDocumentFirstParseTakesRecoveredErrorsFree$", []string{"."}},
+		{"a Document's call inside a lookahead stores an entry that answers only calls inside one",
+			[]printedEdit{{"if p.MemoAll && p.Silent > 0 && !c.ctx && !r.Leader && !(p.Missing != nil) {",
+				"if false && p.MemoAll && p.Silent > 0 && !c.ctx && !r.Leader && !(p.Missing != nil) {"}},
+			"^TestDocumentLookaheadEntriesAnswerOutside$", []string{"."}},
+		{"a Document's call inside a lookahead leaves the lookaheads it set aside",
+			[]printedEdit{{"\tif aside > 0 {\n\t\tp.Silent = aside\n", "\tif aside > 0 {\n"}},
+			"^TestDocumentLookaheadEntryReplaysOutsideEvaluation$", []string{"."}},
 	})
 }
 
