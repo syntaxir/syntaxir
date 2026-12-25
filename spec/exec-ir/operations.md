@@ -318,6 +318,15 @@ The operations of the component `operators`.
 | `op opr.failed(op Operator, min int) bool` | reads operators | `0` | Reports whether the carry records that the right operand of op, parsed with the minimum binding level min, failed. |
 | `op opr.backtrack(pos int)` | reads operators; writes operators | `0` | Clears the carry when it holds an outcome kept at a position after pos: the activation went back before it. |
 
+A target that prints the lines of an Operators Rule as functions of its own may give the rule functions of the loop
+that name four more operations. They are private to that target: the compositions of the library, which every backend
+runs, do not use them, and this chapter has no entries for them. `opr.runValue(r Rule)` is `opr.runLine` of an operand
+line as a function that returns the value of the line, which is what `opr.lineValue` makes of its match, and its
+success. `opr.applyValue(a Attempt, lhs, lstart int, rhs)` returns what `opr.buildTyped` returns for the same operands,
+with the same events, by the action of the operator of a. `opr.valueStart(v)` returns the position at which the range
+of the value v starts, and `opr.position(offset int)` the position of an offset of the input, as the range of a value
+holds it. The values are in registers of the type of the rule's values, or values of the runtime.
+
 ## Suspended Calls
 
 The operations of the component `suspended`.
