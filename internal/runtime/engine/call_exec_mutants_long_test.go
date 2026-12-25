@@ -67,6 +67,10 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 		{"a Document's call inside a lookahead leaves the lookaheads it set aside",
 			[]printedEdit{{"\tif aside > 0 {\n\t\tp.Silent = aside\n", "\tif aside > 0 {\n"}},
 			"^TestDocumentLookaheadEntryReplaysOutsideEvaluation$", []string{"."}},
+		{"a Document's call inside a lookahead merges its expectations before it restores the lookaheads",
+			[]printedEdit{{"\tif aside > 0 {\n\t\tp.Silent = aside\n\t\tp.Aside = p.Aside - aside\n\t}\n\tp.MergeExpected(far, inner)\n",
+				"\tp.MergeExpected(far, inner)\n\tif aside > 0 {\n\t\tp.Silent = aside\n\t\tp.Aside = p.Aside - aside\n\t}\n"}},
+			"^TestDocumentLookaheadKeepsExpectationsInside$", []string{"."}},
 	})
 }
 

@@ -136,3 +136,33 @@ func TestDocumentLookaheadEntryReplaysOutsideEvaluation(t *testing.T) {
 		}
 	}
 }
+
+// TestDocumentLookaheadKeepsExpectationsInside checks that the expectations that a Document's call
+// inside a lookahead records, as outside it, stay with its entry: the call restores the lookaheads it set
+// aside before it merges them into the enclosing record, which the lookahead leaves as it is. k is called
+// only inside `&(k "!")` and records "b" and "c" at the farthest position, which the error of the parse
+// must not name, as the parse from scratch does not.
+func TestDocumentLookaheadKeepsExpectationsInside(t *testing.T) {
+	prog := mustCompile(t, "rule main = s* $$\nrule s = &(k \"!\") \"x\" / \"y\"\nrule k = \"a\" (\"b\" / \"c\") / \"d\"")
+	const text, want = "a?", `1:1: syntax error: expected end of input, "y"`
+	for _, back := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		t.Run(back.String(), func(t *testing.T) {
+			o := ParseOptions{Backend: back, Expectations: true}
+			_, ferr := prog.ParseWith("main", text, o)
+			d, err := prog.NewDocumentWith("main", text, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, derr := d.ParseWith(o)
+			if ferr == nil || derr == nil {
+				t.Fatalf("the parses of %q succeed: from scratch %v, the Document %v", text, ferr, derr)
+			}
+			if ferr.Error() != want {
+				t.Errorf("the parse from scratch fails with %q, want %q", ferr, want)
+			}
+			if derr.Error() != ferr.Error() {
+				t.Errorf("the Document fails with %q, the parse from scratch with %q", derr, ferr)
+			}
+		})
+	}
+}
