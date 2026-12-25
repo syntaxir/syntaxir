@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -188,7 +187,7 @@ STREAM
 // inputs of the grammar.
 func runReach(t *testing.T, src string, opts common.GenOptions, hook func(*print.LiveRules)) (pruned, full []string) {
 	t.Helper()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	g, err := parser.Parse(src)
 	if err != nil {
 		t.Fatal(err)

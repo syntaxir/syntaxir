@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -38,10 +37,7 @@ func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := codegentest.IncrementalInsertionCorpus()
 	if ms := generatedStreamInsertionMismatches(t, goBin, codegentest.LibCopy(), cases); len(ms) > 0 {
 		for _, m := range ms {
