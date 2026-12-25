@@ -3,8 +3,6 @@ package libprint
 import (
 	"fmt"
 	"go/ast"
-	"go/build"
-	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -19,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/compose"
+	"syntaxir.dev/sxir/internal/testing/typecheck"
 )
 
 // checkRoots are the methods of the parser that check the counter of logical compute units
@@ -33,7 +32,8 @@ var checkRoots = []string{"PollUnits", "observeUnits", "unitsExceeded"}
 // a method of checkRoots (stopping).
 func libCalls(t *testing.T) (pkg *types.Package, callees map[*types.Func][]*types.Func, counts, counting, stopping map[*types.Func]bool) {
 	t.Helper()
-	bp, err := build.Default.ImportDir(filepath.Join("..", "..", "..", "..", "..", "pkg", "runtime", "libgo"), 0)
+	ctx := typecheck.BuildContext(t)
+	bp, err := ctx.ImportDir(filepath.Join("..", "..", "..", "..", "..", "pkg", "runtime", "libgo"), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func libCalls(t *testing.T) (pkg *types.Package, callees map[*types.Func][]*type
 		files = append(files, f)
 	}
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+	conf := types.Config{Importer: typecheck.Importer(fset)}
 	pkg, err = conf.Check("syntaxir.dev/sxir/pkg/runtime/libgo", fset, files, info)
 	if err != nil {
 		t.Fatal(err)
