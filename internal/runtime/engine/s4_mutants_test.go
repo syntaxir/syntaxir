@@ -55,7 +55,17 @@ var s4MutantCases = []s4Case{
 // carries, with the reason. The engine keeps the row for the save sets that the loader computes,
 // and the checker build checks it at every frame return.
 var s4MutantsWithoutCarrier = map[string]string{
-	"cut": "only the lines of Operators Rules write the cut flag, and they run in the generic protocol",
+	"cut":           "only the lines of Operators Rules write the cut flag, and they run in the generic protocol",
+	"no-charge-key": "a rule whose memo key has variables runs in the generic protocol, so the key of a frame charges nothing",
+}
+
+// s4MutantsCheckerOnly are the mutants of a restored state that no outcome shows, with the reason:
+// only the build that checks every frame's saved states at its return (s4Checker) detects them.
+var s4MutantsCheckerOnly = map[string]string{
+	"rec":             "the caller's choice restores the recovered errors from its own mark",
+	"missing":         "no outcome of its cases differs from the reference",
+	"keep-pos":        "the caller resets the position from its own mark after a failed call",
+	"drop-ok-missing": "no outcome of its cases differs from the reference",
 }
 
 // s4Outcome parses in with prog on the backend b and returns its value or error and its units.
@@ -99,6 +109,10 @@ func TestS4MutantsDetected(t *testing.T) {
 			if detected[c.mutant] {
 				t.Errorf("mutant %s: detected, but s4MutantsWithoutCarrier says %s", c.mutant, why)
 			}
+			continue
+		}
+		if why, ok := s4MutantsCheckerOnly[c.mutant]; ok && !s4Checker {
+			t.Logf("mutant %s: left to the checker build, as %s", c.mutant, why)
 			continue
 		}
 		if !detected[c.mutant] {
