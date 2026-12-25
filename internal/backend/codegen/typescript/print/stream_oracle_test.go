@@ -369,6 +369,13 @@ rule main = item* #stream !.
 rule item = (&([a-z]* none ";") [a-z])* ";"
 rule none = ""
 `, adaptiveInputs(), nil},
+	// The lookahead scans to the end of the item from each of its positions, and its rule is a scan
+	// site: the records of the site answer those scans, so the stride records and their prune at a
+	// stream commit are under the oracle.
+	{"adaptive scan", `@start
+rule main = item* #stream !.
+rule item = (&([a-z]* ";") [a-z])* ";"
+`, adaptiveInputs(), nil},
 	{"trailing literal", `@start
 rule main = item* #stream "!"
 rule item = [a-z]+ ";"
