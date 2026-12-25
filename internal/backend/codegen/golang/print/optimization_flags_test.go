@@ -375,13 +375,6 @@ func TestOptimizationDisabledParity(t *testing.T) {
 	}
 }
 
-// unitsExperiments are the experiment controls whose setting changes the units on purpose, so the
-// comparison with the engine of the default settings does not hold for them. threshold-store-all
-// stores every evaluation of a threshold rule, and its units and Memory count differ from the
-// language's (docs/optimizations/logs/229-the-threshold-store-all-control.md); it is compared within
-// its own mode, which no engine here takes, so that comparison is not made by this test.
-var unitsExperiments = map[string]bool{"threshold-store-all": true}
-
 // TestOptimizationDisabledUnits compares the compute units of generated Go parsers, Node and typed,
 // with those of the engine of the default settings, with each setting that acts on generated Go
 // away from its default and with every such setting off: a setting changes no units on any backend
@@ -399,7 +392,7 @@ func TestOptimizationDisabledUnits(t *testing.T) {
 	}
 	var variants []variant
 	for _, f := range pass.Flags() {
-		if f.Backends&pass.GeneratedGo == 0 || f.ChangesOutput || unitsExperiments[f.Name] {
+		if f.Backends&pass.GeneratedGo == 0 || f.ChangesOutput {
 			continue
 		}
 		o := common.GenOptions{NoOpt: []string{f.Name}}
