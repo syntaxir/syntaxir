@@ -176,9 +176,11 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					continue
 				}
 			case sMatchClass:
-				x := &xs[pc]
 				ch, size, ok := peek(pos)
-				*at(w, x.r[0]), *at(w, x.r[1]), *at(w, x.r[2]) = int(ch), size, b2i(ok)
+				if in.fl != 0 {
+					r := &xs[pc].r
+					*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
+				}
 				if !ok || !vm.has(p, int32(in.a), ch) {
 					expect(pos, state.ExpID(in.x))
 					pc = int(in.fail)
@@ -223,7 +225,9 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			case sMatchLitJump, sMatchLit:
 				x := &xs[pc]
 				lok := s.matchLit(p, &k, x, &pos, flat, bs)
-				*at(w, x.r[1]) = b2i(lok)
+				if in.fl != 0 {
+					*at(w, x.r[1]) = b2i(lok)
+				}
 				if !lok && in.op == sMatchLitJump {
 					pc = int(in.fail)
 					continue
@@ -263,9 +267,11 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					ch, size, ok := peek(pos)
 					if !ok || !vm.has(p, x.x[0], ch) {
 						expect(pos, state.ExpID(x.x[1]))
-						*at(w, x.r[0]), *at(w, x.r[1]), *at(w, x.r[2]) = int(ch), size, b2i(ok)
-						if x.op != bytecode.FlowScanClass {
-							*at(w, x.r[3]) = c
+						if in.fl != 0 {
+							*at(w, x.r[0]), *at(w, x.r[1]), *at(w, x.r[2]) = int(ch), size, b2i(ok)
+							if x.op != bytecode.FlowScanClass {
+								*at(w, x.r[3]) = c
+							}
 						}
 						break
 					}
@@ -276,16 +282,22 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					c++
 				}
 			case sMatchClassAdvance:
-				x := &xs[pc]
 				ch, size, ok := peek(pos)
-				*at(w, x.r[0]), *at(w, x.r[1]), *at(w, x.r[2]) = int(ch), size, b2i(ok)
+				live := in.fl != 0
+				if live {
+					r := &xs[pc].r
+					*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
+				}
 				if !ok || !vm.has(p, int32(in.a), ch) {
 					expect(pos, state.ExpID(in.x))
 					pc = int(in.fail)
 					continue
 				}
 				pc++
-				if size := *at(w, int32(code[pc].a)); size > 0 {
+				if live {
+					size = *at(w, int32(code[pc].a))
+				}
+				if size > 0 {
 					pos += size
 					k.add(uint64(size))
 				} else {
@@ -300,6 +312,48 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				if vm.guardFails(p, int32(g.a), x.k, rune(*at(w, x.r[0])), *at(w, x.r[1]) != 0) {
 					expect(pos, state.ExpID(g.x))
 					pc = int(g.fail)
+					continue
+				}
+			case sPosConstW:
+				*at(w, int32(in.a)) = pos
+				pc++
+				in = &code[pc]
+				*at(w, int32(in.a)) = int(in.x)
+			case sPosRecLen:
+				*at(w, int32(in.a)) = pos
+				pc++
+				*at(w, int32(code[pc].a)) = len(p.Recovered)
+			case sConstWAdd:
+				*at(w, int32(in.a)) = int(in.x)
+				pc++
+				r := &xs[pc].r
+				*at(w, r[0]) = *at(w, r[1]) + *at(w, r[2])
+			case sPosMarkPos:
+				*at(w, int32(in.a)) = pos
+				pc++
+				r := &xs[pc].r
+				*at(w, r[0]) = (*at(m, r[1])).Pos
+			case sPosMarkPosEqWJumpFalse:
+				*at(w, int32(in.a)) = pos
+				pc++
+				r := &xs[pc].r
+				*at(w, r[0]) = (*at(m, r[1])).Pos
+				pc++
+				x := &xs[pc]
+				v := b2i((*at(w, x.r[1]) == *at(w, x.r[2])) != x.flag)
+				*at(w, x.r[0]) = v
+				pc++
+				if v == 0 {
+					pc = int(code[pc].fail)
+					continue
+				}
+			case sLtWJumpFalse, sLtWJumpTrue:
+				r := &xs[pc].r
+				v := b2i(*at(w, r[1]) < *at(w, r[2]))
+				*at(w, r[0]) = v
+				pc++
+				if (v != 0) == (in.op == sLtWJumpTrue) {
+					pc = int(code[pc].fail)
 					continue
 				}
 			case sEqWJumpFalse, sEqWJumpTrue:
@@ -334,13 +388,20 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					}
 					break
 				}
-				if !s.matchLit(p, &k, x, &pos, flat, bs) {
-					*at(w, x.r[1]) = 0
+				lok := s.matchLit(p, &k, x, &pos, flat, bs)
+				if in.fl != 0 {
+					*at(w, x.r[1]) = b2i(lok)
+				}
+				if !lok {
 					pc = int(in.fail)
 					continue
 				}
-				*at(w, x.r[1]) = 1
-			case sReturn, sReturnOk, sReturnFail:
+			case sReturn, sReturnOk, sReturnFail, sZeroNReturnOk:
+				if in.op == sZeroNReturnOk {
+					*at(n, int32(in.a)) = nil
+					pc++
+					in = &code[pc]
+				}
 				switch in.op {
 				case sReturn:
 					r := &xs[pc].r
@@ -364,14 +425,31 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				atRoot = sm.recs.sp-1 == root
 				w, n, vs, t, m = win.w, win.n, win.vs, win.t, win.m
 				x := &xs[call]
-				*at(n, x.r[0]) = v
-				*at(w, x.r[1]) = b2i(cok)
+				if live := code[call].a; live != 0 {
+					*at(n, x.r[0]) = v
+					*at(w, x.r[1]) = b2i(cok)
+				}
 				pc = call + 1
 				if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 					pc = int(code[call].fail)
 				}
 				continue
-			case sCall:
+			case sCall, sPosCall, sMarkCall, sResetCall:
+				if in.op != sCall {
+					// The instruction before the call, which a jump may reach on its own.
+					switch in.op {
+					case sPosCall:
+						*at(w, int32(in.a)) = pos
+					case sMarkCall:
+						p.Pos = pos
+						*at(m, xs[pc].r[0]) = p.Mark()
+					default:
+						p.Reset(*at(m, xs[pc].r[0]))
+						pos = p.Pos
+					}
+					pc++
+					in = &code[pc]
+				}
 				kf := kindFlags(in.fl)
 				x := &xs[pc]
 				if kf&kFrame == 0 || slow && kf&kFastParse != 0 || x.x[2] != 0 && committed && atRoot {

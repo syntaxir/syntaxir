@@ -3,6 +3,7 @@ package vm
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
@@ -87,8 +88,19 @@ func (s *s4prog) lower(xf *xflow, rule int32, name string) (int32, error) {
 	}
 	b.nw = b.words
 	id := int32(len(s.bodies))
+	reads := s4Reads(xf.src)
+	// targeted holds, by decoded instruction, whether a jump of the body reaches it.
+	targeted := make([]bool, len(xf.code)+1)
+	for i := range xf.code {
+		if x := &xf.code[i]; x.src != nil {
+			if sh, ok := x.src.Op.Shape(); ok && sh.Target && x.op != opArgs {
+				targeted[x.target] = true
+			}
+		}
+	}
 	for i := range xf.code {
 		x := xf.code[i]
+		decoded := x.op
 		x.op = baseOp(x.op)
 		e := opClass[x.op]
 		if e.kind == opNone {
@@ -101,45 +113,117 @@ func (s *s4prog) lower(xf *xflow, rule int32, name string) (int32, error) {
 		if e.kind == opFastK {
 			if !lowerFast(&in, &x, base) {
 				in.op = sHost
+			} else if s4Arm2 {
+				s4Dsts(&in, &x, reads)
 			}
+		}
+		if s4Arm2 && decoded == opScanAtEnd {
+			// Both instructions of the run leave the loop: the slow twin runs them as one.
+			x.op = decoded
 		}
 		s.code = append(s.code, in)
 		s.xs = append(s.xs, x)
 		s.bodyOf = append(s.bodyOf, id)
 	}
 	if s4Arm2 {
-		s.fuse(xf, base)
+		s.fuse(xf, base, reads, targeted)
 	}
 	b.end = int32(len(s.code))
 	s.bodies = append(s.bodies, b)
 	return id, nil
 }
 
-// s4Fusions are the fused operations of arm 2: the decoded fused operation, the engine operations
-// of the instruction it is at and of the next, and the fused engine operation.
-var s4Fusions = []struct {
-	op          bytecode.FlowOp
-	first, next sop
-	fused       sop
-}{
-	{opMatchClassAdvance, sMatchClass, sAdvance, sMatchClassAdvance},
-	{opPeekGuardJump, sPeek, sGuardJump, sPeekGuardJump},
-	{opEqWJumpFalse, sEqW, sJumpFalse, sEqWJumpFalse},
-	{opEqWJumpTrue, sEqW, sJumpTrue, sEqWJumpTrue},
-	{opMarkMatchLitJump, sMark, sMatchLitJump, sMarkMatchLitJump},
-	{opMarkGuardLitJump, sMark, sGuardLitJump, sMarkGuardLitJump},
+// s4Fusion is a fused operation of the engine: the decoded fused operation, the engine operations
+// of the instructions of its run, and the fused engine operation.
+type s4Fusion struct {
+	op    bytecode.FlowOp
+	run   []sop
+	fused sop
 }
 
-// fuse gives each instruction of the body xf, lowered at base, that begins a run of s4Fusions whose
-// instructions both run in the inner loop the fused operation of the run.
-func (s *s4prog) fuse(xf *xflow, base int32) {
-	for i := range len(xf.code) - 1 {
+// s4Fusions are the fused operations of arm 2, one for each run of the decoder's fusions whose
+// instructions all run in the inner loop. ScanAtEnd has none: both of its instructions leave the
+// loop, and the outer loop runs them as one (s4prog.slowOp).
+var s4Fusions = []s4Fusion{
+	{opZeroNReturnOk, []sop{sZeroN, sReturnOk}, sZeroNReturnOk},
+	{opPosMarkPosEqWJumpFalse, []sop{sPos, sMarkPos, sEqW, sJumpFalse}, sPosMarkPosEqWJumpFalse},
+	{opPosMarkPos, []sop{sPos, sMarkPos}, sPosMarkPos},
+	{opPosConstW, []sop{sPos, sConstW}, sPosConstW},
+	{opPosCallJump, []sop{sPos, sCall}, sPosCall},
+	{opMarkCallJump, []sop{sMark, sCall}, sMarkCall},
+	{opResetCallJump, []sop{sReset, sCall}, sResetCall},
+	{opMarkMatchLitJump, []sop{sMark, sMatchLitJump}, sMarkMatchLitJump},
+	{opMatchClassAdvance, []sop{sMatchClass, sAdvance}, sMatchClassAdvance},
+	{opLtWJumpFalse, []sop{sLtW, sJumpFalse}, sLtWJumpFalse},
+	{opLtWJumpTrue, []sop{sLtW, sJumpTrue}, sLtWJumpTrue},
+	{opPosRecLen, []sop{sPos, sRecLen}, sPosRecLen},
+	{opConstWAdd, []sop{sConstW, sAdd}, sConstWAdd},
+	{opMarkGuardLitJump, []sop{sMark, sGuardLitJump}, sMarkGuardLitJump},
+	{opPeekGuardJump, []sop{sPeek, sGuardJump}, sPeekGuardJump},
+	{opEqWJumpFalse, []sop{sEqW, sJumpFalse}, sEqWJumpFalse},
+	{opEqWJumpTrue, []sop{sEqW, sJumpTrue}, sEqWJumpTrue},
+}
+
+// fuse gives each instruction of the body xf, lowered at base, that the decoder fused the fused
+// engine operation of its run, when every instruction of the run runs in the inner loop. The other
+// instructions of the run keep their own operations, for the jumps that reach them. A fused
+// MATCHCLASS passes its size to its ADVANCE in a local where s4SizeToAdvance allows it, and then
+// writes no register.
+func (s *s4prog) fuse(xf *xflow, base int32, reads []int, targeted []bool) {
+next:
+	for i := range xf.code {
 		for _, f := range s4Fusions {
-			if xf.code[i].op == f.op && s.code[base+int32(i)].op == f.first && s.code[base+int32(i)+1].op == f.next {
-				s.code[base+int32(i)].op = f.fused
+			if xf.code[i].op != f.op || i+len(f.run) > len(xf.code) {
+				continue
 			}
+			for k, op := range f.run {
+				if s.code[base+int32(i+k)].op != op {
+					continue next
+				}
+			}
+			in := &s.code[base+int32(i)]
+			in.op = f.fused
+			if f.fused == sMatchClassAdvance && s4SizeToAdvance(xf, i, in.fl, reads, targeted) {
+				in.fl = 0
+			}
+			continue next
 		}
 	}
+}
+
+// rewriteFused rewrites the fused instructions of s as Program.rewriteFused rewrites the decoded
+// ones, by the kinds of the decoded fused operations: to the first instruction of the run, or to
+// the trap that op returns for TrapFusion, which the outer loop runs. It counts each instruction
+// it rewrites in counts and returns the functions that undo the rewrites.
+func (s *s4prog) rewriteFused(kind map[bytecode.FlowOp]int, op func(kind int) (bytecode.FlowOp, bool), counts map[string]int) (undo []func()) {
+	for pc := range s.code {
+		in, x := &s.code[pc], &s.xs[pc]
+		var k int
+		var first sop
+		switch {
+		case x.op == opScanAtEnd:
+			k, first = kind[opScanAtEnd], sHost
+		default:
+			i := slices.IndexFunc(s4Fusions, func(f s4Fusion) bool { return f.fused == in.op })
+			if i < 0 {
+				continue
+			}
+			k, first = kind[s4Fusions[i].op], s4Fusions[i].run[0]
+		}
+		to, ok := op(k)
+		if !ok {
+			continue
+		}
+		oldIn, oldX := *in, x.op
+		if to == opTrap {
+			in.op, x.op = sHost, opTrap
+		} else {
+			in.op, x.op = first, to
+		}
+		counts[fusions[k].name]++
+		undo = append(undo, func() { *in, x.op = oldIn, oldX })
+	}
+	return undo
 }
 
 // baseOp returns the operation of the first instruction of the run that the fused operation op
@@ -402,4 +486,53 @@ func (s *s4prog) callKinds() {
 		}
 		in.fl = uint8(k)
 	}
+}
+
+// s4Reads returns, by register of the Flow body f, the number of the arguments of its
+// instructions that read it: a destination that no instruction reads is dead, and the loader may
+// drop its write.
+func s4Reads(f *bytecode.Flow) []int {
+	reads := make([]int, f.Regs)
+	for i := range f.Code {
+		for _, a := range f.Code[i].Args {
+			reads[a]++
+		}
+	}
+	return reads
+}
+
+// s4LiveDsts returns the mask of the destinations of the decoded instruction x that some
+// instruction of its body reads (reads, by s4Reads), a bit for each destination in order; every
+// bit when x is not the whole of its Flow instruction.
+func s4LiveDsts(x *xins, reads []int) uint8 {
+	if x.op != x.src.Op || len(x.src.Dst)+len(x.src.Args) > len(x.r) {
+		return 0xFF
+	}
+	var m uint8
+	for i, d := range x.src.Dst {
+		if d >= 0 && reads[d] > 0 {
+			m |= 1 << i
+		}
+	}
+	return m
+}
+
+// s4Dsts sets the live destinations of the engine instruction in, lowered from the decoded
+// instruction x, for the operations that skip the writes of dead destinations: in.fl for a
+// terminal, which is 0 when it writes none, and in.a for a call.
+func s4Dsts(in *sins, x *xins, reads []int) {
+	switch live := s4LiveDsts(x, reads); in.op {
+	case sMatchClass, sMatchLitJump, sMatchLit, sScanClass:
+		in.fl = live
+	case sCall:
+		in.a = uint16(live)
+	}
+}
+
+// s4SizeToAdvance reports whether the MATCHCLASS at i of the body xf, fused with the ADVANCE
+// after it, may pass its size to the ADVANCE in a local: it writes no other live destination, and
+// the ADVANCE, which no jump reaches, reads the size from the same slot and is its only reader.
+func s4SizeToAdvance(xf *xflow, i int, live uint8, reads []int, targeted []bool) bool {
+	x, a := &xf.code[i], &xf.code[i+1]
+	return live == 1<<1 && !targeted[i+1] && a.op == a.src.Op && a.r[0] == x.r[1] && reads[x.src.Dst[1]] == 1
 }
