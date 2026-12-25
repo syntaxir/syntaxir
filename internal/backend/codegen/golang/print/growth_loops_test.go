@@ -35,6 +35,7 @@ rule num N = ([0-9]+) #atomic
 `, Inputs: []string{"1;1", "1+2;3", "1-2+3*;4,5,6", "1**+2;1,", "1+;1", "1+2", ";1", "", "1+2-3+4-5+6;7,8,9,10", "12+x;1", "1;1,,2"}},
 	{Name: "cuts and predicates in steps", Src: growthLoopCuts, Inputs: growthLoopAtoms(growthLoopCutsAtoms, 40)},
 	{Name: "a step rule that is a leader's base", Src: growthLoopNested, Inputs: growthLoopAtoms(growthLoopNestedAtoms, 40)},
+	{Name: growthLoopStartStepName, Src: growthLoopStartStep, Inputs: growthLoopAtoms(growthLoopStartStepAtoms, 40)},
 }
 
 // growthLoopCuts is a grammar whose growth loops have cuts in step alternatives and in a step rule, a
@@ -79,6 +80,26 @@ rule lead E = (l:lead "*" r:num => B{L: $l, R: $r}) / (l:lead "/" r:num => B{L: 
 rule base E = (&"1" n:num => $n) / (!"~" &[0-9] n:num => $n) / (&(num "$") n:num => $n)
 rule num N = ([0-9]+) #atomic
 `
+
+// growthLoopStartStepName names the case of growthLoopStartStep, whose leader plans no growth loop (see TestGrowthLoops).
+const growthLoopStartStepName = "a step rule that is also a start rule"
+
+// growthLoopStartStep is a grammar whose step rule add is also a start rule: add is a step of the leader expr,
+// and a parse that starts at add evaluates the leader's growth from its own call.
+const growthLoopStartStep = `package p
+type N = node[string]
+type B = { L E; R N }
+type E ~ N | B
+@start(default)
+rule main E = s:expr ";" $$ => $s
+@start
+rule add E = l:expr "+" r:num => B{L: $l, R: $r}
+rule expr E = add / num
+rule num N = ([0-9]+) #atomic
+`
+
+// growthLoopStartStepAtoms are the pieces of the inputs of growthLoopStartStep.
+var growthLoopStartStepAtoms = []string{"1", "22", "+", "+", "3", "x", ";", "+1", " "}
 
 // growthLoopNestedAtoms are the pieces of the inputs of growthLoopNested.
 var growthLoopNestedAtoms = []string{"1", "22", "3", "4$", "?", "+", "#", "*", "/", "~", "5", "7", ";"}
@@ -183,7 +204,13 @@ func TestGrowthLoops(t *testing.T) {
 		for _, m := range loops.FindAllStringSubmatch(string(code), -1) {
 			tables[m[1]] = true
 		}
-		if !tables["trules"] || !tables["recRules"] {
+		if c.Name == growthLoopStartStepName {
+			// The loop is refused when a step rule is a start rule (not yet decided); this pins the refusal,
+			// and the comparison above still holds the parse of the growth in place.
+			if len(tables) != 0 {
+				t.Errorf("%s: the loops are planned (%v); update the refusal this case pins", c.Name, tables)
+			}
+		} else if !tables["trules"] || !tables["recRules"] {
 			t.Errorf("%s: the typed table and the recognizer hold no growth loops (%v)", c.Name, tables)
 		}
 		// The Node table refuses its growth loops (M210), so that Go Node parses grow every leader.
