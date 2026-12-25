@@ -9,10 +9,13 @@ import (
 	"testing"
 )
 
+// banks names the register banks of flowRun.
+var banks = map[string]bool{"w": true, "n": true, "v": true, "t": true, "m": true, "x": true, "e": true, "f": true, "y": true, "u": true}
+
 // hostStores returns the number of stores through at in src, and what breaks the rule of hostOp: a
 // register is stored by "*at(fr.bank, i) = value", where no call makes the value while the destination
-// is already taken (len and b2i start no run). A pointer to a register is not kept, and a bank is not
-// stored into by index, so that no store goes through a bank read before a call.
+// is already taken (len and b2i start no run). A pointer to a register is not kept, and a bank is used
+// only through at, neither copied nor indexed, so that no store goes through a bank read before a call.
 func hostStores(t *testing.T, src []byte) (stores int, faults []string) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "hostops.go", src, 0)
@@ -42,27 +45,26 @@ func hostStores(t *testing.T, src []byte) (stores int, faults []string) {
 		id, ok := sel.X.(*ast.Ident)
 		return ok && id.Name == "fr"
 	}
-	// The calls of at whose pointer is followed where it is made.
-	followed := map[ast.Expr]bool{}
+	// The calls of at whose pointer is followed where it is made, and the banks given to at.
+	followed, given := map[ast.Expr]bool{}, map[ast.Expr]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.StarExpr:
 			followed[x.X] = true
 		case *ast.CallExpr:
-			if _, name := callee(x); name == "at" && !followed[x] {
-				fault(x, "a pointer to a register is kept")
-			}
-		case *ast.UnaryExpr:
-			if x.Op != token.AND {
-				break
-			}
-			switch y := x.X.(type) {
-			case *ast.StarExpr:
-				if _, name := callee(y.X); name == "at" {
+			if _, name := callee(x); name == "at" {
+				given[x.Args[0]] = true
+				if !followed[x] {
 					fault(x, "a pointer to a register is kept")
 				}
-			case *ast.IndexExpr:
-				if ofRun(y.X) {
+			}
+		case *ast.SelectorExpr:
+			if ofRun(x) && banks[x.Sel.Name] && !given[x] {
+				fault(x, "a bank is used other than through at")
+			}
+		case *ast.UnaryExpr:
+			if star, ok := x.X.(*ast.StarExpr); ok && x.Op == token.AND {
+				if _, name := callee(star.X); name == "at" {
 					fault(x, "a pointer to a register is kept")
 				}
 			}
@@ -78,9 +80,6 @@ func hostStores(t *testing.T, src []byte) (stores int, faults []string) {
 		}
 		stored := false
 		for _, l := range lhs {
-			if ix, ok := l.(*ast.IndexExpr); ok && ofRun(ix.X) {
-				fault(n, "a bank is stored into by index")
-			}
 			star, ok := l.(*ast.StarExpr)
 			if !ok {
 				continue
@@ -142,6 +141,7 @@ func TestHostOpComputesBeforeStoring(t *testing.T) {
 		"fr.w[r[0]] = b2i(vm.predicate(p, in.k))\n",
 		"v := b2i(vm.predicate(p, in.k))\n\t\tfr.w[r[0]] += v\n",
 		"v := b2i(vm.predicate(p, in.k))\n\t\td := &fr.w[r[0]]\n\t\t*d = v\n",
+		"b := fr.w\n\t\tb[r[0]] = b2i(vm.predicate(p, in.k))\n",
 	} {
 		if _, faults := hostStores(t, []byte(strings.Replace(string(src), ordered, broken, 1))); len(faults) == 0 {
 			t.Errorf("no fault for %q", broken)
