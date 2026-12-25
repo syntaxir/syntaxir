@@ -87,9 +87,9 @@ func TestTrainCarriesAPass(t *testing.T) {
 		return out
 	}
 
-	gate(false, "CARRY_FAIL="+arch)
+	failed := gate(false, "CARRY_FAIL="+arch)
 	if got := ran(); got != engine+" "+arch {
-		t.Fatalf("the first gate ran %q", got)
+		t.Fatalf("the first gate ran %q\n%s", got, failed)
 	}
 	runs, _ := filepath.Glob(filepath.Join(r.state, "gates", "passes", "*"))
 	if len(runs) != 1 {

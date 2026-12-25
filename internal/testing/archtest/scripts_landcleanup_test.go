@@ -80,10 +80,15 @@ func TestTrainLandDeletesTheLandedBranches(t *testing.T) {
 	}
 }
 
-// commit adds file with its name as content in dir and commits it with an acceptable message.
+// commit adds file in dir and commits it with an acceptable message. Its content is its name; a Go file holds the name in a
+// comment of an empty package p, because a gate that runs on the tree fails on a file that gofmt cannot parse.
 func commit(t *testing.T, dir string, env []string, file string) {
 	t.Helper()
-	write(t, filepath.Join(dir, file), file, 0o644)
+	content := file
+	if filepath.Ext(file) == ".go" {
+		content = "package p\n\n// " + file + "\n"
+	}
+	write(t, filepath.Join(dir, file), content, 0o644)
 	mustRun(t, dir, env, "git", "add", file)
 	mustRun(t, dir, env, "git", "commit", "-q", "-m", "Add "+file, "-m", "The test needs it.")
 }
