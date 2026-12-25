@@ -10,15 +10,6 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// hostEvent is how a run goes on after an operation that hostOp ran.
-type hostEvent int
-
-const (
-	hostNext   hostEvent = iota // continue at the instruction that hostOp returns
-	hostCall                    // the run suspends at a call, at flowRun.pc
-	hostReturn                  // the body returned, with its result in the run
-)
-
 // hostOp runs the operation of the decoded instruction in of the run fr on the parser p: an operation
 // that the interpreter's own loop (runFlow) does not run. pc is the index of the instruction after
 // in, and next the one the run continues at. Each operation calls the parser's primitive that the Go
@@ -27,7 +18,7 @@ const (
 // A case computes a value first and then stores it through the bank read from fr at that moment,
 // because the call that makes it may start a nested run: "*at(fr.n, r[0]) = call()" would take the
 // destination before the call.
-func (vm *Program) hostOp(p *state.Parser, fr *flowRun, in *xins, pc int) (next int, ev hostEvent) {
+func (vm *Program) hostOp(p *state.Parser, fr *flowRun, in *xins, pc int) (next int) {
 	r := &in.r
 	switch in.op {
 	case opTrap:
@@ -296,5 +287,5 @@ func (vm *Program) hostOp(p *state.Parser, fr *flowRun, in *xins, pc int) (next 
 	default:
 		panic(fmt.Sprintf("internal error: vm: flow operation %d", in.op))
 	}
-	return pc, hostNext
+	return pc
 }

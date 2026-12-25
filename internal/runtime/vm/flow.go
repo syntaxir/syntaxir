@@ -480,14 +480,9 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			p.Pos = *at(w, r[0])
 			p.Recovered = p.Recovered[:*at(w, r[1])]
 		default:
-			next, ev := vm.hostOp(p, fr, in, pc)
-			switch ev {
-			case hostCall:
-				return true
-			case hostReturn:
-				return false
-			}
-			pc = next
+			pc = vm.hostOp(p, fr, in, pc)
+			// The operation may have started a nested run, so the banks are read again.
+			w, n, vs, t, m, xm, e, f = fr.w, fr.n, fr.v, fr.t, fr.m, fr.x, fr.e, fr.f
 		}
 	}
 }
