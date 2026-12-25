@@ -123,6 +123,9 @@ func (s *s4prog) push(regs *regFiles, sm *s4Machine, bd *sbody, call int32, star
 	rec := sm.recs.push()
 	rec.call, rec.words, rec.start = call, regs.words.mark(), start
 	win.w = regs.words.push(int(bd.nw))
+	// The frame has the windows of the banks its body uses and none of its caller's, as a run of
+	// the recursive model has: an access to a bank outside its uses faults.
+	win.n, win.vs, win.t, win.m = nil, nil, nil, nil
 	for _, u := range bd.tuses {
 		t := sm.tops.push()
 		switch u.bank {
@@ -190,6 +193,7 @@ func (s *s4prog) pop(regs *regFiles, sm *s4Machine, bd *sbody) {
 // windows returns in win the windows of the top frame, whose body is bd, as push took them.
 func (s *s4prog) windows(regs *regFiles, sm *s4Machine, bd *sbody, win *s4win) {
 	win.w = s4window(&regs.words, sm.recs.top().words, int(bd.nw))
+	win.n, win.vs, win.t, win.m = nil, nil, nil, nil
 	base := sm.tops.sp - len(bd.tuses)
 	for i, u := range bd.tuses {
 		t := *sm.tops.at(base + i)
