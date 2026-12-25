@@ -148,8 +148,6 @@ type CallState struct {
 	// missing-token record.
 	examined, low int
 	missing       int
-	// aside is the depth of lookaheads that the call set aside to evaluate its body.
-	aside int
 }
 
 // CtxState is the context state of a memoized call (see context_memo.go).
@@ -162,6 +160,10 @@ type CtxState struct {
 	ctx        bool
 	framed     bool
 	outerReads bool
+	// aside is the depth of lookaheads that a call in a Document parse set aside to evaluate its body
+	// (Aside). It is call state, not context state, but it fills the padding after the flags, so
+	// that a call's state, and the frames of the VM's calls, keep their size in every parse.
+	aside int32
 	// ds are the dependencies that the call's evaluation recorded, and sd those that a result kept
 	// in its context stores (ctxPop).
 	ds []dep

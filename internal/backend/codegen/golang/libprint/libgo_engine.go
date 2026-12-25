@@ -493,8 +493,10 @@ func engineTarget() *print.Target {
 		case "call.saveMissing":
 			return a[0] + ".missing = " + a[1]
 		case "call.saveAside":
-			return a[0] + ".aside = " + a[1]
-		case "call.start", "call.min", "call.key", "call.ctx", "call.rec", "call.examined", "call.low", "call.missing", "call.aside":
+			return a[0] + ".ctx.aside = int32(" + a[1] + ")"
+		case "call.aside":
+			return "int(" + a[0] + ".ctx.aside)"
+		case "call.start", "call.min", "call.key", "call.ctx", "call.rec", "call.examined", "call.low", "call.missing":
 			return a[0] + "." + strings.TrimPrefix(c.Callee, "call.")
 		case "call.mark":
 			return a[0] + ".exp"
