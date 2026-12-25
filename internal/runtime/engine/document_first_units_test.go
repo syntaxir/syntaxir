@@ -54,8 +54,9 @@ func TestDocumentFirstParseTakesRecoveredErrorsFree(t *testing.T) {
 // TestDocumentFirstParseCountsWalkKeysAtMostTheRest checks that the first parse of a Document counts
 // at most the units of the parse from scratch where the walks of a run site keyed by a string variable
 // take records that the parse from scratch has not made (codegentest.WalkKeyUnitsCases): a walk that
-// takes a record counts its key, but at most the iterations of the rest that it takes, each of which
-// the parse from scratch counts at least one unit for.
+// takes a record counts its key, but at most the record's bound on what a walk that evaluates the rest
+// counts: one unit for each iteration, and where the walk would take the record of a later position,
+// at most that position's key.
 func TestDocumentFirstParseCountsWalkKeysAtMostTheRest(t *testing.T) {
 	for _, c := range codegentest.WalkKeyUnitsCases {
 		prog := mustCompile(t, c.Grammar)

@@ -163,7 +163,21 @@ cold site and paid none; with a key of 64 bytes walked from each of 50 positions
 against 1443. Every iteration but the last advances by a terminal or a call, so a walk that evaluates the rest counts
 at least one unit for each iteration, and a walk that takes a record never counts more than one that evaluates the
 same rest. Capping at the units of the rest would not do: a parse from scratch takes the element of a later walk
-from the memo for fewer units than the walk that made the record counted.)
+from the memo for fewer units than the walk that made the record counted.
+
+The bound min(K, iterations) has no proof where the element binds a variable of the key: a parse from scratch may
+evaluate the iteration at the record's position and take the record of the next position under the shorter key
+there, counting 1 plus that key, while the `Document`, which recorded the position on an earlier walk, counts the
+whole key up to the iterations of the rest. Each record therefore keeps a bound B in place of the count of
+its iterations: 0 for the position where the last iteration failed or matched nothing, the number of iterations
+of a segment that a `Document` run reuses, and otherwise 1 plus the lesser of the key's units at the next visited
+position and that position's bound, the record taken there included. A walk that takes a record counts
+min(K, B). A walk that evaluates the rest counts at least B by induction over the rest, since it evaluates the
+iteration and then either evaluates the rest from the next position or takes its record with the key there, so
+the bound holds for any key. Where the element binds no variable of the key, every key of the walk is K, and
+min(K, B) = min(K, iterations). The change closes a step of the proof, not a measured overrun: on the grammars
+tried, a parse from scratch took no record at a site whose element binds a variable of the key and walked it again
+instead, counting more than either bound.)
 
 This changes the Go library, whose skip runs read, hash and charge the key at every hit and every visit today,
 whatever the site. The prototype of step 2 implements the change.

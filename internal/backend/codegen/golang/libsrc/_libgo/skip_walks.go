@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"math"
 	"unsafe"
 
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -162,6 +163,8 @@ type skipWalk struct {
 	savedFrom, savedExamined int
 	hit                      skipRecord
 	hitOK                    bool
+	// hitKey is the units of the key that the walk took its record with (keyBound).
+	hitKey uint64
 	// empty reports that the last iteration matched the empty string, which ended the walk (skipEmpty).
 	empty bool
 	// build reports that the walk collects the values of its iterations, whose list the end of the walk
@@ -220,6 +223,16 @@ func walkKeyUnits(vals []any) uint64 {
 		}
 	}
 	return n
+}
+
+// keyBound returns the units of the key k of a position of the walk in use, which a walk that takes
+// the position's record counts at most (skipRecord.rest): walkKeyUnits of its values where the walk
+// counts its keys, and no bound, math.MaxUint64, where it counts none.
+func (p *Parser) keyBound(k walkKey) uint64 {
+	if p.walk().key == nil || !p.countsWalkKeys() {
+		return math.MaxUint64
+	}
+	return walkKeyUnits(k.vals)
 }
 
 // walk returns the walk in use, the innermost one in progress.
@@ -349,11 +362,12 @@ func (p *Parser) SkipHit() bool {
 	if r.state != skipRecorded || w.build && !r.list && !p.skipMut(skipAnyList) {
 		return false
 	}
+	w.hitKey = p.keyBound(k)
 	if w.key != nil && p.countsWalkKeys() {
-		// A walk that takes a record counts its key, but no more than the iterations of the rest
-		// that it takes, each of which a walk that evaluates them counts at least one unit for
-		// (spec/runtime/parsing.md#compute-units).
-		p.countWalkKey(min(walkKeyUnits(k.vals), uint64(r.rest)))
+		// A walk that takes a record counts its key, but no more than the record's bound on what a
+		// walk that evaluates the rest instead counts (skipRecord.rest,
+		// spec/runtime/parsing.md#compute-units).
+		p.countWalkKey(min(w.hitKey, uint64(r.rest)))
 	}
 	p.skipStep()
 	p.mutateSkipRecord(&r, p.Pos)
@@ -515,7 +529,8 @@ func (p *Parser) skipEnd() {
 		si = len(p.docWalk().segs) - 1
 	}
 	// its returns the number of iterations of the visit i: those of its segment for a segment, which
-	// it then passes, and one otherwise.
+	// it then passes, and one otherwise. keyOf returns the units of the key that a walk would take
+	// the record of the visit i with (keyBound): none bounds a segment, whose key no walk looks up.
 	its := func(i int) int {
 		if p.docVisitOf(i).seg {
 			si--
@@ -523,9 +538,17 @@ func (p *Parser) skipEnd() {
 		}
 		return 1
 	}
+	keyOf := func(i int, v skipVisit) uint64 {
+		if p.docVisitOf(i).seg {
+			return math.MaxUint64
+		}
+		return p.keyBound(v.key)
+	}
+	// nextKey is the units of the key of the position of next.
+	var nextKey uint64
 	switch {
 	case w.hitOK:
-		next = w.hit
+		next, nextKey = w.hit, w.hitKey
 	case len(vs) > 0:
 		// The last iteration failed or matched nothing: the walk ended at its start. A segment that
 		// a Document run reused last ends the walk where its last iteration ended.
@@ -539,8 +562,9 @@ func (p *Parser) skipEnd() {
 		}
 		next = skipRecord{end: end, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind}
 		if dv.seg {
-			next.rest = restAfter(next, its(ei))
+			next.rest = restAfter(next, its(ei), 0)
 		}
+		nextKey = keyOf(ei, v)
 		p.skipLink(w, &next, v, nil)
 		if !dv.seg && !dv.plain {
 			p.skipPut(v.pos, v.key, next, seq, ei)
@@ -549,7 +573,7 @@ func (p *Parser) skipEnd() {
 	for i := len(vs) - 1; i >= 0; i-- {
 		v := vs[i]
 		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind,
-			rest: restAfter(next, its(i))}
+			rest: restAfter(next, its(i), nextKey)}
 		switch {
 		case v.far > next.far:
 			r.far, r.exp = v.far, v.exp
@@ -560,7 +584,7 @@ func (p *Parser) skipEnd() {
 		if dv := p.docVisitOf(i); !dv.seg && !dv.plain {
 			p.skipPut(v.pos, v.key, r, seq, i)
 		}
-		next = r
+		next, nextKey = r, keyOf(i, v)
 	}
 	p.skipVisitsDone()
 }

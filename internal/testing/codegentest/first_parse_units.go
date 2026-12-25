@@ -44,10 +44,25 @@ func keyedWalkGrammar(e string) string {
 //   - keyed heavy takes the rests of a site whose element e is memoized and matches eight
 //     characters: the parse from scratch evaluates e once more at each position and from its third
 //     walk on takes e from the memo for one unit, so that the rest of a walk counts fewer units there
-//     than in the walk that made the record, but never fewer than its iterations.
+//     than in the walk that made the record, but never fewer than its iterations;
+//   - keyed rebinding n/L walks the site in c twice from each of n even positions, with v bound to
+//     a key of L bytes there: the element's first iteration matches one character and binds v to the
+//     empty string, and every later iteration matches two, so the key is shorter at every position
+//     after a walk's start. The Document takes the record of the start on the second walk, whose
+//     bound is 1 plus the short key's units, not the iterations of the rest.
 var WalkKeyUnitsCases = []FirstParseUnitsCase{
 	{"keyed 50/1", keyedWalkGrammar(`"x"`), "a;" + strings.Repeat("x", 50)},
 	{"keyed 50/64", keyedWalkGrammar(`"x"`), strings.Repeat("a", 64) + ";" + strings.Repeat("x", 50)},
 	{"keyed 400/64", keyedWalkGrammar(`"x"`), strings.Repeat("a", 64) + ";" + strings.Repeat("x", 400)},
 	{"keyed heavy", keyedWalkGrammar(`"xxxxxxxx"`), strings.Repeat("a", 64) + ";" + strings.Repeat("xxxxxxxx", 80)},
+	{"keyed rebinding 50/64", rebindingWalkGrammar, strings.Repeat("a", 64) + ";" + strings.Repeat("xy", 50)},
+	{"keyed rebinding 400/64", rebindingWalkGrammar, strings.Repeat("a", 64) + ";" + strings.Repeat("xy", 400)},
 }
+
+// rebindingWalkGrammar is the grammar of the cases keyed rebinding: the run site in c is keyed by v,
+// which its element binds, and c is called twice at each start with w bound to different values, which
+// c reads outside the site, so that the memo does not answer the second call.
+const rebindingWalkGrammar = "var v string\nvar w string\nvar k string\n" +
+	"rule main = h:head { k := text($h) } \";\" s* $$\nrule head = [a-z]* #atomic\n" +
+	"rule s = { w := \"1\" } c \"!\" / { w := \"2\" } c \"?\" / [xy][xy]\n" +
+	"rule c = { w != \"\" } { v := k } ({ v != \"\" } [xy] { v := \"\" } / { v == \"\" } [xy][xy])*"

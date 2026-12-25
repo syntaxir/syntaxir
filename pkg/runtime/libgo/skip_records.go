@@ -66,10 +66,13 @@ type skipRecord struct {
 	// docParts holds at most one part for each record stored, which uint32 counts: addDocPart checks
 	// it.
 	doc uint32
-	// rest is the number of iterations of the rest of the walk from the position, those that the walk
-	// of the record took from the record of a later position included, at most math.MaxUint32: what a
-	// walk that takes the record counts its key against (SkipHit), since a walk that evaluates those
-	// iterations instead counts at least one unit for each.
+	// rest bounds from below what a walk from the position that evaluates the rest instead counts, at
+	// most math.MaxUint32: what a walk that takes the record counts its key against (SkipHit). The
+	// failed iteration that ends a walk counts nothing, so its record has 0; an evaluated iteration
+	// counts at least one unit, and the walk then goes on at the next position, where it evaluates
+	// the rest too or takes the record there with that position's key, so its record has 1 plus the
+	// lesser of that key's units and the next record's rest (restAfter). A segment of a Document run
+	// counts its iterations, one for each.
 	rest uint32
 	// key holds the values of the variables of the key that the walk from the position started with.
 	key, bind []any
@@ -102,10 +105,11 @@ var (
 	_ [16 - (unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state))]struct{}
 )
 
-// restAfter returns the count of the rest of a walk from a position whose iterations before the
-// position of next number n: next's rest and n, at most math.MaxUint32.
-func restAfter(next skipRecord, n int) uint32 {
-	return uint32(min(uint64(next.rest)+uint64(n), math.MaxUint32))
+// restAfter returns the rest (skipRecord.rest) of the record of a position whose n iterations end at
+// the position of next, whose key has key units (keyBound): n plus the lesser of key and next's rest,
+// at most math.MaxUint32.
+func restAfter(next skipRecord, n int, key uint64) uint32 {
+	return uint32(min(uint64(n)+min(key, uint64(next.rest)), math.MaxUint32))
 }
 
 // docPart returns the Document part of r, a record of the skip tables: none for a record without one

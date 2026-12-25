@@ -66,15 +66,19 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 // TestWalkKeyMutantsFail is the negative control of the tests that hold the first parse of a Document
 // to the units of the parse from scratch where walks of keyed run sites take records: the engine's
 // walks (internal/runtime/state/skip_walks.go, copied from the library) count the key of a walk that
-// takes a record at most at the iterations of the rest it takes, and only then.
+// takes a record only then, and at most at the record's bound on what a walk that evaluates the rest
+// counts.
 func TestWalkKeyMutantsFail(t *testing.T) {
-	const take = "p.countWalkKey(min(walkKeyUnits(k.vals), uint64(r.rest)))"
+	const (
+		take = "p.countWalkKey(min(w.hitKey, uint64(r.rest)))"
+		rest = "rest: restAfter(next, its(i), nextKey)}"
+	)
 	runPrintedMutants(t, "internal/runtime/state/skip_walks.go", []printedMutant{
 		{"a walk that takes a record counts its whole key",
-			[]printedEdit{{take, "p.countWalkKey(walkKeyUnits(k.vals))"}},
+			[]printedEdit{{take, "p.countWalkKey(w.hitKey)"}},
 			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
 		{"a record counts each iteration of its rest twice",
-			[]printedEdit{{"rest: restAfter(next, its(i))}", "rest: restAfter(next, 2*its(i))}"}},
+			[]printedEdit{{rest, "rest: restAfter(next, 2*its(i), nextKey)}"}},
 			"^TestDocumentFirstParseCountsWalkKeysAtMostTheRest$", []string{"."}},
 	})
 }
