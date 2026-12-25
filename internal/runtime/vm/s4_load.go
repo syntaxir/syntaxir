@@ -232,6 +232,32 @@ func (s *s4prog) rewriteFused(kind map[bytecode.FlowOp]int, op func(kind int) (b
 	return undo
 }
 
+// dropUsedBanks removes the last bank of the uses of every rule body of s, as Program.DropUsedBanks
+// removes it from the decoded body the S4 body was lowered from, and returns the functions that undo
+// it: the bank's last typed use, so that the body's frames have no window in it and their first
+// access faults (push), or the body's own word slots when it uses no typed bank. With maskOnly it
+// removes a typed bank from the mask alone, which the engine does not read.
+func (s *s4prog) dropUsedBanks(maskOnly bool) (undo []func()) {
+	for i := range s.bodies {
+		b := &s.bodies[i]
+		if b.rule < 0 || b.xf != s.vm.flows[b.rule] || len(b.tuses) == 0 && b.words == 0 {
+			continue
+		}
+		old := *b
+		undo = append(undo, func() { *b = old })
+		if n := len(b.tuses) - 1; n >= 0 {
+			b.tmask &^= 1 << b.tuses[n].bank
+			if !maskOnly {
+				b.tuses = b.tuses[:n:n]
+			}
+		} else if !maskOnly {
+			b.nw -= b.words
+			b.words = 0
+		}
+	}
+	return undo
+}
+
 // baseOp returns the operation of the first instruction of the run that the fused operation op
 // covers, or op itself: the engine runs each instruction of a fused run with its own operation,
 // which the decoder leaves in place after the first (fuse).

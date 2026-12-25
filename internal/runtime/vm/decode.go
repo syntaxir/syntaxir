@@ -356,8 +356,9 @@ func b2i(b bool) int {
 
 // DropUsedBanks removes the last bank of the uses of every decoded rule body of vm, as a decoding
 // that missed a bank would, and returns the function that undoes it. With maskOnly it removes the
-// bank from the mask alone, which only the check of the reference build of mechanism G320 reads. It
-// is exported for the tests of the engine, which check what a parse does with such a body.
+// bank from the mask alone, which only the check of the reference build of mechanism G320 reads. The
+// S4 engine, which takes the uses of each body when it loads them, has them removed from its bodies
+// too. It is exported for the tests of the engine, which check what a parse does with such a body.
 func (vm *Program) DropUsedBanks(maskOnly bool) (restore func()) {
 	var undo []func()
 	for _, xf := range vm.flows {
@@ -371,6 +372,9 @@ func (vm *Program) DropUsedBanks(maskOnly bool) (restore func()) {
 			xf.uses = uses[:n:n]
 		}
 		undo = append(undo, func() { xf.uses, xf.mask = uses, mask })
+	}
+	if vm.s4 != nil {
+		undo = append(undo, vm.s4.dropUsedBanks(maskOnly)...)
 	}
 	return func() {
 		for _, u := range undo {
