@@ -182,3 +182,32 @@ func TestMemoPutBelowTheStreamFloorRetiresTheEntry(t *testing.T) {
 		}
 	}
 }
+
+// TestMemoPutBelowTheStreamFloorTakesNoRecords checks that the entry a store below the floor returns
+// takes its records from the heap: what the caller writes in it after the store, a present set and
+// expectations that need the rare part, adds nothing to the bytes of the table's records, however many
+// such stores there are.
+func TestMemoPutBelowTheStreamFloorTakesNoRecords(t *testing.T) {
+	for _, budgeted := range []bool{false, true} {
+		p := &Parser{Stream: &streamInput{memoBase: 10}}
+		if budgeted {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+		table := &p.memo
+		store := func() {
+			e := table.alloc()
+			e.ok, e.end = true, 4
+			got := p.memoPut(1, 3, 0, nil, false, e)
+			got.setPresentSet(&table.sides, got.presentSet()|1<<20)
+			got.setExps(&table.sides, []ExpID{1, 2})
+		}
+		store()
+		bytes := table.sides.bytes
+		for range 1000 {
+			store()
+		}
+		if got := table.sides.bytes; got != bytes {
+			t.Fatalf("budgeted=%v: 1000 stores below the floor took %d bytes of records, %d after one", budgeted, got, bytes)
+		}
+	}
+}

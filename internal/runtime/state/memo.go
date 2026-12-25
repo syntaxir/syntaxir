@@ -316,10 +316,13 @@ func (t *MemoTable) Retire(e *MemoEntry) {
 
 // discard gives e back to the table for a store at a position before the base, which keeps no entry,
 // and returns the entry that the store returns instead (memo.store): a copy of e's result on the heap,
-// which no key holds and the table does not count, valid as long as its caller holds it. The copy is
-// no seed: the insertions of a seed before the base are dropped with e (Retire).
+// which no key holds and the table does not count, valid as long as its caller holds it. The copy has
+// all its records from the heap, so that what the caller writes in it after the store (its present
+// set, its expectations) takes nothing from the table. The copy is no seed: the insertions of a seed
+// before the base are dropped with e (Retire).
 func (t *MemoTable) discard(e *MemoEntry) *MemoEntry {
 	cp := e.clone(nil)
+	cp.rare(nil)
 	cp.form &^= formSeed
 	t.Retire(e)
 	return cp

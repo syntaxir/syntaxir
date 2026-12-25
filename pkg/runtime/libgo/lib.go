@@ -1977,18 +1977,19 @@ const memoChunkEntries = 256
 
 // discard gives e back to the table for a store at a position that a stream prune has passed, which
 // keeps no entry, and returns the entry that the store returns instead (memo.store): a copy of e's
-// result with records on the heap, which no key holds and the table does not count, valid as long as
-// its caller holds it.
+// result, which no key holds and the table does not count, valid as long as its caller holds it. The
+// copy has all its records from the heap, so that what the caller writes in it after the store (its
+// present set, its expectations) takes nothing from the table's.
 func (t *memoTable) discard(e *memoEntry) *memoEntry {
 	cp := &memoEntry{node: e.node, memoSide: e.memoSide}
+	cx := memoExt{rare: new(memoRare)}
 	if x := e.x; x != nil {
-		cx := *x
+		cx.vgen, cx.shift = x.vgen, x.shift
 		if r := x.rare; r != nil {
-			cr := *r
-			cx.rare = &cr
+			*cx.rare = *r
 		}
-		cp.x = &cx
 	}
+	cp.x = &cx
 	t.retire(e)
 	return cp
 }
