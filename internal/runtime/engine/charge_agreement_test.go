@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/document"
@@ -188,7 +189,9 @@ type chargeCase struct {
 
 // chargeCases are small grammars that each exercise a kind of charge: matching, repetition,
 // choice, guards that skip alternatives, cut, gathered values, actions, Operators Rules, left recursion,
-// recovery and lookahead.
+// recovery and lookahead. The inputs of "long list" count several times K + B units (limitOvershoot),
+// so that limits far below the total hold the Used of a backend to the overshoot, which no shorter
+// input can tell from a check at the end of the parse.
 var chargeCases = []chargeCase{
 	{"literal", "rule main = \"abcd\"+", []string{"abcdabcd", "abcdab", "x", ""}},
 	{"class repetition", "rule main = [a-z]*", []string{"abc", "", "abc1"}},
@@ -216,6 +219,7 @@ var chargeCases = []chargeCase{
 }`, []string{"1+2*3", "-1+-2", "1+", ""}},
 	{"left recursion", "rule main = expr $$\nrule expr = expr \"+\" term / term\nrule term = [0-9]+", []string{"1+2+3", "1+", "12"}},
 	{"recovery", `rule main = ("a" @error("need a") #recover(skip=.))* $$`, []string{"aab", "bbb", "a"}},
+	{"long list", "rule main = item* $$\nrule item = word \",\"\nrule word = [a-z]+", []string{strings.Repeat("abc,", 5000), strings.Repeat("abc,", 5000) + "1"}},
 	{"recover skip", "rule main = s $$\nrule s = item s \"!\" / item s / item\nrule item = (\"a\" \";\") #recover(skip=[^;]* \";\")", []string{"a;a;", "a;x;a;!", "x"}},
 }
 

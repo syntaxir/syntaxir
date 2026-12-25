@@ -58,8 +58,9 @@ rule main = #operators {
 
 // limitOvershoot is K + B (spec/runtime/parsing.md#checks-and-interruptions) for the grammars of
 // limitAgreementCases and of the charge cases and corpora (sameLimitDecision), whose literals are
-// shorter than 4096 and whose sized events are smaller than K + B: the most that Used may exceed the
-// limit by.
+// shorter than 4096. The specification lets Used exceed the limit by K + B plus the units of the sized
+// event that the stopping check follows. The sized events of these grammars are small enough that they
+// need no such allowance, so the tests hold every backend to the tighter bound of K + B.
 const limitOvershoot = 4096 + 4096
 
 func limitReport(err error, used, requested uint64, isLimit bool) string {
