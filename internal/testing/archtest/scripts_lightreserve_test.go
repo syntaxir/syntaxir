@@ -52,7 +52,8 @@ func TestMemguardPlanAdmitsSmallHistoryAsLight(t *testing.T) {
 }
 
 // TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve checks the pass of a light job in the reserves of the light
-// jobs: behind a heavy barrier whose passes are used up, a light job whose memory fits in the memory reserve
+// jobs: behind a heavy barrier whose passes are used up (SXIR_MEM_BARRIER_BYPASS=4, so that the backfill of the
+// barrier admits no job either), a light job whose memory fits in the memory reserve
 // (SXIR_MEM_LIGHT_RESERVE_GB, 4 GiB here) beside the light holders, and whose threads fit in the CPU reserve, is
 // admitted with the reserve's free threads and counts no pass, whether the barrier's job waits for threads or for
 // memory: the heavy job can never take reserved memory or a reserved thread. A light job is held back as before
@@ -99,14 +100,15 @@ func TestReserveLetsLightJobsPassAHeavyBarrierInTheReserve(t *testing.T) {
 		if c.waitCPU != "" {
 			write(t, filepath.Join(mem, "reserve", "waitcpu", waiter), c.waitCPU+"\n", 0o644)
 		}
-		write(t, filepath.Join(mem, "reserve", "barrier.state"), waiter+" "+c.barrier+" "+c.passes+"\n", 0o644)
+		write(t, filepath.Join(mem, "reserve", "barrier.state"), waiter+" "+c.barrier+" 999999\n", 0o644)
+		write(t, filepath.Join(mem, "reserve", "barrier.passes"), waiter+" "+c.passes+"\n", 0o644)
 		light := admitParams{class: "light", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14",
-			env: []string{"P_AT_PLAN=1", "P_LRSV=" + gibBytes(c.lrsv)}}
+			env: []string{"P_AT_PLAN=1", "P_LRSV=" + gibBytes(c.lrsv), "SXIR_MEM_BARRIER_BYPASS=4"}}
 		got := admit(t, mem, light)
 		if !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
-		if got, want := barrierState(mem), waiter+" "+c.state; got != want {
+		if got, want := barrierCount(mem), waiter+" "+c.state; got != want {
 			t.Errorf("%s: the state is %q, want %q", c.name, got, want)
 		}
 	}

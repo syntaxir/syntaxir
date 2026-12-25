@@ -140,7 +140,8 @@ func TestReserveKeepsTheRecordsWhenPsFails(t *testing.T) {
 
 // TestHeldWaiterLooksWithoutALock checks mg_res_held, the look of a refused job, with the reservation lock held
 // by another process: it answers without the lock, "held" only where a try under the lock refuses, and "try" for each
-// state of the barrier's job and of the queue that a try must settle.
+// state of the barrier's job and of the queue that a try must settle. The passes of a barrier are capped at 4
+// (SXIR_MEM_BARRIER_BYPASS) unless a case unsets the cap, under which the backfill of the barrier decides.
 func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 	needTools(t)
 	const past = "Mon Jan  1 00:00:00 2024"
@@ -160,6 +161,7 @@ func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 		{name: "no pass left", arrival: 1001, class: "heavy", passes: "4", want: "held"},
 		{name: "a pass left", arrival: 1001, class: "heavy", passes: "3", want: "try"},
 		{name: "a pass left and no room", arrival: 1001, class: "heavy", passes: "0", used: 30, want: "held"},
+		{name: "no cap, room beside the barrier's job", arrival: 1001, class: "heavy", passes: "4", env: []string{"SXIR_MEM_BARRIER_BYPASS="}, want: "try"},
 		{name: "alone", arrival: 1001, class: "alone", passes: "0", want: "held"},
 		{name: "dead", arrival: 1001, class: "heavy", passes: "4", state: "dead", want: "try"},
 		{name: "zombie", arrival: 1001, class: "heavy", passes: "4", state: "zombie", want: "try"},
@@ -210,12 +212,17 @@ func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 			}
 			waiterOf(t, mem, pid, start, c.class, c.arrival)
 			write(t, filepath.Join(mem, "reserve", "waitbytes", pid), strconv.Itoa(4*gbytes)+"\n", 0o644)
+			// The barrier's job needs 4 GiB and 2 threads: room beside a pass, so that only the passes decide.
+			write(t, filepath.Join(mem, "reserve", "waitcpu", pid), "2\n", 0o644)
 			write(t, filepath.Join(mem, "reserve", "barrier"), pid+" "+start+"\n", 0o644)
 			if c.state == "legacy" {
 				other, ostart := liveJob(t)
 				write(t, filepath.Join(mem, "reserve", "barrier"), other+" "+ostart+"\n", 0o644)
 			}
 			write(t, filepath.Join(mem, "reserve", "barrier.state"), pid+" "+c.class+" "+c.passes+"\n", 0o644)
+			if c.passes != "999999" {
+				write(t, filepath.Join(mem, "reserve", "barrier.passes"), pid+" "+c.passes+"\n", 0o644)
+			}
 			if c.used > 0 {
 				holder, hstart := liveJob(t)
 				hold(t, mem, holder, hstart, strconv.Itoa(c.used*gbytes), "2", "heavy")
@@ -240,7 +247,7 @@ func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 				write(t, filepath.Join(mem, "late"), "", 0o644)
 				_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
 			}()
-			got := libRun(t, mem, c.env, `a=1010; [ -z "$mg_train" ] || a=10
+			got := libRun(t, mem, append([]string{"SXIR_MEM_BARRIER_BYPASS=4"}, c.env...), `a=1010; [ -z "$mg_train" ] || a=10
 printf '%s %s %s %s\n' $$ $a "$mg_plan_class" "$(mg_lstart $$)" > "$d/waiters/$$"
 mg_res_refused=1 mg_look_try=$SECONDS
 `+c.pre+`
