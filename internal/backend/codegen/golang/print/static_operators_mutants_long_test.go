@@ -352,7 +352,9 @@ func TestStaticOperatorsBlockCheckBound(t *testing.T) {
 	t.Parallel()
 	goBin := skipRunsGoBin(t)
 	codegentest.NeedsBudgetControls(t)
-	g, err := parseTest("rule main = e $$\nrule e = #operators {\n    operand [0-9]+\n    level { infix left \"+\" / \"-\" }\n}")
+	// The operand is one character, so that no loop outside the Operators functions prints a check of
+	// the counter: the checks of the chain are then the only ones the mutant can reach.
+	g, err := parseTest("rule main = e $$\nrule e = #operators {\n    operand [0-9]\n    level { infix left \"+\" / \"-\" }\n}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,16 +366,37 @@ func TestStaticOperatorsBlockCheckBound(t *testing.T) {
 	dir := t.TempDir()
 	opts := common.GenOptions{Start: "main", Opt: map[string]int{print.BlockUnits: 1}}
 	parser := codegentest.GeneratePackageIn(t, dir, "blockcheck", "good", g, opts)
-	check := ".Units+uint64(p.Pos-p.Adj) > p.UnitsCheck"
-	if !strings.Contains(parser, check) {
-		t.Fatalf("the parser prints no check of the counter %q", check)
+	// inOperators counts the lines of the Operators Rule functions that hold the block form of the check.
+	inOperators := func(src string) int {
+		n := 0
+		staticFuncEdit(src, staticOperatorsFuncs, func(fn []string) []string {
+			for _, l := range fn {
+				if strings.Contains(l, blockCheck) {
+					n++
+				}
+			}
+			return fn
+		})
+		return n
+	}
+	if inOperators(parser) == 0 {
+		t.Fatalf("the Operators Rule functions print no check %q", blockCheck)
 	}
 	codegentest.GeneratePackageIn(t, dir, "blockcheck", "bad", g, opts)
 	src, err := os.ReadFile(filepath.Join(dir, "bad", "parser.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	bad := strings.ReplaceAll(string(src), check, ".Units > p.UnitsCheck")
+	// The mutant reads only the base in the Operators Rule functions, and must change one of them.
+	bad, n := staticFuncEdit(string(src), staticOperatorsFuncs, func(fn []string) []string {
+		for i, l := range fn {
+			fn[i] = strings.ReplaceAll(l, blockCheck, "if p.Units > p.UnitsCheck {")
+		}
+		return fn
+	})
+	if n == 0 || inOperators(bad) != 0 {
+		t.Fatalf("the mutant changes no check of the Operators Rule functions (changed %d)", n)
+	}
 	main := strings.NewReplacer("LINES", strconv.Itoa(lines), "LIMIT", strconv.Itoa(limit)).Replace(staticBlockConsumer)
 	for name, content := range map[string]string{
 		"go.mod":        codegentest.GoModAt("blockcheck", codegentest.LibCopy()),
