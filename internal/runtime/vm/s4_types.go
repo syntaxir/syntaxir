@@ -137,7 +137,20 @@ type s4prog struct {
 	lines []int32
 	// literal facts by string index: the literal holds U+FFFD (state.Parser.LiteralHasReplacement).
 	litRepl []bool
+	// mut holds the code mutants of the program (s4Mutant...), which only the tests set (S4Mutant).
+	mut uint8
 }
+
+// The code mutants of the engine: each leaves out one step of the frame protocol in code, where
+// the mutants of the call kinds and save sets leave out a step by the facts the loader computes.
+// The test of each sits on a path that only some calls take (a failure, a rule on a cycle, a
+// deferred memo), but for s4MutantDropOkMissing, whose test of a byte every call that succeeds runs.
+const (
+	s4MutantKeepPos       uint8 = 1 << iota // a failed call leaves the position where its body failed
+	s4MutantDepthLeave                      // a frame of a rule on a cycle enters the depth and never leaves it
+	s4MutantNoChargeKey                     // a call of kindFirstM tests and sets the seen bit without charging the key
+	s4MutantDropOkMissing                   // a call that succeeds gives back the tokens its body inserted
+)
 
 // The operations of the engine. sHost runs the decoded instruction through its slow twin from the
 // outer loop: stepOp for an operation of runFlow's own loop, hostOp for the others.

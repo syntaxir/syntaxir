@@ -36,6 +36,16 @@ var s4MutantCases = []s4Case{
 	// closure backend; see s4MutantsWithoutCarrier for the mutant.
 	{"cut", "rule main = item \"c\" / \"a\" \"d\"\nrule item = \"a\" ^ \"b\" / \"a\"", []string{"ad", "abc", "ac"}, sxirruntime.Limits{}, 0},
 	{"cut", "rule main = (\"q\" item / \"q\" \"a\" \"d\") $$\nrule item = \"a\" ^ \"b\" / \"a\" \"c\"", []string{"qad", "qab", "qac"}, sxirruntime.Limits{}, 0},
+	// Code mutants. p fails after it matched "a": its call leaves the position at the start, where
+	// the caller goes on without a mark of its own.
+	{"keep-pos", "rule main = p? \"ab\"\nrule p = \"a\" \"c\"", []string{"ab", "ac", "acab"}, sxirruntime.Limits{}, 0},
+	{"keep-pos", "rule main = (p / \"ab\") $$\nrule p = \"a\" \"c\"", []string{"ab", "ac"}, sxirruntime.Limits{}, 0},
+	// Each call of e leaves the depth it entered: four calls in a row stay within a limit of 3.
+	{"depth-leave", "rule main = e e e e $$\nrule e = \"(\" e \")\" / \"x\"", []string{"xxxx", "(x)x(x)x"}, sxirruntime.Limits{Depth: 3}, 0},
+	// The first call of item charges its key as every later one does.
+	{"no-charge-key", "rule main = &item &item &item \"ab!\"\nrule item = a \"b\"\nrule a = \"a\"", []string{"ab!", "ab"}, sxirruntime.Limits{}, 0},
+	// p inserts the missing ";" and succeeds: its call keeps the insertion.
+	{"drop-ok-missing", "rule main = p $$\nrule p = \"a\" \";\" #missing \"b\"", []string{"ab", "a;b"}, sxirruntime.Limits{}, 1},
 	// item binds s for its own body only.
 	{"env", "var s string\nrule main = item { s == \"\" } \"b\"\nrule item = { s := \"x\" } \"a\"", []string{"ab"}, sxirruntime.Limits{}, 0},
 	{"env", "var n int\nrule main = item item { n == 0 } $$\nrule item = { n := 1 } \"a\"", []string{"aa"}, sxirruntime.Limits{}, 0},
