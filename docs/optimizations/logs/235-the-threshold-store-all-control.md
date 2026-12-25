@@ -1,8 +1,8 @@
-# 229. The Threshold Store-All Control
+# 235. The Threshold Store-All Control
 
 - **Status**: Experiment
 - **Date**: 2026-12-22
-- **Mechanisms**: [M210](../mechanisms/M210-threshold-entries.md)
+- **Mechanisms**: [M222](../mechanisms/M222-threshold-entries.md)
 - **Flags**: `threshold-store-all`
 - **Decides**: `threshold-store-all` experiment
 
