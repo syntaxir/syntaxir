@@ -245,7 +245,12 @@ The proof relies on the following rules of the specification, which it cites.
 - **(A1) Recording in a lookahead.** Inside a lookahead or the `skip` of an
   Operators Rule, an evaluation records neither expected items nor its
   farthest failure, so recording an outcome there is the identity
-  ([Syntax Errors](../runtime/parsing.md#syntax-errors)).
+  ([Syntax Errors](../runtime/parsing.md#syntax-errors)). A memoized call that
+  a [Document](../runtime/documents.md) parse makes inside one, but for the
+  calls that the rule excepts, is made in the state outside them, its body
+  recording into the outcome of the call alone, and the call restores the
+  state before it records that outcome, so the identity holds of the
+  lookahead ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 - **(A2) Reuse across lookahead states.** Condition (L), which
   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) states.
 - **(A3) Comparisons.** `==` and `!=` never compare nodes: they compare two
