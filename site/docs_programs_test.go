@@ -39,7 +39,7 @@ import (
 // TypeScript runs on node with its type stripping; pages write `node main.ts`.
 
 var (
-	exampleProgramLineRe = regexp.MustCompile(`^(printf '[^']*' \| )?(go (mod init|get|generate|run|build|test|vet|tool) |node |cat [^<>|&;]*$)`)
+	exampleProgramLineRe = regexp.MustCompile(`^(printf '[^']*' \| )?(go (mod init|get|generate|run|build|test|vet|tool) |node |sh [A-Za-z0-9_./-]+\.sh$|cat [^<>|&;]*$)`)
 	exampleGoModInitRe   = regexp.MustCompile(`^go mod init\s`)
 	exampleGoRunRe       = regexp.MustCompile(`^(printf '[^']*' \| )?go run\s+(\S+)(.*)$`)
 	examplePackageRe     = regexp.MustCompile(`^package\s+\w+`)
@@ -487,6 +487,8 @@ func TestIsProgramBlock(t *testing.T) {
 		{[]string{"go install syntaxir.dev/sxir/cmd/sxir@latest"}, false},
 		{[]string{"go run . 1", "sxir parse -g a.sxir"}, false},
 		{[]string{"nodemon main.ts"}, false},
+		{[]string{"sh grammars/check.sh"}, true},
+		{[]string{"sh -c true"}, false},
 		{[]string{`printf 'a=1\n' | go run .`}, true},
 		{[]string{`printf 'a=1\n' | sxir parse -g a.sxir`}, false},
 		{[]string{"cat testdata/basic.golden"}, true},

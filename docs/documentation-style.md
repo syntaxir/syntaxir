@@ -167,7 +167,7 @@ Every example is run, and its output is pasted from that run. An example that a 
   stands for any number of lines. A command may show its standard output alone.
 - The test also builds and runs the Go and TypeScript programs that call generated parsers. Name a program file in the
   first line of its block, `// main.go` or `// main.ts`, and run it from a command block of `go mod init`, `go get`,
-  `go generate`, `go run`, `go build`, `go test`, `go vet`, `go tool` or `node` lines, with its output after it (a
+  `go generate`, `go run`, `go build`, `go test`, `go vet`, `go tool`, `node` or `sh script.sh` lines, with its output after it (a
   text block, or a json or html block for JSON or HTML). Program and `sxir` commands with no shown output must succeed. Every `bash` block that runs `sxir` is run by a test or
   marked with the reason why it is not (`TestEverySxirCommandRuns`): a command block holds only `sxir` commands, comments, variable assignments and `awk`
   lines that write an input; `<!-- example: unchecked -->` runs one whose output differs between runs without comparing

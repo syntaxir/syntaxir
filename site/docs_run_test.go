@@ -136,12 +136,23 @@ func TestEverySxirCommandRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, b := range blocks {
+			if name, ok := strings.CutPrefix(b.Marker, "file "); ok && scriptIsRun(blocks, name) {
+				continue
+			}
 			if b.Lang == "bash" && hasSxirCommand(b.Body) && !commandIsRun(b) {
 				t.Errorf("%s:%d: no test runs the sxir commands of this block: put them in a block of their own "+
 					"or mark the block with skip and the reason", rel, b.Line)
 			}
 		}
 	}
+}
+
+// scriptIsRun reports whether a command block of the page runs the script that it saves as name.
+func scriptIsRun(blocks []exampleBlock, name string) bool {
+	return slices.ContainsFunc(blocks, func(b exampleBlock) bool {
+		return b.Lang == "bash" && !strings.HasPrefix(b.Marker, "skip:") && isProgramBlock(b.Body) &&
+			slices.Contains(b.Body, "sh "+name)
+	})
 }
 
 // TestSxirCommandBlocks checks which blocks count as run, and that a command that fails before the last one of

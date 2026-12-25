@@ -26,9 +26,33 @@ Record `sxir` as a tool of the module, so that the version is pinned and nothing
 go get -tool syntaxir.dev/sxir/cmd/sxir
 ```
 
+The grammar and its suite stand for yours. A small pair is enough to try the script:
+
+```sxir
+// grammars/config.sxir
+rule op = "<=" / "<"
+rule name = [a-z]+
+rule value = [0-9]+
+
+@start
+rule main = (name op value "\n")* $$
+```
+
+<!-- example: file grammars/config.suite.json -->
+```json
+{
+  "version": 1,
+  "grammar": "config.sxir",
+  "backends": ["closure"],
+  "cases": [
+    {"name": "empty file", "input": "", "expect": {"outcome": "accepted"}}
+  ]
+}
+```
+
 The script runs the checks on every grammar and reports all failures, not only the first:
 
-<!-- example: skip: the script runs in the reader's repository, on grammars that the page does not give -->
+<!-- example: file grammars/check.sh -->
 ```bash
 #!/bin/sh
 # grammars/check.sh
@@ -62,17 +86,21 @@ jobs:
 
 ## Expected Output
 
-For a clean grammar the script prints only what `sxir test` prints, and the exit status is 0. `sxir test` prints one
-`PASS` line for each case on each backend, one for each backend equivalence check, and a summary. For a suite of one case
-on the `closure` backend:
+```bash
+sh grammars/check.sh
+```
 
 ```text
 PASS empty file [closure]
 all fixtures passed
 ```
 
-Lint with a mistake in the grammar (an alternative that cannot match, and a rule that nothing calls) fails the build,
-and the findings say where and how to fix them:
+For clean grammars the script prints only what `sxir test` prints, and the exit status is 0. `sxir test` prints one
+`PASS` line for each case on each backend, one for each backend equivalence check, and a summary.
+
+A lint finding fails the build. With the alternatives of `op` swapped to `"<" / "<="`, so that one cannot match, and a
+rule `unused` that nothing calls added above `value`, the script prints the findings, which say where and how to fix
+them, before the `sxir test` lines:
 
 ```text
 grammars/config.sxir:2:17: error: alternative 2 (`"<="`) can never match: alternative 1 (`"<"` at 2:11) matches first wherever it could [shadowed-alternative]
