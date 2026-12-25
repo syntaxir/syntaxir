@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -61,7 +59,7 @@ func testGeneratedFlowRecognizerParity(t *testing.T) {
 	if taken == 0 || framed == 0 {
 		t.Fatalf("%d direct and %d framed rules of the recognizer take the Flow route: the parity test exercises nothing", taken, framed)
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 }
 
@@ -212,7 +210,7 @@ func TestGeneratedFlowRecognizerMutantChild(t *testing.T) {
 	}
 	codegentest.PinOrdinary(t)
 	cases := codegentest.GenCorpus(t)
-	codegentest.GeneratedParsersCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), cases, common.GenOptions{})
+	codegentest.GeneratedParsersCorpus(t, "go", cases, common.GenOptions{})
 	if mutated == 0 {
 		t.Fatalf("the %s mutant changes no generated recognizer", name)
 	}
@@ -301,7 +299,7 @@ func TestFlowRecognizerFallbackMatchesEngine(t *testing.T) {
 			framed[r.Name] = true
 		}
 	}
-	codegentest.GeneratedParsersCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), []codegentest.Case{c}, common.GenOptions{})
+	codegentest.GeneratedParsersCorpus(t, "go", []codegentest.Case{c}, common.GenOptions{})
 	if len(refused) == 0 {
 		t.Fatal("no rule was refused: the fallback is not exercised")
 	}

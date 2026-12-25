@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -17,7 +15,7 @@ func TestGeneratedRecoverNoValue(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.EachMode(t, func(t *testing.T) {
 		codegentest.GeneratedParsersCorpus(t, goBin, codegentest.RecoverNoValueCases, common.GenOptions{})
 		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.RecoverNoValueCases, common.GenOptions{})

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -136,7 +135,7 @@ var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "stat
 func TestTypedLowering(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...)
 	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{Opt: typedLoweringOn}, nil) {
 		t.Error(m)
@@ -242,7 +241,7 @@ func TestEqual(t *testing.T) {
 // set another range, whose memo gives another value or whose joins hold another member must be caught.
 func TestTypedLoweringValues(t *testing.T) {
 	t.Parallel()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	on := common.GenOptions{Opt: typedLoweringOn}
 	codegentest.EachMode(t, func(t *testing.T) {
 		codegentest.GeneratedTypesCorpusTyped(t, goBin, append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...), on, codegentest.ConvertRoute())

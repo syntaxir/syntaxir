@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -31,7 +29,7 @@ func TestGeneratedTypedRecoveryBodies(t *testing.T) {
 			t.Fatalf("%s: typed recovery route not exercised", c.Name)
 		}
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedRecoveryCases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedRecoveryCases, codegentest.ConvertRoute())
 }

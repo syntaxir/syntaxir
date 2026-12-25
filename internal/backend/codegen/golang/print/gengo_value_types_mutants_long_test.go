@@ -3,8 +3,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -18,7 +16,7 @@ import (
 // their types, not only as different from the engine's.
 func TestGeneratedValueTypesDetectWrongValues(t *testing.T) {
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, m := range []struct{ name, from, to string }{
 		{"a struct field is set from the capture of an int", `c.ActionSetField(tn3, "A", tf1)`, `c.ActionSetField(tn3, "A", tf2)`},
 		{"a rule of a named node type returns a node without the name", `{1, "", "Id", "", 0}`, `{1, "", "", "", 0}`},
