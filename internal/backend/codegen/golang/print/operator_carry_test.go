@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -21,7 +19,7 @@ import (
 func TestOperatorCarryUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := codegentest.CarryCorpus()
 	static, table := common.GenOptions{}, common.GenOptions{NoOpt: []string{gobackend.StaticOperators}}
 	for _, o := range []common.GenOptions{static, table} {

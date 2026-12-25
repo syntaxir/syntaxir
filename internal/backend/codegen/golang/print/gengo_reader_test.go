@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -17,7 +15,7 @@ import (
 func TestGeneratedReaderMatchesString(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, func(t *testing.T) {
-		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+		goBin := "go"
 		cases := append(codegentest.EqualUnitsCases(), codegentest.ReaderTextCase())
 		cases = append(cases, codegentest.CompareCases()...)
 		for _, m := range codegentest.GeneratedReaderMismatches(t, goBin, cases) {

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -51,7 +50,7 @@ func schemaTiePair(t *testing.T, root, name, src string) {
 
 func schemaTieBuild(t *testing.T, root string) (string, error) {
 	t.Helper()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cmd := childexec.Command(goBin, "build", "-trimpath", "./...")
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+codegentest.WitnessTags)

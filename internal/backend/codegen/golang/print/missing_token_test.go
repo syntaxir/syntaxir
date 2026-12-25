@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -40,10 +39,7 @@ func testGeneratedParsersInsertMissingTokens(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := append(codegentest.InsertionCases(), codegentest.InsertionCorpus()...)
 	for _, limit := range []int{0, 2, 8} {
 		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, goBin, cases, common.GenOptions{}, limit, nil) {
@@ -64,10 +60,7 @@ func TestGeneratedTypedParsersInsertMissingTokens(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := codegentest.TypedInsertionCorpus()
 	for _, limit := range []int{0, 2, 8} {
 		for _, m := range codegentest.GeneratedTypesInsertionMismatches(t, goBin, cases, codegentest.ConvertRoute(), limit, len(cases)) {

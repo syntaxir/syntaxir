@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -98,7 +97,7 @@ func TestPACKAGEEmpty(t *testing.T) {
 		}
 	}
 	write("identity_test.go", []byte("package filteridentity\n\nimport (\n\t\"testing\"\n"+imports.String()+")\n"+consumers.String()))
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "-count=1", "./...")
+	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	if output, err := cmd.CombinedOutput(); err != nil {

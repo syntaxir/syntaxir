@@ -1,9 +1,6 @@
 package print_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -46,10 +43,7 @@ func testGeneratedTypedJoinMemberValues(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := []codegentest.Case{{Name: "join members", Src: codegentest.JoinMemberGrammar, Inputs: codegentest.JoinMemberInputs}}
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 }

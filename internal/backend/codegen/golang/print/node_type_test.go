@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -89,10 +88,7 @@ func runGeneratedNamedNodeProgram(t *testing.T, src, body, want string) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	g, err := parseTest(src)
 	if err != nil {
 		t.Fatal(err)
@@ -309,10 +305,7 @@ func testGeneratedNamedNodeTypesTypedLib(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated consumers")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	// An action that reads a field of a struct makes the typed Go convert the nodes of Parse, with
 	// or without named node types.
 	converted := map[string]bool{"named node in any fields": true}
@@ -466,10 +459,7 @@ func testGeneratedDeclaredNodeAny(t *testing.T) {
 	if testing.Short() {
 		return
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := declaredNodeAnyCases()
 	for _, c := range cases {
 		g, err := parseTest(c.Src)

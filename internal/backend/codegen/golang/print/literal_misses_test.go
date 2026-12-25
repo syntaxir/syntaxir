@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -34,7 +32,7 @@ func literalMissCases() []codegentest.Case {
 func TestLiteralMisses(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := literalMissCases()
 	for _, o := range []common.GenOptions{{}, {NoOpt: []string{flowpass.PassLiteralMisses}}} {
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, o, nil) {

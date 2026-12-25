@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -15,7 +13,7 @@ func TestMemberAccessOnJoinGeneratedGoParity(t *testing.T) {
 }
 
 func testMemberAccessOnJoinGeneratedGoParity(t *testing.T) {
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, append(codegentest.JoinMemberCases(), codegentest.TypedJoinMemberCases()...), common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.JoinMemberCases(), codegentest.ConvertRoute(), 0)
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedJoinMemberCases(), codegentest.ConvertRoute(), 0)

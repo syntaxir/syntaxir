@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -15,7 +13,7 @@ import (
 // of the node parsers.
 func TestElementRangesGeneratedGo(t *testing.T) {
 	t.Parallel()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := codegentest.ElementRangeCases()
 	codegentest.EachMode(t, func(t *testing.T) {
 		for _, m := range codegentest.GeneratedRangeMismatches(t, goBin, cases, common.GenOptions{}) {

@@ -3,10 +3,7 @@ package language_test
 import (
 	"context"
 	"math/rand"
-	"os"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -33,10 +30,7 @@ func TestGeneratedSourceParserMatchesEngine(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	// The generator and the comparison compile with the engine, as the tests of the generator do.
 	codegentest.Compile = driver.Compiler(func(_ context.Context, g *ast.Grammar, opts check.Options) (*frontend.Result, func(driver.Role) (*frontend.Result, error), error) {
 		prog, err := entry.Compile(g, entry.Options{Compile: opts})

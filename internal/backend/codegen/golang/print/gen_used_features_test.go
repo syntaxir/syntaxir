@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen"
@@ -22,7 +20,7 @@ func TestUsedFeaturesEmbedParity(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	modes := append(nodeRouteModes[:len(nodeRouteModes):len(nodeRouteModes)], struct {
 		name string
 		opts common.GenOptions

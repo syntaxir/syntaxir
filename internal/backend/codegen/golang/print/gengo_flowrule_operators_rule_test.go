@@ -2,8 +2,6 @@ package print_test
 
 import (
 	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -49,7 +47,7 @@ func testGeneratedTypedOperatorsRuleBodies(t *testing.T) {
 			t.Fatal("mixed routes: all three operands must use unfinished bodies")
 		}
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute())
 }

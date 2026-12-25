@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -19,7 +18,7 @@ func TestIndexGeneratedGoParity(t *testing.T) {
 }
 
 func testIndexGeneratedGoParity(t *testing.T) {
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, codegentest.IndexCases(), common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.IndexCases(), common.GenOptions{})
 }

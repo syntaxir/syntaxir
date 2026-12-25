@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -34,7 +33,7 @@ func TestUsedFeaturesKeepUserAPI(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	// csv takes every configuration, since it streams; json and python, which do not, guard the
 	// typed and Document surfaces of larger grammars.
 	type config struct {

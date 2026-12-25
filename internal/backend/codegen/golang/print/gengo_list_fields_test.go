@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -35,7 +34,7 @@ var (
 func TestTypedListFields(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, opts := range []common.GenOptions{{}, {NoOpt: listFieldsOff}} {
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, codegentest.ListFieldsCases, opts, nil) {
 			t.Errorf("go-list-fields off %v: %s", len(opts.NoOpt) > 0, m)

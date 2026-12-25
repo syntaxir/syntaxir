@@ -1,8 +1,6 @@
 package common_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -19,7 +17,7 @@ func testGeneratedNodeConstructors(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated consumers")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := codegentest.ConstructorCases()
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), 4)

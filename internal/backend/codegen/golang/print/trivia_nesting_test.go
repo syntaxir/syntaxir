@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -19,7 +17,7 @@ import (
 func TestTriviaGuardsAtTheNestingLimitGenerated(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, c := range codegentest.EqualUnitsCases() {
 		if c.Name != "calculator, left recursion" && c.Name != "long trivia chain" {
 			continue

@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -15,7 +13,7 @@ func TestUnsetFieldsReadZeroGeneratedGoParity(t *testing.T) {
 }
 
 func testUnsetFieldsReadZeroGeneratedGoParity(t *testing.T) {
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, codegentest.UnsetZeroCases(), common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.UnsetZeroCases(), codegentest.ConvertRoute(), 0)
 }

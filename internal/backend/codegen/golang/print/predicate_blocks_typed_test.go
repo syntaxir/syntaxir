@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -28,5 +26,5 @@ var n int
 rule main Row = {n := 0} w:word ({n := 1; false} / {n := 2; n == 2}) $$ => Row{Word: $w, Code: n}
 rule word Word = t:("é") #atomic => Word{Text: text($t)}`, Inputs: []string{"é", "", "a", "éé"}},
 	}
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), cases, codegentest.ConvertRoute(), len(cases))
+	codegentest.GeneratedTypesCorpus(t, "go", cases, codegentest.ConvertRoute(), len(cases))
 }

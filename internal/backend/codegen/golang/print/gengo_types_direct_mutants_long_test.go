@@ -3,9 +3,6 @@
 package print_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -35,10 +32,7 @@ func TestGeneratedTypesDetectBrokenDirectRoute(t *testing.T) {
 }
 
 func testGeneratedTypesDetectBrokenDirectRoute(t *testing.T) {
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := codegentest.GoTypedRows.Cover(t, append(codegentest.GeneratedTypesCases(t), codegentest.TypedInsertionCorpus()...))
 	if got := codegentest.GeneratedTypesMismatches(t, goBin, cases, codegentest.ConvertRoute(), nil, 0); len(got) != 0 {
 		t.Fatalf("control: the unchanged parsers differ:\n%s", strings.Join(got, "\n"))

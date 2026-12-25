@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -369,7 +368,7 @@ func TestOptimizationDisabledParity(t *testing.T) {
 			if !changed {
 				t.Errorf("generating with the %s setting changes no parser of the cases: the flag does nothing there", f.Name)
 			}
-			codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), cases, variant, 0)
+			codegentest.GeneratedTypesCorpus(t, "go", cases, variant, 0)
 		})
 	}
 }
@@ -383,7 +382,7 @@ func TestOptimizationDisabledParity(t *testing.T) {
 func TestOptimizationDisabledUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	var all []string
 	type variant struct {
 		name string
@@ -425,7 +424,7 @@ func TestIntegerOptimizationValuesParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
 	cases := optimizationCases()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, f := range pass.Flags() {
 		if !f.Int || f.ChangesOutput {
 			continue
@@ -455,7 +454,7 @@ func TestOptimizationCombinationsParity(t *testing.T) {
 		}
 	}
 	cases := optimizationCases()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	t.Run("all", func(t *testing.T) { codegentest.GeneratedTypesCorpus(t, goBin, cases, off(names...), 0) })
 	rng := rand.New(rand.NewSource(11))
 	pairs := 3
@@ -487,7 +486,7 @@ var nodeRouteModes = []struct {
 func TestOptimizationDisabledNodeRouteParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	var all []string
 	for _, f := range pass.Flags() {
 		if f.Kind != pass.KindStorage && !f.ChangesOutput {
@@ -517,7 +516,7 @@ func TestOptimizationDisabledNodeRouteParity(t *testing.T) {
 func TestOptimizationDisabledNodeRouteNegativeControl(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, mode := range nodeRouteModes {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
@@ -547,7 +546,7 @@ func TestProfilesParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
 	cases := optimizationCases()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, name := range driver.Profiles() {
 		t.Run(name, func(t *testing.T) {
 			opts := off()
@@ -573,7 +572,7 @@ var profileRouteModes = append(slices.Clone(nodeRouteModes), struct {
 func TestProfilesRouteParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, name := range driver.Profiles()[1:] {
 		for _, mode := range profileRouteModes {
 			t.Run(name+"/"+mode.name, func(t *testing.T) {
@@ -592,7 +591,7 @@ func TestProfilesRouteParity(t *testing.T) {
 func TestProfilesRouteNegativeControl(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	o := common.GenOptions{Document: true, Optimize: "size"}
 	if got := codegentest.GeneratedParsersMismatches(t, goBin, codegentest.FlagParityCases(), o, nil); len(got) != 0 {
 		t.Fatalf("the unchanged Document parsers differ from the engine:\n%s", got[0])
@@ -622,7 +621,7 @@ func TestProfilesStreamParity(t *testing.T) {
 		if testing.Short() {
 			t.Skip("builds generated code")
 		}
-		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+		goBin := "go"
 		cases := append([]codegentest.Case(nil), streamCorpus...)
 		for _, c := range codegentest.GenCorpus(t) {
 			if strings.Contains(c.Src, "#stream") {

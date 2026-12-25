@@ -5,10 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -192,7 +190,7 @@ func testActionGeneratedTargets(t *testing.T) {
 		}
 		return cases
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := list(true)
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	node := tooltest.RequireNode(t)
@@ -221,7 +219,7 @@ func testActionFixedGeneratedTargets(t *testing.T) {
 	for i := range cases {
 		cases[i].Name = fmt.Sprintf("%d %s", i, cases[i].Name)
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	node := tooltest.RequireNode(t)
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
@@ -249,7 +247,7 @@ func testActionDifferentialDetectsBrokenTargets(t *testing.T) {
 	for i := range list {
 		list[i].Name = fmt.Sprintf("%d %s", i, list[i].Name)
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	// Each mutant changes one pattern of the code, which must occur in the generated code. Every action expression of
 	// these cases is printed from Exec IR, which calls the compositions with the constant of the operator.
 	for _, m := range []struct{ name, from, to string }{
@@ -363,7 +361,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 			t.Errorf("%s: %s: no generated action expression notices", target, m.name)
 		}
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, m := range []mutant{
 		{"control: unchanged", `c.P.ActionHull(c, `, `c.P.ActionHull(c, `},
 		{"a tuple becomes a list", `c.P.ActionHull(c, true, `, `c.P.ActionHull(c, false, `},
@@ -545,7 +543,7 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 			return []byte(s)
 		}
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, m := range append(goMutants, noList) {
 		hits := 0
 		got := codegentest.GeneratedParsersMismatches(t, goBin, list, common.GenOptions{}, mutateGo(m, &hits))
@@ -637,7 +635,7 @@ func testActionPassesDetectBrokenTargets(t *testing.T) {
 	goBytes := func(mutate func(string) string) func([]byte) []byte {
 		return func(code []byte) []byte { return []byte(mutate(string(code))) }
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	// The Go parsers run under the default limit controls, so the action expression as written runs, and the mutants
 	// of the test of the literals force it.
 	const goForce, goForced = `if c.P.Control == nil {`, `if true {`
