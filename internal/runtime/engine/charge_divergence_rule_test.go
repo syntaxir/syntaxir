@@ -9,9 +9,10 @@ import (
 )
 
 // TestChargeDivergencesRule pins what chargeDivergences counts as a divergence, on backends made up
-// for it whose reference counts 10 units: another total, another decision at a limit below the total,
-// and a report whose Used is not past the limit and within the total or whose Requested is not 0 are
-// divergences, while a report that only places its Used elsewhere in (limit, total] is not.
+// for it: another total, another decision at a limit below the total, and a report whose Used is not
+// past the limit and within the total and the overshoot or whose Requested is not 0 are divergences,
+// while a report that only places its Used elsewhere within those bounds is not. A reference that
+// breaks the rule is reported too.
 func TestChargeDivergencesRule(t *testing.T) {
 	t.Parallel()
 	const total = 10
@@ -49,10 +50,25 @@ func TestChargeDivergencesRule(t *testing.T) {
 			t.Errorf("%s: divergences %v, want divergence %v", c.name, got, c.diverge)
 		}
 	}
-	// A reference whose own report at a limit breaks the rule diverges too.
-	bad := chargeBackend{"bad reference", stops(total, atTotal, 5, "5/0")}
-	got := chargeDivergences([]chargeBackend{bad, ref}, []string{""})
-	if !slices.ContainsFunc(got, func(d chargeDivergence) bool { return d.backend == bad.name }) {
-		t.Errorf("bad reference: divergences %v, want one of the reference", got)
+	// A backend that checks only at the end of the parse reports its total at every limit, which
+	// exceeds the overshoot of a low limit once the total is past K + B.
+	const long = 3 * limitOvershoot
+	longRef := chargeBackend{"reference", stops(long, next, 0, "")}
+	if got := chargeDivergences([]chargeBackend{longRef, {"checks only at the end", stops(long, func(uint64) uint64 { return long }, 0, "")}}, []string{""}); len(got) == 0 {
+		t.Errorf("checks only at the end: no divergence")
+	}
+	if got := chargeDivergences([]chargeBackend{longRef, {"checks within the overshoot", stops(long, next, 0, "")}}, []string{""}); len(got) != 0 {
+		t.Errorf("checks within the overshoot: divergences %v", got)
+	}
+	// A reference whose own report at a limit breaks the rule diverges too, also one that completes
+	// below its total.
+	for _, bad := range []chargeBackend{
+		{"reference at the limit", stops(total, atTotal, 5, "5/0")},
+		{"reference complete below its total", stops(total, atTotal, 3, "ok")},
+	} {
+		got := chargeDivergences([]chargeBackend{bad, ref}, []string{""})
+		if !slices.ContainsFunc(got, func(d chargeDivergence) bool { return d.backend == bad.name }) {
+			t.Errorf("%s: divergences %v, want one of the reference", bad.name, got)
+		}
 	}
 }
