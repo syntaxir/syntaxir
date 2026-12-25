@@ -80,13 +80,16 @@ func TestTrainLandDeletesTheLandedBranches(t *testing.T) {
 	}
 }
 
-// commit adds file in dir and commits it with an acceptable message. Its content is its name; a Go file holds the name in a
-// comment of an empty package p, because a gate that runs on the tree fails on a file that gofmt cannot parse.
+// goSource is the content of a Go file of a scratch repository: an empty package p with note in a comment, which
+// makes one content differ from another. A gate that runs on the tree fails on a file that gofmt cannot parse.
+func goSource(note string) string { return "package p\n\n// " + note + "\n" }
+
+// commit adds file in dir and commits it with an acceptable message. Its content is its name, in a Go source for a Go file.
 func commit(t *testing.T, dir string, env []string, file string) {
 	t.Helper()
 	content := file
 	if filepath.Ext(file) == ".go" {
-		content = "package p\n\n// " + file + "\n"
+		content = goSource(file)
 	}
 	write(t, filepath.Join(dir, file), content, 0o644)
 	mustRun(t, dir, env, "git", "add", file)

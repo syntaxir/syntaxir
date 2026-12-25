@@ -495,7 +495,7 @@ esac
 `, 0o755)
 	mustRun(t, w, env, "git", "fetch", "-q", "origin")
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code2", "origin/main")
-	write(t, filepath.Join(w, "internal/runtime/engine/y.go"), "y", 0o644)
+	write(t, filepath.Join(w, "internal/runtime/engine/y.go"), goSource("y"), 0o644)
 	mustRun(t, w, env, "git", "add", "internal/runtime/engine/y.go")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add y", "-m", "The test needs it.")
 	step(true, nil, "stack", "c2", "feat/code2")
@@ -595,7 +595,7 @@ esac
 	// started instead of starting another.
 	mustRun(t, w, env, "git", "fetch", "-q", "origin")
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code5", "origin/main")
-	write(t, filepath.Join(w, "internal/runtime/engine/w.go"), "w", 0o644)
+	write(t, filepath.Join(w, "internal/runtime/engine/w.go"), goSource("w"), 0o644)
 	mustRun(t, w, env, "git", "add", "internal/runtime/engine/w.go")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add w", "-m", "The test needs it.")
 	step(true, nil, "stack", "c5", "feat/code5")
@@ -620,7 +620,7 @@ esac
 	// An Actions run on another tip does not count: a code change restacked after the run needs a run of its own.
 	mustRun(t, w, env, "git", "fetch", "-q", "origin")
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code3", "origin/main")
-	write(t, filepath.Join(w, "internal/runtime/engine/z.go"), "z", 0o644)
+	write(t, filepath.Join(w, "internal/runtime/engine/z.go"), goSource("z"), 0o644)
 	mustRun(t, w, env, "git", "add", "internal/runtime/engine/z.go")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add z", "-m", "The test needs it.")
 	step(true, nil, "stack", "c3", "feat/code3")
@@ -692,7 +692,7 @@ esac
 
 	// A golden path outside the engine paths needs the long tier that pins its goldens, so engine, too.
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "fix/lint", "origin/main")
-	write(t, filepath.Join(w, "internal/analysis/lint/x_test.go"), "x", 0o644)
+	write(t, filepath.Join(w, "internal/analysis/lint/x_test.go"), goSource("x"), 0o644)
 	mustRun(t, w, env, "git", "add", "internal/analysis/lint/x_test.go")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Change a lint golden", "-m", "The test needs it.")
 	step(true, nil, "stack", "g1", "fix/lint")
@@ -709,7 +709,7 @@ esac
 	// land says which commit alpha-parsers' main must move to when the run on the tip tested one.
 	mustRun(t, w, env, "git", "fetch", "-q", "origin")
 	mustRun(t, w, env, "git", "checkout", "-q", "-b", "feat/code4", "origin/main")
-	write(t, filepath.Join(w, "internal/runtime/engine/z.go"), "a", 0o644)
+	write(t, filepath.Join(w, "internal/runtime/engine/z.go"), goSource("a"), 0o644)
 	mustRun(t, w, env, "git", "add", "internal/runtime/engine/z.go")
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Add z", "-m", "The test needs it.")
 	step(true, nil, "stack", "c4", "feat/code4")
