@@ -661,7 +661,20 @@ computed inside a lookahead or the `skip` of an Operators Rule answers only the
 calls inside them, and a result computed outside them answers every call,
 whether or not it has recovered errors. Whether a call is inside a lookahead or a
 `skip` is thus part of the key of a result computed there, and not of one
-computed outside them. The memo answers a call from one entry of its key. A store under a
+computed outside them. In a parse of a [Document](documents.md), which stores
+every result, a call of a memoized rule inside a lookahead or a `skip` is
+evaluated as a call outside them: its body records the expectations of its
+failures, which its result keeps and which the expectations of the parse take
+only where a call outside them reuses the result, so its result answers every
+call. What the body calls is then outside them too, up to a lookahead or a
+`skip` inside the body. Otherwise, once the parse drops an entry that lags
+behind too many edits, a result that it computes again inside a lookahead would
+not answer the call outside the lookahead that follows, which would evaluate the
+body once more where a parse from scratch may answer from its memo. This does not
+hold of a call of a leader, which grows its result as the item on contexts
+below describes, of a call in the context of a growth, whose result the context
+keeps, or of a call in a parse with missing-token insertion, which inserts
+tokens only outside lookaheads. The memo answers a call from one entry of its key. A store under a
 key whose entry the parse can use keeps one entry that answers every call
 that the entry or the new result answered: the result computed outside a
 lookahead if exactly one of the two was, and the new one otherwise, with the

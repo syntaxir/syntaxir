@@ -648,7 +648,10 @@ contains `#missing`, directly or through the rules it calls. A first evaluation
 may leave no result, a result computed inside a lookahead or a `skip` answers
 only the calls inside them, and one computed outside them answers every call,
 so at most one evaluation in each of the two states stores a result, which
-gives the three evaluations.
+gives the three evaluations. A Document makes a memoized call inside a
+lookahead or a `skip` in the state outside them, but for the calls that
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) excepts,
+which only removes evaluations in the state inside them.
 
 **Transient calls of a Document.** The claims of the lemmas below on
 activations, owners and own regions read a Document parse as if it evaluated
