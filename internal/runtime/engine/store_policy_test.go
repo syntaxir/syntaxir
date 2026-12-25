@@ -92,8 +92,10 @@ func TestMemoStorePolicyReferenceCounts(t *testing.T) {
 }
 
 // TestMemoStorePolicyDocument checks the store policy for the Documents of the engine: the first
-// parse of a Document evaluates a rule at least as often as a memo storing every first call and at
-// most as often as one deferring each, as TestMemoStorePolicy says of ordinary parses. (The
+// parse of a Document evaluates a rule at least as often as a memo storing every first call whose
+// results inside lookaheads answer every call, as a Document's do (spec/runtime/parsing.md,
+// Evaluations of Rules), and at most as often as one deferring each, as TestMemoStorePolicy says of
+// ordinary parses. (The
 // reference Document memoizes every call, the first of a rule at a position as well, and
 // TestMemoStorePolicyReferenceCounts pins that.) The parse after an edit reuses what the edit leaves
 // valid, which the policy leaves out, so the edit check is only a sanity bound: it evaluates the rule
@@ -105,7 +107,8 @@ func TestMemoStorePolicyDocument(t *testing.T) {
 			continue
 		}
 		prog := mustCompile(t, c.Src)
-		deferred, stored := c.StorePolicyEvals(true)
+		deferred, _ := c.StorePolicyEvals(true)
+		stored := c.DocumentStorePolicyEvals()
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			var pr instrument.Profile
 			o := ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}}
@@ -143,7 +146,8 @@ func TestMemoStorePolicyDocument(t *testing.T) {
 
 // TestMemoStorePolicyDocumentReferenceCounts pins that the reference Document memoizes every call, the
 // first of a rule at a position as well, so that its first parse evaluates a rule exactly as often as
-// a memo storing every first call. The policy does not require it.
+// a memo storing every first call whose results inside lookaheads answer every call. The policy does
+// not require it.
 func TestMemoStorePolicyDocumentReferenceCounts(t *testing.T) {
 	t.Parallel()
 	for _, c := range codegentest.StorePolicyCases() {
@@ -151,7 +155,7 @@ func TestMemoStorePolicyDocumentReferenceCounts(t *testing.T) {
 			continue
 		}
 		prog := mustCompile(t, c.Src)
-		_, stored := c.StorePolicyEvals(true)
+		stored := c.DocumentStorePolicyEvals()
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			var pr instrument.Profile
 			o := ParseOptions{Backend: b, Profiles: []*instrument.Profile{&pr}}

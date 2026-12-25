@@ -19,7 +19,8 @@ import (
 // evaluations of a memoized rule at a position outside every context of growths, only the first may
 // leave no result in the memo. So Parse, ParseValue, Recognize, ParseStream and the first parse of a
 // Document (untyped and typed), for each case of codegentest.StorePolicyCases, evaluate the rule at
-// least as often as a memo storing every first call and at most as often as one deferring each.
+// least as often as a memo storing every first call (whose results inside lookaheads, in a Document,
+// answer every call) and at most as often as one deferring each.
 func TestGeneratedStorePolicy(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, func(t *testing.T) {
@@ -144,8 +145,9 @@ func (n storeCounts) envelope() []string {
 		return bad
 	}
 	recDeferred, recStored := n.c.StorePolicyEvals(false)
-	check("a Document", n.doc, stored, deferred)
-	check("a typed Document", n.typedDoc, stored, deferred)
+	docStored := n.c.DocumentStorePolicyEvals()
+	check("a Document", n.doc, docStored, deferred)
+	check("a typed Document", n.typedDoc, docStored, deferred)
 	check("Parse", n.parse, stored, deferred)
 	check("ParseValue", n.value, stored, deferred)
 	check("Recognize", n.recog, recStored, recDeferred)
@@ -167,8 +169,9 @@ func (n storeCounts) pinMismatches() []string {
 		return bad
 	}
 	recDeferred, _ := n.c.StorePolicyEvals(false)
-	check("a Document", n.doc, stored)
-	check("a typed Document", n.typedDoc, stored)
+	docStored := n.c.DocumentStorePolicyEvals()
+	check("a Document", n.doc, docStored)
+	check("a typed Document", n.typedDoc, docStored)
 	check("Parse", n.parse, deferred)
 	check("ParseValue", n.value, deferred)
 	check("Recognize", n.recog, recDeferred)

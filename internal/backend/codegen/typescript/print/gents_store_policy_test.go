@@ -51,12 +51,12 @@ func TestGeneratedTSStorePolicyReferenceCounts(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	var bad []string
 	for _, n := range tsStorePolicyCounts(t, node, false, nil) {
-		deferred, stored := n.c.StorePolicyEvals(true)
+		deferred, _ := n.c.StorePolicyEvals(true)
 		recDeferred, _ := n.c.StorePolicyEvals(false)
 		for _, x := range []struct {
 			entry     string
 			got, want int
-		}{{"a Document", n.doc, stored}, {"a parse", n.parse, deferred}, {"a recognition", n.recog, recDeferred}} {
+		}{{"a Document", n.doc, n.c.DocumentStorePolicyEvals()}, {"a parse", n.parse, deferred}, {"a recognition", n.recog, recDeferred}} {
 			if x.got != x.want {
 				bad = append(bad, fmt.Sprintf("%s: %s evaluated %d times in %s, the library %d", n.c.Name, n.c.Rule, x.got, x.entry, x.want))
 			}
@@ -128,7 +128,7 @@ func tsStorePolicyEnvelope(counts []tsStoreCounts) []string {
 		for _, x := range []struct {
 			entry       string
 			got, lo, hi int
-		}{{"a Document", n.doc, stored, deferred}, {"a parse", n.parse, stored, deferred}, {"a recognition", n.recog, recStored, recDeferred}} {
+		}{{"a Document", n.doc, n.c.DocumentStorePolicyEvals(), deferred}, {"a parse", n.parse, stored, deferred}, {"a recognition", n.recog, recStored, recDeferred}} {
 			if x.got < x.lo || x.got > x.hi {
 				bad = append(bad, fmt.Sprintf("%s: %s evaluated %d times in %s, want %d to %d", n.c.Name, n.c.Rule, x.got, x.entry, x.lo, x.hi))
 			}

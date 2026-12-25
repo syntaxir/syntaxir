@@ -215,14 +215,24 @@ type storeCall struct {
 // them is a mix of the two for different rules or positions. In a parse that defers, the count is
 // exact where the model of the deferral below is.
 func (c StorePolicyCase) StorePolicyEvals(parse bool) (deferred, stored int) {
-	return c.simulate(parse, true), c.simulate(parse, false)
+	return c.simulate(parse, true, false), c.simulate(parse, false, false)
+}
+
+// DocumentStorePolicyEvals returns the body evaluations of the rule in the first parse of a Document
+// that stores every first call, with values: as the stored count of StorePolicyEvals, except that a
+// Document evaluates a memoized call inside a lookahead as outside it, so that its result answers every
+// later call (spec/runtime/parsing.md, Evaluations of Rules).
+func (c StorePolicyCase) DocumentStorePolicyEvals() int {
+	return c.simulate(true, false, true)
 }
 
 // simulate runs the model. A rule defers its first call at each position until the repeated calls
 // that it has seen (a call at a position that an earlier call there saw) exceed a sixteenth of all
 // its calls, and then stores every call (the adaptive switch of the reference implementation,
 // whose effect on the first call a case with repeated calls shows).
-func (c StorePolicyCase) simulate(parse, deferFirst bool) int {
+//
+// With document, a result computed inside a lookahead answers every call, as one computed outside.
+func (c StorePolicyCase) simulate(parse, deferFirst, document bool) int {
 	type variant struct {
 		calls, repeats int
 		eager          bool
@@ -262,8 +272,8 @@ func (c StorePolicyCase) simulate(parse, deferFirst bool) int {
 			covered := false
 			for _, e := range stored[v] {
 				// A result computed outside a lookahead answers every call, one computed inside only
-				// the calls inside.
-				if e.key == call.key && (!e.inside || call.inside) {
+				// the calls inside, except in a Document.
+				if e.key == call.key && (!e.inside || call.inside || document) {
 					covered = true
 				}
 			}
