@@ -128,17 +128,10 @@ func flowProgramsOf(t testing.TB, src string, pick func(rule string) bool, mutat
 }
 
 // flowReference returns the tree and the error of the closure backend for input, the reference of
-// the Flow bodies, which share no code with it. It returns the spend of the closure backend too,
-// unless the bytecode backend does not yet charge the units of the closure backend on grammar
-// (knownChargeDivergences): then the spend is that of the recursive VM on prog, which pins the charges of a Flow body to those of the
-// bodies that the compiler selects.
-func flowReference(t *testing.T, prog *Program, grammar, input string) (string, string, uint64) {
+// the Flow bodies, which share no code with it, and its spend.
+func flowReference(t *testing.T, prog *Program, input string) (string, string, uint64) {
 	t.Helper()
-	tree, msg, used := parseChargedWith(t, prog, input, Closure)
-	if knownChargeDivergences[grammar+"|bytecode"] {
-		_, _, used = parseCharged(t, prog, input)
-	}
-	return tree, msg, used
+	return parseChargedWith(t, prog, input, Closure)
 }
 
 // mutateCall changes the first call of a Flow body to call the null rule (jsonNull), a different rule
@@ -172,7 +165,7 @@ var jsonDifferentialInputs = []string{
 func TestFlowBodyJSONValueDifferential(t *testing.T) {
 	old, spiked := jsonFlowPrograms(t, nil)
 	for _, in := range jsonDifferentialInputs {
-		ot, oe, ou := flowReference(t, old, "json", in)
+		ot, oe, ou := flowReference(t, old, in)
 		st, se, su := parseCharged(t, spiked, in)
 		if ot != st || oe != se || ou != su {
 			t.Errorf("input %q: closure tree %s err %s spend %d; flow tree %s err %s spend %d", in, ot, oe, ou, st, se, su)
@@ -224,7 +217,7 @@ func TestFlowBodyJSONValueFileForm(t *testing.T) {
 		t.Fatalf("loaded Flow bodies %v, want %v", got, want)
 	}
 	for _, in := range jsonDifferentialInputs {
-		ot, oe, ou := flowReference(t, old, "json", in)
+		ot, oe, ou := flowReference(t, old, in)
 		lt, le, lu := parseCharged(t, loaded, in)
 		if ot != lt || oe != le || ou != lu {
 			t.Errorf("input %q: closure tree %s err %s spend %d; loaded flow tree %s err %s spend %d", in, ot, oe, ou, lt, le, lu)
@@ -256,7 +249,7 @@ func TestFlowBodyDifferentialDetectsMutations(t *testing.T) {
 	})
 	trees, spends := false, false
 	for _, in := range jsonDifferentialInputs {
-		ot, oe, ou := flowReference(t, old, "json", in)
+		ot, oe, ou := flowReference(t, old, in)
 		ct, _, _ := parseCharged(t, called, in)
 		pt, pe, pu := parseCharged(t, peeked, in)
 		trees = trees || ot != ct
@@ -281,7 +274,7 @@ func TestFlowBodyJSONValueIterative(t *testing.T) {
 	_, called := jsonFlowPrograms(t, mutateCall)
 	changed := false
 	for _, in := range jsonDifferentialInputs {
-		ot, oe, ou := flowReference(t, old, "json", in)
+		ot, oe, ou := flowReference(t, old, in)
 		st, se, su := parseChargedWith(t, spiked, in, BytecodeIterative)
 		if ot != st || oe != se || ou != su {
 			t.Errorf("input %q: closure tree %s err %s spend %d; flow tree %s err %s spend %d", in, ot, oe, ou, st, se, su)
@@ -360,7 +353,7 @@ func TestFlowBodiesTestdataGrammars(t *testing.T) {
 			}
 			for _, in := range grammarCorpus(t, path) {
 				for _, b := range []Backend{Bytecode, BytecodeIterative} {
-					ot, oe, ou := flowReference(t, old, filepath.Base(filepath.Dir(path)), in)
+					ot, oe, ou := flowReference(t, old, in)
 					ft, fe, fu := parseChargedWith(t, flows, in, b)
 					if ot != ft || oe != fe || ou != fu {
 						t.Errorf("%v, input of %d bytes: closure err %s spend %d; flow err %s spend %d; trees equal: %v", b, len(in), oe, ou, fe, fu, ot == ft)
