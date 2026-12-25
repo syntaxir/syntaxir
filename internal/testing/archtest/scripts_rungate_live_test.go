@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -392,11 +393,73 @@ func TestRunGateKilledStopsItsGate(t *testing.T) {
 	waitFor(t, 10*time.Second, "the testslot records to go", func() bool { return len(queueLeft(t, r.state)) == 0 })
 }
 
+// TestRunGateKilledWithItsGroupStopsItsGate checks a run-gate.sh killed with its whole process group (SIGKILL): the
+// watch runs in a group of its own, so it stops the gate and removes the live record all the same.
+func TestRunGateKilledWithItsGroupStopsItsGate(t *testing.T) {
+	r := newLiveRepo(t)
+	g, step := r.stepRunning("live-group")
+	if err := syscall.Kill(-g.cmd.Process.Pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	g.wait(t, 10*time.Second)
+	waitFor(t, 30*time.Second, "the step of the killed gate to end", func() bool { return !alive(step) })
+	waitFor(t, 30*time.Second, "the watch to remove the live record", func() bool {
+		_, err := os.Stat(r.live)
+		return err != nil
+	})
+	waitFor(t, 10*time.Second, "the testslot records to go", func() bool { return len(queueLeft(t, r.state)) == 0 })
+}
+
+// TestRunGateJudgesALeaderlessGroup checks a live record whose run-gate.sh and group leader are gone while the group
+// is not, and no process of it runs the gate's scripts: the record counts as live while it is newer than the
+// machine's start, and is stale, with the group left alone, when it is older.
+func TestRunGateJudgesALeaderlessGroup(t *testing.T) {
+	r := newLiveRepo(t)
+	tip := r.rev("HEAD")
+	lead := exec.Command("bash", "-c", "sleep 300 > /dev/null 2>&1 & echo $!")
+	lead.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	out, err := lead.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg := lead.Process.Pid
+	t.Cleanup(func() { syscall.Kill(-pg, syscall.SIGKILL) })
+	gone := childexec.Command("true")
+	if err := gone.Run(); err != nil {
+		t.Fatal(err)
+	}
+	record := "pid=" + strconv.Itoa(gone.Process.Pid) + " start=Thu_Jan_1_00:00:00_2026 pgid=" + strconv.Itoa(pg) +
+		" gstart=Thu_Jan_1_00:00:00_2026 tag=leaderless tip=" + tip + " log=/dev/null\n"
+	write(t, r.live, record, 0o644)
+	if out, code := r.startGate(nil, "-t", "live-b", "code").wait(t, 60*time.Second); code != 2 || !strings.Contains(out, "tag leaderless") {
+		t.Fatalf("a gate beside a fresh record of a leaderless group exited %d, want 2:\n%s", code, out)
+	}
+	write(t, r.live, record, 0o644)
+	old := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(r.live, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := r.startGate(nil, "-t", "live-c", "code").wait(t, 60*time.Second); code != 0 {
+		t.Fatalf("a gate beside a record from before the machine's start exited %d, want 0:\n%s", code, out)
+	}
+	if !alive(member) {
+		t.Errorf("a gate signalled the group of a stale record")
+	}
+}
+
 // TestRunGateSignalsStopItsGate checks that INT and HUP to run-gate.sh stop its gate as TERM does: the step ends and
 // releases its testslot records, run-gate.sh exits non-zero, and it leaves no live record and no record of its tip.
 func TestRunGateSignalsStopItsGate(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM} {
 		t.Run(sig.String(), func(t *testing.T) {
+			// A signal ignored here is ignored in run-gate.sh too (bash cannot trap one ignored on entry).
+			if signal.Ignored(sig) {
+				t.Skipf("%v is ignored in this process", sig)
+			}
 			r := newLiveRepo(t)
 			g, step := r.stepRunning("live-sig")
 			if err := g.cmd.Process.Signal(sig); err != nil {

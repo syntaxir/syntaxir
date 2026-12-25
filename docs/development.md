@@ -110,7 +110,7 @@ refused with exit 2 and the running gate's tag and log (give every level to one 
 the gate of the older one with TERM, whose steps release their reservations, and runs (`gates/superseded.log` lists
 each such stop). Nothing is killed: when the older gate has not ended within `SXIR_GATE_SUPERSEDE_WAIT` seconds, the
 newer run exits 1. A gate whose worktree's HEAD leaves the tip while it runs is stopped and exits 3, since it tested
-neither tip, and a gate whose `run-gate.sh` was killed is stopped by its watch. A record whose gate is gone is replaced;
+neither tip, and a gate whose `run-gate.sh` was killed, alone or with its process group, is stopped by its watch. A record whose gate is gone is replaced;
 train gates and detached worktrees follow the same rule.
 
 **Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`, `internal/backend/codegen/`

@@ -33,8 +33,10 @@
 # group and its leader's start (the gate runs in a group of its own), the tag, the tip and the log. A gate's command
 # line names its worktree first (run-gate.sh -w WORKTREE; a run without that form runs again with it), and a record
 # counts as live only while its run-gate.sh runs with that command line and start time, or while its group does (the
-# leader running this worktree's hack/gate.sh with the recorded start, or gone while the group is not). Any other
-# record, a corrupt one included, is stale and replaced; start times are compared in UTC (sxir_lstart_utc).
+# leader running this worktree's hack/gate.sh with the recorded start, or gone while the group is not and the record is
+# newer than the machine's start or a process of the group runs the gate's scripts). Any other record, a corrupt one
+# included, is stale and replaced, and is never signalled; start times are compared in UTC (sxir_lstart_utc), and a
+# process for which ps prints nothing counts as live without being signalled.
 # When the worktree already has a live gate of the same tip, run-gate.sh refuses with exit 2 and names that gate; give
 # every level to one run instead. When the live gate is of an older tip, run-gate.sh supersedes it: it logs that to
 # gates/superseded.log and sends TERM to that run-gate.sh and its group, again every 5 seconds, until both have ended
@@ -44,8 +46,9 @@
 # exits only after its gate's whole group has ended; one whose group runs on that long after the gate exits 1 and keeps
 # the live record. A watch beside the gate reads the worktree's HEAD every SXIR_GATE_HEAD_POLL seconds (default 60),
 # and when it has left the tip, stops the gate; run-gate.sh then exits 3 (also when HEAD moved after the watch last
-# looked), since the gate tested neither tip. When run-gate.sh is killed, the watch stops the gate and removes the
-# live record once the group has ended. A gate that does not count (superseded, moved, failed) withdraws the record
+# looked), since the gate tested neither tip. When run-gate.sh is killed, alone or with its process group (the watch
+# and the gate run in groups of their own), the watch stops the gate and removes the live record once the group has
+# ended. A gate that does not count (superseded, moved, failed) withdraws the record
 # of its tip. The rule holds for every worktree, detached ones and the gates of a train included.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -145,35 +148,85 @@ live_write() {
   printf 'pid=%s start=%s pgid=%s gstart=%s tag=%s tip=%s log=%s\n' "$$" "$me_start" "$1" "$2" "$tag" "$tip" "$log" \
     > "$live.$$" && mv -f "$live.$$" "$live" || die "cannot write $live"
 }
-# gate_proc_alive PID START: PID is a run-gate.sh of this worktree that started at START. A pid that is not a number
-# above 1 (0 and 1 would signal a group or init), or an empty start, names no gate.
+# proc_state PID START WORDS returns 0 when PID started at START and its command line holds WORDS, 1 when it does not
+# (no such process, or one with another start or command line: a reused pid), and 2 when that is unknown: the process
+# exists and ps printed nothing for it, three times. Only a start that ps printed and that differs counts as reuse.
+proc_state() {
+  local i st cmd
+  for i in 1 2 3; do
+    kill -0 "$1" 2>/dev/null || return 1
+    st=$(sxir_lstart_utc "$1")
+    cmd=$(ps -ww -o command= -p "$1" 2>/dev/null) || cmd=
+    if [ -n "$st" ] && [ -n "$cmd" ]; then
+      [ "$st" = "$2" ] || return 1
+      case $cmd in *"$3"*) return 0 ;; *) return 1 ;; esac
+    fi
+    [ -z "$st" ] || [ "$st" = "$2" ] || return 1
+    sleep 0.2
+  done
+  return 2
+}
+# boot_time prints when the machine started (seconds since the epoch); empty when it cannot tell.
+boot_time() {
+  sysctl -n kern.boottime 2>/dev/null | sed -n 's/^{ *sec = \([0-9][0-9]*\),.*/\1/p' || true
+  [ ! -r /proc/stat ] || sed -n 's/^btime //p' /proc/stat 2>/dev/null || true
+}
+# group_names_gate PGID: a process of the group runs something of this worktree's gate: its command line names the
+# worktree or a queue wrapper of the steps (testslot.sh, benchlock.sh).
+group_names_gate() {
+  local pg cmd
+  while read -r pg cmd; do
+    [ "$pg" = "$1" ] || continue
+    case $cmd in *"$wt"* | *testslot.sh* | *benchlock.sh*) return 0 ;; esac
+  done <<< "$(ps -ax -ww -o pgid= -o command= 2>/dev/null || true)"
+  return 1
+}
+# gate_proc_alive PID START returns as proc_state: PID is (0), is not (1), or may be (2) a run-gate.sh of this worktree
+# that started at START. A pid that is not a number above 1 (0 and 1 would signal a group or init), or an empty start,
+# names no gate.
 gate_proc_alive() {
   num_ok "$1" && [ -n "$2" ] || return 1
-  kill -0 "$1" 2>/dev/null || return 1
-  [ "$(sxir_lstart_utc "$1")" = "$2" ] || return 1
-  ps -ww -o command= -p "$1" 2>/dev/null | grep -qF -- "run-gate.sh -w $wt "
+  proc_state "$1" "$2" "run-gate.sh -w $wt "
 }
-# gate_group_alive PGID GSTART: the group of a gate of this worktree has a process. Its leader runs this worktree's
-# hack/gate.sh and started at GSTART, or is gone while the group is not: a group id is not reused while the group has
-# a process, so a group whose leader has ended is still the gate's.
+# gate_group_alive PGID GSTART returns 0 when the group of a gate of this worktree (as the live record names it) has
+# a process, 1 when not, and 2 when that is unknown. While its leader runs, that is the leader running this worktree's
+# hack/gate.sh with the start GSTART. A group whose leader has ended is the gate's only while the record is newer than
+# the machine's start (a group id is not reused while the group has a process, but a record from before a restart
+# names nothing) or while a process of the group runs something of the gate (group_names_gate); else it is stale.
 gate_group_alive() {
-  local st
+  local m b
   num_ok "$1" && [ -n "$2" ] || return 1
   kill -0 -- "-$1" 2>/dev/null || return 1
-  st=$(sxir_lstart_utc "$1")
-  [ -n "$st" ] || return 0
-  [ "$st" = "$2" ] && ps -ww -o command= -p "$1" 2>/dev/null | grep -qF -- "$wt/hack/gate.sh"
+  if kill -0 "$1" 2>/dev/null; then
+    proc_state "$1" "$2" "$wt/hack/gate.sh"
+    return
+  fi
+  m=$(stat -f %m "$live" 2>/dev/null || stat -c %Y "$live" 2>/dev/null || true)
+  b=$(boot_time | head -n 1)
+  if [ -n "$m" ] && [ -n "$b" ] && [ "$m" -gt "$b" ]; then return 0; fi
+  group_names_gate "$1"
 }
-# live_alive: the record just read names a gate that runs: its run-gate.sh, or its group when run-gate.sh is gone
-# (killed) and the gate is not.
-live_alive() { gate_proc_alive "$lv_pid" "$lv_start" || gate_group_alive "$lv_pgid" "$lv_gstart"; }
+# live_alive: the record just read names a gate that runs, or may: its run-gate.sh, or its group when run-gate.sh is
+# gone (killed) and the gate is not.
+live_alive() {
+  local r=0
+  gate_proc_alive "$lv_pid" "$lv_start" || r=$?
+  [ "$r" = 1 ] || return 0
+  r=0
+  gate_group_alive "$lv_pgid" "$lv_gstart" || r=$?
+  [ "$r" != 1 ]
+}
 # live_release removes the live record when it is this gate's and the gate's group has ended, and stops the HEAD
 # watch. It runs on every exit. A group that still runs keeps the record, so that the worktree's gate stays live.
 # shellcheck disable=SC2329  # runs from the trap
 live_release() {
   [ -z "$watch" ] || kill "$watch" 2>/dev/null || true
   [ -n "$live_mine" ] || return 0
-  if [ -n "$child" ] && gate_group_alive "$child" "$child_start"; then return 0; fi
+  if [ -n "$child" ]; then
+    local r=0
+    gate_group_alive "$child" "$child_start" || r=$?
+    [ "$r" = 1 ] || return 0
+  fi
   live_lock
   if live_read "$live" && [ "$lv_pid" = "$$" ] && [ "$lv_start" = "$me_start" ]; then rm -f "$live"; fi
   live_unlock
@@ -194,25 +247,28 @@ trap on_term TERM INT HUP
 # steps' own groups running with their slots taken away.
 stop_live() {
   local pid=$lv_pid start=$lv_start pg=$lv_pgid gs=$lv_gstart old=$lv_tip waited=0 a g
+  # a and g: 0 alive (signalled), 2 unknown (waited for, not signalled), 1 ended.
   while :; do
     [ -z "$term" ] || exit 143
     live_lock
     if live_read "$live" && [ "$lv_pid" = "$pid" ] && [ "$lv_start" = "$start" ]; then pg=$lv_pgid gs=$lv_gstart; fi
     live_unlock
-    a=; ! gate_proc_alive "$pid" "$start" || a=1
-    g=; ! gate_group_alive "$pg" "$gs" || g=1
-    [ -n "$a$g" ] || return 0
+    a=0; gate_proc_alive "$pid" "$start" || a=$?
+    g=0; gate_group_alive "$pg" "$gs" || g=$?
+    [ "$a$g" != 11 ] || return 0
     [ "$waited" -lt "$supersede_wait" ] \
       || die "the gate of tip $old in $wt (run-gate.sh pid $pid, group ${pg:-none}) did not end within ${supersede_wait}s of TERM; nothing was killed: stop it, then run again"
     if [ $((waited % 5)) = 0 ]; then
-      [ -z "$a" ] || kill -TERM "$pid" 2>/dev/null || true
-      [ -z "$g" ] || kill -TERM -- "-$pg" 2>/dev/null || true
+      [ "$a" != 0 ] || kill -TERM "$pid" 2>/dev/null || true
+      [ "$g" != 0 ] || kill -TERM -- "-$pg" 2>/dev/null || true
     fi
     sleep 1
     waited=$((waited + 1))
   done
 }
 mkdir -p "$live_dir"
+# A note that a gate of this pid was superseded belongs to an earlier process with this pid.
+rm -f "$live_dir/superseded.$$"
 while :; do
   [ -z "$term" ] || exit 143
   live_lock
@@ -281,9 +337,12 @@ live_unlock
 gate_running() { kill -0 -- "-$child" 2>/dev/null; }
 # The watch, beside the gate. When the worktree's HEAD leaves the tip (read every SXIR_GATE_HEAD_POLL seconds), the
 # gate tests a tree that it cannot record: the watch stops the gate and this script exits 3. When this script is gone
-# (killed), the watch stops the gate and then removes the live record, which names the gate's group until then. It
-# sends TERM again every 5 seconds until the group has ended, and kills nothing.
+# (killed, with its process group too: the watch runs in a group of its own), the watch stops the gate and then
+# removes the live record, which names the gate's group until then. It sends TERM again every 5 seconds until the
+# group has ended, and kills nothing. This script counts as gone when its pid has ended, or when ps prints another
+# start for it; a ps that prints nothing tells nothing, and the watch looks again a second later.
 parent=$$
+set -m
 (
   trap '' INT HUP
   trap 'exit 0' TERM
@@ -291,14 +350,24 @@ parent=$$
   while :; do
     sleep 1
     ticks=$((ticks + 1))
-    if [ "$why" != orphan ] && { ! kill -0 "$parent" 2>/dev/null || [ "$(sxir_lstart_utc "$parent")" != "$me_start" ]; }; then
-      why=orphan since=$ticks
+    if [ "$why" != orphan ]; then
+      if ! kill -0 "$parent" 2>/dev/null; then
+        why=orphan since=$ticks
+      else
+        st=$(sxir_lstart_utc "$parent")
+        if [ -n "$st" ] && [ "$st" != "$me_start" ]; then why=orphan since=$ticks; fi
+      fi
+    fi
+    if [ "$why" = orphan ]; then
+      :
     elif [ -z "$why" ] && [ $((ticks % poll)) = 0 ] && h=$(git -C "$wt" rev-parse -q --verify HEAD 2>/dev/null) && [ "$h" != "$tip" ]; then
       echo "$h" > "$moved"
       why=moved since=$ticks
     fi
     [ -n "$why" ] || continue
-    if ! gate_group_alive "$child" "$child_start"; then
+    r=0
+    gate_group_alive "$child" "$child_start" || r=$?
+    if [ "$r" = 1 ]; then
       if [ "$why" = orphan ]; then
         live_lock
         if live_read "$live" && [ "$lv_pid" = "$parent" ] && [ "$lv_start" = "$me_start" ]; then rm -f "$live"; fi
@@ -307,10 +376,11 @@ parent=$$
       fi
       exit 0
     fi
-    [ $(((ticks - since) % 5)) != 0 ] || kill -TERM -- "-$child" 2>/dev/null || true
+    [ "$r" != 0 ] || [ $(((ticks - since) % 5)) != 0 ] || kill -TERM -- "-$child" 2>/dev/null || true
   done
 ) > /dev/null 2>&1 < /dev/null &
 watch=$!
+set +m
 while :; do
   wait "$child" && rc=0 || rc=$?
   kill -0 "$child" 2>/dev/null || break
