@@ -1,0 +1,373 @@
+package archtest
+
+import (
+	"fmt"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Backfill past the barrier (hack/memguard-lib.sh mg_res_judge and mg_res_shadow): a job that fits passes the job
+// that waits first in line when it cannot delay that job past its shadow time, the time by which the deadlines of
+// the holders (reserve/times/<pid>) free what it needs.
+
+// holdUntil writes a reservation of a live job, as hold does, with the times that its admission records: admitted
+// now, its deadline in the given seconds from now. It returns the deadline.
+func holdUntil(t *testing.T, mem, pid, start, bytes, threads, class string, in int64) int64 {
+	t.Helper()
+	hold(t, mem, pid, start, bytes, threads, class)
+	now := time.Now().Unix()
+	if err := os.MkdirAll(filepath.Join(mem, "reserve", "times"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(mem, "reserve", "times", pid), fmt.Sprintf("%d %d %s\n", now, now+in, start), 0o644)
+	return now + in
+}
+
+// waitsFor records what the waiter pid needs: its memory (reserve/waitbytes) and threads (reserve/waitcpu).
+func waitsFor(t *testing.T, mem, pid string, bytes int64, threads int) {
+	t.Helper()
+	for _, d := range []string{"waitbytes", "waitcpu"} {
+		if err := os.MkdirAll(filepath.Join(mem, "reserve", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(mem, "reserve", "waitbytes", pid), strconv.FormatInt(bytes, 10)+"\n", 0o644)
+	write(t, filepath.Join(mem, "reserve", "waitcpu", pid), strconv.Itoa(threads)+"\n", 0o644)
+}
+
+// adopt hands the reservations of the jobs that admit ran (their shell has ended) to live processes, records and
+// times alike, so that they hold as the jobs would. It returns the deadline of each new holder by its pid (0 for
+// none).
+func adopt(t *testing.T, mem string) map[string]int64 {
+	t.Helper()
+	d := filepath.Join(mem, "reserve")
+	files, _ := filepath.Glob(filepath.Join(d, "holders", "*"))
+	got := map[string]int64{}
+	for _, f := range files {
+		old := filepath.Base(f)
+		if processLives(old) {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := strings.SplitN(strings.TrimSpace(string(b)), " ", 6)
+		if len(r) < 6 {
+			t.Fatalf("holder record %s: %q", old, b)
+		}
+		pid, start := liveJob(t)
+		write(t, filepath.Join(d, "holders", pid), strings.Join([]string{pid, r[1], r[2], r[3], r[4], start}, " ")+"\n", 0o644)
+		var deadline int64
+		if tb, err := os.ReadFile(filepath.Join(d, "times", old)); err == nil {
+			tf := strings.SplitN(strings.TrimSpace(string(tb)), " ", 3)
+			deadline, _ = strconv.ParseInt(tf[1], 10, 64)
+			write(t, filepath.Join(d, "times", pid), tf[0]+" "+tf[1]+" "+start+"\n", 0o644)
+		}
+		_ = os.Remove(f)
+		_ = os.Remove(filepath.Join(d, "times", old))
+		got[pid] = deadline
+	}
+	return got
+}
+
+// end removes the reservation of a holder, as its job does when it ends.
+func end(t *testing.T, mem, pid string) {
+	t.Helper()
+	for _, f := range []string{"holders", "times"} {
+		if err := os.Remove(filepath.Join(mem, "reserve", f, pid)); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+}
+
+// backfillLedger is the machine of the backfill tests: a 32 GiB budget and 14 threads, no reserves of the light
+// jobs, a heavy holder of 20 GiB whose deadline is an hour away, and a heavy job first in line that needs 30 GiB and
+// 2 threads, so that it can start only once the holder ends: its shadow time is the holder's deadline.
+func backfillLedger(t *testing.T) (mem, holder, head string, shadow int64) {
+	t.Helper()
+	mem = t.TempDir()
+	pid, start := liveJob(t)
+	shadow = holdUntil(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	return mem, pid, head, shadow
+}
+
+// job is a heavy job of the backfill tests: its memory in GiB and its time limit in seconds.
+func job(gib, limit int) admitParams {
+	return admitParams{class: "heavy", res: strconv.Itoa(gib * gbytes), budget: strconv.Itoa(32 * gbytes), max: "4", total: "14",
+		env: []string{"P_TLIM=" + strconv.Itoa(limit)}}
+}
+
+// headTry is the job first in line trying again, once the holders it waited for have ended.
+func headTry(t *testing.T, mem, head string) string {
+	t.Helper()
+	for _, d := range []string{"waiters", "waitbytes", "waitcpu"} {
+		_ = os.Remove(filepath.Join(mem, "reserve", d, head))
+	}
+	// The job tries from a fresh shell, which takes the place of the waiter: the barrier named the waiter.
+	_ = os.Remove(filepath.Join(mem, "reserve", "barrier"))
+	first := admitParams{class: "heavy", res: strconv.Itoa(30 * gbytes), budget: strconv.Itoa(32 * gbytes), max: "2", total: "14", ownBarrier: true}
+	return admit(t, mem, first)
+}
+
+// TestReserveBackfillsPastAHeadThatDoesNotFit checks the rule of the backfill: while the job first in line does
+// not fit, a job that fits passes it when it ends before the shadow time, or when the job first in line still fits
+// at the shadow time beside it; a job that would still hold what the first one needs then waits. The first job
+// then starts at its shadow time, beside the jobs that passed it. The earlier copy of the library let at most 4 jobs
+// pass and then held every job back, whatever room was free: the same job that the backfill admits is refused by it.
+func TestReserveBackfillsPastAHeadThatDoesNotFit(t *testing.T) {
+	mem, holder, head, _ := backfillLedger(t)
+	// A job that ends long before the holder does overtakes the job first in line, however many passed it.
+	if err := os.MkdirAll(filepath.Join(mem, "reserve"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(mem, "reserve", "barrier.state"), head+" heavy 999999\n", 0o644)
+	write(t, filepath.Join(mem, "reserve", "barrier.passes"), head+" 4\n", 0o644)
+	short := job(4, 600)
+	if got := admit(t, mem, short); got != "admitted cpu=4" {
+		t.Fatalf("a short job that fits beside a head that does not: got %q", got)
+	}
+	if got, want := barrierCount(mem), head+" heavy 5"; got != want {
+		t.Errorf("the barrier after the pass is %q, want %q", got, want)
+	}
+	held := adopt(t, mem)
+	// A job that would outlast the holder and leave no room for the job first in line waits.
+	if got := admit(t, mem, job(4, 7200)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "shadow time") {
+		t.Errorf("a long job that would hold the head's room at its shadow time: got %q", got)
+	}
+	// A long job that leaves the job first in line room at its shadow time passes.
+	if got := admit(t, mem, job(2, 7200)); got != "admitted cpu=4" {
+		t.Errorf("a long job that fits beside the head at its shadow time: got %q", got)
+	}
+	for pid, d := range adopt(t, mem) {
+		held[pid] = d
+	}
+	// The holder and the short job reach their deadlines and end; the long job that passed holds on. The job
+	// first in line starts now, beside it.
+	end(t, mem, holder)
+	for pid, d := range held {
+		if d < time.Now().Unix()+3000 {
+			end(t, mem, pid)
+		}
+	}
+	if got := headTry(t, mem, head); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("the job first in line at its shadow time, beside the job that passed it: got %q", got)
+	}
+
+	// The earlier copy, on the same machine with the same 4 passes counted, holds the short job back.
+	old, _, ohead, _ := backfillLedger(t)
+	write(t, filepath.Join(old, "reserve", "barrier.state"), ohead+" heavy 4\n", 0o644)
+	earlier := short
+	earlier.earlier = true
+	if got := admit(t, old, earlier); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "passed it already") {
+		t.Errorf("the earlier copy with the passes used up: got %q, want the refusal that left the room idle", got)
+	}
+}
+
+// TestReserveBackfillKeepsTheShadowTime runs a stream of jobs of random sizes and limits past a job that waits first
+// in line, admitting each that the rule lets pass, and checks that the stream fills the room the first job cannot use
+// yet without delaying it: once the holders whose deadlines come by its first shadow time have ended, it starts,
+// whatever passed it.
+func TestReserveBackfillKeepsTheShadowTime(t *testing.T) {
+	mem, holder, head, shadow := backfillLedger(t)
+	rng := rand.New(rand.NewSource(1))
+	held := map[string]int64{}
+	admitted, refused := 0, 0
+	for i := 0; i < 30; i++ {
+		got := admit(t, mem, job(1+rng.Intn(6), 300+rng.Intn(10000)))
+		switch {
+		case strings.HasPrefix(got, "admitted"):
+			admitted++
+		case strings.HasPrefix(got, "refused:"):
+			refused++
+		default:
+			t.Fatalf("job %d: %q", i, got)
+		}
+		for pid, d := range adopt(t, mem) {
+			held[pid] = d
+		}
+		// Some of the jobs that passed end early, as most do, and leave room for more.
+		if rng.Intn(3) == 0 {
+			for pid := range held {
+				end(t, mem, pid)
+				delete(held, pid)
+				break
+			}
+		}
+	}
+	if admitted < 5 || refused < 5 {
+		t.Fatalf("the stream admitted %d and refused %d jobs; the test needs both", admitted, refused)
+	}
+	end(t, mem, holder)
+	for pid, d := range held {
+		if d <= shadow {
+			end(t, mem, pid)
+		}
+	}
+	if got := headTry(t, mem, head); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("the job first in line at its first shadow time, after %d jobs passed it: got %q", admitted, got)
+	}
+}
+
+// TestReserveBackfillWithoutAShadowTime checks a job first in line that needs a holder without a deadline to end (a
+// holder of an earlier copy, which records no times, or whose times are another process's): no shadow time is known,
+// and a job that fits passes, however long its limit; its own wait is then bounded by that holder.
+func TestReserveBackfillWithoutAShadowTime(t *testing.T) {
+	for _, times := range []string{"none", "another process's"} {
+		mem := t.TempDir()
+		pid, start := liveJob(t)
+		hold(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy")
+		if times != "none" {
+			if err := os.MkdirAll(filepath.Join(mem, "reserve", "times"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(mem, "reserve", "times", pid), fmt.Sprintf("1 %d Mon Jan  1 00:00:00 2001\n", time.Now().Unix()+60), 0o644)
+		}
+		head, hstart := liveJob(t)
+		barrierOf(t, mem, head, hstart, "heavy")
+		waitsFor(t, mem, head, 30*gbytes, 2)
+		if got := admit(t, mem, job(4, 28800)); got != "admitted cpu=4" {
+			t.Errorf("times %s: a long job beside a holder without a deadline: got %q", times, got)
+		}
+	}
+}
+
+// TestReserveBackfillGuardsAHeadThatFitsNow checks that a job first in line that fits now (it has not looked since
+// the room freed) keeps its room: a later job passes only when both fit.
+func TestReserveBackfillGuardsAHeadThatFitsNow(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdUntil(t, mem, pid, start, strconv.Itoa(4*gbytes), "2", "heavy", 3600)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 24*gbytes, 2)
+	if got := admit(t, mem, job(6, 60)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "can start in 0s") {
+		t.Errorf("a job that would take the room of a head that fits now: got %q", got)
+	}
+	if got := admit(t, mem, job(4, 60)); got != "admitted cpu=4" {
+		t.Errorf("a job that fits beside a head that fits now: got %q", got)
+	}
+}
+
+// TestReserveBackfillBesideTheEarlierCopy checks the current library beside the earlier one, which lanes on older
+// commits run: the earlier copy lets no job pass a barrier that the current one keeps (its state holds more passes
+// than any limit), however much room is free, so it never admits a job that the shadow time holds back; a reset of the
+// state by the earlier copy, which sees a new barrier first, is undone at the next look of the current one; the
+// earlier copy counts the holders of the current one, whose times it does not read, and removes none of them; and a
+// holder of the earlier copy, which records no deadline, counts in the current one with none.
+func TestReserveBackfillBesideTheEarlierCopy(t *testing.T) {
+	mem, _, head, _ := backfillLedger(t)
+	if got := admit(t, mem, job(4, 600)); got != "admitted cpu=4" {
+		t.Fatalf("a short job past the head: got %q", got)
+	}
+	held := adopt(t, mem)
+	earlier := job(1, 600)
+	earlier.earlier = true
+	if got := admit(t, mem, earlier); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "passed it already") {
+		t.Errorf("the earlier copy's job past the current barrier: got %q", got)
+	}
+	for pid := range held {
+		for _, f := range []string{"holders", "times"} {
+			if _, err := os.Stat(filepath.Join(mem, "reserve", f, pid)); err != nil {
+				t.Errorf("the earlier copy removed reserve/%s of a live holder of the current one: %v", f, err)
+			}
+		}
+	}
+	// The earlier copy counts that holder: 20 + 4 GiB are held, and 9 more do not fit in 32.
+	big := job(9, 600)
+	big.earlier = true
+	if got := admit(t, mem, big); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "does not fit") {
+		t.Errorf("the earlier copy's job past the held memory: got %q", got)
+	}
+	// The earlier copy resets the passes of a barrier it sees first; the current one restores them at its next look,
+	// and the earlier copy then lets no job pass again.
+	write(t, filepath.Join(mem, "reserve", "barrier.state"), head+" heavy 0\n", 0o644)
+	if got := admit(t, mem, job(4, 7200)); !strings.HasPrefix(got, "refused:") {
+		t.Errorf("a long job after the reset: got %q", got)
+	}
+	if got, want := barrierState(mem), head+" heavy 999999"; got != want {
+		t.Errorf("the state after the current copy looked is %q, want %q", got, want)
+	}
+	if got := admit(t, mem, earlier); !strings.HasPrefix(got, "refused:") {
+		t.Errorf("the earlier copy's job after the state was restored: got %q", got)
+	}
+
+	// A holder of the earlier copy has no deadline: the head that needs it to end has no shadow time.
+	fresh := t.TempDir()
+	first := job(20, 600)
+	first.earlier = true
+	if got := admit(t, fresh, first); got != "admitted cpu=4" {
+		t.Fatalf("the earlier copy's job on an empty machine: got %q", got)
+	}
+	adopt(t, fresh)
+	if m, _ := filepath.Glob(filepath.Join(fresh, "reserve", "times", "*")); len(m) != 0 {
+		t.Fatalf("the earlier copy wrote times: %v", m)
+	}
+	h, hstart := liveJob(t)
+	barrierOf(t, fresh, h, hstart, "heavy")
+	waitsFor(t, fresh, h, 30*gbytes, 2)
+	if got := admit(t, fresh, job(4, 28800)); got != "admitted cpu=4" {
+		t.Errorf("a long job beside a holder of the earlier copy: got %q", got)
+	}
+}
+
+// TestSlotCountsFollowTheCPUBudget checks the counts of the queues' slots: by default the most jobs of the class
+// that the CPU admission of their reservations can let run at once, each with at least 2 threads (heavy jobs from
+// the CPU budget less the light jobs' reserve of 2, light jobs from all of it), so that no slot holds back a job that
+// its reservation would admit. testslot.sh writes its count to slots/count, and rewrites it when the budget changes;
+// TESTSLOT_N, BENCHLOCK_SHARED and SXIR_LIGHT_SLOTS still set a count, and a TESTSLOT_N other than the shared count
+// is refused before it queues.
+func TestSlotCountsFollowTheCPUBudget(t *testing.T) {
+	needTools(t)
+	state := t.TempDir()
+	base := slices.DeleteFunc(scriptEnv(t, state), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_CPU_BUDGET=") })
+	count := func() string {
+		b, err := os.ReadFile(filepath.Join(state, "slots", "count"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	run := func(env ...string) (string, error) {
+		return runIn(t, state, append(slices.Clone(base), env...), "bash", scriptPath(t, "testslot.sh"), "true")
+	}
+	for _, c := range []struct{ budget, want string }{{"14", "6"}, {"6", "2"}, {"3", "1"}} {
+		if out, err := run("SXIR_CPU_BUDGET=" + c.budget); err != nil {
+			t.Fatalf("budget %s: %v\n%s", c.budget, err, out)
+		}
+		if got := count(); got != c.want {
+			t.Errorf("budget %s: slots/count is %q, want %q", c.budget, got, c.want)
+		}
+	}
+	if out, err := run("SXIR_CPU_BUDGET=3", "TESTSLOT_N=4"); err == nil || !strings.Contains(out, "differs from the slot count 1") {
+		t.Errorf("a TESTSLOT_N other than the shared count: %v\n%s", err, out)
+	}
+	lib := scriptPath(t, "lib.sh")
+	for _, c := range []struct {
+		env  []string
+		want string
+	}{
+		{[]string{"SXIR_CPU_BUDGET=14"}, "6 7"},
+		{[]string{"SXIR_CPU_BUDGET=14", "SXIR_CPU_LIGHT_RESERVE=4"}, "5 7"},
+		{[]string{"SXIR_CPU_BUDGET=14", "BENCHLOCK_SHARED=2", "SXIR_LIGHT_SLOTS=3"}, "2 3"},
+		{[]string{"SXIR_CPU_BUDGET=1"}, "1 1"},
+	} {
+		out, err := runIn(t, state, append(slices.Clone(base), c.env...), "bash", "-c",
+			`. "$1"; echo "$(sxir_shared_slots) $(sxir_light_slots)"`, "bash", lib)
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", c.env, err, out)
+		}
+		if got := strings.TrimSpace(out); got != c.want {
+			t.Errorf("%v: the shared and light slots are %q, want %q", c.env, got, c.want)
+		}
+	}
+}

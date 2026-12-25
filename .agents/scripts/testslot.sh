@@ -5,14 +5,17 @@
 # is identified by its pid and its start time (slots/<i>.start), so a reused pid is not taken
 # for the holder. An old holder, which writes only the pid, is judged by the pid alone.
 #
-# The number of slots is one value that every caller shares, kept in slots/count. The first caller
-# creates the file with TESTSLOT_N, or 1 when TESTSLOT_N is unset; a caller without TESTSLOT_N takes
-# the count from the file, and a caller whose TESTSLOT_N differs from it exits 2 at once, before it
-# queues: callers that each counted their own slots would see slots free that the others' count does
-# not have, and claim them beside the holders. To change the count, edit the file while no slot is
-# held. A claim is admitted only while fewer holders than the count are alive in any slots/<i>, so a
-# holder in a slot past the count (one left by a caller of an earlier version with more slots) still
-# takes its share.
+# The number of slots is one value that every caller shares, kept in slots/count. It is the most heavy
+# jobs that the CPU admission of their reservations can let run at once (lib.sh sxir_cpu_slots: each takes at least
+# 2 threads of the heavy jobs' part of the CPU budget), so the count never holds back a job that its reservation
+# would admit: the memory and CPU reservations bound the work, not the slots. Each caller without TESTSLOT_N writes
+# that count to the file when it differs (a new file is linked into place, a changed one moved over it), so that a
+# caller of an earlier version, which reads the file, counts the same slots. TESTSLOT_N sets the count instead (the
+# script tests do): the first caller creates the file with it, and a caller whose TESTSLOT_N differs from the file
+# exits 2 at once, before it queues: callers that each counted their own slots would see slots free that the
+# others' count does not have, and claim them beside the holders. A claim is admitted only while fewer holders than
+# the count are alive in any slots/<i>, so a holder in a slot past the count (one left by a caller of an earlier
+# version with more slots) still takes its share.
 #
 # Claiming is serialized between these scripts by an flock on slots/.lock, which the kernel
 # drops when its holder dies, so reclaiming a dead holder's slot or a dead mutex is one step
@@ -44,7 +47,7 @@
 # ignore slots/queue and slots/.seq, and read slots/<i> only.
 # The light lane: a light job (the class of its admission, hack/memguard.sh plan: a gate step named light, a
 # job queued with SXIR_MEM_CLASS=light, or a command whose history shows it small) waits and runs in a lane
-# of its own, SXIR_LIGHT_SLOTS slots (default 1) numbered from slots/1001 (lib.sh sxir_light_slot_base) with its
+# of its own, SXIR_LIGHT_SLOTS slots (default the most light jobs that the CPU budget admits, lib.sh sxir_cpu_slots) numbered from slots/1001 (lib.sh sxir_light_slot_base) with its
 # records in slots/light/queue, beside the heavy ones, ranked only among the light jobs: a short step never
 # waits in line behind long ones. Its admission is the same: the claim lock, the window and a first exclusive
 # job hold it, and its reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which
@@ -70,8 +73,9 @@
 # without history, the typical peak of its kind and class of command (hack/memguard.sh plan), at least
 # SXIR_MEM_LIGHT_GB when light (SXIR_MEM_CLASS=light). The CPU share is planned from the threads that the
 # command's last runs kept busy, at most the class maximum (hack/memguard.sh plan), or the threads free at
-# admission when fewer are, at least 2; the command's -p and GOMAXPROCS stay within it. A job that does not fit gives its slot back and takes the barrier, which at most
-# SXIR_MEM_BARRIER_BYPASS jobs that fit pass, none when it runs alone (hack/memguard-lib.sh mg_res_try). The
+# admission when fewer are, at least 2; the command's -p and GOMAXPROCS stay within it. A job that does not fit gives its slot back and takes the barrier, which a job
+# that fits passes only when it cannot delay it past its shadow time, none when it runs alone (hack/memguard-lib.sh
+# mg_res_judge). The
 # command runs with memguard wired in (hack/memguard.sh env) at its reservation: its test binaries and the
 # rest of the job (under a watch) count in the budget, SXIR_MEM_BUDGET_GB (default 44). A job that passes its
 # reservation is stopped (the peak goes into the history) and reruns (hack/memguard-lib.sh mg_rerun_how):
@@ -102,16 +106,22 @@ stall=${TESTSLOT_STALL:-300}
 stale=${TESTSLOT_STALE:-10}
 case $stale in '' | *[!0-9]* | 0) echo "testslot.sh: TESTSLOT_STALE must be a positive number of seconds, not '$stale'" >&2; exit 2 ;; esac
 mkdir -p "$D" "$Q"
-# slot_count prints the shared slot count, creating slots/count when it is absent. The file is written
-# aside and linked into place, so that it appears with its value and the first link wins.
+# slot_count prints the shared slot count, creating slots/count when it is absent and, for a caller without
+# TESTSLOT_N, setting it to the count of the CPU budget (sxir_cpu_slots). The file is written aside and linked into
+# place, so that it appears with its value and the first link wins, or moved over the file it changes.
 slot_count() {
-  local c=
+  local c= want=${TESTSLOT_N:-}
+  [ -n "$want" ] || want=$(sxir_cpu_slots heavy)
   if [ ! -e "$D/count" ]; then
-    printf '%s\n' "${TESTSLOT_N:-1}" > "$D/.count.$$"
+    printf '%s\n' "$want" > "$D/.count.$$"
     ln "$D/.count.$$" "$D/count" 2>/dev/null || true
     rm -f "$D/.count.$$"
   fi
   read -r c < "$D/count" || true
+  if [ -z "${TESTSLOT_N:-}" ] && [ "$c" != "$want" ]; then
+    printf '%s\n' "$want" > "$D/.count.$$" && mv -f "$D/.count.$$" "$D/count"
+    c=$want
+  fi
   echo "$c"
 }
 case ${TESTSLOT_N-1} in ''|*[!0-9]*|0*) echo "testslot.sh: TESTSLOT_N must be a positive integer, not '$TESTSLOT_N'" >&2; exit 2 ;; esac
@@ -331,7 +341,7 @@ child_gone() {
 ticket
 until claim_once; do
   [ -z "$term" ] || exit 143
-  mg_train_wait
+  mg_barrier_wait
   [ -z "$term" ] || exit 143
 done
 # The job's run time starts at its admission; a rerun carries the time it has left, and one with none fails without
