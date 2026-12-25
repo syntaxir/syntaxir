@@ -42,10 +42,11 @@ var s4MutantCases = []s4Case{
 	{"keep-pos", "rule main = (p / \"ab\") $$\nrule p = \"a\" \"c\"", []string{"ab", "ac"}, sxirruntime.Limits{}, 0},
 	// Each call of e leaves the depth it entered: four calls in a row stay within a limit of 3.
 	{"depth-leave", "rule main = e e e e $$\nrule e = \"(\" e \")\" / \"x\"", []string{"xxxx", "(x)x(x)x"}, sxirruntime.Limits{Depth: 3}, 0},
-	// The first call of item charges its key as every later one does.
-	{"no-charge-key", "rule main = &item &item &item \"ab!\"\nrule item = a \"b\"\nrule a = \"a\"", []string{"ab!", "ab"}, sxirruntime.Limits{}, 0},
 	// p inserts the missing ";" and succeeds: its call keeps the insertion.
 	{"drop-ok-missing", "rule main = p $$\nrule p = \"a\" \";\" #missing \"b\"", []string{"ab", "a;b"}, sxirruntime.Limits{}, 1},
+	// The growth of e copies the insertions of each seed it adopts, one unit for each: a seed whose
+	// call of p gave its insertion back copies one fewer.
+	{"drop-ok-missing", "rule main = e $$\nrule e = e \"+\" p / p\nrule p = \"a\" \";\" #missing \"b\"", []string{"ab", "ab+ab", "a;b+ab"}, sxirruntime.Limits{}, 2},
 	// item binds s for its own body only.
 	{"env", "var s string\nrule main = item { s == \"\" } \"b\"\nrule item = { s := \"x\" } \"a\"", []string{"ab"}, sxirruntime.Limits{}, 0},
 	{"env", "var n int\nrule main = item item { n == 0 } $$\nrule item = { n := 1 } \"a\"", []string{"aa"}, sxirruntime.Limits{}, 0},
@@ -55,17 +56,15 @@ var s4MutantCases = []s4Case{
 // carries, with the reason. The engine keeps the row for the save sets that the loader computes,
 // and the checker build checks it at every frame return.
 var s4MutantsWithoutCarrier = map[string]string{
-	"cut":           "only the lines of Operators Rules write the cut flag, and they run in the generic protocol",
-	"no-charge-key": "a rule whose memo key has variables runs in the generic protocol, so the key of a frame charges nothing",
+	"cut": "only the lines of Operators Rules write the cut flag, and they run in the generic protocol",
 }
 
 // s4MutantsCheckerOnly are the mutants of a restored state that no outcome shows, with the reason:
 // only the build that checks every frame's saved states at its return (s4Checker) detects them.
 var s4MutantsCheckerOnly = map[string]string{
-	"rec":             "the caller's choice restores the recovered errors from its own mark",
-	"missing":         "no outcome of its cases differs from the reference",
-	"keep-pos":        "the caller resets the position from its own mark after a failed call",
-	"drop-ok-missing": "no outcome of its cases differs from the reference",
+	"rec":      "the caller's choice restores the recovered errors from its own mark",
+	"missing":  "every backtracking point whose code may insert resets the insertions to its own mark, and only a success copies them",
+	"keep-pos": "the caller resets the position from its own mark after a failed call",
 }
 
 // s4Outcome parses in with prog on the backend b and returns its value or error and its units.

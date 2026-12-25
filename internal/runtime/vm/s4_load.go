@@ -424,7 +424,8 @@ func (s *s4prog) callKinds() {
 			sr.kind = kindPlain
 		case vm.step[i]:
 			sr.kind = kindStep
-		case r.Memo && !r.Transient && len(r.VarSlots) > 0:
+		case r.Memo && !r.Transient && len(r.VarSlots) > 0 && S4Mutant != "no-charge-key":
+			// The mutant no-charge-key makes such a rule a frame, which the check below refuses.
 			sr.kind, sr.why = kindGeneric, "memo key"
 		case r.Memo && !r.Transient && r.Seen < 0:
 			sr.kind, sr.why = kindGeneric, "memoized at once"
@@ -432,6 +433,12 @@ func (s *s4prog) callKinds() {
 			sr.kind = kindFirstM
 		default:
 			sr.kind = kindFirst
+		}
+		if sr.kind&kFrame != 0 && r.Memo && !r.Transient && len(r.VarSlots) > 0 {
+			// The generic call of a rule that a parse from scratch memoizes charges its key, one unit
+			// for each variable the rule reads and for each byte of their strings (state.ChargeKey).
+			// No frame charges a key: such a rule runs in the generic protocol ("memo key" above).
+			panic(fmt.Sprintf("internal error: vm: s4: rule %s runs as a frame, but its memo key has variables", r.Name))
 		}
 		if sr.kind&kFrame == 0 {
 			continue
