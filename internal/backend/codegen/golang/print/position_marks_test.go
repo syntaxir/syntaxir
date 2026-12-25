@@ -31,9 +31,11 @@ func positionMarkCases() []positionMarkCase {
 		{"env", 0, codegentest.Case{Name: "variables", Src: `var n int = 0
 rule main = ({ n := 1 } "x" "y" / "x" { n == 0 } "z") $$
 `, Inputs: []string{"", "xy", "xz", "x"}}},
-		// The variable changes only inside a called rule, which the first alternative calls and then fails
-		// past: the mark of the choice must restore it, so the printer keeps the mark whole.
-		{"env", 0, codegentest.Case{Name: "callee variables", Src: `var n int = 0
+		// A binding made in a called rule ends with that call and is not visible to its caller
+		// (spec/language/predicates.md, Variables, Scope; spec/language/parser-expressions.md, the
+		// bindings of a called rule), so the first alternative changes no part that the mark saves:
+		// the choice takes a position-only mark, and the engine agrees on every input.
+		{"none", 0, codegentest.Case{Name: "callee variables", Src: `var n int = 0
 rule main = (inner "y" / "x" { n == 0 } "z") $$
 rule inner = { n := 1 } "x"
 `, Inputs: []string{"", "xy", "xz", "x"}}},
