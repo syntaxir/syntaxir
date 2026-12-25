@@ -1,5 +1,5 @@
 <!-- generated:facts -->
-# M210: Threshold Entries
+# M222: Threshold Entries
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Rules that call no rule and hold a repetition without an upper bound that no site record answers, a #recover or operator parts
@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `threshold-store-all` | setting (build) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [229](../logs/229-the-threshold-store-all-control.md) |
+| `threshold-store-all` | setting (build) | off | speed off, memory off, size off | experiment | closure, recursive VM, iterative VM, Go Node, Go recognizer, typed Go, TypeScript | [235](../logs/235-the-threshold-store-all-control.md) |
 <!-- /generated:facts -->
 
 A rule that calls no rule is transient: a parse outside a Document evaluates it at every call. A
@@ -53,7 +53,7 @@ and the units of every backend just below, at and above the threshold, in bytes 
 
 ## Evidence and Implementation
 
-Record [229](../logs/229-the-threshold-store-all-control.md) introduces the control. The design is
+Record [235](../logs/235-the-threshold-store-all-control.md) introduces the control. The design is
 [design record 097](../../design/records/097-threshold-entries-for-leaf-rules.md).
 
 The elaboration of the Core IR decides the threshold rules; the Flow IR tests the end of each
