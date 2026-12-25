@@ -289,7 +289,7 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 	if sr.ptrs {
 		ps = sm.ptrs.top()
 	}
-	if sr.rec {
+	if sr.rec && s.mut&s4MutantDepthLeave == 0 {
 		p.Depth--
 	}
 	if ps != nil && ps.scope != nil {
@@ -312,8 +312,13 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 			}
 			v = p.Finish(r, fv, v, rec.start)
 		}
+		if s.mut&s4MutantDropOkMissing != 0 && p.Missing != nil {
+			p.ResetMissing(s4MissingAt(p, sr, w))
+		}
 	} else {
-		p.Pos = rec.start
+		if s.mut&s4MutantKeepPos == 0 {
+			p.Pos = rec.start
+		}
 		if sv&svRec != 0 {
 			p.Recovered = p.Recovered[:w[sr.slots[slotRec]]]
 		}
@@ -338,4 +343,13 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 	s.pop(regs, sm, &s.bodies[sr.body])
 	s.windows(regs, sm, s.frameBody(sm.recs.top()), win)
 	return call, v, ok
+}
+
+// s4MissingAt returns the missing-token mark that the frame of sr, whose word window is w, saved
+// at its call, for the code mutant s4MutantDropOkMissing; 0 when its save set holds none.
+func s4MissingAt(p *state.Parser, sr *srule, w []int) int {
+	if sr.save&svMissing == 0 {
+		return 0
+	}
+	return w[sr.slots[slotMissing]]
 }
