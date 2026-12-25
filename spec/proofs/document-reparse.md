@@ -293,8 +293,10 @@ of preimages.
 
 - For a rule that $S$ memoizes, $\varphi(e)$ is an evaluation of $S$ with the signature of $e$ (Step 2).
   $P$ evaluates each such signature outside contexts of growths at most twice, once inside and once
-  outside lookaheads and `skip`s. A Document stores the result of every evaluation outside contexts of
-  growths ([Reuse Model](../runtime/documents.md#reuse-model)), and a store never narrows the calls
+  outside lookaheads and `skip`s, and inside them only for a leader or with missing-token insertion,
+  since a Document evaluates any other memoized call there as one outside them
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). A Document stores the result
+  of every evaluation outside contexts of growths ([Reuse Model](../runtime/documents.md#reuse-model)), and a store never narrows the calls
   that an entry answers ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Within
   one parse an entry that it stores neither lags nor is dropped, since edits come between parses. A
   lookup of a rule that a parse from scratch memoizes finds the entry of its key in a chain of any
@@ -368,16 +370,19 @@ entries of recovered errors are at most $c \cdot K_s (L_s + 1) \hat{n}$.
 
 Adding the four groups gives the bound. $\square$
 
-The constant cannot be 1 for a parse after edits. Take a rule $k$ that a parse from scratch memoizes,
-called once by a rule $r$ at a position $q$ and later, at $q$ again, first inside a lookahead and
-then outside it, as `&k k`. Take a text on which an ordinary parse stores the first evaluation of
-$k$, because its calls have repeated often enough before $q$. $S$ evaluates $k$ once, inside $r$,
-and that entry, made outside every lookahead, answers both later calls. In a Document, let the entry
-of $r$ at $q$ be found by every parse while more than 128 edits elsewhere pass. The entry of $k$ at
-$q$ is never looked up, since the reused result of $r$ makes no call, so it lags and is absent. If
-the last edit makes the text reach `&k k`, then $P$ reuses $r$ and evaluates $k$ twice: inside the
-lookahead, where it stores an entry that answers no call outside one, and outside it. $U - U_0$ is
-then about the units of one evaluation of $k$. Step 3 allows exactly this factor of two.
+A rule of [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) keeps the constant from
+doubling where an entry lags. Take a rule $k$ that a parse from scratch memoizes, called once by a
+rule $r$ at a position $q$ and later, at $q$ again, first inside a lookahead and then outside it, as
+`&k k`. Take a text on which an ordinary parse stores the first evaluation of $k$, because its calls
+have repeated often enough before $q$. $S$ evaluates $k$ once, inside $r$, and that entry, made
+outside every lookahead, answers both later calls. In a Document, let the entry of $r$ at $q$ be
+found by every parse while more than 128 edits elsewhere pass. The entry of $k$ at $q$ is never
+looked up, since the reused result of $r$ makes no call, so it lags and is absent. If the last edit
+makes the text reach `&k k`, then $P$ reuses $r$ and evaluates $k$ inside the lookahead. Were that
+evaluation to store an entry that answers only calls inside a lookahead, $P$ would evaluate $k$
+again outside it, and $U - U_0$ would be about the units of one evaluation of $k$. A Document
+evaluates the call inside the lookahead as one outside it, so its entry answers the call outside,
+and $P$ evaluates $k$ once, as $S$ does.
 
 ## Lemma 3 (Units of the First Parse)
 
@@ -424,9 +429,11 @@ rule at a position without a result
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). A store never narrows the
 calls that an entry answers, and records the growths of the context of the call that stored it; a
 call in a context reuses an entry only if the entry records every growth in that context. Where $S$
-stores at a place that $P$ reaches, $P$ either stores there too, in the same lookahead state and
-recording the same growths, or answers the call, and then its entry already answers that state and
-records every growth of that context. For records, by A1 every walk of $P$ records from its first
+stores at a place that $P$ reaches, $P$ either stores there too, recording the same growths and in
+the same lookahead state or, for a call that a Document evaluates inside a lookahead as one outside
+it ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), in the state outside, which
+answers both, or answers the call, and then its entry already answers that state and records every
+growth of that context. For records, by A1 every walk of $P$ records from its first
 iteration and every site is hot from the start, so a record that $S$ makes at a place that $P$
 reaches is made by $P$ there too, unless $P$ takes a record or skips the iteration there, which
 leaves a record with that signature in place.
@@ -437,7 +444,8 @@ since it stores every evaluation and records every walk, or it answers there fro
 record made earlier; either way its entry or record is in place before $x$. Its lookahead state
 answers that of $x$: an entry or a kept result made inside a lookahead answers only calls inside
 one, so $e_0$ is outside every lookahead where $c$ is, and the lookaheads between $c$ and $x$ are
-those between $e_0$ and $x_0$. Its growths cover the context of $x$: the growths of that context
+those between $e_0$ and $x_0$; where the Document evaluates the call at $x_0$, inside a lookahead,
+as one outside it, its entry answers every state. Its growths cover the context of $x$: the growths of that context
 that started below $c$ started at the same step below $e_0$, and the others are growths of the
 context of $c$. For a kept result these are the growths of the context of $e_0$. For an entry, each
 of them is recorded by the entry of $P$ that answered $c$, so a store of $P$ under the key of $c$

@@ -631,14 +631,18 @@ Then, for a constant c:
    steps, P evaluates only calls whose rule, position, binding level and
    values of variables the parse from scratch also evaluates. For a rule
    that a parse from scratch memoizes, P evaluates each such combination at
-   most twice: once inside lookaheads and once outside them. Every site of
-   a Document parse is hot from the start of the parse
-   ([Run Sites](parsing.md#run-sites)), so P evaluates each other iteration
-   of a walk at most a constant number of times. The constant can exceed 1
-   after edits. An entry that a reused result covers is not looked up, so it
-   can lag, and P can then evaluate its call twice, inside a lookahead and
-   outside it, where the parse from scratch evaluates it once
+   most twice: once inside lookaheads and once outside them, and only once
+   where the rule is called inside a lookahead other than as a leader or in
+   the context of a growth, since a Document evaluates such a call as one
+   outside the lookahead, whose result answers every call
+   ([Evaluations of Rules](parsing.md#evaluations-of-rules)). So an entry
+   that a reused result covers, which is not looked up and can lag, costs P
+   one evaluation of its call when the parse reaches it again, inside a
+   lookahead or outside, where the parse from scratch evaluates it once
    ([Document Reparse Cost](../proofs/document-reparse.md#lemma-2-units-of-a-document-parse)).
+   Every site of a Document parse is hot from the start of the parse
+   ([Run Sites](parsing.md#run-sites)), so P evaluates each other iteration
+   of a walk at most a constant number of times.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost

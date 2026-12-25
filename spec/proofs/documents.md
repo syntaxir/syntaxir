@@ -663,9 +663,13 @@ that needs it.
   `e = "x"` on $n$ times `x`, each walk of `e*` is evaluated in full. A parse
   from scratch instead takes the records of the site once it is hot, so its
   units are linear in $n$ where those of the Document parse are quadratic. With
-  the rule, the constant still exceeds 1 after edits: an entry that a reused
-  result covers can lag, and $P$ then evaluates its call both inside and
-  outside a lookahead, where the parse from scratch evaluates it once. That
+  the rule, an entry that a reused result covers can lag, and $P$ then
+  evaluates its call again; a Document evaluates a memoized call inside a
+  lookahead as one outside it, so that its entry answers the call outside
+  that follows and $P$ evaluates the call once, where the parse from scratch
+  does too ([Evaluations of
+  Rules](../runtime/parsing.md#evaluations-of-rules)). Whether the constant
+  can be 1 after edits is not shown. That
   the first parse counts at most $U_0$, as
   [Compute Units](../runtime/parsing.md#compute-units) states, rests on its
   rules for the entries of recovered errors of a Document store and for the
