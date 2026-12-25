@@ -51,11 +51,12 @@ func (k *s4units) flush() {
 	k.reload()
 }
 
-// s4Flat reports whether the input of p is a whole loaded byte string that the engine reads in place:
-// no reads of a reader, no pieces of a Document, no floor, no input past the Input limit and no
-// budget that the demand raises.
+// s4Flat reports whether the input of p is a whole loaded byte string that the engine reads in place
+// for the whole run: no reads of a reader, no pieces of a Document, no floor, no input past the Input
+// limit, no budget that the demand raises, and no reader commits, whose commit points drop the input
+// below them and so move the window during the run even when a single read loaded all of it.
 func s4Flat(p *state.Parser) bool {
-	return p.Unit == input.Bytes && p.Eof && p.Pieces == nil && p.Floor == 0 && p.Base == 0 &&
+	return p.Unit == input.Bytes && p.Eof && p.Pieces == nil && p.Floor == 0 && p.Base == 0 && !p.ReaderCommits &&
 		(p.MaxInput <= 0 || len(p.Bs) <= p.MaxInput) && (p.Control == nil || !p.Control.Adaptive)
 }
 
