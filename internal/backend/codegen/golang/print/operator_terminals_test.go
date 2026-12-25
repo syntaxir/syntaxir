@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -16,7 +14,7 @@ import (
 func TestOperatorTerminalsUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, v := range []struct {
 		name string
 		opts common.GenOptions

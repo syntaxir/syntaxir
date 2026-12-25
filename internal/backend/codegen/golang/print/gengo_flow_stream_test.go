@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -197,10 +196,7 @@ func testGeneratedFlowStreamMatchesEngine(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := streamCases(t)
 	taken := 0
 	gh := &print.Hooks{}
@@ -343,7 +339,7 @@ func runStreamProbes(t *testing.T, cases []codegentest.Case, form struct {
 	write("main.go", strings.NewReplacer("IMPORTS", imports.String(), "ENTRIES", entries.String()).Replace(streamProbeMain))
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", string(data))
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "inputs.json")
+	cmd := childexec.Command("go", "run", ".", "inputs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder

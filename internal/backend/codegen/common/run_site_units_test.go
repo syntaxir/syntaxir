@@ -1,8 +1,6 @@
 package common_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -25,7 +23,7 @@ func TestRunSiteUnitsAgree(t *testing.T) {
 	}
 	codegentest.NeedsBudgetControls(t)
 	cases := codegentest.RunSiteCases(4, true)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	t.Run("go", func(t *testing.T) {
 		t.Parallel()
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {

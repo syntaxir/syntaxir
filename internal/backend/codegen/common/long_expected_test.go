@@ -1,8 +1,6 @@
 package common_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -41,7 +39,7 @@ func checkGeneratedCase(t *testing.T, name string) {
 	if len(cases) != 1 {
 		t.Fatalf("%d cases", len(cases))
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), 1)
 	node := tooltest.RequireNode(t)

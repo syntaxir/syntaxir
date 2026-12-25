@@ -2,8 +2,6 @@ package print_test
 
 import (
 	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -29,7 +27,7 @@ func testGeneratedTypedLocalLayouts(t *testing.T) {
 		}
 	}
 	if !testing.Short() {
-		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+		goBin := "go"
 		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLocalLayoutCases, common.GenOptions{})
 		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLocalLayoutCases, codegentest.ConvertRoute())
 	}

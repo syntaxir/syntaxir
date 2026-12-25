@@ -1,8 +1,6 @@
 package common_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -93,7 +91,7 @@ func testOperatorsRuleWholeActionGenerated(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated consumers")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := codegentest.OperatorsRuleWholeActionCases
 	t.Run("go", func(t *testing.T) { codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{}) })
 	t.Run("go source info", func(t *testing.T) {

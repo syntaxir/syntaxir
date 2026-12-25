@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,9 +43,6 @@ rule hex = [0-9a-fA-F]
 
 // directReadsRun is a decision of the setting in the decisions of a bisection limit.
 var directReadsRun = regexp.MustCompile(`opt-bisect: (\d+) run print-go/direct-reads `)
-
-// directReadsGoBin is the go command that builds the generated parsers.
-func directReadsGoBin() string { return filepath.Join(runtime.GOROOT(), "bin", "go") }
 
 // generateDirectReads generates the first case of directReadsCases with the options opts under the
 // bisection limit (nil for none), and returns the printed source and the decisions of the limit.
@@ -127,7 +123,7 @@ func TestDirectReadsScanStretchPrinted(t *testing.T) {
 func TestDirectReadsScanStretchParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	codegentest.GeneratedTypesCorpus(t, directReadsGoBin(), directReadsCases, common.GenOptions{}, 0)
+	codegentest.GeneratedTypesCorpus(t, "go", directReadsCases, common.GenOptions{}, 0)
 }
 
 // TestDirectReadsDisabledParity checks the same inputs for a parser printed with the direct-reads
@@ -136,7 +132,7 @@ func TestDirectReadsDisabledParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
 	off := common.GenOptions{NoOpt: []string{print.DirectReads}}
-	codegentest.GeneratedTypesCorpusTyped(t, directReadsGoBin(), directReadsCases, off, off, 0)
+	codegentest.GeneratedTypesCorpusTyped(t, "go", directReadsCases, off, off, 0)
 }
 
 // TestDirectReadsStopMutantKilled is the negative control of the parity test: a stretch whose stop
@@ -158,7 +154,7 @@ func TestDirectReadsStopMutantKilled(t *testing.T) {
 			replaced += len(m.re.FindAll(src, -1))
 			return m.re.ReplaceAll(src, []byte(m.repl))
 		}
-		mismatches := codegentest.GeneratedTypesMismatches(t, directReadsGoBin(), directReadsCases, common.GenOptions{}, mutate, 0)
+		mismatches := codegentest.GeneratedTypesMismatches(t, "go", directReadsCases, common.GenOptions{}, mutate, 0)
 		if replaced == 0 {
 			t.Fatalf("%s: the mutant found no stop test inside a stretch", m.name)
 		}
@@ -224,7 +220,7 @@ func main() {
 	}
 }
 `)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	bin := filepath.Join(dir, "reader")
 	build := childexec.Command(goBin, "build", "-o", bin, ".")
 	build.Dir = dir

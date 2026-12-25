@@ -3,9 +3,6 @@
 package print_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -36,10 +33,7 @@ func TestGeneratedTypesDetectBrokenConversion(t *testing.T) {
 }
 
 func testGeneratedTypesDetectBrokenConversion(t *testing.T) {
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := codegentest.GoTypedRows.Cover(t, append(codegentest.GeneratedTypesCases(t), codegentest.TypedInsertionCorpus()...))
 	for _, m := range typedConversionMutants {
 		t.Run(m.name, func(t *testing.T) {

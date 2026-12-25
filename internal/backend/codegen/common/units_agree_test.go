@@ -2,8 +2,6 @@ package common_test
 
 import (
 	"fmt"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -40,7 +38,7 @@ func TestUnitsAgree(t *testing.T) {
 	})
 	t.Run("go", func(t *testing.T) {
 		t.Parallel()
-		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+		goBin := "go"
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
 			t.Error(m)
 		}

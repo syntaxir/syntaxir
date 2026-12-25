@@ -1,9 +1,6 @@
 package print_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -21,9 +18,6 @@ func testGeneratedTypedLeaderValues(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLeaderValueCases, codegentest.ConvertRoute(), len(codegentest.TypedLeaderValueCases))
 }

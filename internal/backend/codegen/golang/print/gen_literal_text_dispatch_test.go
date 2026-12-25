@@ -1,9 +1,7 @@
 package print_test
 
 import (
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -56,5 +54,5 @@ func testLiteralTextPredicateDispatchDisabledParity(t *testing.T) {
 	if len(cases) < 5 {
 		t.Fatalf("only %d literal text predicate cases", len(cases))
 	}
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), cases, common.GenOptions{NoOpt: []string{"text-dispatch"}})
+	codegentest.GeneratedTypesCorpus(t, "go", cases, common.GenOptions{NoOpt: []string{"text-dispatch"}})
 }

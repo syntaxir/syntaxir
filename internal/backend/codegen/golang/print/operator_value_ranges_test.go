@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -16,7 +14,7 @@ import (
 // node, the parser must differ, in each form of the fixtures.
 func TestOperatorValueRanges(t *testing.T) {
 	t.Parallel()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := []codegentest.Case{{Name: "multi-byte operator values", Src: `rule main = e $$
 rule e = #operators {
     operand "é"

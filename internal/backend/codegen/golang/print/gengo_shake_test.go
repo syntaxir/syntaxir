@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -185,7 +184,7 @@ func testTypedUnreachedRulesRunLikeTheFullOutput(t *testing.T) {
 		{"words", reachTypedGrammar, []string{"abc", " ab ", "", "u12x", "A"}},
 		{"json", string(jsonSrc), []string{`{"a": [1, 2.5e3, true, null], "b": {"c": "d\n"}}`, `[]`, `{`, `[1,]`, ``, `"x"`, ` [ ] `}},
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, tc := range cases {
 		for _, typedOnly := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s typedOnly=%v", tc.name, typedOnly), func(t *testing.T) {

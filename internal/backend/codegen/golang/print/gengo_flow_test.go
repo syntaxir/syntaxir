@@ -3,10 +3,7 @@ package print_test
 import (
 	"bytes"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -226,10 +223,7 @@ func TestFlowTypedCorpus(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	codegentest.EachMode(t, func(t *testing.T) {
 		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.Representative(codegentest.GeneratedTypesCases(t)), codegentest.ConvertRoute())
 	})
@@ -247,10 +241,7 @@ func testFlowTypedObservable(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	var cases []codegentest.Case
 	for _, c := range codegentest.GeneratedTypesCases(t) {
 		if strings.HasPrefix(c.Name, "typed/") {

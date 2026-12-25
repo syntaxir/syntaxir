@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -264,7 +263,7 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 			}
 			for _, r := range m.runs {
 				// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
-				cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
+				cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
 				cmd.Dir = root
 				// The tests run in the module itself, as go test runs them here.
 				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=")

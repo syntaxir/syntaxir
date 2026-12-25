@@ -1,9 +1,7 @@
 package print_test
 
 import (
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -21,7 +19,7 @@ import (
 func TestTextCapturesUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := codegentest.TextCaptureCases()
 	t.Run("units", func(t *testing.T) {
 		t.Parallel()

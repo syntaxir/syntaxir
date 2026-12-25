@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -149,7 +148,7 @@ func TestTerminalProgramDisabledParity(t *testing.T) {
 		}
 		cases = append(cases, c)
 	}
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), cases, common.GenOptions{NoOpt: []string{"terminals"}}, 0)
+	codegentest.GeneratedTypesCorpus(t, "go", cases, common.GenOptions{NoOpt: []string{"terminals"}}, 0)
 }
 
 // TestTerminalProgramEligibility pins where the generator lowers a terminal expression: only

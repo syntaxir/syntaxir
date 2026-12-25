@@ -1,9 +1,7 @@
 package print_test
 
 import (
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -73,7 +71,7 @@ func testGeneratedTypedFieldsNamedLikeTheLibrary(t *testing.T) {
 			t.Errorf("the generated Thing has no field %q", want)
 		}
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	for _, m := range codegentest.GeneratedTypesMismatches(t, goBin, []codegentest.Case{c}, codegentest.ConvertRoute(), nil, 1) {
 		t.Error(m)
 	}
