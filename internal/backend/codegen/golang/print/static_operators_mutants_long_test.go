@@ -4,15 +4,19 @@ package print_test
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -71,7 +75,10 @@ var staticOperatorsFuncs = []string{"longestLedOf", "longestPrefixOf", "operator
 // counter in either form of the units.
 const (
 	staticCheck = "if p.Units > p.UnitsCheck {"
-	libCheck    = "if p.unitsOver() {"
+	// blockCheck is the check of the printed functions under block units, which reads the counter
+	// with the position.
+	blockCheck = "if p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {"
+	libCheck   = "if p.unitsOver() {"
 )
 
 // countedChecks is the patch of the functions printed per rule, and countedLibChecks that of the
@@ -79,6 +86,7 @@ const (
 // that they make counts a unit of its own: the units of a parse then count those checks, which the forms
 // must make at the same places.
 func countedChecks(src string) string {
+	src = strings.ReplaceAll(src, blockCheck, "if p.Units++; p.Units+uint64(p.Pos-p.Adj) > p.UnitsCheck {")
 	return strings.ReplaceAll(src, staticCheck, "if p.Units++; p.Units > p.UnitsCheck {")
 }
 
@@ -235,6 +243,24 @@ func TestStaticOperatorsMutants(t *testing.T) {
 	if fmt.Sprint(dropped) == fmt.Sprint(table) {
 		t.Error("parsers whose first unrolled operator line makes no check of the compute units count the checks of the table interpreter")
 	}
+
+	// The block form of the checks: under block units the printed functions read the counter with the
+	// position, and each of their checks counts a unit of its own in that form too.
+	block := common.GenOptions{Opt: map[string]int{print.BlockUnits: 1}}
+	blockCounted := func(src []byte) []byte {
+		s, n := staticFuncEdit(string(src), staticOperatorsFuncs, func(fn []string) []string {
+			for i, l := range fn {
+				fn[i] = countedChecks(l)
+			}
+			return fn
+		})
+		return []byte(must("block-count", s, n))
+	}
+	blockSame := codegentest.GeneratedParsersUnitsMismatchesWithLib(t, goBin, lib, cases, block, blockCounted)
+	if d := fmt.Sprint(blockSame); d != fmt.Sprint(table) {
+		t.Errorf("under block units, with the checks of the operators counted, the forms differ:\nblock %s\ntable %s", codegentest.Clip(d, 2000), codegentest.Clip(fmt.Sprint(table), 2000))
+	}
+	changed("block-count")
 }
 
 // withoutMissing is the mutant of the functions printed per rule that are specialized without the
@@ -283,4 +309,98 @@ func TestStaticOperatorsRecognizeOnlyMutant(t *testing.T) {
 			t.Fatal("the mutant changes no printed function")
 		}
 	})
+}
+
+// staticBlockConsumer parses a long infix chain with each parser under a small compute limit and
+// prints the units that the limit error reports, as blockCheckConsumer does for a loop of statements.
+const staticBlockConsumer = `package main
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"blockcheck/good"
+	"blockcheck/bad"
+)
+
+func used(err error) uint64 {
+	var le *sxirruntime.LimitError
+	if !errors.As(err, &le) {
+		panic(fmt.Sprintf("no limit error: %v", err))
+	}
+	return le.Used
+}
+
+func main() {
+	in := strings.Repeat("1+", LINES) + "1"
+	o := sxirruntime.WithLimits(sxirruntime.Limits{Compute: LIMIT})
+	_, err := good.Parse(in, o)
+	fmt.Println(used(err))
+	_, err = bad.Parse(in, o)
+	fmt.Println(used(err))
+}
+`
+
+// TestStaticOperatorsBlockCheckBound is the negative control of the block form of the checks in the
+// Operators Rules printed per rule (go-static-operators) under block units. The chain of operators
+// is one long rule of the printed functions, and the check of the counter there reads the position
+// with the base: a check that reads only the base polls behind the position by the input it passed,
+// so it stops the parse far past the limit. The bound is that of TestBlockUnitsCheckBound.
+func TestStaticOperatorsBlockCheckBound(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	g, err := parseTest("rule main = e $$\nrule e = #operators {\n    operand [0-9]+\n    level { infix left \"+\" / \"-\" }\n}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		lines = 20000 // each "1+" is one operator and two units
+		limit = 1000
+		bound = limit + 4096 + 64
+	)
+	dir := t.TempDir()
+	opts := common.GenOptions{Start: "main", Opt: map[string]int{print.BlockUnits: 1}}
+	parser := codegentest.GeneratePackageIn(t, dir, "blockcheck", "good", g, opts)
+	check := ".Units+uint64(p.Pos-p.Adj) > p.UnitsCheck"
+	if !strings.Contains(parser, check) {
+		t.Fatalf("the parser prints no check of the counter %q", check)
+	}
+	codegentest.GeneratePackageIn(t, dir, "blockcheck", "bad", g, opts)
+	src, err := os.ReadFile(filepath.Join(dir, "bad", "parser.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := strings.ReplaceAll(string(src), check, ".Units > p.UnitsCheck")
+	main := strings.NewReplacer("LINES", strconv.Itoa(lines), "LIMIT", strconv.Itoa(limit)).Replace(staticBlockConsumer)
+	for name, content := range map[string]string{
+		"go.mod":        codegentest.GoModAt("blockcheck", codegentest.LibCopy()),
+		"main.go":       main,
+		"bad/parser.go": bad,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := childexec.Command(goBin, "run", ".")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	f := strings.Fields(string(out))
+	if len(f) != 2 {
+		t.Fatalf("output %q", out)
+	}
+	good, _ := strconv.ParseUint(f[0], 10, 64)
+	broken, _ := strconv.ParseUint(f[1], 10, 64)
+	if good <= limit || good > bound {
+		t.Errorf("the parse stopped at %d units, want past the limit %d and within %d", good, limit, bound)
+	}
+	if broken <= bound {
+		t.Errorf("the mutant whose block-form check reads only the base stopped at %d units, within the bound %d: the test does not see the check", broken, bound)
+	}
 }
