@@ -385,18 +385,24 @@ func (vm *Program) DropUsedBanks(maskOnly bool) (restore func()) {
 // and of package document, which check how a fault of the VM is reported.
 func (vm *Program) DamageLiterals() (restore func()) {
 	var undo []func()
-	for _, xf := range slices.Concat(vm.flows, vm.streams, vm.lines) {
-		if xf == nil {
-			continue
-		}
-		for i := range xf.code {
-			switch x := &xf.code[i]; x.op {
+	damage := func(code []xins) {
+		for i := range code {
+			switch x := &code[i]; x.op {
 			case bytecode.FlowMatchLit, bytecode.FlowMatchLitJump, bytecode.FlowMatchLitNode:
 				old := x.x[0]
 				x.x[0] = int32(len(vm.runes))
 				undo = append(undo, func() { x.x[0] = old })
 			}
 		}
+	}
+	for _, xf := range slices.Concat(vm.flows, vm.streams, vm.lines) {
+		if xf != nil {
+			damage(xf.code)
+		}
+	}
+	if vm.s4 != nil {
+		// The S4 engine runs its own copy of the decoded instructions.
+		damage(vm.s4.xs)
 	}
 	return func() {
 		for _, u := range undo {
