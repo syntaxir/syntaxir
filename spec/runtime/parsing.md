@@ -3851,8 +3851,8 @@ counts differently has a defect, not a permitted variation.
 `Memory` bounds the storage a parse takes into use, in bytes. The count is
 the element count of each buffer the parser takes into use times the size of
 its element type, and for a map the size of its keys and values: node, list,
-field and capture-frame storage, memo entries, slots, first-call sets and hash
-indexes, typed values, the input a parser decodes or the index that converts
+field and capture-frame storage, memo entries and the expectations they keep,
+slots, first-call sets and hash indexes, typed values, the input a parser decodes or the index that converts
 offsets in the input to positions, the line table, a stream's buffers and the
 input that a reader parse holds, the working stacks by their capacity, the
 records of left recursion,
