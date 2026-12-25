@@ -9,8 +9,9 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
-// TestGeneratedLimitHotspot checks that a compute limit error of a generated parser names the rule that
-// the profile of the parse ranks first, and has no hotspot for a parse without a profile.
+// TestGeneratedLimitHotspot checks that a compute limit error of a generated parser reports the hotspot
+// that the profile of the parse ranks first, which is empty when no rule evaluated twice at one
+// position, and has no hotspot for a parse without a profile.
 func TestGeneratedLimitHotspot(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -71,7 +72,10 @@ func TestHotspot(t *testing.T) {
 	if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute {
 		t.Fatalf("got %v, want a compute limit error", err)
 	}
-	if le.Hotspot != "x" || !strings.Contains(le.Error(), "hotspot rule x") {
+	// Hotspot is the rule with the most evaluations at one position, at least 2 (parsing.md, Hotspot).
+	// Here x and y evaluate once each: the first call of x stores its threshold entry at 0, and the
+	// later calls of x are memo hits, so no rule evaluated twice and the hotspot is empty.
+	if le.Hotspot != "" || strings.Contains(le.Error(), "hotspot rule") {
 		t.Errorf("hotspot %q, error %q", le.Hotspot, le.Error())
 	}
 	_, err = Parse(in, limits)
