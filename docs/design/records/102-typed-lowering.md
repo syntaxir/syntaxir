@@ -1039,7 +1039,8 @@ value (shared job, no window) and in the window that follows its train.
        that S holds: by an action that has a typed function, or by one element, whose register has a static type or
        holds the value of a rule;
      - each operator line is span-valued, has no captures, and has an action with a typed function that reads its
-       operands in the type S, does not read the context of the action, and reads the operator only as its node,
+       operands in the type S, does not read the context of the action, takes no list from a scratch stack (it
+       has no `tval.part`, whose elements the loop would have to push), and reads the operator only as its node,
        in the type `node[string]` or as a value of the runtime;
      - every call of the rule leaves its function where it fails or discards the value, and no call of a memoized
        rule names a binding level, which the split memo door does not key.
@@ -1087,8 +1088,10 @@ value (shared job, no window) and in the window that follows its train.
      only an entry point of the parser runs, gives the value as the library holds it.
    - **What stays identical.** The loop is the composition that it is today, with the same order of trivia, longest
      match, carry, checks of the units, cuts, resets and depth. The typed function of an action has the units and the
-     failures of the function in place. `Memory` counts the struct of an application and the match of its operator as
-     today.
+     failures of the function in place. `Memory` counts the struct of an application as today, and the match of its
+     operator where the action reads it as a value of the runtime. It may be lower than with the setting off: an
+     application whose action reads the operator in the type `node[string]` makes no match cell, and an operand line
+     that returns its value keeps its captures itself, so the loop opens no capture frame for it.
    - **Tests.** The parity of this record on the corpus and on sampled inputs, with a witness grammar that has prefix,
      postfix, left, right and non-associative operators, a parenthesized operand that passes its value on, an operand
      that is a member of the join by a string node type and one by a struct type, a cut inside an operand line, and an
