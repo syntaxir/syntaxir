@@ -287,3 +287,31 @@ func TestMemoPutOfTheStoredEntryRetiresNothing(t *testing.T) {
 		}
 	}
 }
+
+// The entry that a store before the base returns takes its records from the heap: what the caller
+// writes in it after the store, a present set and expectations that need the rare part, charges the
+// table nothing, however many such stores there are.
+func TestMemoPutBelowTheBaseTakesNoRecords(t *testing.T) {
+	for _, controlled := range []bool{false, true} {
+		table := &MemoTable{Base: 10}
+		p := &Parser{Memo: table}
+		if controlled {
+			p = memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
+		}
+		store := func() {
+			e := table.Alloc()
+			e.reset(MemoEntry{Ok: true, End: 4})
+			got := p.MemoPut(MemoKey{Rule: 7, Pos: 3}, e)
+			got.setPresent(p.Memo, got.Present()|1<<20)
+			got.SetExps(p.Memo, []ExpID{1, 2})
+		}
+		store()
+		bytes := table.ChargedBytes()
+		for range 1000 {
+			store()
+		}
+		if got := table.ChargedBytes(); got != bytes {
+			t.Fatalf("controlled=%v: 1000 stores below the base charged %d bytes, %d after one", controlled, got, bytes)
+		}
+	}
+}
