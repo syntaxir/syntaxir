@@ -105,6 +105,14 @@ func (s *s4prog) slowOp(p *state.Parser, fr *flowRun, in *xins, pc int) int {
 		vm.scanClass(p, w, in, *at(w, r[4]), -1, 0)
 	case bytecode.FlowScanClassAt:
 		vm.scanClass(p, w, in, *at(w, r[5]), *at(w, r[4]), int(in.x[2]))
+	case opScanAtEnd:
+		// SCANCLASSAT and the SCANENDAT after it, as the recursive driver runs them.
+		vm.scanClass(p, w, in, *at(w, r[5]), *at(w, r[4]), int(in.x[2]))
+		c := &s.xs[pc]
+		pc++
+		if n := *at(w, c.r[1]); n >= p.Tuning().ScanHotSpan() {
+			p.ScanEnd(c.k, *at(w, c.r[0]), n)
+		}
 	case bytecode.FlowScanClassCommit, bytecode.FlowScanClassCommitIf:
 		// Args[2] to Args[4], the start of the walk, its threshold and the guard, are in the opArgs
 		// after the instruction.

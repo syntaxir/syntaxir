@@ -198,14 +198,26 @@ const (
 	sReturnOk
 	sReturnFail
 	sCall
-	// The fused operations of arm 2: each runs the instruction it is at and the next, which keeps
-	// its own operation for the jumps that reach it, with one dispatch (fuse).
+	// The fused operations of arm 2: each runs the instructions of its run (s4Fusions) from the
+	// one it is at, which keep their own operations for the jumps that reach them, with one
+	// dispatch (fuse).
+	sZeroNReturnOk
+	sPosMarkPosEqWJumpFalse
+	sPosMarkPos
+	sPosConstW
+	sPosCall
+	sMarkCall
+	sResetCall
+	sMarkMatchLitJump
 	sMatchClassAdvance
+	sLtWJumpFalse
+	sLtWJumpTrue
+	sPosRecLen
+	sConstWAdd
+	sMarkGuardLitJump
 	sPeekGuardJump
 	sEqWJumpFalse
 	sEqWJumpTrue
-	sMarkMatchLitJump
-	sMarkGuardLitJump
 	numSops
 )
 

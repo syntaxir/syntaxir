@@ -94,9 +94,10 @@ func FusionKinds() []string {
 	return names
 }
 
-// rewriteFused gives every fused instruction of vm the operation that op returns for its kind, and
-// returns the function that restores the fused operations and the number of instructions of each
-// kind that it rewrote.
+// rewriteFused gives every fused instruction of vm the operation that op returns for its kind, in
+// the decoded bodies and in the code of the S4 engine when it runs the module, and returns the
+// function that restores the fused operations and the number of instructions of each kind that it
+// rewrote.
 func (vm *Program) rewriteFused(op func(kind int) (bytecode.FlowOp, bool)) (restore func(), counts map[string]int) {
 	kind := map[bytecode.FlowOp]int{}
 	for i, f := range fusions {
@@ -123,6 +124,9 @@ func (vm *Program) rewriteFused(op func(kind int) (bytecode.FlowOp, bool)) (rest
 			counts[fusions[k].name]++
 			undo = append(undo, func() { x.op = fused })
 		}
+	}
+	if vm.s4 != nil {
+		undo = append(undo, vm.s4.rewriteFused(kind, op, counts)...)
 	}
 	return func() {
 		for _, u := range undo {
