@@ -152,8 +152,8 @@ echo "export SXIR_CPU_BUDGET='14'"
 `, memBinPath)
 }
 
-// copyMemguardLib puts hack/memguard-lib.sh, which the scripts source, into the scratch repository w,
-// beside the stub of hack/memguard.sh.
+// copyMemguardLib puts hack/memguard-lib.sh, which the scripts source, and hack/build-flags.sh, which
+// they run, into the scratch repository w, beside the stub of hack/memguard.sh.
 func copyMemguardLib(t *testing.T, w string) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
@@ -162,6 +162,11 @@ func copyMemguardLib(t *testing.T, w string) {
 	}
 	write(t, filepath.Join(w, "hack", "memguard-lib.sh"), string(b), 0o644)
 	write(t, filepath.Join(w, "hack", "memguard.sh"), memguardStub(t), 0o755)
+	flags, err := os.ReadFile(filepath.Join(moduleRoot, "hack", "build-flags.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(w, "hack", "build-flags.sh"), string(flags), 0o755)
 }
 
 // cpuCountPin is the number of CPUs of the machine that the tests of the queue model (the CPU budget of 14

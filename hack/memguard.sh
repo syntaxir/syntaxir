@@ -387,7 +387,8 @@ timed_polls() {
 	q SXIR_MEM_POLL_MS 250
 	q SXIR_MEM_WATCH_MS 2000
 }
-flags=${GOFLAGS:-}
+# The tree of the working directory declares build flags for its go commands (hack/build-flags.sh).
+flags=$("$root/hack/build-flags.sh" merge) || die "cannot take the build flags of the tree (above)"
 case " $flags " in
 *" -exec="*)
 	# Wired already: a nested call keeps the outer guard, its share and its ledger.

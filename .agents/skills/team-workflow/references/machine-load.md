@@ -446,8 +446,19 @@ own `GOMAXPROCS` matters more than how many run at once.
 
 - Follow the [performance skill](../../performance/SKILL.md) for the A/A landing rule, the
   run records and the measurement method.
+- Both sides of a comparison are built with the same build flags. `benchlock.sh` records a
+  job's flags in its record and, for a timed run, in `benchlock-flags.log`, and does not start
+  a timed job whose command names SyntaxIR trees (the working directory's included) that
+  declare different `hack/goflags`. It reads only directories that the command's words name: it
+  cannot see a side that the command checks out or builds by itself.
 
 ## Caches and disk
+
+Every go command of a tree uses the build flags of its `hack/goflags` (`-trimpath`), so that
+worktrees share the cache entries of packages with the same sources. The queue scripts and
+`hack/gate.sh` add them to each job; a go command outside the queue takes them on the command,
+`GOFLAGS=-trimpath go vet ./...`, never from a shell profile or `go env -w`. Without them each
+worktree keeps its own copy of every package of the module.
 
 Tests that build generated programs make a unique program per test, so their build cache
 entries are never reused. A shared Go build cache once grew past 1 TB and filled the disk.

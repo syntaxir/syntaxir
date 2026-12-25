@@ -125,6 +125,11 @@ done
 [ -z "$plan" ] || case $plan in /*) ;; *) plan=$PWD/$plan ;; esac
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+# The tree's build flags (hack/goflags) apply to every go command of the gate, the steps outside the queue included.
+if [ -f "$root/hack/goflags" ]; then
+	GOFLAGS=$("$root/hack/build-flags.sh" merge "$root") || { echo "gate: cannot take the build flags of the tree (above)" >&2; exit 2; }
+	export GOFLAGS
+fi
 # shellcheck source=gate-levels.sh
 . "$root/hack/gate-levels.sh"
 nice_n=${GATE_NICE:-0}
