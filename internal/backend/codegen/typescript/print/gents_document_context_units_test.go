@@ -149,7 +149,8 @@ func tsDocumentParsesAgree(t *testing.T, node, grammar, text string, edits []con
 	if err != nil {
 		t.Fatal(err)
 	}
-	var wire []any
+	// An empty list, not null, which the script iterates over.
+	wire := []any{}
 	for _, e := range edits {
 		wire = append(wire, []any{e.Start, e.End, e.Text})
 	}

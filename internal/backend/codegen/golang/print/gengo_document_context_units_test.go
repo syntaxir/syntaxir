@@ -165,7 +165,9 @@ func main() {
 	// captures are. The engine's program is compiled without it, so that the trees compare whole.
 	prog := enginetest.CompileBare(t, grammar, check.Options{})
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-		d, err := prog.NewDocumentWith("main", text, engine.ParseOptions{Backend: b})
+		// A generated parser records expectations, which the messages of recovered errors in the tree
+		// name.
+		d, err := prog.NewDocumentWith("main", text, engine.ParseOptions{Backend: b, Expectations: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +179,7 @@ func main() {
 				}
 			}
 			var n uint64
-			v, err := d.ParseWith(engine.ParseOptions{Backend: b, ComputeReport: &n})
+			v, err := d.ParseWith(engine.ParseOptions{Backend: b, Expectations: true, ComputeReport: &n})
 			tree, jerr := json.Marshal(v)
 			if jerr != nil {
 				t.Fatal(jerr)
