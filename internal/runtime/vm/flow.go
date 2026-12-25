@@ -125,8 +125,13 @@ func (fr *flowRun) endCommitCall(p *state.Parser) {
 // of the same operation calls, so that results and charges agree.
 func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 	code := fr.xf.code
+	pc := fr.pc
+	// The loop keeps the banks of the run in locals. A host operation may start a nested run, so
+	// the run comes back here after one to read them again: reading them inside the loop costs the
+	// interpreter instructions at every operation.
+banks:
 	w, n, vs, t, m, xm, e, f := fr.w, fr.n, fr.v, fr.t, fr.m, fr.x, fr.e, fr.f
-	for pc := fr.pc; ; {
+	for {
 		in := &code[pc]
 		pc++
 		r := &in.r
@@ -481,8 +486,7 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			p.Recovered = p.Recovered[:*at(w, r[1])]
 		default:
 			pc = vm.hostOp(p, fr, in, pc)
-			// The operation may have started a nested run, so the banks are read again.
-			w, n, vs, t, m, xm, e, f = fr.w, fr.n, fr.v, fr.t, fr.m, fr.x, fr.e, fr.f
+			goto banks
 		}
 	}
 }
