@@ -187,11 +187,11 @@ func ReferenceTraced(t *testing.T, src string, opts check.Options) (codegentest.
 	return traced, rule
 }
 
-// ReferenceStream compiles src with opts and returns the stream parse of its rule main
-// (codegentest.ReferenceStream).
-func ReferenceStream(t *testing.T, src string, opts check.Options) codegentest.ReferenceStreamParse {
+// ReferenceStream compiles src with opts and the optimization settings s, and returns the stream parse
+// of its rule main (codegentest.ReferenceStream). The zero s is the default settings.
+func ReferenceStream(t *testing.T, src string, opts check.Options, s pass.Settings) codegentest.ReferenceStreamParse {
 	t.Helper()
-	prog := CompileBare(t, src, opts)
+	prog := compileWith(t, src, entry.Options{Compile: opts, Settings: s})
 	return func(input string, bytes bool, units *uint64) error {
 		unit := sxirinput.CodePoints
 		if bytes {
