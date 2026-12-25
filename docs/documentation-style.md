@@ -168,7 +168,10 @@ Every example is run, and its output is pasted from that run. An example that a 
 - The test also builds and runs the Go and TypeScript programs that call generated parsers. Name a program file in the
   first line of its block, `// main.go` or `// main.ts`, and run it from a command block of `go mod init`, `go get`,
   `go generate`, `go run`, `go build`, `go test`, `go vet`, `go tool` or `node` lines, with its output after it (a
-  text block, or a json or html block for JSON or HTML). Program and `sxir` commands with no shown output must succeed. Show the steps that a reader takes, from `go mod init` on; a `cat` line in
+  text block, or a json or html block for JSON or HTML). Program and `sxir` commands with no shown output must succeed. Every `bash` block that runs `sxir` is run by a test or
+  marked with the reason why it is not (`TestEverySxirCommandRuns`): a command block holds only `sxir` commands, comments, variable assignments and `awk`
+  lines that write an input; `<!-- example: unchecked -->` runs one whose output differs between runs without comparing
+  it, and `<!-- example: alpha-parsers commands -->` one that takes a grammar from the alpha-parsers module. Show the steps that a reader takes, from `go mod init` on; a `cat` line in
   such a block shows a file that the commands wrote. Run TypeScript with `node main.ts` (Node.js 22.18 or later strips
   the types; mention other runtimes such as tsx, Deno or Bun in a sentence). The module of the page requires SyntaxIR from the checkout, offline. A short program with no command
   block of its own is marked `<!-- example: program NAME [module PATH] -->`: it runs with `go run NAME` (a Go

@@ -17,6 +17,7 @@ This guide explains what the server does, how to set up an editor, and its limit
 
 The server is part of the `sxir` command:
 
+<!-- example: skip: the server runs until an editor ends it -->
 ```bash
 go install syntaxir.dev/sxir/cmd/sxir@latest
 sxir lsp     # speaks LSP on standard input and output; editors start it for you

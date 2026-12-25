@@ -28,6 +28,7 @@ go get -tool syntaxir.dev/sxir/cmd/sxir
 
 The script runs the checks on every grammar and reports all failures, not only the first:
 
+<!-- example: skip: the script runs in the reader's repository, on grammars that the page does not give -->
 ```bash
 #!/bin/sh
 # grammars/check.sh

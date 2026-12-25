@@ -523,15 +523,16 @@ go list -f '{{.Dir}}' syntaxir.dev/alpha-parsers/csv    # the directory of the p
 and give it to `sxir parse`, or read it in Go and compile it with `compiler.Compile`. The CSV grammar marks its
 records with `#stream`, so a file larger than memory can be read one record at a time:
 
+<!-- example: alpha-parsers commands -->
 ```bash
 csv=$(go list -f '{{.Dir}}' syntaxir.dev/alpha-parsers/csv)/csv.sxir
 printf 'id,name\n1,alice\n2,"bob, jr"\n' | sxir parse -g "$csv" -stream -f sexpr
 ```
 
 ```text
-Record{Fields: ["id" "name"]}
-Record{Fields: ["1" "alice"]}
-Record{Fields: ["2" "\"bob, jr\""]}
+Record{Fields: [Field("id") Field("name")]}
+Record{Fields: [Field("1") Field("alice")]}
+Record{Fields: [Field("2") Field("\"bob, jr\"")]}
 ```
 
 The same grammar works with `NewDocument` for incremental parsing of an edited text

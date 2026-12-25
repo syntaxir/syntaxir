@@ -645,6 +645,9 @@ To test that the TypeScript parser agrees with the engine for your inputs, compa
 
 ```bash
 sxir parse -g pairs.sxir -i 'abc=12; あい=3' > want.json
+```
+
+```bash
 node --input-type=module -e '
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";

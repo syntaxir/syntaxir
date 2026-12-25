@@ -126,3 +126,52 @@ func TestEveryGoProgramRuns(t *testing.T) {
 		}
 	}
 }
+
+// TestEverySxirCommandRuns requires each bash block of a page that runs sxir to be run by a test, or to be
+// marked with the reason why it is not.
+func TestEverySxirCommandRuns(t *testing.T) {
+	for _, rel := range exampleDocs(t) {
+		_, _, blocks, err := pageFiles(rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range blocks {
+			if b.Lang == "bash" && hasSxirCommand(b.Body) && !commandIsRun(b) {
+				t.Errorf("%s:%d: no test runs the sxir commands of this block: put them in a block of their own "+
+					"or mark the block with skip and the reason", rel, b.Line)
+			}
+		}
+	}
+}
+
+// TestSxirCommandBlocks checks which blocks count as run, and that a command that fails before the last one of
+// a block fails the block.
+func TestSxirCommandBlocks(t *testing.T) {
+	for _, c := range []struct {
+		body     []string
+		sxir, ok bool
+	}{
+		{[]string{"sxir schema -g a.sxir -o b.json", "# edit a.sxir", "sxir schema diff b.json a.sxir"}, true, true},
+		{[]string{"csv=$(go list -m)/csv.sxir", `sxir parse -g "$csv" -i a`}, true, true},
+		{[]string{`awk 'BEGIN { print 1 }' > big.txt`, "sxir profile -g a.sxir < big.txt"}, true, true},
+		{[]string{"go vet ./...", "sxir lint -g a.sxir"}, true, false},
+		{[]string{"go install syntaxir.dev/sxir/cmd/sxir@latest", "sxir lsp"}, true, false},
+		{[]string{"cd a && sxir fmt a.sxir"}, true, false},
+		{[]string{"go tool sxir version", "make"}, true, false},
+		{[]string{"go install syntaxir.dev/sxir/cmd/sxir@latest"}, false, false},
+		{[]string{"# then run sxir parse"}, false, false},
+	} {
+		if got := hasSxirCommand(c.body); got != c.sxir {
+			t.Errorf("hasSxirCommand(%q) = %v, want %v", c.body, got, c.sxir)
+		}
+		if got := commandIsRun(exampleBlock{Lang: "bash", Body: c.body}); got != c.ok {
+			t.Errorf("commandIsRun(%q) = %v, want %v", c.body, got, c.ok)
+		}
+	}
+	for _, strict := range []bool{false, true} {
+		_, failed, err := runExampleCommand("sxir", t.TempDir(), "false\ntrue", true, strict)
+		if err != nil || failed != strict {
+			t.Errorf("strict %v: failed = %v, %v", strict, failed, err)
+		}
+	}
+}

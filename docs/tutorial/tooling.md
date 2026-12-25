@@ -104,9 +104,7 @@ from the memo, the input consumed, the input wasted by failed calls and the time
 short list of what to look at:
 
 ```bash
-sxir profile -g config.sxir -n 5 -i 'host = "localhost"
-port = 8080
-'
+printf 'host = "localhost"\nport = 8080\n' | sxir profile -g config.sxir -n 5
 ```
 
 The columns to read first are `wasted`, for rules that scan a lot of input and then fail, and `evals`, for rules that

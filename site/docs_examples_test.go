@@ -57,7 +57,7 @@ import (
 // text is the content of the file), and by a bash block that is a `cat > <name> <<'EOF'` here
 // document.
 var (
-	exampleMarkerRe  = regexp.MustCompile(`^<!--\s*example:\s*(error|file\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*(?:\s+module\s+\S+)?(?:\s+(?:unchecked|measured))?(?:\s+alone)?(?:\s+args\s+[^<>|&;]+?)?|alpha-parsers\s+program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|skip:\s*\S.*?)\s*-->$`)
+	exampleMarkerRe  = regexp.MustCompile(`^<!--\s*example:\s*(error|file\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*(?:\s+module\s+\S+)?(?:\s+(?:unchecked|measured))?(?:\s+alone)?(?:\s+args\s+[^<>|&;]+?)?|alpha-parsers\s+program\s+[A-Za-z0-9_][A-Za-z0-9_./-]*|alpha-parsers\s+commands|unchecked|skip:\s*\S.*?)\s*-->$`)
 	exampleFileRe    = regexp.MustCompile(`^//\s*([A-Za-z0-9_][A-Za-z0-9_./-]*\.sxir)(\s+\(changed rules\))?\s*$`)
 	exampleSourceRe  = regexp.MustCompile(`^//\s*([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:go|ts))\s*$`)
 	exampleUseRe     = regexp.MustCompile(`^<!--\s*example:\s*use\s+(\S+\.md)\s*-->$`)
@@ -66,6 +66,8 @@ var (
 	exampleCatRe     = regexp.MustCompile(`^cat\s+([A-Za-z0-9_][A-Za-z0-9_./-]*)$`)
 	exampleHereRe    = regexp.MustCompile(`^cat\s*>\s*([A-Za-z0-9_][A-Za-z0-9_./-]*)\s*<<\s*'?(\w+)'?$`)
 	exampleCommandRe = regexp.MustCompile(`^(printf '[^']*' \| )?sxir [a-z]`)
+	exampleSetupRe   = regexp.MustCompile(`^(\s*(#.*)?$|[A-Za-z_][A-Za-z0-9_]*=|awk )`)
+	exampleSxirUseRe = regexp.MustCompile(`(^\s*|[|;&(]\s*|go tool )sxir [a-z]`)
 	exampleDeclRe    = regexp.MustCompile(`^(rule|type|var|const)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 )
 
@@ -239,14 +241,19 @@ func exampleCommandPaths(dir, command string) error {
 // together, in the order written, or with withStderr false its standard output alone. It names
 // bash because /bin/sh differs by system: dash, for one, has no $'...' quoting.
 // failed reports a nonzero exit status. That is not an error here: a shown output may be that of a rejected
-// input, and the caller decides whether a command without one may fail.
-func runExampleCommand(bin, dir, command string, withStderr bool) (output string, failed bool, err error) {
+// input, and the caller decides whether a command without one may fail. With strict, the first command that fails
+// ends the run, so that a later one cannot hide it.
+func runExampleCommand(bin, dir, command string, withStderr, strict bool) (output string, failed bool, err error) {
 	if err := telemetryOff(dir); err != nil {
 		return "", false, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "bash", "-c", command)
+	args := []string{"-c", command}
+	if strict {
+		args = append([]string{"-e", "-o", "pipefail"}, args...)
+	}
+	cmd := exec.CommandContext(ctx, "bash", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	cmd.Env = append(cmd.Env, homeEnv(dir)...)
@@ -342,14 +349,31 @@ var deferredPages = map[string]string{}
 // command blocks and programs that ran.
 type exampleStats struct{ Compiled, Rejected, Commands, Programs, Skipped int }
 
-// isCommandBlock reports whether every line of a bash block is an sxir command.
+// isCommandBlock reports whether a bash block is run as sxir commands: it has an sxir command, and every
+// other line is a comment, blank, a variable assignment or an awk command that writes an input file.
 func isCommandBlock(body []string) bool {
+	commands := false
 	for _, l := range body {
-		if !exampleCommandRe.MatchString(l) {
+		switch {
+		case exampleCommandRe.MatchString(l):
+			commands = true
+		case !exampleSetupRe.MatchString(l):
 			return false
 		}
 	}
-	return len(body) > 0
+	return commands
+}
+
+// hasSxirCommand reports whether a line of a bash block runs sxir.
+func hasSxirCommand(body []string) bool {
+	return slices.ContainsFunc(body, func(l string) bool {
+		return !strings.HasPrefix(strings.TrimSpace(l), "#") && exampleSxirUseRe.MatchString(l)
+	})
+}
+
+// commandIsRun reports whether a test runs the sxir commands of a bash block, or the page says why not.
+func commandIsRun(b exampleBlock) bool {
+	return strings.HasPrefix(b.Marker, "skip:") || isCommandBlock(b.Body) || isProgramBlock(b.Body)
 }
 
 // synopsisRe matches the first line of a usage synopsis: a command with an optional flag or a placeholder.
@@ -483,7 +507,7 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 				name = fmt.Sprintf("block-%d.sxir", b.Line)
 				saveExampleFile(t, dir, name, text)
 			}
-			out, _, err := runExampleCommand(bin, dir, "sxir compile -g '"+name+"' -o /dev/null", true)
+			out, _, err := runExampleCommand(bin, dir, "sxir compile -g '"+name+"' -o /dev/null", true, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -503,17 +527,24 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 				st.Skipped++
 				continue
 			}
+			if strings.HasPrefix(b.Marker, readyMadeMarker) {
+				continue // TestReadyMadeParserExamples runs it
+			}
 			command := strings.Join(b.Body, "\n")
 			if err := exampleCommandPaths(dir, command); err != nil {
 				t.Fatal(err)
 			}
-			got, failed, err := runExampleCommand(bin, dir, command, true)
+			// An unchecked block shows an output that differs between runs, such as a profile, so it only has to succeed.
+			shown := b.Marker != "unchecked" && isShownOutput(blocks, i+1)
+			// Without a shown output every command of the block must succeed. A shown output may be that
+			// of a rejected input, which exits with status 1.
+			got, failed, err := runExampleCommand(bin, dir, command, true, !shown)
 			if err != nil {
 				t.Errorf("%s: %s: %v", at, command, err)
 				continue
 			}
 			// A command without a shown output still runs, for the files that it writes.
-			if i+1 >= len(blocks) || !isShownOutput(blocks, i+1) {
+			if !shown {
 				if failed {
 					t.Errorf("%s: %s failed:\n%s", at, command, got)
 				}
@@ -521,7 +552,7 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 			}
 			st.Commands++
 			checkShownOutput(t, at, command, got, blocks, i, func() (string, error) {
-				out, _, err := runExampleCommand(bin, dir, command, false)
+				out, _, err := runExampleCommand(bin, dir, command, false, false)
 				return out, err
 			})
 		case b.Lang == "bash" && name == "" && isProgramBlock(b.Body): // not a `cat NAME` that saves a file

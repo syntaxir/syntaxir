@@ -28,6 +28,7 @@ rule ws = [ \t]*
 
 Make an input of 20,000 lines, half ending in `;` and half in `.`, and profile it, showing the three most expensive rules:
 
+<!-- example: unchecked -->
 ```bash
 awk 'BEGIN { for (i = 0; i < 20000; i++) print "alpha beta, gamma delta, epsilon zeta, eta theta, iota kappa" (i % 2 ? "." : ";") }' > big.txt
 sxir profile -g slow.sxir -n 3 < big.txt

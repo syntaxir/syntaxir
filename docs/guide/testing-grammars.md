@@ -739,6 +739,11 @@ Check the grammar as a file, too:
 go vet ./...
 go test ./...                                             # examples, golden files, properties, generated inputs
 go test -run '^$' -fuzz=FuzzParse -fuzztime=30s .         # a short fuzz run; the corpus of failures is kept in testdata/fuzz
+```
+
+and check the grammars themselves:
+
+```bash
 sxir lint -g pairs.sxir                                   # exits with status 1 on an error finding (-strict: also on warnings)
 sxir fmt -check *.sxir                                    # exits with status 1 if a file is not formatted
 ```
