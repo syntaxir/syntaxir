@@ -457,7 +457,9 @@ at least 16 iterations.
   after it consumed `(`; `x*` is seeded in `rule r = x*` with
   `rule x = r "c" / "c"`.
 - *Resuming.* A repetition resumes a record only outside a lookahead and a
-  `skip`, in one of two ways. **Whole**: the record of the same repetition at
+  `skip`, which includes the body of a memoized call that a lookahead or a
+  `skip` encloses, as the call evaluates it as outside them
+  ([Evaluations of Rules](parsing.md#evaluations-of-rules)), in one of two ways. **Whole**: the record of the same repetition at
   the same position, stored earlier in the same parse, or by an earlier parse
   of the same text with no edit since; it reuses every recorded iteration.
   **Across one edit**: the record of the previous parse when exactly one edit
