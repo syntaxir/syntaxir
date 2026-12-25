@@ -1,7 +1,9 @@
 # 093. The Bytecode VM's Call Protocol and Engine
 
-- **Status**: Accepted (2026-12-24: the owner accepted S4 with its `Memory` consequence and asked for it to start
-  at once; see [Decisions](#decisions))
+- **Status**: Accepted (2026-12-24); amended 2026-12-25, amendments approved by the owner: `Memory` of the S4 call
+  stack as the deepest depth times the bytes of a level; call kinds as flag sets, with the Step and Document-direct
+  kinds; typed banks; chunked stacks that never move; Documents keep a fixed first block of each stack, in place of
+  leaf reuse (see [Decisions](#decisions))
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -17,7 +19,7 @@ This record redesigns the VM in four stages. Each keeps the results, errors and 
 
 1. **S1, one stack of frames.** The VM machine holds the iterative driver's stack and shares it by reference with
    every run of the iterative loop, whichever driver starts the run. It is the base that
-   [record 094](094-explicit-frames-for-nested-rule-calls.md)'s handover builds on. S1 claims no speed.
+   record 094's handover builds on. S1 claims no speed.
 2. **S2, Flow passes shared by every backend.** Counted call guards and first-byte dispatch, leaf inlining, and the
    removal of a redundant reset after a failed call.
 3. **S3, scans.** Byte-table scans of ASCII-decided classes with bulk unit counting, and lookahead and literal
@@ -72,7 +74,7 @@ call into the memo. A call of a rule that the memo serves, whose first call at a
 pays the whole protocol to learn that it runs unmemoized.
 
 Every call also recurses on the host stack. With a frame of hundreds of bytes per nesting level, that is the stack
-growth that [record 094](094-explicit-frames-for-nested-rule-calls.md) bounds for the recursive backends.
+growth that record 094 bounds for the recursive backends.
 
 ## Goals
 
@@ -301,7 +303,7 @@ all. A kind whose save set holds more than the start position has its saved stat
 the kind fixes, on the same stack; the plain kind of a rule that saves nothing else uses the 24 bytes alone.
 
 **Memory.** S4 counts its call stack as every backend counts it under
-[record 094](094-explicit-frames-for-nested-rule-calls.md): the deepest depth of the parse times the bytes of a level
+record 094: the deepest depth of the parse times the bytes of a level
 of the grammar, where a level of S4 holds the frame record, its saved states, the word window, the windows of the typed
 banks and the records of the generic protocol. Neither the capacity of the stacks nor their own peak is counted.
 
@@ -394,9 +396,9 @@ Units are the exact Cost of the specification on every backend and optimization.
 ## Consequences
 
 - S1 changes no number that a parse reports.
-- From S4, a parse on the VM counts its frames in `Memory`, where the host stack of the recursive driver was not, so
-  its count is higher than the recursive driver's for the same nesting. The specification allows the count to differ
-  between backends and states no number for it. A deterministic test pins it on the corpus grammars.
+- From S4, a parse on the VM counts its call stack in `Memory` as the deepest depth of the parse times the bytes of a
+  level of the grammar, which is the same on every engine backend (record 094), where the host stack of the
+  recursive driver was not counted. A deterministic test pins it on the corpus grammars.
 - From S4, depth counts the nesting of frames on the heap. Record 094's threshold, which compares the depth, applies to
   the generic calls that still nest on the host until S4 retires the recursive driver.
 
