@@ -5,12 +5,21 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
 
-// banks names the register banks of flowRun.
-var banks = map[string]bool{"w": true, "n": true, "v": true, "t": true, "m": true, "x": true, "e": true, "f": true, "y": true, "u": true}
+// banks names the register banks of flowRun: its slice fields.
+var banks = func() map[string]bool {
+	names := map[string]bool{}
+	for f := range reflect.TypeFor[flowRun]().Fields() {
+		if f.Type.Kind() == reflect.Slice {
+			names[f.Name] = true
+		}
+	}
+	return names
+}()
 
 // hostStores returns the number of stores through at in src, and what breaks the rule of hostOp: a
 // register is stored by "*at(fr.bank, i) = value", where no call makes the value while the destination
