@@ -16,37 +16,123 @@ import (
 	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
-// runtimeGOROOTs returns the uses of runtime.GOROOT in src, as file:line. In a test binary built with
-// -trimpath, which the tree declares (hack/goflags), it returns "", so a path built from it names no
-// program; a test finds the go command on PATH, where go test puts the toolchain that runs it.
-func runtimeGOROOTs(name string, src []byte) ([]string, error) {
+// ciJobsWithoutBuildFlags returns the jobs of the workflow that set up Go and do not set GOFLAGS to the
+// declared build flags before it.
+func ciJobsWithoutBuildFlags(workflow string) (jobs int, missing []string) {
+	_, body, _ := strings.Cut(workflow, "\njobs:\n")
+	var name, job string
+	check := func() {
+		before, _, ok := strings.Cut(job, "uses: actions/setup-go@")
+		if !ok {
+			return
+		}
+		jobs++
+		if !strings.Contains(before, "build-flags.sh merge ") || !strings.Contains(before, `echo "GOFLAGS=$flags" >> "$GITHUB_ENV"`) {
+			missing = append(missing, name)
+		}
+	}
+	for line := range strings.Lines(body) {
+		if strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   ") && strings.HasSuffix(line, ":\n") {
+			check()
+			name, job = strings.TrimSuffix(strings.TrimSpace(line), ":"), ""
+		}
+		job += line
+	}
+	check()
+	return jobs, missing
+}
+
+// TestCIUsesDeclaredBuildFlags checks that every job of the workflow that runs Go builds with the flags of
+// the tree, with a negative control.
+func TestCIUsesDeclaredBuildFlags(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(moduleRoot, ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jobs, missing := ciJobsWithoutBuildFlags(string(b)); jobs < 7 || len(missing) != 0 {
+		t.Errorf("%d jobs set up Go; without the build flags: %v", jobs, missing)
+	}
+	const planted = "on: push\njobs:\n  a:\n    steps:\n      - uses: actions/setup-go@v5\n  b:\n    steps:\n" +
+		"      - run: |\n          flags=$(hack/build-flags.sh merge .) || exit 1\n          echo \"GOFLAGS=$flags\" >> \"$GITHUB_ENV\"\n" +
+		"      - uses: actions/setup-go@v5\n"
+	if jobs, missing := ciJobsWithoutBuildFlags(planted); jobs != 2 || !slices.Equal(missing, []string{"a"}) {
+		t.Errorf("negative control: %d jobs, without the flags %v, want 2 and [a]", jobs, missing)
+	}
+}
+
+// gorootHelper is the package that sets the GOROOT of go/build.Default for the tests
+// (typecheck.BuildContext), the one place that names it.
+const gorootHelper = "internal/testing/typecheck/"
+
+// gorootUses returns the uses in the Go file src of what needs the GOROOT compiled into the binary, as
+// file:line: what. In a test binary built with -trimpath, which the tree declares (hack/goflags), that
+// GOROOT is "": runtime.GOROOT names no directory, so a path built from it names no program, and
+// go/build.Default, build.Import, importer.Default and an importer of go/importer without a lookup
+// find no standard package (go/build reads a directory without it, as build.ImportDir does). A test runs the go command of PATH, where go test puts the toolchain that
+// runs it, and type-checks with internal/testing/typecheck.
+func gorootUses(name string, src []byte) ([]string, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, name, src, 0)
 	if err != nil {
 		return nil, err
 	}
-	local := ""
+	var bad []string
+	report := func(n ast.Node, what string) {
+		bad = append(bad, fset.Position(n.Pos()).String()+": "+what)
+	}
+	// The local names of the imports that hold the uses.
+	local := map[string]string{}
 	for _, im := range f.Imports {
-		if path, _ := strconv.Unquote(im.Path.Value); path == "runtime" {
-			local = "runtime"
-			if im.Name != nil {
-				local = im.Name.Name
-			}
+		path, _ := strconv.Unquote(im.Path.Value)
+		base := map[string]string{"runtime": "runtime", "go/build": "build", "go/importer": "importer"}[path]
+		if base == "" {
+			continue
+		}
+		n := base
+		if im.Name != nil {
+			n = im.Name.Name
+		}
+		switch n {
+		case "_":
+		case ".":
+			report(im, "dot import of "+path)
+		default:
+			local[n] = base
 		}
 	}
-	var bad []string
-	if local == "" || local == "_" {
-		return bad, nil
+	selected := func(e ast.Expr) string {
+		sel, ok := e.(*ast.SelectorExpr)
+		if !ok {
+			return ""
+		}
+		x, ok := sel.X.(*ast.Ident)
+		if !ok || local[x.Name] == "" {
+			return ""
+		}
+		return local[x.Name] + "." + sel.Sel.Name
+	}
+	noLookup := func(args []ast.Expr, i int) bool {
+		if len(args) <= i {
+			return false
+		}
+		id, ok := args[i].(*ast.Ident)
+		return ok && id.Name == "nil"
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.SelectorExpr:
-			if x, ok := n.X.(*ast.Ident); ok && x.Name == local && n.Sel.Name == "GOROOT" {
-				bad = append(bad, fset.Position(n.Pos()).String())
+			switch what := selected(n); what {
+			case "runtime.GOROOT", "build.Import", "importer.Default":
+				report(n, what)
+			case "build.Default":
+				if !strings.HasPrefix(name, gorootHelper) {
+					report(n, what)
+				}
 			}
-		case *ast.Ident:
-			if local == "." && n.Name == "GOROOT" {
-				bad = append(bad, fset.Position(n.Pos()).String())
+		case *ast.CallExpr:
+			switch what := selected(n.Fun); {
+			case what == "importer.ForCompiler" && noLookup(n.Args, 2), what == "importer.For" && noLookup(n.Args, 1):
+				report(n, what+" without a lookup")
 			}
 		}
 		return true
@@ -54,8 +140,9 @@ func runtimeGOROOTs(name string, src []byte) ([]string, error) {
 	return bad, nil
 }
 
-// TestNoRuntimeGOROOT checks that no tracked Go file uses runtime.GOROOT (runtimeGOROOTs).
-func TestNoRuntimeGOROOT(t *testing.T) {
+// TestNoCompiledInGOROOT checks that no tracked Go file needs the GOROOT compiled into its binary
+// (gorootUses).
+func TestNoCompiledInGOROOT(t *testing.T) {
 	out, err := childexec.Command("git", "-C", moduleRoot, "ls-files", "-z", "*.go").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
@@ -66,13 +153,13 @@ func TestNoRuntimeGOROOT(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		bad, err := runtimeGOROOTs(p, src)
+		bad, err := gorootUses(p, src)
 		if err != nil {
 			t.Fatal(err)
 		}
 		checked++
 		for _, b := range bad {
-			t.Errorf("%s uses runtime.GOROOT, which is empty under -trimpath: run the go command of PATH (\"go\")", b)
+			t.Errorf("%s needs the compiled-in GOROOT, which is empty under -trimpath: run the go of PATH, or type-check with internal/testing/typecheck", b)
 		}
 	}
 	if checked < 500 {
@@ -80,22 +167,35 @@ func TestNoRuntimeGOROOT(t *testing.T) {
 	}
 }
 
-// TestNoRuntimeGOROOTNegative is the negative control of TestNoRuntimeGOROOT: each form of the use is
-// found, and a GOROOT of another package or of go env is not.
-func TestNoRuntimeGOROOTNegative(t *testing.T) {
-	for src, want := range map[string]int{
-		"package p\nimport \"runtime\"\nvar a = runtime.GOROOT()\nvar b = runtime.GOROOT":                      2,
-		"package p\nimport rt \"runtime\"\nvar a = rt.GOROOT()":                                                1,
-		"package p\nimport . \"runtime\"\nvar a = GOROOT()":                                                    1,
-		"package p\nimport \"runtime\"\nvar a, b = runtime.NumCPU(), \"GOROOT\"\nvar c = build.Default.GOROOT": 0,
-		"package p\nvar a = runtime.GOROOT()":                                                                  0,
+// TestNoCompiledInGOROOTNegative is the negative control of TestNoCompiledInGOROOT: each form of each
+// use is found, and the calls that need no GOROOT are not.
+func TestNoCompiledInGOROOTNegative(t *testing.T) {
+	const imports = "package p\nimport (\n\"go/build\"\n\"go/importer\"\n\"runtime\"\n)\n"
+	for _, c := range []struct {
+		name, src string
+		want      int
+	}{
+		{"p.go", "package p\nimport \"runtime\"\nvar a = runtime.GOROOT()\nvar b = runtime.GOROOT", 2},
+		{"p.go", "package p\nimport rt \"runtime\"\nvar a = rt.GOROOT()", 1},
+		{"p.go", "package p\nimport . \"runtime\"\nvar a = GOROOT()", 1},
+		{"p.go", imports + "var a, _ = build.Default.ImportDir(\".\", 0)", 1},
+		{"p.go", imports + "var a = build.Default.GOROOT", 1},
+		{"p.go", imports + "var a, _ = build.Import(\"fmt\", \"\", 0)", 1},
+		{"p.go", imports + "var a = importer.Default()", 1},
+		{"p.go", imports + "var a = importer.ForCompiler(nil, \"source\", nil)", 1},
+		{"p.go", imports + "var a = importer.ForCompiler(nil, \"gc\", nil)", 1},
+		{"p.go", imports + "var a = importer.For(\"gc\", nil)", 1},
+		{"p.go", "package p\nimport imp \"go/importer\"\nvar a = imp.Default()", 1},
+		{"p.go", imports + "var a = importer.ForCompiler(nil, \"gc\", lookup)\nvar b, _ = build.ImportDir(\".\", 0)\nvar c = runtime.NumCPU()", 0},
+		{"p.go", "package p\nvar a = runtime.GOROOT()\nvar b = build.Default", 0},
+		{gorootHelper + "p.go", imports + "var a = build.Default", 0},
 	} {
-		bad, err := runtimeGOROOTs("p.go", []byte(src))
+		bad, err := gorootUses(c.name, []byte(c.src))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(bad) != want {
-			t.Errorf("%q: found %v, want %d uses", src, bad, want)
+		if len(bad) != c.want {
+			t.Errorf("%q: found %v, want %d uses", c.src, bad, c.want)
 		}
 	}
 }
@@ -127,10 +227,14 @@ func TestDeclaredBuildFlags(t *testing.T) {
 		t.Errorf("this tree declares %q, want -trimpath", got)
 	}
 	two := flagTree(t, "# why\n-trimpath -buildvcs=false # more\n")
+	foreign := flagTree(t, "-trimpath\n")
+	write(t, filepath.Join(foreign, "go.mod"), "module example.com/other\n", 0o644)
 	for _, c := range []struct{ mode, goflags, dir, want string }{
 		{"declared", "", two, "-trimpath -buildvcs=false\n"},
 		{"declared", "", flagTree(t, "-"), ""},
 		{"declared", "", t.TempDir(), ""},
+		{"declared", "", foreign, ""},
+		{"merge", "-mod=mod", foreign, "-mod=mod\n"},
 		{"merge", "-mod=mod -trimpath", two, "-mod=mod -trimpath -buildvcs=false\n"},
 		{"merge", "-mod=mod", flagTree(t, "-"), "-mod=mod\n"},
 	} {
@@ -177,34 +281,28 @@ func TestMemguardEnvAddsTreeBuildFlags(t *testing.T) {
 	}
 }
 
-// TestBenchlockTimedRefusesDifferingBuildFlags checks that a timed job whose command names SyntaxIR
-// trees of differing build flags does not start, that one of agreeing trees does and records its flags,
-// and that a shared job, which measures no time, runs either way.
-func TestBenchlockTimedRefusesDifferingBuildFlags(t *testing.T) {
+// TestBenchlockRecordsBuildFlags checks that the record of a job holds the build flags of the tree it
+// runs in, and that benchlock-flags.log holds those of a timed job and none of a shared one.
+func TestBenchlockRecordsBuildFlags(t *testing.T) {
 	needTools(t)
 	lane := flagTree(t, "-trimpath\n")
-	same := flagTree(t, "-trimpath\n")
-	other := flagTree(t, "-")
 	script := scriptPath(t, "benchlock.sh")
-	run := func(state, class string, words ...string) (string, error) {
-		t.Helper()
+	for _, class := range []string{"exclusive", "shared"} {
+		state := t.TempDir()
 		env := append(scriptEnv(t, state), "BENCHLOCK_CLASS="+class)
-		return runIn(t, lane, env, "bash", append([]string{script, "ab", "true"}, words...)...)
-	}
-	out, err := run(t.TempDir(), "exclusive", "-base="+other)
-	var e *exec.ExitError
-	if !errors.As(err, &e) || e.ExitCode() != 2 || !strings.Contains(out, "same flags") {
-		t.Errorf("a timed job over differing trees: %v %q, want status 2 and the reason", err, out)
-	}
-	state := t.TempDir()
-	if out, err := run(state, "exclusive", same); err != nil {
-		t.Fatalf("a timed job over agreeing trees: %v\n%s", err, out)
-	}
-	b, err := os.ReadFile(filepath.Join(state, "benchlock-flags.log"))
-	if err != nil || !strings.Contains(string(b), "goflags=-trimpath ") {
-		t.Errorf("benchlock-flags.log: %v %q, want the job's flags", err, b)
-	}
-	if out, err := run(t.TempDir(), "shared", other); err != nil {
-		t.Errorf("a shared job over differing trees: %v\n%s", err, out)
+		out, err := runIn(t, lane, env, "bash", script, "ab", "sh", "-c", `cat "$1"/runs/ab.*`, "sh", state)
+		if err != nil {
+			t.Fatalf("a %s job: %v\n%s", class, err, out)
+		}
+		if !strings.Contains(out, "state=running ") || !strings.Contains(out, " goflags=-trimpath ") {
+			t.Errorf("the record of a %s job: %q, want the job's flags", class, out)
+		}
+		b, err := os.ReadFile(filepath.Join(state, "benchlock-flags.log"))
+		switch {
+		case class == "shared" && !errors.Is(err, os.ErrNotExist):
+			t.Errorf("a shared job wrote benchlock-flags.log: %v %q", err, b)
+		case class == "exclusive" && (err != nil || !strings.Contains(string(b), "goflags=-trimpath ")):
+			t.Errorf("benchlock-flags.log: %v %q, want the job's flags", err, b)
+		}
 	}
 }
