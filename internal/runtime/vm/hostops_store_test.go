@@ -9,9 +9,10 @@ import (
 	"testing"
 )
 
-// hostStores returns the number of stores through at in src, and the ones that break the rule of
-// hostOp: the bank is read from fr at the store, and no call makes the value while the destination is
-// already taken. len and b2i start no run.
+// hostStores returns the number of stores through at in src, and what breaks the rule of hostOp: a
+// register is stored by "*at(fr.bank, i) = value", where no call makes the value while the destination
+// is already taken (len and b2i start no run). A pointer to a register is not kept, and a bank is not
+// stored into by index, so that no store goes through a bank read before a call.
 func hostStores(t *testing.T, src []byte) (stores int, faults []string) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "hostops.go", src, 0)
@@ -29,32 +30,74 @@ func hostStores(t *testing.T, src []byte) (stores int, faults []string) {
 		}
 		return c, id.Name
 	}
-	ast.Inspect(f, func(n ast.Node) bool {
-		as, ok := n.(*ast.AssignStmt)
+	fault := func(n ast.Node, what string) {
+		faults = append(faults, fset.Position(n.Pos()).String()+": "+what)
+	}
+	// ofRun reports whether e is a field of fr, a bank.
+	ofRun := func(e ast.Expr) bool {
+		sel, ok := e.(*ast.SelectorExpr)
 		if !ok {
+			return false
+		}
+		id, ok := sel.X.(*ast.Ident)
+		return ok && id.Name == "fr"
+	}
+	// The calls of at whose pointer is followed where it is made.
+	followed := map[ast.Expr]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.StarExpr:
+			followed[x.X] = true
+		case *ast.CallExpr:
+			if _, name := callee(x); name == "at" && !followed[x] {
+				fault(x, "a pointer to a register is kept")
+			}
+		case *ast.UnaryExpr:
+			if x.Op != token.AND {
+				break
+			}
+			switch y := x.X.(type) {
+			case *ast.StarExpr:
+				if _, name := callee(y.X); name == "at" {
+					fault(x, "a pointer to a register is kept")
+				}
+			case *ast.IndexExpr:
+				if ofRun(y.X) {
+					fault(x, "a pointer to a register is kept")
+				}
+			}
+		}
+		var lhs []ast.Expr
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			lhs = x.Lhs
+		case *ast.IncDecStmt:
+			lhs = []ast.Expr{x.X}
+		default:
 			return true
 		}
 		stored := false
-		for _, l := range as.Lhs {
+		for _, l := range lhs {
+			if ix, ok := l.(*ast.IndexExpr); ok && ofRun(ix.X) {
+				fault(n, "a bank is stored into by index")
+			}
 			star, ok := l.(*ast.StarExpr)
 			if !ok {
 				continue
 			}
 			c, name := callee(star.X)
 			if name != "at" {
+				fault(n, "a store goes through a pointer taken earlier")
 				continue
 			}
 			stored = true
 			stores++
-			var bank *ast.Ident
-			if sel, ok := c.Args[0].(*ast.SelectorExpr); ok {
-				bank, _ = sel.X.(*ast.Ident)
-			}
-			if bank == nil || bank.Name != "fr" {
-				faults = append(faults, fset.Position(as.Pos()).String()+": the bank is not read from fr")
+			if !ofRun(c.Args[0]) {
+				fault(n, "the bank is not read from fr")
 			}
 		}
-		if !stored {
+		as, ok := n.(*ast.AssignStmt)
+		if !stored || !ok {
 			return true
 		}
 		for _, r := range as.Rhs {
@@ -64,7 +107,7 @@ func hostStores(t *testing.T, src []byte) (stores int, faults []string) {
 					return true
 				}
 				if c, name := callee(e); c != nil && name != "at" && name != "len" && name != "b2i" {
-					faults = append(faults, fset.Position(as.Pos()).String()+": a call makes the value of the store")
+					fault(as, "a call makes the value of the store")
 				}
 				return true
 			})
@@ -94,6 +137,11 @@ func TestHostOpComputesBeforeStoring(t *testing.T) {
 	for _, broken := range []string{
 		"*at(fr.w, r[0]) = b2i(vm.predicate(p, in.k))\n",
 		"v := b2i(vm.predicate(p, in.k))\n\t\t*at(w, r[0]) = v\n",
+		"d := at(fr.w, r[0])\n\t\t*d = b2i(vm.predicate(p, in.k))\n",
+		"v := b2i(vm.predicate(p, in.k))\n\t\td := &*at(fr.w, r[0])\n\t\t*d = v\n",
+		"fr.w[r[0]] = b2i(vm.predicate(p, in.k))\n",
+		"v := b2i(vm.predicate(p, in.k))\n\t\tfr.w[r[0]] += v\n",
+		"v := b2i(vm.predicate(p, in.k))\n\t\td := &fr.w[r[0]]\n\t\t*d = v\n",
 	} {
 		if _, faults := hostStores(t, []byte(strings.Replace(string(src), ordered, broken, 1))); len(faults) == 0 {
 			t.Errorf("no fault for %q", broken)

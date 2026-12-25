@@ -15,7 +15,8 @@ import (
 // the run has after the call that made the value. The action of a TEXTVALUE's rule starts a nested
 // run that takes a new chunk of every bank, and then moves the outer run's node bank, which the
 // banks of the machine never do themselves: a case that took its destination before the call would
-// store into the bank the run has left.
+// store into the bank the run has left. The body then returns that register from its own loop, which
+// would read the bank the run has left if it kept the banks it had before the operation.
 func TestHostOpStoresAfterNestedRun(t *testing.T) {
 	p := stateBudgetParser(runtime.Limits{})
 	vm := &Program{}
@@ -28,7 +29,7 @@ func TestHostOpStoresAfterNestedRun(t *testing.T) {
 	xf := decodeFlow(vm, &bytecode.Flow{Regs: 2, Code: []bytecode.FlowInstr{
 		flowConst(0, 0),
 		{Op: bytecode.FlowTextValue, Dst: []int{1}, Args: []int{0}, Imm: 0},
-		{Op: bytecode.FlowReturnFail},
+		{Op: bytecode.FlowReturnOk, Args: []int{1}},
 	}})
 	regs := &machineOf(p).regs
 	fr := &flowRun{xf: xf}
@@ -48,5 +49,8 @@ func TestHostOpStoresAfterNestedRun(t *testing.T) {
 	}
 	if got := fr.n[xf.slots[1][bankNode]]; got != want {
 		t.Errorf("TEXTVALUE's register holds %p after a nested run, want the action's value %p", got, want)
+	}
+	if !fr.ok || fr.res != want {
+		t.Errorf("RETURNOK after TEXTVALUE returned %p, %v, want the action's value %p", fr.res, fr.ok, want)
 	}
 }
