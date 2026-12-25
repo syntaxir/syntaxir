@@ -4,8 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"go/ast"
-	"go/build"
-	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -18,6 +16,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/protocoltest"
+	"syntaxir.dev/sxir/internal/testing/typecheck"
 )
 
 var (
@@ -109,7 +108,7 @@ func protocolSurface(t *testing.T) (int, string) {
 // reaches through an exported field), with its definition, exported fields and exported methods,
 // and the alias declarations it reaches with what they stand for.
 func packageSurface(t *testing.T, dir string, tags []string) (int, string) {
-	ctx := build.Default
+	ctx := typecheck.BuildContext(t)
 	ctx.BuildTags = tags
 	bp, err := ctx.ImportDir(dir, 0)
 	if err != nil {
@@ -124,7 +123,7 @@ func packageSurface(t *testing.T, dir string, tags []string) (int, string) {
 		}
 		files = append(files, f)
 	}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+	conf := types.Config{Importer: typecheck.Importer(fset)}
 	pkg, err := conf.Check("syntaxir.dev/sxir/pkg/runtime/libgo", fset, files, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -488,7 +487,8 @@ func TestCoreImplProtocol(t *testing.T) {
 	fset := token.NewFileSet()
 	constants := func(dir string) (declared, referred []string) {
 		t.Helper()
-		bp, err := build.Default.ImportDir(dir, 0)
+		ctx := typecheck.BuildContext(t)
+		bp, err := ctx.ImportDir(dir, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

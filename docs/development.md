@@ -38,16 +38,25 @@ rerunning it.
 ### Build Flags
 
 `hack/goflags` declares the build flags of the tree's go commands, `-trimpath`: without it the build cache keys a package
-by the directory of its worktree, so that every worktree builds and keeps its own copy. The queue scripts and
-`hack/gate.sh` add the flags to every job. Give them to each go build, vet, list, run or test command that you run
-outside the queue, on the command itself:
+by the directory of its worktree, so that every worktree builds and keeps its own copy. The flags apply to:
+
+- `hack/gate.sh`, to its own steps and to the jobs it starts;
+- the jobs of the queue scripts (`testslot.sh`, `benchlock.sh`, `run-gate.sh`), which take the wiring from the copy of
+  the scripts that runs them, so a shared copy older than `hack/build-flags.sh` adds none;
+- every job of the GitHub Actions workflow.
+
+Nothing else reads `hack/goflags`. Give the flags to each go build, vet, list, run or test command that you run outside
+the queue, on the command itself:
 
 ```sh
 GOFLAGS=-trimpath go vet ./...
 ```
 
-Do not set them in a shell profile or with `go env -w`, which would change every Go project of the machine. Under
-`-trimpath`, `runtime.GOROOT` is empty, so a test runs the `go` of `PATH`, where `go test` puts its toolchain.
+Do not set them in a shell profile or with `go env -w`, which would change every Go project of the machine.
+
+A binary built with `-trimpath` holds no GOROOT: `runtime.GOROOT` is empty, and so is `go/build.Default.GOROOT`, so that
+`importer.Default` and the source importer find no standard package. A test runs the `go` of `PATH`, where `go test` puts
+its toolchain, and type-checks with `internal/testing/typecheck`; an architecture test rejects the other forms.
 
 ### Test Tiers
 

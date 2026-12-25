@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"go/ast"
-	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -17,6 +16,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/protocoltest"
+	"syntaxir.dev/sxir/internal/testing/typecheck"
 )
 
 var (
@@ -138,7 +138,7 @@ func representation(t *testing.T, dir string) (int, string) {
 		}
 		files = append(files, f)
 	}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+	conf := types.Config{Importer: typecheck.Importer(fset)}
 	pkg, err := conf.Check("syntaxir.dev/sxir/pkg/runtime/value/impl", fset, files, nil)
 	if err != nil {
 		t.Fatal(err)

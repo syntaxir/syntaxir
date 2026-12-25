@@ -2,7 +2,6 @@ package print_test
 
 import (
 	goast "go/ast"
-	"go/importer"
 	goparser "go/parser"
 	"go/token"
 	"go/types"
@@ -12,6 +11,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/typecheck"
 )
 
 // typeCheck fails the test if src does not compile (it reports unused variables).
@@ -22,7 +22,7 @@ func typeCheck(t *testing.T, src string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conf := types.Config{Importer: importer.Default()}
+	conf := types.Config{Importer: typecheck.Importer(fset)}
 	if _, err := conf.Check("p", fset, []*goast.File{f}, nil); err != nil {
 		t.Fatalf("%v\n%s", err, src)
 	}

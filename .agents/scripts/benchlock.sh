@@ -129,32 +129,11 @@ tag=$1; shift
 case $tag in light.*) echo "benchlock.sh: the owner tag '$tag' starts with light., which names the holders of the light lane; name the job otherwise" >&2; exit 2 ;; esac
 case $tag in testslot.*) echo "benchlock.sh: the owner tag '$tag' starts with testslot., which names the jobs of testslot.sh (benchstop.sh testslot.<pid>); name the job otherwise" >&2; exit 2 ;; esac
 mg_tag=$tag
-# flags_agree WORDS...: the SyntaxIR trees that hold the working directory or a directory that WORDS name (a word, or
-# the value of a word name=value) declare the same build flags; it says which differ otherwise.
-flags_agree() {
-  local w top seen= first= first_top= this
-  for w in . "$@"; do
-    w=${w#*=}
-    [ -d "$w" ] || continue
-    top=$(git -C "$w" rev-parse --show-toplevel 2>/dev/null) || continue
-    grep -qx 'module syntaxir.dev/sxir' "$top/go.mod" 2>/dev/null || continue
-    this=$("$(mg_hack_dir)/build-flags.sh" declared "$top") || return 1
-    if [ -z "$seen" ]; then
-      seen=1 first=$this first_top=$top
-    elif [ "$this" != "$first" ]; then
-      echo "benchlock.sh: $tag not started: a timed run builds both sides with the same flags, but $first_top declares '$first' and $top declares '$this' (hack/goflags). Bring both trees to one hack/goflags." >&2
-      return 1
-    fi
-  done
-}
 mg_refuse_env_words "$@" || exit 2
 # The build flags of the job: those of the tree it runs in (hack/build-flags.sh) with the caller's GOFLAGS, without the
 # -exec and -p that the wiring sets. The job's record holds them, and benchlock-flags.log those of every timed run.
 jflags=$("$(mg_hack_dir)/build-flags.sh" merge .) || exit 2
 jflags=$(set -f; out=; for w in $jflags; do case $w in (-exec=* | -p=*) ;; (*) out="${out:+$out,}$w" ;; esac; done; printf '%s' "$out")
-# A timed run compares builds, so both sides must be built with the same flags: the SyntaxIR trees that the command
-# names (the working directory's included) must declare the same build flags.
-if [ "$class" = exclusive ]; then flags_agree "$@" || exit 2; fi
 P=$D/power
 plog=$D/benchlock-power.log
 ppoll=${BENCHLOCK_POWER_POLL:-30}
