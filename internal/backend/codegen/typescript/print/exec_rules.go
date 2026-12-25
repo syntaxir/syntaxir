@@ -144,7 +144,13 @@ func (p *tsPrimPrinter) bodyTarget() *BodyTarget {
 	return &BodyTarget{
 		Control: p.g.control,
 		Reg:     p.reg,
-		Label:   p.label,
+		Move: func(name, value string) (string, bool) {
+			if name != prim.Pos {
+				return "", false
+			}
+			return p.g.move("p", value), true
+		},
+		Label: p.label,
 		Op: func(c *code.Call, args func() []string, dead bool) string {
 			var s string
 			at(dead, func() { s = p.expr(c, args) })

@@ -11,10 +11,10 @@ import (
 // parser with limit controls, a Document's included. The library counts the events of the call
 // protocol and of its matchers in Parser.units; the printed code adds the input that its terminals
 // advance over, the syntax errors that recoveries build and the calls that skipped alternatives
-// would make, and checks the counter at the iterations of loops.
-
-// tsUnitsCheck is the check of the counter of compute units (Parser.pollUnits).
-const tsUnitsCheck = "if (p.units > p.unitsCheck) {\n  p.pollUnits();\n}\n"
+// would make, and checks the counter at the iterations of loops (Generator.unitsCheck). Under block
+// units (Generator.blockUnits) the position holds the input that terminals advance over: the printed
+// terminals add nothing, every other move of the position folds into the counter (Generator.move),
+// and the counter is units + pos.
 
 // skippedCalls returns the statement that makes the effects of the calls that the alternative a
 // guard skips would make (flow.skippedCalls). Calls of rules that the parse does not memoize only

@@ -41,6 +41,12 @@ type Params struct {
 	common.Params
 	// SparseMemo keeps the first-call table of a large parser sparse (useSparseMemo).
 	SparseMemo bool
+	// BlockUnits prints a parser with logical units whose counter keeps the units of the input that
+	// terminals advance over in the position (lib.ts, Parser.units): a terminal adds no unit, every
+	// other move of the position folds into the counter (Parser.jump), and a check reads the counter
+	// with the position. Off, each terminal adds its units. It acts on a parser with limit controls
+	// only (Generator.blockUnits).
+	BlockUnits bool
 	// LibSettings are the settings of the library's own code, which the parser's library is assembled with
 	// and the printed code follows (ts-deep-calls prints the resumable forms of the rules).
 	LibSettings
@@ -57,6 +63,7 @@ func Print(p *Parser, params Params, tables *execdata.Tables, given bool, hooks 
 	live := liveOf(tables.Plan)
 	tsg := newGenerator(p.Prog, p.Opts, live)
 	tsg.Params, tsg.sparseMemo, tsg.lib, tsg.tables, tsg.control = params.Params, params.SparseMemo, params.LibSettings, tables, params.Control
+	tsg.blockParam = params.BlockUnits
 	if err := tsg.generate(p); err != nil {
 		return nil, err
 	}

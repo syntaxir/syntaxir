@@ -117,7 +117,7 @@ const DirectReads = "direct-reads"
 // BlockUnits is the parameter of the Go printer that keeps the units of the input that terminals
 // advance over in the position under logical units (Params.BlockUnits). It is decided once for the
 // parser.
-const BlockUnits = "block-units"
+const BlockUnits = common.BlockUnits
 
 // LazyInputCount is the parameter of the Go printer that lets a parse in code points under the default
 // compute budget count the code points of its input only when its units pass the budget of a lower

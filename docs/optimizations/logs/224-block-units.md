@@ -57,7 +57,26 @@ until a run on a stated tip has passed:
 
 The setting is an experiment, off by default. It changes no total and no decision.
 
-Scope: this log covers step 2 of record 099's implementation sequence, the Go printer and library. Step 4, the TypeScript printer, is not started. The TypeScript parity test of record 099's Testing section is not run, and the charge agreement has no TypeScript arm for `block-units`. Such an arm would pass without the printer honoring the setting, because block units change no total. The step is tracked in #400. Its time has not
+The TypeScript printer and library (step 4 of record 099's implementation sequence) have their own
+tests:
+
+- **The plan.** `TestBlockUnitsPrintsThePlanTS` generates each parity case and the corpus in every
+  mode, and the stream grammars, with the setting on and off. With it on, the parser must be the one
+  printed with it off, with each terminal's add removed, each move a `jump` and each check reading
+  `units + pos`, and must declare the block form. Since block units change no total, an agreement of
+  totals would pass with the setting ignored; this test fails then.
+- **Totals against the engine.** `TestOptimizationDisabledTSParity` (`block-units` set) compares the
+  parsers generated with the setting on with the engine on the parity cases, and the arm "block
+  units" of the charge agreement (long tier) runs the TypeScript parsers too.
+- **The check.** `TestBlockUnitsCheckBoundTS` stops a long parse within the overshoot of a small
+  limit, and its mutant, a check that reads only the base of the counter, does not.
+- **Literals of a stream.** `TestBlockUnitsStreamLiteralTS` runs `"abc"` and `"abc"i` on the stream
+  `abx` with the counter one below the limit, which fails with a syntax error, and its mutant, a
+  counter that ignores the start of a literal, stops the case-insensitive one at the compute limit.
+  `TestIgnoreCaseFailureGeneratedTS` compares literals that fail after comparing with the engine in
+  both forms.
+
+Scope: this log covers steps 2 and 4 of record 099's implementation sequence. The time of neither has
 been measured. Counted instructions do not show the work it was meant to remove: the parse of a typed
 Go parser with limit controls, generated with the setting on, retires more instructions than with it
 off. The parse runs single-threaded with the collector off, and the cost per parse is the

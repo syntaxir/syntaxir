@@ -136,7 +136,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.write(fmt.Sprintf("%s.streamEmit(%s, p.pos);\n", p.streamParser(), args()[0]))
 	case prim.OpStep:
 		// The check of the counter at a loop's iteration (logical units only lower steps).
-		p.write(tsUnitsCheck)
+		p.write(p.g.unitsCheck("p"))
 	case prim.OpSilent:
 		s := c.Imm.(prim.Silence)
 		if s.Delta > 0 {
@@ -154,7 +154,9 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.read(c.Args...)
 		n := args()[0]
 		p.write("p.pos += " + n + ";\n")
-		if p.g.Logical {
+		if p.g.Logical && !p.g.blockUnits() {
+			// Under block units the position holds the units: a position counts one unit in either
+			// position unit (Parser.units).
 			p.write("p.units += " + n + ";\n")
 		}
 	case prim.OpExpect:
@@ -168,7 +170,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 	case prim.OpRestore:
 		p.read(c.Args...)
 		a := args()
-		p.write(fmt.Sprintf("p.pos = %s;\n%s\n", a[0], tsTruncate("p.recovered", a[1])))
+		p.write(fmt.Sprintf("%s;\n%s\n", p.g.move("p", a[0]), tsTruncate("p.recovered", a[1])))
 	case prim.OpMergeExpected:
 		p.read(c.Args...)
 		a := args()
@@ -580,7 +582,7 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 	switch d := s.Dst[0]; {
 	case d.Reg:
 		p.read(c)
-		parts = append(parts, p.reg(d.Name)+" = "+expr(c))
+		parts = append(parts, p.setReg(d.Name, expr(c)))
 	case d.Name == "":
 		if !tsPure(c) {
 			p.read(c)
@@ -602,6 +604,15 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 		return ""
 	}
 	return strings.Join(parts, stmtSep(stmt)) + end
+}
+
+// setReg returns the assignment of the printed value to the register name, without its semicolon: a
+// move of the position goes through Generator.move, which keeps the counter under block units.
+func (p *tsPrimPrinter) setReg(name, value string) string {
+	if name == prim.Pos {
+		return p.g.move("p", value)
+	}
+	return p.reg(name) + " = " + value
 }
 
 // reg returns the TypeScript expression of the register name.
@@ -664,7 +675,7 @@ func (p *tsPrimPrinter) reset(m string) string {
 	}
 	p.readName(p.part(m, 0))
 	if !st.Env && !st.Trail && !st.Rec && !st.Missing {
-		return "p.pos = " + m + "Pos;\n"
+		return p.g.move("p", m+"Pos") + ";\n"
 	}
 	// A mark that does not keep the insertions on the path goes back to as many as there are: the code
 	// since the mark inserts none. A table outside the insertion program runs only outside the

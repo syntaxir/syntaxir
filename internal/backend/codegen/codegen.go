@@ -39,6 +39,7 @@ const (
 	MethodSharing  = common.MethodSharing
 	LiteralSharing = common.LiteralSharing
 	UsedFeatures   = common.UsedFeatures
+	BlockUnits     = common.BlockUnits
 )
 
 func init() {
@@ -54,6 +55,10 @@ func init() {
 		pass.Flag{Name: UsedFeatures, Kind: pass.KindPrinter, Default: 1, Doc: "leave out the library code of the features that the grammar and the options rule out, and the declarations of the embedded library that the parser does not name (with -lib embed)",
 			Tradeoff:  "The features are such as left recursion, recovery, Operators Rules, streams or Documents; `-lib only` writes the whole library. Off, the parser carries every feature; what a parse returns and charges is the same either way. Smaller source and binary, at no cost on average; single TypeScript workloads move by about 3% either way, as the JavaScript engine inlines the smaller library differently",
 			Mechanism: "G250", Record: 144, Backends: pass.Generated,
+			Witnesses: []string{"guards"}},
+		pass.Flag{Name: BlockUnits, Kind: pass.KindPrinter, Experiment: true, Doc: "keep the logical compute units of the input that terminals advance over in the position, folding each other move of the position into the counter (Go and TypeScript)",
+			Tradeoff:  "No add at each terminal, against an add at each backtrack, memo answer and reuse, and the position read at each check; a parse stopped by the compute limit may report another Used and Hotspot within the overshoot",
+			Mechanism: "G590", Record: 224, Backends: pass.Generated,
 			Witnesses: []string{"guards"}},
 	)
 }

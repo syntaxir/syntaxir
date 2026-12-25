@@ -1391,6 +1391,9 @@ export interface Grammar {
   // hasMissing reports that the grammar has #missing sites, which insert missing tokens in a parse
   // with a positive limit of them (ParseOptions.missingTokens).
   hasMissing: boolean;
+  // blockUnits reports that the parser was generated with block units (Parser.units): its counter of
+  // logical units keeps the input that terminals advance over in the position.
+  blockUnits: boolean;
 }
 
 export interface StructFields {
@@ -1403,7 +1406,7 @@ export function structFieldsOf(pairs: [string, string][]): StructFields {
 }
 
 export function mkGrammar(maxDepth: number, sparse: boolean, observable: boolean, controlled = true): Grammar {
-  return { maxDepth, sparse, observable, controlled, sourceInfo: false, initialVars: [], initEnv: undefined, envDepth: 0, descs: [], expectations: false, structFields: new Map(), hasMissing: false };
+  return { maxDepth, sparse, observable, controlled, sourceInfo: false, initialVars: [], initEnv: undefined, envDepth: 0, descs: [], expectations: false, structFields: new Map(), hasMissing: false, blockUnits: false };
 }
 
 function ruleIn(table: Rule[], name: string): Rule | null {
@@ -3565,19 +3568,40 @@ export class Parser {
   // rules, steps of growths and loop iterations), after sized events and at the end of the parse.
   // unitsCheck is the count above which a check calls pollUnits; without a control the count is
   // never checked.
+  //
+  // Under block units (design record 099; Grammar.blockUnits) the counter is units + pos (unitsNow):
+  // units is its base, which every other event adds to as before, and a terminal adds nothing, since a
+  // position counts one unit in either position unit (bs holds bytes and cps code points). A terminal
+  // that fails ends at its start, so it leaves the counter as it found it, and a move of the position
+  // that advances over no input (jump) folds the distance into the base, so that the counter does not
+  // change. Every reader of the counter sees the count of per-event counting.
   units = 0;
   unitsCheck = Infinity;
+  readonly blockUnits: boolean;
+
+  // unitsNow is the counter of logical units: units, or under block units the base with the position.
+  unitsNow(): number {
+    return this.blockUnits ? this.units + this.pos : this.units;
+  }
+
+  // jump moves the position to pos without advancing over input: a backtrack, the end of a memoized
+  // answer or a reused result. Under block units it folds the distance into the base of the counter,
+  // which therefore does not change.
+  jump(pos: number): void {
+    if (this.blockUnits) this.units += this.pos - pos;
+    this.pos = pos;
+  }
 
   // pollUnits is the slow path of a check of the counter (BudgetControl.poll).
   pollUnits(): void {
     const c = this.control;
-    this.unitsCheck = c === null ? Infinity : c.poll(this.units);
+    this.unitsCheck = c === null ? Infinity : c.poll(this.unitsNow());
   }
 
   // unitsSized counts a sized event of n units and checks the counter, before the work it covers.
   unitsSized(n: number): void {
     this.units += n;
-    if (this.units > this.unitsCheck) this.pollUnits();
+    if (this.unitsNow() > this.unitsCheck) this.pollUnits();
   }
 
   // unitsOfItems counts k units for each element of the list or tuple v, and checks the counter.
@@ -3589,7 +3613,7 @@ export class Parser {
   // counter if the rule is on a cycle of the call graph (rec), as the call protocol does.
   callUnit(rec: boolean): void {
     this.units++;
-    if (rec && this.units > this.unitsCheck) this.pollUnits();
+    if (rec && this.unitsNow() > this.unitsCheck) this.pollUnits();
   }
 
   // endUnits makes the check at the end of a parse, which counts the syntax error it builds if failed.
@@ -3597,7 +3621,7 @@ export class Parser {
     const c = this.control;
     if (c === null) return;
     if (failed) this.units++;
-    c.end(this.units);
+    c.end(this.unitsNow());
   }
   // alloc counts n bytes of storage taken into use for the memory limit; only a parse with a finite memory
   // limit counts (memControl), so that the default, which leaves memory unlimited, pays for no addition.
@@ -3650,11 +3674,13 @@ export class Parser {
   constructor(g: Grammar, input: string | Uint8Array | DocumentText, unit: Unit, stride: number, maxDepth: number, control: BudgetControl | null = null) {
     this.g = g;
     this.sourceInfo = g.sourceInfo;
+    // The parse starts at position 0 with a base of 0, so the counter starts at 0 in either form.
+    this.blockUnits = g.blockUnits;
     this.control = control;
     this.memControl = control !== null && control.memoryLimited() ? control : null;
     if (control !== null) {
       control.held = () => this.heldBytes();
-      control.counted = () => this.units;
+      control.counted = () => this.unitsNow();
       this.unitsCheck = control.unitsCheck();
     }
     this.unit = unit;
@@ -4421,7 +4447,7 @@ export class Parser {
     }
     this.scanHit = true;
     this.scanRec = rec;
-    this.pos = rec.end;
+    this.jump(rec.end);
     this.documentTouch(rec.examined);
     return rec.count;
   }
@@ -4652,7 +4678,7 @@ export class Parser {
     this.documentTouch(r.examined);
     this.documentTouchFrom(r.from);
     this.mergeKept(r.far, r.exp);
-    this.pos = r.end;
+    this.jump(r.end);
     if (w.key !== null) {
       for (let i = 0; i < w.key.bind.length; i++) {
         this.bindValue(w.key.bind[i]!, r.bind![i]!);
@@ -5162,7 +5188,7 @@ export class Parser {
     const rec = this.recovered.length;
     const v = this.invoke(r, 0);
     if (v === undefined) {
-      this.pos = start;
+      this.jump(start);
       truncate(this.recovered, rec);
     }
     return v;
@@ -5191,7 +5217,7 @@ export class Parser {
     if (!seed.ok) {
       return undefined;
     }
-    this.pos = seed.end;
+    this.jump(seed.end);
     this.recAdd(seed.errs);
     return seed.node;
   }
@@ -6224,7 +6250,7 @@ export class Parser {
     seed.from = this.fromNow();
     seed.ins = this.missingSeedOf(g.missing);
     rec.id = this.nextSeedID();
-    this.pos = g.start;
+    this.jump(g.start);
   }
 
   // growKeepStep ends the evaluation of a step of a growth in a context that growIsolate began, with
@@ -6302,7 +6328,7 @@ export class Parser {
       this.recordJumps(g);
     }
     this.setSeed(g, s, id);
-    this.pos = g.start;
+    this.jump(g.start);
   }
 
   // setSeed makes e, with identity id, the seed of the growth in a context.
@@ -6326,7 +6352,7 @@ export class Parser {
     if (g.gi === 0 && this.interned.size > 0) {
       this.interned.clear();
     }
-    this.pos = best.end;
+    this.jump(best.end);
     return best;
   }
 
@@ -6712,7 +6738,8 @@ export class Parser {
 
   // --- Terminals ---
 
-  // The terminals count the input they advance over (Parser.units).
+  // The terminals count the input they advance over (Parser.units); under block units the position
+  // holds it.
 
   // matchLiteral matches the literal at the position. A literal that fails leaves the position where
   // it was, also after matching a part of its text (flow.matchLit); so do matchLiteralFold,
@@ -6740,7 +6767,7 @@ export class Parser {
         this.pos++;
       }
     }
-    this.units += this.pos - start;
+    if (!this.blockUnits) this.units += this.pos - start;
     if (!build) {
       return null;
     }
@@ -6762,7 +6789,7 @@ export class Parser {
       }
       this.pos += size;
     }
-    this.units += this.pos - start;
+    if (!this.blockUnits) this.units += this.pos - start;
     if (!build) {
       return null;
     }
@@ -6795,7 +6822,7 @@ export class Parser {
       }
       this.pos += size;
     }
-    this.units += this.pos - start;
+    if (!this.blockUnits) this.units += this.pos - start;
     if (!build) {
       return null;
     }
@@ -7521,6 +7548,36 @@ export class StreamParser extends Parser {
     return grown;
   }
 
+  // litAt is one past the start of the case-insensitive or replacement literal that the stream is
+  // matching, 0 outside one. Such a literal advances the position while it compares (matchLiteralFold,
+  // matchReplacementLiteral), and its reads demand input: under block units the counter there counts
+  // the position only up to the literal's start, since a literal is one event, which happens when it has
+  // matched. The counter there is that of per-event counting, whatever reads it: a check, an
+  // observation or the report of a stop.
+  litAt = 0;
+
+  override unitsNow(): number {
+    if (!this.blockUnits) return this.units;
+    const at = this.litAt - 1;
+    return this.units + (at >= 0 && at < this.pos ? at : this.pos);
+  }
+
+  override matchLiteralFold(lit: Lit, desc: number, build: boolean): R {
+    const at = this.litAt;
+    this.litAt = this.pos + 1;
+    const v = super.matchLiteralFold(lit, desc, build);
+    this.litAt = at;
+    return v;
+  }
+
+  override matchReplacementLiteral(lit: Lit, desc: number, build: boolean): R {
+    const at = this.litAt;
+    this.litAt = this.pos + 1;
+    const v = super.matchReplacementLiteral(lit, desc, build);
+    this.litAt = at;
+    return v;
+  }
+
   // demanded is the demand of a read for the input up to the position d, as the stream reads of the Go
   // runtime make it (streamFill): each read demands the unit it examines, so a literal demands its
   // units one by one up to the first that differs. Under the default compute limit of a stream the
@@ -7530,7 +7587,7 @@ export class StreamParser extends Parser {
   demanded(d: number): void {
     const c = this.control;
     if (this.adaptive && c !== null) {
-      if (this.units > this.unitsCheck) this.pollUnits();
+      if (this.unitsNow() > this.unitsCheck) this.pollUnits();
       if (c.raise(defaultBudget(d))) this.unitsCheck = c.unitsCheck();
     }
     if (this.maxInput > 0 && d > this.maxInput && this.n > this.maxInput) {
@@ -7596,17 +7653,19 @@ export class StreamParser extends Parser {
       }
       this.pos += b.length;
     } else {
-      for (const r of lit.cps) {
-        this.demanded(this.pos + 1);
-        if (this.pos >= this.n || this.cps[this.pos - this.base] !== r) {
-          this.pos = start;
+      // The position stays at the start while the literal compares, as in bytes: its demands come
+      // before it, which counts its input once it has matched.
+      const cps = lit.cps;
+      for (let k = 0; k < cps.length; k++) {
+        this.demanded(start + k + 1);
+        if (start + k >= this.n || this.cps[i + k] !== cps[k]) {
           this.expect(start, desc);
           return undefined;
         }
-        this.pos++;
       }
+      this.pos += cps.length;
     }
-    this.units += this.pos - start;
+    if (!this.blockUnits) this.units += this.pos - start;
     if (!build) {
       return null;
     }
@@ -7892,7 +7951,7 @@ export class StreamParser extends Parser {
   streamCheck(): void {
     const c = this.control;
     if (c === null) return;
-    c.observeNow(this.units);
+    c.observeNow(this.unitsNow());
     this.unitsCheck = c.unitsCheck();
   }
 
@@ -8197,7 +8256,7 @@ export class Stream<E = Node | null> {
       // A feed observes the signal and the memory count before the parse resumes, as the Go stream
       // does before each read of its reader.
       if (control !== null) {
-        control.observeNow(p.units);
+        control.observeNow(p.unitsNow());
         p.unitsCheck = control.unitsCheck();
       }
       if (this.gen === null) this.gen = this.body();
@@ -8451,7 +8510,7 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       const rec = this.recovered.length;
       v = this.invoke(r, min);
       if (v === undefined) {
-        this.pos = start;
+        this.jump(start);
         truncate(this.recovered, rec);
       }
       return v;

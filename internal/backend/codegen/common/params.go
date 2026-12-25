@@ -11,6 +11,11 @@ const (
 	// (ParserFeatures); with it off, a parser has AllFeatures, the differential baseline of the
 	// pruning.
 	UsedFeatures = "used-features"
+	// BlockUnits keeps the logical compute units of the input that terminals advance over in the
+	// position of a parser with limit controls (design record 099). Each printer declares it and decides
+	// it once for the parser, since every function and the library share the form of the counter; it is
+	// not one of Params.
+	BlockUnits = "block-units"
 )
 
 // LibraryShaking is the site of UsedFeatures (Params.Decide) that leaves out the declarations of an

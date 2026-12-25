@@ -756,6 +756,14 @@ var tsTarget = &Target{
 	Reg: func(name string) string {
 		return map[string]string{exec.Pos: "this.pos", exec.Silent: "this.silent", exec.Cut: "this.cut"}[name]
 	},
+	// The library's moves of the position fold under block units, which the parser reads from its grammar
+	// (Parser.jump): one library serves parsers of either form.
+	Move: func(name, value string) (string, bool) {
+		if name != exec.Pos {
+			return "", false
+		}
+		return "this.jump(" + value + ")", true
+	},
 	Negate: func(c *code.Call, a []string) (string, bool) {
 		switch c.Callee {
 		case "opr.found":
@@ -1006,7 +1014,7 @@ var tsTarget = &Target{
 			// The counter is a number; a count of u64 prints as a bigint.
 			return "this.units += Number(" + a[0] + ")"
 		case "units.check":
-			return "if (this.units > this.unitsCheck) {\n  this.pollUnits();\n}"
+			return "if (this.unitsNow() > this.unitsCheck) {\n  this.pollUnits();\n}"
 		case "units.key":
 			return "this.keyUnits(" + a[0] + ")"
 		case "rule.cyclic":

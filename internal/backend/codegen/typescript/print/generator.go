@@ -273,6 +273,10 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 		// A parse may enable missing-token insertion (ParseOptions.missingTokens).
 		out.WriteString("G.hasMissing = true;\n")
 	}
+	if tsg.blockUnits() {
+		// The library reads the counter as units + pos and folds its own moves of the position.
+		out.WriteString("G.blockUnits = true;\n")
+	}
 	out.WriteString("\n")
 	out.WriteString(tsg.Init.String())
 	tsg.insertionLinks(&out, p)
@@ -387,6 +391,9 @@ type Generator struct {
 	optionsType string
 	// sparseMemo is the parameter SparseMemo of the printing (Params).
 	sparseMemo bool
+	// blockParam is the parameter BlockUnits of the printing (Params), which acts only with limit
+	// controls (blockUnits).
+	blockParam bool
 	// lib are the settings of the library's own code (Params.LibSettings).
 	lib LibSettings
 	// control is the control of the printing (Params.Control).
@@ -488,6 +495,30 @@ func (g *Generator) plainPrefix() string { return tsTableNames[g.Table].plain }
 // insertionTable reports whether the table being generated is one of the insertion program, which
 // only the parses in the missing-token mode run and whose #missing sites insert (Rule.missing).
 func (g *Generator) insertionTable() bool { return g.Table == "insRules" || g.Table == "insRecRules" }
+
+// blockUnits reports whether the parser counts logical units in blocks (Params.BlockUnits): its
+// counter is units + pos, which the grammar declares to the library (Grammar.blockUnits).
+func (g *Generator) blockUnits() bool { return g.Logical && g.blockParam }
+
+// move returns the statement, without its semicolon, that moves the position of the parser recv to
+// pos without advancing over input: an assignment, or the parser's jump under block units, which
+// keeps the counter.
+func (g *Generator) move(recv, pos string) string {
+	if g.blockUnits() {
+		return recv + ".jump(" + pos + ")"
+	}
+	return recv + ".pos = " + pos
+}
+
+// unitsCheck returns the check of the counter of the parser recv, ending with a newline: it polls
+// when the counter passes unitsCheck. Under block units the counter is the base with the position.
+func (g *Generator) unitsCheck(recv string) string {
+	count := recv + ".units"
+	if g.blockUnits() {
+		count += " + " + recv + ".pos"
+	}
+	return "if (" + count + " > " + recv + ".unitsCheck) {\n  " + recv + ".pollUnits();\n}\n"
+}
 
 // Method emits a function of an expression with the given body and returns its name.
 //
@@ -694,7 +725,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	if r.Rec && g.lib.DeepCalls {
 		g.deepGensRead = true
 	}
-	text, err := Statements(g.tables.Library.Module, f, tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
+	text, err := Statements(g.tables.Library.Module, f, g.tsTemplateTarget(g.ruleVar(r), body, r.Rec, r.Novalue, g.plainMode(), g.deepGensName()+fmt.Sprintf("[%d]", r.ID)), 1)
 	if err != nil {
 		g.printErr(err)
 		return

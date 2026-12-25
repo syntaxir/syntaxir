@@ -32,6 +32,10 @@ type BodyTarget struct {
 	Control *cancel.Control
 	// Reg returns the TypeScript expression of the register name, which must be assignable.
 	Reg func(name string) string
+	// Move, if not nil, returns the expression that sets the register name to the printed value in
+	// place of an assignment, or reports false to assign it: under block units the position moves
+	// through the parser's jump, which keeps the counter of logical units (lib.ts, Parser.jump).
+	Move func(name, value string) (string, bool)
 	// Label returns the TypeScript label of the Exec IR label name; Body calls it where the label
 	// prints and where a jump to it prints.
 	Label func(name string) string
@@ -300,7 +304,12 @@ func (p *bodyPrinter) setText(s *code.Set) string {
 		x := s.Values[i]
 		switch {
 		case d.Reg:
-			parts = append(parts, p.t.Reg(d.Name)+" = "+p.expr(x))
+			v := p.expr(x)
+			if m, ok := p.move(d.Name, v); ok {
+				parts = append(parts, m)
+				break
+			}
+			parts = append(parts, p.t.Reg(d.Name)+" = "+v)
 		case d.Name != "" && p.read(d.Name):
 			parts = append(parts, p.assignment(&code.Set{Dst: []code.Place{d}, Values: []code.Expr{x}}))
 		case !Pure(x, p.t.Pure):
@@ -311,6 +320,15 @@ func (p *bodyPrinter) setText(s *code.Set) string {
 		return ""
 	}
 	return strings.Join(parts, ";\n") + ";\n"
+}
+
+// move returns what BodyTarget.Move prints for the assignment of the printed value to the register
+// name, and reports whether it prints one.
+func (p *bodyPrinter) move(name, value string) (string, bool) {
+	if p.t.Move == nil {
+		return "", false
+	}
+	return p.t.Move(name, value)
 }
 
 // assignment returns the expression of the assignment s of one value: an increment of a local by

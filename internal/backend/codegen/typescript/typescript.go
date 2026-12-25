@@ -240,8 +240,8 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts", Required: true, Obligation: "The files are the TypeScript parser of the tables.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID(), plandata.ReachFeature.ID()},
-		Params:   slices.Concat(codegen.Params, []string{TSLiteralSharing, SparseMemo}, libParams),
-		Patterns: slices.Concat(codegen.Params, []string{SparseMemo}, libParams)},
+		Params:   slices.Concat(codegen.Params, []string{TSLiteralSharing, SparseMemo, codegen.BlockUnits}, libParams),
+		Patterns: slices.Concat(codegen.Params, []string{SparseMemo, codegen.BlockUnits}, libParams)},
 	In: execdata.TablesIR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*execdata.Tables], t *execdata.Tables) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -254,6 +254,9 @@ var Printing = pipe.New(pipe.Def[*execdata.Tables, result.Output]{
 		}
 		params := print.Params{Params: codegen.ParamsOf(c.Value, c.Allow), SparseMemo: c.Value(SparseMemo) != 0 && c.Allow(SparseMemo, nil),
 			LibSettings: libSettings(c.Value, func(name string) bool { return c.Allow(name, nil) }), Control: cancel.New(c.Context())}
+		// The form of the counter of logical units is decided once for the parser, which every function
+		// shares with the library.
+		params.BlockUnits = c.Value(codegen.BlockUnits) != 0 && c.Allow(codegen.BlockUnits, nil)
 		// A TypeScript parser shares its literal tables only with ts-literal-sharing too.
 		params.LiteralSharing = params.LiteralSharing && c.Value(TSLiteralSharing) != 0
 		out, err := print.Print(p, params, t, pipe.Feature(c, plandata.ReachFeature) != nil, target.hooks)

@@ -133,6 +133,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 		{"all", all, nil},
 		{"ts-literal-sharing", nil, map[string]int{"ts-literal-sharing": 1}},
 		{"ts-experiments", nil, tsExperiments()},
+		{"block-units", nil, map[string]int{common.BlockUnits: 1}},
 	}
 	// The grammars of design record 083 hold the shapes of its settings, which the parity cases lack.
 	cases := append(codegentest.FlagParityCases(), codegentest.EqualUnitsCases()...)

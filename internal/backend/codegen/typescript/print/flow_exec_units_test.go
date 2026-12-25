@@ -16,7 +16,7 @@ func TestFlowExecPrintsStepAsUnitsCheck(t *testing.T) {
 	t.Parallel()
 	f := framed(t, "steps", nil, &code.Do{Call: &code.Call{Callee: flow.OpStep}}, &code.Do{Call: &code.Call{Callee: flow.OpStep}})
 	text, _, _ := testGenerator(pass.Settings{}).printModule(t, f)
-	if strings.Count(text, tsUnitsCheck) != 2 || strings.Contains(text, "p.units +") || strings.Contains(text, "p.units++") {
+	if strings.Count(text, "if (p.units > p.unitsCheck) {\n  p.pollUnits();\n}\n") != 2 || strings.Contains(text, "p.units +") || strings.Contains(text, "p.units++") {
 		t.Errorf("two steps do not print as two checks of the counter:\n%s", text)
 	}
 }

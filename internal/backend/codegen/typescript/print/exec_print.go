@@ -58,6 +58,11 @@ type Target struct {
 	FailClass string
 	// Reg returns the TypeScript expression of the register name, which must be assignable.
 	Reg func(name string) string
+	// Move, if not nil, returns the expression that sets the register name to the printed value in
+	// place of an assignment, or reports false to assign it: the position moves through the parser's
+	// jump, which keeps the counter of logical units under block units (lib.ts, Parser.jump). A Set of
+	// such a register sets nothing else.
+	Move func(name, value string) (string, bool)
 	// Handle returns the TypeScript type of the handle type name. It includes null (or undefined
 	// for the packed type) when a handle of the type may be null.
 	Handle func(name string) string
@@ -723,6 +728,10 @@ func (p *printer) stmt(st code.Stmt) {
 		p.depth--
 		p.line("}")
 	case *code.Set:
+		if m, ok := p.move(s); ok {
+			p.line("%s;", m)
+			return
+		}
 		if c, ok := s.Values[0].(*code.Call); ok && len(s.Values) == 1 && !p.packedCall(c) && p.opStmt(c, p.places(s), "") {
 			return
 		}
@@ -1022,7 +1031,31 @@ func (p *printer) dst(s *code.Set) []string {
 	return dst
 }
 
+// move returns the expression that Target.Move prints for the Set s of a register, and reports whether
+// it prints one.
+func (p *printer) move(s *code.Set) (string, bool) {
+	if p.t.Move == nil {
+		return "", false
+	}
+	for _, d := range s.Dst {
+		if !d.Reg {
+			continue
+		}
+		if len(s.Dst) != 1 || len(s.Values) != 1 {
+			if _, ok := p.t.Move(d.Name, ""); ok {
+				panic(fmt.Sprintf("tsgen: register %s moves in a Set of %d places", d.Name, len(s.Dst)))
+			}
+			continue
+		}
+		return p.t.Move(d.Name, p.expr(s.Values[0], 0))
+	}
+	return "", false
+}
+
 func (p *printer) set(s *code.Set) string {
+	if m, ok := p.move(s); ok {
+		return m
+	}
 	dst := p.dst(s)
 	if len(dst) == 2 && len(s.Values) == 1 && p.packedCall(s.Values[0]) {
 		return dst[0] + " = " + p.expr(s.Values[0], 0)

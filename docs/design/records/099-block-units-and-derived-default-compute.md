@@ -365,6 +365,25 @@ The TypeScript printer takes the same counter and plan. `units` and `adj` are nu
 positions already count position units. Where they count UTF-16 units, the printer applies the same adjustment as
 `Adj`.
 
+(Amended 2026-12-26, at implementation.) TypeScript positions always count position units. Under `Bytes` a
+parse reads the bytes of its input and under `CodePoints` an `Int32Array` of its code points, with one element
+for each invalid byte, which reads as U+FFFD. A Document parse reads the units of its text in place, and a stream
+keeps absolute positions into a buffer of the same units. A terminal therefore advances the position by exactly
+the units it counts, and `adj` is always 0. The TypeScript form has no `adj`, and its counter is `units + pos`:
+
+- An advance adds to `pos` only.
+- Every other move of the position folds, `units += pos − t; pos = t`. In the library this is `jump`, which
+  folds only when the grammar declares block units (`G.blockUnits`), because one library serves parsers of either
+  form. Every move of the position in the library calls `jump`, the written ones and those printed from Exec IR.
+- The printed rule functions and templates take the form of their parser: a move prints as `p.jump(t)` and a
+  check as `p.units + p.pos > p.unitsCheck`.
+- Every reader of the counter in the library computes it: checks, observations, the end check and the report.
+
+A literal that fails ends at its start, as in Go, and counts nothing. The case-sensitive literal of a stream
+compares without moving the position. The case-insensitive literal and the literal with U+FFFD compare by
+moving it, so the stream records the start of such a literal, and the counter inside one counts the position
+only up to that start, as the Go library does.
+
 ### The VM
 
 The VM runs bytecode lowered from the Flow stage, not the Exec stage, so it does not consume the pass. It keeps per-event
@@ -628,7 +647,8 @@ The owner decided the questions of the proposal as recommended on 2026-12-14:
 
 (Amended 2026-12-14: optimization log 224 names the test of each item below that the setting has
 today. The items on scans, large skips, pending deltas and the overshoot between checks belong to the
-Exec passes of [The pass](#the-pass) and come with them.)
+Exec passes of [The pass](#the-pass) and come with them. Amended 2026-12-26: log 224 also names the tests of
+the TypeScript printer, which have no recorded pass until a run on a stated tip.)
 
 - **Parity by setting.** Every corpus grammar is generated with `block-units` on and off, in both position units,
   for Go and TypeScript. The tests compare:
@@ -677,7 +697,8 @@ All figures below are **inferred, not measured**.
   Estimate: 1.08–1.20× of the uncontrolled time for `Parse` and `ParseValue`, unverified.
 - **Fast tier.** No change to record 092's target, because it already planned block units. The gain is one
   implementation instead of two.
-- **TypeScript.** The same structure as Go, so a similar share is expected, unverified.
+- **TypeScript.** The same structure as Go, so a similar share is expected, unverified. A check adds the
+  position to the base and subtracts no `adj`, and no terminal touches the counter on any input.
 - **Default limit, option C.** On the corpus only JSON changes. Its default rises to `1740 * n + 1742` from `n` = 602
   on, up to 1.70 times today's for long inputs. The calculators fit (`c_G` of 240 and 858, `k_G` below 2^20) and
   keep today's default, and CSV and XML have no budget. It accepts only inputs that today's default would reject
@@ -706,8 +727,8 @@ All figures below are **inferred, not measured**.
 ## Limitations and Open Questions
 
 - The share of today's limit-control cost that each part removes is not measured. The window of step 6 measures it.
-- How TypeScript positions relate to position units under `CodePoints` needs to be checked against its printer
-  before step 4.
+- How TypeScript positions relate to position units under `CodePoints` was checked at step 4. They count position
+  units in both settings, so `adj` is 0 and the counter is `units + pos` ([TypeScript](#typescript)).
 - The constant `c_G` is unconfirmed by the proof, and the correction of record 079's budget that the table uses is
   under review, so the values may move ([Soundness](#soundness-of-the-derived-bound)). Option C does not depend on
   them for soundness. Options B and E do.

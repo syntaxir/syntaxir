@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec"
@@ -110,15 +111,26 @@ const (
 // parser's code with the parser p as the receiver of the operations, the rule's constant rule for the
 // parameter r, the call of the rule's body body for rule.body, and what the rule is as constants: rec
 // for rule.cyclic (a rule on a cycle of calls) and novalue for rule.novalue, so that the printer keeps
-// only the branches of the rule.
-func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens string) *Target {
+// only the branches of the rule. The template is code of the parser, so its checks of the counter and
+// its moves of the position take the form of the parser's counter (Generator.unitsCheck,
+// Generator.move), where the library's methods read the form from the grammar.
+func (g *Generator) tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens string) *Target {
 	t := *tsTarget
 	self := func(s string) string { return tsThis.ReplaceAllString(s, "p") }
 	t.Self = "p"
 	t.Bind = map[string]string{"r": rule}
 	t.Reg = func(name string) string { return self(tsTarget.Reg(name)) }
+	t.Move = func(name, value string) (string, bool) {
+		if name != exec.Pos {
+			return "", false
+		}
+		return g.move("p", value), true
+	}
+	check := strings.TrimSuffix(g.unitsCheck("p"), "\n")
 	t.Op = func(c *code.Call, a []string) string {
 		switch c.Callee {
+		case "units.check":
+			return check
 		case "rule.cyclic":
 			return strconv.FormatBool(rec)
 		case "rule.novalue":
@@ -138,7 +150,7 @@ func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens s
 	t.Stmt = func(c *code.Call, a []string, dst []string, decl string) (string, bool) {
 		if c.Callee == "units.check" {
 			// A statement of its own, which needs no semicolon after its block.
-			return self(tsTarget.Op(c, a)), true
+			return check, true
 		}
 		s, ok := tsTarget.Stmt(c, a, dst, decl)
 		return self(s), ok

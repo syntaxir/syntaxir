@@ -64,14 +64,14 @@ func TestTypeScriptConformanceCtxDetectsMutants(t *testing.T) {
 		{name: "a lookup ignores the outcomes that a result observed", sig: "ctxFind(pos: number", old: `k += v + ",";`, new: `k += ",";`},
 		{name: "a lookup answers for another rule", sig: "ctxLookup(c: CtxCall", old: "headKey(ctxCallKind, rule, min, c.present)", new: "headKey(ctxCallKind, 0, min, c.present)"},
 		{name: "an adopted seed keeps its identity", sig: "growAdopt(g: GrowState", old: "rec.id = this.nextSeedID();", new: ""},
-		{name: "an adopted seed does not return to the start", sig: "growAdopt(g: GrowState", old: "this.pos = g.start;", new: ""},
+		{name: "an adopted seed does not return to the start", sig: "growAdopt(g: GrowState", old: "this.jump(g.start);", new: ""},
 		{name: "a jump replays no dependencies", sig: "growMemoStep(g: GrowState", old: "this.replayDeps(g.start, g.gp, g.present, j.deps);", new: ""},
 		{name: "a jump merges no expectations", sig: "growMemoStep(g: GrowState", old: "this.mergeKept(j.far, j.exp);", new: ""},
 		{name: "a jump counts a unit", sig: "growMemoStep(g: GrowState", old: "this.replayDeps(g.start, g.gp, g.present, j.deps);", new: "this.units++;\n        this.replayDeps(g.start, g.gp, g.present, j.deps);", charges: true},
 		{name: "a memoized step replays no dependencies", sig: "growMemoStep(g: GrowState", old: "this.replayDeps(g.start, g.gp, g.present, s.deps);", new: ""},
 		{name: "a memoized step merges no expectations", sig: "growMemoStep(g: GrowState", old: "this.mergeKept(s.far, s.exp);", new: ""},
 		{name: "a growth counts a unit as it begins", sig: "growBegin(r: Rule", old: "const start = this.pos;", new: "this.units++;\n    const start = this.pos;", charges: true},
-		{name: "an adopted seed counts a unit", sig: "growAdopt(g: GrowState", old: "this.pos = g.start;", new: "this.units++;\n    this.pos = g.start;", charges: true},
+		{name: "an adopted seed counts a unit", sig: "growAdopt(g: GrowState", old: "this.jump(g.start);", new: "this.units++;\n    this.jump(g.start);", charges: true},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {

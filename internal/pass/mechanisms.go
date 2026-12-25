@@ -121,7 +121,7 @@ var mechanisms = []Mechanism{
 	{ID: "G560", Title: "In-Place Literal Misses", Page: "G560-in-place-literal-misses.md",
 		Scope: "Literals compared in place by generated Go parsers, without U+FFFD", Partial: GeneratedGo},
 	{ID: "G590", Title: "Block Units", Page: "G590-block-units.md",
-		Scope: "The logical compute units of the input that terminals advance over", Partial: GeneratedGo},
+		Scope: "The logical compute units of the input that terminals advance over", Partial: Generated},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

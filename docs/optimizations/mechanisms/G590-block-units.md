@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: The logical compute units of the input that terminals advance over
-- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go, TypeScript
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `block-units` | setting (printer) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [224](../logs/224-block-units.md) |
+| `block-units` | setting (printer) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go, TypeScript | [224](../logs/224-block-units.md) |
 <!-- /generated:facts -->
 
 A parser with limit controls counts the logical compute units of its parse. Each terminal adds the
@@ -43,9 +43,12 @@ settings and backends within the overshoot (spec/runtime/parsing.md, Checks and 
 
 ## Scope
 
-Generated Go parsers with limit controls: the Node and recognizer tables, typed Go, Documents and
-streams. The library is shared by both forms and reads the form of the parser from its grammar. The
-engines and TypeScript count each event.
+Generated Go and TypeScript parsers with limit controls: the Node and recognizer tables, typed Go,
+TypeScript, Documents and streams. Each library is shared by both forms and reads the form of the
+parser from its grammar. The engines count each event.
+
+A TypeScript position counts position units in both settings, so its counter is `units + pos`, with
+no `Adj`. A move of the position calls `jump`, which folds only in a parser of the block form.
 
 ## Controls and Measurements
 
@@ -57,7 +60,7 @@ with it off.
 
 ## Evidence and Implementation
 
-The design is design record 099. The Go printer prints the forms, and the counter, `Jump` and the
-checks of the Go library read the form that the grammar declares.
+The design is design record 099. The Go and TypeScript printers print the forms, and the counter,
+`Jump` (`jump` in TypeScript) and the checks of each library read the form that the grammar declares.
 
 [Optimization Catalog](../README.md)
