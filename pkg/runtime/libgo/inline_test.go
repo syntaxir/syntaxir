@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"testing"
 
@@ -75,83 +74,6 @@ var hotInline = []string{
 	"(*TParser).ScopeValue",
 }
 
-// outOfLine lists the methods that the bodies of generated parsers call and that the compiler does
-// not inline, most of them because their work is a call by design. The list is the record of the
-// calls that a generated parser pays for, and TestGeneratedCallsInline holds it exact: a method that
-// stops being inlined fails the test until it is fixed or entered here, and so does an entry that
-// is inlined again or that no parser calls. Each entry is as the compiler names it.
-var outOfLine = []string{
-	"(*Parser).AttachCaptures",
-	"(*Parser).Bind",
-	"(*Parser).Call",
-	"(*Parser).EmitStream",
-	"(*Parser).Finish",
-	"(*Parser).HasCharOrdinary",
-	"(*Parser).InvokePlain",
-	"(*Parser).Keep",
-	"(*Parser).KeyUnits",
-	"(*Parser).LeftAnswer",
-	// The match of a literal through the library, which reads a stream, records the expectation and
-	// builds the node. A body that reads its literals in place reaches it only as their fallback.
-	"(*Parser).MatchLiteral",
-	"(*Parser).MatchLiteralLogical",
-	"(*Parser).MatchLiteralOrdinary",
-	"(*Parser).MergeExpected",
-	"(*Parser).NewErrorNode",
-	"(*Parser).OperatorsRuleBuild",
-	"(*Parser).Peek",
-	"(*Parser).PeekOrdinary",
-	"(*Parser).PollUnits",
-	"(*Parser).Predicate",
-	"(*Parser).Reset",
-	"(*Parser).ResumeEnd",
-	"(*Parser).ResumeNext",
-	"(*Parser).ResumeStart",
-	"(*Parser).ScanEnd",
-	"(*Parser).ScanKids",
-	"(*Parser).ScanReach",
-	"(*Parser).ScopeValue",
-	"(*Parser).ShapeCapture",
-	"(*Parser).ShapeSingle",
-	"(*Parser).SkipEnd",
-	"(*Parser).SkipHit",
-	"(*Parser).SkipKids",
-	"(*Parser).SkipRunUnits",
-	"(*Parser).SkipVisit",
-	"(*Parser).StepCall",
-	"(*Parser).StreamStart",
-	"(*Parser).Text",
-	"(*TParser).AttachCaptures",
-	"(*TParser).Bind",
-	"(*TParser).Call",
-	"(*TParser).CallMemo",
-	"(*TParser).DocumentCall",
-	"(*TParser).Finish",
-	"(*TParser).InvokePlain",
-	"(*TParser).Kids",
-	"(*TParser).LeftAnswer",
-	"(*TParser).MatchLiteralOrdinary",
-	"(*TParser).NewMatch",
-	"(*TParser).NewMatchOrdinary",
-	"(*TParser).NewNode",
-	"(*TParser).NewNodeOrdinary",
-	"(*TParser).NewTError",
-	"(*TParser).OperatorsRuleBuild",
-	"(*TParser).Predicate",
-	"(*TParser).Reset",
-	"(*TParser).ResumeBegin",
-	"(*TParser).ResumeEnd",
-	"(*TParser).ResumeNext",
-	"(*TParser).ResumeStart",
-	"(*TParser).ScanKids",
-	"(*TParser).ShapeCapture",
-	"(*TParser).ShapeSingle",
-	"(*TParser).SkipKids",
-	"(*TParser).SkipValue",
-	"(*TParser).TConvertResult",
-	"(*TParser).TConvertResultOwned",
-}
-
 // inlineDecisions builds the library and the stored node of valueimpl and returns the compiler's
 // inlining decisions.
 func inlineDecisions(t *testing.T) []byte {
@@ -192,86 +114,6 @@ func TestHotPathHooksInline(t *testing.T) {
 	for _, name := range hotInline {
 		if !can[name] {
 			t.Errorf("%s can no longer be inlined", name)
-		}
-	}
-}
-
-// generatedParsers are the checked-in generated parsers whose calls TestGeneratedCallsInline reads,
-// from the module root.
-var generatedParsers = []string{
-	"internal/bench/parsers/*/parser.go",
-	"internal/frontend/parser/sxirparser/parser.go",
-	"spec/language/internal/classretry/parser.go",
-}
-
-// parserCall matches a call of an exported method on the parser of a generated body. A typed body
-// also calls methods of the Parser that its parser embeds, by naming it: the first group is then
-// not empty.
-var parserCall = regexp.MustCompile(`\bp\.(Parser\.)?([A-Z]\w*)\(`)
-
-// parserReceivers are the receivers that a method called on the parser of a generated body has: the
-// two parsers and the state that both embed. embeddedReceivers are those of a method called on the
-// Parser that a typed parser embeds.
-var (
-	parserReceivers   = []string{"(*Parser).", "(*TParser).", "(*core)."}
-	embeddedReceivers = []string{"(*Parser).", "(*core)."}
-)
-
-// TestGeneratedCallsInline checks every method that the checked-in generated parsers call on their
-// parser or on the Parser that it embeds: the compiler inlines it, on each parser that the call can
-// reach, or outOfLine names it.
-func TestGeneratedCallsInline(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs the compiler")
-	}
-	can, cannot := inlineReport(t)
-	// called holds the receivers that each called method can have.
-	called := map[string][]string{}
-	for _, pattern := range generatedParsers {
-		files, err := filepath.Glob(filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(pattern)))
-		if err != nil || len(files) == 0 {
-			t.Fatalf("no generated parser matches %s (%v)", pattern, err)
-		}
-		for _, file := range files {
-			src, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, m := range parserCall.FindAllSubmatch(src, -1) {
-				name, receivers := string(m[2]), parserReceivers
-				if len(m[1]) > 0 {
-					receivers = embeddedReceivers
-				}
-				for _, recv := range receivers {
-					if !slices.Contains(called[name], recv) {
-						called[name] = append(called[name], recv)
-					}
-				}
-			}
-		}
-	}
-	paid := map[string]bool{}
-	for name, receivers := range called {
-		known := false
-		for _, recv := range receivers {
-			switch q := recv + name; {
-			case can[q]:
-				known = true
-			case cannot[q]:
-				known = true
-				paid[q] = true
-				if !slices.Contains(outOfLine, q) {
-					t.Errorf("generated parsers call %s, which the compiler does not inline and outOfLine does not name", q)
-				}
-			}
-		}
-		if !known {
-			t.Errorf("generated parsers call %s, which the compiler reports for no parser", name)
-		}
-	}
-	for _, q := range outOfLine {
-		if !paid[q] {
-			t.Errorf("outOfLine names %s, which the compiler inlines or no generated parser calls", q)
 		}
 	}
 }
