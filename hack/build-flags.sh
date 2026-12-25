@@ -5,7 +5,8 @@
 #	hack/build-flags.sh declared [DIR]   print the flags of the tree of DIR (default .), on one line
 #	hack/build-flags.sh merge [DIR]      print $GOFLAGS with those of them that it does not hold added
 #
-# The tree of DIR is the git worktree that holds it; a DIR outside a worktree declares no flags. The
+# The tree of DIR is the git worktree that holds it. A DIR outside a worktree, or in a worktree of another
+# module than syntaxir.dev/sxir, declares no flags. The
 # job's wiring (hack/memguard.sh env) and hack/gate.sh add them, so that every go command of a job
 # uses the flags of the tree it runs in. It exits 2 on a file that it cannot take: a word that is no
 # flag, or -exec or -p, which the job's wiring sets.
@@ -17,7 +18,7 @@ case $mode in declared | merge) ;; *) usage ;; esac
 dir=${2:-.}
 [ -d "$dir" ] || { echo "build-flags: $dir is no directory" >&2; exit 2; }
 declared=
-if top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) && [ -f "$top/hack/goflags" ]; then
+if top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) && grep -qx 'module syntaxir.dev/sxir' "$top/go.mod" 2>/dev/null && [ -f "$top/hack/goflags" ]; then
 	words=$(sed 's/#.*//' "$top/hack/goflags") || { echo "build-flags: cannot read $top/hack/goflags" >&2; exit 2; }
 	set -f
 	for w in $words; do
