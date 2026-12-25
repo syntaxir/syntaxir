@@ -3,6 +3,8 @@ name: CI
 # its runs apart (.agents/scripts/train.sh actions).
 run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.alpha_ref != '' && format('CI {0} on {1} with alpha-parsers {2}', inputs.suite, github.ref_name, inputs.alpha_ref) || format('CI {0} on {1}', inputs.suite, github.ref_name)) || github.event.head_commit.message }}
 
+# Every job sets GOFLAGS to the build flags that the tree under test declares (hack/goflags) before its first go
+# command, as the machine does (hack/build-flags.sh).
 # A push to main runs only the light check job. The test suites run on demand: start the workflow by hand
 # (Actions tab or `gh workflow run ci.yml --ref <branch> -f suite=<suite>`) and choose the suite.
 on:
@@ -47,6 +49,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(hack/build-flags.sh merge .) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
@@ -103,6 +109,10 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(hack/build-flags.sh merge .) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
@@ -172,6 +182,10 @@ jobs:
           # Empty selects the default branch.
           ref: ${{ inputs.alpha_ref }}
           path: alpha-parsers
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(syntaxir/hack/build-flags.sh merge syntaxir) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
@@ -201,6 +215,10 @@ jobs:
         tag: ${{ fromJSON(needs.plan.outputs.tags) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(hack/build-flags.sh merge .) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
@@ -231,6 +249,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(hack/build-flags.sh merge .) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
@@ -261,6 +283,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(hack/build-flags.sh merge .) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
@@ -301,6 +327,10 @@ jobs:
         with:
           ref: ${{ inputs.base }}
           path: base
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(head/hack/build-flags.sh merge head) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
