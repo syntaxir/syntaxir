@@ -22,14 +22,16 @@ func TestVMUnitsMutantsFail(t *testing.T) {
 		{"a Flow advance does not count its input",
 			[]printedEdit{{"\t\t\tp.Advance(*at(w, r[0]))\n", "\t\t\tp.Pos += *at(w, r[0])\n"}},
 			test, []string{"."}},
-		{"a Flow recovery builds its error without counting it",
-			[]printedEdit{{"p.RecoveryError(*at(w, r[1]), *at(e, r[2]))", "p.MakeError(*at(w, r[1]), *at(e, r[2]))"}},
-			test, []string{"."}},
 		{"a guard of a literal counts a unit",
 			[]printedEdit{{"\t_, hit := p.MatchChar(ch, fold)\n", "\tp.Spend()\n\t_, hit := p.MatchChar(ch, fold)\n"}},
 			test, []string{"."}},
 		{"a guard of a class counts a unit",
 			[]printedEdit{{"\thit := ok && vm.has(p, class, ch)\n", "\tp.Spend()\n\thit := ok && vm.has(p, class, ch)\n"}},
+			test, []string{"."}},
+	})
+	runPrintedMutants(t, "internal/runtime/vm/hostops.go", []printedMutant{
+		{"a Flow recovery builds its error without counting it",
+			[]printedEdit{{"p.RecoveryError(*at(fr.w, r[1]), *at(fr.e, r[2]))", "p.MakeError(*at(fr.w, r[1]), *at(fr.e, r[2]))"}},
 			test, []string{"."}},
 	})
 	runPrintedMutants(t, "internal/driver/vm.go", []printedMutant{
