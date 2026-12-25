@@ -154,6 +154,8 @@ var mechanisms = []Mechanism{
 		Scope: "Step rules of a left-recursion leader whose body is a choice", Partial: Engines | Generated},
 	{ID: "M190", Title: "Operator Terminals Built on Application", Page: "M190-operator-terminals-built-on-application.md",
 		Scope: "Span-valued operator lines of an Operators Rule that builds values", Partial: Engines | On(BackendGoNode, BackendTypedGo, BackendTypeScript)},
+	{ID: "M230", Title: "Position-Only Choice Marks", Page: "M230-position-only-choice-marks.md",
+		Scope: "Choice marks of generated Go parsers whose state changes nothing but the position", Full: GeneratedGo},
 	{ID: "R030", Title: "Sparse Seen-Position Storage", Page: "R030-sparse-seen-position-storage.md",
 		Scope: "Seen positions of deferred memoization", Full: Engines | Generated},
 	{ID: "R060", Title: "Chunked Document Input", Page: "R060-chunked-document-input.md",
@@ -210,6 +212,7 @@ var referenceControls = []ReferenceControl{
 	{Mechanism: "R230", Tag: "sxir_reference_document_copies", Backends: Engines | On(BackendGoNode), Witnesses: []string{"document moves", "document runs", "document insertion point", "document shared captures", "document moved growth"}, Record: 188},
 	{Mechanism: "R130", Tag: "sxir_snapshot_sharing_reference", Backends: Engines, Witnesses: []string{"document moves", "document pinned", "document lag moved"}, Record: 97},
 	{Mechanism: "R140", Tag: "sxir_snapshot_child_chunks_reference", Backends: Engines, Witnesses: []string{"document runs", "document moves"}, Record: 99},
+	{Mechanism: "M230", Tag: "sxir_reference_position_marks", Backends: GeneratedGo, Witnesses: []string{"capture frames", "many memoized rules"}, Record: 232},
 }
 
 var removedFlags = []Removed{

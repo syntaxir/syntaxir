@@ -31,6 +31,17 @@ func positionMarkCases() []positionMarkCase {
 		{"env", 0, codegentest.Case{Name: "variables", Src: `var n int = 0
 rule main = ({ n := 1 } "x" "y" / "x" { n == 0 } "z") $$
 `, Inputs: []string{"", "xy", "xz", "x"}}},
+		// The variable changes only inside a called rule, which the first alternative calls and then fails
+		// past: the mark of the choice must restore it, so the printer keeps the mark whole.
+		{"env", 0, codegentest.Case{Name: "callee variables", Src: `var n int = 0
+rule main = (inner "y" / "x" { n == 0 } "z") $$
+rule inner = { n := 1 } "x"
+`, Inputs: []string{"", "xy", "xz", "x"}}},
+		// The variable changes only inside a lookahead, which succeeds and leaves the first alternative to fail:
+		// the mark of the choice must restore it as well.
+		{"env", 0, codegentest.Case{Name: "lookahead variables", Src: `var n int = 0
+rule main = (&({ n := 1 } "x") "x" "y" / "x" { n == 0 } "z") $$
+`, Inputs: []string{"", "xy", "xz", "x"}}},
 		{"trail", 0, codegentest.Case{Name: "captures", Src: `type R = { A _ }
 rule main = (a:"x" "y" / "x" "z") $$ => R{A: $a}
 `, Inputs: []string{"", "xy", "xz", "x"}}},
