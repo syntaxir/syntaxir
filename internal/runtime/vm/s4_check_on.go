@@ -10,20 +10,21 @@ import (
 
 // s4SaveCheck reports the checker build of the engine's save sets: each frame saves every state
 // that a call of the reference restores, restores only those of its save set, and checks at its
-// return that each of the others is what the reference would restore it to.
+// return that each of the others is what the reference would restore it to, and that a failed call
+// leaves the position where it began.
 const s4SaveCheck = true
 
-// s4Saved is every state that InvokePlain saves.
+// s4Saved is every state that InvokePlain saves, and the position at which the call began.
 type s4Saved struct {
-	rec, trail, miss, depth int
+	pos, rec, trail, miss, depth int
 	env                     *state.Env
 	frame                   *state.Frame
 	ftop                    state.FrameMark
 	cut                     bool
 }
 
-func s4SaveAll(p *state.Parser) s4Saved {
-	return s4Saved{rec: len(p.Recovered), trail: len(p.Trail), miss: p.MissingLen, depth: p.Depth, env: p.Env, frame: p.Frame, ftop: p.FrameTop(), cut: p.Cut}
+func s4SaveAll(p *state.Parser, start int) s4Saved {
+	return s4Saved{pos: start, rec: len(p.Recovered), trail: len(p.Trail), miss: p.MissingLen, depth: p.Depth, env: p.Env, frame: p.Frame, ftop: p.FrameTop(), cut: p.Cut}
 }
 
 // s4CheckSaved checks at the return of a frame of the rule r with the save set sv, whose body ended
@@ -52,6 +53,10 @@ func s4CheckSaved(p *state.Parser, r *state.Rule, sv saveSet, c *s4Saved, ok boo
 		bad("env", p.Env, c.env)
 	}
 	if !ok {
+		// A failed call leaves the position where it began, whatever its save set.
+		if p.Pos != c.pos {
+			panic(fmt.Sprintf("internal error: vm: s4 call of %s fails at %d, not at its start %d", r.Name, p.Pos, c.pos))
+		}
 		if sv&svRec == 0 && len(p.Recovered) != c.rec {
 			bad("rec", len(p.Recovered), c.rec)
 		}

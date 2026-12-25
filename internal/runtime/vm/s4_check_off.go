@@ -9,5 +9,5 @@ const s4SaveCheck = false
 
 type s4Saved struct{}
 
-func s4SaveAll(*state.Parser) s4Saved                                  { return s4Saved{} }
+func s4SaveAll(*state.Parser, int) s4Saved                             { return s4Saved{} }
 func s4CheckSaved(*state.Parser, *state.Rule, saveSet, *s4Saved, bool) {}
