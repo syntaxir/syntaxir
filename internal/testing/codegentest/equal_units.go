@@ -85,6 +85,13 @@ rule ws = [ ]*
 		// A walk of r from an earlier start after walks that fell short of the minimum: it must build
 		// its own elements, though those walks left records that it passes.
 		{Name: "a walk past the record of one below the minimum", Src: ScanPastBelowMinimum, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
+		// A stream whose element rule is a leaf with a scan: under threshold-store-all every evaluation of
+		// the element is long and stores an entry, so the stream units of the control differ from the
+		// default ones, and the stream parse is compared with the engine in the control's mode.
+		{Name: "stream of scan elements", Src: `@start
+rule main = item* #stream !.
+rule item = (&([a-z]* ";") [a-z])* ";"
+`, Inputs: []string{"", "a;", "az;", "ab;cd;", "a;b;c;", "abc", "x;yz;", "xy;zw;u;"}},
 		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
 		// character, case-folded literals and trivia, whose units are characters in code points and
 		// bytes in Bytes, at a scan site whose hot span counts characters. The discarded choice of op
