@@ -14,17 +14,27 @@ cd "$(dirname "$0")/.." || exit 1
 tagged() {
 	git ls-files -z '*.go' | xargs -0 grep -l -E "^//go:build .*\\b${1:-sxir_[a-z0-9_]+}\\b" 2>/dev/null
 }
+# A tag set (tags joined by commas) is vetted as one entry, for files that only the tags together select, on the
+# packages of each of its tags. sxir_s4,sxir_vm_save_check builds the S4 engine with the checker of the states its
+# frames restore. The set goes away with the sxir_s4 tag: once the engine is the default build,
+# sxir_vm_save_check alone selects it.
+tag_sets='sxir_s4,sxir_vm_save_check'
 if [ $# -gt 0 ]; then
 	tags="$*"
 else
-	tags=$(tagged | xargs grep -h '^//go:build' | grep -o -E 'sxir_[a-z0-9_]+' | sort -u)
+	tags="$(tagged | xargs grep -h '^//go:build' | grep -o -E 'sxir_[a-z0-9_]+' | sort -u) $tag_sets"
 fi
 [ -n "$tags" ] || { echo "vet-tags: no build tags found" >&2; exit 1; }
 status=0
 for t in $tags; do
-	case $t in *[!a-z0-9_]* | '') echo "vet-tags: $t: not a build tag" >&2; exit 2 ;; esac
-	pkgs=$(tagged "$t" | xargs -n1 dirname | sort -u | sed 's|^|./|')
-	[ -n "$pkgs" ] || { echo "vet-tags: $t: no build constraint names it" >&2; exit 2; }
+	pkgs=
+	for m in ${t//,/ }; do
+		case $m in *[!a-z0-9_]* | '') echo "vet-tags: $t: $m is not a build tag" >&2; exit 2 ;; esac
+		mp=$(tagged "$m" | xargs -n1 dirname | sort -u | sed 's|^|./|')
+		[ -n "$mp" ] || { echo "vet-tags: $t: no build constraint names $m" >&2; exit 2; }
+		pkgs="$pkgs $mp"
+	done
+	pkgs=$(echo $pkgs | tr ' ' '\n' | sort -u)
 	# shellcheck disable=SC2086
 	if go vet -tags "$t" $pkgs; then
 		echo "vet-tags: $t: ok ($(echo "$pkgs" | wc -l | tr -d ' ') packages)"

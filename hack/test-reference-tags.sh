@@ -34,18 +34,27 @@ cd "$(dirname "$0")/.." || exit 1
 constrained() { # constrained [grep flags]: the Go files whose build constraint matches the last argument
 	grep -rl --include='*.go' "$@" . | grep -v '^\./\.'
 }
+# A tag set (tags joined by commas) runs as one entry, for files that only the tags together select: its packages
+# are those of each of its tags. sxir_s4,sxir_vm_save_check builds the S4 engine with the checker of the states its
+# frames restore, which the mutant tests of the engine need. The set goes away with the sxir_s4 tag: once the engine
+# is the default build, sxir_vm_save_check alone selects it.
+tag_sets='sxir_s4,sxir_vm_save_check'
+members() { echo "$1" | tr , ' '; } # members ENTRY: the tags of a tag or tag set
 if [ $# -gt 0 ]; then
 	tags="$*"
 else
 	tags=$(constrained '^//go:build .*sxir_' | xargs grep -h '^//go:build' | grep -o 'sxir_[a-z0-9_]*' | sort -u | grep -v -e '^sxir_long$' -e '^sxir_feature_witness$' -e '^sxir_settingsprobe$' -e '^sxir_release$')
+	tags="$tags $tag_sets"
 fi
 [ -n "$tags" ] || { echo "test-reference-tags: no reference tags found" >&2; exit 1; }
 for t in $tags; do
-	case $t in
-	sxir_long | sxir_feature_witness | sxir_settingsprobe | sxir_release | *[!a-z0-9_]* | '') ok= ;;
-	*) ok=$(constrained -w "^//go:build .*$t") ;;
-	esac
-	[ -n "$ok" ] || { echo "test-reference-tags: $t: not a reference tag of the tree" >&2; exit 2; }
+	for m in $(members "$t"); do
+		case $m in
+		sxir_long | sxir_feature_witness | sxir_settingsprobe | sxir_release | *[!a-z0-9_]* | '') ok= ;;
+		*) ok=$(constrained -w "^//go:build .*$m") ;;
+		esac
+		[ -n "$ok" ] || { echo "test-reference-tags: $t: $m is not a reference tag of the tree" >&2; exit 2; }
+	done
 done
 # Each tag runs in its own subshell, at most TAG_JOBS (default 4) at a time, with its output in a log that is
 # printed, with a heading, after all tags ended, so that the lines of two tags do not mix. The Go build cache is safe
@@ -71,7 +80,7 @@ transcript() { # transcript TAG: run TestReferenceTranscript in the build with t
 }
 check() { # check TAG: vet then test one tag, then compare its transcript; the status is the result
 	t=$1
-	pkgs=$(constrained -w "^//go:build .*$t" | xargs -n1 dirname | sort -u)
+	pkgs=$(for m in $(members "$t"); do constrained -w "^//go:build .*$m"; done | xargs -n1 dirname | sort -u)
 	GOFLAGS="$flags-tags=$t" go vet ./internal/runtime/engine/... $pkgs || { echo "test-reference-tags: $t: vet failed"; return 1; }
 	GOFLAGS="$flags-tags=$t" go test -count=1 -short -timeout 45m ./internal/runtime/engine/... $pkgs || { echo "test-reference-tags: $t: tests failed"; return 1; }
 	if control "$t"; then
