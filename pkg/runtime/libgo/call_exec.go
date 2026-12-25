@@ -108,6 +108,9 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	m := p.Isolate(start)
 	if r.Leader {
 		if (r.Loop != nil && p.directCalls()) && min == 0 {
+			if loopChecks {
+				p.checkLoopEntry(r.Cycle, r.Name)
+			}
 			v, ok = r.Loop(p)
 		} else {
 			v, ok = p.grow(r, min)
@@ -489,6 +492,9 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	m := p.Isolate(start)
 	if r.Leader {
 		if (r.Loop != nil && p.directCalls()) && min == 0 {
+			if loopChecks {
+				p.checkLoopEntry(r.Cycle, r.Name)
+			}
 			v, ok = r.Loop(p)
 		} else {
 			v, ok = p.grow(r, min)
@@ -621,6 +627,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	m := p.Isolate(start)
 	if r.Leader {
 		if r.Loop != nil && p.directCalls() {
+			if loopChecks {
+				p.checkLoopEntry(r.Cycle, r.Name)
+			}
 			v, ok = r.Loop(p)
 		} else {
 			v, ok = p.grow(r, 0)

@@ -45,7 +45,11 @@ var growthLoopMutants = []growthLoopMutant{
 	{"no base alternative in a step after the first", skipBases},
 	{"no nesting level of the leader", func(body string) string { return strings.Replace(body, "\t\tp.Enter()\n", "", 1) }},
 	{"no nesting level given back", func(body string) string { return strings.ReplaceAll(body, "p.Depth--\n", "") }},
+	{"stop at a step that ends at the current result", func(body string) string { return stopAtEnd.ReplaceAllString(body, "${1}< ${2}") }},
 }
+
+// stopAtEnd is the stop comparison of a growth loop, which stops a step that ends no further than the current result.
+var stopAtEnd = regexp.MustCompile(`(p\.Pos )<= (g\d+)`)
 
 // growthOK finds the local of a typed growth-loop function that tells whether it has a current result,
 // and growthBase a call of a rule that a base alternative makes at the loop's start.

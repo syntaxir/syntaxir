@@ -317,8 +317,7 @@ growths at $q$ that are of $C$'s cycle (G5). The first kind of read is a left
 call, which the loop replaces with a read of $r$. For the second, the growths
 open below $L$'s are at positions up to $p$, since they enclose the call, and
 those opened inside an iteration are above it and are the same with and
-without it. If $q 
-e p$, the run of growths at $q$ ends at $L$'s position
+without it. If $q \ne p$, the run of growths at $q$ ends at $L$'s position
 either way, since a growth below it at $q$ would be at a position before $p$,
 and the call is at $q \ge p$. If $q = p$, the call is in a base alternative,
 since a step's sequence begins with a left read and a read moves to the end of

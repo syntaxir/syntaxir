@@ -418,9 +418,10 @@ stays exact on every grammar.
   loop in a Document parse, the only parse with a growth-loop table that takes no direct calls, changes no parse of
   the test grammars, before or after an edit: that part of the door is not tested. It stays, since Theorem 3 does not
   cover Document parses, where step rules may be memoized.
-- **Recovered errors and bindings.** No loop is planned when L's body reaches a rule that can recover errors or binds
-  a level. The loop's handling of the recovered-error entries of [The Loop](#the-loop) is not built; it comes with the
-  first grammar that needs it.
+- **Recovered errors and bindings.** No loop is planned when L's body reaches a rule that can recover errors, or when
+  a variable is bound in L's or a step rule's own body, since `EffBind` is stripped at rule boundaries and the check
+  reads the bodies of L and of its step rules. The loop's handling of the recovered-error entries of
+  [The Loop](#the-loop) is not built; it comes with the first grammar that needs it.
 - **Tables.** The traced, observed and inserting tables of Go plan no loop, as they take the growth by design. No
   committed call and no call of a rule that is not lowered in place (a recovery, a nesting or an Operators Rule) is
   inlined into the loop, which leaves such leaders on the growth.
