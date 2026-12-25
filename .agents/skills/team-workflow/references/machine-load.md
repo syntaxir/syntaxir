@@ -17,11 +17,14 @@ Heavy test runs, including the root `go test ./...`, go only through the queue. 
 checks and count probes run directly, throttled.
 
 The number of test slots is one value shared by every lane, kept in `slots/count` of the
-state directory: the first `testslot.sh` call creates it from `TESTSLOT_N`, or 1 when that is
-unset. Leave `TESTSLOT_N` unset or set it to that count; a call with another value exits 2
-before it queues, since a caller counting more slots than the others would claim slots they do
-not have, ahead of the queue and beside their holders. Change the count by editing the file
-while no slot is held. The slot waiters are served in arrival order, a landing train's first. A waiter touches its queue
+state directory. It follows from the CPU budget: the most heavy jobs that the CPU admission of
+their reservations can let run at once (each gets at least 2 threads of the heavy jobs' part of
+`SXIR_CPU_BUDGET`; 6 with the default budget of 14), so that the slots never hold back a job that
+its memory and CPU reservations would admit. The reservations bound the work on the machine; a
+fixed count below them only left room idle while jobs queued. A `testslot.sh` call without
+`TESTSLOT_N` writes that count to the file when it differs. `TESTSLOT_N` sets the count for a test
+of the queue; a call with a value other than the file's exits 2 before it queues, since a caller
+counting more slots than the others would claim slots they do not have. The slot waiters are served in arrival order, a landing train's first. A waiter touches its queue
 record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
 waiter that does not poll (one started by an older copy of the script, or a stopped one) and is
 passed over without being removed, so that it does not hold every waiter behind it.
@@ -39,7 +42,8 @@ includes compressed memory: plain RSS misses it, and it was what grew.
 
 The settings that divide the machine are read by each job from its own environment, and each job
 admits itself by them: `SXIR_MEM_BUDGET_GB`, `SXIR_CPU_BUDGET`, `SXIR_MEM_LIGHT_RESERVE_GB`,
-`SXIR_CPU_LIGHT_RESERVE`, `SXIR_MEM_LIGHT_GB`, `SXIR_LIGHT_SLOTS` and `SXIR_MEM_BARRIER_BYPASS`. They
+`SXIR_CPU_LIGHT_RESERVE`, `SXIR_MEM_LIGHT_GB`, `SXIR_LIGHT_SLOTS`, `SXIR_MEM_BARRIER_BYPASS` and
+`BENCHLOCK_SHARED`. They
 are machine-wide: every lane must run with the same values, which the defaults give, so leave them
 unset in a lane, and change one only for every lane at once (in the environment that every agent
 starts with). A job with other values would admit itself by a different division of the same
@@ -121,7 +125,7 @@ jobs, and a different light slot count changes which light slots a job may take.
   of its kind. A light one reserves the same percentile of the light commands of its kind with the margin,
   at least `SXIR_MEM_LIGHT_GB` (default 4), and `SXIR_MEM_LIGHT_GB` while the history holds fewer than
   `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun, never the budget, and the job's peak becomes its history.
-  The last `SXIR_MEM_LIGHT_RESERVE_GB` of the budget (default `SXIR_MEM_LIGHT_GB` times `SXIR_LIGHT_SLOTS`, 4 GiB; none
+  The last `SXIR_MEM_LIGHT_RESERVE_GB` of the budget (default `SXIR_MEM_LIGHT_GB` times `SXIR_LIGHT_SLOTS`, or `SXIR_MEM_LIGHT_GB` alone when that is unset, 4 GiB; none
   when that is more than half the budget) are the memory reserve of the light jobs: the heavy jobs together reserve at
   most the budget less it, even while it is idle, and a job admitted as heavy plans at most that (a heavy command
   without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
@@ -162,14 +166,27 @@ jobs, and a different light slot count changes which light slots a job may take.
   held. When a job that is first in line in its own queue (its turn is due) does not fit, in memory or in
   threads, it joins the memory waiters at that first refusal (`reserve/waiters/`, numbered in arrival
   order across every queue: test slots, `benchlock.sh` and direct gate runs alike). The oldest live waiter
-  holds the barrier (`reserve/barrier`, with its class and its passes in `reserve/barrier.state`), however
-  seldom its queue polls, and no later waiter takes it. While a heavy or light job holds the barrier, a
-  later job that fits beside the reservations passes it, at most `SXIR_MEM_BARRIER_BYPASS` times (default
-  4) for that barrier, so that small jobs keep the idle slots busy; after that, no other job reserves
-  until the barrier's job does, so the holders run to their end and the room grows. No job passes the
+  holds the barrier (`reserve/barrier`, its class in `reserve/barrier.state`, the jobs that passed it in
+  `reserve/barrier.passes`), however seldom its queue polls, and no later waiter takes it. While a heavy
+  or light job holds the barrier, a later job that fits beside the reservations passes it by backfill:
+  only when it cannot delay the barrier's job past its shadow time. Every holder has a deadline (its
+  time limit from its admission, recorded in `reserve/times/<pid>`), and the shadow time is the earliest
+  of now and those deadlines at which the barrier's job fits, once the holders due by then have ended
+  (the reserves of the light jobs count as held for a heavy one). A job passes when its own deadline
+  comes by the shadow time, or when the barrier's job still fits at the shadow time beside it; else it
+  waits, with the shadow time in its reason. So any number of small or short jobs use the room that the
+  big job cannot use yet, and none of them moves the time by which it starts. `SXIR_MEM_BARRIER_BYPASS`,
+  when set, caps the passes per barrier (0 keeps the order strict); unset, there is no cap. No job passes the
   barrier of a job that must run alone: a rerun alone, whose peak needs more than a shared job of its class may reserve, or a timed (exclusive) run, which must start on
-  time. The barrier's wait is bounded: the holders at its arrival and at most that many jobs that passed
-  it each run to their end, and then its room is free. A waiter that reserves, ends or dies (a zombie
+  time. The barrier's wait is bounded by its shadow time when it took the barrier, at most the latest
+  deadline of the holders then (8 hours at most), plus the moment a stopped job takes to end; timed runs
+  and a landing train's jobs, which go first, aside. A holder without a deadline (one of an older copy of
+  the scripts, which records no times) leaves no shadow time while the barrier's job needs it to end: jobs
+  that fit then pass, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
+  of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
+  holds more passes than any such limit, so they let no job pass a barrier (the light reserves aside) and
+  never admit one that the shadow time holds back. One that resets the state is corrected at the next
+  look of a current copy, and the barrier's job looks five times a second. A waiter that reserves, ends or dies (a zombie
   counts as dead) leaves the order, and the next one holds the barrier; a stopped waiter (`SIGSTOP`,
   job control) is out of the order while it stays stopped and keeps its record and its place for when
   it runs again; a job that its reservation
@@ -190,9 +207,9 @@ jobs, and a different light slot count changes which light slots a job may take.
   which run to their end without waiting for memory, at the barrier job, which waits only for holders,
   or at queue order (windows, a first exclusive job, a slot holder that runs to its end). No job that
   waits holds anything that another waits for, so no cycle can form. The barrier makes the order
-  fair: once a job is first in line, no later job passes it while it waits for room, so a stream of
-  small jobs cannot starve a big one. The cost: a small job that would fit waits behind a big job
-  that does not, until the big job has run. A job inside a reserved job (`SXIR_MEM_RESERVED`) keeps
+  fair: once a job is first in line, a later job passes it only when that keeps its shadow time, so a
+  stream of small jobs cannot starve a big one. The cost: a long job that would fit now waits when it
+  would still hold, at the shadow time, room that the big job needs. A job inside a reserved job (`SXIR_MEM_RESERVED`) keeps
   the outer reservation.
 - Rollout and old jobs. Every job on one queue must use the same version of the queue scripts
   (`testslot.sh`, `benchlock.sh`, `hack/memguard-lib.sh`). A job of an older version takes its slot
@@ -236,7 +253,12 @@ kind and at most 8 hours. The longest run, not a percentile, since with the go t
 take seconds, and the uncached run is the one that must not be stopped. The floor covers a command whose recorded
 runs were all cached: 30 minutes for a light or heavy job, 2 hours for a gate step, 4 hours for a long-tier job
 (a `gate:test-long...` or `gate:test-all` step, or a command with `sxir_long`) and for a job that runs alone; `SXIR_TIME_FLOOR_S`
-overrides it. A whole gate has no limit of its own; its steps have theirs. The gate summary gives each step's run
+overrides it. A whole gate (a direct `hack/gate.sh` run through a queue) has the floor of 4 hours, so that it
+cannot hold a reservation without bound and every holder has a deadline for the backfill of the barrier; its
+steps have their own limits. The deadline counts from the job's admission, recorded with the deadline in
+`reserve/times/<pid>`; the start time in a holder record and in `ledger` is the process start (`ps` lstart),
+which includes the time the job waited in the queue, so it names the process and is not its run time.
+`queue-status.sh` shows each holder's admission and deadline. The gate summary gives each step's run
 time net of its queue waits (`ran Rs`), the figure that the limit counts. At the deadline the watch sends QUIT to
 the job's test binaries (so that each prints the stacks of the test that hung while `go test` still runs to print
 them), then TERM three seconds later, and KILL thirty seconds after that. The job exits 77 and is never rerun, with
@@ -298,7 +320,8 @@ in `reserve/waitbytes/<pid>`, at most the budget less the reserve) or to wait fo
 threads fewer than it needs, which it records in `reserve/waitcpu/<pid>`; for an older copy that records none, fewer
 than all of the heavy jobs' threads). A heavy job of an older copy, which plans a command without history at the
 whole budget or records no memory, waits for a machine without reservations; once the heavy holders' threads are
-free, the light jobs pass it only within `SXIR_MEM_BARRIER_BYPASS`, so it starts when they end. A light barrier,
+free, the light jobs pass it only by the backfill rule, which counts such a job as fitting once no job holds,
+so it starts when they end. A light barrier,
 and the barrier of a job that runs alone, are passed as before. Light jobs
 also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
 `SXIR_LIGHT_SLOTS` slots (default 1) for them, numbered from `slots/1001` beside the heavy slots, with their

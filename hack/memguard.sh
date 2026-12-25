@@ -165,7 +165,9 @@ fi
 # shows it small (a peak under SXIR_MEM_SMALL_GB, default 2 GiB, and runs that plan at most 2 threads; no declared
 # reservation and no rerun) is admitted as light, into the CPU reserve of the light jobs (hack/memguard-lib.sh
 # mg_res_try). A command without that history is never light by guess. lrsv is the memory reserve of the light jobs:
-# SXIR_MEM_LIGHT_RESERVE_GB (default SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS), 0 when it is more than half the
+# SXIR_MEM_LIGHT_RESERVE_GB (default SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS, or SXIR_MEM_LIGHT_GB alone when that is
+# unset: the reserve keeps room for one light job, and the light lanes, whose slots then follow the CPU budget, run more
+# beside it while their reservations fit), 0 when it is more than half the
 # budget. The heavy jobs together reserve at most the budget less it (mg_res_try), so the plan of a job admitted as
 # heavy is at most that: a heavy command without history reserves the budget less the reserve, not the whole budget.
 # The reservation
@@ -200,16 +202,18 @@ fi
 #            rerun so reserves more than the one it passed; when that reaches the most its class may reserve shared, the job
 #            reruns alone instead, once.
 # tlim is the job's time limit, in seconds of run time, the time it waits in the queue left out, its reruns
-# included (hack/memguard-lib.sh mg_deadline_begin); 0 is none. It is SXIR_TIME_LIMIT when that is set (seconds,
+# included (hack/memguard-lib.sh mg_deadline_begin). It is SXIR_TIME_LIMIT when that is set (seconds,
 # or with the unit s, m or h). Otherwise it is twice the longest of the command's last runs (the history's
 # "wall <seconds> ..." line of the runs that ended by themselves, mg_history_wall), at least the floor of its kind
 # and at most 8 hours. The longest run, not a percentile: with the go test cache, most runs of a command are
 # cached and take seconds, and the run that must not be stopped is the uncached one. The floor covers a command
 # whose recorded runs were all cached, or that has none: 30 minutes for a light or heavy job, 2 hours for a gate
 # step (SXIR_MEM_KEY gate:<step>), 4 hours for a long-tier job (a gate step gate:test-long... or gate:test-all, or a command with
-# sxir_long) and for a job that runs alone (a timed run, which should declare its limit); SXIR_TIME_FLOOR_S, when
-# set, is the floor of every kind. A whole gate (a key that runs hack/gate.sh) has no limit: its steps have
-# theirs. The limit stops a hung job, and is not meant to stop a slow one: a run that stopped silently for longer
+# sxir_long), for a job that runs alone (a timed run, which should declare its limit) and for a whole gate (a key that
+# runs hack/gate.sh: a direct gate run, or one that run-gate.sh queues as one job; a gate whose steps are jobs of
+# their own holds no reservation); SXIR_TIME_FLOOR_S, when set, is the floor of every kind. Every job that holds a
+# reservation thus has a deadline, by which the barrier's job counts the time it can start (hack/memguard-lib.sh
+# mg_res_shadow). The limit stops a hung job, and is not meant to stop a slow one: a run that stopped silently for longer
 # than its limit is a hang, but a job's output says nothing of its progress (go test prints a package only when it
 # ends), so only time can tell.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
@@ -348,8 +352,7 @@ if [ "$mode" = plan ]; then
 	BEGIN {
 		if (D != "") { u = substr(D, length(D)); n = D + 0; t = u == "h" ? n * 3600 : (u == "m" ? n * 60 : n); printf "%d", t; exit }
 		k = ENVIRON["K"]
-		if (k !~ /^gate:/ && k ~ /gate\.sh( |$)/) { printf "0"; exit }
-		if (k ~ /^gate:test-(long|all)/ || k ~ /sxir_long/ || C == "alone") floor = 14400
+		if (k ~ /^gate:test-(long|all)/ || k ~ /sxir_long/ || C == "alone" || (k !~ /^gate:/ && k ~ /gate\.sh( |$)/)) floor = 14400
 		else if (k ~ /^gate:/) floor = 7200
 		else floor = 1800
 		if (F != "") floor = F + 0
