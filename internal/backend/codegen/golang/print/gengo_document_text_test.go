@@ -6,7 +6,6 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -136,7 +135,7 @@ func testGeneratedDocumentTextAgreesWithEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "scripts.json")
+	cmd := childexec.Command("go", "run", ".", "scripts.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder

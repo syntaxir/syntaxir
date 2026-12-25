@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"testing"
 
@@ -60,7 +59,7 @@ func testGeneratedFlowNodeParity(t *testing.T) {
 	if taken["rules"] == 0 {
 		t.Fatal("no rule of the Node table takes a direct route: the parity test exercises nothing")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	t.Run("flow node rules", func(t *testing.T) { codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{}) })
 }
 
@@ -192,6 +191,6 @@ func testFlowNodeRecognizersOnGrammars(t *testing.T) {
 		}
 		cases = append(cases, gc)
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 }

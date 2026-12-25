@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -337,10 +336,7 @@ func testGeneratedStreamMatchesEngine(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := append([]codegentest.Case(nil), streamCorpus...)
 	for _, c := range codegentest.GenCorpus(t) {
 		if strings.Contains(c.Src, "#stream") {
@@ -654,10 +650,7 @@ func testGeneratedTypedStreamMatchesBatch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
