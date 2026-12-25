@@ -2,8 +2,6 @@ package print_test
 
 import (
 	"encoding/json"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -35,7 +33,7 @@ func checkGeneratedRecoverCases(t *testing.T, recoverCases []codegentest.Recover
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := codegentest.RecoverGenCases(recoverCases)
 	codegentest.EachMode(t, func(t *testing.T) {
 		got, want := codegentest.GeneratedParsersOutputs(t, goBin, cases, common.GenOptions{}, nil)

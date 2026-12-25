@@ -2,9 +2,7 @@ package print_test
 
 import (
 	"math/rand"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -80,7 +78,7 @@ func TestGuardedClassGeneration(t *testing.T) {
 func TestGuardedClassDisabledParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), guardedClassCases(), common.GenOptions{NoOpt: []string{"guarded-classes"}}, 0)
+	codegentest.GeneratedTypesCorpus(t, "go", guardedClassCases(), common.GenOptions{NoOpt: []string{"guarded-classes"}}, 0)
 }
 
 // TestGuardedClassEligibility checks that parsers that spend budget for reading (Documents) keep the

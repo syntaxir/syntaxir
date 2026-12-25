@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -27,10 +26,7 @@ func testGeneratedDocumentInvalidUTF8EditEquivalence(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated Documents")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	grammars := []string{
 		"rule main = item* $$\nrule item = .",
 		"rule main = item* $$\nrule item = \"é\" / \"日\" / \"😀\" / \"�\"",

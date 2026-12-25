@@ -1,8 +1,6 @@
 package common_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -80,7 +78,7 @@ func testGeneratedFieldRanges(t *testing.T) {
 	if !strings.Contains(string(code), "TParse(trules") || strings.Contains(string(code), "sxirr_") {
 		t.Errorf("a parser whose actions read no field keeps ranges, or does not run the typed library")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), len(cases))
 	node := tooltest.RequireNode(t)
