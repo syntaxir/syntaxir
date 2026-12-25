@@ -321,7 +321,7 @@ func goTarget(s goSpec) *print.Target {
 	t.Handle = func(name string) string { return handles[name] }
 	t.FuncName = func(name string) string { return names[name] }
 	t.Reg = func(name string) string {
-		return map[string]string{exec.Pos: "p.Pos", exec.Silent: "p.Silent", exec.Cut: "p.Cut"}[name]
+		return map[string]string{exec.Pos: "p.Pos", exec.Silent: "p.Silent", exec.Aside: "p.Aside", exec.Cut: "p.Cut"}[name]
 	}
 	t.Op = func(c *code.Call, a []string) string {
 		if s, ok := goValueOp(c.Callee, a, typed); ok {

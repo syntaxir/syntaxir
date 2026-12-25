@@ -977,6 +977,12 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.ctxPush(&c)
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
+	aside := 0
+	if (p.Document != nil) && p.Silent > 0 && !c.ctx && !r.Leader && !p.Inserting() {
+		aside = p.Silent
+		p.Aside = p.Aside + aside
+		p.Silent = 0
+	}
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -1036,6 +1042,10 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	p.ctxDone(&c)
 	p.readSeed = p.readSeed || c.outerReads
+	if aside > 0 {
+		p.Silent = aside
+		p.Aside = p.Aside - aside
+	}
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start
@@ -1202,6 +1212,12 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	p.ctxPush(&c)
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
+	aside := 0
+	if p.Silent > 0 && !c.ctx && !r.Leader && !p.Inserting() {
+		aside = p.Silent
+		p.Aside = p.Aside + aside
+		p.Silent = 0
+	}
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -1260,6 +1276,10 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	}
 	p.ctxDone(&c)
 	p.readSeed = p.readSeed || c.outerReads
+	if aside > 0 {
+		p.Silent = aside
+		p.Aside = p.Aside - aside
+	}
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start

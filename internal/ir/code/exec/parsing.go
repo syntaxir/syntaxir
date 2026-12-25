@@ -90,6 +90,7 @@ const (
 const (
 	Pos    = "pos"
 	Silent = "silent"
+	Aside  = "aside"
 )
 
 // addParsing adds to m, a module made by memoizedCall, the declarations with which rules parse the input
@@ -101,6 +102,7 @@ const (
 func addParsing(m *code.Module) {
 	m.AddRegister(Pos, code.TInt, "The position of the parse in the input.")
 	m.AddRegister(Silent, code.TInt, "The depth of lookaheads, inside which expectations are not recorded.")
+	m.AddRegister(Aside, code.TInt, "The depth of lookaheads that the memoized calls of a Document parse in progress set aside to evaluate their bodies as outside them; with silent, the depth of lookaheads around the parse.")
 	m.AddComponent(Exp, `The expectation record: the expectations at the farthest position.`)
 	m.AddComponent(Call, `The call bookkeeping of the target outside the call protocol: the tracked path of
 Documents and observation.`)

@@ -266,7 +266,7 @@ func engineTarget() *print.Target {
 	t.Handle = func(name string) string { return handles[name] }
 	t.FuncName = func(name string) string { return names[name] }
 	t.Reg = func(name string) string {
-		return map[string]string{exec.Pos: "p.Pos", exec.Silent: "p.Silent", exec.Cut: "p.Cut"}[name]
+		return map[string]string{exec.Pos: "p.Pos", exec.Silent: "p.Silent", exec.Aside: "p.Aside", exec.Cut: "p.Cut"}[name]
 	}
 	// key is the memo key of the first four arguments of a memo operation, and whether its rule only a Document memoizes.
 	key := func(a []string, docOnly string) string {
@@ -492,7 +492,9 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("%s.examined, %[1]s.low = %s, %s", a[0], a[1], a[2])
 		case "call.saveMissing":
 			return a[0] + ".missing = " + a[1]
-		case "call.start", "call.min", "call.key", "call.ctx", "call.rec", "call.examined", "call.low", "call.missing":
+		case "call.saveAside":
+			return a[0] + ".aside = " + a[1]
+		case "call.start", "call.min", "call.key", "call.ctx", "call.rec", "call.examined", "call.low", "call.missing", "call.aside":
 			return a[0] + "." + strings.TrimPrefix(c.Callee, "call.")
 		case "call.mark":
 			return a[0] + ".exp"

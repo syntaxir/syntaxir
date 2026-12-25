@@ -148,6 +148,8 @@ type CallState struct {
 	// missing-token record.
 	examined, low int
 	missing       int
+	// aside is the depth of lookaheads that the call set aside to evaluate its body.
+	aside int
 }
 
 // CtxState is the context state of a memoized call (see context_memo.go).
