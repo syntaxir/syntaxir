@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -25,10 +24,7 @@ func TestGeneratedDocumentLeftRecursionAbortedGrowth(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated Documents")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	grammars := []struct{ src, text string }{
 		{`rule main = x $$
 rule x = x "+" "a" / "a"`, "a+a+a+a"},

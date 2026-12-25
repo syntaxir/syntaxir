@@ -5,7 +5,6 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -104,7 +103,7 @@ func staticCases() []codegentest.Case {
 func TestStaticOperatorsUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := staticCases()
 	for _, v := range []struct {
 		name string
@@ -128,7 +127,7 @@ func TestStaticOperatorsUnits(t *testing.T) {
 // and the typed values.
 func TestStaticOperatorsInsertion(t *testing.T) {
 	t.Parallel()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := staticInsertionCases(t)
 	codegentest.EachMode(t, func(t *testing.T) {
 		for _, o := range []common.GenOptions{{}, tableOperators} {
@@ -148,7 +147,7 @@ func TestStaticOperatorsInsertion(t *testing.T) {
 // so the functions printed per rule must make the insertion events for those tables too.
 func TestStaticOperatorsRecognizeOnly(t *testing.T) {
 	t.Parallel()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := staticInsertionCases(t)
 	codegentest.EachMode(t, func(t *testing.T) {
 		for _, o := range []common.GenOptions{{}, tableOperators} {
@@ -331,7 +330,7 @@ const staticAgreeForm = `{
 func TestStaticOperatorsAgree(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := staticCases()
 	if !codegentest.Long() {
 		// Every case runs in the long tier; the default tier keeps the edges and every third case.

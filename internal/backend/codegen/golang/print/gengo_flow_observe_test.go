@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -138,7 +137,7 @@ func runObserveProbes(t *testing.T, cases []codegentest.Case, start string, deta
 		Detail []int
 	}{inputs, detail})
 	write("inputs.json", string(data))
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "inputs.json")
+	cmd := childexec.Command("go", "run", ".", "inputs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder

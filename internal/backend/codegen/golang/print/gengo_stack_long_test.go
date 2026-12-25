@@ -5,7 +5,6 @@ package print_test
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -109,7 +108,7 @@ func TestStackOperatorsNesting(t *testing.T) {
 	}
 	write("ops/parser.go", string(code))
 	write("main.go", stackMainSrc)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	bin := filepath.Join(dir, "stack")
 	build := childexec.Command(goBin, "build", "-o", bin, ".")
 	build.Dir = dir

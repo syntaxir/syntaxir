@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -39,10 +38,7 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	// The Documents record the runs of every repetition, however short, on both sides (the engine's
 	// state.Tuning.MinRec): the corpus inputs are short.
 	patch := func(name, src, old, new string) string {
