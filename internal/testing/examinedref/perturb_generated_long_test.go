@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -336,7 +335,7 @@ func runPerturbProbes(t *testing.T, cases []codegentest.Case) []perturbProbeRepo
 		t.Fatal(err)
 	}
 	write("jobs.json", data)
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "jobs.json")
+	cmd := childexec.Command("go", "run", ".", "jobs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder

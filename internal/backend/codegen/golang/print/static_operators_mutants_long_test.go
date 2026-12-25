@@ -5,8 +5,6 @@ package print_test
 import (
 	"fmt"
 	"path"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -96,7 +94,7 @@ var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.g
 func TestStaticOperatorsMutants(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := staticCases()
 	static := common.GenOptions{}
 	// A mutant applies to the printed parser of each case, and a case need not hold what it edits (a
@@ -259,7 +257,7 @@ func withoutMissing(src string) (string, int) {
 // events must differ from the engine in the missing-token mode.
 func TestStaticOperatorsRecognizeOnlyMutant(t *testing.T) {
 	t.Parallel()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	cases := staticInsertionCases(t)
 	codegentest.EachMode(t, func(t *testing.T) {
 		var mu sync.Mutex

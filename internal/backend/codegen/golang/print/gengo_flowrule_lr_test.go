@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -46,7 +44,7 @@ func testGeneratedTypedLRBodies(t *testing.T) {
 			}
 		}
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLRBodyCases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.TypedLRBodyCases, codegentest.ConvertRoute())
 }

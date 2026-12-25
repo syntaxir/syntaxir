@@ -3,7 +3,6 @@ package print_test
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -27,10 +26,7 @@ func testGeneratedFramesLiveAcrossCalls(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	lib := codegentest.LibFramePoison(t, nil)
 	t.Run("parses", func(t *testing.T) {
 		t.Parallel()
