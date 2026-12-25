@@ -2,8 +2,6 @@ package print_test
 
 import (
 	"bytes"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -19,7 +17,7 @@ func TestGeneratedRecoveredValues(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.EachMode(t, func(t *testing.T) {
 		codegentest.GeneratedParsersCorpus(t, goBin, codegentest.RecoveredValueCases, common.GenOptions{})
 		codegentest.GeneratedTypesCorpus(t, goBin, codegentest.RecoveredValueCases, common.GenOptions{}, 2)
@@ -36,7 +34,7 @@ func TestGeneratedRecoveredValuesDetectsMutation(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	codegentest.EachMode(t, func(t *testing.T) {
-		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+		goBin := "go"
 		cases := codegentest.RecoveredValueCases[1:2] // struct in a list
 		mutated := 0
 		mutate := func(code []byte) []byte {

@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -53,5 +51,5 @@ func testGeneratedTypedDirectCuts(t *testing.T) {
 			}
 		}
 	}
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), codegentest.TypedDirectCutCases, codegentest.ConvertRoute())
+	codegentest.GeneratedTypesCorpus(t, "go", codegentest.TypedDirectCutCases, codegentest.ConvertRoute())
 }

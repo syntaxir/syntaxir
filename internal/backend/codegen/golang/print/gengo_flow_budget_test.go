@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -249,7 +248,7 @@ func runBudgetProbesWith(t *testing.T, rt string, cases []codegentest.Case, star
 	write("main.go", strings.ReplaceAll(main, ".Parse(s, opts...)", "."+parse+"(s, opts...)"))
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", string(data))
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".", "inputs.json")
+	cmd := childexec.Command("go", "run", ".", "inputs.json")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	var stderr strings.Builder
