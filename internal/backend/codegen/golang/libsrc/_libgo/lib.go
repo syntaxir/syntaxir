@@ -1119,10 +1119,10 @@ type Parser struct {
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent int
-	// Aside is the depth of lookaheads that the memoized calls of a Document parse in progress set
+	// aside is the depth of lookaheads that the memoized calls of a Document parse in progress set
 	// aside to evaluate their bodies as outside them: with Silent, the depth of the lookaheads around
-	// the parse.
-	Aside    int
+	// the parse. It is unexported, unlike Silent, as no generated code reads it.
+	aside    int
 	farthest int
 	// Expectations makes Expect record expectations (grammar.Expectations). Without it a record
 	// holds at most the placeholder ExpFar, which stands for a failure at its position.

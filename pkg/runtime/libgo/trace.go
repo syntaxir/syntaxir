@@ -130,8 +130,8 @@ type observation struct {
 }
 
 // lookahead reports whether the call in progress is inside a lookahead, including those that the
-// memoized calls of a Document parse set aside (Parser.Aside).
-func (o *observation) lookahead() bool { return *o.silent > 0 || o.p.Aside > 0 }
+// memoized calls of a Document parse set aside (Parser.aside).
+func (o *observation) lookahead() bool { return *o.silent > 0 || o.p.aside > 0 }
 
 // observationCall is a call in progress: the event that its exit reports, whether the trace selects
 // it, and the count of resumed elements when it began.

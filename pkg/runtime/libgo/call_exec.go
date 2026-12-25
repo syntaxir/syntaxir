@@ -980,7 +980,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	aside := 0
 	if (p.Document != nil) && p.Silent > 0 && !c.ctx && !r.Leader && !p.Inserting() {
 		aside = p.Silent
-		p.Aside = p.Aside + aside
+		p.aside = p.aside + aside
 		p.Silent = 0
 	}
 	if r.Leader {
@@ -1044,7 +1044,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.readSeed = p.readSeed || c.outerReads
 	if aside > 0 {
 		p.Silent = aside
-		p.Aside = p.Aside - aside
+		p.aside = p.aside - aside
 	}
 	p.MergeExpected(far, inner)
 	if !ok {
@@ -1215,7 +1215,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	aside := 0
 	if p.Silent > 0 && !c.ctx && !r.Leader && !p.Inserting() {
 		aside = p.Silent
-		p.Aside = p.Aside + aside
+		p.aside = p.aside + aside
 		p.Silent = 0
 	}
 	if r.Leader {
@@ -1278,7 +1278,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	p.readSeed = p.readSeed || c.outerReads
 	if aside > 0 {
 		p.Silent = aside
-		p.Aside = p.Aside - aside
+		p.aside = p.aside - aside
 	}
 	p.MergeExpected(far, inner)
 	if !ok {
