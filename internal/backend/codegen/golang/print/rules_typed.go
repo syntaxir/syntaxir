@@ -227,10 +227,12 @@ func markParts(fn *code.Func) map[string]prim.StateMark {
 	return marks
 }
 
-// posOnly reports whether the mark local m saves no part of the state besides the position.
+// posOnly reports whether the mark local m saves no part of the state besides the position, and the
+// printer prints such a mark as a position-only mark (positionOnlyMarks). Its markState calls are
+// all absent, so the code between the mark and its resets changes no part of the state.
 func (p *primPrinter) posOnly(m string) bool {
 	st, ok := p.marks[m]
-	return ok && st == prim.StateMark{}
+	return positionOnlyMarks && ok && st == prim.StateMark{}
 }
 
 // newPrimPrinter returns a printer of the lowered function l, a matcher of a frame if frame, with the

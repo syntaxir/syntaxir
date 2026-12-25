@@ -2,8 +2,8 @@
 
 - **Status**: Implemented
 - **Date**: 2026-12-22
-- **Mechanisms**: none (the representation of the marks of generated Go Node parsers)
-- **Flags**: none
+- **Mechanisms**: M230 (position-only choice marks of generated Go Node parsers)
+- **Flags**: none (reference control `sxir_reference_position_marks`)
 
 ## Problem and Mechanism
 
@@ -74,9 +74,11 @@ printer writes them.
 
 ## Decision and Limits
 
-Always on: a mark that saves the parts the code between it and its reset cannot change is the same state in less
-work, and the choice between the two forms is fixed by the lowering, so it has no control
-([design record 080](../../design/records/080-optimization-management.md)).
+The position-only form is a separable mechanism (M230), so it is on by default and has a reference control,
+`sxir_reference_position_marks`, which prints every mark in the full form (`p.Mark()`, `p.Reset(x)`). It is not a
+setting: the two forms parse the same, so no setting needs to choose one, and the reference build is the comparison
+([design record 080](../../design/records/080-optimization-management.md)). Its catalog entry is generated from the
+registry.
 
 Deferred: a switch on the next byte over the guarded alternatives of a choice, which would replace their sequential
 guard tests and make the skips of the alternatives it passes over in order. A hand prototype on the JSON `value`
