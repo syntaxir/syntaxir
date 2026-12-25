@@ -3570,6 +3570,10 @@ export class Parser {
 
   // silent is positive inside lookaheads, where expectations are not recorded.
   silent = 0;
+  // aside is the depth of lookaheads that the memoized calls of a Document parse in progress set
+  // aside to evaluate their bodies as outside them: with silent, the depth of the lookaheads around
+  // the parse.
+  aside = 0;
   // The dependency memo of left recursion (see CtxCall): the growths in progress, the frames that
   // record dependencies and their dependencies, the dependencies a call ended (ctxPop), the tables
   // of the contexts, the lookaheads in progress (their sites, -1 for one that records nothing, and the

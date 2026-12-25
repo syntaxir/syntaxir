@@ -754,7 +754,7 @@ var tsTarget = &Target{
 		return ""
 	},
 	Reg: func(name string) string {
-		return map[string]string{exec.Pos: "this.pos", exec.Silent: "this.silent", exec.Cut: "this.cut"}[name]
+		return map[string]string{exec.Pos: "this.pos", exec.Silent: "this.silent", exec.Aside: "this.aside", exec.Cut: "this.cut"}[name]
 	},
 	Negate: func(c *code.Call, a []string) (string, bool) {
 		switch c.Callee {

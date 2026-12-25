@@ -228,7 +228,7 @@ func (p *Parser) TraceEnter(r *Rule, min int) {
 	t.stack = append(t.stack, tracedCallState{r: r, min: min, start: p.Pos, evals: p.Stats.Evaluated, resumed: p.Resumed, hw: p.Hw, rec: len(p.Recovered), selected: selected})
 	p.Hw = p.Pos
 	t.stack[len(t.stack)-1].exp = p.Isolate(p.Pos)
-	t.emit(TraceEvent{Kind: TraceEnter, Rule: r.Name, Level: min, Depth: len(t.stack), Pos: p.Pos, Lookahead: p.Silent > 0}.WithSource(t), selected)
+	t.emit(TraceEvent{Kind: TraceEnter, Rule: r.Name, Level: min, Depth: len(t.stack), Pos: p.Pos, Lookahead: p.Silent+p.Aside > 0}.WithSource(t), selected)
 }
 
 // TraceExit reports the end of the innermost call in progress, whose value is v and result ok.
@@ -238,7 +238,7 @@ func (p *Parser) TraceExit(v *valueimpl.Node, ok bool) {
 	all := p.Stats.Evaluated - c.evals
 	far, inner := p.Unisolate(c.exp)
 	ev := TraceEvent{Kind: TraceExit, Rule: c.r.Name, Level: c.min, Depth: len(t.stack), Pos: c.start,
-		Lookahead: p.Silent > 0, Matched: ok, End: c.start, Memo: all == 0, Evals: all - c.nested,
+		Lookahead: p.Silent+p.Aside > 0, Matched: ok, End: c.start, Memo: all == 0, Evals: all - c.nested,
 		Examined: p.Hw, ReusedElements: p.Resumed - c.resumed}.WithSource(t)
 	t.far, t.exp, t.tail, t.rec, t.val, t.valued = far, inner, false, len(p.Recovered), nil, false
 	if ok {

@@ -88,6 +88,9 @@ register pos int
 register silent int
   // The depth of lookaheads, inside which expectations are not recorded.
 
+register aside int
+  // The depth of lookaheads that the memoized calls of a Document parse in progress set aside to evaluate their bodies as outside them; with silent, the depth of lookaheads around the parse.
+
 register cut bool
   // The cut flag of the scope the parse entered last.
 
@@ -2380,6 +2383,14 @@ op call.saveMissing(st CallState, mark int)
   contract:
     // Saves in st the mark of the missing-token record, which missing.mark returned.
 
+op call.saveAside(st CallState, aside int)
+  component suspended
+  writes suspended
+  features document
+  cost <= 0
+  contract:
+    // Saves in st the depth of lookaheads that the call set aside to evaluate its body.
+
 op call.start(st CallState) int
   component suspended
   reads suspended
@@ -2461,6 +2472,16 @@ op call.missing(st CallState) int
   cost <= 0
   contract:
     // Returns the mark of the missing-token record that st holds.
+  requires:
+    // st holds a call that call.save saved.
+
+op call.aside(st CallState) int
+  component suspended
+  reads suspended
+  features document
+  cost <= 0
+  contract:
+    // Returns the depth of lookaheads that the call set aside that st holds.
   requires:
     // st holds a call that call.save saved.
 

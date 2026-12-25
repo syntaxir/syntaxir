@@ -267,9 +267,16 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	oldExamined, oldLow := p.Hw, p.lw
 	p.Hw, p.lw = start, start
 	m := p.Isolate(start)
+	aside := 0
+	if p.MemoAll && p.Silent > 0 && !c.ctx && !r.Leader && !(p.Missing != nil) {
+		aside = p.Silent
+		p.Aside = p.Aside + aside
+		p.Silent = 0
+	}
 	st.start, st.min, st.key, st.ctx, st.rec, st.exp = start, min, env, c, rec, m
 	st.examined, st.low = oldExamined, oldLow
 	st.missing = p.missingMark()
+	st.aside = aside
 	return nil, false, false
 }
 
@@ -287,6 +294,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	m := st.exp
 	oldExamined := st.examined
 	oldLow := st.low
+	aside := st.aside
 	if !r.Leader && !ok {
 		p.Recovered = p.Recovered[:rec]
 		if p.Missing != nil {
@@ -347,6 +355,10 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	}
 	if c.framed {
 		p.mergeDeps(c.ds)
+	}
+	if aside > 0 {
+		p.Silent = aside
+		p.Aside = p.Aside - aside
 	}
 	p.MergeExpected(far, inner)
 	p.Hw = max(oldExamined, p.Hw)

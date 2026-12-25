@@ -88,7 +88,11 @@ type Parser struct {
 	Memo      *MemoTable
 
 	// While silent is positive (inside a lookahead), expectations are not recorded.
-	Silent   int
+	Silent int
+	// Aside is the depth of lookaheads that the memoized calls of a Document parse in progress set
+	// aside to evaluate their bodies as outside them (callBegin): with Silent, the depth of the
+	// lookaheads around the parse.
+	Aside    int
 	Farthest int
 	// Expectations makes Expect record expectations. Without it only Farthest advances, and a
 	// record holds at most the placeholder ExpFar, which stands for a failure at its position.

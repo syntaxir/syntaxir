@@ -43,11 +43,13 @@ export interface ObservationCall {
 }
 
 /**
- * The parser state that an observation reads: the lookahead counter, and the count of the repetition
+ * The parser state that an observation reads: the lookahead counters (silent, and aside for the
+ * lookaheads that the memoized calls of a Document parse set aside), and the count of the repetition
  * elements that the parse of a Document has resumed, which a parser that resumes none does not have.
  */
 interface ObservedState {
   readonly silent: number;
+  readonly aside: number;
   readonly resumed?: number;
 }
 
@@ -130,7 +132,7 @@ export class Observation {
   }
 
   enter(rule: string, pos: number, level: number): void {
-    const call: ObservationCall = { rule, pos, level, depth: this.stack.length + 1, lookahead: this.parser!.silent > 0,
+    const call: ObservationCall = { rule, pos, level, depth: this.stack.length + 1, lookahead: this.parser!.silent + this.parser!.aside > 0,
       selected: this.selected(rule), resumed: this.resumedNow(), evals: 0, memo: false };
     this.stack.push(call);
     this.deliver("enter", call);
@@ -153,7 +155,7 @@ export class Observation {
   }
 
   skipped(rule: string, pos: number, level: number): void {
-    this.deliver("skipped", { rule, pos, level, depth: this.stack.length + 1, lookahead: this.parser!.silent > 0,
+    this.deliver("skipped", { rule, pos, level, depth: this.stack.length + 1, lookahead: this.parser!.silent + this.parser!.aside > 0,
       selected: this.selected(rule), resumed: 0, evals: 0, memo: false }, false, 0, 0, "first-character");
   }
 }

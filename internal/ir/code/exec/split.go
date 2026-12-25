@@ -34,6 +34,9 @@ isolation set aside.`})
 	m.AddOp(&code.Op{Name: "call.saveMissing", Component: Suspended,
 		Params: []code.Param{stArg, code.P("mark", code.TInt)}, Writes: []string{Suspended}, Features: []string{Missing},
 		Contract: `Saves in st the mark of the missing-token record, which missing.mark returned.`})
+	m.AddOp(&code.Op{Name: "call.saveAside", Component: Suspended,
+		Params: []code.Param{stArg, code.P("aside", code.TInt)}, Writes: []string{Suspended}, Features: []string{Document},
+		Contract: `Saves in st the depth of lookaheads that the call set aside to evaluate its body.`})
 	for _, a := range []struct {
 		name     string
 		t        code.Type
@@ -49,6 +52,7 @@ isolation set aside.`})
 		{"call.examined", code.TInt, []string{Document}, "the end of the examined input of the enclosing call"},
 		{"call.low", code.TInt, []string{Document}, "the start of the examined input of the enclosing call"},
 		{"call.missing", code.TInt, []string{Missing}, "the mark of the missing-token record"},
+		{"call.aside", code.TInt, []string{Document}, "the depth of lookaheads that the call set aside"},
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Suspended, Params: []code.Param{stArg}, Results: []code.Type{a.t},
 			Reads: []string{Suspended}, Features: a.features,

@@ -330,6 +330,7 @@ The operations of the component `suspended`.
 | `op call.save(st CallState, start int, min int, key Values, c Ctx, rec int, m ExpMark)` | writes suspended | `0` | Saves in st the state that the end of the call needs: its position, its binding level, the values of its key, its context state, the mark of its recovered errors and the record that its isolation set aside. |
 | `op call.saveExamined(st CallState, examined int, low int) [document]` | writes suspended | `0` | Saves in st the examined input of the enclosing call, which doc.enter returned. |
 | `op call.saveMissing(st CallState, mark int) [missing]` | writes suspended | `0` | Saves in st the mark of the missing-token record, which missing.mark returned. |
+| `op call.saveAside(st CallState, aside int) [document]` | writes suspended | `0` | Saves in st the depth of lookaheads that the call set aside to evaluate its body. |
 | `op call.start(st CallState) int` | reads suspended | `0` | Returns the position of the call that st holds. Requires: st holds a call that call.save saved. |
 | `op call.min(st CallState) int` | reads suspended | `0` | Returns the binding level of the call that st holds. Requires: st holds a call that call.save saved. |
 | `op call.key(st CallState) Values` | reads suspended | `0` | Returns the values of the key of the call that st holds. Requires: st holds a call that call.save saved. |
@@ -339,6 +340,7 @@ The operations of the component `suspended`.
 | `op call.examined(st CallState) int [document]` | reads suspended | `0` | Returns the end of the examined input of the enclosing call that st holds. Requires: st holds a call that call.save saved. |
 | `op call.low(st CallState) int [document]` | reads suspended | `0` | Returns the start of the examined input of the enclosing call that st holds. Requires: st holds a call that call.save saved. |
 | `op call.missing(st CallState) int [missing]` | reads suspended | `0` | Returns the mark of the missing-token record that st holds. Requires: st holds a call that call.save saved. |
+| `op call.aside(st CallState) int [document]` | reads suspended | `0` | Returns the depth of lookaheads that the call set aside that st holds. Requires: st holds a call that call.save saved. |
 | `op oprLongest.l(st LongestState) Operators` | reads suspended | `0` | Returns the field l of the record st: what the last set of it stored, and before the first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame, value, match or carry). |
 | `op oprLongest.setL(st LongestState, x Operators)` | writes suspended | `0` | Sets the field l of the record st to x. |
 | `op oprLongest.i(st LongestState) int` | reads suspended | `0` | Returns the field i of the record st: what the last set of it stored, and before the first the zero value of its type (0, false, the list of no operators, the zero backtracking point, no frame, value, match or carry). |

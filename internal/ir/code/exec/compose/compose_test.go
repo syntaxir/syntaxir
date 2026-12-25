@@ -124,9 +124,9 @@ type growth struct {
 
 // parseState is the record of a suspended call in the model (call.state).
 type parseState struct {
-	start, min, key, rec, examined, low, missing any
-	ctx, mark                                    any
-	saved                                        bool
+	start, min, key, rec, examined, low, missing, aside any
+	ctx, mark                                           any
+	saved                                               bool
 }
 
 // stateOf returns the record st of a suspended call, which call.save must have filled.
@@ -486,6 +486,11 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 	case "call.saveMissing":
 		args[0].(*parseState).missing = args[1]
 		return nil
+	case "call.saveAside":
+		args[0].(*parseState).aside = args[1]
+		return nil
+	case "call.aside":
+		return []any{stateOf(args[0]).aside}
 	case "call.start":
 		return []any{stateOf(args[0]).start}
 	case "call.min":
@@ -1041,32 +1046,30 @@ func TestTypedDocument(t *testing.T) {
 			t.Errorf("inv=%v: %d counted evaluations, want %d", viaInv, m.evaluated, want)
 		}
 	}
-	// A memoized rule: computed in a lookahead, its entry is not reused outside one, so the call
-	// outside replaces it and forgets its record; a later call reuses the new entry and its record.
+	// A memoized rule: computed in a lookahead, its body runs as outside one, so its entry answers a call
+	// outside one too, which reuses it and its record; the lookahead is restored when the call ends.
 	m := newMachine()
 	m.docMemo = true
+	var bodySilent []bool
 	r := &trule{id: 1, memo: true, body: func(m *machine) (any, bool) {
+		bodySilent = append(bodySilent, m.silent())
 		m.advance(2)
 		m.examinedEnd = max(m.examinedEnd, 4+m.pos())
 		return "v", true
 	}}
 	run(m, r, r, 3, 1)
 	first := m.lastEntry(t)
-	if m.examined[first] != 9 || m.evaluated != 1 {
-		t.Fatalf("the entry records %d after %d counted evaluations, want 9 and 1", m.examined[first], m.evaluated)
+	if m.examined[first] != 9 || m.evaluated != 1 || !slices.Equal(bodySilent, []bool{false}) || !m.silent() || m.regs[exec.Aside].(int64) != 0 {
+		t.Fatalf("the entry records %d after %d counted evaluations, the body silent %v, after the call silent %v and aside %v; want 9, 1, [false], true and 0",
+			m.examined[first], m.evaluated, bodySilent, m.silent(), m.regs[exec.Aside])
 	}
 	m.examinedEnd = 0
-	run(m, r, nil, 3, 0)
-	second := m.lastEntry(t)
-	if second == first || !slices.Equal(m.forgot, []int64{9}) || m.examined[second] != 9 || r.runs != 2 {
-		t.Errorf("replacing the entry forgot %v and records %d after %d evaluations; want [9], 9 and 2", m.forgot, m.examined[second], r.runs)
+	if v, ok := run(m, r, r, 3, 0); !ok || v != "v" || m.pos() != 5 || r.runs != 1 || m.reused != 1 || m.examinedEnd != 9 || len(m.forgot) != 0 {
+		t.Errorf("the reuse outside the lookahead gives %v %v at %d after %d evaluations, %d reuses, the examined end %d and forgot %v; want v true at 5, 1, 1, 9 and none",
+			v, ok, m.pos(), r.runs, m.reused, m.examinedEnd, m.forgot)
 	}
-	m.examinedEnd = 0
-	if v, ok := run(m, r, r, 3, 0); !ok || v != "v" || m.pos() != 5 || r.runs != 2 || m.reused != 1 || m.examinedEnd != 9 {
-		t.Errorf("the reuse gives %v %v at %d after %d evaluations, %d reuses and the examined end %d; want v true at 5, 2, 1 and 9",
-			v, ok, m.pos(), r.runs, m.reused, m.examinedEnd)
-	}
-	// A leader's grown entry is replaced in the same way.
+	// A leader keeps the lookahead: its grown entry answers only calls inside one, and the call outside
+	// replaces it and forgets its record.
 	m = newMachine()
 	m.docMemo = true
 	n := 0

@@ -122,12 +122,16 @@ func raisedForTrace(any) bool { return false }
 type observation struct {
 	traceRecorder
 	// p is the parser, which converts the offsets of the events to positions (Parser.position), and
-	// silent its lookahead counter (Parser.Silent).
+	// silent its lookahead counter (Parser.Silent; see lookahead).
 	p       *Parser
 	silent  *int
 	resumed *int
 	stack   []observationCall
 }
+
+// lookahead reports whether the call in progress is inside a lookahead, including those that the
+// memoized calls of a Document parse set aside (Parser.Aside).
+func (o *observation) lookahead() bool { return *o.silent > 0 || o.p.Aside > 0 }
 
 // observationCall is a call in progress: the event that its exit reports, whether the trace selects
 // it, and the count of resumed elements when it began.
@@ -153,7 +157,7 @@ func (o *observation) selected(rule string) bool {
 func (o *observation) Enter(rule string, pos, level int) {
 	selected := o.selected(rule)
 	e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceEnter, Rule: rule, Pos: o.p.position(pos), Level: level, Depth: len(o.stack) + 1,
-		Lookahead: *o.silent > 0}
+		Lookahead: o.lookahead()}
 	o.stack = append(o.stack, observationCall{event: e, selected: selected, resumed: o.resumedNow()})
 	o.record(&e, selected)
 }
@@ -186,7 +190,7 @@ func (o *observation) Exit(matched bool, end, examined int) {
 func (o *observation) Skipped(rule string, pos, level int) {
 	if o != nil {
 		e := sxirinstrument.TraceEvent{Kind: sxirinstrument.TraceSkipped, Rule: rule, Pos: o.p.position(pos), Level: level,
-			Depth: len(o.stack) + 1, Lookahead: *o.silent > 0, SkipReason: sxirinstrument.SkipFirstCharacter}
+			Depth: len(o.stack) + 1, Lookahead: o.lookahead(), SkipReason: sxirinstrument.SkipFirstCharacter}
 		o.record(&e, o.selected(rule))
 	}
 }

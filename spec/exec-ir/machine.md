@@ -61,6 +61,7 @@ A register is a scalar of the abstract state that functions read and assign dire
 |:--|:--|:--|
 | `pos` | `int` | The position of the parse in the input. |
 | `silent` | `int` | The depth of lookaheads, inside which expectations are not recorded. |
+| `aside` | `int` | The depth of lookaheads that the memoized calls of a Document parse in progress set aside to evaluate their bodies as outside them; with silent, the depth of lookaheads around the parse. |
 | `cut` | `bool` | The cut flag of the scope the parse entered last. |
 
 

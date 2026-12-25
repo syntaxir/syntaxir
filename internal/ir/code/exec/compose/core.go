@@ -202,6 +202,49 @@ func Build() *Module {
 			func(b *Builder) { b.Do("rec.add", C("ctx.errs", s)) })
 		exit(b, C("ctx.value", s), BoolC(true))
 	}
+	// setAside sets aside, in a Document parse, the lookaheads around a memoized call that evaluates its
+	// body, so that the body runs as outside them: its failures record their expectations in the record
+	// that the call isolated, and the call stores an entry that answers every call, inside lookaheads or
+	// outside them (spec/runtime/parsing.md, Memoization). Only the entry keeps those expectations: the
+	// call restores the lookaheads before it merges them into the enclosing record, which a lookahead
+	// leaves as it is. A parse from scratch keeps a result computed inside a lookahead for the calls
+	// inside lookaheads only; a Document parse stores every result, and an entry that answered only those
+	// would make a later call outside a lookahead evaluate the body again, which the parse from scratch
+	// may not. The calls that keep the lookaheads are those of the missing-token mode, which inserts
+	// tokens only outside lookaheads, those in the context of a growth, whose results the context keeps
+	// and not the memo, and those of a leader, whose growth stores its own entries.
+	//
+	// The local aside holds the depth set aside, 0 for none, which the aside register adds to while the
+	// body runs, so that a trace still reports the lookaheads around the call.
+	setAside := func(b *Builder, doc docMode, c Expr) {
+		var active Expr
+		switch doc {
+		case typedTrack:
+			return
+		case typedDoc:
+			active = silent
+		default:
+			active = And(C("doc.active"), silent)
+		}
+		b.Let("aside", Int(0))
+		cond := And(And(active, Not(C("ctx.active", c))), Not(C("rule.leader", r)))
+		cond = And(cond, Not(And(F(exec.Missing), C("missing.active"))))
+		b.If(cond, func(b *Builder) {
+			b.Set("aside", R(exec.Silent))
+			b.SetReg(exec.Aside, Add(R(exec.Aside), L("aside")))
+			b.SetReg(exec.Silent, Int(0))
+		})
+	}
+	// restoreAside restores the lookaheads that setAside set aside.
+	restoreAside := func(b *Builder, doc docMode) {
+		if doc == typedTrack {
+			return
+		}
+		b.If(Bin(">", L("aside"), Int(0)), func(b *Builder) {
+			b.SetReg(exec.Silent, L("aside"))
+			b.SetReg(exec.Aside, Bin("-", R(exec.Aside), L("aside")))
+		})
+	}
 	// reuse returns through exit a result that the call at start may reuse: the seed of the rule if it
 	// grows at the position; the entry stored for the call, if the leaders growing at the position
 	// allow it and, when it was computed in a silent context, the call is in one too; or the result
@@ -295,6 +338,7 @@ func Build() *Module {
 		}
 		// The memoized result includes the expectations recorded in this call.
 		b.Let("m", C("exp.isolate", L("start")))
+		setAside(b, doc, c)
 	}
 	// recordEntry records with the entry that the call stored the expectations of the call and, with
 	// doc, the input it examined, and pins the entry of a rule whose results depend on positions.
@@ -373,6 +417,7 @@ func Build() *Module {
 			})
 		})
 		b.Do("ctx.done", c)
+		restoreAside(b, doc)
 		b.Do("mergeExpected", L("far"), L("inner"))
 		if doc == engineDoc {
 			b.Do("doc.leave", L("oldExamined"), L("oldLow"))
@@ -665,6 +710,7 @@ enclosing call's examined input is restored however the call ends.`
 			b.Do("call.save", st, L("start"), L("min"), L("env"), L("c"), L("rec"), L("m"))
 			b.Do("call.saveExamined", st, L("oldExamined"), L("oldLow"))
 			b.If(F(exec.Missing), func(b *Builder) { b.Do("call.saveMissing", st, C("missing.mark")) })
+			b.Do("call.saveAside", st, L("aside"))
 			b.Return(Null(value), BoolC(false), BoolC(false))
 		})
 	callBegin.Doc = `callBegin begins a memoized call of rule r at binding level min, with the engine's
@@ -680,6 +726,7 @@ and otherwise saves in st what the end of the call needs.`
 			b.Let("m", C("call.mark", st))
 			b.Let("oldExamined", C("call.examined", st))
 			b.Let("oldLow", C("call.low", st))
+			b.Let("aside", C("call.aside", st))
 			// The growth of a leader settles its recovered errors itself (grow.end).
 			b.If(And(Not(C("rule.leader", r)), Not(L("ok"))), func(b *Builder) {
 				b.Do("rec.truncate", L("rec"))
