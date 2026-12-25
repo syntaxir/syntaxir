@@ -2,9 +2,6 @@ package print_test
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -26,10 +23,7 @@ func testGeneratedParsersMatchEngine(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	cases := codegentest.Representative(codegentest.GenCorpus(t))
 	// Exactly at and just beyond the default nesting limit (DefaultMaxDepth rule calls). Only
 	// here: the iterative VM, which other tests run on the corpus, has a higher default.
@@ -95,9 +89,6 @@ func testGeneratedTypes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.GeneratedTypesCases(t), codegentest.ConvertRoute())
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -127,7 +126,7 @@ func main() {
 	fmt.Println(strings.Join(out, " "))
 }
 `, stringCompareInputs))
-	cmd := childexec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "run", ".")
+	cmd := childexec.Command("go", "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod -trimpath", "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()

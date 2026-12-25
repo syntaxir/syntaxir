@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -89,7 +88,7 @@ func TestPrintedFunctionsRun(t *testing.T) {
 	if err := os.WriteFile(path, []byte(program(t, m)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	env := append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=-trimpath", "GO111MODULE=on")
 	vet := childexec.Command(goBin, "vet", "main.go")
 	vet.Dir, vet.Env = dir, env

@@ -3,8 +3,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -64,7 +62,7 @@ func sampledCases(t *testing.T, cases []codegentest.Case, seed uint64) ([]codege
 // also with the conversion of the Node result, and with limit controls the compute units of the typed parse.
 func sampledMismatches(t *testing.T, cases []codegentest.Case, opts common.GenOptions, mutate func([]byte) []byte) []string {
 	t.Helper()
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	out := codegentest.GeneratedTypesMismatchesTyped(t, goBin, cases, opts, codegentest.ConvertRoute(), mutate, 0)
 	if codegentest.FixtureBudgetControls(t) {
 		out = append(out, codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, opts, mutate)...)

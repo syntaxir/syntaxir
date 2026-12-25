@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -61,10 +60,7 @@ func TestGeneratedLeftRecursionDependencyMemoControls(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if _, err := os.Stat(goBin); err != nil {
-		t.Skip("go command not found")
-	}
+	goBin := "go"
 	// The mutated libraries have no limit controls.
 	codegentest.PinOrdinary(t)
 	pkgs, rt := depMemoPackages(t, depMemoGenCases(t, 120))

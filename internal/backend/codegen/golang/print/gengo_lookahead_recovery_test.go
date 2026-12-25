@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -17,7 +15,7 @@ func TestGeneratedLookaheadRecoveryMatchesEngine(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	codegentest.PinOrdinary(t)
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, codegentest.LookaheadRecoveryCases(), common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, codegentest.LookaheadRecoveryCases(), common.GenOptions{})
 }

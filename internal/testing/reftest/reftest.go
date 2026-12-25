@@ -16,7 +16,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -142,7 +141,7 @@ func Configuration(t testing.TB) string {
 	goflags := slices.DeleteFunc(strings.Fields(os.Getenv("GOFLAGS")), func(f string) bool { return strings.HasPrefix(f, "-mod=") })
 	var lines []string
 	for _, dir := range []string{moduleRoot(t), codegentest.LibCopy()} {
-		cmd := childexec.Command(goBin(), "list", "-deps", "-f", "{{.ImportPath}}|{{.Dir}}|{{join .GoFiles \" \"}}", "./...")
+		cmd := childexec.Command("go", "list", "-deps", "-f", "{{.ImportPath}}|{{.Dir}}|{{join .GoFiles \" \"}}", "./...")
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS="+strings.Join(goflags, " "))
 		var stderr strings.Builder
@@ -470,7 +469,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(main), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := childexec.Command(goBin(), "run", ".")
+	cmd := childexec.Command("go", "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
@@ -623,7 +622,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(main), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := childexec.Command(goBin(), "run", ".")
+	cmd := childexec.Command("go", "run", ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()
@@ -633,13 +632,10 @@ func main() {
 	return string(out)
 }
 
-// goBin is the go command of the toolchain that runs the test.
-func goBin() string { return filepath.Join(runtime.GOROOT(), "bin", "go") }
-
 // moduleRoot returns the root of this module.
 func moduleRoot(t testing.TB) string {
 	t.Helper()
-	out, err := childexec.Command(goBin(), "env", "GOMOD").Output()
+	out, err := childexec.Command("go", "env", "GOMOD").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
