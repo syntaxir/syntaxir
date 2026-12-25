@@ -99,6 +99,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [M170](mechanisms/M170-placeholder-expectation-advance.md) | Placeholder Expectation Advance | Failures past the farthest position in parses without expectations | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sxir_reference_expect_advance` (reference) |
 | [M180](mechanisms/M180-direct-left-recursion-steps.md) | Direct Left-Recursion Steps | Step rules of a left-recursion leader whose body is a choice | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `direct-left-calls` |
 | [M190](mechanisms/M190-operator-terminals-built-on-application.md) | Operator Terminals Built on Application | Span-valued operator lines of an Operators Rule that builds values | Partial | Partial | Partial | Partial | — | Partial | Partial | `operator-terminals` |
+| [M230](mechanisms/M230-position-only-choice-marks.md) | Position-Only Choice Marks | Choice marks of generated Go parsers whose state changes nothing but the position | — | — | — | ✓ | ✓ | ✓ | — | `sxir_reference_position_marks` (reference) |
 | [R030](mechanisms/R030-sparse-seen-position-storage.md) | Sparse Seen-Position Storage | Seen positions of deferred memoization | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `sparse-memo`, `sxir_reference_sparse_memo` (reference) |
 | [R060](mechanisms/R060-chunked-document-input.md) | Chunked Document Input | Document text | ✓ | ✓ | ✓ | Partial | — | Partial | — | `sxir_reference_document_pieces` (reference) |
 | [R070](mechanisms/R070-document-memo-edits.md) | Document Memo Edits | Document memo edits of the engine | ✓ | ✓ | ✓ | — | — | — | — | none yet |
@@ -209,6 +210,7 @@ A reference control is a build tag that builds the parser without the mechanism,
 | `sxir_reference_document_copies` | R230 | closure, recursive VM, iterative VM, Go Node | [188](logs/188-shifted-document-values.md) |
 | `sxir_snapshot_sharing_reference` | R130 | closure, recursive VM, iterative VM | [097](logs/097-exact-document-snapshot-record-sharing.md) |
 | `sxir_snapshot_child_chunks_reference` | R140 | closure, recursive VM, iterative VM | [099](logs/099-share-document-snapshot-child-runs.md) |
+| `sxir_reference_position_marks` | M230 | Go Node, Go recognizer, typed Go | [232](logs/232-position-only-choice-marks.md) |
 <!-- /generated:reference-controls -->
 
 Records [025](logs/025-discarding-separators-in-the-example-grammars.md) and [055](logs/055-tracing-hook-on-the-call-path.md) remain in the evidence archive but are not optimization mechanisms: the first covers grammar-author output choices and the second measures tracing-instrumentation cost.

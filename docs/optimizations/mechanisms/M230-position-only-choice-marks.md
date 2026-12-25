@@ -1,4 +1,13 @@
 <!-- generated:facts -->
+# M230: Position-Only Choice Marks
+
+- **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
+- **Path scope**: Choice marks of generated Go parsers whose state changes nothing but the position
+- **Every parser of**: Go Node, Go recognizer, typed Go
+
+| Control | Kind | Default | Profiles | State | Backends | Record |
+|:--|:--|:--|:--|:--|:--|:--|
+| `sxir_reference_position_marks` | reference build tag | — | — | — | Go Node, Go recognizer, typed Go | [232](../logs/232-position-only-choice-marks.md) |
 <!-- /generated:facts -->
 
 A mark of a framed body in a generated Go Node parser saves the position, the variables, the capture trail, the
