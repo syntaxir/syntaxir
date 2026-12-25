@@ -146,10 +146,27 @@ captures or values/types produced by omitted syntax may not work in the
 projection; use the full grammar for those cases. `grammar.Format(g)` continues
 to print the full grammar.
 
-The command-line form writes to standard output:
+The command-line form writes to standard output. For this `grammar.sxir`:
+
+```sxir
+// grammar.sxir
+type Pair = { Key node[string]; Value node[string] }
+
+@start
+rule pair Pair = k:name "=" v:name => Pair{Key: $k, Value: $v}
+rule name = [a-z]+ #atomic
+```
+
+run:
 
 ```bash
 sxir fmt -syntax grammar.sxir
+```
+
+```text
+@start
+rule pair = name "=" name
+rule name = [a-z]+ #atomic
 ```
 
 `-syntax` cannot be combined with `-w`, `-l` or `-check`. Comments on retained forms

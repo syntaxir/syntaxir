@@ -238,9 +238,11 @@ func exampleCommandPaths(dir, command string) error {
 // dir with the built sxir first on the path and returns its standard output and standard error
 // together, in the order written, or with withStderr false its standard output alone. It names
 // bash because /bin/sh differs by system: dash, for one, has no $'...' quoting.
-func runExampleCommand(bin, dir, command string, withStderr bool) (string, error) {
+// failed reports a nonzero exit status. That is not an error here: a shown output may be that of a rejected
+// input, and the caller decides whether a command without one may fail.
+func runExampleCommand(bin, dir, command string, withStderr bool) (output string, failed bool, err error) {
 	if err := telemetryOff(dir); err != nil {
-		return "", err
+		return "", false, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -253,15 +255,14 @@ func runExampleCommand(bin, dir, command string, withStderr bool) (string, error
 	if withStderr {
 		cmd.Stderr = &buf
 	}
-	err := cmd.Run()
+	err = cmd.Run()
 	if ctx.Err() != nil {
-		return buf.String(), ctx.Err()
+		return buf.String(), true, ctx.Err()
 	}
-	// A nonzero exit status is part of what a page shows (a syntax error exits 1), so it is not an error.
 	if _, ok := err.(*exec.ExitError); ok {
-		err = nil
+		return buf.String(), true, nil
 	}
-	return buf.String(), err
+	return buf.String(), false, err
 }
 
 // outputMatches reports whether got is the output that want shows. A line of want that holds
@@ -349,6 +350,16 @@ func isCommandBlock(body []string) bool {
 		}
 	}
 	return len(body) > 0
+}
+
+// synopsisRe matches the first line of a usage synopsis: a command with an optional flag or a placeholder.
+var synopsisRe = regexp.MustCompile(`^sxir [a-z].*(\[-[a-z]|<[a-z])`)
+
+// isShownOutput reports whether block i is a text block that shows the output of the command before it. A text
+// block that holds a synopsis shows the form of a command and is not an output.
+func isShownOutput(blocks []exampleBlock, i int) bool {
+	return i < len(blocks) && blocks[i].Lang == "text" &&
+		(len(blocks[i].Body) == 0 || !synopsisRe.MatchString(blocks[i].Body[0]))
 }
 
 // fileOfBlock returns the file that block i of a page saves, if it saves one. files holds the
@@ -472,7 +483,7 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 				name = fmt.Sprintf("block-%d.sxir", b.Line)
 				saveExampleFile(t, dir, name, text)
 			}
-			out, err := runExampleCommand(bin, dir, "sxir compile -g '"+name+"' -o /dev/null", true)
+			out, _, err := runExampleCommand(bin, dir, "sxir compile -g '"+name+"' -o /dev/null", true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -496,18 +507,22 @@ func checkPageExamples(t *testing.T, bin, rel string, st *exampleStats) {
 			if err := exampleCommandPaths(dir, command); err != nil {
 				t.Fatal(err)
 			}
-			got, err := runExampleCommand(bin, dir, command, true)
+			got, failed, err := runExampleCommand(bin, dir, command, true)
 			if err != nil {
 				t.Errorf("%s: %s: %v", at, command, err)
 				continue
 			}
 			// A command without a shown output still runs, for the files that it writes.
-			if i+1 >= len(blocks) || blocks[i+1].Lang != "text" {
+			if i+1 >= len(blocks) || !isShownOutput(blocks, i+1) {
+				if failed {
+					t.Errorf("%s: %s failed:\n%s", at, command, got)
+				}
 				continue
 			}
 			st.Commands++
 			checkShownOutput(t, at, command, got, blocks, i, func() (string, error) {
-				return runExampleCommand(bin, dir, command, false)
+				out, _, err := runExampleCommand(bin, dir, command, false)
+				return out, err
 			})
 		case b.Lang == "bash" && name == "" && isProgramBlock(b.Body): // not a `cat NAME` that saves a file
 			if skip {

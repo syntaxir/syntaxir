@@ -64,8 +64,8 @@ a bytecode VM that uses an explicit stack instead of the Go stack for deeply nes
 or in Go:
 
 ```bash
-sxir parse -g config.sxir -f sexpr -backend bytecode < example.conf
-sxir parse -g config.sxir -recognize -backend bytecode-iterative < example.conf   # recognize only, prints ok
+printf 'port = 8080\n' | sxir parse -g config.sxir -f sexpr -backend bytecode
+printf 'port = 8080\n' | sxir parse -g config.sxir -recognize -backend bytecode-iterative   # recognize only, prints ok
 ```
 
 ```go

@@ -292,8 +292,9 @@ Notes:
 ## Fixture Suites
 
 For a reusable command-line suite, put a versioned JSON file beside its grammar. The grammar path is relative to the
-suite file; each case must provide an `input` string and an expected outcome:
+suite file, here `suite.json`; each case must provide an `input` string and an expected outcome:
 
+<!-- example: file suite.json -->
 ```json
 {
   "version": 1,

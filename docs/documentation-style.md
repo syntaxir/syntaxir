@@ -131,7 +131,8 @@ the title without a trailing qualifier.
 Every example is run, and its output is pasted from that run. An example that a reader copies must work as printed.
 
 - Tag every fence. Grammars are `sxir`, Go is `go`, TypeScript is `ts`, JSON is `json`, shell commands are `bash`
-  (not `sh` or `console`), and the output of a program or a command is `text`. An untagged fence is a mistake.
+  (not `sh` or `console`), and the output of a program or a command is `text`, as is a synopsis of a command's flags, which is not run.
+  An untagged fence is a mistake.
   `TestCodeFenceLanguages` enforces this.
 - Draw a diagram as a `mermaid` fence when it has more than a handful of nodes, branches or labeled edges; the site
   renders it in the reader's color theme and keeps the fence text where scripts do not run. Keep a small sketch
@@ -167,7 +168,7 @@ Every example is run, and its output is pasted from that run. An example that a 
 - The test also builds and runs the Go and TypeScript programs that call generated parsers. Name a program file in the
   first line of its block, `// main.go` or `// main.ts`, and run it from a command block of `go mod init`, `go get`,
   `go generate`, `go run`, `go build`, `go test`, `go vet`, `go tool` or `node` lines, with its output after it (a
-  text block, or a json or html block for JSON or HTML). Program commands with no shown output must succeed. Show the steps that a reader takes, from `go mod init` on; a `cat` line in
+  text block, or a json or html block for JSON or HTML). Program and `sxir` commands with no shown output must succeed. Show the steps that a reader takes, from `go mod init` on; a `cat` line in
   such a block shows a file that the commands wrote. Run TypeScript with `node main.ts` (Node.js 22.18 or later strips
   the types; mention other runtimes such as tsx, Deno or Bun in a sentence). The module of the page requires SyntaxIR from the checkout, offline. A short program with no command
   block of its own is marked `<!-- example: program NAME [module PATH] -->`: it runs with `go run NAME` (a Go

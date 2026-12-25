@@ -166,8 +166,18 @@ The `sxir` commands that run a parse (`parse`, `test`, `trace`, `profile`, `expl
 `Limits.Depth`. Each takes a number, `0`
 for the default, or `unlimited`:
 
+```sxir
+// words.sxir
+@start
+rule main = ([a-z]+ " "?)* $$
+```
+
 ```bash
-sxir parse -g grammar.sxir -max-compute unlimited -max-input 1048576 -i "$input"
+sxir parse -g words.sxir -recognize -max-compute unlimited -max-input 1048576 -i 'some input'
+```
+
+```text
+ok
 ```
 
 A parse that reaches a limit prints the `*runtime.LimitError` message and exits with status 1. `sxir test` reports it as

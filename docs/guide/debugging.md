@@ -1,5 +1,6 @@
 # Debugging and Profiling Grammars
 
+<!-- example: use docs/guide/command-line.md -->
 This guide is about finding out what a grammar does with an input: which rules it calls where, why an input is
 rejected, and where the time of a parse goes. It covers three commands, `sxir explain`, `sxir trace` and
 `sxir profile`, and the Go API behind them (`runtime.WithTrace`, `runtime.WithProfile`).
@@ -472,7 +473,8 @@ as the engine's.
 
 ### Generated Go Node and Typed Traces
 
-Generate a standalone Go parser with tracing hooks using `sxir gen -observability`. Add `-types` to trace typed entry points too:
+Generate a standalone Go parser with tracing hooks using `sxir gen -observability`. Add `-types` to trace typed entry points too. With the
+`pairs.sxir` of [the `sxir` command](command-line.md):
 
 ```bash
 sxir gen -g pairs.sxir -module example.com/pairs/pairsparser -observability -o pairsparser

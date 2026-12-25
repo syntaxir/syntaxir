@@ -126,7 +126,7 @@ prints for the same grammar and inputs.
 
 ## The Command
 
-```bash
+```text
 sxir gen -lang ts -g <grammar> -o <directory> [-s <rule>] [-lib embed|import|only] [-lib-module <specifier>] [-types] [-typed-only] [-document] [-stream] [-recognize] [-recognize-only] [-expectations] [-observability]
 ```
 

@@ -1,5 +1,6 @@
 # Output Schemas and Structural Queries
 
+<!-- example: use docs/guide/command-line.md -->
 `Parser.OutputSchema` describes the possible values of a checked grammar. By default the schema holds the start rule, the
 rules it calls and the types their output references; `runtime.WithAllSchemaRules()` also includes unreachable rules and all
 declared types. A structural query searches the values of an
@@ -91,7 +92,8 @@ it, such as `field-removed` at `$.fields.Old`.
 ## The Command Line
 
 `sxir schema` prints the schema of a grammar as JSON, and `sxir schema diff` compares two schemas. An operand of the
-diff is a schema file or a grammar, so a schema saved with `-o` can be compared with the grammar it came from:
+diff is a schema file or a grammar, so a schema saved with `-o` can be compared with the grammar it came from, here
+the `pairs.sxir` of [the `sxir` command](command-line.md):
 
 ```bash
 sxir schema -g pairs.sxir -o before.json

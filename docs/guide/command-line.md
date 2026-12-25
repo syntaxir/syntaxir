@@ -44,7 +44,7 @@ rule ws = [ \t\n]*
 
 ## `parse`
 
-```bash
+```text
 sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-recognize]
            [-unit codepoints|bytes] [-backend closure|bytecode|bytecode-iterative] [-source-info] [-default-value]
            [-optimize <profile>] [-opt <names>] [-no-opt <names>]
@@ -159,7 +159,7 @@ printed first and then the errors, with exit status 1, so you can still inspect 
 
 ## `fmt`
 
-```bash
+```text
 sxir fmt [-w] [-l] [-check] [-syntax] [<file.sxir> ...]
 ```
 
@@ -222,7 +222,7 @@ sxir fmt -check messy.sxir # exit status 0
 
 ## `convert`
 
-```bash
+```text
 sxir convert [-to sxir|json] [-o <file>] <grammar>
 ```
 
@@ -240,7 +240,7 @@ sxir parse -g pairs.json -f sexpr -i 'abc=12'      # JSON grammars work everywhe
 
 ## `compile`
 
-```bash
+```text
 sxir compile -g <grammar> [-s <rule>] [-mode parse|recognize|document] [-source-info] [-default-value]
              [-optimize <profile>] [-opt <names>] [-no-opt <names>] -o <file.sxirc>
 ```
@@ -263,8 +263,8 @@ writes no output. To save another mode, compile the grammar source.
 
 ## `gen`
 
-```bash
-sxir gen -g <grammar> -module <import path> [-pkg <package>] [-lib embed|import|only] [-s <rule>] [-o <directory>] [-types] [-document] [-stream] [-recognize] [-typed-only] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-nodoc] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>] [-print-pipeline]
+```text
+sxir gen -g <grammar> -module <import path> [-pkg <package>] [-lib embed|import|only] [-s <rule>] -o <directory> [-types] [-document] [-stream] [-recognize] [-typed-only] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-nodoc] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>] [-print-pipeline]
 sxir gen -lang ts -g <grammar> -o <directory> [-s <rule>] [-lib embed|import|only] [-lib-module <specifier>] [-types] [-document] [-stream] [-typed-only] [-recognize] [-recognize-only] [-expectations] [-observability] [-no-limits] [-max-depth <n>] [-source-info] [-default-value] [-optimize <profile>] [-opt <name[=count]>] [-no-opt <names>] [-print-before <passes>] [-print-after <passes>] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit <n>] [-print-pipeline]
 sxir gen -lang go,ts -g <grammar> -o <directory> [-go.o <directory>] [-ts.o <directory>] [-go.<flag> <value>] [-ts.<flag> <value>] [the flags above]
 ```
@@ -294,7 +294,7 @@ any version. None of these flags can be combined with `-lib only`.
 language appears at most once:
 
 ```bash
-sxir gen -lang go,ts -g calc.sxir -module example.com/calc -o gen -go.types -ts.max-depth 500
+sxir gen -lang go,ts -g pairs.sxir -module example.com/pairs -o gen -go.types -ts.max-depth 500
 ```
 
 With several languages, `-o` is a parent directory, and each language writes to the subdirectory named after it
@@ -312,7 +312,7 @@ asks you to compile it again with `-default-value`.
 
 ## `schema`
 
-```bash
+```text
 sxir schema -g <grammar> [-s <rule>] [-all-rules] [-o <file>]
 sxir schema diff [-s <rule>] [-all-rules] [-f text|json] <before> <after>
 ```
@@ -342,7 +342,7 @@ sxir schema diff -all-rules -f json before.json pairs.sxir
 
 ## `explain`, `trace` and `profile`
 
-```bash
+```text
 sxir explain -g <grammar> [-s <rule>] [-i <input>] [-n <calls>]
 sxir trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>] [-failures] [-f text|json]
 sxir profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>] [-f text|json]
@@ -355,7 +355,7 @@ from `runtime.WithTrace` and `runtime.WithProfile`. A parse that reaches a limit
 
 ## `sample`
 
-```bash
+```text
 sxir sample -g <grammar> [-s <rule>] [-n 10] [-seed <n>] [-max-depth <d>] [-max-repeat <r>] [-max-len <bytes>] [-budget <steps>] [-coverage] [-invalid] [-f lines|json]
 ```
 
