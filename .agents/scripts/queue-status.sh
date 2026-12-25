@@ -12,9 +12,10 @@
 # Then memory, under SXIR_MEM_DIR (default $SXIR_AGENT_STATE/mem): the memory reservations of the
 # running jobs (reserve/holders: the job, its reserved GB and CPU threads, its class, and whether its
 # process is alive), the GB and CPU threads reserved out of the budgets (the CPU budget as memguard.sh plan computes
-# it, with a CPU line when fewer threads are free than a job needs), the barrier (the job that waits first for room, its class, and the jobs that passed it
-# so far; the most that may pass is SXIR_MEM_BARRIER_BYPASS as this shell sets it, and none pass a barrier of a
-# job that runs alone), the memory waiters of every queue in the order of their arrival, the entries of memguard's ledger (test binaries, and each job's other processes) with their footprints,
+# it, with a CPU line when fewer threads are free than a job needs), each holder's time since its admission and to its
+# deadline (reserve/times), the barrier (the job that waits first for room, its class, and the jobs that passed it
+# so far, at most SXIR_MEM_BARRIER_BYPASS when this shell sets it; none pass a barrier of a job that runs alone or of
+# a landing train), the memory waiters of every queue in the order of their arrival, the entries of memguard's ledger (test binaries, and each job's other processes) with their footprints,
 # and the last lines of events.log, the stops for the memory budget and for a reservation.
 # Then the power of the machine (sxir_power in lib.sh) and the last lines of benchlock-power.log, the
 # refusals and invalid runs of the power guard of the exclusive jobs.
@@ -98,7 +99,7 @@ for f in "$D"/slots/queue/[0-9]*; do
   w=$(waiter_state "$f" "${wpid:-}" "${wstart:-}")
   echo "  slot waiter ${f##*/} pid ${wpid:-}: $w"
 done
-# The light lanes (testslot.sh and benchlock.sh): their holders out of SXIR_LIGHT_SLOTS each, and their waiters.
+# The light lanes (testslot.sh and benchlock.sh): their holders out of the slots of each (lib.sh sxir_light_slots), and their waiters.
 lq=0
 for f in "$D"/benchlock-light/queue/*; do [ -f "$f" ] && [ -f "$D/runs/${f##*/}" ] && lq=$((lq + 1)); done
 echo "light lanes: test slots $(sxir_slots_held light) held of $(sxir_light_slots), benchlock $(sxir_light_bench_held) held of $(sxir_light_slots) ($lq of the records above)"
@@ -119,7 +120,17 @@ for f in "$M"/reserve/holders/[0-9]*; do
     [ "${rcl:-}" = light ] || mem_heavy=$((mem_heavy + ${rc:-0}))
     # A testslot job is stopped by the name testslot.<pid> (benchstop.sh), a benchlock job by its tag.
     [ "${rtag:-}" != testslot ] || rtag=testslot.$rp
-    echo "  reserved ${rtag:-} pid ${rp}: $(awk -v b="${rb:-0}" 'BEGIN { printf "%.2f", b / 2^30 }') GB, ${rc:-0} threads, ${rcl:-} ($(res_state "$rp" "$rst"))"
+    # The times of the reservation (reserve/times/<pid>, "<admitted> <deadline> <start>"): the start in the holder's
+    # record is the process's, from the time it entered the queue, so the run time counts from the admission.
+    ta= te= ts= times=
+    { read -r ta te ts < "$M/reserve/times/$rp"; } 2>/dev/null || true
+    if [ "${ts:-}" = "${rst:-}" ] && [ -n "${ta:-}" ]; then
+      times=", admitted $(( $(date +%s) - ta ))s ago"
+      case ${te:-0} in 0 | '' | *[!0-9]*) times="$times, no deadline" ;; *) times="$times, deadline in $(( te - $(date +%s) ))s" ;; esac
+    else
+      times=", no deadline recorded (an earlier copy of the scripts)"
+    fi
+    echo "  reserved ${rtag:-} pid ${rp}: $(awk -v b="${rb:-0}" 'BEGIN { printf "%.2f", b / 2^30 }') GB, ${rc:-0} threads, ${rcl:-} ($(res_state "$rp" "$rst"))$times"
   fi
 done
 mem_budget=${SXIR_MEM_BUDGET_GB:-44}
@@ -142,11 +153,17 @@ if [ "$cpu_rsv" -gt 0 ]; then
 fi
 if [ -s "$M/reserve/barrier" ]; then
   read -r bp bst < "$M/reserve/barrier" || true
-  sp= sc= sn=
+  sp= sc= sn= pp= pn= wa=
   { read -r sp sc sn < "$M/reserve/barrier.state"; } 2>/dev/null || true
+  { read -r pp pn < "$M/reserve/barrier.passes"; } 2>/dev/null || true
+  { read -r _ wa _ < "$M/reserve/waiters/${bp:-none}"; } 2>/dev/null || true
+  [ "${pp:-}" = "${bp:-}" ] || pn=
+  cap=; [ -z "${SXIR_MEM_BARRIER_BYPASS:-}" ] || cap=" of at most $SXIR_MEM_BARRIER_BYPASS (this shell's SXIR_MEM_BARRIER_BYPASS)"
   case $sc in
-    heavy | light) [ "${sp:-}" = "${bp:-}" ] && [ "${sn:-0}" = 999999 ] && pass="$sc, a landing train: no job passes it" ||
-      { [ "${sp:-}" = "${bp:-}" ] && pass="$sc, passed by ${sn:-0} of at most ${SXIR_MEM_BARRIER_BYPASS:-4} jobs (the limit of this shell's SXIR_MEM_BARRIER_BYPASS)"; } || pass="no state: no job passes it" ;;
+    heavy | light) if [ "${sp:-}" != "${bp:-}" ]; then pass="no state: no job passes it"
+      elif [ -n "${wa:-}" ] && [ "$wa" -le 999 ]; then pass="$sc, a landing train: no job passes it"
+      elif [ -n "${pn:-}" ]; then pass="$sc, passed by $pn jobs$cap that could not delay it past its shadow time"
+      else pass="$sc, written by an earlier copy of the scripts: no job passes it until a current one looks"; fi ;;
     *) [ "${sp:-}" = "${bp:-}" ] && pass="$sc: no job passes it" || pass="no state: no job passes it" ;;
   esac
   echo "  barrier: pid ${bp:-}, the first job in line for room ($(res_state "${bp:-}" "${bst:-}")), $pass"

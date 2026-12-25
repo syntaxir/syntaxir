@@ -21,7 +21,7 @@ import (
 
 // scriptsDeps are what the tests of the queue scripts depend on: the scripts and the test package (the harness
 // helpers live in its other files). The gate skips them when none changed since its base (see mutanttest).
-var scriptsDeps = []string{".agents/scripts", "internal/testing/archtest"}
+var scriptsDeps = []string{".agents/scripts", "hack/memguard-lib.sh", "hack/memguard.sh", "internal/testing/archtest"}
 
 // The queue scripts' races and signal handling, run against temporary state directories. They
 // take minutes, so they belong to the long tier.
@@ -1125,7 +1125,7 @@ func TestLightJobsHaveACPUReserve(t *testing.T) {
 	if err, ok := wait(light, 30*time.Second); !ok || err != nil {
 		t.Fatalf("the light job was not admitted into the reserve (done %v, err %v):\n%s", ok, err, lightOut)
 	}
-	if b, err := os.ReadFile(filepath.Join(reserve, "barrier.state")); err == nil && strings.Fields(string(b))[2] != "0" {
+	if b, err := os.ReadFile(filepath.Join(reserve, "barrier.passes")); err == nil && strings.Fields(string(b))[1] != "0" {
 		t.Errorf("the light job in the reserve counted a pass of the barrier: %q", b)
 	}
 	if _, err := os.Stat(heavyWaiter); err != nil {
@@ -1141,8 +1141,8 @@ func TestLightJobsHaveACPUReserve(t *testing.T) {
 // The slot count is shared by every caller of one state directory. A caller with another TESTSLOT_N
 // would count slots that the others do not have: one with 4 beside callers with 1 sees slots 2 to 4
 // free while slot 1 is held, and once the stall backstop fires it claims one ahead of the queue and runs
-// beside the holder. Such a caller exits 2 before it queues instead. A caller without TESTSLOT_N takes
-// the count of the state, 1 when the first caller set none.
+// beside the holder. Such a caller exits 2 before it queues instead. (A caller without TESTSLOT_N writes the
+// count that the CPU budget gives, TestSlotCountsFollowTheCPUBudget; the callers here set the count 1.)
 func TestTestslotSharedCount(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
@@ -1150,7 +1150,7 @@ func TestTestslotSharedCount(t *testing.T) {
 	env := scriptEnv(t, state)
 	work, run := overlapWork(t)
 	hold := filepath.Join(run, "hold")
-	holder := startQueued(t, append(env, "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "h", "0.1")
+	holder := startQueued(t, append(env, "WORK_HOLD="+hold, "TESTSLOT_N=1"), run, scriptPath(t, "testslot.sh"), work, run, "h", "0.1")
 	head := startScript(t, append(env, "TESTSLOT_N=1"), scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
 	waitRecords(t, state, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

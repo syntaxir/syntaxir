@@ -131,7 +131,15 @@ that the first run of a step runs alone among the heavy jobs (`SXIR_MEM_CLASS=li
 the archtest steps). Light jobs have reserves of their own: heavy jobs together hold at most `SXIR_CPU_BUDGET` less
 `SXIR_CPU_LIGHT_RESERVE` (default 2) threads and the memory budget less `SXIR_MEM_LIGHT_RESERVE_GB` (default 4 GiB), a
 light step that fits in both passes a heavy step waiting first in line, and light steps wait in a queue slot and a line of their own
-(`SXIR_LIGHT_SLOTS`, default 1), so that a light step does not wait behind heavy ones. A step also
+(`SXIR_LIGHT_SLOTS`), so that a light step does not wait behind heavy ones. The slot counts of the queues follow from
+the CPU budget: as many as its admission can let run at once, each job with at least 2 threads (6 heavy and 7 light
+jobs with the default budget of 14), so the reservations, not a fixed count, bound the work on the machine. A job that
+does not fit waits first in line, and a later job that fits passes it only when it cannot delay it: when the later job's
+deadline (its time limit from its admission) comes before the time by which the deadlines of the holders free what the
+first job needs, or when the first job still fits then beside it. So small and short jobs use the room a big job cannot
+use yet, and the big job still starts by that time. Every queued job has a time limit, a whole gate run through a queue
+4 hours at least, counted from its admission (`reserve/times/<pid>` of the memory directory), not from the process start
+that the ledger records, which includes the time the job waited in the queue. A step also
 reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
 with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
 that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). The step first in line, once no

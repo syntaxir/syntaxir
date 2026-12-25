@@ -3,7 +3,7 @@
 # Runs the command while holding the heavy-run lock in one of two classes:
 #   exclusive (the default)  alone on the machine.
 #   shared                   in one of K slots, beside other shared jobs. K is BENCHLOCK_SHARED,
-#                            default one per six cores, between 1 and 3 (see lib.sh).
+#                            default the most heavy jobs that the CPU budget admits (lib.sh sxir_cpu_slots).
 # The rule: every heavy run that measures no time is shared (gates, test suites, generation, the
 # alpha-parsers check); only timed runs (benchmarks, A/B runs, profiles) are exclusive.
 # An exclusive job starts only when no holder of either class runs, and no test slot (testslot.sh) has
@@ -31,7 +31,7 @@
 #   benchlock-light/queue/<tag>.<pid>   the marks of the light lane's queued records in runs/.
 # The light lane: a shared job whose admission is light (hack/memguard.sh plan: a gate step named light, a
 # job queued with SXIR_MEM_CLASS=light, or a command whose history shows it small) waits and runs in a lane
-# of its own, SXIR_LIGHT_SLOTS holders (default 1) beside the shared slots, ranked only among the light jobs
+# of its own, SXIR_LIGHT_SLOTS holders (default the most light jobs that the CPU budget admits) beside the shared slots, ranked only among the light jobs
 # (its record in runs/ is marked by benchlock-light/queue/), so that a short step never waits behind long
 # ones. A window, an exclusive holder and an exclusive job queued before it hold it, the stall backstop
 # included, and its reservation (mg_res_try) bounds it by the memory budget and the free CPU threads, which
@@ -79,8 +79,9 @@
 # and class of command when it has no history (hack/memguard.sh plan; a light run, SXIR_MEM_CLASS=light,
 # at least SXIR_MEM_LIGHT_GB). Shared jobs run together while their reservations fit; an exclusive (timed) job needs
 # the whole budget, so it runs alone. A job whose reservation fits none of that waits holding nothing, and
-# takes the barrier when it is first in line, which at most SXIR_MEM_BARRIER_BYPASS later jobs that fit may
-# pass (none when it runs alone, as a timed job does), so that no later job starves it. The reservation is the command's memory cap: when the command
+# takes the barrier when it is first in line, which later jobs that fit pass only when they cannot delay it past its
+# shadow time (none when it runs alone, as a timed job does; hack/memguard-lib.sh mg_res_judge), so that no later job
+# starves it. The reservation is the command's memory cap: when the command
 # passes it, its peak goes to the history and the job reruns (hack/memguard-lib.sh mg_rerun_how): shared,
 # reserving that peak with a margin (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when
 # that reservation would reach the most a shared job of its class may reserve. An exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others,
