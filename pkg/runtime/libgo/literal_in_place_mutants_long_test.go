@@ -3,6 +3,7 @@
 package libgo_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,16 +18,16 @@ var literalInPlaceMutants = []struct {
 	name string
 	edit mutanttest.Edit
 }{
-	{"charge without the Bytes term", mutanttest.Edit{File: "units.go",
+	{"charge without the Bytes term", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
 		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)",
 		New: "p.Units += uint64(len(rs))"}},
-	{"charge in bytes", mutanttest.Edit{File: "units.go",
+	{"charge in bytes", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
 		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)",
 		New: "p.Units += uint64(len(text))"}},
-	{"general count in bytes", mutanttest.Edit{File: "units.go",
+	{"general count in bytes", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
 		Old: "\t\tv, ok = p.MatchLiteralOrdinary(rs, text, desc, build)\n\t}\n\tif ok {\n\t\tp.Units += p.unitsIn(start, p.Pos)",
 		New: "\t\tv, ok = p.MatchLiteralOrdinary(rs, text, desc, build)\n\t}\n\tif ok {\n\t\tp.Units += uint64(p.Pos - start)"}},
-	{"first byte alone", mutanttest.Edit{File: "budget.go",
+	{"first byte alone", mutanttest.Edit{File: "pkg/runtime/libgo/budget.go",
 		Old: " && (len(text) == 1 || p.Src[p.Pos+1:end] == text[1:])",
 		New: ""}},
 }
@@ -57,7 +58,7 @@ func editedLib(t *testing.T, e mutanttest.Edit) string {
 	t.Helper()
 	done := false
 	overlay := libOverlay(t, func(name, src string) string {
-		if name != e.File {
+		if name != filepath.Base(e.File) {
 			return src
 		}
 		if n := strings.Count(src, e.Old); n != e.Copies() {
