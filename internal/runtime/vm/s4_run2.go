@@ -78,11 +78,11 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 	k.reload()
 
 	bd := &s.bodies[b]
-	f, fi := sm.push()
-	root := fi
-	f.fr = flowRun{xf: bd.xf, committed: p.TakeCommitCall()}
-	f.rule, f.sr, f.up, f.call = nil, nil, -1, -1
-	regs.take(&f.fr, bd.xf, &f.marks)
+	committed := p.TakeCommitCall()
+	root := sm.recs.sp
+	var win s4win
+	s.push(regs, sm, bd, -1-b, p.Pos, &win)
+	cb := bd // the body of the running frame
 	pc := int(bd.entry)
 	pos := p.Pos
 
@@ -109,8 +109,8 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 	var res *valueimpl.Node
 	var ok bool
 	for {
-		fr := &f.fr
-		w, n, vs, t, m := fr.w, fr.n, fr.v, fr.t, fr.m
+		w, n, vs, t, m := win.w, win.n, win.vs, win.t, win.m
+		atRoot := sm.recs.sp-1 == root
 		ev := evHost
 	inner:
 		for {
@@ -243,7 +243,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				if last := *at(w, r[1]); pos <= last {
 					k.flush()
 					p.Pos = pos
-					noProgress(p, fr.xf.srcPC(pc-int(s.bodies[s.bodyOf[pc]].entry)), last)
+					noProgress(p, cb.xf.srcPC(pc-int(cb.entry)), last)
 				}
 				*at(w, r[0]) = pos
 			case sRecLen:
@@ -339,54 +339,47 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					continue
 				}
 				*at(w, x.r[1]) = 1
-			case sReturn:
-				r := &xs[pc].r
-				res, ok = *at(n, r[0]), *at(w, r[1]) != 0
-				if fi == root {
-					break inner
-				}
-				fallthrough
-			case sReturnOk, sReturnFail:
-				if in.op == sReturnOk {
+			case sReturn, sReturnOk, sReturnFail:
+				switch in.op {
+				case sReturn:
+					r := &xs[pc].r
+					res, ok = *at(n, r[0]), *at(w, r[1]) != 0
+				case sReturnOk:
 					res, ok = *at(n, xs[pc].r[0]), true
-				} else if in.op == sReturnFail {
+				default:
 					res, ok = nil, false
 				}
-				if fi == root {
+				if atRoot {
 					break inner
 				}
 				// The frame's return, in place: its finish, which may charge, sees the units charged.
-				if ok && !f.sr.novalue {
+				if ok && !s.rules[code[sm.recs.top().call].x].novalue {
 					k.flush()
 				}
 				p.Pos = pos
-				res, ok = s.ret(p, f, res, ok)
+				call, v, cok := s.leave(p, regs, sm, res, ok, &win)
 				pos = p.Pos
-				call := int(f.call)
-				regs.leave(f.fr.xf, &f.marks)
-				sm.sp = fi
-				fi = int(f.up)
-				f = sm.at(fi)
+				cb = s.frameBody(sm.recs.top())
+				atRoot = sm.recs.sp-1 == root
+				w, n, vs, t, m = win.w, win.n, win.vs, win.t, win.m
 				x := &xs[call]
-				fr = &f.fr
-				w, n, vs, t, m = fr.w, fr.n, fr.v, fr.t, fr.m
-				*at(n, x.r[0]) = res
-				*at(w, x.r[1]) = b2i(ok)
+				*at(n, x.r[0]) = v
+				*at(w, x.r[1]) = b2i(cok)
 				pc = call + 1
-				if !ok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
+				if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 					pc = int(code[call].fail)
 				}
 				continue
 			case sCall:
 				kf := kindFlags(in.fl)
 				x := &xs[pc]
-				if kf&kFrame == 0 || slow && kf&kFastParse != 0 || x.x[2] != 0 && fr.committed {
+				if kf&kFrame == 0 || slow && kf&kFastParse != 0 || x.x[2] != 0 && committed && atRoot {
 					ev = evGeneric
 					break inner
 				}
-				r := vm.rules[in.x]
 				k.add(1)
 				if kf&kSeen != 0 {
+					r := vm.rules[in.x]
 					k.flush()
 					p.ChargeKey(r)
 					k.reload()
@@ -396,52 +389,15 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 						break inner
 					}
 				}
-				sr := &s.rules[in.x]
-				cf, ci := sm.push()
-				cf.rule, cf.sr, cf.up, cf.call, cf.start, cf.scope = r, sr, int32(fi), int32(pc), pos, nil
-				sv := sr.save
-				if s4SaveCheck {
-					cf.chk = s4SaveAll(p)
+				if s.rules[in.x].rec && p.Depth >= p.MaxDepth {
+					// The nesting limit ends the parse: with the units counted so far.
+					k.flush()
+					p.Pos = pos
 				}
-				if sv&svRec != 0 {
-					cf.rec = len(p.Recovered)
-				}
-				if sv&svMissing != 0 {
-					cf.miss = p.MissingLen
-				}
-				if sv&svTrail != 0 {
-					cf.trail = len(p.Trail)
-				}
-				if sv&svEnv != 0 {
-					cf.env = p.Env
-				}
-				if sv&svFrameTop != 0 {
-					cf.ftop = p.FrameTop()
-				}
-				if sv&svCut != 0 {
-					cf.cut, p.Cut = p.Cut, false
-				}
-				if kf&kCaps != 0 {
-					cf.prev = p.Frame
-					cf.scope = p.ScopeFrame(r.Scope)
-					p.Frame = cf.scope
-				}
-				if sr.rec {
-					if p.Depth >= p.MaxDepth {
-						// The nesting limit ends the parse: with the units counted so far.
-						k.flush()
-						p.Pos = pos
-					}
-					p.Enter()
-				}
-				p.Stats.Evaluated++
-				cb := &s.bodies[sr.body]
-				cf.fr = flowRun{xf: cb.xf}
-				regs.take(&cf.fr, cb.xf, &cf.marks)
-				f, fi = cf, ci
+				cb = s.enter(p, regs, sm, pc, in.x, kf, pos, &win)
 				pc = int(cb.entry)
-				fr = &f.fr
-				w, n, vs, t, m = fr.w, fr.n, fr.v, fr.t, fr.m
+				w, n, vs, t, m = win.w, win.n, win.vs, win.t, win.m
+				atRoot = false
 				continue
 			default:
 				break inner // sHost
@@ -453,8 +409,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 		p.Pos = pos
 		switch {
 		case isReturn(code[pc].op):
-			regs.leave(f.fr.xf, &f.marks)
-			sm.sp = root
+			s.pop(regs, sm, cb)
 			return res, ok
 		case ev == evGeneric || ev == evSeen:
 			x := &xs[pc]
@@ -464,18 +419,20 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			if ev == evSeen {
 				v, cok = s4CallMemo(p, rule, int(x.x[1]))
 			} else {
-				v, cok = s4Generic(vm, p, s.callOf(fr, p, x))
+				fr := s.view(regs, sm, cb, &win, committed && atRoot)
+				v, cok = s4Generic(vm, p, s.callOf(&fr, p, x))
 				fr.endCommitCall(p)
 			}
-			*at(f.fr.n, x.r[0]) = v
-			*at(f.fr.w, x.r[1]) = b2i(cok)
+			*at(win.n, x.r[0]) = v
+			*at(win.w, x.r[1]) = b2i(cok)
 			if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 				pc = int(code[pc].fail)
 			} else {
 				pc++
 			}
 		default:
-			pc = s.slowOp(p, fr, &xs[pc], pc+1)
+			fr := s.view(regs, sm, cb, &win, committed && atRoot)
+			pc = s.slowOp(p, &fr, &xs[pc], pc+1)
 		}
 		pos = p.Pos
 		k.reload()

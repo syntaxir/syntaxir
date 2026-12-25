@@ -379,7 +379,7 @@ func (s *s4prog) callKinds() {
 			continue
 		}
 		b.nw = next
-		sr.ptrs = sr.save&(svEnv|svFrameTop) != 0
+		sr.ptrs = sr.save&(svEnv|svFrameTop) != 0 || sr.kind&kCaps != 0
 	}
 	// Each call site takes the kind of its callee, but for the calls that the inlined family
 	// makes otherwise (execFlow): a left call answers from the growth in progress, and a step rule

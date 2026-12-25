@@ -26,12 +26,12 @@ func s4SaveAll(p *state.Parser) s4Saved {
 	return s4Saved{rec: len(p.Recovered), trail: len(p.Trail), miss: p.MissingLen, depth: p.Depth, env: p.Env, frame: p.Frame, ftop: p.FrameTop(), cut: p.Cut}
 }
 
-// s4CheckSaved checks at the return of the frame f, whose body ended with ok, that the states
-// outside its save set are those that the reference restores.
-func s4CheckSaved(p *state.Parser, f *s4frame, ok bool) {
-	c, sv := &f.chk, f.sr.save
+// s4CheckSaved checks at the return of a frame of the rule r with the save set sv, whose body ended
+// with ok and whose call saved the states c, that the states outside its save set are those that
+// the reference restores.
+func s4CheckSaved(p *state.Parser, r *state.Rule, sv saveSet, c *s4Saved, ok bool) {
 	bad := func(row string, got, want any) {
-		panic(fmt.Sprintf("internal error: vm: s4 save set of %s misses %s: %v, want %v", f.rule.Name, row, got, want))
+		panic(fmt.Sprintf("internal error: vm: s4 save set of %s misses %s: %v, want %v", r.Name, row, got, want))
 	}
 	if p.Depth != c.depth {
 		bad("depth", p.Depth, c.depth)

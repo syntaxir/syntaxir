@@ -32,26 +32,8 @@ type sins struct {
 	x    int32  // an immediate: the callee's rule ID of a call, a class, an expectation
 }
 
-// sframe is a frame of the engine's call stack, 24 bytes: the call instruction (-1 for the root of
-// a run), the caller's word-window base with the frame's flags in its top bits, the start position
-// of the call and the caller's farthest failure. The root of a run keeps the machine's word-stack
-// chunk before the run in far. A kind whose save set holds more than the start position has its
-// saved words at the end of the callee's word window (srule.save, s4SaveSlots).
-type sframe struct {
-	call  int32
-	wb    uint32
-	start int
-	far   int
-}
-
-// The flags of sframe.wb.
-const (
-	sfCommitted = 1 << 31 // the frame runs its body committed (state.Parser.TakeCommitCall)
-	sfBaseMask  = 1<<31 - 1
-)
-
 // kindFlags is the call kind of a rule (design record 093, Call Kinds), a set of the behaviours of
-// its frame. A kind with sfFrame runs as a frame of the engine in a parse where its other flags
+// its frame. A kind with kFrame runs as a frame of the engine in a parse where its other flags
 // allow it; every other call runs through the generic protocol of package state from the outer
 // loop, which starts the callee's body as the root of a nested run.
 type kindFlags uint8
@@ -118,8 +100,8 @@ type srule struct {
 	body int32
 	// slots holds, by saved word (slotRec ...), its slot in the callee's window, or -1.
 	slots [numSaveSlots]int16
-	// ptrs reports that the frame saves the environment or the capture-frame top in
-	// s4Machine.saves.
+	// ptrs reports that the frame saves pointers in an entry of s4Machine.ptrs: the environment
+	// or the capture-frame top, or the capture frames of a rule with captures.
 	ptrs    bool
 	rec     bool   // the rule is on a cycle (state.Rule.Rec): the frame enters the depth
 	novalue bool   // the rule's value is nil (state.Rule.Novalue): its finish is inline
