@@ -112,12 +112,18 @@ sxir_branch_ok() { case $1 in feat/* | fix/* | perf/* | docs/*) return 0 ;; *) r
 sxir_gate_record() { printf '%s/gates/tips/%s.ok\n' "$sxir_state" "$1"; }
 
 # sxir_gate_live_record WORKTREE prints the file of the gate that runs in the worktree (run-gate.sh): the
-# worktree's path, '%' and '/' percent-encoded as in sxir_gate_record, under gates/live/.
+# worktree's path under gates/live/, with '%' then '/' percent-encoded ('%' first), so that no two worktrees share it.
 sxir_gate_live_record() { local e=${1//%/%25}; e=${e//\//%2F}; printf '%s/gates/live/%s\n' "$sxir_state" "$e"; }
 
 # sxir_lstart PID prints the start time of the process, which tells a process from a later one
 # that reuses its pid. Empty when the process is gone.
 sxir_lstart() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }
+
+# sxir_lstart_utc PID prints the start time of the process as one word (Thu_Dec_24_20:01:02_2026), in UTC and the C
+# locale, so that processes with another TZ or locale print the same; empty when the process is gone. The records
+# that only this form reads use it (run-gate.sh's live record). The queue's records keep sxir_lstart, which the
+# earlier versions of the scripts that run beside these compare against.
+sxir_lstart_utc() { TZ=UTC LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//; s/  */_/g' || true; }
 
 # sxir_shared_slots prints K, the number of benchlock.sh holders of the shared class that may run at
 # once: BENCHLOCK_SHARED when set, else one per six cores, between 1 and 3. A shared job is a gate

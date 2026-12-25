@@ -21,8 +21,9 @@ import (
 // liveStub stands in for hack/gate.sh in the tests of the live record. It names GATE_STEP_WRAP, so run-gate.sh
 // treats it as a gate whose steps are jobs of their own. With GATE_SLEEP set it runs one step that sleeps that
 // long, through the step wrapper when there is one (testslot.sh for code), and the step writes its pid to
-// GATE_STEP_PID first.
+// GATE_STEP_PID first. With GATE_IGNORE_TERM=1 the gate and its step ignore TERM.
 const liveStub = `#!/usr/bin/env bash
+[ -z "${GATE_IGNORE_TERM:-}" ] || trap '' TERM
 sum=
 while [ $# -gt 0 ]; do case $1 in --summary) sum=$2; shift 2 ;; --base) shift 2 ;; *) shift ;; esac; done
 if [ -n "${GATE_SLEEP:-}" ]; then
@@ -57,17 +58,13 @@ func newLiveRepo(t *testing.T) *liveRepo {
 
 func (r *liveRepo) liveRecord() string { return r.live }
 
-// liveField reads one field (pid, pgid, tag, tip, log) of the live record; empty when there is none.
+// liveField reads one field (pid, start, pgid, gstart, tag, tip, log) of the live record; empty when there is none.
 func (r *liveRepo) liveField(name string) string {
 	b, err := os.ReadFile(r.live)
 	if err != nil {
 		return ""
 	}
-	line := strings.TrimSpace(string(b))
-	if i := strings.Index(line, " start="); i >= 0 {
-		line = line[:i]
-	}
-	for _, f := range strings.Fields(line) {
+	for _, f := range strings.Fields(string(b)) {
 		if v, ok := strings.CutPrefix(f, name+"="); ok {
 			return v
 		}
@@ -103,6 +100,9 @@ func (r *liveRepo) startGate(env []string, args ...string) *backgroundGate {
 	// A plain exec.Cmd: the gate runs for most of the test, and a childexec slot held that long would leave none
 	// for the commands that the test runs beside it.
 	g.cmd = exec.Command("bash", all...)
+	// A session of its own: a signal that a faulty run-gate.sh sent to its own group (pid 0) would reach only it, and
+	// without a controlling terminal, its job control (set -m) is never stopped for the terminal.
+	g.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	g.cmd.Dir = r.work
 	g.cmd.Env = append(append([]string{}, r.env...), env...)
 	w := lockedWriter{&g.mu, &g.out}
@@ -116,8 +116,15 @@ func (r *liveRepo) startGate(env []string, args ...string) *backgroundGate {
 		select {
 		case <-g.done:
 		default:
+			// TERM, and then KILL to its group, so that a failed test does not hang on a gate that ignores TERM; the
+			// reaper (reapProcesses) then names and kills what the gate left.
 			g.cmd.Process.Signal(syscall.SIGTERM)
-			<-g.done
+			select {
+			case <-g.done:
+			case <-time.After(30 * time.Second):
+				syscall.Kill(-g.cmd.Process.Pid, syscall.SIGKILL)
+				<-g.done
+			}
 		}
 	})
 	return g
@@ -167,8 +174,14 @@ func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 // record names the gate's group. It returns the gate and the pid of the step.
 func (r *liveRepo) stepRunning(tag string, env ...string) (*backgroundGate, int) {
 	r.t.Helper()
+	return r.stepRunningAt(tag, "code", env...)
+}
+
+// stepRunningAt is stepRunning at a gate level: code runs the step through testslot.sh, docs directly.
+func (r *liveRepo) stepRunningAt(tag, level string, env ...string) (*backgroundGate, int) {
+	r.t.Helper()
 	pidFile := filepath.Join(r.state, tag+".step")
-	g := r.startGate(append([]string{"GATE_SLEEP=300", "GATE_STEP_PID=" + pidFile}, env...), "-t", tag, "code")
+	g := r.startGate(append([]string{"GATE_SLEEP=300", "GATE_STEP_PID=" + pidFile}, env...), "-t", tag, level)
 	var pid int
 	for begin := time.Now(); ; time.Sleep(100 * time.Millisecond) {
 		if b, err := os.ReadFile(pidFile); err == nil {
@@ -183,24 +196,34 @@ func (r *liveRepo) stepRunning(tag string, env ...string) (*backgroundGate, int)
 	}
 }
 
-// queueLeft reports the testslot records left in the state: waiter records and held slots.
+// queueLeft reports the testslot records left in the state: waiter records of the heavy and the light lanes, and
+// slots, whose directory testslot.sh removes on release (a slot left by a holder that is gone counts too).
 func queueLeft(t *testing.T, state string) []string {
 	t.Helper()
 	var left []string
-	if es, err := os.ReadDir(filepath.Join(state, "slots", "queue")); err == nil {
-		for _, e := range es {
-			left = append(left, "slots/queue/"+e.Name())
+	for _, q := range []string{"queue", filepath.Join("light", "queue")} {
+		if es, err := os.ReadDir(filepath.Join(state, "slots", q)); err == nil {
+			for _, e := range es {
+				left = append(left, filepath.Join("slots", q, e.Name()))
+			}
 		}
 	}
-	if ms, err := filepath.Glob(filepath.Join(state, "slots", "[0-9]*", "pid")); err == nil {
+	if ms, err := filepath.Glob(filepath.Join(state, "slots", "[0-9]*")); err == nil {
 		for _, m := range ms {
-			b, _ := os.ReadFile(m)
-			if p, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && alive(p) {
-				left = append(left, "held "+m)
+			if fi, err := os.Stat(m); err == nil && fi.IsDir() {
+				left = append(left, "slot "+m)
 			}
 		}
 	}
 	return left
+}
+
+// noLive fails the test when the worktree still has a live record.
+func (r *liveRepo) noLive(what string) {
+	r.t.Helper()
+	if b, err := os.ReadFile(r.live); err == nil {
+		r.t.Errorf("%s left its live record: %s", what, b)
+	}
 }
 
 // TestRunGateRefusesASecondGateOfTheSameTip checks that run-gate.sh refuses a gate in a worktree that already has a
@@ -281,21 +304,175 @@ func TestRunGateReplacesAStaleLiveRecord(t *testing.T) {
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct{ name, pid, start string }{
-		{"ended pid", strconv.Itoa(gone.Process.Pid), "Thu Jan  1 00:00:00 2026"},
-		{"reused pid", strconv.Itoa(os.Getpid()), "Thu Jan  1 00:00:00 2026"},
+	me := strconv.Itoa(os.Getpid())
+	// Each record names another tip, so that a record taken for live would be superseded: its pid and group signalled.
+	cases := []struct{ name, record string }{
+		{"ended pid", "pid=" + strconv.Itoa(gone.Process.Pid) + " start=Thu_Jan_1_00:00:00_2026 tag=stale tip=0000"},
+		{"reused pid", "pid=" + me + " start=Thu_Jan_1_00:00:00_2026 pgid=" + me + " gstart=Thu_Jan_1_00:00:00_2026 tag=stale tip=0000"},
+		{"live pid of another command", "pid=" + me + " start=" + lstartUTC(t, os.Getpid()) + " tag=stale tip=0000"},
+		{"pid 0 and group 1", "pid=0 start=x pgid=1 gstart=x tag=stale tip=0000"},
+		{"pid 1", "pid=1 start=" + lstartUTC(t, 1) + " tag=stale tip=0000"},
+		{"no start", "pid=" + me + " pgid=0 tag=stale tip=0000"},
+		{"not a number", "pid=abc start=x pgid=-1 gstart=x tag=stale tip=0000"},
+		{"garbage", "\x00\x01 not a record"},
+		{"empty", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			write(t, r.liveRecord(), "pid="+c.pid+" pgid="+c.pid+" tag=stale tip="+tip+" log=/dev/null start="+c.start+"\n", 0o644)
-			out, err := r.runGate(nil, "-t", "live-fresh", "code")
-			if err != nil {
-				t.Fatalf("a gate beside a stale live record (%s): %v\n%s", c.name, err, out)
+			write(t, r.live, c.record+"\n", 0o644)
+			out, code := r.startGate(nil, "-t", "live-fresh", "code").wait(t, 60*time.Second)
+			if code != 0 || strings.Contains(out, "superseding") {
+				t.Fatalf("a gate beside a stale live record (%s) exited %d, want 0 without superseding:\n%s", c.name, code, out)
 			}
-			if _, err := os.Stat(r.liveRecord()); err == nil {
-				t.Errorf("the stale live record is still there after the gate")
-			}
+			r.noLive("the gate")
+			r.mustExist(r.recordPath(tip))
 		})
+	}
+}
+
+// lstartUTC is the start time of pid as lib.sh sxir_lstart_utc prints it.
+func lstartUTC(t *testing.T, pid int) string {
+	t.Helper()
+	cmd := exec.Command("ps", "-o", "lstart=", "-p", strconv.Itoa(pid))
+	cmd.Env = append(os.Environ(), "TZ=UTC", "LC_ALL=C")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("ps -p %d: %v", pid, err)
+	}
+	return strings.Join(strings.Fields(string(out)), "_")
+}
+
+// TestRunGateCountsALiveGroupAsLive checks a live record whose run-gate.sh is gone while its gate's group is not (the
+// script was killed): a gate of the same tip is refused while the group runs this worktree's hack/gate.sh with the
+// recorded start, and a record whose group start differs is stale.
+func TestRunGateCountsALiveGroupAsLive(t *testing.T) {
+	r := newLiveRepo(t)
+	tip := r.rev("HEAD")
+	gone := childexec.Command("true")
+	if err := gone.Run(); err != nil {
+		t.Fatal(err)
+	}
+	wt := strings.TrimSpace(mustRun(t, r.work, r.env, "git", "rev-parse", "--show-toplevel"))
+	group := exec.Command("bash", "-c", "sleep 300; :", "x", filepath.Join(wt, "hack", "gate.sh"))
+	group.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := group.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Kill(-group.Process.Pid, syscall.SIGKILL); group.Wait() })
+	pg := strconv.Itoa(group.Process.Pid)
+	dead := strconv.Itoa(gone.Process.Pid)
+	write(t, r.live, "pid="+dead+" start=Thu_Jan_1_00:00:00_2026 pgid="+pg+" gstart="+lstartUTC(t, group.Process.Pid)+" tag=killed tip="+tip+" log=/dev/null\n", 0o644)
+	out, code := r.startGate(nil, "-t", "live-b", "code").wait(t, 60*time.Second)
+	if code != 2 || !strings.Contains(out, "tag killed") {
+		t.Fatalf("a gate beside the live group of a killed run-gate.sh exited %d, want 2 naming it:\n%s", code, out)
+	}
+	write(t, r.live, "pid="+dead+" start=Thu_Jan_1_00:00:00_2026 pgid="+pg+" gstart=Thu_Jan_1_00:00:00_2026 tag=killed tip="+tip+" log=/dev/null\n", 0o644)
+	if out, code := r.startGate(nil, "-t", "live-c", "code").wait(t, 60*time.Second); code != 0 {
+		t.Fatalf("a gate beside a group whose start differs exited %d, want 0:\n%s", code, out)
+	}
+	if !alive(group.Process.Pid) {
+		t.Errorf("a gate signalled a group that its record does not name")
+	}
+}
+
+// TestRunGateKilledStopsItsGate checks that a gate whose run-gate.sh is killed (SIGKILL, no trap) does not run on:
+// its watch stops the gate's group, whose step releases its testslot records, and removes the live record.
+func TestRunGateKilledStopsItsGate(t *testing.T) {
+	r := newLiveRepo(t)
+	g, step := r.stepRunning("live-killed")
+	if err := g.cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	g.wait(t, 10*time.Second)
+	waitFor(t, 30*time.Second, "the step of the killed gate to end", func() bool { return !alive(step) })
+	waitFor(t, 30*time.Second, "the watch to remove the live record", func() bool {
+		_, err := os.Stat(r.live)
+		return err != nil
+	})
+	waitFor(t, 10*time.Second, "the testslot records to go", func() bool { return len(queueLeft(t, r.state)) == 0 })
+}
+
+// TestRunGateSignalsStopItsGate checks that INT and HUP to run-gate.sh stop its gate as TERM does: the step ends and
+// releases its testslot records, run-gate.sh exits non-zero, and it leaves no live record and no record of its tip.
+func TestRunGateSignalsStopItsGate(t *testing.T) {
+	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGHUP, syscall.SIGTERM} {
+		t.Run(sig.String(), func(t *testing.T) {
+			r := newLiveRepo(t)
+			g, step := r.stepRunning("live-sig")
+			if err := g.cmd.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			out, code := g.wait(t, 60*time.Second)
+			if code == 0 {
+				t.Errorf("run-gate.sh exited 0 after %v:\n%s", sig, out)
+			}
+			if alive(step) {
+				t.Errorf("the step still runs after %v to run-gate.sh", sig)
+			}
+			if left := queueLeft(t, r.state); len(left) > 0 {
+				t.Errorf("the stopped gate left testslot records: %v", left)
+			}
+			r.noLive("the stopped gate")
+			r.mustNotExist(r.recordPath("HEAD"))
+		})
+	}
+}
+
+// TestRunGateKillsNothing checks a superseded gate that does not end on TERM: the newer gate sends TERM, waits
+// SXIR_GATE_SUPERSEDE_WAIT seconds, and exits 1 saying that nothing was killed, while the older gate, its step and its
+// live record stay.
+func TestRunGateKillsNothing(t *testing.T) {
+	r := newLiveRepo(t)
+	first, step := r.stepRunningAt("live-stubborn", "docs", "GATE_IGNORE_TERM=1", "SXIR_GATE_HEAD_POLL=600")
+	oldPid := r.liveField("pid")
+	pg, err := strconv.Atoi(r.liveField("pgid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Kill(-pg, syscall.SIGKILL); first.wait(t, 60*time.Second) })
+	r.writeFile("note.txt", "a newer tip\n")
+	r.commit("Move the tip")
+	out, code := r.startGate([]string{"SXIR_GATE_SUPERSEDE_WAIT=3"}, "-t", "live-new", "docs").wait(t, 60*time.Second)
+	if code != 1 || !strings.Contains(out, "nothing was killed") {
+		t.Fatalf("a gate superseding one that ignores TERM exited %d, want 1 saying nothing was killed:\n%s", code, out)
+	}
+	if !alive(step) {
+		t.Errorf("the older gate's step was stopped")
+	}
+	if got := r.liveField("pid"); got != oldPid {
+		t.Errorf("the live record names pid %q, want the older gate's %s", got, oldPid)
+	}
+}
+
+// TestRunGateChecksHeadAtTheEnd checks a gate that ends before its watch looks at HEAD again: HEAD moved meanwhile,
+// so run-gate.sh exits 3 and records no pass for either tip.
+func TestRunGateChecksHeadAtTheEnd(t *testing.T) {
+	r := newLiveRepo(t)
+	old := r.rev("HEAD")
+	pidFile := filepath.Join(r.state, "end.step")
+	g := r.startGate([]string{"GATE_SLEEP=3", "GATE_STEP_PID=" + pidFile, "SXIR_GATE_HEAD_POLL=600"}, "-t", "live-end", "docs")
+	waitFor(t, 30*time.Second, "the step", func() bool { _, err := os.Stat(pidFile); return err == nil })
+	r.writeFile("note.txt", "a newer tip\n")
+	r.commit("Move the tip")
+	out, code := g.wait(t, 60*time.Second)
+	if code != 3 || !strings.Contains(out, "the worktree moved from "+old) {
+		t.Fatalf("a gate whose HEAD moved before its end exited %d, want 3:\n%s", code, out)
+	}
+	r.mustNotExist(r.recordPath(old))
+	r.mustNotExist(r.recordPath("HEAD"))
+	r.noLive("the gate")
+}
+
+// TestRunGateRejectsABadPoll checks that SXIR_GATE_HEAD_POLL is checked before any gate starts: 0, 00 and a word are
+// refused, and no live record is written.
+func TestRunGateRejectsABadPoll(t *testing.T) {
+	r := newLiveRepo(t)
+	for _, v := range []string{"0", "00", "soon"} {
+		out, code := r.startGate([]string{"SXIR_GATE_HEAD_POLL=" + v}, "-t", "live-poll", "docs").wait(t, 30*time.Second)
+		if code == 0 || !strings.Contains(out, "SXIR_GATE_HEAD_POLL must be") || strings.Contains(out, "log ") {
+			t.Errorf("SXIR_GATE_HEAD_POLL=%s: exit %d, want a refusal before the gate:\n%s", v, code, out)
+		}
+		r.noLive("a refused run")
 	}
 }
 
@@ -317,7 +494,6 @@ func TestRunGateStopsWhenHeadMoves(t *testing.T) {
 		t.Errorf("the stopped gate left testslot records: %v", left)
 	}
 	r.mustNotExist(r.recordPath("fix/live"))
-	if _, err := os.Stat(r.liveRecord()); err == nil {
-		t.Errorf("the stopped gate left its live record")
-	}
+	r.mustNotExist(r.recordPath(old))
+	r.noLive("the stopped gate")
 }
