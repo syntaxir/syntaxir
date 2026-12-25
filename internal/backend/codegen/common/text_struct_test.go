@@ -1,8 +1,6 @@
 package common_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -20,7 +18,7 @@ func testGeneratedTextStructs(t *testing.T) {
 		t.Skip("builds generated consumers")
 	}
 	cases := []codegentest.Case{{Name: "text structs", Src: codegentest.TextStructGrammar, Inputs: []string{"", "ab", "ab 12 3.5", "<x> ! #a # @b @", "ab ?", "12.", "! ab <yz> 7", "[ab]ab", "[ab]cd 1"}}}
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin := "go"
 	codegentest.GeneratedParsersCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute(), 1)
 	node := tooltest.RequireNode(t)

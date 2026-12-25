@@ -1,8 +1,6 @@
 package print_test
 
 import (
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -77,5 +75,5 @@ rule second Result = y:"b"? => Result{N: 1 / len($y)}
 `,
 		Inputs: []string{"a", "ab", "b"},
 	}}
-	codegentest.GeneratedTypesCorpus(t, filepath.Join(runtime.GOROOT(), "bin", "go"), cases, codegentest.ConvertRoute(), 1)
+	codegentest.GeneratedTypesCorpus(t, "go", cases, codegentest.ConvertRoute(), 1)
 }
