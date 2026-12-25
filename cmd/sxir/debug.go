@@ -6,9 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -109,12 +107,4 @@ func (s *stringsFlag) Set(v string) error {
 		}
 	}
 	return nil
-}
-
-// snippet quotes text for display, shortened to about n characters.
-func snippet(text string, n int) string {
-	if utf8.RuneCountInString(text) > n {
-		text = string([]rune(text)[:n-3]) + "..."
-	}
-	return strconv.Quote(text)
 }

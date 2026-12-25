@@ -179,6 +179,9 @@ func Build(cfg Config) (Stats, error) {
 				if err != nil {
 					return err
 				}
+				if err := checkPinAPI(cfg.Repo, pin); err != nil {
+					return err
+				}
 				if current, err = fetchReleasePair(pin, cfg.releaseURL); err != nil {
 					return err
 				}

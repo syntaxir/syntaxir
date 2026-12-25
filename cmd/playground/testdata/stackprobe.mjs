@@ -9,7 +9,7 @@
 // The browsers are the builds that playwright-core downloads; WebKit is Safari's engine but not
 // Safari itself. The measurements of design record 016 used WebKit 18.4 and Chromium 136.0.7103.25
 // of playwright-core 1.52.0, and Firefox 162.0.1, revision 1589, of playwright-core 1.66.1. For each
-// grammar and backend it finds the greatest nesting limit (maxDepth) at which an input nested deeper
+// grammar and backend it finds the greatest nesting limit (limits.depth) at which an input nested deeper
 // than the limit still ends with the engine's error instead of a stack overflow. With --tree-wasm, a
 // build whose maxTreeDepth is raised (see below), it also finds the deepest tree that is encoded and
 // displayed. A tree also grows deep from input that does not nest, such as a chain of operators; for
@@ -210,7 +210,7 @@ for (const name of args.browsers.split(",")) {
       const input = c.input(20000);
       let other = "";
       const k = await greatest(async (k) => {
-        const r = await parse(page, "/sxir.wasm", { grammar: c.grammar, input, backend, maxDepth: k, limits: { depth: k } });
+        const r = await parse(page, "/sxir.wasm", { grammar: c.grammar, input, backend, limits: { depth: k } });
         const error = r.thrown ?? r.res.error ?? r.res.message ?? JSON.stringify(r);
         if (/nesting too deep/.test(error)) return true;
         if (!overflow.test(error)) other = error || "no error";
@@ -244,7 +244,7 @@ for (const name of args.browsers.split(",")) {
       console.log(`${c.name}\t${backend || "default"}\tat the playground's limits: ${failed.join("; ") || "no failure"}`);
       if (!args["tree-wasm"]) continue;
       // The nesting limit is out of the way, so that only the stack stops the parse.
-      const { deepest, capped, other } = await deepestTree(page, c, { backend, maxDepth: 1000000 }, c.top ?? 3000);
+      const { deepest, capped, other } = await deepestTree(page, c, { backend, limits: { depth: 1000000 } }, c.top ?? 3000);
       console.log(`${c.name}\t${backend || "default"}\ttree depth ${capped ? `at least ${depthCap}` : deepest}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
     }
   }

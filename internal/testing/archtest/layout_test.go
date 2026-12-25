@@ -133,6 +133,8 @@ var layout = []place{
 	// What the driver gives the interactive tools: the language server reaches the compiler
 	// through it alone.
 	{pkg: "internal/driver/tooling", target: "internal/driver/tooling"},
+	// The text of traces and profiles, which the sxir command and the playground print.
+	{pkg: "internal/driver/debugtext", target: "internal/driver/debugtext"},
 
 	// Analysis and the grammar LSP.
 	{pkg: "internal/analysis/commitsites", target: "internal/analysis/commitsites"},

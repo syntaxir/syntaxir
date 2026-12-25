@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"slices"
-	"strings"
 
+	"syntaxir.dev/sxir/internal/driver/debugtext"
 	"syntaxir.dev/sxir/internal/runtime/engine"
-	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
 // traceCmd prints the rule calls of a parse as an indented call tree, or as JSON lines.
@@ -28,7 +26,7 @@ func traceCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 		return fmt.Errorf("unknown format %q", *format)
 	}
 	w := bufio.NewWriter(stdout)
-	t := &tracePrinter{w: w, json: *format == "json", showDepth: *showDepth, rules: rules, failures: *failures}
+	t := newTracePrinter(w, *format == "json", rules, *showDepth, *failures)
 	_, perr := p.Parse(src, append(opts, engine.WithTrace(t.event))...)
 	t.flush()
 	if err := w.Flush(); err != nil {
@@ -40,48 +38,27 @@ func traceCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	return perr
 }
 
-// tracePrinter prints trace events. In text, a call that shows no nested calls takes one line;
-// otherwise its start and its end take a line each, around the nested calls.
+// tracePrinter prints the events of a trace that its filter shows, as text or as JSON lines.
 type tracePrinter struct {
-	w         *bufio.Writer
-	json      bool
-	showDepth int
-	rules     []string
-	failures  bool
-	// root is the depth of the call of one of rules being shown (0 if none is in progress, or
-	// if rules is empty).
-	root int
-	// pending is an enter event not printed yet, since the next event shown may be its exit.
-	pending      *engine.TraceEvent
-	pendingPos   string
-	pendingDepth int
-	err          error
+	w        *bufio.Writer
+	json     bool
+	failures bool
+	filter   debugtext.TraceFilter
+	text     *debugtext.Trace
+	err      error
 }
 
-// depth returns the depth at which the event is shown (1 for the top call shown), or 0 if it is
-// hidden.
-func (t *tracePrinter) depth(e engine.TraceEvent) int {
-	d := e.Depth
-	if len(t.rules) > 0 {
-		if t.root == 0 {
-			if e.Kind == engine.TraceExit || !slices.Contains(t.rules, e.Rule) {
-				return 0
-			}
-			t.root = e.Depth
-		}
-		d = e.Depth - t.root + 1
-		if e.Kind == engine.TraceExit && d == 1 {
-			t.root = 0
-		}
-	}
-	if t.showDepth > 0 && d > t.showDepth {
-		return 0
-	}
-	return d
+// newTracePrinter returns a printer that writes to w the calls of rules (all, if empty) nested at
+// most showDepth deep (0 for all).
+func newTracePrinter(w *bufio.Writer, json bool, rules []string, showDepth int, failures bool) *tracePrinter {
+	return &tracePrinter{w: w, json: json, failures: failures, filter: debugtext.TraceFilter{Rules: rules, ShowDepth: showDepth}, text: debugtext.NewTrace(w, failures)}
 }
+
+// flush writes the start of the calls that have not ended.
+func (t *tracePrinter) flush() { t.text.Flush() }
 
 func (t *tracePrinter) event(e engine.TraceEvent) {
-	d := t.depth(e)
+	d := t.filter.Depth(e)
 	if d == 0 || t.err != nil {
 		return
 	}
@@ -89,68 +66,7 @@ func (t *tracePrinter) event(e engine.TraceEvent) {
 		t.printJSON(e)
 		return
 	}
-	if e.Kind == engine.TraceEnter {
-		t.flush()
-		t.pending, t.pendingPos, t.pendingDepth = &e, position(e, e.Pos), d
-		return
-	}
-	indent := strings.Repeat("  ", d-1)
-	if t.pending != nil && t.pending.Depth == e.Depth {
-		// A call that shows no nested calls: one line
-		fmt.Fprintf(t.w, "%s%s %s -> %s\n", indent, callName(e), t.pendingPos, t.result(e))
-		t.pending = nil
-		return
-	}
-	t.flush()
-	fmt.Fprintf(t.w, "%s%s -> %s\n", indent, callName(e), t.result(e))
-}
-
-// flush prints the pending enter event.
-func (t *tracePrinter) flush() {
-	if t.pending == nil {
-		return
-	}
-	fmt.Fprintf(t.w, "%s%s %s\n", strings.Repeat("  ", t.pendingDepth-1), callName(*t.pending), t.pendingPos)
-	t.pending = nil
-}
-
-func callName(e engine.TraceEvent) string {
-	s := e.Rule
-	if e.Level != 0 {
-		s += fmt.Sprintf("(level %d)", e.Level)
-	}
-	if e.Lookahead {
-		s += " [lookahead]"
-	}
-	return s
-}
-
-func position(e engine.TraceEvent, pos int) string {
-	line, col := e.LineCol(pos)
-	return sxirinput.Location{Pos: pos, Line: line, Col: col}.String()
-}
-
-// result describes the outcome of the call that e ends.
-func (t *tracePrinter) result(e engine.TraceEvent) string {
-	var b strings.Builder
-	if e.Matched {
-		fmt.Fprintf(&b, "matched %s-%s %s", position(e, e.Pos), position(e, e.End), snippet(e.Text(), 40))
-	} else {
-		b.WriteString("failed")
-		if f := e.Failure(); t.failures && f != nil {
-			fmt.Fprintf(&b, " (at %d:%d: %s)", f.Line, f.Col, strings.TrimPrefix(f.Message(), "syntax error: "))
-		}
-	}
-	if e.Memo {
-		b.WriteString(" [memo]")
-	}
-	if e.Evals > 1 {
-		fmt.Fprintf(&b, " [%d evaluations]", e.Evals)
-	}
-	if e.ReusedElements > 0 {
-		fmt.Fprintf(&b, " [%d reused elements]", e.ReusedElements)
-	}
-	return b.String()
+	t.text.Event(e, d)
 }
 
 // traceJSON is a trace event in JSON.

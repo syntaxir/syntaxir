@@ -34,16 +34,20 @@ deployment are covered by [website maintenance](../../site.md).
 ### The WebAssembly API (`cmd/playground/`)
 
 `cmd/playground/` is a `main` package of the root module. Built with `GOOS=js GOARCH=wasm`, it installs a global object
-`sxir` with five methods (`compile`, `parse`, `format`, `generate`, `version`). Each takes and returns JSON:
+`sxir` with a method for each operation of the page ([the guide lists them](../../guide/playground.md#the-webassembly-api)).
+Each takes and returns JSON:
 
 - JSON keeps the boundary small and identical for the browser, a Web Worker and Node, and it lets the API be tested
-  natively: the request handling is in a file without build tags, and only the few lines that register the functions
-  with `syscall/js` are WebAssembly-specific. A native `main` (behind the opposite build tag) keeps `go vet ./...` and
+  natively: the request handling is in files without build tags, and only the registration of the functions with
+  `syscall/js` and the return of control to JavaScript are WebAssembly-specific. A native `main` (behind the opposite build tag) keeps `go vet ./...` and
   `go test ./...` working.
 - `parse` returns the tree as the exact text `sxir parse` prints and as the S-expression (`Node.String`), rather than
   as a JavaScript object. The page parses the JSON for the tree view, and the smoke test can compare bytes with the
   command. The playground writes that indented JSON itself, without recursion: an indented `json.Encoder` reformats
-  the output of a `MarshalJSON` method recursively, once per level of the tree.
+  the output of a `MarshalJSON` method recursively, once per level of the tree. A trace and a
+  profile are likewise the text that `sxir trace` and `sxir profile` print with the same backend, from one formatter
+  that the command and the playground share. The rule calls of a parse differ between backends, so the text of one
+  backend is not that of another.
 - Errors are converted with `errors.As` into the public `SyntaxError` and `SyntaxErrors`. Grammar and compile errors
   are only available as text through the public API, one error per line in the form `line:col: message`; the API
   splits them into diagnostics with positions. This keeps the playground on the public API, at the cost of depending
@@ -126,6 +130,21 @@ replaces a queued request with the same key that has not started, so typing quic
 keystroke. If a worker cannot start (for example, `sxir.wasm` cannot be downloaded), the queued requests fail and the
 next request tries again. Requests are also debounced and numbered, and the page drops stale responses.
 
+Streaming and incremental parsing are shown on the one input editor: a stream reads the text in chunks of a chosen size,
+and with a `Document` each change of the text is sent as the one range that differs. A method that parses runs on its
+own goroutine under a context whose `Err` blocks every 50 milliseconds until a message that it posted to itself arrives,
+which returns control to JavaScript; this is the only way the single thread can receive `cancel`. A sleep would do the
+same, but browsers delay a timer that is set from another timer by about 4 milliseconds, 6% to 8% of a parse of one
+second; a message is not delayed. Terminating the worker would also stop a parse, but it loses the compiled grammar and
+any `Document`.
+
+**One version for page and binary.** The page and the published binary are built at different times, so the API has a
+version number. The page sends the version it uses to the worker, which refuses a binary of another version with an
+error that asks for a reload; a request with a field that the binary does not know is refused as well, so that a
+limit is never ignored. The pin of the published binary records the version it provides, and the site's tests and a
+build from the release fail when it differs from the page's: a change to the API is published and pinned together
+with the pages that use it.
+
 The editors are textareas with a highlighted copy of the text behind them (the textarea's own text is transparent and
 its caret visible). This gives syntax highlighting for grammars, marks for errors and for the node under the pointer,
 and line numbers, while keeping native editing, undo, selection and input methods. A code editor library (CodeMirror,
@@ -190,7 +209,7 @@ The generator:
 - **Builds the landing page from `README.md`**: the tagline, the introduction, the first `sxir` code block (as a live
   example), the list under "Why SyntaxIR" (as feature cards) and the following sections. If the README stops having that
   shape, the build fails instead of producing an empty page.
-- **Writes a search index** (the text of every page and its headings, about 0.7 MB, loaded on first use of the search
+- **Writes a search index** (the text of every page and its headings, about 8.5 MB, loaded on first use of the search
   box). A search service or a prebuilt index library would add a dependency or a third party for a site of this size.
 - **Checks every internal link and anchor** of the output, and fails the build if one is broken; it also fails if a
   Markdown file under `docs/` or `spec/` belongs to no section of the navigation.
@@ -220,16 +239,16 @@ still require a reload; overlapping production promotions need serialized public
 
 | | Bytes |
 |:--|--:|
-| `sxir.wasm` (`-ldflags=-s -w -trimpath`) | 8.3 MB |
-| … compressed with gzip / Brotli | 2.2 MB / 1.6 MB |
-| `sxir.wasm` without `-s -w` | 8.4 MB |
-| The search index | 0.7 MB |
-| The whole published directory (47 pages, 65 files) | 10.6 MB |
+| `sxir.wasm` (`-ldflags=-s -w -trimpath`) | 34.7 MB |
+| … compressed with gzip / Brotli | 7.9 MB / 5.4 MB |
+| `sxir.wasm` without `-s -w` | 35.5 MB |
+| The search index | 8.5 MB |
+| The whole published directory (613 pages, 852 files) | 56.1 MB |
 
-Stripping symbols saves little for WebAssembly (about 140 KB). Most of the binary is the Go runtime, `reflect` and
-`encoding/json`, and the Go printer and parser packages that `codegen.Go.Generate` uses to format generated code. TinyGo might
-produce a much smaller binary, but it would be a second compiler to install and to test the library against; it was not
-evaluated. The landing page loads the binary only when its live
+Stripping symbols saves little for WebAssembly (about 0.8 MB). Most of the binary is the Go runtime, `reflect` and
+`encoding/json`, and the Go printer and parser packages that `codegen.Go.Generate` uses to format generated code. A site can also be built
+with a TinyGo binary beside this one ([website maintenance](../../site.md)); it is not the default, because it is a
+second compiler to install and to test the library against. The landing page loads the binary only when its live
 example is about to become visible.
 
 ## Testing
@@ -267,7 +286,5 @@ example is about to become visible.
 
 ## Limitations and Future Work
 
-- The playground does not offer streaming (`ParseStream`) or incremental parsing (`Document`), which have no natural
-  form in a single editor; it could show `#stream` elements as they are emitted.
 - Very large inputs are shown without highlighting, and very large trees are expanded only partly.
 - The JavaScript API could be published on its own for other tools that want to run SyntaxIR in the browser.

@@ -43,11 +43,12 @@ func TestCheckedInWasmPin(t *testing.T) {
 }
 
 func TestWasmPinValidation(t *testing.T) {
-	good := wasmPin{Repository: "https://github.com/syntaxir/syntaxir", Tag: "playground-wasm-v0.0.1", WasmSHA256: strings.Repeat("a", 64), RuntimeSHA256: strings.Repeat("b", 64)}
+	good := wasmPin{Repository: "https://github.com/syntaxir/syntaxir", Tag: "playground-wasm-v0.0.1", WasmSHA256: strings.Repeat("a", 64), RuntimeSHA256: strings.Repeat("b", 64), API: 1}
 	if err := good.validate(); err != nil {
 		t.Fatal(err)
 	}
 	for name, mutate := range map[string]func(*wasmPin){
+		"no API version":    func(p *wasmPin) { p.API = 0 },
 		"release tag":       func(p *wasmPin) { p.Tag = "v0.1.0" },
 		"tag suffix":        func(p *wasmPin) { p.Tag = "playground-wasm-v1/../x" },
 		"repository host":   func(p *wasmPin) { p.Repository = "https://example.com/syntaxir/syntaxir" },
@@ -201,5 +202,53 @@ func TestSelectWasmSource(t *testing.T) {
 	}
 	if _, err := Build(Config{Out: t.TempDir(), Wasm: true, WasmMode: "dual"}); err == nil || !strings.Contains(err.Error(), "-wasm-source=build") {
 		t.Fatalf("dual mode from a release: %v", err)
+	}
+}
+
+// The pages and the binary built from the repository must use one version of the playground's API.
+func TestPlaygroundAPIVersion(t *testing.T) {
+	page, err := readAPIVersion("..", pageAPIFile, pageAPIPattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wasm, err := readAPIVersion("..", wasmAPIFile, wasmAPIPattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page != wasm {
+		t.Errorf("%s uses version %d and %s provides version %d", pageAPIFile, page, wasmAPIFile, wasm)
+	}
+}
+
+// The published binary that the site build downloads must provide the version the pages use, so
+// that pages that need a new binary cannot land without the pin of its release.
+func TestPinnedPlaygroundAPI(t *testing.T) {
+	pin, err := readWasmPin("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkPinAPI("..", pin); err != nil {
+		t.Error(err)
+	}
+}
+
+// A build from a release refuses a pin whose binary provides another version than the pages use,
+// before it downloads anything.
+func TestBuildRefusesPinOfAnotherAPI(t *testing.T) {
+	repo := t.TempDir()
+	write := func(file, body string) {
+		t.Helper()
+		if err := writeFile(filepath.Join(repo, filepath.FromSlash(file)), []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(pageAPIFile, "export const API_VERSION = 3;\n")
+	pin := wasmPin{Repository: "https://github.com/syntaxir/syntaxir", Tag: "playground-wasm-v0.0.1", WasmSHA256: strings.Repeat("a", 64), RuntimeSHA256: strings.Repeat("b", 64), API: 2}
+	if err := checkPinAPI(repo, pin); err == nil || !strings.Contains(err.Error(), "hack/playground-release.sh") {
+		t.Errorf("an older binary: %v", err)
+	}
+	pin.API = 3
+	if err := checkPinAPI(repo, pin); err != nil {
+		t.Errorf("the pages' version: %v", err)
 	}
 }

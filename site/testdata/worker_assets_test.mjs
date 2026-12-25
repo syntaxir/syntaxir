@@ -20,7 +20,7 @@ function worker(manifest, { ok = true } = {}) {
     WebAssembly: { instantiate: async () => ({}) },
   });
   vm.runInContext(source, ctx);
-  return { imported, fetched, messages, init: (wasm) => vm.runInContext(`init(${JSON.stringify({base, wasm, module:{}})})`, ctx) };
+  return { imported, fetched, messages, init: (wasm, api) => vm.runInContext(`init(${JSON.stringify({base, wasm, api, module:{}})})`, ctx) };
 }
 
 for (const [name, asset] of [["current", b], ["previous", a]]) {
@@ -86,4 +86,11 @@ test("worker decompresses a compressed binary it has to fetch itself", async () 
   await vm.runInContext(`init(${JSON.stringify({ base, wasm: base + gz.wasm })})`, ctx);
   assert.deepEqual(instantiated, [module]);
   assert.equal(messages[0].type, "ready");
+});
+
+// The stub binary reports no version of its API, as the binaries before the first version did.
+test("worker refuses a binary of another API version than the page uses", async () => {
+  const w = worker(null);
+  await assert.rejects(w.init(base + "sxir.wasm", 2), /needs version 2 .* has version 1; reload/);
+  assert.ok(!w.messages.some((m) => m.type === "ready"));
 });

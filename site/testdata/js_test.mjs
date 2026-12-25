@@ -53,6 +53,7 @@ test("the nesting limit is explained", () => {
   const res = { ...base, matched: false, error: "nesting too deep: more than 600 rule calls" };
   assert.match(describeResult(res, {}).status.text, /600 rule calls \(the playground's limit.*bytecode-iterative/);
   assert.doesNotMatch(describeResult(res, { backend: "bytecode-iterative" }).status.text, /playground's limit/);
+  assert.doesNotMatch(describeResult(res, { limits: { depth: 600 } }).status.text, /playground's limit/);
 });
 
 test("stack overflows of every browser restart the parser", () => {
@@ -62,6 +63,8 @@ test("stack overflows of every browser restart the parser", () => {
     "RangeError: Maximum call stack size exceeded.", // Safari
     "Go program has already exited",
     "RuntimeError: unreachable",
+    "RuntimeError: indirect call to null", // Firefox, after a WASM stack overflow
+    "call_indirect to a null table entry (evaluating 'this._inst.exports.resume()')", // Safari, likewise
   ]) {
     assert.ok(fatalError(m), m);
   }

@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,6 +40,7 @@ type wasmPin struct {
 	Tag           string `json:"tag"`           // release tag, playground-wasm-v<version>
 	WasmSHA256    string `json:"wasmSHA256"`    // SHA-256 of sxir.wasm.gz
 	RuntimeSHA256 string `json:"runtimeSHA256"` // SHA-256 of wasm_exec.js
+	API           int    `json:"api"`           // version of the API the binary provides
 }
 
 var (
@@ -58,6 +60,47 @@ func (p wasmPin) validate() error {
 	}
 	if !digestPattern.MatchString(p.WasmSHA256) || !digestPattern.MatchString(p.RuntimeSHA256) {
 		return fmt.Errorf("%s: digests must be 64 lowercase hexadecimal characters", wasmPinFile)
+	}
+	if p.API < 1 {
+		return fmt.Errorf("%s: api %d is not a version of the binary's API", wasmPinFile, p.API)
+	}
+	return nil
+}
+
+// The files of the repository that name a version of the playground's API.
+const (
+	wasmAPIFile = "cmd/playground/api.go"             // what a binary built from the repository provides
+	pageAPIFile = "site/static/assets/sxir-client.js" // what the pages use
+)
+
+var (
+	wasmAPIPattern = regexp.MustCompile(`(?m)^const apiVersion = ([0-9]+)$`)
+	pageAPIPattern = regexp.MustCompile(`(?m)^export const API_VERSION = ([0-9]+);$`)
+)
+
+// readAPIVersion returns the version that pattern finds in the file of repo.
+func readAPIVersion(repo, file string, pattern *regexp.Regexp) (int, error) {
+	data, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(file)))
+	if err != nil {
+		return 0, err
+	}
+	m := pattern.FindSubmatch(data)
+	if m == nil {
+		return 0, fmt.Errorf("%s names no API version", file)
+	}
+	return strconv.Atoi(string(m[1]))
+}
+
+// checkPinAPI reports whether the pinned binary provides the API that the pages of repo use. A
+// change to that API is published as a release, and pinned, together with the pages that use it.
+func checkPinAPI(repo string, pin wasmPin) error {
+	want, err := readAPIVersion(repo, pageAPIFile, pageAPIPattern)
+	if err != nil {
+		return err
+	}
+	if pin.API != want {
+		return fmt.Errorf("%s pins %s, whose API has version %d, but the pages use version %d (%s): publish a release with hack/playground-release.sh and pin it in the same change",
+			wasmPinFile, pin.Tag, pin.API, want, pageAPIFile)
 	}
 	return nil
 }
@@ -198,7 +241,11 @@ func playgroundRelease(args []string) error {
 			{Name: releaseWasmFile, Size: len(gz), SHA256: hashBytes(gz), Encoding: "gzip", ContentSize: len(raw), ContentSHA256: hashBytes(raw)},
 			{Name: releaseRuntimeFile, Size: len(runtime), SHA256: hashBytes(runtime)},
 		}}
-	pin := wasmPin{Repository: *repository, Tag: *tag, WasmSHA256: hashBytes(gz), RuntimeSHA256: hashBytes(runtime)}
+	api, err := readAPIVersion(*repo, wasmAPIFile, wasmAPIPattern)
+	if err != nil {
+		return err
+	}
+	pin := wasmPin{Repository: *repository, Tag: *tag, WasmSHA256: hashBytes(gz), RuntimeSHA256: hashBytes(runtime), API: api}
 	if err := pin.validate(); err != nil {
 		return err
 	}

@@ -215,3 +215,7 @@ li[aria-expanded="false"] > .row .twisty::before { content: "▸"; }
   .pg select { max-width: 180px; }
   .panel { max-height: none; }
 }
+
+.pg-limits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border: 0; margin: 0; padding: 0; }
+.pg-limits legend { float: left; margin-right: 8px; color: var(--ink-muted); padding: 0; }
+.pg-limits input { width: 9em; }

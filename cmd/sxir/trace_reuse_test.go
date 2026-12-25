@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/driver/debugtext"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
@@ -25,7 +26,7 @@ rule line = [a-z]+ #atomic "\n"`, "main")
 				t.Fatal(err)
 			}
 			var out bytes.Buffer
-			printer := tracePrinter{w: bufio.NewWriter(&out), json: format == "json", rules: []string{"main"}, showDepth: 1}
+			printer := newTracePrinter(bufio.NewWriter(&out), format == "json", []string{"main"}, 1, false)
 			// The profile records the parses after the edit only, from the trace.
 			var profile instrument.Profile
 			var rec *instrument.ProfileRecorder
@@ -95,7 +96,7 @@ rule line = [a-z]+ #atomic "\n"`, "main")
 			// the total counts that reuse once across the two parses above.
 			out.Reset()
 			snap := profile.Snapshot()
-			if err := printProfile(&out, &snap, snap.Rules, nil, len(snap.Rules)); err != nil {
+			if err := debugtext.WriteProfile(&out, &snap, snap.Rules, nil); err != nil {
 				t.Fatal(err)
 			}
 			if !strings.Contains(out.String(), "31 reused repetition elements (completed root calls)\n") {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"syntaxir.dev/sxir/internal/driver/debugtext"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -164,9 +165,9 @@ func (x *explainer) record(e engine.TraceEvent, top explainFrame, f *value.Synta
 	if len(c.expected) == 0 && len(c.messages) == 0 {
 		return
 	}
-	c.stack = append(c.stack, fmt.Sprintf("%s %s", top.rule, position(e, top.pos)))
+	c.stack = append(c.stack, fmt.Sprintf("%s %s", top.rule, debugtext.Position(e, top.pos)))
 	for i := len(x.stack) - 1; i >= 0; i-- {
-		c.stack = append(c.stack, fmt.Sprintf("%s %s", x.stack[i].rule, position(e, x.stack[i].pos)))
+		c.stack = append(c.stack, fmt.Sprintf("%s %s", x.stack[i].rule, debugtext.Position(e, x.stack[i].pos)))
 	}
 	if !slices.ContainsFunc(ex.calls, func(o explainedCall) bool {
 		return slices.Equal(o.stack, c.stack) && slices.Equal(o.expected, c.expected) && slices.Equal(o.messages, c.messages)
@@ -192,7 +193,7 @@ func (x *explainer) print(w io.Writer, e *value.SyntaxError, limit int) {
 		what = append(what, c.messages...)
 		how := ""
 		if c.matched {
-			how = "matched " + snippet(c.text, 30) + ", then "
+			how = "matched " + debugtext.Snippet(c.text, 30) + ", then "
 		}
 		note := ""
 		if c.memo {

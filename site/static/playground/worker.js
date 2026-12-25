@@ -1,6 +1,7 @@
 // Web Worker that runs sxir.wasm, so that a long parse never freezes the page. The page sends
-// {type: "init", base, wasm, module?} once, then {id, method, req}; each call is answered with
-// {id, out} (the JSON response) or {id, error}.
+// {type: "init", api, base, wasm, module?} once, then {id, method, req}; each call is answered with
+// {id, out} (the JSON response) or {id, error}. {type: "cancel"} cancels the parse that runs: a
+// parse returns control to the worker as it runs, so the message is received while it does.
 
 let ready = null;
 
@@ -42,8 +43,18 @@ async function init(msg) {
   });
   if (!self.sxir) throw new Error("sxir.wasm did not start");
   const v = JSON.parse(self.sxir.version("{}"));
+  // A binary of another version would ignore or refuse what the page asks for.
+  if (msg.api && v.api !== msg.api) {
+    throw new Error(`this page needs version ${msg.api} of the parser's API, and the loaded parser has version ${v.api ?? 1}; reload the page`);
+  }
   self.postMessage({ type: "ready", version: v });
 }
+
+// A parse resumes from a message after it has returned control, so an error such as a stack overflow
+// can then escape every caller: report it, so that the page restarts the worker.
+self.onerror = (message) => {
+  self.postMessage({ type: "exit", error: String(message) });
+};
 
 self.onmessage = async (e) => {
   const msg = e.data;
@@ -56,7 +67,11 @@ self.onmessage = async (e) => {
   }
   try {
     await ready;
-    const out = self.sxir[msg.method](JSON.stringify(msg.req ?? {}));
+    if (msg.type === "cancel") {
+      self.sxir.cancel();
+      return;
+    }
+    const out = await self.sxir[msg.method](JSON.stringify(msg.req ?? {}));
     self.postMessage({ id: msg.id, out });
   } catch (err) {
     self.postMessage({ id: msg.id, error: String(err && err.message ? err.message : err) });

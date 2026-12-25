@@ -32,7 +32,7 @@ export class Element {
 }
 
 export async function playground({ state, app, decode = decodeState, encode = encodeState,
-  waitForInit = true, fetchExamples, compiler = "go", tinygoWasm = "" } = {}) {
+  waitForInit = true, fetchExamples, compiler = "go", tinygoWasm = "", reply } = {}) {
   const elements = new Map();
   let document;
   const el = (id) => {
@@ -57,6 +57,8 @@ export async function playground({ state, app, decode = decodeState, encode = en
   };
   for (const element of elements.values()) element.ownerDocument = document;
   const listeners = {}, timers = new Map(), calls = [], writes = [], copies = [], warnings = [], clients = [];
+  // cancels counts the calls of cancel; dropped is what drop returns, and drops its arguments.
+  const cancellation = { cancels: 0, dropped: 0, drops: [] };
   let timerID = 0;
   const location = { hash: state ? "#" + await encodeState(state) : "", assigned: "" };
   Object.defineProperty(location, "href", { get: () => "https://example.test/playground/" + (compiler === "tinygo" ? "?compiler=tinygo" : "") + location.hash });
@@ -65,10 +67,13 @@ export async function playground({ state, app, decode = decodeState, encode = en
   class SXIRClient {
     constructor(base, options) { clients.push({ base, options }); }
     async start() { return { module: "controlled", go: "controlled" }; }
+    cancel() { cancellation.cancels++; }
+    drop(keys) { cancellation.drops.push([...keys]); return cancellation.dropped; }
     async call(method, req) {
       calls.push({ method, req: structuredClone(req) });
       if (method === "generate") return { code: "package parser", diagnostics: [] };
-      return {
+      // reply answers a call in place of the default parse response, when it returns one.
+      return reply?.(method, req) ?? {
         compile: { ok: true, diagnostics: [], rules: [{ name: "main" }, { name: "alt" }], types: [], start: "main" },
         matched: true, start: req.start || "main", nodes: 0, json: "", sexpr: "", errors: [],
       };
@@ -76,7 +81,7 @@ export async function playground({ state, app, decode = decodeState, encode = en
   }
   const context = vm.createContext({
     ...highlighting, decodeState: decode, encodeState: encode, describeResult, fmtTime, TreeView,
-    SXIRClient, siteRoot: () => "/", document, location, URL,
+    SXIRClient, siteRoot: () => "/", document, location, URL, TextEncoder,
     console: { ...console, warn: (...args) => warnings.push(args) },
     navigator: { clipboard: { writeText: async (text) => copies.push(text) } },
     window: { addEventListener: (name, fn) => { listeners[name] = fn; } },
@@ -95,7 +100,7 @@ export async function playground({ state, app, decode = decodeState, encode = en
   };
   const ready = initialization.then(() => flush(0));
   const h = {
-    el, calls, clients, writes, copies, warnings, timers, location, flush, context, ready,
+    el, calls, cancellation, clients, writes, copies, warnings, timers, location, flush, context, ready,
     async event(id, name, event = {}) {
       for (const fn of el(id).listeners[name] || []) await fn(event);
     },

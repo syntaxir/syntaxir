@@ -9,6 +9,10 @@
 // quickly does not queue a parse per keystroke. A call that takes longer than the timeout terminates
 // the worker; the calls queued behind it then run on a new worker.
 
+// API_VERSION is the version of the API of sxir.wasm that the site's pages use (apiVersion in
+// cmd/playground): the worker refuses a binary with another.
+export const API_VERSION = 2;
+
 const modulePromises = new Map();
 
 // wasmBytes returns the WebAssembly binary of a response. The site publishes its binaries
@@ -46,7 +50,7 @@ function compileModule(url) {
 // it exited, trapped, or overflowed the JavaScript stack ("Maximum call stack size exceeded" in
 // Chromium and Safari, "too much recursion" in Firefox).
 export function fatalError(message) {
-  return /exited|unreachable|call stack|too much recursion|stack overflow/i.test(message);
+  return /exited|unreachable|indirect call|call_indirect|null function|call stack|too much recursion|stack overflow/i.test(message);
 }
 
 // friendlyError explains a fatal error.
@@ -105,9 +109,9 @@ export class SXIRClient {
       worker.onerror = (e) => reject(new Error(e.message || "the parser worker failed to start"));
     });
     try {
-      worker.postMessage({ type: "init", base: this.base, wasm: this.wasm, module });
+      worker.postMessage({ type: "init", api: API_VERSION, base: this.base, wasm: this.wasm, module });
     } catch {
-      worker.postMessage({ type: "init", base: this.base, wasm: this.wasm }); // the module cannot be sent: compile in the worker
+      worker.postMessage({ type: "init", api: API_VERSION, base: this.base, wasm: this.wasm }); // the module cannot be sent: compile in the worker
     }
     try {
       this.version = await ready;
@@ -118,6 +122,13 @@ export class SXIRClient {
       }
       throw err;
     }
+    // Once the worker runs, its error event reports an error that no handler in it caught, such as a
+    // stack overflow that Firefox reports only here: the program cannot continue.
+    worker.onerror = (e) => {
+      if (this.worker !== worker) return;
+      e.preventDefault?.();
+      this.restart(e.message || "the parser stopped unexpectedly");
+    };
     return this.version;
   }
 
@@ -159,6 +170,24 @@ export class SXIRClient {
     this.worker.postMessage({ id: c.id, method: c.method, req: c.req });
   }
 
+  // cancel cancels the parse that the worker is running, if any: its call then resolves with a
+  // response whose cancelled is true.
+  cancel() {
+    if (this.active) this.worker?.postMessage({ type: "cancel" });
+  }
+
+  // drop rejects the queued calls with one of the keys, as if newer calls had replaced them, and
+  // returns how many there were.
+  drop(keys) {
+    const before = this.queue.length;
+    this.queue = this.queue.filter((c) => {
+      if (!keys.includes(c.key)) return true;
+      c.reject(superseded());
+      return false;
+    });
+    return before - this.queue.length;
+  }
+
   onTimeout(c) {
     if (this.active !== c) return;
     this.active = null;
@@ -176,7 +205,7 @@ export class SXIRClient {
         reject(new Error(msg.error));
         return;
       case "exit":
-        this.restart("the parser stopped unexpectedly");
+        this.restart(msg.error || "the parser stopped unexpectedly");
         return;
     }
     const c = this.active;
