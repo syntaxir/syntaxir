@@ -293,8 +293,8 @@ of preimages.
 
 - For a rule that $S$ memoizes, $\varphi(e)$ is an evaluation of $S$ with the signature of $e$ (Step 2).
   $P$ evaluates each such signature outside contexts of growths at most twice, once inside and once
-  outside lookaheads and `skip`s, and inside them only for a leader or with missing-token insertion,
-  since a Document evaluates any other memoized call there as one outside them
+  outside lookaheads and `skip`s, and inside them only with missing-token insertion,
+  since a Document evaluates any other memoized call there, a leader's too, as one outside them
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). A Document stores the result
   of every evaluation outside contexts of growths ([Reuse Model](../runtime/documents.md#reuse-model)), and a store never narrows the calls
   that an entry answers ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Within

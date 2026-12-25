@@ -632,9 +632,9 @@ Then, for a constant c:
    values of variables the parse from scratch also evaluates. For a rule
    that a parse from scratch memoizes, P evaluates each such combination at
    most twice: once inside lookaheads and once outside them, and only once
-   where the rule is called inside a lookahead other than as a leader or in
-   the context of a growth, since a Document evaluates such a call as one
-   outside the lookahead, whose result answers every call
+   where the parse inserts no missing tokens, since a Document evaluates a
+   call inside a lookahead, of a leader or in the context of a growth too,
+   as one outside the lookahead, whose result answers every call
    ([Evaluations of Rules](parsing.md#evaluations-of-rules)). So an entry
    that a reused result covers, which is not looked up and can lag, costs P
    one evaluation of its call when the parse reaches it again, inside a
