@@ -125,15 +125,33 @@ sxir_cpu_count() {
   case $n in '' | 0* | *[!0-9]*) die "SXIR_CPU_COUNT must be a decimal integer of at least 1, not '$n'" ;; esac
   echo "$n"
 }
+# sxir_cpu_slots heavy|light prints the most jobs of the class that the CPU admission of their reservations
+# (hack/memguard-lib.sh mg_res_try) can ever let run at once: each is admitted with at least 2 threads, a heavy one from
+# the heavy jobs' part of the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4, less SXIR_CPU_LIGHT_RESERVE, kept
+# when that leaves 2), a light one from the whole budget; at least 1. The slot counts of the queues default to it, so
+# that they never hold a job back that its reservation would admit: the memory and CPU reservations bound the work on
+# the machine, and a fixed count of slots below them would only leave room idle.
+sxir_cpu_slots() {
+  local c t r
+  c=$(sxir_cpu_count) || exit 1
+  t=${SXIR_CPU_BUDGET:-$((c - 4))}
+  case $t in '' | *[!0-9-]*) t=$((c - 4)) ;; esac
+  [ "$t" -ge 1 ] || t=1
+  [ "$t" -le "$c" ] || t=$c
+  r=${SXIR_CPU_LIGHT_RESERVE:-2}
+  case $r in '' | *[!0-9]*) r=2 ;; esac
+  [ $((t - r)) -ge 2 ] || r=0
+  [ "$1" = light ] || t=$((t - r))
+  t=$((t / 2)); [ "$t" -ge 1 ] || t=1
+  echo "$t"
+}
+
 # sxir_shared_slots prints K, the number of benchlock.sh holders of the shared class that may run at
-# once: BENCHLOCK_SHARED when set, else one per six cores, between 1 and 3. A shared job is a gate
-# run at GOMAXPROCS 4 and nice 15, so K of them leave room for the test slots.
+# once: BENCHLOCK_SHARED when set, else the most heavy jobs that the CPU admission allows (sxir_cpu_slots), so that the
+# reservations alone decide how many run.
 sxir_shared_slots() {
-  local k=${BENCHLOCK_SHARED:-} c
-  if [ -z "$k" ]; then
-    c=$(sxir_cpu_count) || exit 1
-    k=$((c / 6)); [ "$k" -ge 1 ] || k=1; [ "$k" -le 3 ] || k=3
-  fi
+  local k=${BENCHLOCK_SHARED:-}
+  [ -n "$k" ] || k=$(sxir_cpu_slots heavy) || exit 1
   case $k in '' | *[!0-9]* | 0) die "BENCHLOCK_SHARED must be a positive integer, not '$k'" ;; esac
   echo "$k"
 }
@@ -261,7 +279,8 @@ sxir_slots_held() {
   echo "$n"
 }
 
-# sxir_light_slots prints the slots of each light lane, SXIR_LIGHT_SLOTS (default 1): the light jobs of
+# sxir_light_slots prints the slots of each light lane, SXIR_LIGHT_SLOTS when it is set, else the most light jobs that
+# the CPU admission allows (sxir_cpu_slots): the light jobs of
 # testslot.sh (slots/1001 on, their records in slots/light/queue) and the shared light jobs of benchlock.sh
 # (benchlock/shared/light.<tag>.<pid>) each run in that many slots of their own, beside the heavy ones, ranked
 # only among themselves.
@@ -276,7 +295,8 @@ sxir_light_lane() {
 }
 
 sxir_light_slots() {
-  local k=${SXIR_LIGHT_SLOTS:-1}
+  local k=${SXIR_LIGHT_SLOTS:-}
+  [ -n "$k" ] || k=$(sxir_cpu_slots light) || exit 1
   case $k in '' | *[!0-9]* | 0) die "SXIR_LIGHT_SLOTS must be a positive integer, not '$k'" ;; esac
   echo "$k"
 }

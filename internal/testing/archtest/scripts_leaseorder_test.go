@@ -144,7 +144,7 @@ func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
 		t.Fatalf("a job ran after four passed the waiting heavy job: %v", ev)
 	}
 	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
-	if !strings.Contains(out, "heavy, passed by 4 of at most 4 jobs") {
+	if !strings.Contains(out, "heavy, passed by 4 jobs of at most 4") {
 		t.Errorf("queue-status.sh does not show the four passes of the barrier:\n%s", out)
 	}
 	_ = holder.Process.Kill()
