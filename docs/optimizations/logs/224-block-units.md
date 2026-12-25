@@ -55,7 +55,9 @@ until a run on a stated tip has passed:
   `TestBlockUnitsReplacementLiteral` checks `"x\u{FFFD}"` on `x` `0xFF`; `TestBlockUnitsStartPosition`
   checks the counter at the start of a parse.
 
-The setting is an experiment, off by default. It changes no total and no decision. Its time has not
+The setting is an experiment, off by default. It changes no total and no decision.
+
+Scope: this log covers step 2 of record 099's implementation sequence, the Go printer and library. Step 4, the TypeScript printer, is not started. The TypeScript parity test of record 099's Testing section is not run, and the charge agreement has no TypeScript arm for `block-units`. Such an arm would pass without the printer honoring the setting, because block units change no total. The step is tracked in #400. Its time has not
 been measured. Counted instructions do not show the work it was meant to remove: the parse of a typed
 Go parser with limit controls, generated with the setting on, retires more instructions than with it
 off. The parse runs single-threaded with the collector off, and the cost per parse is the
