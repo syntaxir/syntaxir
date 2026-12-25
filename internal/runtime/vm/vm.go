@@ -324,10 +324,11 @@ func (vm *Program) operatorsRule(pi *bytecode.OperatorsRuleInfo) *state.Operator
 	return pr
 }
 
-// Machine is the state of the bytecode VM for one parse, beside the parser it runs on: the register
-// files of the running Flow bodies. The parser holds it as its backend state (machineOf). A driver
-// built on this VM that needs state of its own, such as frames, embeds Machine in that state and
-// points driver at it.
+// Machine is the state of the bytecode VM beside the parser it runs on: the register files of the
+// running Flow bodies and the state of the driver that runs them. The parser holds it as its backend
+// state (machineOf), and a Document keeps it between parses, which Keep resets. A driver built on
+// this VM that needs state of its own, such as frames, keeps that state in driver, and the state
+// refers back to its Machine.
 type Machine struct {
 	p      *state.Parser
 	regs   regFiles // the register files of the running Flow bodies

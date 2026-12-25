@@ -99,3 +99,26 @@ func TestResetDropsTheStack(t *testing.T) {
 		}
 	})
 }
+
+// TestRunnerOfAMachineBesideTheParser checks that a machine that is not the parser's backend state,
+// such as the state of a handoff to the VM, gets an iterative state of its own: the same one on each
+// call, over that machine, and not the one of the parser's VM state.
+func TestRunnerOfAMachineBesideTheParser(t *testing.T) {
+	p := &state.Parser{}
+	own := ivmMachineOf(p)
+	mc := &Machine{p: p}
+	im := mc.runner()
+	if im.Machine != mc || mc.runner() != im {
+		t.Fatal("the iterative state of a machine is not kept over that machine")
+	}
+	if im == own || ivmMachineOf(p) != own || machineOf(p) == mc {
+		t.Fatal("a machine beside the parser shares the iterative state of the parser's VM state")
+	}
+	var done int
+	if res := im.iterate(nil, &chainFrame{t: t, depth: 3, done: &done}); !res.ok || done != 4 {
+		t.Fatalf("a run on the machine beside the parser: ok %v, %d returns, want 4", res.ok, done)
+	}
+	if len(own.stack) != 0 {
+		t.Fatalf("a run on the machine beside the parser left %d frames on the parser's stack", len(own.stack))
+	}
+}
