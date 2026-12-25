@@ -160,6 +160,10 @@ rule letters = d:[a-z]+ => text($d)
 rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
 rule letters = d:[a-z]+ => text($d)
 `, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"}},
+	{name: "scanvalsl", src: `@start
+rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters ";" => $w)
+rule letters = d:[a-z]+ => $d
+`, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"}},
 	{name: "ordinary", src: `@start
 rule main = (stmt ";")* $$
 rule stmt = -([a-z] [0-9] [a-z]) "!" / (c:[a-zA-Z0-9_+*/%.] "#" => text($c)) / -kw "(" / -kw "[" / !kw id
