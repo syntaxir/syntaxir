@@ -59,7 +59,7 @@ type admitParams struct {
 	env        []string // extra environment, KEY=VALUE
 	// train names a landing train: the job runs in its worktree, of a scratch state directory, with SXIR_TRAIN set.
 	train string
-	// old makes the job one of an earlier copy of memguard-lib.sh (testdata/memguard-3cda8bc56, the last one that
+	// old makes the job one of an earlier copy of memguard-lib.sh (testdata/queue-scripts-14d494b13, the last one that
 	// counts the passes of a barrier in reserve/barrier.state) that knows no train either: no arrival is a train's.
 	old bool
 	// earlier makes the job one of that earlier copy as it is, trains known.
@@ -89,7 +89,7 @@ if [ -n "${P_OWN:-}" ]; then
   printf '%s %s\n' $$ "${P_PASSES:-3}" > "$SXIR_MEM_DIR/reserve/barrier.passes"
 fi
 [ -z "${P_OLD:-}" ] || mg_train_last=0
-mg_time_limit=${P_TLIM:-600} mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_res_lrsv=${P_LRSV:-}
+mg_time_limit=${P_TLIM:-600} mg_tag=probe mg_plan_class=$P_CLASS mg_res_bytes=$P_RES mg_res_budget=$P_BUDGET mg_cpu_max=$P_MAX mg_cpu_total=$P_TOTAL mg_cpu_at_plan=${P_AT_PLAN:-} mg_res_lrsv=${P_LRSV:-} mg_slot_lane=${P_SLOT_LANE:-} mg_slot_n=${P_SLOT_N:-}
 if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why"; fi`
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_MEM_BARRIER_BYPASS=") || strings.HasPrefix(kv, "SXIR_TRAIN=")
@@ -129,7 +129,7 @@ if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why
 // earlierMemguardLib is the copy of hack/memguard-lib.sh before the shadow time of the barrier: it lets a fixed
 // number of jobs (SXIR_MEM_BARRIER_BYPASS, default 4) pass the barrier, counted in reserve/barrier.state. Lanes on
 // older commits run it beside the current copy, so the tests run it as one of them.
-const earlierMemguardLib = "testdata/memguard-3cda8bc56/memguard-lib.sh"
+const earlierMemguardLib = "testdata/queue-scripts-14d494b13/memguard-lib.sh"
 
 // hold writes a reservation of a live job with the given threads (reserve/holders/<pid>).
 func hold(t *testing.T, mem, pid, start, bytes, threads, class string) {

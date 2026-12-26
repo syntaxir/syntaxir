@@ -136,9 +136,9 @@ the CPU budget: as many as its admission can let run at once, each job with at l
 jobs with the default budget of 14), so the reservations, not a fixed count, bound the work on the machine. A job that
 does not fit waits first in line, and a later job that fits passes it only when it cannot delay it: when the later job's
 deadline (its time limit from its admission) comes before the time by which the deadlines of the holders free what the
-first job needs, or when the first job still fits then beside it. So small and short jobs use the room a big job cannot
-use yet, and the big job still starts by that time. Every queued job has a time limit, a whole gate run through a queue
-4 hours at least, counted from its admission (`reserve/times/<pid>` of the memory directory), not from the process start
+first job needs, or when the first job still fits then beside it, the slot of its queue included. So small and short jobs use the room a big job cannot
+use yet, and the big job still starts by that time. Every queued job has a time limit (at most 8 hours unless
+`SXIR_TIME_LIMIT` declares more, grown for a step that starts with fewer threads than its plan), a whole gate run through a queue 4 hours at least, counted from its admission (`reserve/times/<pid>` of the memory directory), not from the process start
 that the ledger records, which includes the time the job waited in the queue. A step also
 reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
 with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
