@@ -16,6 +16,7 @@ internal/backend/codegen/golang/print internal/testing/exectest internal/testing
 internal/backend/codegen/golang/print pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo
 internal/backend/codegen/golang/print pkg/runtime/query pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl
 internal/backend/codegen/golang/print pkg/runtime/vm pkg/sample spec/language
+internal/backend/codegen/golang/print internal/bench/parsers/minilangdoc internal/bench/parsers/minilangtdoc internal/bench/parsers/minilangtdoc/types
 
 internal/backend/codegen/typescript/print internal/backend/codegen/typescript/print examples examples/calculator
 internal/backend/codegen/typescript/print internal/backend/codegen/typescript/lib internal/testing/codegentest
@@ -30,10 +31,12 @@ internal/runtime/engine internal/runtime/vm internal/testing/codegentest interna
 internal/runtime/engine internal/testing/factstest pkg/runtime pkg/runtime/input pkg/runtime/instrument
 internal/runtime/engine pkg/runtime/libgo pkg/runtime/query pkg/runtime/schema pkg/runtime/value
 internal/runtime/engine pkg/runtime/value/impl pkg/runtime/vm pkg/sample spec/language
+internal/runtime/engine internal/bench/parsers/minilangdoc internal/bench/parsers/minilangtdoc internal/bench/parsers/minilangtdoc/types
 
 pkg/runtime/libgo pkg/runtime/libgo examples examples/calculator internal/backend/codegen/typescript/lib
 pkg/runtime/libgo internal/testing/codegentest pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/query
 pkg/runtime/libgo pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl pkg/runtime/vm
+pkg/runtime/libgo internal/bench/parsers/minilangdoc internal/bench/parsers/minilangtdoc internal/bench/parsers/minilangtdoc/types
 
 internal/frontend/parser internal/frontend/parser examples examples/calculator spec/language
 
