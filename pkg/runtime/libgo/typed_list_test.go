@@ -95,7 +95,7 @@ func TestTypedLazyKidsMaterializeOnce(t *testing.T) {
 		vals[i] = i
 	}
 	c, _ := valueimpl.NewChunkedCounted(typedPtrs(vals))
-	node := &TSeq{lazy: &lazyKids{list: c}}
+	node := &TSeq{x: &seqExt{lazy: &lazyKids{list: c}}}
 	var calls atomic.Int32
 	kidsMaterialized = func(int) { calls.Add(1) }
 	defer func() { kidsMaterialized = nil }()

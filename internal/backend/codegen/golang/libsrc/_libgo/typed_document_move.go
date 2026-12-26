@@ -249,11 +249,12 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 			c.Kids[i] = m.Value(k)
 		}
 	}
-	if x.fields != nil {
-		c.fields = m.p.tfields(len(x.fields))
-		for _, f := range x.fields {
-			c.fields = append(c.fields, tfield{f.name, m.Value(f.val)})
+	if xf := x.recFields(); xf != nil {
+		cf := m.p.tfields(len(xf))
+		for _, f := range xf {
+			cf = append(cf, tfield{f.name, m.Value(f.val)})
 		}
+		c.setRecFields(cf)
 	}
 	return c
 }

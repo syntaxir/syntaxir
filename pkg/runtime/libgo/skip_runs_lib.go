@@ -300,7 +300,7 @@ func (p *TParser) SkipList(start int) *TSeq {
 	var n *TSeq
 	if w.vals.tvals.placed {
 		n = p.NewNode(valueimpl.TypeList, start, p.Pos, nil)
-		n.lazy = &lazyKids{list: w.vals.tlist}
+		n.setLazy(&lazyKids{list: w.vals.tlist})
 	} else {
 		n = p.NewNode(valueimpl.TypeList, start, p.Pos, endVals(&w.vals.tvals, p.NewVals))
 	}

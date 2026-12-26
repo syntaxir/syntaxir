@@ -578,11 +578,49 @@ type TSeq struct {
 	// a typed walk (SkipList) holds its children as lazy: the chunked list of the walk, materialized once
 	// into the cell that the node and its conversion copies share. Materializing charges nothing
 	// (spec/runtime/parsing.md#cost).
-	Kids   []any
-	lazy   *lazyKids
+	Kids  []any
+	x     *seqExt
+	fresh bool
+	nt    uint16
+}
+
+// seqExt holds the rarely set parts of a TSeq: the fields of a record (a tuple with names) and the
+// lazy children of a node made by a typed walk. One pointer keeps TSeq at 64 bytes.
+type seqExt struct {
 	fields []tfield
-	fresh  bool
-	nt     uint16
+	lazy   *lazyKids
+}
+
+// recFields returns the fields of the record n, if it has any.
+func (n *TSeq) recFields() []tfield {
+	if n.x == nil {
+		return nil
+	}
+	return n.x.fields
+}
+
+// setRecFields sets the fields of the record n.
+func (n *TSeq) setRecFields(f []tfield) {
+	if n.x == nil {
+		n.x = &seqExt{}
+	}
+	n.x.fields = f
+}
+
+// lazyCell returns the lazy children of n, or nil when n holds its children.
+func (n *TSeq) lazyCell() *lazyKids {
+	if n.x == nil {
+		return nil
+	}
+	return n.x.lazy
+}
+
+// setLazy makes the children of n lazy through the cell c.
+func (n *TSeq) setLazy(c *lazyKids) {
+	if n.x == nil {
+		n.x = &seqExt{}
+	}
+	n.x.lazy = c
 }
 
 // lazyKids is the children of a lazy node: its chunked list and, once materialized, the slice of the
@@ -596,7 +634,7 @@ type lazyKids struct {
 
 // TKids returns the children of n. A lazy node materializes them on first use.
 func (n *TSeq) TKids() []any {
-	if c := n.lazy; c != nil {
+	if c := n.lazyCell(); c != nil {
 		c.once.Do(func() {
 			c.kids = chunkKids(c.list)
 			if kidsMaterialized != nil {
@@ -615,8 +653,8 @@ var kidsMaterialized func(n int)
 
 // kidsLen is the number of children of n, read without materializing them.
 func (n *TSeq) kidsLen() int {
-	if n.lazy != nil {
-		return n.lazy.list.Len()
+	if c := n.lazyCell(); c != nil {
+		return c.list.Len()
 	}
 	return len(n.Kids)
 }
@@ -659,7 +697,7 @@ func (n *TSeq) TStruct() bool           { return false }
 func (n *TSeq) TFresh() bool            { return n.fresh }
 func (n *TSeq) TSetFresh(f bool)        { n.fresh = f }
 func (n *TSeq) TField(name string) (any, bool) {
-	for _, f := range n.fields {
+	for _, f := range n.recFields() {
 		if f.name == name {
 			return f.val, true
 		}
@@ -668,13 +706,14 @@ func (n *TSeq) TField(name string) (any, bool) {
 }
 
 func (n *TSeq) set(name string, v any) {
-	for i := range n.fields {
-		if n.fields[i].name == name {
-			n.fields[i].val = v
+	f := n.recFields()
+	for i := range f {
+		if f[i].name == name {
+			f[i].val = v
 			return
 		}
 	}
-	n.fields = append(n.fields, tfield{name, v})
+	n.setRecFields(append(f, tfield{name, v}))
 }
 
 // tshape is Node.shape for the values of the typed library that are TVal.
@@ -2057,12 +2096,17 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 	c := p.nodes.one()
 	*c = *x
 	c.nt, c.fresh = nt, false
+	// The copy has its own extension: its record fields are its own, and its lazy cell is shared
+	// unless x is fresh, whose copy keeps the children it holds now in its own slice.
+	lz := x.lazyCell()
+	c.x = nil
+	c.setRecFields(append([]tfield(nil), x.recFields()...))
 	if x.fresh {
 		// The rule that made x may still change it; the copy keeps what it holds now, in its own slice.
-		c.lazy = nil
 		c.Kids = append([]any(nil), x.TKids()...)
+	} else if lz != nil {
+		c.setLazy(lz)
 	}
-	c.fields = append([]tfield(nil), x.fields...)
 	return c
 }
 
@@ -2145,8 +2189,8 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 		kids[0] = v
 		t = p.NewNode("tuple", start, end, kids)
 	}
-	if t.fields == nil {
-		t.fields = p.tfields(len(names))
+	if t.recFields() == nil {
+		t.setRecFields(p.tfields(len(names)))
 	}
 	for i, name := range names {
 		if vals[i] != nil {
@@ -2780,7 +2824,7 @@ func (p *TParser) OperatorsRuleBuild(r *TRule, a *TOperatorsRuleAttempt, lhs any
 	}
 	n := p.newNodeAt("tuple", start, end, kids)
 	n.fresh = false
-	n.fields = fields
+	n.setRecFields(fields)
 	n.nt = r.OpNt // made with the named node type of the operators, if any
 	return n, p.offsetOf(start)
 }
