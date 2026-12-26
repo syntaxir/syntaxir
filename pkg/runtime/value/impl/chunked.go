@@ -76,7 +76,24 @@ func subs[N any](n *chunkNode[N], d int32) []sub[N] {
 	return out
 }
 
-func newLeaf[N any](elems []*N) *chunkNode[N] {
+// Made counts the chunk nodes that a split, a join or a constructor creates, and their entries: the
+// memory a list takes in its own size model is its entries.
+type Made struct {
+	Nodes   int // the nodes created
+	Entries int // the entries of the nodes created: elements of leaves, children of inner nodes
+}
+
+// count adds one node of n entries to made, the counter of the nodes that a split or a join creates,
+// when it is not nil.
+func count(made *Made, n int) {
+	if made != nil {
+		made.Nodes++
+		made.Entries += n
+	}
+}
+
+func newLeaf[N any](made *Made, elems []*N) *chunkNode[N] {
+	count(made, len(elems))
 	return &chunkNode[N]{size: len(elems), elems: elems}
 }
 
@@ -89,7 +106,8 @@ func newInner[N any](kids []*chunkNode[N]) *chunkNode[N] {
 }
 
 // newInnerAt returns the inner node, reached at base, of the nodes kids at their absolute distances.
-func newInnerAt[N any](kids []sub[N], base int32) *chunkNode[N] {
+func newInnerAt[N any](made *Made, kids []sub[N], base int32) *chunkNode[N] {
+	count(made, len(kids))
 	n := &chunkNode[N]{kids: make([]*chunkNode[N], len(kids))}
 	for j, k := range kids {
 		n.kids[j] = k.n
@@ -106,23 +124,65 @@ func newInnerAt[N any](kids []sub[N], base int32) *chunkNode[N] {
 
 // NewChunked returns the chunked list of elems, with every node as full as the fill allows to be
 // even. It copies elems.
-func NewChunked[N any](elems []*N) *Chunked[N] {
+func NewChunked[N any](elems []*N) *Chunked[N] { return newChunked(nil, elems) }
+
+// NewChunkedCounted is NewChunked, and also returns the chunk nodes that it creates.
+func NewChunkedCounted[N any](elems []*N) (*Chunked[N], Made) {
+	var made Made
+	return newChunked(&made, elems), made
+}
+
+func newChunked[N any](made *Made, elems []*N) *Chunked[N] {
 	if len(elems) == 0 {
 		return nil
 	}
 	level := make([]*chunkNode[N], 0, (len(elems)+chunkMax-1)/chunkMax)
 	for _, part := range evenParts(len(elems)) {
-		level = append(level, newLeaf(append([]*N(nil), elems[part[0]:part[1]]...)))
+		level = append(level, newLeaf(made, append([]*N(nil), elems[part[0]:part[1]]...)))
 	}
 	height := 0
 	for len(level) > 1 {
 		next := make([]*chunkNode[N], 0, (len(level)+chunkMax-1)/chunkMax)
 		for _, part := range evenParts(len(level)) {
-			next = append(next, newInner(append([]*chunkNode[N](nil), level[part[0]:part[1]]...)))
+			kids := append([]*chunkNode[N](nil), level[part[0]:part[1]]...)
+			count(made, len(kids))
+			next = append(next, newInner(kids))
 		}
 		level, height = next, height+1
 	}
 	return &Chunked[N]{root: level[0], height: height}
+}
+
+// UnseenFrom returns the entries of the chunk nodes that hold the elements of c from index i on, and
+// that seen does not have, and adds them to seen. A node counts once for all the lists that share
+// it, so the memory of a set of lists is the entries of the nodes that the set holds. It visits only
+// the nodes that hold the suffix, and shares the nodes of the prefix with the caller.
+func (c *Chunked[N]) UnseenFrom(i int, seen map[any]struct{}) int {
+	if c.Len() == 0 || i >= c.Len() {
+		return 0
+	}
+	return unseenFrom(c.root, i, seen)
+}
+
+// unseenFrom counts the entries of the node n that seen does not have, and of the nodes below it that
+// hold the elements from index i on, and adds them to seen. A node that seen has is shared with a list
+// counted before, and so are the nodes below it.
+func unseenFrom[N any](n *chunkNode[N], i int, seen map[any]struct{}) int {
+	if _, met := seen[n]; met {
+		return 0
+	}
+	seen[n] = struct{}{}
+	if n.kids == nil {
+		return len(n.elems)
+	}
+	entries, start := len(n.kids), 0
+	for _, kid := range n.kids {
+		if start+kid.size > i {
+			entries += unseenFrom(kid, max(i-start, 0), seen)
+		}
+		start += kid.size
+	}
+	return entries
 }
 
 // Shifted returns the list c with every range of its elements increased by d. It shares every node
@@ -332,66 +392,213 @@ func shiftSlots[N any](elems []*N, d int32, shift Shifter[N]) []*N {
 	return out
 }
 
-// Split returns the list of the elements of c before i and the list of those from i. It copies
-// only the nodes on the path to i and the nodes that rebalancing touches beside it; shift makes the
-// shifts of the elements that rebalancing moves between leaves reached at different distances. It
-// panics if i is out of the range [0, Len()].
+// Split returns the list of the elements of c before i and the list of those from i. It creates
+// O(height) nodes and shares every other node.
 func (c *Chunked[N]) Split(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N]) {
+	l, r, _ := c.SplitCounted(i, shift)
+	return l, r
+}
+
+// SplitCounted is Split, and also returns the number of chunk nodes that it creates: each of them is
+// a node of one of the two results, and there are at most 4h+2 of them for a list of height h.
+//
+// It descends one path to the deepest level where the cut falls inside a node: a leaf or an inner
+// node whose cut falls between two children. Each side then carries a forest: a nonempty sequence of
+// items of one height, all valid non-root nodes, or at height -1 the elements of one leaf. Going up,
+// each level adds the path node's entries on that side, which are of the height below. When the
+// forest has that height, its items and the entries are concatenated; when it is shorter, the forest
+// merges into the adjacent entry along its edge, copying that edge. A forest of 16 or more items is
+// wrapped at once into one node of the next height, so an underfull carry is never built as a node:
+// it is carried as its items, which are valid nodes, until a sibling of the right height takes them.
+func (c *Chunked[N]) SplitCounted(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N], Made) {
 	if i < 0 || i > c.Len() {
 		panic("valueimpl: chunked list split out of range")
 	}
 	if i == 0 {
-		return nil, c
+		return nil, c, Made{}
 	}
 	if i == c.Len() {
-		return c, nil
+		return c, nil, Made{}
 	}
-	return split(sub[N]{c.root, c.dist}, c.height, i, shift)
+	var made Made
+	type step struct {
+		ks []sub[N] // the entries of the path node at their absolute distances
+		j  int      // the entry the path takes
+	}
+	path := make([]step, 0, c.height)
+	var left, right forest[N]
+	s, h := sub[N]{c.root, c.dist}, c.height
+	for {
+		if s.n.kids == nil {
+			left = forest[N]{f: -1, elems: s.n.elems[:i:i], d: s.d}
+			right = forest[N]{f: -1, elems: s.n.elems[i:], d: s.d}
+			break
+		}
+		ks := subs(s.n, s.d)
+		j := 0
+		for i >= ks[j].n.size {
+			i -= ks[j].n.size
+			j++
+		}
+		if i == 0 { // the cut is between the entries j-1 and j, and j >= 1
+			left = forest[N]{f: h - 1, items: ks[:j:j]}
+			right = forest[N]{f: h - 1, items: ks[j:]}
+			break
+		}
+		path = append(path, step{ks, j})
+		s, h = ks[j], h-1
+	}
+	b := h
+	left.settle(&made, b)
+	right.settle(&made, b)
+	for t := b + 1; t <= c.height; t++ {
+		st := path[c.height-t]
+		left.addBefore(&made, st.ks[:st.j:st.j], t, shift)
+		right.addAfter(&made, st.ks[st.j+1:], t, shift)
+	}
+	return left.list(&made), right.list(&made), made
 }
 
-func split[N any](s sub[N], height, i int, shift Shifter[N]) (*Chunked[N], *Chunked[N]) {
-	n := s.n
-	if n.kids == nil {
-		return chunkedOf(newLeaf(n.elems[:i:i]), 0, s.d), chunkedOf(newLeaf(n.elems[i:]), 0, s.d)
+// forest is the carry of one side of a split: items of height f, or at f = -1 the elements elems of
+// one leaf, reached at d.
+type forest[N any] struct {
+	f     int
+	elems []*N
+	d     int32
+	items []sub[N]
+}
+
+func (F *forest[N]) count() int {
+	if F.f < 0 {
+		return len(F.elems)
 	}
-	ks := subs(n, s.d)
-	j := 0
-	for i >= ks[j].n.size {
-		i -= ks[j].n.size
-		j++
+	return len(F.items)
+}
+
+// settle wraps a forest of chunkMin or more items, of height t-1, into one node of height t.
+func (F *forest[N]) settle(made *Made, t int) {
+	if F.f != t-1 {
+		panic("settle: forest not at t-1")
 	}
-	var left, right *Chunked[N]
-	if i > 0 {
-		left, right = split(ks[j], height-1, i, shift)
+	n := F.count()
+	if n < chunkMin {
+		return
+	}
+	if n > chunkMax {
+		panic("settle: forest overflows one node")
+	}
+	if F.f < 0 {
+		F.items = []sub[N]{{newLeaf(made, F.elems), F.d}}
+		F.elems = nil
 	} else {
-		right = chunkedOf(ks[j].n, height-1, ks[j].d)
+		F.items = []sub[N]{{newInnerAt(made, F.items, F.items[0].d), F.items[0].d}}
 	}
-	return Join(ofKids(ks[:j], height, s.d), left, shift), Join(right, ofKids(ks[j+1:], height, s.d), shift)
+	F.f = t
 }
 
-// ofKids returns the list whose root, reached at base, holds kids, nodes one level below height.
-func ofKids[N any](kids []sub[N], height int, base int32) *Chunked[N] {
-	switch len(kids) {
-	case 0:
-		return nil
-	case 1:
-		return chunkedOf(kids[0].n, height-1, kids[0].d)
+// addBefore puts the entries L of height t-1 before the forest: the left side at level t.
+func (F *forest[N]) addBefore(made *Made, L []sub[N], t int, shift Shifter[N]) {
+	if len(L) == 0 {
+		return
 	}
-	return chunkedOf(newInnerAt(kids, base), height, base)
+	var items []sub[N]
+	if F.f == t-1 {
+		items = append(append(make([]sub[N], 0, len(L)+len(F.items)), L...), F.items...)
+	} else {
+		last := len(L) - 1
+		tops := mergeRight(made, L[last], t-1, F, shift)
+		items = append(append(make([]sub[N], 0, last+2), L[:last]...), tops...)
+	}
+	*F = forest[N]{f: t - 1, items: items}
+	F.settle(made, t)
+}
+
+// addAfter puts the entries R of height t-1 after the forest: the right side at level t.
+func (F *forest[N]) addAfter(made *Made, R []sub[N], t int, shift Shifter[N]) {
+	if len(R) == 0 {
+		return
+	}
+	var items []sub[N]
+	if F.f == t-1 {
+		items = append(append(make([]sub[N], 0, len(R)+len(F.items)), F.items...), R...)
+	} else {
+		heads := mergeLeft(made, R[0], t-1, F, shift)
+		items = append(append(make([]sub[N], 0, len(R)+1), heads...), R[1:]...)
+	}
+	*F = forest[N]{f: t - 1, items: items}
+	F.settle(made, t)
+}
+
+// mergeRight appends the forest F to the node x of height h > F.f, along its right edge, and returns
+// the one or two nodes of height h that hold the result.
+func mergeRight[N any](made *Made, x sub[N], h int, F *forest[N], shift Shifter[N]) []sub[N] {
+	if h == F.f+1 {
+		if F.f < 0 {
+			elems := append(append(make([]*N, 0, len(x.n.elems)+len(F.elems)), x.n.elems...), shiftSlots(F.elems, F.d-x.d, shift)...)
+			return splitElems(made, elems, x.d)
+		}
+		return splitKids(made, append(subs(x.n, x.d), F.items...), x.d)
+	}
+	ks := subs(x.n, x.d)
+	last := len(ks) - 1
+	tail := mergeRight(made, ks[last], h-1, F, shift)
+	return splitKids(made, append(ks[:last:last], tail...), x.d)
+}
+
+// mergeLeft prepends the forest F to the node y of height h > F.f, along its left edge.
+func mergeLeft[N any](made *Made, y sub[N], h int, F *forest[N], shift Shifter[N]) []sub[N] {
+	if h == F.f+1 {
+		if F.f < 0 {
+			elems := append(append(make([]*N, 0, len(y.n.elems)+len(F.elems)), shiftSlots(F.elems, F.d-y.d, shift)...), y.n.elems...)
+			return splitElems(made, elems, y.d)
+		}
+		return splitKids(made, append(append([]sub[N](nil), F.items...), subs(y.n, y.d)...), y.d)
+	}
+	ks := subs(y.n, y.d)
+	head := mergeLeft(made, ks[0], h-1, F, shift)
+	return splitKids(made, append(head, ks[1:]...), y.d)
+}
+
+// splitElems returns a leaf of elems, reached at d, or two of even fill when they are more than chunkMax.
+func splitElems[N any](made *Made, elems []*N, d int32) []sub[N] {
+	if len(elems) <= chunkMax {
+		return []sub[N]{{newLeaf(made, elems), d}}
+	}
+	h := (len(elems) + 1) / 2
+	return []sub[N]{{newLeaf(made, elems[:h:h]), d}, {newLeaf(made, elems[h:]), d}}
+}
+
+// list returns the list the forest makes: its one item, or a root over its items.
+func (F *forest[N]) list(made *Made) *Chunked[N] {
+	if F.f < 0 {
+		return chunkedOf(newLeaf(made, F.elems), 0, F.d)
+	}
+	if len(F.items) == 1 {
+		return chunkedOf(F.items[0].n, F.f, F.items[0].d)
+	}
+	base := F.items[0].d
+	return chunkedOf(newInnerAt(made, F.items, base), F.f+1, base)
 }
 
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N] {
-	if root.size == 0 {
-		return nil
-	}
 	return &Chunked[N]{root: root, height: height, dist: d}
 }
 
 // Join returns the list of the elements of a followed by those of b. It descends the taller of the
-// two along its edge to the height of the other and copies a bounded number of nodes per level; an
-// element that moves between leaves reached at different distances takes the difference as the
-// shift that shift makes.
+// two along its edge to the height of the other, and shares every node off that edge.
 func Join[N any](a, b *Chunked[N], shift Shifter[N]) *Chunked[N] {
+	j, _ := JoinCounted(a, b, shift)
+	return j
+}
+
+// JoinCounted is Join, and also returns the number of chunk nodes that it creates: each of them is a
+// node of its result.
+func JoinCounted[N any](a, b *Chunked[N], shift Shifter[N]) (*Chunked[N], Made) {
+	var made Made
+	return join(&made, a, b, shift), made
+}
+
+func join[N any](made *Made, a, b *Chunked[N], shift Shifter[N]) *Chunked[N] {
 	switch {
 	case a.Len() == 0:
 		return b
@@ -401,51 +608,51 @@ func Join[N any](a, b *Chunked[N], shift Shifter[N]) *Chunked[N] {
 	x, y := sub[N]{a.root, a.dist}, sub[N]{b.root, b.dist}
 	switch {
 	case a.height == b.height:
-		return rooted(merge(x, y, shift), a.height)
+		return rooted(made, merge(made, x, y, shift), a.height)
 	case a.height > b.height:
-		return rooted(joinRight(x, a.height, y, b.height, shift), a.height)
+		return rooted(made, joinRight(made, x, a.height, y, b.height, shift), a.height)
 	default:
-		return rooted(joinLeft(x, a.height, y, b.height, shift), b.height)
+		return rooted(made, joinLeft(made, x, a.height, y, b.height, shift), b.height)
 	}
 }
 
 // rooted returns the list whose top level, at height, holds the one or two nodes of top.
-func rooted[N any](top []sub[N], height int) *Chunked[N] {
+func rooted[N any](made *Made, top []sub[N], height int) *Chunked[N] {
 	if len(top) == 1 {
 		return &Chunked[N]{root: top[0].n, height: height, dist: top[0].d}
 	}
-	return &Chunked[N]{root: newInnerAt(top, top[0].d), height: height + 1, dist: top[0].d}
+	return &Chunked[N]{root: newInnerAt(made, top, top[0].d), height: height + 1, dist: top[0].d}
 }
 
 // merge returns the entries of x followed by those of y, nodes of the same height, as one node when
 // they fit in one and otherwise as two nodes of even fill, each above chunkMin. The nodes it
 // returns are reached at the distance of x: the entries of y take the difference, and so do the
 // elements of y when they are leaves.
-func merge[N any](x, y sub[N], shift Shifter[N]) []sub[N] {
+func merge[N any](made *Made, x, y sub[N], shift Shifter[N]) []sub[N] {
 	if x.n.kids == nil {
 		elems := append(append(make([]*N, 0, len(x.n.elems)+len(y.n.elems)), x.n.elems...), shiftSlots(y.n.elems, y.d-x.d, shift)...)
 		if len(elems) <= chunkMax {
-			return []sub[N]{{newLeaf(elems), x.d}}
+			return []sub[N]{{newLeaf(made, elems), x.d}}
 		}
 		h := (len(elems) + 1) / 2
-		return []sub[N]{{newLeaf(elems[:h:h]), x.d}, {newLeaf(elems[h:]), x.d}}
+		return []sub[N]{{newLeaf(made, elems[:h:h]), x.d}, {newLeaf(made, elems[h:]), x.d}}
 	}
-	return splitKids(append(subs(x.n, x.d), subs(y.n, y.d)...), x.d)
+	return splitKids(made, append(subs(x.n, x.d), subs(y.n, y.d)...), x.d)
 }
 
 // splitKids returns an inner node of kids, reached at base, or two of even fill when they are more
 // than chunkMax.
-func splitKids[N any](kids []sub[N], base int32) []sub[N] {
+func splitKids[N any](made *Made, kids []sub[N], base int32) []sub[N] {
 	if len(kids) <= chunkMax {
-		return []sub[N]{{newInnerAt(kids, base), base}}
+		return []sub[N]{{newInnerAt(made, kids, base), base}}
 	}
 	h := (len(kids) + 1) / 2
-	return []sub[N]{{newInnerAt(kids[:h:h], base), base}, {newInnerAt(kids[h:], base), base}}
+	return []sub[N]{{newInnerAt(made, kids[:h:h], base), base}, {newInnerAt(made, kids[h:], base), base}}
 }
 
 // joinRight places the tree b of height hb at the right edge of the node n of height h > hb and
 // returns the one or two nodes of height h that hold the result.
-func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N] {
+func joinRight[N any](made *Made, n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N] {
 	ks := subs(n.n, n.d)
 	last := len(ks) - 1
 	var tail []sub[N]
@@ -453,29 +660,29 @@ func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub
 		if b.n.entries() >= chunkMin {
 			tail = []sub[N]{ks[last], b}
 		} else {
-			tail = merge(ks[last], b, shift)
+			tail = merge(made, ks[last], b, shift)
 		}
 	} else {
-		tail = joinRight(ks[last], h-1, b, hb, shift)
+		tail = joinRight(made, ks[last], h-1, b, hb, shift)
 	}
-	return splitKids(append(ks[:last:last], tail...), n.d)
+	return splitKids(made, append(ks[:last:last], tail...), n.d)
 }
 
 // joinLeft places the tree a of height ha at the left edge of the node n of height h > ha and
 // returns the one or two nodes of height h that hold the result.
-func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N] {
+func joinLeft[N any](made *Made, a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N] {
 	ks := subs(n.n, n.d)
 	var head []sub[N]
 	if h-1 == ha {
 		if a.n.entries() >= chunkMin {
 			head = []sub[N]{a, ks[0]}
 		} else {
-			head = merge(a, ks[0], shift)
+			head = merge(made, a, ks[0], shift)
 		}
 	} else {
-		head = joinLeft(a, ha, ks[0], h-1, shift)
+		head = joinLeft(made, a, ha, ks[0], h-1, shift)
 	}
-	return splitKids(append(head, ks[1:]...), n.d)
+	return splitKids(made, append(head, ks[1:]...), n.d)
 }
 
 // With returns the list c with x as its element i, copying the path from the root to that element
@@ -492,7 +699,7 @@ func (n *chunkNode[N]) with(i int, x *N, d int32, shift Shifter[N]) *chunkNode[N
 	if n.kids == nil {
 		elems := append([]*N(nil), n.elems...)
 		elems[i] = shiftSlot(x, -d, shift)
-		return newLeaf(elems)
+		return newLeaf(nil, elems)
 	}
 	kids := append([]*chunkNode[N](nil), n.kids...)
 	for j, k := range kids {

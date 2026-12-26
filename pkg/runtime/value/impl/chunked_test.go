@@ -346,8 +346,8 @@ func TestChunkedCopiedNodes(t *testing.T) {
 			}
 			at := rng.IntN(n + 1)
 			l, r := c.Split(at, shiftElem)
-			if got := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{l, r}); got > 4*levels {
-				t.Fatalf("Split(%d) of %d elements makes %d nodes, more than 4 per level of %d", at, n, got, levels)
+			if got := fresh([]*Chunked[elem]{c}, []*Chunked[elem]{l, r}); got > 4*c.height+2 {
+				t.Fatalf("Split(%d) of %d elements makes %d nodes, more than 4h+2 for height %d", at, n, got, c.height)
 			}
 			other := NewChunked(elems(n, rng.IntN(2*n)+1))
 			for _, pair := range [][2]*Chunked[elem]{{c, other}, {other, c}, {l, r}, {r, l}} {

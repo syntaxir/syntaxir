@@ -199,7 +199,7 @@ iteration at $r_m$ with the record just stored for $r_{m+1}$:
 
 - the outcome and range by $\cdot$ and $\sqcup$;
 - the end values of the record after it;
-- the values as the walk's list split once at the index of the iteration at $r_m$: the record holds a reference to the walk's list and that index, so the records of one walk share one list, and the walk that takes the record makes one split of it, at most 170 nodes (linear-cost proof, Joins in every parse);
+- the values as the walk's list split once at the index of the iteration at $r_m$: the record holds a reference to the walk's list and that index, so the records of one walk share one list, and the walk that takes the record makes one split of it, at most 30 nodes (linear-cost proof, Joins in every parse);
 - the errors as those of the iteration followed by those of the next record.
 
 That is the second case of the definition, so the record is
