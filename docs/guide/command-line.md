@@ -45,7 +45,7 @@ rule ws = [ \t\n]*
 ## `parse`
 
 ```text
-sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-recognize]
+sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-recognize] [--no-recovery]
            [-unit codepoints|bytes] [-backend closure|bytecode|bytecode-iterative] [-source-info] [-default-value]
            [-optimize <profile>] [-opt <names>] [-no-opt <names>]
            [-max-compute <n|unlimited>] [-max-memory <n|unlimited>] [-max-input <n|unlimited>] [-max-depth <n|unlimited>]
@@ -58,6 +58,7 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 | `-i` | standard input | The input text. Without `-i`, input is read from standard input. |
 | `-f` | `json` | Output format: `json` (indented, like `encoding/json`'s `MarshalIndent`) or `sexpr` (`Node.String()`) |
 | `-recognize` | off | Recognition only: print `ok`, or the syntax error |
+| `--no-recovery` | off | Parse with recovery off: `#recover` and `#missing` do nothing, and an invalid input fails with its syntax error (see [When Recovery Runs](recovery.md#when-recovery-runs)). It applies to `-recognize` too |
 | `-unit` | `codepoints` | Position unit |
 | `-backend` | `closure` for grammar source, `bytecode` for a `.sxirc` | `closure`, `bytecode` or `bytecode-iterative` |
 | `-source-info` | off | Record the rule of each node and the names of captures, and print them |
@@ -154,7 +155,7 @@ sxir parse -g pairs.sxir -source-info -f sexpr -i 'abc=12'
 [Pair{Key: "abc"@key, Value: "12"@value}]
 ```
 
-When the parse recovered from errors with `#recover`, the tree is
+When the input is invalid and the parse recovered from errors with `#recover`, the tree is
 printed first and then the errors, with exit status 1, so you can still inspect the tree.
 
 ## `fmt`
