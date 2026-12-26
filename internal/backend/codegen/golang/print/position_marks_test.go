@@ -96,8 +96,11 @@ func testGeneratedPositionMarks(t *testing.T) {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		pos, full := strings.Count(string(code), "p.PosMark()"), strings.Count(string(code), "p.Mark()")
-		if c.part == "none" && (pos == 0 || full != 0) {
+		if c.part == "none" && !positionMarksReference && (pos == 0 || full != 0) {
 			t.Errorf("%s: %d position-only marks and %d whole marks, want only position-only marks", c.Name, pos, full)
+		}
+		if c.part == "none" && positionMarksReference && (pos != 0 || full == 0) {
+			t.Errorf("%s: %d position-only marks and %d whole marks, want only whole marks in the reference build", c.Name, pos, full)
 		}
 		if c.part != "none" && full == 0 {
 			t.Errorf("%s: no mark saves the state that an alternative changes (%s)", c.Name, c.part)
