@@ -15,7 +15,8 @@ compute units.
 Every parse with recovery enabled first runs the **strict pass**, which is the parse with recovery off. If the strict
 pass succeeds, its outcome is the outcome of the parse. If it fails with a syntax error, the **recovery pass** runs.
 The recovery pass is the recovery parse that SyntaxIR runs today, from the beginning of the input, or in a stream
-from the last commit point. Local schemes cannot reach the property, because in a PEG the failure that makes an input
+from the last commit point. A caller who wants only the strict answer selects the strict pass alone with
+`WithoutRecovery()`. Local schemes cannot reach the property, because in a PEG the failure that makes an input
 invalid is global ([Alternatives Considered](#alternatives-considered)).
 
 ## Motivation
@@ -160,6 +161,29 @@ strict pass's error.
   match. The elements before keep their strict values. In every other batch parse, the recovery pass starts at
   the beginning of the input.
 
+### Strict-Only Parses
+
+`WithoutRecovery()` in Go (`pkg/runtime`, re-exported by the engine and by generated Go parsers),
+`withoutRecovery: true` in the TypeScript parse options, and `--no-recovery` on the command line select a
+**strict-only parse**: the strict pass alone, with no fallback.
+
+- **Recovery off.** It turns off `#recover` and insertion, and it takes precedence over `WithMissingTokens` in any
+  order of the options. A negative `WithMissingTokens` is still a configuration error, since options are validated
+  as they resolve. A positive one has no effect.
+- **Outcome.** The parse returns the strict pass's outcome. On success that is its value and units. On a syntax
+  failure it is the strict pass's error and units, with no recovered errors. This is the outcome of a parse with
+  recovery enabled when the strict pass succeeds, and its error when both passes fail.
+- **Every mode.** It applies to whole-input Node and typed parses, recognition, prefix parsing, streams and Documents.
+  - A stream that is strict-only keeps no checkpoints.
+  - A Document fixes the option at construction, as it fixes the missing-token limit, and keeps only the strict
+    memo.
+- **Grammars without recovery.** On a grammar with neither `#recover` nor `#missing`, the option changes nothing.
+  Every parser accepts it. A generated Go parser exports `WithoutRecovery` when its grammar has `#recover` or
+  `#missing`, as it exports `WithMissingTokens` only for a grammar with `#missing`.
+- **Generated Go fast tier.** It serves strict-only parses under its other selection conditions.
+- **Command line.** `--no-recovery` applies to `sxir parse`, including `-recognize`.
+- **Playground.** The parse request gains a `noRecovery` field and the page a matching toggle.
+
 ### Backends
 
 The two passes form one driver, which wraps the existing evaluation at the entry point. The strict pass needs one
@@ -219,13 +243,14 @@ that the VM, Document and stream units read. Each unit lands with its tests. The
 | Unit | Scope | Tests |
 |:--|:--|:--|
 | S. Spec and guides | `spec/language/pragmas.md` (`#missing`, `#recover`), `spec/language/parser-expressions.md` (Left Recursion), `spec/runtime/parsing.md` (Results, Prefix Parsing, Syntax Errors, Compute Units, Default Limits), `spec/runtime/documents.md`, `spec/runtime/streaming.md`, `spec/runtime/generated-parsers.md`, `spec/bytecode/README.md`, `docs/guide/recovery.md` | Docs gate |
-| E. Engine and Closure | The strict flag in the parse state, the two-pass driver for Node, typed, recognition and prefix entry points, the shared budget, the error choice, the pass boundary in observation, and an internal strict-only option for tests | R1 to R3 on the Closure. Compute-limit stop in each pass. A fatal stop in the strict pass has no fallback |
+| E. Engine and Closure | The strict flag in the parse state, the two-pass driver for Node, typed, recognition and prefix entry points, the shared budget, the error choice, and the pass boundary in observation | R1 to R3 on the Closure. Compute-limit stop in each pass. A fatal stop in the strict pass has no fallback |
 | V. Bytecode VMs | A strict `#recover` in both VMs and their lowering, plus the bytecode spec text | R1 to R3, VM against Closure |
 | G. Generated Go | The exact-tier driver and the library protocol, plus fast-tier selection with `WithMissingTokens` and without the `#recover` bail-out | R1 to R3 against the reference, the fast-tier differential with insertion, and the typed direct route |
 | T. Generated TypeScript | The driver in the library and the printer | R1 to R3 in the TypeScript conformance suite |
 | D. Documents | The two memos and run records, invalidation, interruption and memory counting | The edit fuzzer with insertion and `#recover` (reparse equals from scratch), reuse of `#missing` rules on valid text, and the first-parse bound |
 | M. Streams | The checkpoint at each commit and the resume, on the engine, the VMs and the generated Go and TypeScript stream entry points, plus the batch `#stream` rule | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`. Delivered elements are strict. The memory bound holds with a checkpoint |
 | P. Proofs | The obligations above | Proof review |
+| O. Strict-only option | `WithoutRecovery()` in `pkg/runtime` and the engine, the generated Go export, `withoutRecovery` in the TypeScript options, `--no-recovery` in `cmd/sxir`, the `noRecovery` request field and toggle of the playground (`cmd/playground`, `site/`), and the option's spec text in `spec/runtime/parsing.md` and `spec/runtime/generated-parsers.md`. It needs the strict flag of E (and of V, G, T for those backends) | On every backend and mode: a strict-only parse equals the strict pass, on valid inputs (R1, R2) and on invalid ones, where it returns the strict error and units. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected. CLI and playground round trips |
 | C. Corpus and measurement | The alpha-parsers check, and corpus snapshots whose recovered errors change on valid inputs | Valid-input cost with insertion enabled, and the extra cost of invalid inputs |
 
 ## Alternatives Considered
@@ -273,10 +298,6 @@ The owner approved the whole-parse fallback on 2026-12-27 and decided:
    rules that reach no `#missing` and no `#recover` is a later optimization with its own record.
 6. **Lookahead regrowth:** the existing rule for a lookahead that reads an open growth with an insertion stays
    unchanged in the recovery pass.
-
-## Open Questions
-
-1. **A public strict option.** The strict pass is a mode of every backend. Exposing it, for example as a parse option
-   that turns recovery off for a parse whose grammar has `#recover`, would let a caller validate without paying for
-   recovery. Options: (a) keep it internal for tests in this change, and decide the public option and its name
-   separately (recommended, since the property needs only the internal mode); (b) expose it now.
+7. **A public strict-only option:** exposed in this change, as `WithoutRecovery()`, `withoutRecovery` and
+   `--no-recovery` ([Strict-Only Parses](#strict-only-parses)). Without it, a grammar with `#recover` gives no way
+   to check validity without paying for recovery on invalid input. Rejected: an internal mode for tests only.
