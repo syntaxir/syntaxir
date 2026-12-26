@@ -477,7 +477,9 @@ seed:
 A call of `R` at `p` in these steps is any such call, whatever the values of
 the variables that `R` reads: unlike memoized results (see [Interaction With
 Memoization](predicates.md#interaction-with-memoization)), the current result
-is not kept per combination of variable values.
+is not kept per combination of variable values. With token insertion, a call
+inside a lookahead or the `skip` of an Operators Rule is the one exception,
+described below.
 
 In an indirect left recursion, one rule of the cycle is grown in this way, and
 the others are evaluated again in each iteration. The grown rules are the
@@ -519,7 +521,11 @@ insertion, and a parse uses the one for its mode: a rule that is left-recursive
 only through an insertion, such as `a` in `rule a = "(" #missing a "x" / "y"`,
 is grown only when insertion is enabled, and parses without insertion evaluate
 it once. Its growth rounds attempt insertions like any other evaluation, so they
-count toward the limit of missing tokens.
+count toward the limit of missing tokens. A lookahead never sees an insertion:
+inside a lookahead or the `skip` of an Operators Rule, a call of a growing
+rule that can insert does not succeed with the current result of a growth
+that began outside, which may hold insertions, and the rule is grown there
+again without insertion.
 
 A left-recursion cycle is a set of rules that call one another before
 consuming input, as static analysis finds them, without or with insertion: a

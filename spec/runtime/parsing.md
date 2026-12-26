@@ -646,6 +646,10 @@ caller supplies does not return ([Termination proof](../proofs/termination.md)).
 - A call of a left-recursive rule at a position where that rule is growing
   reads its current result instead of evaluating its body, whatever the values
   of variables (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
+  A growth is kept for each binding level and, for a rule that can insert a
+  missing token, apart inside and outside lookahead
+  ([Growths of Left Recursion](#growths-of-left-recursion)), which is a fixed number of
+  growths for a rule at a position.
   A rule therefore cannot call itself at the same position without end.
 - A repetition stops at the first iteration that consumes no input, an infix
   operator applied without consuming input ends its Operators Rule expression,
@@ -1077,6 +1081,12 @@ which every backend keeps.
   result only of the growth of its own leader and level at its position; a left
   call of the same leader at another level starts a growth of its own there. The values of variables do not tell
   growths apart (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
+  In a parse that inserts missing tokens, the growth of a leader that can
+  insert is also told apart by whether its call is inside a lookahead or the
+  `skip` of an Operators Rule, where no token is inserted
+  ([`#missing`](../language/pragmas.md#missing)): such a call inside one does
+  not read the current result of a growth that began outside, and grows the
+  leader there on its own, without insertion.
 - **A leader grows at every call.** A leader is memoized in every case (see
   [Evaluations of Rules](#evaluations-of-rules)), whatever the number of
   places that call it, so a call of a leader whose result at the position is
