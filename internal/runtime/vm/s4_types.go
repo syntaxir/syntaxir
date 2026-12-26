@@ -220,6 +220,14 @@ const (
 	// sScanAtEnd runs the decoded opScanAtEnd, a SCANCLASSAT and the SCANENDAT after it, in the loop;
 	// only the walk of its site at the hot span and the end of a hot run reach the parser's state.
 	sScanAtEnd
+	// The host operations that arm 2 runs in the loop, on the frame's windows and the loop's
+	// position (s4InLoop): none of them charges units or checks the counter.
+	sSetCapture
+	sPushKid
+	sNewTerminal
+	sText
+	sRunHot
+	sRunWalked
 	numSops
 )
 

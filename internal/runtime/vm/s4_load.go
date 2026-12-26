@@ -117,6 +117,9 @@ func (s *s4prog) lower(xf *xflow, rule int32, name string) (int32, error) {
 				s4Dsts(&in, &x, reads)
 			}
 		}
+		if so, ok := s4InLoop[x.op]; s4Arm2 && ok && e.kind == opHostK && decoded == x.op {
+			in.op = so
+		}
 		if s4Arm2 && decoded == opScanAtEnd {
 			// The loop runs both instructions of the run as one, from the operands of each; the
 			// SCANENDAT keeps its own operation for a jump that reaches it.
@@ -262,6 +265,17 @@ func (s *s4prog) dropUsedBanks(maskOnly bool) (undo []func()) {
 // baseOp returns the operation of the first instruction of the run that the fused operation op
 // covers, or op itself: the engine runs each instruction of a fused run with its own operation,
 // which the decoder leaves in place after the first (fuse).
+// s4InLoop holds the host operations that arm 2 runs in the inner loop, as their slow twins run
+// them, with the position written to the parser for the ones that read it.
+var s4InLoop = map[bytecode.FlowOp]sop{
+	bytecode.FlowSetCapture:  sSetCapture,
+	bytecode.FlowPushKid:     sPushKid,
+	bytecode.FlowNewTerminal: sNewTerminal,
+	bytecode.FlowText:        sText,
+	bytecode.FlowRunHot:      sRunHot,
+	bytecode.FlowRunWalked:   sRunWalked,
+}
+
 func baseOp(op bytecode.FlowOp) bytecode.FlowOp {
 	for _, f := range fusions {
 		if f.op == op {
