@@ -3614,7 +3614,7 @@ export class Parser {
     c.end(this.units);
   }
   // alloc counts n bytes of storage taken into use for the memory limit; only a parse with a finite memory
-  // limit counts (memControl), so that the default, which leaves memory unlimited, pays for no addition.
+  // limit counts (memControl), so that a parse whose memory is Unlimited pays for no addition.
   alloc(n: number): void { const c = this.memControl; if (c !== null) c.mem += n; }
   // values counts the bytes of the values counted since a stream last released them (allocValue).
   values = 0;
@@ -7061,10 +7061,13 @@ export class Parser {
 
   // strAdd, strCmp and strEq are the operations str.add, str.cmp and str.eq. Under limit controls they
   // count their sized events: the bytes of UTF-8 of the string that strAdd builds, and those of the
-  // shorter string that a comparison covers.
+  // shorter string that a comparison covers. strAdd counts the string it builds as a value, at its flat
+  // size (stringBytes).
   strAdd(l: Value, r: Value): Value {
     if (this.control !== null) this.unitsSized(utf8Len(l as string) + utf8Len(r as string));
-    return (l as string) + (r as string);
+    const s = (l as string) + (r as string);
+    this.allocValue(stringBytes(s.length));
+    return s;
   }
 
   strCmp(l: Value, r: Value): number {

@@ -21,8 +21,8 @@ import (
 // contextStoreGrowth parses the shape at the two codegentest.ContextStoreSizes on the backend and
 // returns the evaluations of B at its busiest position and of all rules, at each size. The parses
 // have no compute limit, as a context that the store cannot index exceeds the default one, unless
-// limited: then they stop at codegentest.ContextStoreBudgetPerUnit for each unit of the input, and
-// stopped reports that one did.
+// limited: then they stop at codegentest.ContextStoreBudgetPerUnit for each unit of the input or at
+// the default memory limit, and stopped reports that one did.
 func contextStoreGrowth(t *testing.T, prog *engine.Program, s codegentest.DependencyMemoShape, o engine.ParseOptions, limited bool) (b, all [2]int, stopped bool) {
 	t.Helper()
 	for i, m := range codegentest.ContextStoreSizes {
@@ -35,7 +35,11 @@ func contextStoreGrowth(t *testing.T, prog *engine.Program, s codegentest.Depend
 		}
 		// With missing-token insertion, the parse reports the insertion as an error.
 		if r, err := prog.ParseWith("", input, o); err != nil && (!r.IsValid() || o.MissingTokens == 0) {
-			if le := (*runtime.LimitError)(nil); limited && errors.As(err, &le) && le.Kind == runtime.LimitCompute {
+			// A store that drops what its keys cannot hold makes the memo grow with the evaluations,
+			// so a limited parse may stop at the default memory limit before its compute limit (the
+			// seven dependencies with CtxCapDeps take 64 to 95 MiB at m=40, the correct store under
+			// 8 MiB); either stop shows the growth.
+			if le := (*runtime.LimitError)(nil); limited && errors.As(err, &le) && (le.Kind == runtime.LimitCompute || le.Kind == runtime.LimitMemory) {
 				return b, all, true
 			}
 			t.Fatalf("%s %s m=%d: %v", s.Name, o.Backend, m, err)
@@ -58,7 +62,7 @@ func contextStoreGrowth(t *testing.T, prog *engine.Program, s codegentest.Depend
 func contextStoreBounded(t *testing.T, prog *engine.Program, s codegentest.DependencyMemoShape, o engine.ParseOptions, limited bool) (string, bool) {
 	b, all, stopped := contextStoreGrowth(t, prog, s, o, limited)
 	if stopped {
-		return fmt.Sprintf("%s %s: a parse exceeded %d units of compute for each unit of the input",
+		return fmt.Sprintf("%s %s: a parse exceeded %d units of compute for each unit of the input, or the default memory limit",
 			s.Name, o.Backend, codegentest.ContextStoreBudgetPerUnit), false
 	}
 	msg := fmt.Sprintf("%s %s: B evaluated at most %v times at a position, %v evaluations in all, at m=%v",
