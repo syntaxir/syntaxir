@@ -94,10 +94,15 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 		}
 	}
 	write("go.mod", []byte(codegentest.GoModAt("deepparity", codegentest.PatchedLib(t))))
-	var imports, entries strings.Builder
-	var inputs [][]string
-	for i, path := range paths {
-		name := filepath.Base(filepath.Dir(path))
+	// The typed list grammar of typedLoweringCases joins the corpus: its rules return typed values that a
+	// resumed call reads back from the frame (design record 094), which the samples check by value.
+	type source struct {
+		name, src string
+		texts     []string
+		opt       map[string]int
+	}
+	var sources []source
+	for _, path := range paths {
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -114,7 +119,18 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 			}
 			texts = append(texts, string(b))
 		}
-		g, err := parseTest(string(src))
+		sources = append(sources, source{name: filepath.Base(filepath.Dir(path)), src: string(src), texts: texts})
+	}
+	for _, c := range typedLoweringCases {
+		if c.Name == "static nested list rules on a stack" {
+			sources = append(sources, source{name: "typed nested lists", src: c.Src, texts: c.Inputs, opt: typedLoweringOn})
+		}
+	}
+	var imports, entries strings.Builder
+	var inputs [][]string
+	for i, sc := range sources {
+		name := sc.name
+		g, err := parseTest(sc.src)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -124,7 +140,7 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 			if typed {
 				pkg, api, show = fmt.Sprintf("t%d", i), "ParseValue", "show(v)"
 			}
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Types: typed, Expectations: true})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Types: typed, Expectations: true, Opt: sc.opt})
 			if err != nil {
 				t.Fatalf("%s (typed %v): %v", name, typed, err)
 			}
@@ -132,7 +148,7 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 			fmt.Fprintf(&imports, "\t%s \"deepparity/%s\"\n", pkg, pkg)
 			fmt.Fprintf(&entries, "\t{%q, func(s string, o ...sxirruntime.ParseOption) (string, error) { v, err := %s.%s(s, o...); return %s, err }},\n",
 				fmt.Sprintf("%s %s", name, api), pkg, api, show)
-			inputs = append(inputs, texts)
+			inputs = append(inputs, sc.texts)
 		}
 	}
 	write("main/main.go", []byte(strings.NewReplacer("IMPORTS", imports.String(), "ENTRIES", entries.String()).Replace(deepParityMain)))
@@ -157,8 +173,8 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 		outs[tag] = string(out)
 	}
 	want := outs[""]
-	if strings.Count(want, "\n") < 2*len(paths) {
-		t.Fatalf("the default build printed %d lines for %d grammars", strings.Count(want, "\n"), len(paths))
+	if strings.Count(want, "\n") < 2*len(sources) {
+		t.Fatalf("the default build printed %d lines for %d grammars", strings.Count(want, "\n"), len(sources))
 	}
 	for _, tag := range deepParityBuilds[1:] {
 		if got := outs[tag]; got != want {
@@ -174,5 +190,5 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d grammars, %d lines per build", len(paths), strings.Count(want, "\n"))
+	t.Logf("%d grammars, %d lines per build", len(sources), strings.Count(want, "\n"))
 }
