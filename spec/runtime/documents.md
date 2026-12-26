@@ -33,7 +33,9 @@ the document is created; see [Positions](parsing.md#positions).
 A `Document` has one owner and is not safe for concurrent use; a `Parser` is safe
 for concurrent use. A document is always parsed as a whole: `#stream` has no
 effect on it and it is not a stream parse. `WithMissingTokens` fixes the
-missing-token limit of every parse ([Missing Tokens](#missing-tokens)).
+missing-token limit of every parse ([Missing Tokens](#missing-tokens)), and
+`WithoutRecovery` makes every parse [strict-only](parsing.md#strict-only-parses)
+([Recovery](#recovery)).
 
 For `Bytes`, construction can charge no budget, because a large immutable
 input need not be scanned or copied. For `CodePoints`, initialization decodes and
@@ -90,8 +92,8 @@ replacement never joins with the text around it.
 `doc.Parse(opts...)` parses the current text using the construction defaults
 overridden by the options of the call; `WithLimits` overrides only the nonzero
 fields it sets ([Default Limits](parsing.md#default-limits)). Context, limits and
-tracing MAY vary per call; the unit, backend, start rule, non-recognition mode
-and missing-token limit MUST NOT, and an option that tries to change them is an
+tracing MAY vary per call; the unit, backend, start rule, non-recognition mode,
+missing-token limit and strict-only selection MUST NOT, and an option that tries to change them is an
 error. Counters reset on
 each call. Results and errors are those of `Parser.Parse`, including recovered
 `SyntaxErrors`.
@@ -221,20 +223,41 @@ options stay available for retry or editing. A retry with fresh controls MUST
 produce the result of parsing the current text from scratch. Syntax errors and
 recovered errors are completed outcomes and keep their reusable caches.
 
+### Recovery
+
+A Document with [recovery enabled](parsing.md#strict-first-recovery) keeps two
+memos, each with its records of runs: the **strict memo** and the **recovery
+memo**. Each parse runs the strict pass on the strict memo, and, only when that
+pass fails, the recovery pass on the recovery memo. Each parse that completes
+returns what a parse of its text from scratch returns, and the first parse of a
+Document counts at most the total of that parse, pass by pass.
+
+- The strict memo follows the reuse rules of a parse without insertion, so it
+  reuses results of rules that contain `#missing`.
+- The recovery memo keeps no result that depends on insertions
+  ([Missing Tokens](#missing-tokens)).
+- An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
+- An interruption in either pass clears both.
+- The memory of a Document is the sum of its two memos.
+
+A [strict-only](parsing.md#strict-only-parses) Document and a Document without
+recovery enabled keep only the strict memo.
+
 ### Missing Tokens
 
-With a positive `WithMissingTokens(n)` at construction, every parse of a
-Document inserts missing tokens for [`#missing`](../language/pragmas.md#missing)
-as a parse of its text from scratch with that limit does: each `Parse` and
+With a positive `WithMissingTokens(n)` at construction, the recovery pass of
+every parse of a Document inserts missing tokens for
+[`#missing`](../language/pragmas.md#missing) as a parse of its text from scratch
+with that limit does: each `Parse` and
 `Snapshot` has the whole limit `n`, and attempts of earlier parses do not count.
-No result that depends on insertions reaches a later parse. A parse with
+No result that depends on insertions reaches a later parse. A recovery pass with
 insertion memoizes no rule that contains `#missing`, directly or through the
 rules it calls ([Evaluations of Rules](parsing.md#evaluations-of-rules)), and
 records no run during which an iteration reached a `#missing` literal outside a
 lookahead or restored an insertion ([Reuse Model](#reuse-model)); so a result
 that a later parse reuses has neither inserted a token nor taken an attempt. A
 parse that exhausts the limit returns a `*MissingTokenLimitError` and no result,
-and clears the memo and the runs as an [interruption](#interruption) does;
+and clears the memos and the runs as an [interruption](#interruption) does;
 `Snapshot` returns a nil snapshot, so the snapshot published before stays the
 latest. A grammar that uses `#missing` parses with strict literals when the
 limit is zero.
@@ -376,7 +399,8 @@ dropped may stay where it is, where no lookup returns it, until a store under
 its key replaces it, a later edit whose positions include its position drops
 it, a walk of its chain finds that it lags behind by more than 128 edits
 ([Work of a Document Parse](#work-of-a-document-parse)), or the whole memo is
-dropped. A batch is one edit for the text and drops
+dropped. Each rule of this section applies to the strict memo and to the
+recovery memo ([Recovery](#recovery)). A batch is one edit for the text and drops
 every entry and run ([Edits](#edits)).
 
 **Results that are stored.** A parse stores entries under the rules of
@@ -410,7 +434,7 @@ at least 16 iterations.
   current result of a growth, directly or through an entry stored by a call
   that did, even of a growth that started and ended within the run, nor
   reused a result that read one; a run during which such a read or reuse
-  happened is not recorded. In a parse with missing-token insertion, no
+  happened is not recorded. In a recovery pass with missing-token insertion, no
   iteration reached a `#missing` literal outside a lookahead or restored an
   insertion ([Missing Tokens](#missing-tokens)).
 - *Resuming.* A repetition resumes a record only outside a lookahead and a
@@ -595,8 +619,8 @@ lists where it exceeds them.
 Let P be a parse of a Document, t the text that it parses and n the length of t.
 Let U₀ be the total ([Compute Units](parsing.md#compute-units)) of an ordinary
 parse of t from scratch, neither a Document nor a stream parse, with the
-grammar, the start rule, the position unit, the expectation mode and the
-missing-token limit of the Document, run with no compute, memory or nesting
+grammar, the start rule, the position unit, the expectation mode, the
+missing-token limit and the strict-only selection of the Document, run with no compute, memory or nesting
 limit; it is the same on every backend. Let U be the total of P. The **work** of
 P is its compute units together with the units of work of
 [Work of a Document Parse](#work-of-a-document-parse) that it does from the
@@ -624,7 +648,7 @@ Then, for a constant c:
    ([Run Sites](parsing.md#run-sites)), and that state differs between P and
    the parse from scratch.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
-   at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
+   at most c · (U₀ + D + J) in a parse whose recovery pass inserts, whose
    errors the specification does not bound by the cost
    ([Cost](parsing.md#cost)) (not implemented).
 3. **Work after edits.** The work of P is at most c · (U + R + D + J)
