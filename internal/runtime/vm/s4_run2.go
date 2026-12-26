@@ -60,6 +60,14 @@ func s4Flat(p *state.Parser) bool {
 		(p.MaxInput <= 0 || len(p.Bs) <= p.MaxInput) && (p.Control == nil || !p.Control.Adaptive)
 }
 
+// s4FlatRunes reports whether the input of p is a whole code-point input, decoded up front, that the
+// engine reads in place for the whole run, on the conditions of s4Flat: Decode then returns the code
+// point at a position of p.In, and Fill neither reads nor raises a budget.
+func s4FlatRunes(p *state.Parser) bool {
+	return p.Unit == input.CodePoints && p.Eof && p.Pieces == nil && p.Floor == 0 && p.Base == 0 && !p.ReaderCommits &&
+		(p.MaxInput <= 0 || len(p.In) <= p.MaxInput) && (p.Control == nil || !p.Control.Adaptive)
+}
+
 // run2 is run in arm 2 of the prototype: as run1, with the position and the units in locals of the
 // loop. Each step that leaves the loop, and each primitive that reads the parser's position, finds
 // the position written back; each that charges or checks the counter finds the units charged.
@@ -71,11 +79,18 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 	code, xs := s.code, s.xs
 	slow := s4Slow(p)
 	flat := s4Flat(p)
+	// runes is the flat path of a code-point input: the whole input decoded up front, which the
+	// terminals read in place as Decode reads it.
+	runes := !flat && s4FlatRunes(p)
 	var bs []byte
+	var rs []rune
+	if runes {
+		rs = p.In
+	}
 	if flat {
 		bs = p.Bs
 	}
-	k := s4units{c: p.Control, each: slow || !flat}
+	k := s4units{c: p.Control, each: slow || !flat && !runes}
 	k.reload()
 
 	bd := &s.bodies[b]
@@ -94,6 +109,12 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				p.Hw = pos + 1
 			}
 			return rune(bs[pos]), 1, true
+		}
+		if runes && pos < len(rs) {
+			if pos+1 > p.Hw {
+				p.Hw = pos + 1
+			}
+			return rs[pos], 1, true
 		}
 		r, size, examined, ok := p.Decode(pos)
 		if examined > p.Hw {
@@ -213,6 +234,12 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					if pos+1 > p.Hw {
 						p.Hw = pos + 1
 					}
+				} else if runes && !x.flag && ch != utf8.RuneError {
+					// As MatchChar compares a character of a decoded input.
+					hit = pos < len(rs) && rs[pos] == ch
+					if pos+1 > p.Hw {
+						p.Hw = pos + 1
+					}
 				} else {
 					p.Pos = pos
 					_, hit = p.MatchChar(ch, x.flag)
@@ -224,7 +251,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 			case sMatchLitJump, sMatchLit:
 				x := &xs[pc]
-				lok := s.matchLit(p, &k, x, &pos, flat, bs)
+				lok := s.matchLit(p, &k, x, &pos, flat, bs, rs)
 				if in.fl != 0 {
 					*at(w, x.r[1]) = b2i(lok)
 				}
@@ -419,6 +446,11 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 						if pos+1 > p.Hw {
 							p.Hw = pos + 1
 						}
+					} else if runes && !x.flag && ch != utf8.RuneError {
+						hit = pos < len(rs) && rs[pos] == ch
+						if pos+1 > p.Hw {
+							p.Hw = pos + 1
+						}
 					} else {
 						_, hit = p.MatchChar(ch, x.flag)
 					}
@@ -429,7 +461,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					}
 					break
 				}
-				lok := s.matchLit(p, &k, x, &pos, flat, bs)
+				lok := s.matchLit(p, &k, x, &pos, flat, bs, rs)
 				if in.fl != 0 {
 					*at(w, x.r[1]) = b2i(lok)
 				}
@@ -563,8 +595,35 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 
 // matchLit matches the literal of the decoded MATCHLIT or MATCHLITJUMP x at *pos, as flowMatchLit
 // matches it at the position: in place in the loaded bytes flat for a literal that compares byte by
-// byte, and otherwise through flowMatchLit with the position written back and the units charged.
-func (s *s4prog) matchLit(p *state.Parser, k *s4units, x *xins, pos *int, flat bool, bs []byte) bool {
+// byte, in place in the decoded code points rs of a flat code-point input, and otherwise through
+// flowMatchLit with the position written back and the units charged.
+func (s *s4prog) matchLit(p *state.Parser, k *s4units, x *xins, pos *int, flat bool, bs []byte, rs []rune) bool {
+	if lit := s.vm.runes[x.x[0]]; rs != nil && !x.flag {
+		// As advanceLiteral compares a loaded code-point input, and MatchLiteral counts.
+		at := *pos
+		rest := rs[at:]
+		l, c := len(lit), 0
+		for c < l && c < len(rest) && rest[c] == lit[c] {
+			c++
+		}
+		if c == l {
+			if at+l > p.Hw {
+				p.Hw = at + l
+			}
+			*pos = at + l
+			if l > 0 {
+				k.add(uint64(l))
+			}
+			return true
+		}
+		if at+c+1 > p.Hw {
+			p.Hw = at + c + 1
+		}
+		if p.Silent == 0 && at >= p.Farthest {
+			p.Expect(at, state.ExpID(x.x[1]))
+		}
+		return false
+	}
 	if lit := s.vm.bytes[x.x[0]]; flat && !x.flag && !s.litRepl[x.x[0]] {
 		// As advanceLiteral compares a loaded input, and MatchLiteral counts.
 		at := *pos
