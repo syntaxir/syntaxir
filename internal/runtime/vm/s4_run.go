@@ -299,7 +299,8 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			if ev == evSeen {
 				v, cok = s4CallMemo(p, rule, int(x.x[1]))
 			} else {
-				fr := s.view(regs, sm, cb, &win, committed && atRoot)
+				var fr flowRun
+				s.view(&fr, regs, sm, cb, &win, committed && atRoot)
 				v, cok = s4Generic(vm, p, s.callOf(&fr, p, x))
 				fr.endCommitCall(p)
 			}
@@ -311,7 +312,8 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				pc++
 			}
 		default:
-			fr := s.view(regs, sm, cb, &win, committed && atRoot)
+			var fr flowRun
+			s.view(&fr, regs, sm, cb, &win, committed && atRoot)
 			pc = s.slowOp(p, &fr, &xs[pc], pc+1)
 		}
 	}
