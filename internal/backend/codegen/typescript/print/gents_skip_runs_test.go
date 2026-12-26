@@ -52,7 +52,11 @@ func tsSkipRunSpends(t *testing.T, node string, sources []string, inputs [][]str
 }
 
 // tsSpends is tsSkipRunSpends with the least budget of the entry point entry, recognizeWithOptions
-// or parseWithOptions, of parsers generated without the optimizations noOpt.
+// or parseWithOptions, of parsers generated without the optimizations noOpt. The parses have no
+// memory limit, so that a mutation whose records grow faster than the input shows in the compute it
+// spends and does not stop at the default memory limit first ("key by object" takes 84 MB to parse
+// 400 characters, against 1.1 MB unchanged). Any other interruption fails the test, rather than
+// counting as a budget the parse fits in.
 func tsSpends(t *testing.T, node string, sources []string, inputs [][]string, results []string, mutation [][2]string, entry string, noOpt ...string) (spends [][]uint64, out []string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -81,7 +85,7 @@ func tsSpends(t *testing.T, node string, sources []string, inputs [][]string, re
 		writeTSFiles(t, filepath.Join(dir, fmt.Sprintf("g%d", i)), files)
 		in, _ := json.Marshal(inputs[i])
 		fmt.Fprintf(&imports, "import * as g%d from \"./g%d/parser.ts\";\n", i, i)
-		fmt.Fprintf(&entries, "  { inputs: %s, recognize: (s: string, budget: number) => { const r = g%[2]d.%[3]s(s, { limits: { compute: budget } }); const e = r instanceof Error || r === null ? r : r.error; return e instanceof g%[2]d.ParseInterruptionError && e.kind === \"compute-limit\"; }, parse: (s: string) => { const r = g%[2]d.parseWithOptions(s, {}); return JSON.stringify(r.node) + \" \" + String(r.error); } },\n", in, i, entry)
+		fmt.Fprintf(&entries, "  { inputs: %s, recognize: (s: string, budget: number) => { const r = g%[2]d.%[3]s(s, { limits: { compute: budget, memory: g%[2]d.Unlimited } }); const e = r instanceof Error || r === null ? r : r.error; if (e instanceof g%[2]d.ParseInterruptionError && e.kind !== \"compute-limit\") throw e; return e instanceof g%[2]d.ParseInterruptionError && e.kind === \"compute-limit\"; }, parse: (s: string) => { const r = g%[2]d.parseWithOptions(s, {}); return JSON.stringify(r.node) + \" \" + String(r.error); } },\n", in, i, entry)
 	}
 	res, _ := json.Marshal(results)
 	consumer := imports.String() + `
