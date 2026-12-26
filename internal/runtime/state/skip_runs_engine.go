@@ -266,6 +266,9 @@ func (p *Parser) SkipList(start int) *valueimpl.Node {
 		nd.SetChunked(w.vals.list)
 	} else {
 		// The walk placed nothing, so its elements are its own values: they are the list.
+		// Reachability is unshown: no grammar tried reaches this branch with values (the walk
+		// must turn hot and then end with no visit and no hit). The copy is correct and cheap, and
+		// TestSkipListContentsUnplaced stays as the check if the branch is reached.
 		nd.InitElems(append([]*valueimpl.Node(nil), w.vals.vals...))
 	}
 	w.valEnd()
