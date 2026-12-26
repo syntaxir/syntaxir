@@ -9,7 +9,7 @@
 A compute limit protects a service from hostile input to a trusted grammar. This record proposes to count compute
 units at a small set of **logical events**: the events that the language defines and an attacker can multiply. Units
 are no longer counted per operation of a backend. The events are calls of rules, input that terminals advance over
-(counted again after backtracking), the size of the values that actions build, compare or measure, the materializations of typed lists, and the syntax errors built. Every other piece of work is bounded by these events times a constant of
+(counted again after backtracking), the size of the values that actions build, compare or measure, and the syntax errors built. Every other piece of work is bounded by these events times a constant of
 the grammar, so it charges nothing. Body evaluations, iterations and operators were proposed as events at the start
 of this design; the table drops them because calls and input bound them
 ([Limitations and Open Questions](#limitations-and-open-questions), decision 1).
@@ -30,7 +30,7 @@ backend.
 
 ### The Current Contract
 
-[Cost](../../../spec/runtime/parsing.md#cost) sums rule bodies, examined input, iterations and operators, values that actions build and materializations of typed lists. Each backend charges at least one unit for each call, each character that a terminal
+[Cost](../../../spec/runtime/parsing.md#cost) sums rule bodies, examined input, iterations and operators, values that actions build. Each backend charges at least one unit for each call, each character that a terminal
 matches or rejects, each iteration, each operator and each value, and at most a constant of the grammar *and the
 backend* for each. The units therefore differ between backends.
 [Checks and Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions) adds that every
@@ -122,7 +122,6 @@ call. A unit that bounds neither kind defends against nothing and only costs tim
 | A comparison of strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand | Repeated comparison of long equal strings |
 | `len` of a string, in either position unit | The length in bytes of the string | Repeated measures of long strings, whose length in code points, or in bytes from another encoding, takes a walk |
 | A list operation that visits elements (`map`, `filter`, folds) | 1 for each element visited | Repeated walks of long lists |
-| A materialization of a list as a typed contiguous sequence, once for each list that a typed value takes | 1 for each element | Typed values built from long lists, which no other event bounds |
 | A syntax error built (by recovery, by missing-token insertion, or as the final error of a failed parse) | 1 | Missing-token insertion, which can build errors without consuming input |
 | An entry of recovered errors taken at a store of a memo entry, a growth result or an Operators Rule attempt | 1 | The errors of reused results that missing-token insertion records one by one |
 | A text value in a stream (`text` of a node) | 1 for each position unit of its result | A stream discards input, so a text is a copy |
@@ -252,7 +251,7 @@ Within these rules:
   start, plus the distance rewound. An implementation may settle the input count at rewinds and rule exits from
   positions alone. A jump that does not examine input, such as a memo hit or the take of a record, is subtracted.
 - **Inlining.** An inlined rule charges the call it replaced; an inlined block charges its static count.
-- **Sized operations.** A value of n elements or bytes, a string comparison, a key or a materialization charges n once,
+- **Sized operations.** A value of n elements or bytes, a string comparison, a key charges n once,
   when n is known and before the work, with a check (below). The operation has begun when it charges, and it
   runs unless that check or another limit stops the parse.
 
@@ -264,7 +263,7 @@ the context interval has passed, observes the context. The counter is checked at
 1. at the entry of each call of a recursive rule (a rule on a cycle of the call graph), and at each step of a growth;
 2. at the back-edge of each loop: repetitions, the loops of an Operators Rule, and recovery skips. A fused loop is
    checked once for each chunk of at most B units, after the chunk is scanned and charged;
-3. after each sized charge (a value, a comparison, a key, a materialization, a stream text), and before the work that the
+3. after each sized charge (a value, a comparison, a key, a stream text), and before the work that the
    charge covers;
 4. before each delivery to the caller: a stream element, a commit, or a callback with recovered errors;
 5. in a stream under the default limit, before each demand (an increase of `d`, the furthest unit that the plain

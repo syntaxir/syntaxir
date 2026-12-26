@@ -409,9 +409,7 @@ below each.
 - **Sharing.** A chunked list is immutable once built, so two lists share every chunk that holds the same elements.
   The list of a resumed run shares the chunks of its spans with the list of the record it resumed. Splitting at the
   end of a span, or joining the parts, copies only the path from the root to that point.
-- **Records.** A record keeps the iterations of its run in a tree of the same shape. Each part of the tree carries
-  the summaries above: the least slot examined, the greatest slot examined, the merged farthest failure, and positions
-  relative to the part, so that a shift is one change per part.
+- **Records.** A record holds a reference to the list of its walk and the index of its iteration, so it costs constant Memory. Taking a record splits the walk's list once at that index, and the records of one walk share one list. A record keeps no per-iteration tree of its own.
 - **Other lists are flat.** Every other list is the flat array of today: in every parse outside a Document, and in a
   Document for repetitions that are not recorded. Every operation that builds a list from a flat list builds a flat
   one. A Document chooses a chunked list only where a span can come from, so an ordinary parse pays nothing.
@@ -477,24 +475,11 @@ A kept result is valid exactly as long as the record that holds it, and its vali
 
 ### Memory Accounting
 
-A memory limit can drop what a Document retains, and dropping a record drops its spans. So the retained bytes of
-records, kept results and chunked lists must not depend on how chunks are shared. Otherwise the default
-representation and its reference control (see [Classification](#classification)) would drop history at different
-parses, and their units would differ.
+A memory limit can drop what a Document retains, and dropping a record drops its spans. So the retained bytes of records, kept results and chunked lists are counted from the chunk nodes that the parse creates. Each backend counts a chunk node once, when it is created, in its own size model. The count of created nodes replaces the flat count of a list's elements that earlier drafts used: a node that several lists share counts once, and no list counts per element of the lists that share it. The reference control builds the same chunk nodes for counting, so it counts the nodes of the default build; apart from that count it keeps flat lists. This applies both to the storage a parse takes into use and to the retained bytes of a Document ([Parsing](../../../spec/runtime/documents.md#parsing)):
 
-The memory count ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit)) therefore counts these logically, as
-the flat form would hold them. This applies both to the storage a parse takes into use and to the retained bytes of a
-Document ([Parsing](../../../spec/runtime/documents.md#parsing)):
-
-- **Chunked lists.** A chunk node counts its entries once, when it is created; a node that a later list shares with it
-  counts nothing again, so no list counts per element of the lists that share it. A join or a split counts only the
-  nodes it creates: at most 17 for a join and 33 for a split (linear-cost proof, Joins in every parse). The reference
-  control counts the same nodes, because the chunk shape is the same on every backend. A list that the Document
-  retains counts its nodes once, however many records and results hold it.
-- **Typed materializations.** A list that a typed value takes is materialized as a typed contiguous sequence, which
-  charges 1 unit for each element, once for each such list, never per walk (spec/runtime/parsing.md#cost). The node
-  values keep the chunked form and charge nothing for a read outside the parse.
-- **Records.** Each recorded iteration of a record counts at the size of an iteration of the flat record.
+- **Chunked lists.** A chunk node counts its entries once, when it is created, and a node that a later list shares counts nothing again. A join creates at most 2Δ+3 nodes and a split at most 2h²+10h+2 (linear-cost proof, Joins in every parse), and every created node stays in its result. A list that the Document retains counts its nodes once, however many lists and records share them.
+- **Typed values.** A typed value holds the chunked form during the parse. Its list is converted to a contiguous slice once, when the result is returned, which charges no unit and takes time in proportion to the output.
+- **Records.** A record counts a constant: a reference to the list of its walk and the index of its iteration. The records of one walk share that list, which counts once.
 - **Kept results.** Each element of a kept result counts one list slot.
 - **Values in kept results.** The values that a kept result holds and that `f` built count as other retained values
   are counted.

@@ -165,7 +165,7 @@ const (
   not guarantee stack capacity. The default error is
   `nesting too deep: more than 100000 nested recursive rule calls`.
 - Every generated Go parser exports `WithLimits`, `Limits`, `LimitKind`, `LimitError`,
-  `ErrLimit`, `LimitCompute`, `LimitInput`, `LimitDepth`, `LimitMemory` and `Unlimited`. A parser of a
+  `ErrLimit`, `LimitCompute`, `LimitInput`, `LimitDepth`, `LimitMemory`, `LimitLength` and `Unlimited`. A parser of a
   grammar with `#missing` also exports `WithMissingTokens`: a positive limit inserts missing tokens in
   `Parse`, `ParseRule`, `Recognize`, the stream parses and the parses of a Document, and with `-types`
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
@@ -189,8 +189,8 @@ const (
   merges [field by field](parsing.md#default-limits); a nil context means no cancellation; a zero limit selects the
   [default](parsing.md#default-limits) and `Unlimited` disables it.
   An exhausted limit matches `ErrLimit`, and `errors.As` retrieves a
-  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`
-  and `Requested`, and for `LimitCompute` also `Hotspot`, which names the rule that the
+  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput`, `LimitMemory` or `LimitLength`), `Limit`, `Used`
+  and `Requested`; for `LimitLength`, `Limit` is 2^32−1 and `Used` and `Requested` are the length that the action would build, and for `LimitCompute` also `Hotspot`, which names the rule that the
   [profile of the parse](parsing.md#cancellation-and-compute-limits) ranks first. A finite `Memory` bounds the storage of the parse as the
   [memory limit](parsing.md#memory-limit) defines; the typed values of `-types` count too. An input longer than `Input` fails with `LimitInput` before any
   matching, in every entry point, and a generated stream fails when the parser reaches a

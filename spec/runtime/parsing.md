@@ -489,7 +489,6 @@ without limit controls counts no units.
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
-| A list materialized as a typed contiguous sequence (a typed field or typed output), once for each list that a typed value takes | 1 for each element |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
@@ -1287,23 +1286,7 @@ Besides what a record of a skip-run site holds, it holds
   leaves hold the elements in order. Its **height** is the number of inner
   levels above the leaves. Every list keeps this fill invariant: each non-root
   node holds 16 to 32 entries; a root inner node has at least 2 children; a
-  root leaf holds 1 to 32 entries. Every join and split keeps it. A list of
-  height H has at least 2·16^H elements, so a list of at most 2^32−1 elements
-  (the [maximum list length](#limits)) has height at most 7, and at most 8
-  levels counting the leaves. A walk's list is the join of its own elements,
-  made into a chunked list, with the list of the record it takes. A join
-  descends along one edge to the height of the shorter list and creates at most
-  2 chunk nodes per level and one root node; each new node holds at most 32
-  entries. So a join creates at most 17 nodes of at most 32 entries, which is
-  constant work at the height of at most 7. A split creates at most 4 nodes per
-  level. A walk that takes a record before its first iteration has no elements
-  of its own and returns the record's list as it is. Each record holds the list
-  from its iteration on, which is a split of the walk's list at that iteration.
-  The elements of a record are final: no later step of the parse changes them.
-  A node value keeps its list in this form: a user read of it outside the parse
-  reads the chunked list and charges nothing. A list is materialized as a typed
-  contiguous sequence only where a typed value takes it, which the Cost table
-  charges, once for each list that a typed value takes. A rule and its
+  root leaf holds 1 to 32 entries. Every join and split keeps it. A list whose root is an inner node of height H ≥ 1 has at least 2·16^H elements, so a list of at most 2^32−1 elements (the [maximum list length](#limits)) has height at most 7, and at most 8 levels counting the leaves. A walk's list is the join of its own elements, made into a chunked list, with the list of the record it takes. A join of two lists whose heights differ by Δ creates at most 2Δ+3 chunk nodes, each of at most 32 entries, so a join of lists of height at most 7 is constant work: at most 17 nodes. A split at index i of a list of height h creates at most 2h²+10h+2 nodes, which is at most 170 at height 7; its derivation is in the linear-cost proof. Every node that a join or a split creates is a node of its result. A walk that takes a record before its first iteration has no elements of its own and returns the record's list as it is. A record holds a reference to the list of its walk and the index of its iteration; a walk that takes the record splits that list once at the index, so the records of one walk share one list. The elements of a record are final: no later step of the parse changes them. A node value keeps its list in this form: a user read of it outside the parse reads the chunked list and charges nothing. A typed value holds the chunked form during the parse too, and its list is converted to a contiguous slice once, when the result is returned: that conversion charges no unit and takes time in proportion to the output. A rule and its
   [value-free twin](#evaluations-of-rules) walk the same sites, and a walk
   whose iterations have values takes no record that a walk without values
   made, which holds no elements; it records the position again. A record
@@ -3085,8 +3068,7 @@ alone: a chunked list of at most that length has height at most 7 inner levels.
 It is not the input limit: an action can build a list longer than the input. An
 action that would build a longer list fails the parse at that action, with a
 `LimitError` of kind `LimitLength` whose message is `list too long: more than
-2^32−1 elements`; every backend reports the same error at the same position. It
-is a run-time error with no value.
+2^32−1 elements`; every backend reports the same error at the same position. It is a run-time error with no value. Its `Limit` is 2^32−1, and its `Used` and `Requested` are the length that the action would build. The compute limit comes first: a sized event checks compute before it adds the length of the list, so with a finite compute limit that the list exceeds, the parse reports `LimitCompute`, and `LimitLength` applies only where compute allows the list.
 
 ## Cancellation and Compute Limits
 
@@ -3454,11 +3436,7 @@ The reference engine, generated Go and generated TypeScript have the memory
 limit; generated TypeScript counts by a model of the sizes of its objects, as
 [Generated Parsers](generated-parsers.md) states.
 
-A chunk node of a list of nodes counts its entries once, when it is created.
-A join or a split counts the nodes it creates and no others, so a node that
-several lists share counts once, and no list counts per element of the lists
-that share it. The nodes that a join or a split creates are determined by the
-lists it takes, so every backend counts the same nodes.
+A chunk node of a list of nodes counts its entries once, when it is created, in the size model of its backend. A join or a split counts the nodes it creates, and each of them is a node of its result, so a node that several lists share counts once and no list counts per element of the lists that share it. The created nodes replace the flat count of a list's elements: a list counts its nodes, not its entries. Each backend counts a shared chunk node once, as its own size model defines it.
 
 ## Modes
 

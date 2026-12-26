@@ -12346,23 +12346,9 @@ claim bounds how often, by the evaluations of $\mathcal{P}$ that make the
 same copies, each of which evaluates those iterations or reads them from
 an evaluation that does.
 
-**Joins in every parse.** Let the parse be as in *Families in every parse*. Then each
-join of a walk with the list of the record it takes, and each split that a record takes
-at an iteration of the walk, is constant work. Every list has height at most 7, since its
-length is at most 2^32−1 (the maximum list length of
-[Run Sites](../runtime/parsing.md#run-sites)) and every list keeps the fill invariant:
-non-root nodes hold 16 to 32 entries, a root inner node at least 2 children and a root leaf
-1 to 32 entries. So a join creates at most 17 nodes and a split at most 33, each of at
-most 32 entries, and each costs at most $c_J$ steps, which (R3) counts for the walk.
+**Joins in every parse.** Let the parse be as in *Families in every parse*. Then each join of two lists, and each split of a list at an index, is constant work. Every list keeps the fill invariant and has height at most 7, since its length is at most 2^32−1 ([Run Sites](../runtime/parsing.md#run-sites)). A join of lists whose heights differ by $\Delta$ creates at most $2\Delta+3$ nodes, and a split of a list of height $h$ creates at most $2h^2+10h+2$ nodes, which is at most 170 for $h \le 7$. Each node has at most 32 entries. Each walk that takes a record makes one split of its list, so by (R3) that split costs at most a constant times the steps of the walk.
 
-*Proof.* A join descends one edge of the taller list to the height of the shorter one. At
-each of the at most 8 levels it creates at most 2 nodes (`merge`, `joinLeft`, `joinRight`,
-each ending in `splitKids`, which returns one node of at most 32 entries or two of at most
-32 each), and the top adds one root node (`rooted`): at most 17 nodes. A split descends one
-path and, at each level, joins the two sides, creating at most 4 nodes a level and one at
-the top: at most 33. The bound depends on the maximum list length and the chunk sizes
-alone, not on the number of walks that take the record, nor on the iterations after the
-position. $\square$
+*Proof.* A join descends one edge of the taller list to the height of the shorter one. At each of the $\Delta$ levels it creates at most two nodes, which replace the nodes on that edge. At the bottom, the two end nodes that meet merge into at most two nodes, since their union has at most 64 entries, and a new root adds at most one node. That is at most $2\Delta+2+1 = 2\Delta+3$ nodes. A split at index $i$ of a list of height $h$ descends one path. At each level $k$ it joins the part of the list left of the path with the left result below, and the part right of the path with the right result below, and it collects the children left of the path in one node on each side, which is at most $2(2k+3)+2 = 4k+8$ nodes. The leaves contribute two nodes. Summing, $2+\sum_{k=1}^{h}(4k+8) = 2h^2+10h+2$. Every node that a join or a split creates is a node of its result, so no created node is dropped. The bound depends on the maximum list length and the chunk sizes alone, not on the number of walks that take the record, nor on the iterations after the position. $\square$
 
 The joins need no source of their own in $\mathcal{P}$: they are steps of the walks, which
 (R3) bounds, and they add no iteration, so the claim needs no image of a walk in

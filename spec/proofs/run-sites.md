@@ -199,7 +199,7 @@ iteration at $r_m$ with the record just stored for $r_{m+1}$:
 
 - the outcome and range by $\cdot$ and $\sqcup$;
 - the end values of the record after it;
-- the values as the suffix of the walk's list from the value of the iteration at $r_m$ on: a split of the walk's chunked list, which shares its nodes and creates at most 33 nodes (Lemma on joins, linear-cost proof), and whose tail is the list that the next record holds; each record thus costs one split for each of its iterations, and its Memory counts the nodes the split creates once;
+- the values as the walk's list split once at the index of the iteration at $r_m$: the record holds a reference to the walk's list and that index, so the records of one walk share one list, and the walk that takes the record makes one split of it, at most 170 nodes (linear-cost proof, Joins in every parse);
 - the errors as those of the iteration followed by those of the next record.
 
 That is the second case of the definition, so the record is
@@ -571,7 +571,7 @@ element more than $c_{\mathrm{hot}}$ times. A walk that takes the record of $s$ 
 iteration has no elements of its own, so its list is the recorded list, returned as it is
 ([Run Sites](../runtime/parsing.md#run-sites)), and no other walk from $s$ takes a record. $\square$
 
-With $c_{\min} > 0$ a walk takes no record before it has matched $c_{\min}$ iterations, and one whose iterations build values joins its own elements to the rest of the recorded list, which is constant work for each walk. The count of walks per position in Lemma 6 and Lemma 8 is shown for the minimum 0 only, so the scan-only rule asks for that minimum.
+With $c_{\min} > 0$ a walk takes no record before it has matched $c_{\min}$ iterations. A walk whose iterations build values then takes its record by one split of the record's list at the index of its iteration, which is constant work for each walk. The count of walks per position in Lemma 6 and Lemma 8 is shown for the minimum 0 only, so the scan-only rule asks for that minimum.
 
 ## Lemma 8 (Scan-Only Rules)
 
