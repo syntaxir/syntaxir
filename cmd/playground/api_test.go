@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -263,10 +267,87 @@ func TestBadRequests(t *testing.T) {
 }
 
 // A request that names no backend runs on bytecode, whose use of the browser's stack does not grow
-// with the nesting of a rule's expressions.
+// with the nesting of a rule's expressions. The backends give the same results, so the test reads
+// the rule calls that the parse makes, which differ: closure skips a rule that cannot match the
+// next character without calling it.
 func TestDefaultBackend(t *testing.T) {
-	if b, ok := backendNamed(""); !ok || b != engine.Bytecode {
-		t.Errorf("the default backend is %v (%v), want bytecode", b, ok)
+	grammar, err := os.ReadFile("../../testdata/grammars/json/json.sxir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := compileSource(string(grammar)).parser
+	calls := func(backend string) string {
+		opts, err := parseOptions(parseRequest{Backend: backend})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		opts = append(opts, engine.WithTrace(func(e engine.TraceEvent) { fmt.Fprintln(&b, e.Kind, e.Rule, e.Pos) }))
+		if _, err := p.Parse("[1]", opts...); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	byDefault, bytecode, closure := calls(""), calls("bytecode"), calls("closure")
+	if bytecode == closure {
+		t.Fatal("the two backends make the same calls, so this test cannot tell them apart")
+	}
+	if byDefault != bytecode {
+		t.Errorf("a request with no backend made these calls, not those of bytecode:\n%s", byDefault)
+	}
+}
+
+// The tree is encoded without recursion, as the same bytes that sxir parse prints with an indented
+// json.Encoder.
+func TestTreeJSON(t *testing.T) {
+	type source struct{ grammar, input string }
+	read := func(path string) string {
+		b, err := os.ReadFile(filepath.Join("../..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	sources := []source{
+		// Text that JSON escapes, and brackets and separators inside strings.
+		{"@start\nrule main = .*\n", "<a href=\"x\">&amp;\\ {[,:]} \u2028\u2029\x00\x1f\t é 漢"},
+		{"@start\nrule main = (\"\")* $$\n", ""},
+		{"@start\nrule main = xs:\"a\"* => $xs\n", ""},
+		{"type T = {}\n@start\nrule main T = \"a\" => T{}\n", "a"},
+	}
+	for line := range strings.Lines(read("cmd/playground/examples.txt")) {
+		if f := strings.Fields(line); len(f) > 2 && !strings.HasPrefix(f[0], "#") {
+			sources = append(sources, source{read(f[1]), read(f[2])})
+		}
+	}
+	for _, src := range sources {
+		c := compileSource(src.grammar)
+		if c.parser == nil {
+			t.Fatalf("%q: %+v", src.grammar, c.info.Diagnostics)
+		}
+		for _, sourceInfo := range []bool{false, true} {
+			p := c.parser
+			if sourceInfo {
+				var err error
+				if p, err = c.variantParser(compileVariant{sourceInfo: true}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			node, err := p.Parse(src.input)
+			if !node.IsValid() {
+				t.Fatalf("%q: no tree: %v", src.grammar, err)
+			}
+			var want bytes.Buffer
+			enc := json.NewEncoder(&want)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(node); err != nil {
+				t.Fatal(err)
+			}
+			got, err := treeJSON(node)
+			if err != nil || got+"\n" != want.String() {
+				t.Errorf("%q on %q: %v\ngot  %s\nwant %s", src.grammar, src.input, err, got, want.String())
+			}
+		}
 	}
 }
 
@@ -305,7 +386,7 @@ rule list = "[" value* "]"
 }
 
 func TestDeepTreeNatively(t *testing.T) {
-	// encoding/json refuses trees nested more than 10,000 levels; the limit reports them first.
+	// A tree past the native limit is reported, not encoded.
 	src := `@start
 rule main = value $$
 rule value = list / "x"

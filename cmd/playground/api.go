@@ -232,8 +232,8 @@ func errorResponse(err error) []byte {
 }
 
 // Limits that keep a parse and the display of its result within the stack. Natively, the defaults
-// of the engine apply, and trees are limited by encoding/json, which refuses to nest more than 10,000
-// levels (two per node level). main_js.go lowers both for WebAssembly.
+// of the engine apply, and the limit on trees bounds the size of the indented JSON, which grows with
+// the square of the depth. main_js.go lowers both for WebAssembly.
 var (
 	maxDepth     uint64 = 0    // nesting of recursive rule calls (runtime.Limits.Depth); 0 is the engine's default
 	maxTreeDepth        = 4000 // nesting of nodes in a tree that is encoded and displayed
@@ -367,6 +367,34 @@ func backendNamed(name string) (engine.Backend, bool) {
 	return 0, false
 }
 
+// parseOptions returns the options that the request req parses with.
+func parseOptions(req parseRequest) ([]engine.ParseOption, error) {
+	// The playground shows what a syntax error expected.
+	opts := []engine.ParseOption{engine.WithExpectations()}
+	switch req.Unit {
+	case "", "codepoints":
+	case "bytes":
+		opts = append(opts, engine.WithUnit(input.Bytes))
+	default:
+		return nil, fmt.Errorf("unknown unit %q", req.Unit)
+	}
+	backend, ok := backendNamed(req.Backend)
+	if !ok {
+		return nil, fmt.Errorf("unknown backend %q", req.Backend)
+	}
+	opts = append(opts, engine.WithBackend(backend))
+	if req.Recognize {
+		opts = append(opts, engine.WithRecognize())
+	}
+	// The iterative backend keeps rule calls on its own stack, so only the others need maxDepth.
+	if d := req.MaxDepth; d > 0 {
+		opts = append(opts, engine.WithLimits(sxirruntime.Limits{Depth: uint64(d)}))
+	} else if maxDepth > 0 && req.Backend != "bytecode-iterative" {
+		opts = append(opts, engine.WithLimits(sxirruntime.Limits{Depth: maxDepth}))
+	}
+	return opts, nil
+}
+
 // diagnostics splits a grammar or compile error into one diagnostic per line. The sxir package reports
 // several errors as lines of the form "line:col: message" (or "message" without a position).
 func diagnostics(err error) []diagnostic {
@@ -392,30 +420,10 @@ func runParse(req parseRequest) parseResult {
 	if c.parser == nil {
 		return res
 	}
-	// The playground shows what a syntax error expected.
-	opts := []engine.ParseOption{engine.WithExpectations()}
-	switch req.Unit {
-	case "", "codepoints":
-	case "bytes":
-		opts = append(opts, engine.WithUnit(input.Bytes))
-	default:
-		res.Error = fmt.Sprintf("unknown unit %q", req.Unit)
+	opts, err := parseOptions(req)
+	if err != nil {
+		res.Error = err.Error()
 		return res
-	}
-	backend, ok := backendNamed(req.Backend)
-	if !ok {
-		res.Error = fmt.Sprintf("unknown backend %q", req.Backend)
-		return res
-	}
-	opts = append(opts, engine.WithBackend(backend))
-	if req.Recognize {
-		opts = append(opts, engine.WithRecognize())
-	}
-	// The iterative backend keeps rule calls on its own stack, so only the others need maxDepth.
-	if d := req.MaxDepth; d > 0 {
-		opts = append(opts, engine.WithLimits(sxirruntime.Limits{Depth: uint64(d)}))
-	} else if maxDepth > 0 && req.Backend != "bytecode-iterative" {
-		opts = append(opts, engine.WithLimits(sxirruntime.Limits{Depth: maxDepth}))
 	}
 	p := c.parser
 	if req.SourceInfo || req.DefaultValue {
@@ -454,20 +462,17 @@ func runParse(req parseRequest) parseResult {
 		res.Nodes, res.Depth = measureTree(node)
 	}
 	if node.IsValid() && res.Depth > maxTreeDepth {
-		// Encoding the tree recurses once per level, and so does the page that shows it.
+		// The indented JSON and the page's view of the tree grow with the depth.
 		res.Error = fmt.Sprintf("the tree is nested %d levels deep, more than the %d levels the playground can show", res.Depth, maxTreeDepth)
 		node = value.Node{}
 	}
 	if node.IsValid() {
-		// Encode exactly like sxir parse: an indented json.Encoder, without the final newline.
-		var b bytes.Buffer
-		enc := json.NewEncoder(&b)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(node); err != nil {
+		text, err := treeJSON(node)
+		if err != nil {
 			res.Error = err.Error()
 			return res
 		}
-		res.JSON = strings.TrimSuffix(b.String(), "\n")
+		res.JSON = text
 		res.SExpr = node.String()
 	}
 	if err != nil {

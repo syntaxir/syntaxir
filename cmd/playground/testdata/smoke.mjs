@@ -163,6 +163,20 @@ for (const ex of manifest) {
   check("moderate nesting", ok.matched && ok.json && !ok.error, JSON.stringify(ok).slice(0, 300));
 }
 
+// The playground's limits are 350 nested rule calls and 350 levels of a tree: one more of either is
+// refused. The k letters below make k+1 nested calls and a tree k+1 levels deep.
+{
+  const grammar = '@start\nrule main = "a" main?\n';
+  const parse = (k, req) => call("parse", { grammar, input: "a".repeat(k), ...req });
+  const calls = parse(349, { recognize: true });
+  check("350 rule calls", calls.matched === true && !calls.error, JSON.stringify(calls).slice(0, 300));
+  check("351 rule calls", parse(350, { recognize: true }).error === "nesting too deep: more than 350 nested recursive rule calls");
+  const tree = parse(349, { backend: "bytecode-iterative" });
+  check("350 levels", tree.depth === 350 && !!tree.json && !!tree.sexpr, JSON.stringify(tree).slice(0, 300));
+  check("351 levels", parse(350, { backend: "bytecode-iterative" }).error ===
+    "the tree is nested 351 levels deep, more than the 350 levels the playground can show");
+}
+
 // Grammar errors come back as diagnostics with positions.
 const bad = call("compile", { grammar: "rule main = (\n" });
 check("diagnostic position", bad.ok === false && bad.diagnostics[0]?.line === 2 && bad.diagnostics[0]?.col === 1,
