@@ -5362,6 +5362,14 @@ export class Parser {
     }
   }
 
+  // seqNode makes the list or the tuple value of the kids that an action builds. A list of more elements than the
+  // longest list fails with the length-limit error, as a list that a rule builds does (checkListLen); the elements
+  // that concat pushes are the kids, so their count is the length.
+  seqNode(tuple: boolean, kids: readonly (Node | null)[]): Node {
+    if (!tuple) this.checkListLen(kids.length);
+    return new Node(tuple ? typeTupleValue : typeListValue, "", 0, 0, "", kids, noFields, false, false);
+  }
+
   // skipPut stores the record r of the position pos, for walks that start in env, in the slots of
   // the walk.
   skipPut(pos: number, k: WalkKey, r: SkipRecord): void {

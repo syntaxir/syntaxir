@@ -855,7 +855,7 @@ var tsTarget = &Target{
 			// event: the action counts the elements it builds (units.items, units.since).
 			return ""
 		case "val.seq":
-			return fmt.Sprintf("this.counted(new Node(%s ? typeTupleValue : typeListValue, \"\", 0, 0, \"\", %s, noFields, false, false), nodeBytes)", a[1], a[2])
+			return fmt.Sprintf("this.counted(this.seqNode(%s, %s), nodeBytes)", a[1], a[2])
 		case "node.typeName":
 			return a[0]
 		case "node.hasBase":
