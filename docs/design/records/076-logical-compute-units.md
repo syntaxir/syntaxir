@@ -251,7 +251,7 @@ Within these rules:
   start, plus the distance rewound. An implementation may settle the input count at rewinds and rule exits from
   positions alone. A jump that does not examine input, such as a memo hit or the take of a record, is subtracted.
 - **Inlining.** An inlined rule charges the call it replaced; an inlined block charges its static count.
-- **Sized operations.** A value of n elements or bytes, a string comparison, a key charges n once,
+- **Sized operations.** A value of n elements or bytes, a string comparison, or a key charges n once,
   when n is known and before the work, with a check (below). The operation has begun when it charges, and it
   runs unless that check or another limit stops the parse.
 

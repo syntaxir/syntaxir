@@ -3068,7 +3068,7 @@ alone: a chunked list of at most that length has height at most 7 inner levels.
 It is not the input limit: an action can build a list longer than the input. An
 action that would build a longer list fails the parse at that action, with a
 `LimitError` of kind `LimitLength` whose message is `list too long: more than
-2^32−1 elements`; every backend reports the same error at the same position. It is a run-time error with no value. Its `Limit` is 2^32−1, and its `Used` and `Requested` are the length that the action would build. The compute limit comes first: a sized event checks compute before it adds the length of the list, so with a finite compute limit that the list exceeds, the parse reports `LimitCompute`, and `LimitLength` applies only where compute allows the list.
+2^32−1 elements`; every backend reports the same error at the same position. It is a run-time error with no value. Its `Limit` is 2^32−1, `Used` is zero and `Requested` is the length that the action would build, as for `LimitInput`. The sized event that builds the list adds its length to the compute count and is checked before the work: if the count then exceeds a finite compute limit, the parse reports `LimitCompute`; otherwise the length check reports `LimitLength`.
 
 ## Cancellation and Compute Limits
 
@@ -3436,7 +3436,7 @@ The reference engine, generated Go and generated TypeScript have the memory
 limit; generated TypeScript counts by a model of the sizes of its objects, as
 [Generated Parsers](generated-parsers.md) states.
 
-A chunk node of a list of nodes counts its entries once, when it is created, in the size model of its backend. A join or a split counts the nodes it creates, and each of them is a node of its result, so a node that several lists share counts once and no list counts per element of the lists that share it. The created nodes replace the flat count of a list's elements: a list counts its nodes, not its entries. Each backend counts a shared chunk node once, as its own size model defines it.
+A chunk node of a list of nodes counts its entries once, when it is created, in the size model of its backend. A join or a split counts the nodes it creates, and each of them is a node of its result, so a node that several lists share counts once and no list counts per element of the lists that share it. The created nodes replace the flat count of a list's elements: a list counts its nodes, not its entries. Typed values count by their chunked form until the result is returned; the slices built for the caller at that handover are not counted, like any value already handed over. Each backend counts a shared chunk node once, as its own size model defines it.
 
 ## Modes
 

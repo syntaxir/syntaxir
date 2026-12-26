@@ -409,10 +409,15 @@ below each.
 - **Sharing.** A chunked list is immutable once built, so two lists share every chunk that holds the same elements.
   The list of a resumed run shares the chunks of its spans with the list of the record it resumed. Splitting at the
   end of a span, or joining the parts, copies only the path from the root to that point.
-- **Records.** A record holds a reference to the list of its walk and the index of its iteration, so it costs constant Memory. Taking a record splits the walk's list once at that index, and the records of one walk share one list. A record keeps no per-iteration tree of its own.
-- **Other lists are flat.** Every other list is the flat array of today: in every parse outside a Document, and in a
-  Document for repetitions that are not recorded. Every operation that builds a list from a flat list builds a flat
-  one. A Document chooses a chunked list only where a span can come from, so an ordinary parse pays nothing.
+- **Document run records.** A record keeps the iterations of its run in a tree of the same shape. Each part of the tree carries
+  the summaries above: the least slot examined, the greatest slot examined, the merged farthest failure, and positions
+  relative to the part, so that a shift is one change per part.
+- **Run-site lazy records.** In a parse, a walk of a run site keeps a lazy record: a reference to the list of its walk and the
+  index of its iteration, so it costs a constant. Taking the record splits that list once at the index, and the records of one
+  walk share one list. A stream drops the records before its commit point, as [Streaming](../../../spec/runtime/streaming.md) states, so the list of a walk is kept only while the walk lies inside the window that the stream already counts; a lazy record adds no window of its own.
+- **Run-site lists are chunked in every parse.** A walk of a run site builds its list as a chunked list, as the lazy records above
+  state, in every parse, not only in a Document. Every other list is the flat array of today, and every operation that builds
+  a list from a flat list builds a flat one, so a parse with no run site pays nothing.
 
 How the values are seen:
 
@@ -448,8 +453,9 @@ How the values are seen:
 - **Typed Go values.** Typed values are slices with capacity equal to their length, built by typed code that does not
   run in a Document's Node parse.
   - `ParseValue` outside a Document is unchanged.
-  - `Document.ParseValue` keeps a typed memo and runs of its own, which it reuses and resumes as `Parse` does. Its
-    lists are typed slices, so it builds no chunked list, and it counts the units that `Parse` counts.
+  - `Document.ParseValue` keeps a typed memo and runs of its own, which it reuses and resumes as `Parse` does. Its typed
+    values hold the chunked form during the parse and are converted to typed slices once, when the result is returned, so it
+    counts the units that `Parse` counts.
 - **Typed TypeScript values.** `parseValue` of a Document converts the Node result into arrays and objects. It reads
   the chunks of a chunked list in order, produces the same values as for a flat list, and counts no unit.
 
@@ -479,8 +485,9 @@ A memory limit can drop what a Document retains, and dropping a record drops its
 
 - **Chunked lists.** A chunk node counts its entries once, when it is created, and a node that a later list shares counts nothing again. A join creates at most 2Δ+3 nodes and a split at most 2h²+10h+2 (linear-cost proof, Joins in every parse), and every created node stays in its result. A list that the Document retains counts its nodes once, however many lists and records share them.
 - **Typed values.** A typed value holds the chunked form during the parse. Its list is converted to a contiguous slice once, when the result is returned, which charges no unit and takes time in proportion to the output.
-- **Records.** A record counts a constant: a reference to the list of its walk and the index of its iteration. The records of one walk share that list, which counts once.
-- **Kept results.** Each element of a kept result counts one list slot.
+- **Document run records.** Each recorded iteration of a Document run record counts at the size of an iteration of the flat record.
+- **Run-site lazy records.** A lazy record counts a constant: a reference to the list of its walk and the index of its iteration. The records of one walk share that list, which counts once.
+- **Kept results.** A kept result that holds a list counts the chunk nodes that the list creates, once, as chunked lists do, and each of its other elements counts one list slot.
 - **Values in kept results.** The values that a kept result holds and that `f` built count as other retained values
   are counted.
 

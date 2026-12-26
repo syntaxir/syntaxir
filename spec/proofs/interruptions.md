@@ -463,7 +463,7 @@ counted in `Used`, and its work is not done.
 *Proof.* The event adds its $n$ units when $n$ is known and before its work
 (N), and the check (K3) comes after the addition and before the work. If the
 check interrupts, no further step runs (Lemma 2), so the value is not built,
-the strings are not compared, the key is not looked up, the list is not materialized and the text is not taken, and the counter at the check, which `Used`
+the strings are not compared, the key is not looked up and the text is not taken, and the counter at the check, which `Used`
 reports (E), holds the $n$ units. $\square$
 
 So a limit bounds the work of a parse although it counts after the fact: the

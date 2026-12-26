@@ -190,7 +190,7 @@ const (
   [default](parsing.md#default-limits) and `Unlimited` disables it.
   An exhausted limit matches `ErrLimit`, and `errors.As` retrieves a
   `*LimitError` with `Kind` (`LimitCompute`, `LimitInput`, `LimitMemory` or `LimitLength`), `Limit`, `Used`
-  and `Requested`; for `LimitLength`, `Limit` is 2^32−1 and `Used` and `Requested` are the length that the action would build, and for `LimitCompute` also `Hotspot`, which names the rule that the
+  and `Requested`; for `LimitLength`, `Limit` is 2^32−1, `Used` is zero and `Requested` is the length that the action would build, and for `LimitCompute` also `Hotspot`, which names the rule that the
   [profile of the parse](parsing.md#cancellation-and-compute-limits) ranks first. A finite `Memory` bounds the storage of the parse as the
   [memory limit](parsing.md#memory-limit) defines; the typed values of `-types` count too. An input longer than `Input` fails with `LimitInput` before any
   matching, in every entry point, and a generated stream fails when the parser reaches a
@@ -525,7 +525,7 @@ export interface ParseResult { node: Node | null; error: Error | null }
 // With -limits:
 export interface CancellationSignal { readonly aborted: boolean; readonly reason?: unknown }
 // In both forms:
-export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit";
+export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit" | "length-limit";
 export class ParseInterruptionError extends Error {
   readonly kind: ParseInterruptionKind;
   readonly limit: number;
@@ -623,7 +623,7 @@ export function marshal(n: Node | null): string;
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
   memory limit, `used` the count and `requested` zero.
 - An interrupted parse returns `node` as `null` and `error` as a `ParseInterruptionError`
-  whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"` or `"input-limit"`. For a limit,
+  whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"`, `"input-limit"` or `"length-limit"`. For a limit,
   `limit`, `used` and `requested` give the accounting, with the meaning that
   [a `LimitError` reports](parsing.md#cancellation-and-compute-limits), and for a
   `"compute-limit"` `hotspot` is the `Hotspot` of that error, the empty string without a profile; for cancellation, `cause` is the
