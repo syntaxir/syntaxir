@@ -17,10 +17,10 @@ const s4SaveCheck = true
 // s4Saved is every state that InvokePlain saves, and the position at which the call began.
 type s4Saved struct {
 	pos, rec, trail, miss, depth int
-	env                     *state.Env
-	frame                   *state.Frame
-	ftop                    state.FrameMark
-	cut                     bool
+	env                          *state.Env
+	frame                        *state.Frame
+	ftop                         state.FrameMark
+	cut                          bool
 }
 
 func s4SaveAll(p *state.Parser, start int) s4Saved {
