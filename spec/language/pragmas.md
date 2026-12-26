@@ -289,8 +289,8 @@ again, and the call that grew records those of its result when the growth
 ends. The insertions of the round that stopped the growth are dropped, as its
 recovered errors are.
 
-Lookahead and the `skip` of an Operators Rule always disable insertion, in the
-rules that they call too. Insertion consumes no
+A lookahead and the `skip` line of an [Operators Rule](operators-rule.md#skip)
+always disable insertion, including in the rules they call. Insertion consumes no
 input and does not change repetition or LR progress: one zero-progress repetition
 iteration counts once, then stops; later LR growth must advance input. Ordered
 choice still selects its first successful alternative, including one that inserts.
