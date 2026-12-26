@@ -210,7 +210,7 @@ first_waiter() {
       [ -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || record_stale "$f" || return 1
       continue
     fi
-    rm -f "$f"
+    rm -f "$f" "$D/newq/${f##*/}"
   done
 }
 # record_stale FILE: the record was last touched TESTSLOT_STALE seconds ago or earlier.
@@ -260,14 +260,16 @@ must_wait() {
   if [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$$" ] || [ -n "$mg_train" ] || mg_res_mine; then lock_wait=5; fi
   return 1
 }
-# earlier_room: under the claim lock, a claim of the stall backstop (which passes the waiters before this one) leaves the
-# waiters of earlier copies among them the slots they count. Such a copy read slots/count when it started (the count
-# before this copy first rewrote it, kept in count.earlier), and 1 light slot (the default of SXIR_LIGHT_SLOTS then),
-# and claims only when it is first and fewer holders than that are alive, so the claim may take a slot only while the holders, this job and every waiter before
-# it still number fewer than that count: else the waiters of earlier copies would wait for a slot that the jobs of this
-# copy keep taking, and never reach their reservation. Records of this copy are marked in newq/.
+# earlier_room: under the claim lock, a claim of the stall backstop (which passes the waiters before this one) leaves a
+# waiter of an earlier copy among them a slot of the count it uses. Such a copy read slots/count when it started (the
+# count before this copy first rewrote it, kept in count.earlier), and 1 light slot (the default of SXIR_LIGHT_SLOTS
+# then), and claims only when fewer holders than that are alive, so that jobs of this copy that kept taking the slots it
+# counts would keep it from ever reaching its reservation. The claim may take a slot while the holders and this job stay
+# below that count, or while no slot is held at all: a slot that stayed free for TESTSLOT_STALL seconds with none held
+# is one that the earlier waiter did not take, and the backstop serves for it as for any waiter that does not claim.
+# Records of this copy are marked in newq/; a waiter that polls (record_stale), waits for no memory and is alive counts.
 earlier_room() {
-  local f p st m=0 old=0 n=1
+  local f p st old=0 n=1 h
   if [ "$lane" = heavy ]; then
     { read -r n < "$D/count.earlier"; } 2>/dev/null || n=$lane_n
     case $n in '' | *[!0-9]* | 0*) n=1 ;; esac
@@ -281,11 +283,11 @@ earlier_room() {
     [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || continue
     holder_alive "$p" "$st" || continue
     ! record_stale "$f" || continue
-    m=$((m + 1))
-    [ -f "$D/newq/${f##*/}" ] || old=1
+    [ -f "$D/newq/${f##*/}" ] || { old=1; break; }
   done
   [ "$old" = 1 ] || return 0
-  [ $(($(sxir_slots_held "$lane") + m)) -lt "$n" ]
+  h=$(sxir_slots_held "$lane")
+  [ "$h" = 0 ] || [ $((h + 1)) -lt "$n" ]
 }
 # claim_once takes a slot and the job's reservation together when both are free; it returns 1 when it
 # must be retried. A slot taken for a job that does not fit is given back at once, with the barrier taken

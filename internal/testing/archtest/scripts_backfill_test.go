@@ -495,10 +495,6 @@ func slotHolder(t *testing.T, mem string, i int) (string, string) {
 // records its lane and count (reserve/waitslot); a waiter of an earlier copy records none, and the lane of its script
 // counts with the count that those copies read (slots/count.earlier).
 func TestReserveBackfillKeepsTheHeadsSlot(t *testing.T) {
-	withSlot := func(p admitParams, mem, lane, n string) admitParams {
-		p.env = append(slices.Clone(p.env), "P_SLOT_LANE="+lane, "P_SLOT_N="+n, "SXIR_AGENT_STATE="+filepath.Join(mem, "agent"))
-		return p
-	}
 	// A head of this copy that needs one of the 2 test slots, one of them held for an hour.
 	mem := t.TempDir()
 	hp, hs := slotHolder(t, mem, 1)
@@ -506,12 +502,18 @@ func TestReserveBackfillKeepsTheHeadsSlot(t *testing.T) {
 	head, hstart := liveJob(t)
 	barrierOf(t, mem, head, hstart, "heavy")
 	waitsFor(t, mem, head, 4*gbytes, 2)
-	write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2\n", 0o644)
+	write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2 "+hstart+"\n", 0o644)
 	if got := admit(t, mem, withSlot(job(1, 7200), mem, "ts-heavy", "2")); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "slots of the ts-heavy lane") {
 		t.Errorf("a job that would take the head's last test slot: got %q", got)
 	}
 	if got := admit(t, mem, withSlot(job(1, 7200), mem, "bl-shared", "6")); got != "admitted cpu=4" {
 		t.Errorf("a job in another lane: got %q", got)
+	}
+	// The record of another process of the pid (an earlier copy leaves a dead waiter's behind) does not count: the
+	// head is then of no queue script.
+	write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2 Mon Jan  1 00:00:00 2024\n", 0o644)
+	if got := admit(t, mem, withSlot(job(1, 7200), mem, "ts-heavy", "2")); got != "admitted cpu=4" {
+		t.Errorf("a waitslot record of another process of the head's pid: got %q", got)
 	}
 
 	// A head of an earlier copy of testslot.sh, which counted the 3 slots of slots/count before it was rewritten.
@@ -525,29 +527,108 @@ func TestReserveBackfillKeepsTheHeadsSlot(t *testing.T) {
 		}
 		write(t, filepath.Join(mem, "agent", "slots", "count.earlier"), "3\n", 0o644)
 		write(t, filepath.Join(mem, "agent", "slots", "count"), "6\n", 0o644)
-		old := exec.Command("bash", "-c", "exec -a testslot.sh sleep 600")
-		if err := old.Start(); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = old.Process.Kill(); _ = old.Wait() })
-		opid := strconv.Itoa(old.Process.Pid)
-		var ostart string
-		for begin := time.Now(); time.Since(begin) < 10*time.Second; time.Sleep(20 * time.Millisecond) {
-			out, _ := exec.Command("ps", "-o", "lstart=,command=", "-p", opid).Output()
-			if strings.Contains(string(out), "testslot.sh") {
-				ostart = strings.TrimSpace(string(out))[:24]
-				break
-			}
-		}
-		if ostart == "" {
-			t.Fatal("the stand-in of an earlier testslot.sh did not start")
-		}
+		opid, ostart := namedJob(t, "testslot.sh")
 		pid, start := liveJob(t)
 		holdUntil(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
 		barrierOf(t, mem, opid, ostart, "heavy")
 		waitsFor(t, mem, opid, 4*gbytes, 2)
 		if got := admit(t, mem, withSlot(job(1, 7200), mem, "ts-heavy", "6")); !strings.HasPrefix(got, c.want) {
 			t.Errorf("%d of the 3 slots of an earlier head held: got %q, want %s", c.held, got, c.want)
+		}
+	}
+}
+
+// withSlot gives a job of the backfill tests the slot lane LANE of N slots of its queue, with the agent state of mem.
+func withSlot(p admitParams, mem, lane, n string) admitParams {
+	p.env = append(slices.Clone(p.env), "P_SLOT_LANE="+lane, "P_SLOT_N="+n, "SXIR_AGENT_STATE="+filepath.Join(mem, "agent"))
+	return p
+}
+
+// namedJob starts a process whose command (ps command) is the words of name, as an earlier copy's script shows, and
+// returns its pid and start time.
+func namedJob(t *testing.T, name string) (string, string) {
+	t.Helper()
+	cmd := exec.Command("bash", "-c", `exec -a "$0" sleep 600`, name)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	pid := strconv.Itoa(cmd.Process.Pid)
+	for begin := time.Now(); time.Since(begin) < 10*time.Second; time.Sleep(20 * time.Millisecond) {
+		out, _ := exec.Command("ps", "-o", "command=", "-p", pid).Output()
+		if strings.HasPrefix(strings.TrimSpace(string(out)), name) {
+			st, err := exec.Command("ps", "-o", "lstart=", "-p", pid).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return pid, strings.TrimSpace(string(st))
+		}
+	}
+	t.Fatalf("the stand-in %q did not start", name)
+	return "", ""
+}
+
+// TestReserveBackfillKeepsTheHeadsSlotWithoutAShadowTime checks the slots when the head has no shadow time (a holder it
+// needs has no deadline, as one of an earlier copy): the job and the holders of the lane that have a deadline must
+// leave the head a slot, since the head waits for the holders without one in any case.
+func TestReserveBackfillKeepsTheHeadsSlotWithoutAShadowTime(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		// other is the deadline of a holder of slot 2 in seconds, or 0 for no holder there.
+		other int64
+		want  string
+	}{{"the holder without a deadline alone", 0, "admitted"}, {"and a holder of slot 2 for 7000s", 7000, "refused:"}} {
+		mem := t.TempDir()
+		bp, bs := slotHolder(t, mem, 1)
+		hold(t, mem, bp, bs, strconv.Itoa(20*gbytes), "2", "heavy")
+		if c.other > 0 {
+			op, ost := slotHolder(t, mem, 2)
+			holdUntil(t, mem, op, ost, strconv.Itoa(gbytes), "2", "heavy", c.other)
+		}
+		head, hstart := liveJob(t)
+		barrierOf(t, mem, head, hstart, "heavy")
+		waitsFor(t, mem, head, 30*gbytes, 2)
+		write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2 "+hstart+"\n", 0o644)
+		got := admit(t, mem, withSlot(job(1, 7200), mem, "ts-heavy", "3"))
+		if !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s: got %q, want %s", c.name, got, c.want)
+		}
+		if c.want == "refused:" && !strings.Contains(got, "holders with a deadline") {
+			t.Errorf("%s: the reason %q does not name the holders with a deadline", c.name, got)
+		}
+	}
+}
+
+// TestReserveBackfillNamesTheHeadsScript checks the lane of a head of an earlier copy, which records none: the script
+// is the first word of its command, or the second after a shell, whatever its arguments name. With 6 CPUs the earlier
+// benchlock.sh admits 1 shared holder, and slots/count holds 1 test slot, so a job of the head's lane is refused and one
+// of the other lane is not.
+func TestReserveBackfillNamesTheHeadsScript(t *testing.T) {
+	for _, c := range []struct{ cmd, lane string }{
+		{"benchlock.sh tag ./testslot.sh", "bl-shared"},
+		{"testslot.sh ./benchlock.sh", "ts-heavy"},
+		{"bash /x/.agents/scripts/testslot.sh go test ./benchlock.sh", "ts-heavy"},
+		{"/bin/bash /x/.agents/scripts/benchlock.sh t ./testslot.sh", "bl-shared"},
+		{"sleep testslot.sh", ""},
+	} {
+		mem := t.TempDir()
+		write(t, filepath.Join(mem, "agent", "slots", "count"), "1\n", 0o644)
+		pid, start := liveJob(t)
+		holdUntil(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
+		head, hstart := namedJob(t, c.cmd)
+		barrierOf(t, mem, head, hstart, "heavy")
+		waitsFor(t, mem, head, 30*gbytes, 2)
+		for _, lane := range []string{"bl-shared", "ts-heavy"} {
+			p := withSlot(job(1, 7200), mem, lane, "6")
+			p.env = append(p.env, "SXIR_CPU_COUNT=6")
+			got := admit(t, mem, p)
+			want := "admitted"
+			if lane == c.lane {
+				want = "refused:"
+			}
+			if !strings.HasPrefix(got, want) {
+				t.Errorf("head %q, a job of the %s lane: got %q, want %s", c.cmd, lane, got, want)
+			}
 		}
 	}
 }
