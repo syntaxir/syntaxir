@@ -83,7 +83,7 @@ type parseRequest struct {
 	Input     string `json:"input"`
 	Start     string `json:"start"`     // start rule; empty selects the grammar's default start rule
 	Unit      string `json:"unit"`      // codepoints (default) or bytes
-	Backend   string `json:"backend"`   // closure, bytecode, bytecode-iterative, or empty for the default
+	Backend   string `json:"backend"`   // closure, bytecode, bytecode-iterative, or empty for bytecode
 	Recognize bool   `json:"recognize"` // check the input without building a tree
 	// SourceInfo adds the rule of each node and the names of captures to the tree, as
 	// sxir parse -source-info does.
@@ -352,6 +352,21 @@ func describeType(t ast.TypeDecl) typeInfo {
 // posPrefix matches the position that grammar and compile errors start with.
 var posPrefix = regexp.MustCompile(`^(\d+):(\d+): `)
 
+// backendNamed returns the backend a request names. The playground's default is bytecode, not the
+// engine's closure backend: the stack that a rule call takes does not grow with the nesting of the
+// rule's expressions, so the playground's nesting limit holds for every grammar (see main_js.go).
+func backendNamed(name string) (engine.Backend, bool) {
+	switch name {
+	case "", "bytecode":
+		return engine.Bytecode, true
+	case "closure":
+		return engine.Closure, true
+	case "bytecode-iterative":
+		return engine.BytecodeIterative, true
+	}
+	return 0, false
+}
+
 // diagnostics splits a grammar or compile error into one diagnostic per line. The sxir package reports
 // several errors as lines of the form "line:col: message" (or "message" without a position).
 func diagnostics(err error) []diagnostic {
@@ -387,18 +402,12 @@ func runParse(req parseRequest) parseResult {
 		res.Error = fmt.Sprintf("unknown unit %q", req.Unit)
 		return res
 	}
-	switch req.Backend {
-	case "":
-	case "closure":
-		opts = append(opts, engine.WithBackend(engine.Closure))
-	case "bytecode":
-		opts = append(opts, engine.WithBackend(engine.Bytecode))
-	case "bytecode-iterative":
-		opts = append(opts, engine.WithBackend(engine.BytecodeIterative))
-	default:
+	backend, ok := backendNamed(req.Backend)
+	if !ok {
 		res.Error = fmt.Sprintf("unknown backend %q", req.Backend)
 		return res
 	}
+	opts = append(opts, engine.WithBackend(backend))
 	if req.Recognize {
 		opts = append(opts, engine.WithRecognize())
 	}
