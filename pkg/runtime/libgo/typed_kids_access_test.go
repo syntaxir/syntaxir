@@ -13,7 +13,9 @@ import (
 // TKids materializes a lazy node's children once, and kidsLen reads the length of a node without
 // materializing them. A read of the field anywhere else would take the children of a lazy node before
 // the walk that made them has ended or before a reader asks for them, so the test rejects it. A call of a
-// method named Kids (Parser.Kids) is not a read of the field.
+// method named Kids (Parser.Kids) is not a read of the field. An assignment to the field (or to one of
+// its elements) builds the children of a node that is being made, which materializes nothing, so it is
+// not a read either.
 func TestTSeqKidsReadThroughAccessor(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -32,9 +34,19 @@ func TestTSeqKidsReadThroughAccessor(t *testing.T) {
 		}
 		calls := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(f, func(n ast.Node) bool {
-			if c, ok := n.(*ast.CallExpr); ok {
-				if s, ok := c.Fun.(*ast.SelectorExpr); ok {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				if s, ok := n.Fun.(*ast.SelectorExpr); ok {
 					calls[s] = true
+				}
+			case *ast.AssignStmt:
+				for _, l := range n.Lhs {
+					if ix, ok := l.(*ast.IndexExpr); ok {
+						l = ix.X
+					}
+					if s, ok := l.(*ast.SelectorExpr); ok {
+						calls[s] = true
+					}
 				}
 			}
 			return true

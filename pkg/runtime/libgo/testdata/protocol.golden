@@ -293,7 +293,6 @@ method (*Parser) SkipCall(*Rule, ExpID)
 method (*Parser) SkipCalls(ExpID, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
-method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SkipList(int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SkipRunUnits(uint64, int)
 method (*Parser) SkipUnits(uint64)
@@ -458,7 +457,7 @@ method (*TParser) ShapeSingle(Shaper, any, int) (any, bool)
 method (*TParser) Single(int, bool) (any, bool)
 method (*TParser) SkipCall(*Rule, ExpID)
 method (*TParser) SkipCalls(ExpID, ...*Rule)
-method (*TParser) SkipKids() []any
+method (*TParser) SkipList(int) *TSeq
 method (*TParser) SkipTerminal(*TerminalProgram) bool
 method (*TParser) SkipTerminalLogical(*TerminalProgram) bool
 method (*TParser) SkipValue(any)
@@ -501,7 +500,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Shifted(int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Split(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) SplitCounted(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], syntaxir.dev/sxir/pkg/runtime/value/impl.Made)
-method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) UnseenFrom(int, map[any]struct{}) int
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Unseen(map[any]struct{}) int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) With(int, *N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) All() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AllFields() iter.Seq2[string, any]

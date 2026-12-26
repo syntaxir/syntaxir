@@ -124,24 +124,56 @@ func TestSkipRunsShareElements(t *testing.T) {
 	}
 	// Counted once: the suffix adds only the nodes that the split made, not the shared ones.
 	seen := map[any]struct{}{}
-	wholeEntries := whole.UnseenFrom(0, seen)
-	tailNew := tail.UnseenFrom(0, seen)
+	wholeEntries := whole.Unseen(seen)
+	tailNew := tail.Unseen(seen)
 	if tailNew > cut.Entries {
 		t.Fatalf("the suffix adds %d entries to the whole list, the split made %d", tailNew, cut.Entries)
 	}
 	fresh := map[any]struct{}{}
-	tailAlone := tail.UnseenFrom(0, fresh)
+	tailAlone := tail.Unseen(fresh)
 	if tailNew >= tailAlone || tailNew+wholeEntries < tailAlone {
 		t.Fatalf("the suffix shares nothing with the whole list: %d new of %d entries", tailNew, tailAlone)
 	}
 	// A copy of the suffix holds new nodes for all its elements, so it adds more than the split.
 	copied, _ := valueimpl.NewChunkedCounted(append([]*valueimpl.Node(nil), ns[at:]...))
-	if n := copied.UnseenFrom(0, map[any]struct{}{}); n == 0 {
+	if n := copied.Unseen(map[any]struct{}{}); n == 0 {
 		t.Fatalf("a copy of the suffix counts no entries")
 	}
-	copyNew := copied.UnseenFrom(0, seen)
+	copyNew := copied.Unseen(seen)
 	if copyNew <= tailNew {
 		t.Fatalf("a copy adds %d entries to the whole list, not more than the shared suffix's %d", copyNew, tailNew)
+	}
+}
+
+// TestUnseenCountsEachListOnce checks the memory count of a set of lists (H3): every node counts once,
+// the prefix of a list included, so the total of the set does not depend on the order its lists are
+// counted in. A count that skipped a node because a shorter suffix counted it first would undercount.
+func TestUnseenCountsEachListOnce(t *testing.T) {
+	p := &Parser{}
+	var ns []*valueimpl.Node
+	for i := range 1000 {
+		ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(rune('a'+i%26)), 0)))
+	}
+	whole, _ := valueimpl.NewChunkedCounted(ns)
+	_, late, _ := whole.SplitCounted(900, p.shift)
+	_, early, _ := whole.SplitCounted(0, p.shift)
+	total := func(lists ...*valueimpl.Chunked[valueimpl.Node]) int {
+		seen := map[any]struct{}{}
+		n := 0
+		for _, l := range lists {
+			n += l.Unseen(seen)
+		}
+		return n
+	}
+	ab, ba := total(early, late), total(late, early)
+	if ab != ba {
+		t.Fatalf("the count depends on the order of the lists: %d then %d the other way", ab, ba)
+	}
+	if alone := total(whole); alone != total(early) {
+		t.Fatalf("the whole list counts %d, the list from index 0 counts %d", alone, total(early))
+	}
+	if ab != total(whole) {
+		t.Fatalf("the union counts %d, the whole list alone counts %d", ab, total(whole))
 	}
 }
 
