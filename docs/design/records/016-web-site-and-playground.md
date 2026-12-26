@@ -107,7 +107,15 @@ overflow below the limit on it, after which the page restarts the worker.
 
 One limit for every browser makes a shared link behave the same everywhere. The iterative backend gets no rule limit:
 its rule calls do not recurse, and its trees are caught by the tree limit. Natively, the tree limit is 4,000, which
-bounds the size of the indented JSON: it grows with the square of the depth. As a last resort, the page restarts the
+bounds the size of the indented JSON: it grows with the square of the depth.
+
+Neither limit bounds how much is written: an action that uses a value twice has it written twice, so the output can
+double with each level of the tree. The playground therefore also refuses a tree whose encodings would write more than
+200,000 nodes and values, counted before encoding, or whose indented JSON is larger than 32 MiB, checked while it is
+written, since a long string used many times is large with few values. Both end with an error that starts with
+`output too large`. In WebKit 18.4 (the build with these limits raised), a flat array of 200,000 nodes (22 MB of JSON)
+took 1.5 s to parse, encode and receive, and a tree with 42 MB of JSON took 0.4 s; the tree view pages its rows, so it
+does not grow with the tree. As a last resort, the page restarts the
 worker when a call fails with a stack overflow and says that the parse needed more stack than the browser provides.
 The smoke test checks in Node that the limits are 350 and that deeper input ends with their errors and leaves the
 program running.
