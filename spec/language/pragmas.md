@@ -77,6 +77,13 @@ On failure, `#recover(skip=e)` records the syntax error and starts matching
 consumes input, the expression produces an error value covering the skipped
 input and parsing continues.
 
+A parse recovers only on an input that the strict parse rejects
+([Strict-First Recovery](../runtime/parsing.md#strict-first-recovery)). In the
+strict pass, and in a [strict-only](../runtime/parsing.md#strict-only-parses)
+parse, `#recover` is inert: it fails when its expression fails, records nothing
+and does not evaluate `e`. What the rest of this section says of a failure
+holds of the recovery pass.
+
 ```sxir
 // If a statement fails, skip through its next semicolon.
 rule stmt = s:(let / assign / call) #recover(skip=[^;]+ ";") => $s
@@ -104,8 +111,8 @@ expression or the error value, also when the expression is a sequence or a call 
 elements would otherwise be elements of that sequence: `"x" ("a" "b") #recover(skip="z")` has two
 elements, the second a tuple or an error value.
 `Parser.Parse` returns a recovered value together with a `SyntaxErrors` error
-listing the diagnostics. If parsing later fails, only the final syntax error
-is returned. A no-value expression, including lookahead or a predicate,
+listing the diagnostics. If the recovery pass later fails, the parse returns
+only the syntax error of the strict pass. A no-value expression, including lookahead or a predicate,
 remains no-value after recovery, though its error is recorded. An expression whose type is [`_|_`](types.md#top-bottom-join-and-meet), which never matches, is the exception: its recovered type is the join of `_|_` and `error`, which is `error`, so a recovery of it produces an error value covering the skipped input. Besides `_|_` itself, a sequence with an element of type `_|_` has that type, whatever its other elements are, and so does a choice whose alternatives all have it, a repetition of at least one such element such as `(_|_)+`, such an expression grouped or with attributes other than recovery, a capture or an `#atomic` of it (a capture has the type `node[T]` of the type `T` of its operand, and `node[_|_]` is `_|_`; an `#atomic` matches only where its operand matches, so an `#atomic` of an expression that never matches never matches and has no value), and a call of a rule without an action or a declared type whose body has it, which is then the rule's type, also when the rule only calls itself, as `r = "a" r`: so `("a" _|_) #recover(skip="z")` is of type `error`. An expression without a value keeps no value also when its operand has type `_|_`, as `-_|_` or `!_|_` does, and `a?` and `a*` match the empty input, so they do not have type `_|_`: `(_|_)?` is `nil`, of type `*_|_`, and `(_|_)*` is the empty list, of type `[]_|_` ([Top, Bottom, Join and Meet](types.md#top-bottom-join-and-meet)), and a recovery of either keeps that value as it does for any expression with a value.
 
 Recovery proceeds in these steps.
@@ -138,10 +145,10 @@ in that case.
 
 A recovery on a path that the parser then abandons is discarded with the path; a
 memoized result carries its recovered errors, so a reused result still reports
-them. If the parse fails in the end, only the final syntax error is returned and the
-errors recovered earlier are not. When recovery is impossible, the ordinary syntax
-error is returned, and its expected items include the first items of the skip
-expression. The Go and command-line results are defined in
+them. If the recovery pass fails in the end, also because recovery is impossible,
+the parse returns the syntax error of the strict pass, which does not list the
+first items of the skip expression, and not the errors recovered earlier. The Go
+and command-line results are defined in
 [Parsing](../runtime/parsing.md#syntax-errors).
 
 ## `#stream`
@@ -210,7 +217,10 @@ not accepted.
 `#missing` takes no arguments and may annotate only a nonempty literal. In a
 parse that supports insertion, a positive `WithMissingTokens(n)`
 allows that literal to insert its entire expected string when the ordinary
-match fails. Omission or zero disables insertion. A negative effective limit
+match fails, in the [recovery pass](../runtime/parsing.md#strict-first-recovery),
+which runs only on an input that the strict parse rejects. The strict pass and a
+[strict-only](../runtime/parsing.md#strict-only-parses) parse insert nothing.
+Omission or zero disables insertion. A negative effective limit
 is a configuration error; parse options resolve once in order, last value wins.
 
 ```sxir
@@ -276,20 +286,22 @@ count, so abandoned alternatives can exhaust it.
 
 With insertion enabled, a literal that can be inserted consumes no input, so a
 rule may be left-recursive only through an insertion; such a rule is grown only
-in parses with insertion enabled ([Left Recursion](parser-expressions.md#left-recursion)).
+in recovery passes that insert ([Left Recursion](parser-expressions.md#left-recursion)).
 Each growth round attempts its insertions again, so its attempts count toward
 the limit like any other.
 
 Lookahead always disables insertion, including rule calls. Insertion consumes no
 input and does not change repetition or LR progress: one zero-progress repetition
 iteration counts once, then stops; later LR growth must advance input. Ordered
-choice still selects its first successful alternative, including one that inserts.
-Use lookahead when insertion must be restricted to a particular boundary.
+choice in the recovery pass still selects its first successful alternative,
+including one that inserts. Use lookahead when insertion must be restricted to a
+particular boundary.
 
-A successful parse with insertions returns its tree and committed diagnostics in
-encounter order; recognition returns the same diagnostics with no tree. A failed
-whole-input parse returns only its final ordinary syntax error. Each invocation
-has fresh insertion state, including concurrent and reentrant invocations.
+A successful recovery pass with insertions returns its tree and committed
+diagnostics in encounter order; recognition returns the same diagnostics with no
+tree. A failed whole-input parse returns only the syntax error of its strict
+pass. Each invocation has fresh insertion state, including concurrent and
+reentrant invocations.
 
 Whole-input Node parsing, recognition, prefix parsing, Documents and stream parses insert
 tokens on the Closure and on both bytecode VMs, with the same results,
@@ -297,12 +309,12 @@ diagnostics and compute units, and a compiled grammar keeps the insertions of
 its mode; generated Go and TypeScript parsers insert in whole-input Node
 parsing, recognition, Documents and stream parses with the same results,
 diagnostics and compute units, in Node and typed parses alike. A Document fixes the limit at construction and gives each parse the
-whole limit; it keeps no result that contains an insertion, so each parse
+whole limit; its recovery memo keeps no result that contains an insertion, so each parse
 that completes returns what a parse of its text from scratch with no compute,
 memory or nesting limit returns
 ([Missing Tokens](../runtime/documents.md#missing-tokens)). A stream parse has
-one limit for the whole stream and inserts what the batch parse of its input
-does ([Missing Tokens](../runtime/streaming.md#missing-tokens)). A prefix parse is
+one limit for the recovery pass of the whole stream and inserts what the batch
+parse of its input does ([Missing Tokens](../runtime/streaming.md#missing-tokens)). A prefix parse is
 the evaluation of a whole-input parse without its end-of-input check, so a rule
 that ends in an insertable literal inserts it at the end of a fragment
 ([Prefix Parsing](../runtime/parsing.md#prefix-parsing)). A generated Go parser

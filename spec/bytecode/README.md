@@ -109,6 +109,7 @@ A walk of the site keeps a record of a position for the values that the variable
 | Capture trail | Writes to captures (frame, slot, previous value) |
 | Environment | The values of the declared variables, as a persistent vector indexed by variable slot (the position in the variable table). Saved environments are never modified: rebinding a variable copies only the path to its slot. A parse starts from the environment built from the variable table, so every declared variable is bound before the start rule runs. |
 | Recovered errors | Syntax errors recovered by `#recover` |
+| Strict | Set in a [strict pass](../runtime/parsing.md#strict-first-recovery): `#recover` is inert |
 | `silent` | While positive, expectations are not recorded |
 | Farthest failure | A position and the set of expectations recorded there. A parse that does not [record expectations](../runtime/parsing.md#recording-expectations) tracks the position only: the set holds at most a placeholder that stands for a failure at the position and describes nothing |
 | Memo | (rule, position, level) → result |
@@ -117,6 +118,19 @@ A Flow body saves and restores the state as its function does, with `MARK` and `
 `flow.reset`): restoring the state returns the position, the capture trail, the environment and the recovered errors to
 the saved ones, writing each undone capture's previous value back into its slot. A Flow body fails by returning failure;
 there is no stack of backtrack entries.
+
+## Recovery Passes
+
+A parse runs its strict pass, and then its recovery pass where [Strict-First
+Recovery](../runtime/parsing.md#strict-first-recovery) says so, as two runs of the
+VM with separate state. The strict pass runs the module of the parse, not the
+insertion module, with the Strict state set; a recovery pass that inserts runs
+the insertion module, and one that does not runs the module of the parse, in both
+cases with the Strict state clear. In a Strict run a `#recover` whose expression
+fails fails with it: the run records no error, does not run the skip and builds no
+error value, and the expression counts what it counts when it matches without
+recovering. A [strict-only](../runtime/parsing.md#strict-only-parses) parse is the
+strict pass alone.
 
 ## Rule Calls
 

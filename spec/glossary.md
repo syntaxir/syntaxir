@@ -66,7 +66,7 @@ definition and the place where the term is defined.
 | public package | A Go package under `syntaxir.dev/sxir/pkg`; together they are the Go API. See [Go Packages](runtime/go-packages.md). |
 | range | The pair of positions `[start, end)` that a node covers. See [Nodes and Values](runtime/nodes.md#node-model). |
 | recognition | Recognition decides whether the input matches the grammar without building a tree. It returns the same success, failure and syntax errors as a parse, recovered errors included. Predicates, and the actions they read, run; the run-time errors of other actions and typed conversions are not checked. See [Modes](runtime/parsing.md#modes). |
-| recovery | `#recover`: after a failure in an element, skips input to a synchronization point, keeps an error value and continues. See [`#recover`](language/pragmas.md#recover). |
+| recovery | `#missing` insertion and `#recover`, which skips input after a failed element to a synchronization point, keeps an error value and continues. It acts only on inputs that the strict parse rejects. See [Strict-First Recovery](runtime/parsing.md#strict-first-recovery). |
 | rule | A named Rule Expression, defined with `rule <name> [<Type Expression>] = <Rule Expression>`. A rule produces a single value when it matches. See [Rule Declaration Statements](language/grammar-files.md#rule-declaration-statements). |
 | Rule Declaration Statement | A statement `rule ...` that declares a rule: a Rule Definition. See [Rule Declaration Statements](language/grammar-files.md#rule-declaration-statements). |
 | Rule Definition | `rule a = b`: defines the rule `a` by a Rule Expression or an Operators Rule. See [Rule Declaration Statements](language/grammar-files.md#rule-declaration-statements). |

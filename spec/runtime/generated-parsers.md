@@ -171,7 +171,9 @@ const (
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
   `Document.ParseValue`), with the results, diagnostics and compute units of the engine. A Document takes the limit at
   construction ([Missing Tokens](documents.md#missing-tokens)), and a stream has one limit
-  ([Missing Tokens](streaming.md#missing-tokens)). A parser is
+  ([Missing Tokens](streaming.md#missing-tokens)). A parser of a grammar with `#recover` or `#missing`
+  also exports `WithoutRecovery`, which makes every parse, the Document and stream parses and the typed
+  parses included, [strict-only](parsing.md#strict-only-parses); a Document takes it at construction. A parser is
   generated with limit controls unless it opts out (`-no-limits`, `NoLimitControls`), and one generated
   with them also exports `WithContext`. A parser generated with limit controls has the controlled form
   only, and a parse that sets no limit runs it with the [default budget](parsing.md#default-limits):
@@ -182,6 +184,8 @@ const (
   that the parser was generated without limit controls; no option is ignored. A nil context,
   `Compute` and `Memory` limits that are zero or `Unlimited`, any `Input` and any `Depth` set
   no control and are accepted.
+- A parse with [recovery enabled](parsing.md#strict-first-recovery) runs the strict pass and then, when that
+  fails, the recovery pass, with the results, errors and compute units of the engine.
 - `WithContext` and `WithLimits` apply the semantics of
   [Cancellation and Compute Limits](parsing.md#cancellation-and-compute-limits) to each
   invocation, with counters that restart for every call. They apply to named rules,
@@ -513,6 +517,7 @@ export interface ParseOptions {
   computeReport?: ComputeReport | null;    // unless generated with -no-limits
   limits?: Limits;
   missingTokens?: number;                 // a positive limit needs a grammar with #missing
+  withoutRecovery?: boolean;              // the strict pass alone
 }
 export interface ComputeReport { units: number }  // set by the parse: see parsing.md#reporting-the-units-spent
 export interface Limits {
@@ -592,6 +597,10 @@ export function marshal(n: Node | null): string;
   takes the limit at construction, and a parse option that changes it is an error
   ([Missing Tokens](documents.md#missing-tokens)); a stream has one limit
   ([Missing Tokens](streaming.md#missing-tokens)).
+- `withoutRecovery`, a boolean, `false` by default, makes a parse [strict-only](parsing.md#strict-only-parses):
+  it turns off `#recover` and insertion, whatever `missingTokens` is. Every parser accepts it, also one
+  whose grammar has neither pragma. A Document takes it at construction, and a parse option that changes it is
+  an error.
 - A parser generated with `-no-limits` emits no code that spends budget and sets no control, so a parse charges nothing, and its
   `ParseOptions` has no `signal` or `computeReport` and its `Limits` has no `compute` or `memory`; it does not
   export `CancellationSignal` or `ComputeReport`. A call that passes a signal, a compute report or a finite nonzero compute or
@@ -699,6 +708,7 @@ error of the JavaScript stack. The parse results, errors and logical units are t
 | Actions, types, built-in functions | Supported | Supported |
 | `@error`, `#recover`, `SyntaxErrors` | Supported | Supported |
 | `#missing` | `WithMissingTokens` in whole-input `Parse`, `ParseRule` and `Recognize`, stream parses and Documents, Node and typed | `missingTokens` in the same parses, Node and typed; `MissingTokenLimitError` |
+| Strict-only parses | `WithoutRecovery` in a parser of a grammar with `#recover` or `#missing` | `withoutRecovery` |
 | Position units | `WithUnit` | `unit` |
 | Another start rule | `ParseRule` | `parseRule` |
 | Recognition | `Recognize` with `-recognize` | `recognize` with `-recognize` |
