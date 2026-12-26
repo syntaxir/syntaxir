@@ -205,7 +205,7 @@ func printGoDeep(u file) (string, error) {
 				}
 				return fmt.Sprintf("%s.push(p.%s(%s))", driver, callee(c).take, strings.Join(args, ", "))
 			},
-			Results: func(c *code.Call) []string { return places(d.s.typed, t, calleeResults(c)) },
+			Results: func(c *code.Call, _ []code.Type) []string { return places(d.s.typed, t, calleeResults(c)) },
 			Return:  places(d.s.typed, t, d.f.Results),
 			Release: fmt.Sprintf("p.deep.stacks.%s.give()", d.stack),
 			Addressed: func(x code.Type) bool {

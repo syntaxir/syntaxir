@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"slices"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -57,19 +58,34 @@ func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, r
 	t.Handle = func(n string) string { return p.goType(prim.TypeOf(code.THandle(n))) }
 	// The locals of the frame have the types that the plain form gives them, static ones included.
 	t.Type = func(x code.Type) string { return p.varType(l.Module, x) }
+	// places returns the places that a return stores the results in, one per result type. A typed
+	// result (a static or a range type) is held in DeepTV as any.
 	places := func(ts []code.Type) []string {
 		out := make([]string, len(ts))
 		for i, x := range ts {
-			switch prim.TypeOf(x) {
-			case prim.TypeValue:
+			switch {
+			case typedResult(x):
+				out[i] = "p.DeepTV"
+			case prim.TypeOf(x) == prim.TypeValue:
 				out[i] = g.pick("p.DeepV", "p.DeepTV")
-			case prim.TypeBool:
+			case prim.TypeOf(x) == prim.TypeBool:
 				out[i] = "p.DeepOK"
 			default:
 				if g.PrintErr == nil {
 					g.PrintErr = fmt.Errorf("internal error: the resumable form of %s has a result of type %s, which the parser has no place for", l.Func.Name, x)
 				}
 				out[i] = "_"
+			}
+		}
+		return out
+	}
+	// reads returns the expressions that a resumed call reads its results from, given the types of the
+	// places that take them: a typed result is asserted to its type.
+	reads := func(ts []code.Type) []string {
+		out := places(ts)
+		for i, x := range ts {
+			if typedResult(x) {
+				out[i] = fmt.Sprintf("p.DeepTV.(%s)", p.varType(l.Module, x))
 			}
 		}
 		return out
@@ -83,8 +99,22 @@ func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, r
 			x := c.Imm.(prim.RuleCall)
 			return g.deepCallText(g.RuleOf(x.Rule), x.Level)
 		},
-		Results: func(c *code.Call) []string {
-			return places(l.Module.Op(c.Callee).Results)
+		Results: func(c *code.Call, ts []code.Type) []string {
+			// A place that is not a local of the frame (a discarded result or a register) has the zero
+			// Type, and takes the type of the result from the signature of the callee.
+			out := slices.Clone(ts)
+			for i, x := range l.Module.Op(c.Callee).Results {
+				if i < len(out) && out[i].Kind == code.KInvalid {
+					out[i] = x
+				}
+			}
+			return reads(out)
+		},
+		ReadIf: func(_ *code.Call, t code.Type) string {
+			if typedResult(t) {
+				return "p.DeepOK"
+			}
+			return ""
 		},
 		Return:  places(fn.Results),
 		Release: fmt.Sprintf("DeepGive[%s](%s, %d)", frame, g.pick("p", "p.Parser"), idx),
@@ -111,6 +141,10 @@ func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, r
 	return take
 }
 
+// typedResult reports whether t is a typed result of a rule (design record 102): a static or a range type,
+// which a resumable form holds in Parser.DeepTV as any and its caller reads back with its type.
+func typedResult(t code.Type) bool { return t.Kind == code.KStatic || t.Kind == code.KRange }
+
 // entryFunc returns the function f as one that returns its value and whether it matched, as a framed
 // function does. A local function (one that is not framed) leaves the block of its body
 // (prim.Attrs.Fail) on failure and runs to the end of the block on success, with its value in its entry
@@ -118,26 +152,56 @@ func (g *Generator) deepForm(p *primPrinter, l *execdata.Lowered, name string, r
 // sets the entry variable Start to the position and returns. Its resumable form runs as the table
 // entry of the rule, whose caller owns the nesting and the rollback of a failure as for the body of
 // the rule (Rule.Body). So the function returned sets Start if it reads it, and returns Result and
-// true at the end of the block, and the null value and false after it.
+// true at the end of the block, and the zero of its type and false after it.
 func entryFunc(f *code.Func) *code.Func {
 	a := prim.AttrsOf(f)
 	if a.Frame {
 		return f
 	}
-	null := func() code.Expr { return code.Null(code.THandle(prim.TValue)) }
-	value := null()
+	c := code.CloneFunc(f)
+	// The value has the type of the entry variable Result, as in the plain form (execFlatRule): a value,
+	// or the static or range type that typed lowering gives a typed rule (design record 102).
+	vt := code.THandle(prim.TValue)
+	for _, v := range f.Locals {
+		if a.Result != "" && v.Name == a.Result {
+			vt = v.Type
+		}
+	}
+	value, fail := code.Expr(code.Null(vt)), code.Expr(code.Null(vt))
+	if vt.Kind != code.KHandle {
+		// A static type has no constant (code.Const), so the failure returns a local that nothing
+		// sets, which holds the zero of the type from the entry of the function.
+		zero := zeroLocal(c, a.Result)
+		c.Locals = append(c.Locals, code.Param{Name: zero, Type: vt})
+		fail = code.L(zero)
+	}
 	if a.Result != "" {
 		value = code.L(a.Result)
 	}
-	c := code.CloneFunc(f)
-	c.Results = []code.Type{code.THandle(prim.TValue), code.TBool}
+	c.Results = []code.Type{vt, code.TBool}
 	if a.Start != "" && reads(c.Body.Stmts, a.Start) {
 		set := &code.Set{Dst: []code.Place{{Name: a.Start}}, Values: []code.Expr{code.R(prim.Pos)}}
 		c.Body.Stmts = append([]code.Stmt{set}, c.Body.Stmts...)
 	}
 	c.Body.Stmts = append(c.Body.Stmts, &code.Return{Values: []code.Expr{value, code.BoolC(true)}})
-	c.Body = &code.Block{Stmts: []code.Stmt{c.Body, &code.Return{Values: []code.Expr{null(), code.BoolC(false)}}}}
+	c.Body = &code.Block{Stmts: []code.Stmt{c.Body, &code.Return{Values: []code.Expr{fail, code.BoolC(false)}}}}
 	return c
+}
+
+// zeroLocal returns a name for a new local of f, after base, that no local or parameter of f has.
+func zeroLocal(f *code.Func, base string) string {
+	taken := map[string]bool{}
+	for _, v := range f.Params {
+		taken[v.Name] = true
+	}
+	for _, v := range f.Locals {
+		taken[v.Name] = true
+	}
+	name := base + "Zero"
+	for i := 1; taken[name]; i++ {
+		name = fmt.Sprintf("%sZero%d", base, i)
+	}
+	return name
 }
 
 // deepCall reports whether a call of the rule id in a resumable function of the rule being printed

@@ -48,8 +48,14 @@ type Resumable struct {
 	// arguments.
 	Push func(c *code.Call, args []string) string
 	// Results returns the Go expressions of the results of the suspending call c, which the frame
-	// reads when it resumes after the callee's frame has ended.
-	Results func(c *code.Call) []string
+	// reads when it resumes after the callee's frame has ended, given the types of the places that
+	// take them (the types of the results, which the verifier checked).
+	Results func(c *code.Call, types []code.Type) []string
+	// ReadIf, if not nil, returns the Go condition under which the frame reads a result of type t of
+	// the suspending call c, or "" to read it always. A typed result is read only when the call
+	// succeeded (its condition is the call's success flag): a failed call leaves its typed result
+	// unset, which the typed read would not accept, and the frame never reads it.
+	ReadIf func(c *code.Call, t code.Type) string
 	// Return is the Go places that a return of the function stores its results in, one per result.
 	Return []string
 	// Release, if not empty, is the Go statements of the frame's Release method, which gives the frame
@@ -861,7 +867,7 @@ func (rs *resumer) print() string {
 				p.always("%s = %s.%s\n", rs.vars[v].name, frameName, rs.vars[v].name)
 			}
 			if len(it.dst) > 0 {
-				p.always("%s = %s\n", strings.Join(p.places(&code.Set{Dst: it.dst}), ", "), strings.Join(rs.r.Results(it.call), ", "))
+				rs.resume(p, &it)
 			}
 			p.always("goto r%d\n", it.point)
 		}
@@ -938,6 +944,42 @@ func (rs *resumer) print() string {
 		p.always("}\n}\n")
 	}
 	return p.b.String()
+}
+
+// resume prints the assignment of the results of the suspending call of it to its destinations, when the
+// frame resumes. A result whose ReadIf condition is set is assigned after the others, only if the
+// condition holds; the others are assigned at once.
+func (rs *resumer) resume(p *execPrinter, it *item) {
+	dsts := p.places(&code.Set{Dst: it.dst})
+	// The types of the locals that take the results; a discarded result or a register keeps the zero
+	// Type.
+	types := make([]code.Type, len(it.dst))
+	for i, d := range it.dst {
+		if v, ok := rs.index[d.Name]; ok && !d.Reg {
+			types[i] = rs.vars[v].typ
+		}
+	}
+	reads := rs.r.Results(it.call, types)
+	var now, dst []string
+	var later []string
+	for i, x := range reads {
+		var cond string
+		if rs.r.ReadIf != nil {
+			cond = rs.r.ReadIf(it.call, types[i])
+		}
+		if cond == "" {
+			now = append(now, x)
+			dst = append(dst, dsts[i])
+			continue
+		}
+		later = append(later, fmt.Sprintf("if %s {\n%s = %s\n}\n", cond, dsts[i], x))
+	}
+	if len(now) > 0 {
+		p.always("%s = %s\n", strings.Join(dst, ", "), strings.Join(now, ", "))
+	}
+	for _, s := range later {
+		p.always("%s", s)
+	}
 }
 
 // printFinally prints the cleanup in braces, which scope its locals.
