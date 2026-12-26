@@ -272,8 +272,9 @@ node's value and whether it matched. The function belongs to the rule of its cal
 rule, so it counts only what its node counts.
 
 - An outlined node MUST be a node that a framed function can lower, with no `Cut` and no `Stream` inside it; in a
-  local function, and inside the body of a capture, alternative, optional or recovery whose value carries the captures its match made (`Capture` in
-  [Nodes](#nodes)), it MUST also set and read no capture, and hold no predicate, binding or recovery.
+  local function, and inside the body of a capture, alternative, optional or recovery whose value carries the captures
+  its match made (`Capture` in [Nodes](#nodes)), it MUST also set and read no capture, and hold no predicate, binding
+  or recovery.
 - The root of a function and the nodes of a function lowered with Observe are never outlined, and neither are the
   nodes of a stream body from its `#stream` repetition on: the repetition, its element and the nodes after it. A node
   before the repetition may be outlined; its function is lowered as for any framed function of the table, and under
