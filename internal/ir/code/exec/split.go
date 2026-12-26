@@ -63,7 +63,7 @@ isolation set aside.`})
 	m.AddOp(&code.Op{Name: "missing.recompute", Component: Rec, Params: []code.Param{code.P("r", rule)},
 		Results: []code.Type{code.TBool}, Reads: []string{Rec, Rules}, Features: miss,
 		Contract: `Reports whether a result of the rule is evaluated again instead of being reused from the memo:
-the parse runs in the missing-token mode and the rule or a rule it calls can insert a missing token.`})
+the parse runs in the missing-token mode and the rule is inserting (spec/proofs/memoization.md#setting).`})
 	m.AddOp(&code.Op{Name: "missing.mark", Component: Rec, Results: []code.Type{code.TInt},
 		Reads: []string{Rec}, Features: miss,
 		Contract: `Returns a mark of the missing-token record, for missing.reset.`})
