@@ -487,23 +487,32 @@ mg_res_end() {
 }
 
 # mg_res_head_slot BPID CLASS sets mg_hslot_lane and mg_hslot_n, the lane of the queue slot that the waiter BPID (of
-# the CLASS) needs and the most holders of it that its copy admits: what it recorded (reserve/waitslot/<pid>), or, for a
-# waiter of an earlier copy, which records none, the lane of its script (a ps, once for each waiter) with the counts of
+# the CLASS) needs and the most holders of it that its copy admits: what it recorded (reserve/waitslot/<pid>, when the
+# start in it is that of the waiter), or, for a waiter of an earlier copy, which records none, the lane of its script
+# (the first word of its command, or the second after a shell; a ps, once for each waiter) with the default counts of
 # those copies: the test slots of slots/count before the current copies first rewrote it (slots/count.earlier), 1 light
 # test slot, one shared holder of benchlock.sh per six CPUs (from 1 to 3) and 1 light one. An earlier copy reads its
-# counts when it starts; a larger count that it read only lets the waiter start sooner than this rule plans. A waiter of
-# no queue script holds no slot (lane none).
+# counts when it starts. A count that it read from its environment above these only lets the waiter start sooner than
+# this rule plans; one below them (in practice a BENCHLOCK_SHARED below the default) is not kept. A waiter of no queue
+# script holds no slot (lane none).
 mg_res_head_slot() {
-  local l= n= cmd
+  local l= n= ws= cmd w1= w2= script st=${sxir_state:-${SXIR_AGENT_STATE:-}} c hs
   [ "$mg_hslot_pid" != "$1" ] || return 0
-  { read -r l n < "$SXIR_MEM_DIR/reserve/waitslot/$1"; } 2>/dev/null || true
+  { read -r l n ws < "$SXIR_MEM_DIR/reserve/waitslot/$1"; } 2>/dev/null || true
+  hs=${mg_ps_start[$1]:-}
+  [ -n "$hs" ] || [ "$1" != "$mg_res_oldest" ] || hs=$mg_res_oldest_start
+  # A record of another process of the pid (an earlier copy leaves a dead waiter's behind) does not count.
+  [ -n "$ws" ] && [ "$ws" = "$hs" ] || l=
   case $l:$n in
     none:* | ts-heavy:[1-9]* | ts-light:[1-9]* | bl-shared:[1-9]* | bl-light:[1-9]*) case $n in *[!0-9]*) l=none ;; esac ;;
     *)
+      # The script is the first word of the command, or the second after a shell (bash script args).
       cmd=$(ps -o command= -p "$1" 2>/dev/null || true)
-      local st=${sxir_state:-${SXIR_AGENT_STATE:-}} c
-      case $cmd in
-        *testslot.sh*)
+      read -r w1 w2 _ <<< "$cmd"
+      script=$w1
+      case ${w1##*/} in bash | sh | zsh | -bash) script=$w2 ;; esac
+      case ${script##*/} in
+        testslot.sh)
           l=ts-light n=1
           if [ "$2" != light ]; then
             l=ts-heavy n=
@@ -511,7 +520,7 @@ mg_res_head_slot() {
             case $n in '' | *[!0-9]* | 0*) n=1 ;; esac
           fi
           ;;
-        *benchlock.sh*)
+        benchlock.sh)
           l=bl-light n=1
           if [ "$2" != light ]; then
             c=${SXIR_CPU_COUNT:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 6)}
@@ -528,7 +537,8 @@ mg_res_head_slot() {
 
 # mg_res_slot_busy LANE AT sets mg_slot_busy to the holders of the queue slots of LANE that still hold at the time AT: each live one
 # whose deadline (mg_pid_end, of mg_res_usage) is none or after AT, or that holds no reservation of its own (a job
-# inside a reserved one). This job is left out. The test slots are slots/<i> of the state directory (the light ones
+# inside a reserved one). With no AT (no shadow time is known), it counts the holders that have a deadline: the
+# barrier's job waits for the others to end in any case. This job is left out. The test slots are slots/<i> of the state directory (the light ones
 # numbered past 1000), and the holders of benchlock.sh are benchlock/shared/<tag>.<pid> ("light." for the light ones).
 mg_res_slot_busy() {
   local st=${sxir_state:-${SXIR_AGENT_STATE:-}} s i p e n=0 t
@@ -546,7 +556,7 @@ mg_res_slot_busy() {
         case $p in '' | *[!0-9]*) continue ;; esac
         [ "$p" != $$ ] && kill -0 "$p" 2>/dev/null || continue
         e=${mg_pid_end[p]:-none}
-        [ "$e" = none ] || [ "$e" -gt "$2" ] || continue
+        if [ -z "$2" ]; then [ "$e" != none ] || continue; else [ "$e" = none ] || [ "$e" -gt "$2" ] || continue; fi
         n=$((n + 1))
       done
       ;;
@@ -559,7 +569,7 @@ mg_res_slot_busy() {
         case $p in '' | *[!0-9]*) continue ;; esac
         [ "$p" != $$ ] && kill -0 "$p" 2>/dev/null || continue
         e=${mg_pid_end[p]:-none}
-        [ "$e" = none ] || [ "$e" -gt "$2" ] || continue
+        if [ -z "$2" ]; then [ "$e" != none ] || continue; else [ "$e" = none ] || [ "$e" -gt "$2" ] || continue; fi
         n=$((n + 1))
       done
       ;;
@@ -570,13 +580,14 @@ mg_res_slot_busy() {
 # mg_res_slot_room BPID CLASS returns 0 when this job, if it passes the barrier's job BPID (of the CLASS), leaves it a
 # queue slot at its shadow time (mg_shadow): when the two need slots of different lanes, when this job ends by then
 # (mg_end), or when the holders of the lane that still hold then, this job among them, are fewer than the slots that
-# the barrier's job may count. A barrier's job that cannot get a slot would never even try its reservation, and the
+# the barrier's job may count. Without a shadow time, this job and the holders of the lane that have a deadline must
+# be fewer than those slots (mg_res_slot_busy). A barrier's job that cannot get a slot would never even try its reservation, and the
 # shadow time would be no bound.
 mg_res_slot_room() {
   [ -n "$mg_slot_lane" ] || return 0
   mg_res_head_slot "$1" "$2"
   [ "$mg_hslot_lane" = "$mg_slot_lane" ] || return 0
-  [ -z "$mg_end" ] || [ "$mg_end" -gt "$mg_shadow" ] || return 0
+  [ -z "$mg_shadow" ] || [ -z "$mg_end" ] || [ "$mg_end" -gt "$mg_shadow" ] || return 0
   mg_res_slot_busy "$mg_slot_lane" "$mg_shadow"
   [ $((mg_slot_busy + 1)) -lt "$mg_hslot_n" ]
 }
@@ -699,8 +710,8 @@ mg_res_judge() {
         && ! mg_res_head_fits "$hb" "$hn" "$bclass" "$mg_res_bytes" "$want" "$addl" "$mg_shadow"; then
         backfill=0
       fi
-      [ "$backfill" = 0 ] || mg_res_slot_room "$bpid" "$bclass" || backfill=0 mg_res_slot_short=1
     fi
+    [ "$backfill" = 0 ] || mg_res_slot_room "$bpid" "$bclass" || backfill=0 mg_res_slot_short=1
   else
     backfill=0
   fi
@@ -798,6 +809,8 @@ mg_res_try() {
       mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one)"
     elif [ -n "$limit" ] && [ "$bypassed" -ge "$limit" ]; then
       mg_res_why="a job that waits for memory or threads is first in line, and $bypassed jobs passed it already, the most that may (SXIR_MEM_BARRIER_BYPASS)"
+    elif [ "$mg_res_slot_short" = 1 ] && [ -z "$mg_shadow" ]; then
+      mg_res_why="a job that waits for memory or threads is first in line and needs one of the $mg_hslot_n slots of the $mg_slot_lane lane, which this job and the $mg_slot_busy holders with a deadline would leave it none of once the holders without one end"
     elif [ "$mg_res_slot_short" = 1 ]; then
       mg_res_why="a job that waits for memory or threads is first in line and can start in $((mg_shadow - mg_clock))s (its shadow time), and it needs one of the $mg_hslot_n slots of the $mg_slot_lane lane then, which this job and the $mg_slot_busy holders that still hold then would leave it none of"
     else
@@ -852,12 +865,12 @@ mg_res_try() {
   fi
   mg_res_refused=1
   # A refused job records the threads it needs (reserve/waitcpu/<pid>), its queue slot (reserve/waitslot/<pid>, "<lane>
-  # <slots>") and its memory (reserve/waitbytes/<pid>) before
+  # <slots> <start>", the start naming the process, since an earlier copy leaves the record of a dead waiter behind) and its memory (reserve/waitbytes/<pid>) before
   # its waiter record, so that a waiter record of
   # this file always has its job's memory.
   mg_res_record waitcpu "$need"
   mg_res_record waitbytes "$mg_res_bytes"
-  mg_res_record waitslot "${mg_slot_lane:-none} ${mg_slot_n:-0}"
+  mg_res_record waitslot "${mg_slot_lane:-none} ${mg_slot_n:-0} $me"
   # A refused job keeps its place in the order from its first refusal.
   if [ ! -f "$d/waiters/$n" ]; then
     mkdir -p "$d/waiters" || mg_die "cannot create $d/waiters"
