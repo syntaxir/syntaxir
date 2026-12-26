@@ -239,6 +239,14 @@ var (
 	maxTreeDepth        = 4000 // nesting of nodes in a tree that is encoded and displayed
 )
 
+// Limits on the size of a tree that is encoded and displayed, which the depth does not bound: a
+// value that an action uses twice is written twice, so the output can double with each level. A tab
+// in WebKit received a tree of 200,000 nodes, or 42 MB of JSON, in under 2 seconds.
+var (
+	maxValues    = 200_000  // nodes and values written
+	maxJSONBytes = 32 << 20 // bytes of the indented JSON
+)
+
 // compiled is the result of compiling one grammar source. The last one is kept, so that typing in the
 // input does not compile the grammar again.
 type compiled struct {
@@ -459,7 +467,13 @@ func runParse(req parseRequest) parseResult {
 	// that produces no value (a discarded match) returns a nil node and no error.
 	res.Matched = !isFailure(err)
 	if node.IsValid() {
-		res.Nodes, res.Depth = measureTree(node)
+		nodes, depth, ok := measureTree(node)
+		if ok {
+			res.Nodes, res.Depth = nodes, depth
+		} else {
+			res.Error = fmt.Sprintf("output too large: more than %d values", maxValues)
+			node = value.Node{}
+		}
 	}
 	if node.IsValid() && res.Depth > maxTreeDepth {
 		// The indented JSON and the page's view of the tree grow with the depth.
@@ -520,16 +534,23 @@ func convertError(e *value.SyntaxError) syntaxError {
 
 // measureTree returns the number of nodes of the tree n and how deeply they are nested (1 for a
 // single node), as its encodings write it. It does not recurse, so that it works on trees of any depth.
-func measureTree(n value.Node) (count, depth int) {
+// It gives up, and ok is false, once the encodings would write more than maxValues nodes and values:
+// shared values make their number exponential in the size of the tree.
+func measureTree(n value.Node) (count, depth int, ok bool) {
 	type item struct {
 		n     value.Node
 		depth int
 	}
 	stack := []item{{n, 1}}
+	values := 0
 	for len(stack) > 0 {
+		if values+len(stack) > maxValues {
+			return 0, 0, false
+		}
 		it := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		count++
+		values++
 		depth = max(depth, it.depth)
 		for _, c := range it.n.Elems() {
 			if c.IsValid() {
@@ -538,8 +559,14 @@ func measureTree(n value.Node) (count, depth int) {
 		}
 		var elements map[value.Node]bool
 		for _, c := range it.n.Fields() {
-			// A scalar in a field is part of its node, not a node of the tree.
-			if !c.IsValid() || c.Kind() == value.KindValue {
+			if !c.IsValid() {
+				continue
+			}
+			// A scalar or a list in a field is part of its node, not a node of the tree.
+			if c.Kind() == value.KindValue {
+				if values += countItems(c.Value(), maxValues-values); values > maxValues {
+					return 0, 0, false
+				}
 				continue
 			}
 			// With source information, the fields of a node other than a struct are its captures. A
@@ -555,7 +582,23 @@ func measureTree(n value.Node) (count, depth int) {
 			stack = append(stack, item{c, it.depth + 1})
 		}
 	}
-	return count, depth
+	return count, depth, values <= maxValues
+}
+
+// countItems returns the number of values that the scalar or []any v is written as: 1, and the items
+// of a list and of the lists in it. It stops counting past most.
+func countItems(v any, most int) int {
+	count := 0
+	stack := []any{v}
+	for len(stack) > 0 && count+len(stack) <= most {
+		v := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		count++
+		if list, ok := v.([]any); ok {
+			stack = append(stack, list...)
+		}
+	}
+	return count + len(stack)
 }
 
 // capturedElements returns the nodes that a capture of n names by a path: the elements of n and of
