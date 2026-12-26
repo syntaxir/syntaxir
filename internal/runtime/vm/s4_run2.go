@@ -80,13 +80,10 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 	slow := s4Slow(p)
 	flat := s4Flat(p)
 	// runes is the flat path of a code-point input: the whole input decoded up front, which the
-	// terminals read in place as Decode reads it.
+	// terminals read in place in p.In as Decode reads it. The rarer path keeps no local slice, so
+	// that the byte path holds no more state across the loop.
 	runes := !flat && s4FlatRunes(p)
 	var bs []byte
-	var rs []rune
-	if runes {
-		rs = p.In
-	}
 	if flat {
 		bs = p.Bs
 	}
@@ -110,11 +107,11 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			}
 			return rune(bs[pos]), 1, true
 		}
-		if runes && pos < len(rs) {
+		if runes && pos < len(p.In) {
 			if pos+1 > p.Hw {
 				p.Hw = pos + 1
 			}
-			return rs[pos], 1, true
+			return p.In[pos], 1, true
 		}
 		r, size, examined, ok := p.Decode(pos)
 		if examined > p.Hw {
@@ -236,7 +233,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					}
 				} else if runes && !x.flag && ch != utf8.RuneError {
 					// As MatchChar compares a character of a decoded input.
-					hit = pos < len(rs) && rs[pos] == ch
+					hit = pos < len(p.In) && p.In[pos] == ch
 					if pos+1 > p.Hw {
 						p.Hw = pos + 1
 					}
@@ -251,7 +248,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				}
 			case sMatchLitJump, sMatchLit:
 				x := &xs[pc]
-				lok := s.matchLit(p, &k, x, &pos, flat, bs, rs)
+				lok := s.matchLit(p, &k, x, &pos, flat, runes, bs)
 				if in.fl != 0 {
 					*at(w, x.r[1]) = b2i(lok)
 				}
@@ -467,7 +464,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 							p.Hw = pos + 1
 						}
 					} else if runes && !x.flag && ch != utf8.RuneError {
-						hit = pos < len(rs) && rs[pos] == ch
+						hit = pos < len(p.In) && p.In[pos] == ch
 						if pos+1 > p.Hw {
 							p.Hw = pos + 1
 						}
@@ -481,7 +478,7 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					}
 					break
 				}
-				lok := s.matchLit(p, &k, x, &pos, flat, bs, rs)
+				lok := s.matchLit(p, &k, x, &pos, flat, runes, bs)
 				if in.fl != 0 {
 					*at(w, x.r[1]) = b2i(lok)
 				}
@@ -614,14 +611,15 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 }
 
 // matchLit matches the literal of the decoded MATCHLIT or MATCHLITJUMP x at *pos, as flowMatchLit
-// matches it at the position: in place in the loaded bytes flat for a literal that compares byte by
-// byte, in place in the decoded code points rs of a flat code-point input, and otherwise through
-// flowMatchLit with the position written back and the units charged.
-func (s *s4prog) matchLit(p *state.Parser, k *s4units, x *xins, pos *int, flat bool, bs []byte, rs []rune) bool {
-	if lit := s.vm.runes[x.x[0]]; rs != nil && !x.flag {
-		// As advanceLiteral compares a loaded code-point input, and MatchLiteral counts.
+// matches it at the position: in place in the loaded bytes bs of a flat input for a literal that
+// compares byte by byte, in place in the decoded code points p.In of a flat code-point input
+// (runes), and otherwise through flowMatchLit with the position written back and the units charged.
+func (s *s4prog) matchLit(p *state.Parser, k *s4units, x *xins, pos *int, flat, runes bool, bs []byte) bool {
+	if flat && !x.flag && !s.litRepl[x.x[0]] {
+		lit := s.vm.bytes[x.x[0]]
+		// As advanceLiteral compares a loaded input, and MatchLiteral counts.
 		at := *pos
-		rest := rs[at:]
+		rest := bs[at:]
 		l, c := len(lit), 0
 		for c < l && c < len(rest) && rest[c] == lit[c] {
 			c++
@@ -644,10 +642,11 @@ func (s *s4prog) matchLit(p *state.Parser, k *s4units, x *xins, pos *int, flat b
 		}
 		return false
 	}
-	if lit := s.vm.bytes[x.x[0]]; flat && !x.flag && !s.litRepl[x.x[0]] {
-		// As advanceLiteral compares a loaded input, and MatchLiteral counts.
+	if runes && !x.flag {
+		lit := s.vm.runes[x.x[0]]
+		// As advanceLiteral compares a loaded code-point input, and MatchLiteral counts.
 		at := *pos
-		rest := bs[at:]
+		rest := p.In[at:]
 		l, c := len(lit), 0
 		for c < l && c < len(rest) && rest[c] == lit[c] {
 			c++
