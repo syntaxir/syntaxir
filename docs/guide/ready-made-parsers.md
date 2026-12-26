@@ -1,6 +1,6 @@
 # Using the Ready-Made Parsers
 
-[parsers/](https://github.com/syntaxir/alpha-parsers/blob/main/README.md) holds complete parsers for ten languages, written in SyntaxIR and generated into Go:
+[alpha-parsers](https://github.com/syntaxir/alpha-parsers/blob/main/README.md) holds complete parsers for ten languages, written in SyntaxIR and generated into Go:
 CEL, CSV, CUE, DuckDB SQL, Go, JSON, Python, TypeScript, XML and YAML. You import one, call a function and get a tree
 or an error, with nothing to compile or generate at run time. This guide is for the program that uses them: how to
 pick an entry point, how to read the tree, what the positions mean, how errors look, what the limits are, and how to
@@ -57,16 +57,31 @@ cold build cache (with other builds running), the Go one about 11. They are the 
 
 ## What Every Parser Offers
 
-All ten have the API of a parser generated with `sxir gen -types -recognize`
-([code generation](generated-go-api.md#the-generated-api)):
+All ten are parsers generated with `sxir gen -types` ([code generation](generated-go-api.md#the-generated-api)):
 
 | | |
 |:--|:--|
 | `ParseValue(input, opts...)` | The document as the Go types the grammar declares, each with its `Span` in the input |
-| `Parse(input, opts...)` | The document as a tree of `Node`, as the engine returns it |
-| `Recognize(input, opts...)` | Only checks the input; returns the error, builds nothing |
-| `*SyntaxError` | The position (`Line`, `Col`, `Pos`) of a syntax error; the Go, Python, TypeScript and XML parsers also list the expected tokens when `WithExpectations()` is passed ([Errors](#errors)) |
+| `*SyntaxError` | The position (`Line`, `Col`, `Pos`) of a syntax error; some parsers also list the expected tokens when `WithExpectations()` is passed ([Errors](#errors)) |
 | `Span`, `PositionUnit`, `Bytes`, `CodePoints` | Positions: the start and end of a node, and the unit they are counted in |
+
+The rest differs. The CSV, JSON, XML and YAML parsers also build the generic tree (`Parse`) and only check the input
+(`Recognize`). The others are generated with `-typed-only`, which leaves those two out
+([what it omits](generated-go-api.md#the-generated-api)):
+
+<!-- alpha-parsers API -->
+| Package | `ParseValue` | `Parse` | `Recognize` | `Valid` | `WithExpectations` |
+|:--|:--|:--|:--|:--|:--|
+| `cel` | yes | no | no | yes | no |
+| `csv` | yes | yes | yes | yes | no |
+| `cue` | yes | no | no | yes | no |
+| `duckdb` | yes | no | no | no | no |
+| `golang` | yes | no | no | yes | yes |
+| `json` | yes | yes | yes | yes | no |
+| `python` | yes | no | no | no | yes |
+| `typescript` | yes | no | no | no | yes |
+| `xml` | yes | yes | yes | no | yes |
+| `yaml` | yes | yes | yes | yes | no |
 
 On top of that each parser has functions written for its language: the decoded values, the checks the language
 reference does after parsing, helpers to walk the tree. The entry points you normally call:
@@ -128,8 +143,8 @@ There are four kinds of entry point, and the same input costs different amounts 
 |:--|:--|:--|
 | The language's own (`Decode`, `Load`, `ParseFile`, `ParseModule`, `ParseExpr`, `Records`) | Values or a tree as the language's tools produce them, after the checks that the language's reference does and that are not part of its grammar | You want what the reference implementation would give you: it accepts what the reference accepts |
 | `ParseValue` | The grammar's own typed values, with positions | You analyze or transform the source and need to know where everything is, or the language has no value form (SQL, TypeScript) |
-| `Parse` | The generic `Node` tree, as the engine builds it | You work with several SyntaxIR grammars at once, or compare with the engine ([testing](testing-grammars.md)) |
-| `Recognize`, `Valid` | Only whether the input matches the grammar | You check the syntax of input and do not need the tree |
+| `Parse` (CSV, JSON, XML, YAML) | The generic `Node` tree, as the engine builds it | You work with several SyntaxIR grammars at once, or compare with the engine ([testing](testing-grammars.md)) |
+| `Recognize`, `Valid` (where the parser has them), `WellFormed` of XML | Only whether the input matches the grammar | You check the syntax of input and do not need the tree |
 
 Note the first row: `ParseValue` is the grammar alone. The language's own function also runs the checks that a grammar
 cannot express (the range of a literal, the limits of CEL, the `from __future__` rules of Python), so the two can
@@ -243,7 +258,9 @@ The second document has a trailing comma, so `ParseValue` fails and `check` retu
 message.
 
 The `Value()` method of `*types.String` (of `alpha-parsers/json/types`) decodes the escapes of the source text, which `Text` keeps as written. The other
-parsers have methods of this kind for their literals (`StringLit.Value()`, `Number.Int64()`, `Constant.Value()`). Most
+parsers decode their literals too: `StringLit` of the CEL, DuckDB and Go parsers has a `Value()` method and `Number` of
+the DuckDB parser an `Int64()` method, while a Python constant is decoded by the function `python.ConstantValue(c)` and a
+constant CEL expression by `cel.Constant(e)`. Most
 also have a function that visits every node in source order: `duckdb.Inspect`, `python.Inspect`, `cel.Inspect`,
 `cue.Inspect` and `typescript.Inspect` take a function that returns `false` to skip a node's children. Use them rather
 than recursing by hand when the tree is large.
@@ -374,7 +391,7 @@ subquery. (The target of an `INSERT` is not a `BaseTable`, so the third statemen
 
 Every node has a `Span` with `Start` and `End`, a half-open range of the input. Positions are in **code points** by
 default; pass `WithUnit(Bytes)` to generated entry points for byte offsets, which is what you want when you slice the input as a Go string or when another
-tool counts bytes (`ToGoAST` of the Go parser needs bytes). `ParseValue`, `Parse` and `Recognize` accept functional options, and it applies to `Span`, to `SyntaxError.Pos` and to `Col` alike (`Line` is the same in both):
+tool counts bytes (`ToGoAST` of the Go parser needs bytes). `ParseValue`, and `Parse` and `Recognize` where a parser has them, accept functional options, and the unit applies to `Span`, to `SyntaxError.Pos` and to `Col` alike (`Line` is the same in both):
 
 <!-- example: alpha-parsers program main.go -->
 ```go
@@ -483,17 +500,18 @@ Limits to plan for:
 
 The generated Go code gives up what the engine offers: streaming, incremental reparsing, the choice of backend and
 the tools (`sxir trace`, `sxir profile`, `sxir sample`). The grammar each parser is generated from, `<language>.sxir`, is
-in its module, so you can use it with the engine without copying it. Find it in the module cache:
+in the directory of its package, so you can use it with the engine without copying it. From a module that uses your
+checkout, as in [Install](#install), `go list` prints that directory:
 
 ```bash
-go list -m -f '{{.Dir}}' syntaxir.dev/alpha-parsers/csv    # the directory of the module, with csv.sxir in it
+go list -f '{{.Dir}}' syntaxir.dev/alpha-parsers/csv    # the directory of the package, with csv.sxir in it
 ```
 
 and give it to `sxir parse`, or read it in Go and compile it with `compiler.Compile`. The CSV grammar marks its
 records with `#stream`, so a file larger than memory can be read one record at a time:
 
 ```bash
-csv=$(go list -m -f '{{.Dir}}' syntaxir.dev/alpha-parsers/csv)/csv.sxir
+csv=$(go list -f '{{.Dir}}' syntaxir.dev/alpha-parsers/csv)/csv.sxir
 printf 'id,name\n1,alice\n2,"bob, jr"\n' | sxir parse -g "$csv" -stream -f sexpr
 ```
 
@@ -515,9 +533,9 @@ is generated from the same grammar and tested against it on every backend
 If a ready-made parser matches what you need, use it: it has been checked against the language's reference on far more
 input than you will write tests for. Write your own grammar when the language is not here, or when you need a variant:
 a subset, a dialect, an extra construct, a tree shaped for your program. The ready-made grammars are also the best
-examples of large SyntaxIR grammars: [testdata/grammars/json/json.sxir](../../testdata/grammars/json/json.sxir) is 41 lines,
-[testdata/grammars/csv/csv.sxir](../../testdata/grammars/csv/csv.sxir) 28, and you can copy one and change it (each module carries its own
-licence file). [Code generation](code-generation.md) turns a grammar of your own into a package like these.
+examples of large SyntaxIR grammars: [testdata/grammars/json/json.sxir](../../testdata/grammars/json/json.sxir) is 44 lines and
+[testdata/grammars/csv/csv.sxir](../../testdata/grammars/csv/csv.sxir) 33 lines, and you can copy one and change it (the
+directory of each parser carries its licence). [Code generation](code-generation.md) turns a grammar of your own into a package like these.
 
 ## See Also
 

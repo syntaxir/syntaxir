@@ -29,6 +29,7 @@ func TestReadyMadeParserExamples(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(alpha, "go.mod")); err != nil {
 		t.Fatalf("SXIR_ALPHA_PARSERS: no checkout at %s: %v", alpha, err)
 	}
+	t.Run("API", func(t *testing.T) { checkReadyMadeAPI(t, alpha) })
 	bin, err := sxirBinary()
 	if err != nil {
 		t.Fatal(err)
