@@ -481,11 +481,13 @@ func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
 		name string
 		// need is the threads the waiter needs; times is its record of reserve/waittime ("" for none), of another
 		// process of its pid when stale; slot puts the waiter in the head's lane of 2 test slots, one of them held past
-		// the head's shadow time; noShadow makes the holder of the head's threads one without a deadline, so that the
-		// head has no shadow time (the slot's holder then has a deadline, as only those count without one).
+		// the head's shadow time, and otherLane puts it in the shared lane of benchlock.sh beside a head of that test
+		// slot lane; noShadow makes the holder of the head's threads one without a deadline, so that the head has no
+		// shadow time (the slot's holder then has a deadline, as only those count without one).
 		need        int
 		times       string
 		slot, stale bool
+		otherLane   bool
 		noShadow    bool
 		waived      bool
 	}{
@@ -494,7 +496,7 @@ func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
 		{name: "a waiter without a limit", need: 2, times: "none 4", waived: true},
 		{name: "a waiter that would take the head's last slot at its shadow time", need: 2, times: "7200 2", slot: true, waived: true},
 		{name: "a waiter that would take the head's last slot without a shadow time", need: 2, times: "7200 2", slot: true, noShadow: true, waived: true},
-		{name: "a waiter of another lane without a shadow time", need: 2, times: "7200 2", noShadow: true},
+		{name: "a waiter of another lane without a shadow time", need: 2, times: "7200 2", otherLane: true, noShadow: true},
 		{name: "a waiter that ends by the head's shadow time", need: 2, times: "600 4"},
 		{name: "a waiter that leaves the head its threads at its shadow time", need: 2, times: "7200 2"},
 		{name: "a waiter of an earlier copy", need: 2},
@@ -526,8 +528,12 @@ func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
 					holdUntil(t, mem, sp, ss, strconv.Itoa(gbytes), "2", "heavy", 3600)
 				}
 			}
-			if c.slot {
-				write(t, filepath.Join(mem, "reserve", "waitslot", w), "ts-heavy 2 "+ws+"\n", 0o644)
+			if c.slot || c.otherLane {
+				lane := "ts-heavy"
+				if c.otherLane {
+					lane = "bl-shared"
+				}
+				write(t, filepath.Join(mem, "reserve", "waitslot", w), lane+" 2 "+ws+"\n", 0o644)
 				head = withSlot(head, mem, "ts-heavy", "2")
 			}
 			got := admit(t, mem, head)
