@@ -9,6 +9,9 @@
 # removes. A package that only imports one of them is not vetted again under the tag: go vet ./... under every tag
 # would take minutes per tag. It exits non-zero when vet fails under any tag; a run takes about a minute.
 set -u
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$(dirname "$0")/build-flags.sh" merge "$(dirname "$0")/..") || exit 2
+export GOFLAGS
 cd "$(dirname "$0")/.." || exit 1
 # tagged [tag]: the tracked Go files whose build constraint names the tag, or any sxir_ tag.
 tagged() {

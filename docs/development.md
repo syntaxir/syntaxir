@@ -41,12 +41,10 @@ rerunning it.
 by the directory of its worktree, so that every worktree builds and keeps its own copy. The flags apply to:
 
 - `hack/gate.sh`, to its own steps and to the jobs it starts;
+- the other scripts of `hack/` that run go commands, when they are run directly;
 - the jobs of the queue scripts (`testslot.sh`, `benchlock.sh`, `run-gate.sh`), which take the wiring from the copy of
   the scripts that runs them, so a shared copy older than `hack/build-flags.sh` adds none;
 - every job of the GitHub Actions workflow.
-
-The benchmark harness, the `syntaxir/bench` repository, takes them too, through `hack/build-flags.sh`: it builds the
-checkout that it measures, and every arm compared with it, with the flags that the measured head declares.
 
 No other go command takes them by itself. Give the flags to each go build, vet, list, run or test command that you run
 outside the queue, on the command itself:
