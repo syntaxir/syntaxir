@@ -14,6 +14,9 @@
 # REV must already be on GitHub. An existing tag or release is never changed. See docs/site.md.
 set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$repo_dir/hack/build-flags.sh" merge "$repo_dir") || exit 2
+export GOFLAGS
 repository=https://github.com/syntaxir/syntaxir
 commit=HEAD
 publish=false
