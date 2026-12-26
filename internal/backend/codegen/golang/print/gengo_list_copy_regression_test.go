@@ -51,7 +51,8 @@ import (
 )
 
 func TestListLengthLimit(t *testing.T) {
-	_, err := Parse("a")
+	// Compute and Memory are unlimited, so the length check is the only limit that can end the parse.
+	_, err := Parse("a", WithLimits(Limits{Compute: Unlimited, Memory: Unlimited}))
 	if err == nil || !strings.Contains(err.Error(), "list too long: more than 2^32−1 elements") {
 		t.Fatalf("got %v, want the length-limit error", err)
 	}

@@ -88,7 +88,9 @@ func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	var inputs []edit
 	for _, n := range complexitytest.KeyedRunSizes {
 		text := complexitytest.KeyedRunInput(n)
-		inputs = append(inputs, edit{Text: text, At: strings.IndexByte(text, ';') + 1})
+		// Insert inside the head (after its first letter): the head accepts letters, so the text stays valid,
+		// and the run after the ";" moves by two characters.
+		inputs = append(inputs, edit{Text: text, At: 1})
 	}
 	data, err := json.Marshal(inputs)
 	if err != nil {
