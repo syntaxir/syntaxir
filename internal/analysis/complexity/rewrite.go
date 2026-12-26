@@ -282,7 +282,10 @@ func (b *builder) seq(s *core.Seq) core.Node {
 func (b *builder) adjacent(x, y core.Node) core.Node {
 	rx, xRep := x.(*core.Repeat)
 	ry, yRep := y.(*core.Repeat)
-	if yRep && ry.Max < 0 && ry.Min <= 1 && b.depth == 0 && (b.on(N9) || b.on(N11)) && !b.values.observed(b.cur, x, y) {
+	// A capture of x that the rule's action reads stays in its scope: the rewrites of x into a
+	// repetition (R4, R5) would make the action read another capture, which is not a reshaped value
+	// (rebinds). A repetition x keeps its captures in its iterations, so only those two can.
+	if yRep && ry.Max < 0 && ry.Min <= 1 && b.depth == 0 && (b.on(N9) || b.on(N11)) && !b.values.observed(b.cur, x, y) && !b.values.rebinds(b.cur, x) {
 		z := ry.Body
 		switch {
 		case !b.on(N9):

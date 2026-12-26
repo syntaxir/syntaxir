@@ -1,6 +1,10 @@
 package complexity
 
-import "syntaxir.dev/sxir/internal/ir/core"
+import (
+	"slices"
+
+	"syntaxir.dev/sxir/internal/ir/core"
+)
 
 // values are the value conditions of the rules of a module: where a predicate can read a value.
 // The rules of the view that change values, which keep only ≡E,X, are off there, because
@@ -13,11 +17,18 @@ type values struct {
 	// valued holds the rules whose value reaches such a capture: the rules called, through
 	// positions that keep their value, from inside such a capture, and so on from their bodies.
 	valued []bool
+	// actionReads holds, for each rule, the names of captures that an action of the rule reads:
+	// its own action, the actions of the lines of its Operators Rule and those of the rules
+	// inlined into it (core.Nest). A rewrite that makes such a name resolve to another capture
+	// is off (rebinds), since the value that the action reads would not be a reshaped value
+	// (spec/proofs/cost-view.md, Rewrites That Change Values).
+	actionReads []map[string]bool
 }
 
 // valueReaders computes the value conditions of the rules of m.
 func valueReaders(m *core.Module) *values {
-	v := &values{reads: make([]map[string]bool, len(m.Rules)), valued: make([]bool, len(m.Rules))}
+	v := &values{reads: make([]map[string]bool, len(m.Rules)), valued: make([]bool, len(m.Rules)),
+		actionReads: make([]map[string]bool, len(m.Rules))}
 	var work []int
 	mark := func(n core.Node) {
 		for _, id := range valueCalls(n) {
@@ -28,6 +39,7 @@ func valueReaders(m *core.Module) *values {
 		}
 	}
 	for i, r := range m.Rules {
+		v.actionReads[i] = actionReads(m, r)
 		reads := map[string]bool{}
 		core.Walk(r.Body, func(n core.Node) {
 			var t core.ActionExpr
@@ -62,6 +74,71 @@ func valueReaders(m *core.Module) *values {
 	}
 	return v
 }
+
+// actionReads returns the names of the captures that the actions of r read: its own action, the
+// actions of the lines of its Operators Rule and the actions of the rules inlined into its body.
+// The names of the scopes of lines and inlined rules are merged with those of the rule, which can
+// only turn off more rewrites.
+func actionReads(m *core.Module, r *core.Rule) map[string]bool {
+	names := map[string]bool{}
+	read := func(t core.ActionExpr) {
+		if t == nil {
+			return
+		}
+		core.WalkActionExpr(t, func(t core.ActionExpr) {
+			if s, ok := t.(*core.SlotRef); ok {
+				names[s.Name] = true
+			}
+		})
+	}
+	if r.Finish.Kind == core.FinishAction {
+		read(r.Finish.Action)
+	}
+	core.Walk(r.Body, func(n core.Node) {
+		if n, ok := n.(*core.Nest); ok {
+			if f := m.Rules[n.Rule].Finish; f.Kind == core.FinishAction {
+				read(f.Action)
+			}
+		}
+	})
+	if o, ok := r.Body.(*core.OperatorsRule); ok {
+		for _, l := range o.Lines() {
+			read(l.Action)
+		}
+	}
+	return names
+}
+
+// rebinds reports whether n, moved by a rewrite into or out of a repetition, has a capture of the
+// scope it stands in whose name an action of the rule cur reads: (R4) and (R5) of
+// spec/proofs/grammar-laws.md turn X? X* into X* and X X* into X+, and a capture of X that belonged
+// to the scope around it then belongs to an iteration, so the action reads another capture under
+// that name. The captures inside a repetition or an inlined rule of n belong to scopes of their own,
+// which the rewrite keeps. A predicate or a binding that reads the name turns the rewrite off
+// through observed.
+func (v *values) rebinds(cur int, n core.Node) bool {
+	reads := v.actionReads[cur]
+	if !rebindChecksOn || len(reads) == 0 {
+		return false
+	}
+	var walk func(n core.Node) bool
+	walk = func(n core.Node) bool {
+		switch n := n.(type) {
+		case *core.Repeat, *core.Nest, *core.Stream:
+			return false
+		case *core.Capture:
+			if reads[n.Name] {
+				return true
+			}
+		}
+		return slices.ContainsFunc(core.Children(n), walk)
+	}
+	return walk(n)
+}
+
+// rebindChecksOn turns on rebinds. It is off only in the tests, as the mutant that rewrites a
+// capture that an action reads into another scope.
+var rebindChecksOn = true
 
 // observed reports whether a predicate of the rule cur can read a value in ns: one contains a
 // capture whose name a predicate of the rule reads, or calls, in positions that keep their value, a

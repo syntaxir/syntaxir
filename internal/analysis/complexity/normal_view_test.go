@@ -153,6 +153,28 @@ func TestNormalViewPredicateValueFlow(t *testing.T) {
 	}
 }
 
+// TestNormalViewActionRebinding checks that the view does not move a capture that an action of the
+// rule reads from the scope around it into an iteration: (R4) and (R5) of
+// spec/proofs/grammar-laws.md turn X? X* into X* and X X* into X+, after which the action reads
+// another capture under the name, which the cost view proof does not cover as a reshaped value.
+// The rewrites apply when the action reads only a capture around them, whose value is reshaped,
+// and when nothing reads the captures. Without the check (the mutant) the refused cases rewrite.
+func TestNormalViewActionRebinding(t *testing.T) {
+	defer func() { rebindChecksOn = true }()
+	for _, c := range rebindCases {
+		rebindChecksOn = true
+		got, _ := viewBodies(t, c.src+"\n", Options{})
+		if got["main"] != c.want {
+			t.Errorf("%s: view of rule main = %s, want %s", c.name, got["main"], c.want)
+		}
+		rebindChecksOn = false
+		got, _ = viewBodies(t, c.src+"\n", Options{})
+		if want := c.without; got["main"] != want {
+			t.Errorf("%s without the check: view of rule main = %s, want %s", c.name, got["main"], want)
+		}
+	}
+}
+
 // TestNormalViewCheapRules checks which calls the view drops as evaluated again cheaply
 // (cheapRules): calls of a memoized rule and of a rule whose body is cheap, and not calls of a rule
 // that a parse with insertion does not memoize, of a rule with an action, or of an Operators Rule.
@@ -515,6 +537,34 @@ var valueFlowCases = []struct {
 	{name: "a capture in an inline action keeps its repetitions",
 		src:  "rule main = (x:(\"a\"* \"a\"*) {len($x) == 2} => $x)",
 		want: map[string]string{"main": `_main_1`, "_main_1": `x:("a"* "a"*) {len($x) == 2}`}},
+}
+
+// rebindCases are the cases of TestNormalViewActionRebinding: the view of rule main with the check
+// and without it.
+var rebindCases = []struct {
+	name, src, want, without string
+}{
+	{name: "an action reads a capture of X X*",
+		src:  `rule main = (c:"z")? c:"a" (c:"a")* => $c == nil`,
+		want: `(c:"z")? c:"a" (c:"a")*`, without: `(c:"z")? (c:"a")+`},
+	{name: "an action reads a capture of X? X*",
+		src:  `rule main = (c:"z")? ((c:"a")? (c:"a")*) => $c == nil`,
+		want: `(c:"z")? (c:"a")? (c:"a")*`, without: `(c:"z")? (c:"a")*`},
+	{name: "nothing reads the captures of X X*",
+		src:  `rule main = (c:"z")? c:"a" (c:"a")*`,
+		want: `(c:"z")? (c:"a")+`, without: `(c:"z")? (c:"a")+`},
+	{name: "nothing reads the captures of X? X*",
+		src:  `rule main = (c:"z")? ((c:"a")? (c:"a")*)`,
+		want: `(c:"z")? (c:"a")*`, without: `(c:"z")? (c:"a")*`},
+	{name: "an action reads only a capture around X X*, whose value is reshaped",
+		src:  `rule main = x:("a" "a"*) => $x`,
+		want: `x:"a"+`, without: `x:"a"+`},
+	{name: "an action reads only a capture around X* X*, whose value is reshaped",
+		src:  `rule main = x:("a"* "a"*) => $x`,
+		want: `x:"a"*`, without: `x:"a"*`},
+	{name: "an action reads a name that X captures only inside its own repetition",
+		src:  `rule main = (c:"z")? ("a" / "q" (c:"b")*) ("a" / "q" (c:"b")*)* => $c == nil`,
+		want: `(c:"z")? ("a" / "q" (c:"b")*)+`, without: `(c:"z")? ("a" / "q" (c:"b")*)+`},
 }
 
 // textCases are the cases of TestNormalViewText: the body of rule main.

@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-26
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -301,9 +301,23 @@ that backtracking undoes does not survive and one that did not match is `nil`
 ([Capture](../language/parser-expressions.md#capture)). Under the capture scopes
 of $G$, a read of it gives `nil` in both. $\square$
 
+**No rebinding.** No rewrite makes a name that an action reads resolve to
+another capture: no action reads a capture whose binding a rewrite changes. Only
+N9 moves a capture between scopes: `X X*` by `X+` and `X? X*` by `X*` move the
+captures of `X` outside the repetitions in it from the scope around `X` into an
+iteration ([Capture](../language/parser-expressions.md#capture)), and N9 applies
+them only when no action of the rule reads such a name
+([Cost View](../runtime/parsing.md#cost-view)), as Lemma 1 shows for
+predicates and bindings. N10 and N11 move captures only between the scopes of
+iterations, which an action of the rule does not name; the left factoring of
+N12 and the splices of N1 keep every capture in its scope; and the captures that
+a drop removes are never set (Lemma 1). So an action reads under each name the
+capture that it reads in $G_i$, whose value is the same or a reshaped value.
+
 With Lemma 1, each rewrite preserves $\equiv_E$ in its context
-([Equivalences](grammar-laws.md#equivalences)), so its law applies inside every
-body.
+([Equivalences](grammar-laws.md#equivalences)) but for the reshaped values that
+actions read, which [Scope](#scope) and Lemma 18 of the Linear Cost proof cover,
+so its law applies inside every body.
 
 ## Lemma 2 (Evaluating Again)
 
