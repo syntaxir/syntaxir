@@ -141,6 +141,15 @@ func suffixInputs(sizes []int) []string {
 	return in
 }
 
+// aInputs are a^n for each n of the sizes: the input of lenTSGrammar, whose items are letters a.
+func aInputs(sizes []int) []string {
+	var in []string
+	for _, n := range sizes {
+		in = append(in, strings.Repeat("a", n))
+	}
+	return in
+}
+
 // failedInputs are the inputs of the failed branch, s^n "x" for each n of the sizes.
 func failedInputs(sizes []int) []string {
 	var in []string
@@ -247,7 +256,7 @@ const lenTSGrammar = "rule main = item* $$\nrule item = &(t:tail) e => len($t)\n
 // materializing the children in the TypeScript parser (H2): a linear parse stays linear.
 func TestTSLenMaterializesNothing(t *testing.T) {
 	node := tooltest.RequireNode(t)
-	reports := runTSMaterialize(t, node, lenTSGrammar, suffixInputs(codegentest.SuffixWalkSizes))
+	reports := runTSMaterialize(t, node, lenTSGrammar, aInputs(codegentest.SuffixWalkSizes))
 	for i, r := range reports {
 		if r.Err != "" {
 			t.Fatalf("n=%d: %s", codegentest.SuffixWalkSizes[i], r.Err)

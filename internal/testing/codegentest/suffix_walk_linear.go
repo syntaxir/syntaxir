@@ -158,8 +158,8 @@ func FailedBranchCheck(t *testing.T) (passed bool, out string) {
 func MaterializeAtWalkEndSpec() string {
 	b, err := json.Marshal(mutanttest.Edit{
 		File: "pkg/runtime/libgo/skip_runs_lib.go",
-		Old:  "\t\tn.lazy = &lazyKids{list: w.vals.tlist}\n",
-		New:  "\t\tn.lazy = &lazyKids{list: w.vals.tlist}\n\t\t_ = n.TKids()\n",
+		Old:  "\t\tn.setLazy(&lazyKids{list: w.vals.tlist})\n",
+		New:  "\t\tn.setLazy(&lazyKids{list: w.vals.tlist})\n\t\t_ = n.TKids()\n",
 	})
 	if err != nil {
 		panic(err)
