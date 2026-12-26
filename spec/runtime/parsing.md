@@ -610,7 +610,9 @@ from its memo. A later parse counts the events it performs: a result that it
 reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
-states it. The work of the Document itself, applying pending edits to the memo
+states it; a memory limit can make it differ between backends, under the
+condition that [Checks and Interruptions](#checks-and-interruptions) states.
+The work of the Document itself, applying pending edits to the memo
 entries a parse finds, moving or copying the values it reuses and working through what
 the Document retains from earlier parses, is not an event;
 [Work of a Document Parse](documents.md#work-of-a-document-parse) bounds it,
@@ -967,8 +969,13 @@ an Operators Rule it still moves the farthest position to the position when
 the position is past it, as the evaluation would.
 A skip leaves the memo as the evaluation that it skips would leave it, with
 or without limit controls. With limit controls it also counts the
-[compute units](#compute-units) of that evaluation. A parser that cannot do
-both evaluates the alternative.
+[compute units](#compute-units) of that evaluation, and in a
+[stream](streaming.md) it makes the demands of that evaluation where the
+evaluation would make them ([Checks and Interruptions](#checks-and-interruptions)):
+the test of the next character demands nothing, and the skip demands the
+position of the terminal after it counts the units of the calls on the way, if
+the evaluation would examine that position. A parser that cannot do both
+evaluates the alternative.
 The test of the next character is no event: it examines input without
 advancing, so a guard counts nothing of its own. The skip passes each call on
 the way, outermost first, and with limit controls counts its unit and the key
@@ -1015,8 +1022,12 @@ that position is past it, as the evaluation would. It counts the compute
 units that the evaluation would count, one for each call on the way and the
 units of the walk of the run as [Scan Sites](#scan-sites) counts it, keeps the
 records and the state of the scan site of the repetition as that walk keeps
-them, and leaves the position unchanged. A Document parse and a parse that inserts missing tokens
-evaluate the alternative.
+them, and leaves the position unchanged. In a stream it demands the
+characters of the run and the character after it as the evaluation would: the
+units of the calls on the way first, then each character of the run as the
+walk examines it, and reading the run for the test demands nothing. A
+Document parse and a parse that inserts missing tokens evaluate the
+alternative.
 
 ### Growths of Left Recursion
 
@@ -3145,10 +3156,20 @@ error.
   4. before each delivery to the caller: a stream element, a commit, or a
      callback with recovered errors;
   5. in a [stream](streaming.md) under the default limit, before each demand
-     ([Default Limits](#default-limits)). The demands inside one literal or one
-     chunk of a scan may be checked together after it, by comparing the events
-     before its first demand with the limit before that demand, and the events
-     before its last demand where the limit is still 2<sup>20</sup> with
+     ([Default Limits](#default-limits)). A **demand** is the first point at
+     which the plain evaluation of the grammar
+     ([Evaluations of Rules](#evaluations-of-rules)) examines a position of
+     the input: a terminal that advances over it or fails at it, a lookahead,
+     a test of the end of the input or the walk of a scan. What a parser reads
+     otherwise demands nothing: the test of the next character or of a run of
+     trivia by which it skips an alternative, reading ahead and buffering. A
+     skip makes the demands of the evaluation that it skips, where that
+     evaluation would make them, so the events before each demand and the
+     demands themselves are the same on every backend. The demands inside
+     one literal or one chunk of a scan may be checked together after it, by
+     comparing the events before its first demand with the limit before that
+     demand, and the events before its last demand where the limit is still
+     2<sup>20</sup> with
      2<sup>20</sup>: inside the chunk the events grow by at most one unit for
      each demand, and the limit by 1024 once it is past 2<sup>20</sup>, so
      these two comparisons reject exactly when a check before each demand
@@ -3168,7 +3189,8 @@ error.
   The decision depends only on the events, so it is the same on every backend
   and at every optimization setting, wherever a backend places its extra
   checks: the counter only grows, and every check compares a part of the sum
-  that the decision compares.
+  that the decision compares. For a `Document` this holds under the condition
+  that *Units depend on logical state only* below states.
 - **Overshoot.** A parse stops at the first check that finds the counter above
   the limit. The units counted after the counter first exceeded the limit are
   at most K + B, plus the units of a sized event that the stopping check
@@ -3220,7 +3242,13 @@ error.
   iteration over a map, or time. The reusable state of a Document is part of
   its input: the units of a Document parse are a function of the operations on
   it since its creation, provided that no earlier operation was interrupted by
-  a context.
+  a context. They are the same on every backend, and so is the decision of a
+  limit, provided also that no operation since its creation, this parse
+  included, was interrupted by the memory limit or had its retained caches
+  dropped by it ([Memory Limit](#memory-limit)): the memory count depends on
+  the backend, so whether it stops a parse or drops the caches, and therefore
+  what later parses reuse and count, can differ between backends. On one
+  backend they repeat, since its memory counts do.
 
 ### Default Limits
 
@@ -3308,10 +3336,12 @@ the default of `n`. A [reader parse](#reader-input) with a size takes the
 default of its length, and one from a reader of chunks the default of a stream.
 A stream does not know `n` up front, so its default is
 `max(2^20, 1024 * d)`, where `d` is the number of units up to the furthest
-position the parser has demanded from the stream so far, and it never shrinks.
-`d` depends on the input and the grammar, not on how the reader splits the input
-into reads. A parser generated without limit controls spends no budget and
-accepts only a zero `Compute` and `Unlimited`.
+position that the parse has demanded so far, and it never shrinks. A demand is
+a point of the plain evaluation ([Checks and Interruptions](#checks-and-interruptions)),
+not a read: `d` depends on the input and the grammar, not on how the reader
+splits the input into reads, on what a parser reads ahead or on which
+alternatives it skips. A parser generated without limit controls spends no
+budget and accepts only a zero `Compute` and `Unlimited`.
 
 For a `Document`, `n` is the length of the text at each `Parse`. The first
 parse of a `Document` counts at most the total of a parse of its text from
@@ -3363,13 +3393,17 @@ details. Stream parses and documents are specified in [Streaming](streaming.md)
 and [Incremental Documents](documents.md).
 
 A `LimitError` of kind `LimitCompute` reports the check that stopped the
-parse: `Limit` is the resolved limit and `Used` the counter at that check, so
+parse: `Limit` is the resolved limit that the comparison which stopped the
+parse used and `Used` the counter at that check, so
 `Limit < Used <= Limit + K + B`, or up to the units of the sized event that
 the check follows ([Checks and Interruptions](#checks-and-interruptions)).
 When the check at the end of the parse stops it, `Used` is the total of the
-parse. `Requested` is zero: a check covers many events, so no request failed.
-`Used` may differ between backends within the overshoot; the decision does
-not.
+parse. For a stream under its default limit, `Limit` is the limit before the
+demand that the stopping comparison concerns: that of the check before the
+demand, or of the comparison after a literal or a chunk of a scan that stands
+for it, which can be below the limit at that check. `Requested` is zero: a
+check covers many events, so no request failed. `Used` may differ between
+backends within the overshoot; the decision does not.
 
 A `LimitError` of kind `LimitCompute` also has `Hotspot`, the rule that the
 [profile](observability.md) of the parse ranks first when the limit is exceeded:
@@ -3384,7 +3418,9 @@ check found the limit exceeded.
 
 Every backend counts the same events, so the total of a parse and the
 decision of a limit are the same on every backend and at every optimization
-setting for the same grammar, input and options. A backend that counts
+setting for the same grammar, input and options, and for a `Document` under
+the condition on the memory limit of
+[Checks and Interruptions](#checks-and-interruptions). A backend that counts
 differently has a defect, not a permitted variation.
 
 ### Memory Limit
@@ -3445,7 +3481,10 @@ from its start. If they alone exceed `Memory`, the Document drops them before
 the parse, as `ResetHistory` does, and parses from scratch. Retained caches
 within `Memory` are kept, so a parse that reuses them can fail where a parse
 from scratch would fit; the interruption clears them, and the next parse starts
-without them.
+without them. The count depends on the backend, so a drop or such an
+interruption can happen on one backend and not on another, and the units of
+the parses after it then differ between them
+([Checks and Interruptions](#checks-and-interruptions)).
 
 The reference engine, generated Go and generated TypeScript have the memory
 limit; generated TypeScript counts by a model of the sizes of its objects, as
