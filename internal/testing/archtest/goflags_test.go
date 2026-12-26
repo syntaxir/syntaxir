@@ -273,7 +273,7 @@ func TestMemguardEnvAddsTreeBuildFlags(t *testing.T) {
 		base := slices.DeleteFunc(repoEnv(), func(kv string) bool {
 			return strings.HasPrefix(kv, "SXIR_MEM") || strings.HasPrefix(kv, "SXIR_CPU") || strings.HasPrefix(kv, "GOFLAGS=")
 		})
-		out := mustRun(t, dir, append(base, "SXIR_MEM_DIR="+t.TempDir(), "SXIR_MEM_BUILD_DIR="+memDir(t)), "bash", script, "env")
+		out := mustRun(t, dir, append(base, cpuCountPin, "SXIR_MEM_DIR="+t.TempDir(), "SXIR_MEM_BUILD_DIR="+memDir(t)), "bash", script, "env")
 		for line := range strings.SplitSeq(out, "\n") {
 			if v, ok := strings.CutPrefix(line, "export GOFLAGS="); ok {
 				return v
