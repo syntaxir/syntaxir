@@ -204,7 +204,7 @@ jobs, and a different light slot count changes which light slots a job may take.
   `SXIR_TIME_LIMIT` declares more), grown for a job first in line that starts with fewer threads than its
   plan, or what a rerun has left. A holder without a deadline (one of an older copy of
   the scripts, which records no times) leaves no shadow time while the barrier's job needs it to end: jobs
-  that fit then pass, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
+  that fit then pass when they leave it its slot, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
   of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
   holds more passes than any such limit, so they let no job pass a barrier by their count (the light reserves
   aside). One that is first to see a new barrier resets the state, and may then let up to its limit pass
@@ -490,12 +490,12 @@ own `GOMAXPROCS` matters more than how many run at once.
 - Requeue your waiting jobs when a switch of the queue scripts waits for the old version to drain
   (rollout, above), so that it does not wait behind a long queue. Requeue only your own jobs, and only
   while they still wait. Restarting a running job would waste its work, so let those end.
-  1. List your waiting jobs of the old version from your lane worktree. A `testslot.sh` record of a
-     version before the backfill has no mark in `slots/newq/`, and a queued `benchlock.sh` record has
+  1. List your waiting jobs of the old version from your lane worktree. A `testslot.sh` record (in `slots/queue/`, or
+     `slots/light/queue/` for a light job) of a version before the backfill has no mark in `slots/newq/`, and a queued `benchlock.sh` record has
      none in `benchlock-new/`:
      ```sh
      S=$SXIR_AGENT_STATE
-     for f in "$S"/slots/queue/*; do [ -f "$f" ] && [ ! -e "$S/slots/newq/${f##*/}" ] && echo "testslot.$(cut -d' ' -f1 "$f")"; done
+     for f in "$S"/slots/queue/* "$S"/slots/light/queue/*; do [ -f "$f" ] && [ ! -e "$S/slots/newq/${f##*/}" ] && echo "testslot.$(cut -d' ' -f1 "$f")"; done
      for f in "$S"/runs/*; do grep -q '^state=queued' "$f" 2>/dev/null && [ ! -e "$S/benchlock-new/${f##*/}" ] && n=${f##*/} && echo "${n%.*}"; done
      ```
   2. For each job of yours on that list, stop it with `$Q/benchstop.sh <tag>`, or `testslot.<pid>` for a
