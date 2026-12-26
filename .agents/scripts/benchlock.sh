@@ -185,6 +185,7 @@ if [ "$class" = shared ] && [ "${mg_res_class:-}" = light ] && sxir_light_lane; 
   mkdir -p "$LQ"
 fi
 mkdir -p "$R"
+[ "$class" = exclusive ] || sxir_cache_trim
 seq=$(perl -e 'use Fcntl qw(:flock); open(my $f, "+>>", $ARGV[0]) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; $n = int($n) + 1; truncate($f, 0); print $f "$n\n"; close $f; print $n' "$D/benchlock.seq") || { echo "benchlock: cannot allocate a ticket" >&2; exit 125; }
 rec=$R/$tag.$$
 recline="state=queued seq=$seq class=$class tag=$tag wrapper=$$ goflags=$jflags cwd=$PWD start=$(date +%FT%T) cmd=$*"

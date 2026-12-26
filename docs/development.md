@@ -59,6 +59,22 @@ A binary built with `-trimpath` holds no GOROOT: `runtime.GOROOT` is empty, and 
 `importer.Default` and the source importer find no standard package. A test runs the `go` of `PATH`, where `go test` puts
 its toolchain, and type-checks with `internal/testing/typecheck`; an architecture test rejects the other forms.
 
+### Build Cache Size
+
+The go command removes only cache entries that no build used for five days, which many worktrees overrun in disk space
+long before. `testslot.sh` and the shared jobs of `benchlock.sh` therefore start `.agents/scripts/cache-trim.py` in the
+background before they queue. It runs at most once an hour, one at a time, never during a timed run or a measurement
+window, and keeps `go env GOCACHE` under `SXIR_CACHE_CAP_GB` GiB (default 150; 0 turns it off) by removing the entries
+whose last use is the oldest. It never removes an entry that was used in the last 6 hours or since the oldest running
+job of the queue started, so the cache stays over the cap when those alone exceed it. A removed entry is built again
+when a build asks for it. `$SXIR_AGENT_STATE/cache-trim.log` records what each run removed.
+
+To run it by hand:
+
+```bash
+python3 -I .agents/scripts/cache-trim.py --state "$SXIR_AGENT_STATE"
+```
+
 ### Test Tiers
 
 The tests come in two tiers:
