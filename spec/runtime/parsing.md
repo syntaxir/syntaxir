@@ -145,9 +145,12 @@ the parse demands the position after the input that the reader yielded before
 it, a demand as [Checks and Interruptions](#checks-and-interruptions) defines
 it. A parser that reads ahead and meets the error before that demand holds it
 and reports it only at the demand, so the error ends the parse at the same point
-on every backend, and a parse that ends before the demand does not report it; a
-source with a size that ends before `size` bytes fails with an error that wraps
-`io.ErrUnexpectedEOF`, and a negative size is an error.
+on every backend, and a parse that ends before the demand does not report it. A
+panic of the reader is held and raised at that demand in the same way, with the
+value that the reader raised. A check comes before that demand ([Checks and
+Interruptions](#checks-and-interruptions), check 6). A source with a size that
+ends before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`,
+and a negative size is an error.
 
 A reader parse, with a size or of chunks, may drop the input that it has read
 below a **commit point**: a position before which no evaluation of the parse
@@ -3176,8 +3179,9 @@ error.
      demand raises `d` by one, except a demand of the position at the end of
      the input, where no unit remains: it is a demand, checked before it, but
      `d` counts units of the input and stays at the length of the input. What
-     a parser reads otherwise demands nothing: the test of the next character or of a run of
-     trivia by which it skips an alternative, reading ahead and buffering. A
+     a parser reads otherwise demands nothing: the test of the next character
+     or of a run of trivia by which it skips an alternative, reading ahead and
+     buffering. A
      skip makes the demands of the evaluation that it skips, where that
      evaluation would make them, so the events before each demand and the
      demands themselves are the same on every backend. The demands inside
@@ -3188,12 +3192,23 @@ error.
      2<sup>20</sup>: inside the chunk the events grow by at most one unit for
      each demand, and the limit by 1024 once it is past 2<sup>20</sup>, so
      these two comparisons reject exactly when a check before each demand
-     would. The check after the literal or the chunk also compares its own
-     counter with the limit at that point, as every check does, so no check
-     passes a counter above the limit that it holds. When a comparison for a
-     demand and that comparison both reject, the comparison for the demand
-     stops the parse, and its limit is the one reported;
-  6. at the end of the parse, before its outcome is returned.
+     would. A chunk of a scan ends at every check, an extra check included,
+     so no check falls among the demands that a later check compares. The
+     check after the literal or the chunk also compares its own counter with
+     the limit at that point, as every check does, so no check passes a
+     counter above the limit that it holds. When a comparison for a demand
+     and the check's comparison of its own counter both reject, the
+     comparison for the demand stops the parse, and its limit is the one
+     reported;
+  6. at the end of the parse, however it ends: before its outcome is
+     returned, and before the demand at which an error or a panic of the
+     reader or the `Input` limit ends it. Inside a literal or a chunk of a scan
+     whose demands are checked together, this check makes the comparisons for
+     the demands of the literal or the chunk up to that demand, and the
+     check's comparison of its own counter, before the parse ends, as the
+     check after the literal or the chunk would have made them. A parse that a
+     callback of the caller ends needs no check of its own: the check before
+     the callback (4) compares the same counter.
 
   A parse may check more often. Between two checks it follows a path with no
   cycle of the grammar's control flow, and a compiler inserts checks on long
@@ -3221,7 +3236,7 @@ error.
 - **Observing the context.** A check observes the context, and then the
   memory count of a finite [memory limit](#memory-limit), when at least 256
   units have been counted since they were last observed, and the check at the
-  end of the parse observes both; the latency of a cancellation is therefore
+  end of the parse (6) observes both; the latency of a cancellation is therefore
   at most 256 + K + B units, plus the units of a sized event that the
   observing check follows, whose work is not done. At every check the context comes first, then the
   memory count, then the compute limit, so when a check finds an error of the
@@ -3242,13 +3257,15 @@ error.
   allows.
 - **Streams.** In a stream, an error other than the end of the input that a
   reader returns together with data ends the parse at the demand of the
-  position after that data, and wins over a cancellation first observed at
-  that demand. A parser that reads ahead holds an error that it meets, or a
-  unit beyond the resolved `Input`, and reports it only when the parse demands
-  its position, so the input limit and the errors of the reader decide by the
-  demands of the parse, the same on every backend, as the default limit
-  does. The emission of an element observes the context before it
-  calls the callback and again after the callback returns, and the commit of
+  position after that data, and wins over a cancellation first observed after
+  the check before that demand (6). A parser that reads ahead holds an error
+  or a panic of the reader that it meets, or a unit beyond the resolved
+  `Input`, and reports it only when the parse demands its position, raising a
+  panic with the value that the reader raised, so the input limit and the
+  errors and panics of the reader decide by the demands of the parse, the same
+  on every backend, as the default limit does. The emission of an element
+  observes the context before it calls the callback and again after the
+  callback returns, and the commit of
   the element follows, demands no input and counts its events after that
   second observation, on every backend.
 - **Nothing absorbs an interruption.** `#recover`, ordered choice, lookaheads
@@ -3270,7 +3287,7 @@ error.
   counts of an artifact repeat. They are the same on every backend and at
   every optimization setting, and so is the decision of a limit, under two
   conditions: no earlier operation was interrupted by a context, and on none
-  of the backends compared was an operation since its creation, this parse
+  of the artifacts compared was an operation since its creation, this parse
   included, interrupted by the memory limit or had its retained caches dropped
   by it ([Memory Limit](#memory-limit)). The memory count depends on the
   backend, so whether it stops a parse or drops the caches, and therefore what
@@ -3347,8 +3364,8 @@ rule of a stream below.
 
 A stream does not know its length. It fails when the parse demands a unit beyond
 the resolved `Input` ([Checks and Interruptions](#checks-and-interruptions)) and
-the stream has one, and `Requested` is the number of units up to the position
-demanded, or the length of the stream if that is shorter. A parser that reads
+the stream has one, and `Requested` is `Input` + 1, the number of units
+through the unit demanded. A parser that reads
 past `Input` before the parse demands it fails only at that demand, and not at
 all if the parse ends first. A stream of exactly `Input` units completes. As
 with the default budget, the outcome does not depend on how the reader splits

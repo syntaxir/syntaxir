@@ -178,7 +178,7 @@ A stream parse ends in one of the following ways.
 | The reader fails | A non-EOF error from `Read` is returned as it is, when the parse [demands](parsing.md#checks-and-interruptions) the position after the input that the reader yielded before it; a parser that reads ahead holds the error until that demand, and a parse that ends first does not return it. Elements completed before the demand are delivered; an element cut by it is not |
 | Errors were recovered | `ParseStream` returns the recorded errors as `SyntaxErrors` after every element was delivered |
 | Cancellation or a compute limit | The interruption error is returned instead of a completed diagnostic result; elements already delivered remain delivered. A reader or callback blocked in caller code cannot be preempted |
-| `emit` or the reader panics | The panic propagates with its original value on every backend, including values that implement `runtime.Error`. Delivered elements stay valid; the parser does not close the reader |
+| `emit` or the reader panics | The panic propagates with its original value on every backend, including values that implement `runtime.Error`. A parser that reads ahead and meets a panic of the reader holds it as it holds an error of the reader, and raises the same value at the [demand](parsing.md#checks-and-interruptions) of the position after the input that the reader yielded before it; a parse that ends first does not raise it. Delivered elements stay valid; the parser does not close the reader |
 
 ### Recovered Errors
 

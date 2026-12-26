@@ -69,7 +69,7 @@ about interruptions.
   provided that no earlier operation was interrupted by a context. They are
   the same on every backend and at every optimization setting, and so is the
   decision of a limit, under the **conditions of (L)**: no earlier operation
-  was interrupted by a context, and on none of the backends compared was an
+  was interrupted by a context, and on none of the artifacts compared was an
   operation since its creation, the parse itself included, interrupted by the
   memory limit or had its retained caches dropped by it.
 - **(N) Counting.** A parse adds the units of its events to its counter in any
@@ -88,10 +88,17 @@ about interruptions.
   demands inside one literal or one chunk of a scan may be checked together
   after it by two comparisons, because inside it the events grow by at most
   one unit for each demand (Lemma 6), and the check after it also compares
-  its own counter with the limit at that point; when a comparison for a demand
-  and that comparison both reject, the comparison for the demand stops the
-  parse; (6) at the end of the parse, before
-  its outcome is returned. A parse may check more often. The units of a path
+  its own counter with the limit at that point; a chunk ends at every check,
+  an extra one included; when a comparison for a demand and the check's
+  comparison of its own counter both reject, the comparison for the demand
+  stops the parse; (6) at the end of the parse, however it ends: before its
+  outcome is returned, and before the demand at which an error or a panic of
+  the reader or the `Input` limit ends it, where inside a literal or a chunk
+  whose demands are checked together this check makes the comparisons for
+  its demands up to that one and the check's comparison of its own counter,
+  as the check after it would have; a parse that a callback of the caller
+  ends is checked before the callback (4). A parse may check more often. The
+  units of a path
   between two checks stay within K = max(4096, A), where A is the length of
   the longest literal of the grammar, which a check never splits. A
   **demand** is the first point at which the **plain evaluation** of the
@@ -127,11 +134,12 @@ about interruptions.
   second observation, on every backend. An error other than the end of the
   input that a reader returns together with data ends the parse at the demand
   of the position after that data, and wins over a cancellation first
-  observed at that demand. A stream, and a parse from a reader of chunks,
-  fails with `LimitInput` at the demand of a unit beyond the resolved `Input`
-  that the stream has. A parser that reads ahead holds such an error, or such
-  a unit, and reports it only at that demand, and not at all if the parse
-  ends first
+  observed after the check before that demand (K6); a panic of the reader
+  ends it there in the same way, with the value that the reader raised. A
+  stream, and a parse from a reader of chunks, fails with `LimitInput` at the
+  demand of a unit beyond the resolved `Input` that the stream has. A parser
+  that reads ahead holds such an error, panic or unit, and reports it only at
+  that demand, and not at all if the parse ends first
   ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions),
   [Reader Input](../runtime/parsing.md#reader-input)). A stream under the
   default limit has the
@@ -176,8 +184,8 @@ about interruptions.
   zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
   `Requested` zero. An input over `Input` fails with `LimitInput` before a
   context is consulted; in a stream, at the demand of a unit beyond it (T),
-  with `Requested` the number of units up to the position demanded, or the
-  length of the stream if that is shorter.
+  with `Requested` equal to `Input` + 1, the units through the unit
+  demanded.
 
 ## Setting
 
@@ -272,12 +280,16 @@ $U(c) \le T$, a part of the sum that $T$ is.
 *Only if.* If a check $c$ stops the parse, then $L < U(c) \le T$ by (S).
 
 *If.* Let $T > L$. If no check stops the parse before its end, it performs
-every event of the run without a limit, and the check at the end (K6) first
+every event of the run without a limit and ends where that run ends, since a
+check that does not stop it changes nothing that the evaluation reads. The
+run ends with its outcome, a value, a syntax error or the run-time error of
+an action ([Results](../runtime/parsing.md#results)), or with an error or a
+panic of the reader or `LimitInput` at a demand (T), or by a callback of the
+caller. In the first two cases a check of (K6) comes before the end: it first
 adds the units not yet added, so its counter is $T > L$, and it stops the
-parse (S). The outcome that the parse would return, a value, a syntax error
-or the run-time error of an action
-([Results](../runtime/parsing.md#results)), is not returned, since the check
-comes before it.
+parse (S), and the outcome, the error or the panic is not reported. A
+callback adds no unit (U), so the check before it (K4) already compares
+$T > L$ and stops the parse before the callback runs.
 
 No observation finds an error, so no other interruption ends the invocation
 first. $T$ is the same on every backend and at every optimization setting (B),
@@ -291,22 +303,31 @@ of $r - 1$ does not.
 
 **Corollary (input limit and reader errors).** Let a stream, or a parse from
 a reader of chunks, read from a reader that yields the same units before the
-same error, or before its end, whatever reads it is asked for. Whether it
-ends with `LimitInput` or with an error of the reader, and at which point of
-the evaluation, is the same on every backend and at every optimization
-setting, wherever a backend reads ahead and whichever alternatives it skips,
-provided that no earlier interruption ends it.
+same error, the same panic or its end, whatever reads it is asked for. Whether
+it ends with `LimitInput`, with an error of the reader or with a panic of the
+reader, with which value, and at which point of the evaluation, is the same
+on every backend and at every optimization setting, wherever a backend reads
+ahead and whichever alternatives it skips, provided that no earlier
+interruption ends it.
 
-*Proof.* Each of the two ends the parse at a demand: `LimitInput` at the
-first demand of a unit beyond `Input` that the stream has, the error of the
-reader at the demand of the position after the units that the reader yields
-before it, and a parser that meets either earlier, by reading ahead, holds it
-until that demand (T). The demands are the same on every backend, in the
+*Proof.* Each of the three ends the parse at a demand: `LimitInput` at the
+first demand of a unit beyond `Input` that the stream has, the error or the
+panic of the reader at the demand of the position after the units that the
+reader yields before it, and a parser that meets one earlier, by reading
+ahead, holds it until that demand and then reports it, a panic with the value
+that the reader raised (T). The demands are the same on every backend, in the
 same order relative to the events (part 1), and the units that the reader
-yields do not depend on the reads, so the first such demand, and which of the
-two it reports, is the same on every backend. A compute check before that
-demand (K5) comes first, so under the default limit the decision of
-Lemma 6 is made before it, alike on every backend. $\square$
+yields do not depend on the reads, so the first such demand, and what it
+reports, is the same on every backend. The check of (K6) before that demand
+comes first. Inside a literal or a chunk whose demands are checked together,
+it makes the comparisons for its demands up to that one, and its own, so a
+backend that merges them stops the parse with `LimitCompute` exactly when a
+backend that checks before each demand does: the comparisons for the demands
+before it decide as the checks before them would (Lemma 6, part 1), and the
+comparison for the demand itself and of the counter are those of the check
+before it. So the compute limit decides before the end, alike on every
+backend (Lemma 1, part 2; Lemma 6), and only when it does not stop the
+parse does the demand report its end. $\square$
 
 ## Lemma 2 (Interruption Is Final)
 
@@ -639,13 +660,15 @@ hold of every controlled invocation.
    backend and at every optimization setting, wherever a backend reads ahead
    and whichever alternatives it skips, for a Document under the conditions
    of (L): no earlier operation was interrupted by a context, and on none of
-   the backends compared was an operation since its creation interrupted by
-   the memory limit or had its caches dropped by it. The check at the end of
-   the parse makes the decision exact. A stream ends with `LimitInput` or an
-   error of its reader at the same demand on every backend (the corollary of
-   Lemma 1). The check at the end makes the decision of a limit exact:
-   a parse whose total exceeds the limit returns no outcome, a syntax error
-   included.
+   the artifacts compared was an operation since its creation interrupted by
+   the memory limit or had its caches dropped by it. The check of (K6) before
+   every end makes the decision exact: a parse whose total exceeds the limit
+   returns no outcome, a syntax error included, and reports no error or panic
+   of its reader and no `LimitInput`. A stream, or a parse from a reader of
+   chunks, whose reader yields the same units before the same error, panic or
+   end whatever reads it is asked for, and that no earlier interruption ends,
+   ends with `LimitInput` or with that error or panic at the same demand on
+   every backend (the corollary of Lemma 1).
 2. **Overshoot.** A parse that a compute limit stops reports
    `Limit < Used <= Limit + K + B`, with `Limit` the limit of the comparison
    that stopped it, or up to the units of the sized event
@@ -669,7 +692,7 @@ hold of every controlled invocation.
    on it since its creation, provided that none was interrupted by a context
    (Lemma 1, L). For a given artifact this holds whatever the memory limit
    did; on every backend alike, for a Document, under the conditions of (L),
-   that is provided also that on none of the backends compared was an
+   that is provided also that on none of the artifacts compared was an
    operation interrupted by the memory limit or had its caches dropped by
    it.
 
