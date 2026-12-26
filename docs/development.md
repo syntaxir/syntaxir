@@ -45,8 +45,11 @@ by the directory of its worktree, so that every worktree builds and keeps its ow
   the scripts that runs them, so a shared copy older than `hack/build-flags.sh` adds none;
 - every job of the GitHub Actions workflow.
 
-Nothing else reads `hack/goflags`. Give the flags to each go build, vet, list, run or test command that you run outside
-the queue, on the command itself:
+The benchmark harness, the `syntaxir/bench` repository, takes them too, through `hack/build-flags.sh`: it builds the
+checkout that it measures, and every arm compared with it, with the flags that the measured head declares.
+
+No other go command takes them by itself. Give the flags to each go build, vet, list, run or test command that you run
+outside the queue, on the command itself:
 
 ```sh
 GOFLAGS=-trimpath go vet ./...
