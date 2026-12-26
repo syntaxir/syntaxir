@@ -158,7 +158,9 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 	outs := map[string]string{}
 	for _, tag := range deepParityBuilds {
 		bin := filepath.Join(dir, "parity"+tag)
-		build := childexec.Command(goCmd, "build", "-tags", tag, "-o", bin, "./main")
+		// The -tags flag replaces the tags of GOFLAGS, so it names the witness tag of the generated
+		// parsers (codegentest.WitnessTags) with the tag of the build.
+		build := childexec.Command(goCmd, "build", codegentest.WithWitnessTag("-tags="+tag), "-o", bin, "./main")
 		build.Dir = dir
 		build.Env = append(os.Environ(), "GOTOOLCHAIN=local")
 		if out, err := build.CombinedOutput(); err != nil {
