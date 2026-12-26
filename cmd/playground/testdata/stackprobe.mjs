@@ -158,29 +158,44 @@ async function greatest(ok, top) {
 }
 
 // The indented JSON of a tree grows with the square of its depth, so the search for the deepest
-// tree stops at this depth, far above the limit of 350.
+// tree stops once it has encoded a tree this deep, far above the limit of 350.
 const depthCap = 1500;
 
 const overflow = /call stack|recursion|stack overflow|out of bounds|RangeError/i;
 
 // deepestTree searches the lengths up to top of the input of the case c for the deepest tree that is
-// encoded, up to depthCap.
+// encoded. It lengthens the input step by step, so that it never asks for a tree much deeper than
+// depthCap, and stops there.
 async function deepestTree(page, c, req, top) {
   let deepest = 0;
-  let capped = false;
   let other = "";
-  await greatest(async (n) => {
+  const fits = async (n) => {
     const r = await parse(page, "/tree.wasm", { grammar: c.grammar, input: c.input(n), ...req });
     const error = r.thrown ?? r.res.error ?? r.res.message ?? (r.res.matched ? "" : "not matched");
     if (!error) {
       deepest = Math.max(deepest, r.res.depth);
-      capped ||= r.res.depth >= depthCap;
-      return r.res.depth < depthCap;
+      return true;
     }
     if (!overflow.test(error)) other = error;
     return false;
-  }, top);
-  return { deepest, capped, other };
+  };
+  let ok = 0;
+  for (let n = 50; n <= top && deepest < depthCap; n = Math.ceil(n * 1.5)) {
+    if (await fits(n)) {
+      ok = n;
+      continue;
+    }
+    // Narrow down between the longest input that fits and this one.
+    let lo = ok;
+    let hi = n;
+    while (hi - lo > Math.max(1, lo >> 6)) {
+      const mid = (lo + hi) >> 1;
+      if (await fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    break;
+  }
+  return { deepest, capped: deepest >= depthCap, other };
 }
 
 for (const name of args.browsers.split(",")) {
@@ -215,7 +230,7 @@ for (const name of args.browsers.split(",")) {
       console.log(`${c.name}\ttree\tdepth ${shallow} at every nesting`);
       continue;
     }
-    const { deepest, capped, other } = await deepestTree(page, c, { backend: "bytecode-iterative" }, 20000);
+    const { deepest, capped, other } = await deepestTree(page, c, { backend: "bytecode-iterative" }, 3000);
     console.log(`${c.name}\ttree\tdepth ${capped ? `at least ${depthCap}` : deepest}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
   }
   for (const c of chains) {
@@ -229,7 +244,7 @@ for (const name of args.browsers.split(",")) {
       console.log(`${c.name}\t${backend || "default"}\tat the playground's limits: ${failed.join("; ") || "no failure"}`);
       if (!args["tree-wasm"]) continue;
       // The nesting limit is out of the way, so that only the stack stops the parse.
-      const { deepest, capped, other } = await deepestTree(page, c, { backend, maxDepth: 1000000 }, c.top ?? 20000);
+      const { deepest, capped, other } = await deepestTree(page, c, { backend, maxDepth: 1000000 }, c.top ?? 3000);
       console.log(`${c.name}\t${backend || "default"}\ttree depth ${capped ? `at least ${depthCap}` : deepest}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
     }
   }
