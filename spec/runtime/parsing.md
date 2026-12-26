@@ -129,7 +129,9 @@ of chunks knows only at its end ([Default Limits](#default-limits)):
   decide as for `s` as a string.
 - A reader of chunks (`ParseReader`) takes the rules of a stream: `Input` fails
   the parse when it demands a unit beyond the limit and the reader has one, and
-  the default `Compute` is that of the furthest position it has demanded. A
+  the default `Compute` is that of the furthest position it has demanded, both
+  by the demands of
+  [Checks and Interruptions](#checks-and-interruptions). A
   parse that completes within these limits returns what the string parse
   returns; the two can differ only in which limit decides: a string that
   passes `Input` fails before it is parsed, where a reader parse that fails
@@ -138,10 +140,14 @@ of chunks knows only at its end ([Default Limits](#default-limits)):
   length fails the reader parse where the default of the whole string admits
   it.
 
-A read error other than the end of the input ends the parse with that error
-when the parse needs the input after it; a source with a size that ends
-before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`, and a
-negative size is an error.
+A read error other than the end of the input ends the parse with that error when
+the parse demands the position after the input that the reader yielded before
+it, a demand as [Checks and Interruptions](#checks-and-interruptions) defines
+it. A parser that reads ahead and meets the error before that demand holds it
+and reports it only at the demand, so the error ends the parse at the same point
+on every backend, and a parse that ends before the demand does not report it; a
+source with a size that ends before `size` bytes fails with an error that wraps
+`io.ErrUnexpectedEOF`, and a negative size is an error.
 
 A reader parse, with a size or of chunks, may drop the input that it has read
 below a **commit point**: a position before which no evaluation of the parse
@@ -3235,8 +3241,13 @@ error.
   [Generated Go Document Tracing and Profiling](observability.md#generated-go-document-tracing-and-profiling)
   allows.
 - **Streams.** In a stream, an error other than the end of the input that a
-  reader returns together with data wins over a cancellation first observed
-  after that read. The emission of an element observes the context before it
+  reader returns together with data ends the parse at the demand of the
+  position after that data, and wins over a cancellation first observed at
+  that demand. A parser that reads ahead holds an error that it meets, or a
+  unit beyond the resolved `Input`, and reports it only when the parse demands
+  its position, so the input limit and the errors of the reader decide by the
+  demands of the parse, the same on every backend, as the default limit
+  does. The emission of an element observes the context before it
   calls the callback and again after the callback returns, and the commit of
   the element follows, demands no input and counts its events after that
   second observation, on every backend.
@@ -3334,12 +3345,14 @@ A [reader parse](#reader-input) with a size checks `Input` on its size as a
 batch parse checks the length of its string, and a reader of chunks takes the
 rule of a stream below.
 
-A stream does not know its length. It fails when the
-parser asks for a unit beyond the resolved `Input` and the stream has one, and `Requested`
-is the number of units the parser asked for, or the length of the stream if that
-is shorter. A stream of exactly `Input` units completes. As with the default
-budget, the outcome does not depend on how the reader splits the input into
-reads.
+A stream does not know its length. It fails when the parse demands a unit beyond
+the resolved `Input` ([Checks and Interruptions](#checks-and-interruptions)) and
+the stream has one, and `Requested` is the number of units up to the position
+demanded, or the length of the stream if that is shorter. A parser that reads
+past `Input` before the parse demands it fails only at that demand, and not at
+all if the parse ends first. A stream of exactly `Input` units completes. As
+with the default budget, the outcome does not depend on how the reader splits
+the input into reads.
 
 The default is resolved once per entry point, from the input the entry point
 receives. It is the budget of the exact `n` however a parser obtains it: a

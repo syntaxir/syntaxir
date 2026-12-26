@@ -53,7 +53,9 @@ about interruptions.
   calls on the way and, through trivia, as the walk of the run would, and it
   stores what the evaluation would have stored wherever the memo is
   observable, as it is through the units in
-  every parse with limit controls. A value-free twin makes the calls and the
+  every parse with limit controls. A parser that reads ahead holds the input
+  limit and the errors of the reader that it meets there until the parse
+  demands their positions (T). A value-free twin makes the calls and the
   compute units of its rule, and which of the two a call evaluates is no
   choice of a backend or of an optimization setting. Every backend counts the
   same events, so the total of a parse is the same on every backend and at
@@ -123,8 +125,16 @@ about interruptions.
   calls the callback and again after the callback returns, and the commit of
   the element follows, demands no input and counts its events after that
   second observation, on every backend. An error other than the end of the
-  input that a reader returns together with data wins over a cancellation
-  first observed after that read. A stream under the default limit has the
+  input that a reader returns together with data ends the parse at the demand
+  of the position after that data, and wins over a cancellation first
+  observed at that demand. A stream, and a parse from a reader of chunks,
+  fails with `LimitInput` at the demand of a unit beyond the resolved `Input`
+  that the stream has. A parser that reads ahead holds such an error, or such
+  a unit, and reports it only at that demand, and not at all if the parse
+  ends first
+  ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions),
+  [Reader Input](../runtime/parsing.md#reader-input)). A stream under the
+  default limit has the
   limit $\max(2^{20}, 1024\,d)$, where $d$ is the number of units up to the
   furthest position that the parse has demanded so far, in the sense of (K);
   $d$ depends on the input and the grammar, not on how the reader splits the
@@ -165,7 +175,9 @@ about interruptions.
   the counter at the check that stopped the parse, and `Requested`, which is
   zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
   `Requested` zero. An input over `Input` fails with `LimitInput` before a
-  context is consulted.
+  context is consulted; in a stream, at the demand of a unit beyond it (T),
+  with `Requested` the number of units up to the position demanded, or the
+  length of the stream if that is shorter.
 
 ## Setting
 
@@ -276,6 +288,25 @@ on where the checks are. $\square$
 A parse that succeeds with the [report](../runtime/parsing.md#reporting-the-units-spent)
 $r$ has $T = r$, so by part 2 a `Compute` limit of $r$ accepts it, and a limit
 of $r - 1$ does not.
+
+**Corollary (input limit and reader errors).** Let a stream, or a parse from
+a reader of chunks, read from a reader that yields the same units before the
+same error, or before its end, whatever reads it is asked for. Whether it
+ends with `LimitInput` or with an error of the reader, and at which point of
+the evaluation, is the same on every backend and at every optimization
+setting, wherever a backend reads ahead and whichever alternatives it skips,
+provided that no earlier interruption ends it.
+
+*Proof.* Each of the two ends the parse at a demand: `LimitInput` at the
+first demand of a unit beyond `Input` that the stream has, the error of the
+reader at the demand of the position after the units that the reader yields
+before it, and a parser that meets either earlier, by reading ahead, holds it
+until that demand (T). The demands are the same on every backend, in the
+same order relative to the events (part 1), and the units that the reader
+yields do not depend on the reads, so the first such demand, and which of the
+two it reports, is the same on every backend. A compute check before that
+demand (K5) comes first, so under the default limit the decision of
+Lemma 6 is made before it, alike on every backend. $\square$
 
 ## Lemma 2 (Interruption Is Final)
 
@@ -610,7 +641,9 @@ hold of every controlled invocation.
    of (L): no earlier operation was interrupted by a context, and on none of
    the backends compared was an operation since its creation interrupted by
    the memory limit or had its caches dropped by it. The check at the end of
-   the parse makes the decision exact:
+   the parse makes the decision exact. A stream ends with `LimitInput` or an
+   error of its reader at the same demand on every backend (the corollary of
+   Lemma 1). The check at the end makes the decision of a limit exact:
    a parse whose total exceeds the limit returns no outcome, a syntax error
    included.
 2. **Overshoot.** A parse that a compute limit stops reports
@@ -677,7 +710,10 @@ compute limit, there and not on the other backend. The theorem states
 equality across backends for a Document only without them.
 
 **Other limits.** An input over `Input` fails before any work and before a
-context is consulted (E). Exceeding the nesting limit is a run-time error and
+context is consulted (E), and in a stream at a demand, alike on every backend
+(the corollary of Lemma 1). A reader whose units or error depend on the sizes
+of the reads that it is asked for is outside that corollary. Exceeding the
+nesting limit is a run-time error and
 not an interruption of this proof; [Errors](errors.md) treats it.
 
 **The units of a Document.** That the first parse of a Document counts at
