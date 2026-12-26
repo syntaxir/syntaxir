@@ -82,8 +82,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
   refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
-  from scratch takes from the record of a run site before the first iteration of its walk counts
-  no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
+  from scratch takes from the record of a run site, before or after the first iterations of its walk, counts no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
   position where the repetition starts. A proof under A2 needs a bound on the overlap of the
   recorded runs that $P$ resumes, which the conditions for linear cost do not state.

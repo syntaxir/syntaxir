@@ -11044,8 +11044,7 @@ with the others by the body evaluations of memoized rules, growth steps
 included, and the activations. The bounded scans are counted by Lemma 13.
 
 The claims that take the hypothesis on kept steps, *Growths inside a step*
-and through it *Results that do not include the seed*, *Failures at the
-position of the growth*, *Reuse in a context*, *Joins in every parse* and *Growths at many positions*, take it for growths of two leaders
+and through it *Results that do not include the seed*, *Failures at the position of the growth*, *Reuse in a context* and *Growths at many positions*, take it for growths of two leaders
 that nest at one position, since every growth is at no binding level
 (*Calls in a context of growths*): for the leaders of a cycle with more than
 one leader, which reach another leader
@@ -11100,7 +11099,7 @@ begin anew*:
 *Growths inside a step*, which takes the hypothesis on kept steps as a
 premise and uses the claim for a nested growth, and through it *Results
 that do not include the seed*, *Failures at the position of the growth*,
-*Reuse in a context*, *Joins in every parse*, *Growths at many
+*Reuse in a context*, *Growths at many
 positions* and the claims that cite them. The third bears on *Failures at
 the position of the growth* and the claims that cite it.
 
@@ -12347,26 +12346,27 @@ claim bounds how often, by the evaluations of $\mathcal{P}$ that make the
 same copies, each of which evaluates those iterations or reads them from
 an evaluation that does.
 
-**Joins in every parse.** Let the parse be as in *Families in every parse*.
-Then each join of a walk of the parse with the list of the record it takes is
-constant work: it descends at most the height of that list, which is at most 8
-by the maximum list length, and it copies at most a constant number of entries
-at each level, so it costs at most $c_J$ steps, which (R3) counts for the walk.
+**Joins in every parse.** Let the parse be as in *Families in every parse*. Then each
+join of a walk with the list of the record it takes, and each split that a record takes
+at an iteration of the walk, is constant work. Every list has height at most 7, since its
+length is at most 2^32−1 (the maximum list length of
+[Run Sites](../runtime/parsing.md#run-sites)) and every list keeps the fill invariant:
+non-root nodes hold 16 to 32 entries, a root inner node at least 2 children and a root leaf
+1 to 32 entries. So a join creates at most 17 nodes and a split at most 33, each of at
+most 32 entries, and each costs at most $c_J$ steps, which (R3) counts for the walk.
 
-*Proof.* A join ([Run Sites](../runtime/parsing.md#run-sites)) shares every node
-of the record's list and copies only the nodes on the path it descends, so its
-cost follows from the height and the node size, both fixed by the maximum list
-length. The bound does not depend on the number of walks that take the record,
-nor on the iterations after the position: a join of a walk in a parse with
-records and in $\mathcal{P}$ alike costs at most $c_J$ steps, so no image of the
-walk is needed. $\square$
+*Proof.* A join descends one edge of the taller list to the height of the shorter one. At
+each of the at most 8 levels it creates at most 2 nodes (`merge`, `joinLeft`, `joinRight`,
+each ending in `splitKids`, which returns one node of at most 32 entries or two of at most
+32 each), and the top adds one root node (`rooted`): at most 17 nodes. A split descends one
+path and, at each level, joins the two sides, creating at most 4 nodes a level and one at
+the top: at most 33. The bound depends on the maximum list length and the chunk sizes
+alone, not on the number of walks that take the record, nor on the iterations after the
+position. $\square$
 
-The joins need no count of the sources of $\mathcal{P}$: they are steps of the
-walks, which (R3) bounds, and not iterations. The claim needs no comparison of
-the walks of the parse with those of a parse that keeps no record of the site: the parse with records can evaluate a
-call that the parse without them answers, and the reverse, but every walk
-of the parse has its image in $\mathcal{P}$ through the evaluation that
-holds it.
+The joins need no source of their own in $\mathcal{P}$: they are steps of the walks, which
+(R3) bounds, and they add no iteration, so the claim needs no image of a walk in
+$\mathcal{P}$.
 
 The growth steps themselves remain. By *Calls in a context of growths* and
 *Growths inside a step*, apart from *Open parts of the kept steps*, the steps of the growths that are not outer are
@@ -16402,7 +16402,7 @@ theorem covers such a parse.
    result that includes it is fixed by the outcomes at the position of its
    reads, a constant number of combinations. The claims that use these
    bounds, *Results that do not include the seed*, *Failures at the
-   position of the growth*, *Joins in every parse* and *Growths at
+   position of the growth* and *Growths at
    many positions* among them, are conditional on the same parts. The bound
    $c_5$ of *Calls in a context of growths* needs the bodies of the cycle to
    be no Operators Rule, which condition 3 gives, so that restriction leaves

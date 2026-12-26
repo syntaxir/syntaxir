@@ -486,19 +486,21 @@ The memory count ([Memory Limit](../../../spec/runtime/parsing.md#memory-limit))
 the flat form would hold them. This applies both to the storage a parse takes into use and to the retained bytes of a
 Document ([Parsing](../../../spec/runtime/documents.md#parsing)):
 
-- **Chunked lists.** Each chunked list value that the parse builds, the list of a resumed run and the result of an
-  element-wise occurrence alike, counts one list slot for each of its elements when it is built. That is as many as
-  the flat list of the same elements, whether its chunks are new or shared with other lists. The reference control
-  counts its flat lists by the same rule, even where its flat list shares a recorded suffix without a copy. A list
-  that the Document retains counts its elements once, however many records and results hold it.
+- **Chunked lists.** A chunk node counts its entries once, when it is created; a node that a later list shares with it
+  counts nothing again, so no list counts per element of the lists that share it. A join or a split counts only the
+  nodes it creates: at most 17 for a join and 33 for a split (linear-cost proof, Joins in every parse). The reference
+  control counts the same nodes, because the chunk shape is the same on every backend. A list that the Document
+  retains counts its nodes once, however many records and results hold it.
+- **Typed materializations.** A list that a typed value takes is materialized as a typed contiguous sequence, which
+  charges 1 unit for each element, once for each such list, never per walk (spec/runtime/parsing.md#cost). The node
+  values keep the chunked form and charge nothing for a read outside the parse.
 - **Records.** Each recorded iteration of a record counts at the size of an iteration of the flat record.
 - **Kept results.** Each element of a kept result counts one list slot.
 - **Values in kept results.** The values that a kept result holds and that `f` built count as other retained values
   are counted.
 
-The tree nodes of chunked lists and records, the sharing of chunks, and the summaries count nothing. The logical count
-of a list is known from its length, so counting it takes constant time. `EstimatedBytes` reports the physical storage,
-which is approximate and no limit.
+The summaries of records and chunked lists count nothing, and the chunk nodes count as above. `EstimatedBytes` reports
+the physical storage, which is approximate and no limit.
 
 With this accounting, two configurations drop history on the same parse, and a test checks it with a memory limit
 close to the retained bytes:

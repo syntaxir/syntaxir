@@ -489,7 +489,7 @@ without limit controls counts no units.
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
-| A join of a walk of a [run site](#run-sites) with the list of a record it takes | 0: its own elements were charged as iterations, and the join is constant work |
+| A list materialized as a typed contiguous sequence (a typed field or typed output), once for each list that a typed value takes | 1 for each element |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
@@ -1283,18 +1283,27 @@ Besides what a record of a skip-run site holds, it holds
   values of the others;
 - the elements of the rest of the walk, for a run site whose iterations have
   values: a walk that reuses the record lists them after its own elements. A
-  list is a persistent chunked list, a list of [nodes](nodes.md) that shares
-  its tree. The list a walk returns is the join of its own
-  elements with the list of the record it takes: the join shares every node
-  of the record's list and copies a constant number of nodes. A list holds at
-  most 2^32−1 elements, the [maximum list length](#limits), so a chunked list
-  has height at most 8, and a join descends at most 8 levels and copies at most
-  32 entries at each. A walk that takes a record before its first iteration
-  has no elements of its own and returns the record's list as it is. The
-  join is no event: its own elements were charged as iterations, and the
-  list is read as a flat sequence only when a user reads the value, outside
-  the parse, which charges nothing. The elements of a record are final: no
-  later step of the parse changes them. A rule and its
+  list of nodes is a persistent chunked list: a tree of chunk nodes, whose
+  leaves hold the elements in order. Its **height** is the number of inner
+  levels above the leaves. Every list keeps this fill invariant: each non-root
+  node holds 16 to 32 entries; a root inner node has at least 2 children; a
+  root leaf holds 1 to 32 entries. Every join and split keeps it. A list of
+  height H has at least 2·16^H elements, so a list of at most 2^32−1 elements
+  (the [maximum list length](#limits)) has height at most 7, and at most 8
+  levels counting the leaves. A walk's list is the join of its own elements,
+  made into a chunked list, with the list of the record it takes. A join
+  descends along one edge to the height of the shorter list and creates at most
+  2 chunk nodes per level and one root node; each new node holds at most 32
+  entries. So a join creates at most 17 nodes of at most 32 entries, which is
+  constant work at the height of at most 7. A split creates at most 4 nodes per
+  level. A walk that takes a record before its first iteration has no elements
+  of its own and returns the record's list as it is. Each record holds the list
+  from its iteration on, which is a split of the walk's list at that iteration.
+  The elements of a record are final: no later step of the parse changes them.
+  A node value keeps its list in this form: a user read of it outside the parse
+  reads the chunked list and charges nothing. A list is materialized as a typed
+  contiguous sequence only where a typed value takes it, which the Cost table
+  charges, once for each list that a typed value takes. A rule and its
   [value-free twin](#evaluations-of-rules) walk the same sites, and a walk
   whose iterations have values takes no record that a walk without values
   made, which holds no elements; it records the position again. A record
@@ -1339,7 +1348,7 @@ lookahead, a run site that the document can resume is resumed as before.
 Parsers generated as Go or TypeScript source keep the records of run sites as
 this section describes, with the same threshold for turning a site hot, the
 same keys and the same compute units for looking up and storing records,
-taking a record over and moving and copying the elements of lists. A generated
+taking a record over and joining the lists of its elements. A generated
 [Document](documents.md) resumes no run: each walk of a run site in its parse
 walks as in a parse of the text alone, with the input it examines tracked as
 for a memoized call. A generated stream drops the records of the positions
@@ -1996,9 +2005,12 @@ The conditions below use these action expressions.
   site hot, one that marks the position visited, and one that records for
   each kind of walk, with or without values. A later walk from the position
   then takes the record of the position before its first iteration, and so
-  copies no recorded elements behind its own; with a higher minimum, a walk
-  that builds values would take a record after its first iterations and copy
-  the rest of the list. A call nests at one end when
+  joins no recorded list behind its own elements: its list is the record's.
+  The minimum of 0 is what the count needs: with it every walk from a position
+  begins at the position, and the walks that take a record take it before their
+  first iteration. A higher minimum lets a walk take a record after its first
+  iterations and join its own elements to the rest of the list, and the count
+  of walks of Lemma 8 is not shown for that case. A call nests at one end when
   the evaluations of its caller can nest through it without a bound, each in
   the call of the one around it, with all of those calls ending where the
   innermost one ends. A call `t` of a rule `Y` from a rule `Z` of its
@@ -3069,8 +3081,12 @@ elements, whether the elements are the iterations of a repetition, the elements
 that an action builds, or the elements of a list that a walk of a
 [run site](#run-sites) joins. It is normative, so that the cost of the
 operations on lists, which share their nodes, has a bound that depends on it
-alone: a chunked list of at most that length has height at most 8. It is not
-the input limit: an action can build a list longer than the input.
+alone: a chunked list of at most that length has height at most 7 inner levels.
+It is not the input limit: an action can build a list longer than the input. An
+action that would build a longer list fails the parse at that action, with a
+`LimitError` of kind `LimitLength` whose message is `list too long: more than
+2^32−1 elements`; every backend reports the same error at the same position. It
+is a run-time error with no value.
 
 ## Cancellation and Compute Limits
 
@@ -3437,6 +3453,12 @@ without them.
 The reference engine, generated Go and generated TypeScript have the memory
 limit; generated TypeScript counts by a model of the sizes of its objects, as
 [Generated Parsers](generated-parsers.md) states.
+
+A chunk node of a list of nodes counts its entries once, when it is created.
+A join or a split counts the nodes it creates and no others, so a node that
+several lists share counts once, and no list counts per element of the lists
+that share it. The nodes that a join or a split creates are determined by the
+lists it takes, so every backend counts the same nodes.
 
 ## Modes
 

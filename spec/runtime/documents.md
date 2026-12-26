@@ -119,8 +119,7 @@ its repetition records and edits, and the stacks it keeps. If they alone exceed
 parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained
-bytes are counted as the memory limit counts storage, not as `EstimatedBytes`
-estimates it. A parse of a generated Go document, whether it builds nodes
+bytes are counted as the memory limit counts storage, not as `EstimatedBytes` estimates it. A chunk node that a retained list shares counts once, when it is created ([Memory Limit](parsing.md#memory-limit)). A parse of a generated Go document, whether it builds nodes
 or typed values, counts everything the document keeps for both forms, once: the
 memo table and repetition records of node parses, an estimate of the slots and
 entries of the typed memo and the repetition records of typed parses, and the edits; a generated TypeScript document counts
