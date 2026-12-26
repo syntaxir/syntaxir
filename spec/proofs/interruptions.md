@@ -62,12 +62,14 @@ about interruptions.
 - **(L) Logical state.** The events of a parse follow from the grammar, the
   input, the options and the values of the parse, never from the address,
   capacity or contents of reusable storage, the order of iteration over a map,
-  or time. The units of a Document parse are a function of the operations on
-  the Document since its creation, provided that no earlier operation was
-  interrupted by a context. They are the same on every backend, and so is the
-  decision of a limit, provided also that no operation since its creation,
-  the parse itself included, was interrupted by the memory limit or had its
-  retained caches dropped by it; on one backend they repeat.
+  or time. For a given artifact, input and options, the units of a Document
+  parse are a function of the operations on the Document since its creation,
+  provided that no earlier operation was interrupted by a context. They are
+  the same on every backend and at every optimization setting, and so is the
+  decision of a limit, under the **conditions of (L)**: no earlier operation
+  was interrupted by a context, and on none of the backends compared was an
+  operation since its creation, the parse itself included, interrupted by the
+  memory limit or had its retained caches dropped by it.
 - **(N) Counting.** A parse adds the units of its events to its counter in any
   grouping, but never before the event happens. A **sized event**, a value of
   n elements or bytes, a string comparison, a key, a suffix copy or a text of
@@ -83,15 +85,26 @@ about interruptions.
   (5) in a stream under the default limit, before each demand, where the
   demands inside one literal or one chunk of a scan may be checked together
   after it by two comparisons, because inside it the events grow by at most
-  one unit for each demand (Lemma 6); (6) at the end of the parse, before
+  one unit for each demand (Lemma 6), and the check after it also compares
+  its own counter with the limit at that point; when a comparison for a demand
+  and that comparison both reject, the comparison for the demand stops the
+  parse; (6) at the end of the parse, before
   its outcome is returned. A parse may check more often. The units of a path
   between two checks stay within K = max(4096, A), where A is the length of
   the longest literal of the grammar, which a check never splits. A
-  **demand** is the first point at which the plain evaluation of the grammar
-  examines a position of the input: a terminal that advances over it or fails
-  at it, a lookahead, a test of the end of the input or the walk of a scan.
-  The test by which a parser skips an alternative, reading ahead and
-  buffering demand nothing.
+  **demand** is the first point at which the **plain evaluation** of the
+  grammar, the evaluation of
+  [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) with the
+  store policy of the memo, the twins, the records and the carries, which
+  skips no alternative and examines only what its terminals, lookaheads,
+  tests of the end and walks examine
+  ([Compute Units](../runtime/parsing.md#compute-units)), examines a position
+  of the input: a terminal that advances over it or fails at it, a lookahead,
+  a test of the end of the input or the walk of a scan. The test by which a
+  parser skips an alternative, reading ahead and buffering demand nothing.
+  Each demand raises $d$ by one, except the demand of the position at the end
+  of the input, which holds no unit: it is checked like any demand, and $d$
+  stays at the length of the input.
 - **(S) Stopping.** A parse stops at the first check that finds the counter
   above the limit, and ends with a `LimitError` of kind `LimitCompute`.
 - **(O) Observing.** A check observes the context, and then the memory count
@@ -146,7 +159,9 @@ about interruptions.
 - **(E) Errors.** A cancelled context returns the error of the context. A
   `LimitError` of kind `LimitCompute` has `Limit`, the resolved limit that the
   comparison which stopped the parse used (for a stream under its default
-  limit, the limit before the demand that the comparison concerns), `Used`,
+  limit, the limit before the demand that the comparison concerns, and when
+  that comparison and the check's comparison of its own counter both reject,
+  the limit of the former), `Used`,
   the counter at the check that stopped the parse, and `Requested`, which is
   zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
   `Requested` zero. An input over `Input` fails with `LimitInput` before a
@@ -179,9 +194,10 @@ known length: a batch parse, a recognition, a parse from a source with a size,
 and each `Parse` of a Document, from the text it holds. For a stream and a
 parse from a reader of chunks under the default it is $L(d) = \max(2^{20},
 1024\,d)$ (T), a function of the point of the evaluation that never
-decreases. A **demand** (K) examines the unit after the furthest position
-demanded so far, and raises $d$ by one; it is a point of the plain
-evaluation, not a read of the parser.
+decreases. A **demand** (K) examines the position after the furthest
+position demanded so far, and raises $d$ by one unless that position is the
+end of the input; it is a point of the plain evaluation, not a read of the
+parser.
 
 Checks, deliveries (the calls of the element callback and of the diagnostic
 callback), commits, demands and the end of the parse are points of the
@@ -194,13 +210,13 @@ that $c$ follows as its check (3), and $n(c) = 0$ when it follows none.
    interruption come before $x$. Then $U(x)$ is the same on every backend and
    at every optimization setting, and for a given artifact on every run; for
    a demand, so is the $d$ before it. For a Document, the equality across
-   backends holds under the condition of (L) on the memory limit.
+   backends holds under the conditions of (L).
 2. Let the limit $L$ of an invocation be a constant, and let no observation of
    it find an error of the context or an exceeded memory limit. The invocation
    ends with `LimitCompute` if and only if $T > L$, on every backend, at every
    optimization setting and whatever extra checks a backend places; $T$, and
    so the decision, is the same on every backend, for a Document under the
-   condition of (L).
+   conditions of (L).
 
 *Proof.* Part 1. The specification fixes the evaluations that a parse makes
 and the events of each: the plain evaluation of the grammar, the store policy
@@ -229,7 +245,7 @@ demands before it, the same on every backend. The grouping and the
 checks change no event. The events depend on the logical state only (L), so
 they repeat on every run. For a Document, the events also depend on what it
 retains from earlier operations, which is the same on every backend under the
-condition of (L): what a later parse reuses is fixed by the operations, and
+conditions of (L): what a later parse reuses is fixed by the operations, and
 only an interruption or a drop by the memory limit, whose count depends on
 the backend, or one by a context, whose time the events do not fix, makes it
 differ.
@@ -253,7 +269,7 @@ comes before it.
 
 No observation finds an error, so no other interruption ends the invocation
 first. $T$ is the same on every backend and at every optimization setting (B),
-for a Document under the condition of (L) (part 1), and an extra check
+for a Document under the conditions of (L) (part 1), and an extra check
 compares a counter $U(c) \le T$ like any other, so neither direction depends
 on where the checks are. $\square$
 
@@ -432,7 +448,9 @@ limit.
 
 *Proof.* Part 1. Inside the literal or the chunk the events grow by at most
 one unit for each demand, $e_{j+1} \le e_j + 1$, and never shrink (K5, U).
-Each demand raises $d$ by one, so the limit before the next demand is the
+Each demand but the one at the end of the input raises $d$ by one, and that
+one is the last of the literal or the chunk, since nothing follows the end;
+so the limit before the next demand is the
 same while it is $2^{20}$ and $1024$ more once it is past it: when
 $L_{j+1} > 2^{20}$, the $d$ before $y_{j+1}$ is more than $1024$, the $d$
 before $y_j$ is at least $1024$, so $L_j$ is $1024$ times it and
@@ -482,20 +500,24 @@ bounds.
 *Proof.* `Used` is the counter at $c$ (E), which exceeds $L$ (S); after a
 literal or a chunk, the comparison finds $e_1 > L_1$ or $e_k > 2^{20}$
 (Lemma 6), and the counter at $c$ is at least that $e_j$, since the counter
-only grows. Let $c'$ be
-the check before $c$, or the start of the invocation, where the counter is
-zero. The parse stops at the first check that finds the counter above the
-limit (S), so the counter at $c'$ is at most the limit that $c'$ compares,
-which is at most $L$, since the limit never decreases. The units of the path
-from $c'$ to $c$ are at most $K$, to which a chunk of a scan that $c$ follows
-adds at most $B$ and a sized event that $c$ follows its $n(c)$ units (K, N).
-So the counter at $c$ is at most $L + K + B + n(c)$. For the comparisons
-after a literal or a chunk (Lemma 6), $L$ is the limit before $y_1$ or
-$2^{20} = L_k$; $c'$ comes before $y_1$, so the limit that it compares is at
-most $L_1 \le L_k$, and the bound holds with the limit that the stopping
-comparison used, as (E) reports it, and not with the limit at $c$, which the
-demands inside the literal or the chunk have raised and which `Used` need
-not exceed. At the check at the end the counter is the sum of all events
+only grows. Let $c'$ be the check before $c$, or the start of the
+invocation, where the counter is zero; when $c$ follows a literal or a chunk,
+no check splits it (K), so $c'$ is the last check at or before $y_1$. The
+parse stops at the first check that finds the counter above the limit (S),
+and every check, one after a literal or a chunk included, compares its own
+counter with the limit that it holds (K5), so the counter at $c'$ is at most
+the limit at $c'$. That limit is at most $L$: if $c$ stops the parse by its
+own counter, $L$ is the limit at $c$, and the limit never decreases; if it
+stops it by a comparison for a demand, $L$ is $L_1$ or $2^{20} = L_k$, and
+$c'$ is at or before $y_1$, so its limit is at most $L_1 \le L_k$. When both
+reject, $L$ is the limit of the comparison for the demand (K5, E), the
+smaller, and the bound holds with it. The units of the path from $c'$ to $c$
+are at most $K$, to which a chunk of a scan that $c$ follows adds at most $B$
+and a sized event that $c$ follows its $n(c)$ units (K, N). So the counter
+at $c$ is at most $L + K + B + n(c)$. The bound holds with the limit that the
+stopping comparison used, as (E) reports it, and not with the limit at $c$
+after a literal or a chunk, which its demands have raised and which `Used`
+need not exceed. At the check at the end the counter is the sum of all events
 performed (K), and no event follows, so it is the total of the invocation.
 `Limit` and `Requested` are as (E) states.
 Two backends that stop at different checks, because one checks more often,
@@ -584,9 +606,11 @@ hold of every controlled invocation.
    that demand, or its total exceeds its final limit, and the merged
    comparisons decide the same (Lemma 6). The decision is the same on every
    backend and at every optimization setting, wherever a backend reads ahead
-   and whichever alternatives it skips, for a Document provided that no
-   operation since its creation was interrupted by the memory limit or had its
-   caches dropped by it, and the check at the end of the parse makes it exact:
+   and whichever alternatives it skips, for a Document under the conditions
+   of (L): no earlier operation was interrupted by a context, and on none of
+   the backends compared was an operation since its creation interrupted by
+   the memory limit or had its caches dropped by it. The check at the end of
+   the parse makes the decision exact:
    a parse whose total exceeds the limit returns no outcome, a syntax error
    included.
 2. **Overshoot.** A parse that a compute limit stops reports
@@ -610,9 +634,11 @@ hold of every controlled invocation.
    invocation is interrupted and what it has delivered are a function of the
    grammar, the input and the options, and for a Document of the operations
    on it since its creation, provided that none was interrupted by a context
-   (Lemma 1, L). On one backend this holds whatever the memory limit did; on
-   every backend alike, for a Document, provided also that none was
-   interrupted by the memory limit or had its caches dropped by it.
+   (Lemma 1, L). For a given artifact this holds whatever the memory limit
+   did; on every backend alike, for a Document, under the conditions of (L),
+   that is provided also that on none of the backends compared was an
+   operation interrupted by the memory limit or had its caches dropped by
+   it.
 
 *Proof.* Lemmas 1 to 9. $\square$
 
