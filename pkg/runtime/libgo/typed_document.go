@@ -44,10 +44,10 @@ func (c *TypedDocumentCloneBase) ReleaseBase() {
 // makes of the parse result. The values of a typed Document parse are write-once: they are published
 // as they are, and later parses reuse them, so publish must not write to them; a reused value that
 // edits moved is copied (TMove), with mover copying the struct values. a is the generated code's
-// allocation chunks.
+// allocation chunks, which allocate one by one in a parse that may reuse earlier values.
 //
 // TypedDocumentParse is for generated parsers; not a stable API.
-func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budgetControlSetter, mover TMover, publish func(any) T) (res T, err error) {
+func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a TypedDocumentStore, mover TMover, publish func(any) T) (res T, err error) {
 	defer recoverParse(&res, &err)
 	if o.unit != d.State.unit {
 		return res, fmt.Errorf("document parse cannot change unit")
@@ -76,6 +76,11 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 		}
 	}()
 	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	if ok {
+		// The parse may reuse values of earlier typed parses (documentState.reusesHistory).
+		p.reuseHistory()
+		a.ReuseHistory()
+	}
 	if mover != nil {
 		// The copies of the moves of the parse are its own (TMove).
 		defer mover.TMoveForget()
@@ -101,7 +106,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	// Do not recycle p: memo values and expectations may refer into its arenas.
 	a.SetBudgetControl(o.control.memoryControl())
 	defer a.SetBudgetControl(nil)
-	d.State.stats = documentStats{}
+	d.State.stats = documentStats{oneByOne: ok}
 	v, parseErr := p.run(root, "", o, a) // the input is the Document's text (useDocumentInput)
 	// Context implementations may return any public error type. A fatal stop (a limit, the context
 	// or the memory count) must not be mistaken for a completed syntax failure.

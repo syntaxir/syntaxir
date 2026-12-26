@@ -486,6 +486,16 @@ func TPubMissing(v any) *TMissingValue {
 // SetBudgetControl is for generated parsers; not a stable API.
 type budgetControlSetter interface{ SetBudgetControl(*BudgetControl) }
 
+// TypedDocumentStore is the storage of the typed values of a typed Document parse: the chunks of a
+// generated parser, which ReuseHistory makes allocate one by one when the parse may reuse the values
+// of earlier parses (TParser.reuseHistory).
+//
+// TypedDocumentStore is for generated parsers; not a stable API.
+type TypedDocumentStore interface {
+	budgetControlSetter
+	ReuseHistory()
+}
+
 // TVal is a node value of the typed library: a value of a struct type, *TMatch,
 // *TError, *TMissing or *TSeq.
 //
@@ -1171,6 +1181,21 @@ func (p *TParser) recycle() {
 		nodes: p.nodes, vals: p.vals, frames: p.frames, fields: p.fields, memoSlab: p.memoSlab, matches: p.matches, matchesV: p.matchesV, free: free, stacks: stacks}
 }
 
+// reuseHistory makes the values of a typed Document parse that may reuse those of earlier parses
+// come one by one, as Parser.reuseHistory does for nodes: no arena chunk then holds both a value that
+// a later parse reuses and one that it drops, which would keep the dropped one, and what it
+// references, alive.
+func (p *TParser) reuseHistory() {
+	p.Parser.reuseHistory()
+	p.nodes.oneByOne()
+	p.vals.oneByOne()
+	p.frames.oneByOne()
+	p.fields.oneByOne()
+	p.memoSlab.oneByOne()
+	p.matches.oneByOne()
+	p.matchesV.oneByOne()
+}
+
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):
 // reset clears what was used and starts again at the first chunk. S sizes the chunks (chunkSizes).
 type arena[T any, S chunkSizes] struct {
@@ -1180,6 +1205,9 @@ type arena[T any, S chunkSizes] struct {
 	before int // the elements of the chunks before the one in use
 	// large counts the elements of the slices allocated on their own (bytes).
 	large int
+	// single allocates every slice on its own, in a typed Document parse that may reuse the values
+	// of earlier parses (TParser.reuseHistory).
+	single bool
 }
 
 // chunkSizes gives the size of an arena's next chunk from the elements of the chunks before it. The size
@@ -1217,6 +1245,11 @@ func (a *arena[T, S]) slice(n int) []T {
 		a.off = 0
 	}
 	if a.ci == len(a.chunks) {
+		if a.single {
+			// The arena takes no chunk, so every slice comes here (oneByOne).
+			a.large += n
+			return make([]T, n)
+		}
 		var s S
 		a.chunks = append(a.chunks, make([]T, max(n, s.size(a.before))))
 	}
@@ -1226,6 +1259,16 @@ func (a *arena[T, S]) slice(n int) []T {
 }
 
 func (a *arena[T, S]) one() *T { return &a.slice(1)[0] }
+
+// oneByOne makes slice allocate every slice on its own from now on. The arena passes its chunks,
+// so that each slice reaches the branch that takes a new chunk, where single allocates the slice
+// instead: the path of a parse in chunks stays as it is.
+func (a *arena[T, S]) oneByOne() {
+	if a.off > 0 {
+		a.before += len(a.chunks[a.ci]) // the chunk in use counts as bytes does
+	}
+	a.single, a.ci, a.off = true, len(a.chunks), 0
+}
 
 // reset empties the arena for the next parse. It keeps the leading chunks that fit the budget b after
 // their directory, decided before any clearing (keepBudget), and clears of them only those the parse reached; the

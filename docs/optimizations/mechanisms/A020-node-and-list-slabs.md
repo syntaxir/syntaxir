@@ -2,7 +2,7 @@
 # A020: Node and List Slabs
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Nodes and child lists of the engine and of generated Go Node parsers
+- **Path scope**: Nodes and child lists of the engine, and of generated Go Node parsers outside the Document parses that may reuse earlier values
 - **Every parser of**: closure, recursive VM, iterative VM, Go Node
 - **Controls**: none yet; a release needs a control on every backend the mechanism acts on
 <!-- /generated:facts -->
@@ -25,6 +25,14 @@ possible retention of unused siblings.
 In closure, both VMs and generated Go Node construction. Typed Go uses a
 distinct typed allocation policy. TypeScript arrays/objects do not implement
 these Go slabs.
+
+A generated Go Document parse that may reuse values of earlier parses, every
+parse but the first and the first after its history is dropped, takes no
+slab: each node, side record and list is allocated on its own
+([record 104](../../design/records/104-document-reparse-values.md)). A slab
+there would hold values that later parses reuse beside values that the next
+edit replaces, and keep those alive, with what they reference, for as long as
+the reused ones live.
 
 ## Controls and Measurements
 

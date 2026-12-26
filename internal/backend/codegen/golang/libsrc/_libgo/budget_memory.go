@@ -11,7 +11,8 @@ import (
 // a finite Memory limit asks for a check, and is counted in three ways:
 //
 //   - Chunk refills add to a plain counter, Parser.memUsed, in the branch that takes a chunk. They
-//     are additions to a field, so the inlined allocators stay inlined.
+//     are additions to a field, so the inlined allocators stay inlined. Node chunks are counted
+//     by number (Parser.nodeChunks) and their bytes derived from it (nodeMemory).
 //   - Storage whose growth has a controlled path, the memo slots and first-call sets, the typed
 //     memo slots, the strings that actions concatenate and the text copied out of a stream, is
 //     charged on that path only: a finite Memory makes the parse controlled.
@@ -67,7 +68,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 		return
 	}
 	c.memP = p
-	p.memUsed, p.memKept = 0, 0
+	p.memUsed, p.memKept, p.nodeBase = 0, 0, p.nodeChunks
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab, p.frameSlab = nil, nil, nil, nil, nil, nil
 	p.KidStack, p.Trail, p.Saved, p.exp, p.arena = nil, nil, nil, nil, nil
 	p.captureScratch = frameScratch{}
@@ -97,7 +98,7 @@ func (c *BudgetControl) checkMemory() {
 func (c *BudgetControl) memoryUsed() uint64 {
 	used := c.counted()
 	if p := c.memP; p != nil {
-		used = saturatingAdd(used, saturatingAdd(p.memUsed, p.memKept))
+		used = saturatingAdd(used, saturatingAdd(p.memUsed+p.nodeMemory(), p.memKept))
 		used = saturatingAdd(used, p.memo.chargedBytes())
 		used = saturatingAdd(used, p.captureScratch.bytes())
 		used = saturatingAdd(used, p.heldBytes())
