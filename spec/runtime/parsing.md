@@ -3068,7 +3068,7 @@ alone: a chunked list of at most that length has height at most 7 inner levels.
 It is not the input limit: an action can build a list longer than the input. An
 action that would build a longer list fails the parse at that action, with a
 `LimitError` of kind `LimitLength` whose message is `list too long: more than
-2^32−1 elements`; every backend reports the same error at the same position. It is a run-time error with no value. Its `Limit` is 2^32−1, `Used` is zero and `Requested` is the length that the action would build, as for `LimitInput`. The sized event that builds the list adds its length to the compute count and is checked before the work, after the context and memory that the check observes: if the count then exceeds a finite compute limit, the parse reports `LimitCompute`; otherwise the length check reports `LimitLength`.
+2^32−1 elements`; every backend reports the same error at the same position. It is a run-time error with no value. Its `Limit` is 2^32−1, `Used` is zero and `Requested` is the length that the action would build, as for `LimitInput`. The sized event that builds the list is checked before the work, in this order: the context and the memory, then the compute count, to which the event adds its length, and then the length. If the compute count then exceeds a finite compute limit, the parse reports `LimitCompute`; otherwise the length check reports `LimitLength`.
 
 ## Cancellation and Compute Limits
 
