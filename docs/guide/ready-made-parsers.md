@@ -66,8 +66,8 @@ All ten are parsers generated with `sxir gen -types` ([code generation](generate
 | `Span`, `PositionUnit`, `Bytes`, `CodePoints` | Positions: the start and end of a node, and the unit they are counted in |
 
 The rest differs. The CSV, JSON, XML and YAML parsers also build the generic tree (`Parse`) and only check the input
-(`Recognize`). The others are generated with `-typed-only`, which leaves those two out
-([what it omits](generated-go-api.md#the-generated-api)):
+(`Recognize`). The others are generated with `-typed-only`, which leaves out `Parse`, and without `-recognize`, so they
+have neither ([what the flags change](generated-go-api.md#the-generated-api)):
 
 <!-- alpha-parsers API -->
 | Package | `ParseValue` | `Parse` | `Recognize` | `Valid` | `WithExpectations` |
@@ -144,7 +144,19 @@ There are four kinds of entry point, and the same input costs different amounts 
 | The language's own (`Decode`, `Load`, `ParseFile`, `ParseModule`, `ParseExpr`, `Records`) | Values or a tree as the language's tools produce them, after the checks that the language's reference does and that are not part of its grammar | You want what the reference implementation would give you: it accepts what the reference accepts |
 | `ParseValue` | The grammar's own typed values, with positions | You analyze or transform the source and need to know where everything is, or the language has no value form (SQL, TypeScript) |
 | `Parse` (CSV, JSON, XML, YAML) | The generic `Node` tree, as the engine builds it | You work with several SyntaxIR grammars at once, or compare with the engine ([testing](testing-grammars.md)) |
-| `Recognize`, `Valid` (where the parser has them), `WellFormed` of XML | Only whether the input matches the grammar | You check the syntax of input and do not need the tree |
+| `Recognize`, `Valid`, `WellFormed` (where the parser has them) | No tree: an error, or whether the input is accepted | You need only the answer |
+
+What the last row accepts depends on the function:
+
+- `Recognize` (CSV, JSON, XML, YAML) matches the grammar and builds no tree. `Valid` of CSV and of JSON gives the same
+  answer as a `bool`.
+- `yaml.Valid` requires valid UTF-8, builds the typed tree and checks it for errors such as an alias to an undefined
+  anchor, which `yaml.Recognize` accepts. It does not look for repeated keys; `yaml.Load` does.
+- `cel.Valid` and `cue.Valid` report whether `ParseExpr` and `ParseFile` succeed, with their checks after the grammar:
+  `99999999999999999999` matches the grammar of CEL, and `cel.Valid` rejects it.
+- `golang.Valid` requires valid UTF-8 and builds the typed tree.
+- `xml.WellFormed` decodes the document, so it also rejects what `xml.Recognize` accepts, such as an attribute that
+  appears twice or an entity that is not declared.
 
 Note the first row: `ParseValue` is the grammar alone. The language's own function also runs the checks that a grammar
 cannot express (the range of a literal, the limits of CEL, the `from __future__` rules of Python), so the two can
@@ -162,10 +174,11 @@ What each costs, for JSON, on an array of objects of 262 KB (the parser's own be
 | `encoding/json` `Unmarshal` into an `any` (for comparison) | 6.4 ms | 1.9 MB | 54,357 |
 | `encoding/json` `Valid` (for comparison) | 0.31 ms | 0 | 0 |
 
-Two lessons from this table. The typed tree (`ParseValue`) is cheaper than the generic one (`Parse`): twice as fast, with
-a quarter of the memory. Prefer it. And `Valid` (`Recognize`) builds nothing, but it does not make a parser as fast as a
-hand-written scanner: here it takes about as long as `ParseValue` and is 11 times slower than `encoding/json`'s `Valid`.
-Use it to avoid allocating, not to save time. These are the numbers of one grammar and one input; measure yours.
+Two lessons from this table. The typed tree (`ParseValue`) is cheaper than the generic one (`Parse`): twice as fast,
+with a quarter of the memory. Prefer it. And the `Valid` of JSON, which is `Recognize`, builds nothing, but it does not
+make a parser as fast as a hand-written scanner: here it takes about as long as `ParseValue` and is 11 times slower than
+`encoding/json`'s `Valid`. Use it to avoid allocating, not to save time. These are the numbers of one grammar and one
+input; measure yours.
 How these compare with the engine's backends is in [benchmarks.md](../benchmarks.md) and
 [performance.md](../performance.md#where-syntaxir-stands).
 

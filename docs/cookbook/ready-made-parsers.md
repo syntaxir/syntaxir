@@ -125,7 +125,8 @@ func main() {
 - **Other formats**: JSON ([`json.Decode`](https://github.com/syntaxir/alpha-parsers/tree/main/json/), `json.ParseValue`), CSV, XML, CEL, CUE, Go, Python,
   TypeScript and DuckDB SQL work the same way. The Go parser also returns `go/ast` trees, for use with `go/printer`,
   `go/format` and the other tools of the standard library.
-- **Only a check.** `yaml.Valid(src)` or `yaml.Recognize(src)` build nothing.
+- **Only a check.** `yaml.Recognize(src)` matches the grammar and builds no tree. `yaml.Valid(src)` builds the typed tree
+  and also rejects, for example, an alias to an undefined anchor. Neither looks for repeated keys; `yaml.Load` does.
 - **A format with no ready-made parser**: write the grammar, as in [Read a configuration file into Go
   structs](config-to-structs.md), and [ship](ship-a-parser.md) it as generated code.
 - **The grammar of a ready-made parser is a `.sxir` file** in its directory ([yaml.sxir](../../testdata/grammars/yaml/yaml.sxir)),
