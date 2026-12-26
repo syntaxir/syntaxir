@@ -523,9 +523,10 @@ is grown only when insertion is enabled, and parses without insertion evaluate
 it once. Its growth rounds attempt insertions like any other evaluation, so they
 count toward the limit of missing tokens. A lookahead never sees an insertion:
 inside a lookahead or the `skip` of an Operators Rule, a call of a growing
-rule that can insert does not succeed with the current result of a growth
-that began outside, which may hold insertions, and the rule is grown there
-again without insertion.
+inserting rule (one that holds `#missing`, itself or in a rule that it calls, a
+lookahead included) does not succeed with the current result of a growth that
+began outside, which may hold insertions, and the rule is grown there again
+without insertion.
 
 A left-recursion cycle is a set of rules that call one another before
 consuming input, as static analysis finds them, without or with insertion: a
