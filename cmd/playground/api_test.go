@@ -300,7 +300,10 @@ func TestDefaultBackend(t *testing.T) {
 // The tree is encoded without recursion, as the same bytes that sxir parse prints with an indented
 // json.Encoder.
 func TestTreeJSON(t *testing.T) {
-	type source struct{ grammar, input string }
+	type source struct {
+		grammar, input string
+		fails          bool // an example of a failing parse, which may have no tree
+	}
 	read := func(path string) string {
 		b, err := os.ReadFile(filepath.Join("../..", path))
 		if err != nil {
@@ -310,14 +313,14 @@ func TestTreeJSON(t *testing.T) {
 	}
 	sources := []source{
 		// Text that JSON escapes, and brackets and separators inside strings.
-		{"@start\nrule main = .*\n", "<a href=\"x\">&amp;\\ {[,:]} \u2028\u2029\x00\x1f\t é 漢"},
-		{"@start\nrule main = (\"\")* $$\n", ""},
-		{"@start\nrule main = xs:\"a\"* => $xs\n", ""},
-		{"type T = {}\n@start\nrule main T = \"a\" => T{}\n", "a"},
+		{grammar: "@start\nrule main = .*\n", input: "<a href=\"x\">&amp;\\ {[,:]} \u2028\u2029\x00\x1f\t é 漢"},
+		{grammar: "@start\nrule main = (\"\")* $$\n"},
+		{grammar: "@start\nrule main = xs:\"a\"* => $xs\n"},
+		{grammar: "type T = {}\n@start\nrule main T = \"a\" => T{}\n", input: "a"},
 	}
 	for line := range strings.Lines(read("cmd/playground/examples.txt")) {
 		if f := strings.Fields(line); len(f) > 2 && !strings.HasPrefix(f[0], "#") {
-			sources = append(sources, source{read(f[1]), read(f[2])})
+			sources = append(sources, source{read(f[1]), read(f[2]), strings.HasSuffix(f[0], "-error")})
 		}
 	}
 	for _, src := range sources {
@@ -335,6 +338,9 @@ func TestTreeJSON(t *testing.T) {
 			}
 			node, err := p.Parse(src.input)
 			if !node.IsValid() {
+				if src.fails {
+					continue
+				}
 				t.Fatalf("%q: no tree: %v", src.grammar, err)
 			}
 			var want bytes.Buffer
