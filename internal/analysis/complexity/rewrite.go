@@ -628,9 +628,12 @@ func (b *builder) same(x, y core.Node) bool {
 }
 
 // sameNode reports whether two nodes of the module m, or of a view of it, are the same expression:
-// they are one node, or they print the same, whatever their positions.
+// they are one node, or they print the same, whatever their positions and the slot numbers of their
+// captures. A capture is named in the language, and its slot number only places it in its scope:
+// X X* holds X once in the scope around it and once as the element, whose iteration numbers its
+// captures from 0, and both are the same expression.
 func sameNode(m *core.Module, x, y core.Node) bool {
-	return x == y || core.PrintNode(m, x, false) == core.PrintNode(m, y, false)
+	return x == y || core.PrintNodeNames(m, x) == core.PrintNodeNames(m, y)
 }
 
 // subsumed reports whether an earlier alternative covers alt: it equals alt or is a prefix of

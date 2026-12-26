@@ -25,6 +25,16 @@ func PrintNode(m *Module, n Node, attrs bool) string {
 	return p.b.String()
 }
 
+// PrintNodeNames returns the text form of a node without its attributes, with captures and the
+// capture references of its action expressions by name alone. A slot number is the place of a
+// capture in its scope, so an expression prints the same in every scope it can stand in: X around
+// a repetition and X as its element, whose iteration numbers its captures from 0.
+func PrintNodeNames(m *Module, n Node) string {
+	p := &printer{m: m, names: true}
+	p.node(n, 0)
+	return p.b.String()
+}
+
 // PrintNodeGen returns the text form of a node with its attributes, without the engine's own
 // numbers: the run site and resume number of a repetition, the site of a #missing and whether an
 // @error labels inserted tokens. The generators do not read them, so nodes with the same text
@@ -40,7 +50,9 @@ type printer struct {
 	attrs bool
 	// gen leaves out the engine's numbers (PrintNodeGen).
 	gen bool
-	b   strings.Builder
+	// names leaves out the slot numbers of captures and capture references (PrintNodeNames).
+	names bool
+	b     strings.Builder
 }
 
 func (p *printer) rule(r *Rule) {
@@ -74,7 +86,7 @@ func (p *printer) rule(r *Rule) {
 	}
 	switch r.Finish.Kind {
 	case FinishAction:
-		p.b.WriteString(" => " + actionExprText(r.Finish.Action, true))
+		p.b.WriteString(" => " + actionExprText(r.Finish.Action, textForm{marks: true, names: p.names}))
 	case FinishSplice:
 		p.b.WriteString(" splice")
 	case FinishScope:
@@ -215,7 +227,11 @@ func (p *printer) node(n Node, d int) {
 	case *Drop:
 		p.line(d, "drop")
 	case *Capture:
-		p.line(d, "capture %d %s", n.Slot, n.Name)
+		if p.names {
+			p.line(d, "capture %s", n.Name)
+		} else {
+			p.line(d, "capture %d %s", n.Slot, n.Name)
+		}
 		if n.Project != "" {
 			p.b.WriteString(" project=" + n.Project)
 		}
@@ -223,9 +239,9 @@ func (p *printer) node(n Node, d int) {
 			fmt.Fprintf(&p.b, " text=%d", n.Of)
 		}
 	case *Pred:
-		p.line(d, "pred %s", ActionExprString(n.Action))
+		p.line(d, "pred %s", actionExprText(n.Action, textForm{names: p.names}))
 	case *BindNode:
-		p.line(d, "bind %s = %s", n.Var, ActionExprString(n.Action))
+		p.line(d, "bind %s = %s", n.Var, actionExprText(n.Action, textForm{names: p.names}))
 	case *Label:
 		if n.Diagnostic {
 			p.line(d, "diagnostic %q", p.exp(n.Exp))
@@ -282,7 +298,7 @@ func (p *printer) opLine(d int, head string, l *OpLine) {
 		p.b.WriteString(" op-unused")
 	}
 	if l.Action != nil {
-		p.b.WriteString(" => " + ActionExprString(l.Action))
+		p.b.WriteString(" => " + actionExprText(l.Action, textForm{names: p.names}))
 	}
 	p.b.WriteString("\n")
 	p.node(l.Body, d+1)
@@ -395,11 +411,19 @@ func runeString(r rune) string {
 }
 
 // ActionExprString returns a text form of an action expression.
-func ActionExprString(t ActionExpr) string { return actionExprText(t, false) }
+func ActionExprString(t ActionExpr) string { return actionExprText(t, textForm{}) }
 
-// actionExprText returns the text form of t, with the element-wise marks of its built-in calls (map#1,
-// filter#2+pos) when marks is set.
-func actionExprText(t ActionExpr, marks bool) string {
+// textForm selects the parts of an action expression that its text form shows: the element-wise
+// marks of its built-in calls (map#1, filter#2+pos), and whether a capture reference shows its slot
+// number or its name alone.
+type textForm struct {
+	marks bool
+	// names leaves out the slot numbers (PrintNodeNames).
+	names bool
+}
+
+// actionExprText returns the text form of t in the given form.
+func actionExprText(t ActionExpr, form textForm) string {
 	switch t := t.(type) {
 	case nil:
 		return "<nil>"
@@ -409,17 +433,20 @@ func actionExprText(t ActionExpr, marks bool) string {
 		}
 		return fmt.Sprint(t.Value)
 	case *SlotRef:
+		if form.names {
+			return "$" + t.Name
+		}
 		return fmt.Sprintf("$%d:%s", t.Slot, t.Name)
 	case *Local:
 		return [...]string{"param:", "$lhs", "$rhs", "$op", "$value"}[t.Kind] + localName(t)
 	case *VarRef:
 		return "var:" + t.Name
 	case *Member:
-		return actionExprText(t.X, marks) + "." + t.Name
+		return actionExprText(t.X, form) + "." + t.Name
 	case *New:
 		fs := make([]string, len(t.Fields))
 		for i, f := range t.Fields {
-			fs[i] = f.Name + ": " + actionExprText(f.Value, marks)
+			fs[i] = f.Name + ": " + actionExprText(f.Value, form)
 		}
 		s := t.Type + "{" + strings.Join(fs, ", ") + "}"
 		if t.Final {
@@ -427,26 +454,26 @@ func actionExprText(t ActionExpr, marks bool) string {
 		}
 		return s
 	case *Convert:
-		return t.NodeType + "(" + actionExprText(t.X, marks) + ")"
+		return t.NodeType + "(" + actionExprText(t.X, form) + ")"
 	case *Tuple:
-		return "(" + actionList(t.Elems, marks) + ")"
+		return "(" + actionList(t.Elems, form) + ")"
 	case *Builtin:
 		f := t.Func
-		if marks && t.ElementWise != (ElementWise{}) {
+		if form.marks && t.ElementWise != (ElementWise{}) {
 			f += elementWiseString(t.ElementWise)
 		}
-		return f + "(" + actionList(t.Args, marks) + ")"
+		return f + "(" + actionList(t.Args, form) + ")"
 	case *Lambda:
-		return "fn(" + strings.Join(t.Params, ", ") + ") " + actionExprText(t.Body, marks)
+		return "fn(" + strings.Join(t.Params, ", ") + ") " + actionExprText(t.Body, form)
 	case *Binary:
-		return "(" + actionExprText(t.L, marks) + " " + t.Op + " " + actionExprText(t.R, marks) + ")"
+		return "(" + actionExprText(t.L, form) + " " + t.Op + " " + actionExprText(t.R, form) + ")"
 	case *Unary:
-		return t.Op + actionExprText(t.X, marks)
+		return t.Op + actionExprText(t.X, form)
 	case *Cast:
 		if t.Check == nil {
-			return actionExprText(t.X, marks) + ".(_)"
+			return actionExprText(t.X, form) + ".(_)"
 		}
-		return actionExprText(t.X, marks) + ".(" + fmt.Sprint(t.Check) + ")"
+		return actionExprText(t.X, form) + ".(" + fmt.Sprint(t.Check) + ")"
 	}
 	return fmt.Sprintf("%T", t)
 }
@@ -458,10 +485,10 @@ func localName(t *Local) string {
 	return ""
 }
 
-func actionList(ts []ActionExpr, marks bool) string {
+func actionList(ts []ActionExpr, form textForm) string {
 	xs := make([]string, len(ts))
 	for i, t := range ts {
-		xs[i] = actionExprText(t, marks)
+		xs[i] = actionExprText(t, form)
 	}
 	return strings.Join(xs, ", ")
 }
