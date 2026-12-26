@@ -43,6 +43,7 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 	// parts a mark saves does.
 	parts := map[string]*[tsMarkLen]string{}
 	partReads := map[string]bool{}
+	exact := exactLists(l.Func)
 	newPrinter := func(dry bool) *tsPrimPrinter {
 		r := map[string]bool{}
 		for v := range reads {
@@ -51,7 +52,7 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 		for v := range partReads {
 			r[v] = true
 		}
-		return &tsPrimPrinter{g: g, parts: parts, dry: dry, reads: r, next: map[string]bool{}, labels: map[string]string{}, gen: g.stream && a.Resumable}
+		return &tsPrimPrinter{g: g, parts: parts, dry: dry, reads: r, next: map[string]bool{}, labels: map[string]string{}, gen: g.stream && a.Resumable, exact: exact}
 	}
 	partsRead := func(p *tsPrimPrinter) map[string]bool {
 		out := map[string]bool{}
@@ -108,6 +109,10 @@ func (g *Generator) printTSFunc(l *execdata.Lowered) (string, []string, []tsDecl
 					}
 				}
 			}
+			continue
+		}
+		if _, ok := exact[v.Name]; ok {
+			// The list is built where its node is made, and no local holds it.
 			continue
 		}
 		if st.Read[v.Name] {
@@ -176,6 +181,10 @@ func (p *tsPrimPrinter) bodyTarget() *BodyTarget {
 			c, ok := primitive(s)
 			if !ok {
 				return "", false
+			}
+			if _, ok := p.exact[s.Dst[0].Name]; ok && (c.Callee == prim.OpNewVals || c.Callee == prim.OpAppend) {
+				// The list is built where its node is made.
+				return "", true
 			}
 			switch c.Callee {
 			case prim.OpPeek:

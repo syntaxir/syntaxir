@@ -49,6 +49,9 @@ type tsPrimPrinter struct {
 	// parts holds, for each mark local, the names that stand for its position, environment, trail
 	// length and number of recovered errors, so that a mark is declared as far as it is read.
 	parts map[string]*[tsMarkLen]string
+	// exact holds the lists of values that print as an array literal where their node is made, with the
+	// locals they append (exactLists).
+	exact map[string][]string
 }
 
 // part returns the name that stands for the component i of the mark m.
@@ -388,6 +391,17 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 			kind = "list"
 		}
 		a := args()
+		if l, ok := c.Args[1].(*code.Local); ok {
+			if vals, ok := p.exact[l.Name]; ok {
+				// The list of a known number of values, built where the node is made, which the count
+				// charges at its length.
+				for _, v := range vals {
+					p.next[v] = true
+				}
+				kids := "[" + strings.Join(vals, ", ") + "]"
+				return p.counted(fmt.Sprintf("new Node(\"%s\", \"\", %s, p.pos, \"\", %s, noFields, true, false)", kind, a[0], kids), fmt.Sprintf("nodeBytes + arrayBytes(%d)", len(vals)))
+			}
+		}
 		return p.counted(fmt.Sprintf("new Node(\"%s\", \"\", %s, p.pos, \"\", %s, noFields, true, false)", kind, a[0], a[1]), "nodeBytes")
 	case prim.OpNewVals:
 		return "[]"
