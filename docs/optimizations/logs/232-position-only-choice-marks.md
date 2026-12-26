@@ -39,8 +39,17 @@ go test -run 'TestGeneratedPositionMarks' ./internal/backend/codegen/golang/prin
 go test -tags sxir_long -run 'TestGeneratedPositionMarksMutant' ./internal/backend/codegen/golang/print
 ```
 
-The counts compare the parsers that `sxir gen -lib import -recognize -types` writes at the parent revision and at
-this one, each built against its own library, with the same program and inputs.
+The counts compare the parsers that `sxir gen -lib import -recognize -types` writes at the parent revision
+`14d494b13` (main) and at revision `505477727`, each built against its own library, with the same program and inputs.
+The instruction counts were taken with the harness of the work tree, the counting command being:
+
+```sh
+GOGC=off /usr/bin/time -l ./prof.bin json-parse 40 2>&1 >/dev/null | awk '/instructions retired/ {print $1}'
+GOGC=off /usr/bin/time -l ./prof.bin json-parse 0 2>&1 >/dev/null | awk '/instructions retired/ {print $1}'
+```
+
+The instructions per parse are the difference of the two counts over 40. The harness is not in the repository; its
+programs are built from the two revisions with `sxir gen -lib import -recognize -types`.
 
 ## Results
 
