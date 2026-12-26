@@ -871,6 +871,7 @@ func TestAffectedTestsDeletedPackages(t *testing.T) {
 	env := append(scriptEnv(t, t.TempDir()), "GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local")
 	const mod = "syntaxir.dev/sxir"
 	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
+	copyHackFile(t, w, "build-flags.sh")
 	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
 	write(t, filepath.Join(w, "pkg", "runtime", "libgo", "g.go"), "package libgo\n", 0o644)
 	write(t, filepath.Join(w, "codegen", "c.go"), "package codegen\n", 0o644)
@@ -938,6 +939,7 @@ func TestAffectedTestsGeneratorDependencies(t *testing.T) {
 	env := append(scriptEnv(t, t.TempDir()), "GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local")
 	const mod = "syntaxir.dev/sxir"
 	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
+	copyHackFile(t, w, "build-flags.sh")
 	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
 	write(t, filepath.Join(w, "cmd", "sxir", "main.go"), "package main\n\nimport _ \""+mod+"/internal/middleend/flowlower\"\n\nfunc main() {}\n", 0o644)
 	write(t, filepath.Join(w, "internal", "middleend", "flowlower", "l.go"), "package flowlower\n\nimport _ \"embed\"\n\n//go:embed t.txt\nvar T string\n", 0o644)

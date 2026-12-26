@@ -8,6 +8,9 @@
 
 alpha_setup() {
 	root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+	# The go commands in the checkout build this tree, with this tree's flags (hack/build-flags.sh).
+	GOFLAGS=$("$root/hack/build-flags.sh" merge "$root") || exit 2
+	export GOFLAGS
 	if [ "${SXIR_ALPHA_PARSERS:-}" = skip ]; then
 		echo "alpha-parsers: SXIR_ALPHA_PARSERS=skip; skipped" >&2
 		exit 0
