@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-20
+Arata Furukawa · Last revised 2026-12-27
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -698,9 +698,9 @@ that needs it.
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: they resume no run, the `ParseValue` of a generated Go parser copies
-  a reused value once for each distinct value in a parse, and the TypeScript
-  runtime copies it at each reuse.
+  Lemma 6, which is stated for the engine's Document: the `ParseValue` of a
+  generated Go parser copies a reused value once for each distinct value in a
+  parse, and the generated TypeScript runtime places reused values as views.
 - **Reads of shifted values.** A read of the elements of a shifted list or of
   the children of a shifted node builds every element at its distance, so its
   work grows with the length of the value, not with the units; Lemma 6 excludes
