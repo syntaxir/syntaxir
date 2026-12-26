@@ -3,7 +3,8 @@
 # blanks or newlines, # starting a comment). A tree without the file declares none.
 #
 #	hack/build-flags.sh declared [DIR]   print the flags of the tree of DIR (default .), on one line
-#	hack/build-flags.sh merge [DIR]      print $GOFLAGS with those of them that it does not hold added
+#	hack/build-flags.sh merge [DIR]      print the GOFLAGS of go env with those of them added whose flag
+#	                                     they do not set
 #
 # The tree of DIR is the git worktree that holds it. A DIR outside a worktree, or in a worktree of another
 # module than syntaxir.dev/sxir, declares no flags. The
@@ -34,9 +35,22 @@ if [ "$mode" = declared ]; then
 	[ -z "$declared" ] || printf '%s\n' "$declared"
 	exit 0
 fi
-out=${GOFLAGS:-}
+# The caller's flags: $GOFLAGS, or else what go env -w set, which a $GOFLAGS set below would hide. A declared
+# flag that the caller sets, to any value, stays as the caller has it.
+base=${GOFLAGS:-}
+[ -n "$base" ] || base=$(go env GOFLAGS 2>/dev/null) || base=
+out=$base
 set -f
 for w in $declared; do
-	case " $out " in *" $w "*) ;; *) out="${out:+$out }$w" ;; esac
+	name=${w%%=*}
+	name=${name#-}
+	name=${name#-}
+	held=
+	for o in $base; do
+		o=${o%%=*}
+		o=${o#-}
+		[ "${o#-}" != "$name" ] || held=1
+	done
+	[ -n "$held" ] || out="${out:+$out }$w"
 done
 printf '%s\n' "$out"

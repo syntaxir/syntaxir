@@ -37,4 +37,10 @@ done
 [ "$bad" = 0 ] || { echo "alpha-parsers: run hack/sync-alpha-parsers.sh to copy and regenerate; the options of generate.go are edited by hand (testdata/grammars is the source of truth)" >&2; exit 1; }
 [ "${1:-}" != --check ] || exit 0
 cd "$dir" || exit 1
-GOWORK="$work/go.work" ./test.sh "$@"
+# The corpus tests read the standard library's sources under runtime.GOROOT, which is empty in a binary built
+# with -trimpath unless GOROOT is set, and skip without them. The test cache does not see that variable, so
+# -count=1 keeps a result from being taken from a run that had other sources, or none.
+GOROOT=$(GOWORK="$work/go.work" go env GOROOT) || exit 1
+[ -f "$GOROOT/src/go/parser/parser.go" ] || { echo "alpha-parsers: no standard library sources under '$GOROOT/src'; its corpus tests would skip" >&2; exit 1; }
+export GOROOT
+GOWORK="$work/go.work" ./test.sh -count=1 "$@"

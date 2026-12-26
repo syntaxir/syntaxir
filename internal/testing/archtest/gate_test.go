@@ -237,7 +237,7 @@ func TestReferenceTagsSplitTheBudget(t *testing.T) {
 	needTools(t)
 	w := t.TempDir()
 	bin := t.TempDir()
-	for _, f := range []string{"test-reference-tags.sh", "memguard.sh"} {
+	for _, f := range []string{"test-reference-tags.sh", "memguard.sh", "build-flags.sh"} {
 		b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", f))
 		if err != nil {
 			t.Fatal(err)

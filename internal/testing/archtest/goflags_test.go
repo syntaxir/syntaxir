@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -221,7 +222,7 @@ func TestDeclaredBuildFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := func(goflags string) []string {
-		return append(slices.DeleteFunc(repoEnv(), func(kv string) bool { return strings.HasPrefix(kv, "GOFLAGS=") }), "GOFLAGS="+goflags)
+		return append(slices.DeleteFunc(repoEnv(), func(kv string) bool { return strings.HasPrefix(kv, "GOFLAGS=") }), "GOFLAGS="+goflags, "GOENV=off")
 	}
 	if got := mustRun(t, ".", env(""), "bash", abs, "declared", moduleRoot); got != "-trimpath\n" {
 		t.Errorf("this tree declares %q, want -trimpath", got)
@@ -237,10 +238,18 @@ func TestDeclaredBuildFlags(t *testing.T) {
 		{"merge", "-mod=mod", foreign, "-mod=mod\n"},
 		{"merge", "-mod=mod -trimpath", two, "-mod=mod -trimpath -buildvcs=false\n"},
 		{"merge", "-mod=mod", flagTree(t, "-"), "-mod=mod\n"},
+		{"merge", "-trimpath=false", two, "-trimpath=false -buildvcs=false\n"},
+		{"merge", "--buildvcs=true", two, "--buildvcs=true -trimpath\n"},
 	} {
 		if got := mustRun(t, ".", env(c.goflags), "bash", abs, c.mode, c.dir); got != c.want {
 			t.Errorf("%s of GOFLAGS %q in %s: %q, want %q", c.mode, c.goflags, c.dir, got, c.want)
 		}
+	}
+	// Flags set with go env -w, which the printed GOFLAGS would hide, stay in it.
+	goenv := filepath.Join(t.TempDir(), "goenv")
+	write(t, goenv, "GOFLAGS=-mod=vendor\n", 0o644)
+	if got := mustRun(t, ".", append(env(""), "GOENV="+goenv), "bash", abs, "merge", two); got != "-mod=vendor -trimpath -buildvcs=false\n" {
+		t.Errorf("merge with GOFLAGS set by go env -w: %q", got)
 	}
 	for _, bad := range []string{"trimpath", "-p=2", "-exec=x", `-ldflags="-s"`} {
 		out, err := runIn(t, ".", env(""), "bash", abs, "declared", flagTree(t, bad))
@@ -304,5 +313,66 @@ func TestBenchlockRecordsBuildFlags(t *testing.T) {
 		case class == "exclusive" && (err != nil || !strings.Contains(string(b), "goflags=-trimpath ")):
 			t.Errorf("benchlock-flags.log: %v %q, want the job's flags", err, b)
 		}
+	}
+}
+
+// hackGoCommand matches a line of a script that runs a go command which builds or lists packages.
+var hackGoCommand = regexp.MustCompile(`(^|[;&|(]|\bexec|\bif|\bGOWORK=\S+|\bGOFLAGS="[^"]*")\s*go (build|vet|test|run|list|generate|install)\b`)
+
+// TestHackScriptsTakeBuildFlags checks that every script of hack/ that runs go commands takes the tree's
+// build flags itself, so that a direct run builds as the gate does, and that such a run passes them on.
+func TestHackScriptsTakeBuildFlags(t *testing.T) {
+	needTools(t)
+	scripts, err := filepath.Glob(filepath.Join(moduleRoot, "hack", "*.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	// gate.sh takes them for its steps itself, and memguard.sh names -trimpath on the one build it runs.
+	own := map[string]bool{"gate.sh": true, "memguard.sh": true}
+	found := 0
+	for _, p := range scripts {
+		name := filepath.Base(p)
+		text := read(name)
+		runs := false
+		for line := range strings.SplitSeq(text, "\n") {
+			runs = runs || !strings.HasPrefix(strings.TrimSpace(line), "#") && hackGoCommand.MatchString(line)
+		}
+		if !runs || own[name] {
+			continue
+		}
+		found++
+		if strings.Contains(text, "alpha-parsers-common.sh") {
+			text = read("alpha-parsers-common.sh")
+		}
+		if !strings.Contains(text, `/build-flags.sh" merge "`) || !strings.Contains(text, "export GOFLAGS\n") {
+			t.Errorf("hack/%s runs go without taking the build flags of the tree (hack/build-flags.sh)", name)
+		}
+	}
+	if found < 5 {
+		t.Errorf("found %d scripts that run go: the pattern no longer sees them", found)
+	}
+
+	w := flagTree(t, "-trimpath\n")
+	copyHackFile(t, w, "fix-imports.sh")
+	copyHackFile(t, w, "build-flags.sh")
+	bin := t.TempDir()
+	write(t, filepath.Join(bin, "go"), "#!/bin/sh\n[ \"$1\" = env ] || echo \"flags: $GOFLAGS\"\n", 0o755)
+	env := slices.DeleteFunc(repoEnv(), func(kv string) bool { return strings.HasPrefix(kv, "GOFLAGS=") })
+	for i, kv := range env {
+		if p, ok := strings.CutPrefix(kv, "PATH="); ok {
+			env[i] = "PATH=" + bin + string(os.PathListSeparator) + p
+		}
+	}
+	// Run from hack/, where the script's own directory is ".".
+	if got := mustRun(t, filepath.Join(w, "hack"), env, "bash", "fix-imports.sh"); got != "flags: -trimpath\n" {
+		t.Errorf("fix-imports.sh runs go with %q, want the tree's flags", got)
 	}
 }

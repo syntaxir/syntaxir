@@ -158,7 +158,7 @@ func TestViewEquivalenceMutants(t *testing.T) {
 		batch = append(batch, mutanttest.Mutant{Replace: map[string]string{path: text}, Pkgs: []string{"./internal/analysis/complexity"},
 			Run: fmt.Sprintf("^TestViewEquivalence$/^(%s)$/^%s$", strings.Join(names, "|"), m.law)})
 	}
-	b := mutanttest.NewBatch(t, codegentest.ModuleRoot(), append(os.Environ(), "GOFLAGS="), nil, batch)
+	b := mutanttest.NewBatch(t, codegentest.ModuleRoot(), append(os.Environ(), "GOFLAGS=-trimpath"), nil, batch)
 	for i, m := range equivMutants {
 		t.Run(string(m.law), func(t *testing.T) {
 			t.Parallel()

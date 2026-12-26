@@ -171,7 +171,7 @@ var exampleGoEnv = sync.OnceValues(func() ([]string, error) {
 	return []string{
 		"PATH=" + filepath.Join(v[0], "bin") + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"GOROOT=" + v[0], "GOCACHE=" + v[1], "GOMODCACHE=" + v[2], "GOPATH=" + v[3],
-		"GOTOOLCHAIN=local", "GOWORK=off", "GOPROXY=off", "GOFLAGS=", "SXIR_DOC_ROOT=" + root,
+		"GOTOOLCHAIN=local", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-trimpath", "SXIR_DOC_ROOT=" + root,
 	}, nil
 })
 

@@ -3,6 +3,9 @@
 # Usage: sh hack/update-zerosite-skill.sh [FULL_COMMIT_SHA]
 set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$repo_dir/hack/build-flags.sh" merge "$repo_dir") || exit 2
+export GOFLAGS
 pin_file="$repo_dir/site/zerosite.rev"
 revision=${1:-$(cat "$pin_file")}
 case "$revision" in *[!0-9a-f]*|'') echo 'Use a full lowercase 40-character commit SHA.' >&2; exit 1;; esac

@@ -32,6 +32,9 @@
 # under that tag. Tags run 4 at a time (TAG_JOBS), each with its output printed under its own heading once all have ended.
 # The run takes tens of minutes.
 set -u
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$(dirname "$0")/build-flags.sh" merge "$(dirname "$0")/..") || exit 2
+export GOFLAGS
 cd "$(dirname "$0")/.." || exit 1
 constrained() { # constrained [grep flags]: the Go files whose build constraint matches the last argument
 	grep -rl --include='*.go' "$@" . | grep -v '^\./\.'

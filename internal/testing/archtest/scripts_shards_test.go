@@ -18,6 +18,7 @@ func TestTestShardsRunEveryTestOnce(t *testing.T) {
 	t.Parallel()
 	w := t.TempDir()
 	copyHackFile(t, w, "test-shards.sh")
+	copyHackFile(t, w, "build-flags.sh")
 	write(t, filepath.Join(w, "go.mod"), "module example.invalid/shards\n\ngo 1.27\n", 0o644)
 	want := map[string]bool{}
 	pkg := func(dir, tag string, tests ...string) {

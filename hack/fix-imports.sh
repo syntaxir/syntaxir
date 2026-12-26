@@ -11,5 +11,8 @@ for a in "$@"; do
 	fi
 	args+=("$a")
 done
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$(dirname "$0")/build-flags.sh" merge "$(dirname "$0")/..") || exit 2
+export GOFLAGS
 cd "$(dirname "$0")/.."
 exec go run ./internal/testing/importgroups/fiximports ${args[@]+"${args[@]}"}
