@@ -100,7 +100,8 @@ about interruptions.
   ends is checked before the callback (4). A parse may check more often. The
   units of a path
   between two checks stay within K = max(4096, A), where A is the length of
-  the longest literal of the grammar, which a check never splits. A
+  the longest literal of the grammar, which no check after which the parse
+  goes on splits. A
   **demand** is the first point at which the **plain evaluation** of the
   grammar, the evaluation of
   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) with the
@@ -182,10 +183,11 @@ about interruptions.
   the limit of the former), `Used`,
   the counter at the check that stopped the parse, and `Requested`, which is
   zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
-  `Requested` zero. An input over `Input` fails with `LimitInput` before a
-  context is consulted; in a stream, at the demand of a unit beyond it (T),
-  with `Requested` equal to `Input` + 1, the units through the unit
-  demanded.
+  `Requested` zero. An input of known length over `Input` fails with
+  `LimitInput` before a context is consulted; in a stream, at the demand of a
+  unit beyond it (T), after the check of (K6) before that demand, which
+  consults it, with `Requested` equal to `Input` + 1, the units through the
+  unit demanded.
 
 ## Setting
 
@@ -282,8 +284,8 @@ $U(c) \le T$, a part of the sum that $T$ is.
 *If.* Let $T > L$. If no check stops the parse before its end, it performs
 every event of the run without a limit and ends where that run ends, since a
 check that does not stop it changes nothing that the evaluation reads. The
-run ends with its outcome, a value, a syntax error or the run-time error of
-an action ([Results](../runtime/parsing.md#results)), or with an error or a
+run ends with its outcome, a value, a syntax error or a run-time error
+([Results](../runtime/parsing.md#results)), or with an error or a
 panic of the reader or `LimitInput` at a demand (T), or by a callback of the
 caller. In the first two cases a check of (K6) comes before the end: it first
 adds the units not yet added, so its counter is $T > L$, and it stops the
@@ -554,7 +556,12 @@ literal or a chunk, the comparison finds $e_1 > L_1$ or $e_k > 2^{20}$
 (Lemma 6), and the counter at $c$ is at least that $e_j$, since the counter
 only grows. Let $c'$ be the check before $c$, or the start of the
 invocation, where the counter is zero; when $c$ follows a literal or a chunk,
-no check splits it (K), so $c'$ is the last check at or before $y_1$. The
+no check after which the parse goes on splits it (K), so $c'$ is the last
+check at or before $y_1$. The same holds when $c$ is a check of (K6) inside a
+literal or a chunk, before the demand at which the parse would end: the
+checks before it in the literal or the chunk are none, so $c'$ is again at or
+before $y_1$, and $c$ makes the comparisons for the demands up to that one
+and its own, as the check after the literal or the chunk would. The
 parse stops at the first check that finds the counter above the limit (S),
 and every check, one after a literal or a chunk included, compares its own
 counter with the limit that it holds (K5), so the counter at $c'$ is at most
@@ -732,8 +739,9 @@ what the later parses reuse, and so their units and the decision of their
 compute limit, there and not on the other backend. The theorem states
 equality across backends for a Document only without them.
 
-**Other limits.** An input over `Input` fails before any work and before a
-context is consulted (E), and in a stream at a demand, alike on every backend
+**Other limits.** An input of known length over `Input` fails before any
+work and before a context is consulted (E), and in a stream at a demand,
+after the check before it, alike on every backend
 (the corollary of Lemma 1). A reader whose units or error depend on the sizes
 of the reads that it is asked for is outside that corollary. Exceeding the
 nesting limit is a run-time error and

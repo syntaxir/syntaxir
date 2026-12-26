@@ -3214,7 +3214,7 @@ error.
   cycle of the grammar's control flow, and a compiler inserts checks on long
   paths so that the units of a path between two checks stay within K =
   max(4096, A), where A is the length of the longest literal of the grammar,
-  which a check never splits.
+  which no check after which the parse goes on splits.
 - **The decision.** A parse ends with a `LimitError` of kind `LimitCompute` if
   and only if its total exceeds `Compute`, also when it would otherwise fail
   with a syntax error. A stream under its default limit, which rises with
