@@ -574,27 +574,36 @@ func (m *TMissing) TField(name string) (any, bool) {
 type TSeq struct {
 	sxirinput.Span
 	Typ string
-	// Kids are the children, read only through TKids. A node made by a typed walk (SkipList) holds its
-	// children as lazy, the chunked list of the walk: TKids materializes them once, under once, and no
-	// reader reads kids otherwise. Materializing charges nothing (spec/runtime/parsing.md#cost).
+	// Kids are the children of a node that holds its children, read only through TKids. A node made by
+	// a typed walk (SkipList) holds its children as lazy: the chunked list of the walk, materialized once
+	// into the cell that the node and its conversion copies share. Materializing charges nothing
+	// (spec/runtime/parsing.md#cost).
 	Kids   []any
-	lazy   *valueimpl.Chunked[any]
-	once   *sync.Once
+	lazy   *lazyKids
 	fields []tfield
 	fresh  bool
 	nt     uint16
 }
 
-// TKids returns the children of n. A lazy node materializes them on first use, and every reader
-// after that, concurrent or not, gets the same slice (sync.Once).
+// lazyKids is the children of a lazy node: its chunked list and, once materialized, the slice of the
+// children. The node and its copies made by a conversion (tretype) share one cell, so every reader gets
+// the same slice, concurrent or not (sync.Once), and no copy is left without its children.
+type lazyKids struct {
+	list *valueimpl.Chunked[any]
+	once sync.Once
+	kids []any
+}
+
+// TKids returns the children of n. A lazy node materializes them on first use.
 func (n *TSeq) TKids() []any {
-	if n.lazy != nil {
-		n.once.Do(func() {
-			n.Kids = chunkKids(n.lazy)
+	if c := n.lazy; c != nil {
+		c.once.Do(func() {
+			c.kids = chunkKids(c.list)
 			if kidsMaterialized != nil {
-				kidsMaterialized(len(n.Kids))
+				kidsMaterialized(len(c.kids))
 			}
 		})
+		return c.kids
 	}
 	return n.Kids
 }
@@ -607,7 +616,7 @@ var kidsMaterialized func(n int)
 // kidsLen is the number of children of n, read without materializing them.
 func (n *TSeq) kidsLen() int {
 	if n.lazy != nil {
-		return n.lazy.Len()
+		return n.lazy.list.Len()
 	}
 	return len(n.Kids)
 }
@@ -2049,7 +2058,8 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 	*c = *x
 	c.nt, c.fresh = nt, false
 	if x.fresh {
-		// The rule that made x may still change it; the copy keeps what it holds now.
+		// The rule that made x may still change it; the copy keeps what it holds now, in its own slice.
+		c.lazy = nil
 		c.Kids = append([]any(nil), x.TKids()...)
 	}
 	c.fields = append([]tfield(nil), x.fields...)

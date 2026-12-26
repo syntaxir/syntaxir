@@ -48,7 +48,7 @@ type recVals struct {
 // valBytes returns the bytes of the chunk nodes of the elements of r that seen does not have, and adds
 // them to seen (recountSkipBytes).
 func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
-	return uint64(r.vals.list.UnseenFrom(r.vals.at, seen)) * ptrBytes
+	return uint64(r.vals.list.Unseen(seen)) * ptrBytes
 }
 
 // skipVals are the elements of a walk: the nodes of the engine's values, which the walk keeps as its own
@@ -265,7 +265,8 @@ func (p *Parser) SkipList(start int) *valueimpl.Node {
 	if w.vals.placed {
 		nd.SetChunked(w.vals.list)
 	} else {
-		nd.InitElems(nil)
+		// The walk placed nothing, so its elements are its own values: they are the list.
+		nd.InitElems(append([]*valueimpl.Node(nil), w.vals.vals...))
 	}
 	w.valEnd()
 	p.skipN--

@@ -153,21 +153,20 @@ func newChunked[N any](made *Made, elems []*N) *Chunked[N] {
 	return &Chunked[N]{root: level[0], height: height}
 }
 
-// UnseenFrom returns the entries of the chunk nodes that hold the elements of c from index i on, and
-// that seen does not have, and adds them to seen. A node counts once for all the lists that share
-// it, so the memory of a set of lists is the entries of the nodes that the set holds. It visits only
-// the nodes that hold the suffix, and shares the nodes of the prefix with the caller.
-func (c *Chunked[N]) UnseenFrom(i int, seen map[any]struct{}) int {
-	if c.Len() == 0 || i >= c.Len() {
+// Unseen returns the entries of the chunk nodes of c that seen does not have, and adds them to seen.
+// The whole list counts, prefix included: the nodes that the list holds are its memory, whatever the
+// elements it is read from. A node counts once for all the lists that share it, so the total of a set
+// of lists is the entries of the union of their nodes, whatever the order they are counted in.
+func (c *Chunked[N]) Unseen(seen map[any]struct{}) int {
+	if c.Len() == 0 {
 		return 0
 	}
-	return unseenFrom(c.root, i, seen)
+	return unseen(c.root, seen)
 }
 
-// unseenFrom counts the entries of the node n that seen does not have, and of the nodes below it that
-// hold the elements from index i on, and adds them to seen. A node that seen has is shared with a list
-// counted before, and so are the nodes below it.
-func unseenFrom[N any](n *chunkNode[N], i int, seen map[any]struct{}) int {
+// unseen counts the entries of the node n and of the nodes below it that seen does not have, and adds
+// them to seen. A node that seen has is shared with a list counted before, and so are the nodes below it.
+func unseen[N any](n *chunkNode[N], seen map[any]struct{}) int {
 	if _, met := seen[n]; met {
 		return 0
 	}
@@ -175,12 +174,9 @@ func unseenFrom[N any](n *chunkNode[N], i int, seen map[any]struct{}) int {
 	if n.kids == nil {
 		return len(n.elems)
 	}
-	entries, start := len(n.kids), 0
+	entries := len(n.kids)
 	for _, kid := range n.kids {
-		if start+kid.size > i {
-			entries += unseenFrom(kid, max(i-start, 0), seen)
-		}
-		start += kid.size
+		entries += unseen(kid, seen)
 	}
 	return entries
 }

@@ -1,7 +1,6 @@
 package libgo
 
 import (
-	"sync"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -61,7 +60,7 @@ type recNodes struct {
 // valBytes returns the bytes of the nodes of the elements of r that seen does not have, and adds them
 // to seen (recountSkipBytes): the entries of the chunk nodes that hold the suffix of the record.
 func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
-	return uint64(r.vals.nodes.list.UnseenFrom(r.vals.nodes.at, seen))*ptrBytes + uint64(r.vals.tvals.list.UnseenFrom(r.vals.tvals.at, seen))*ptrBytes
+	return uint64(r.vals.nodes.list.Unseen(seen))*ptrBytes + uint64(r.vals.tvals.list.Unseen(seen))*ptrBytes
 }
 
 // skipVals are the elements of a walk: nodes in a Node parse, tvals in a typed one (typed). The nodes
@@ -282,7 +281,7 @@ func (p *Parser) SkipList(start int) *valueimpl.Node {
 	if w.vals.nodes.placed {
 		nd.SetChunked(w.vals.list)
 	} else {
-		nd.InitElems(nil)
+		nd.InitElems(endVals(&w.vals.nodes, p.Nodes))
 	}
 	w.valEnd()
 	p.skipN--
@@ -301,8 +300,7 @@ func (p *TParser) SkipList(start int) *TSeq {
 	var n *TSeq
 	if w.vals.tvals.placed {
 		n = p.NewNode(valueimpl.TypeList, start, p.Pos, nil)
-		n.lazy = w.vals.tlist
-		n.once = new(sync.Once)
+		n.lazy = &lazyKids{list: w.vals.tlist}
 	} else {
 		n = p.NewNode(valueimpl.TypeList, start, p.Pos, endVals(&w.vals.tvals, p.NewVals))
 	}

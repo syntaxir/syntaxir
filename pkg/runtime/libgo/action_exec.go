@@ -1054,7 +1054,8 @@ func (p *TParser) ActionLength(x any) (any, any) {
 			}
 			return p.tnodeWidth(n), nil
 		}
-		return any(len(n.TKids())), nil
+		// The length is read without materializing the children (spec/runtime/parsing.md#cost).
+		return any(tkidsLen(n)), nil
 	}
 	return nil, p.actionError(13, x, nil, 0, 0)
 }

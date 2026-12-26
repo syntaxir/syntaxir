@@ -187,6 +187,11 @@ export class Node {
     if (this.kids === null) this.kids = this.chunk === null ? [] : chunkChildren(this.chunk, this.chunkShift, this.memo ?? newCopyMemo());
     return this.kids;
   }
+  /** childCount is the number of children, read from the chunk without materializing them (spec/runtime/parsing.md#cost). */
+  get childCount(): number {
+    if (this.kids !== null) return this.kids.length;
+    return chunkLen(this.chunk);
+  }
   /** @internal The elements, or null until a list node materializes them from its chunk. */
   kids: readonly (Node | null)[] | null;
   /** @internal The chunked list of a list node of a skip walk, or null, and the distance its elements take. */
@@ -4092,7 +4097,7 @@ export class Parser {
 
   // unitsOfItems counts k units for each element of the list or tuple v, and checks the counter.
   unitsOfItems(v: Value, k: number): void {
-    if (v instanceof Node) this.unitsSized(k * v.children.length);
+    if (v instanceof Node) this.unitsSized(k * v.childCount);
   }
 
   // callUnit counts the unit of a call of a rule that does not go through call, and checks the
@@ -4153,7 +4158,7 @@ export class Parser {
       // The copy has its own values and records, if it has fields; without fields it shares noVals, or has
       // an empty array of values when ts-shared-empty-fields is off.
       const fields = n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + fields);
+      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.childCount) : 0) + fields);
     }
   }
 

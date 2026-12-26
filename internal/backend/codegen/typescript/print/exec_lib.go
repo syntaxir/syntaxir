@@ -806,7 +806,7 @@ var tsTarget = &Target{
 		case "node.width":
 			return "(" + a[0] + ".end - " + a[0] + ".start)"
 		case "node.count":
-			return a[0] + ".children.length"
+			return a[0] + ".childCount"
 		case "node.rangeText":
 			// The text of a node in a stream is an event (Parser.heldText, Parser.rangeText).
 			return "this.rangeText(" + a[0] + ".start, " + a[0] + ".end)"
