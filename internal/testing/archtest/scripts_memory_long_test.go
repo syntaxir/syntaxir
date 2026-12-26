@@ -579,17 +579,21 @@ func TestQueueScriptsReservationStopReruns(t *testing.T) {
 
 // A job that passes the budget is stopped by the watch, and one whose test binary memguard stopped
 // fails: both exit 76 with the reason as the last line of their output, and the stop is in
-// events.log.
+// events.log. In the second case the binary's guard and the watch would both stop the hog, so the job
+// waits for the watch's first sample, which its ledger entry shows, before it starts the binary, and the
+// watch is given no second one.
 func TestQueueScriptsMemoryStop(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
-	hog := `perl -e '$x = "a" x 400_000_000; sleep 20'`
+	// The hog sleeps until it is stopped.
+	hog := `perl -e '$x = "a" x 400_000_000; sleep 600'`
+	sampled := `until grep -qs "label=job $SXIR_MEM_JOB\$" "$SXIR_MEM_DIR"/bins/*; do sleep 0.05; done; `
 	for _, c := range []struct{ name, script, cmd, reason string }{
 		{"watch", "benchlock.sh", hog, "stopped by the memory watch"},
 		{"watch", "testslot.sh", hog, "stopped by the memory watch"},
 		// The job runs the hog as go test -exec runs a test binary, through memguard's -exec link,
 		// which GOFLAGS holds as "-exec=LINK -p=N", and fails as go test fails then.
-		{"exec", "benchlock.sh", `link=${GOFLAGS##*-exec=}; link=${link%% *}; "$link" ` + hog + `; exit 1`, "memguard stopped a test binary"},
+		{"exec", "benchlock.sh", sampled + `link=${GOFLAGS##*-exec=}; link=${link%% *}; "$link" ` + hog + `; exit 1`, "memguard stopped a test binary"},
 	} {
 		state := t.TempDir()
 		mem := t.TempDir()
@@ -599,8 +603,8 @@ func TestQueueScriptsMemoryStop(t *testing.T) {
 			args = append(args, "m")
 		}
 		if c.name == "exec" {
-			// The watch samples at the start and then after the binary's guard has stopped it.
-			env = append(env, "SXIR_MEM_WATCH_MS=5000")
+			// Longer than the test's deadline: the watch samples once, at its start.
+			env = append(env, "SXIR_MEM_WATCH_MS=86400000")
 		}
 		args = append(args, "bash", "-c", c.cmd)
 		out, err := runIn(t, ".", env, "bash", args...)
