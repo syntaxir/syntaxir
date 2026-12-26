@@ -26,7 +26,7 @@ type ScanRecord = skipRecord
 func (r skipRecord) Count() int { return r.far }
 
 // Kids returns the elements of a walk that builds a value. They are shared by the lists of the walks.
-func (r skipRecord) Kids() []*valueimpl.Node { return r.vals.slice() }
+func (r skipRecord) Kids() []*valueimpl.Node { return r.vals.list.AppendTo(nil, valueimpl.ShiftHeap) }
 
 // scanSlots returns the slots of the site, or nil if it has none. A site has one table for the
 // walks inside and outside lookaheads, unlike a skip-run site: the end, the examined range and the
@@ -101,7 +101,7 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.N
 		}
 	}
 	if kids != nil {
-		rec.vals = valSuffix[*valueimpl.Node]{buf: &valBuf[*valueimpl.Node]{a: kids}}
+		rec.vals = recVals{list: valueimpl.NewChunked(kids)}
 	}
 	s.put(start, nil, rec)
 }

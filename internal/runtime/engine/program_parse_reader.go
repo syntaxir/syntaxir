@@ -214,7 +214,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	// caller panics, so an outer boundary must not classify them again.
 	defer func() {
 		if x := recover(); x != nil {
-			if f, ok := x.(state.Fatal); ok {
+			if f, ok := state.FatalOf(x); ok {
 				n, err = nil, f.Err
 			} else if cp, ok := x.(state.ContextPanic); ok {
 				panic(cp.Value)

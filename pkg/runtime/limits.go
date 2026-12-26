@@ -63,6 +63,9 @@ const (
 	LimitDepth
 	// LimitMemory is the kind of a parse whose storage passed the Memory limit.
 	LimitMemory
+	// LimitLength is the kind of a list that a parse would build with more than 2^32−1 elements, the
+	// maximum list length of the language (spec/runtime/parsing.md#limits).
+	LimitLength
 )
 
 // LimitError reports a reservation that would exceed a limit. Used is the counter value before
@@ -106,6 +109,8 @@ func (e *LimitError) Error() string {
 		return fmt.Sprintf("nesting too deep: more than %d nested recursive rule calls", e.Limit)
 	case LimitMemory:
 		return fmt.Sprintf("parse memory limit exceeded: limit %d, used %d", e.Limit, e.Used)
+	case LimitLength:
+		return "list too long: more than 2^32−1 elements"
 	}
 	if e.Hotspot != "" {
 		return fmt.Sprintf("parse compute limit exceeded: limit %d, used %d, requested %d, hotspot rule %s", e.Limit, e.Used, e.Requested, e.Hotspot)

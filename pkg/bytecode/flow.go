@@ -434,6 +434,10 @@ const (
 	// FlowScanClassCommitIf is FlowScanClassCommit that commits only if the bool Args[4] also holds:
 	// the guard of the repetitions around the scan, which a FlowMinReached or FlowMinReachedAnd wrote.
 	FlowScanClassCommitIf
+	// FlowSkipList ends a walk that builds a value as FlowSkipEnd does and sets Dst[0] to the list node from
+	// the position Args[0] to the current one, whose children are the values of its iterations and then those
+	// of the record it took: the chunked list of the walk, shared with the record (flow.skipList).
+	FlowSkipList
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -653,6 +657,7 @@ var FlowShapes = [...]FlowShape{
 	FlowCallIf:            {Name: "CALLIF", Dst: 2, Args: 1, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowCallJumpIf:        {Name: "CALLJUMPIF", Dst: 2, Args: 1, Target: true, Imm: FlowImmCall, DstTypes: []FlowType{tn, tb}, ArgTypes: []FlowType{tb}},
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
+	FlowSkipList:          {Name: "SKIPLIST", Dst: 1, Args: 1, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
 }
 

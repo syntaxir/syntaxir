@@ -633,7 +633,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto fail
 	}
 	if x4 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids())
+		v10 = p.SkipList(x2)
 	} else {
 		if p.Pos-x2 >= rt.RunHotSpan {
 			p.RunWalked(1, x2)
@@ -1342,4 +1342,4 @@ fail:
 
 const _ = types.SXIRSchema_1725152233c3da6d
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

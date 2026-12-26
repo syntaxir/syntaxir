@@ -1,4 +1,4 @@
-protocol 56
+protocol 57
 const BaseError untyped int = 3
 const BaseList untyped int = 2
 const BaseMissing untyped int = 4
@@ -47,8 +47,10 @@ func ElementPath(d *Data[Node], x *Node) ([]int, bool)
 func ElementPathOf(n *Node, x *Node) ([]int, bool)
 func FlagIf(cond bool, f Flags) Flags
 func Follow(x *Node, d int32) (*Node, int32)
+func JoinCounted[N any](a *Chunked[N], b *Chunked[N], shift Shifter[N]) (*Chunked[N], Made)
 func Join[N any](a *Chunked[N], b *Chunked[N], shift Shifter[N]) *Chunked[N]
 func KindOf(typ string, rule string) *Kind
+func NewChunkedCounted[N any](elems []*N) (*Chunked[N], Made)
 func NewChunked[N any](elems []*N) *Chunked[N]
 func NewData(k *Kind, start int32, end int32, f Flags) Data[Node]
 func NewElems(k *Kind, start int32, end int32, elems []*Node, f Flags) Data[Node]
@@ -64,26 +66,31 @@ func Target(x *Node) *Node
 func Unbox(n *Node) any
 func checkLen(n int)
 func chunkedOf[N any](root *chunkNode[N], height int, d int32) *Chunked[N]
+func count(made *Made, n int)
 func evenParts(n int) [][2]int
-func joinLeft[N any](a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
-func joinRight[N any](n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N]
+func joinLeft[N any](made *Made, a sub[N], ha int, n sub[N], h int, shift Shifter[N]) []sub[N]
+func joinRight[N any](made *Made, n sub[N], h int, b sub[N], hb int, shift Shifter[N]) []sub[N]
+func join[N any](made *Made, a *Chunked[N], b *Chunked[N], shift Shifter[N]) *Chunked[N]
 func layoutKey(names []string) string
-func merge[N any](x sub[N], y sub[N], shift Shifter[N]) []sub[N]
+func mergeLeft[N any](made *Made, y sub[N], h int, F *forest[N], shift Shifter[N]) []sub[N]
+func mergeRight[N any](made *Made, x sub[N], h int, F *forest[N], shift Shifter[N]) []sub[N]
+func merge[N any](made *Made, x sub[N], y sub[N], shift Shifter[N]) []sub[N]
+func newChunked[N any](made *Made, elems []*N) *Chunked[N]
 func newHeapNode() *Node
-func newInnerAt[N any](kids []sub[N], base int32) *chunkNode[N]
+func newInnerAt[N any](made *Made, kids []sub[N], base int32) *chunkNode[N]
 func newInner[N any](kids []*chunkNode[N]) *chunkNode[N]
-func newLeaf[N any](elems []*N) *chunkNode[N]
+func newLeaf[N any](made *Made, elems []*N) *chunkNode[N]
 func newSide(a SideAlloc) *Side
-func ofKids[N any](kids []sub[N], height int, base int32) *Chunked[N]
 func replaceable(old Flags, f Flags) bool
-func rooted[N any](top []sub[N], height int) *Chunked[N]
+func rooted[N any](made *Made, top []sub[N], height int) *Chunked[N]
 func setFieldIn(fs *Fields, name string, v any) (grown int)
 func shiftSlot[N any](x *N, d int32, shift Shifter[N]) *N
 func shiftSlots[N any](elems []*N, d int32, shift Shifter[N]) []*N
 func spareOf(n int, c int) uint16
-func splitKids[N any](kids []sub[N], base int32) []sub[N]
-func split[N any](s sub[N], height int, i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
+func splitElems[N any](made *Made, elems []*N, d int32) []sub[N]
+func splitKids[N any](made *Made, kids []sub[N], base int32) []sub[N]
 func subs[N any](n *chunkNode[N], d int32) []sub[N]
+func unseenFrom[N any](n *chunkNode[N], i int, seen map[any]struct{}) int
 func writeAll(w io.Writer, data []byte) error
 method (*Chunked[N]) All() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) AppendTo(dst []*N, shift Shifter[N]) []*N
@@ -94,6 +101,8 @@ method (*Chunked[N]) Elem(i int) (*N, int32)
 method (*Chunked[N]) Len() int
 method (*Chunked[N]) Shifted(d int32) *Chunked[N]
 method (*Chunked[N]) Split(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N])
+method (*Chunked[N]) SplitCounted(i int, shift Shifter[N]) (*Chunked[N], *Chunked[N], Made)
+method (*Chunked[N]) UnseenFrom(i int, seen map[any]struct{}) int
 method (*Chunked[N]) With(i int, x *N, shift Shifter[N]) *Chunked[N]
 method (*Copies) At(x *Node, d int32, h *CopyHost) *Node
 method (*Data[N]) All() iter.Seq2[int, Ref[N]]
@@ -194,6 +203,11 @@ method (*chunkNode[N]) kidDist(j int) int32
 method (*chunkNode[N]) with(i int, x *N, d int32, shift Shifter[N]) *chunkNode[N]
 method (*fieldShifter) keep(key sliceKey, out any)
 method (*fieldShifter) value(v any) any
+method (*forest[N]) addAfter(made *Made, R []sub[N], t int, shift Shifter[N])
+method (*forest[N]) addBefore(made *Made, L []sub[N], t int, shift Shifter[N])
+method (*forest[N]) count() int
+method (*forest[N]) list(made *Made) *Chunked[N]
+method (*forest[N]) settle(made *Made, t int)
 method (Data[N]) WithBox(v any) Data[N]
 method (Data[N]) WithElems(elems []*N) Data[N]
 method (Data[N]) WithFields(fs Fields) Data[N]
@@ -214,6 +228,7 @@ type Flags uint8
 type JSONOutput struct{W io.Writer; Buf []byte}
 type Kind struct{Type string; Rule string; Reserved int; Base int; layout []string; plain *Kind}
 type LengthError int
+type Made struct{Nodes int; Entries int}
 type Node struct{d Data[Node]}
 type NodeField struct{Name string; Value any}
 type Ref[N any] struct{Node *N; Dist int32}
@@ -227,6 +242,7 @@ type StorageCounts struct{SideRecords int; BoxCells int; FieldGrowth int; Values
 type chunkNode[N any] struct{size int; elems []*N; kids []*chunkNode[N]; dists []int32}
 type cursorStep[N any] struct{n *chunkNode[N]; d int32; next int}
 type fieldShifter struct{d int32; shift Shifter[Node]; slices map[sliceKey]any}
+type forest[N any] struct{f int; elems []*N; d int32; items []sub[N]}
 type sliceKey struct{first any; length int; capacity int}
 type sub[N any] struct{n *chunkNode[N]; d int32}
 var BoxKind *Kind

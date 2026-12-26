@@ -1083,12 +1083,11 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
 	defer func() {
 		if x := recover(); x != nil {
-			switch x := x.(type) {
-			case fatal:
-				v, err, p.stopped = nil, x.err, true
-			default:
+			e, ok := fatalOf(x)
+			if !ok {
 				panic(x)
 			}
+			v, err, p.stopped = nil, e, true
 		}
 	}()
 	var ok bool

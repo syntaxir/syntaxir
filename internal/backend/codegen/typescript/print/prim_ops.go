@@ -290,6 +290,10 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.runHot(%d)", c.Imm.(prim.Site))
 	case prim.OpSkipKids:
 		return "p.skipKids()"
+	case prim.OpSkipList:
+		// The list of the hot walk, as the flat node it was before the chunked lists (part (c) ports them).
+		a := args()
+		return p.counted(fmt.Sprintf("new Node(\"list\", \"\", %s, p.pos, \"\", p.skipKids(), noFields, true, false)", a[0]), "nodeBytes")
 	case prim.OpScanReach:
 		a := args()
 		return fmt.Sprintf("p.scanReach(%d, %s, %s)", c.Imm.(prim.Site), a[0], a[1])

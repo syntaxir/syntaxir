@@ -796,13 +796,29 @@ func prepareUnits(o parseOptions, n uint64) parseOptions {
 	return prepareOptions(o, n, false)
 }
 
+// fatalOf returns the error of a recovered panic value that ends the parse: a fatal error, or the
+// LengthError that the value model panics with when an action builds a list longer than the maximum
+// list length, which is the LimitLength error (spec/runtime/parsing.md#limits). The length of a text
+// payload is at most the input length, below the maximum, so a LengthError is always a list.
+func fatalOf(x any) (error, bool) {
+	switch x := x.(type) {
+	case fatal:
+		return x.err, true
+	case valueimpl.LengthError:
+		return &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: valueimpl.MaxLen, Requested: uint64(x)}, true
+	}
+	return nil, false
+}
+
 // recoverParse returns engine interruptions and preserves caller panic identity.
 func recoverParse[T any](v *T, err *error) {
 	if x := recover(); x != nil {
-		switch x := x.(type) {
-		case fatal:
+		if e, ok := fatalOf(x); ok {
 			var zero T
-			*v, *err = zero, x.err
+			*v, *err = zero, e
+			return
+		}
+		switch x := x.(type) {
 		case tracePanic:
 			panic(x.Value)
 		case contextPanic:

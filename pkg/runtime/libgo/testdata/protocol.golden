@@ -1,4 +1,4 @@
-protocol 78
+protocol 79
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -294,6 +294,7 @@ method (*Parser) SkipCalls(ExpID, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
 method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) SkipList(int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SkipRunUnits(uint64, int)
 method (*Parser) SkipUnits(uint64)
 method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
@@ -499,6 +500,8 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Elem(int) (*N, int32)
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Shifted(int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Split(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) SplitCounted(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], syntaxir.dev/sxir/pkg/runtime/value/impl.Made)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) UnseenFrom(int, map[any]struct{}) int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) With(int, *N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) All() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AllFields() iter.Seq2[string, any]
@@ -657,6 +660,7 @@ type syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.FieldWrites struct{Grew int; GrewPairs int; GrewValues int; Pairs int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Fields []syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Kind struct{Type string; Rule string; Reserved int; Base int}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Made struct{Nodes int; Entries int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Node struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField struct{Name string; Value any}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N any] struct{Node *N; Dist int32}

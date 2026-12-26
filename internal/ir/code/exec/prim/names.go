@@ -59,6 +59,7 @@ const (
 	OpSkipHit           = "runtime.skipHit"
 	OpRunHot            = "runtime.runHot"
 	OpSkipKids          = "runtime.skipKids"
+	OpSkipList          = "runtime.skipList"
 	OpScanReach         = "runtime.scanReach"
 	OpScanKids          = "runtime.scanKids"
 	OpCommit            = "runtime.commit"
@@ -179,6 +180,7 @@ var imms = map[string]reflect.Type{
 	OpSkipHit:           nil,
 	OpRunHot:            reflect.TypeFor[Site](),
 	OpSkipKids:          nil,
+	OpSkipList:          nil,
 	OpScanReach:         reflect.TypeFor[Site](),
 	OpScanKids:          reflect.TypeFor[Site](),
 	OpCommit:            nil,

@@ -151,6 +151,7 @@ const (
 	OpSkipHit           = "flow.skipHit"
 	OpRunHot            = "flow.runHot"
 	OpSkipKids          = "flow.skipKids"
+	OpSkipList          = "flow.skipList"
 	OpScanReach         = "flow.scanReach"
 	OpScanKids          = "flow.scanKids"
 	OpCommit            = "flow.commit"
@@ -433,6 +434,14 @@ iterations, then those of the record it took, as flow.kids does for a repetition
 may share its elements with the lists and records of other walks. Taking the values off charges nothing
 (spec/runtime/parsing.md#cost); it charges the expectations, the key, a unit for each record stored and a
 unit for each element of the record that it copies (spec/runtime/parsing.md#run-sites).`,
+		Requires: "the walk in progress was begun with Build."})
+	op(&code.Op{Name: OpSkipList, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, NoReturn: true, Reads: pos, Writes: []string{State},
+		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QVals}, {Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}}},
+		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the list node from start to the
+position whose children are the values of its iterations, then those of the record it took. The list is a
+persistent chunked list that shares the nodes of the record's list, joined in constant work, and no flat
+sequence of its children is made. Taking the values off charges nothing (spec/runtime/parsing.md#cost); it
+charges the expectations, the key and a unit for each record stored (spec/runtime/parsing.md#run-sites).`,
 		Requires: "the walk in progress was begun with Build."})
 	withImm(op(&code.Op{Name: OpScanReach, Params: []code.Param{P("start", i), P("count", i)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos},
 		NoReturn: true, Cost: code.Cost{Const: 2},

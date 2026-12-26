@@ -1337,13 +1337,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 		return null()
 	}
 	list := l.decl("v", prim.TypeValue)
-	run.end(l, func(hot bool) {
-		var kids code.Expr = call(flow.OpKids, nil, use(base))
-		if hot {
-			kids = call(flow.OpSkipKids, nil)
-		}
-		l.set(list, l.branch(true, use(start), kids))
-	})
+	run.end(l, l.walkList(list, start, base))
 	return use(list)
 }
 
@@ -2178,14 +2172,25 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		return null()
 	}
 	list := l.decl("v", prim.TypeValue)
-	run.end(l, func(hot bool) {
-		var kids code.Expr = call(flow.OpKids, nil, use(base))
-		if hot {
-			kids = call(flow.OpSkipKids, nil)
-		}
-		l.set(list, l.branch(true, use(start), kids))
-	})
+	run.end(l, l.walkList(list, start, base))
 	return use(list)
+}
+
+// walkList is the end of the list of a repetition's walk, which the run site of the repetition ends
+// (runSite.end): a hot walk's list (flow.skipList) shares the chunked list of the record it took in a
+// Node parse, and is the flat list of its nodes (flow.skipKids) in a typed one, which has no chunked
+// lists yet; a plain walk's list is its flat children (flow.kids) from base.
+func (l *lowerer) walkList(list string, start, base string) func(hot bool) {
+	return func(hot bool) {
+		switch {
+		case hot && l.opts.Node:
+			l.set(list, call(flow.OpSkipList, nil, use(start)))
+		case hot:
+			l.set(list, l.branch(true, use(start), call(flow.OpSkipKids, nil)))
+		default:
+			l.set(list, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
+		}
+	}
 }
 
 // slotOf returns the index of the slot name among slots.
