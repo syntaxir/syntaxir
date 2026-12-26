@@ -445,8 +445,10 @@ type sexprFrame struct {
 	elems []valueimpl.Ref[valueimpl.Node]
 	// labels maps the elements of the tuples being written to the names that capture them.
 	labels map[Node][]string
-	side   []valueimpl.CaptureLocation
-	close  string
+	// side are the captures beside the elements, written after them; next counts those written.
+	side  []valueimpl.CaptureLocation
+	next  int
+	close string
 }
 
 // frameOf returns the frame that writes the field or capture value v of the node n.
@@ -548,18 +550,15 @@ func writeValue(b *strings.Builder, root Node) {
 			continue
 		}
 		if f.i == len(f.elems) {
-			for j, c := range f.side {
-				if f.i > 0 || j > 0 {
+			if f.next < len(f.side) {
+				c := f.side[f.next]
+				if f.i > 0 || f.next > 0 {
 					b.WriteString(" ")
 				}
 				b.WriteString("&" + c.Name + ":")
-				var side strings.Builder
-				if x, ok := n.valueOf(c.Value).(Node); ok {
-					writeValue(&side, x)
-				} else {
-					writeScalar(&side, c.Value)
-				}
-				b.WriteString(side.String())
+				f.next++
+				stack = append(stack, frameOf(n, c.Value))
+				continue
 			}
 			b.WriteString(f.close)
 			stack = stack[:len(stack)-1]

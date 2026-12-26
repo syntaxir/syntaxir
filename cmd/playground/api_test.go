@@ -1,12 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 
 	igen "syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 func call[T any](t *testing.T, method string, req any) T {
@@ -263,10 +270,162 @@ func TestBadRequests(t *testing.T) {
 }
 
 // A request that names no backend runs on bytecode, whose use of the browser's stack does not grow
-// with the nesting of a rule's expressions.
+// with the nesting of a rule's expressions. The backends give the same results, so the test reads
+// the rule calls that the parse makes, which differ: closure skips a rule that cannot match the
+// next character without calling it.
 func TestDefaultBackend(t *testing.T) {
-	if b, ok := backendNamed(""); !ok || b != engine.Bytecode {
-		t.Errorf("the default backend is %v (%v), want bytecode", b, ok)
+	grammar, err := os.ReadFile("../../testdata/grammars/json/json.sxir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := compileSource(string(grammar)).parser
+	calls := func(backend string) string {
+		opts, err := parseOptions(parseRequest{Backend: backend})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		opts = append(opts, engine.WithTrace(func(e engine.TraceEvent) { fmt.Fprintln(&b, e.Kind, e.Rule, e.Pos) }))
+		if _, err := p.Parse("[1]", opts...); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	byDefault, bytecode, closure := calls(""), calls("bytecode"), calls("closure")
+	if bytecode == closure {
+		t.Fatal("the two backends make the same calls, so this test cannot tell them apart")
+	}
+	if byDefault != bytecode {
+		t.Errorf("a request with no backend made these calls, not those of bytecode:\n%s", byDefault)
+	}
+}
+
+// The tree is encoded without recursion, as the same bytes that sxir parse prints with an indented
+// json.Encoder.
+func TestTreeJSON(t *testing.T) {
+	type source struct {
+		grammar, input string
+		fails          bool // an example of a failing parse, which may have no tree
+	}
+	read := func(path string) string {
+		b, err := os.ReadFile(filepath.Join("../..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	sources := []source{
+		// Text that JSON escapes, and brackets and separators inside strings.
+		{grammar: "@start\nrule main = .*\n", input: "<a href=\"x\">&amp;\\ {[,:]} \u2028\u2029\x00\x1f\t é 漢"},
+		{grammar: "@start\nrule main = (\"\")* $$\n"},
+		{grammar: "@start\nrule main = xs:\"a\"* => $xs\n"},
+		{grammar: "type T = {}\n@start\nrule main T = \"a\" => T{}\n", input: "a"},
+	}
+	for line := range strings.Lines(read("cmd/playground/examples.txt")) {
+		if f := strings.Fields(line); len(f) > 2 && !strings.HasPrefix(f[0], "#") {
+			sources = append(sources, source{read(f[1]), read(f[2]), strings.HasSuffix(f[0], "-error")})
+		}
+	}
+	for _, src := range sources {
+		c := compileSource(src.grammar)
+		if c.parser == nil {
+			t.Fatalf("%q: %+v", src.grammar, c.info.Diagnostics)
+		}
+		for _, sourceInfo := range []bool{false, true} {
+			p := c.parser
+			if sourceInfo {
+				var err error
+				if p, err = c.variantParser(compileVariant{sourceInfo: true}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			node, err := p.Parse(src.input)
+			if !node.IsValid() {
+				if src.fails {
+					continue
+				}
+				t.Fatalf("%q: no tree: %v", src.grammar, err)
+			}
+			var want bytes.Buffer
+			enc := json.NewEncoder(&want)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(node); err != nil {
+				t.Fatal(err)
+			}
+			got, err := treeJSON(node)
+			if err != nil || got+"\n" != want.String() {
+				t.Errorf("%q on %q: %v\ngot  %s\nwant %s", src.grammar, src.input, err, got, want.String())
+			}
+		}
+	}
+}
+
+// A tree is encoded as JSON and as an S-expression without recursion: in the browser, the stack
+// cannot hold a call for each level. The test encodes deep trees on a goroutine whose stack cannot
+// hold them either, so an encoding that recurses stops the test binary with a stack overflow.
+func TestEncodingDoesNotRecurse(t *testing.T) {
+	const levels = 1000
+	var nodes []value.Node
+	for _, src := range []struct {
+		grammar, input string
+		sourceInfo     bool
+	}{
+		{grammar: "@start\nrule main = \"a\" main?\n", input: strings.Repeat("a", levels)},
+		// A capture in a lookahead is written beside the elements of its node.
+		{grammar: "@start\nrule top = &(x:main) .*\nrule main = \"a\" &(x:main) / \"b\"\n", input: strings.Repeat("a", levels) + "b", sourceInfo: true},
+	} {
+		p, err := compileSource(src.grammar).variantParser(compileVariant{sourceInfo: src.sourceInfo})
+		if err != nil {
+			t.Fatal(err)
+		}
+		node, err := p.Parse(src.input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The size of the indented JSON grows with the nodes and the depth, so a tree much larger than
+		// this one must not be encoded.
+		if count, depth := measureTree(node); depth < levels || count > 8*levels {
+			t.Fatalf("%q: %d nodes, %d levels deep, want a chain of %d levels", src.grammar, count, depth, levels)
+		}
+		nodes = append(nodes, node)
+	}
+	defer debug.SetMaxStack(debug.SetMaxStack(128 << 10))
+	done := make(chan error)
+	go func() {
+		var errs []error
+		for _, node := range nodes {
+			_, err := treeJSON(node)
+			errs = append(errs, err)
+			_ = node.String()
+		}
+		done <- errors.Join(errs...)
+	}()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// With source information, a capture of an element names it by its path, so the element is one node
+// of the tree. Captures do not change the count, the depth or, therefore, what the limit refuses.
+func TestMeasureTreeWithCaptures(t *testing.T) {
+	input := strings.Repeat("a", 20)
+	measure := func(grammar string) (int, int) {
+		r := call[parseResult](t, "parse", parseRequest{Grammar: grammar, Input: input, SourceInfo: true})
+		if !r.Matched || r.Error != "" {
+			t.Fatalf("%q: %+v", grammar, r)
+		}
+		return r.Nodes, r.Depth
+	}
+	for _, g := range []struct{ plain, captured string }{
+		{`"a" main?`, `"a" x:main?`},
+		// An element of a tuple nested in the node's tuple.
+		{`"a" ("" main)?`, `"a" ("" x:main)?`},
+	} {
+		nodes, depth := measure("@start\nrule main = " + g.plain + "\n")
+		gotNodes, gotDepth := measure("@start\nrule main = " + g.captured + "\n")
+		if gotNodes != nodes || gotDepth != depth {
+			t.Errorf("%s: %d nodes %d levels, want those of %s: %d and %d", g.captured, gotNodes, gotDepth, g.plain, nodes, depth)
+		}
 	}
 }
 
@@ -305,7 +464,7 @@ rule list = "[" value* "]"
 }
 
 func TestDeepTreeNatively(t *testing.T) {
-	// encoding/json refuses trees nested more than 10,000 levels; the limit reports them first.
+	// A tree past the native limit is reported, not encoded.
 	src := `@start
 rule main = value $$
 rule value = list / "x"
