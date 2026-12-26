@@ -622,7 +622,7 @@ func bindsOutsideCalls(n core.Node) bool {
 }
 
 // same reports whether two nodes are the same expression: they print the same, whatever their
-// positions in the module.
+// positions in the module and the slot numbers of their captures (sameNode).
 func (b *builder) same(x, y core.Node) bool {
 	return sameNode(b.src.Module, x, y)
 }
