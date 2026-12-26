@@ -251,6 +251,10 @@ func (d *Document) checkOptions(o state.ParseOptions) error {
 // Mandatory cleanup is unbudgeted, so interruption cannot abort it.
 func (d *Document) finishParse(p *state.Parser) {
 	d.stats = p.ReportedStats()
+	// The insertions of the seeds of left recursion belong to this parse: the memo keeps no result
+	// of a rule that can insert, so no later parse replays them, and the document does not keep them
+	// among the bytes that it retains.
+	p.Memo.DropMissingSeeds()
 	// Let go of the nodes, even on a trace panic. Every truncation of the stack clears the slots
 	// it drops (state.Parser.TruncateKids and the functions beside it), so only the slots still on
 	// it hold nodes: clearing them costs what this parse pushed, not the capacity that earlier
