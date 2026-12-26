@@ -134,7 +134,7 @@ sxir_lstart() { LC_ALL=C env -u TZ ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ 
 sxir_cpu_count() {
   local n=${SXIR_CPU_COUNT:-}
   if [ -z "$n" ]; then
-    n=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+    n=$(getconf _NPROCESSORS_ONLN 2>&1) || die "cannot read the number of CPUs: getconf _NPROCESSORS_ONLN exited $?: $n"
   fi
   case $n in '' | 0* | *[!0-9]*) die "SXIR_CPU_COUNT must be a decimal integer of at least 1, not '$n'" ;; esac
   echo "$n"
