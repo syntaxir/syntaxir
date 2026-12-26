@@ -35,7 +35,9 @@ current waiter marks its record (`slots/newq/`, `benchlock-new/`), and while an 
 queued before a current one, the current one claims ahead of it only within those counts: the stall
 backstop of `testslot.sh` claims while the holders and itself stay below them, or while no slot is held
 at all (a slot left free that long is one the earlier waiter does not take), and `benchlock.sh` admits
-shared and light jobs with those counts and without its stall backstop. Only the default counts of
+shared and light jobs with those counts, its stall backstop counting the lock free only while no holder
+that the earlier waiter counts holds it (a lock left free that long is one the earlier waiter does not
+take: it is stopped or stuck). Only the default counts of
 those copies are kept: a count set in their environment below the default (in practice
 `BENCHLOCK_SHARED`) is not protected; one above it only lets them start sooner. A waiter touches its queue
 record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
@@ -204,9 +206,12 @@ jobs, and a different light slot count changes which light slots a job may take.
   the scripts, which records no times) leaves no shadow time while the barrier's job needs it to end: jobs
   that fit then pass, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
   of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
-  holds more passes than any such limit, so they let no job pass a barrier (the light reserves aside) and
-  never admit one that the shadow time holds back. One that resets the state is corrected at the next
-  look of a current copy, and the barrier's job looks five times a second. A waiter that reserves, ends or dies (a zombie
+  holds more passes than any such limit, so they let no job pass a barrier by their count (the light reserves
+  aside). One that is first to see a new barrier resets the state, and may then let up to its limit pass
+  without the shadow time, until a job of the current copy tries under the lock and restores it: the
+  barrier's job does five times a second in `testslot.sh` and a direct run, and once a poll
+  (`BENCHLOCK_POLL`, default 20 seconds) in `benchlock.sh`, while its queue lets it try. Such copies run
+  beside the current one only while a switch drains (rollout, below). A waiter that reserves, ends or dies (a zombie
   counts as dead) leaves the order, and the next one holds the barrier; a stopped waiter (`SIGSTOP`,
   job control) is out of the order while it stays stopped and keeps its record and its place for when
   it runs again; a job that its reservation
@@ -241,7 +246,12 @@ jobs, and a different light slot count changes which light slots a job may take.
   switched by a rename (`ln -s slot-tools-<new> slot-tools.new && mv -h slot-tools.new slot-tools`), never by a
   checkout in place: the scripts resolve their own directory once when they start, so a job that waits or runs
   keeps the version it started with, its rerun included. A switch that changes how the queue's files are read
-  or written still waits until `queue-status.sh` shows no job of the old version queued or running. An old
+  or written still waits until `queue-status.sh` shows no job of the old version queued or running. The
+  backfill is such a change: it rewrites `slots/count` and keeps the count before in `slots/count.earlier`,
+  keeps the passes in `reserve/barrier.passes` (`reserve/barrier.state` always holds 999999), and adds
+  `reserve/times`, `reserve/waitslot`, `reserve/waittime`, `slots/newq` and `benchlock-new`. What the current
+  copy does for a job of an earlier copy (its slot by the defaults of its copy, its barrier state restored)
+  bounds the harm of one that is still queued by mistake; it does not make a mixed queue fair. An old
   version's worktree is removed once no process runs from it. Lanes run the queue scripts from the shared copy
   (`$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/run-gate.sh`, `testslot.sh`, `benchlock.sh`, `benchstop.sh`,
   `benchwindow.sh`, `queue-status.sh`, `alpha-check.sh`) with their own worktree as the current directory:
@@ -357,8 +367,8 @@ reserve applies only when the heavy jobs keep at least 2 threads beside it. A jo
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
 maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
 moment would run far longer than planned. The one exception is the job first in line once no other job takes the threads
-that free up (no job may pass it, as its passes are used up or it is a train's, or no heavy waiter fits in the free
-threads while others wait): it starts with the free threads, at least half its plan, and says so, with its time limit
+that free up (no job may pass it, as its passes are used up or it is a train's, or no heavy waiter that waits would be
+admitted with the free threads, because it does not fit in them or the backfill keeps it from passing): it starts with the free threads, at least half its plan, and says so, with its time limit
 grown by its plan over its share, since waiting for its whole plan would leave the threads idle while a long holder
 runs. A job alone in line waits for its plan: it holds nobody back. A job that runs
 alone always waits for its plan. The share is the job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
@@ -477,12 +487,12 @@ own `GOMAXPROCS` matters more than how many run at once.
   integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`. Never kill
   a process you did not start. Before any manual kill, confirm in the same command that the
   PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
-- Requeue the waiters of an earlier copy once a new copy of the queue scripts lands. Such a waiter
-  records no slot lane, so the backfill keeps its slot only by the defaults of its copy, and it keeps
-  the old rules of its own queue. Requeue only your own jobs, and only while they still wait. Restarting
-  a running job would waste its work.
-  1. List your waiting jobs of the earlier copy from your lane worktree. A `testslot.sh` record has no
-     mark in `slots/newq/`, and a queued `benchlock.sh` record has none in `benchlock-new/`:
+- Requeue your waiting jobs when a switch of the queue scripts waits for the old version to drain
+  (rollout, above), so that it does not wait behind a long queue. Requeue only your own jobs, and only
+  while they still wait. Restarting a running job would waste its work, so let those end.
+  1. List your waiting jobs of the old version from your lane worktree. A `testslot.sh` record of a
+     version before the backfill has no mark in `slots/newq/`, and a queued `benchlock.sh` record has
+     none in `benchlock-new/`:
      ```sh
      S=$SXIR_AGENT_STATE
      for f in "$S"/slots/queue/*; do [ -f "$f" ] && [ ! -e "$S/slots/newq/${f##*/}" ] && echo "testslot.$(cut -d' ' -f1 "$f")"; done
@@ -491,9 +501,8 @@ own `GOMAXPROCS` matters more than how many run at once.
   2. For each job of yours on that list, stop it with `$Q/benchstop.sh <tag>`, or `testslot.<pid>` for a
      test slot job. It refuses another lane's job (exit 3); leave those to their lanes. The step of a
      gate (`<gate tag>.<step>`) is requeued with its gate: stop the gate's tag and run the gate again.
-  3. Start the same command again through the current `$Q`. It queues behind the waiters already
-     there, so requeue a job only when its place is worth less than the backfill, as it is for a job
-     queued behind a large one.
+  3. Once the link points at the new version, start the same command again through `$Q`. It queues
+     behind the waiters already there, so its place in line is lost.
 - Priority: landing gates and checks that unblock another lane go before measurement
   probes and exploratory runs. The leader may move a probe's record later by editing its
   `start=`; do not move it back. The integrator sets the `start=` of a train record ahead of

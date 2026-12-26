@@ -353,27 +353,61 @@ mg_res_limits() {
   case $mrsv in *[!0-9]*) mrsv=0 ;; esac
 }
 
-# mg_res_none_fits FREE ROOM returns 0 when another heavy memory waiter than this job waits and none of them could be
-# admitted with FREE threads and ROOM bytes: its recorded need of threads (reserve/waitcpu/<pid>) or its memory
-# (reserve/waitbytes/<pid>) does not fit. A waiter without records (an older copy's) counts as one that may fit.
-# Light waiters do not count: they pass the barrier within the reserves of the light jobs, which a heavy job cannot
-# use. With no other heavy waiter it returns 1: a job alone in line holds nobody back by waiting for its plan.
+# mg_res_none_fits FREE ROOM, for the barrier's job (this one) that waits for the threads of its plan, returns 0 when
+# another heavy memory waiter than this job waits and none of them would be admitted with FREE threads and ROOM bytes:
+# its recorded need of threads (reserve/waitcpu/<pid>) or its memory (reserve/waitbytes/<pid>) does not fit, or the
+# backfill rule of mg_res_judge refuses it (mg_res_waiter_passes). A waiter without records (an older copy's) counts as
+# one that may be admitted. Light waiters do not count: they pass the barrier within the reserves of the light jobs,
+# which a heavy job cannot use. With no other heavy waiter it returns 1: a job alone in line holds nobody back by
+# waiting for its plan. It reads the deadlines of the holders (mg_res_usage, in the caller).
 mg_res_none_fits() {
-  local d=$SXIR_MEM_DIR/reserve f wp wa wc c b seen=0
+  local d=$SXIR_MEM_DIR/reserve f wp wa wc ws c b seen=0 mg_shadow= shadowed=0
   for f in "$d"/waiters/*; do
     [ -f "$f" ] || continue
     case ${f##*/} in .* | "$$") continue ;; esac
-    wp= wa= wc=
-    read -r wp wa wc _ < "$f" 2>/dev/null || true
+    wp= wa= wc= ws=
+    read -r wp wa wc ws < "$f" 2>/dev/null || true
     [ "$wc" = heavy ] || continue
     c= b=
     { read -r c < "$d/waitcpu/$wp"; } 2>/dev/null || true
     { read -r b < "$d/waitbytes/$wp"; } 2>/dev/null || true
     case $c$b in '' | *[!0-9]*) return 1 ;; esac
-    [ "$c" -gt "$1" ] || [ "$b" -gt "$2" ] || return 1
+    if [ "$c" -le "$1" ] && [ "$b" -le "$2" ]; then
+      if [ "$shadowed" = 0 ]; then
+        mg_clock
+        mg_res_shadow "$mg_res_bytes" "$mg_cpu_max" heavy
+        shadowed=1
+      fi
+      ! mg_res_waiter_passes "$wp" "$ws" "$b" "$1" || return 1
+    fi
     seen=1
   done
   [ "$seen" = 1 ]
+}
+
+# mg_res_waiter_passes PID START BYTES FREE returns 0 when the backfill rule of mg_res_judge would let the heavy waiter
+# PID (of the START, which needs BYTES) pass this job, the barrier's job, which waits for the threads of its plan
+# (mg_res_bytes and mg_cpu_max; its shadow time mg_shadow, of mg_res_shadow): with no shadow time; when the waiter ends
+# by the shadow time (what it has left of its time limit, reserve/waittime/<pid>, "<seconds or none> <threads of its
+# plan> <start>"); or when this job fits then beside it, with the threads it would take (those of its plan, at most
+# FREE), and the slot of its queue (reserve/waitslot/<pid>) leaves this job one of its own lane then. A waiter without
+# a time record of its process (an older copy's) counts as one that passes.
+mg_res_waiter_passes() {
+  local d=$SXIR_MEM_DIR/reserve left= max= ts= l= n= ss= end= take
+  [ -n "$mg_shadow" ] || return 0
+  { read -r left max ts < "$d/waittime/$1"; } 2>/dev/null || true
+  [ -n "$ts" ] && [ "$ts" = "$2" ] || return 0
+  case $left in none) ;; '' | *[!0-9]*) return 0 ;; *) end=$((mg_clock + left)) ;; esac
+  case $max in '' | *[!0-9]*) return 0 ;; esac
+  [ -z "$end" ] || [ "$end" -gt "$mg_shadow" ] || return 0
+  take=$max; [ "$take" -le "$4" ] || take=$4
+  mg_res_head_fits "$mg_res_bytes" "$mg_cpu_max" heavy "$3" "$take" 0 "$mg_shadow" || return 1
+  [ -n "$mg_slot_lane" ] || return 0
+  { read -r l n ss < "$d/waitslot/$1"; } 2>/dev/null || true
+  [ "$ss" = "$2" ] && [ "$l" = "$mg_slot_lane" ] || return 0
+  case $mg_slot_n in '' | *[!0-9]*) return 0 ;; esac
+  mg_res_slot_busy "$mg_slot_lane" "$mg_shadow"
+  [ $((mg_slot_busy + 1)) -lt "$mg_slot_n" ]
 }
 
 # mg_res_snap, under the reservation lock, reads the processes of the holders, the waiters and the barrier (mg_ps).
@@ -477,13 +511,14 @@ mg_res_shadow() {
 }
 
 # mg_res_end sets mg_end to the deadline that this job would have if it were admitted now: now plus the time it has
-# left (the limit of its plan, or the time a rerun carries; mg_deadline_begin), or empty for a job without a limit.
+# left (mg_left: the limit of its plan, or the time a rerun carries; mg_deadline_begin), or empty for a job without a
+# limit (mg_left empty too).
 mg_res_end() {
   local r= l=
-  mg_end=
+  mg_end= mg_left=
   if [ -n "$mg_time_carry" ]; then read -r r l _ <<< "$mg_time_carry"; else r=${mg_time_limit:-0} l=$r; fi
   case $r:$l in *[!0-9:]* | :* | *: | *:0) return 0 ;; esac
-  mg_end=$((mg_clock + r))
+  mg_end=$((mg_clock + r)) mg_left=$r
 }
 
 # mg_res_head_slot BPID CLASS sets mg_hslot_lane and mg_hslot_n, the lane of the queue slot that the waiter BPID (of
@@ -497,10 +532,11 @@ mg_res_end() {
 # script holds no slot (lane none).
 mg_res_head_slot() {
   local l= n= ws= cmd w1= w2= script st=${sxir_state:-${SXIR_AGENT_STATE:-}} c hs
-  [ "$mg_hslot_pid" != "$1" ] || return 0
-  { read -r l n ws < "$SXIR_MEM_DIR/reserve/waitslot/$1"; } 2>/dev/null || true
   hs=${mg_ps_start[$1]:-}
   [ -n "$hs" ] || [ "$1" != "$mg_res_oldest" ] || hs=$mg_res_oldest_start
+  # The answer is kept for the process (its pid and start), which a new head of the same pid is not.
+  [ "$mg_hslot_pid" != "$1 $hs" ] || return 0
+  { read -r l n ws < "$SXIR_MEM_DIR/reserve/waitslot/$1"; } 2>/dev/null || true
   # A record of another process of the pid (an earlier copy leaves a dead waiter's behind) does not count.
   [ -n "$ws" ] && [ "$ws" = "$hs" ] || l=
   case $l:$n in
@@ -532,7 +568,7 @@ mg_res_head_slot() {
       esac
       ;;
   esac
-  mg_hslot_pid=$1 mg_hslot_lane=$l mg_hslot_n=$n
+  mg_hslot_pid="$1 $hs" mg_hslot_lane=$l mg_hslot_n=$n
 }
 
 # mg_res_slot_busy LANE AT sets mg_slot_busy to the holders of the queue slots of LANE that still hold at the time AT: each live one
@@ -633,7 +669,8 @@ mg_res_judge() {
   # A light job is short and is admitted with the minimum, so that the reserve admits it.
   # The job that holds the barrier is not held to its plan once no other job takes the threads that free up: when
   # no job may pass the barrier (it is a train's, or SXIR_MEM_BARRIER_BYPASS passes are used up), or when no heavy waiter fits in the
-  # heavy jobs' free threads and memory while some do wait (mg_res_none_fits), so that no pass will come. Waiting for
+  # heavy jobs' free threads and memory, or that fits is refused by the backfill rule, while some do wait
+  # (mg_res_none_fits), so that no job the rule admits will take the threads. Waiting for
   # all of its plan would leave the threads idle until enough holders end, and a long holder (another step of its own
   # gate) can hold them for hours. It starts with the free threads instead, at least half its plan (rounded up), and
   # its share bounds it as any job's does; its time limit grows by its plan over its share (mg_res_try). A job that must run alone (a rerun after its reservation
@@ -763,13 +800,19 @@ mg_res_judge() {
 # which a heavy train job cannot use, and an exclusive one; and a train's job that fits passes the barrier of a job
 # of no train without counting.
 #
-# Earlier copies of this file (lanes on older commits run them beside this one) count the passes of a barrier in
-# reserve/barrier.state and let a fixed number pass. That state always holds mg_train_passes passes, more than any of
-# their limits, so they let no job pass a barrier, the reserves of the light jobs aside, and never admit a job that the
-# shadow time would hold back. Such a copy starts the barrier of a new job at zero passes when it is the first to see
-# it; this file corrects that at its next look (mg_res_sync), and the barrier's waiting job looks five times a second
-# (mg_barrier_wait), so the window is a fraction of a second. They keep the holder records as they are, and do not
-# read reserve/times; their holders have no deadline here.
+# Earlier copies of this file count the passes of a barrier in reserve/barrier.state and let a fixed number pass. The
+# queue's files change meaning here (reserve/barrier.state, slots/count, and the records of reserve/times, waitslot and
+# waittime, slots/newq and benchlock-new), so the shared copy of the queue scripts switches to this one only once no job
+# of an earlier copy is queued or running (machine-load.md, rollout); what follows bounds what a job of an earlier copy
+# that still runs can do. reserve/barrier.state always holds mg_train_passes passes, more than any of their limits, so
+# they let no job pass a barrier by their count, the reserves of the light jobs aside. Such a copy starts the barrier of
+# a new job at zero passes when it is the first to see it, and may then let up to its limit pass without the shadow
+# time, until a job of this file corrects the state (mg_res_sync, at each try under the lock): a waiter of testslot.sh
+# or of a direct run that holds the barrier looks five times a second (mg_barrier_wait); one of benchlock.sh tries
+# once a poll (BENCHLOCK_POLL seconds, default 20) and only while its queue lets it, and every other job of this file
+# corrects the state at its own try. An earlier copy whose barrier's job plans at its threads
+# (SXIR_CPU_AT_PLAN=1) reads those passes as used up and starts with half its plan. The earlier copies keep the holder
+# records as they are, and do not read reserve/times; their holders have no deadline here.
 #
 # A barrier that an older copy of this file wrote (a live pid with no state and no waiter record of its own)
 # is obeyed as it is, with no pass, until its job removes it; the waiters queue behind it in their order.
@@ -788,7 +831,7 @@ mg_res_judge() {
 # a waiter that the barrier holds back does not come here at each poll (mg_res_held).
 mg_res_try() {
   local d=$SXIR_MEM_DIR/reserve a n=$$ me=
-  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held atplan_waived backfill mg_shadow mg_end
+  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held atplan_waived backfill mg_shadow mg_end mg_left
   mg_res_limits
   mg_res_lock
   mg_res_snap
@@ -836,7 +879,7 @@ mg_res_try() {
       && mv -f "$d/times/.$n.tmp" "$d/times/$n" || mg_die "cannot write the times of the reservation"
     printf '%s %s %s %s %s %s\n' "$n" "$mg_res_bytes" "$mg_cpu" "${mg_tag// /_}" "$rcl" "$me" > "$d/holders/.$n.tmp" \
       && mv -f "$d/holders/.$n.tmp" "$d/holders/$n" || mg_die "cannot write the reservation"
-    rm -f "$d/waiters/$n" "$d/waitbytes/$n" "$d/waitcpu/$n" "$d/waitslot/$n"
+    rm -f "$d/waiters/$n" "$d/waitbytes/$n" "$d/waitcpu/$n" "$d/waitslot/$n" "$d/waittime/$n"
     if [ "$other" = 1 ] && [ "$inrsv" = 0 ] && [ "$mg_plan_class" != exclusive ] && [ -z "$mg_res_legacy" ]; then
       printf '%s %s\n' "$bpid" $((bypassed + 1)) > "$d/barrier.passes.$n" && mv -f "$d/barrier.passes.$n" "$d/barrier.passes" \
         || mg_die "cannot count the pass of the barrier"
@@ -865,12 +908,17 @@ mg_res_try() {
   fi
   mg_res_refused=1
   # A refused job records the threads it needs (reserve/waitcpu/<pid>), its queue slot (reserve/waitslot/<pid>, "<lane>
-  # <slots> <start>", the start naming the process, since an earlier copy leaves the record of a dead waiter behind) and its memory (reserve/waitbytes/<pid>) before
+  # <slots> <start>", the start naming the process, since an earlier copy leaves the record of a dead waiter behind), the
+  # time it has left and the threads of its plan (reserve/waittime/<pid>, "<seconds or none> <threads> <start>", which
+  # the barrier's job reads for mg_res_none_fits) and its memory (reserve/waitbytes/<pid>) before
   # its waiter record, so that a waiter record of
   # this file always has its job's memory.
   mg_res_record waitcpu "$need"
   mg_res_record waitbytes "$mg_res_bytes"
   mg_res_record waitslot "${mg_slot_lane:-none} ${mg_slot_n:-0} $me"
+  mg_clock
+  mg_res_end
+  mg_res_record waittime "${mg_left:-none} $mg_cpu_max $me"
   # A refused job keeps its place in the order from its first refusal.
   if [ ! -f "$d/waiters/$n" ]; then
     mkdir -p "$d/waiters" || mg_die "cannot create $d/waiters"
@@ -928,7 +976,7 @@ mg_res_order() {
         oa=$wa mg_res_oldest=$wp mg_res_oldest_class=$wc mg_res_oldest_start=$ws
       fi
     else
-      rm -f "$f" "$d/waitbytes/${f##*/}" "$d/waitcpu/${f##*/}" "$d/waitslot/${f##*/}"
+      rm -f "$f" "$d/waitbytes/${f##*/}" "$d/waitcpu/${f##*/}" "$d/waitslot/${f##*/}" "$d/waittime/${f##*/}"
     fi
   done
   [ -z "$oa" ] || [ "$oa" -gt "$mg_train_last" ] || mg_res_oldest_train=1
@@ -950,8 +998,9 @@ mg_res_order() {
 # job, from zero for a new one. reserve/barrier.state ("<pid> <class> <passes>") is what older copies of this file
 # read: it always holds mg_train_passes passes, more than any limit of theirs, so that they let no job pass a barrier
 # by their count of passes, which knows no shadow time. An older copy writes zero passes when it is the first to see a
-# new barrier; this file restores the count at its next look, and the barrier's job looks five times a second
-# (mg_barrier_wait).
+# new barrier; this file restores the count at its next try under the lock: the barrier's job looks five times a second
+# in testslot.sh and a direct run (mg_barrier_wait), once a poll of benchlock.sh while its queue lets it try, and any
+# other job of this file restores it at its own try.
 mg_res_sync() {
   local d=$SXIR_MEM_DIR/reserve bp= sp= sn= pp=
   [ -z "$mg_res_legacy" ] || return 0
@@ -997,7 +1046,7 @@ mg_res_mine() {
 mg_look_max=60
 mg_res_held() {
   local d=$SXIR_MEM_DIR/reserve a= p= wp= wa= wc= ws= bp= sp=
-  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held atplan_waived backfill mg_shadow mg_end
+  local used lused cpus lcpus other free want need fits bpid bclass bypassed inrsv mrsv rsv limit rcl held atplan_waived backfill mg_shadow mg_end mg_left
   [ -n "$mg_res_refused" ] || return 1
   { read -r p a _ < "$d/waiters/$$"; } 2>/dev/null || true
   { read -r bp _ < "$d/barrier"; } 2>/dev/null || true
@@ -1009,7 +1058,7 @@ mg_res_held() {
   [ "$wp" = "$sp" ] && [ "$wa" -lt "$a" ] && kill -0 "$sp" 2>/dev/null || return 1
   [ -n "$mg_look_try" ] || mg_look_try=$((SECONDS - $$ % mg_look_max))
   if [ $((SECONDS - mg_look_try)) -ge "$mg_look_max" ]; then mg_look_try=$SECONDS; return 1; fi
-  mg_res_oldest=$sp mg_res_oldest_class=$wc mg_res_oldest_train= mg_res_legacy=
+  mg_res_oldest=$sp mg_res_oldest_class=$wc mg_res_oldest_start=$ws mg_res_oldest_train= mg_res_legacy=
   [ "$wa" -gt "$mg_train_last" ] || mg_res_oldest_train=1
   mg_res_limits
   mg_res_usage look
@@ -1060,7 +1109,7 @@ mg_res_release() {
   local d=${SXIR_MEM_DIR:-}/reserve
   [ -n "${SXIR_MEM_DIR:-}" ] && [ -d "$d" ] || return 0
   mg_res_lock
-  rm -f "$d/holders/$$" "$d/times/$$" "$d/waiters/$$" "$d/waitbytes/$$" "$d/waitcpu/$$" "$d/waitslot/$$"
+  rm -f "$d/holders/$$" "$d/times/$$" "$d/waiters/$$" "$d/waitbytes/$$" "$d/waitcpu/$$" "$d/waitslot/$$" "$d/waittime/$$"
   mg_res_snap
   mg_res_order
   mg_res_sync
