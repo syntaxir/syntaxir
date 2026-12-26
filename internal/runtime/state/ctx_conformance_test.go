@@ -162,10 +162,10 @@ func (m *ctxMachine) testOp(name string, args []any) {
 		}
 	case ref.CtxInsertedOp:
 		e := p.gamma[len(p.gamma)-1].seed
-		if p.Missing.Seeds == nil {
-			p.Missing.Seeds = map[*MemoEntry][]MissingTokenEvent{}
+		if p.Memo.seeds == nil {
+			p.Memo.seeds = map[*MemoEntry][]MissingTokenEvent{}
 		}
-		p.Missing.Seeds[e] = append(p.Missing.Seeds[e], MissingTokenEvent{})
+		p.Memo.seeds[e] = append(p.Memo.seeds[e], MissingTokenEvent{})
 	case ref.CtxLookBeginOp:
 		p.LookBegin(int(args[0].(int64)))
 	case ref.CtxLookEndOp:
