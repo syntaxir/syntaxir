@@ -87,10 +87,14 @@ func TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory(t *testin
 // beside the holder pass it, end to end through testslot.sh: the first four run to their end while it waits,
 // the fifth waits behind it, queue-status.sh shows the passes, and when the holder is gone the heavy job runs
 // before the fifth. The holder is a fake, as in TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory.
+// The fake has no deadline, so the heavy job has no shadow time, and the light jobs share its lane (the light lane
+// is off): with one test slot, the slot rule would hold every light job back, since each would take the only slot
+// that the heavy job needs (TestReserveBackfillKeepsTheHeadsSlotWithoutAShadowTime). Two slots leave it one, so that only the
+// count of passes decides.
 func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=4")
+	env := append(scriptEnv(t, state), "TESTSLOT_N=2", "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=4")
 	run := t.TempDir()
 	work := filepath.Join(run, "work.sh")
 	// The work sleeps 0.2 s, or its third argument: the heavy job runs long enough for its watch to measure a
