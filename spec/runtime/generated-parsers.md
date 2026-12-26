@@ -617,8 +617,8 @@ export function marshal(n: Node | null): string;
   parse builds, memo entries, slots and hash indexes, first-call sets, the decoded input
   and its line table, the records of left recursion and of scan and skip sites, variable
   environments and frames, syntax errors, the text copied out of the input and the strings
-  that actions concatenate, and the slots of the working stacks at their largest length
-  at a poll. Not counted are the caller's input, the values of the typed conversion that
+  that actions concatenate, and the working stacks at their largest length at a poll, among
+  them the rule bodies that a deep nesting holds suspended on the heap. Not counted are the caller's input, the values of the typed conversion that
   `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the

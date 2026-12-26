@@ -281,6 +281,17 @@ export const mapEntryBytes = 28;
 export function sliceBytes(n: number): number { return n <= 1 ? 0 : n < 13 ? (16 + n + 7) & ~7 : 32; }
 /** stringBytes is the size of a flat string of n units, as a joined string holds once read. */
 export function stringBytes(n: number): number { return n <= 1 ? 0 : (16 + n + 7) & ~7; }
+/**
+ * suspendedBodyBytes is the size of a rule body that a deep nesting holds suspended on the heap
+ * (Parser.drive): the generator of the body with its registers, and the three generators of the call
+ * that asked for it (callBodyGen, invokeGen or invokePlainBodyGen, and enter), each suspended in the
+ * one below. A suspended generator takes about 122 bytes plus 8 for each register, measured as the
+ * growth of the heap over 200000 live generators; a nesting of the smallest body that the printer
+ * emits for a recursive rule, `rule n = "(" n / "x"`, holds about 1290 bytes for each body beyond what
+ * the count holds otherwise, measured over 40000 nested bodies. A body with more registers holds more,
+ * which the model does not count.
+ */
+export const suspendedBodyBytes = 1280;
 
 // withBudgetControl runs body with the control of the limits of o, or null when o sets none, and
 // returns what interrupted makes of the error of an interruption. The parse that body runs makes the

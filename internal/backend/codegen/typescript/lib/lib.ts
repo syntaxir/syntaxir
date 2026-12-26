@@ -3633,13 +3633,15 @@ export class Parser {
   // records on them hold is counted where they are made, except what only the stacks of a growth or a
   // walk in progress hold, which goes when it ends: the records of the growths with their states and
   // seeds, the dependency frames, the context tables and what they hold (CtxTable.bytes), the
-  // visits of the walks (skipHeld), and, in a parse that inserts missing tokens, the insertions on the
-  // path, the sites they installed and the insertions that seeds hold.
+  // visits of the walks (skipHeld), the suspended bodies of a deep nesting (genDepth), and, in a parse
+  // that inserts missing tokens, the insertions on the path, the sites they installed and the insertions
+  // that seeds hold.
   heldBytes(): number {
     const slots = this.kidStack.length + this.saved.length + this.trail.length + this.exp.length + this.isoStack.length +
       this.recovered.length + this.gamma.length + this.depFrames.length + this.deps.length + this.popped.length +
       this.ctxs.length + this.looks.length + this.lookExamined.length + this.lookFrom.length + this.obsGuard.length + this.scanCold.length + this.runCold.length;
-    let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4);
+    let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4) +
+      this.genDepth * (8 + suspendedBodyBytes);
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
     if (m !== null) {
@@ -5037,7 +5039,10 @@ export class Parser {
 
   // reqGen and reqMin are the body and the binding level that the generator at the top of the stack of drive asks to
   // be called, and ret the result that drive hands back to it.
+  // genDepth is the number of generators on the stacks of drive, the bodies that a deep nesting holds
+  // suspended on the heap, which the memory count holds as a working stack (heldBytes).
   deepAt = deepFrom;
+  genDepth = 0;
   reqGen: BodyGen<Parser> | null = null;
   reqMin = 0;
   ret: R = null;
@@ -5076,6 +5081,7 @@ export class Parser {
   // asks for runs on the stack in its turn, and the result of a body that ends resumes the one that asked for it.
   drive(top: Generator<number, R, void>): R {
     const stack = [top];
+    this.genDepth++;
     let thrown = false;
     let error: unknown = undefined;
     for (;;) {
@@ -5086,6 +5092,7 @@ export class Parser {
         // The body ended with the exception, as a nested call would end: it goes on to the body that asked for it,
         // at the point where that asked, so that the handlers and the cleanups of each run in turn.
         stack.pop();
+        this.genDepth--;
         if (stack.length === 0) throw e;
         thrown = true;
         error = e;
@@ -5095,9 +5102,11 @@ export class Parser {
       if (!step.done) {
         if (step.value !== 0) throw new Error("internal error: a batch parse demanded input");
         stack.push(this.reqGen!(this, this.reqMin));
+        this.genDepth++;
         continue;
       }
       stack.pop();
+      this.genDepth--;
       if (stack.length === 0) return step.value;
       this.ret = step.value;
     }
@@ -7396,31 +7405,40 @@ export class StreamParser extends Parser {
   // driveGen runs the generator top, the body of a rule, as drive does, and yields the units of input that the bodies lack.
   *driveGen(top: Generator<number, R, void>): Generator<number, R, void> {
     const stack = [top];
+    this.genDepth++;
     let thrown = false;
     let error: unknown = undefined;
-    for (;;) {
-      let step: IteratorResult<number, R>;
-      try {
-        step = thrown ? stack[stack.length - 1]!.throw(error) : stack[stack.length - 1]!.next();
-      } catch (e) {
-        stack.pop();
-        if (stack.length === 0) throw e;
-        thrown = true;
-        error = e;
-        continue;
-      }
-      thrown = false;
-      if (!step.done) {
-        if (step.value === 0) {
-          stack.push(this.reqGen!(this, this.reqMin));
-        } else {
-          yield step.value;
+    // A stream that is closed before its parse ends abandons the generators that remain on the stack.
+    try {
+      for (;;) {
+        let step: IteratorResult<number, R>;
+        try {
+          step = thrown ? stack[stack.length - 1]!.throw(error) : stack[stack.length - 1]!.next();
+        } catch (e) {
+          stack.pop();
+          this.genDepth--;
+          if (stack.length === 0) throw e;
+          thrown = true;
+          error = e;
+          continue;
         }
-        continue;
+        thrown = false;
+        if (!step.done) {
+          if (step.value === 0) {
+            stack.push(this.reqGen!(this, this.reqMin));
+            this.genDepth++;
+          } else {
+            yield step.value;
+          }
+          continue;
+        }
+        stack.pop();
+        this.genDepth--;
+        if (stack.length === 0) return step.value;
+        this.ret = step.value;
       }
-      stack.pop();
-      if (stack.length === 0) return step.value;
-      this.ret = step.value;
+    } finally {
+      this.genDepth -= stack.length;
     }
   }
   // baseLine and baseCol are the line and column of base; nlStarts holds the positions after each line

@@ -567,9 +567,9 @@ per level of nested arrays). The tree that such a parse builds is as deep as the
 it (`marshal`, `toString`, `toJSON`, the typed conversion, the Document's reuse of nodes, observation) do not recurse on the host
 stack either.
 
-Two limits remain outside the parser. A deep nesting holds its frames on the heap, so the memory it takes is bounded by the
-depth limit and `limits.memory`; raise the depth limit together with the memory limit for input that you do not
-trust. And your own code that recurses over a deep tree, such as `JSON.stringify(node)`, uses the host stack and
+Two limits remain outside the parser. A deep nesting holds its frames on the heap, and the memory limit counts them, so the
+default memory limit bounds a deep nesting however far you raise the depth limit; only a parse with `limits.memory` set to
+`Unlimited` leaves them unbounded. And your own code that recurses over a deep tree, such as `JSON.stringify(node)`, uses the host stack and
 throws a `RangeError` beyond a few thousand levels; that is not part of the parser, so use `marshal` for such trees.
 
 The setting costs a second printed form of the rules on a cycle of the rule call graph (the parser source grows by
