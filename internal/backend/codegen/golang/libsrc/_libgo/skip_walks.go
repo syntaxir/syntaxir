@@ -131,6 +131,9 @@ type skipWalk struct {
 	// makes (the walk's vals).
 	build bool
 	vals  skipVals
+	// below is the bytes that the walks around this one hold (walkBytes), which none of them changes
+	// until this one ends.
+	below uint64
 }
 
 // walkKeyUnits returns the units of a walk's key with the values vals: one for each variable, and one
@@ -149,6 +152,25 @@ func walkKeyUnits(vals []any) uint64 {
 // walk returns the walk in use, the innermost one in progress.
 func (p *Parser) walk() *skipWalk { return &p.skips[p.skipN-1] }
 
+// walkBytes returns the bytes of what the walks in progress hold beside their records: their visits and
+// the elements they gathered. Only the innermost walk gathers, so each walk keeps the bytes of those
+// below it (skipWalk.below), and the sum takes constant time at any depth.
+func (p *Parser) walkBytes() uint64 {
+	if p.skipN == 0 {
+		return 0
+	}
+	w := p.walk()
+	return w.below + uint64(len(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + w.valHeld()
+}
+
+// noteWalks records the bytes of the walks in progress (walkBytes) in their high-water mark and
+// returns the mark. A walk drops what it holds only after it calls noteWalks, as it ends (skipEnd), and
+// the memory count calls it as it reads the mark, so the mark is the most that the walks have held.
+func (p *Parser) noteWalks() uint64 {
+	p.peaks.walks = max(p.peaks.walks, p.walkBytes())
+	return p.peaks.walks
+}
+
 // skipBegin starts a walk of the site at the current position. build reports that its iterations have
 // values (SkipValue), which the end of the walk gathers in a list, and keyEnv that its records are keyed
 // by the variables of the site's run key.
@@ -157,9 +179,10 @@ func (p *Parser) skipBegin(site int, build, keyEnv bool) {
 	if p.skipN == len(p.skips) {
 		p.skips = append(p.skips, skipWalk{})
 	}
+	below := p.walkBytes()
 	p.skipN++
 	w := p.walk()
-	w.build = build
+	w.below, w.build = below, build
 	w.valBegin()
 	w.on = p.skipOn()
 	if !w.on {
@@ -323,6 +346,7 @@ func (p *Parser) SkipEnd() {
 
 // skipEnd ends the walk and records the rest of it from each position it visited recording.
 func (p *Parser) skipEnd() {
+	p.noteWalks()
 	w := p.walk()
 	if !w.on {
 		return

@@ -2251,14 +2251,27 @@ func (p *Parser) Kids(base int) []*valueimpl.Node {
 	ks := p.Nodes(len(p.KidStack) - base)
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.peaks.kids, p.KidStack, base)
 	return ks
+}
+
+// DropTrail drops the undo records from base on, whose captures are restored or whose frame returns.
+//
+// DropTrail is for generated parsers; not a stable API.
+func (p *Parser) DropTrail(base int) { p.Trail = cutStack(&p.peaks.trail, p.Trail, base) }
+
+// SaveFrame saves the values of the frame f, for a reset that restores them (frame.save), recording the
+// high-water mark of the stack of saved values (stackPeaks).
+//
+// SaveFrame is for generated parsers; not a stable API.
+func (p *Parser) SaveFrame(f *CaptureFrame) {
+	p.Saved = append(cutStack(&p.peaks.saved, p.Saved, 0), f.Vals...)
 }
 
 // DropKids pops p.KidStack[base:].
 func (p *Parser) DropKids(base int) {
 	clear(p.KidStack[base:])
-	p.KidStack = p.KidStack[:base]
+	p.KidStack = cutStack(&p.peaks.kids, p.KidStack, base)
 }
 
 // NewFrame returns a capture frame with n slots.
@@ -2316,7 +2329,7 @@ func (p *Parser) slotFrame(n int) *CaptureFrame {
 // valid until it is given back. The frames and slots above the top are clear: giving frames back
 // clears them, so a new frame starts with no captures and the scratch keeps no value of an earlier
 // frame alive. Neither chunk can be reached through a returned Node's children or fields. The memory
-// count holds the chunks by their capacity, as it holds the other working stacks (bytes).
+// count holds the most frames and slots taken at once, as it holds the other working stacks (bytes).
 type frameScratch struct {
 	frames []*[nodeChunk]CaptureFrame
 	// slots holds chunks of ptrChunk slots, or of the slots of one frame that needs more.
@@ -2326,6 +2339,9 @@ type frameScratch struct {
 	poison framePoisonState
 	// slotWords is the number of slots in the chunks of slots.
 	slotWords int
+	// slotsLive is the number of the slots of the frames taken, and peakFrames and peakSlots are the
+	// most frames and slots taken at once, by which the memory count holds the stack (bytes).
+	slotsLive, peakFrames, peakSlots int
 }
 
 // FrameMark is for generated parsers; not a stable API. It is the top of the capture-frame stack at a
@@ -2365,6 +2381,8 @@ func (a *frameScratch) alloc(n int) *CaptureFrame {
 	}
 	f := &a.frames[ci][i%nodeChunk]
 	a.top.frames++
+	a.slotsLive += n
+	a.peakFrames, a.peakSlots = max(a.peakFrames, a.top.frames), max(a.peakSlots, a.slotsLive)
 	if t := a.top; n == 0 {
 		f.Vals = nil
 	} else if t.chunk < len(a.slots) && t.slot+n <= len(a.slots[t.chunk]) {
@@ -2403,7 +2421,9 @@ func (a *frameScratch) nextChunk(n int) []*valueimpl.Node {
 func (a *frameScratch) rewind(m FrameMark) {
 	t := a.top
 	for i := m.frames; i < t.frames; i++ {
-		a.frames[i/nodeChunk][i%nodeChunk].Vals = nil
+		f := &a.frames[i/nodeChunk][i%nodeChunk]
+		a.slotsLive -= len(f.Vals)
+		f.Vals = nil
 	}
 	for c := m.chunk; c <= t.chunk && c < len(a.slots); c++ {
 		lo, hi := 0, len(a.slots[c])
@@ -3043,7 +3063,7 @@ func (p *Parser) Isolate(pos int) ExpMark {
 // MergeExpected is fine; keep copies them).
 func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	far, inner = p.farthest, p.exp[p.expBase:]
-	p.exp = p.exp[:p.expBase]
+	p.exp = cutStack(&p.peaks.exp, p.exp, p.expBase)
 	p.expBase, p.farthest, p.expBits = m.base, m.far, m.bits
 	return far, inner
 }
@@ -3183,7 +3203,7 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Frame, p.Cut = prevFrame, prevCut
-	p.Trail = p.Trail[:trail]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
 	if ok {
 		v = p.Finish(r, f, v, start)
 	}
@@ -3219,12 +3239,12 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Cut = prevCut
-	p.Trail = p.Trail[:trail]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, trail)
 	if ok {
 		v = p.Finish(r, EmptyFrame, v, start)
 	} else {
 		p.Pos = start
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		p.ResetMissing(mm)
 	}
 	p.Env = prevEnv
@@ -3268,7 +3288,7 @@ func (p *Parser) RestoreMissing(pos, rec, mm int) {
 
 func (p *Parser) Restore(pos, rec int) {
 	p.Pos = pos
-	p.Recovered = p.Recovered[:rec]
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 }
 
 // Finish makes the rule's value from the value of its body, except at the top call of the start rule
@@ -3942,7 +3962,7 @@ func (c *ActCtx) result(action func(*ActCtx) (any, any), where string) (n *value
 // dropCreated releases tracking references without changing the created values.
 func (p *Parser) dropCreated(base int) {
 	clear(p.created[base:])
-	p.created = p.created[:base]
+	p.created = cutStack(&p.peaks.created, p.created, base)
 }
 
 // actionFailed ends the parse with the failure f of the action in where.

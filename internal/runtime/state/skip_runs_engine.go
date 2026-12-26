@@ -119,6 +119,10 @@ func (w *skipWalk) valLink(r *skipRecord, vi int) {
 // limit counts.
 func (w *skipWalk) valStackBytes() uint64 { return uint64(cap(w.vals.vals)) * ptrBytes }
 
+// valHeld returns the bytes of the elements that the walk gathered, which the memory limit counts
+// (walkBytes).
+func (w *skipWalk) valHeld() uint64 { return uint64(len(w.vals.vals)) * ptrBytes }
+
 // valEnd drops the elements of the walk that ended.
 func (w *skipWalk) valEnd() {
 	clear(w.vals.vals)

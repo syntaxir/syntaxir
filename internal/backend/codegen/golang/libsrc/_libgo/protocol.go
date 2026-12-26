@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol90 is declared because the library implements protocol version 90. Version 90 lets a walk of
+// Protocol97 is declared because the library implements protocol version 97. In version 97
+// generated code truncates the working stacks through hooks that record their high-water marks, which
+// the memory count holds: DropTrail, which the Node parser gains, SaveFrame of either parser, which
+// refills the saved stack, DropKids, DropCreated and CutRecovered, in place of slicing the stacks
+// itself. A parser of an earlier version cuts them without a record, so its count misses what they held.
+// Version 90 lets a walk of
 // a Node parse end in a list node that shares the chunked list of the walk and of the record it took
 // (flow.skipList, SkipList), in place of a flat child list, and the node representation of valueimpl
 // is that of version 90, which holds the chunked lists of walks. A typed walk that shares its list ends in
@@ -161,7 +166,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol90 = 90
+const Protocol97 = 97
 
 // The node representation of protocol version 90, which value/impl must serve.
 const _ = valueimpl.Protocol90

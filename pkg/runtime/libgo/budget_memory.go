@@ -17,9 +17,10 @@ import (
 //     charged on that path only: a finite Memory makes the parse controlled.
 //   - Storage that already records its use, the memo entry chunks, the capture scratch, the typed
 //     arenas and value chunks, the decoded input and the working stacks, is measured when the
-//     limit is checked, from its state, lengths and capacities. A parse with a finite limit starts
-//     the stacks and chunks it would take from a pooled parser empty, so the count does not depend
-//     on what the parser was used for before.
+//     limit is checked, from its state and lengths. The working stacks count at the most that each
+//     has held at once (stackPeaks), never at their capacity. A parse with a finite limit starts the
+//     chunks it would take from a pooled parser empty, and its high-water marks at zero, so the
+//     count does not depend on what the parser was used for before.
 //
 // The check runs at the observations of the units counter and at the explicit checkpoints, so the count
 // can pass the limit by what one poll interval allocates. Storage dropped by backtracking is never
@@ -71,6 +72,7 @@ func (c *BudgetControl) attachMemory(p *Parser) {
 	p.nodeSlab, p.ptrSlab, p.fieldSlab, p.valueSlab, p.sideSlab, p.frameSlab = nil, nil, nil, nil, nil, nil
 	p.KidStack, p.Trail, p.Saved, p.exp, p.arena = nil, nil, nil, nil, nil
 	p.captureScratch = frameScratch{}
+	p.peaks = stackPeaks{}
 }
 
 // attachTypedMemory is attachMemory for a typed parse, whose values come from the arenas of p and
@@ -83,6 +85,7 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	c.memT = p
 	c.memExt, _ = ext.(memoryCounter)
 	p.Trail, p.KidStack, p.Saved, p.stacks = nil, nil, nil, nil
+	p.tpeaks = stackPeaks{}
 }
 
 // checkMemory fails the parse when the memory count exceeds the limit.
@@ -118,58 +121,49 @@ func (t *memoTable) chargedBytes() uint64 {
 	return t.memBytes + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes + t.sides.bytes
 }
 
-// bytes returns the bytes of the capture-frame stack, counted by its capacity: its frame and slot
-// chunks, whether in use or kept for the next frames.
+// bytes returns the bytes of the capture-frame stack, a working stack: the most frames and slots that
+// the parse has taken from it at once, whatever chunks hold them or were kept for the next frames.
 func (a *frameScratch) bytes() uint64 {
-	return uint64(len(a.frames))*nodeChunk*frameBytes + uint64(a.slotWords)*ptrBytes
+	return uint64(a.peakFrames)*frameBytes + uint64(a.peakSlots)*ptrBytes
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
-// text, a stream's window, its conversion marks and the tables of line starts by their
-// length, the position index, the working stacks by their capacity, and the context tables and skip-run records by the
-// counts they keep.
+// text, a stream's window, its conversion marks and the tables of line starts by their length, the
+// position index, the working stacks and the walks in progress at the most that each has held at once
+// (stackPeaks), and the context tables and skip-run records by the counts they keep.
 func (p *Parser) heldBytes() uint64 {
-	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(cap(p.lines))*intBytes
+	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(len(p.lines))*intBytes
 	if d := p.Document; d != nil {
 		// The chunks of a Document's text and their offsets: the index of the text, which, as the input
 		// of an ordinary parse, is not counted.
 		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.offsLen)*4
 	}
 	if s := p.Stream; s != nil {
-		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
-		n += uint64(cap(s.nlStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes + s.tail.bytes
+		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(len(s.lines))*8
+		n += uint64(len(s.nlStarts))*intBytes + uint64(len(s.tail.errors))*ptrBytes + s.tail.bytes
 	}
 	if p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {
 		// The environment in use, which a stream keeps after it returns the copies made before.
 		n += uint64(p.envDepth+1) * envNodeBytes
 	}
-	n += uint64(cap(p.KidStack)+cap(p.Saved)+cap(p.created))*ptrBytes + uint64(cap(p.Recovered))*recEntryBytes
-	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(undo{}))
-	n += uint64(cap(p.exp)) * expIDBytes
-	n += uint64(cap(p.gamma)) * uint64(unsafe.Sizeof(growRec{}))
-	n += uint64(cap(p.frames)) * uint64(unsafe.Sizeof(depFrame{}))
-	n += uint64(cap(p.deps)+cap(p.popped)) * uint64(unsafe.Sizeof(dep{}))
-	n += uint64(cap(p.looks)) * uint64(unsafe.Sizeof(lookRec{}))
-	n += uint64(cap(p.obsGuard))*4 + uint64(cap(p.ctxs))*ptrBytes
+	n += p.stackBytes()
 	for _, t := range p.ctxs {
 		n += t.bytes
 	}
-	n += uint64(cap(p.skipTables))*ptrBytes + uint64(cap(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
-	n += p.skipBytes
-	for _, w := range p.skips {
-		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + w.valStackBytes()
-	}
+	// The stack of walks never shrinks: its length is the most walks in progress at once.
+	n += uint64(len(p.skipTables))*ptrBytes + uint64(len(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
+	n += p.skipBytes + p.noteWalks()
 	n += p.scanBytes()
 	for _, s := range p.skipTables {
 		if s != nil {
-			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(cap(s.marks))*8 + s.expBytes
+			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(len(s.marks))*8 + s.expBytes
 			n += uint64(len(s.recs)) * (intBytes + uint64(unsafe.Sizeof(skipRecord{})))
 		}
 	}
 	if p.Inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
-		n += uint64(cap(m.path))*missingTokenBytes + m.seedBytes
+		n += notePeak(&p.peaks.path, m.path)*missingTokenBytes + m.seedBytes
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(missingSite{})+1)
 	}
 	return n
@@ -179,9 +173,27 @@ func (p *Parser) heldBytes() uint64 {
 func (p *TParser) heldBytes() uint64 {
 	n := p.nodes.bytes() + p.runs.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
-	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
-	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))
-	n += uint64(cap(p.Trail)) * uint64(unsafe.Sizeof(tundo{}))
+	t := &p.tpeaks
+	n += (notePeak(&t.kids, p.KidStack) + notePeak(&t.saved, p.Saved)) * anyBytes
+	n += notePeak(&t.created, p.Created) * uint64(unsafe.Sizeof(TVal(nil)))
+	n += notePeak(&t.trail, p.Trail) * uint64(unsafe.Sizeof(tundo{}))
+	return n
+}
+
+// stackBytes returns the bytes of the working stacks of the node parser, each at the most that it has
+// held at once (stackPeaks). The dependencies that popFrame returned (popped) are the end of the
+// stack of dependencies, which its mark holds.
+func (p *Parser) stackBytes() uint64 {
+	k := &p.peaks
+	n := (notePeak(&k.kids, p.KidStack) + notePeak(&k.saved, p.Saved) + notePeak(&k.created, p.created)) * ptrBytes
+	n += notePeak(&k.recovered, p.Recovered) * recEntryBytes
+	n += notePeak(&k.trail, p.Trail) * uint64(unsafe.Sizeof(undo{}))
+	n += notePeak(&k.exp, p.exp) * expIDBytes
+	n += notePeak(&k.gamma, p.gamma) * uint64(unsafe.Sizeof(growRec{}))
+	n += notePeak(&k.frames, p.frames) * uint64(unsafe.Sizeof(depFrame{}))
+	n += notePeak(&k.deps, p.deps) * uint64(unsafe.Sizeof(dep{}))
+	n += notePeak(&k.looks, p.looks) * uint64(unsafe.Sizeof(lookRec{}))
+	n += notePeak(&k.obsGuard, p.obsGuard)*4 + notePeak(&k.ctxs, p.ctxs)*ptrBytes
 	return n
 }
 

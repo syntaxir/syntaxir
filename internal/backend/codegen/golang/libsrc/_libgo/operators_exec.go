@@ -252,7 +252,7 @@ func (p *Parser) longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 		if len(f.Vals) == 0 {
 			p.Reset(m0)
 		} else {
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.SaveFrame(f)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		}
@@ -278,7 +278,7 @@ func (p *Parser) skipTrivia(r *Rule) {
 		p.Reset(m)
 	} else {
 		p.ResetMissing(m.Missing)
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -290,9 +290,9 @@ func (p *Parser) Reset(m Mark) {
 	p.Pos = m.Pos
 	p.Env = m.env
 	p.ResetMissing(m.Missing)
-	p.Recovered = p.Recovered[:m.Recovered]
+	p.CutRecovered(m.Recovered)
 	p.undoCaptures(m.Trail)
-	p.Trail = p.Trail[:m.Trail]
+	p.DropTrail(m.Trail)
 }
 
 // OperatorsRuleParse parses an expression of the Operators Rule r with operators that bind tighter than
@@ -545,7 +545,7 @@ func (p *TParser) longest(l []*TOperatorsRuleOp) TOperatorsRuleAttempt {
 		if len(f.Vals) == 0 {
 			p.Reset(m0)
 		} else {
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.SaveFrame(f)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		}
@@ -571,7 +571,7 @@ func (p *TParser) skipTrivia(r *TRule) {
 		p.Reset(m)
 	} else {
 		p.ResetMissing(m.Missing)
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.CutRecovered(m.Recovered)
 	}
 }
 
@@ -583,7 +583,7 @@ func (p *TParser) Reset(m Mark) {
 	p.Pos = m.Pos
 	p.Env = m.env
 	p.ResetMissing(m.Missing)
-	p.Recovered = p.Recovered[:m.Recovered]
+	p.CutRecovered(m.Recovered)
 	p.undoCaptures(m.Trail)
 	p.DropTrail(m.Trail)
 }

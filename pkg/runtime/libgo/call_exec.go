@@ -49,7 +49,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			v, ok = p.invoke(r, min)
 			if !ok {
 				p.Pos = start
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -113,7 +113,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 			mm := p.MissingLen()
 			v, ok = p.invoke(r, min)
 			if !ok {
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -219,7 +219,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 				v, ok := p.invoke(r, min)
 				if !ok {
-					p.Recovered = p.Recovered[:rec]
+					p.CutRecovered(rec)
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.Units += uint64(len(p.Recovered) - rec)
@@ -228,7 +228,7 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					}
 				}
 				s := p.growKeepStep(&g, v, nil, ok, p.RecSince(rec))
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				if !p.growGrew(&g, s) {
 					break
 				}
@@ -251,12 +251,12 @@ func (p *Parser) grow(r *Rule, min int) (*valueimpl.Node, bool) {
 					}
 				}
 				p.growAdopt(&g, v, nil, p.RecSince(rec))
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
 		best := p.growEnd(&g)
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.ResetMissing(mm)
 		if p.Inserting() {
 			p.ReplayMissing(best.ins, best.errs, true)
@@ -296,7 +296,7 @@ func (p *Parser) expectSlow(pos int, id ExpID) {
 	}
 	if pos > p.farthest {
 		p.farthest = pos
-		p.exp = p.exp[:p.expBase]
+		p.exp = cutStack(&p.peaks.exp, p.exp, p.expBase)
 		p.expBits = 0
 	}
 	if !p.Expectations {
@@ -333,7 +333,7 @@ func (p *Parser) MergeExpected(far int, s []ExpID) {
 			if !(p.Silent > 0 || far < p.farthest) {
 				if far > p.farthest {
 					p.farthest = far
-					p.exp = p.exp[:p.expBase]
+					p.exp = cutStack(&p.peaks.exp, p.exp, p.expBase)
 					p.expBits = 0
 				}
 				if len(p.exp) == p.expBase {
@@ -414,7 +414,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			v, ok = p.invoke(r, min)
 			if !ok {
 				p.Pos = start
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -490,7 +490,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 			mm := p.MissingLen()
 			v, ok = p.invoke(r, min)
 			if !ok {
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -618,7 +618,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 			mm := p.MissingLen()
 			v, ok = inv(p)
 			if !ok {
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -822,7 +822,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 				}
 				v, ok := p.invoke(r, min)
 				if !ok {
-					p.Recovered = p.Recovered[:rec]
+					p.CutRecovered(rec)
 				}
 				if (len(p.Recovered) - rec) > 0 {
 					p.Units += uint64(len(p.Recovered) - rec)
@@ -831,7 +831,7 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 					}
 				}
 				s := p.growKeepStep(&g, nil, v, ok, p.RecSince(rec))
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				if !p.growGrew(&g, s) {
 					break
 				}
@@ -854,12 +854,12 @@ func (p *TParser) grow(r *TRule, min int) (any, bool) {
 					}
 				}
 				p.growAdopt(&g, nil, v, p.RecSince(rec))
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
 		best := p.growEnd(&g)
-		p.Recovered = p.Recovered[:rec]
+		p.CutRecovered(rec)
 		p.ResetMissing(mm)
 		if p.Inserting() {
 			p.ReplayMissing(best.ins, best.errs, true)
@@ -976,7 +976,7 @@ func (p *Parser) callUnmemoized(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok = p.invoke(r, min)
 		if !ok {
 			p.Pos = start
-			p.Recovered = p.Recovered[:rec]
+			p.CutRecovered(rec)
 			p.ResetMissing(mm)
 		}
 	}
@@ -1084,7 +1084,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			mm := p.MissingLen()
 			v, ok = p.invoke(r, min)
 			if !ok {
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -1225,7 +1225,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			}
 			if !ok {
 				p.Pos = start
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -1314,7 +1314,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 				v, ok = p.invoke(r, min)
 			}
 			if !ok {
-				p.Recovered = p.Recovered[:rec]
+				p.CutRecovered(rec)
 				p.ResetMissing(mm)
 			}
 		}
@@ -2023,14 +2023,13 @@ func (p *Parser) Predicate(t func(*ActCtx) (any, any)) bool {
 	ctx := p.useCtx(ActCtx{P: p, f: p.Frame, start: p.Pos, end: p.Pos, cbase: len(p.created)})
 	v, f := t(ctx)
 	if f != nil {
-		clear(p.KidStack[kids:])
-		p.KidStack = p.KidStack[:kids]
+		p.DropKids(kids)
 		clear(p.created[created:])
-		p.created = p.created[:created]
+		p.created = cutStack(&p.peaks.created, p.created, created)
 		return false
 	}
 	clear(p.created[created:])
-	p.created = p.created[:created]
+	p.created = cutStack(&p.peaks.created, p.created, created)
 	return valKind(v) != 3 || v.(bool)
 }
 
@@ -2045,14 +2044,13 @@ func (p *Parser) Bind(slot int, t func(*ActCtx) (any, any)) bool {
 	ctx := p.useCtx(ActCtx{P: p, f: p.Frame, start: p.Pos, end: p.Pos, cbase: len(p.created)})
 	v, f := t(ctx)
 	if f != nil {
-		clear(p.KidStack[kids:])
-		p.KidStack = p.KidStack[:kids]
+		p.DropKids(kids)
 		clear(p.created[created:])
-		p.created = p.created[:created]
+		p.created = cutStack(&p.peaks.created, p.created, created)
 		return false
 	}
 	clear(p.created[created:])
-	p.created = p.created[:created]
+	p.created = cutStack(&p.peaks.created, p.created, created)
 	p.bind(slot, v)
 	return true
 }
@@ -2067,14 +2065,11 @@ func (p *TParser) Predicate(t func(*TActCtx) (any, any)) bool {
 	ctx := p.UseCtx(TActCtx{P: p, F: p.Frame, Start: p.Pos, End: p.Pos, Cbase: len(p.Created)})
 	v, f := t(ctx)
 	if f != nil {
-		clear(p.KidStack[kids:])
-		p.KidStack = p.KidStack[:kids]
-		clear(p.Created[created:])
-		p.Created = p.Created[:created]
+		p.DropKids(kids)
+		p.DropCreated(created)
 		return false
 	}
-	clear(p.Created[created:])
-	p.Created = p.Created[:created]
+	p.DropCreated(created)
 	return valKind(v) != 3 || v.(bool)
 }
 
@@ -2089,14 +2084,11 @@ func (p *TParser) Bind(slot int, t func(*TActCtx) (any, any)) bool {
 	ctx := p.UseCtx(TActCtx{P: p, F: p.Frame, Start: p.Pos, End: p.Pos, Cbase: len(p.Created)})
 	v, f := t(ctx)
 	if f != nil {
-		clear(p.KidStack[kids:])
-		p.KidStack = p.KidStack[:kids]
-		clear(p.Created[created:])
-		p.Created = p.Created[:created]
+		p.DropKids(kids)
+		p.DropCreated(created)
 		return false
 	}
-	clear(p.Created[created:])
-	p.Created = p.Created[:created]
+	p.DropCreated(created)
 	p.bind(slot, v)
 	return true
 }

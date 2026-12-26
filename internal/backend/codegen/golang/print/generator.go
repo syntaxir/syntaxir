@@ -1626,7 +1626,7 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
 	g.Methods.WriteString(g.pick("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n", "\tprevEnv, prevCut := p.Env, p.Cut\n") + "\tp.Cut = false\n" + enterRec(r))
 	fmt.Fprintf(&g.Methods, "\tv, ok := %s(p, 0)\n", body)
-	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + g.pick("\tp.Trail = p.Trail[:trail]\n", "\tp.DropTrail(trail)\n") + "\tif ok {\n")
+	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + "\tp.DropTrail(trail)\n" + "\tif ok {\n")
 	if r.Novalue {
 		g.Methods.WriteString("\t\tv = nil\n")
 	} else {

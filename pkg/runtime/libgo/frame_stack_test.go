@@ -7,7 +7,8 @@ import (
 )
 
 // TestFrameStackRewind checks that the frames taken after a mark are given back cleared, that the
-// next frames take the same storage, and that the memory count holds the stack by its capacity.
+// next frames take the same storage, and that the memory count holds the stack at the most frames
+// and slots it has held at once, not by its chunks.
 func TestFrameStackRewind(t *testing.T) {
 	needsFrameReuse(t)
 	p := &Parser{}
@@ -21,6 +22,9 @@ func TestFrameStackRewind(t *testing.T) {
 		taken = append(taken, f)
 	}
 	held := p.captureScratch.bytes()
+	if want := uint64(1+nodeChunk+3)*frameBytes + uint64(2+5*(nodeChunk+3))*ptrBytes; held != want {
+		t.Fatalf("memory count %d, want the frames and slots taken %d", held, want)
+	}
 	p.RewindFrames(m)
 	if p.FrameTop() != m || D(outer.Vals[1]).Text() != "outer" {
 		t.Fatal("rewind changed a frame taken before the mark")
@@ -38,7 +42,7 @@ func TestFrameStackRewind(t *testing.T) {
 		}
 	}
 	if got := p.captureScratch.bytes(); got != held || got == 0 {
-		t.Fatalf("memory count %d after the rewind, want the capacity %d", got, held)
+		t.Fatalf("memory count %d after the rewind, want the peak %d", got, held)
 	}
 	again := p.NewFrame(5)
 	if again != taken[0] || &again.Vals[0] != &p.captureScratch.slots[0][2] {

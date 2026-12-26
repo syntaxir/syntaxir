@@ -168,10 +168,10 @@ func (w *skipWalk) valLink(r *skipRecord, vi int) {
 	}
 }
 
-// valStackBytes returns the size of the stacks that collect the elements of the walk, which the memory
-// limit counts.
-func (w *skipWalk) valStackBytes() uint64 {
-	return uint64(cap(w.vals.nodes.vals))*ptrBytes + uint64(cap(w.vals.tvals.vals))*anyBytes
+// valHeld returns the bytes of the elements that the walk gathered, each at the size of its type, which
+// the memory limit counts (walkBytes).
+func (w *skipWalk) valHeld() uint64 {
+	return uint64(len(w.vals.nodes.vals))*ptrBytes + uint64(len(w.vals.tvals.vals))*anyBytes
 }
 
 // valEnd drops the elements of the walk that ended.

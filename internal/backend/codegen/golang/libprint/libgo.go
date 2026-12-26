@@ -350,7 +350,7 @@ func goTarget(s goSpec) *print.Target {
 			if typed {
 				return fmt.Sprintf("p.undoCaptures(%s)\np.DropTrail(%[1]s)", a[0])
 			}
-			return fmt.Sprintf("p.undoCaptures(%s)\np.Trail = p.Trail[:%[1]s]", a[0])
+			return fmt.Sprintf("p.undoCaptures(%s)\np.DropTrail(%[1]s)", a[0])
 		case "frame.current":
 			return "p.Frame"
 		case "frame.use":
@@ -370,7 +370,7 @@ func goTarget(s goSpec) *print.Target {
 			}
 			return ""
 		case "frame.save":
-			return fmt.Sprintf("p.Saved = append(p.Saved[:0], %s.Vals...)", a[0])
+			return "p.SaveFrame(" + a[0] + ")"
 		case "frame.restore":
 			return fmt.Sprintf("copy(%s.Vals, p.Saved)", a[0])
 		case "env.restore":
@@ -385,11 +385,14 @@ func goTarget(s goSpec) *print.Target {
 		case "action.created":
 			return "len(p." + created + ")"
 		case "action.dropCreated":
-			return fmt.Sprintf("clear(p.%s[%s:])\np.%[1]s = p.%[1]s[:%[2]s]", created, a[0])
+			if typed {
+				return "p.DropCreated(" + a[0] + ")"
+			}
+			return fmt.Sprintf("clear(p.created[%s:])\np.created = cutStack(&p.peaks.created, p.created, %[1]s)", a[0])
 		case "action.kids":
 			return "len(p.KidStack)"
 		case "action.dropKids":
-			return fmt.Sprintf("clear(p.KidStack[%s:])\np.KidStack = p.KidStack[:%[1]s]", a[0])
+			return "p.DropKids(" + a[0] + ")"
 		case "action.elemsAbove":
 			return "p.Kids(" + a[0] + ")"
 		case "action.keep":
@@ -553,7 +556,7 @@ func goTarget(s goSpec) *print.Target {
 		case "rec.mark":
 			return "len(p.Recovered)"
 		case "rec.truncate":
-			return "p.Recovered = p.Recovered[:" + a[0] + "]"
+			return "p.CutRecovered(" + a[0] + ")"
 		case "rec.since":
 			return "p.RecSince(" + a[0] + ")"
 		case "rec.add":
@@ -565,7 +568,7 @@ func goTarget(s goSpec) *print.Target {
 		case "exp.recording":
 			return "p.Expectations"
 		case "exp.reset":
-			return fmt.Sprintf("p.farthest = %s\np.exp = p.exp[:p.expBase]\np.expBits = 0", a[0])
+			return fmt.Sprintf("p.farthest = %s\np.exp = cutStack(&p.peaks.exp, p.exp, p.expBase)\np.expBits = 0", a[0])
 		case "exp.advance":
 			return "p.farthest = " + a[0]
 		case "exp.advances":
