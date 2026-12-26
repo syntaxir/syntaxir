@@ -452,7 +452,7 @@ How the values are seen:
     chunks of the copied list and copies the nodes they hold.
 - **Typed Go values.** Typed values are slices with capacity equal to their length, built by typed code that does not
   run in a Document's Node parse.
-  - `ParseValue` outside a Document is unchanged.
+  - `ParseValue` holds its typed values in the chunked form during every parse, as `Parse` holds its nodes, so the two count the same units.
   - `Document.ParseValue` keeps a typed memo and runs of its own, which it reuses and resumes as `Parse` does. Its typed
     values hold the chunked form during the parse and are converted to typed slices once, when the result is returned, so it
     counts the units that `Parse` counts.
@@ -481,7 +481,7 @@ A kept result is valid exactly as long as the record that holds it, and its vali
 
 ### Memory Accounting
 
-A memory limit can drop what a Document retains, and dropping a record drops its spans. So the retained bytes of records, kept results and chunked lists are counted from the chunk nodes that the parse creates. Each backend counts a chunk node once, when it is created, in its own size model. The count of created nodes replaces the flat count of a list's elements that earlier drafts used: a node that several lists share counts once, and no list counts per element of the lists that share it. The reference control builds the same chunk nodes for counting, so it counts the nodes of the default build; apart from that count it keeps flat lists. This applies both to the storage a parse takes into use and to the retained bytes of a Document ([Parsing](../../../spec/runtime/documents.md#parsing)):
+A memory limit can drop what a Document retains, and dropping a record drops its spans. So the retained bytes of chunked lists and of the lists that kept results hold are counted from the chunk nodes that the parse creates; Document run records still count each iteration at the flat size. Each backend counts a chunk node once, when it is created, in its own size model. The count of created nodes replaces the flat count of a list's elements that earlier drafts used: a node that several lists share counts once, and no list counts per element of the lists that share it. The reference control builds the same chunk nodes for counting, so it counts the nodes of the default build; apart from that count it keeps flat lists. This applies both to the storage a parse takes into use and to the retained bytes of a Document ([Parsing](../../../spec/runtime/documents.md#parsing)):
 
 - **Chunked lists.** A chunk node counts its entries once, when it is created, and a node that a later list shares counts nothing again. A join creates at most 2Δ+3 nodes and a split at most 2h²+10h+2 (linear-cost proof, Joins in every parse), and every created node stays in its result. A list that the Document retains counts its nodes once, however many lists and records share them.
 - **Typed values.** A typed value holds the chunked form during the parse. Its list is converted to a contiguous slice once, when the result is returned, which charges no unit and takes time in proportion to the output.
