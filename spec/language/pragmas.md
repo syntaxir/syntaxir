@@ -294,7 +294,34 @@ rules that they call too. Insertion consumes no
 input and does not change repetition or LR progress: one zero-progress repetition
 iteration counts once, then stops; later LR growth must advance input. Ordered
 choice still selects its first successful alternative, including one that inserts.
-Use lookahead when insertion must be restricted to a particular boundary.
+Use lookahead when insertion must be restricted to a particular boundary. A
+lookahead or a `skip` on a rule that is growing reads its current result while
+that holds no inserted token, and otherwise grows the rule again without
+insertion ([Growths of Left
+Recursion](../runtime/parsing.md#growths-of-left-recursion)).
+
+So an input that parses without insertion need not parse the same way, or at
+all, with it. There are two ways.
+
+- Ordered choice takes an alternative that inserts. With
+  `rule main = ("x" ";" #missing / "x" "y") $$`, the input `xy` parses without
+  insertion. With it the first alternative inserts `;` and succeeds, so the
+  second is not tried and the parse fails before `y`.
+- Insertion can add leaders. The analysis of
+  [Left Recursion](parser-expressions.md#left-recursion) with insertion counts a
+  literal that may be inserted as one that may consume no input, so it can make
+  a rule a leader that the analysis without insertion does not, and a different
+  set of leaders can change the result where nothing is inserted. With the
+  following grammar and `s` as the start rule, the input `axw` parses without
+  insertion and is a syntax error with it, although it holds no `(` and so no
+  literal is ever inserted. `a`, declared first, leads the cycle of `a` and
+  `s` without insertion; with it `s` is a leader as well:
+
+  ```sxir
+  rule a = s "x" / a "w" / "a"
+  @start
+  rule s = &"(" "(" #missing s / a
+  ```
 
 A successful parse with insertions returns its tree and committed diagnostics in
 encounter order; recognition returns the same diagnostics with no tree. A failed

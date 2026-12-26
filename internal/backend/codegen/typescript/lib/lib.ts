@@ -5538,6 +5538,24 @@ export class Parser {
     return -1;
   }
 
+  // growthRead returns the index of the growth of the leader r at level min, from gp on, whose
+  // current result a call reads, or -1. A call reads the growth of its key. Where a call in a lookahead
+  // of the missing-token mode has none, it reads the growth that began outside while that growth's
+  // current result holds no inserted token: that result is what the call would read without
+  // insertion. A current result that holds one is not read, and the call grows r on its own, where no
+  // site inserts.
+  growthRead(gp: number, r: Rule, min: number): number {
+    const ms = this.missingSilent(r);
+    let i = this.gammaFind(gp, r.id, min, ms);
+    if (i < 0 && ms) {
+      i = this.gammaFind(gp, r.id, min, false);
+      if (i >= 0 && (this.gamma[i]!.seed.ins?.length ?? 0) !== 0) {
+        return -1;
+      }
+    }
+    return i;
+  }
+
   // presentOf returns the present set of the context gamma[gp:]: the bits of its growths, or, if a
   // growth has no bit, the negated number that intern gives its words of bits (presentWide), which
   // no set of bits equals. A memo entry holds bits, so a result in such a context goes to the table
@@ -5593,7 +5611,7 @@ export class Parser {
       return null;
     }
     if (r.leader) {
-      const i = this.gammaFind(gp, r.id, min, this.missingSilent(r));
+      const i = this.growthRead(gp, r, min);
       if (i >= 0) {
         this.noteSeedRead(i);
         return this.gamma[i]!.seed;

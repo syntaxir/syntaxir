@@ -12788,9 +12788,10 @@ level do not arise: the left call above that starts a growth of its own, and
 in *Later steps that abandon their reads of the seed* a left call of another
 leader at another binding level and a growth of the leader at one. In a parse
 with insertion, every backend also tells apart
-the growth of an inserting leader ([Memoization](memoization.md#setting)) when
-it is called inside a lookahead or the `skip` of an Operators Rule, where
-insertion is disabled: that growth has a seed of its own ([Growths of Left
+the growth of an inserting leader ([Memoization](memoization.md#setting)) that a
+call inside a lookahead or the `skip` of an Operators Rule, where insertion is
+disabled, starts while the current result of the growth outside holds an
+inserted token: that growth has a seed of its own ([Growths of Left
 Recursion](../runtime/parsing.md#growths-of-left-recursion)). So a pair occurs
 there at most twice among the growths that enclose one another, and the nesting
 stays finite. $\square$

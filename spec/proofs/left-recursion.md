@@ -73,8 +73,9 @@ other rule about growth.
   step that stopped the growth are dropped, as its recovered errors are. No
   attempt is given back. Inside a lookahead and inside the `skip` of an
   Operators Rule no literal inserts, and a call there of an inserting leader
-  reads no growth that began outside (A4), so a lookahead reads no current
-  result that holds an insertion.
+  reads a growth that began outside only while its current result holds no
+  insertion (A4), so a lookahead reads no current result that holds an
+  insertion.
 
 ## Setting
 
@@ -122,12 +123,17 @@ reads the current result of the open growth of its own key at its position.
 In a parse with insertion, the key of an inserting leader also holds the
 state $\lambda$ of the call, $\kappa = (L, \ell, \lambda)$
 ([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)):
-a call at $\lambda = 1$ of an inserting leader whose growth was opened at
-$\lambda = 0$ does not read that growth and opens one of its own, so a
-lookahead reads no current result that holds an insertion. Along nested
-evaluations $\lambda$ never returns from $1$ to $0$. The set of keys has at
-most $N' = 2N$ elements in a parse with insertion; in a parse without
-insertion let $N' = N$.
+a call at $\lambda = 1$ of an inserting leader with no open growth of its own
+key reads the growth of $(L, \ell, 0)$ at its position while the current result
+of that growth holds no event, and otherwise opens a growth of its own key. So a
+lookahead reads no current result that holds an insertion, and reads a current
+result that holds none as it does without insertion. The call decides by the
+current result at the time of the call. A current result changes only between
+the steps of its growth, so a later step that puts the first event into it
+changes what later calls do, not what an earlier call read. Along nested
+evaluations $\lambda$ never returns from $1$ to $0$. The set of keys has at most
+$N' = 2N$ elements in a parse with insertion; in a parse without insertion let
+$N' = N$.
 
 **Growth.** Let a call of $L$ with key $\kappa$ start at $p$ in a state $\sigma$
 (the position, variables, captures and cut state that Memoization
@@ -135,8 +141,8 @@ insertion let $N' = N$.
 the insertion path, the activation, the label and $\lambda$) and a context
 $\Gamma$. For a
 result $r$, let $B(r)$ be the outcome of evaluating the body of $L$ at $p$ in
-$\sigma$ and $\Gamma$ with the calls of $\kappa$ at $p$ answered with $r$, and
-let $\bot$ be the failure. The **growth** is the sequence
+$\sigma$ and $\Gamma$ with the calls that read this growth at $p$ (**Keys**)
+answered with $r$, and let $\bot$ be the failure. The **growth** is the sequence
 
 $$r_0 = \bot,\qquad \omega_1 = B(r_0),\qquad \omega_{i+1} = B(r_i)$$
 
@@ -182,9 +188,11 @@ numbered as the proofs below use them.
   same.
 - **(A4) Growths are keyed per level.** A call reads the current result of a
   growth only if it has the same leader and the same binding level and, in a
-  parse with insertion for an inserting leader, was made in the same
-  lookahead state as the call that opened the growth: both inside a
-  lookahead or the `skip` of an Operators Rule, or both outside.
+  parse with insertion for an inserting leader, was made in the same lookahead
+  state as the call that opened the growth (both inside a lookahead or the
+  `skip` of an Operators Rule, or both outside), or was made inside one, the
+  opening call outside, while no growth of the leader and level opened inside
+  one is open and the current result holds no insertion.
 - **(A5) Runs taken at once consist of steps that adopted their result.**
   A run of steps that (G5) allows to be taken at once contains only steps
   whose result became the current result. The step that stops a growth is
@@ -203,23 +211,24 @@ $(N + 1) \cdot R + N + 1$ in a parse without insertion and
 $(2N + 1) \cdot R + 2N + 1$ in a parse with it.
 
 *Proof.* By (A1) each pair $c_j, c_{j+1}$ is an edge of $G$, so the rules of
-the chain form a walk in $G$. A call of a leader $L$ with key $\kappa$ whose
-growth is open at that position is answered with the current result (G1) and
-makes no further call, so it can only be the last call of the chain. Every
-other call of a leader opens a growth of its key, which stays open until the
-call ends, so no key occurs twice among those calls: at most $N'$ calls of the
-chain are calls of leaders that evaluate a body. Remove them from the walk. The
-pieces that remain are walks in $G$ without its leaders, which has no cycle by
-(A2), so no rule repeats in a piece and a piece has at most $R$ calls. There
-are at most $N' + 1$ pieces. Counting the removed calls and a last call that
-reads a seed, $m \le (N' + 1) R + N' + 1$.
+the chain form a walk in $G$. A call of a leader that reads a growth open at
+that position (**Keys**) is answered with the current result (G1) and makes no
+further call, so it can only be the last call of the chain. Every other call of
+a leader opens a growth of its key, which stays open until the call ends, so no
+key occurs twice among those calls: at most $N'$ calls of the chain are calls of
+leaders that evaluate a body. Remove them from the walk. The pieces that remain
+are walks in $G$ without its leaders, which has no cycle by (A2), so no rule
+repeats in a piece and a piece has at most $R$ calls. There are at most $N' + 1$
+pieces. Counting the removed calls and a last call that reads a seed, $m \le (N'
++ 1) R + N' + 1$.
 
 With insertion the walk is one of the graph of the analysis with insertion
 (A1). A call at $\lambda = 1$ of an inserting leader whose growth is open only
-with $\lambda = 0$ is not answered and opens the growth of another key. The
-calls of a chain are nested and $\lambda$ never returns to $0$ along them, so
-that key does not occur before it in the chain, and the count of at most one
-call for each of the $N'$ keys stands. $\square$
+with $\lambda = 0$ either reads that growth, when its current result holds no
+event, and is then the last call, or opens the growth of another key. The calls
+of a chain are nested and $\lambda$ never returns to $0$ along them, so that key
+does not occur before it in the chain, and the count of at most one call for
+each of the $N'$ keys stands. $\square$
 
 ## Lemma 2 (Steps of a Growth)
 
@@ -256,11 +265,11 @@ because it stops at the first iteration that consumes no input (G4), and an
 action ends because it has no recursion (G4). A call made at a position
 $p' > p$ has $n - p' < n - p$. By (A3) no call is made at $p' < p$. A call
 made at $p$ is the next call of the chain, with $m + 1$. By the induction
-hypothesis these calls end. A call of a leader whose growth is open for its key
-is answered at once (G4). A call that opens a growth makes at most $n - p + 2$
-steps (Lemma 2); each is the evaluation of the body of the call, whose calls
-at $p$ extend the chain by one and whose calls at later positions are smaller
-in the first component, so each step ends.
+hypothesis these calls end. A call of a leader that reads an open growth is
+answered at once (G4). A call that opens a growth makes at most $n - p + 2$
+steps (Lemma 2); each is the evaluation of the body of the call, whose calls at
+$p$ extend the chain by one and whose calls at later positions are smaller in
+the first component, so each step ends.
 
 The body of an Operators Rule looks for operators in a loop, and its right
 operands hold the lines again, so its size alone does not bound an evaluation
@@ -332,10 +341,10 @@ an inserting rule, see below), and by its calls at $p$, which have
 chain length $m + 1$ and so a smaller second component. A call at $p$ is one
 of
 
-1. a call of a leader whose key is open at $p$ in the cycle of the rule:
-   answered with the current result of that growth, which is $r$ for $\kappa$
-   and is given in the context for another key;
-2. a call of a leader $L'$ whose key is not open: it starts a growth whose
+1. a call of a leader that reads a growth open at $p$ in the cycle of the rule
+   (**Keys**): answered with the current result of that growth, which is $r$ for
+   the growth of $\kappa$ and is given in the context for another;
+2. a call of a leader $L'$ that reads no open growth: it starts a growth whose
    context is the growths of the cycle of $L'$ among those open at $p$,
    that is, the context of the caller with $(\kappa, r)$ added if $L'$ is in
    the cycle of $L$, and the growths of its own cycle otherwise;
@@ -359,17 +368,16 @@ literal inserts or not and appends its event, a lookahead and a `skip`
 evaluate their parts at $\lambda = 1$, a call of case 1 records the events
 of the current result that answers it, and a growth of case 2 starts each
 step on the path of its call and records the events of its result at its end
-(G6). Which of the cases 1 and 2 a call of a leader is depends on its key,
-and so on $\lambda$ for an inserting leader; $\lambda$
-is part of the state of the caller, so the case is a function of that state.
-A call at a later position is a function of its key and state. For a rule
-that is not inserting this is Memoization Lemma 1, which that proof states
-for such rules only, and the call reads no insertion state
-([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). For an
-inserting rule it is this recursion, with the insertion state and $\lambda$
-in the state: the call has a smaller first component. So
-$B(r)$, with the events that it appends, is a function of $\sigma$, the
-context, $\kappa$ and $r$.
+(G6). Which of the cases 1 and 2 a call of a leader is depends on its key and,
+for an inserting leader at $\lambda = 1$, on the events of a current result in
+the context; $\lambda$ is part of the state of the caller, so the case is a
+function of that state and the context. A call at a later position is a function
+of its key and state. For a rule that is not inserting this is Memoization Lemma
+1, which that proof states for such rules only, and the call reads no insertion
+state ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). For
+an inserting rule it is this recursion, with the insertion state and $\lambda$
+in the state: the call has a smaller first component. So $B(r)$, with the events
+that it appends, is a function of $\sigma$, the context, $\kappa$ and $r$.
 
 Several leaders of one cycle at $p$ give nested growths. The growth of $L'$ in
 step $i$ of the growth of $L$ reads $r_{i-1}$ and so can be a different
@@ -427,6 +435,19 @@ greatest end among the outcomes $\omega_1, \dots, \omega_{k+1}$ that match,
 because the ends of the adopted results increase and $\omega_{k+1}$ does not
 end farther than $r_k$. The growth stops at the first step that does not end
 farther than the current result, which is how (G1) ends it.
+
+**Lookaheads under insertion.** The rule of **Keys** for a call at $\lambda =
+1$ makes no difference of its own between the parses with and without
+insertion. Let a call inside a lookahead or a `skip` read a growth whose
+current result $r$ holds no event. In a parse with insertion no growth of the
+leader and level opened at $\lambda = 1$ is then open, or the call would read
+that one, and the call is answered with the value, the end and the recovered
+errors of $r$ and appends nothing to the path. That is what the call is given
+from the same current result in a parse without insertion (G1). This is a
+statement about one read, of a leader that grows in both parses. It does not
+say that the two parses make the same growths: the analysis with insertion
+keeps the leaders of the analysis without it and can add more (G3), and ordered
+choice takes an alternative that inserts.
 
 **Memoized members.** A rule of a cycle that is not a leader is evaluated in
 the context of the growths open at $p$. By (S) and (C) of the Memoization proof

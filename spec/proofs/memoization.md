@@ -53,17 +53,19 @@ by $c \cdot o$ and its range by the hull with $\rho$.
 growth of $L$ at $p$ is **open** from the start of that call to its end, and
 while it is open it has a **current result**. A call of $L$ at $p$ while the
 growth is open is answered with the current result, whatever its $\eta$. A
-growth is kept for each binding level, and in a parse with insertion the
-growth of an inserting leader also apart for each lookahead state
-([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)):
-"the growth of $L$ at $p$" below is the growth that the call would read. A
-call **reads** an open growth when it, or a call evaluated within it, is
-answered with that growth's current result. The **context** of a call of $A$
-at $p$ is $\Gamma$, the sequence of the growths of the leaders of the cycle of
-$A$ that are open at $p$ when it starts, each with its leader and its current
-result, and its **present set** $P$ is the set of those leaders. By Lemma 2 a
-call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
-its expression matched, and its examined range; (D) states which lookaheads do.
+growth is kept for each binding level, and in a parse with insertion the growth
+of an inserting leader also apart for each lookahead state, except that a call
+in state $1$ with no open growth of its own state reads the growth opened in
+state $0$ while its current result holds no insertion ([Growths of Left
+Recursion](../runtime/parsing.md#growths-of-left-recursion)): "the growth of $L$
+at $p$" below is the growth that the call would read. A call **reads** an open
+growth when it, or a call evaluated within it, is answered with that growth's
+current result. The **context** of a call of $A$ at $p$ is $\Gamma$, the
+sequence of the growths of the leaders of the cycle of $A$ that are open at $p$
+when it starts, each with its leader and its current result, and its **present
+set** $P$ is the set of those leaders. By Lemma 2 a call reads no other open
+growth. A lookahead at $p$ in a context can **observe** its outcome: whether its
+expression matched, and its examined range; (D) states which lookaheads do.
 
 **Insertion.** A parse **with insertion** has a positive limit of missing
 tokens and a grammar with a [`#missing`](../language/pragmas.md#missing)
@@ -107,8 +109,9 @@ inserting rule, anywhere in it, a lookahead included: the fact Missing of
 inserting calls only rules that are not inserting, so a left-recursion cycle
 holds only inserting rules or none. The growths, contexts and present sets
 above enter the conditions below only for rules that are not inserting. Which
-growth answers a call of an inserting leader, one for each lookahead state,
-is the same in both parses and changes nothing below.
+growth answers a call of an inserting leader follows from the lookahead state of
+the call and the events of the current results, which are the same in both
+parses, and changes nothing below.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
