@@ -18,7 +18,9 @@ tagged() {
 # packages of each of its tags. sxir_s4,sxir_vm_save_check builds the S4 engine with the checker of the states its
 # frames restore. The set goes away with the sxir_s4 tag: once the engine is the default build,
 # sxir_vm_save_check alone selects it.
-tag_sets='sxir_s4,sxir_vm_save_check'
+# sxir_s4,sxir_reference_vm_unchecked_registers runs the engine's frames over checked register files, the oracle
+# of the windows that the default build keeps as addresses; it goes away with the sxir_s4 tag as well.
+tag_sets='sxir_s4,sxir_vm_save_check sxir_s4,sxir_reference_vm_unchecked_registers'
 if [ $# -gt 0 ]; then
 	tags="$*"
 else

@@ -40,8 +40,9 @@ constrained() { # constrained [grep flags]: the Go files whose build constraint 
 # are those of each of its tags. sxir_s4,sxir_vm_save_check builds the S4 engine with the checker of the states its
 # frames restore, which the mutant tests of the engine need. The set goes away with the sxir_s4 tag: once the engine
 # is the default build, sxir_vm_save_check alone selects it. Without arguments a set runs when the tree names each of
-# its tags.
-tag_sets='sxir_s4,sxir_vm_save_check'
+# its tags. sxir_s4,sxir_reference_vm_unchecked_registers runs the engine's frames over checked register files, the
+# oracle of the windows that the default build keeps as addresses; it goes away with the sxir_s4 tag as well.
+tag_sets='sxir_s4,sxir_vm_save_check sxir_s4,sxir_reference_vm_unchecked_registers'
 members() { echo "$1" | tr , ' '; } # members ENTRY: the tags of a tag or tag set
 list=
 if [ "${1:-}" = --list ]; then
