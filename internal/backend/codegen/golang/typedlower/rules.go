@@ -185,7 +185,7 @@ func (l *lowering) candidates(act *code.Module, allow func(rule string) bool) {
 		static := l.m.Static(r.Static)
 		f := l.m.Funcs[i]
 		a := prim.AttrsOf(f)
-		if a == nil || a.Frame || a.Resumable || r.Policy.Leader || r.Policy.NoValue {
+		if a == nil || a.Frame || r.Policy.Leader || r.Policy.NoValue {
 			continue
 		}
 		if _, ok := r.Body.(*core.OperatorsRule); ok {

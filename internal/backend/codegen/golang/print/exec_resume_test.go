@@ -84,7 +84,7 @@ func resumeProgram(t *testing.T, m *ir.Module, addressed func(ir.Type) bool) str
 			}
 			return fmt.Sprintf("p.push(&%s{%s})", resumeFrame(c.Callee), strings.Join(fs, ", "))
 		},
-		Results: func(c *ir.Call) []string {
+		Results: func(c *ir.Call, _ []ir.Type) []string {
 			callee := m.Func(c.Callee)
 			out := make([]string, len(callee.Results))
 			for i, rt := range callee.Results {
