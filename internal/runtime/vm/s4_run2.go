@@ -13,7 +13,8 @@ import (
 // s4units is the counter of the units of a run of the engine in arm 2 (design record 093, Units):
 // the units counted since the last charge, and the units after which the next event reaches a check
 // of the parse's counter (state.BudgetControl.TripIn). A parse without a counter counts nothing; a
-// parse that charges each event (s4Batched) has a trip of 1.
+// parse that charges each event (each: a parse on the slow path, or one that neither flat path
+// reads) has a trip of 1.
 type s4units struct {
 	c    *state.BudgetControl
 	u    uint64

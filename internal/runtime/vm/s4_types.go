@@ -83,7 +83,7 @@ var saveRowNames = [numSaveRows]string{"rec", "missing", "frame", "trail", "env"
 
 // The word slots of a frame's saved states at the end of its callee's window, in this order, each
 // present when its row is in the save set. The environment and the capture-frame top are no words:
-// they are saved in s4Machine.saves, one record for a frame that saves either.
+// they are saved in s4Machine.ptrs, one record for a frame that saves either.
 const (
 	slotRec = iota
 	slotMissing
