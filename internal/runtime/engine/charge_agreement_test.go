@@ -190,8 +190,8 @@ type chargeCase struct {
 // chargeCases are small grammars that each exercise a kind of charge: matching, repetition,
 // choice, guards that skip alternatives, cut, gathered values, actions, Operators Rules, left recursion,
 // recovery and lookahead. The inputs of "long list" count several times K + B units (limitOvershoot),
-// so that limits far below the total hold the Used of a backend to the overshoot, which no shorter
-// input can tell from a check at the end of the parse.
+// so that limits far below the total hold the Used of a backend to the overshoot, which no input of
+// at most K + B units can tell from a check at the end of the parse.
 var chargeCases = []chargeCase{
 	{"literal", "rule main = \"abcd\"+", []string{"abcdabcd", "abcdab", "x", ""}},
 	{"class repetition", "rule main = [a-z]*", []string{"abc", "", "abc1"}},
