@@ -44,11 +44,15 @@ func inheritedEnv() []string {
 	return env
 }
 
+// noCacheTrim keeps the queue scripts under test from trimming the build cache of the machine, whose running
+// jobs their state does not name (cache-trim.py).
+const noCacheTrim = "SXIR_CACHE_CAP_GB=0"
+
 // repoEnv returns the environment of the git and go commands that the tests run on this repository:
 // the inherited one without gitRepoVars, with git reading no global or system configuration
 // (gitIsolated), as in the scratch repositories.
 func repoEnv() []string {
-	return append(inheritedEnv(), gitIsolated...)
+	return append(append(inheritedEnv(), gitIsolated...), noCacheTrim)
 }
 
 // scriptEnv returns the environment of the queue scripts under test, with their state in state. It drops
@@ -76,7 +80,7 @@ func scriptEnv(t *testing.T, state string) []string {
 			strings.HasPrefix(kv, "SXIR_TRAIN=")
 	})
 	env = append(env,
-		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
+		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1", noCacheTrim,
 		"SXIR_MEM_CLASS=light", "SXIR_MEM_BUILD_DIR="+memDir(t),
 		// The jobs of the tests are light, and the tests of the slots and the queue rank them with the heavy
 		// ones: the light lanes are off unless a test turns them on (SXIR_LIGHT_LANE=1).
