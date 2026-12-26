@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -466,6 +467,57 @@ func TestOutputLimits(t *testing.T) {
 		if !r.Matched || r.JSON != "" || r.SExpr != "" || r.Error != tc.want {
 			t.Errorf("%s: matched %v, %d bytes of JSON, error %q, want %q; diagnostics %v", tc.name, r.Matched, len(r.JSON), r.Error, tc.want, r.Compile.Diagnostics)
 		}
+	}
+}
+
+// A recovered parse keeps its syntax errors when its tree is too large to write.
+func TestOutputLimitKeepsErrors(t *testing.T) {
+	defer func(n int) { maxJSONBytes = n }(maxJSONBytes)
+	maxJSONBytes = 16
+	src := `@start
+rule main = stmt* $$
+rule stmt = s:([a-z]+ ";") #recover(skip=[^;]+ ";") => $s
+`
+	r := call[parseResult](t, "parse", parseRequest{Grammar: src, Input: "ab;1;cd;"})
+	if !strings.HasPrefix(r.Error, "output too large") || r.JSON != "" || !r.Matched || !r.Recovered || len(r.Errors) != 1 {
+		t.Fatalf("recovered: %+v", r)
+	}
+}
+
+// Missing elements and fields are written, as null and nil, so they count toward the limit.
+func TestMeasureTreeCountsMissing(t *testing.T) {
+	elements := new(valueimpl.Node)
+	*elements.D() = valueimpl.NewElems(valueimpl.ListValueKind, 0, 0, []*valueimpl.Node{nil, nil, nil}, 0)
+	fields := new(valueimpl.Node)
+	*fields.D() = valueimpl.NewData(valueimpl.KindOf("P", ""), 0, 0, 0).WithFields(valueimpl.Fields{
+		{Name: "A", Value: (*valueimpl.Node)(nil)}, {Name: "B", Value: (*valueimpl.Node)(nil)}, {Name: "C", Value: (*valueimpl.Node)(nil)},
+	})
+	defer func(n int) { maxValues = n }(maxValues)
+	for name, n := range map[string]*valueimpl.Node{"elements": elements, "fields": fields} {
+		for most, want := range map[int]bool{3: false, 4: true} {
+			maxValues = most
+			if _, _, ok := measureTree(value.NodeOf(n)); ok != want {
+				t.Errorf("%s, at most %d values: ok %v, want %v", name, most, ok, want)
+			}
+		}
+	}
+}
+
+// The limit on the bytes of JSON applies while the compact JSON is written, not only to the indented
+// text: writing stops before the value that follows, which JSON cannot encode.
+func TestOutputLimitStopsWriting(t *testing.T) {
+	box := new(valueimpl.Node)
+	*box.D() = valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox([]any{strings.Repeat("y", 4096), math.NaN()})
+	defer func(n int) { maxJSONBytes = n }(maxJSONBytes)
+	maxJSONBytes = 1 << 10
+	if _, err := treeJSON(value.NodeOf(box)); err == nil || !strings.HasPrefix(err.Error(), "output too large") {
+		t.Errorf("error %v, want output too large", err)
+	}
+	// And to the indented text when the compact JSON fits: 21 bytes here, more than 50 indented.
+	*box.D() = box.D().WithBox([]any{1, 1, 1, 1, 1, 1, 1, 1, 1, 1})
+	maxJSONBytes = 32
+	if _, err := treeJSON(value.NodeOf(box)); err == nil || !strings.HasPrefix(err.Error(), "output too large") {
+		t.Errorf("indented: error %v, want output too large", err)
 	}
 }
 
