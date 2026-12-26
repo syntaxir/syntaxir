@@ -62,7 +62,8 @@ Two things to remember about these messages:
 
 A parser for an editor or a compiler should report every mistake in one pass and still return a tree.
 `#recover(skip=...)` on an expression says what to do when it fails: record the error, skip the input that `skip` matches
-and continue. Here a bad entry skips the rest of its line. Save as `robust.sxir`, which is `config.sxir` with the entry
+and continue. A parse recovers only when the input is invalid without recovery, so a correct file parses as it did
+before. Here a bad entry skips the rest of its line. Save as `robust.sxir`, which is `config.sxir` with the entry
 wrapped in `#recover`, and with the message of the previous section on `value`:
 
 ```sxir

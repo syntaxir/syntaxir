@@ -531,6 +531,10 @@ and the parses of a Document insert alike; a Document takes the limit when it is
 for the whole stream. The results, errors and compute units are those of the engine. A positive limit for a grammar
 without `#missing` is an error. See [Inserting a Missing Literal](recovery.md#inserting-a-missing-literal) for how insertion chooses its tokens.
 
+Insertion and `#recover` act only on an input that is invalid without them. The option `withoutRecovery: true` parses
+with both off, whatever `missingTokens` says, and every parser accepts it (see
+[When Recovery Runs](recovery.md#when-recovery-runs)).
+
 ## Cancellation and Compute Limits
 
 A parser generated with limit controls, which is the default, accepts `signal` and the `compute` and `memory` fields of `limits` in the
@@ -632,7 +636,7 @@ input that is not valid UTF-8 can show). To accept deeper input with the setting
 
 Generated TypeScript supports every feature of the grammar language: Rule Expressions, Operators Rules, left recursion, Predicates and variables, actions, built-in functions, `@error`,
 `#recover` and `#missing`. It adds `parseRule` for another start rule, a `unit` argument for the position unit, `recognize` (with
-`-recognize`) for matching without a tree, `limits.input`, `limits.depth` and `missingTokens`, and, unless generated with `-no-limits`, `signal` and the compute limit, in the options-aware
+`-recognize`) for matching without a tree, `limits.input`, `limits.depth`, `missingTokens` and `withoutRecovery`, and, unless generated with `-no-limits`, `signal` and the compute limit, in the options-aware
 entry points. With `-document` it adds [`createDocument`](generated-documents.md#typescript-documents), a Document that reuses the results of earlier parses as the Go `Document` does. With `-stream` it adds the push stream [`createStream`](generated-streams.md#typescript-streams), which the caller feeds chunk by chunk; the other entry points treat `#stream` as an ordinary repetition, as in Go.
 Typed values (`-types`) give interfaces and aliases, `parseValue`/`parseValueWithOptions` for the configured start rule and `parseRuleValue`/`parseRuleValueWithOptions` for a named one,
 while `parse` still returns Nodes. The [specification](../../spec/runtime/generated-parsers.md#compatibility-and-support) has
