@@ -81,6 +81,10 @@ jobs:
       tags: ${{ steps.plan.outputs.tags }}
     steps:
       - uses: actions/checkout@v4
+      - name: Use the build flags of the tree
+        run: |
+          flags=$(hack/build-flags.sh merge .) || exit 1
+          echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.1
