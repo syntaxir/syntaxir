@@ -544,9 +544,9 @@ rule reaches, wherever the rule is defined. The declaration is a check of the
 grammar and changes neither matching nor values nor cost.
 
 The promise is that of the class Linear, so it holds under the conditions of
-[Classification](../runtime/parsing.md#classification): a parse with
+[Classification](../runtime/parsing.md#classification): a recovery pass with
 missing-token insertion is outside it, and a grammar declared `@linear` can cost
-more than linear time in such a parse.
+more than linear time in a parse that runs such a pass.
 
 The grammar is valid only if the [classification](../runtime/parsing.md#classification)
 from each declared rule is Linear. Otherwise each cause of the classification,
