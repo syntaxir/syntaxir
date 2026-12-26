@@ -85,8 +85,8 @@ analyses.
   ([Rule Facts](../core-ir/attributes.md#rule-facts)).
 - **(E8) Growth.** A call of a leader $L$ at a position $p$ grows a seed. A
   growth has a **key**: its leader, its binding level and, in a parse with
-  insertion for a leader that can insert, whether its call is inside a
-  lookahead or the `skip` of an Operators Rule
+  insertion for an inserting leader ([Memoization](memoization.md#setting)),
+  whether its call is inside a lookahead or the `skip` of an Operators Rule
   ([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)).
   While a growth is open at $p$, every call at $p$ with its key, whatever the
   values of variables, does not evaluate the body: it fails while the seed is
@@ -422,13 +422,15 @@ A twin counts as its rule (E7).
 A call $C_i$ with $i < m$ has a call above it, so it is evaluating its body. If a
 call of a leader $L$ at $p$ is evaluating, every later call at $p$ with its
 key while it is active reads the growth and evaluates nothing (E8), so it has
-no call above it. A later call of $L$ at $p$ with another key, at another
-binding level or, with insertion, inside a lookahead when the first is
-outside, grows on its own and may have calls above it; its key is not that of
-an earlier call on the stack, whose growth it would have read. A `Nest` of $L$ cannot be among the later ones: by Lemma 4 the calls
-between them would give a way of left calls from $L$ to the rule $S$ that
-contains the `Nest`, and the `Nest` a left call from $S$ to $L$, so $S$ would be
-in the component of $L$, where (E7) puts no `Nest` of $L$. So each key is that of at most one of $C_1, \dots, C_{m-1}$.
+no call above it. A `Nest` of $L$ cannot be among the later ones: by Lemma 4
+the calls between them would give a way of left calls from $L$ to the rule $S$
+that contains the `Nest`, and the `Nest` a left call from $S$ to $L$, so $S$
+would be in the component of $L$, where (E7) puts no `Nest` of $L$. A later
+call of $L$ at $p$ with another key, at another binding level or, with
+insertion, inside a lookahead when the first is outside, grows on its own and
+may have calls above it; its key is not that of an earlier call on the stack,
+whose growth it would have read. So each key is that of at most one of $C_1,
+\dots, C_{m-1}$.
 
 The calls of leaders among $C_1, \dots, C_{m-1}$, at most $K$, split the
 others into at most $K + 1$ runs. If two calls of one run had the same

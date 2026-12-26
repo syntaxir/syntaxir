@@ -49,7 +49,11 @@ other rule about growth.
   call of a leader where it grows reads its current result, of the growth
   that (A4) gives it; a repetition stops
   at the first iteration that consumes no input; a recovery applies only when
-  its skip expression consumes input; actions have no recursion.
+  its skip expression consumes input; actions have no recursion. In an Operators
+  Rule an infix operator applied without consuming input ends the expression,
+  and the right operand of an operator part that consumed no input does not
+  apply such a part itself until it has consumed input
+  ([Termination](termination.md#evaluation), (E9)).
 - **(G5) Steps and contexts.**
   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules): a
   growing rule evaluates its body once for each step, and the number of steps
@@ -68,9 +72,9 @@ other rule about growth.
   records those of its result when the growth ends. The insertions of the
   step that stopped the growth are dropped, as its recovered errors are. No
   attempt is given back. Inside a lookahead and inside the `skip` of an
-  Operators Rule no literal inserts, and a call there of a leader that can
-  insert reads no growth that began outside (A4), so a lookahead reads no
-  current result that holds an insertion.
+  Operators Rule no literal inserts, and a call there of an inserting leader
+  reads no growth that began outside (A4), so a lookahead reads no current
+  result that holds an insertion.
 
 ## Setting
 
@@ -178,7 +182,7 @@ numbered as the proofs below use them.
   same.
 - **(A4) Growths are keyed per level.** A call reads the current result of a
   growth only if it has the same leader and the same binding level and, in a
-  parse with insertion for a leader that can insert, was made in the same
+  parse with insertion for an inserting leader, was made in the same
   lookahead state as the call that opened the growth: both inside a
   lookahead or the `skip` of an Operators Rule, or both outside.
 - **(A5) Runs taken at once consist of steps that adopted their result.**
@@ -211,7 +215,7 @@ are at most $N' + 1$ pieces. Counting the removed calls and a last call that
 reads a seed, $m \le (N' + 1) R + N' + 1$.
 
 With insertion the walk is one of the graph of the analysis with insertion
-(A1). A call at $\lambda = 1$ of an inserting leader whose growth is open
+(A1). A call at $\lambda = 1$ of an inserting leader whose growth is open only
 with $\lambda = 0$ is not answered and opens the growth of another key. The
 calls of a chain are nested and $\lambda$ never returns to $0$ along them, so
 that key does not occur before it in the chain, and the count of at most one
@@ -257,6 +261,15 @@ is answered at once (G4). A call that opens a growth makes at most $n - p + 2$
 steps (Lemma 2); each is the evaluation of the body of the call, whose calls
 at $p$ extend the chain by one and whose calls at later positions are smaller
 in the first component, so each step ends.
+
+The body of an Operators Rule looks for operators in a loop, and its right
+operands hold the lines again, so its size alone does not bound an evaluation
+of it. By (E9) of Termination, cited in (G4), one evaluation of it starts at
+most a constant times $n - p + 2$ parts, its right operands included
+([Termination Lemma 8](termination.md#lemma-8-finitely-many-parts)). Each part
+evaluates an expression of a line, whose calls are calls as above, so the
+evaluation of the body ends if they do. An operator that is inserted consumes
+no input, and (E9) bounds it as it bounds every part that consumes none.
 
 With insertion, a `#missing` literal that inserts is one step that makes no
 call, and recording the events of a result again is a finite pass over them.

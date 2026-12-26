@@ -646,11 +646,12 @@ caller supplies does not return ([Termination proof](../proofs/termination.md)).
 - A call of a left-recursive rule at a position where that rule is growing
   reads its current result instead of evaluating its body, whatever the values
   of variables (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
-  A growth is kept for each binding level and, for a rule that can insert a
-  missing token, apart inside and outside lookahead
-  ([Growths of Left Recursion](#growths-of-left-recursion)), which is a fixed number of
-  growths for a rule at a position.
-  A rule therefore cannot call itself at the same position without end.
+  A growth is kept for each binding level and, for an inserting rule (one that
+  holds a `#missing` literal or calls an inserting rule, anywhere in it, a
+  lookahead included), apart inside and outside lookahead ([Growths of Left
+  Recursion](#growths-of-left-recursion)), which is a fixed number of growths
+  for a rule at a position. A rule therefore cannot call itself at the same
+  position without end.
 - A repetition stops at the first iteration that consumes no input, an infix
   operator applied without consuming input ends its Operators Rule expression,
   and a recovery applies only when its skip expression consumes input.
@@ -961,12 +962,11 @@ parse reaches the cycle only by beginning at a start rule on it, and that start
 rule is memoized. A parse with missing-token insertion takes its cycles and
 leaders from the analysis with insertion
 ([Left Recursion](../language/parser-expressions.md#left-recursion)), and also
-leaves unmemoized every rule other than a leader that contains `#missing`,
-directly or through the rules it calls. A leader that contains `#missing` in
-that way keeps its growths, and the memo answers no call of it: it grows at
-every call that its own growing result does not answer, since what a rule that
-can insert matches depends on the insertions already on the path. Such a parse
-is outside the classes of [Classification](#classification).
+leaves unmemoized every inserting rule other than a leader. An inserting leader
+keeps its growths, and the memo answers no call of it: it grows at every call
+that its own growing result does not answer, since what an inserting rule
+matches depends on the insertions already on the path. Such a parse is outside
+the classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
 evaluating it, only where the alternative must begin with a terminal, a
@@ -1081,9 +1081,9 @@ which every backend keeps.
   result only of the growth of its own leader and level at its position; a left
   call of the same leader at another level starts a growth of its own there. The values of variables do not tell
   growths apart (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
-  In a parse that inserts missing tokens, the growth of a leader that can
-  insert is also told apart by whether its call is inside a lookahead or the
-  `skip` of an Operators Rule, where no token is inserted
+  In a parse that inserts missing tokens, the growth of an inserting leader is
+  also told apart by whether its call is inside a lookahead or the `skip` of an
+  Operators Rule, where no token is inserted
   ([`#missing`](../language/pragmas.md#missing)): such a call inside one does
   not read the current result of a growth that began outside, and grows the
   leader there on its own, without insertion.

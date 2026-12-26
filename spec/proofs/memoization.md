@@ -8,7 +8,7 @@ the value, the recovered errors and the syntax error of a parse that evaluates
 every call, including calls of the rules of left-recursion cycles and calls
 whose results read the growing result of a left recursion. It covers the
 parses that insert [`#missing`](../language/pragmas.md#missing) tokens: the
-memo answers there no call of a rule that can insert, and the results that it
+memo answers there no call of an inserting rule, and the results that it
 does answer with depend on no insertion. The proof also
 states what a memo entry must satisfy to be reused, so that the
 [Document proof](documents.md) can extend the same induction to entries and
@@ -176,14 +176,14 @@ evaluating it, under these conditions:
 concerns the table, and (C) and (D) state the item on contexts; (L) is
 assumption (A2) below, which applies to what (D) keeps as to an entry. (N) is
 the rule of the same section for a parse with missing-token insertion: it
-memoizes no rule that contains `#missing`, directly or through the rules it
-calls, grows a leader that contains one at every call, and keeps in a context
-no result of such a rule or leader. Which
-outcomes $\mathcal{M}$ stores, and when it uses them, is otherwise free. Storing none, storing from the second call at a
-position, or not storing the results of some rules are all instances of
-$\mathcal{M}$. A test of equality of two current results that only ever
-claims equality for equal results, such as one that compares identities given
-to equal results, is an instance too: it can only make $\mathcal{M}$ reuse less.
+memoizes no inserting rule, grows an inserting leader at every call, and keeps
+in a context no result of an inserting rule. Which outcomes $\mathcal{M}$
+stores, and when it uses them, is otherwise free. Storing none, storing from the
+second call at a position, or not storing the results of some rules are all
+instances of $\mathcal{M}$. A test of equality of two current results that only
+ever claims equality for equal results, such as one that compares identities
+given to equal results, is an instance too: it can only make $\mathcal{M}$ reuse
+less.
 
 **Parses that compare no range.** Examined ranges enter the comparisons of
 (D) only in a [Document](../runtime/documents.md) parse, as

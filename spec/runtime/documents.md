@@ -228,16 +228,15 @@ Document inserts missing tokens for [`#missing`](../language/pragmas.md#missing)
 as a parse of its text from scratch with that limit does: each `Parse` and
 `Snapshot` has the whole limit `n`, and attempts of earlier parses do not count.
 No result that depends on insertions reaches a later parse. A parse with
-insertion memoizes no rule that contains `#missing`, directly or through the
-rules it calls ([Evaluations of Rules](parsing.md#evaluations-of-rules)), and
-records no run during which an iteration reached a `#missing` literal outside a
-lookahead or restored an insertion ([Reuse Model](#reuse-model)); so a result
-that a later parse reuses has neither inserted a token nor taken an attempt. A
-parse that exhausts the limit returns a `*MissingTokenLimitError` and no result,
-and clears the memo and the runs as an [interruption](#interruption) does;
-`Snapshot` returns a nil snapshot, so the snapshot published before stays the
-latest. A grammar that uses `#missing` parses with strict literals when the
-limit is zero.
+insertion memoizes no inserting rule other than a leader ([Evaluations of
+Rules](parsing.md#evaluations-of-rules)), and records no run during which an
+iteration reached a `#missing` literal outside a lookahead or restored an
+insertion ([Reuse Model](#reuse-model)); so a result that a later parse reuses
+has neither inserted a token nor taken an attempt. A parse that exhausts the
+limit returns a `*MissingTokenLimitError` and no result, and clears the memo and
+the runs as an [interruption](#interruption) does; `Snapshot` returns a nil
+snapshot, so the snapshot published before stays the latest. A grammar that uses
+`#missing` parses with strict literals when the limit is zero.
 
 ### Reuse
 

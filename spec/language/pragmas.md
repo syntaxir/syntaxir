@@ -261,7 +261,7 @@ identity a function of positions alone, so the current result of a growth
 that a call takes records the insertions of the evaluation that it stands for,
 and the identities at a position stay finite, so a nullable repetition or
 growth that calls the rule again cannot insert forever. The memo answers no
-call of a rule that can insert
+call of an inserting rule
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
 Backtracking removes inserted values and diagnostics, but does
 not refund attempted insertions. Installing events from a growing LR seed also
