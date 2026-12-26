@@ -18,6 +18,9 @@
 # run runs the whole packages of the shard in one go test and each part in a go test of its own, goes on after a
 # failure, and exits 1 when any of them failed. FLAGS go to every go test, after -tags.
 set -uo pipefail
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$(dirname "$0")/build-flags.sh" merge "$(dirname "$0")/..") || exit 2
+export GOFLAGS
 cd "$(dirname "$0")/.." || exit 1
 DEFAULT_MINUTES=1
 die() { echo "test-shards: $*" >&2; exit 2; }
