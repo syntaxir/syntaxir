@@ -104,7 +104,7 @@ The operations of the component `recovered`.
 | `op rec.none(errs Errs) bool` | none | `0` | Reports whether the list of errors is empty. The null handle is the empty list. |
 | `op stream.settleErrors() [stream] noreturn` | writes recovered | `16` | Forgets the recovered errors, which were delivered and collected, and counts none as delivered. It costs one step for each slot it clears of the scratch it keeps for the next element, which holds at most 16; a larger list is released without clearing it. Requires: The parse retains the tail (stream.tail), and no call holds a mark of the list. |
 | `op missing.active() bool [missing]` | reads recovered | `0` | Reports whether the parse runs in the missing-token mode. |
-| `op missing.recompute(r Rule) bool [missing]` | reads recovered, rules | `0` | Reports whether a result of the rule is evaluated again instead of being reused from the memo: the parse runs in the missing-token mode and the rule or a rule it calls can insert a missing token. |
+| `op missing.recompute(r Rule) bool [missing]` | reads recovered, rules | `0` | Reports whether a result of the rule is evaluated again instead of being reused from the memo: the parse runs in the missing-token mode and the rule is [inserting](../proofs/memoization.md#setting). |
 | `op missing.mark() int [missing]` | reads recovered | `0` | Returns a mark of the missing-token record, for missing.reset. |
 | `op missing.activation() int [missing]` | reads recovered | `0` | Returns the start of the innermost activation of an Operators Rule, which missing.setActivation set: the activation that a #missing site of a line of the rule inserts for. It is 0 outside the missing-token mode. |
 | `op missing.setActivation(start int) [missing] noreturn` | writes recovered | `0` | Sets the start of the innermost activation of an Operators Rule, which missing.activation returns, to start, in the missing-token mode; does nothing outside it. |
@@ -215,11 +215,11 @@ The operations of the component `rules`.
 
 | Declaration | State | Cost | Contract |
 |:--|:--|:--|:--|
-| `op rule.memo(r Rule) bool` | none | `0` | Reports whether the rule is memoized. A parse in the missing-token mode memoizes no rule that can insert a missing token. |
+| `op rule.memo(r Rule) bool` | none | `0` | Reports whether the rule is memoized. A parse in the missing-token mode memoizes no inserting rule. |
 | `op rule.leader(r Rule) bool` | none | `0` | Reports whether the rule leads a left-recursive cycle. |
 | `op rule.plain(r Rule) bool` | none | `0` | Reports whether the rule has no captures, so that its plain body serves its invocation. |
-| `op rule.docMemo(r Rule) bool` | none | `0` | Reports whether a Document parse memoizes the rule. A Document parse in the missing-token mode memoizes no rule that can insert a missing token other than a leader, whose growth keeps its seed in the memo. |
-| `op rule.docOnlyMemo(r Rule) bool` | none | `0` | Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for a rule that can insert a missing token in a parse in the missing-token mode. |
+| `op rule.docMemo(r Rule) bool` | none | `0` | Reports whether a Document parse memoizes the rule. A Document parse in the missing-token mode memoizes no inserting rule other than a leader, whose growth keeps its seed in the memo. |
+| `op rule.docOnlyMemo(r Rule) bool` | none | `0` | Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for an inserting rule in a parse in the missing-token mode. |
 | `op rule.positional(r Rule) bool` | none | `0` | Reports whether the results of the rule may depend on positions, not only on the input they examine. |
 | `op rule.cyclic(r Rule) bool` | none | `0` | Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule. |
 | `op rule.novalue(r Rule) bool` | none | `0` | Reports whether the rule makes no value: its calls return the null value. |
