@@ -281,6 +281,47 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					}
 					c++
 				}
+			case sScanAtEnd:
+				// As the slow twin runs opScanAtEnd: scanClass with the count, the start of the walk
+				// and the site of the SCANCLASSAT, then the SCANENDAT. The walk of the site at the hot
+				// span and the end of a hot run find the position written back and the units charged.
+				x := &xs[pc]
+				c, start, site := *at(w, x.r[5]), *at(w, x.r[4]), int(x.x[2])
+				hot := p.Tuning().ScanHotSpan()
+				for {
+					ch, size, ok := peek(pos)
+					if !ok || !vm.has(p, x.x[0], ch) {
+						expect(pos, state.ExpID(x.x[1]))
+						*at(w, x.r[0]), *at(w, x.r[1]), *at(w, x.r[2]), *at(w, x.r[3]) = int(ch), size, b2i(ok), c
+						break
+					}
+					pos += size
+					if size > 0 {
+						k.add(uint64(size))
+					}
+					c++
+					if site > 0 && c == hot {
+						k.flush()
+						p.Pos = pos
+						c = p.ScanReach(site, start, c)
+						pos = p.Pos
+						k.reload()
+						if flat {
+							bs = p.Bs
+						}
+					}
+				}
+				pc++
+				if e := &xs[pc]; *at(w, e.r[1]) >= hot {
+					k.flush()
+					p.Pos = pos
+					p.ScanEnd(e.k, *at(w, e.r[0]), *at(w, e.r[1]))
+					pos = p.Pos
+					k.reload()
+					if flat {
+						bs = p.Bs
+					}
+				}
 			case sMatchClassAdvance:
 				ch, size, ok := peek(pos)
 				live := in.fl != 0

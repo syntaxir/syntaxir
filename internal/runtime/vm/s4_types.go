@@ -217,6 +217,9 @@ const (
 	sPeekGuardJump
 	sEqWJumpFalse
 	sEqWJumpTrue
+	// sScanAtEnd runs the decoded opScanAtEnd, a SCANCLASSAT and the SCANENDAT after it, in the loop;
+	// only the walk of its site at the hot span and the end of a hot run reach the parser's state.
+	sScanAtEnd
 	numSops
 )
 
