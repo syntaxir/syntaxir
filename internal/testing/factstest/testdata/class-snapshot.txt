@@ -380,8 +380,8 @@ class linear degree=0 witnessed=0 combinations=1
 memoized: member string value
 # testdata/grammars/python/python.sxir as written sha256 19b5af93a0bb9d73199cc37c569106baefb6bfad36a703c4dbc9a23436897c5b
 # testdata/grammars/python/python.sxir every rule a start sha256 6e6fd65b3bdc45f66495f665b4d9ae757fc5391c1c6df7c71f2dfdbf9700b96a
-# testdata/grammars/typescript/typescript.sxir as written sha256 26122d28a134cc031365b24dded88a723bf38db31d0ffd76b2f90d311265cb30
-# testdata/grammars/typescript/typescript.sxir every rule a start sha256 71b8a36a9b07ca8cfcd40b1ee56124e2dcfba1bd138169c47bdd22fd26e87345
+# testdata/grammars/typescript/typescript.sxir as written sha256 f4646a93178ac67ff8ad413b854b4594f0af85feae3a9a0e29bdea9e73f7b25b
+# testdata/grammars/typescript/typescript.sxir every rule a start sha256 ba182232667a372024fd807f5adc76ebe4798f03612dbbdf9c6790d13cb63573
 # testdata/grammars/xml/xml.sxir as written
 class unknown degree=0 witnessed=2 combinations=1
 memoized: att_value choice comment cp element entity_value eq external_id misc_list nmtoken pi pubid_literal reference sequence system_id system_literal
@@ -414,8 +414,8 @@ reason 152:14 in choice: other unknown degree=0: the evaluations of the call of 
 reason 157:36 in cp: other unknown degree=0: the alternative at 157:36 in rule cp is not committing against the later alternative sequence at 157:45 in rule cp, and units that are not committing are nested in it without bound through a recursion of rule calls
 # testdata/grammars/yaml/yaml.sxir as written sha256 34eaa3eca70d478b617b025b449248337d193014a03758b820f28bbe378cbdf1
 # testdata/grammars/yaml/yaml.sxir every rule a start sha256 b2aed4282cec3dd27b6b3ebfca1d4f24df6a6e240b030d604f5d021e4b893ae9
-# sxir.sxir as written sha256 6d6171118df1dad0cbbc5189470db6374a03b74d224bd7771481eb10602c5d69
-# sxir.sxir every rule a start sha256 70832538ca5cb1cd39d54fe3f38111b4d328be2d8e29d46960c32be4eaf17077
+# sxir.sxir as written sha256 fd4ed6e14fb19a3de7c47bc0570a2b05a9c52d98ab3033a62444022f2f89d5ff
+# sxir.sxir every rule a start sha256 938514d360d5feaa14658130b0910ac0748ff494d900bc0ca35316a1e90ca27b
 # control E0 repetition after backtracking, safe
 class linear degree=0 witnessed=0 combinations=1
 memoized: 
