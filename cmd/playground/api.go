@@ -481,13 +481,13 @@ func runParse(req parseRequest) parseResult {
 		node = value.Node{}
 	}
 	if node.IsValid() {
-		text, err := treeJSON(node)
-		if err != nil {
+		// A tree too large to write still leaves the syntax errors of the parse to report.
+		if text, err := treeJSON(node); err != nil {
 			res.Error = err.Error()
-			return res
+		} else {
+			res.JSON = text
+			res.SExpr = node.String()
 		}
-		res.JSON = text
-		res.SExpr = node.String()
 	}
 	if err != nil {
 		var list value.SyntaxErrors
@@ -555,11 +555,14 @@ func measureTree(n value.Node) (count, depth int, ok bool) {
 		for _, c := range it.n.Elems() {
 			if c.IsValid() {
 				stack = append(stack, item{c, it.depth + 1})
+			} else {
+				values++ // a missing element is written too
 			}
 		}
 		var elements map[value.Node]bool
 		for _, c := range it.n.Fields() {
 			if !c.IsValid() {
+				values++ // so is a missing field
 				continue
 			}
 			// A scalar or a list in a field is part of its node, not a node of the tree.

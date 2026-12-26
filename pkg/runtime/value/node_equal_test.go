@@ -148,3 +148,13 @@ func TestEqualCyclesAndDepth(t *testing.T) {
 		t.Error("deep tuples")
 	}
 }
+
+// A list in a graph built by hand may hold nodes, which print as they do elsewhere.
+func TestStringOfNodesInList(t *testing.T) {
+	leaf := stored(valueimpl.NewString(valueimpl.MatchKind, 0, 1, "a", 0))
+	box := stored(valueimpl.NewData(valueimpl.BoxKind, 0, 1, 0).WithBox([]any{leaf, 7, []any{leaf, "b"}}))
+	a := NodeOf(leaf).String()
+	if got, want := NodeOf(box).String(), "["+a+" 7 ["+a+` "b"]]`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
