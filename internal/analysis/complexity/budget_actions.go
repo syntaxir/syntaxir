@@ -301,10 +301,10 @@ const (
 
 // actionCharges is what the actions of the rules charge.
 type actionCharges struct {
-	k       map[string]uint64       // the constant of the actions of each rule outside its body
-	at      map[core.Node]uint64    // the constant of each predicate and binding
+	// expr is the charge of each action expression: the action of a rule or of a line of an
+	// Operators Rule, a predicate or a binding.
+	expr    map[core.ActionExpr]exprCharge
 	it      map[*core.Repeat]uint64 // the charge of each iteration of a repetition
-	a       map[string]uint64       // the charge of each rule for each byte of its read input
 	reason  string                  // why a charge has no bound, or empty
 	stream  bool                    // a rule that the start rule reaches has a #stream: text counts its size
 	vals    [2]map[string]*aval     // the value of each rule, by valMode (ruleValOf)
@@ -314,6 +314,10 @@ type actionCharges struct {
 	minBusy map[string]bool         // the rules whose fewest bytes are being found
 }
 
+// exprCharge is the charge of one action expression apart from its terms for the iterations of
+// repetitions: the constant k, and a for each byte of its read input.
+type exprCharge struct{ k, a uint64 }
+
 // actionChargesOn says whether the budget charges each action by what it builds, as the record
 // derives it. The variable is a test hook: off is the mutant that charges 1 for each action of a
 // rule and 0 for the rest, as the record first counted (TestBudgetActionWitness).
@@ -321,12 +325,12 @@ var actionChargesOn = true
 
 // deriveCharges derives the charges of the actions of the rules that the start rule reaches.
 func (k *classifier) deriveCharges() *actionCharges {
-	ch := &actionCharges{k: map[string]uint64{}, at: map[core.Node]uint64{}, it: map[*core.Repeat]uint64{},
-		a: map[string]uint64{}, minLen: map[string]uint64{}, minBusy: map[string]bool{}}
+	ch := &actionCharges{expr: map[core.ActionExpr]exprCharge{}, it: map[*core.Repeat]uint64{},
+		minLen: map[string]uint64{}, minBusy: map[string]bool{}}
 	if !actionChargesOn {
 		for _, r := range k.rules {
-			if k.ruleAction(r.Name) != nil {
-				ch.k[r.Name] = 1
+			if t := k.ruleAction(r.Name); t != nil {
+				ch.expr[t] = exprCharge{k: 1}
 			}
 		}
 		return ch
@@ -349,7 +353,7 @@ func (k *classifier) deriveCharges() *actionCharges {
 		if !k.reach[r.Name] {
 			continue
 		}
-		place := func(t core.ActionExpr, env *actionEnv, at func(uint64)) {
+		place := func(t core.ActionExpr, env *actionEnv) {
 			_, c := k.evalAction(ch, t, env)
 			if c.inf {
 				if ch.reason == "" {
@@ -357,27 +361,29 @@ func (k *classifier) deriveCharges() *actionCharges {
 				}
 				return
 			}
-			at(c.k)
+			e := ch.expr[t]
+			e.k = sat(e.k, c.k)
 			for t, x := range c.terms {
 				switch {
 				case t.level != 0:
 					// sumEach returns the terms of a lambda to the level of the list.
 					panic("complexity: a charge with a term of a lambda")
 				case t.rep == nil:
-					ch.a[r.Name] = sat(ch.a[r.Name], x)
+					e.a = sat(e.a, x)
 				default:
 					ch.it[t.rep] = sat(ch.it[t.rep], x)
 				}
 			}
+			ch.expr[t] = e
 		}
 		if t := k.ruleAction(r.Name); t != nil {
-			place(t, &actionEnv{rule: r.Name}, func(c uint64) { ch.k[r.Name] = sat(ch.k[r.Name], c) })
+			place(t, &actionEnv{rule: r.Name})
 		}
 		if pr, ok := r.Body.(*core.OperatorsRule); ok {
 			for _, l := range valueLines(pr) {
 				if l.Action != nil {
 					op := k.exprVal(ch, l.Body, r.Name, valDown)
-					place(l.Action, &actionEnv{rule: r.Name, op: op}, func(c uint64) { ch.k[r.Name] = sat(ch.k[r.Name], c) })
+					place(l.Action, &actionEnv{rule: r.Name, op: op})
 				}
 			}
 		}
@@ -391,7 +397,7 @@ func (k *classifier) deriveCharges() *actionCharges {
 			default:
 				return
 			}
-			place(t, &actionEnv{rule: r.Name}, func(c uint64) { ch.at[n] = sat(ch.at[n], c) })
+			place(t, &actionEnv{rule: r.Name})
 		})
 	}
 	return ch

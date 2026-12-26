@@ -96,8 +96,9 @@ type Classification struct {
 	// values of the variables that memoized rules read at one position.
 	Combinations int
 	// Budget is the bound on the compute units of a parse that the classification derives, for the
-	// class Linear only, and nil for any other class. It is reported and is not applied as a
-	// default limit.
+	// class Linear only, and nil for any other class and for a Linear grammar whose bound the
+	// derivation cannot give (an action whose values it cannot bound by the input they read). It is
+	// reported and is not applied as a default limit.
 	Budget *Budget
 	// NoBudget says why a grammar of the class Linear has no Budget: the charge of an action reads
 	// a value whose size the classification cannot bound. It is empty otherwise.
@@ -111,6 +112,13 @@ type Classification struct {
 // bound is a report and is not the default of Limits.Compute.
 type Budget struct {
 	PerUnit, Fixed uint64
+	// Unproved reports that the bound holds a count that the proof of linear cost does not bound
+	// by a stated constant: the activations of a scanning source in a rule that calls no rule and
+	// is not memoized at its calls, of a bounded scan, of a repetition whose walks keep records or
+	// of the call that starts the growth of a leader, or the units of an action, predicate or
+	// binding whose values or operations on values grow with the input. The bound is then
+	// conditional on the count that it takes for them.
+	Unproved bool
 }
 
 // Classify classifies the cost of parsing with the grammar g from its start rule start, the
@@ -124,7 +132,7 @@ func Classify(ctx context.Context, g *ast.Grammar, start string) (*Classificatio
 	}
 	var budget *Budget
 	if c.Budget != nil {
-		budget = &Budget{PerUnit: c.Budget.PerUnit, Fixed: c.Budget.Fixed}
+		budget = &Budget{PerUnit: c.Budget.PerUnit, Fixed: c.Budget.Fixed, Unproved: c.Budget.Unproved}
 	}
 	return &Classification{
 		Budget:          budget,

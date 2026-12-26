@@ -3,40 +3,84 @@ package complexity
 import (
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/middleend/corepass"
 )
 
 func TestBudgetDerivation(t *testing.T) {
 	for _, c := range []struct {
 		name, src string
 		per       uint64
+		// unproved marks a bound that depends on a count that has no proved constant: of a scanning
+		// source in a rule that calls no rule and is not memoized at its calls, of a bounded scan, of
+		// a repetition whose walks keep records, of the growth activations of a leader, or of
+		// values that grow with the input.
+		unproved bool
 	}{
 		// "ab" counts its two bytes and an error, "c" one byte and an error; the start rule is
-		// evaluated three times at a position (Lemma 3), and no call evaluates a twin of it.
-		{"literals", "@start\nrule main = \"ab\" \"c\" $$\n", 15},
-		// A class counts four units and an error; the repetition covers each position twice.
-		{"repetition", "@start\nrule main = [a-z]* $$\n", 30},
-		// a is not memoized, so its two call sites evaluate it three times each: main costs 3 * 2
-		// for its two calls and a costs 6 * 2 for its literal (Lemma 10).
-		{"transient rule", "@start\nrule main = a a $$\nrule a = \"x\"\n", 18},
-		// e is in a cycle of one rule, so it is evaluated 3 * (1 + 1) times: 6 * 7 for its call and
-		// three literals, and 3 * 1 for the call of e in main (Lemma 5).
-		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", 45},
-		// The inner repetition counts its body twice, and the outer one its body twice, the inner
-		// repetition's body included: (2 + 2 + 2 + 2 + 2) * 3.
-		{"nested repetitions", "@start\nrule main = (\"a\" \"b\"*)* $$\n", 30},
+		// evaluated once, by the entry call (Lemma 10).
+		{"literals", "@start\nrule main = \"ab\" \"c\" $$\n", 5, false},
+		// A class counts four units and an error; the repetition, evaluated once for each position,
+		// counts 6 activations for each position and 1 for each evaluation (Lemma 4).
+		{"repetition", "@start\nrule main = [a-z]* $$\n", 5 * (6 + 1), true},
+		// a, evaluated twice, holds a repetition: 6 + 2 = 8 iterations over both evaluations, each
+		// "x" 2 and a suffix copy of the run site 1, and main 2 for its calls. Swapping the counts
+		// for each position and each evaluation would give 1 + 6 * 2 = 13 iterations.
+		{"repetition evaluated twice", "@start\nrule main = a a $$\nrule a = \"x\"*\n", 2 + (6+2)*(2+1), true},
+		// A finite repetition is no scanning source: it counts its 3 iterations for each of the 2
+		// evaluations of a, "x" 2 each, and main 2 for its calls.
+		{"finite repetition", "@start\nrule main = a a $$\nrule a = \"x\" #repeat(3)\n", 2 + 2*3*2, false},
+		// a is not memoized, so its two call sites evaluate it twice: main costs 2 for its two calls
+		// and a costs 2 * 2 for its literal (Lemma 10).
+		{"transient rule", "@start\nrule main = a a $$\nrule a = \"x\"\n", 6, false},
+		// a is memoized, as it has a call and two call sites, and evaluated 3 times for each of its
+		// 2 variants at each position (Lemma 3): 6 evaluations, each with a call of b, which is not
+		// memoized and so is evaluated 6 times, "x" 2 each; main counts 2 calls and two literals.
+		{"memoized rule", "@start\nrule main = a \"1\" a \"2\" $$\nrule a = b\nrule b = \"x\"\n", 3*2 + 3*2*2 + 2 + 2*2, false},
+		// e leads a cycle of one rule, with a growth at each position in each of the 2 lookahead
+		// states, 2 steps each, and the growth activations of a scanning source, 6 for each of the
+		// 2 call places of the cycle's rule: main's call and e's left call. Each of the 16
+		// evaluations counts its call and three literals, 7, and main 1 for its call of e (Lemma 5).
+		// The 6 growth activations have no proved constant, so the bound is unproved.
+		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6*2)*7 + 1, true},
+		// The start rule leads the cycle: its 2 call places are the entry call and its left call, so
+		// again 2*2 + 6*2 = 16 evaluations, each with its left call and three literals, 7.
+		{"start rule on a cycle", "@start\nrule main = main \"+\" \"a\" / \"a\"\n", (2*2 + 6*2) * 7, true},
+		// An Operators Rule without a skip, of one level, evaluated once at each position: the
+		// operand line is evaluated in each of the 13 + 39 * 6 = 247 heads, its "a" 2 units, and the
+		// infix line in each of the 246 + 247 = 493 rounds, its "+" 2 units; e is not memoized and
+		// main calls it once.
+		{"operators", "@start\nrule main = e $$\nrule e = #operators { operand \"a\"; level add { infix left \"+\" } }\n", 1 + 247*2 + 493*2, true},
+		// The same rule evaluated twice at each position, by two calls: 234 + 13 * 2 = 260 heads
+		// and 468 + 25 * 2 = 518 rounds; main counts 2 calls and ",". Swapping the counts for each
+		// position and each evaluation would give 13 + 234 * 2 heads.
+		{"operators evaluated twice", "@start\nrule main = e \",\" e $$\nrule e = #operators { operand \"a\"; level add { infix left \"+\" } }\n", 2 + 2 + 260*2 + 518*2, true},
+		// With a skip line, evaluated before each head and each round: 702 + 38 = 740 skips, " " 2
+		// each, besides the 247 heads and 493 rounds.
+		// e, called at two binding levels and memoized as it calls n from two call sites, is
+		// evaluated 3 times for each level (Lemma 3), m = 6: 234 + 13 * 6 = 312 heads, each with the
+		// call of n, which evaluates "a" (2), and 468 + 25 * 6 = 618 rounds, each with "+" and "*" (2
+		// each); main counts 2 calls and ",". One level would give m = 3.
+		{"operators at two binding levels", "@start\nrule main = e \",\" level(e, mul) $$\nrule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n", 2 + 2 + 312*(1+2) + 618*(2+2), false},
+		{"operators with a skip", "@start\nrule main = e $$\nrule e = #operators { skip \" \"; operand \"a\"; level add { infix left \"+\" } }\n", 1 + 740*2 + 247*2 + 493*2, true},
+		// The outer repetition, evaluated once at each position, counts 6 + 1 = 7 iterations, and the
+		// inner one, evaluated in each of those, 6 + 7 = 13: "a" 2 * 7 and "b" 2 * 13. The inner
+		// repetition is a run site, restarted by the outer one, whose suffix copies count 1 for each
+		// of its 13 iterations.
+		{"nested repetitions", "@start\nrule main = (\"a\" \"b\"*)* $$\n", 2*7 + 2*13 + 13, true},
 		// "a" and ";" count 2 each, the recovery 2 (the error built, and the error charged again at a
-		// take, Lemma 14), its skip a class under a repetition (4 + 1, twice) and ";" (2), and the
-		// take at the store that ends the evaluation 1: 2 + 2 + 2 + 10 + 2 + 1, evaluated three
-		// times.
-		{"recovery", "@start\nrule main = (\"a\" \";\") #recover(skip=[^;]* \";\") $$\n", 57},
+		// take, Lemma 14), its skip a class under a repetition (4 + 1, 6 + 1 times) and ";" (2), and the
+		// take at the store that ends the evaluation 1: 2 + 2 + 2 + 5 * 7 + 2 + 1.
+		{"recovery", "@start\nrule main = (\"a\" \";\") #recover(skip=[^;]* \";\") $$\n", 2 + 2 + 2 + 5*7 + 2 + 1, true},
 		// With a recovery, a call adds 1 for the list that it may record: main is 2 for the call and 1
-		// for the take, evaluated three times; a is "x" 2, the recovery 2, its skip 12 and the take 1,
-		// evaluated three times, as main evaluates it three times and calls it once (Lemma 10):
-		// 9 + 51.
-		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 60},
-		// Two captures and two literals: 1 + 2 + 1 + 2, evaluated three times. The action returns
-		// a capture and builds nothing, so its charge is 0.
-		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => x\n", 18},
+		// for the take; a, evaluated once as main calls it once (Lemma 10), is "x" 2, the recovery 2,
+		// its skip 5 * 7 + 2 and the take 1: 3 + 42.
+		{"recovery with a call", "@start\nrule main = a $$\nrule a = (\"x\" #recover(skip=[^;]* \";\"))\n", 3 + 2 + 2 + 5*7 + 2 + 1, true},
+		// The captures count nothing, nor does the action, which reads one and builds nothing: the
+		// literals 2 + 2.
+		{"captures and action", "@start\nrule main = x:\"a\" y:\"b\" => $x\n", 4, false},
+		// The action builds a list of three elements, 3: the literals 2 + 2 and 3.
+		{"values of an action", "@start\nrule main = x:\"a\" y:\"b\" => list(1, 2, 3)\n", 7, false},
 	} {
 		got := classifySource(t, c.src)
 		if got.Class != ClassLinear {
@@ -46,9 +90,19 @@ func TestBudgetDerivation(t *testing.T) {
 			t.Fatalf("%s: no budget", c.name)
 		}
 		t.Logf("%s: %+v", c.name, *got.Budget)
-		if got.Budget.PerUnit != c.per || got.Budget.Fixed != c.per+budgetEntry {
-			t.Errorf("%s: budget %+v, want per unit %d", c.name, *got.Budget, c.per)
+		if got.Budget.PerUnit != c.per || got.Budget.Fixed != c.per+budgetEntry || got.Budget.Unproved != c.unproved {
+			t.Errorf("%s: budget %+v, want per unit %d, unproved %v", c.name, *got.Budget, c.per, c.unproved)
 		}
+	}
+}
+
+// TestBudgetTwoLeaders checks that a Linear grammar whose left-recursion cycle has two leaders, S
+// and R, has no budget: the proof counts the growths that such a cycle nests by constants that it
+// does not state.
+func TestBudgetTwoLeaders(t *testing.T) {
+	got := classifySource(t, "@start\nrule main = S $$\nrule S = S \"w\" / R \"z\"\nrule R = (R \"b\" / \"c\") / S \"y\"\n")
+	if got.Class != ClassLinear || got.Budget != nil {
+		t.Errorf("class %v, budget %v, want a Linear grammar without a budget", got.Class, got.Budget)
 	}
 }
 
@@ -64,11 +118,12 @@ func TestBudgetOnlyForLinear(t *testing.T) {
 }
 
 // TestBudgetCombinations checks that the bound includes K, the number of combinations of the
-// values of the variables with finite values.
+// values of the variables with finite values: main counts its call, and a, which it calls once, its
+// literal, 3 for each of the K = 2 combinations. The predicates build no values and count nothing.
 func TestBudgetCombinations(t *testing.T) {
 	got := classifySource(t, "var v int = 0\n@start\nrule main = {v := 1} a $$\nrule a = {v == 1} \"x\"\n")
 	if got.Class != ClassLinear || got.Budget == nil || got.Combinations != 2 || got.Budget.Combinations != 2 ||
-		got.Budget.PerUnit != 30 || got.Budget.Fixed != 32 {
+		got.Budget.PerUnit != 6 || got.Budget.Fixed != 8 {
 		t.Errorf("class %v, K %d, budget %+v", got.Class, got.Combinations, got.Budget)
 	}
 }
@@ -86,9 +141,9 @@ func TestBudgetUnits(t *testing.T) {
 // TestBudgetMemoKey checks the term of the memo key: a rule that reads a variable and that the
 // memo answers adds one unit for each call of it, besides the two predicates that read and bind
 // the variable. Both grammars have one start rule that calls a twice, and a that calls b; a is
-// memoized because it has a call and two call sites. Per unit of K the key adds
-// 2 sites * 3 evaluations of main = 6, the predicate in main 1 * 3 = 3 and the one in a 1 * 6 = 6,
-// as a, which can have a value-free twin, counts three evaluations for each of two variants.
+// memoized because it has a call and two call sites, and evaluated 3 times for each of its two
+// variants (Lemma 3). Per unit of K the key adds 1 at each of the 2 sites in main, which is
+// evaluated once; the predicates build no values and count nothing.
 func TestBudgetMemoKey(t *testing.T) {
 	plain := classifySource(t, "@start\nrule main = a \"1\" a \"2\" $$\nrule a = b\nrule b = \"x\"\n")
 	keyed := classifySource(t, "var v int = 0\n@start\nrule main = {v := 1} a \"1\" a \"2\" $$\nrule a = {v == 1} b\nrule b = \"x\"\n")
@@ -98,32 +153,33 @@ func TestBudgetMemoKey(t *testing.T) {
 	if !plain.Memoized["a"] || !keyed.Memoized["a"] {
 		t.Fatalf("a is not memoized: %v %v", plain.Memoized, keyed.Memoized)
 	}
-	if want := plain.Budget.PerUnit + 15; keyed.Budget.PerUnit != want*uint64(keyed.Combinations) {
+	if want := plain.Budget.PerUnit + 2; keyed.Budget.PerUnit != want*uint64(keyed.Combinations) {
 		t.Errorf("keyed per unit %d with K = %d, want %d times K (plain %d)", keyed.Budget.PerUnit, keyed.Combinations, want, plain.Budget.PerUnit)
 	}
 }
 
 // TestBudgetActionCharges checks the charge of actions (record 079, The Charge of an Action). In
-// each grammar main is evaluated three times at a position, and its body is a capture (1) of a
-// class under a repetition (5, twice), 11 in all; W is 1, so a charge of a per byte of read input
-// adds 2 * a.
+// each grammar main, the start rule, is evaluated once at a position, by the entry call, and its
+// body is a class (5) under a repetition, a scanning source of 6 + 1 activations: 35 in all. The
+// constant of a charge counts once, at the place of the action; W is 1, so a charge of a per byte
+// of read input adds 7 * a, the activations of a source at that place.
 func TestBudgetActionCharges(t *testing.T) {
 	for _, c := range []struct {
 		name, action string
 		per          uint64
 	}{
 		// Each + builds the string of its operands: 2 bytes per byte of input.
-		{"join", "text($a) + text($a)", 3 * (11 + 2*2)},
+		{"join", "text($a) + text($a)", 35 + 7*2},
 		// A join from the left builds the inner string again: 2 + 3 bytes per byte.
-		{"left join", "(text($a) + text($a)) + text($a)", 3 * (11 + 2*5)},
+		{"left join", "(text($a) + text($a)) + text($a)", 35 + 7*5},
 		// A list of two elements builds 2, whatever the input.
-		{"list", "list($a, $a)", 3 * (11 + 2)},
+		{"list", "list($a, $a)", 35 + 2},
 		// A comparison of two strings examines the bytes of one of them.
-		{"comparison", "text($a) == text($a)", 3 * (11 + 2*1)},
+		{"comparison", "text($a) == text($a)", 35 + 7*1},
 		// len of a string counts its bytes.
-		{"len", "len(text($a))", 3 * (11 + 2*1)},
+		{"len", "len(text($a))", 35 + 7*1},
 		// text is free outside a stream.
-		{"text", "text($a)", 3 * 11},
+		{"text", "text($a)", 35},
 	} {
 		got := classifySource(t, "@start\nrule main = a:[a-z]* $$ => "+c.action+"\n")
 		if got.Budget == nil || got.Budget.PerUnit != c.per {
@@ -132,20 +188,20 @@ func TestBudgetActionCharges(t *testing.T) {
 	}
 	// map over the list of a repetition visits 2 per element and builds an element of 1 + the bytes
 	// of x: a list of at most one element more than its bytes gives 2(u + 1) + u + (u + 1), so the
-	// constant 3 counts once for each evaluation and 4 per byte; the body is the capture of xs (1),
-	// and the capture of x (1), the class (5) and "," (2) twice for the repetition: 1 + 8 + 8.
+	// constant 3 counts once and 4 per byte, 7 times; the body is the class (5) and "," (2), 7
+	// times for the repetition.
 	got := classifySource(t, "@start\nrule main = xs:(x:[a-z] \",\")* $$ => map($xs, (e) => text(e.$x) + \"!\")\n")
-	if want := uint64(3 * (17 + 3 + 2*4)); got.Budget == nil || got.Budget.PerUnit != want {
+	if want := uint64(7*7 + 3 + 7*4); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("map: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
 	// A character of four bytes, which a negated class can match, makes W 4.
 	got = classifySource(t, "@start\nrule main = a:[^\"]* $$ => text($a) + text($a)\n")
-	if want := uint64(3 * (11 + 2*4*2)); got.Budget == nil || got.Budget.PerUnit != want {
+	if want := uint64(35 + 7*4*2); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("negated: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
 	// A character of two bytes makes W 2.
 	got = classifySource(t, "@start\nrule main = a:[a-zé]* $$ => text($a) + text($a)\n")
-	if want := uint64(3 * (11 + 2*2*2)); got.Budget == nil || got.Budget.PerUnit != want {
+	if want := uint64(35 + 7*2*2); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("wide: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
 }
@@ -160,11 +216,11 @@ func TestBudgetActionOnRecursion(t *testing.T) {
 	}
 	// Called from outside the recursion, the list of l has at most one element more than the bytes
 	// of l: main visits each element (2) and builds a list of 3 for it, so the element that no byte
-	// pays for adds 5 to each of its three evaluations, besides 2 * 5 for each byte and its body (the
-	// capture 1 and the call 1); l, with an action and so one variant, counts "(" 2, the capture 1,
-	// the call 1 twice for its repetition and ")" 2 three times.
+	// pays for adds 5 to its one evaluation, besides 7 * 5 for the bytes and its body, the call 1; l,
+	// with an action and so one variant, is evaluated 3 times and counts "(" 2 and ")" 2 for each,
+	// and in its repetition, a run site of 6 + 3 iterations, the call 1 and the suffix copy 1.
 	got = classifySource(t, "@start\nrule main = v:l $$ => map($v, (e) => list(1, 2, 3))\nrule l = \"(\" xs:l* \")\" => $xs\n")
-	if want := uint64(3*(2+5+2*5) + 3*7); got.Budget == nil || got.Budget.PerUnit != want {
+	if want := uint64(1 + 5 + 7*5 + 3*4 + 9*2); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("list of a recursion: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
 	// A value that holds the lists of the levels below again has no size: no budget, and the
@@ -175,23 +231,25 @@ func TestBudgetActionOnRecursion(t *testing.T) {
 	}
 }
 
-// TestBudgetBindingLevels checks l(r), the binding levels of the calls of a memoized rule. e is an
-// Operators Rule, so it has one variant, and its body counts "+" 2, "*" 2 and the call of n 1; n,
-// a class of 5, is evaluated once for each evaluation of e. main calls e twice: at one level e
-// counts 3 * 5 and n 3 * 5, besides the 4 of main three times; at two levels both count twice.
-// As the start rule, e is also called by the entry call, which has no level: called at a tighter
-// level inside its operand, it counts two levels, and n ("(" 2, the call 1, ")" 2 and the class 5)
-// counts 3 * 10 for each.
+// TestBudgetBindingLevels checks L(r), the binding levels of the calls of a memoized rule. e is an
+// Operators Rule, so it has one variant and m = 3 evaluations for each level. Its m evaluations
+// evaluate the operand line 13 * m + 234 times, which counts the call of n 1 and evaluates n, and
+// each of the two infix lines, of 2, 25 * m + 468 times (record 079, the lines of an Operators
+// Rule). main, evaluated once, counts 4. With n a class of 5, e and n count 6 * (13 * m + 234) +
+// 4 * (25 * m + 468): 3,810 at one level and 4,344 at two. As the start rule, e is also called by
+// the entry call, which has no level: called at a tighter level inside its operand, it counts two
+// levels; n is then "(" 2, the call 1, ")" 2 and the class 5, and e and n count 11 * (13 * m + 234)
+// + 4 * (25 * m + 468).
 func TestBudgetBindingLevels(t *testing.T) {
 	ops := "rule e = #operators {\n operand n\n level sum { infix left \"+\" }\n level prod { infix left \"*\" }\n}\n"
 	for _, c := range []struct {
 		name, src string
 		per       uint64
 	}{
-		{"one level", "@start\nrule main = level(e, sum) \",\" level(e, sum) $$\n" + ops + "rule n = [0-9]\n", 12 + 15 + 15},
-		{"two levels", "@start\nrule main = level(e, sum) \",\" level(e, prod) $$\n" + ops + "rule n = [0-9]\n", 12 + 2*(15+15)},
-		{"start at its own level", "@start\n" + ops + "rule n = \"(\" level(e, sum) \")\" / [0-9]\n", 15 + 30},
-		{"start at a tighter level", "@start\n" + ops + "rule n = \"(\" level(e, prod) \")\" / [0-9]\n", 2 * (15 + 30)},
+		{"one level", "@start\nrule main = level(e, sum) \",\" level(e, sum) $$\n" + ops + "rule n = [0-9]\n", 4 + 6*(13*3+234) + 4*(25*3+468)},
+		{"two levels", "@start\nrule main = level(e, sum) \",\" level(e, prod) $$\n" + ops + "rule n = [0-9]\n", 4 + 6*(13*6+234) + 4*(25*6+468)},
+		{"start at its own level", "@start\n" + ops + "rule n = \"(\" level(e, sum) \")\" / [0-9]\n", 11*(13*3+234) + 4*(25*3+468)},
+		{"start at a tighter level", "@start\n" + ops + "rule n = \"(\" level(e, prod) \")\" / [0-9]\n", 11*(13*6+234) + 4*(25*6+468)},
 	} {
 		got := classifySource(t, c.src)
 		if !got.Memoized["e"] && c.name[:5] != "start" {
@@ -203,23 +261,26 @@ func TestBudgetBindingLevels(t *testing.T) {
 	}
 }
 
-// TestBudgetVariants checks V(r), the variants of a memoized rule. main calls a twice and counts
-// 6 three times; a calls b, which counts "x" 2 once for each evaluation of a. A rule a that can
-// have a twin is evaluated 3 times for each of its 2 variants; with an action, as an Operators Rule
-// (its body counts "+" 2 more) or with a #stream it has one variant. A rule on a left-recursion
-// cycle of one rule has one variant and counts 3 * (1 + 1) evaluations (its body: the calls of a
-// and b twice and "+" 2), and b, called twice in it, 2 * 6.
+// TestBudgetVariants checks V(r), the variants of a memoized rule. main, evaluated once, calls a
+// twice and counts 6; a calls b, which counts "x" 2 once for each evaluation of a place that calls
+// it. A rule a that can have a twin is evaluated 3 times for each of its 2 variants; with an
+// action, as an Operators Rule or with a #stream it has one variant and 3 evaluations. A
+// repetition in a counts its body 6 + m times for the m evaluations of a. The 3 evaluations of
+// the Operators Rule evaluate its operand line, the call of b, 13 * 3 + 234 times and its infix
+// line, of 2, 25 * 3 + 468 times. The leader of a left-recursion cycle counts its growth steps,
+// 2 for each of its 2 growths and 6 for each of the 3 places that call it, 22; its body counts the
+// calls of a and b twice and "+" 2, and b, called twice in it, 2 * 22 evaluations.
 func TestBudgetVariants(t *testing.T) {
 	for _, c := range []struct {
 		name, a string
 		per     uint64
 	}{
-		{"twin", "b", 18 + 6*1 + 6*2},
-		{"action", "b => 1", 18 + 3*1 + 3*2},
-		{"operators", "#operators {\n operand b\n level s { infix left \"+\" }\n}", 18 + 3*3 + 3*2},
-		{"repetition", "b*", 18 + 6*2 + 6*2},
-		{"stream", "b* #stream", 18 + 3*2 + 3*2},
-		{"left recursion", "a \"+\" b / b", 18 + 6*5 + 12*2},
+		{"twin", "b", 6 + 6*1 + 6*2},
+		{"action", "b => 1", 6 + 3*1 + 3*2},
+		{"operators", "#operators {\n operand b\n level s { infix left \"+\" }\n}", 6 + 273*1 + 543*2 + 273*2},
+		{"repetition", "b*", 6 + 12*1 + 12*2},
+		{"stream", "b* #stream", 6 + 9*1 + 9*2},
+		{"left recursion", "a \"+\" b / b", 6 + 22*5 + 44*2},
 	} {
 		got := classifySource(t, "@start\nrule main = a \"1\" a \"2\" $$\nrule a = "+c.a+"\nrule b = \"x\"\n")
 		if !got.Memoized["a"] {
@@ -295,5 +356,67 @@ func TestRelabelNestedElement(t *testing.T) {
 	outer := &aval{size: constForm(2), elem: uniformVal(termForm(0, nil, 1))}
 	if el := outer.relabelVal(inner, relLevel).elem; el.size.inf || !el.size.hasLevel(0) {
 		t.Errorf("an element of another level: %+v, want its terms kept", el.size)
+	}
+}
+
+// TestBudgetMemberKey checks the term of the memo key of a rule of a left-recursion cycle other
+// than its leader: the parse memoizes such a rule at the calls outside the growths of its cycle
+// and counts its key there, so the bound counts the key at each call of the rule. The grammar has
+// the cycle of e and m, with e its leader, n reading the variable v, which m reads through its
+// callees, and two calls of m in main, which are outside the growths. Per unit of K the key adds
+// 1 at each call of m: the 2 in main, evaluated once, and the left call in e, at each evaluation
+// of the body of e.
+func TestBudgetMemberKey(t *testing.T) {
+	src := "var v int = 0\n@start\nrule main = {v := 1} m \";\" m $$\nrule e = m \"+\" n / n\nrule m = e \"!\"\nrule n = {v == 1} \"x\"\n"
+	with := classifySource(t, src)
+	budgetMemberKeysOn = false
+	without := classifySource(t, src)
+	budgetMemberKeysOn = true
+	if with.Budget == nil || without.Budget == nil {
+		t.Fatalf("budgets %v %v, classes %v %v", with.Budget, without.Budget, with.Class, without.Class)
+	}
+	if with.Memoized["m"] {
+		t.Fatalf("m is memoized at every call: %v", with.Memoized)
+	}
+	if with.Budget.PerUnit < without.Budget.PerUnit+2*uint64(with.Combinations) {
+		t.Errorf("per unit %d with the keys of m, %d without, K = %d: want at least 2 more for each unit of K",
+			with.Budget.PerUnit, without.Budget.PerUnit, with.Combinations)
+	}
+	t.Logf("with %+v, without %+v", with.Budget, without.Budget)
+}
+
+// TestBudgetUnproved checks which counts leave the bound conditional. An Operators Rule in a rule
+// that calls a rule, with a cover of its own, is proved, and so is a repetition without records in
+// such a rule. A repetition whose walks keep records is not: the cover leaves out the iterations
+// of its walks, which the proof counts without a stated constant. Nor is a repetition that the
+// classification bounds as a scan, a source in a rule that calls no rule, the successful
+// activations of the call that starts the growth of a leader, or an action whose units grow with
+// the input, in whatever rule it stands; an action whose values have a constant size is proved.
+func TestBudgetUnproved(t *testing.T) {
+	const operators = "rule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n"
+	const nested = "rule a any = \"(\" main \")\"\n"
+	for _, c := range []struct {
+		name, src string
+		// noSites classifies with the run sites and the scan sites disabled, so that a repetition
+		// keeps no records and the case shows another cause alone.
+		noSites  bool
+		unproved bool
+	}{
+		{"source in a calling rule", "@start\nrule main = e \",\" level(e, mul) $$\n" + operators, false, false},
+		{"run site in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, false, true},
+		{"repetition without records in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, true, false},
+		{"bounded scan", "@start\nrule main = a* $$\nrule a = \"x\" b\nrule b = \"y\"\n", false, true},
+		{"source in a leaf rule", "@start\nrule main = a a $$\nrule a = [a-z]*\n", false, true},
+		{"growth of a leader", "@start\nrule main = e $$\nrule e = e \"+\" n / n\nrule n = \"x\"\n", false, true},
+		// The action walks and copies a list with an element for each iteration, in a rule that
+		// calls a rule: without records, nothing but its values marks the bound.
+		{"values that grow with the input", "@start\nrule main []int = xs:(a / \"a\")* $$ => concat(map($xs, (x) => 1), map($xs, (x) => 1))\n" + nested, true, true},
+		{"values of a constant size", "@start\nrule main []int = e \",\" level(e, mul) $$ => list(1, 2, 3)\n" + operators, false, false},
+	} {
+		sw := corepass.SiteSwitches{NoRunSites: c.noSites}
+		got := classifySourceWith(t, c.src, sw)
+		if got.Class != ClassLinear || got.Budget == nil || got.Budget.Unproved != c.unproved {
+			t.Errorf("%s: class %v, budget %+v, want unproved %v", c.name, got.Class, got.Budget, c.unproved)
+		}
 	}
 }

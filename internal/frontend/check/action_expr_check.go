@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -29,6 +30,11 @@ func ProjectionField(name string) (string, bool) {
 // builtins maps built-in functions to their number of arguments (-1 for variadic).
 var builtins = map[string]int{
 	"len": 1, "text": 1, "foldl": 3, "foldr": 3, "map": 2, "list": -1, "concat": -1, "filter": 2,
+}
+
+// BuiltinNames returns the names of the built-in functions, sorted.
+func BuiltinNames() []string {
+	return slices.Sorted(maps.Keys(builtins))
 }
 
 // ActionExprChecker checks the value expressions of one program, reporting to Errs.

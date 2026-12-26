@@ -38,6 +38,11 @@ func (k *classifier) excludedByWord(u, c []*cont) bool {
 			return false
 		}
 	}
+	// The length is in bytes, which is at least the length in code points, so it holds for both
+	// position units.
+	for _, w := range words {
+		k.committingWord = max(k.committingWord, len(string(w.text)))
+	}
 	return true
 }
 
