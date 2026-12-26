@@ -51,7 +51,7 @@ checkout that it measures, and every arm compared with it, with the flags that t
 No other go command takes them by itself. Give the flags to each go build, vet, list, run or test command that you run
 outside the queue, on the command itself:
 
-```sh
+```bash
 GOFLAGS=-trimpath go vet ./...
 ```
 
