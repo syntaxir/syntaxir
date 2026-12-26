@@ -64,8 +64,9 @@ its toolchain, and type-checks with `internal/testing/typecheck`; an architectur
 The go command removes only cache entries that no build used for five days, which many worktrees overrun in disk space
 long before. `testslot.sh` and the shared jobs of `benchlock.sh` therefore start `.agents/scripts/cache-trim.py` in the
 background before they queue. It runs at most once an hour, one at a time, never during a timed run or a measurement
-window, and keeps `go env GOCACHE` under `SXIR_CACHE_CAP_GB` GiB (default 150; 0 turns it off) by removing the entries
-whose last use is the oldest. It never removes an entry that was used in the last 6 hours or since the oldest running
+window, and keeps the entries of `go env GOCACHE`, the fuzz corpus apart, under `SXIR_CACHE_CAP_GB` GiB (default 150; 0 turns
+it off) by removing those whose last use is the oldest. A timed run that begins while it runs stops it, and it removes
+nothing from a directory that is not a Go build cache. It never removes an entry that was used in the last 6 hours or since the oldest running
 job of the queue started, so the cache stays over the cap when those alone exceed it. A removed entry is built again
 when a build asks for it. `$SXIR_AGENT_STATE/cache-trim.log` records what each run removed.
 
