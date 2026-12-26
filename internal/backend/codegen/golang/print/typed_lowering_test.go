@@ -279,6 +279,56 @@ func TestTypedLoweringValues(t *testing.T) {
 // adapters of the rules that return them.
 var typedLoweringArtifacts = regexp.MustCompile(`\btnewc?_\w+\(|\bi\d+Boxed\(`)
 
+// cycleRuleFunc matches a printed function of a rule of the typed table, with the comment that names the rule, the
+// name of the rule and the Go type of its result.
+var cycleRuleFunc = regexp.MustCompile(`(?m)^// (\w+), [^\n]*\nfunc \w+\(p \*(?:\w+\.)?TParser\) \((\S+), bool\)`)
+
+// TestTypedLoweringKeepsCycles checks that the rules on a cycle of calls keep their typed form. A rule on a cycle
+// is resumable, which generated Go has as a deep form (Deep, from record 094), and resumable rules must not lose
+// their typed form to it: the rules tree, kid and kids of the case on the scratch stack are typed, so one of the
+// printed functions of each returns its static type, or the range of its list for kids, rather than any.
+func TestTypedLoweringKeepsCycles(t *testing.T) {
+	t.Parallel()
+	codegentest.PinOrdinary(t)
+	var c codegentest.Case
+	for _, x := range typedLoweringCases {
+		if x.Name == "static nested list rules on a stack" {
+			c = x
+		}
+	}
+	if c.Name == "" {
+		t.Fatal("no case of the cycles")
+	}
+	g, err := parseTest(c.Src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := common.GenOptions{Opt: typedLoweringOn, Package: "p", Start: "main", Types: true}
+	code, err := codegentest.GenerateCode(t, g, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := string(code)
+	typed := map[string]bool{}
+	for _, m := range cycleRuleFunc.FindAllStringSubmatch(on, -1) {
+		if _, ok := typed[m[1]]; !ok {
+			typed[m[1]] = false
+		}
+		if m[2] != "any" {
+			typed[m[1]] = true
+		}
+	}
+	for _, name := range []string{"tree", "kid", "kids"} {
+		ok, printed := typed[name]
+		switch {
+		case !printed:
+			t.Errorf("%s: no function of the rule %s is printed", c.Name, name)
+		case !ok:
+			t.Errorf("%s: the rule %s lost its typed form on its cycle of calls: each of its functions returns any", c.Name, name)
+		}
+	}
+}
+
 // TestTypedLoweringShape checks the code of typed-lowering: on, each case has constructors of static types and a rule
 // that returns one, a rule whose action reads no context takes none, and the rules of typedLoweringLists return
 // ranges; off, nothing of it is printed, and a parser with typed Documents is the same byte for byte.
