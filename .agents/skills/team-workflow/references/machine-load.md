@@ -495,8 +495,10 @@ own `GOMAXPROCS` matters more than how many run at once.
      none in `benchlock-new/`:
      ```sh
      S=$SXIR_AGENT_STATE
-     for f in "$S"/slots/queue/* "$S"/slots/light/queue/*; do [ -f "$f" ] && [ ! -e "$S/slots/newq/${f##*/}" ] && echo "testslot.$(cut -d' ' -f1 "$f")"; done
-     for f in "$S"/runs/*; do grep -q '^state=queued' "$f" 2>/dev/null && [ ! -e "$S/benchlock-new/${f##*/}" ] && n=${f##*/} && echo "${n%.*}"; done
+     find "$S/slots/queue" "$S/slots/light/queue" -type f ! -name '.*' 2>/dev/null |
+       while read -r f; do [ -e "$S/slots/newq/${f##*/}" ] || echo "testslot.$(cut -d' ' -f1 "$f")"; done
+     find "$S/runs" -type f ! -name '.*' 2>/dev/null |
+       while read -r f; do n=${f##*/}; grep -q '^state=queued' "$f" || continue; [ -e "$S/benchlock-new/$n" ] || echo "${n%.*}"; done
      ```
   2. For each job of yours on that list, stop it with `$Q/benchstop.sh <tag>`, or `testslot.<pid>` for a
      test slot job. It refuses another lane's job (exit 3); leave those to their lanes. The step of a
