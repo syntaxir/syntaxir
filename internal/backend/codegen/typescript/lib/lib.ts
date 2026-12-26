@@ -31,6 +31,43 @@ export function truncate<T>(a: T[], n: number): void {
 }
 
 /**
+ * @internal Truncates the working stack a to n elements, as truncate does, and returns its high-water
+ * mark peak raised to the length a had: the memory count holds a working stack at the most it has held
+ * at once (StackPeaks).
+ */
+export function truncatePeak<T>(a: T[], n: number, peak: number): number {
+  const l = a.length;
+  truncate(a, n);
+  return l > peak ? l : peak;
+}
+
+/**
+ * @internal StackPeaks holds the most entries that each working stack of a parse has held at once, and
+ * walks the most bytes that the walks in progress have held at once (Parser.heldBytes). A stack shrinks
+ * only where the parse records its length first (truncatePeak, or before a pop), and the count records
+ * the lengths when it reads them, so each mark is the most that its stack has held.
+ */
+export class StackPeaks {
+  kids = 0;
+  saved = 0;
+  created = 0;
+  trail = 0;
+  iso = 0;
+  recovered = 0;
+  gamma = 0;
+  depFrames = 0;
+  deps = 0;
+  popped = 0;
+  ctxs = 0;
+  looks = 0;
+  lookExamined = 0;
+  lookFrom = 0;
+  obsGuard = 0;
+  path = 0;
+  walks = 0;
+}
+
+/**
  * A value of an action, a predicate or a node field: a node, an int, a string, a bool or null. An int
  * is a number, or a bigint when it is outside the safe integer range (ints are 64-bit, as in the
  * engine, and wrap around on overflow).
@@ -3500,6 +3537,9 @@ class SkipWalk {
   vals: (Node | null)[] = [];
   placed = false;
   chunk: Chunked | null = null;
+  // below is the bytes that the walks around this one hold (walkBytes), which none of them changes
+  // until this one ends.
+  below = 0;
 }
 
 // mergeSkipExpected returns the expectations a, then those of b not in a.
@@ -4042,6 +4082,9 @@ export class Parser {
   lines: number[] | null = null; // positions where lines start (makeError)
   ac: Actx;
   saved: (Node | null)[] = []; // captures saved across a reset in longest
+  // pk holds the high-water marks of the working stacks, by which the memory count holds them
+  // (heldBytes).
+  pk = new StackPeaks();
 
   // skipTables are the slots of the walks of skip-run sites and run sites, indexed by 2*site, plus
   // 1 in a lookahead. skips[:skipN] are the walks in progress, the innermost last (see SkipWalk);
@@ -4139,23 +4182,42 @@ export class Parser {
   chargeHeld(n: number): void { this.alloc(n); }
   // counted returns n, a node the generated code constructs, counting bytes for the memory limit.
   counted(n: Node, bytes: number): Node { this.allocValue(bytes); return n; }
-  // heldBytes returns the bytes of the slots of the working stacks, by their lengths now: what the
+  // heldBytes returns the bytes of the slots of the working stacks, at the most each has held at once
+  // (StackPeaks), whatever room an array has: what the
   // records on them hold is counted where they are made, except what only the stacks of a growth or a
   // walk in progress hold, which goes when it ends: the records of the growths with their states and
   // seeds, the dependency frames, the context tables and what they hold (CtxTable.bytes), the
-  // visits of the walks (skipHeld), and, in a parse that inserts missing tokens, the insertions on the
+  // visits of the walks (walkBytes), and, in a parse that inserts missing tokens, the insertions on the
   // path, the sites they installed and the insertions that seeds hold.
   heldBytes(): number {
-    const slots = this.kidStack.length + this.saved.length + this.trail.length + this.exp.length + this.isoStack.length +
-      this.recovered.length + this.gamma.length + this.depFrames.length + this.deps.length + this.popped.length +
-      this.ctxs.length + this.looks.length + this.lookExamined.length + this.lookFrom.length + this.obsGuard.length + this.scanCold.length + this.runCold.length;
-    let n = 8 * slots + this.skipHeld() + this.gamma.length * growHeldBytes + this.depFrames.length * objectBytes(4);
+    const k = this.pk;
+    k.kids = Math.max(k.kids, this.kidStack.length);
+    k.saved = Math.max(k.saved, this.saved.length);
+    k.created = Math.max(k.created, this.created.length);
+    k.trail = Math.max(k.trail, this.trail.length);
+    k.iso = Math.max(k.iso, this.isoStack.length);
+    k.recovered = Math.max(k.recovered, this.recovered.length);
+    k.gamma = Math.max(k.gamma, this.gamma.length);
+    k.depFrames = Math.max(k.depFrames, this.depFrames.length);
+    k.deps = Math.max(k.deps, this.deps.length);
+    k.popped = Math.max(k.popped, this.popped.length);
+    k.ctxs = Math.max(k.ctxs, this.ctxs.length);
+    k.looks = Math.max(k.looks, this.looks.length);
+    k.lookExamined = Math.max(k.lookExamined, this.lookExamined.length);
+    k.lookFrom = Math.max(k.lookFrom, this.lookFrom.length);
+    k.obsGuard = Math.max(k.obsGuard, this.obsGuard.length);
+    // The expectations are written at expTop and never shrink, so their length is their mark; the
+    // tables of the run and scan sites and the stack of walks only grow.
+    const slots = k.kids + k.saved + k.created + k.trail + this.exp.length + k.iso + k.recovered + k.gamma + k.depFrames + k.deps + k.popped +
+      k.ctxs + k.looks + k.lookExamined + k.lookFrom + k.obsGuard + this.scanCold.length + this.runCold.length;
+    let n = 8 * (slots + this.skips.length) + this.noteWalks() + k.gamma * growHeldBytes + k.depFrames * objectBytes(4);
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
     if (m !== null) {
       // The insertions on the path with their ids, the sites they installed and the insertions that
       // seeds hold.
-      n += m.path.length * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + m.seedBytes;
+      k.path = Math.max(k.path, m.path.length);
+      n += k.path * (missingTokenBytes + 8) + m.installed.size * mapEntryBytes + m.seedBytes;
     }
     return n;
   }
@@ -4726,7 +4788,7 @@ export class Parser {
   kids(base: number): (Node | null)[] {
     this.allocValue(arrayBytes(this.kidStack.length - base));
     const ks = this.kidStack.slice(base);
-    truncate(this.kidStack, base);
+    this.pk.kids = truncatePeak(this.kidStack, base, this.pk.kids);
     return ks;
   }
 
@@ -4738,12 +4800,13 @@ export class Parser {
 
   // dropKids pops kidStack[base:].
   dropKids(base: number): void {
-    truncate(this.kidStack, base);
+    this.pk.kids = truncatePeak(this.kidStack, base, this.pk.kids);
   }
 
-  // dropAbove pops values[base:].
-  dropAbove(values: unknown[], base: number): void {
-    truncate(values, base);
+  // dropAbove pops values[base:] and returns the high-water mark peak of the working stack values, raised
+  // to the length it had (truncatePeak).
+  dropAbove(values: unknown[], base: number, peak: number): number {
+    return truncatePeak(values, base, peak);
   }
 
   // reset returns to a mark: the position, variables, recovered errors and captures (undoing the
@@ -4879,7 +4942,7 @@ export class Parser {
     this.expTop = from;
     this.expBase = this.isoStack[mk + 1]!;
     this.farthest = this.isoStack[mk]!;
-    truncate(this.isoStack, mk);
+    this.pk.iso = truncatePeak(this.isoStack, mk, this.pk.iso);
     return far;
   }
 
@@ -4892,7 +4955,7 @@ export class Parser {
     this.expTop = from;
     this.expBase = this.isoStack[mk + 1]!;
     this.farthest = this.isoStack[mk]!;
-    truncate(this.isoStack, mk);
+    this.pk.iso = truncatePeak(this.isoStack, mk, this.pk.iso);
     this.mergeExpected(far, from, to);
   }
 
@@ -5024,16 +5087,22 @@ export class Parser {
     return this.skips[this.skipN - 1]!;
   }
 
-  // skipHeld returns the bytes that the walks in progress hold: a slot for each walk, visit and value,
-  // and the record of each visit.
-  skipHeld(): number {
-    let slots = this.skips.length;
-    let visits = 0;
-    for (const w of this.skips) {
-      slots += w.visits.length + w.vals.length;
-      visits += w.visits.length;
-    }
-    return 8 * slots + visits * objectBytes(9);
+  // noteWalks records the bytes that the walks hold (walkBytes) in their high-water mark and returns
+  // the mark. A walk drops its visits and values only after it calls noteWalks, as it ends (walkEnd),
+  // and the memory count calls it as it reads the mark, so the mark is the most that the walks held.
+  noteWalks(): number {
+    const h = this.walkBytes();
+    if (h > this.pk.walks) this.pk.walks = h;
+    return this.pk.walks;
+  }
+
+  // walkBytes returns the bytes that the walks in progress hold: a slot for each visit and value, and
+  // the record of each visit. Only the innermost walk gathers, so each walk keeps the bytes of those
+  // around it (SkipWalk.below), and the sum takes constant time at any depth.
+  walkBytes(): number {
+    if (this.skipN === 0) return 0;
+    const w = this.walk();
+    return w.below + 8 * (w.visits.length + w.vals.length) + w.visits.length * objectBytes(9);
   }
 
   // runHot reports whether the walks of the run site keep records. A walk of a site that is not hot
@@ -5095,8 +5164,10 @@ export class Parser {
       this.alloc(objectBytes(20));
       this.skips.push(new SkipWalk());
     }
+    const below = this.walkBytes();
     this.skipN++;
     const w = this.walk();
+    w.below = below;
     w.on = !this.inserting();
     const i = 2 * site + (this.silent > 0 ? 1 : 0);
     w.table = i;
@@ -5287,6 +5358,7 @@ export class Parser {
 
   // walkEnd ends the walk and records the rest of it from each position it visited recording.
   walkEnd(): void {
+    this.noteWalks();
     const w = this.walk();
     if (!w.on) {
       return;
@@ -5711,7 +5783,7 @@ export class Parser {
     const v = this.invoke(r, 0);
     if (v === undefined) {
       this.pos = start;
-      truncate(this.recovered, rec);
+      this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
     }
     return v;
   }
@@ -5768,10 +5840,10 @@ export class Parser {
           this.growIsolate(g);
           const v = this.invoke(r, min);
           if (v === undefined) {
-            truncate(this.recovered, rec);
+            this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
           }
           const s = this.growKeepStep(g, v, v !== undefined, this.recSince(rec));
-          truncate(this.recovered, rec);
+          this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
           if (!this.growGrew(g, s)) {
             break;
           }
@@ -5784,11 +5856,11 @@ export class Parser {
             break;
           }
           this.growAdopt(g, v, this.recSince(rec));
-          truncate(this.recovered, rec);
+          this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
         }
       }
       const best = this.growEnd(g);
-      truncate(this.recovered, rec);
+      this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
       this.recAdd(best!.errs);
       bv = best!.node;
       bok = best!.ok;
@@ -5816,7 +5888,7 @@ export class Parser {
     }
     const l = new ErrList(this.recovered.slice(rec));
     this.chargeHeld(errListBytes(l));
-    truncate(this.recovered, rec);
+    this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
     this.recovered.push(l);
     return l;
   }
@@ -5884,7 +5956,7 @@ export class Parser {
         s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
       }
     }
-    truncate(s.path, n);
+    this.pk.path = truncatePeak(s.path, n, this.pk.path);
     truncate(s.ids, n);
   }
 
@@ -6254,6 +6326,7 @@ export class Parser {
   ctxDone(c: CtxCall): void {
     if (c.framed) {
       this.mergeDeps(this.popped);
+      this.pk.popped = Math.max(this.pk.popped, this.popped.length);
       this.popped = noDeps;
     }
   }
@@ -6266,6 +6339,9 @@ export class Parser {
 
   // popFrame ends the innermost frame and returns it with its dependencies.
   popFrame(): { f: DepFrame; deps: Dep[] } {
+    const k = this.pk;
+    k.depFrames = Math.max(k.depFrames, this.depFrames.length);
+    k.deps = Math.max(k.deps, this.deps.length);
     const f = this.depFrames.pop()!;
     return { f, deps: this.deps.length > f.base ? this.deps.splice(f.base) : noDeps };
   }
@@ -6401,6 +6477,7 @@ export class Parser {
         }
       }
     } finally {
+      this.pk.obsGuard = Math.max(this.pk.obsGuard, this.obsGuard.length);
       this.obsGuard.pop();
     }
   }
@@ -6423,6 +6500,7 @@ export class Parser {
   dropTable(i: number): void {
     const n = this.ctxs.length;
     if (n > 0 && this.ctxs[n - 1]!.pos === this.gamma[i]!.pos && this.ctxs[n - 1]!.depth === i) {
+      this.pk.ctxs = Math.max(this.pk.ctxs, this.ctxs.length);
       this.ctxs.pop();
     }
   }
@@ -6440,6 +6518,7 @@ export class Parser {
       const s = this.ctxFind(pos, gp, headKey(ctxLookKind, site, 0, present), present, null);
       return s === null ? obsNone : s.id;
     } finally {
+      this.pk.obsGuard = Math.max(this.pk.obsGuard, this.obsGuard.length);
       this.obsGuard.pop();
     }
   }
@@ -6474,6 +6553,7 @@ export class Parser {
       }
       return { v: s.id, free: true };
     } finally {
+      this.pk.obsGuard = Math.max(this.pk.obsGuard, this.obsGuard.length);
       this.obsGuard.pop();
     }
   }
@@ -6650,6 +6730,7 @@ export class Parser {
     if (this.depFrames.length === 0) {
       return;
     }
+    this.pk.looks = Math.max(this.pk.looks, this.looks.length);
     const site = this.looks.pop()!;
     if (site < 0) {
       return;
@@ -6662,6 +6743,8 @@ export class Parser {
         examined = this.docExamined;
         from = this.docLow;
       }
+      this.pk.lookExamined = Math.max(this.pk.lookExamined, this.lookExamined.length);
+      this.pk.lookFrom = Math.max(this.pk.lookFrom, this.lookFrom.length);
       this.docExamined = Math.max(this.lookExamined.pop()!, this.docExamined);
       this.docLow = Math.min(this.lookFrom.pop()!, this.docLow);
     }
@@ -6922,7 +7005,7 @@ export class Parser {
     this.recordJumps(g);
     this.dropTable(g.gi);
     const best = this.gamma[g.gi]!.seed;
-    truncate(this.gamma, g.gi);
+    this.pk.gamma = truncatePeak(this.gamma, g.gi, this.pk.gamma);
     if (g.gi === 0 && this.interned.size > 0) {
       this.interned.clear();
     }
@@ -8609,7 +8692,7 @@ export class StreamParser extends Parser {
   // no invocation ends with a mark above the trail, and no entry of a frame that a rule closes survives
   // its end (frame.close, freeFrame).
   streamRelease(): void {
-    truncate(this.trail, this.trailFloor);
+    this.pk.trail = truncatePeak(this.trail, this.trailFloor, this.pk.trail);
     // The values built since the last release belong to the elements delivered since: a stream hands
     // them over, but a memo entry or skip record that a prune keeps may still reference them, so the
     // count keeps them until a prune discards every holder stored by now (releaseRetired).
@@ -8677,7 +8760,7 @@ export class StreamParser extends Parser {
   // and retained by the tail, and no active call restores a longer prefix of them (the start rule's call
   // saved an empty one), so the record forgets them. Memo entries keep their own lists.
   streamSettleErrors(): void {
-    truncate(this.recovered, 0);
+    this.pk.recovered = truncatePeak(this.recovered, 0, this.pk.recovered);
     this.diagnosed = 0;
     // The tail counts the errors it retains, and only memo entries and skip records may still hold
     // the originals, until the next prune recounts them (recountMemoHeld).
@@ -9093,7 +9176,7 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
       v = this.invoke(r, min);
       if (v === undefined) {
         this.pos = start;
-        truncate(this.recovered, rec);
+        this.pk.recovered = truncatePeak(this.recovered, rec, this.pk.recovered);
       }
       return v;
     }
@@ -9818,7 +9901,7 @@ export class Actx {
       endFreshness(n); // the value of an action is final (see the engine's actionResult)
       return n;
     } finally {
-      truncate(this.p.created, this.cbase);
+      this.p.pk.created = truncatePeak(this.p.created, this.cbase, this.p.pk.created);
     }
   }
 

@@ -168,7 +168,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 	case prim.OpRestore:
 		p.read(c.Args...)
 		a := args()
-		p.write(fmt.Sprintf("p.pos = %s;\n%s\n", a[0], tsTruncate("p.recovered", a[1])))
+		p.write(fmt.Sprintf("p.pos = %s;\n%s\n", a[0], tsTruncatePeak("p.recovered", "p.pk.recovered", a[1])))
 	case prim.OpMergeExpected:
 		p.read(c.Args...)
 		a := args()
@@ -228,7 +228,7 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 			panic("tsgen: the verifier admitted a mark without a trail dropped")
 		}
 		p.readName(p.part(m, 2))
-		p.write(tsTruncate("p.trail", m+"Trail") + "\n")
+		p.write(tsTruncatePeak("p.trail", "p.pk.trail", m+"Trail") + "\n")
 	case prim.OpSkipBegin:
 		p.write(fmt.Sprintf("p.skipBegin(%d);\n", c.Imm.(prim.Site)))
 	case prim.OpRunBegin:

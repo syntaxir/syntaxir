@@ -659,12 +659,14 @@ func tsOpTable(code int) string {
 	return "[" + strings.Join(q, ", ") + "]"
 }
 
-// tsTruncate prints the truncation of the array a to n elements, with the library's truncate, which
-// stores the length only when the array is longer: V8 runs every store to an array's length in its
-// runtime, even one that keeps the length (see the head of lib.ts). The library of the setting
-// ts-guarded-lengths off stores the length bare.
-func tsTruncate(a, n string) string {
-	return fmt.Sprintf("truncate(%s, %s);", a, n)
+// tsTruncatePeak prints the truncation of the working stack a to n elements with the library's
+// truncatePeak, which raises the stack's high-water mark peak to its length first, since the memory
+// count holds a working stack at the most it has held at once (StackPeaks in lib.ts), and truncates
+// with truncate, which stores the length only when the array is longer: V8 runs every store to an
+// array's length in its runtime, even one that keeps the length (see the head of lib.ts). The library
+// of the setting ts-guarded-lengths off stores the length bare.
+func tsTruncatePeak(a, peak, n string) string {
+	return fmt.Sprintf("%[2]s = truncatePeak(%[1]s, %[3]s, %[2]s);", a, peak, n)
 }
 
 // tsMemberKind returns the methods that classify a member name by action.MemberKinds: memberKind returns
@@ -915,11 +917,11 @@ var tsTarget = &Target{
 		case "action.created":
 			return "this.created.length"
 		case "action.dropCreated":
-			return "this.dropAbove(this.created, " + a[0] + ")"
+			return "this.pk.created = this.dropAbove(this.created, " + a[0] + ", this.pk.created)"
 		case "action.kids":
 			return "this.kidStack.length"
 		case "action.dropKids":
-			return "this.dropAbove(this.kidStack, " + a[0] + ")"
+			return "this.pk.kids = this.dropAbove(this.kidStack, " + a[0] + ", this.pk.kids)"
 		case "opr.led", "opr.prefix":
 			return a[0] + ".operatorsRule!." + strings.TrimPrefix(c.Callee, "opr.")
 		case "opr.count":
@@ -1245,13 +1247,13 @@ var tsTarget = &Target{
 			// The parser of a library without the missing-token mode has no insertion (tsMissingTarget).
 			return tsFrameMark(decl, dst[0], "0"), true
 		case "frame.undo":
-			return fmt.Sprintf("for (let t = this.trail.length - 1; t >= %s; t--) {\n  const u = this.trail[t]!;\n  u.f[u.slot] = u.old;\n}\n%s", a[0], tsTruncate("this.trail", a[0])), true
+			return fmt.Sprintf("for (let t = this.trail.length - 1; t >= %s; t--) {\n  const u = this.trail[t]!;\n  u.f[u.slot] = u.old;\n}\n%s", a[0], tsTruncatePeak("this.trail", "this.pk.trail", a[0])), true
 		case "frame.drop":
-			return tsTruncate("this.trail", a[0]), true
+			return tsTruncatePeak("this.trail", "this.pk.trail", a[0]), true
 		case "rec.truncate":
-			return tsTruncate("this.recovered", a[0]), true
+			return tsTruncatePeak("this.recovered", "this.pk.recovered", a[0]), true
 		case "frame.save":
-			return fmt.Sprintf("%s\nfor (const x of %s) {\n  this.saved.push(x);\n}", tsTruncate("this.saved", "0"), a[0]), true
+			return fmt.Sprintf("%s\nfor (const x of %s) {\n  this.saved.push(x);\n}", tsTruncatePeak("this.saved", "this.pk.saved", "0"), a[0]), true
 		case "frame.restore":
 			return fmt.Sprintf("for (let t = 0; t < %s.length; t++) {\n  %[1]s[t] = this.saved[t]!;\n}", a[0]), true
 		case "opr.take":

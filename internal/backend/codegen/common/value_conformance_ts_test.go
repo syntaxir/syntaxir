@@ -50,6 +50,7 @@ const enc = (v: p.Value): Enc => {
 };
 type Call = { op: string; code: number; args: Enc[] };
 const P = Object.create(p.Parser.prototype);
+P.pk = new p.StackPeaks();
 const CONTROLLED = false;
 P.control = CONTROLLED ? new p.BudgetControl({ signal: null, profiles: [], budget: 0 } as unknown as p.ResolvedParseOptions) : null;
 P.memControl = P.control !== null && P.control.memoryLimited() ? P.control : null;
