@@ -3,7 +3,8 @@
 - **Status**: Accepted (2026-12-24); amended 2026-12-25, amendments approved by the owner: `Memory` of the S4 call
   stack as the deepest depth times the bytes of a level; call kinds as flag sets, with the Step and Document-direct
   kinds; typed banks; chunked stacks that never move; Documents keep a fixed first block of each stack, in place of
-  leaf reuse (see [Decisions](#decisions))
+  leaf reuse; amended 2026-12-27, approved by the owner: the frame record holds the frame's register windows (see
+  [Decisions](#decisions))
 - **Author**: @ornew
 - **Date**: 2026-12-13
 
@@ -297,10 +298,22 @@ at load, as the least fixpoint of each rule's own operations and those of the ru
 
 A state outside the save set is not changed by the call, so restoring it would write back the value it already has.
 
-**Layout.** A frame is a record on the stack: the call instruction (which gives the kind, the callee and the failure
-target), the base of the caller's register window, the start position and the caller's farthest failure, 24 bytes in
-all. A kind whose save set holds more than the start position has its saved states after the record, in a layout that
-the kind fixes, on the same stack; the plain kind of a rule that saves nothing else uses the 24 bytes alone.
+**Layout.** A frame is a record on the frame stack, 144 bytes on a 64-bit platform:
+
+- the call instruction in the caller, which gives the kind, the callee and the failure target, or for the root of a
+  run the body that the run starts (4 bytes);
+- the top of the word bank below the frame's word window, as a chunk and an offset (8 bytes);
+- the start position (8 bytes, after 4 bytes of alignment);
+- the register windows that the inner loop reads: the word window and the windows of the node, node-list, string and
+  mark banks, each a Go slice (5 × 24 = 120 bytes). A return to a frame takes its windows back from the record as
+  they are, so no return rebuilds a window from the tops of the banks.
+
+The saved states are not in the record, and a frame saves only what its save set names. The saved words (the
+recovered errors, the missing-token mark, the trail length and the cut flag) are slots at the end of the callee's word
+window, in an order that the kind fixes. The saved pointers (the environment, the capture-frame top, and for a rule
+with captures the caller's capture frame and the rule's own) are one entry on a stack of pointer records. The tops of
+the typed banks below the frame's typed windows are entries on a stack of bank tops, one for each typed bank that the
+body uses. The farthest failure is not saved: no call restores it.
 
 **Memory.** S4 counts its call stack as every backend counts it under
 record 094: the deepest depth of the parse times the bytes of a level
@@ -389,6 +402,10 @@ Units are the exact Cost of the specification on every backend and optimization.
   save instructions only if a measured gap justified them, with reference slot tags and pointer checks.
 - **Stacks that never move.** Every stack of the engine is chunked, and an operation that leaves the loop computes
   before it stores.
+- **Frame records hold their windows (owner, 2026-12-27).** A frame record is 144 bytes with the frame's five
+  register windows in it, as [Layout](#the-frame) gives it, in place of 24 bytes from which a return rebuilt the
+  windows. Taking the windows back as they are saves instructions on every return. Under the `Memory` rule of S4,
+  the larger record adds to the bytes of a level.
 - **S4 goes ahead now (owner, 2026-12-24).** It starts with the prototype, before S2 and S3 land, and its higher
   `Memory` count of a VM parse is accepted. Outcomes, values, errors and units stay those of the reference on every
   case.
