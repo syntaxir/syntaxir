@@ -14,6 +14,7 @@ import (
 	igen "syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 func call[T any](t *testing.T, method string, req any) T {
@@ -384,11 +385,25 @@ func TestEncodingDoesNotRecurse(t *testing.T) {
 		}
 		// The size of the indented JSON grows with the nodes and the depth, so a tree much larger than
 		// this one must not be encoded.
-		if count, depth := measureTree(node); depth < levels || count > 8*levels {
+		if count, depth, ok := measureTree(node); !ok || depth < levels || count > 8*levels {
 			t.Fatalf("%q: %d nodes, %d levels deep, want a chain of %d levels", src.grammar, count, depth, levels)
 		}
 		nodes = append(nodes, node)
 	}
+	// A graph built by hand may hold lists in lists to any depth.
+	var list any = "x"
+	for range levels {
+		list = []any{list}
+	}
+	box := new(valueimpl.Node)
+	*box.D() = valueimpl.NewData(valueimpl.BoxKind, 0, 0, 0).WithBox(list)
+	nodes = append(nodes, value.NodeOf(box))
+	if want, got := strings.Repeat("[", levels)+`"x"`+strings.Repeat("]", levels), value.NodeOf(box).String(); got != want {
+		t.Fatalf("nested lists print as %.100q", got)
+	}
+	// The indented JSON of these trees is larger than the playground writes.
+	defer func(n int) { maxJSONBytes = n }(maxJSONBytes)
+	maxJSONBytes = 1 << 30
 	defer debug.SetMaxStack(debug.SetMaxStack(128 << 10))
 	done := make(chan error)
 	go func() {
@@ -425,6 +440,31 @@ func TestMeasureTreeWithCaptures(t *testing.T) {
 		gotNodes, gotDepth := measure("@start\nrule main = " + g.captured + "\n")
 		if gotNodes != nodes || gotDepth != depth {
 			t.Errorf("%s: %d nodes %d levels, want those of %s: %d and %d", g.captured, gotNodes, gotDepth, g.plain, nodes, depth)
+		}
+	}
+}
+
+// The depth does not bound the size of the output: an action that uses a value twice has it written
+// twice, so the output doubles with each level. The playground refuses a tree of too many values, or
+// whose JSON is too large, instead of writing it.
+func TestOutputLimits(t *testing.T) {
+	for _, tc := range []struct{ name, grammar, input, want string }{
+		{
+			name:    "a node used twice",
+			grammar: "type P = {A _; B _}\n@start\nrule main P = \"a\" x:main? => P{A: $x, B: $x}\n",
+			input:   strings.Repeat("a", 60), // 2^60 copies, so the count has to stop at the limit
+			want:    "output too large: more than 200000 values",
+		},
+		{
+			name:    "a long string used twice at each level",
+			grammar: "type P = {A _; B _; S string}\n@start\nrule main P = \"a\" s:blob x:main? => P{A: $x, B: $x, S: text($s)}\nrule blob = \"(\" [^)]* \")\"\n",
+			input:   strings.Repeat("a("+strings.Repeat("y", 10_000)+")", 14),
+			want:    "output too large: more than 33554432 bytes of JSON",
+		},
+	} {
+		r := call[parseResult](t, "parse", parseRequest{Grammar: tc.grammar, Input: tc.input})
+		if !r.Matched || r.JSON != "" || r.SExpr != "" || r.Error != tc.want {
+			t.Errorf("%s: matched %v, %d bytes of JSON, error %q, want %q; diagnostics %v", tc.name, r.Matched, len(r.JSON), r.Error, tc.want, r.Compile.Diagnostics)
 		}
 	}
 }
