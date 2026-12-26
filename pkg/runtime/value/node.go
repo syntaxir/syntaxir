@@ -435,10 +435,11 @@ func (n Node) String() string {
 }
 
 // sexprFrame is a step of writeValue, which keeps its own stack for deep trees. It writes the node
-// n, or, when n is not valid, the scalar v.
+// n, or, when n is not valid, the scalar or the list v of the node owner.
 type sexprFrame struct {
 	n     Node
 	v     any
+	owner Node
 	i     int
 	enter bool
 	// elems are the elements of a tuple or a list, taken once so that each is read in constant time.
@@ -456,7 +457,7 @@ func frameOf(n Node, v any) sexprFrame {
 	if x, ok := n.valueOf(v).(Node); ok {
 		return sexprFrame{n: x, enter: true}
 	}
-	return sexprFrame{v: v, enter: true}
+	return sexprFrame{v: v, owner: n, enter: true}
 }
 
 func writeValue(b *strings.Builder, root Node) {
@@ -465,13 +466,32 @@ func writeValue(b *strings.Builder, root Node) {
 		f := &stack[len(stack)-1]
 		n := f.n
 		if !n.IsValid() {
-			writeScalar(b, f.v)
-			stack = stack[:len(stack)-1]
+			// A []any, which a graph built by hand may hold, nests to any depth: its items are
+			// written from the same stack.
+			list, ok := f.v.([]any)
+			if !ok {
+				writeScalar(b, f.v)
+				stack = stack[:len(stack)-1]
+				continue
+			}
+			if f.enter {
+				f.enter = false
+				b.WriteString("[")
+			}
+			if f.i == len(list) {
+				b.WriteString("]")
+				stack = stack[:len(stack)-1]
+				continue
+			}
+			if f.i > 0 {
+				b.WriteString(" ")
+			}
+			f.i++
+			stack = append(stack, frameOf(f.owner, list[f.i-1]))
 			continue
 		}
 		if n.field != 0 {
-			writeScalar(b, n.scalar())
-			stack = stack[:len(stack)-1]
+			*f = sexprFrame{v: n.scalar(), owner: Node{p: n.p, dist: n.dist}, enter: true}
 			continue
 		}
 		d := n.d()
@@ -480,8 +500,7 @@ func writeValue(b *strings.Builder, root Node) {
 			f.enter = false
 			switch sh {
 			case valueimpl.ShapeBox:
-				writeScalar(b, d.Box())
-				stack = stack[:len(stack)-1]
+				*f = sexprFrame{v: d.Box(), owner: n, enter: true}
 				continue
 			case valueimpl.ShapeString:
 				if d.Kind().IsNodeType() {
