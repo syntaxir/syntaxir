@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	igen "syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/runtime/engine"
 )
 
 func call[T any](t *testing.T, method string, req any) T {
@@ -258,6 +259,14 @@ func TestBadRequests(t *testing.T) {
 	v := call[versionResult](t, "version", nil)
 	if !strings.HasPrefix(v.Go, "go") {
 		t.Errorf("version = %+v", v)
+	}
+}
+
+// A request that names no backend runs on bytecode, whose use of the browser's stack does not grow
+// with the nesting of a rule's expressions.
+func TestDefaultBackend(t *testing.T) {
+	if b, ok := backendNamed(""); !ok || b != engine.Bytecode {
+		t.Errorf("the default backend is %v (%v), want bytecode", b, ok)
 	}
 }
 
