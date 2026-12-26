@@ -403,16 +403,15 @@ func coreAspectErrors(errs []string, aspect string) []string {
 	return out
 }
 
-// TestCoreDecisions checks the decisions of the Core IR passes over the corpus, in three parts that
-// run one after the other: typed, recognizer and guards sound. A part, and in the first two each mode
-// of a part, generates the corpus and builds its Core IR for itself and drops them when it ends, so
-// the test holds the corpus of one mode at a time and shares it among the checks of that mode.
-// -update rewrites the goldens of the first two parts (core_typed_decisions_test.go).
+// TestCoreDecisions checks the decisions of the Core IR passes over the corpus, in two parts that
+// run one after the other: typed and recognizer. A part, and each mode of a part, generates the corpus
+// and builds its Core IR for itself and drops them when it ends, so the test holds the corpus of one
+// mode at a time and shares it among the checks of that mode. -update rewrites the goldens of both parts
+// (core_typed_decisions_test.go). The guards are checked by TestCoreGuardsAreSound.
 func TestCoreDecisions(t *testing.T) {
 	t.Parallel()
 	t.Run("typed", checkCoreTypedDecisionsFrozen)
 	t.Run("recognizer", checkCoreRecognizerDecisionsFrozen)
-	t.Run("guards sound", checkCoreGuardsAreSound)
 }
 
 // checkCoreTypedDecisionsFrozen compares the decisions of the Core IR passes over the corpus in each

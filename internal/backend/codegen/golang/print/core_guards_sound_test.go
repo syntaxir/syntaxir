@@ -263,3 +263,9 @@ func checkCoreGuardsAreSound(t *testing.T) {
 		t.Errorf("the mutant that narrows the guards fails %d times in %d grammars: the check does not detect an unsound guard", mutantBad, mutantGrammars)
 	}
 }
+
+// TestCoreGuardsAreSound is the guards part of the Core IR decisions (TestCoreDecisions checks the others).
+func TestCoreGuardsAreSound(t *testing.T) {
+	t.Parallel()
+	checkCoreGuardsAreSound(t)
+}
