@@ -118,8 +118,9 @@ func (s *s4prog) lower(xf *xflow, rule int32, name string) (int32, error) {
 			}
 		}
 		if s4Arm2 && decoded == opScanAtEnd {
-			// Both instructions of the run leave the loop: the slow twin runs them as one.
-			x.op = decoded
+			// The loop runs both instructions of the run as one, from the operands of each; the
+			// SCANENDAT keeps its own operation for a jump that reaches it.
+			x.op, in.op = decoded, sScanAtEnd
 		}
 		s.code = append(s.code, in)
 		s.xs = append(s.xs, x)
