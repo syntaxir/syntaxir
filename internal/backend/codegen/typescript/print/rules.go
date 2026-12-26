@@ -345,7 +345,7 @@ func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 		// A plain Operators Rule too, which the batch code calls with invokePlain: for a rule that is
 		// neither memoized nor a leader and has no captures, the call protocol counts the unit of the
 		// call as invokePlain does and runs invokePlainBody.
-		return fmt.Sprintf("(yield* p.callBodyGen(%s, %d))", g.ruleVar(r), min)
+		return fmt.Sprintf("(p.req = p.callBodyFrame(%s, %d), yield 0, p.ret as R)", g.ruleVar(r), min)
 	}
 	switch {
 	case callsPlain(r, g.Plain(r), g.Document):

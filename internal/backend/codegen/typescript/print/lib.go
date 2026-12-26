@@ -398,6 +398,11 @@ func assembleLib(fsys fs.FS, features common.FeatureSet, ms []tsMethod, refs lib
 	b.WriteString("// the controls of an invocation. It does not depend on a grammar; every parser imports it.\n\n")
 	b.WriteString("/* eslint-disable */\n\n")
 	b.WriteString(src[i+len(tsLibMarker):])
+	for _, m := range ms {
+		if m.Decl {
+			b.WriteString("\n" + m.Text)
+		}
+	}
 	for _, m := range libModules {
 		text, err := read(m.file)
 		if err != nil {

@@ -17,6 +17,8 @@ import (
 type tsMethod struct {
 	// Name is the method's name, Text its source, indented for the class body.
 	Name, Text string
+	// Decl reports that Text is a declaration of the library, named Name, which follows its classes.
+	Decl bool
 }
 
 // tsSpecs are the methods of the TypeScript library that the compositions replace. The methods of the
@@ -190,14 +192,13 @@ func tsCarryTarget(base *Target) *Target {
 		var lines []string
 		switch c.Callee {
 		case "opr.carry":
-			if decl == "" {
-				panic("core: opr.carry sets a local of parts that is not declared there")
-			}
 			if dst[0] == "_" {
 				return "", true
 			}
+			// Without a declaration (decl), the locals of the parts are declared elsewhere: a step method
+			// declares its locals on entry.
 			for _, q := range tsCarryParts {
-				lines = append(lines, fmt.Sprintf("%s %s%s = this.carry%s;", decl, dst[0], q.Suffix, q.Suffix))
+				lines = append(lines, strings.TrimSpace(fmt.Sprintf("%s %s%s = this.carry%s;", decl, dst[0], q.Suffix, q.Suffix)))
 			}
 			return strings.Join(lines, "\n"), true
 		case "opr.setCarry":
@@ -301,7 +302,7 @@ func tsDeepTarget(base *Target) *Target {
 	t.Call = func(callee string, a []string, call string) (string, bool) {
 		if callee == "operatorsLevel" {
 			// A level of the recursion of the Operators Rule loop past the nesting runs on the stack of generators.
-			return fmt.Sprintf("(this.depth > this.deepAt ? this.drive(this.operatorsRuleLevelGen(%s, %s)) : %s)", a[0], a[1], call), true
+			return fmt.Sprintf("(this.depth > this.deepAt ? this.drive(this.operatorsRuleLevelFrame(%s, %s)) as R : %s)", a[0], a[1], call), true
 		}
 		return "", false
 	}
@@ -419,7 +420,10 @@ func tsMethodsFor(lib *library.Library, refs libRef) ([]tsMethod, error) {
 // tsFrameMark returns the declarations, with decl, of the parts of the backtracking point m, whose number
 // of insertions is missing.
 func tsFrameMark(decl, m, missing string) string {
-	return fmt.Sprintf("%s %sPos = this.pos;\n%[1]s %[2]sEnv = this.env;\n%[1]s %[2]sTrail = this.trail.length;\n%[1]s %[2]sRec = this.recovered.length;\n%[1]s %[2]sMissing = %[3]s;", decl, m, missing)
+	if decl != "" {
+		decl += " "
+	}
+	return fmt.Sprintf("%s%sPos = this.pos;\n%[1]s%[2]sEnv = this.env;\n%[1]s%[2]sTrail = this.trail.length;\n%[1]s%[2]sRec = this.recovered.length;\n%[1]s%[2]sMissing = %[3]s;", decl, m, missing)
 }
 
 // libStream reports whether the library lib serves a parser with a stream: a request of its methods is
@@ -530,14 +534,14 @@ func tsResuming(lib *library.Library) (map[string]bool, error) {
 	return res, nil
 }
 
-// tsGenMethods returns the resumable forms of the methods of the library's Parser class that reach the
-// body of a rule (tsResuming), printed from the same specialized compositions under the method's name
-// with the suffix Gen as generator methods of the StreamParser class: each runs the resumable body of a
-// rule (StreamParser.bodyGens) and the resumable forms of the methods it calls with yield*, and so
-// yields the units of input that they lack; every other operation is the method's own. The parser of
-// an observed stream, ObservedStreamParser, calls rules as the parser of an observed parse does: it
-// has the resumable forms of the calls of that parser (tsObservedGens), printed for its classes, in
-// the forms of the library's own code that refs leaves (tsClassTarget).
+// tsGenMethods returns the frame forms of the methods of the library's Parser class that reach the body
+// of a rule (tsResuming), printed from the same specialized compositions (StepMethods): a factory under the
+// method's name with the suffix Frame, a step method with the suffix Step, and the frame class, which
+// tsDecl marks as a declaration of the library. A step runs the resumable body of a rule
+// (Parser.genOf) and the frame forms of the methods it calls on the stack of frames of the driver; every
+// other operation is the method's own. The parsers of observed parses have the frame forms of the calls
+// of an observed parse (tsObservedGens), printed for their classes, in the forms of the library's own
+// code that refs leaves (tsClassTarget).
 func tsGenMethods(lib *library.Library, refs libRef) ([]tsMethod, error) {
 	res, err := tsResuming(lib)
 	if err != nil {
@@ -562,31 +566,27 @@ func tsGenMethods(lib *library.Library, refs libRef) ([]tsMethod, error) {
 				}
 			})
 			if !reaches {
-				return nil, fmt.Errorf("tslib: the method %s of an observed parse reaches no rule body, so it has no resumable form", s.name)
+				return nil, fmt.Errorf("tslib: the method %s of an observed parse reaches no rule body, so it has no frame form", s.name)
 			}
 		default:
 			continue
 		}
 		f := *lib.Funcs[i]
 		f.Name = s.fn
-		f.Doc = strings.TrimSpace(f.Doc) + "\nThis is its resumable form, which yields the units of input that the bodies it runs lack."
-		t := tsGenTarget(base, res)
-		src, err := Method(lib.Module, &f, t)
+		// The methods are printed under the method's name, which calls of fn take in this class.
+		t := *base
+		t.FuncName = func(name string) string {
+			if name == s.fn {
+				return s.name
+			}
+			return base.FuncName(name)
+		}
+		class := strings.ToUpper(s.name[:1]) + s.name[1:] + "Frame"
+		decl, text, err := StepMethods(lib.Module, &f, &t, tsFrameTarget(base, res), s.name, class)
 		if err != nil {
 			return nil, err
 		}
-		if printed := t.FuncName(s.fn); printed != s.name+"Gen" {
-			// The method is printed under the name that calls of fn take; this form has its own.
-			head := "\n  *" + printed + "("
-			if strings.Count(src, head) != 1 {
-				return nil, fmt.Errorf("tslib: the printed method %sGen has %d heads %q", s.name, strings.Count(src, head), head)
-			}
-			src = strings.Replace(src, head, "\n  *"+s.name+"Gen(", 1)
-			if doc := "  // " + printed + " "; strings.HasPrefix(src, doc) {
-				src = "  // " + s.name + "Gen " + src[len(doc):]
-			}
-		}
-		out = append(out, tsMethod{Name: "*" + s.name + "Gen", Text: src})
+		out = append(out, tsMethod{Name: s.name + "Frame", Text: text}, tsMethod{Name: class, Text: decl, Decl: true})
 	}
 	return out, nil
 }
@@ -596,47 +596,54 @@ func tsGenMethods(lib *library.Library, refs libRef) ([]tsMethod, error) {
 // memoized call of ObservedParser (callTracked), which ObservedStreamParser.callBodyGen runs.
 var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true, "callDocument": true, "callMemo": true}
 
-// tsGenTarget returns the target that prints the resumable form of a method that base prints: the
-// compositions of res and the operations that run a body (tsResumeOps) are the resumable forms, which
-// yield what they yield.
-func tsGenTarget(base *Target, res map[string]bool) *Target {
+// tsFrameTarget returns how the frame form of a method that base prints prints its suspending calls: the
+// compositions of res, the operations that run a body (tsResumeOps) and the levels of an Operators Rule
+// (tsLevelCalls) push the frame of the callee.
+func tsFrameTarget(base *Target, res map[string]bool) *stepFrameTarget {
 	t := *base
-	t.Generator = true
-	t.Yields = func(name string) bool { return res[name] }
 	t.FuncName = func(name string) string {
 		if res[name] {
-			return base.FuncName(name) + "Gen"
+			return base.FuncName(name) + "Frame"
 		}
 		return base.FuncName(name)
 	}
 	t.Op = func(c *code.Call, a []string) string {
 		switch c.Callee {
 		case "rule.invoke":
-			return fmt.Sprintf("(yield* this.invokeGen(%s, %s))", a[0], a[1])
+			return fmt.Sprintf("this.invokeFrame(%s, %s)", a[0], a[1])
 		case "rule.invokePlain":
-			return fmt.Sprintf("(yield* this.invokePlainBodyGen(%s, %s))", a[0], a[1])
+			return fmt.Sprintf("this.invokePlainBodyFrame(%s, %s)", a[0], a[1])
 		case "rule.body":
-			// The rules that a resumable form calls are those whose bodies are resumable, which have one: the body
-			// runs on the stack of generators of the driver (Parser.drive), not nested in this generator.
-			return fmt.Sprintf("(yield* this.enter(this.genOf(%s)!, %s))", a[0], a[1])
+			// The rules that a frame form calls are those whose bodies are resumable, which have one.
+			return fmt.Sprintf("new GenFrame(this.genOf(%s)!(this, %s))", a[0], a[1])
 		case "opr.match":
-			// A line that cannot suspend has no resumable form.
+			// A line that cannot suspend has no resumable form: its frame ends with its result.
 			l := "(" + a[0] + " as ResumableLine)"
-			return fmt.Sprintf("(%s.mGen === undefined ? %s.m(this) : (yield* %s.mGen!(this)))", l, a[0], l)
+			return fmt.Sprintf("(%s.mGen === undefined ? new ValueFrame(%s.m(this)) : new GenFrame(%s.mGen!(this)))", l, a[0], l)
 		case "opr.skip":
 			o := "(" + a[0] + ".operatorsRule! as ResumableOperatorsRule)"
-			return fmt.Sprintf("(%s.skipGen === undefined ? %s.skip!(this) : (yield* %s.skipGen!(this))) !== undefined", o, o, o)
+			return fmt.Sprintf("(%s.skipGen === undefined ? new ValueFrame(%s.skip!(this)) : new GenFrame(%s.skipGen!(this)))", o, o, o)
 		}
 		return base.Op(c, a)
 	}
 	t.Call = func(callee string, a []string, call string) (string, bool) {
-		if callee == "operatorsLevel" {
-			// The recursion of the Operators Rule loop runs on the stack of generators of the driver, not nested.
-			return fmt.Sprintf("(yield* this.enterLevel(%s, %s))", a[0], a[1]), true
+		if tsLevelCalls[callee] {
+			return fmt.Sprintf("this.operatorsRuleLevelFrame(%s, %s)", a[0], a[1]), true
 		}
 		return "", false
 	}
-	return &t
+	return &stepFrameTarget{
+		suspends: func(c *code.Call) bool {
+			return c.Fn == nil && (tsResumeOps[c.Callee] || res[c.Callee] || tsLevelCalls[c.Callee])
+		},
+		frame: &t,
+		result: func(c *code.Call, ret string) string {
+			if c.Callee == "opr.skip" {
+				return ret + " !== undefined"
+			}
+			return ret
+		},
+	}
 }
 
 // tsOpTable returns the TypeScript array of the names of the operators that the failure code indexes.
@@ -731,7 +738,7 @@ var tsTarget = &Target{
 	},
 	Handle: func(name string) string {
 		return map[string]string{
-			exec.Rule: "Rule", exec.Value: "R", exec.Entry: "MemoEntry | null", exec.Values: "Value[] | null",
+			exec.Rule: "Rule", exec.Value: "R", exec.Entry: "MemoEntry | null", exec.Values: "Binding[] | null",
 			exec.Errs: "Errs", exec.Kept: "number[]", exec.ExpID: "number", exec.EditLog: "DocumentEdit[]",
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
@@ -1244,22 +1251,27 @@ var tsTarget = &Target{
 			return entry(dst[0], a[7], a[4], a[5], a[6], a[8]), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
+			// Without a declaration (decl), the locals are declared elsewhere.
 			c, seed := dst[0], dst[1]
-			return fmt.Sprintf("let %s = noCtx;\nlet %s: CtxResult | null = null;\nif (%s.cycle !== 0 && this.gamma.length !== 0) {\n  %s = this.ctxEnter(%s, %s);\n  %s = this.entered;\n}",
-				c, seed, a[0], seed, a[0], a[1], c), true
+			cDecl, seedDecl := c, seed
+			if decl != "" {
+				cDecl, seedDecl = "let "+c, "let "+seed+": CtxResult | null"
+			}
+			return fmt.Sprintf("%s = noCtx;\n%s = null;\nif (%s.cycle !== 0 && this.gamma.length !== 0) {\n  %s = this.ctxEnter(%s, %s);\n  %s = this.entered;\n}",
+				cDecl, seedDecl, a[0], seed, a[0], a[1], c), true
 		case "rec.add":
 			return "this.recAdd(" + a[0] + ");", true
 		case "exp.copy":
 			return fmt.Sprintf("this.lastKept = this.exp.slice(%[1]sFrom, %[1]sTo);\n%[2]s = this.lastKept;", a[0], lhs(dst[0])), true
 		case "exp.isolate":
 			m := dst[0]
-			return fmt.Sprintf("const %s%s = this.farthest;\nconst %s%s = this.expBase;\nthis.expBase = this.expTop;\nthis.farthest = %s;",
-				m, tsIsolationParts[0].Suffix, m, tsIsolationParts[1].Suffix, a[0]), true
+			return fmt.Sprintf("%s = this.farthest;\n%s = this.expBase;\nthis.expBase = this.expTop;\nthis.farthest = %s;",
+				lhs(m+tsIsolationParts[0].Suffix), lhs(m+tsIsolationParts[1].Suffix), a[0]), true
 		case "exp.unisolate":
 			far, set, m := dst[0], dst[1], a[0]
-			return fmt.Sprintf("const %s = this.farthest;\nconst %sFrom = this.expBase;\nconst %sTo = this.expTop;\n"+
+			return fmt.Sprintf("%s = this.farthest;\n%s = this.expBase;\n%s = this.expTop;\n"+
 				"this.expTop = this.expBase;\nthis.expBase = %s%s;\nthis.farthest = %s%s;",
-				far, set, set, m, tsIsolationParts[1].Suffix, m, tsIsolationParts[0].Suffix), true
+				lhs(far), lhs(set+"From"), lhs(set+"To"), m, tsIsolationParts[1].Suffix, m, tsIsolationParts[0].Suffix), true
 		}
 		return "", false
 	},
@@ -1336,7 +1348,10 @@ var tsDocTarget = func() *Target {
 	t.Stmt = func(c *code.Call, a []string, dst []string, decl string) (string, bool) {
 		switch c.Callee {
 		case "doc.enter":
-			return fmt.Sprintf("%[1]s %[2]s = this.docExamined;\n%[1]s %[3]s = this.docLow;\nthis.docExamined = %[4]s;\nthis.docLow = %[4]s;", decl, dst[0], dst[1], a[0]), true
+			if decl != "" {
+				decl += " "
+			}
+			return fmt.Sprintf("%[1]s%[2]s = this.docExamined;\n%[1]s%[3]s = this.docLow;\nthis.docExamined = %[4]s;\nthis.docLow = %[4]s;", decl, dst[0], dst[1], a[0]), true
 		case "doc.leave":
 			return fmt.Sprintf("this.docExamined = Math.max(%s, this.docExamined);\nif (%s < this.docLow) {\n  this.docLow = %[2]s;\n}", a[0], a[1]), true
 		case "memo.lookup":

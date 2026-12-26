@@ -54,6 +54,9 @@ var tsPublicMissing = strings.Fields(`MissingTokenLimitError`)
 // (trackedLayer, observedLayer) is indented one level more, and so are its printed methods.
 func substituteMethods(src string, ms []tsMethod) string {
 	for _, m := range ms {
+		if m.Decl {
+			continue
+		}
 		indent, i := "", -1
 		for _, in := range []string{"  ", "    "} {
 			head := "\n" + in + m.Name + "("

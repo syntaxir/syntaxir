@@ -41,7 +41,7 @@ func (g *Generator) tracePlainGenCall(r *common.Rule, name string) string {
 	fmt.Fprintf(&g.Methods, `// Observes one actual generated rule call.
 function* %s%s {
   if (p.observation === null) return yield* %s(p);
-  return yield* (p as ObservedParser | ObservedStreamParser).observePlainGen(%s, %s);
+  return (p.req = (p as ObservedParser | ObservedStreamParser).observePlainFrame(%s, %s), yield 0, p.ret as R);
 }
 
 `, name, g.genSignature(), body, TsString(r.Name), body)

@@ -126,10 +126,10 @@ func tsTemplateTarget(rule, body string, rec, novalue bool, mode tplMode, gens s
 		case "rule.body":
 			switch {
 			case mode == tplGen:
-				// The body of a resumable function, which runs on the stack of generators of the driver.
-				return fmt.Sprintf("(yield* p.enter(%s, 0))", body)
+				// The body of a resumable function, which runs on the stack of frames of the driver.
+				return fmt.Sprintf("(p.req = new GenFrame(%s(p, 0)), yield 0, p.ret as R)", body)
 			case mode == tplDeep && rec:
-				return fmt.Sprintf("(p.depth > p.deepAt && %s !== null ? p.drive(%[1]s!(p, 0)) : %s)", gens, body)
+				return fmt.Sprintf("(p.depth > p.deepAt && %s !== null ? p.drive(new GenFrame(%[1]s!(p, 0))) as R : %s)", gens, body)
 			}
 			return body
 		}

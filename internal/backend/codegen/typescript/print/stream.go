@@ -121,7 +121,8 @@ func (g *Generator) genRules(deep bool) {
 		g.Cur = r
 		if e, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 			if g.operatorsRuleGens(r, e) && g.slotReached(r) {
-				gens[i] = fmt.Sprintf("(p: %s, min: number) => p.operatorsRuleParseGen(%s, min)", g.genParser(), g.ruleVar(r))
+				// The body is the frame of the Operators Rule's parse, which the body's generator asks the driver to run.
+				gens[i] = fmt.Sprintf("function* (p: %s, min: number): Generator<number, R, void> { p.req = p.operatorsRuleParseFrame(%s, min); yield 0; return p.ret as R; }", g.genParser(), g.ruleVar(r))
 			}
 			continue
 		}

@@ -5028,123 +5028,120 @@ export class Parser {
   // --- Rule calls that do not grow the host stack ---
   //
   // A rule call recurses on the host stack of the parse while the nesting (depth) is below deepFrom. From
-  // there on, the body of a rule with a resumable form (Rule.gen, a generator) runs on a stack of generators that
-  // the parser holds on the heap (drive): a resumable form asks for the call of a rule's body by yielding 0
-  // (enter) with the body and the binding level in reqGen and reqMin, and drive pushes the body's generator,
-  // runs it, and resumes the caller with the result in ret. The depth limit is then the only limit on the nesting.
+  // there on, the call runs as frames on a stack that the parser holds on the heap (drive): each function of
+  // the call protocol that can suspend has a frame class whose fields hold its parameters and the locals
+  // live across a call, and a step method that runs it from the state the frame holds to its next call
+  // or its end (StepFrame). A step that calls such a function pushes the callee's frame and answers 0, and
+  // the frame resumes when the callee is done, with the callee's result in ret. The depth limit is then
+  // the only limit on the nesting.
 
-  // deepAt is the nesting from which rule bodies run on the stack of generators; a test sets it to compare the forms.
-
-  // reqGen and reqMin are the body and the binding level that the generator at the top of the stack of drive asks to
-  // be called, and ret the result that drive hands back to it.
+  // deepAt is the nesting from which rule bodies run on the stack of frames; a test sets it to compare the forms.
   deepAt = deepFrom;
-  reqGen: BodyGen<Parser> | null = null;
-  reqMin = 0;
-  ret: R = null;
+  // frames is the stack of frames of drive and driveGen, req the frame that a rule body that is a generator
+  // asks to be called (GenFrame), and ret the result of the frame that ended last.
+  frames: StepFrame[] = [];
+  req: StepFrame | null = null;
+  ret: unknown = null;
 
   // genOf returns the resumable body of rule r, or null if the body has none.
   genOf(r: Rule): BodyGen<Parser> | null {
     return r.gen;
   }
 
-  // deepBody runs the body of rule r at binding level min on the stack of generators, if it has a
+  // deepBody runs the body of rule r at binding level min on the stack of frames, if it has a
   // resumable form, and otherwise as Rule.body.
   deepBody(r: Rule, min: number): R {
     const gen = this.genOf(r);
     if (gen === null) return r.body(this, min);
-    return this.drive(gen(this, min));
+    return this.drive(new GenFrame(gen(this, min))) as R;
   }
 
-  // enter asks drive for the call of the body gen at binding level min, from a resumable form, and returns its result.
-  *enter(gen: BodyGen<Parser>, min: number): Generator<number, R, void> {
-    this.reqGen = gen;
-    this.reqMin = min;
-    yield 0;
-    return this.ret;
-  }
-
-  // enterLevel asks drive for the level of the recursion of an Operators Rule at the binding level min, from a resumable
-  // form, and returns its result: the recursion of the loop runs on the heap stack as the calls of rules do.
-  *enterLevel(r: Rule, min: number): Generator<number, R, void> {
-    this.reqGen = (p, m) => p.operatorsRuleLevelGen(r, m);
-    this.reqMin = min;
-    yield 0;
-    return this.ret;
-  }
-
-  // drive runs the generator top, the body of a rule, to its end and returns its result: each body that a generator
-  // asks for runs on the stack in its turn, and the result of a body that ends resumes the one that asked for it.
-  drive(top: Generator<number, R, void>): R {
-    const stack = [top];
+  // drive runs the frame top to its end and returns its result: each frame that a step pushes runs in its
+  // turn, and the result of a frame that ends resumes the frame below it. An exception that ends a frame
+  // goes on to the frame below (StepFrame.fail), as it would leave a nested call, so that the cleanups of each
+  // run in turn. A batch parse demands no input, so no step answers a demand.
+  drive(top: StepFrame): unknown {
+    const st = this.frames;
+    const base = st.length;
+    st.push(top);
     let thrown = false;
     let error: unknown = undefined;
     for (;;) {
-      let step: IteratorResult<number, R>;
+      const f = st[st.length - 1]!;
+      let a: number;
       try {
-        step = thrown ? stack[stack.length - 1]!.throw(error) : stack[stack.length - 1]!.next();
+        a = thrown ? f.fail(this, error) : f.step(this);
       } catch (e) {
-        // The body ended with the exception, as a nested call would end: it goes on to the body that asked for it,
-        // at the point where that asked, so that the handlers and the cleanups of each run in turn.
-        stack.pop();
-        if (stack.length === 0) throw e;
+        st.pop();
+        if (st.length === base) throw e;
         thrown = true;
         error = e;
         continue;
       }
       thrown = false;
-      if (!step.done) {
-        if (step.value !== 0) throw new Error("internal error: a batch parse demanded input");
-        stack.push(this.reqGen!(this, this.reqMin));
-        continue;
+      if (a < 0) {
+        st.pop();
+        if (st.length === base) return this.ret;
+      } else if (a > 0) {
+        throw new Error("internal error: a batch parse demanded input");
       }
-      stack.pop();
-      if (stack.length === 0) return step.value;
-      this.ret = step.value;
     }
   }
 
-  // The resumable forms of the call protocol, which call the resumable bodies of the rules (genOf)
-  // and yield what they yield. Their text is printed from Exec IR (internal/ir/code/exec/compose).
+  // The frames of the call protocol, which call the resumable bodies of the rules (genOf): a method named
+  // after a function with the suffix Frame makes its frame, and the printed text that replaces it adds the
+  // method with the suffix Step that runs it. Their text is printed from Exec IR
+  // (internal/ir/code/exec/compose).
 
-  *callBodyGen(_r: Rule, _min: number): Generator<number, R, void> {
+  callBodyFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *growGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  growFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *invokeGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  invokeFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *invokePlainBodyGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  invokePlainBodyFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *operatorsRuleParseGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  operatorsRuleParseFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *operatorsRuleLevelGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  operatorsRuleLevelFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *operatorsRuleExprGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  operatorsRuleExprFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *operatorsRuleNudGen(r: Rule): Generator<number, R, void> {
+
+  operatorsRuleNudFrame(_r: Rule): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *longestGen(ops: OperatorsRuleOp[]): Generator<number, OperatorsRuleAttempt | null, void> {
+
+  longestFrame(_ops: OperatorsRuleOp[]): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *skipTriviaGen(r: Rule): Generator<number, void, void> {
+
+  skipTriviaFrame(_r: Rule): StepFrame {
     throw new Error("the printed method replaces this one");
   }
+
 
   // --- Rule calls ---
 
@@ -7338,6 +7335,104 @@ export class Parser {
 }
 
 /**
+ * StepFrame is the frame of a function that can suspend, on the stack of frames of a deep nesting or of a
+ * stream (Parser.drive, StreamParser.driveGen). A frame holds its state and the fields of its class;
+ * step runs the function from the state to its next call or its end and answers -1 when it is done,
+ * with its result in Parser.ret, 0 when it pushed the frame of a callee, and otherwise the number of
+ * units of input that a stream lacks. fail resumes the frame with the exception that ended the frame
+ * above it, as a nested call would see it: a frame suspended where a cleanup is pending runs it, and the
+ * exception goes on.
+ */
+export abstract class StepFrame {
+  s = 0;
+  abstract step(p: Parser): number;
+  fail(_p: Parser, e: unknown): number {
+    throw e;
+  }
+}
+
+/**
+ * GenFrame is the frame of a resumable body that is a generator: a yield of 0 asks for the call of the
+ * frame in Parser.req, and the result of that call is in Parser.ret when the generator resumes.
+ */
+export class GenFrame extends StepFrame {
+  g: Generator<number, R, void>;
+  constructor(g: Generator<number, R, void>) {
+    super();
+    this.g = g;
+  }
+  step(p: Parser): number {
+    return this.answer(p, this.g.next());
+  }
+  override fail(p: Parser, e: unknown): number {
+    return this.answer(p, this.g.throw(e));
+  }
+  answer(p: Parser, r: IteratorResult<number, R>): number {
+    if (r.done) {
+      p.ret = r.value;
+      return -1;
+    }
+    if (r.value === 0) {
+      p.frames.push(p.req!);
+      p.req = null;
+    }
+    return r.value;
+  }
+}
+
+/**
+ * ObservedCallFrame is the frame of the call of rule r at binding level min in an observed parse that
+ * runs on the stack of frames: the parser's observedCallStep reports the call's entry, runs the call
+ * and reports its exit. o is the observation and enclosing the enclosing call's examined end.
+ */
+export class ObservedCallFrame extends StepFrame {
+  r: Rule;
+  min: number;
+  o: Observation | null = null;
+  enclosing = 0;
+  constructor(r: Rule, min: number) {
+    super();
+    this.r = r;
+    this.min = min;
+  }
+  step(p: Parser): number {
+    return (p as unknown as { observedCallStep(f: ObservedCallFrame): number }).observedCallStep(this);
+  }
+}
+
+/**
+ * ObservedPlainFrame is the frame of the observed call of body, the resumable function body of the plain
+ * rule name, as ObservedCallFrame is of a rule's call (observedPlainStep).
+ */
+export class ObservedPlainFrame extends StepFrame {
+  name: string;
+  body: LineGen;
+  o: Observation | null = null;
+  enclosing = 0;
+  constructor(name: string, body: LineGen) {
+    super();
+    this.name = name;
+    this.body = body;
+  }
+  step(p: Parser): number {
+    return (p as unknown as { observedPlainStep(f: ObservedPlainFrame): number }).observedPlainStep(this);
+  }
+}
+
+/** ValueFrame is the frame of a call that did not suspend: it ends at once with its result. */
+export class ValueFrame extends StepFrame {
+  v: unknown;
+  constructor(v: unknown) {
+    super();
+    this.v = v;
+  }
+  step(p: Parser): number {
+    p.ret = this.v;
+    return -1;
+  }
+}
+
+/**
  * BodyGen is the resumable body of a rule in the parse of a stream (StreamParser) or on the stack of
  * generators of a deep nesting (Parser.drive): a generator that yields the number of units of input that
  * it lacks where it demands input and returns the result of the body. Its parser is a StreamParser unless
@@ -7393,34 +7488,33 @@ export class StreamParser extends Parser {
     return this.bodyGens[r.id] ?? null;
   }
 
-  // driveGen runs the generator top, the body of a rule, as drive does, and yields the units of input that the bodies lack.
-  *driveGen(top: Generator<number, R, void>): Generator<number, R, void> {
-    const stack = [top];
+  // driveGen runs the frame top as drive does, and yields the units of input that the frames lack: the frame
+  // that answered a demand steps again once input arrives.
+  *driveGen(top: StepFrame): Generator<number, unknown, void> {
+    const st = this.frames;
+    const base = st.length;
+    st.push(top);
     let thrown = false;
     let error: unknown = undefined;
     for (;;) {
-      let step: IteratorResult<number, R>;
+      const f = st[st.length - 1]!;
+      let a: number;
       try {
-        step = thrown ? stack[stack.length - 1]!.throw(error) : stack[stack.length - 1]!.next();
+        a = thrown ? f.fail(this, error) : f.step(this);
       } catch (e) {
-        stack.pop();
-        if (stack.length === 0) throw e;
+        st.pop();
+        if (st.length === base) throw e;
         thrown = true;
         error = e;
         continue;
       }
       thrown = false;
-      if (!step.done) {
-        if (step.value === 0) {
-          stack.push(this.reqGen!(this, this.reqMin));
-        } else {
-          yield step.value;
-        }
-        continue;
+      if (a < 0) {
+        st.pop();
+        if (st.length === base) return this.ret;
+      } else if (a > 0) {
+        yield a;
       }
-      stack.pop();
-      if (stack.length === 0) return step.value;
-      this.ret = step.value;
     }
   }
   // baseLine and baseCol are the line and column of base; nlStarts holds the positions after each line
@@ -8200,7 +8294,7 @@ export class Stream<E = Node | null> {
   // input ends, so that the stream ends only when the input does.
   private *body(): Generator<number, R, void> {
     const p = this.p;
-    const v = yield* p.driveGen(p.callBodyGen(this.start, 0));
+    const v = (yield* p.driveGen(p.callBodyFrame(this.start, 0))) as R;
     if (v !== undefined) {
       while (!p.final && p.pos >= p.n) yield 1;
     }
@@ -8378,9 +8472,10 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
     }
 
     // The resumable form of callUnmemoized, printed from Exec IR (internal/ir/code/exec/compose).
-    *callUnmemoizedGen(_r: Rule, _min: number): Generator<number, R, void> {
+    callUnmemoizedFrame(_r: Rule, _min: number): StepFrame {
       throw new Error("the printed method replaces this one");
     }
+
 
     // docExaminedEnd ends measuring the examined end of an observed call, whose docExaminedBegin returned
     // enclosing, and merges it into the enclosing call's; it returns the call's examined end.
@@ -8541,48 +8636,69 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       return super.invokePlainBody(r, min);
     }
 
-    // callBodyGen is the resumable form of call: the call reports its entry and its exit, with the end
-    // of the input it examined.
-    override *callBodyGen(r: Rule, min: number): Generator<number, R, void> {
-      const o = this.observation!;
-      o.enter(r.name, this.pos, min);
-      const enclosing = this.docExaminedBegin();
-      this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
-      const examined = this.docExaminedEnd(enclosing);
-      o.exit(v !== undefined, this.pos, examined);
-      return v;
+    // callBodyFrame is the frame of call: the call reports its entry and its exit, with the end of the
+    // input it examined (observedCallStep).
+    override callBodyFrame(r: Rule, min: number): StepFrame {
+      return new ObservedCallFrame(r, min);
     }
 
-    override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
+    observedCallStep(f: ObservedCallFrame): number {
+      if (f.s === 0) {
+        const r = f.r;
+        const o = this.observation!;
+        o.enter(r.name, this.pos, f.min);
+        f.o = o;
+        f.enclosing = this.docExaminedBegin();
+        this.enterCall(r);
+        f.s = 1;
+        this.frames.push(!(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? this.callUnmemoizedFrame(r, f.min) : this.callTrackedFrame(r, f.min));
+        return 0;
+      }
+      const examined = this.docExaminedEnd(f.enclosing);
+      f.o!.exit(this.ret !== undefined, this.pos, examined);
+      return -1;
+    }
+
+    // The frame of the call of a rule's body counts the evaluation when it is made, which is when the call begins.
+    override invokeFrame(r: Rule, min: number): StepFrame {
       this.observation!.evaluated();
-      return yield* super.invokeGen(r, min);
+      return super.invokeFrame(r, min);
     }
 
-    override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
+    override invokePlainBodyFrame(r: Rule, min: number): StepFrame {
       this.observation!.evaluated();
-      return yield* super.invokePlainBodyGen(r, min);
+      return super.invokePlainBodyFrame(r, min);
     }
 
-    // observePlainGen is the resumable form of observePlain: the observed call of the resumable function
-    // body of the plain rule name, which generated code calls directly in a stream without observation.
-    *observePlainGen(name: string, body: LineGen): Generator<number, R, void> {
-      const o = this.observation!;
-      o.enter(name, this.pos, 0);
-      o.evaluated();
-      const enclosing = this.docExaminedBegin();
-      const v = yield* body(this);
-      const examined = this.docExaminedEnd(enclosing);
-      o.exit(v !== undefined, this.pos, examined);
-      return v;
+    // observePlainFrame is the frame of observePlain: the observed call of the resumable function body of
+    // the plain rule name, which generated code calls directly in a stream without observation.
+    observePlainFrame(name: string, body: LineGen): StepFrame {
+      return new ObservedPlainFrame(name, body);
+    }
+
+    observedPlainStep(f: ObservedPlainFrame): number {
+      if (f.s === 0) {
+        const o = this.observation!;
+        o.enter(f.name, this.pos, 0);
+        o.evaluated();
+        f.o = o;
+        f.enclosing = this.docExaminedBegin();
+        f.s = 1;
+        this.frames.push(new GenFrame(f.body(this)));
+        return 0;
+      }
+      const examined = this.docExaminedEnd(f.enclosing);
+      f.o!.exit(this.ret !== undefined, this.pos, examined);
+      return -1;
     }
 
 
     // The resumable form of callTracked, printed from Exec IR (internal/ir/code/exec/compose).
 
-    *callTrackedGen(_r: Rule, _min: number): Generator<number, R, void> {
+    callTrackedFrame(_r: Rule, _min: number): StepFrame {
       throw new Error("the printed method replaces this one");
     }
+
 
     // callTracked calls rule r at binding level min through the memo, as call does once the rule's
     // memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the
@@ -8652,40 +8768,58 @@ export class DocumentParser extends TrackedParser {
     return v;
   }
 
-  // callBodyGen is the resumable form of call, which a deep nesting runs on the stack of generators (Parser.drive).
-  override *callBodyGen(r: Rule, min: number): Generator<number, R, void> {
-    const o = this.observation;
-    this.enterCall(r);
-    if (o === null) return yield* this.callDocumentGen(r, min);
-    o.enter(r.name, this.pos, min);
-    const enclosing = this.docExaminedBegin();
-    const v = yield* this.callDocumentGen(r, min);
-    const examined = this.docExaminedEnd(enclosing);
-    o.exit(v !== undefined, this.pos, examined);
-    return v;
+  // callBodyFrame is the frame of call, which a deep nesting runs on the stack of frames (Parser.drive):
+  // without an observation it is the frame of callDocument, and with one the call reports its entry and its
+  // exit, with the end of the input it examined (observedCallStep).
+  override callBodyFrame(r: Rule, min: number): StepFrame {
+    if (this.observation === null) {
+      this.enterCall(r);
+      return this.callDocumentFrame(r, min);
+    }
+    return new ObservedCallFrame(r, min);
   }
 
-  override *invokeGen(r: Rule, min: number): Generator<number, R, void> {
-    this.evaluated++;
-    this.observation?.evaluated();
-    return yield* super.invokeGen(r, min);
+  observedCallStep(f: ObservedCallFrame): number {
+    if (f.s === 0) {
+      const r = f.r;
+      const o = this.observation!;
+      this.enterCall(r);
+      o.enter(r.name, this.pos, f.min);
+      f.o = o;
+      f.enclosing = this.docExaminedBegin();
+      f.s = 1;
+      this.frames.push(this.callDocumentFrame(r, f.min));
+      return 0;
+    }
+    const examined = this.docExaminedEnd(f.enclosing);
+    f.o!.exit(this.ret !== undefined, this.pos, examined);
+    return -1;
   }
 
-  override *invokePlainBodyGen(r: Rule, min: number): Generator<number, R, void> {
+  // The frame of the call of a rule's body counts the evaluation when it is made, which is when the call begins.
+  override invokeFrame(r: Rule, min: number): StepFrame {
     this.evaluated++;
     this.observation?.evaluated();
-    return yield* super.invokePlainBodyGen(r, min);
+    return super.invokeFrame(r, min);
+  }
+
+  override invokePlainBodyFrame(r: Rule, min: number): StepFrame {
+    this.evaluated++;
+    this.observation?.evaluated();
+    return super.invokePlainBodyFrame(r, min);
   }
 
   // The resumable forms of callDocument and callMemo, printed from Exec IR (internal/ir/code/exec/compose).
 
-  *callDocumentGen(_r: Rule, _min: number): Generator<number, R, void> {
+  callDocumentFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
 
-  *callMemoGen(_r: Rule, _min: number): Generator<number, R, void> {
+
+  callMemoFrame(_r: Rule, _min: number): StepFrame {
     throw new Error("the printed method replaces this one");
   }
+
 
   override invokePlain(r: Rule, min: number): R {
     return this.call(r, min);
