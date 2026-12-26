@@ -208,9 +208,11 @@ live() { sxir_bench_live "$@"; }
 # barrier and waits only for the holders. A light record (marked in LQ) ranks only in the light lane:
 # ahead_l counts the light records before this one, and ahead and ahead_x leave them out. old_s and old_l are 1 when a
 # shared or light record before this one is of an earlier copy (no mark in benchlock-new/): such a copy admits one
-# shared holder per six CPUs, from 1 to 3, and 1 light one (its defaults), so admit counts with those (ks, kls) while one
-# waits before this job, and its stall backstop does not pass it: else the jobs of this
-# copy would keep taking the holders that it counts, and it would never reach its reservation.
+# shared holder per six CPUs, from 1 to 3, and 1 light one (its defaults), so admit counts with those (ks, kls, and
+# kl_now for the wait loop) while one waits before this job: else the jobs of this copy would keep taking the holders
+# that it counts, and it would never reach its reservation. The stall backstop still passes it: the lock counts as free
+# only while no holder that it counts holds it, and a waiter that polls takes a free lock within a poll, so one that
+# leaves it free for BENCHLOCK_STALL seconds is stopped or stuck.
 scan() {
   local f w ft mine pids=() recs=() run_st run_t run_s run_c
   sxir_run_read "$rec" || true
@@ -301,12 +303,12 @@ admit() {
   [ -f "$rec" ] || printf '%s\n' "$recline" > "$rec"
   reclaim
   scan
-  if [ "$lane" = light ] && [ "$old_l" = 1 ]; then kls=1 stalled=0; fi
+  if [ "$lane" = light ] && [ "$old_l" = 1 ]; then kls=1; fi
+  kl_now=$kls
   if [ "$lane" != light ] && [ "$old_s" = 1 ]; then
     h=$(sxir_cpu_count) || exit 1
     h=$((h / 6)); [ "$h" -ge 1 ] || h=1; [ "$h" -le 3 ] || h=3
     [ "$ks" -le "$h" ] || ks=$h
-    stalled=0
   fi
   if [ "$lane" = light ]; then
     # A light job waits for an exclusive job that runs or is queued ahead of it, unless it passes that job (pass_ahead),
@@ -410,11 +412,12 @@ free=0
 # which memguard refused (memwait): the reservations of the holders, test slot jobs among them, or the
 # barrier hold it back then, and the lock stays free because no queued job fits.
 memwait=0
+kl_now=${kl:-1}
 until try_admit; do
   if [ "$lane" = light ]; then
     # A light job is held back legitimately by its own lane's holders, an exclusive holder or one queued
     # before it, or a window.
-    if [ "$memwait" = 1 ] || [ -f "$L/owner" ] || sxir_window_live || [ "$(sxir_light_bench_held)" -ge "$kl" ] \
+    if [ "$memwait" = 1 ] || [ -f "$L/owner" ] || sxir_window_live || [ "$(sxir_light_bench_held)" -ge "$kl_now" ] \
       || [ "$ahead_x" != 0 ] || sxir_exclusive_first; then
       free=0
     else

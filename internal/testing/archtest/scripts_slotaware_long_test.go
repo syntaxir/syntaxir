@@ -8,7 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -288,8 +290,10 @@ func TestBenchlockCountsAnEarlierWaitersSlots(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			state := t.TempDir()
 			work, run := overlapWork(t)
+			// The stall backstop is near: the lock does not count as free while a holder that the earlier waiter counts
+			// holds it, so that the waiter has the stall's time to take the lock once the holder ends.
 			env := append(scriptEnv(t, state), "SXIR_CPU_COUNT=12", "SXIR_MEM_CLASS="+c.class, "BENCHLOCK_CLASS=shared",
-				"BENCHLOCK_STALL=100000")
+				"BENCHLOCK_STALL=5", "BENCHLOCK_POLL=1")
 			env = append(env, c.env...)
 			hp, hs := namedJob(t, "benchlock.sh hold x")
 			write(t, filepath.Join(state, "benchlock", "shared", c.prefix+"hold."+hp), "hold "+hp+" "+hs+"\n", 0o644)
@@ -301,6 +305,14 @@ func TestBenchlockCountsAnEarlierWaitersSlots(t *testing.T) {
 			}
 			job, out := startOut(t, env, scriptPath(t, "benchlock.sh"), "J", work, run, "J", "0")
 			noEvent(t, run, "start J", 6*time.Second, out)
+			if c.prefix != "" {
+				// The light lane is the earlier waiter's alone (1 slot): once the holder ends, the job takes it only by
+				// the backstop, a stall's time later.
+				if err := os.Remove(filepath.Join(state, "benchlock", "shared", c.prefix+"hold."+hp)); err != nil {
+					t.Fatal(err)
+				}
+				noEvent(t, run, "start J", 3*time.Second, out)
+			}
 			if err := os.Remove(rec); err != nil {
 				t.Fatal(err)
 			}
@@ -310,6 +322,53 @@ func TestBenchlockCountsAnEarlierWaitersSlots(t *testing.T) {
 			}
 			if m, _ := filepath.Glob(filepath.Join(state, "benchlock-new", "*")); len(m) != 0 {
 				t.Errorf("marks left behind: %q", m)
+			}
+		})
+	}
+}
+
+// TestBenchlockStallPassesAStoppedEarlierWaiter checks the stall backstop of benchlock.sh behind a waiter of an earlier
+// copy that does not take the lock (stopped): with no holder, the lock is free, and after BENCHLOCK_STALL seconds of it
+// the job takes it past the waiter, which counts with the defaults of its copy (one shared holder for 6 CPUs, 1 light
+// one), as it would past a waiter of its own copy.
+func TestBenchlockStallPassesAStoppedEarlierWaiter(t *testing.T) {
+	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
+	needTools(t)
+	for _, c := range []struct {
+		name, class string
+		light       bool
+		env         []string
+	}{
+		{"shared", "heavy", false, []string{"BENCHLOCK_SHARED=3"}},
+		{"light", "light", true, []string{"SXIR_LIGHT_LANE=1", "SXIR_LIGHT_SLOTS=3"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			state := t.TempDir()
+			work, run := overlapWork(t)
+			env := append(scriptEnv(t, state), "SXIR_CPU_COUNT=6", "SXIR_MEM_CLASS="+c.class, "BENCHLOCK_CLASS=shared",
+				"BENCHLOCK_STALL=2", "BENCHLOCK_POLL=1")
+			env = append(env, c.env...)
+			op, _ := namedJob(t, "benchlock.sh old x")
+			pid, err := strconv.Atoi(op)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := syscall.Kill(pid, syscall.SIGSTOP); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(state, "runs", "old."+op),
+				"state=queued seq=000000000001 class=shared tag=old wrapper="+op+" cwd=/ start=2000-01-01T00:00:00 cmd=x\n", 0o644)
+			if c.light {
+				write(t, filepath.Join(state, "benchlock-light", "queue", "old."+op), "", 0o644)
+			}
+			job, out := startOut(t, env, scriptPath(t, "benchlock.sh"), "J", work, run, "J", "0")
+			waitEventOr(t, run, "start J", out)
+			if err := job.Wait(); err != nil {
+				t.Fatalf("the job: %v\n%s", err, out)
+			}
+			b, _ := os.ReadFile(filepath.Join(state, "benchlock-stalls.log"))
+			if !strings.Contains(string(b), "stall: lock free") || !strings.Contains(string(b), "J.") {
+				t.Errorf("benchlock-stalls.log does not log the stall of J: %q\n%s", b, out)
 			}
 		})
 	}

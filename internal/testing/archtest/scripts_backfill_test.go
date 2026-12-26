@@ -363,6 +363,16 @@ func TestSlotCountsFollowTheCPUBudget(t *testing.T) {
 	if out, err := run("SXIR_CPU_BUDGET=3", "TESTSLOT_N=4"); err == nil || !strings.Contains(out, "differs from the slot count 1") {
 		t.Errorf("a TESTSLOT_N other than the shared count: %v\n%s", err, out)
 	}
+	// A count that cannot be computed fails the job and leaves the shared count as it was: an empty one would fail
+	// every other caller.
+	for _, env := range [][]string{{"SXIR_CPU_BUDGET=08"}, {"SXIR_CPU_COUNT=many"}} {
+		if out, err := run(env...); err == nil {
+			t.Errorf("%v: a count that cannot be computed: the job ran\n%s", env, out)
+		}
+		if got := count(); got != "1" {
+			t.Errorf("%v: slots/count is %q, want it kept at 1", env, got)
+		}
+	}
 	lib := scriptPath(t, "lib.sh")
 	for _, c := range []struct {
 		env  []string
@@ -461,19 +471,97 @@ func TestReserveBackfillPastALightHead(t *testing.T) {
 }
 
 // TestReserveAtPlanHeadUnderBackfill checks a job first in line that waits for the threads of its plan
-// (SXIR_CPU_AT_PLAN=1) with no cap on the passes: once a heavy waiter waits that fits in none of the free threads, no
-// job will take them, and it starts with them (at least half its plan) instead of leaving them idle.
+// (SXIR_CPU_AT_PLAN=1) with no cap on the passes: once no heavy waiter that waits would be admitted, because it fits
+// in none of the free threads or the backfill rule refuses it, no job will take them, and it starts with them (at
+// least half its plan) instead of leaving them idle. A waiter that the rule admits, or one of an earlier copy, which
+// records no time, may take them, and the head waits for its plan.
 func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		// need is the threads the waiter needs; times is its record of reserve/waittime ("" for none); slot puts the
+		// waiter in the head's lane of 2 test slots, one of them held for good.
+		need   int
+		times  string
+		slot   bool
+		waived bool
+	}{
+		{"a waiter that fits in none of the threads", 8, "", false, true},
+		{"a waiter that would hold the head's threads at its shadow time", 2, "7200 4", false, true},
+		{"a waiter without a limit", 2, "none 4", false, true},
+		{"a waiter that would take the head's last slot at its shadow time", 2, "7200 2", true, true},
+		{"a waiter that ends by the head's shadow time", 2, "600 4", false, false},
+		{"a waiter that leaves the head its threads at its shadow time", 2, "7200 2", false, false},
+		{"a waiter of an earlier copy", 2, "", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			mem := t.TempDir()
+			pid, start := liveJob(t)
+			holdUntil(t, mem, pid, start, strconv.Itoa(gbytes), "6", "heavy", 3600)
+			w, ws := liveJob(t)
+			waiterOf(t, mem, w, ws, "heavy", 1002)
+			waitsFor(t, mem, w, gbytes, c.need)
+			if c.times != "" {
+				write(t, filepath.Join(mem, "reserve", "waittime", w), c.times+" "+ws+"\n", 0o644)
+			}
+			head := admitParams{class: "heavy", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "10", total: "14",
+				ownBarrier: true, env: []string{"P_AT_PLAN=1"}}
+			if c.slot {
+				slotHolder(t, mem, 1)
+				write(t, filepath.Join(mem, "reserve", "waitslot", w), "ts-heavy 2 "+ws+"\n", 0o644)
+				head = withSlot(head, mem, "ts-heavy", "2")
+			}
+			got := admit(t, mem, head)
+			if c.waived && (!strings.HasSuffix(got, "\nadmitted cpu=6") || !strings.Contains(got, "starts with 6 of the 10 threads")) {
+				t.Errorf("an at-plan head with 6 of its 10 threads free: got %q, want it to start with them", got)
+			}
+			if !c.waived && (!strings.HasPrefix(got, "refused:") || !strings.Contains(got, "the threads of its plan")) {
+				t.Errorf("an at-plan head with 6 of its 10 threads free: got %q, want it to wait for its plan", got)
+			}
+		})
+	}
+}
+
+// TestReserveHeldLookFollowsANewHead checks the look of a held waiter (mg_res_held) when the job first in line changes:
+// it judges the new head with the slot that the head records (reserve/waitslot), which names the head's process by
+// its start, and not with the defaults of an earlier copy. A light job of the light test slots, which would still hold
+// its slot at the head's shadow time, is held behind a head that needs the one slot it counts, and passes the next
+// head, which counts 2 slots of which none is held.
+func TestReserveHeldLookFollowsANewHead(t *testing.T) {
+	needTools(t)
 	mem := t.TempDir()
 	pid, start := liveJob(t)
-	holdUntil(t, mem, pid, start, strconv.Itoa(gbytes), "6", "heavy", 3600)
-	w, ws := liveJob(t)
-	waiterOf(t, mem, w, ws, "heavy", 1002)
-	waitsFor(t, mem, w, gbytes, 8)
-	head := admitParams{class: "heavy", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14",
-		ownBarrier: true, env: []string{"P_AT_PLAN=1"}}
-	if got := admit(t, mem, head); !strings.HasSuffix(got, "\nadmitted cpu=6") || !strings.Contains(got, "starts with 6 of the 12 threads") {
-		t.Errorf("an at-plan head with 6 of its 12 threads free and a waiter that fits in none: got %q", got)
+	holdUntil(t, mem, pid, start, strconv.Itoa(14*gbytes), "2", "heavy", 3600)
+	h1, s1 := liveJob(t)
+	waiterOf(t, mem, h1, s1, "light", 1001)
+	waitsFor(t, mem, h1, 20*gbytes, 2)
+	write(t, filepath.Join(mem, "reserve", "waitslot", h1), "ts-light 1 "+s1+"\n", 0o644)
+	// The new head is a waiter of testslot.sh, so that its script names the light lane of 1 slot when its record is
+	// not taken as its own; its start differs from the first head's, as the look tells them by it.
+	var h2, s2 string
+	for {
+		h2, s2 = namedJob(t, "bash /x/.agents/scripts/testslot.sh go test")
+		if s2 != s1 {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	got := libRun(t, mem, []string{"P_CLASS=light", "P_RES=" + strconv.Itoa(gbytes), "H1=" + h1, "H2=" + h2, "S2=" + s2}, `mg_slot_lane=ts-light mg_slot_n=2 mg_time_limit=7200
+printf '%s %s %s %s\n' $$ 1010 light "$(mg_lstart $$)" > "$d/waiters/$$"
+if mg_res_try; then echo admitted; else echo refused; fi
+mg_res_refused=1 mg_look_try=$SECONDS
+if mg_res_held; then echo held; else echo try; fi
+rm -f "$d/waiters/$H1" "$d/waitbytes/$H1" "$d/waitcpu/$H1" "$d/waitslot/$H1"
+printf '%s %s %s %s\n' "$H2" 1002 light "$S2" > "$d/waiters/$H2"
+printf '%s\n' 21474836480 > "$d/waitbytes/$H2"
+printf '%s\n' 2 > "$d/waitcpu/$H2"
+printf 'ts-light 2 %s\n' "$S2" > "$d/waitslot/$H2"
+printf '%s %s\n' "$H2" "$S2" > "$d/barrier"
+printf '%s light 999999\n' "$H2" > "$d/barrier.state"
+printf '%s 0\n' "$H2" > "$d/barrier.passes"
+if mg_res_held; then echo held; else echo try; fi
+if mg_res_try; then echo admitted; else echo "refused: $mg_res_why"; fi`)
+	if want := "refused\nheld\ntry\nadmitted"; got != want {
+		t.Errorf("a light job behind a head of one light slot, then behind a head of 2: got %q, want %q", got, want)
 	}
 }
 

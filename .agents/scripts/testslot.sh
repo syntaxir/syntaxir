@@ -109,9 +109,11 @@ mkdir -p "$D" "$Q"
 # slot_count prints the shared slot count, creating slots/count when it is absent and, for a caller without
 # TESTSLOT_N, setting it to the count of the CPU budget (sxir_cpu_slots). The file is written aside and linked into
 # place, so that it appears with its value and the first link wins, or moved over the file it changes.
+# A count that cannot be computed fails the job and changes no file, so that the count every caller reads stays as it was.
 slot_count() {
   local c= want=${TESTSLOT_N:-}
-  [ -n "$want" ] || want=$(sxir_cpu_slots heavy)
+  [ -n "$want" ] || want=$(sxir_cpu_slots heavy) || { echo "testslot.sh: cannot compute the slot count of the CPU budget" >&2; return 2; }
+  case $want in '' | *[!0-9]* | 0*) echo "testslot.sh: the slot count of the CPU budget is '$want', not a positive integer" >&2; return 2 ;; esac
   if [ ! -e "$D/count" ]; then
     printf '%s\n' "$want" > "$D/.count.$$"
     ln "$D/.count.$$" "$D/count" 2>/dev/null || true
@@ -129,7 +131,7 @@ slot_count() {
   echo "$c"
 }
 case ${TESTSLOT_N-1} in ''|*[!0-9]*|0*) echo "testslot.sh: TESTSLOT_N must be a positive integer, not '$TESTSLOT_N'" >&2; exit 2 ;; esac
-n=$(slot_count)
+n=$(slot_count) || exit 2
 case $n in ''|*[!0-9]*|0*) echo "testslot.sh: $D/count holds '$n', not a positive slot count" >&2; exit 2 ;; esac
 if [ -n "${TESTSLOT_N:-}" ] && [ "$TESTSLOT_N" != "$n" ]; then
   echo "testslot.sh: TESTSLOT_N=$TESTSLOT_N differs from the slot count $n that every caller shares ($D/count); unset TESTSLOT_N or set it to $n" >&2
