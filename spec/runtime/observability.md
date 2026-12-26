@@ -85,6 +85,11 @@ of the package `instrument` (`syntaxir.dev/sxir/pkg/runtime/instrument`), which 
 The engine reports the calls that its backend makes, as defined in
 [Reported Calls](#reported-calls). It never reports `TraceSkipped`.
 
+A trace or a profile sees each pass of [strict-first
+recovery](parsing.md#strict-first-recovery) as a pass of its own: the calls of the
+strict pass, and then, when that pass fails and recovery is enabled, the calls of
+the recovery pass.
+
 A `TraceEvent` has the following fields.
 
 | Field | Meaning |
