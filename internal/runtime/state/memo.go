@@ -28,6 +28,9 @@ type MemoTable struct {
 	// for them. Retire drops the record of the entry it retires: the entry is reused for other
 	// results, which must not replay the insertions of the seed that it was.
 	seeds map[*MemoEntry][]MissingTokenEvent
+	// seedBytes counts the bytes of the insertions that seeds holds, for the memory limit: a record
+	// that is dropped or replaced no longer counts.
+	seedBytes uint64
 	// Document edits splice positions in and out at the gap (in Document tables, where base is 0):
 	// moving it costs only the distance to the next edit.
 	memoGap
@@ -298,9 +301,7 @@ func (t *MemoTable) ChargedBytes() uint64 {
 // It must not be called on a seed still held by an active GrowState.
 func (t *MemoTable) Retire(e *MemoEntry) {
 	e.clear()
-	if t.seeds != nil {
-		delete(t.seeds, e)
-	}
+	t.dropSeed(e)
 	e.Next = t.Free
 	t.Free = e
 }
@@ -443,4 +444,23 @@ func (t *MemoTable) Each(f func(e *MemoEntry)) {
 			e = next
 		}
 	}
+}
+
+// dropSeed drops the insertions recorded for the seed e (Parser.RecordMissingSeed), if any, and
+// their bytes from the count.
+func (t *MemoTable) dropSeed(e *MemoEntry) {
+	if events, ok := t.seeds[e]; ok {
+		t.seedBytes -= seedEventsBytes(events)
+		delete(t.seeds, e)
+	}
+}
+
+// DropMissingSeeds drops the insertions of every seed, at the end of a parse whose table outlives it
+// (a Document's): they are that parse's, and no later parse replays them or keeps them in the bytes
+// that it retains.
+func (t *MemoTable) DropMissingSeeds() { t.seeds, t.seedBytes = nil, 0 }
+
+// seedEventsBytes is the bytes that the insertions events of a seed count.
+func seedEventsBytes(events []MissingTokenEvent) uint64 {
+	return uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
 }

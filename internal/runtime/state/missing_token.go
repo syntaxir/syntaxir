@@ -2,7 +2,6 @@ package state
 
 import (
 	"fmt"
-	"unsafe"
 
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -32,8 +31,6 @@ type MissingTokenState struct {
 	// replayed: what the parse did depends on the insertions while it changes, so a Document
 	// keeps no run of the repetition elements in which it changed (runClean).
 	Reached int
-	// seedBytes counts the events of the seeds recorded, for the memory limit.
-	seedBytes uint64
 	// events counts the events recorded on the path: the id of the last one.
 	events int
 	// activation is the start of the innermost rule activation that sets it: an Operators Rule's,
@@ -114,11 +111,6 @@ func (p *Parser) pathChanged() {
 // path.
 func (p *Parser) StartMissing(limit int) {
 	p.Missing, p.MissingLen, p.missingNewest = &MissingTokenState{Limit: limit}, 0, 0
-	if p.Memo != nil {
-		// A Document's table outlives its parses: the insertions of an earlier parse's seeds are
-		// not this parse's.
-		p.Memo.seeds = nil
-	}
 }
 
 func (p *Parser) missingMark() int {
@@ -190,15 +182,15 @@ func (p *Parser) RecordMissingSeed(e *MemoEntry, mark int) {
 		return
 	}
 	events := p.MissingEvents(mark)
+	p.Memo.dropSeed(e)
 	if len(events) == 0 {
-		delete(p.Memo.seeds, e)
 		return
 	}
 	if p.Memo.seeds == nil {
 		p.Memo.seeds = make(map[*MemoEntry][]MissingTokenEvent)
 	}
 	p.Memo.seeds[e] = events
-	p.Missing.seedBytes += uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
+	p.Memo.seedBytes += seedEventsBytes(events)
 }
 
 // ReplayMissing restores a chosen seed/candidate. Repeated events already on
