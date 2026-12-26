@@ -193,10 +193,11 @@ func (s *s4prog) pop(regs *regFiles, sm *s4Machine, bd *sbody) {
 	sm.recs.pop()
 }
 
-// view returns the run of the top frame, whose body is bd, for the operations that leave the inner
-// loop (hostOp and the generic protocol): its windows in every bank it uses, built only on that path.
-func (s *s4prog) view(regs *regFiles, sm *s4Machine, bd *sbody, win *s4win, committed bool) flowRun {
-	fr := flowRun{xf: bd.xf, w: win.w, n: win.n, v: win.vs, t: win.t, m: win.m, committed: committed}
+// view makes in fr, which is zero, the run of the top frame, whose body is bd, for the operations
+// that leave the inner loop (hostOp and the generic protocol): its windows in every bank it uses,
+// built only on that path.
+func (s *s4prog) view(fr *flowRun, regs *regFiles, sm *s4Machine, bd *sbody, win *s4win, committed bool) {
+	fr.xf, fr.w, fr.n, fr.v, fr.t, fr.m, fr.committed = bd.xf, win.w, win.n, win.vs, win.t, win.m, committed
 	base := sm.tops.sp - len(bd.tuses)
 	for i, u := range bd.tuses {
 		t := *sm.tops.at(base + i)
@@ -213,7 +214,6 @@ func (s *s4prog) view(regs *regFiles, sm *s4Machine, bd *sbody, win *s4win, comm
 			fr.u = s4window(&regs.runs, t, u.n)
 		}
 	}
-	return fr
 }
 
 // enter makes the frame of the call at pc of the rule ri, of kind kf, at the position start: it
