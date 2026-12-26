@@ -80,7 +80,7 @@ func TestTypedMoveSharing(t *testing.T) {
 		t.Fatal("a move wrote to a value instead of copying it")
 	case cp.Items != cl || entries[3].val != cl || element != cl:
 		t.Error("the list has more than one copy in the parse")
-	case cl.Kids[0] != cm || cl.Kids[1] != cm:
+	case cl.TKids()[0] != cm || cl.TKids()[1] != cm:
 		t.Error("the string node of the list has more than one copy in the parse")
 	case cm.pub == nil || cp.Name != cm.pub:
 		t.Error("the public form of the string node is not the published node of its copy")
@@ -88,7 +88,7 @@ func TestTypedMoveSharing(t *testing.T) {
 	if !cp.equalSpan(5, 9) || cl.Start != 6 || cl.End != 9 || cm.start != 6 || cm.end != 7 || cp.Name.Start != 6 || cp.Name.End != 7 || run.old[0].start != 6 {
 		t.Errorf("moved positions: pair %v, list %v, node %v, published %v, element %d", cp.Span, cl.Span, cm.span(), cp.Name.Span, run.old[0].start)
 	}
-	if !pair.equalSpan(0, 4) || list.Start != 1 || m.start != 1 || pair.Name != m.pub || m.pub.Start != 1 || list.Kids[0] != m {
+	if !pair.equalSpan(0, 4) || list.Start != 1 || m.start != 1 || pair.Name != m.pub || m.pub.Start != 1 || list.TKids()[0] != m {
 		t.Error("a move changed the original values")
 	}
 	if mover.forgets != 0 {

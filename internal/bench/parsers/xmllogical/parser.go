@@ -472,8 +472,9 @@ func tl0(a *tslabs, v any) []*types.AttDef {
 	if n == nil {
 		return []*types.AttDef{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.AttDef](c)
 	}
@@ -489,7 +490,7 @@ func tl1(a *tslabs, v any) []types.Particle {
 	if n == nil {
 		return []types.Particle{}
 	}
-	return tl1e(a, n.Kids)
+	return tl1e(a, n.TKids())
 }
 
 func tl1e(a *tslabs, kids []any) []types.Particle {
@@ -510,7 +511,7 @@ func tl2(a *tslabs, v any) []types.Decl {
 	if n == nil {
 		return []types.Decl{}
 	}
-	return tl2e(a, n.Kids)
+	return tl2e(a, n.TKids())
 }
 
 func tl2e(a *tslabs, kids []any) []types.Decl {
@@ -531,7 +532,7 @@ func tl3(a *tslabs, v any) []types.Misc {
 	if n == nil {
 		return []types.Misc{}
 	}
-	return tl3e(a, n.Kids)
+	return tl3e(a, n.TKids())
 }
 
 func tl3e(a *tslabs, kids []any) []types.Misc {
@@ -552,8 +553,9 @@ func tl4(a *tslabs, v any) []*types.Attribute {
 	if n == nil {
 		return []*types.Attribute{}
 	}
-	out := rt.AllocSlice(&a.tl4Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl4Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Attribute](c)
 	}
@@ -569,7 +571,7 @@ func tl5(a *tslabs, v any) []types.Content {
 	if n == nil {
 		return []types.Content{}
 	}
-	return tl5e(a, n.Kids)
+	return tl5e(a, n.TKids())
 }
 
 func tl5e(a *tslabs, kids []any) []types.Content {
@@ -590,7 +592,7 @@ func tl6(a *tslabs, v any) []*types.Nmtoken {
 	if n == nil {
 		return []*types.Nmtoken{}
 	}
-	return tl6e(a, n.Kids)
+	return tl6e(a, n.TKids())
 }
 
 func tl6e(a *tslabs, kids []any) []*types.Nmtoken {
@@ -611,7 +613,7 @@ func tl7(a *tslabs, v any) []*types.Name {
 	if n == nil {
 		return []*types.Name{}
 	}
-	return tl7e(a, n.Kids)
+	return tl7e(a, n.TKids())
 }
 
 func tl7e(a *tslabs, kids []any) []*types.Name {
@@ -9503,7 +9505,7 @@ func i32(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x5 {
-		v17 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v17 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(3, x3)

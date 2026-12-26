@@ -15,7 +15,7 @@ export interface ComputeReport {
   units: number;
 }
 
-export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit";
+export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit" | "length-limit";
 
 /** An interrupted invocation returns no partial Node or typed result. */
 export class ParseInterruptionError extends Error {
@@ -27,7 +27,7 @@ export class ParseInterruptionError extends Error {
   readonly hotspot: string;
 
   constructor(kind: ParseInterruptionKind, limit = 0, used = 0, requested = 0, cause: unknown = undefined, hotspot = "") {
-    super(kind === "canceled" ? "parse canceled" : kind === "input-limit" ? `input-limit exceeded: limit ${limit}, length ${requested}` : kind === "depth-limit" ? `nesting too deep: more than ${limit} nested recursive rule calls` : kind === "memory-limit" ? `memory-limit exceeded: limit ${limit}, used ${used}` : `${kind} exceeded: limit ${limit}, used ${used}, requested ${requested}${kind === "compute-limit" && hotspot !== "" ? `, hotspot rule ${hotspot}` : ""}`);
+    super(kind === "canceled" ? "parse canceled" : kind === "length-limit" ? `list too long: more than ${limit} elements` : kind === "input-limit" ? `input-limit exceeded: limit ${limit}, length ${requested}` : kind === "depth-limit" ? `nesting too deep: more than ${limit} nested recursive rule calls` : kind === "memory-limit" ? `memory-limit exceeded: limit ${limit}, used ${used}` : `${kind} exceeded: limit ${limit}, used ${used}, requested ${requested}${kind === "compute-limit" && hotspot !== "" ? `, hotspot rule ${hotspot}` : ""}`);
     this.name = "ParseInterruptionError";
     this.kind = kind;
     this.limit = limit;

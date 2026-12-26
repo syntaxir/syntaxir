@@ -168,8 +168,6 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "p.SkipHit()"
 	case prim.OpRunHot:
 		return fmt.Sprintf("p.RunHot(%d)", c.Imm.(prim.Site))
-	case prim.OpSkipKids:
-		return "p.SkipKids()"
 	case prim.OpSkipList:
 		return fmt.Sprintf("p.SkipList(%s)", args[0])
 	case prim.OpScanReach:

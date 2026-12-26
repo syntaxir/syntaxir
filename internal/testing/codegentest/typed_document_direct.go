@@ -74,6 +74,15 @@ rule main *Token = token?
 rule token Token = t:("é") #atomic => Token{Text: text($t)}`, []string{"", "é", "a"}},
 		{`type Text = { S string }
 rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé😀", "b", "\xff"}},
+		// A keyed run (#397): its records share the list of their walk, so an edit before the run moves
+		// the values of the records that a reparse reuses. The values keep the spans of a parse from scratch.
+		{`var v string
+var w string
+var k string
+rule main = h:head { k := text($h) } ";" s* $$
+rule head = [a-z]* #atomic
+rule s = { w := "1" } c "!" / { w := "2" } c "?" / [xy][xy]
+rule c = { w != "" } { v := k } ({ v != "" } [xy] { v := "" } / { v == "" } [xy][xy])*`, []string{"ab;xyxy", "aaa;xyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxyxy", "a;xx!yy?xy", "a;xxxx"}},
 	} {
 		pkg := fmt.Sprintf("case%d", i)
 		g, err := compiletest.Parse(c.grammar)
@@ -100,6 +109,13 @@ rule main Text = v1:[aé😀]* #atomic => Text{S: text($v1)}`, []string{"", "aé
 		write(pkg+"/reference/parser.go", string(reference))
 		test := strings.ReplaceAll(DirectTypedDocumentTests, "PACKAGE", pkg)
 		test = strings.ReplaceAll(test, "INPUTS", fmt.Sprintf("%#v", c.inputs))
+		// A keyed run has records that a reparse reuses after an edit before them: the check of
+		// TestKeyedRunShiftedReuse inserts text at the run and requires the reuse it makes.
+		shifted := ""
+		if strings.Contains(c.grammar, "{ k := text($h) }") {
+			shifted = DirectTypedDocumentShifted
+		}
+		test = strings.ReplaceAll(test, "SHIFTED", shifted)
 		write(pkg+"/parser_test.go", test)
 	}
 	cmd := childexec.Command("go", "test", "./...")
@@ -266,6 +282,33 @@ func TestReturnedDiagnosticsAreOwned(t *testing.T){
   _,err=d.ParseValue()
   if err!=nil&&strings.Contains(err.Error(),"mutated"){t.Fatal("caller mutation changed memo diagnostics")}
   assertDirect(t,d,CodePoints)
+ }
+}
+SHIFTED
+`
+
+// DirectTypedDocumentShifted is the check of a keyed run's reuse after a shift (SHIFTED in
+// DirectTypedDocumentTests): text inserted at the run moves the records that come after it, and the reparse
+// must reuse some of them (Stats.Reused) and evaluate fewer rules than a parse from scratch, with the same
+// values, spans included, as assertDirect requires. The typed Document counts its moves by a shift
+// (X_shiftedMoves), which must grow: that names the shifted reuse.
+const DirectTypedDocumentShifted = `
+func TestKeyedRunShiftedReuse(t *testing.T){
+ for _,unit:=range []PositionUnit{CodePoints,Bytes}{
+  for _,input:=range inputs{
+   at:=strings.IndexByte(input,';')+1
+   d,err:=NewDocument(input,WithUnit(unit));if err!=nil{t.Fatal(err)}
+   assertDirect(t,d,unit)
+   moves:=func()int{return d.doc.State.X_typedMemo.(*sxirrt.X_typedDocumentState).X_shiftedMoves}
+   before:=moves()
+   if err:=d.Edit(at,at,"zz");err!=nil{t.Fatal(err)}
+   assertDirect(t,d,unit)
+   if moves()<=before{t.Fatalf("unit %v input %q: the reparse moved no typed value by a shift, so it reused no shifted record",unit,d.Text())}
+   fresh,err:=NewDocument(d.Text(),WithUnit(unit));if err!=nil{t.Fatal(err)}
+   if _,err:=fresh.ParseValue();err!=nil{_=err}
+   if d.Stats().Reused==0{t.Fatalf("unit %v input %q: the reparse reused nothing after the insert (stats %+v)",unit,d.Text(),d.Stats())}
+   if d.Stats().Evaluated>=fresh.Stats().Evaluated{t.Fatalf("unit %v input %q: the reparse evaluated %d rules, a parse from scratch %d",unit,d.Text(),d.Stats().Evaluated,fresh.Stats().Evaluated)}
+  }
  }
 }
 `

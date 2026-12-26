@@ -191,7 +191,7 @@ func (t *TypedGen) rangeFuncs(b *strings.Builder) {
 		case types.ListTy:
 			b.WriteString("\tif v == nil {\n\t\treturn rs\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn append(rs, sxirinput.Span{})\n\t}\n\trs = append(rs, n.Span)\n")
 			if carrierTy(x.Elem) {
-				fmt.Fprintf(b, "\tfor _, c := range n.Kids {\n\t\trs = %s(c, rs)\n\t}\n", t.rangeFunc(x.Elem))
+				fmt.Fprintf(b, "\tfor _, c := range n.TKids() {\n\t\trs = %s(c, rs)\n\t}\n", t.rangeFunc(x.Elem))
 			}
 		case types.TupleTy:
 			nested := false
@@ -199,7 +199,7 @@ func (t *TypedGen) rangeFuncs(b *strings.Builder) {
 				nested = nested || carrierTy(e)
 			}
 			if nested {
-				b.WriteString("\tn, _ := v.(*TSeq)\n\tvar sp sxirinput.Span\n\tvar kids []any\n\tif n != nil {\n\t\tsp, kids = n.Span, n.Kids\n\t}\n\trs = append(rs, sp)\n")
+				b.WriteString("\tn, _ := v.(*TSeq)\n\tvar sp sxirinput.Span\n\tvar kids []any\n\tif n != nil {\n\t\tsp, kids = n.Span, n.TKids()\n\t}\n\trs = append(rs, sp)\n")
 			} else {
 				b.WriteString("\tn, _ := v.(*TSeq)\n\tvar sp sxirinput.Span\n\tif n != nil {\n\t\tsp = n.Span\n\t}\n\trs = append(rs, sp)\n")
 			}

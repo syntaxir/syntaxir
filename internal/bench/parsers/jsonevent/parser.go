@@ -145,7 +145,7 @@ func tl0(a *tslabs, v any) []types.Value {
 	if n == nil {
 		return []types.Value{}
 	}
-	return tl0e(a, n.Kids)
+	return tl0e(a, n.TKids())
 }
 
 func tl0e(a *tslabs, kids []any) []types.Value {
@@ -166,7 +166,7 @@ func tl1(a *tslabs, v any) []*types.Member {
 	if n == nil {
 		return []*types.Member{}
 	}
-	return tl1e(a, n.Kids)
+	return tl1e(a, n.TKids())
 }
 
 func tl1e(a *tslabs, kids []any) []*types.Member {

@@ -94,8 +94,8 @@ func tv2(a *tslabs, v any) types.Tuple2[*types.TNode[[]*types.TNode[types.Tuple1
 	if x == nil {
 		return out
 	}
-	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
-	out.E1 = tv4(a, rt.TKid(x.Kids, 1))
+	out.E0 = tv3(a, rt.TKid(x.TKids(), 0))
+	out.E1 = tv4(a, rt.TKid(x.TKids(), 1))
 	return out
 }
 
@@ -160,8 +160,8 @@ func tv5(a *tslabs, v any) types.Tuple2[*types.TNode[string], *types.TNode[[]*ty
 	if x == nil {
 		return out
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
-	out.E1 = tv3(a, rt.TKid(x.Kids, 1))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 0)))
+	out.E1 = tv3(a, rt.TKid(x.TKids(), 1))
 	return out
 }
 
@@ -174,8 +174,9 @@ func tl0(a *tslabs, v any) []*types.TNode[types.Tuple1[*types.TNode[string]]] {
 	if n == nil {
 		return []*types.TNode[types.Tuple1[*types.TNode[string]]]{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv6(a, c)
 	}
@@ -221,7 +222,7 @@ func tv8(a *tslabs, v any) types.Tuple1[*types.TNode[string]] {
 	if x == nil {
 		return out
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 0)))
 	return out
 }
 

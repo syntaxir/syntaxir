@@ -179,8 +179,21 @@ export class Node {
   end: number;
   /** The text of a string node. */
   text: string;
-  /** The elements of a tuple or list. Omitted elements are null. */
-  children: readonly (Node | null)[];
+  /**
+   * The elements of a tuple or list. Omitted elements are null. Read-only: a list of a parse is copied
+   * into an array on its first read.
+   */
+  get children(): readonly (Node | null)[] {
+    if (this.kids === null) this.kids = this.chunk === null ? [] : chunkChildren(this.chunk, this.chunkShift, this.memo ?? newCopyMemo());
+    return this.kids;
+  }
+  /** @internal The elements, or null until a list node materializes them from its chunk. */
+  kids: readonly (Node | null)[] | null;
+  /** @internal The chunked list of a list node of a skip walk, or null, and the distance its elements take. */
+  chunk: Chunked | null = null;
+  chunkShift = 0;
+  /** @internal The copies of the parse that made the list node (one memo per parse result). */
+  memo: CopyMemo | null = null;
   /** @internal The names of the struct fields and captures, in the order they were set. */
   layout: FieldLayout;
   /** @internal The values of the fields, in the order of their names in layout. */
@@ -217,7 +230,7 @@ export class Node {
     this.start = start;
     this.end = end;
     this.text = text;
-    this.children = children;
+    this.kids = children;
     this.layout = noLayout;
     this.vals = noVals;
     this.fresh = fresh;
@@ -2738,18 +2751,513 @@ interface SkipRecord {
   // order of RunKey.bind); null for a site not keyed by the variables.
   key: Value[] | null;
   bind: Value[] | null;
-  kids: ValBuf | null;
-  ki: number;
+  // chunk is the list of the walk that the record took, from the element at (or null for none).
+  chunk: Chunked | null;
+  at: number;
   errs: Errs;
 }
 
-// ValBuf holds the elements that walks collected. A record holds a suffix of a buffer, which is
-// never written once a record refers to it, except below lo: a walk that reaches a record whose
-// suffix starts at lo puts its own elements before it, and shares the rest.
-interface ValBuf {
-  a: (Node | null)[];
-  lo: number;
+// Chunked lists of the skip walks: the elements that walks collect, shared by the records of the walks.
+// The chunked lists of skip walks (record 081, Chunked Lists), ported from pkg/runtime/value/impl/chunked.go.
+// A leaf holds slots: a node reached at the slot's own distance d, which is added to the distances of the
+// path to the leaf. A moved slot changes only d, so a split or join copies no node (record 082's lazy views
+// are its later stage; here a node is copied when a list is taken out, see copyAt).
+
+const chunkMin = 16;
+const chunkMax = 32;
+
+/** An element of a chunked list: a node (null for an omitted element) at the slot's distance d. */
+interface Slot {
+  readonly n: Node | null;
+  readonly d: number;
 }
+
+/** A node of a chunked list: a leaf holds slots, an inner node kids, reached at dists (null when all are 0). */
+interface ChunkNode {
+  size: number;
+  elems: Slot[] | null;
+  kids: ChunkNode[] | null;
+  dists: number[] | null;
+}
+
+/** A node reached at an absolute distance d, which the algorithms carry so that the entries take differences. */
+interface Sub {
+  readonly n: ChunkNode;
+  readonly d: number;
+}
+
+/** The chunk nodes a split, join or constructor creates, and their entries (Go's valueimpl.Made). */
+interface Made {
+  nodes: number;
+  entries: number;
+}
+
+/** A chunked list: a root at height inner levels, reached at dist. The empty list is null. */
+interface Chunked {
+  readonly root: ChunkNode;
+  readonly height: number;
+  readonly dist: number;
+}
+
+function chunkCount(made: Made | null, n: number): void {
+  if (made !== null) {
+    made.nodes++;
+    made.entries += n;
+  }
+}
+
+function chunkEntries(n: ChunkNode): number {
+  return n.kids !== null ? n.kids.length : n.elems!.length;
+}
+
+function chunkKidDist(n: ChunkNode, j: number): number {
+  return n.dists === null ? 0 : n.dists[j]!;
+}
+
+function chunkNewLeaf(made: Made | null, elems: Slot[]): ChunkNode {
+  chunkCount(made, elems.length);
+  return { size: elems.length, elems, kids: null, dists: null };
+}
+
+function chunkNewInner(kids: ChunkNode[]): ChunkNode {
+  let size = 0;
+  for (const k of kids) size += k.size;
+  return { size, elems: null, kids, dists: null };
+}
+
+/** The inner node of kids, reached at base: an entry at another distance keeps the difference. */
+function chunkNewInnerAt(made: Made | null, kids: Sub[], base: number): ChunkNode {
+  chunkCount(made, kids.length);
+  let size = 0;
+  let dists: number[] | null = null;
+  const ns: ChunkNode[] = new Array<ChunkNode>(kids.length);
+  for (let j = 0; j < kids.length; j++) {
+    const k = kids[j]!;
+    ns[j] = k.n;
+    size += k.n.size;
+    if (k.d !== base) {
+      if (dists === null) dists = new Array<number>(kids.length).fill(0);
+      dists[j] = k.d - base;
+    }
+  }
+  return { size, elems: null, kids: ns, dists };
+}
+
+/** n entries in ceil(n/chunkMax) consecutive parts of sizes that differ by at most one. */
+function chunkEvenParts(n: number): [number, number][] {
+  const k = Math.floor((n + chunkMax - 1) / chunkMax);
+  const parts: [number, number][] = [];
+  let start = 0;
+  for (let i = 0; i < k; i++) {
+    let size = Math.floor(n / k);
+    if (i < n % k) size++;
+    parts.push([start, start + size]);
+    start += size;
+  }
+  return parts;
+}
+
+/** The chunked list of slots, with every node as full as the fill allows to be even. Null when empty. */
+function chunkNewList(made: Made | null, elems: Slot[]): Chunked | null {
+  if (elems.length === 0) return null;
+  let level: ChunkNode[] = [];
+  for (const [a, b] of chunkEvenParts(elems.length)) {
+    level.push(chunkNewLeaf(made, elems.slice(a, b)));
+  }
+  let height = 0;
+  while (level.length > 1) {
+    const next: ChunkNode[] = [];
+    for (const [a, b] of chunkEvenParts(level.length)) {
+      const kids = level.slice(a, b);
+      chunkCount(made, kids.length);
+      next.push(chunkNewInner(kids));
+    }
+    level = next;
+    height++;
+  }
+  return { root: level[0]!, height, dist: 0 };
+}
+
+/** The children of the inner node n, reached at d, at their absolute distances. */
+function chunkSubs(n: ChunkNode, d: number): Sub[] {
+  const out: Sub[] = new Array<Sub>(n.kids!.length);
+  for (let j = 0; j < n.kids!.length; j++) {
+    out[j] = { n: n.kids![j]!, d: d + chunkKidDist(n, j) };
+  }
+  return out;
+}
+
+/** The slots shifted by delta: a new slot per element, or elems itself when delta is 0. */
+function chunkShiftSlots(elems: Slot[], delta: number): Slot[] {
+  if (delta === 0) return elems;
+  return elems.map((s) => ({ n: s.n, d: s.d + delta }));
+}
+
+/** The number of elements of the list c. */
+function chunkLen(c: Chunked | null): number {
+  return c === null ? 0 : c.root.size;
+}
+
+/** Forest is the carry of one side of a split: items of height f, or at f = -1 the slots of one leaf. */
+interface Forest {
+  f: number;
+  elems: Slot[];
+  d: number;
+  items: Sub[];
+}
+
+function forestCount(F: Forest): number {
+  return F.f < 0 ? F.elems.length : F.items.length;
+}
+
+/** settle wraps a forest of chunkMin or more items, of height t-1, into one node of height t. */
+function forestSettle(made: Made | null, F: Forest, t: number): void {
+  if (F.f !== t - 1) throw new Error("settle: forest not at t-1");
+  const n = forestCount(F);
+  if (n < chunkMin) return;
+  if (n > chunkMax) throw new Error("settle: forest overflows one node");
+  if (F.f < 0) {
+    F.items = [{ n: chunkNewLeaf(made, F.elems), d: F.d }];
+    F.elems = [];
+  } else {
+    const base = F.items[0]!.d;
+    F.items = [{ n: chunkNewInnerAt(made, F.items, base), d: base }];
+  }
+  F.f = t;
+}
+
+/** addBefore puts the entries L of height t-1 before the forest: the left side at level t. */
+function forestAddBefore(made: Made | null, F: Forest, L: Sub[], t: number): void {
+  if (L.length === 0) return;
+  let items: Sub[];
+  if (F.f === t - 1) {
+    items = [...L, ...F.items];
+  } else {
+    const last = L.length - 1;
+    const tops = chunkMergeRight(made, L[last]!, t - 1, F);
+    items = [...L.slice(0, last), ...tops];
+  }
+  F.f = t - 1;
+  F.items = items;
+  F.elems = [];
+  forestSettle(made, F, t);
+}
+
+/** addAfter puts the entries R of height t-1 after the forest: the right side at level t. */
+function forestAddAfter(made: Made | null, F: Forest, R: Sub[], t: number): void {
+  if (R.length === 0) return;
+  let items: Sub[];
+  if (F.f === t - 1) {
+    items = [...F.items, ...R];
+  } else {
+    const heads = chunkMergeLeft(made, R[0]!, t - 1, F);
+    items = [...heads, ...R.slice(1)];
+  }
+  F.f = t - 1;
+  F.items = items;
+  F.elems = [];
+  forestSettle(made, F, t);
+}
+
+/** mergeRight appends the forest F to the node x of height h > F.f, along its right edge. */
+function chunkMergeRight(made: Made | null, x: Sub, h: number, F: Forest): Sub[] {
+  if (h === F.f + 1) {
+    if (F.f < 0) {
+      const elems = [...x.n.elems!, ...chunkShiftSlots(F.elems, F.d - x.d)];
+      return chunkSplitElems(made, elems, x.d);
+    }
+    return chunkSplitKids(made, [...chunkSubs(x.n, x.d), ...F.items], x.d);
+  }
+  const ks = chunkSubs(x.n, x.d);
+  const last = ks.length - 1;
+  const tail = chunkMergeRight(made, ks[last]!, h - 1, F);
+  return chunkSplitKids(made, [...ks.slice(0, last), ...tail], x.d);
+}
+
+/** mergeLeft prepends the forest F to the node y of height h > F.f, along its left edge. */
+function chunkMergeLeft(made: Made | null, y: Sub, h: number, F: Forest): Sub[] {
+  if (h === F.f + 1) {
+    if (F.f < 0) {
+      const elems = [...chunkShiftSlots(F.elems, F.d - y.d), ...y.n.elems!];
+      return chunkSplitElems(made, elems, y.d);
+    }
+    return chunkSplitKids(made, [...F.items, ...chunkSubs(y.n, y.d)], y.d);
+  }
+  const ks = chunkSubs(y.n, y.d);
+  const head = chunkMergeLeft(made, ks[0]!, h - 1, F);
+  return chunkSplitKids(made, [...head, ...ks.slice(1)], y.d);
+}
+
+/** A leaf of elems, reached at d, or two of even fill when they are more than chunkMax. */
+function chunkSplitElems(made: Made | null, elems: Slot[], d: number): Sub[] {
+  if (elems.length <= chunkMax) return [{ n: chunkNewLeaf(made, elems), d }];
+  const h = Math.floor((elems.length + 1) / 2);
+  return [
+    { n: chunkNewLeaf(made, elems.slice(0, h)), d },
+    { n: chunkNewLeaf(made, elems.slice(h)), d },
+  ];
+}
+
+/** An inner node of kids, reached at base, or two of even fill when they are more than chunkMax. */
+function chunkSplitKids(made: Made | null, kids: Sub[], base: number): Sub[] {
+  if (kids.length <= chunkMax) return [{ n: chunkNewInnerAt(made, kids, base), d: base }];
+  const h = Math.floor((kids.length + 1) / 2);
+  return [
+    { n: chunkNewInnerAt(made, kids.slice(0, h), base), d: base },
+    { n: chunkNewInnerAt(made, kids.slice(h), base), d: base },
+  ];
+}
+
+/** The list the forest makes: its one item, or a root over its items. */
+function forestList(made: Made | null, F: Forest): Chunked | null {
+  if (F.f < 0) {
+    if (F.elems.length === 0) return null;
+    return { root: chunkNewLeaf(made, F.elems), height: 0, dist: F.d };
+  }
+  if (F.items.length === 0) return null;
+  if (F.items.length === 1) {
+    return { root: F.items[0]!.n, height: F.f, dist: F.items[0]!.d };
+  }
+  const base = F.items[0]!.d;
+  return { root: chunkNewInnerAt(made, F.items, base), height: F.f + 1, dist: base };
+}
+
+/**
+ * chunkSplit returns the list of the slots of c before i, the list of those from i, and the chunk nodes it
+ * creates (O(height) of them: at most 4h+2 for a list of height h).
+ */
+function chunkSplit(c: Chunked | null, i: number): [Chunked | null, Chunked | null, Made] {
+  const made: Made = { nodes: 0, entries: 0 };
+  const n = chunkLen(c);
+  if (i < 0 || i > n) throw new Error("chunked list split out of range");
+  if (i === 0) return [null, c, made];
+  if (i === n) return [c, null, made];
+  const cc = c!;
+  const path: { ks: Sub[]; j: number }[] = [];
+  let left: Forest = { f: -1, elems: [], d: 0, items: [] };
+  let right: Forest = { f: -1, elems: [], d: 0, items: [] };
+  let s: Sub = { n: cc.root, d: cc.dist };
+  let h = cc.height;
+  let k = i;
+  for (;;) {
+    if (s.n.kids === null) {
+      left = { f: -1, elems: s.n.elems!.slice(0, k), d: s.d, items: [] };
+      right = { f: -1, elems: s.n.elems!.slice(k), d: s.d, items: [] };
+      break;
+    }
+    const ks = chunkSubs(s.n, s.d);
+    let j = 0;
+    while (k >= ks[j]!.n.size) {
+      k -= ks[j]!.n.size;
+      j++;
+    }
+    if (k === 0) {
+      left = { f: h - 1, elems: [], d: 0, items: ks.slice(0, j) };
+      right = { f: h - 1, elems: [], d: 0, items: ks.slice(j) };
+      break;
+    }
+    path.push({ ks, j });
+    s = ks[j]!;
+    h--;
+  }
+  const b = h;
+  forestSettle(made, left, b);
+  forestSettle(made, right, b);
+  for (let t = b + 1; t <= cc.height; t++) {
+    const st = path[cc.height - t]!;
+    forestAddBefore(made, left, st.ks.slice(0, st.j), t);
+    forestAddAfter(made, right, st.ks.slice(st.j + 1), t);
+  }
+  return [forestList(made, left), forestList(made, right), made];
+}
+
+/** chunkJoin returns the list of the slots of a followed by those of b, and the chunk nodes it creates. */
+function chunkJoin(a: Chunked | null, b: Chunked | null): [Chunked | null, Made] {
+  const made: Made = { nodes: 0, entries: 0 };
+  if (chunkLen(a) === 0) return [b, made];
+  if (chunkLen(b) === 0) return [a, made];
+  const x: Sub = { n: a!.root, d: a!.dist };
+  const y: Sub = { n: b!.root, d: b!.dist };
+  let top: Sub[];
+  let height: number;
+  if (a!.height === b!.height) {
+    top = chunkMerge(made, x, y);
+    height = a!.height;
+  } else if (a!.height > b!.height) {
+    top = chunkJoinRight(made, x, a!.height, y, b!.height);
+    height = a!.height;
+  } else {
+    top = chunkJoinLeft(made, x, a!.height, y, b!.height);
+    height = b!.height;
+  }
+  return [chunkRooted(made, top, height), made];
+}
+
+/** The list whose top level, at height, holds the one or two nodes of top. */
+function chunkRooted(made: Made, top: Sub[], height: number): Chunked {
+  if (top.length === 1) return { root: top[0]!.n, height, dist: top[0]!.d };
+  return { root: chunkNewInnerAt(made, top, top[0]!.d), height: height + 1, dist: top[0]!.d };
+}
+
+/** The entries of x followed by those of y, of the same height, as one node or two of even fill. */
+function chunkMerge(made: Made, x: Sub, y: Sub): Sub[] {
+  if (x.n.kids === null) {
+    const elems = [...x.n.elems!, ...chunkShiftSlots(y.n.elems!, y.d - x.d)];
+    if (elems.length <= chunkMax) return [{ n: chunkNewLeaf(made, elems), d: x.d }];
+    const h = Math.floor((elems.length + 1) / 2);
+    return [
+      { n: chunkNewLeaf(made, elems.slice(0, h)), d: x.d },
+      { n: chunkNewLeaf(made, elems.slice(h)), d: x.d },
+    ];
+  }
+  return chunkSplitKids(made, [...chunkSubs(x.n, x.d), ...chunkSubs(y.n, y.d)], x.d);
+}
+
+/** joinRight places the tree b of height hb at the right edge of the node n of height h > hb. */
+function chunkJoinRight(made: Made, n: Sub, h: number, b: Sub, hb: number): Sub[] {
+  const ks = chunkSubs(n.n, n.d);
+  const last = ks.length - 1;
+  let tail: Sub[];
+  if (h - 1 === hb) {
+    if (chunkEntries(b.n) >= chunkMin) {
+      tail = [ks[last]!, b];
+    } else {
+      tail = chunkMerge(made, ks[last]!, b);
+    }
+  } else {
+    tail = chunkJoinRight(made, ks[last]!, h - 1, b, hb);
+  }
+  return chunkSplitKids(made, [...ks.slice(0, last), ...tail], n.d);
+}
+
+/** joinLeft places the tree a of height ha at the left edge of the node n of height h > ha. */
+function chunkJoinLeft(made: Made, a: Sub, ha: number, n: Sub, h: number): Sub[] {
+  const ks = chunkSubs(n.n, n.d);
+  let head: Sub[];
+  if (h - 1 === ha) {
+    if (chunkEntries(a.n) >= chunkMin) {
+      head = [a, ks[0]!];
+    } else {
+      head = chunkMerge(made, a, ks[0]!);
+    }
+  } else {
+    head = chunkJoinLeft(made, a, ha, ks[0]!, h - 1);
+  }
+  return chunkSplitKids(made, [...head, ...ks.slice(1)], n.d);
+}
+
+/**
+ * The copies of one take: each (node, distance) pair is copied once in it. The memo belongs to the take that
+ * makes it, so it is freed with the result the take returns; no copy outlives its take.
+ */
+type CopyMemo = Map<Node, Map<number, Node>> & { copies: number };
+
+/** newCopyMemo returns the empty memo of a take. */
+function newCopyMemo(): CopyMemo {
+  const m = new Map<Node, Map<number, Node>>() as CopyMemo;
+  m.copies = 0;
+  return m;
+}
+
+/**
+ * @internal Materializes the whole result below root, as reads of its children do, and reports the copies that
+ * the parse of root made over all its takes and the distinct nodes of the result (reached through the elements
+ * and fields). A copy is a node of the result, so copies are at most nodes when each node is copied once.
+ */
+export function resultCopyCounts(root: Node): { copies: number; nodes: number } {
+  const seen = new Set<Node>();
+  const todo: (Node | null)[] = [root];
+  let memo: CopyMemo | null = null;
+  while (todo.length !== 0) {
+    const x = todo.pop()!;
+    if (x === null || seen.has(x)) continue;
+    seen.add(x);
+    if (x.memo !== null) memo = x.memo;
+    for (const c of x.children) todo.push(c);
+    for (const v of x.vals) if (v instanceof Node) todo.push(v);
+  }
+  return { copies: memo === null ? 0 : memo.copies, nodes: seen.size };
+}
+
+/** nodeAt returns n with its positions moved by d: n itself when d is 0. */
+function nodeAt(n: Node, d: number, memo: CopyMemo): Node {
+  return d === 0 ? n : copyNode(n, d, memo);
+}
+
+/**
+ * copyNode returns a copy of root with its positions moved by d, and of the nodes below it, each copy made
+ * once per node and distance. A list node is copied in constant work: its chunked list is shared, and its
+ * elements take the distance on top of its own (chunkShift). Each copy is a node of the result it appears
+ * in, so the copies of a result are at most its nodes.
+ */
+function copyNode(root: Node, d: number, memo: CopyMemo): Node {
+  const todo: Node[] = [];
+  const copies = (k: Node): Node => {
+    let byDist = memo.get(k);
+    if (byDist === undefined) {
+      byDist = new Map<number, Node>();
+      memo.set(k, byDist);
+    }
+    const done = byDist.get(d);
+    if (done !== undefined) return done;
+    memo.copies++;
+    const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
+    // The copy makes its own records of its fields when they are read.
+    c.cache = null;
+    c.start += d;
+    c.end += d;
+    if (k.chunk !== null) {
+      c.chunkShift = k.chunkShift + d;
+      c.kids = null;
+    }
+    byDist.set(d, c);
+    todo.push(k);
+    return c;
+  };
+  const top = copies(root);
+  while (todo.length !== 0) {
+    const k = todo.pop()!;
+    const c = memo.get(k)!.get(d)!;
+    if (k.chunk !== null) {
+      // A list node's elements are materialized here, in the same take, so that its nested lists share
+      // the copies of this take.
+      c.kids = chunkChildren(k.chunk, k.chunkShift + d, memo);
+    } else if (k.kids !== null && k.kids.length !== 0) {
+      c.kids = k.kids.map(x => (x === null ? null : copies(x)));
+    }
+    if (k.vals.length !== 0) {
+      c.vals = k.vals.map(v => (v instanceof Node ? copies(v) : v));
+      keepFieldRecords(c);
+    }
+  }
+  return top;
+}
+
+/** chunkEach calls f with each slot of the list below n, reached at d, and the distance of its path. */
+function chunkEach(n: ChunkNode, d: number, f: (s: Slot, d: number) => void): void {
+  if (n.kids === null) {
+    for (const s of n.elems!) f(s, d);
+    return;
+  }
+  for (let j = 0; j < n.kids.length; j++) {
+    chunkEach(n.kids[j]!, d + chunkKidDist(n, j), f);
+  }
+}
+
+/** chunkChildren returns the elements of the list c, each moved by the distance of its path and shift. */
+function chunkChildren(c: Chunked, shift: number, memo: CopyMemo): (Node | null)[] {
+  const out: (Node | null)[] = [];
+  chunkEach(c.root, c.dist, (s, d) => {
+    out.push(s.n === null ? null : nodeAt(s.n, d + s.d + shift, memo));
+  });
+  return out;
+}
+
+/** The longest list that a parse builds: a list of more elements fails with a length-limit (2^32−1). */
+const maxListLen = 4294967295;
+
+/** chunkPtrBytes is the size of a pointer, which the chunk entries of a list take (Go's ptrBytes). */
+const chunkPtrBytes = 8;
 
 // RUN_HOT_SPAN is the length of input that a walk of a run site may walk again, below the furthest
 // position that the walks of the site passed, before the site turns hot (the Go runtime's
@@ -2983,12 +3491,11 @@ class SkipWalk {
   savedExamined = 0;
   hit: SkipRecord | null = null;
   // build reports that the walk collects the values of its iterations in vals; placed reports that
-  // the end of the walk placed its list in buf from lo on, so that the records share it.
+  // the end of the walk placed its list in chunk, so that the records share it.
   build = false;
   vals: (Node | null)[] = [];
   placed = false;
-  buf: ValBuf | null = null;
-  lo = 0;
+  chunk: Chunked | null = null;
 }
 
 // mergeSkipExpected returns the expectations a, then those of b not in a.
@@ -3528,6 +4035,9 @@ export class Parser {
   skipTables: (SkipSlots | undefined)[] = [];
   skips: SkipWalk[] = [];
   skipN = 0;
+  // copyMemo holds the copies that the lists of this parse take out: one memo per parse result, so a
+  // node is copied once in it, and the memo is freed with the result.
+  copyMemo: CopyMemo = newCopyMemo();
   runCold: RunCold[] = [];
   // track reports a parse that records how far each call examined the input: a Document parse
   // (DocumentParser) or an observed one (ObservedParser, ObservedStreamParser), whose parsers read
@@ -4534,7 +5044,7 @@ export class Parser {
   }
 
   // runBegin starts a walk of the hot run site at the current position. build reports that its
-  // iterations have values (skipValue), which skipKids gathers in a list, and key the key of its
+  // iterations have values (skipValue), which skipList gathers in a list, and key the key of its
   // records, null for a site free of the environment (SkipWalk.key).
   runBegin(site: number, build: boolean, key: RunKey | null): void {
     this.walkBegin(site, build, key);
@@ -4721,35 +5231,40 @@ export class Parser {
     this.walkEnd();
     const w = this.walk();
     truncate(w.vals, 0);
-    w.buf = null;
+    w.chunk = null;
     w.hit = null;
     this.skipN--;
   }
 
-  // skipKids ends a walk begun with build as skipEnd does, and returns the values of its iterations,
-  // then those of the record it took, as a child list. The list may share its elements with the
-  // records of other walks. Like kids it counts no units: the values that the parse gathers, takes
-  // off, places in records and drops are no event (spec/runtime/parsing.md#compute-units).
-  skipKids(): (Node | null)[] {
-    const n = this.walk().vals.length;
+  // skipList ends a walk begun with build as skipEnd does, and returns its list node: the values of its
+  // iterations, then those of the record it took. The elements are read when the node's children are read,
+  // and a list node is not copied on the way (see copyNode).
+  skipList(start: number): Node {
+    const list = this.skipTake();
+    const n = new Node("list", "", start, this.pos, "", [], noFields, true, false);
+    n.kids = null;
+    n.chunk = list;
+    n.memo = this.copyMemo;
+    return n;
+  }
+
+  // skipTake ends the walk that build begun and returns its chunked list (null for no elements).
+  skipTake(): Chunked | null {
     this.walkEnd();
     const w = this.walk();
-    let kids: (Node | null)[];
+    let list: Chunked | null;
     if (w.placed) {
-      // The elements from lo on are never written again, and a buffer whose list starts at 0 is
-      // never written below it: such a list is the buffer itself. Otherwise the list is a copy, which
-      // the Go runtime makes no copy of (a slice of the buffer).
-      const b = w.buf!;
-      kids = w.lo === 0 ? b.a : b.a.slice(w.lo);
+      list = w.chunk;
     } else {
-      this.allocValue(arrayBytes(n));
-      kids = w.vals.slice();
+      const made: Made = { nodes: 0, entries: 0 };
+      list = chunkNewList(made, w.vals.map(v => ({ n: v, d: 0 })));
+      this.allocValue(made.entries * chunkPtrBytes);
     }
     truncate(w.vals, 0);
-    w.buf = null;
+    w.chunk = null;
     w.hit = null;
     this.skipN--;
-    return kids;
+    return list;
   }
 
   // walkEnd ends the walk and records the rest of it from each position it visited recording.
@@ -4773,13 +5288,13 @@ export class Parser {
     if (next === null && n > 0) {
       // The last iteration failed or matched nothing: the walk ended at its start.
       const v = vs[--n]!;
-      next = { end: v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null };
+      next = { end: v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, chunk: null, at: 0, errs: null };
       this.skipLink(w, next, v, null);
       this.skipPut(v.pos, v.key, next);
     }
     for (let i = n - 1; i >= 0; i--) {
       const v = vs[i]!;
-      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null };
+      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, chunk: null, at: 0, errs: null };
       if (v.far > r.far) {
         r.far = v.far;
         r.exp = v.exp;
@@ -4796,10 +5311,9 @@ export class Parser {
   // skipLink sets the elements and errors of the record r of the visit v: the elements of the walk
   // from the iteration on, and the errors of the iteration before those of the rest, rest.
   skipLink(w: SkipWalk, r: SkipRecord, v: SkipVisit, rest: Errs): void {
-    const i = w.lo + v.vi;
-    if (w.placed && i < w.buf!.a.length) {
-      r.kids = w.buf;
-      r.ki = i;
+    if (w.placed && v.vi < chunkLen(w.chunk)) {
+      r.chunk = w.chunk;
+      r.at = v.vi;
     }
     if (v.errs === null) {
       r.errs = rest;
@@ -4815,44 +5329,32 @@ export class Parser {
     }
   }
 
-  // placeVals places the list of the walk: its values, then the elements of the record it took (if
-  // any, hit), from w.lo on in w.buf. It writes the values in place before the tail where the buffer
-  // has room there that no record refers to, and otherwise copies the tail with room to spare, so
-  // that a walk that goes on to reach a record again finds it. Placing the values counts no units
-  // (skipKids); copying the tail counts a unit for each element: the cost of the grammar does not
-  // bound these suffix copies (spec/runtime/parsing.md#run-sites).
+  // placeVals places the list of the walk: its own values, joined with the elements from the record it took
+  // (if any, hit) from its element at on. The chunk nodes the list creates are counted as the memory of the
+  // parse; no node or element is copied, and placing the values counts no units (skipList).
   placeVals(w: SkipWalk, hit: SkipRecord | null): void {
-    const vals = w.vals;
-    const n = vals.length;
-    const tb = hit === null ? null : hit.kids;
-    const ti = hit === null ? 0 : hit.ki;
+    const madeOwn: Made = { nodes: 0, entries: 0 };
+    let list = chunkNewList(madeOwn, w.vals.map(v => ({ n: v, d: 0 })));
+    this.allocValue(madeOwn.entries * chunkPtrBytes);
+    if (hit !== null && hit.at < chunkLen(hit.chunk)) {
+      const [, tail, cut] = chunkSplit(hit.chunk, hit.at);
+      this.allocValue(cut.entries * chunkPtrBytes);
+      this.checkListLen(chunkLen(list) + chunkLen(tail));
+      const [joined, made] = chunkJoin(list, tail);
+      this.allocValue(made.entries * chunkPtrBytes);
+      list = joined;
+    }
+    this.checkListLen(chunkLen(list));
+    w.chunk = list;
     w.placed = true;
-    if (n === 0 && tb !== null) {
-      w.buf = tb;
-      w.lo = ti;
-      return;
+  }
+
+  // checkListLen ends the parse with a length-limit error when a list of n elements would be longer than the
+  // longest list (2^32−1 elements).
+  checkListLen(n: number): void {
+    if (n > maxListLen) {
+      throw new Fatal(new ParseInterruptionError("length-limit", maxListLen, 0, n));
     }
-    let tl = 0;
-    if (tb !== null) {
-      tl = tb.a.length - ti;
-      if (ti === tb.lo && ti >= n) {
-        for (let k = 0; k < n; k++) tb.a[ti - n + k] = vals[k]!;
-        tb.lo = ti - n;
-        w.buf = tb;
-        w.lo = tb.lo;
-        return;
-      }
-    }
-    const slack = tl > 0 ? n + tl : 0;
-    const a: (Node | null)[] = new Array<Node | null>(slack + n + tl).fill(null);
-    this.allocValue(arrayBytes(a.length));
-    for (let k = 0; k < n; k++) a[slack + k] = vals[k]!;
-    if (tl > 0) {
-      this.unitsSized(tl); // a suffix copy (spec/runtime/parsing.md, Compute Units)
-      for (let k = 0; k < tl; k++) a[slack + n + k] = tb!.a[ti + k]!;
-    }
-    w.buf = { a, lo: slack };
-    w.lo = slack;
   }
 
   // skipPut stores the record r of the position pos, for walks that start in env, in the slots of
@@ -8839,7 +9341,7 @@ export class DocumentParser extends TrackedParser {
     while (todo.length !== 0) {
       const k = todo.pop()!;
       const c = moved.get(k)!;
-      if (k.children.length !== 0) c.children = k.children.map(x => (x === null ? null : copy(x)));
+      if (k.children.length !== 0) c.kids = k.children.map(x => (x === null ? null : copy(x)));
       if (k.vals.length !== 0) {
         c.vals = k.vals.map(v => (v instanceof Node ? copy(v) : v));
         keepFieldRecords(c);

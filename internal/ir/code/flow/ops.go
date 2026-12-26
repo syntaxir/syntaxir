@@ -150,7 +150,6 @@ const (
 	OpStreamOn          = "flow.streamOn"
 	OpSkipHit           = "flow.skipHit"
 	OpRunHot            = "flow.runHot"
-	OpSkipKids          = "flow.skipKids"
 	OpSkipList          = "flow.skipList"
 	OpScanReach         = "flow.scanReach"
 	OpScanKids          = "flow.scanKids"
@@ -342,8 +341,8 @@ flow.skipEnd. Beginning a walk charges nothing (spec/runtime/parsing.md#skip-run
 		"the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpRunBegin, Writes: []string{State},
 		Contract: `Begins a walk of the hot run site at the position, as flow.skipBegin does for a skip-run site: the
-iterations that follow are its visits, until flow.skipEnd or flow.skipKids. With Build its iterations have
-values, which flow.skipValue adds and flow.skipKids gathers in a list; with KeyEnv its records are kept for
+iterations that follow are its visits, until flow.skipEnd or flow.skipList. With Build its iterations have
+values, which flow.skipValue adds and flow.skipList gathers in a list; with KeyEnv its records are kept for
 the position and the values of the variables of the site's key, otherwise for the position alone. Beginning
 a walk charges nothing (spec/runtime/parsing.md#run-sites).`,
 		Requires: "flow.runHot of the site holds."}),
@@ -355,7 +354,7 @@ key of the walk at the position (spec/runtime/parsing.md#skip-runs, #run-sites).
 	op(&code.Op{Name: OpSkipValue, Params: []code.Param{P("x", value)}, Writes: []string{State},
 		Contract: `Adds the value x of the iteration that matched to the walk begun with Build, and marks x, if it is a
 node, as no longer owned by its maker: the records of the walk share it. Adding the value charges nothing;
-flow.skipKids charges for it (spec/runtime/parsing.md#run-sites).`,
+flow.skipList charges for it (spec/runtime/parsing.md#run-sites).`,
 		Requires: "the walk in progress was begun with Build."})
 	op(&code.Op{Name: OpSkipEnd, NoReturn: true, Reads: pos, Writes: []string{State},
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}, {Coef: 1, Quantity: QWalkVals}}},
@@ -427,21 +426,16 @@ In a recording walk it charges a unit for the lookup and one more when the slot 
 		Contract: `Reports whether the walks of the run site keep records, separately inside and outside lookaheads. A
 walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the
 site is hot is free (spec/runtime/parsing.md#run-sites).`}), "the site (Site)", immOf[prim.Site]())
-	op(&code.Op{Name: OpSkipKids, NoReturn: true, Results: []code.Type{vals}, Reads: pos, Writes: []string{State},
-		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QVals}, {Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}}},
-		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the child list of the values of its
-iterations, then those of the record it took, as flow.kids does for a repetition without records; the list
-may share its elements with the lists and records of other walks. Taking the values off charges nothing
-(spec/runtime/parsing.md#cost); it charges the expectations, the key, a unit for each record stored and a
-unit for each element of the record that it copies (spec/runtime/parsing.md#run-sites).`,
-		Requires: "the walk in progress was begun with Build."})
 	op(&code.Op{Name: OpSkipList, Params: []code.Param{P("start", i)}, Results: []code.Type{value}, NoReturn: true, Reads: pos, Writes: []string{State},
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QVals}, {Coef: 2, Quantity: QMerge}, {Coef: 1, Quantity: QKey}, {Coef: 1, Quantity: QRecords}}},
 		Contract: `Ends the walk begun with Build as flow.skipEnd does, and returns the list node from start to the
 position whose children are the values of its iterations, then those of the record it took. The list is a
 persistent chunked list that shares the nodes of the record's list, joined in constant work, and no flat
 sequence of its children is made. Taking the values off charges nothing (spec/runtime/parsing.md#cost); it
-charges the expectations, the key and a unit for each record stored (spec/runtime/parsing.md#run-sites).`,
+charges the expectations, the key and a unit for each record stored (spec/runtime/parsing.md#run-sites).
+In a typed parse the list is lazy: its children are the elements of the same chunked list, which are
+materialized once, when a reader first takes them; a walk whose branch fails never materializes them,
+and materializing charges nothing and adds no memory count.`,
 		Requires: "the walk in progress was begun with Build."})
 	withImm(op(&code.Op{Name: OpScanReach, Params: []code.Param{P("start", i), P("count", i)}, Results: []code.Type{i}, Reads: pos, Writes: []string{State, prim.Pos},
 		NoReturn: true, Cost: code.Cost{Const: 2},

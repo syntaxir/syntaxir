@@ -369,7 +369,7 @@ func tl0(a *tslabs, v any) []types.Expr {
 	if n == nil {
 		return []types.Expr{}
 	}
-	return tl0e(a, n.Kids)
+	return tl0e(a, n.TKids())
 }
 
 func tl0e(a *tslabs, kids []any) []types.Expr {
@@ -390,8 +390,9 @@ func tl1(a *tslabs, v any) []types.Stmt {
 	if n == nil {
 		return []types.Stmt{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv6(a, c)
 	}
@@ -407,7 +408,7 @@ func tl2(a *tslabs, v any) []*types.Ident {
 	if n == nil {
 		return []*types.Ident{}
 	}
-	return tl2e(a, n.Kids)
+	return tl2e(a, n.TKids())
 }
 
 func tl2e(a *tslabs, kids []any) []*types.Ident {
@@ -9121,7 +9122,7 @@ func ds30(p *rt.TParser) (any, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v45 = p.NewNode("list", x1, p.Pos, p.SkipKids())
+		v45 = p.SkipList(x1)
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {

@@ -118,7 +118,7 @@ func tl0(a *tslabs, v any) []*types.Item {
 	if n == nil {
 		return []*types.Item{}
 	}
-	return tl0e(a, n.Kids)
+	return tl0e(a, n.TKids())
 }
 
 func tl0e(a *tslabs, kids []any) []*types.Item {

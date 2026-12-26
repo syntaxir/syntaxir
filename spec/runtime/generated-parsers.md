@@ -560,7 +560,11 @@ export function marshal(n: Node | null): string;
 - `Node` has `type`, `rule`, `start`, `end`, `text`, `children`, `fields`, `field(name)`,
   `isTerminal()`, `toString()` and `toJSON()`, with the meaning given in
   [Nodes and Values](nodes.md). A field value is a `Node`, a number, a bigint, a
-  string, a boolean or `null`.
+  string, a boolean or `null`. `children` is a read-only property: its first read
+  materializes the elements of a list node once and keeps them, so a list that nothing
+  reads is never materialized. A parse shares the chunks of its lists and copies a shifted
+  node once per node and distance, with the copies of all its takes kept in one memo of the
+  parse result; so the copies of a result are at most its nodes.
 - `SyntaxError` has `pos`, `line`, `col`, `expected`, `messages` and `reason()`, and
   its `message` is the text of the engine's error; `SyntaxErrors` has `errors`.
 - The `SyntaxError` values of `SyntaxErrors`, the errors that `#recover` recovered from, carry
@@ -622,7 +626,8 @@ export function marshal(n: Node | null): string;
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
   memory limit, `used` the count and `requested` zero. A `"length-limit"` has the message
-  `list too long: more than 2^32−1 elements`, with `limit` 2^32−1, `used` zero and `requested` the length the action would build.
+  `list too long: more than 2^32−1 elements`, with `limit` 2^32−1, `used` zero and
+  `requested` the length the action would build.
 - An interrupted parse returns `node` as `null` and `error` as a `ParseInterruptionError`
   whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"`, `"input-limit"` or `"length-limit"`. For a limit,
   `limit`, `used` and `requested` give the accounting, with the meaning that

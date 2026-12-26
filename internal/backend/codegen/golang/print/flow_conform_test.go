@@ -816,7 +816,7 @@ var flowFactsCovered = []string{
 	flow.OpCallRule + ":key", flow.OpCallRule + ":step", flow.OpCallRule + ":taken", flow.OpCallRule + ":insertion",
 	flow.OpCallRule + ":replayedError",
 	flow.OpSkippedCalls + ":call", flow.OpSkippedCalls + ":key",
-	flow.OpRunBegin + ":walkStart", flow.OpSkipHit + ":walkLookup", flow.OpSkipKids + ":suffix",
+	flow.OpRunBegin + ":walkStart", flow.OpSkipHit + ":walkLookup", flow.OpSkipList + ":suffix",
 }
 
 // checkObserved returns what the observed parse r of the case name breaks, given the parse plain of the
@@ -1263,7 +1263,7 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			fail("changed the state (%v), it is pure", flowChanged(e))
 		}
 	},
-	flow.OpSkipKids: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+	flow.OpSkipList: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
 		if _, ok := listLen(firstResult(e)); !ok {
 			fail("returned %v, not a list", firstResult(e))
 		}

@@ -178,9 +178,6 @@ const (
 	// FlowSkipEnd ends the walk, recording the rest of it, and drops the values it holds
 	// (flow.skipEnd).
 	FlowSkipEnd
-	// FlowSkipKids ends a walk that builds a value as FlowSkipEnd does and sets Dst[0] to the list of
-	// the values of its iterations (flow.skipKids).
-	FlowSkipKids
 	// FlowScanReach sets Dst[0] to the count of a walk of the scan site of the immediate that began at
 	// the int Args[0] and has matched the int Args[1] characters, taking the rest from a record of its
 	// start where the site is hot and has one (flow.scanReach).
@@ -594,7 +591,6 @@ var FlowShapes = [...]FlowShape{
 	FlowSkipHit:           {Name: "SKIPHIT", Dst: 1, DstTypes: []FlowType{tb}},
 	FlowSkipValue:         {Name: "SKIPVALUE", Args: 1, ArgTypes: []FlowType{tn}},
 	FlowSkipEnd:           {Name: "SKIPEND"},
-	FlowSkipKids:          {Name: "SKIPKIDS", Dst: 1, DstTypes: []FlowType{tv}},
 	FlowScanReach:         {Name: "SCANREACH", Dst: 1, Args: 2, Imm: FlowImmScanSite, DstTypes: []FlowType{ti}, ArgTypes: []FlowType{ti, ti}},
 	FlowScanEnd:           {Name: "SCANEND", Args: 2, Imm: FlowImmScanSite, ArgTypes: []FlowType{ti, ti}},
 	FlowScanKids:          {Name: "SCANKIDS", Dst: 1, Args: 3, Imm: FlowImmScanSite, DstTypes: []FlowType{tv}, ArgTypes: []FlowType{ti, ti, ti}},
@@ -787,7 +783,7 @@ type FlowShapeOf struct {
 }
 
 // FlowRunWalkOf is the immediate of FlowRunBegin: the run site, whether the iterations of the walk
-// have values (FlowSkipValue), which FlowSkipKids gathers in a list, and whether its records are
+// have values (FlowSkipValue), which the walk gathers in a list, and whether its records are
 // keyed by the values of the variables of the site's run key (Module.RunKeys) besides the position.
 type FlowRunWalkOf struct {
 	Site          int

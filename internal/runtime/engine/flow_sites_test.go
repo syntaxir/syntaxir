@@ -12,7 +12,7 @@ import (
 
 // TestFlowBodySites runs grammars with skip-run, run and scan sites through both VM models with
 // every rule running its Flow body: the trees and the errors must be those of the closure backend. The run sites turn hot at a short span, so the walks of the Flow bodies record and take the
-// rest from records (RUNBEGIN, SKIPVISIT, SKIPHIT, SKIPVALUE, SKIPEND, SKIPKIDS), and the long runs
+// rest from records (RUNBEGIN, SKIPVISIT, SKIPHIT, SKIPVALUE, SKIPEND, SKIPLIST), and the long runs
 // of the inputs reach the records of scan sites (SCANREACH, SCANEND, SCANKIDS). The scan sites keep
 // the span of the Flow lowering (flow.ScanHotSpan), which the runtime's must equal.
 func TestFlowBodySites(t *testing.T) {
@@ -62,7 +62,7 @@ func TestFlowBodySites(t *testing.T) {
 	}
 	for _, op := range []bytecode.FlowOp{
 		bytecode.FlowRunHot, bytecode.FlowRunBegin, bytecode.FlowRunWalked, bytecode.FlowSkipVisit,
-		bytecode.FlowSkipHit, bytecode.FlowSkipValue, bytecode.FlowSkipEnd, bytecode.FlowSkipKids,
+		bytecode.FlowSkipHit, bytecode.FlowSkipValue, bytecode.FlowSkipEnd, bytecode.FlowSkipList,
 		bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
 	} {
 		if ops[op] == 0 {

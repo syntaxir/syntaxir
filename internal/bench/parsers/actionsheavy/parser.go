@@ -128,8 +128,9 @@ func tl0(a *tslabs, v any) []*types.Line {
 	if n == nil {
 		return []*types.Line{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Line](c)
 	}
@@ -1010,7 +1011,7 @@ func i1(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	if x5 {
-		v11 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v11 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(1, x3)

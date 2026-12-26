@@ -1496,7 +1496,7 @@ func (r *runSite) drop(plain code.Stmt) []code.Stmt {
 }
 
 // end emits the end of a walk that matched. list, if not nil, emits the list of the values, from
-// flow.skipKids in a hot walk (hot) and from the stack in a plain one. A hot walk that builds no
+// flow.skipList in a hot walk (hot) and from the stack in a plain one. A hot walk that builds no
 // value ends with flow.skipEnd; a plain walk tells the site where it walked.
 func (r *runSite) end(l *lowerer, list func(hot bool)) {
 	if r == nil {
@@ -2177,16 +2177,14 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 }
 
 // walkList is the end of the list of a repetition's walk, which the run site of the repetition ends
-// (runSite.end): a hot walk's list (flow.skipList) shares the chunked list of the record it took in a
-// Node parse, and is the flat list of its nodes (flow.skipKids) in a typed one, which has no chunked
-// lists yet; a plain walk's list is its flat children (flow.kids) from base.
+// (runSite.end): a hot walk's list (flow.skipList) shares the chunked list of the record it took, in a
+// Node parse and in a typed one, whose children are materialized only when read; a plain walk's list is
+// its flat children (flow.kids) from base.
 func (l *lowerer) walkList(list string, start, base string) func(hot bool) {
 	return func(hot bool) {
 		switch {
-		case hot && l.opts.Node:
-			l.set(list, call(flow.OpSkipList, nil, use(start)))
 		case hot:
-			l.set(list, l.branch(true, use(start), call(flow.OpSkipKids, nil)))
+			l.set(list, call(flow.OpSkipList, nil, use(start)))
 		default:
 			l.set(list, l.branch(true, use(start), call(flow.OpKids, nil, use(base))))
 		}

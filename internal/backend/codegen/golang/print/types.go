@@ -1801,11 +1801,11 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 			elem := t.goType(l.elem)
 			if t.elemLists[l.name] {
 				// The converter from the elements of a list, which the constructors of elemCtorsDecls call too.
-				fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\treturn %[1]se(a, n.Kids)\n}\n\n", l.name, elem)
+				fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\treturn %[1]se(a, n.TKids())\n}\n\n", l.name, elem)
 				fmt.Fprintf(&convs, "func %[1]se(a *tslabs, kids []any) []%[2]s {\n\tout := astSlice(&a.%[1]sChunk, len(kids))\n\tfor i, c := range kids {\n\t\ta.spend()\n\t\tout[i] = %[3]s\n\t}\n\treturn out\n}\n\n", l.name, elem, t.dconv(l.elem, "c", "a"))
 				continue
 			}
-			fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\tout := astSlice(&a.%sChunk, len(n.Kids))\n\tfor i, c := range n.Kids {\n\t\ta.spend()\n\t\tout[i] = %s\n\t}\n\treturn out\n}\n\n", l.name, elem, l.name, t.dconv(l.elem, "c", "a"))
+			fmt.Fprintf(&convs, "func %s(a *tslabs, v any) []%s {\n\ta.spend()\n\tif v == nil {\n\t\treturn nil\n\t}\n\tn, _ := v.(*TSeq)\n\tif n == nil {\n\t\treturn []%[2]s{} // another node (an Error), as conversion makes an empty list of it\n\t}\n\tkids := n.TKids()\n\tout := astSlice(&a.%sChunk, len(kids))\n\tfor i, c := range kids {\n\t\ta.spend()\n\t\tout[i] = %s\n\t}\n\treturn out\n}\n\n", l.name, elem, l.name, t.dconv(l.elem, "c", "a"))
 		}
 		if !t.typedHelpers(&convs, &helpers) && i == len(t.tlistOrder) {
 			break

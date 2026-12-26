@@ -26,7 +26,14 @@ const (
 	SkipAnyList      = skipAnyList
 	SkipKeyEnvObject = skipKeyEnvObject
 	SkipScanKeys     = skipScanKeys
+	// SkipCopySuffix restores the suffix copy of the walks before the chunked lists: a hit copies the
+	// suffix of the record flat and charges a unit for each element copied. It is outside the shared
+	// constants, which the library never sets.
+	SkipCopySuffix = skipCopySuffix
 )
+
+// skipCopySuffix is the mutant of SkipCopySuffix; no shared mechanism has its value.
+const skipCopySuffix = 1 << 20
 
 // PruneSkipRecords drops the records of the positions before pos, where a stream that committed at pos
 // never parses again.
@@ -65,6 +72,11 @@ func (w *skipWalk) valCount() int { return len(w.vals.vals) }
 // valPlace places the elements of the walk for its list: its own nodes as a chunked list, joined with
 // the suffix of the record it took (hit). The nodes the list creates are counted in skipBytes.
 func (w *skipWalk) valPlace(p *Parser, hit bool) {
+	if rn := w.hit.vals; p.skipMut(skipCopySuffix) && hit && rn.at < rn.list.Len() {
+		w.vals.list = p.copySuffix(w.vals.vals, rn.list.AppendTo(nil, p.shift)[rn.at:])
+		w.vals.placed = true
+		return
+	}
 	own, made := valueimpl.NewChunkedCounted(w.vals.vals)
 	p.skipBytes += uint64(made.Entries) * ptrBytes
 	list := own
@@ -92,6 +104,17 @@ func (p *Parser) joinNodes(a, b *valueimpl.Chunked[valueimpl.Node]) *valueimpl.C
 	j, made := valueimpl.JoinCounted(a, b, p.shift)
 	p.skipBytes += uint64(made.Entries) * ptrBytes
 	return j
+}
+
+// copySuffix is the mutant of SkipCopySuffix: the elements of the walk and the suffix of the record it
+// took are copied flat into a new list, and each element of the suffix copied is charged a unit.
+func (p *Parser) copySuffix(vals, tail []*valueimpl.Node) *valueimpl.Chunked[valueimpl.Node] {
+	elems := append(append([]*valueimpl.Node(nil), vals...), tail...)
+	p.suffixCopied(len(tail))
+	list, made := valueimpl.NewChunkedCounted(elems)
+	p.skipBytes += uint64(made.Entries) * ptrBytes
+	p.checkListLen(list.Len())
+	return list
 }
 
 // valLink sets the elements of the record r of the visit at vi elements: the placed list from there on.
@@ -218,7 +241,7 @@ func (p *Parser) SkipValue(v *valueimpl.Node) {
 }
 
 // SkipEndList ends a walk begun with SkipBeginList as SkipEnd does, and returns the list node of the
-// values of its iterations for the range from start to the current position (SkipKids), or nil if
+// values of its iterations for the range from start to the current position (SkipList), or nil if
 // build is false, dropping the gathered values uncharged.
 func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
 	if build {
@@ -232,30 +255,9 @@ func (p *Parser) SkipEndList(start int, build bool) *valueimpl.Node {
 // with SkipBeginList gathered, uncharged.
 func (p *Parser) SkipEndDrop() { p.SkipEndList(0, false) }
 
-// SkipKids is flow.skipKids: it ends a walk begun with SkipBeginList as SkipEnd does, and returns the
-// values of its iterations, then those of the record it took, as a child list. The list may share its
-// elements with the lists of other walks. Like Parser.Kids it charges nothing: the values that the parse
-// gathers, takes off, copies into records and drops are not an item of the cost
-// (spec/runtime/parsing.md#cost); each is moved a constant number of times for the iteration that
-// gathered it or the record that holds it.
-func (p *Parser) SkipKids() []*valueimpl.Node {
-	p.skipEnd()
-	w := p.walk()
-	var kids []*valueimpl.Node
-	if w.vals.placed {
-		kids = w.vals.list.AppendTo(make([]*valueimpl.Node, 0, w.vals.list.Len()), p.shift)
-	} else {
-		kids = make([]*valueimpl.Node, len(w.vals.vals))
-		copy(kids, w.vals.vals)
-	}
-	w.valEnd()
-	p.skipN--
-	return kids
-}
-
 // SkipList is flow.skipList: it ends a walk begun with SkipBeginList as SkipEnd does, and returns the
 // list node of the values of its iterations. The list shares the chunked list that the walk placed, so it
-// is constant work once the walk has placed it; SkipKids flattens the list where a flat one is needed.
+// is constant work once the walk has placed it; the list is flattened only where a flat one is needed.
 func (p *Parser) SkipList(start int) *valueimpl.Node {
 	p.skipEnd()
 	w := p.walk()

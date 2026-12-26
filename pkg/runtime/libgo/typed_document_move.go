@@ -50,6 +50,9 @@ func (p *TParser) tmove(v any, shift int) any {
 	if shift == 0 || basicValue(v) {
 		return v
 	}
+	if p.TypedDocument != nil {
+		p.TypedDocument.shiftedMoves++
+	}
 	m := &p.move
 	m.p, m.Shift = p, shift
 	return m.Value(v)
@@ -240,9 +243,9 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 		m.seqs = map[*TSeq]*TSeq{}
 	}
 	m.seqs[x] = c
-	if x.Kids != nil {
-		c.Kids = m.p.NewVals(len(x.Kids))
-		for i, k := range x.Kids {
+	if kids := x.TKids(); kids != nil {
+		c.Kids = m.p.NewVals(len(kids))
+		for i, k := range kids {
 			c.Kids[i] = m.Value(k)
 		}
 	}

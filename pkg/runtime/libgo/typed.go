@@ -349,8 +349,8 @@ func tpubElems(h *TPubHooks, a any, x *TSeq) any {
 
 // tpubKids returns the public forms of the elements of x.
 func tpubKids(h *TPubHooks, a any, x *TSeq) []any {
-	elems := make([]any, len(x.Kids))
-	for i, k := range x.Kids {
+	elems := make([]any, len(x.TKids()))
+	for i, k := range x.TKids() {
 		elems[i] = TPubIn(h, a, k)
 	}
 	return elems
@@ -573,11 +573,63 @@ func (m *TMissing) TField(name string) (any, bool) {
 // TSeq is for generated parsers; not a stable API.
 type TSeq struct {
 	sxirinput.Span
-	Typ    string
+	Typ string
+	// Kids are the children, read only through TKids. A node made by a typed walk (SkipList) holds its
+	// children as lazy, the chunked list of the walk: TKids materializes them once, under once, and no
+	// reader reads kids otherwise. Materializing charges nothing (spec/runtime/parsing.md#cost).
 	Kids   []any
+	lazy   *valueimpl.Chunked[any]
+	once   *sync.Once
 	fields []tfield
 	fresh  bool
 	nt     uint16
+}
+
+// TKids returns the children of n. A lazy node materializes them on first use, and every reader
+// after that, concurrent or not, gets the same slice (sync.Once).
+func (n *TSeq) TKids() []any {
+	if n.lazy != nil {
+		n.once.Do(func() {
+			n.Kids = chunkKids(n.lazy)
+			if kidsMaterialized != nil {
+				kidsMaterialized(len(n.Kids))
+			}
+		})
+	}
+	return n.Kids
+}
+
+// kidsMaterialized, if set, is told the number of children that a lazy node materializes. It is a test
+// hook: the tests of the lazy children count the materializations of a parse (the fixtures read it through
+// X_kidsMaterialized); it is nil in production, so it costs a nil check.
+var kidsMaterialized func(n int)
+
+// kidsLen is the number of children of n, read without materializing them.
+func (n *TSeq) kidsLen() int {
+	if n.lazy != nil {
+		return n.lazy.Len()
+	}
+	return len(n.Kids)
+}
+
+// tkidsLen is the number of children of v for an error message, which must not materialize a lazy
+// node: a failed branch that names a value's type reads only its length.
+func tkidsLen(v TVal) int {
+	if n, ok := v.(*TSeq); ok {
+		return n.kidsLen()
+	}
+	return len(v.TKids())
+}
+
+// chunkKids returns the elements of the chunked list c as a new slice, in order. The list of a typed
+// walk is never shifted during the parse, so its elements are read at their own distance (typedShift).
+func chunkKids(c *valueimpl.Chunked[any]) []any {
+	ptrs := c.AppendTo(make([]*any, 0, c.Len()), typedShift)
+	out := make([]any, len(ptrs))
+	for i, x := range ptrs {
+		out[i] = *x
+	}
+	return out
 }
 
 type tfield struct {
@@ -594,7 +646,6 @@ func (n *TSeq) TName() string {
 func (n *TSeq) TSpan() (int, int)       { return n.Range() }
 func (n *TSeq) TSetSpan(start, end int) { n.Span = tspan(start, end) }
 func (n *TSeq) TText() (string, bool)   { return "", false }
-func (n *TSeq) TKids() []any            { return n.Kids }
 func (n *TSeq) TStruct() bool           { return false }
 func (n *TSeq) TFresh() bool            { return n.fresh }
 func (n *TSeq) TSetFresh(f bool)        { n.fresh = f }
@@ -951,7 +1002,7 @@ func tnodeValue(n *TSeq) any {
 	if n.Typ == "list" {
 		typ = TypeListValue
 	}
-	return &TSeq{Span: n.Span, Typ: typ, Kids: n.Kids}
+	return &TSeq{Span: n.Span, Typ: typ, Kids: n.TKids()}
 }
 
 func tbackAll(h *TPubHooks, vs []any) []any {
@@ -1751,6 +1802,9 @@ type typedDocumentState struct {
 	// parse resumes, as the runs of a Document's Node parses (documentState.runs).
 	runs   map[runKey]*trunRecord
 	runGen uint32
+	// shiftedMoves counts the moves of this Document's typed values by a non-zero shift (tmove): a count of
+	// the work of reuse after edits, which the tests of the generated parsers read (X_shiftedMoves).
+	shiftedMoves int
 }
 
 // splice applies the last edit of log to the memo (memo.splice), as memoTable.splice does. No parse
@@ -1996,7 +2050,7 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 	c.nt, c.fresh = nt, false
 	if x.fresh {
 		// The rule that made x may still change it; the copy keeps what it holds now.
-		c.Kids = append([]any(nil), x.Kids...)
+		c.Kids = append([]any(nil), x.TKids()...)
 	}
 	c.fields = append([]tfield(nil), x.fields...)
 	return c
@@ -2098,7 +2152,7 @@ func (p *TParser) AttachCaptures(v any, names []string, vals []any, start, end i
 func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 	if s.Elems {
 		if n, _ := v.(*TSeq); s.Shared && n != nil {
-			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.Kids)
+			return p.newNodeAt("tuple", int(n.Start), int(n.End), n.TKids())
 		}
 		return v
 	}
@@ -2114,10 +2168,10 @@ func (p *TParser) shapeTuple(s Shaper, v any, start int) any {
 func tone(s Shaper, v any) any {
 	if s.Elems {
 		n, _ := v.(*TSeq)
-		if n == nil || len(n.Kids) == 0 {
+		if n == nil || n.kidsLen() == 0 {
 			return nil
 		}
-		return n.Kids[0]
+		return n.TKids()[0]
 	}
 	return v
 }
@@ -2429,7 +2483,7 @@ func ttypeName(v any) string {
 		if tnamed(t) {
 			return t.TName()
 		}
-		return valueTypeName(tshape(t), t.TName(), len(t.TKids()))
+		return valueTypeName(tshape(t), t.TName(), tkidsLen(t))
 	}
 	return fmt.Sprintf("%T", v)
 }

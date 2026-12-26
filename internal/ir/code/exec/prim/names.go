@@ -58,7 +58,6 @@ const (
 	OpStreamOn          = "runtime.streamOn"
 	OpSkipHit           = "runtime.skipHit"
 	OpRunHot            = "runtime.runHot"
-	OpSkipKids          = "runtime.skipKids"
 	OpSkipList          = "runtime.skipList"
 	OpScanReach         = "runtime.scanReach"
 	OpScanKids          = "runtime.scanKids"
@@ -179,7 +178,6 @@ var imms = map[string]reflect.Type{
 	OpStreamOn:          nil,
 	OpSkipHit:           nil,
 	OpRunHot:            reflect.TypeFor[Site](),
-	OpSkipKids:          nil,
 	OpSkipList:          nil,
 	OpScanReach:         reflect.TypeFor[Site](),
 	OpScanKids:          reflect.TypeFor[Site](),

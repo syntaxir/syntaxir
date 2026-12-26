@@ -81,7 +81,7 @@ func flowModule() *bytecode.Module {
 		{Op: bytecode.FlowSkipVisit},
 		{Op: bytecode.FlowSkipHit, Dst: []int{2}},
 		{Op: bytecode.FlowSkipValue, Args: []int{0}},
-		{Op: bytecode.FlowSkipKids, Dst: []int{4}},
+		{Op: bytecode.FlowSkipList, Dst: []int{4}, Args: []int{1}},
 		{Op: bytecode.FlowSkipEnd},
 		{Op: bytecode.FlowRunWalked, Args: []int{1}, Imm: 1},
 		{Op: bytecode.FlowScanReach, Dst: []int{1}, Args: []int{1, 1}, Imm: 5},

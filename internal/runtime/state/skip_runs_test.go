@@ -100,52 +100,48 @@ func texts(es []*valueimpl.Node) string {
 	return out
 }
 
-// TestSkipRunsShareElements checks that placing the elements of a walk before a record's suffix
-// leaves what every record holds as it was: in place only before the front of a buffer, and
-// otherwise in a copy.
+// TestSkipRunsShareElements checks that a record of a walk shares the chunk nodes of the list it
+// takes, and that the shared nodes count once: a split of a run's list copies only the path to the
+// split point, so the suffix holds nodes of the whole list, and a copy of the suffix (which would
+// count every element again) is rejected.
 func TestSkipRunsShareElements(t *testing.T) {
 	p := &Parser{}
-	el := func(s string) []*valueimpl.Node {
-		var ns []*valueimpl.Node
-		for _, c := range s {
-			ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(c), 0)))
-		}
-		return ns
+	var ns []*valueimpl.Node
+	for i := range 1000 {
+		ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(rune('a'+i%26)), 0)))
 	}
-	b0, lo0 := placeVals(p, el("abc"), valSuffix[*valueimpl.Node]{}, true)
-	whole, mid := valSuffix[*valueimpl.Node]{b0, lo0}, valSuffix[*valueimpl.Node]{b0, lo0 + 1}
-	if got := texts(whole.slice()); got != "abc" {
-		t.Fatalf("a walk without a record holds %q", got)
+	whole, _ := valueimpl.NewChunkedCounted(ns)
+	const at = 300
+	_, tail, cut := whole.SplitCounted(at, p.shift)
+	if got := tail.Len(); got != len(ns)-at {
+		t.Fatalf("the suffix holds %d elements, want %d", got, len(ns)-at)
 	}
-	// Elements before a suffix in the middle of a buffer are copied: the buffer holds the rest of
-	// another walk.
-	b1, lo1 := placeVals(p, el("x"), mid, true)
-	if b1 == b0 {
-		t.Fatalf("elements are written before a suffix that is not at the front of its buffer")
+	if got := texts(tail.AppendTo(nil, p.shift)); got != texts(ns[at:]) {
+		t.Fatalf("the suffix holds %q, want %q", got, texts(ns[at:]))
 	}
-	if got := texts(valSuffix[*valueimpl.Node]{b1, lo1}.slice()); got != "xbc" {
-		t.Fatalf("the copy holds %q, want xbc", got)
+	if got := texts(whole.AppendTo(nil, p.shift)); got != texts(ns) {
+		t.Fatalf("the split changed the whole list: %q", got)
 	}
-	if got := texts(whole.slice()) + texts(mid.slice()); got != "abc"+"bc" {
-		t.Fatalf("a copy changed the records of the buffer: %q", got)
+	// Counted once: the suffix adds only the nodes that the split made, not the shared ones.
+	seen := map[any]struct{}{}
+	wholeEntries := whole.UnseenFrom(0, seen)
+	tailNew := tail.UnseenFrom(0, seen)
+	if tailNew > cut.Entries {
+		t.Fatalf("the suffix adds %d entries to the whole list, the split made %d", tailNew, cut.Entries)
 	}
-	// The copy has room before its front, which a walk that reaches the front fills in place
-	// once; a second walk to the same suffix copies.
-	front := valSuffix[*valueimpl.Node]{b1, lo1}
-	b2, lo2 := placeVals(p, el("y"), front, true)
-	if b2 != b1 || texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()) != "yxbc" {
-		t.Fatalf("a walk reaching the front of a buffer does not use its room: %q", texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()))
+	fresh := map[any]struct{}{}
+	tailAlone := tail.UnseenFrom(0, fresh)
+	if tailNew >= tailAlone || tailNew+wholeEntries < tailAlone {
+		t.Fatalf("the suffix shares nothing with the whole list: %d new of %d entries", tailNew, tailAlone)
 	}
-	b3, lo3 := placeVals(p, el("z"), front, true)
-	if b3 == b1 || texts(valSuffix[*valueimpl.Node]{b3, lo3}.slice()) != "zxbc" {
-		t.Fatalf("a second walk to the same suffix shares the room: %q", texts(valSuffix[*valueimpl.Node]{b3, lo3}.slice()))
+	// A copy of the suffix holds new nodes for all its elements, so it adds more than the split.
+	copied, _ := valueimpl.NewChunkedCounted(append([]*valueimpl.Node(nil), ns[at:]...))
+	if n := copied.UnseenFrom(0, map[any]struct{}{}); n == 0 {
+		t.Fatalf("a copy of the suffix counts no entries")
 	}
-	if got := texts(front.slice()) + texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()); got != "xbc"+"yxbc" {
-		t.Fatalf("placing elements changed an earlier suffix: %q", got)
-	}
-	// No elements of its own: the walk takes the suffix as it is.
-	if b, lo := placeVals(p, nil, mid, true); b != b0 || lo != lo0+1 {
-		t.Fatalf("a walk without elements of its own copies its tail")
+	copyNew := copied.UnseenFrom(0, seen)
+	if copyNew <= tailNew {
+		t.Fatalf("a copy adds %d entries to the whole list, not more than the shared suffix's %d", copyNew, tailNew)
 	}
 }
 

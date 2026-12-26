@@ -20,7 +20,7 @@ type Silence struct {
 type Site int
 
 // RunWalk is the immediate of runBegin: the run site, whether its iterations have values
-// (skipValue), which skipKids gathers in a list, and whether its records are keyed by the
+// (skipValue), which skipList gathers in a list, and whether its records are keyed by the
 // values of the variables of the site's run key (program.RunKey), which the printed parser holds; a
 // site free of the environment (core.Repeat.RunEnvFree) is keyed by the position alone.
 type RunWalk struct {

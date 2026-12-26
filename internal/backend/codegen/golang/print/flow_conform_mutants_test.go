@@ -144,7 +144,7 @@ var flowConformMutants = []flowConformMutant{
 	{name: "a skip that counts one call more than it makes", op: flow.OpSkippedCalls, file: "units.go",
 		from: "func (p *Parser) SkipUnits(n uint64) {\n\tp.Units += n\n", to: "func (p *Parser) SkipUnits(n uint64) {\n\tp.Units += n + 1\n",
 		cases: []string{"logical"}},
-	{name: "a suffix copy that counts no unit", op: flow.OpSkipKids, file: "skip_runs_lib.go",
+	{name: "a suffix copy that counts no unit", op: flow.OpSkipList, file: "skip_runs_lib.go",
 		from: "p.unitsSized(n) // a suffix copy", to: "_ = n // a suffix copy",
 		cases: []string{"runvalues", "runmin", "runlook", "runkeys"}},
 	{name: "an insertion that counts no unit for the error it builds", op: flow.OpInsertMissing, from: "p.InsertMissingLogical(", to: "p.InsertMissing(",

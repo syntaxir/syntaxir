@@ -94,7 +94,7 @@ func tv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]any]] {
 	if x == nil {
 		return out
 	}
-	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
+	out.E0 = tv3(a, rt.TKid(x.TKids(), 0))
 	return out
 }
 
@@ -134,8 +134,9 @@ func tl0(a *tslabs, v any) []any {
 	if n == nil {
 		return []any{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TPubIn(types.SXIRHooks, a, c)
 	}
@@ -1035,7 +1036,7 @@ func s4(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x3 {
-		v11 = p.NewNodeOrdinary("list", x1, p.Pos, p.SkipKids())
+		v11 = p.SkipList(x1)
 	} else {
 		if p.Pos-x1 >= rt.RunHotSpan {
 			p.RunWalked(2, x1)

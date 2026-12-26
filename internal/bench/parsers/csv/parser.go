@@ -143,8 +143,9 @@ func tl0(a *tslabs, v any) []*types.Record {
 	if n == nil {
 		return []*types.Record{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Record](c)
 	}
@@ -160,7 +161,7 @@ func tl1(a *tslabs, v any) []*types.Field {
 	if n == nil {
 		return []*types.Field{}
 	}
-	return tl1e(a, n.Kids)
+	return tl1e(a, n.TKids())
 }
 
 func tl1e(a *tslabs, kids []any) []*types.Field {

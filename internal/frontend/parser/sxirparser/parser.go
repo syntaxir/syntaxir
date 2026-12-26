@@ -1360,8 +1360,9 @@ func tl0(a *tslabs, v any) []types.ActionStmt {
 	if n == nil {
 		return []types.ActionStmt{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv26(a, c)
 	}
@@ -1377,8 +1378,9 @@ func tl1(a *tslabs, v any) []types.Comment {
 	if n == nil {
 		return []types.Comment{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv27(a, c)
 	}
@@ -1394,7 +1396,7 @@ func tl2(a *tslabs, v any) []types.ActionExpr {
 	if n == nil {
 		return []types.ActionExpr{}
 	}
-	return tl2e(a, n.Kids)
+	return tl2e(a, n.TKids())
 }
 
 func tl2e(a *tslabs, kids []any) []types.ActionExpr {
@@ -1415,8 +1417,9 @@ func tl3(a *tslabs, v any) []types.AttrValue {
 	if n == nil {
 		return []types.AttrValue{}
 	}
-	out := rt.AllocSlice(&a.tl3Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl3Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv20(a, c)
 	}
@@ -1432,8 +1435,9 @@ func tl4(a *tslabs, v any) []*types.AttrNamed {
 	if n == nil {
 		return []*types.AttrNamed{}
 	}
-	out := rt.AllocSlice(&a.tl4Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl4Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.AttrNamed](c)
 	}
@@ -1449,8 +1453,9 @@ func tl5(a *tslabs, v any) []types.CharClassItem {
 	if n == nil {
 		return []types.CharClassItem{}
 	}
-	out := rt.AllocSlice(&a.tl5Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl5Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv28(a, c)
 	}
@@ -1466,8 +1471,9 @@ func tl6(a *tslabs, v any) []string {
 	if n == nil {
 		return []string{}
 	}
-	out := rt.AllocSlice(&a.tl6Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl6Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = astString(c)
 	}
@@ -1483,8 +1489,9 @@ func tl7(a *tslabs, v any) []*types.SourceComment {
 	if n == nil {
 		return []*types.SourceComment{}
 	}
-	out := rt.AllocSlice(&a.tl7Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl7Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.SourceComment](c)
 	}
@@ -1500,7 +1507,7 @@ func tl8(a *tslabs, v any) []*types.TNode[string] {
 	if n == nil {
 		return []*types.TNode[string]{}
 	}
-	return tl8e(a, n.Kids)
+	return tl8e(a, n.TKids())
 }
 
 func tl8e(a *tslabs, kids []any) []*types.TNode[string] {
@@ -1521,7 +1528,7 @@ func tl9(a *tslabs, v any) []*types.InitField {
 	if n == nil {
 		return []*types.InitField{}
 	}
-	return tl9e(a, n.Kids)
+	return tl9e(a, n.TKids())
 }
 
 func tl9e(a *tslabs, kids []any) []*types.InitField {
@@ -1542,8 +1549,9 @@ func tl10(a *tslabs, v any) []types.Decl {
 	if n == nil {
 		return []types.Decl{}
 	}
-	out := rt.AllocSlice(&a.tl10Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl10Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv29(a, c)
 	}
@@ -1559,8 +1567,9 @@ func tl11(a *tslabs, v any) []*types.CommentGap {
 	if n == nil {
 		return []*types.CommentGap{}
 	}
-	out := rt.AllocSlice(&a.tl11Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl11Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.CommentGap](c)
 	}
@@ -1576,8 +1585,9 @@ func tl12(a *tslabs, v any) []*types.Ident {
 	if n == nil {
 		return []*types.Ident{}
 	}
-	out := rt.AllocSlice(&a.tl12Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl12Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv11(a, c)
 	}
@@ -1593,8 +1603,9 @@ func tl13(a *tslabs, v any) []types.OpsOperator {
 	if n == nil {
 		return []types.OpsOperator{}
 	}
-	out := rt.AllocSlice(&a.tl13Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl13Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv30(a, c)
 	}
@@ -1610,7 +1621,7 @@ func tl14(a *tslabs, v any) []types.OperatorsStmt {
 	if n == nil {
 		return []types.OperatorsStmt{}
 	}
-	return tl14e(a, n.Kids)
+	return tl14e(a, n.TKids())
 }
 
 func tl14e(a *tslabs, kids []any) []types.OperatorsStmt {
@@ -1631,8 +1642,9 @@ func tl15(a *tslabs, v any) []*types.Attr {
 	if n == nil {
 		return []*types.Attr{}
 	}
-	out := rt.AllocSlice(&a.tl15Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl15Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = rt.TAs[*types.Attr](c)
 	}
@@ -1648,8 +1660,9 @@ func tl16(a *tslabs, v any) []types.FieldSpec {
 	if n == nil {
 		return []types.FieldSpec{}
 	}
-	out := rt.AllocSlice(&a.tl16Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl16Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv32(a, c)
 	}
@@ -1665,8 +1678,9 @@ func tl17(a *tslabs, v any) []types.Type {
 	if n == nil {
 		return []types.Type{}
 	}
-	out := rt.AllocSlice(&a.tl17Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TKids()
+	out := rt.AllocSlice(&a.tl17Chunk, len(kids))
+	for i, c := range kids {
 		a.spend()
 		out[i] = tv21(a, c)
 	}
@@ -19561,7 +19575,7 @@ L7:
 		goto fail
 	}
 	if x14 {
-		v28 = p.NewNodeOrdinary("list", x12, p.Pos, p.SkipKids())
+		v28 = p.SkipList(x12)
 	} else {
 		if p.Pos-x12 >= rt.RunHotSpan {
 			p.RunWalked(17, x12)
@@ -20571,7 +20585,7 @@ func i225(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	if x5 {
-		v18 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v18 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(20, x3)
@@ -21815,7 +21829,7 @@ func i242(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x11 {
-		v30 = p.NewNodeOrdinary("list", x9, p.Pos, p.SkipKids())
+		v30 = p.SkipList(x9)
 	} else {
 		if p.Pos-x9 >= rt.RunHotSpan {
 			p.RunWalked(28, x9)
@@ -22259,7 +22273,7 @@ func i252(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x8 {
-		v21 = p.NewNodeOrdinary("list", x6, p.Pos, p.SkipKids())
+		v21 = p.SkipList(x6)
 	} else {
 		if p.Pos-x6 >= rt.RunHotSpan {
 			p.RunWalked(32, x6)
@@ -22506,7 +22520,7 @@ func i254(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x8 {
-		v28 = p.NewNodeOrdinary("list", x6, p.Pos, p.SkipKids())
+		v28 = p.SkipList(x6)
 	} else {
 		if p.Pos-x6 >= rt.RunHotSpan {
 			p.RunWalked(33, x6)
@@ -22642,7 +22656,7 @@ func i256(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x5 {
-		v15 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v15 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(34, x3)
