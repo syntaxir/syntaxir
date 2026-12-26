@@ -52,7 +52,9 @@ self.onmessage = async (e) => {
     const go = new Go();
     const { instance } = await WebAssembly.instantiateStreaming(fetch(wasm), go.importObject);
     go.run(instance);
-    self.postMessage({ out: await self.sxir.parse(JSON.stringify(req)) });
+    // Only a summary is sent back: the JSON of a deep tree is too large to pass to the driver.
+    const res = JSON.parse(await self.sxir.parse(JSON.stringify(req)));
+    self.postMessage({ res: { matched: res.matched, depth: res.depth, error: res.error, message: res.errors?.[0]?.message } });
   } catch (err) {
     self.postMessage({ thrown: String(err && err.message ? err.message : err) });
   }
@@ -140,7 +142,7 @@ const chains = [
     ["else-if", chain("if x {}", " else if x {}")],
   ].map(([kind, input]) => ({ name: `minilang ${kind}`, grammar: mini, input })),
   // Each line is indented one space more than the line before; the input grows with the square of n.
-  { name: "outline indentation", grammar: outline, top: 2000, input: (n) => Array.from({ length: n }, (_, i) => " ".repeat(i) + "a\n").join("") },
+  { name: "outline indentation", grammar: outline, top: 1500, lengths: [100, 174, 348, 500, 1000], input: (n) => Array.from({ length: n }, (_, i) => " ".repeat(i) + "a\n").join("") },
 ];
 
 // greatest returns the greatest k in [1, top] for which ok(k) holds, ok being monotone.
@@ -155,7 +157,31 @@ async function greatest(ok, top) {
   return lo;
 }
 
+// The indented JSON of a tree grows with the square of its depth, so the search for the deepest
+// tree stops at this depth, far above the limit of 350.
+const depthCap = 1500;
+
 const overflow = /call stack|recursion|stack overflow|out of bounds|RangeError/i;
+
+// deepestTree searches the lengths up to top of the input of the case c for the deepest tree that is
+// encoded, up to depthCap.
+async function deepestTree(page, c, req, top) {
+  let deepest = 0;
+  let capped = false;
+  let other = "";
+  await greatest(async (n) => {
+    const r = await parse(page, "/tree.wasm", { grammar: c.grammar, input: c.input(n), ...req });
+    const error = r.thrown ?? r.res.error ?? r.res.message ?? (r.res.matched ? "" : "not matched");
+    if (!error) {
+      deepest = Math.max(deepest, r.res.depth);
+      capped ||= r.res.depth >= depthCap;
+      return r.res.depth < depthCap;
+    }
+    if (!overflow.test(error)) other = error;
+    return false;
+  }, top);
+  return { deepest, capped, other };
+}
 
 for (const name of args.browsers.split(",")) {
   const browser = await playwright[name].launch();
@@ -170,8 +196,7 @@ for (const name of args.browsers.split(",")) {
       let other = "";
       const k = await greatest(async (k) => {
         const r = await parse(page, "/sxir.wasm", { grammar: c.grammar, input, backend, maxDepth: k, limits: { depth: k } });
-        const res = r.out ? JSON.parse(r.out) : null;
-        const error = r.thrown ?? res?.error ?? res?.errors?.[0]?.message ?? JSON.stringify(r);
+        const error = r.thrown ?? r.res.error ?? r.res.message ?? JSON.stringify(r);
         if (/nesting too deep/.test(error)) return true;
         if (!overflow.test(error)) other = error || "no error";
         return false;
@@ -183,48 +208,29 @@ for (const name of args.browsers.split(",")) {
     // the value of a parenthesized expression: there is no deepest tree to find for them.
     const depthAt = async (n) => {
       const r = await parse(page, "/tree.wasm", { grammar: c.grammar, input: c.input(n), backend: "bytecode-iterative" });
-      return r.out ? JSON.parse(r.out).depth : undefined;
+      return r.res?.depth;
     };
     const shallow = await depthAt(2);
     if (shallow !== undefined && shallow === (await depthAt(8))) {
       console.log(`${c.name}\ttree\tdepth ${shallow} at every nesting`);
       continue;
     }
-    let deepest = 0;
-    let other = "";
-    await greatest(async (n) => {
-      const r = await parse(page, "/tree.wasm", { grammar: c.grammar, input: c.input(n), backend: "bytecode-iterative" });
-      const res = r.out ? JSON.parse(r.out) : null;
-      const error = r.thrown ?? res?.error ?? (res ? "" : JSON.stringify(r));
-      if (!error && res.matched) {
-        deepest = Math.max(deepest, res.depth);
-        return true;
-      }
-      if (!overflow.test(error)) other = error || "not matched";
-      return false;
-    }, 20000);
-    console.log(`${c.name}\ttree\tdepth ${deepest}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
+    const { deepest, capped, other } = await deepestTree(page, c, { backend: "bytecode-iterative" }, 20000);
+    console.log(`${c.name}\ttree\tdepth ${capped ? `at least ${depthCap}` : deepest}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
   }
-  if (args["tree-wasm"]) {
-    for (const c of chains) {
-      for (const backend of ["", "closure"]) {
-        const top = c.top ?? 20000;
-        let deepest = 0;
-        let other = "";
-        const n = await greatest(async (n) => {
-          // The nesting limit is out of the way, so that only the stack stops the parse.
-          const r = await parse(page, "/tree.wasm", { grammar: c.grammar, input: c.input(n), backend, maxDepth: 1000000 });
-          const res = r.out ? JSON.parse(r.out) : null;
-          const error = r.thrown ?? res?.error ?? (res ? "" : JSON.stringify(r));
-          if (!error && res.matched) {
-            deepest = Math.max(deepest, res.depth);
-            return true;
-          }
-          if (!overflow.test(error)) other = error || "not matched";
-          return false;
-        }, top);
-        console.log(`${c.name}\t${backend || "default"}\ttree depth ${deepest} at length ${n}${n >= top ? " (the longest tried)" : ""}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
+  for (const c of chains) {
+    for (const backend of ["", "closure"]) {
+      // With the playground's limits, a chain of any length must end with a result or an error.
+      const failed = [];
+      for (const n of c.lengths ?? [100, 174, 348, 500, 1000, 3000, 10000]) {
+        const r = await parse(page, "/sxir.wasm", { grammar: c.grammar, input: c.input(n), backend });
+        if (r.thrown) failed.push(`length ${n}: ${r.thrown.slice(0, 100)}`);
       }
+      console.log(`${c.name}\t${backend || "default"}\tat the playground's limits: ${failed.join("; ") || "no failure"}`);
+      if (!args["tree-wasm"]) continue;
+      // The nesting limit is out of the way, so that only the stack stops the parse.
+      const { deepest, capped, other } = await deepestTree(page, c, { backend, maxDepth: 1000000 }, c.top ?? 20000);
+      console.log(`${c.name}\t${backend || "default"}\ttree depth ${capped ? `at least ${depthCap}` : deepest}${other ? `\t(unexpected: ${other.slice(0, 200)})` : ""}`);
     }
   }
   await browser.close();
