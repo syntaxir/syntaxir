@@ -42,7 +42,8 @@ func (s *s4stack[T]) reset() {
 
 // s4rec is the record of a frame (design record 093, Layout): the call instruction in the caller,
 // which gives the kind, the callee and the failure target, or for the root of a run -1-b of its body
-// b; the top of the word bank below the frame's word window; and the start position. The frame's
+// b; the top of the word bank below the frame's word window; the start position; and the windows
+// of the frame that the inner loop reads, which a return to the frame takes back as they are. The frame's
 // saved words are slots of its word window (srule.slots), its saved pointers an entry of the
 // pointer stack (s4ptrs), and the tops of the typed banks below its typed windows entries of the
 // stack of typed tops, one for each bank the body uses (sbody.tuses), in that order.
@@ -50,6 +51,7 @@ type s4rec struct {
 	call  int32
 	words bankTop
 	start int
+	win   s4win
 }
 
 // s4ptrs are the saved states of a frame that are pointers: the environment and the capture-frame
@@ -158,6 +160,7 @@ func (s *s4prog) push(regs *regFiles, sm *s4Machine, bd *sbody, call int32, star
 			regs.runs.push(u.n)
 		}
 	}
+	rec.win = *win
 }
 
 // pop pops the top frame, whose body is bd, and gives back its windows.
@@ -188,26 +191,6 @@ func (s *s4prog) pop(regs *regFiles, sm *s4Machine, bd *sbody) {
 	}
 	regs.words.release(sm.recs.top().words)
 	sm.recs.pop()
-}
-
-// windows returns in win the windows of the top frame, whose body is bd, as push took them.
-func (s *s4prog) windows(regs *regFiles, sm *s4Machine, bd *sbody, win *s4win) {
-	win.w = s4window(&regs.words, sm.recs.top().words, int(bd.nw))
-	win.n, win.vs, win.t, win.m = nil, nil, nil, nil
-	base := sm.tops.sp - len(bd.tuses)
-	for i, u := range bd.tuses {
-		t := *sm.tops.at(base + i)
-		switch u.bank {
-		case bankNode:
-			win.n = s4window(&regs.nodes, t, u.n)
-		case bankVals:
-			win.vs = s4window(&regs.vals, t, u.n)
-		case bankText:
-			win.t = s4window(&regs.texts, t, u.n)
-		case bankMark:
-			win.m = s4window(&regs.marks, t, u.n)
-		}
-	}
 }
 
 // view returns the run of the top frame, whose body is bd, for the operations that leave the inner
@@ -345,7 +328,7 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 		sm.saved.pop()
 	}
 	s.pop(regs, sm, &s.bodies[sr.body])
-	s.windows(regs, sm, s.frameBody(sm.recs.top()), win)
+	*win = sm.recs.top().win
 	return call, v, ok
 }
 
