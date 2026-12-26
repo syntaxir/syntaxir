@@ -575,9 +575,9 @@ export function marshal(n: Node | null): string;
 - `limits.depth` MUST be a positive safe integer or zero; `Unlimited`, negative values,
   fractions, NaN, infinity and unsafe integers return a configuration error in the result
   before matching: the heap stack of a deep nesting is bounded only by the depth limit and by
-  `limits.memory`, and a parse without a finite memory limit would let an input of nested
-  calls grow the heap without bound, so the depth limit is always finite; raise it and set
-  `limits.memory` for untrusted input. Omitted or zero selects
+  the memory limit, and a parse whose `limits.memory` is `Unlimited` would let an input of
+  nested calls grow the heap without bound, so the depth limit is always finite; raise it
+  for deeper input. Omitted or zero selects
   the generated default. A parse that nests more recursive rule calls returns `node` as
   `null` and `error` as a `ParseInterruptionError` whose `kind` is `"depth-limit"`, with
   `limit` and `used` the depth limit and `requested` 1, in both forms.

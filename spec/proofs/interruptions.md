@@ -194,9 +194,10 @@ about interruptions.
 An **invocation** is one call of an entry point: a parse, a recognition, a
 typed parse, a stream parse, a Document parse or the creation of a Document.
 It is **controlled** when it has a finite compute limit, a context or a finite
-memory limit; a zero `Compute` selects the default, so an invocation that sets
-nothing is controlled. An invocation with `Compute` `Unlimited`, no context
-and no finite `Memory` runs without a control, and the proof is not about it.
+memory limit; a zero `Compute` or `Memory` selects its default, so an
+invocation that sets nothing is controlled. An invocation with `Compute` and
+`Memory` `Unlimited` and no context runs without a control, and the proof is not
+about it.
 
 The **events** of an invocation are the logical events that it performs, in
 the order of evaluation, each with its units. For a point $x$ of the
