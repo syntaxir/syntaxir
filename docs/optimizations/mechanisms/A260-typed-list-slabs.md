@@ -2,7 +2,7 @@
 # A260: Typed List Slabs
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Typed Go output
+- **Path scope**: Typed Go output, except the Document parses that may reuse earlier values
 - **Every parser of**: typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
@@ -28,6 +28,10 @@ retains its backing slab. Empty-list nil/non-nil shapes remain exact.
 
 Generated Go typed direct and conversion output. Node child slabs and
 TypeScript arrays are separate policies.
+
+A typed Document parse that may reuse values of earlier parses, every parse but the first and the first
+after its history is dropped, takes no slab: each value and each list is allocated on its own
+([record 104](../../design/records/104-document-reparse-values.md)).
 
 ## Controls and Measurements
 
