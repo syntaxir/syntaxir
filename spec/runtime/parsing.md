@@ -3436,7 +3436,7 @@ The reference engine, generated Go and generated TypeScript have the memory
 limit; generated TypeScript counts by a model of the sizes of its objects, as
 [Generated Parsers](generated-parsers.md) states.
 
-A chunk node of a list of nodes counts its entries once, when it is created, in the size model of its backend. A join or a split counts the nodes it creates, and each of them is a node of its result, so a node that several lists share counts once and no list counts per element of the lists that share it. The created nodes replace the flat count of a list's elements: a list counts its nodes, not its entries. Typed values count by their chunked form until the result is returned; the slices built for the caller at that handover are not counted, like any value already handed over. Each backend counts a shared chunk node once, as its own size model defines it.
+A chunk node of a list of nodes counts its entries once, when it is created, in the size model of its backend. A join or a split counts the nodes it creates, and each of them is a node of its result, so a node that several lists share counts once and no list counts per element of the lists that share it. The created nodes replace the flat count of a list's elements: the memory of a list is the entries of the nodes that it reaches, each node counted once for a set of lists, so a list's count is a sum over its nodes and never over its elements. Typed values count by their chunked form until the result is returned; the slices built for the caller at that handover are not counted, like any value already handed over. Each backend counts a shared chunk node once, as its own size model defines it.
 
 ## Modes
 
