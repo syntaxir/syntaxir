@@ -89,6 +89,10 @@ bytecode backend also for rules with nested expressions (see
 backend, a rule call takes more stack the more deeply the rule's expressions nest, so a rule with a few nested
 expressions can overflow below the limit. If a parse overflows the stack, the worker is restarted and the status says so.
 
+These limits are on the parse of the input. The grammar text has no nesting limit: a grammar with a few hundred nested
+groups can overflow the stack while it is compiled or formatted, and one with a chain of a few thousand rules while it
+parses.
+
 ### Shared Links
 
 The state of the playground is kept in the URL fragment, so reloading the page keeps your work and a link reproduces it.

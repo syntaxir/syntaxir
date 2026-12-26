@@ -326,6 +326,12 @@ outputs.
 
 The site has its own tests, described in [website maintenance](site.md#tests).
 
+One check is run by hand, because it needs the browsers: `cmd/playground/testdata/stackprobe.mjs` measures how deep the
+playground's WebAssembly program can nest in each browser engine. Run it when the playground's nesting limits, the
+encoding of its results or the way a backend calls rules changes, and record the results in
+[design record 016](design/records/016-web-site-and-playground.md#nesting-and-the-browsers-stack); its first comment
+gives the command.
+
 ### Continuous Integration
 
 GitHub Actions run a light check on every push to main: `go vet ./...` and the `go generate` step of the gate. The test
