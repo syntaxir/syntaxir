@@ -521,12 +521,12 @@ insertion, and a parse uses the one for its mode: a rule that is left-recursive
 only through an insertion, such as `a` in `rule a = "(" #missing a "x" / "y"`,
 is grown only when insertion is enabled, and parses without insertion evaluate
 it once. Its growth rounds attempt insertions like any other evaluation, so they
-count toward the limit of missing tokens. A lookahead never sees an insertion:
-inside a lookahead or the `skip` of an Operators Rule, a call of a growing
+count toward the limit of missing tokens. A lookahead never sees an insertion.
+Inside a lookahead or the `skip` of an Operators Rule, a call of a growing
 inserting rule (one that holds `#missing`, itself or in a rule that it calls, a
-lookahead included) does not succeed with the current result of a growth that
-began outside, which may hold insertions, and the rule is grown there again
-without insertion.
+lookahead included) reads the current result of the growth that began outside
+while that result holds no inserted token, as it does without insertion. While
+the result holds one, the rule is grown there again without insertion.
 
 A left-recursion cycle is a set of rules that call one another before
 consuming input, as static analysis finds them, without or with insertion: a

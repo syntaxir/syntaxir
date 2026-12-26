@@ -648,10 +648,10 @@ caller supplies does not return ([Termination proof](../proofs/termination.md)).
   of variables (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
   A growth is kept for each binding level and, for an inserting rule (one that
   holds a `#missing` literal or calls an inserting rule, anywhere in it, a
-  lookahead included), apart inside and outside lookahead ([Growths of Left
-  Recursion](#growths-of-left-recursion)), which is a fixed number of growths
-  for a rule at a position. A rule therefore cannot call itself at the same
-  position without end.
+  lookahead included), at most apart inside and outside lookahead ([Growths of
+  Left Recursion](#growths-of-left-recursion)), which is a fixed number of
+  growths for a rule at a position. A rule therefore cannot call itself at the
+  same position without end.
 - A repetition stops at the first iteration that consumes no input, an infix
   operator applied without consuming input ends its Operators Rule expression,
   and a recovery applies only when its skip expression consumes input.
@@ -1081,12 +1081,19 @@ which every backend keeps.
   result only of the growth of its own leader and level at its position; a left
   call of the same leader at another level starts a growth of its own there. The values of variables do not tell
   growths apart (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
-  In a parse that inserts missing tokens, the growth of an inserting leader is
-  also told apart by whether its call is inside a lookahead or the `skip` of an
-  Operators Rule, where no token is inserted
-  ([`#missing`](../language/pragmas.md#missing)): such a call inside one does
-  not read the current result of a growth that began outside, and grows the
-  leader there on its own, without insertion.
+  In a parse that inserts missing tokens, no token is inserted inside a
+  lookahead or the `skip` of an Operators Rule
+  ([`#missing`](../language/pragmas.md#missing)), and a call there of an
+  inserting leader reads the current result of a growth that began outside only
+  while that result holds no inserted token, as such a call does in a parse
+  without insertion. While the result holds one, the call does not read it: it
+  grows the leader there on its own, without insertion, and the calls within
+  that growth read it. Each call decides by the current result at the time of
+  the call: a step that puts the first insertion into the result changes what
+  later calls do, not what earlier calls read. The rule is about which result a
+  call reads; the analysis with insertion can make more rules leaders than the
+  analysis without it ([Left
+  Recursion](../language/parser-expressions.md#left-recursion)).
 - **A leader grows at every call.** A leader is memoized in every case (see
   [Evaluations of Rules](#evaluations-of-rules)), whatever the number of
   places that call it, so a call of a leader whose result at the position is
