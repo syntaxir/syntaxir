@@ -308,6 +308,26 @@ func (s *s4prog) run2(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 					}
 					c++
 				}
+			case sSetCapture:
+				// As the slow twins of s4InLoop run these operations.
+				x := &xs[pc]
+				p.SetCapture(flowSlot(p, p.Frame, x.k), *at(n, x.r[0]))
+			case sPushKid:
+				p.KidStack = append(p.KidStack, *at(n, xs[pc].r[0]))
+			case sNewTerminal:
+				r := &xs[pc].r
+				p.Pos = pos
+				*at(n, r[0]) = newTerminal(p, *at(w, r[1]), *at(t, r[2]))
+			case sText:
+				r := &xs[pc].r
+				*at(t, r[0]) = p.Text(*at(w, r[1]), pos)
+			case sRunHot:
+				x := &xs[pc]
+				*at(w, x.r[0]) = b2i(p.RunHot(x.k))
+			case sRunWalked:
+				x := &xs[pc]
+				p.Pos = pos
+				p.RunWalked(x.k, *at(w, x.r[0]))
 			case sScanAtEnd:
 				// As the slow twin runs opScanAtEnd: scanClass with the count, the start of the walk
 				// and the site of the SCANCLASSAT, then the SCANENDAT. The walk of the site at the hot
