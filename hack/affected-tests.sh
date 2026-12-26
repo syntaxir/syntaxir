@@ -5,9 +5,14 @@
 #	hack/affected-tests.sh -why [base [head]] each package with the changed file that selected it
 #
 # The set is the reverse closure, over imports, test imports and external test imports, of
-#   - the packages that contain a changed file, or embed it;
+#   - the packages that contain a changed file, or embed it (a non-Go file too: the code of the package can read it);
 #   - the packages whose Go files name the path of a changed non-Go file or one of its parent directories
-#     (testdata/grammars, spec/language, docs, ...): tests read such files by path;
+#     (testdata/grammars, spec/language, docs, ...): tests read such files by path. A path is named where it does
+#     not go on into a longer name or into one of its entries: internal/testing/codegentest, in an import path or a
+#     comment, names that directory, not internal/testing, so that a fixture under internal/testing/archtest/testdata
+#     selects what names internal/testing/archtest (its package, and what imports it) and not every package that
+#     mentions another directory of internal/testing. internal/testing/, a glob below it, or the file's own path
+#     still name it;
 #   - the packages that build generated programs (HEAVY below), when a file of the Go or TypeScript library
 #     of generated parsers, of core or of the generator test helpers changed, because those programs reach
 #     it through a copy or a replace directive that the import graph does not show.
@@ -84,14 +89,15 @@ for f in files:
         d = os.path.dirname(d)
     if own and f.endswith((".go", ".s")): add(own, f, True)
     for p in embed.get(f, ()): add(p, f, True)
-    if own and not f.endswith(".go"): add(own, f)
+    # A non-Go file of a package can be read by its code at run time (a script or a table that a test helper loads),
+    # so it affects the importers of the package as its Go files do.
+    if own and not f.endswith(".go"): add(own, f, True)
     if not f.endswith(".go") or own is None:
         parts = f.split("/")
-        for k in range(1, len(parts)):
-            a = "/".join(parts[:k])
-            if k == 1: continue
+        for k in range(2, len(parts) + 1):
+            a = re.compile(re.escape("/".join(parts[:k])) + r"(?![A-Za-z0-9_-]|[./][A-Za-z0-9_-])")
             for p, t in text.items():
-                if a in t: add(p, f)
+                if a.search(t): add(p, f)
     if (own in gdeps and f.endswith((".go", ".s")) and not f.endswith("_test.go")) or any(p in gdeps for p in embed.get(f, ())):
         gen = True; alpha = True
     if (own in odeps and f.endswith(".go") and not f.endswith("_test.go")) or f.startswith(("docs/optimizations/", "docs/guide/code-generation.md")):
@@ -104,11 +110,13 @@ for f in files:
         gen = True
     if f.startswith(("testdata/grammars/", "internal/backend/codegen/common/", "internal/frontend/check/", "internal/runtime/engine/", "internal/frontend/parser/", "pkg/compiler/", "pkg/runtime/", "internal/ir/")):
         alpha = True
-work = list(prop); seen = {}
+# The closure walks from every package whose change reaches its importers, also one that a path rule selected
+# first: being selected does not stop the walk, being walked does.
+work = list(prop); walked = set(prop)
 while work:
     p = work.pop()
     for r in rev.get(p, ()):
-        if r not in sel: sel[r] = sel[p]; work.append(r)
+        if r not in walked: walked.add(r); sel.setdefault(r, sel[p]); work.append(r)
 # A package that the change deleted is no longer in pk: it has no tests to run (the HEAVY list and the rules
 # above can still name it), and its reverse dependencies at the head were selected through pk.
 for p in sorted(p for p in sel if p in pk):

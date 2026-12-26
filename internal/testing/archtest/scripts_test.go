@@ -995,6 +995,85 @@ func TestAffectedTestsGeneratorDependencies(t *testing.T) {
 	}
 }
 
+// TestAffectedTestsNamedPaths runs hack/affected-tests.sh in a scratch module on changes of non-Go files. A package
+// is selected by a path that its Go files name only where the path ends there: a mention of another directory below
+// a parent (an import path or a comment naming internal/testing/other) does not name the parent, while the parent
+// with a trailing slash, the file's own path, also at the end of a sentence, does. A non-Go file selects its own
+// package and that package's importers, and the closure goes on from an importer that a path rule selected first.
+func TestAffectedTestsNamedPaths(t *testing.T) {
+	needTools(t)
+	for _, tool := range []string{"go", "python3"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed", tool)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "hack", "affected-tests.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := t.TempDir()
+	env := append(scriptEnv(t, t.TempDir()), "GOFLAGS=-mod=mod", "GOWORK=off", "GOTOOLCHAIN=local")
+	const mod = "syntaxir.dev/sxir"
+	write(t, filepath.Join(w, "hack", "affected-tests.sh"), string(b), 0o755)
+	write(t, filepath.Join(w, "go.mod"), "module "+mod+"\n\ngo 1.21\n", 0o644)
+	write(t, filepath.Join(w, "cmd", "sxir", "main.go"), "package main\n\nfunc main() {}\n", 0o644)
+	write(t, filepath.Join(w, "internal", "optcatalog", "c.go"), "package optcatalog\n", 0o644)
+	write(t, filepath.Join(w, "internal", "testing", "archtest", "a.go"), "package archtest\n", 0o644)
+	write(t, filepath.Join(w, "internal", "testing", "archtest", "testdata", "old", "x.sh"), "x\n", 0o644)
+	write(t, filepath.Join(w, "internal", "testing", "helper", "h.go"), "package helper\n", 0o644)
+	write(t, filepath.Join(w, "internal", "testing", "helper", "h.mjs"), "h\n", 0o644)
+	write(t, filepath.Join(w, "internal", "testing", "other", "o.go"), "package other\n", 0o644)
+	pkgs := map[string]string{
+		// Imports a sibling of the fixture's package and names another directory below internal/testing.
+		"sibling": "import _ \"" + mod + "/internal/testing/other\"\n\n// See internal/testing/other.\n",
+		// Reads the fixture by its path, or names it at the end of a sentence, or reads below internal/testing.
+		"reader":   "const p = \"internal/testing/archtest/testdata/old/x.sh\"\n",
+		"sentence": "// It reads internal/testing/archtest/testdata/old/x.sh.\n",
+		"lister":   "const d = \"internal/testing/\"\n",
+		// Imports the helper and names its script; next imports user.
+		"user": "import _ \"" + mod + "/internal/testing/helper\"\n\nconst s = \"internal/testing/helper/h.mjs\"\n",
+		"next": "import _ \"" + mod + "/user\"\n",
+	}
+	for p, body := range pkgs {
+		write(t, filepath.Join(w, p, p+".go"), "package "+p+"\n\n"+body, 0o644)
+	}
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
+	for _, c := range []struct {
+		file    string
+		want    []string
+		notWant []string
+	}{
+		{"internal/testing/archtest/testdata/old/x.sh",
+			[]string{"internal/testing/archtest", "reader", "sentence", "lister"},
+			[]string{"sibling", "user", "next", "internal/testing/other", "internal/testing/helper"}},
+		{"internal/testing/helper/h.mjs",
+			[]string{"internal/testing/helper", "user", "next", "lister"},
+			[]string{"sibling", "reader", "sentence", "internal/testing/archtest", "internal/testing/other"}},
+	} {
+		mustRun(t, w, env, "git", "checkout", "-q", "--detach", base)
+		write(t, filepath.Join(w, c.file), "changed\n", 0o644)
+		mustRun(t, w, env, "git", "commit", "-q", "-a", "-m", c.file)
+		out := mustRun(t, w, env, "sh", filepath.Join(w, "hack", "affected-tests.sh"), base, "HEAD")
+		got := map[string]bool{}
+		for _, l := range strings.Fields(out) {
+			got[strings.TrimPrefix(l, mod+"/")] = true
+		}
+		for _, p := range c.want {
+			if !got[p] {
+				t.Errorf("a change of %s does not select %s:\n%s", c.file, p, out)
+			}
+		}
+		for _, p := range c.notWant {
+			if got[p] {
+				t.Errorf("a change of %s selects %s:\n%s", c.file, p, out)
+			}
+		}
+	}
+}
+
 // The scratch repositories are steered only by their own configuration: a git variable inherited from the
 // caller's environment is dropped from the environment of every script run.
 func TestScriptEnvDropsGitRepositoryVariables(t *testing.T) {
