@@ -117,81 +117,81 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			in := &code[pc]
 			switch in.op {
 			case sConstW:
-				*at(w, int32(in.a)) = int(in.x)
+				*wat(w, int32(in.a)) = int(in.x)
 			case sNop:
 			case sMoveW:
-				*at(w, int32(in.a)) = *at(w, in.x)
+				*wat(w, int32(in.a)) = *wat(w, in.x)
 			case sZeroW:
-				*at(w, int32(in.a)) = 0
+				*wat(w, int32(in.a)) = 0
 			case sMoveN:
-				*at(n, int32(in.a)) = *at(n, in.x)
+				*wat(n, int32(in.a)) = *wat(n, in.x)
 			case sZeroN:
-				*at(n, int32(in.a)) = nil
+				*wat(n, int32(in.a)) = nil
 			case sMoveV:
-				*at(vs, int32(in.a)) = *at(vs, in.x)
+				*wat(vs, int32(in.a)) = *wat(vs, in.x)
 			case sZeroV:
-				*at(vs, int32(in.a)) = nil
+				*wat(vs, int32(in.a)) = nil
 			case sMoveT:
-				*at(t, int32(in.a)) = *at(t, in.x)
+				*wat(t, int32(in.a)) = *wat(t, in.x)
 			case sZeroT:
-				*at(t, int32(in.a)) = ""
+				*wat(t, int32(in.a)) = ""
 			case sMoveM:
-				*at(m, int32(in.a)) = *at(m, in.x)
+				*wat(m, int32(in.a)) = *wat(m, in.x)
 			case sNot:
-				*at(w, int32(in.a)) = 1 - *at(w, in.x)
+				*wat(w, int32(in.a)) = 1 - *wat(w, in.x)
 			case sEqW:
 				r := &xs[pc].r
-				*at(w, r[0]) = b2i((*at(w, r[1]) == *at(w, r[2])) != xs[pc].flag)
+				*wat(w, r[0]) = b2i((*wat(w, r[1]) == *wat(w, r[2])) != xs[pc].flag)
 			case sEqN:
 				r := &xs[pc].r
-				*at(w, r[0]) = b2i((*at(n, r[1]) == *at(n, r[2])) != xs[pc].flag)
+				*wat(w, r[0]) = b2i((*wat(n, r[1]) == *wat(n, r[2])) != xs[pc].flag)
 			case sLtW:
 				r := &xs[pc].r
-				*at(w, r[0]) = b2i(*at(w, r[1]) < *at(w, r[2]))
+				*wat(w, r[0]) = b2i(*wat(w, r[1]) < *wat(w, r[2]))
 			case sLeW:
 				r := &xs[pc].r
-				*at(w, r[0]) = b2i(*at(w, r[1]) <= *at(w, r[2]))
+				*wat(w, r[0]) = b2i(*wat(w, r[1]) <= *wat(w, r[2]))
 			case sAdd:
 				r := &xs[pc].r
-				*at(w, r[0]) = *at(w, r[1]) + *at(w, r[2])
+				*wat(w, r[0]) = *wat(w, r[1]) + *wat(w, r[2])
 			case sSub:
 				r := &xs[pc].r
-				*at(w, r[0]) = *at(w, r[1]) - *at(w, r[2])
+				*wat(w, r[0]) = *wat(w, r[1]) - *wat(w, r[2])
 			case sPos:
-				*at(w, int32(in.a)) = p.Pos
+				*wat(w, int32(in.a)) = p.Pos
 			case sSetPos:
-				p.Pos = *at(w, int32(in.a))
+				p.Pos = *wat(w, int32(in.a))
 			case sJump:
 				pc = int(in.fail)
 				continue
 			case sJumpFalse:
-				if *at(w, int32(in.a)) == 0 {
+				if *wat(w, int32(in.a)) == 0 {
 					pc = int(in.fail)
 					continue
 				}
 			case sJumpTrue:
-				if *at(w, int32(in.a)) != 0 {
+				if *wat(w, int32(in.a)) != 0 {
 					pc = int(in.fail)
 					continue
 				}
 			case sMatchClass:
 				x := &xs[pc]
 				ch, size, ok := p.Peek()
-				*at(w, x.r[0]), *at(w, x.r[1]), *at(w, x.r[2]) = int(ch), size, b2i(ok)
+				*wat(w, x.r[0]), *wat(w, x.r[1]), *wat(w, x.r[2]) = int(ch), size, b2i(ok)
 				if !ok || !vm.has(p, int32(in.a), ch) {
 					p.Expect(p.Pos, state.ExpID(in.x))
 					pc = int(in.fail)
 					continue
 				}
 			case sAdvance:
-				p.Advance(*at(w, int32(in.a)))
+				p.Advance(*wat(w, int32(in.a)))
 			case sPeek:
 				r := &xs[pc].r
 				ch, size, ok := p.Peek()
-				*at(w, r[0]), *at(w, r[1]), *at(w, r[2]) = int(ch), size, b2i(ok)
+				*wat(w, r[0]), *wat(w, r[1]), *wat(w, r[2]) = int(ch), size, b2i(ok)
 			case sGuardJump:
 				x := &xs[pc]
-				if vm.guardFails(p, int32(in.a), x.k, rune(*at(w, x.r[0])), *at(w, x.r[1]) != 0) {
+				if vm.guardFails(p, int32(in.a), x.k, rune(*wat(w, x.r[0])), *wat(w, x.r[1]) != 0) {
 					p.Expect(p.Pos, state.ExpID(in.x))
 					pc = int(in.fail)
 					continue
@@ -206,48 +206,48 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			case sMatchLitJump:
 				x := &xs[pc]
 				ok := vm.flowMatchLit(p, x.x[0], x.x[1], x.flag)
-				*at(w, x.r[1]) = b2i(ok)
+				*wat(w, x.r[1]) = b2i(ok)
 				if !ok {
 					pc = int(in.fail)
 					continue
 				}
 			case sMatchLit:
 				x := &xs[pc]
-				*at(w, x.r[1]) = b2i(vm.flowMatchLit(p, x.x[0], x.x[1], x.flag))
+				*wat(w, x.r[1]) = b2i(vm.flowMatchLit(p, x.x[0], x.x[1], x.flag))
 			case sMark:
-				*at(m, xs[pc].r[0]) = p.Mark()
+				*wat(m, xs[pc].r[0]) = p.Mark()
 			case sReset:
-				p.Reset(*at(m, xs[pc].r[0]))
+				p.Reset(*wat(m, xs[pc].r[0]))
 			case sMarkPos:
 				r := &xs[pc].r
-				*at(w, r[0]) = (*at(m, r[1])).Pos
+				*wat(w, r[0]) = (*wat(m, r[1])).Pos
 			case sExpect:
-				p.Expect(*at(w, xs[pc].r[0]), state.ExpID(in.x))
+				p.Expect(*wat(w, xs[pc].r[0]), state.ExpID(in.x))
 			case sStep:
 				r := &xs[pc].r
-				if last := *at(w, r[1]); p.Pos <= last {
+				if last := *wat(w, r[1]); p.Pos <= last {
 					noProgress(p, cb.xf.srcPC(pc-int(cb.entry)), last)
 				}
-				*at(w, r[0]) = p.Pos
+				*wat(w, r[0]) = p.Pos
 			case sRecLen:
-				*at(w, int32(in.a)) = len(p.Recovered)
+				*wat(w, int32(in.a)) = len(p.Recovered)
 			case sRestore:
 				r := &xs[pc].r
-				p.Pos = *at(w, r[0])
-				p.Recovered = p.Recovered[:*at(w, r[1])]
+				p.Pos = *wat(w, r[0])
+				p.Recovered = p.Recovered[:*wat(w, r[1])]
 			case sScanClass:
 				x := &xs[pc]
 				c := 0
 				if x.op == bytecode.FlowScanClassCount {
-					c = *at(w, x.r[4])
+					c = *wat(w, x.r[4])
 				}
-				vm.scanClass(p, w, x, c, -1, 0)
+				vm.scanClass(p, winFile(w, int(cb.nw)), x, c, -1, 0)
 			case sReturn:
 				r := &xs[pc].r
-				res, ok = *at(n, r[0]), *at(w, r[1]) != 0
+				res, ok = *wat(n, r[0]), *wat(w, r[1]) != 0
 				break inner
 			case sReturnOk:
-				res, ok = *at(n, xs[pc].r[0]), true
+				res, ok = *wat(n, xs[pc].r[0]), true
 				break inner
 			case sReturnFail:
 				res, ok = nil, false
@@ -285,8 +285,8 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 			call, v, cok := s.leave(p, regs, sm, res, ok, &win)
 			cb = s.frameBody(sm.recs.top())
 			x := &xs[call]
-			*at(win.n, x.r[0]) = v
-			*at(win.w, x.r[1]) = b2i(cok)
+			*wat(win.n, x.r[0]) = v
+			*wat(win.w, x.r[1]) = b2i(cok)
 			pc = call + 1
 			if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 				pc = int(code[call].fail)
@@ -304,8 +304,8 @@ func (s *s4prog) run1(p *state.Parser, b int32) (*valueimpl.Node, bool) {
 				v, cok = s4Generic(vm, p, s.callOf(&fr, p, x))
 				fr.endCommitCall(p)
 			}
-			*at(win.n, x.r[0]) = v
-			*at(win.w, x.r[1]) = b2i(cok)
+			*wat(win.n, x.r[0]) = v
+			*wat(win.w, x.r[1]) = b2i(cok)
 			if !cok && (x.op == bytecode.FlowCallJump || x.op == bytecode.FlowCallJumpIf) {
 				pc = int(code[pc].fail)
 			} else {

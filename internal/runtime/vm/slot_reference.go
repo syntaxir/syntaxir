@@ -26,3 +26,16 @@ func (registerFault) RuntimeError() {}
 func (e registerFault) Error() string {
 	return fmt.Sprintf("runtime error: register slot %d outside a file of %d slots", e.slot, e.n)
 }
+
+// win is a register window of a running frame of the S4 engine: its register file, which wat
+// indexes with the bounds check of at.
+type win[T any] = []T
+
+// mkwin returns the window of the register file s.
+func mkwin[T any](s []T) win[T] { return s }
+
+// wat returns the slot i of the window p.
+func wat[T any](p win[T], i int32) *T { return at(p, i) }
+
+// winFile returns the register file of n slots whose window is p.
+func winFile[T any](p win[T], n int) []T { return p }

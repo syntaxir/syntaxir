@@ -104,11 +104,11 @@ func s4window[T any](b *bank[T], m bankTop, n int) []T {
 
 // s4win is the register windows of the running frame that the inner loop reads.
 type s4win struct {
-	w  []int
-	n  []*valueimpl.Node
-	vs [][]*valueimpl.Node
-	t  []string
-	m  []state.Mark
+	w  win[int]
+	n  win[*valueimpl.Node]
+	vs win[[]*valueimpl.Node]
+	t  win[string]
+	m  win[state.Mark]
 }
 
 // frameBody returns the body of the frame whose record is r.
@@ -124,7 +124,7 @@ func (s *s4prog) frameBody(r *s4rec) *sbody {
 func (s *s4prog) push(regs *regFiles, sm *s4Machine, bd *sbody, call int32, start int, win *s4win) {
 	rec := sm.recs.push()
 	rec.call, rec.words, rec.start = call, regs.words.mark(), start
-	win.w = regs.words.push(int(bd.nw))
+	win.w = mkwin(regs.words.push(int(bd.nw)))
 	// The frame has the windows of the banks its body uses and none of its caller's, as a run of
 	// the recursive model has: an access to a bank outside its uses faults.
 	win.n, win.vs, win.t, win.m = nil, nil, nil, nil
@@ -133,16 +133,16 @@ func (s *s4prog) push(regs *regFiles, sm *s4Machine, bd *sbody, call int32, star
 		switch u.bank {
 		case bankNode:
 			*t = regs.nodes.mark()
-			win.n = regs.nodes.push(u.n)
+			win.n = mkwin(regs.nodes.push(u.n))
 		case bankVals:
 			*t = regs.vals.mark()
-			win.vs = regs.vals.push(u.n)
+			win.vs = mkwin(regs.vals.push(u.n))
 		case bankText:
 			*t = regs.texts.mark()
-			win.t = regs.texts.push(u.n)
+			win.t = mkwin(regs.texts.push(u.n))
 		case bankMark:
 			*t = regs.marks.mark()
-			win.m = regs.marks.push(u.n)
+			win.m = mkwin(regs.marks.push(u.n))
 		case bankXMark:
 			*t = regs.xmarks.mark()
 			regs.xmarks.push(u.n)
@@ -197,11 +197,19 @@ func (s *s4prog) pop(regs *regFiles, sm *s4Machine, bd *sbody) {
 // that leave the inner loop (hostOp and the generic protocol): its windows in every bank it uses,
 // built only on that path.
 func (s *s4prog) view(fr *flowRun, regs *regFiles, sm *s4Machine, bd *sbody, win *s4win, committed bool) {
-	fr.xf, fr.w, fr.n, fr.v, fr.t, fr.m, fr.committed = bd.xf, win.w, win.n, win.vs, win.t, win.m, committed
+	fr.xf, fr.w, fr.committed = bd.xf, winFile(win.w, int(bd.nw)), committed
 	base := sm.tops.sp - len(bd.tuses)
 	for i, u := range bd.tuses {
 		t := *sm.tops.at(base + i)
 		switch u.bank {
+		case bankNode:
+			fr.n = winFile(win.n, u.n)
+		case bankVals:
+			fr.v = winFile(win.vs, u.n)
+		case bankText:
+			fr.t = winFile(win.t, u.n)
+		case bankMark:
+			fr.m = winFile(win.m, u.n)
 		case bankXMark:
 			fr.x = s4window(&regs.xmarks, t, u.n)
 		case bankExps:
@@ -228,16 +236,16 @@ func (s *s4prog) enter(p *state.Parser, regs *regFiles, sm *s4Machine, pc int, r
 	}
 	sv, w := sr.save, win.w
 	if sv&svRec != 0 {
-		w[sr.slots[slotRec]] = len(p.Recovered)
+		*wat(w, int32(sr.slots[slotRec])) = len(p.Recovered)
 	}
 	if sv&svMissing != 0 {
-		w[sr.slots[slotMissing]] = p.MissingLen
+		*wat(w, int32(sr.slots[slotMissing])) = p.MissingLen
 	}
 	if sv&svTrail != 0 {
-		w[sr.slots[slotTrail]] = len(p.Trail)
+		*wat(w, int32(sr.slots[slotTrail])) = len(p.Trail)
 	}
 	if sv&svCut != 0 {
-		w[sr.slots[slotCut]] = b2i(p.Cut)
+		*wat(w, int32(sr.slots[slotCut])) = b2i(p.Cut)
 		p.Cut = false
 	}
 	if sr.ptrs {
@@ -283,10 +291,10 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 		p.Frame = ps.prev
 	}
 	if sv&svCut != 0 {
-		p.Cut = w[sr.slots[slotCut]] != 0
+		p.Cut = *wat(w, int32(sr.slots[slotCut])) != 0
 	}
 	if sv&svTrail != 0 {
-		p.Trail = p.Trail[:min(w[sr.slots[slotTrail]], len(p.Trail))]
+		p.Trail = p.Trail[:min(*wat(w, int32(sr.slots[slotTrail])), len(p.Trail))]
 	}
 	if ok {
 		if sr.novalue {
@@ -307,10 +315,10 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 			p.Pos = rec.start
 		}
 		if sv&svRec != 0 {
-			p.Recovered = p.Recovered[:w[sr.slots[slotRec]]]
+			p.Recovered = p.Recovered[:*wat(w, int32(sr.slots[slotRec]))]
 		}
 		if sv&svMissing != 0 && p.Missing != nil {
-			p.ResetMissing(w[sr.slots[slotMissing]])
+			p.ResetMissing(*wat(w, int32(sr.slots[slotMissing])))
 		}
 	}
 	if sv&svFrameTop != 0 {
@@ -334,9 +342,9 @@ func (s *s4prog) leave(p *state.Parser, regs *regFiles, sm *s4Machine, v *valuei
 
 // s4MissingAt returns the missing-token mark that the frame of sr, whose word window is w, saved
 // at its call, for the code mutant s4MutantDropOkMissing; 0 when its save set holds none.
-func s4MissingAt(p *state.Parser, sr *srule, w []int) int {
+func s4MissingAt(p *state.Parser, sr *srule, w win[int]) int {
 	if sr.save&svMissing == 0 {
 		return 0
 	}
-	return w[sr.slots[slotMissing]]
+	return *wat(w, int32(sr.slots[slotMissing]))
 }
