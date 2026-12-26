@@ -146,7 +146,9 @@ func (p *Parser) heldBytes() uint64 {
 	if m := p.Missing; m != nil {
 		n += uint64(cap(m.Path))*uint64(unsafe.Sizeof(MissingTokenEvent{})) + m.seedBytes
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(MissingTokenSite{})+1)
-		n += uint64(len(m.Seeds)) * (ptrBytes + uint64(unsafe.Sizeof([]MissingTokenEvent{})))
+		if p.Memo != nil {
+			n += uint64(len(p.Memo.seeds)) * (ptrBytes + uint64(unsafe.Sizeof([]MissingTokenEvent{})))
+		}
 	}
 	if p.Backend != nil {
 		n += p.Backend.StackBytes()
