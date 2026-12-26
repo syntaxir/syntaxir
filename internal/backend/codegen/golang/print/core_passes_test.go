@@ -370,13 +370,16 @@ func TestCoreScans(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := core.PrintNode(m, m.Rules[0].Body, false)
+	// Every repetition that meets the Runs conditions (spec/proofs/documents.md:54, rule (R)) is
+	// numbered, scans included: the counted scan .#repeat(1, 3) has no capture, predicate or rule
+	// reference, and no skip site, so it gets resume=3.
 	want := `seq
-  scan [a-z] 0 -1 scan-site=1
-  repeat 2 2 resume=1 shiftable
+  scan [a-z] 0 -1 scan-site=1 resume=1 shiftable
+  repeat 2 2 resume=2 shiftable
     lit "-"
-  scan any 1 3
+  scan any 1 3 resume=3 shiftable
   capture 0 x
-    repeat 0 -1 scan-site=3 resume=2 shiftable
+    repeat 0 -1 scan-site=3 resume=4 shiftable
       class [0-9]
   anchor end-input
 `

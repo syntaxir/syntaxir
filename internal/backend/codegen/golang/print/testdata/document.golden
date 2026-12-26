@@ -741,23 +741,23 @@ corpus/1/wide scan minimum 9223372036854775807	3cdcb63140a6418b6190f5c4
 corpus/1/wide unbounded minimum 2147483648	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
-grammars/0/cel	3ea6d80201f04b9de002b715
-grammars/0/csv	783759e61a8e6ee45d0d1516
-grammars/0/cue	e31869672c61f8a8fd8ed9b6
+grammars/0/cel	d1ebcc4be788d68f7c09e151
+grammars/0/csv	15dbb85f1946dd34c3410227
+grammars/0/cue	f80d273b8fed18ac38735c20
 grammars/0/duckdb	079285115e0fe345565844c8
-grammars/0/golang	01ab235e1ffea3437e91d2d5
+grammars/0/golang	027cb00953548697c2cb944c
 grammars/0/json	6e207994414aebee12b252ee
-grammars/0/python	2131271be4a84c73c4b73656
+grammars/0/python	741b057dec2441b043dcb041
 grammars/0/typescript	f54b2daf2fb0173770150cff
 grammars/0/xml	be9017e64d65823bee09cee0
-grammars/0/yaml	d72e058f4df7839edb662ab8
-grammars/1/cel	3ea6d80201f04b9de002b715
-grammars/1/csv	783759e61a8e6ee45d0d1516
-grammars/1/cue	e31869672c61f8a8fd8ed9b6
+grammars/0/yaml	37579c8fbeca71e429ca1352
+grammars/1/cel	d1ebcc4be788d68f7c09e151
+grammars/1/csv	15dbb85f1946dd34c3410227
+grammars/1/cue	f80d273b8fed18ac38735c20
 grammars/1/duckdb	079285115e0fe345565844c8
-grammars/1/golang	01ab235e1ffea3437e91d2d5
+grammars/1/golang	027cb00953548697c2cb944c
 grammars/1/json	6e207994414aebee12b252ee
-grammars/1/python	2131271be4a84c73c4b73656
+grammars/1/python	741b057dec2441b043dcb041
 grammars/1/typescript	f54b2daf2fb0173770150cff
 grammars/1/xml	be9017e64d65823bee09cee0
-grammars/1/yaml	d72e058f4df7839edb662ab8
+grammars/1/yaml	37579c8fbeca71e429ca1352
