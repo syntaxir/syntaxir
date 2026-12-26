@@ -1,6 +1,6 @@
 # Grammar Laws
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-26
 
 **Status:** Proved, law by law, as the [Catalog](#catalog) lists: every law
 is proved as stated, each from the facts below, the rules of the specification
@@ -736,9 +736,16 @@ is `X` does not show this, because the binding ends with the call.
 
 **Law (R4) Repetitions in a Row.** `X+ X*` $\equiv_{E,X}$ `X+` under the
 condition of (R3). For an `X` that cannot match without consuming input:
-`X? X*` $\equiv_{E,X}$ `X*`; `X* X+` $\equiv_E$ `_|_` and `X+ X+`
+`X? X*` $\equiv_{E,X}$ `X*` when no predicate or binding of the rule reads a
+capture of `X` and no action of the rule reads the name of a capture of `X`
+outside the repetitions in `X`; `X* X+` $\equiv_E$ `_|_` and `X+ X+`
 $\equiv_E$ `_|_`. The last two are not $\equiv_X$, since the left sides
-record the failure of `X`.
+record the failure of `X`. A capture in the option belongs to the scope around
+it, and one in the repetition to its iteration
+([Capture](../language/parser-expressions.md#capture)), so the rewrite would
+make such a name resolve to another capture: `(c:"z")? ((c:"a")? (c:"a")*) =>
+$c == nil` gives `false` on `a`, and `(c:"z")? (c:"a")* => $c == nil` gives
+`true`.
 
 **Proof.** `X+ X*`: if `X+` fails, both fail alike; otherwise `X+` stopped at
 $q$ as `X*` does in (R3), and the proof of (R3) applies to the `X*` after it.
@@ -747,22 +754,39 @@ matches nothing and `X*` evaluates `X` again in the same state, which fails
 alike (F4), as the first iteration of `X*` alone does; if a cut of `X` commits
 the option, both fail; if `X` matches, it consumes input, and `X*` goes on from
 its end in the state after it, as `X*` alone does after its first iteration.
-So both make the same evaluations but for one repeated failure.
+So both make the same evaluations but for one repeated failure. The states
+differ only in the captures that the option makes in the scope around it,
+which `X*` alone makes in its first iteration instead. A predicate or a
+binding of `X` names only captures of `X`, since the element of a repetition
+sees only the captures of its iteration, and by the condition it names none, so
+`X` makes the same steps on both sides. By the condition no predicate, binding
+or action of the rule reads a name that `X` captures in the scope around it,
+and the captures inside the repetitions of `X` stay in their iterations, so the
+evaluations after both sides read the same captures under every name that a
+predicate, a binding or an action reads.
 `X* X+` and `X+ X+`: the first repetition stops at $q$ because `X` failed
 there without letting a cut escape, and the first iteration of `X+` evaluates
 `X` again in that state and fails alike, as in (R2). $\square$
 
 **Law (R5) Unfolding.** `X+` $\equiv_{E,X}$ `X X*` and `X*`
-$\equiv_{E,X}$ `(X X*)?` when `X` has no loose cut and (R3) holds for `X`. A
-loose cut of the first `X` in `X X*` commits the choice around the sequence
-instead of the repetition.
+$\equiv_{E,X}$ `(X X*)?` when `X` has no loose cut, (R3) holds for `X`, no
+predicate or binding of the rule reads a capture of `X`, and no action of the
+rule reads the name of a capture of `X` outside the repetitions in `X`. A loose
+cut of the first `X` in `X X*` commits the choice around the sequence instead
+of the repetition, and the first `X` captures in the scope around it, as in
+(R4): `(c:"z")? c:"a" (c:"a")* => $c == nil` gives `false` on `a`, and
+`(c:"z")? (c:"a")+ => $c == nil` gives `true`.
 
 **Proof.** Both sides evaluate `X` at the start in the same state. If it
 fails, `X+` and `X X*` fail, and `X*` and `(X X*)?` match nothing, with the
 same outcome. If it matches and consumes input, both go on with the same
 iterations from its end. If it matches without consuming input, `X+` and `X*`
 stop after that iteration, while `X X*` and `(X X*)?` evaluate `X*` there,
-which ends after one iteration in the same state by the proof of (R3). $\square$
+which ends after one iteration in the same state by the proof of (R3). The
+first `X` of `X X*` and `(X X*)?` makes its captures in the scope around it,
+where `X+` and `X*` make them in their first iteration; as in the proof of
+(R4), the condition leaves every name that a predicate, a binding or an action
+reads with the same captures. $\square$
 
 **Law (R6) Nested Repetitions.** `(X*)*`, `(X+)*`, `(X*)+` and, for an `X`
 that cannot match without consuming input, `(X?)*` are $\equiv_{E,X}$ `X*`
@@ -1073,8 +1097,10 @@ call: one attempt of a part that calls `t = "(" t ")" / "x"` can nest calls of
 `t` as deep as the input. The body evaluations of those nested calls are not
 repeated per dropped call, by the amortized bound of
 [Lemma 3 (Body Evaluations)](linear-cost.md#lemma-3-body-evaluations) of the
-Linear Cost proof: in a parse, the body evaluations of memoized rules that are
-neither growth steps nor in a context of growths are at most
+Linear Cost proof, which holds in the [Setting](linear-cost.md#setting) of that
+proof, where every rule that the start rule reaches meets conditions 1 to 5 and
+$K$ and $\hat{n}$ are as defined there: in a parse, the body evaluations of
+memoized rules that are neither growth steps nor in a context of growths are at most
 $6 \cdot |\text{rules}| \cdot |\text{levels}| \cdot K \hat{n}$ in all. That bound
 does not rest on the memo answering every repeated call, since a first evaluation
 may leave no result in the memo
@@ -1377,10 +1403,12 @@ earlier rewrites left it.
    that a level makes stay as they are written.
 5. **Inlining.** N13 replaces a call that makes no binding level, outside a
    value that a predicate reads, by the normal form of the body of the called
-   rule when the rule is inlinable: (P1) allows it, since the rule is not
-   memoized, and it is on no call cycle, it is not a start rule, it has no
-   action, and its body has no binding, capture, cut that the call would
-   delimit, Operators Rule, stream, recovery, `#missing` or nest. The strategy
+   rule when the rule is inlinable. (P1) allows it, since the rule has no
+   action, is not an Operators Rule and is on no call cycle, so on no
+   left-recursion cycle, and its body has no binding, capture or cut that the
+   call would delimit. The strategy adds conditions that (P1) does not need:
+   the rule is not memoized and not a start rule, and its body has no
+   Operators Rule, stream, recovery, `#missing` or nest. The strategy
    computes that normal form once per rule, in the context of the rule itself,
    as for the body of the rule (in a rule whose value a predicate reads, the
    rewrites that change values stay off), and only after the normal forms of
@@ -1433,15 +1461,25 @@ are decided by the shape. Each decision is sound; it can miss a body whose
 normal form has another shape, as in the examples above.
 
 *Proof of soundness.* Each rewrite preserves $\equiv_E$ in its context, by its
-law and the congruence lemma, since the strategy applies it only where no
-predicate reads the value that it changes ([Cost View](cost-view.md), Lemma 1).
-So the normal form $b'$ of the body $b$ of a rule `A` is $\equiv_E$ $b$ there.
-A call of `A` reads of its body only the match and the end: the bindings and
-the captures of the body end with the call, and a call stops every cut. So the
-calls of `A` with body $b$ and with body $b'$ match alike and end alike, and a
-law of (P2) or (P3) that the shape of $b'$ proves holds of the calls of `A`
-with $\equiv_E$, and with $\equiv_{E,X}$ where the rewrites keep the recorded
-outcome as well. Whether a rule is settled (P4) is a matter of cost, which
+law and the congruence lemma, but for the reshaped values that actions read
+([Cost View](cost-view.md), Lemma 1 and No rebinding). The strategy applies a
+rewrite that changes a value only where no predicate or binding reads it, and
+the values that only actions read change shape and nothing else: a rewrite never
+makes a name that a predicate, a binding or an action reads resolve to another
+capture. That is why N9 does not apply (R4) and (R5) to an `X` whose capture an
+action reads in the scope around `X`: in `(c:"z")? c:"a" (c:"a")* => $c == nil`
+and `(c:"z")? ((c:"a")? (c:"a")*) => $c == nil`, which give `false` on `a`,
+the rewritten `(c:"a")+` and `(c:"a")*` would give `true`. The cost of the
+actions that read reshaped values is bounded in [Cost View](cost-view.md#scope)
+and by [Lemma 18](linear-cost.md#lemma-18-reshaped-values) of the linear cost
+proof, and matching does not depend on them, since predicates and bindings
+decide it. So the normal form $b'$ of the body $b$ of a rule `A` matches as $b$
+does there. A call of `A` reads of its body only the match and the end: the
+bindings and the captures of the body end with the call, and a call stops
+every cut. So the calls of `A` with body $b$ and with body $b'$ match alike and
+end alike, and a law of (P2) or (P3) that the shape of $b'$ proves holds of the
+calls of `A` with $\equiv_E$, and with $\equiv_{E,X}$ where the rewrites keep
+the recorded outcome as well. Whether a rule is settled (P4) is a matter of cost, which
 $\equiv_E$ does not keep, so it is not decided by the normal form. A dropped alternative is dead by the law of the rule
 that drops it. The first characters of $b'$ are first characters of $b$, since
 both match the same inputs from each state. $\square$
@@ -1488,7 +1526,7 @@ the value.
 
 - A rule removes an evaluation only when the original either never makes it
   or makes it again in the same state, and only when that evaluation is
-  cheap to make again: it calls only memoized rules outside call cycles, or
+  cheap to make again: it calls only memoized rules outside left-recursion cycles, or
   rules without actions whose bodies are cheap in this sense, and it contains
   no predicate, inline action, recovery, stream, operator rule or `#missing`.
   Repeating such an evaluation costs a constant factor.
