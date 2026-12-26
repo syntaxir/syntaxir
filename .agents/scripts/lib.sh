@@ -104,6 +104,14 @@ sxir_need_node() {
 }
 
 # sxir_branch_ok BRANCH: the branch prefixes of AGENTS.md.
+# sxir_cache_trim starts cache-trim.py in the background, which keeps the Go build cache under
+# SXIR_CACHE_CAP_GB (cache-trim.py -h). A queue script calls it before it queues, and goes on whatever
+# becomes of it. A trim that cannot start says why on stderr; what a running one says goes to its log.
+sxir_cache_trim() {
+  [ "${SXIR_CACHE_CAP_GB:-}" != 0 ] || return 0
+  python3 -I "$sxir_root_at_start/.agents/scripts/cache-trim.py" --state "$sxir_state" --detach \
+    < /dev/null > /dev/null || true
+}
 sxir_branch_ok() { case $1 in feat/* | fix/* | perf/* | docs/*) return 0 ;; *) return 1 ;; esac; }
 
 # sxir_gate_record TIP prints the file that run-gate.sh writes after a passing gate on the commit TIP (its full name)
