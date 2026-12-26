@@ -68,7 +68,7 @@ die() { echo "memguard.sh: $*" >&2; exit 1; }
 mg_cpu_count() {
 	local n=${SXIR_CPU_COUNT:-}
 	if [ -z "$n" ]; then
-		n=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || die "cannot read the number of CPUs"
+		n=$(getconf _NPROCESSORS_ONLN 2>&1) || die "cannot read the number of CPUs: getconf _NPROCESSORS_ONLN exited $?: $n"
 	fi
 	# A decimal count of at least 1 without a leading zero, as lib.sh sxir_cpu_count checks it: shell arithmetic
 	# would read 010 as octal.
