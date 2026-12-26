@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Usage: cache-trim.py --state DIR [--cache DIR] [--detach]
 
-Keeps the Go build cache under a size cap. The go command removes only entries that no build used for
-five days, which many worktrees overrun in disk space long before.
+Keeps the entries of the Go build cache under a size cap. The go command removes only entries that no
+build used for five days, which many worktrees overrun in disk space long before. The fuzz corpus of the
+cache (fuzz/) is neither counted nor trimmed.
 
 testslot.sh and the shared jobs of benchlock.sh start it detached before they queue, so it never holds
 a job back. It does nothing when it ran within the last hour or another run holds its lock, and while a
-timed run or a measurement window holds the machine, which it would disturb.
+timed run or a measurement window holds the machine, which it would disturb; one that begins while it
+runs stops it before its next shard of the scan or its next removal.
+
+It removes nothing from a directory that is not a Go build cache: the cache must hold the README that the
+go command writes there. Only its entries are removed, files or executable directories named by 64
+hexadecimal digits and -a or -d in the shard directory of their first two digits, and no symbolic link is
+followed to one.
 
 When the cache holds more than SXIR_CACHE_CAP_GB GiB (default 150; 0 turns it off), it removes entries
 in the order of their last use, the oldest first, down to the cap. It never removes an entry that was
@@ -22,6 +29,7 @@ import argparse
 import errno
 import fcntl
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -35,6 +43,8 @@ EVERY = HOUR  # one run an hour
 GIB = 1 << 30
 LOCK = "sxir-trim.lock"
 STAMP = "sxir-trim.stamp"
+MARKER = "cached build artifacts from the Go build system"  # in the README of a cache (cmd/go/internal/cache)
+ENTRY = re.compile(r"[0-9a-f]{64}-[ad]")
 
 
 def alive(pid):
@@ -102,13 +112,17 @@ def entries(cache, state):
     for i in range(256):
         if timed_run(state):
             return None
+        shard = "%02x" % i
+        path = os.path.join(cache, shard)
         try:
-            scan = os.scandir(os.path.join(cache, "%02x" % i))
+            if not stat.S_ISDIR(os.lstat(path).st_mode):
+                continue
+            scan = os.scandir(path)
         except FileNotFoundError:
             continue
         with scan:
             for e in scan:
-                if not e.name.endswith(("-a", "-d")):
+                if not (ENTRY.fullmatch(e.name) and e.name.startswith(shard)) or e.is_symlink():
                     continue
                 try:
                     st = e.stat(follow_symlinks=False)
@@ -167,21 +181,31 @@ def trim(cache, state, cap):
         job = oldest_job(state)
         if job is not None:
             keep_from = min(keep_from, job - MTIME_STEP)
-        left, count, freed, newest, stopped = total, 0, 0, None, ""
-        for i, (mtime, size, path) in enumerate(found):
+        left, count, freed, newest, failed, stopped = total, 0, 0, None, 0, ""
+        for mtime, size, path in found:
             if left <= cap or mtime >= keep_from:
                 break
-            if i % 512 == 0 and timed_run(state):
+            if timed_run(state):
                 stopped = ", stopped for a timed run"
                 break
-            if remove(path, mtime):
+            try:
+                removed = remove(path, mtime)
+            except OSError as e:  # a build writing into an executable entry, for one
+                log(state, "cannot remove %s: %s" % (path, e))
+                failed += 1
+                continue
+            if removed:
                 count, freed, newest, left = count + 1, freed + size, mtime, left - size
-        if count or left > cap:
+        if count or failed or left > cap:
             line = "removed %d entries, %.1f of %.1f GiB (cap %.1f)" % (count, freed / GIB, total / GIB, cap / GIB)
             if newest is not None:
                 line += ", last used up to %.1f h ago" % ((now - newest) / HOUR)
-            if left > cap:
-                line += "; over the cap, the rest was used in the last %.1f h" % ((now - keep_from) / HOUR)
+            if failed:
+                line += "; %d entries could not be removed" % failed
+            if left > cap and not stopped:
+                line += "; over the cap"
+                if not failed:
+                    line += ", the rest was used in the last %.1f h" % ((now - keep_from) / HOUR)
             log(state, line + stopped)
         if not stopped:
             with open(stamp, "a"):
@@ -223,8 +247,13 @@ def main():
         detach(state)
         os.nice(19)
     cache = args.cache or subprocess.run(["go", "env", "GOCACHE"], check=True, capture_output=True, text=True).stdout.strip()
-    if os.path.isabs(cache) and os.path.isdir(cache):  # "off" has nothing to trim
-        trim(cache, state, cap * GIB)
+    if not (os.path.isabs(cache) and os.path.isdir(cache)):  # "off" has nothing to trim
+        return
+    if MARKER not in read(os.path.join(cache, "README")):
+        line = "not a Go build cache, nothing removed: " + cache
+        log(state, line)
+        sys.exit("cache-trim.py: " + line if not args.detach else 1)
+    trim(cache, state, cap * GIB)
 
 
 if __name__ == "__main__":
