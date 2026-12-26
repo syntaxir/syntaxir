@@ -3,10 +3,8 @@
 package opttest
 
 import (
-	"fmt"
 	"os"
 	"regexp"
-	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
@@ -27,33 +25,35 @@ func TestSkipStoreMutantsFail(t *testing.T) {
 		goPrint = "syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	)
 	type mutant struct {
-		name, file, old, new string
-		pkgs                 []string
-		run                  string
+		name string
+		edit mutanttest.Edit
+		pkgs []string
+		run  string
 	}
 	mutants := []mutant{
-		{"skip over a memoized call", "internal/runtime/state/call_ops.go",
-			"if r.Leader || p.memoized(r) {", "if r.Leader {", []string{"."}, engines},
-		{"Go guard without the lowering's keep without limit controls", "internal/middleend/flowplan/dispatch.go",
-			"if a.Guard == nil || o.Guards == lowerdata.GuardsNone {", "if a.Guard == nil || o.Guards == lowerdata.GuardsNone || !o.Logical {",
+		{"skip over a memoized call", mutanttest.Edit{File: "internal/runtime/state/call_ops.go",
+			Old: "if r.Leader || p.memoized(r) {", New: "if r.Leader {"}, []string{"."}, engines},
+		{"Go guard without the lowering's keep without limit controls", mutanttest.Edit{File: "internal/middleend/flowplan/dispatch.go",
+			Old: "if a.Guard == nil || o.Guards == lowerdata.GuardsNone {", New: "if a.Guard == nil || o.Guards == lowerdata.GuardsNone || !o.Logical {"},
 			[]string{goPrint}, goTests},
 	}
 	var files []string
 	for _, m := range mutants {
-		files = append(files, m.file)
+		files = append(files, m.edit.File)
 	}
 	mutanttest.SkipUnlessChanged(t, files...)
 	broken := make([]string, len(mutants))
 	index := make([]int, len(mutants))
 	var batch []mutanttest.Mutant
 	for i, m := range mutants {
-		file, src := mutanttest.Source(t, m.file)
-		if n := strings.Count(string(src), m.old); n != 1 {
-			broken[i] = fmt.Sprintf("%s has %d copies of %q, not one", m.file, n, m.old)
+		file, src := mutanttest.Source(t, m.edit.File)
+		edited, err := m.edit.Apply(string(src))
+		if err != nil {
+			broken[i] = err.Error()
 			continue
 		}
 		index[i] = len(batch)
-		batch = append(batch, mutanttest.Mutant{Replace: map[string]string{file: strings.Replace(string(src), m.old, m.new, 1)}, Pkgs: m.pkgs, Run: m.run})
+		batch = append(batch, mutanttest.Mutant{Replace: map[string]string{file: edited}, Pkgs: m.pkgs, Run: m.run})
 	}
 	b := mutanttest.NewBatch(t, "", append(os.Environ(), "GOFLAGS=-trimpath"), nil, batch)
 	failed := regexp.MustCompile(`(?m)^--- FAIL: Test`)
