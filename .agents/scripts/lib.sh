@@ -130,11 +130,13 @@ sxir_cpu_count() {
 # the heavy jobs' part of the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4, less SXIR_CPU_LIGHT_RESERVE, kept
 # when that leaves 2), a light one from the whole budget; at least 1. The slot counts of the queues default to it, so
 # that they never hold a job back that its reservation would admit: the memory and CPU reservations bound the work on
-# the machine, and a fixed count of slots below them would only leave room idle.
+# the machine, and a fixed count of slots below them would only leave room idle. The budget is the machine's: inside a
+# reserved job (SXIR_MEM_RESERVED), SXIR_CPU_BUDGET is that job's own share, so the default of the machine counts there.
 sxir_cpu_slots() {
   local c t r
   c=$(sxir_cpu_count) || exit 1
   t=${SXIR_CPU_BUDGET:-$((c - 4))}
+  [ -z "${SXIR_MEM_RESERVED:-}" ] || t=$((c - 4))
   case $t in '' | *[!0-9-]*) t=$((c - 4)) ;; esac
   [ "$t" -ge 1 ] || t=1
   [ "$t" -le "$c" ] || t=$c

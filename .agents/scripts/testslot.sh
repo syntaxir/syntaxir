@@ -8,8 +8,8 @@
 # The number of slots is one value that every caller shares, kept in slots/count. It is the most heavy
 # jobs that the CPU admission of their reservations can let run at once (lib.sh sxir_cpu_slots: each takes at least
 # 2 threads of the heavy jobs' part of the CPU budget), so the count never holds back a job that its reservation
-# would admit: the memory and CPU reservations bound the work, not the slots. Each caller without TESTSLOT_N writes
-# that count to the file when it differs (a new file is linked into place, a changed one moved over it), so that a
+# would admit: the memory and CPU reservations bound the work, not the slots. Each caller without TESTSLOT_N, outside a
+# reserved job (whose SXIR_CPU_BUDGET is its own share, not the machine's), writes that count to the file when it differs (a new file is linked into place, a changed one moved over it), so that a
 # caller of an earlier version, which reads the file, counts the same slots. TESTSLOT_N sets the count instead (the
 # script tests do): the first caller creates the file with it, and a caller whose TESTSLOT_N differs from the file
 # exits 2 at once, before it queues: callers that each counted their own slots would see slots free that the
@@ -118,7 +118,11 @@ slot_count() {
     rm -f "$D/.count.$$"
   fi
   read -r c < "$D/count" || true
-  if [ -z "${TESTSLOT_N:-}" ] && [ "$c" != "$want" ]; then
+  # A job inside a reserved job never rewrites the count: it counts with the slots of the outer job's queue.
+  # The first rewrite keeps the count that callers of earlier copies read (count.earlier, a link to the file it
+  # replaces), so that their waiters are counted with it (earlier_room, hack/memguard-lib.sh mg_res_head_slot).
+  if [ -z "${TESTSLOT_N:-}" ] && [ -z "${SXIR_MEM_RESERVED:-}" ] && [ "$c" != "$want" ]; then
+    [ -e "$D/count.earlier" ] || ln "$D/count" "$D/count.earlier" 2>/dev/null || true
     printf '%s\n' "$want" > "$D/.count.$$" && mv -f "$D/.count.$$" "$D/count"
     c=$want
   fi
@@ -147,13 +151,16 @@ ticket() {
   local name
   name=$(perl -e 'use Fcntl qw(:flock); my ($sf, $qd, $pid, $rec, $last, $train) = @ARGV; open(my $f, "+>>", $sf) or die "seq: $!\n"; flock($f, LOCK_EX) or die; seek($f, 0, 0); my $n = <$f> // 0; if ($train) { $n = 0; for (glob("\Q$qd\E/0*")) { $n = int($1) if m{/(\d{12})\.\d+$} && $1 <= $last && $1 > $n } $n = $n < $last ? $n + 1 : $last } else { $n = int($n); $n = $last if $n < $last; $n++; truncate($f, 0); print $f "$n\n" } my $name = sprintf("%012d.%d", $n, $pid); open(my $r, ">", "$qd/.new.$name") or die "record: $!\n"; print $r "$rec\n"; close $r; rename("$qd/.new.$name", "$qd/$name") or die "record: $!\n"; close $f; print $name' "$D/.seq" "$Q" "$$" "$me" "$mg_train_last" "$mg_train") || { echo "testslot.sh: cannot allocate a ticket" >&2; exit 125; }
   rec=$Q/$name
+  # The record of a waiter of this copy is marked (newq/<record>), so that a waiter of an earlier copy, which counts
+  # fewer slots, is told apart (earlier_room).
+  mkdir -p "$D/newq" && : > "$D/newq/$name" || { echo "testslot.sh: cannot mark the record" >&2; exit 125; }
 }
 # release gives back the job's reservation, its slot and its waiter's record. It runs on every exit, and
 # before a rerun.
 # shellcheck disable=SC2329  # runs from the traps
 release() {
   mg_res_release
-  [ -z "$rec" ] || rm -f "$rec"
+  [ -z "$rec" ] || rm -f "$rec" "$D/newq/${rec##*/}"
   rec=
   if [ -n "$mine" ]; then
     rm -f "$mine/pid" "$mine.start"; rmdir "$mine" 2>/dev/null || true; mine=
@@ -253,6 +260,33 @@ must_wait() {
   if [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$$" ] || [ -n "$mg_train" ] || mg_res_mine; then lock_wait=5; fi
   return 1
 }
+# earlier_room: under the claim lock, a claim of the stall backstop (which passes the waiters before this one) leaves the
+# waiters of earlier copies among them the slots they count. Such a copy read slots/count when it started (the count
+# before this copy first rewrote it, kept in count.earlier), and 1 light slot (the default of SXIR_LIGHT_SLOTS then),
+# and claims only when it is first and fewer holders than that are alive, so the claim may take a slot only while the holders, this job and every waiter before
+# it still number fewer than that count: else the waiters of earlier copies would wait for a slot that the jobs of this
+# copy keep taking, and never reach their reservation. Records of this copy are marked in newq/.
+earlier_room() {
+  local f p st m=0 old=0 n=1
+  if [ "$lane" = heavy ]; then
+    { read -r n < "$D/count.earlier"; } 2>/dev/null || n=$lane_n
+    case $n in '' | *[!0-9]* | 0*) n=1 ;; esac
+    [ "$n" -le "$lane_n" ] || n=$lane_n
+  fi
+  for f in "$Q"/*; do
+    [ -f "$f" ] || continue
+    [ "$f" != "$rec" ] || break
+    p='' st=''
+    { read -r p st < "$f"; } 2>/dev/null || true
+    [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$p" ] || continue
+    holder_alive "$p" "$st" || continue
+    ! record_stale "$f" || continue
+    m=$((m + 1))
+    [ -f "$D/newq/${f##*/}" ] || old=1
+  done
+  [ "$old" = 1 ] || return 0
+  [ $(($(sxir_slots_held "$lane") + m)) -lt "$n" ]
+}
 # claim_once takes a slot and the job's reservation together when both are free; it returns 1 when it
 # must be retried. A slot taken for a job that does not fit is given back at once, with the barrier taken
 # (mg_res_try), so the holder of a slot never waits for memory.
@@ -272,6 +306,7 @@ claim_once() {
     exec 9>&-
     return 1
   fi
+  if [ "$free" -ge "$stall" ] && ! earlier_room; then exec 9>&-; return 1; fi
   passed=0
   ex=$(sxir_queued_exclusives)
   if [ -n "$ex" ]; then
@@ -304,7 +339,7 @@ claim_once() {
       printf '%s stall: slot free %ss, %s took %s of %s ahead of the queue: %s\n' "$(date +%FT%T)" "$free" "$$" "${mine#"$D"/}" "$lane_n" \
         "$(cat "$Q"/* 2>/dev/null | tr '\n' '|')" >> "$sxir_state/testslot-stalls.log"
     fi
-    rm -f "$rec"; rec=
+    rm -f "$rec" "$D/newq/${rec##*/}"; rec=
   fi
   exec 9>&-
   [ -n "$mine" ]
@@ -331,6 +366,9 @@ if [ "${mg_res_class:-}" = light ] && sxir_light_lane; then
 fi
 free=0
 lock_wait=0
+# The slot lane of the reservation (hack/memguard-lib.sh mg_slot_lane): a job that passes a waiter first in line for
+# memory keeps it the slot it needs.
+mg_slot_lane=ts-$lane mg_slot_n=$lane_n
 # child_gone: the command's leader has exited (a zombie counts: it only waits to be reaped).
 child_gone() {
   local st

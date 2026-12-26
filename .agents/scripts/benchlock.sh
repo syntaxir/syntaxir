@@ -187,6 +187,13 @@ rec=$R/$tag.$$
 recline="state=queued seq=$seq class=$class tag=$tag wrapper=$$ cwd=$PWD start=$(date +%FT%T) cmd=$*"
 printf '%s\n' "$recline" > "$rec"
 [ -z "$lane" ] || : > "$LQ/$tag.$$"
+# The record of a wrapper of this copy is marked (benchlock-new/<record>), so that a waiter of an earlier copy, which
+# counts fewer holders, is told apart (scan).
+NEWM=$D/benchlock-new/$tag.$$
+mkdir -p "$D/benchlock-new" && : > "$NEWM" || { echo "benchlock.sh: cannot mark the record" >&2; exit 125; }
+# The slot lane of the reservation (hack/memguard-lib.sh mg_slot_lane): a job that passes a waiter first in line for
+# memory keeps it the slot it needs.
+case $class:$lane in shared:light) mg_slot_lane=bl-light mg_slot_n=$kl ;; shared:*) mg_slot_lane=bl-shared mg_slot_n=$k ;; esac
 # A wrapper is live only if its PID still runs this script with its own tag: PIDs are reused, and a
 # record whose PID now belongs to another process would otherwise block the queue forever.
 # Records of wrappers that are no longer live, queued or running, are moved to runs-stale/.
@@ -199,12 +206,16 @@ live() { sxir_bench_live "$@"; }
 # it would hold its turn while it waits for the barrier, and the barrier's job, queued after it here,
 # would never reach its reservation: a cycle. An exclusive job ranks while it waits: it ignores the
 # barrier and waits only for the holders. A light record (marked in LQ) ranks only in the light lane:
-# ahead_l counts the light records before this one, and ahead and ahead_x leave them out.
+# ahead_l counts the light records before this one, and ahead and ahead_x leave them out. old_s and old_l are 1 when a
+# shared or light record before this one is of an earlier copy (no mark in benchlock-new/): such a copy admits one
+# shared holder per six CPUs, from 1 to 3, and 1 light one (its defaults), so admit counts with those (ks, kls) while one
+# waits before this job, and its stall backstop does not pass it: else the jobs of this
+# copy would keep taking the holders that it counts, and it would never reach its reservation.
 scan() {
   local f w ft mine pids=() recs=() run_st run_t run_s run_c
   sxir_run_read "$rec" || true
   mine="$run_t $run_s"
-  ahead=0; ahead_x=0; ahead_l=0; ex_ahead=()
+  ahead=0; ahead_x=0; ahead_l=0; ex_ahead=(); old_s=0; old_l=0
   for f in "$R"/*; do
     [ -f "$f" ] && [ "$f" != "$rec" ] || continue
     pids+=("${f##*.}") recs+=("$f")
@@ -219,11 +230,15 @@ scan() {
     [ "$run_st" = queued ] || continue
     [ "$run_c" != shared ] || [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$w" ] || continue
     if [ "$run_c" = shared ] && [ -f "$LQ/${f##*/}" ]; then
-      [[ "$run_t $run_s" > "$mine" ]] || ahead_l=$((ahead_l + 1))
+      if [[ ! "$run_t $run_s" > "$mine" ]]; then
+        ahead_l=$((ahead_l + 1))
+        [ -f "$D/benchlock-new/${f##*/}" ] || old_l=1
+      fi
       continue
     fi
     if [[ "$run_t $run_s" < "$mine" ]]; then
       ahead=$((ahead + 1))
+      [ "$run_c" != shared ] || [ -f "$D/benchlock-new/${f##*/}" ] || old_s=1
       if [ "$run_c" != shared ]; then ahead_x=$((ahead_x + 1)); ex_ahead+=("${f##*/}"); fi
     fi
   done
@@ -280,12 +295,19 @@ with_flock() {
 # exclusive job queued before it, and a slot that the shared jobs queued before it leave free.
 # After BENCHLOCK_STALL seconds of a free lock, either takes a free lock regardless of rank.
 admit() {
-  local stalled=0 h passed=0
+  local stalled=0 h passed=0 ks=$k kls=${kl:-1}
   memwait=0
   [ "$free" -lt "$stall" ] || stalled=1
   [ -f "$rec" ] || printf '%s\n' "$recline" > "$rec"
   reclaim
   scan
+  if [ "$lane" = light ] && [ "$old_l" = 1 ]; then kls=1 stalled=0; fi
+  if [ "$lane" != light ] && [ "$old_s" = 1 ]; then
+    h=$(sxir_cpu_count) || exit 1
+    h=$((h / 6)); [ "$h" -ge 1 ] || h=1; [ "$h" -le 3 ] || h=3
+    [ "$ks" -le "$h" ] || ks=$h
+    stalled=0
+  fi
   if [ "$lane" = light ]; then
     # A light job waits for an exclusive job that runs or is queued ahead of it, unless it passes that job (pass_ahead),
     # and for a window. The stall backstop takes it past the light jobs queued before it only: while an exclusive job
@@ -294,8 +316,8 @@ admit() {
     [ ! -f "$L/owner" ] || return 1
     reclaim_light
     h=$(sxir_light_bench_held)
-    [ "$h" -lt "$kl" ] || return 1
-    { [ $((ahead_l + h)) -lt "$kl" ] || [ "$stalled" = 1 ]; } || return 1
+    [ "$h" -lt "$kls" ] || return 1
+    { [ $((ahead_l + h)) -lt "$kls" ] || [ "$stalled" = 1 ]; } || return 1
     pass_ahead || return 1
     # The light holder holds benchlock/ as a shared one does; benchlock/ without shared/ is an exclusive job's
     # (an earlier version's, which takes no flock, between its mkdir and its owner file).
@@ -324,13 +346,13 @@ admit() {
   ! sxir_window_live || return 1
   # The shared jobs ahead of this one take the slots; the exclusive jobs ahead are passed (pass_ahead) or hold it back.
   if [ ! -d "$L" ]; then
-    { { [ $((ahead - ahead_x)) -lt "$k" ] && pass_ahead; } || [ "$stalled" = 1 ]; } || return 1
+    { { [ $((ahead - ahead_x)) -lt "$ks" ] && pass_ahead; } || [ "$stalled" = 1 ]; } || return 1
     mkdir "$L" 2>/dev/null || { pass_undo; return 1; }
     mkdir "$S" || { rmdir "$L"; pass_undo; return 1; }
     if ! mem_admit; then memwait=1; pass_undo; rmdir "$S"; rmdir "$L"; return 1; fi
   elif [ -d "$S" ] && [ ! -f "$L/owner" ]; then
     h=$(shared_held)
-    [ $((ahead - ahead_x + h)) -lt "$k" ] && pass_ahead || return 1
+    [ $((ahead - ahead_x + h)) -lt "$ks" ] && pass_ahead || return 1
     mem_admit || { memwait=1; pass_undo; return 1; }
   else
     return 1
@@ -412,7 +434,7 @@ if [ "$free" -ge "$stall" ]; then
 fi
 # The power can change while the job waits: check it again before the command starts.
 if [ "$class" = exclusive ] && ! power_ok admitted; then
-  rm -f "$rec"
+  rm -f "$rec" "$NEWM"
   with_flock release || true
   exit 75
 fi
@@ -423,7 +445,7 @@ if [ "$class" = exclusive ] && [ "$plead" -gt 0 ]; then
   case $power_now in
     source=unknown*) ;;
     *)
-      trap 'rm -f "$rec"; with_flock release || true; exit 143' TERM INT HUP
+      trap 'rm -f "$rec" "$NEWM"; with_flock release || true; exit 143' TERM INT HUP
       # The naps count the lead: bash's SECONDS is whole seconds, so a lead timed by it can end a
       # second early. Each nap sleeps at least its length, so the lead lasts at least plead seconds.
       remaining=$plead
@@ -432,7 +454,7 @@ if [ "$class" = exclusive ] && [ "$plead" -gt 0 ]; then
         sleep "$nap"
         remaining=$((remaining - nap))
         if ! power_ok lead; then
-          rm -f "$rec"
+          rm -f "$rec" "$NEWM"
           with_flock release || true
           exit 75
         fi
@@ -463,7 +485,7 @@ trap on_term TERM INT HUP
 # running (hack/memguard-lib.sh mg_deadline_begin).
 if ! mg_deadline_begin; then
   mg_res_release
-  rm -f "$rec"
+  rm -f "$rec" "$NEWM"
   with_flock release || true
   exit 77
 fi
@@ -528,7 +550,7 @@ if [ "$reaped" = 0 ]; then wait "$child" && rc=0 || rc=$?; fi
 mg_finish "$rc"
 rc=$mg_rc
 mg_res_release
-rm -f "$rec"
+rm -f "$rec" "$NEWM"
 with_flock release || true
 if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$term" ] && [ -z "${SXIR_MEM_RESERVED:-}" ]; then
   # The command passed its reservation: its peak is in the history now. It reruns as a new queue entry of

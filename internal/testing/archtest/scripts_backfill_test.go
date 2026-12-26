@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -348,6 +349,17 @@ func TestSlotCountsFollowTheCPUBudget(t *testing.T) {
 			t.Errorf("budget %s: slots/count is %q, want %q", c.budget, got, c.want)
 		}
 	}
+	// The count that callers of earlier copies read stays in count.earlier, from the first rewrite.
+	if b, err := os.ReadFile(filepath.Join(state, "slots", "count.earlier")); err != nil || strings.TrimSpace(string(b)) != "6" {
+		t.Errorf("slots/count.earlier: %q, %v; want the count before the first rewrite, 6", b, err)
+	}
+	// A job inside a reserved one has its own share as SXIR_CPU_BUDGET: it never rewrites the count.
+	if out, err := run("SXIR_CPU_BUDGET=14", "SXIR_MEM_RESERVED=1"); err != nil {
+		t.Fatalf("inside a reserved job: %v\n%s", err, out)
+	}
+	if got := count(); got != "1" {
+		t.Errorf("inside a reserved job: slots/count is %q, want it kept at 1", got)
+	}
 	if out, err := run("SXIR_CPU_BUDGET=3", "TESTSLOT_N=4"); err == nil || !strings.Contains(out, "differs from the slot count 1") {
 		t.Errorf("a TESTSLOT_N other than the shared count: %v\n%s", err, out)
 	}
@@ -360,6 +372,8 @@ func TestSlotCountsFollowTheCPUBudget(t *testing.T) {
 		{[]string{"SXIR_CPU_BUDGET=14", "SXIR_CPU_LIGHT_RESERVE=4"}, "5 7"},
 		{[]string{"SXIR_CPU_BUDGET=14", "BENCHLOCK_SHARED=2", "SXIR_LIGHT_SLOTS=3"}, "2 3"},
 		{[]string{"SXIR_CPU_BUDGET=1"}, "1 1"},
+		// Inside a reserved job the budget is the job's share; the counts are the machine's (18 CPUs less 4).
+		{[]string{"SXIR_CPU_BUDGET=4", "SXIR_MEM_RESERVED=1", "SXIR_CPU_COUNT=18"}, "6 7"},
 	} {
 		out, err := runIn(t, state, append(slices.Clone(base), c.env...), "bash", "-c",
 			`. "$1"; echo "$(sxir_shared_slots) $(sxir_light_slots)"`, "bash", lib)
@@ -368,6 +382,172 @@ func TestSlotCountsFollowTheCPUBudget(t *testing.T) {
 		}
 		if got := strings.TrimSpace(out); got != c.want {
 			t.Errorf("%v: the shared and light slots are %q, want %q", c.env, got, c.want)
+		}
+	}
+}
+
+// TestReserveBackfillPastAnOverrunDeadline checks a holder past its deadline that still runs (its watch stops it
+// at its deadline): it counts as gone by the shadow time, which is now, so a job passes only when the job first in line
+// fits beside it once that holder ends.
+func TestReserveBackfillPastAnOverrunDeadline(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdUntil(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", -60)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	if got := admit(t, mem, job(2, 7200)); got != "admitted cpu=4" {
+		t.Errorf("a long job that leaves the head its room once the overrun holder ends: got %q", got)
+	}
+	adopt(t, mem)
+	if got := admit(t, mem, job(1, 7200)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "can start in 0s") {
+		t.Errorf("a long job past the head's room: got %q", got)
+	}
+}
+
+// TestReserveBackfillByThreads checks a shadow time set by threads: the job first in line needs 10 of the 12 threads
+// of the heavy jobs, and a holder of 8 ends in an hour. A long job of 4 threads would leave it 8 then and waits; a short
+// one passes, and so does a long one of 2.
+func TestReserveBackfillByThreads(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdUntil(t, mem, pid, start, strconv.Itoa(gbytes), "8", "heavy", 3600)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, gbytes, 10)
+	if got := admit(t, mem, job(1, 7200)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "shadow time") {
+		t.Errorf("a long job of 4 threads: got %q", got)
+	}
+	if got := admit(t, mem, job(1, 600)); got != "admitted cpu=4" {
+		t.Errorf("a short job of 4 threads: got %q", got)
+	}
+	adopt(t, mem)
+	narrow := job(1, 7200)
+	narrow.max = "2"
+	if got := admit(t, mem, narrow); !strings.HasPrefix(got, "refused:") {
+		t.Errorf("a long job of 2 threads with no thread free: got %q", got)
+	}
+	fresh := t.TempDir()
+	p2, s2 := liveJob(t)
+	holdUntil(t, fresh, p2, s2, strconv.Itoa(gbytes), "8", "heavy", 3600)
+	h2, hs2 := liveJob(t)
+	barrierOf(t, fresh, h2, hs2, "heavy")
+	waitsFor(t, fresh, h2, gbytes, 10)
+	if got := admit(t, fresh, narrow); got != "admitted cpu=2" {
+		t.Errorf("a long job of 2 threads that leaves the head its 10: got %q", got)
+	}
+}
+
+// TestReserveBackfillPastALightHead checks a light job first in line (it fits in no reserve: it needs 20 GiB beside a
+// heavy holder of 14 that ends in an hour): heavy jobs pass it when it still fits beside them at its shadow time, or
+// when they end by then.
+func TestReserveBackfillPastALightHead(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdUntil(t, mem, pid, start, strconv.Itoa(14*gbytes), "2", "heavy", 3600)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "light")
+	waitsFor(t, mem, head, 20*gbytes, 2)
+	if got := admit(t, mem, job(10, 7200)); got != "admitted cpu=4" {
+		t.Errorf("a long heavy job that leaves the light head its 20 GiB at its shadow time: got %q", got)
+	}
+	adopt(t, mem)
+	if got := admit(t, mem, job(8, 7200)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "shadow time") {
+		t.Errorf("a long heavy job past the light head's room: got %q", got)
+	}
+	if got := admit(t, mem, job(8, 600)); got != "admitted cpu=4" {
+		t.Errorf("a short heavy job: got %q", got)
+	}
+}
+
+// TestReserveAtPlanHeadUnderBackfill checks a job first in line that waits for the threads of its plan
+// (SXIR_CPU_AT_PLAN=1) with no cap on the passes: once a heavy waiter waits that fits in none of the free threads, no
+// job will take them, and it starts with them (at least half its plan) instead of leaving them idle.
+func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdUntil(t, mem, pid, start, strconv.Itoa(gbytes), "6", "heavy", 3600)
+	w, ws := liveJob(t)
+	waiterOf(t, mem, w, ws, "heavy", 1002)
+	waitsFor(t, mem, w, gbytes, 8)
+	head := admitParams{class: "heavy", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "12", total: "14",
+		ownBarrier: true, env: []string{"P_AT_PLAN=1"}}
+	if got := admit(t, mem, head); !strings.HasSuffix(got, "\nadmitted cpu=6") || !strings.Contains(got, "starts with 6 of the 12 threads") {
+		t.Errorf("an at-plan head with 6 of its 12 threads free and a waiter that fits in none: got %q", got)
+	}
+}
+
+// slotHolder records a live job in the test slot i of the agent state of mem, as testslot.sh does.
+func slotHolder(t *testing.T, mem string, i int) (string, string) {
+	t.Helper()
+	pid, start := liveJob(t)
+	d := filepath.Join(mem, "agent", "slots", strconv.Itoa(i))
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(d, "pid"), pid+"\n", 0o644)
+	write(t, d+".start", pid+" "+start+"\n", 0o644)
+	return pid, start
+}
+
+// TestReserveBackfillKeepsTheHeadsSlot checks the slots of the queues in the backfill: a job that passes the job first
+// in line may not take the slot of its lane that the job first in line needs at its shadow time. The job first in line
+// records its lane and count (reserve/waitslot); a waiter of an earlier copy records none, and the lane of its script
+// counts with the count that those copies read (slots/count.earlier).
+func TestReserveBackfillKeepsTheHeadsSlot(t *testing.T) {
+	withSlot := func(p admitParams, mem, lane, n string) admitParams {
+		p.env = append(slices.Clone(p.env), "P_SLOT_LANE="+lane, "P_SLOT_N="+n, "SXIR_AGENT_STATE="+filepath.Join(mem, "agent"))
+		return p
+	}
+	// A head of this copy that needs one of the 2 test slots, one of them held for an hour.
+	mem := t.TempDir()
+	hp, hs := slotHolder(t, mem, 1)
+	holdUntil(t, mem, hp, hs, strconv.Itoa(4*gbytes), "2", "heavy", 3600)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 4*gbytes, 2)
+	write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2\n", 0o644)
+	if got := admit(t, mem, withSlot(job(1, 7200), mem, "ts-heavy", "2")); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "slots of the ts-heavy lane") {
+		t.Errorf("a job that would take the head's last test slot: got %q", got)
+	}
+	if got := admit(t, mem, withSlot(job(1, 7200), mem, "bl-shared", "6")); got != "admitted cpu=4" {
+		t.Errorf("a job in another lane: got %q", got)
+	}
+
+	// A head of an earlier copy of testslot.sh, which counted the 3 slots of slots/count before it was rewritten.
+	for _, c := range []struct {
+		held int
+		want string
+	}{{2, "refused:"}, {1, "admitted"}} {
+		mem := t.TempDir()
+		for i := 1; i <= c.held; i++ {
+			slotHolder(t, mem, i)
+		}
+		write(t, filepath.Join(mem, "agent", "slots", "count.earlier"), "3\n", 0o644)
+		write(t, filepath.Join(mem, "agent", "slots", "count"), "6\n", 0o644)
+		old := exec.Command("bash", "-c", "exec -a testslot.sh sleep 600")
+		if err := old.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = old.Process.Kill(); _ = old.Wait() })
+		opid := strconv.Itoa(old.Process.Pid)
+		var ostart string
+		for begin := time.Now(); time.Since(begin) < 10*time.Second; time.Sleep(20 * time.Millisecond) {
+			out, _ := exec.Command("ps", "-o", "lstart=,command=", "-p", opid).Output()
+			if strings.Contains(string(out), "testslot.sh") {
+				ostart = strings.TrimSpace(string(out))[:24]
+				break
+			}
+		}
+		if ostart == "" {
+			t.Fatal("the stand-in of an earlier testslot.sh did not start")
+		}
+		pid, start := liveJob(t)
+		holdUntil(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
+		barrierOf(t, mem, opid, ostart, "heavy")
+		waitsFor(t, mem, opid, 4*gbytes, 2)
+		if got := admit(t, mem, withSlot(job(1, 7200), mem, "ts-heavy", "6")); !strings.HasPrefix(got, c.want) {
+			t.Errorf("%d of the 3 slots of an earlier head held: got %q, want %s", c.held, got, c.want)
 		}
 	}
 }
