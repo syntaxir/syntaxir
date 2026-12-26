@@ -155,6 +155,8 @@ type printer struct {
 	err    error
 	// partner maps the bool or the failure of a packed pair to the first result it tests.
 	partner map[string]string
+	// step, if not nil, prints a step method (StepMethods).
+	step *stepPrint
 	// failed holds the failures of packed pairs that the statements being printed know to be not
 	// null: those that the test of the enclosing if found so.
 	failed map[string]bool
@@ -728,6 +730,9 @@ func (p *printer) stmt(st code.Stmt) {
 		}
 		p.line("%s;", p.set(s))
 	case *code.Do:
+		if p.step != nil && p.stepStmt(s) {
+			return
+		}
 		if p.opStmt(s.Call, nil, "") {
 			return
 		}
@@ -741,6 +746,10 @@ func (p *printer) stmt(st code.Stmt) {
 	case *code.Continue:
 		p.jump(s.Label, "continue")
 	case *code.Return:
+		if p.step != nil {
+			p.stepReturn(s)
+			return
+		}
 		if p.packed(p.f.Results) && len(s.Values) == 2 {
 			p.line("return %s;", p.packedValue(s.Values[0], s.Values[1]))
 			return
