@@ -225,7 +225,7 @@ scan() {
   sxir_bench_ps "${pids[@]}"
   for f in "${recs[@]}"; do
     w=${f##*.}; ft=${f##*/}; ft=${ft%.*}
-    sxir_bench_seen "$w" "$ft" || { mkdir -p "$D/runs-stale"; mv -f "$f" "$D/runs-stale/" 2>/dev/null || true; continue; }
+    sxir_bench_seen "$w" "$ft" || { mkdir -p "$D/runs-stale"; mv -f "$f" "$D/runs-stale/" 2>/dev/null || true; rm -f "$D/benchlock-new/${f##*/}"; continue; }
     sxir_run_read "$f" || continue
     [ "$run_st" = queued ] || continue
     [ "$run_c" != shared ] || [ ! -f "$SXIR_MEM_DIR/reserve/waiters/$w" ] || continue
@@ -401,7 +401,7 @@ release() {
   return 1
 }
 # A waiter holds nothing; benchstop.sh stops it with TERM, and the EXIT trap gives back its barrier.
-trap 'mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
+trap 'mg_res_release; rm -f "$NEWM"; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
 trap 'exit 143' TERM INT HUP
 free=0
 # The lock counts as free for the stall backstop only when nothing legitimate holds this job back:
@@ -474,7 +474,7 @@ stop_sampler() {
   wait "$sampler" 2>/dev/null || true
   sampler=
 }
-trap 'stop_sampler; mg_res_release; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
+trap 'stop_sampler; mg_res_release; rm -f "$NEWM"; [ -z "$lane" ] || rm -f "$LQ/$tag.$$" "$hold"' EXIT
 # shellcheck disable=SC2329  # runs from the trap
 on_term() {
   term=1

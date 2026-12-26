@@ -32,8 +32,12 @@ Copies of the scripts from before the counts followed the budget read their coun
 `slots/count.earlier`; 1 light one; one shared `benchlock.sh` holder per six CPUs, from 1 to 3; 1 light
 one) and count every holder of their lane. So that their waiters are not starved by the larger counts of the current copies, a
 current waiter marks its record (`slots/newq/`, `benchlock-new/`), and while an unmarked waiter is
-queued before a current one, the current one claims ahead of it (the stall backstop, or a shared
-`benchlock.sh` slot) only when the holders, itself and the waiters before it stay below those counts. A waiter touches its queue
+queued before a current one, the current one claims ahead of it only within those counts: the stall
+backstop of `testslot.sh` claims while the holders and itself stay below them, or while no slot is held
+at all (a slot left free that long is one the earlier waiter does not take), and `benchlock.sh` admits
+shared and light jobs with those counts and without its stall backstop. Only the default counts of
+those copies are kept: a count set in their environment below the default (in practice
+`BENCHLOCK_SHARED`) is not protected; one above it only lets them start sooner. A waiter touches its queue
 record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
 waiter that does not poll (one started by an older copy of the script, or a stopped one) and is
 passed over without being removed, so that it does not hold every waiter behind it.
@@ -473,6 +477,23 @@ own `GOMAXPROCS` matters more than how many run at once.
   integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`. Never kill
   a process you did not start. Before any manual kill, confirm in the same command that the
   PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
+- Requeue the waiters of an earlier copy once a new copy of the queue scripts lands. Such a waiter
+  records no slot lane, so the backfill keeps its slot only by the defaults of its copy, and it keeps
+  the old rules of its own queue. Requeue only your own jobs, and only while they still wait. Restarting
+  a running job would waste its work.
+  1. List your waiting jobs of the earlier copy from your lane worktree. A `testslot.sh` record has no
+     mark in `slots/newq/`, and a queued `benchlock.sh` record has none in `benchlock-new/`:
+     ```sh
+     S=$SXIR_AGENT_STATE
+     for f in "$S"/slots/queue/*; do [ -f "$f" ] && [ ! -e "$S/slots/newq/${f##*/}" ] && echo "testslot.$(cut -d' ' -f1 "$f")"; done
+     for f in "$S"/runs/*; do grep -q '^state=queued' "$f" 2>/dev/null && [ ! -e "$S/benchlock-new/${f##*/}" ] && n=${f##*/} && echo "${n%.*}"; done
+     ```
+  2. For each job of yours on that list, stop it with `$Q/benchstop.sh <tag>`, or `testslot.<pid>` for a
+     test slot job. It refuses another lane's job (exit 3); leave those to their lanes. The step of a
+     gate (`<gate tag>.<step>`) is requeued with its gate: stop the gate's tag and run the gate again.
+  3. Start the same command again through the current `$Q`. It queues behind the waiters already
+     there, so requeue a job only when its place is worth less than the backfill, as it is for a job
+     queued behind a large one.
 - Priority: landing gates and checks that unblock another lane go before measurement
   probes and exploratory runs. The leader may move a probe's record later by editing its
   `start=`; do not move it back. The integrator sets the `start=` of a train record ahead of
