@@ -387,21 +387,23 @@ mg_res_none_fits() {
 
 # mg_res_waiter_passes PID START BYTES FREE returns 0 when the backfill rule of mg_res_judge would let the heavy waiter
 # PID (of the START, which needs BYTES) pass this job, the barrier's job, which waits for the threads of its plan
-# (mg_res_bytes and mg_cpu_max; its shadow time mg_shadow, of mg_res_shadow): with no shadow time; when the waiter ends
-# by the shadow time (what it has left of its time limit, reserve/waittime/<pid>, "<seconds or none> <threads of its
-# plan> <start>"); or when this job fits then beside it, with the threads it would take (those of its plan, at most
-# FREE), and the slot of its queue (reserve/waitslot/<pid>) leaves this job one of its own lane then. A waiter without
-# a time record of its process (an older copy's) counts as one that passes.
+# (mg_res_bytes and mg_cpu_max; its shadow time mg_shadow, of mg_res_shadow): when the waiter ends by the shadow time
+# (what it has left of its time limit, reserve/waittime/<pid>, "<seconds or none> <threads of its plan> <start>"), or
+# when this job fits then beside it, with the threads it would take (those of its plan, at most FREE), and the slot of
+# its queue (reserve/waitslot/<pid>) leaves this job one of its own lane then. With no shadow time only the slot counts,
+# as in mg_res_slot_room. A waiter without a time record of its process (an older copy's) counts as one that passes.
 mg_res_waiter_passes() {
   local d=$SXIR_MEM_DIR/reserve left= max= ts= l= n= ss= end= take
-  [ -n "$mg_shadow" ] || return 0
   { read -r left max ts < "$d/waittime/$1"; } 2>/dev/null || true
   [ -n "$ts" ] && [ "$ts" = "$2" ] || return 0
-  case $left in none) ;; '' | *[!0-9]*) return 0 ;; *) end=$((mg_clock + left)) ;; esac
-  case $max in '' | *[!0-9]*) return 0 ;; esac
-  [ -z "$end" ] || [ "$end" -gt "$mg_shadow" ] || return 0
-  take=$max; [ "$take" -le "$4" ] || take=$4
-  mg_res_head_fits "$mg_res_bytes" "$mg_cpu_max" heavy "$3" "$take" 0 "$mg_shadow" || return 1
+  if [ -n "$mg_shadow" ]; then
+    case $left in none) ;; '' | *[!0-9]*) return 0 ;; *) end=$((mg_clock + left)) ;; esac
+    case $max in '' | *[!0-9]*) return 0 ;; esac
+    [ -z "$end" ] || [ "$end" -gt "$mg_shadow" ] || return 0
+    take=$max; [ "$take" -le "$4" ] || take=$4
+    mg_res_head_fits "$mg_res_bytes" "$mg_cpu_max" heavy "$3" "$take" 0 "$mg_shadow" || return 1
+  fi
+  # The slot counts with no shadow time too (mg_res_slot_room): then the holders that have a deadline hold it.
   [ -n "$mg_slot_lane" ] || return 0
   { read -r l n ss < "$d/waitslot/$1"; } 2>/dev/null || true
   [ "$ss" = "$2" ] && [ "$l" = "$mg_slot_lane" ] || return 0
@@ -544,6 +546,12 @@ mg_res_head_slot() {
     *)
       # The script is the first word of the command, or the second after a shell (bash script args).
       cmd=$(ps -o command= -p "$1" 2>/dev/null || true)
+      # Without its command (a failed ps, or a process that just ended) the waiter keeps the slot of this job's lane,
+      # and the answer is not kept, so that the next look reads the command again.
+      if [ -z "$cmd" ]; then
+        mg_hslot_pid= mg_hslot_lane=${mg_slot_lane:-none} mg_hslot_n=1
+        return 0
+      fi
       read -r w1 w2 _ <<< "$cmd"
       script=$w1
       case ${w1##*/} in bash | sh | zsh | -bash) script=$w2 ;; esac
@@ -635,7 +643,8 @@ mg_res_slot_room() {
 # backfill rule refuses (backfill 0): the barrier's job can start at mg_shadow (mg_res_shadow), this job would end at
 # mg_end (mg_res_end, empty for no limit), and it passes only when mg_end comes by mg_shadow or the barrier's job
 # still fits at mg_shadow beside it (mg_res_head_fits). Without a shadow time (a holder the barrier's job needs has
-# no deadline), a job that fits passes.
+# no deadline), a job that fits passes unless it would take the slot of its queue that the barrier's job needs
+# (mg_res_slot_room).
 mg_res_judge() {
   local d=$SXIR_MEM_DIR/reserve sp= sn= bbytes= bneed= hfree=0 ownpasses=0 hb= hn= addl=0
   other=0 bpid= bclass= bypassed=0 fits=0 inrsv=0 held=0 atplan_waived=0 backfill=1 mg_shadow= mg_end= mg_res_slot_short=
@@ -725,7 +734,7 @@ mg_res_judge() {
   # needs: when this job ends by then (its deadline, mg_res_end, is no later), or when the barrier's job fits at that
   # time beside this job too. Each job admitted so keeps the shadow time where it was, so the barrier's job starts by
   # it however many pass. With no shadow time (the barrier's job needs a holder without a deadline to end), the job
-  # passes: the wait of the barrier's job is then bounded by that holder's end and the longest deadline that was set
+  # passes unless it would take the barrier's job's slot (below): the wait of the barrier's job is then bounded by that holder's end and the longest deadline that was set
   # before it, past which the shadow time is known. A light job in the reserve passes without the rule (above); an
   # exclusive job ignores the barrier. reserve/barrier.passes counts the passes, and SXIR_MEM_BARRIER_BYPASS, when
   # set, is the most there may be. The queue slots count too (mg_res_slot_room): a job that passes may not take the slot
@@ -787,7 +796,7 @@ mg_res_judge() {
 # declares a longer one), grown for a job first in line that starts with fewer threads than its plan, or the time a
 # rerun has left; the watch of a job stops it at its deadline. A holder without a
 # deadline (one of an earlier copy of the scripts) leaves no shadow time while the barrier's job needs it to end, and
-# jobs then pass as they fit: the wait is bounded by that holder's end and the longest deadline of the jobs that passed
+# jobs then pass as they fit and leave it its queue slot: the wait is bounded by that holder's end and the longest deadline of the jobs that passed
 # before it. A later waiter never takes the barrier from it, and the next barrier starts at zero passes. A waiter
 # that reserves, ends or dies leaves the order. An exclusive job (a timed run) does not wait
 # for a barrier and does not count as a pass: it needs the machine alone, and the test slots it waits for

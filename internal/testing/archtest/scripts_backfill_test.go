@@ -476,37 +476,57 @@ func TestReserveBackfillPastALightHead(t *testing.T) {
 // least half its plan) instead of leaving them idle. A waiter that the rule admits, or one of an earlier copy, which
 // records no time, may take them, and the head waits for its plan.
 func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
+	const past = "Mon Jan  1 00:00:00 2024"
 	for _, c := range []struct {
 		name string
-		// need is the threads the waiter needs; times is its record of reserve/waittime ("" for none); slot puts the
-		// waiter in the head's lane of 2 test slots, one of them held for good.
-		need   int
-		times  string
-		slot   bool
-		waived bool
+		// need is the threads the waiter needs; times is its record of reserve/waittime ("" for none), of another
+		// process of its pid when stale; slot puts the waiter in the head's lane of 2 test slots, one of them held past
+		// the head's shadow time; noShadow makes the holder of the head's threads one without a deadline, so that the
+		// head has no shadow time (the slot's holder then has a deadline, as only those count without one).
+		need        int
+		times       string
+		slot, stale bool
+		noShadow    bool
+		waived      bool
 	}{
-		{"a waiter that fits in none of the threads", 8, "", false, true},
-		{"a waiter that would hold the head's threads at its shadow time", 2, "7200 4", false, true},
-		{"a waiter without a limit", 2, "none 4", false, true},
-		{"a waiter that would take the head's last slot at its shadow time", 2, "7200 2", true, true},
-		{"a waiter that ends by the head's shadow time", 2, "600 4", false, false},
-		{"a waiter that leaves the head its threads at its shadow time", 2, "7200 2", false, false},
-		{"a waiter of an earlier copy", 2, "", false, false},
+		{name: "a waiter that fits in none of the threads", need: 8, waived: true},
+		{name: "a waiter that would hold the head's threads at its shadow time", need: 2, times: "7200 4", waived: true},
+		{name: "a waiter without a limit", need: 2, times: "none 4", waived: true},
+		{name: "a waiter that would take the head's last slot at its shadow time", need: 2, times: "7200 2", slot: true, waived: true},
+		{name: "a waiter that would take the head's last slot without a shadow time", need: 2, times: "7200 2", slot: true, noShadow: true, waived: true},
+		{name: "a waiter of another lane without a shadow time", need: 2, times: "7200 2", noShadow: true},
+		{name: "a waiter that ends by the head's shadow time", need: 2, times: "600 4"},
+		{name: "a waiter that leaves the head its threads at its shadow time", need: 2, times: "7200 2"},
+		{name: "a waiter of an earlier copy", need: 2},
+		{name: "a waiter whose time record is another process's", need: 2, times: "7200 4", stale: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			mem := t.TempDir()
 			pid, start := liveJob(t)
-			holdUntil(t, mem, pid, start, strconv.Itoa(gbytes), "6", "heavy", 3600)
+			if c.noShadow {
+				hold(t, mem, pid, start, strconv.Itoa(gbytes), "4", "heavy")
+			} else {
+				holdUntil(t, mem, pid, start, strconv.Itoa(gbytes), "6", "heavy", 3600)
+			}
 			w, ws := liveJob(t)
 			waiterOf(t, mem, w, ws, "heavy", 1002)
 			waitsFor(t, mem, w, gbytes, c.need)
 			if c.times != "" {
-				write(t, filepath.Join(mem, "reserve", "waittime", w), c.times+" "+ws+"\n", 0o644)
+				ts := ws
+				if c.stale {
+					ts = past
+				}
+				write(t, filepath.Join(mem, "reserve", "waittime", w), c.times+" "+ts+"\n", 0o644)
 			}
 			head := admitParams{class: "heavy", res: strconv.Itoa(gbytes), budget: strconv.Itoa(32 * gbytes), max: "10", total: "14",
 				ownBarrier: true, env: []string{"P_AT_PLAN=1"}}
+			if c.slot || c.noShadow {
+				sp, ss := slotHolder(t, mem, 1)
+				if c.noShadow {
+					holdUntil(t, mem, sp, ss, strconv.Itoa(gbytes), "2", "heavy", 3600)
+				}
+			}
 			if c.slot {
-				slotHolder(t, mem, 1)
 				write(t, filepath.Join(mem, "reserve", "waitslot", w), "ts-heavy 2 "+ws+"\n", 0o644)
 				head = withSlot(head, mem, "ts-heavy", "2")
 			}
@@ -518,6 +538,35 @@ func TestReserveAtPlanHeadUnderBackfill(t *testing.T) {
 				t.Errorf("an at-plan head with 6 of its 10 threads free: got %q, want it to wait for its plan", got)
 			}
 		})
+	}
+}
+
+// TestReserveBackfillKeepsTheSlotOfAnUnreadHead checks a head of an earlier copy whose command cannot be read (ps
+// fails): it keeps the slot of the lane of the job that would pass it, and the answer is not kept, so that once ps
+// reads its command (benchlock.sh, another lane) the job passes it.
+func TestReserveBackfillKeepsTheSlotOfAnUnreadHead(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdUntil(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
+	head, hstart := namedJob(t, "bash /x/.agents/scripts/benchlock.sh t x")
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 20*gbytes, 2)
+	real, err := exec.LookPath("ps")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	fail := filepath.Join(bin, "fail")
+	write(t, filepath.Join(bin, "ps"), fmt.Sprintf("#!/bin/sh\ncase \"$*\" in *command=*) [ ! -e '%s' ] || exit 1 ;; esac\nexec '%s' \"$@\"\n", fail, real), 0o755)
+	env := []string{"PATH=" + bin + ":" + os.Getenv("PATH"), "FAILPS=" + fail, "P_RES=" + strconv.Itoa(gbytes)}
+	got := libRun(t, mem, env, `mg_slot_lane=ts-heavy mg_slot_n=6 mg_time_limit=7200
+: > "$FAILPS"
+if mg_res_try; then echo admitted; else echo refused; fi
+rm -f "$FAILPS"
+if mg_res_try; then echo admitted; else echo refused; fi`)
+	if want := "refused\nadmitted"; got != want {
+		t.Errorf("a job past a head whose command ps cannot read, then can: got %q, want %q", got, want)
 	}
 }
 
