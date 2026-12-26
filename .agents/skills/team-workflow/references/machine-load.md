@@ -22,9 +22,18 @@ their reservations can let run at once (each gets at least 2 threads of the heav
 `SXIR_CPU_BUDGET`; 6 with the default budget of 14), so that the slots never hold back a job that
 its memory and CPU reservations would admit. The reservations bound the work on the machine; a
 fixed count below them only left room idle while jobs queued. A `testslot.sh` call without
-`TESTSLOT_N` writes that count to the file when it differs. `TESTSLOT_N` sets the count for a test
+`TESTSLOT_N` writes that count to the file when it differs, except inside a reserved job, whose
+`SXIR_CPU_BUDGET` is its own share: there the count, and the defaults of the light and shared counts,
+come from the machine's default budget. `TESTSLOT_N` sets the count for a test
 of the queue; a call with a value other than the file's exits 2 before it queues, since a caller
-counting more slots than the others would claim slots they do not have. The slot waiters are served in arrival order, a landing train's first. A waiter touches its queue
+counting more slots than the others would claim slots they do not have. The slot waiters are served in arrival order, a landing train's first.
+Copies of the scripts from before the counts followed the budget read their counts when they start
+(the test slots of `slots/count`, whose value before a current copy first rewrote it stays in
+`slots/count.earlier`; 1 light one; one shared `benchlock.sh` holder per six CPUs, from 1 to 3; 1 light
+one) and count every holder of their lane. So that their waiters are not starved by the larger counts of the current copies, a
+current waiter marks its record (`slots/newq/`, `benchlock-new/`), and while an unmarked waiter is
+queued before a current one, the current one claims ahead of it (the stall backstop, or a shared
+`benchlock.sh` slot) only when the holders, itself and the waiters before it stay below those counts. A waiter touches its queue
 record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
 waiter that does not poll (one started by an older copy of the script, or a stopped one) and is
 passed over without being removed, so that it does not hold every waiter behind it.
@@ -169,18 +178,25 @@ jobs, and a different light slot count changes which light slots a job may take.
   holds the barrier (`reserve/barrier`, its class in `reserve/barrier.state`, the jobs that passed it in
   `reserve/barrier.passes`), however seldom its queue polls, and no later waiter takes it. While a heavy
   or light job holds the barrier, a later job that fits beside the reservations passes it by backfill:
-  only when it cannot delay the barrier's job past its shadow time. Every holder has a deadline (its
-  time limit from its admission, recorded in `reserve/times/<pid>`), and the shadow time is the earliest
+  only when it cannot delay the barrier's job past its shadow time. A holder of the current scripts has a
+  deadline (its admission plus its time limit, recorded in `reserve/times/<pid>`), and the shadow time is the earliest
   of now and those deadlines at which the barrier's job fits, once the holders due by then have ended
   (the reserves of the light jobs count as held for a heavy one). A job passes when its own deadline
-  comes by the shadow time, or when the barrier's job still fits at the shadow time beside it; else it
-  waits, with the shadow time in its reason. So any number of small or short jobs use the room that the
+  comes by the shadow time, or when the barrier's job still fits at the shadow time beside it, in memory,
+  in threads and in the slots of its queue: a job may not take the slot of its lane (test slots, light
+  test slots, shared or light `benchlock.sh` holders) that the barrier's job needs then. A refused job
+  records its lane and its count in `reserve/waitslot/<pid>`; for a waiter of an earlier copy, which
+  records none, its script names the lane and the counts of those copies count (the test slots of
+  `slots/count` before a current copy first rewrote it, kept in `slots/count.earlier`; 1 light one; one
+  shared holder per six CPUs, from 1 to 3; 1 light one). Else it waits, with the shadow time in its reason. So any number of small or short jobs use the room that the
   big job cannot use yet, and none of them moves the time by which it starts. `SXIR_MEM_BARRIER_BYPASS`,
   when set, caps the passes per barrier (0 keeps the order strict); unset, there is no cap. No job passes the
   barrier of a job that must run alone: a rerun alone, whose peak needs more than a shared job of its class may reserve, or a timed (exclusive) run, which must start on
-  time. The barrier's wait is bounded by its shadow time when it took the barrier, at most the latest
-  deadline of the holders then (8 hours at most), plus the moment a stopped job takes to end; timed runs
-  and a landing train's jobs, which go first, aside. A holder without a deadline (one of an older copy of
+  time. The barrier's wait is bounded by its shadow time when it took the barrier, the latest deadline of
+  the holders then, plus the moment a stopped job takes to end; timed runs and a landing train's jobs,
+  which go first, aside. A deadline is the job's time limit (below: at most 8 hours unless
+  `SXIR_TIME_LIMIT` declares more), grown for a job first in line that starts with fewer threads than its
+  plan, or what a rerun has left. A holder without a deadline (one of an older copy of
   the scripts, which records no times) leaves no shadow time while the barrier's job needs it to end: jobs
   that fit then pass, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
   of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
@@ -254,8 +270,8 @@ take seconds, and the uncached run is the one that must not be stopped. The floo
 runs were all cached: 30 minutes for a light or heavy job, 2 hours for a gate step, 4 hours for a long-tier job
 (a `gate:test-long...` or `gate:test-all` step, or a command with `sxir_long`) and for a job that runs alone; `SXIR_TIME_FLOOR_S`
 overrides it. A whole gate (a direct `hack/gate.sh` run through a queue) has the floor of 4 hours, so that it
-cannot hold a reservation without bound and every holder has a deadline for the backfill of the barrier; its
-steps have their own limits. The deadline counts from the job's admission, recorded with the deadline in
+cannot hold a reservation without bound and has a deadline for the backfill of the barrier; its steps have their
+own limits. The deadline counts from the job's admission, recorded with the deadline in
 `reserve/times/<pid>`; the start time in a holder record and in `ledger` is the process start (`ps` lstart),
 which includes the time the job waited in the queue, so it names the process and is not its run time.
 `queue-status.sh` shows each holder's admission and deadline. The gate summary gives each step's run
@@ -324,7 +340,7 @@ free, the light jobs pass it only by the backfill rule, which counts such a job 
 so it starts when they end. A light barrier,
 and the barrier of a job that runs alone, are passed as before. Light jobs
 also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
-`SXIR_LIGHT_SLOTS` slots (default 1) for them, numbered from `slots/1001` beside the heavy slots, with their
+`SXIR_LIGHT_SLOTS` slots (default the most light jobs that the CPU budget admits, 7 by default) for them, numbered from `slots/1001` beside the heavy slots, with their
 records in `slots/light/queue/`, and `benchlock.sh` as many holders of its shared class
 (`benchlock/shared/light.<tag>.<pid>`, which do not count toward the shared slots; the records are marked in
 `benchlock-light/queue/`), each ranked only among the light jobs. A window, an exclusive job queued first and the
@@ -403,7 +419,8 @@ own `GOMAXPROCS` matters more than how many run at once.
   the command in its own process group. Its record is `runs/<tag>.<pid>`; waiters of both
   classes are served in (`start=`, `seq=`) order. An exclusive job (the default) runs alone. A
   shared job (`BENCHLOCK_CLASS=shared`) runs beside up to K-1 other shared jobs and never beside
-  an exclusive one; K is `BENCHLOCK_SHARED`, default one per six cores between 1 and 3. Every job
+  an exclusive one; K is `BENCHLOCK_SHARED`, default the most heavy jobs that the CPU budget admits (6
+  by default). Every job
   also reserves memory (below), so shared jobs run together while their reservations fit. A queued
   exclusive job does not hold back every shared job behind it: a shared job may run before each queued
   exclusive job ahead of it, at most `SXIR_BENCHLOCK_PASSES` times per exclusive job (default 2), each job
