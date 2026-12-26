@@ -431,9 +431,7 @@ The **cost** of a parse is the sum of the following:
 - the iterations of repetitions and the operators that an Operators Rule
   applies;
 - the size of the values that actions and predicates build, and the strings
-  whose length `len` measures;
-- the elements that a walk of a [run site](#run-sites) copies from the record
-  it takes behind its own values (its suffix copies).
+  whose length `len` measures.
 
 A **text value**, the result of `text` of a node, denotes a range of the
 input. In a parse of a whole input, in bytes or in code points and whether or
@@ -491,7 +489,7 @@ without limit controls counts no units.
 | A comparison of two strings by an action, a predicate, a binding or a key | The length in bytes of the shorter operand |
 | `len` of a string, in either position unit | The length in bytes of the string |
 | A built-in function that visits the elements of a list (`map`, `filter`, `foldl` and `foldr`) | 1 for each element it visits |
-| A suffix copy of a [run site](#run-sites) | 1 for each element it copies |
+| A join of a walk of a [run site](#run-sites) with the list of a record it takes | 0: its own elements were charged as iterations, and the join is constant work |
 | A syntax error built: by a recovery, by missing-token insertion, or as the error of a failed parse | 1 |
 | An entry of recovered errors taken where a result is stored (below) | 1 |
 | An insertion of a missing token copied where a result is stored (a seed of left recursion or an attempt of an Operators Rule), and one recorded again where a result is reused, whether or not it is already on the path | 1 for each |
@@ -1284,14 +1282,19 @@ Besides what a record of a skip-run site holds, it holds
   walk that reuses the record binds those variables to them, and keeps the
   values of the others;
 - the elements of the rest of the walk, for a run site whose iterations have
-  values: a walk that reuses the record lists them after its own elements. The
-  list a walk returns and the records of its positions share one sequence of
-  elements, which later lists hold as a suffix; a list that is made from its
-  own elements and a recorded suffix copies the suffix, except where the
-  sequence has room before the suffix that no record uses. A walk that takes
-  a record before its first iteration has no elements of its own, and its
-  list is the recorded suffix, shared without a copy. The elements of a
-  record are final: no later step of the parse changes them. A rule and its
+  values: a walk that reuses the record lists them after its own elements. A
+  list is a persistent chunked list, a list of [nodes](nodes.md) that shares
+  its tree. The list a walk returns is the join of its own
+  elements with the list of the record it takes: the join shares every node
+  of the record's list and copies a constant number of nodes. A list holds at
+  most 2^32−1 elements, the [maximum list length](#limits), so a chunked list
+  has height at most 8, and a join descends at most 8 levels and copies at most
+  32 entries at each. A walk that takes a record before its first iteration
+  has no elements of its own and returns the record's list as it is. The
+  join is no event: its own elements were charged as iterations, and the
+  list is read as a flat sequence only when a user reads the value, outside
+  the parse, which charges nothing. The elements of a record are final: no
+  later step of the parse changes them. A rule and its
   [value-free twin](#evaluations-of-rules) walk the same sites, and a walk
   whose iterations have values takes no record that a walk without values
   made, which holds no elements; it records the position again. A record
@@ -2734,16 +2737,15 @@ Document resumes a run at them. For a constant c_R ≥ 1:
 - (R3) outside the iterations that it evaluates, a recorded walk makes at most
   c_R steps, and at most c_R more for each iteration that it evaluates,
   counting the hash and each comparison of a value of the key of a site that
-  is not free of the environment at most L + 1, as in a memo lookup, and
-  apart from its suffix copies, the elements of a record that a walk whose
-  iterations build values copies behind its own when it takes the record, and
-  apart from the recovered errors that it takes over with a record.
+  is not free of the environment at most L + 1, as in a memo lookup, the joins
+  of its own elements with the list of a record it takes, which are constant
+  work ([Run Sites](#run-sites)), and apart from the recovered errors that it
+  takes over with a record.
 
 The bound is then the one of [Classification](#classification) with K the
-greater of its K and the largest K_σ of the recorded sites, apart
-from the suffix copies. The condition is shown for a parse that inserts no
-missing token, of the reference implementation or of a parser generated as Go
-or TypeScript source, in which every recorded site that the parse walks is a
+greater of its K and the largest K_σ of the recorded sites. The condition is
+shown for a parse that inserts no missing token, of the reference
+implementation or of a parser generated as Go or TypeScript source, in which every recorded site that the parse walks is a
 run site. It is not shown for a parse that walks a repetition of a single
 character outside the reused skips, whose record answers only a walk from the
 same start; the proof says nothing of such a parse.
@@ -3062,6 +3064,14 @@ does not nest, so a Document parse can complete where a parse of its text from
 scratch exceeds the limit, and return a tree that nests deeper than the limit.
 Code that recurses over a tree must not rely on the limit to bound its own depth.
 
+The **maximum list length** is 2^32−1: a list of values holds at most that many
+elements, whether the elements are the iterations of a repetition, the elements
+that an action builds, or the elements of a list that a walk of a
+[run site](#run-sites) joins. It is normative, so that the cost of the
+operations on lists, which share their nodes, has a bound that depends on it
+alone: a chunked list of at most that length has height at most 8. It is not
+the input limit: an action can build a list longer than the input.
+
 ## Cancellation and Compute Limits
 
 The reference Go API accepts invocation-local cancellation and a compute limit
@@ -3107,7 +3117,7 @@ error.
   add them in any grouping, but never before the event happens: a block adds
   the units of its events at its exits, and a loop that scans input adds what
   it advanced over after the scan or after each chunk of it. A **sized event**,
-  a value of n elements or bytes, a string comparison, a key, a suffix copy
+  a value of n elements or bytes, a string comparison, a key
   or a text of a stream, adds its n units once, when n is known and before
   its work; the event has begun when it adds them.
 - **Checks.** A check first adds the units of the events performed so far that

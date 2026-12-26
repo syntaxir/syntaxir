@@ -629,8 +629,7 @@ Then, for a constant c:
    ([Cost](parsing.md#cost)) (not implemented).
 3. **Work after edits.** The work of P is at most c · (U + R + D + J)
    (not implemented). R is at most U₀ where the parse from scratch evaluates
-   each iteration that P reuses, or copies it as a suffix copy of a run site,
-   which counts one unit for each element ([Cost](parsing.md#cost)); where a
+   each iteration that P reuses ([Cost](parsing.md#cost)); where a
    record of its own lets the parse from scratch take an iteration in another
    way, this is argued, not proved. In a parse without missing-token
    insertion, D is at most c · U₀, since the parse from scratch lists the same

@@ -13,8 +13,8 @@ The contract of each operation is that of its declaration in the Flow dialect, w
 the Exec stage and the backends rely on.
 
 A function lowered with logical units counts [compute units](../runtime/parsing.md#compute-units): each operation counts
-the logical events that it makes, such as the input a terminal advances over, a call with its key, a syntax error built
-or a suffix copy, and nothing else.
+the logical events that it makes, such as the input a terminal advances over, a call with its key, a syntax error built,
+and nothing else.
 
 | Operation | Operands | Results | Immediate | Contract |
 |:--|:--|:--|:--|:--|

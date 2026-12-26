@@ -130,8 +130,6 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   comparing two strings costs at most the length of the shorter operand, plus a constant.
 - **`len` of a string**, its length in bytes. The cost counts the strings whose length `len` measures.
 - **A visit by `map`, `filter`, `foldl` or `foldr`**, one unit for each element visited. This is A3.
-- **A suffix copy of a run site**, one unit for each element copied. The cost counts the elements
-  that a walk of a run site copies from a record.
 - **A syntax error built**, one unit. A recovery sits in a rule body, whose evaluation the cost
   counts, and a failed parse builds its error once. So the rows of errors add at most $C_s + 1$.
 - **An entry of recovered errors taken where a result is stored**, one unit each. These are $E_s$.

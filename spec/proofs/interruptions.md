@@ -64,7 +64,7 @@ about interruptions.
   interrupted by a context.
 - **(N) Counting.** A parse adds the units of its events to its counter in any
   grouping, but never before the event happens. A **sized event**, a value of
-  n elements or bytes, a string comparison, a key, a suffix copy or a text of
+  n elements or bytes, a string comparison, a key or a text of
   a stream, adds its n units once, when n is known and before its work, and
   has begun when it adds them.
 - **(K) Checks.** A check first adds the units of the events performed so far

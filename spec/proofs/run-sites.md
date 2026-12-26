@@ -327,15 +327,15 @@ when it is free of the environment.
 ## Values
 
 Lemma 2 counts evaluations of the element, not the cost of the list of values
-that a walk returns. A walk of a site whose iterations build values places its
-own values before the recorded suffix that it reaches. When that suffix
-starts at the front of its buffer, the walk writes them in place. Otherwise it
-copies the suffix. Walks that reach a record in the middle of another walk's
-buffer, as walks from positions of different parity do in
-`rule main = (r "!" / [ab])* $$; rule r = ("ab" / "b")*` on `ab` repeated
-$n$ times, each copy a suffix of length $\Theta(n)$, so the copies cost
-$\Theta(n^2)$. The bounds above hold for sites whose walks build no value. A
-site whose walks build values is bounded only by the copies of its lists.
+that a walk returns. A walk of a site whose iterations build values joins its
+own values to the list of the record that it takes. The list is a persistent
+chunked list: the join shares every node of the record's list and copies a
+constant number of nodes, because the list holds at most the maximum list
+length, so its height is at most 8 ([Run Sites](../runtime/parsing.md#run-sites)).
+No walk copies a list that a record holds, so the copies that made a walk
+quadratic in the length of the record do not occur, and the join is constant
+work that the cost does not count. The bounds above hold for sites whose walks
+build values as well.
 
 ## Scope
 
@@ -539,7 +539,7 @@ without an upper bound, and let $s$ be a start. Then at most five walks of $\sig
 lookahead state $\lambda$ evaluate the element more than $c_{\mathrm{hot}}$ times and take no
 record of $s$. Every other walk of $\sigma$ from $s$ evaluates the element at most
 $c_{\mathrm{hot}}$ times, or takes the record of $s$ before its first iteration and evaluates it
-not at all, and makes no suffix copy.
+not at all.
 
 *Proof.* The site is free of the environment, so $E(r)$ gives the same in every environment, and
 a walk of the value-free twin of the rule gives what a walk with values gives apart from the values
@@ -569,7 +569,7 @@ later walk reaches. So at most one walk of each kind finds no record for its kin
 
 So at most $2 + 1 + 2 = 5$ walks from $s$ in $\lambda$ take no record of $s$ and evaluate the
 element more than $c_{\mathrm{hot}}$ times. A walk that takes the record of $s$ before its first
-iteration has no elements of its own, so its list is the recorded suffix, shared without a copy
+iteration has no elements of its own, so its list is the recorded list, returned as it is
 ([Run Sites](../runtime/parsing.md#run-sites)), and no other walk from $s$ takes a record. $\square$
 
 With $c_{\min} > 0$ a walk takes no record before it has matched $c_{\min}$ iterations, and one
@@ -604,11 +604,10 @@ lookahead state, evaluate the element more than $c_{\mathrm{hot}}$ times and tak
 most $22w$ evaluations make such a walk. In every other evaluation, a walk of a scan site costs at
 most $T + 3$ steps, and a walk of a run site evaluates the element at most $c_{\mathrm{hot}}$
 times and, by (R3) of the [linear-cost proof](linear-cost.md), makes at most a constant number of
-steps besides, with no suffix copy: the evaluation costs a constant. An evaluation that makes such a
+steps besides, with its join of constant work: the evaluation costs a constant. An evaluation that makes such a
 walk is the same evaluation as the first at $p$, and costs what the parse without records pays for
 it, with the excess of Lemma 5 for the walks of scan sites and, for those of run sites, at most a
-constant number of steps for each iteration (R3) and the suffix copies of a walk that takes a record
-of a later position, at most one element for each iteration that the record answers. $\square$
+constant number of steps for each iteration (R3) and the join of a walk that takes a record, at a constant cost. $\square$
 
 A parse with missing-token insertion keeps no records and is outside the classes. A document that
 resumes a repetition resumes it without records, as Lemma 4 states; the bound is for the walks that a
