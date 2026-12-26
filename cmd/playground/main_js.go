@@ -10,7 +10,8 @@ func init() {
 	// The closure and bytecode backends recurse once or more per rule call. The smallest stack
 	// measured with testdata/stackprobe.mjs is that of a Web Worker of WebKit 18.4; for the example
 	// grammars it holds at least 1.9 times maxDepth on bytecode, the playground's default, and 1.4
-	// times on closure. A rule call takes no more stack on bytecode in a rule with more deeply nested
+	// times on closure, both lowest for chains of prefix or right-associative operators in the
+	// left-recursive calculator. A rule call takes no more stack on bytecode in a rule with more deeply nested
 	// expressions; on closure it does, so such a rule can overflow below the limit there, after which
 	// the page restarts the worker. Trees are encoded without recursion; maxTreeDepth bounds the size
 	// of the indented JSON and of the page's view. See

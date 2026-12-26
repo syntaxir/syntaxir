@@ -83,10 +83,10 @@ program. The playground therefore limits nesting more than the engine does:
 - Trees nested more than **350** levels deep are not shown: the input matches, and the status says how deep the tree
   is. The indented JSON and the tree view grow with the depth.
 
-In measurements with the example grammars, the browser engine with the smallest stack held 3.9 times the rule limit
-with the bytecode backend and 2.1 times with the closure backend for nested input. Long chains of right-associative or
-prefix operators in the left-recursive calculator take more stack per call: there the margin is about 1.9 with bytecode
-and 1.4 with closure (see
+In measurements with the example grammars, WebKit (Safari's engine), which has the smallest stack of the three engines
+measured, held 3.9 times the rule limit with the bytecode backend and 2.1 times with the closure backend for nested
+input. The margin is lowest for long chains of prefix or right-associative operators in the left-recursive calculator,
+whose operator rules nest once per operator: in WebKit it is about 1.9 with bytecode and 1.4 with closure (see
 [design record 016](../design/records/016-web-site-and-playground.md#nesting-and-the-browsers-stack)). With the closure
 backend, a rule call takes more stack the more deeply the rule's expressions nest, so a rule with a few nested
 expressions can overflow below the limit. If a parse overflows the stack, the worker is restarted and the status says

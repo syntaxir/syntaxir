@@ -93,9 +93,11 @@ no chain of up to 10,000 links (1,000 lines for `outline`) overflowed.
 
 The playground sets a depth limit of 350 for the backends that recurse, and refuses to encode trees nested more than
 350 levels (measured without recursion, and reported with the depth), which bounds the indented JSON and the page's
-view of the tree. For the example grammars, the smallest stack measured holds at least 3.9 times the rule limit on
-bytecode and 2.1 times on closure for inputs that nest, and about 1.9 times on bytecode and 1.4 times on closure for
-the `calculator-lr` chains. Safari itself and mobile browsers were not measured.
+view of the tree. The margin is smallest in WebKit, whose stack is the smallest of the three. For the example grammars
+it holds at least 3.9 times the rule limit on bytecode and 2.1 times on closure for inputs that nest. It is lowest for
+long chains of prefix or right-associative operators in the left-recursive calculator (`calculator-lr`), where the
+operator rules nest once per link: about 1.9 times on bytecode and 1.4 times on closure. Safari itself and mobile
+browsers were not measured.
 
 **The default backend is bytecode**, not the engine's closure backend. The stack that a rule call takes on the closure
 backend grows with the nesting of the rule's expressions: in WebKit the nested-expression rules of the first table
