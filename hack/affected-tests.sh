@@ -24,6 +24,9 @@ why=0
 [ "${1:-}" = -why ] && { why=1; shift; }
 base=${1:-origin/main}
 head=${2:-HEAD}
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("$(dirname "$0")/build-flags.sh" merge "$(dirname "$0")/..") || exit 2
+export GOFLAGS
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 tmp=${TMPDIR:-/tmp}/affected.$$
