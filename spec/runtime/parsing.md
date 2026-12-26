@@ -3096,8 +3096,8 @@ reference implementation the error is a `LimitError` of kind `LimitDepth`, whose
 message is `nesting too deep: more than N nested recursive rule calls`; the default
 limit is 100,000 on every backend, and the Go API changes it with `Limits.Depth`. `Unlimited` disables the limit on the iterative bytecode VM
 only, whose call stack is on the heap; on a backend that nests rule calls on the
-host stack, and on the generated TypeScript parser, whose heap stack grows with the nesting until
-the memory limit it has not, it is an option error. Every backend reaches the limit at the same
+host stack, and on the generated TypeScript parser, whose depth limit is always finite so that it
+bounds the heap stack of a deep nesting whatever the memory limit, it is an option error. Every backend reaches the limit at the same
 nesting of the same input: whether a parse exceeds the limit, and at which call, is the same on
 every backend and at every optimization setting, with or without limit controls, because every
 parser evaluates the same calls and answers the same calls from the memo
@@ -3516,7 +3516,10 @@ they are the same on every run, whatever an earlier parse left in a reused
 parser. Since the counts differ between backends, so can the decision of a
 parse whose count is near `Memory`: under the default the backends decide
 alike for every parse whose count on each is well below 1024 bytes per unit,
-as every grammar of the corpus is.
+as every grammar of the corpus is. A backend counts the storage it uses itself,
+so a backend whose calls take more storage for each level of nesting reaches the
+memory limit at a smaller nesting of the same input than another, and can fail
+with the memory limit a deeply nested input that another parses within it.
 
 A finite `Memory` makes a parse controlled, and its checks
 ([Checks and Interruptions](#checks-and-interruptions)) then observe even
