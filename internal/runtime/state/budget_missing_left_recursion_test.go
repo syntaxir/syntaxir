@@ -63,11 +63,11 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	want := map[run]usage{
 		{engine.Closure, false, 10, false}:           {43, 21500},
 		{engine.Closure, true, 10, false}:            {43, 5076},
-		{engine.Closure, false, 0, true}:             {43, 23044},
-		{engine.Bytecode, false, 0, true}:            {43, 51652},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 53876},
+		{engine.Closure, false, 0, true}:             {43, 22924},
+		{engine.Bytecode, false, 0, true}:            {43, 51532},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 53788},
 		{engine.Bytecode, false, 10, false}:          {43, 50108},
-		{engine.BytecodeIterative, false, 10, false}: {43, 51708},
+		{engine.BytecodeIterative, false, 10, false}: {43, 51732},
 		{engine.Bytecode, true, 10, false}:           {43, 29604},
 	}
 	const source = "abb+a-a+a"

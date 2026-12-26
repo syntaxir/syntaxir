@@ -367,7 +367,7 @@ func (p *Parser) DropRecovered(m Mark) {
 	if p.MissingLen > m.missing {
 		p.ResetMissing(m.missing)
 	}
-	p.Recovered = p.Recovered[:m.Recovered]
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)
 }
 
 func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
@@ -408,7 +408,7 @@ func (p *Parser) Isolate(pos int) ExpMark {
 // MergeExpected is fine; keep copies them).
 func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	far, inner = p.Farthest, p.Exp[p.ExpBase:]
-	p.Exp = p.Exp[:p.ExpBase]
+	p.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)
 	p.ExpBase, p.Farthest, p.ExpBits = int(m.Base), m.Far, m.Bits
 	if p.anchored != nil {
 		p.restoreFar(m.far, far)
@@ -668,7 +668,7 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	}
 	p.recordJumps(g)
 	p.dropTable(g.gi)
-	p.gamma = p.gamma[:g.gi]
+	p.gamma = cutStack(&p.peaks.gamma, p.gamma, g.gi)
 	if len(p.gamma) == 0 && len(p.interned) > 0 {
 		clear(p.interned)
 		p.internSeq = 0
@@ -724,7 +724,7 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 		}
 		p.takeEntries(g.Rec)
 		p.growAdopt(g, v, p.RecSince(g.Rec))
-		p.Recovered = p.Recovered[:g.Rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, g.Rec)
 		if p.Missing != nil {
 			p.ResetMissing(g.missing)
 		}
@@ -736,7 +736,7 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 		errs = p.RecSince(g.Rec)
 	}
 	s := p.growKeepStep(g, v, ok, errs)
-	p.Recovered = p.Recovered[:g.Rec]
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, g.Rec)
 	if !p.growGrew(g, s) {
 		g.done = true
 		return
@@ -750,7 +750,7 @@ func (p *Parser) GrowStepVM(g *GrowState, v *valueimpl.Node, ok bool) {
 func (p *Parser) GrowEndVM(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	v, ok := p.GrowEnd(r, g)
 	best := p.grown
-	p.Recovered = p.Recovered[:g.Rec]
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, g.Rec)
 	if p.Missing != nil {
 		p.ResetMissing(g.missing)
 	}
@@ -786,12 +786,12 @@ func (p *Parser) InvokePlain(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.Depth--
 	}
 	p.Cut = prevCut
-	p.Trail = p.Trail[:Min2(trail, len(p.Trail))]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, Min2(trail, len(p.Trail)))
 	if ok {
 		v = p.Finish(r, EmptyFrame, v, start)
 	} else {
 		p.Pos = start
-		p.Recovered = p.Recovered[:rec]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
 		if p.Missing != nil {
 			p.ResetMissing(missing)
 		}
@@ -829,7 +829,7 @@ func (p *Parser) InvokeEnd(r *Rule, st *InvokeState, v *valueimpl.Node, ok bool)
 		p.Depth--
 	}
 	p.Frame, p.Cut = st.prevFrame, st.PrevCut
-	p.Trail = p.Trail[:Min2(st.Trail, len(p.Trail))]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, Min2(st.Trail, len(p.Trail)))
 	if ok {
 		LiveFrame(st.f)
 		v = p.Finish(r, st.f, v, st.Start)

@@ -339,7 +339,7 @@ func engineTarget() *print.Target {
 		case "frame.markMissing":
 			return a[0] + ".missing"
 		case "frame.undo":
-			return fmt.Sprintf("p.UndoCaptures(%s)\np.Trail = p.Trail[:%[1]s]", a[0])
+			return fmt.Sprintf("p.UndoCaptures(%s)\np.Trail = cutStack(&p.peaks.trail, p.Trail, %[1]s)", a[0])
 		case "frame.current":
 			return "p.Frame"
 		case "frame.use":
@@ -356,7 +356,7 @@ func engineTarget() *print.Target {
 		case "frame.slots":
 			return "len(" + a[0] + ".Vals)"
 		case "frame.save":
-			return fmt.Sprintf("p.Saved = append(p.Saved[:0], %s.Vals...)", a[0])
+			return fmt.Sprintf("p.Saved = append(cutStack(&p.peaks.saved, p.Saved, 0), %s.Vals...)", a[0])
 		case "frame.restore":
 			return fmt.Sprintf("copy(%s.Vals, p.Saved)", a[0])
 		case "env.restore":
@@ -515,7 +515,7 @@ func engineTarget() *print.Target {
 		case "rec.mark":
 			return "len(p.Recovered)"
 		case "rec.truncate":
-			return "p.Recovered = p.Recovered[:" + a[0] + "]"
+			return "p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, " + a[0] + ")"
 		case "rec.since":
 			return "p.RecSince(" + a[0] + ")"
 		case "rec.add":
@@ -546,7 +546,7 @@ func engineTarget() *print.Target {
 		case "exp.recording":
 			return "p.Expectations"
 		case "exp.reset":
-			return fmt.Sprintf("p.Farthest = %s\np.Exp = p.Exp[:p.ExpBase]\np.ExpBits = 0", a[0])
+			return fmt.Sprintf("p.Farthest = %s\np.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)\np.ExpBits = 0", a[0])
 		case "exp.advance":
 			return "p.Farthest = " + a[0]
 		case "exp.advances":

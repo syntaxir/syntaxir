@@ -240,7 +240,7 @@ func (p *Parser) Longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
 		if len(f.Vals) == 0 {
 			p.Reset(m0)
 		} else {
-			p.Saved = append(p.Saved[:0], f.Vals...)
+			p.Saved = append(cutStack(&p.peaks.saved, p.Saved, 0), f.Vals...)
 			p.Reset(m0)
 			copy(f.Vals, p.Saved)
 		}
@@ -268,7 +268,7 @@ func (p *Parser) skipTrivia(r *Rule) {
 		if p.Missing != nil {
 			p.ResetMissing(m.missing)
 		}
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)
 	}
 }
 
@@ -282,9 +282,9 @@ func (p *Parser) Reset(m Mark) {
 	if p.Missing != nil {
 		p.ResetMissing(m.missing)
 	}
-	p.Recovered = p.Recovered[:m.Recovered]
+	p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)
 	p.UndoCaptures(m.Trail)
-	p.Trail = p.Trail[:m.Trail]
+	p.Trail = cutStack(&p.peaks.trail, p.Trail, m.Trail)
 }
 
 // TriviaBegin begins the trivia of an Operators Rule: the
@@ -309,7 +309,7 @@ func (p *Parser) TriviaEnd(m Mark, ok bool) {
 		if p.Missing != nil {
 			p.ResetMissing(m.missing)
 		}
-		p.Recovered = p.Recovered[:m.Recovered]
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)
 	}
 }
 
@@ -370,7 +370,7 @@ func (p *Parser) LongestStep(st *LongestState, v *valueimpl.Node, ok bool) (*Ope
 	if len(st.F.Vals) == 0 {
 		p.Reset(st.M0)
 	} else {
-		p.Saved = append(p.Saved[:0], st.F.Vals...)
+		p.Saved = append(cutStack(&p.peaks.saved, p.Saved, 0), st.F.Vals...)
 		p.Reset(st.M0)
 		copy(st.F.Vals, p.Saved)
 	}

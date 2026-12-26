@@ -25,7 +25,7 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 	const route = "\tif store == storeMemo {\n"
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"a failed call keeps its recovered errors",
-			[]printedEdit{{"if !r.Leader && !ok {\n\t\tp.Recovered = p.Recovered[:rec]\n", "if !r.Leader && !ok {\n"}},
+			[]printedEdit{{"if !r.Leader && !ok {\n\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)\n", "if !r.Leader && !ok {\n"}},
 			"^TestDocumentFailedEntriesHoldNoErrors$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
 		{"an entry examines no input beyond its position",
 			[]printedEdit{{examine, "entry.Examined, entry.From, entry.Positional = uint32(start), int32(p.lw), false"}},
@@ -72,7 +72,7 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 func TestExpectationRecordMutantsFail(t *testing.T) {
 	const (
 		dropped   = "if p.Silent > 0 || pos < p.Farthest {\n\t\treturn"
-		reset     = "\n\t\tp.Exp = p.Exp[:p.ExpBase]\n\t\tp.ExpBits = 0\n"
+		reset     = "\n\t\tp.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)\n\t\tp.ExpBits = 0\n"
 		off       = "\tif !p.Expectations {\n\t\tif len(p.Exp) == p.ExpBase {\n\t\t\tp.Exp = append(p.Exp, ExpFar)\n\t\t}\n\t\treturn\n\t}\n"
 		mergeOff  = "if !(p.Silent > 0 || far < p.Farthest) {"
 		mergeFill = "\t\t\t\tif len(p.Exp) == p.ExpBase {\n\t\t\t\t\tp.Exp = append(p.Exp, ExpFar)\n\t\t\t\t}\n"
@@ -93,7 +93,7 @@ func TestExpectationRecordMutantsFail(t *testing.T) {
 		{"an expectation before the farthest failure is recorded",
 			[]printedEdit{{dropped, "if p.Silent > 0 {\n\t\treturn"}}, scan, here},
 		{"an expectation past the farthest failure leaves the position",
-			[]printedEdit{{"\t\tp.Farthest = pos\n\t\tp.Exp = p.Exp[:p.ExpBase]\n", "\t\tp.Exp = p.Exp[:p.ExpBase]\n"}}, merge, here},
+			[]printedEdit{{"\t\tp.Farthest = pos\n\t\tp.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)\n", "\t\tp.Exp = cutStack(&p.peaks.exp, p.Exp, p.ExpBase)\n"}}, merge, here},
 		{"an expectation past the farthest failure keeps the entries",
 			[]printedEdit{{reset, "\n\t\tp.ExpBits = 0\n"}}, merge, here},
 		{"a record without expectations has no placeholder",
@@ -262,15 +262,15 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"skipTrivia", "\tp.Silent = p.Silent + 1\n", ""}, {"skipTrivia", "\tp.Silent = p.Silent - 1\n", ""}},
 			{{"skipTrivia", "\t\tp.Reset(m)\n", ""}},
 			{{"skipTrivia", "\t\tif p.Missing != nil {\n\t\t\tp.ResetMissing(m.missing)\n\t\t}\n", ""}},
-			{{"skipTrivia", "\t\tp.Recovered = p.Recovered[:m.Recovered]\n", ""}},
+			{{"skipTrivia", "\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)\n", ""}},
 			{{"TriviaBegin", "\tp.Silent = p.Silent + 1\n", ""}, {"TriviaEnd", "\tp.Silent = p.Silent - 1\n", ""}},
 			{{"TriviaEnd", "\t\tp.Reset(m)\n", ""}},
 			{{"TriviaEnd", "\t\tif p.Missing != nil {\n\t\t\tp.ResetMissing(m.missing)\n\t\t}\n", ""}},
-			{{"TriviaEnd", "\t\tp.Recovered = p.Recovered[:m.Recovered]\n", ""}},
+			{{"TriviaEnd", "\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)\n", ""}},
 			{{"Reset", "\tp.Pos = m.Pos\n", ""}},
 			{{"Reset", "\tp.Env = m.Env\n", ""}},
 			{{"Reset", "\tif p.Missing != nil {\n\t\tp.ResetMissing(m.missing)\n\t}\n", ""}},
-			{{"Reset", "\tp.Recovered = p.Recovered[:m.Recovered]\n", ""}},
+			{{"Reset", "\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, m.Recovered)\n", ""}},
 			{{"ExprRhs", "st.Lhs, rhs)\n\tst.LastNone = -1\n", "st.Lhs, rhs)\n"}},
 			{{"LongestStep", "\t\tp.cutFailed = st.CutFailed\n", ""}},
 			{{"LongestStep", "\tp.Cut = false\n", ""}},
@@ -339,7 +339,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"LongestStep", "\t\t\tp.SpendN(uint64(len(p.Recovered) - st.M0.Recovered))\n", ""}},
 		}},
 		{"^TestBudgetResetRestoresRepeatedCaptureWritesInReverse$", "syntaxir.dev/sxir/internal/runtime/state", [][]funcEdit{
-			{{"Reset", "\tp.Trail = p.Trail[:m.Trail]\n", ""}},
+			{{"Reset", "\tp.Trail = cutStack(&p.peaks.trail, p.Trail, m.Trail)\n", ""}},
 		}},
 		{"^TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration$", "syntaxir.dev/sxir/internal/runtime/vm", [][]funcEdit{
 			{{"Longest", "\t\t\tp.Saved = append(p.Saved[:0], f.Vals...)\n\t\t\tp.Reset(m0)\n\t\t\tcopy(f.Vals, p.Saved)\n", "\t\t\tp.Reset(m0)\n"}},
@@ -568,7 +568,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"an error of the diagnostic callback is ignored",
 			[]printedEdit{{"if err := p.ReportRecovered(); err != nil {\n\t\tpanic(Fatal{Err: err})\n\t}", "_ = p.ReportRecovered()"}},
 			"^TestStreamDiagnosticCallbackWithoutElementReceiverStopsBeforeLaterRead$", inCore},
-		{"the trail stays", []printedEdit{{"\tp.Trail = p.Trail[:0]\n", ""}}, storage, vm},
+		{"the trail stays", []printedEdit{{"\tp.Trail = cutStack(&p.peaks.trail, p.Trail, 0)\n", ""}}, storage, vm},
 		{"the frames stay", []printedEdit{{"\tif StreamFrameScratch {\n\t\t// Only the frames taken before the repetition began are live at an element boundary.\n\t\tp.RewindFrames(p.streamFrames)\n\t}\n", ""}}, "^TestStreamCommitDiscardsAndReleasesUnderAnyLimit$", inCore},
 		{"the chunks stay", []printedEdit{{"\tp.splitChunks()\n", ""}}, held, here},
 		{"the inactive trail stays",
@@ -586,7 +586,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"cancellation in the last diagnostic is not observed",
 			[]printedEdit{{"\t\tp.DiagnosticTail.Add(original)\n\t}\n\tif BudgetControlsEnabled {\n\t\tp.Control.Check()\n\t}\n", "\t\tp.DiagnosticTail.Add(original)\n\t}\n"}}, ends, inCore},
 		{"the settled errors stay in the scratch", []printedEdit{{"\t\tclear(p.Recovered[:cap(p.Recovered)])\n", ""}}, scratch, inCore},
-		{"the settled errors stay recorded", []printedEdit{{"\t\tp.Recovered = p.Recovered[:0]\n", ""}}, scratch, inCore},
+		{"the settled errors stay recorded", []printedEdit{{"\t\tp.Recovered = cutStack(&p.peaks.recovered, p.Recovered, 0)\n", ""}}, scratch, inCore},
 		{"the settled errors of a large scratch stay", []printedEdit{{"\t\tp.Recovered = nil\n", ""}}, scratch, inCore},
 		{"the count of reported errors stays", []printedEdit{{"\tp.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil\n", ""}}, "^TestStreamCommitForgetsTheDiagnosedCount$", inCore},
 		{"the settled errors stay counted", []printedEdit{{"\t\tp.Control.errs = 0\n", ""}}, "^TestMemoryLimitStream$", here},

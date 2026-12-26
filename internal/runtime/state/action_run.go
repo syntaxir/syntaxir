@@ -9,12 +9,14 @@ import (
 
 // actionRegs holds the registers of the action programs that a parser evaluates, in four files (see
 // ActionProgram). An evaluation takes its registers above the current tops and gives them back when
-// it returns.
+// it returns. peaks are the most registers of each file taken at once, by which the memory count
+// holds the files, a working stack (bytes).
 type actionRegs struct {
-	a []any
-	n []int
-	s [][]*valueimpl.Node
-	t []string
+	a     []any
+	n     []int
+	s     [][]*valueimpl.Node
+	t     []string
+	peaks actionPeaks
 	// lists holds, for a register of s that is empty, the list whose elements it stands for and that is read in place,
 	// because having them as a slice would copy them (valFlat). It is empty until an evaluation reads such a list.
 	// The instructions look here only where they find an empty register, or an index beyond its elements: a program
@@ -122,10 +124,15 @@ func (p *Parser) sharedOne(s [][]*valueimpl.Node, r int32, i int) []*valueimpl.N
 	return one[:]
 }
 
+// actionPeaks are the high-water marks of the files of actionRegs.
+type actionPeaks struct{ a, n, s, t, lists int }
+
+// bytes returns the bytes of the most registers of each file taken at once.
 func (r *actionRegs) bytes() uint64 {
-	return uint64(cap(r.a))*anyBytes + uint64(cap(r.n))*intBytes +
-		uint64(cap(r.s))*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + uint64(cap(r.t))*uint64(unsafe.Sizeof("")) +
-		uint64(cap(r.lists))*uint64(unsafe.Sizeof(sharedList{}))
+	k := &r.peaks
+	return notePeak(&k.a, r.a)*anyBytes + notePeak(&k.n, r.n)*intBytes +
+		notePeak(&k.s, r.s)*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + notePeak(&k.t, r.t)*uint64(unsafe.Sizeof("")) +
+		notePeak(&k.lists, r.lists)*uint64(unsafe.Sizeof(sharedList{}))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -150,12 +157,13 @@ func (t *ActionProgram) Eval(c *EvalCtx) (any, error) {
 	clear(a)
 	clear(s)
 	clear(ts)
+	k := &r.peaks
 	if len(r.lists) > sb {
 		clear(r.lists[sb:])
 		r.one[0] = nil
-		r.lists = r.lists[:sb]
+		r.lists = cutStack(&k.lists, r.lists, sb)
 	}
-	r.a, r.n, r.s, r.t = r.a[:ab], r.n[:nb], r.s[:sb], r.t[:tb]
+	r.a, r.n, r.s, r.t = cutStack(&k.a, r.a, ab), cutStack(&k.n, r.n, nb), cutStack(&k.s, r.s, sb), cutStack(&k.t, r.t, tb)
 	return v, err
 }
 
