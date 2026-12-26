@@ -6,14 +6,15 @@ import "syscall/js"
 
 func init() {
 	// In WebAssembly, Go function calls nest on the stack of the JavaScript engine, which is much
-	// smaller than a goroutine's: a parse that nests too deeply, or the recursive encoding of a deep
-	// tree, overflows it and stops the program. The smallest stack measured with testdata/stackprobe.mjs
-	// is that of a Web Worker of WebKit 18.4, which overflowed at about 750 nested recursive rule calls
-	// with the closure backend and at trees nested about 710 levels deep; Chromium and Firefox hold
-	// more. The limits leave a margin of at least two for the example grammars. On bytecode, the
-	// playground's default, a rule call takes no more stack in a rule with more deeply nested
+	// smaller than a goroutine's: a parse that nests too deeply overflows it and stops the program.
+	// The closure and bytecode backends recurse once or more per rule call. The smallest stack
+	// measured with testdata/stackprobe.mjs is that of a Web Worker of WebKit 18.4; for the example
+	// grammars it holds at least 1.9 times maxDepth on bytecode, the playground's default, and 1.4
+	// times on closure. A rule call takes no more stack on bytecode in a rule with more deeply nested
 	// expressions; on closure it does, so such a rule can overflow below the limit there, after which
-	// the page restarts the worker. See docs/design/records/016-web-site-and-playground.md.
+	// the page restarts the worker. Trees are encoded without recursion; maxTreeDepth bounds the size
+	// of the indented JSON and of the page's view. See
+	// docs/design/records/016-web-site-and-playground.md.
 	maxDepth = 350
 	maxTreeDepth = 350
 }

@@ -81,13 +81,16 @@ program. The playground therefore limits nesting more than the engine does:
   so this allows about 115 nested arrays, where `sxir parse` handles thousands. The bytecode-iterative backend keeps rule
   calls on its own stack and has no such limit.
 - Trees nested more than **350** levels deep are not shown: the input matches, and the status says how deep the tree
-  is. Encoding a tree as JSON or an S-expression takes stack for each level.
+  is. The indented JSON and the tree view grow with the depth.
 
-The limits leave a margin of at least two over what overflowed in measurements with the example grammars, and with the
-bytecode backend also for rules with nested expressions (see
+In measurements with the example grammars, the browser engine with the smallest stack held 3.9 times the rule limit
+with the bytecode backend and 2.1 times with the closure backend for nested input. Long chains of right-associative or
+prefix operators in the left-recursive calculator take more stack per call: there the margin is about 1.9 with bytecode
+and 1.4 with closure (see
 [design record 016](../design/records/016-web-site-and-playground.md#nesting-and-the-browsers-stack)). With the closure
 backend, a rule call takes more stack the more deeply the rule's expressions nest, so a rule with a few nested
-expressions can overflow below the limit. If a parse overflows the stack, the worker is restarted and the status says so.
+expressions can overflow below the limit. If a parse overflows the stack, the worker is restarted and the status says
+so.
 
 These limits are on the parse of the input. The grammar text has no nesting limit: a grammar with a few hundred nested
 groups can overflow the stack while it is compiled or formatted, and one with a chain of a few thousand rules while it

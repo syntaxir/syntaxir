@@ -40,9 +40,10 @@ deployment are covered by [website maintenance](../../site.md).
   natively: the request handling is in a file without build tags, and only the few lines that register the functions
   with `syscall/js` are WebAssembly-specific. A native `main` (behind the opposite build tag) keeps `go vet ./...` and
   `go test ./...` working.
-- `parse` returns the tree as the exact text `sxir parse` prints (an indented `json.Encoder`) and as the S-expression
-  (`Node.String`), rather than as a JavaScript object. The page parses the JSON for the tree view, and the smoke test can
-  compare bytes with the command.
+- `parse` returns the tree as the exact text `sxir parse` prints and as the S-expression (`Node.String`), rather than
+  as a JavaScript object. The page parses the JSON for the tree view, and the smoke test can compare bytes with the
+  command. The playground writes that indented JSON itself, without recursion: an indented `json.Encoder` reformats
+  the output of a `MarshalJSON` method recursively, once per level of the tree.
 - Errors are converted with `errors.As` into the public `SyntaxError` and `SyntaxErrors`. Grammar and compile errors
   are only available as text through the public API, one error per line in the form `line:col: message`; the API
   splits them into diagnostics with positions. This keeps the playground on the public API, at the cost of depending
@@ -55,37 +56,59 @@ deployment are covered by [website maintenance](../../site.md).
 Go compiled to WebAssembly makes every Go function call a WebAssembly call, so recursion consumes the JavaScript
 engine's native stack, which is about 1 MB and cannot be raised by a page. When it runs out, the engine throws
 ("Maximum call stack size exceeded", "too much recursion" in Firefox) and the Go program cannot continue. The engine's
-own limit of 100,000 nested rule calls is far beyond that, and three things recurse: the closure and bytecode backends
-(once or more per rule call), `encoding/json` and `Node.String` (once per tree level).
+own limit of 100,000 nested rule calls is far beyond that. What recurses with the input is the closure and bytecode
+backends, once or more per rule call. The trees of a parse are written as JSON and as S-expressions on a stack of the
+program's own.
 
-The thresholds are measured with a probe kept in the test data of `cmd/playground`, on the examples (nested JSON arrays,
-parenthesized calculator and minilang expressions, nested minilang blocks and XML elements) in a Web Worker of each
-browser engine, on macOS arm64: WebKit 18.4 and Chromium 136.0.7103.25 as playwright-core 1.52.0 downloads them, and
-Firefox 162.0.1 (Playwright revision 1589, from playwright-core 1.66.1). The smallest of each, over the grammars:
+The thresholds are measured with a probe kept in the test data of `cmd/playground`, in a Web Worker of each browser
+engine, on macOS arm64: WebKit 18.4 (Safari's engine) and Chromium 136.0.7103.25 as playwright-core 1.52.0 downloads
+them, and Firefox 162.0.1 (Playwright revision 1589, from playwright-core 1.66.1), measured in December 2026. Inputs
+that nest are nested JSON arrays and objects, parenthesized calculator and minilang expressions, and nested minilang
+blocks and XML elements. The table gives the rule calls at which the stack overflows, the smallest over those inputs,
+and the same for a rule whose body nests 1, 3, 6 and 10 groups of captures, choices and repetitions around its
+recursive call:
 
-| Engine (measured December 2026) | Rule calls at overflow, closure | Rule calls at overflow, bytecode | Tree depth at overflow |
+| Rule calls at overflow | WebKit 18.4 | Chromium 136 | Firefox 162 |
 |:--|--:|--:|--:|
-| WebKit 18.4 (Safari's engine) | 751 | 1,367 | 711 |
-| Chromium 136 | 1,367 | 2,656 | 1,308 |
-| Firefox 162 | 2,401 | 3,046 | 2,579 |
+| Example grammars, bytecode | 1,367 | 2,656 | 3,046 |
+| Example grammars, closure | 751 | 1,386 | 2,401 |
+| Nested expressions, bytecode | 1,659 | 3,281 | 3,750 |
+| Nested expressions 1 / 3 / 6 / 10, closure | 346 / 243 / 134 / 84 | 620 / 284 / 158 / 99 | 1,112 / 511 / 284 / 178 |
+
+An input can also make the parse recurse without nesting, as a chain of operators or of `else if` does, and some rules
+take more stack per call than those above. The next table gives, for such chains, the depth of the tree at which the
+parse overflows when the rule limit is out of the way, on bytecode / closure, next to the deepest tree that the limit
+of 350 rule calls lets through (measured in Node with the playground's build):
+
+| Chain | Deepest tree at 350 calls | WebKit 18.4 | Chromium 136 | Firefox 162 |
+|:--|--:|--:|--:|--:|
+| `calculator-lr`, right-associative operators | 115 | 218 / 176 | 420 / 300 | 666 / 420 |
+| `calculator-lr`, prefix operators | 173 | 328 / 250 | 630 / 420 | 931 / 594 |
+| `minilang`, `else if` | 175 | 989 / 643 | 1,500+ / 724 | 1,500+ / 1,500+ |
+| `outline`, indentation | 233 | 1,187 / 519 | 1,500+ / 971 | 1,500+ / 1,500+ |
+
+The other chains the probe tries (left-associative operators, the operators of `calculator` and `minilang`, and the
+postfix forms) reached trees of 1,500 levels, where the probe stops, in all three engines. With the playground's limits
+no chain of up to 10,000 links (1,000 lines for `outline`) overflowed.
 
 The playground sets a depth limit of 350 for the backends that recurse, and refuses to encode trees nested more than
-350 levels (measured without recursion, and reported with the depth). Both leave a margin of at least two over the
-smallest stack for the example grammars, and Safari itself and mobile browsers were not measured.
+350 levels (measured without recursion, and reported with the depth), which bounds the indented JSON and the page's
+view of the tree. For the example grammars, the smallest stack measured holds at least 3.9 times the rule limit on
+bytecode and 2.1 times on closure for inputs that nest, and about 1.9 times on bytecode and 1.4 times on closure for
+the `calculator-lr` chains. Safari itself and mobile browsers were not measured.
 
 **The default backend is bytecode**, not the engine's closure backend. The stack that a rule call takes on the closure
-backend grows with the nesting of the rule's expressions: in WebKit, a rule whose body nests 1, 3, 6 and 10 groups of
-captures, choices and repetitions overflowed after 346, 243, 134 and 84 rule calls, below the limit, and no limit low
-enough for every grammar would leave the examples usable. On bytecode the same rules all held 1,659 rule calls, 4.7
-times the limit, and over the example grammars it held at least 1,367, 3.9 times. Closure stays selectable, to compare
-the backends; a rule with nested expressions can overflow below the limit on it, after which the page restarts the
-worker.
+backend grows with the nesting of the rule's expressions: in WebKit the nested-expression rules of the first table
+overflowed below the limit, and no limit low enough for every grammar would leave the examples usable. On bytecode the same rules all held 1,659 rule
+calls, 4.7 times the limit. Closure stays selectable, to compare the backends; a rule with nested expressions can
+overflow below the limit on it, after which the page restarts the worker.
 
-One limit for every browser makes a shared link behave the same everywhere. The iterative backend gets no rule limit: its rule calls do
-not recurse, and its trees are caught by the tree limit. Natively, the tree limit is 4,000, below what `encoding/json`
-accepts (10,000 levels of JSON, two per node level). As a last resort, the page restarts the worker when a call fails
-with a stack overflow and says that the parse needed more stack than the browser provides. The smoke test checks in Node
-that nesting of 400 and 5,000 levels ends with these errors and leaves the program running.
+One limit for every browser makes a shared link behave the same everywhere. The iterative backend gets no rule limit:
+its rule calls do not recurse, and its trees are caught by the tree limit. Natively, the tree limit is 4,000, which
+bounds the size of the indented JSON: it grows with the square of the depth. As a last resort, the page restarts the
+worker when a call fails with a stack overflow and says that the parse needed more stack than the browser provides.
+The smoke test checks in Node that the limits are 350 and that deeper input ends with their errors and leaves the
+program running.
 
 ### The Page
 
