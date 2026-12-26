@@ -106,6 +106,7 @@ stall=${TESTSLOT_STALL:-300}
 stale=${TESTSLOT_STALE:-10}
 case $stale in '' | *[!0-9]* | 0) echo "testslot.sh: TESTSLOT_STALE must be a positive number of seconds, not '$stale'" >&2; exit 2 ;; esac
 mkdir -p "$D" "$Q"
+sxir_cache_trim
 # slot_count prints the shared slot count, creating slots/count when it is absent and, for a caller without
 # TESTSLOT_N, setting it to the count of the CPU budget (sxir_cpu_slots). The file is written aside and linked into
 # place, so that it appears with its value and the first link wins, or moved over the file it changes.
