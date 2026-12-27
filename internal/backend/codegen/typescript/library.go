@@ -97,13 +97,16 @@ func LibrarySource() (*library.Library, error) {
 	return &library.Library{Module: compositions(), Requests: rs, Features: common.AllFeatures}, nil
 }
 
+// libraryParams are the parameters of the step print-ts-lib: those that libSettings reads.
+var libraryParams = append([]string{codegen.DirectReads}, libParams...)
+
 // LibraryPrinting is the step print-ts-lib: it prints the file of the TypeScript library alone
 // (common.LibOnly) from the library's source in the options of the target of the pipeline
 // (codegen.TargetFeature) and the specialized compositions of the library.
 var LibraryPrinting = pipe.New(pipe.Def[*library.Library, result.Output]{
 	Decl: pipe.Decl{Name: "print-ts-lib", Required: true, Obligation: "The file is the TypeScript library of the specialized compositions.",
 		Features: []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:   libParams, Patterns: libParams},
+		Params:   libraryParams, Patterns: libraryParams},
 	In: library.IR, Out: result.IR,
 	Run: func(c *pipe.Ctx[*library.Library], l *library.Library) (result.Output, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)

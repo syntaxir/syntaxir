@@ -43,7 +43,8 @@ var (
 // tsConformLibs returns the sources of the whole TypeScript library as bundles: with the used features off, so
 // that each holds the functions that no parser of its grammar uses, as by default, with every setting of the
 // TypeScript printer that is on by default off (the reference forms), and with every experiment of the
-// TypeScript printer on. The suites of the code that the settings change run all three.
+// TypeScript printer on. A setting that the Go printer has too is among those that are off if it changes the
+// library (switchesTSLibrary). The suites of the code that the settings change run all three.
 func tsConformLibs(t testing.TB) []tsConformLibrary {
 	t.Helper()
 	tsLibOnce.Do(func() {
@@ -56,8 +57,18 @@ func tsConformLibs(t testing.TB) []tsConformLibrary {
 		var off []string
 		var experiments pass.Settings
 		for _, f := range pass.Flags() {
-			if f.Backends != pass.On(pass.BackendTypeScript) || f.Kind != pass.KindPrinter {
+			if f.Kind != pass.KindPrinter {
 				continue
+			}
+			if f.Backends != pass.On(pass.BackendTypeScript) {
+				switches, err := switchesTSLibrary(f)
+				if err != nil {
+					tsLibErr = err
+					return
+				}
+				if !switches {
+					continue
+				}
 			}
 			if f.Default != 0 {
 				off = append(off, f.Name)
@@ -69,6 +80,10 @@ func tsConformLibs(t testing.TB) []tsConformLibrary {
 					return
 				}
 			}
+		}
+		if !slices.Contains(off, common.DirectReads) {
+			tsLibErr = fmt.Errorf("the reference library keeps the reads of %s: the settings that are off are %q", common.DirectReads, off)
+			return
 		}
 		references, err := pass.Settings{}.Without(off...)
 		if err != nil {
@@ -100,6 +115,16 @@ func tsConformLibs(t testing.TB) []tsConformLibrary {
 		t.Fatal(tsLibErr)
 	}
 	return tsLibs
+}
+
+// switchesTSLibrary reports whether the setting f, which is on by default, changes the TypeScript library
+// itself when it is off.
+func switchesTSLibrary(f pass.Flag) (bool, error) {
+	if f.Default == 0 || f.Backends&pass.On(pass.BackendTypeScript) == 0 {
+		return false, nil
+	}
+	off, err := pass.Settings{}.Without(f.Name)
+	return typescript.LibSettingsFor(off) != typescript.LibSettingsFor(pass.Settings{}), err
 }
 
 // tsConformLib returns the source of the whole TypeScript library as by default (tsConformLibs).

@@ -11,6 +11,9 @@ const (
 	// (ParserFeatures); with it off, a parser has AllFeatures, the differential baseline of the
 	// pruning.
 	UsedFeatures = "used-features"
+	// DirectReads reads the input in place, with the library's read as the fallback. Each read that a
+	// printer decides is one site of it (Params.Decide).
+	DirectReads = "direct-reads"
 )
 
 // LibraryShaking is the site of UsedFeatures (Params.Decide) that leaves out the declarations of an
@@ -29,6 +32,9 @@ type Params struct {
 	// UsedFeatures narrows the library of a parser to the features that the analysis finds
 	// (ParserFeatures).
 	UsedFeatures bool
+	// DirectReads reads the input in place: the next character and the stretch of a scan loop
+	// (ScanLoop), with the library's read as the fallback; off, every read is the library's.
+	DirectReads bool
 	// Allow, if not nil, decides one site of a parameter that is on: the printing step's decision of
 	// the pattern named like the parameter (pipe.Ctx.Allow), which a bisection limit can skip. A
 	// skipped site is printed as with the parameter off. Nil allows every site.

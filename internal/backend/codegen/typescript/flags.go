@@ -1,6 +1,7 @@
 package typescript
 
 import (
+	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/typescript/print"
 	"syntaxir.dev/sxir/internal/pass"
 )
@@ -52,6 +53,7 @@ func libSettings(value func(string) int, allow func(string) bool) print.LibSetti
 		GrowthInPlace:     on(GrowthInPlace),
 		LazyFields:        on(LazyFields),
 		CarryFields:       on(CarryFields),
+		LibraryReads:      !on(codegen.DirectReads),
 	}
 }
 
@@ -61,7 +63,8 @@ func LibSettingsFor(s pass.Settings) print.LibSettings {
 	return libSettings(s.Value, func(string) bool { return true })
 }
 
-// libParams are the parameters of the library's own code (libSettings).
+// libParams are the parameters of the library's own code that only the TypeScript backend has; the settings of
+// the library (libSettings) are those and codegen.DirectReads.
 var libParams = []string{GuardedLengths, SharedEmptyFields, FrameReuse, PopShrinks, DeepCalls, OwnedConversion, PackedFailures, SettledLimit, GrowthInPlace, LazyFields, CarryFields}
 
 func init() {

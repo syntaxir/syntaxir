@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -77,7 +76,7 @@ func TestDirectReadsScanStretchPrinted(t *testing.T) {
 	if !strings.Contains(on, directReadsStretch) {
 		t.Fatal("the setting on prints no ASCII stretch")
 	}
-	off, _ := generateDirectReads(t, nil, common.GenOptions{NoOpt: []string{print.DirectReads}})
+	off, _ := generateDirectReads(t, nil, common.GenOptions{NoOpt: []string{common.DirectReads}})
 	if strings.Contains(off, directReadsStretch) {
 		t.Fatal("the setting off prints an ASCII stretch")
 	}
@@ -135,7 +134,7 @@ func TestDirectReadsScanStretchParity(t *testing.T) {
 func TestDirectReadsDisabledParity(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
-	off := common.GenOptions{NoOpt: []string{print.DirectReads}}
+	off := common.GenOptions{NoOpt: []string{common.DirectReads}}
 	codegentest.GeneratedTypesCorpusTyped(t, directReadsGoBin(), directReadsCases, off, off, 0)
 }
 

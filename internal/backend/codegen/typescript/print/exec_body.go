@@ -48,6 +48,11 @@ type BodyTarget struct {
 	// Test, if not nil, returns the condition of an If with an Init, which then is not printed
 	// apart, or reports false to print the Init before the If. expr prints an expression.
 	Test func(s *code.If, expr func(code.Expr) string, dead bool) (string, bool)
+	// Scan, if not nil, reports whether the scan loop being printed gets a stretch, which matches its characters
+	// in place (bodyPrinter.stretch). Body asks it once for each reachable loop that may have one.
+	Scan func() bool
+	// Units reports that the parser counts compute units, to which an advance adds the size of what it advances over.
+	Units bool
 	// Pure reports whether evaluating a call of an operation has no effect, for leaving out unread
 	// assignments.
 	Pure func(c *code.Call) bool
@@ -232,7 +237,12 @@ func (p *bodyPrinter) loop(s *code.Loop) {
 		head = "for (;;)"
 	}
 	enter := p.dead
-	body := p.scoped(func() { p.stmts(s.Body.Stmts) })
+	body := p.scoped(func() {
+		if x, ok := p.scanStretch(s); ok && !p.dead && p.t.Scan != nil && p.t.Scan() {
+			p.stretch(x)
+		}
+		p.stmts(s.Body.Stmts)
+	})
 	label := ""
 	if p.used[s.Label] {
 		label = p.t.Label(s.Label) + ": "

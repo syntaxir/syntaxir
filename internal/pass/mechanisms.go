@@ -133,7 +133,7 @@ var mechanisms = []Mechanism{
 	{ID: "M060", Title: "Left-Recursion Growth State", Page: "M060-left-recursion-growth.md",
 		Scope: "Left-recursion seed growth in Go", Full: Engines | GeneratedGo},
 	{ID: "M080", Title: "Direct Code-Point Access", Page: "M080-direct-code-point-access.md",
-		Scope: "Direct generated Go bodies over code points", Partial: GeneratedGo},
+		Scope: "Direct generated Go bodies over code points, and the terminals and scan loops of generated TypeScript", Partial: Generated},
 	{ID: "M090", Title: "Diagnostic Line Index", Page: "M090-diagnostic-line-index.md",
 		Scope: "Lines and columns of diagnostics", Full: Engines | Generated},
 	{ID: "M100", Title: "Absent Expectation Filter", Page: "M100-absent-expectation-filter.md",
