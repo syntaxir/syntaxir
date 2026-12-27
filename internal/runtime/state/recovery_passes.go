@@ -53,9 +53,9 @@ func (p *Parser) rereadBytes() uint64 {
 
 // dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
 // passes the memory limit, the limit of the parse, with used the memory count with them and rise
-// its increase since the previous check: the strict pass goes on alone, and the recovery pass that would read them again stops for memory
-// before it starts (RereadStop). Dropping them lowers the count. It reports whether it dropped
-// them. It is safe on a nil receiver.
+// its increase since the previous check: the strict pass goes on alone, and the recovery pass that
+// would read them again stops for memory before it starts (RereadStop). Dropping them lowers the
+// count. It reports whether it dropped them. It is safe on a nil receiver.
 func (p *Parser) dropReread(limit, used, rise uint64) bool {
 	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
 		return false
@@ -119,25 +119,25 @@ func (c *BudgetControl) ReleasePass() {
 }
 
 // TakeStrictEntries takes, from p, a parser whose strict pass has ended, the entries of p's memo
-// that the recovery pass may read (HandStrictEntries): those of the
-// rules for which reads reports true, which are the rules that some rule of the recovery pass reads
-// the strict memo for (Rule.StrictID). Those are pass-independent rules, whose entries are sound for
-// the recovery pass (spec/proofs/strict-first.md, Lemma 2). The entries are copied into a table of
-// their own, which the recovery pass reads and never stores in, so that the storage of every other
-// entry, and of the first-call records, goes with p's scratch, which can then be released before
-// the recovery pass takes a scratch. The results that the dependency memo keeps in
-// contexts are never in the table: they are dropped when their growth ends, and a seed that grows
-// is no result of a call. A table without entries is not taken.
+// that the recovery pass may read (HandStrictEntries): those of the rules for which reads reports
+// true, which are the rules that some rule of the recovery pass reads the strict memo for
+// (Rule.StrictID). Those are pass-independent rules, whose entries are sound for the recovery pass
+// (spec/proofs/strict-first.md, Lemma 2). The entries are copied into a table of their own, which
+// the recovery pass reads and never stores in, so that the storage of every other entry, and of the
+// first-call records, goes with p's scratch, which can then be released before the recovery pass
+// takes a scratch. The results that the dependency memo keeps in contexts are never in the table:
+// they are dropped when their growth ends, and a seed that grows is no result of a call. A table
+// without entries is not taken.
 //
 // The entries of a reader parse that commits include those that the anchors took when the memo was
 // pruned past them (Anchor.memo), which are results at the anchors' positions like any other.
 //
 // The memory of the handed entries stays counted under c: the table by its own count, which
-// MemoryUsed reads through the parser of the recovery pass, and the keys of the entries and the storage of the strict pass's
-// values, which entries with values keep reachable, in c.shared. The values are counted by the
-// chunks that the strict pass took, as a stream counts what its memo entries may keep after a commit
-// (memoryCounts.pending): a value keeps its chunk. A table whose entries hold no value, as in a
-// recognition, keeps none of them. It is safe on a nil c.
+// MemoryUsed reads through the parser of the recovery pass, and the keys of the entries and the
+// storage of the strict pass's values, which entries with values keep reachable, in c.shared. The
+// values are counted by the chunks that the strict pass took, as a stream counts what its memo
+// entries may keep after a commit (memoryCounts.pending): a value keeps its chunk. A table whose
+// entries hold no value, as in a recognition, keeps none of them. It is safe on a nil c.
 func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool) StrictEntries {
 	t := p.Memo
 	if t == nil || reads == nil || p.tune.ShareMut == ShareOff {

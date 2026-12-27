@@ -215,10 +215,10 @@ func (prog *Program) recoveryBase(o ParseOptions) (*Program, error) {
 // (state.BudgetControl.AddPass). The new parser reads the entries of p's memo that the recovery pass
 // shares with the strict pass, those of the pass-independent rules that some rule of active reads
 // them for (strictReads, state.Parser.TakeStrictEntries); the memory of those entries stays counted.
-// It releases p, whose input it moves, before it takes the scratch of the new parser. A reader parse commits again (state.Input.ReaderCommits) when
-// commits reads it. When reread is not nil, the recovery pass reads its input from reread, the
-// source read again from its start, with the unit and the input limit of the strict pass, instead
-// of taking the input of p.
+// It releases p, whose input it moves, before it takes the scratch of the new parser. A reader
+// parse commits again (state.Input.ReaderCommits) when commits reads it. When reread is not nil,
+// the recovery pass reads its input from reread, the source read again from its start, with the
+// unit and the input limit of the strict pass, instead of taking the input of p.
 func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b Backend, f state.Family, control *state.BudgetControl, commits bool, reread io.Reader) (*state.Parser, error) {
 	reads, err := active.strictReads(strict, b, f, control)
 	if err != nil {
