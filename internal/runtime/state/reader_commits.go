@@ -40,6 +40,10 @@ type Anchor struct {
 	// memo was pruned past it, and those stored at Pos since. Only the first anchor at a position
 	// holds them (anchorAt).
 	memo *MemoEntry
+	// strict holds, in a recovery pass that reads the strict memo (Parser.StrictMemo), the entries
+	// of that memo at Pos that the anchor took when the watermark pruned the strict memo past it,
+	// under their keys in the strict program. The recovery pass stores none there.
+	strict *MemoEntry
 }
 
 // farRecord is a farthest failure position with its line and column (ok), recorded before the
@@ -304,7 +308,60 @@ func (p *Parser) pruneBelow(w int) {
 		t.dropIndex(a.Pos)
 	}
 	t.Prune(w)
+	p.pruneStrictBelow(w)
 	p.pruneSkipRecords(w)
+}
+
+// pruneStrictBelow prunes the strict memo that a recovery pass reads (StrictMemo) below w, as
+// pruneBelow prunes the pass's own memo: the entries at the positions of anchors move into the
+// first anchor at each (Anchor.strict), where a lookup below the commit point finds them
+// (strictGet), and the others are dropped, as a parse below the commit point reads only at anchors.
+func (p *Parser) pruneStrictBelow(w int) {
+	t := p.StrictMemo
+	if t == nil || w <= t.Base {
+		return
+	}
+	for i := range p.Anchors {
+		a := &p.Anchors[i]
+		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.ShareMut == ShareAnchorDrop {
+			continue
+		}
+		j := t.slot(a.Pos - t.Base)
+		if j >= len(t.Slots) || t.Slots[j] == nil {
+			continue
+		}
+		last := t.Slots[j]
+		for last.Next != nil {
+			last = last.Next
+		}
+		last.Next, a.strict = a.strict, t.Slots[j]
+		t.Slots[j] = nil
+		t.dropIndex(a.Pos)
+	}
+	t.Prune(w)
+}
+
+// strictGet looks up the entry under k, a key of the strict program, in the strict memo
+// (StrictMemo): below the commit point of a reader parse, at the anchor of the position, whose
+// entries the strict memo held there until a prune (pruneStrictBelow), and in the table otherwise.
+func (p *Parser) strictGet(k MemoKey) (*MemoEntry, bool) {
+	t := p.StrictMemo
+	if k.Pos < p.CommitPoint {
+		a := p.anchorAt(k.Pos)
+		if a == nil {
+			p.floorFail("a strict memo lookup at %d", k.Pos)
+		}
+		if k.Pos >= t.Base {
+			return p.memoGetIn(t, k)
+		}
+		for e := a.strict; e != nil; e = e.Next {
+			if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.EnvKey(), k.Env) {
+				return e, true
+			}
+		}
+		return nil, false
+	}
+	return p.memoGetIn(t, k)
 }
 
 // poison overwrites the units of the window below f with PoisonUnit.
