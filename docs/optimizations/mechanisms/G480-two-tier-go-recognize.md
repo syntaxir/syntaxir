@@ -25,9 +25,12 @@ local and return the end of the match with the outcome. The bodies read the inpu
 keep no expectations and build no values, and leave out the operations of diagnostics. A capture
 that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
 of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
-evaluated over them, with the units of its string comparisons. Recognize
-runs a batch parse of a string with the fast tier first. On any outcome other than success or an
-interruption, the exact tier parses the input again from its start.
+evaluated over them, with the units of its string comparisons. An eligible left-recursion leader of
+the same record grows in a loop in its call function: a local holds the end of the current result,
+each step evaluates the leader's body with it, and the left calls read it instead of entering the
+call protocol. Each step and each left call counts its unit, and the last result goes to the memo as
+in the exact tier. Recognize runs a batch parse of a string with the fast tier first. On any outcome
+other than success or an interruption, the exact tier parses the input again from its start.
 
 The fast tier runs on a host: a parser of the exact tier that `StartFast` takes from the pool and
 starts as the exact tier starts a parse. The host holds the compute counter and its checks, the
@@ -45,9 +48,13 @@ the context.
 
 The Recognize entry point of generated Go parsers, for grammars whose rules reachable from the start
 rule are within the fast tier's subset: sequences, choices, options, repetitions, lookaheads,
-terminals, calls of rules that are not left-recursive, captures, the walks of sites, and predicates
-of the in-place fragment over captures that no action builds, in grammars with or without `#stream`.
-Operators Rules, left recursion, variables, bindings, `#cut`, `#missing`, line anchors, actions that
+terminals, calls of rules that are not left-recursive, calls of eligible left-recursion leaders,
+captures, the walks of sites, and predicates of the in-place fragment over captures that no action
+builds, in grammars with or without `#stream`. A leader is eligible when it reads no variable, is not
+nullable and has a choice as its body, whose alternatives either begin with its left call, in place
+or in a step rule of their own that is no start rule, or do not reach it by left calls; the record
+gives the full conditions.
+Operators Rules, other left recursion, variables, bindings, `#cut`, `#missing`, line anchors, actions that
 a predicate's capture runs, other predicates and other operations keep the exact tier only, and the
 generated Recognize names the first construct outside the subset in its comment. A call
 that asks for missing-token insertion, expectations, a trace or a profile, or that sets a finite
@@ -57,11 +64,13 @@ backends.
 ## Controls and Measurements
 
 The setting `go-fast-tier` is an experiment, off in every profile. With it off, the parser carries no
-fast tier and Recognize runs the exact tier. Record 212 holds the state and the measurements.
+fast tier and Recognize runs the exact tier. Record 212 holds the state and the measurements of the
+first stage, and record 223 those of left recursion.
 
 ## Evidence and Implementation
 
-Record [212](../logs/212-the-go-fast-tier-setting.md) opens the experiment. The printer of generated
+Record [212](../logs/212-the-go-fast-tier-setting.md) opens the experiment, and record
+[223](../logs/223-growth-loops-of-the-go-fast-tier.md) adds left recursion. The printer of generated
 Go code prints the fast tier from the lowered recognizer table with a target of its own. The library
 of generated parsers holds the entry of the fast tier and its bail-out (`StartFast`, `FinishFast`,
 `FastBail`), the memo doors printed from the Exec IR of the call protocol, and the helpers of its

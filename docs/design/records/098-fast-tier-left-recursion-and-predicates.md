@@ -610,10 +610,34 @@ Stage F1 implements the captures and the in-place fragment in the Go printer, wi
 - **Sites.** The walks of scan and run sites that build values keep their effects on the records: a run site's walk
   gathers one nil element per iteration, whose number is the count of its list.
 
+## Stage F2 as Implemented
+
+Stage F2 implements the growth loop in the Go printer, with these choices of form:
+- **Shape.** One analysis of the Core IR gives the shape to both tiers. The direct left calls of the exact tier read
+  it without the inline form, as before. The analysis of the fast tier's subset reads it with the inline form and
+  leaves out a leader with a step rule that is a start rule.
+- **Left calls.** The immediate of `flow.callRule` names the call that reads the growing result
+  ([operations](../../../spec/flow-ir/operations.md)), from the same shape, so the fast tier tells it from a call of
+  the same leader at a later position. The exact tiers leave the name out, and their printed code is unchanged. A
+  function in which the lowering does not name every left call of the shape stays out of the fast tier.
+- **Functions.** The leader's call function holds the memo door, the loop and the store. The end of the current
+  result, or -1 for the failure that the first step reads, is a local of that function. The body of the leader and
+  the functions of its step rules take it as a parameter, which every left call reads.
+- **Nesting.** Each step enters the leader's body, and each call of a step rule enters its body, against the nesting
+  limit as in the exact tier. The left call enters nothing. The limit is therefore reached at the same point, and no
+  static peak is needed at this stage.
+- **Store.** The last result is stored after the loop with its end, and a failed growth with its start.
+- **Parses that enter at a step rule.** The grammar's entry at a step rule is a start rule, so its leader is not
+  eligible, and both entry points keep the exact tier only.
+
 ## Limitations
 
 - **Unverified.**
-  - Stages F2 to F4 and TypeScript are not implemented.
+  - Stages F3 and F4 and TypeScript are not implemented.
+  - The growth corpus has no base alternative that takes a threshold entry of record 097.
+  - The reference evaluator checks the outcome of the growths only. `Recognize` builds no value, so the comparison of
+    values belongs to stage F3.
+  - A mutant that breaks the stop rule of a growth is not among the mutants: the growth would not end.
   - The fast tier is compared with the exact tier of the same parser, with and without limit controls, in results,
     compute units and the memo that a parse leaves. On the grammars of the predicate cases, the exact tier is compared
     with the engine in results and compute units, so the fast tier meets the engine only through the exact tier; the
