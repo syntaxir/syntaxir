@@ -66,11 +66,15 @@ func NewTarget(prog codegen.Checked, derived codegen.Derived, start *common.Rule
 func (*Target) Backend() string { return "go" }
 
 // Decide returns the decision of the parser of the target, which the first call makes (Decide),
-// asking direct about the typed rules whose entry points may build their values directly; a later
-// call returns that decision and asks nothing.
-func (t *Target) Decide(direct func(*common.Rule) bool) (*Decision, error) {
+// asking direct about the typed rules whose entry points may build their values directly, and then
+// operators once whether each Operators Rule runs through functions of its own (StaticOperators); a
+// later call returns that decision and asks nothing.
+func (t *Target) Decide(direct func(*common.Rule) bool, operators func() bool) (*Decision, error) {
 	t.once.Do(func() {
 		t.decision, t.err = Decide(t.Prog, t.Derived, t.Start, t.Opts, direct)
+		if t.err == nil {
+			t.decision.StaticOperators = operators()
+		}
 		if t.err == nil && t.hooks != nil {
 			t.decision.refuse = t.hooks.RefuseRecRule
 		}
@@ -100,6 +104,9 @@ type tableSpec struct {
 // insertion program and its recognizer, the typed entry points and the tables.
 type Decision struct {
 	print.Parser
+	// StaticOperators reports whether each Operators Rule of the parser runs through functions of its
+	// own (the setting StaticOperators, decided by Target.Decide).
+	StaticOperators bool
 	// roots are the typed rules that the typed entry points enter.
 	roots []plandata.Entry
 	specs []tableSpec
