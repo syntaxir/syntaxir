@@ -804,3 +804,60 @@ func TestDocumentRecoveryInterruptionBetween(t *testing.T) {
 		t.Error("the mutant that keeps the memos between the passes is not caught")
 	}
 }
+
+// TestDocumentRecoveryStrictStorage checks that the recovery pass of a Document keeps counted the
+// storage of the strict pass's values, which the strict memo that it reads keeps reachable, as the
+// hand-off of a batch parse does: the memory count at the start of the recovery pass holds it on
+// every backend, and no first parse completes under a limit below what it holds while its recovery
+// pass runs. The mutant that leaves that storage out completes under such a limit.
+func TestDocumentRecoveryStrictStorage(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	text := strings.Repeat("ab\n", 2000) + "1\n"
+	for _, b := range docBackends {
+		var on, off state.HandoffStats
+		for _, c := range []struct {
+			mut   int
+			stats *state.HandoffStats
+		}{{0, &on}, {state.DocPassStrictUncounted, &off}} {
+			o := docRecovering(b, state.Tuning{DocPassMut: c.mut, Handoff: c.stats})
+			o.Limits.Memory = 1 << 30
+			d, err := prog.NewDocumentWith("main", text, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); !isRecovered(err) {
+				t.Fatalf("%s: %v", b, err)
+			}
+		}
+		t.Logf("%s: memory at the end of the strict pass and the start of the recovery pass %d and %d; without the strict storage %d", b, on.Strict, on.Recovery, off.Recovery)
+		if on.Recovery <= off.Recovery {
+			t.Errorf("%s: the storage of the strict pass is not counted: %d bytes at the start of the recovery pass, %d without it", b, on.Recovery, off.Recovery)
+		}
+	}
+	// least returns the least limit under which the first parse of a Document with the mutant mut
+	// completes.
+	least := func(mut int) uint64 {
+		lo, hi := uint64(1), uint64(1<<30)
+		for lo < hi {
+			mid := lo + (hi-lo)/2
+			o := docRecovering(Closure, state.Tuning{DocPassMut: mut})
+			o.Limits.Memory = mid
+			d, err := prog.NewDocumentWith("main", text, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); isRecovered(err) {
+				hi = mid
+			} else {
+				lo = mid + 1
+			}
+		}
+		return lo
+	}
+	if got, mutant := least(0), least(state.DocPassStrictUncounted); mutant >= got {
+		t.Errorf("the mutant completes from the limit %d, and the parse from %d; the mutant holds the strict storage uncounted, so it completes under a lower limit", mutant, got)
+	} else {
+		t.Logf("the parse completes from the limit %d; the mutant, which holds more than its limit, from %d", got, mutant)
+	}
+}
