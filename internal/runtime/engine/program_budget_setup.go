@@ -75,7 +75,7 @@ func (prog *Program) admitParse(start string, o ParseOptions, f state.Family, st
 	if c != nil {
 		c.Adaptive, c.Lazy = adaptive, lazy
 		if o.Limits.Compute == 0 && lim.Compute != 0 {
-			c.DefaultPasses = 1 // the default of one pass; the recovery pass adds its own (AddPass)
+			c.PassDefault = true // each pass has a default of its own (AddPass)
 		}
 	}
 	c.Check()

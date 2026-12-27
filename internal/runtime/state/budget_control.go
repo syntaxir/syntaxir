@@ -33,11 +33,13 @@ type BudgetControl struct {
 	// the default budget of the count and compares again, so that the decision and the LimitError are
 	// those of the exact budget (resolveLazy).
 	Lazy func() uint64
-	// DefaultPasses is, for a parse whose compute limit is the default, the number of passes the
-	// limit covers: the default resolves per pass (spec/runtime/parsing.md#recovery-passes), so
-	// the limit is DefaultPasses times the default of one pass, and Demand and resolveLazy keep that
-	// multiple. It is 0 for an explicit limit.
-	DefaultPasses uint64
+	// PassDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (spec/runtime/parsing.md#recovery-passes): the limit is PassBase, the units that the passes
+	// before the current one spent, plus the default of the current pass, and Demand and
+	// resolveLazy keep that base. An explicit limit caps the sum of the passes, with PassDefault
+	// clear.
+	PassDefault bool
+	PassBase    uint64
 
 	// Doc is the part of Used that only a Document parse reserves: its work on pending edits, entries,
 	// reused values and runs is not an event, so it is no part of the count against any Compute
@@ -283,27 +285,30 @@ func (c *BudgetControl) resolveLazy() {
 	c.Limits.Compute = max(c.Limits.Compute, c.passesBudget(limits.DefaultBudget(count())))
 }
 
-// passesBudget returns the default compute limit of the passes that the default covers
-// (DefaultPasses) when one pass has the default b.
+// passesBudget returns the default compute limit of the current pass when it has the default b: the
+// units of the passes before it (PassBase) plus b.
 func (c *BudgetControl) passesBudget(b uint64) uint64 {
-	if c.DefaultPasses <= 1 {
-		return b
-	}
-	if b > (math.MaxUint64-1)/c.DefaultPasses {
+	if b > math.MaxUint64-1-c.PassBase {
 		return math.MaxUint64 - 1
 	}
-	return b * c.DefaultPasses
+	return c.PassBase + b
 }
 
-// AddPass extends the compute limit of a parse to a further pass, the recovery pass: an explicit
-// limit covers the sum of the passes and stays as it is, and the default adds the default of the
-// pass, which has the same input. It is safe on a nil receiver.
-func (c *BudgetControl) AddPass() {
-	if c == nil || c.DefaultPasses == 0 {
+// AddPass starts the compute limit of a further pass, the recovery pass, which reads the same input:
+// an explicit limit caps the sum of the passes and stays as it is, and under the default the new
+// pass has a cap of its own, the default of the input past the units spent so far. With cumulative,
+// the mutant of the tests, the new pass has instead what the earlier passes left of their defaults
+// as well. It is safe on a nil receiver.
+func (c *BudgetControl) AddPass(cumulative bool) {
+	if c == nil || !c.PassDefault {
 		return
 	}
-	one := c.Limits.Compute / c.DefaultPasses
-	c.DefaultPasses++
+	one := c.Limits.Compute - c.PassBase
+	if cumulative {
+		c.PassBase = c.Limits.Compute
+	} else {
+		c.PassBase = c.Used
+	}
 	c.Limits.Compute = c.passesBudget(one)
 }
 

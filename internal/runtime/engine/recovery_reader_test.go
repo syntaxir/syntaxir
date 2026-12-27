@@ -20,9 +20,11 @@ import (
 //     with recovery enabled ends too, as keeping the input would pass the limit and the parse drops
 //     it; the mutant that holds the whole input in the window stops at the limit;
 //   - under the least limit at which the parse of an input that fails late with recovery off
-//     returns its syntax error, the parse with recovery enabled drops the kept input, runs its
-//     strict pass alone and returns that error; the mutant that keeps the input outside the count
-//     runs the recovery pass;
+//     returns its syntax error, the parse with recovery enabled drops the kept input, which lowers
+//     its memory count, so its strict pass runs to that error, and the recovery pass, which would
+//     read the dropped input again, stops for memory before it starts: the parse returns a memory
+//     stop of a count past the limit after one pass; the mutant that keeps the input outside the
+//     count runs the recovery pass;
 //   - without a limit, the recovery pass reads the kept input and the parse gives what the string
 //     parse gives.
 func TestRecoveryPassesReaderMemory(t *testing.T) {
@@ -81,11 +83,12 @@ func TestRecoveryPassesReaderMemory(t *testing.T) {
 				if isSyntaxErrors(werr) || werr == nil {
 					t.Fatalf("invalid input with recovery off: %s", want)
 				}
-				if got, _ := parse(o, limit, invalid); got != want || passes != 1 {
-					t.Errorf("invalid input, recovery enabled, limit %d: %s in %d passes, want %s in one", limit, got, passes, want)
+				var le *runtime.LimitError
+				if got, err := parse(o, limit, invalid); !errors.As(err, &le) || le.Kind != runtime.LimitMemory || le.Limit != limit || le.Used <= limit || passes != 1 {
+					t.Errorf("invalid input, recovery enabled, limit %d: %s in %d passes, want a memory stop after one", limit, got, passes)
 				}
 				mut.Tune.PassMut = state.PassRereadUncounted
-				if got, _ := parse(mut, limit, invalid); got == want && passes == 1 {
+				if got, err := parse(mut, limit, invalid); memoryStop(err) && passes == 1 {
 					t.Errorf("mutant keeping the input uncounted: %s in one pass", got)
 				}
 
