@@ -161,8 +161,12 @@ point:
 - the captures and variables of the start rule;
 - the scope of its cuts and the `@error` label in effect at the repetition;
 - the number of iterations;
-- an insertion state with no insertion on the path and no attempts, and an empty
-  list of recovered errors.
+- the start of the start rule's frame, and of each capture, group, `@error` label
+  and `@diagnostic` label of the start rule that is open there, each with its line
+  and column;
+- an insertion state with no insertion on the path and no attempts but with the
+  activation of the start rule's body that began at its call, and an empty list of
+  recovered errors.
 
 A checkpoint holds no farthest failure and no memo entry. Its size is bounded by
 the frame of the start rule, and it counts no compute units, so the strict pass
@@ -281,7 +285,10 @@ the [syntax error of the strict pass](#recovery-in-a-stream) before the first
 recovery of the recovery pass that it receives.
 
 `WithDiagnosticLimit(n)` retains only the latest `n` committed recoveries, in
-order of occurrence. A positive limit bounds the retained tail, while the callback
+order of occurrence. The syntax error of the strict pass, once the stream
+reports it, is one of the diagnostics that the limit bounds: it counts in
+`Total` and is always retained, first in the list, so a positive limit keeps it
+and the latest `n - 1` of the others, and it never falls out of the tail. A positive limit bounds the retained tail, while the callback
 still receives every committed recovery for as long as it returns nil. If errors
 were dropped, the terminal error is `*TruncatedSyntaxErrors` with the fields
 `Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes the

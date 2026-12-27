@@ -299,11 +299,15 @@ pass and has no recovery pass.
 The strict pass evaluates the grammar with every `#recover` in place and inert,
 with insertion off.
 
-- Its rule flags, nullability, left calls, cycles and leaders are those of the
-  **strict analysis**: the analysis of the grammar without the skip expressions
+- Its nullability, left calls, cycles, leaders and value-free twins are those of
+  the **strict analysis**: the analysis of the grammar without the skip expressions
   and without insertion
   ([Left Recursion](../language/parser-expressions.md#left-recursion)). A call in
   a skip is no left call in it.
+- Its memoization is decided on the grammar with recovery, the call sites in
+  skips counting ([Memoization](#memoization)), and it memoizes at least every
+  rule that the recovery pass memoizes. So a rule that one body and one skip call
+  is memoized in the strict pass too.
 - A `#recover` is **inert**. It keeps its place, so the value of its expression is
   one element of the sequence around it, as with recovery. When the expression
   matches, the `#recover` has the outcome and counts the units of one that does
@@ -605,8 +609,9 @@ most three times for each binding level and combination of the values of the
 variables that the rule reads, since a first evaluation at a position may leave
 no result in the memo. [Evaluations of Rules](#evaluations-of-rules) lists the
 exceptions. A rule that calls no rule, or that is called from at most one place
-in the grammar, is not memoized in an ordinary parse, apart from the exceptions
-listed there.
+in the grammar, the call sites in `#recover` skips counting, is not memoized in
+an ordinary parse, apart from the exceptions listed there. Both
+[passes](#strict-first-recovery) count the places so.
 Memoization has the following observable consequences, and no others.
 
 - **It never changes the result of a parse.** The value, the recovered errors
@@ -4246,8 +4251,8 @@ the parse releases it, which lowers the count, and goes on strict-only: a succes
 is not affected, and a syntax failure returns a `LimitError` of kind
 `LimitMemory`. Its `Limit` is `Memory`, its `Used` the count at the point where
 the parse releases the input or the checkpoint, what it kept included, its
-`Requested` the amount whose charge would have passed `Memory`, and its `Pass`
-recovery.
+`Requested` the increase in counted memory at the check that found `Used` above
+`Memory`, and its `Pass` recovery.
 
 A parse that releases cached entries under `Memory`, the kept entries of a reader
 parse or entries of a Document's recovery memo, evaluates the released calls
