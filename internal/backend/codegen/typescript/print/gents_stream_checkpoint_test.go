@@ -91,8 +91,15 @@ type tsCheckpointResult struct {
 // tsCheckpointScript writes them, and its compute units.
 func engineCheckpointBatch(t *testing.T, prog *engine.Program, in string) (string, []string, uint64) {
 	t.Helper()
+	return engineRuleBatch(t, prog, "main", in)
+}
+
+// engineRuleBatch returns the JSON of the node of the engine's batch parse of in from the rule rule, its
+// errors as tsCheckpointScript writes them, and its compute units, inserting up to 8 missing tokens.
+func engineRuleBatch(t *testing.T, prog *engine.Program, rule, in string) (string, []string, uint64) {
+	t.Helper()
 	var units uint64
-	n, err := prog.ParseWith("main", in, engine.ParseOptions{Unit: input.CodePoints, Expectations: true, MissingTokens: 8, ComputeReport: &units})
+	n, err := prog.ParseWith(rule, in, engine.ParseOptions{Unit: input.CodePoints, Expectations: true, MissingTokens: 8, ComputeReport: &units})
 	b, merr := json.Marshal(n)
 	if merr != nil {
 		t.Fatal(merr)
