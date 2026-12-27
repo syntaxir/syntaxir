@@ -253,6 +253,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		// The recovery pass reads the input from its start, so the strict pass drops none of it.
 		p.ReaderCommits = false
 	}
+	ps.keepCheckpoints(p)
 	n, err = active.runBatchPass(p, o, start, control, ps.strict, ps.inert())
 	strictErr := ps.fallsBack(p, err)
 	if strictErr == nil {
@@ -261,7 +262,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return nil, err
 	}
-	p = ps.startRecoveryPass(p, active, control, commits)
+	p = ps.startRecoveryPass(p, strictErr, active, control, commits)
 	n, err = active.runBatchPass(p, o, start, control, false, false)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {

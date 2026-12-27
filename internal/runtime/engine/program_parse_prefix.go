@@ -50,6 +50,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	p := state.AcquirePooledParser(&active.sharedProgram)
 	defer func() { p.ReleaseBatchScratch() }() // the parser of the last pass
 	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
+	ps.keepCheckpoints(p)
 	result, err = active.runPrefixPass(p, o, start, input, control, ps.strict, ps.inert())
 	strictErr := ps.fallsBack(p, err)
 	if strictErr == nil {
@@ -58,7 +59,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return PrefixResult{}, err
 	}
-	p = ps.startRecoveryPass(p, active, control, false)
+	p = ps.startRecoveryPass(p, strictErr, active, control, false)
 	result, err = active.runPrefixPass(p, o, start, input, control, false, false)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {
@@ -119,7 +120,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 		}
 	}()
 	p.SeedVars()
-	v, ok := p.Call(r, 0)
+	v, ok := p.CallTop(r)
 	if !ok {
 		return PrefixResult{}, p.SyntaxError()
 	}

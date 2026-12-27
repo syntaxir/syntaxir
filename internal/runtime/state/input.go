@@ -142,8 +142,11 @@ type Input struct {
 	keepLines bool
 
 	// ReaderCall distinguishes buffered reader execution from VM execution.
-	ReaderCall   bool
-	readerResult error // most recent caller Read result, before bufio defers its error
+	ReaderCall bool
+	// readerResult holds the most recent caller Read result, before bufio defers its error, under a
+	// control (StreamReaderObserver). It is a cell of its own, so that the input keeps it when it moves
+	// to the parser of a recovery pass (Parser.MoveInput).
+	readerResult *error
 	// readerEnded records that the reader has returned io.EOF, which a Peek of the bufio.Reader
 	// consumes: the bytes it still holds are decided, and no read follows.
 	readerEnded bool
@@ -455,11 +458,20 @@ func NewStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit) 
 }
 
 func NewControlledStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit, control *BudgetControl) *Parser {
-	p := &Parser{Prog: prog, Input: Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
+	p := NewStreamParserOf(prog, control)
+	p.Input = Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}
 	if BudgetControlsEnabled && control != nil {
-		r = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+		p.readerResult = new(error)
+		r = &StreamReaderObserver{Reader: r, Result: p.readerResult, Control: control}
 	}
 	p.Reader = bufio.NewReader(r)
+	return p
+}
+
+// NewStreamParserOf returns a parser of a stream of prog under control without input: the parser of
+// the recovery pass of a stream, which takes the input of its strict pass (Parser.MoveInput).
+func NewStreamParserOf(prog *SharedProgram, control *BudgetControl) *Parser {
+	p := &Parser{Prog: prog, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
 	if StreamPrefixIsolation {
 		p.NodeChunks = -NodeChunk / 8 // Small prefixes use private exact-size storage.
 	}
@@ -476,7 +488,8 @@ func (p *Parser) SetReaderInput(r io.Reader, unit input.PositionUnit, control *B
 		p.In, p.Bs = sc.runes[:0], sc.bytes[:0]
 	}
 	if BudgetControlsEnabled && control != nil {
-		r = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
+		p.readerResult = new(error)
+		r = &StreamReaderObserver{Reader: r, Result: p.readerResult, Control: control}
 	}
 	p.Reader = bufio.NewReader(r)
 }
@@ -541,8 +554,10 @@ func (in *Input) read() {
 		panic(Fatal{err})
 	}
 	if BudgetControlsEnabled && in.Control != nil {
-		returned := in.readerResult
-		in.readerResult = nil
+		var returned error
+		if in.readerResult != nil {
+			returned, *in.readerResult = *in.readerResult, nil
+		}
 		in.Control.checkAfterReader(returned)
 	}
 	if err == io.EOF {

@@ -159,17 +159,49 @@ func (prog *Program) recoveryProgram(start string, o ParseOptions, f state.Famil
 }
 
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
-// that ended on p: a fresh parser over the input of p, with the control of the parse, whose memory
-// counts the strict pass no longer holds. It releases p, whose input it moves. A reader parse
-// commits again (state.Input.ReaderCommits) when commits reads it.
-func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *state.BudgetControl, commits bool) *state.Parser {
-	q := state.AcquirePooledParser(&active.sharedProgram)
-	p.MoveInput(q)
+// that ended on p with the error strictErr: a fresh parser over the input of p (recoveryParser). It
+// releases p, whose input it moves. A reader parse commits again (state.Input.ReaderCommits) when
+// commits reads it.
+func (ps passes) startRecoveryPass(p *state.Parser, strictErr *value.SyntaxError, active *Program, control *state.BudgetControl, commits bool) *state.Parser {
+	q := ps.recoveryParser(p, state.AcquirePooledParser(&active.sharedProgram), strictErr, control)
 	p.ReleaseBatchScratch()
 	q.ReaderCommits = commits
+	return q
+}
+
+// recoveryParser makes q, a fresh parser, the parser of the recovery pass that follows the strict
+// pass that ended on p with the error strictErr, and returns it: it takes the input of p, resumes
+// from the last checkpoint of the strict pass (resumeAt), records no error equal to strictErr
+// (state.Parser.StrictError), and runs under the control of the parse, whose memory counts the strict
+// pass no longer holds.
+func (ps passes) recoveryParser(p, q *state.Parser, strictErr *value.SyntaxError, control *state.BudgetControl) *state.Parser {
+	if ps.mut != state.PassRecoveryDuplicates {
+		q.StrictError = strictErr
+	}
+	ps.resumeAt(p, q)
+	p.MoveInput(q)
 	control.ReleasePass()
 	if ps.mut == state.PassRecoveryUnits && control != nil {
 		control.Used = 0
 	}
 	return q
+}
+
+// keepCheckpoints makes the strict pass on p record the checkpoints of a start rule with a #stream
+// repetition (state.Parser.KeepCheckpoints) when a recovery pass follows it, which resumes from the
+// last one (resumeAt). A strict-only parse keeps none.
+func (ps passes) keepCheckpoints(p *state.Parser) {
+	if ps.recovers && ps.mut != state.PassNoCheckpoints {
+		p.KeepCheckpoints()
+	}
+}
+
+// resumeAt makes the recovery pass on q resume from the checkpoint that the strict pass on p
+// recorded at its last commit point, if an element of the streaming repetition of its start rule
+// matched there; otherwise the recovery pass starts at the beginning of the input
+// (spec/runtime/streaming.md#recovery-in-a-stream).
+func (ps passes) resumeAt(p, q *state.Parser) {
+	if ck := p.TakeCheckpoint(); ck != nil && ps.mut != state.PassRestartStream {
+		q.BeginResume(ck)
+	}
 }

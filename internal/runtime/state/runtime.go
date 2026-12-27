@@ -121,7 +121,11 @@ type Parser struct {
 	// fails. The driver sets it before the pass, on the strict pass of a parse with recovery enabled
 	// and on a parse whose options turn recovery off (ParseOptions.NoRecovery); a strict pass never
 	// inserts either, as it runs with Missing nil.
-	Strict  bool
+	Strict bool
+	// ck is the checkpoint of the top call of a start rule with a #stream repetition, which a strict
+	// pass records and a recovery pass resumes from as ckMode says (stream_checkpoint.go).
+	ck      *StreamCheckpoint
+	ckMode  checkpointMode
 	Missing *MissingTokenState // invocation-local opt-in insertion accounting
 	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
 	// need no pointer chase or call on strict parses.
