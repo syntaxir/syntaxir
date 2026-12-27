@@ -259,6 +259,10 @@ type Rule struct {
 	// a parse runs instead (SetStrict, forStrict); nil for a grammar whose strict pass runs the rules of
 	// its program, and in the table of the strict program itself.
 	strict *Rule
+	// top is the stream body of a start rule with a #stream repetition, which the top call of a pass
+	// that keeps or resumes checkpoints runs (SetStreamBody, forTop): the stream body itself for the
+	// stream body, and nil for any other rule.
+	top *Rule
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
 	// Cycle numbers the left-recursion cycle of a leader or a member of one from 1, and is 0 for
@@ -864,6 +868,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	defer func() { p.release() }() // the parser of the last pass
 	defer func() { p.reportUnits() }()
 	p.startParse(r.forPass(o, first), input, src, o, first, nil)
+	p.keepCheckpoints(r.forPass(o, first), recovers)
 	v, ok, atEnd := p.runParse(r.forPass(o, first))
 	if atEnd {
 		return v, p.recoveredErr()
@@ -873,6 +878,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 		return nil, strictErr
 	}
 	q := acquireParser()
+	q.resumeAt(p)
 	if src != nil {
 		p.moveReaderInput(q)
 	}
@@ -940,7 +946,7 @@ func (p *Parser) startParse(r *Rule, input string, src *ReaderSource, o parseOpt
 // runParse runs a pass of the rule r, which startParse set up, and returns its value, whether r
 // matched and whether it matched the whole input.
 func (p *Parser) runParse(r *Rule) (*valueimpl.Node, bool, bool) {
-	v, ok := p.Call(r.forParse(p), 0)
+	v, ok := p.callTop(r)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -1196,6 +1202,9 @@ type Parser struct {
 
 	// missing is the state of the missing-token mode, nil outside it (missing.go).
 	missing *missingState
+	// ckpt is the state of the checkpoints of a start rule with a #stream repetition
+	// (stream_checkpoint.go).
+	ckpt checkpoints
 
 	// core is the state of the mechanisms the library shares with the engine (core.go): the
 	// record of recovered errors and the stream's progress in delivering them.

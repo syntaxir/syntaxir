@@ -30,7 +30,15 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol79 is declared because the library implements protocol version 79. Version 79 adds the
+// Protocol80 is declared because the library implements protocol version 80. Version 80 adds the
+// checkpoints of a start rule with a #stream repetition (spec/runtime/streaming.md#recovery-in-a-stream):
+// SetStreamBody, which links a start rule of each rule table to its stream body, and the methods of
+// Parser that the stream body calls to record and resume them: CheckpointsIn, ResumesIn,
+// CheckpointItem, CheckpointSlot, RestoreItem, RestoreSlot, Checkpoint and ResumeStream. The top call
+// of a pass that keeps or resumes checkpoints runs the stream body, in a batch parse too, so the
+// library of an earlier version would restart the recovery pass of a stream from the start of the
+// input it no longer holds.
+// Version 79 adds the
 // passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery): the field
 // Parser.Strict, which generated code reads where a #recover is inert in a strict pass; the rule flag
 // RuleRecovers, which sets Rule.Recovers, at the end of the flags of a RuleSpec; SetStrict and
@@ -142,7 +150,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol79 = 79
+const Protocol80 = 80
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

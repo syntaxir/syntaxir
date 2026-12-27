@@ -180,6 +180,14 @@ rule main = (item ";")* #stream $$
 rule item = [a-z]+
 `, opts: common.GenOptions{Stream: true}, inputs: []string{"ab;c;", "a;b", ""},
 		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)"}},
+	// A #stream repetition whose parse recovers: the strict pass records the checkpoint of each commit
+	// point, with the items before the repetition, and the recovery pass resumes from the last one, in
+	// the batch Parse, ParseStream and ParseValue.
+	{name: "streamrecovers", src: `@start
+rule main = "h" ";" (item ";")* #stream $$
+rule item = [a-z]+ #recover(skip=[^;]*)
+`, opts: common.GenOptions{Stream: true, Types: true}, inputs: []string{"h;ab;c;", "h;ab;1;c;", "h;1", "h;"},
+		entries: []string{flowConformParse, "err = ParseStream(strings.NewReader(in), func(Node) error { return nil }, opts...)", "_, err = ParseValue(in, opts...)"}},
 	// Insertions of missing tokens, which the parses with a limit run on the tables of the insertion
 	// program: under an @error label, backtracked past by an alternative, in a repetition, a lookahead and
 	// left recursion, where w grows only through its insertion and reuses a result whose insertion its
@@ -364,16 +372,6 @@ var flowOtherTargets = map[string]string{
 	flow.OpScanHot:    "no Go table is lowered with commit points yet",
 	flow.OpAnchor:     "no Go table is lowered with commit points yet",
 	flow.OpUnanchor:   "no Go table is lowered with commit points yet",
-	// The checkpoints of a #stream repetition are lowered only with lowerdata.Options.Checkpoints, which
-	// no pipeline of the Go generator sets yet.
-	flow.OpCheckpointOn:   "no Go table keeps checkpoints yet",
-	flow.OpResumeTop:      "no Go table keeps checkpoints yet",
-	flow.OpCheckpointItem: "no Go table keeps checkpoints yet",
-	flow.OpCheckpointSlot: "no Go table keeps checkpoints yet",
-	flow.OpRestoreItem:    "no Go table keeps checkpoints yet",
-	flow.OpRestoreSlot:    "no Go table keeps checkpoints yet",
-	flow.OpCheckpoint:     "no Go table keeps checkpoints yet",
-	flow.OpResumeStream:   "no Go table keeps checkpoints yet",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.

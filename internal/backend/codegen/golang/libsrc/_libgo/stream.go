@@ -168,27 +168,29 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	var n *valueimpl.Node
 	defer recoverParse(&n, &err)
 	o = prepareOptions(o, 0, true)
+	// With recovery enabled the stream runs its strict pass first, which keeps the checkpoint of each
+	// commit point, and on a syntax failure the recovery pass, which resumes at the last one
+	// (spec/runtime/streaming.md#recovery-in-a-stream).
+	first, recovers := planPasses(r, o)
 	p := &Parser{unit: o.unit, MaxDepth: o.maxDepth, WideMask: unitMask(o.unit)}
 	if o.unit == sxirinput.Bytes {
 		p.setFast(math.MaxInt)
 	}
 	// In CodePoints, offsets in the ASCII prefix that the stream has loaded are their positions
 	// (streamRead).
-	r = r.forPass(o, strictOnly(o))
-	p.setGrammar(r.g)
+	rule := r.forPass(o, first)
+	p.setGrammar(rule.g)
 	p.Expectations = o.expectations
 	p.setControl(o.control)
 	p.startUnits(o)
-	defer p.reportUnits()
+	defer func() { p.reportUnits() }() // the parser of the last pass
 	var units *unitsReader
 	if p.units.on && p.units.observes() {
 		units = &unitsReader{reader: reader, p: p}
 		reader = units
 	}
 	p.Observation = newObservation(&o.observe, p, nil)
-	if usedFeatures&featureObserve != 0 && p.Observation != nil {
-		defer p.releaseObservation()
-	}
+	defer func() { p.endStreamObservation() }()
 	p.setTracking()
 	p.Stream = &streamInput{reader: bufio.NewReader(reader), units: units, baseLine: 1, baseCol: 1, Emit: emit, diagnostic: o.diagnostic, start: r.Id}
 	p.Stream.tail.limit = o.diagnosticLimit
@@ -197,10 +199,62 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	// One limit for the whole stream, whose attempts its commits keep counted; a commit drops the
 	// insertions before it (commitMissing), which no backtracking reaches, so the stream inserts what
 	// the batch parse does.
-	p.startPass(o, strictOnly(o))
+	p.startPass(o, first)
+	p.keepCheckpoints(rule, recovers)
 	o.control.attachMemory(p)
+	err = p.runStreamPass(rule)
+	strictErr, syntax := err.(*sxirvalue.SyntaxError)
+	if !syntax || !recovers {
+		return err
+	}
+	// The recovery pass runs on a parser of its own over the input that the stream holds, from the
+	// last commit point that the strict pass checkpointed, or from the start of the input if no
+	// element was committed. The input before the commit point is gone, and so are the memo entries
+	// there; the recovery pass stores its results in a memo of its own.
+	q := &Parser{MaxDepth: o.maxDepth}
+	at := q.resumeAt(p)
+	p.moveReaderInput(q)
+	o.control.releasePass()
+	prev := p.endPassUnits()
+	p.endStreamObservation()
+	p = q
+	rule = r.forPass(o, passRecovery)
+	p.setGrammar(rule.g)
+	p.Expectations = o.expectations
+	p.setControl(o.control)
+	o.control.attachMemory(p)
+	p.Observation = newObservation(&o.observe, p, nil)
+	p.setTracking()
+	p.setDeferMemo()
+	p.continueUnits(prev)
+	p.Stream.memoBase = max(at, 0)
+	p.startPass(o, passRecovery)
+	// The strict pass's error is the first diagnostic of the stream, delivered with the first element
+	// of the recovery pass, or at its end when it delivers none; the errors that the recovery pass
+	// recovers leave out the first one equal to it (StrictError).
+	p.StrictError = strictErr
+	p.seedRecovered(strictErr)
+	err = runRecoveryPass(strictErr, func() error { return p.runStreamPass(rule) })
+	if _, syntax := err.(*sxirvalue.SyntaxError); syntax {
+		// A recovery pass that fails leaves the strict pass's error (passOutcome).
+		return strictErr
+	}
+	return err
+}
+
+// endStreamObservation ends the observation of a pass of a stream parse on p, if it has one.
+func (p *Parser) endStreamObservation() {
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		p.releaseObservation()
+	}
+}
+
+// runStreamPass runs a pass of a stream parse from the rule r on p, which the driver set up, and
+// returns its error: nil or the errors it recovered when it matches the whole input, after the
+// recovered errors committed last are reported, and its syntax error otherwise.
+func (p *Parser) runStreamPass(r *Rule) error {
 	p.Control.Check()
-	_, ok := p.Call(r.forParse(p), 0)
+	_, ok := p.callTop(r)
 	p.Control.Check()
 	atEnd := ok && p.streamAtEnd()
 	p.endUnits(!atEnd)
@@ -227,7 +281,9 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 // The capture frames allocated so far, including the start rule's, stay in
 // use; elements allocate their nodes from chunks of their own.
 func (p *Parser) StreamStart() {
-	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos > s.ascii {
+	// A recovery pass that resumes enters the repetition where the strict pass did, whose prefix
+	// the stream has indexed.
+	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos > s.ascii && p.ckpt.mode != checkpointResume {
 		if s.base != 0 {
 			panic(fatal{fmt.Errorf("internal error: the stream discarded input at %d before its repetition", s.base)})
 		}
