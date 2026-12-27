@@ -138,16 +138,19 @@ off does. The outcomes of the strict pass:
 | Fatal stop: compute or memory limit, cancellation, input error or limit, depth limit, action or predicate run-time error | That error, as the parse with recovery off returns it. The recovery pass does not run |
 
 The strict pass is linear wherever $G^s$, with the memo set of the grammar with recovery, is classified linear.
-That is the program of $G^k$, in which each skip `s` is replaced by `_|_ s`: its skips fail first and keep their
-call sites. With its own memo set, $G^s$ can be classified worse, as the memoization rule above states. Two cases:
+Where no left call in a skip lies on a cycle (condition (L) of the strict-first cost proof), that is exactly the
+program of $G^k$, in which each skip `s` is replaced by `_|_ s`: its skips fail first and keep their call sites.
+Where (L) fails, the strict program can memoize further rules. With its own memo set, $G^s$ can be classified worse, as the memoization rule above states. Two cases:
 
 - **No left call in a skip lies on a cycle.** Then the strict pass is Linear whenever the grammar with recovery is
   (Lemma 4 of the strict-first cost proof).
 - **Otherwise.** The classifier classifies the strict program on its own. A start rule with recovery is then
   Linear only when both programs are, and its derived budget is the larger of the two.
 
-So the analysis never claims a bound that the strict pass lacks. Whether the second case can ever be worse than the
-grammar with recovery stays open, and the open question costs nothing in soundness.
+So the analysis never claims a bound that the strict pass lacks, provided the Linear Cost theorem holds of a
+program that memoizes further rules on no cycle. That is assumption (M) of the cost proof, an open obligation where
+(L) fails ([Proof Obligations](#proof-obligations)). Whether the second case can ever be worse than the grammar
+with recovery also stays open, and that question costs nothing in soundness.
 
 ### The Recovery Pass
 
@@ -478,7 +481,7 @@ evaluations plus one abandoned prefix, as 092 already allows for a single pass.
 | [Left-Recursion Growth](../../../spec/proofs/left-recursion.md) | Per pass: the strict pass grows the leaders of the strict analyses, without insertion and without skip calls. The recovery pass grows today's |
 | [Termination](../../../spec/proofs/termination.md) | A parse is at most two terminating passes, and a resume starts a pass at a checkpoint |
 | [Memoization](../../../spec/proofs/memoization.md) | Per pass, plus the shared-answers lemma. In a Document, the strict pass reads only the strict memo. The recovery pass reads its own memo first and then, by that lemma, the strict entries of pass-independent rules |
-| [Linear Cost](../../../spec/proofs/linear-cost.md) | The bound of a parse is the sum of the bounds of its passes. Where no left call in a skip lies on a cycle, the strict pass is Linear whenever the grammar with recovery is (Lemma 4). Elsewhere the classifier classifies the strict program on its own, and a start rule is Linear only when both programs are. Lemma 16, on recovered errors, applies to the recovery pass |
+| [Linear Cost](../../../spec/proofs/linear-cost.md) | The bound of a parse is the sum of the bounds of its passes. Where no left call in a skip lies on a cycle, the strict pass is Linear whenever the grammar with recovery is (Lemma 4). Elsewhere the classifier classifies the strict program on its own, and a start rule is Linear only when both programs are. Open obligation where (L) fails: assumption (M), that the Linear Cost theorem holds of a program that memoizes further rules on no cycle. Lemma 16, on recovered errors, applies to the recovery pass |
 | [Cost View](../../../spec/proofs/cost-view.md) | The cost view of the strict grammar is that of the grammar with recovery, less the skips |
 | [Interruptions](../../../spec/proofs/interruptions.md) | An explicit limit stops the parse when the total of both passes exceeds it. The default stops each pass when its own units exceed it. The check at the end of the strict pass |
 | [Errors](../../../spec/proofs/errors.md) | The error of a failed parse is the strict pass's, except for the stops that the Goals list. A recovered result leads with it |
@@ -525,16 +528,15 @@ Each unit lands with its tests. The shared tests are:
   taken from their test suites and from the sample generator (`pkg/sample`), the parse with recovery on and the
   strict-only parse both equal the oracle in value and errors. The oracle is today's engine parsing $G^k$, the
   grammar with each skip `s` replaced by `_|_ s`, without insertion. Its skips fail first but keep their call sites,
-  so its memo set is that of the grammar with recovery, and its program is exactly the strict program. By Lemma 1 of
-  the strict-first proof, it gives the strict pass's value and errors. It does not give its units, since a failing
-  `#recover` costs more in $G^k$ than an inert one in the strict pass, as `rule s = ("a" #recover(skip="z")) / "b"`
-  on `b` shows. So the units are checked against golden counts of the strict-only parse. The oracle's goldens are pinned before unit E lands, beside the R3
-  goldens. The unit counts are pinned from the strict-only parse of the Closure when E lands, and every other
-  backend is checked against them. The unit goldens are also checked on their own, against the oracle less the
-  exact difference of Lemma 1, taken against $G^k$, at each evaluation of a failing `#recover`: the skip's `_|_` and
-  its error, replaced by the charge of an inert `#recover`. The oracle counts those evaluations, so the check
-  applies wherever it can compute the difference. R2 excludes inputs that stop at the nesting limit, whose
-  difference it does not state.
+  so its memo set is that of the grammar with recovery. Where (L) holds, its program is exactly the strict program;
+  where (L) fails, the strict program can memoize further rules, which changes no value or error. By Lemma 1 of
+  the strict-first proof, it gives the strict pass's value and errors, and R2 checks them on every grammar. The units are pinned as golden counts from the strict-only parse of the
+  Closure when E lands, and every other backend is checked against them. The oracle's goldens are pinned before
+  unit E lands, beside the R3 goldens. On grammars where (L) holds, the unit goldens are also checked on their own:
+  there Lemma 1's exact difference between $G^k$ and the strict pass is 0, so they equal the oracle's units. A
+  `#recover` whose skip fails builds no error, and the skip `_|_ s` charges no unit, since `_|_` fails before `s`
+  runs. Where (L) fails, the units are checked against the strict-only goldens alone. R2 excludes inputs that stop
+  at the nesting limit.
 - **R3, the invalid differential.** The reference is goldens pinned from today's recovery parse before unit E lands,
   and the Closure against the other backends afterwards. On rejected inputs the value and the recovered errors match
   the goldens and the strict error leads them. The units equal the strict plus the recovery pass, and the error is
@@ -544,14 +546,14 @@ Each unit lands with its tests. The shared tests are:
 | Unit | Scope | Depends on | Tests |
 |:--|:--|:--|:--|
 | S. Spec and guides | `spec/language/pragmas.md` (`#missing`, `#recover`, `#stream`, option resolution), `spec/language/parser-expressions.md` (Left Recursion, Lookahead), `spec/language/operators-rule.md` (`skip`), `spec/runtime/parsing.md` (Results, Prefix Parsing, Syntax Errors, Reader Input, Compute Units, Default Limits, Classification, Memory Limit: the release of storage kept for recovery returns its count, an exception to storage staying counted, and the memory stop that follows), `spec/runtime/documents.md` (Parsing, Statistics, Missing Tokens, Memory), `spec/runtime/streaming.md` (Grammar rows "Ordinary parses" and "Recognition", Options, Missing Tokens, Memory: the checkpoint and the retained reader input count against `Memory`, and a parse that cannot keep them continues strict-only), `spec/runtime/generated-parsers.md`, `spec/runtime/test-formats.md`, `spec/bytecode/README.md`, `spec/runtime/observability.md` (`TraceEvent`, `Recovered()`), the "Reporting the Units Spent" section and the `LimitError` text of `spec/runtime/parsing.md`, `docs/design/observability.md`, records 079 and 092. Guides: `docs/guide/recovery.md`, `prefix-parsing.md`, `incremental-reuse.md`, `error-messages.md`, `streaming.md`, `generated-streams.md`, `playground.md`, `command-line.md`, and the recovery recipes in `docs/cookbook/` | The left-recursion insertion spec change, which rewrites the same passages of pragmas.md and parser-expressions.md | Docs gate |
-| E. Engine, front end and Closure | The reachability bits and the strict analyses, with the derivation of the strict program's memo set from the call sites of the grammar with recovery, skips included, the driver for Node, typed, recognition and prefix entry points, the per-pass budget, the outcome and error rules, shared answers, `WithoutRecovery` in `pkg/runtime` and the engine, and the removal of `MissingTokenLimitError` from `pkg/runtime` and the engine | S's wording | R1 to R3 on the Closure. A compute stop in each pass. The default per pass. A fatal stop in the strict pass has no fallback. The missing-token limit returns the strict error |
+| E. Engine, front end and Closure | The reachability bits and the strict analyses, with the derivation of the strict program's memo set from the call sites of the grammar with recovery, skips included. The classifier (`pkg/lint`, `internal/analysis/complexity`): the left-call-in-skip-on-a-cycle test, the classification of the strict program on its own where the test fails, Linear for a start rule with recovery only when both programs are, and the derived budget as the larger of the two. The per-pass default depends on it. Then the driver for Node, typed, recognition and prefix entry points, the per-pass budget, the outcome and error rules, shared answers, `WithoutRecovery` in `pkg/runtime` and the engine, and the removal of `MissingTokenLimitError` from `pkg/runtime` and the engine | S's wording | R1 to R3 on the Closure. A compute stop in each pass. The default per pass. A fatal stop in the strict pass has no fallback. The missing-token limit returns the strict error |
 | V. Strict operation and VMs | The shared strict operation across backends: one operation in the compiler's intermediate forms that runs its body as the strict pass, inert `#recover` in the lowering, its print in generated Go and TypeScript, and the bytecode `STRICT` operation 125 (ISA 51 to 52). The separate strict module, with memo flags from the strict memo set that E derives, and the two bits in the compiled file (container 10 to 11), and shared answers in both VMs through D's lookup | E, D's lookup | R1 to R3, VM against Closure. A compiled file of container version 10 is rejected. Strict IDs map across the two modules |
 | G. Generated Go | The exact-tier driver, the strict tables and bits, the `WithoutRecovery` export, the removal of the generated `MissingTokenLimitError`, the fast-tier amendments, and the generated Go Documents, Node and typed, in `pkg/runtime/libgo` | E, V, D's lookup | R1 to R3 against the Closure. The fast-tier differential with insertion and `#recover`, including the strict error and units from the fast tier. The typed direct route |
 | T. Generated TypeScript | The driver, tables, bits, `withoutRecovery`, the removal of the `MissingTokenLimitError` class, and the TypeScript Documents | E, V, D's lookup | R1 to R3 in the TypeScript conformance suite |
 | D. Documents and the strict-memo lookup | The lookup first: the strict-memo lookup that the engine and the generated libraries share, with the lookup and store order that every backend uses. Then `internal/runtime/document`: the two memos, `ParseStats` per pass, `CacheStats` per memo, `Snapshot`, memory release, the stop at the insertion limit and the option rule | The lookup: E. The Documents: E, V | The edit fuzzer with insertion and `#recover`: a reparse equals the parse from scratch. Reuse of `#missing` rules on valid text. The transition cost on the statement grammar. A `#stream` start rule: a reparse answers a start call from a strict success that reaches the needed end, evaluates it otherwise, and after a failure the recovery pass resumes from the checkpoint. A release of the recovery memo under `Memory` keeps recovery on. A memory stop on valid text only where recovery off stops |
 | M. Streams and reader input | The stream semantics on every backend: checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs and the generated Go and TypeScript stream printing. It lands with no backend gate: every backend at once | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. The give-way under `Memory`: a valid input parses as with recovery off, and an invalid one returns a memory `LimitError` with `Pass` `recovery`. A reader parse equals the string parse, from a source with a size, which rereads its input, and from one without |
 | B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, the `ComputeReport` struct of `WithComputeReport` in `pkg/runtime`, the engine, every generated Go parser and the bytecode VMs, the TypeScript `ComputeReport` fields, the callers of the report in the tree (benchmarks, tests, `cmd/sxir`), and `sxir trace`, `profile` and `debug` | E, V | Traces of both passes on every backend. A compute stop names its pass. On every backend, the report's split sums to its total and equals the units of each pass, and a parse without recovery reports all its units as strict |
-| O. Tool surfaces | The classifier (`pkg/lint`, `internal/analysis/complexity`): the left-call-in-skip-on-a-cycle test, the classification of the strict program on its own where the test fails, Linear for a start rule with recovery only when both programs are, and the derived budget as the larger of the two. `-missing-tokens` and `-no-recovery` on `parse`, `debug`, `trace`, `profile`, `explain`, `test`, `editfuzz` and `lsp`. The playground's `missingTokens` and `noRecovery` fields and controls (`cmd/playground`, `site/`, with the playground build pin) | E, B | CLI and playground round trips in the three modes. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected |
+| O. Tool surfaces | `-missing-tokens` and `-no-recovery` on `parse`, `debug`, `trace`, `profile`, `explain`, `test`, `editfuzz` and `lsp`. The playground's `missingTokens` and `noRecovery` fields and controls (`cmd/playground`, `site/`, with the playground build pin) | E, B | CLI and playground round trips in the three modes. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected |
 | P. Proofs | The obligations above | S | Proof review |
 | C. Corpus and measurement | Recovering grammars in `testdata/grammars/` with `#missing` and `#recover` and their suites. The R3 goldens, pinned before E lands. The alpha-parsers check. Measurements of valid inputs with recovery enabled, of invalid inputs, and of the Document transition | Goldens: none. The rest: every unit | The corpus suites and the alpha-parsers check |
 
@@ -621,7 +623,7 @@ These choices follow from the requirements and the decisions above, as the ideal
 - **The strict pass is the grammar without `#recover`.** Its analyses leave out skip calls, since a grammar without
   the pragma has none. Memoization is the exception: the strict program keeps its own leaders, cycles and twins and
   takes the memo facts of the grammar with recovery, and the classifier classifies the strict program on its own
-  wherever Lemma 4 does not apply, so the classification never claims a bound that the strict pass lacks. Otherwise a valid input could fail strictly through a leader that only a skip creates, and
+  wherever Lemma 4 does not apply, so the classification never claims a bound that the strict pass lacks, under assumption (M) where (L) fails. Otherwise a valid input could fail strictly through a leader that only a skip creates, and
   the strict pass would not be the parse with recovery off. "Recovery enabled" follows: the two programs differ on
   the rule of the parse. A compiled file states it with the exact reachability bits and a separate strict module,
   since a heuristic over the code could diverge from the compiler, and one module cannot carry two sets of leader
