@@ -228,16 +228,17 @@ the recovery pass reads it again from the source.
 
 A finite `Memory` is a hard bound, and what is kept only for a possible recovery
 pass counts against it. The kept entries are a cache: under `Memory` the parse
-releases them before the retained input, and recovery stays on without them. When
-keeping the input would pass `Memory`, the parse releases it, which lowers the
-[memory count](#memory-limit), and goes on
+releases them before the retained input, and recovery stays on without them.
+When keeping the input would pass `Memory`, the parse releases it, which lowers
+the [memory count](#memory-limit), and goes on
 [strict-only](#strict-only-parses), dropping input and entries by the window
-above. A success is not affected. A syntax failure then returns a `LimitError` of
-kind `LimitMemory` whose `Pass` is recovery, since the recovery pass cannot run,
-and not the syntax error of the strict pass. A source with a size keeps no input,
-so it never comes to this stop. So the strict pass stops for memory only where the
-parse with recovery off does. A reader parse without recovery enabled keeps the
-window above.
+above. A success is not affected. A syntax failure then returns a `LimitError`
+of kind `LimitMemory` whose `Pass` is recovery, since the recovery pass cannot
+run, and not the syntax error of the strict pass. A source with a size keeps no
+input, so only the release of the checkpoint of a
+[`#stream`](streaming.md#recovery-in-a-stream) start rule brings it to this
+stop. So the strict pass stops for memory only where the parse with recovery off
+does. A reader parse without recovery enabled keeps the window above.
 
 ## Results
 
