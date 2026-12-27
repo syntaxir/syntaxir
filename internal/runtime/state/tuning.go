@@ -153,6 +153,9 @@ const (
 	PassRecoveryDuplicateStrict
 	// PassRecoveryOneBudget keeps the default compute limit of the strict pass alone for both passes.
 	PassRecoveryOneBudget
+	// PassRecoveryCumulativeBudget gives the recovery pass, under the default compute limit, what
+	// the strict pass left of its default as well as its own.
+	PassRecoveryCumulativeBudget
 	// PassRecoveryBitsJoined enables recovery in a parse without insertion when a #recover can fail
 	// by the analysis of either recovery program, not that of the program the parse runs.
 	PassRecoveryBitsJoined

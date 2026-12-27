@@ -1,6 +1,9 @@
 package state
 
-import "syntaxir.dev/sxir/pkg/runtime/input"
+import (
+	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
+)
 
 // The passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery): the
 // strict pass, the parse with recovery off, and, when it fails with a syntax error, the recovery
@@ -39,7 +42,7 @@ func RecoveryEnabled(o ParseOptions, prog *SharedProgram, start string) bool {
 // (Input.reread), for a recovery pass that reads the input again from its start. The window of the
 // strict pass stays that of the parse with recovery off; its memory count holds the kept units
 // too, as long as they keep it within the limit.
-func (p *Parser) KeepForReread() { p.reread, p.rereadDropped = &rereadUnits{}, false }
+func (p *Parser) KeepForReread() { p.reread, p.rereadStop = &rereadUnits{}, nil }
 
 // rereadBytes returns the bytes of the units kept for the recovery pass (KeepForReread), which
 // the memory count of the parse holds.
@@ -52,19 +55,23 @@ func (p *Parser) rereadBytes() uint64 {
 }
 
 // dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
-// passes the memory limit: the parse then runs its strict pass alone (RereadDropped). It reports
-// whether it dropped them. It is safe on a nil receiver.
-func (p *Parser) dropReread() bool {
+// passes the memory limit, the limit of the parse, with used the memory count with them: the
+// strict pass goes on alone, and the recovery pass that would read them again stops for memory
+// before it starts (RereadStop). Dropping them lowers the count. It reports whether it dropped
+// them. It is safe on a nil receiver.
+func (p *Parser) dropReread(limit, used uint64) bool {
 	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
 		return false
 	}
-	p.reread, p.rereadDropped = nil, true
+	p.reread = nil
+	p.rereadStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used}
 	return true
 }
 
-// RereadDropped reports that the parse dropped the units that it kept for its recovery pass, which
-// then does not run: a strict pass that fails returns its error.
-func (p *Parser) RereadDropped() bool { return p.rereadDropped }
+// RereadStop returns, for a parse that dropped the units that it kept for its recovery pass, the
+// memory stop of that pass, which a strict pass that fails with a syntax error returns in place of
+// its error; it returns nil for any other parse.
+func (p *Parser) RereadStop() *runtime.LimitError { return p.rereadStop }
 
 // MoveInput moves the input of p, a parser whose strict pass has ended, to q, the parser of the
 // recovery pass, which reads it from its start: the input that p has decoded or read stays decoded

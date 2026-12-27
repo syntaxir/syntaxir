@@ -180,10 +180,11 @@ type Input struct {
 	// with recovery enabled, from the start of the input, for the recovery pass, which reads the
 	// input again from its start (KeepForReread). They count against the memory limit; where
 	// keeping them would pass it, the parse drops them and runs its strict pass alone
-	// (dropReread, RereadDropped).
+	// (dropReread, RereadStop).
 	reread *rereadUnits
-	// rereadDropped records that the parse dropped the units kept for its recovery pass.
-	rereadDropped bool
+	// rereadStop is the memory stop of the recovery pass of a parse that dropped the units kept
+	// for it.
+	rereadStop *runtime.LimitError
 }
 
 // rereadUnits are the units [0, end) of a reader parse that its strict pass let go below its floor

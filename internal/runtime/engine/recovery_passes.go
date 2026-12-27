@@ -209,8 +209,8 @@ func (prog *Program) recoveryBase(o ParseOptions) (*Program, error) {
 
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
 // that ended on p: a fresh parser over the input of p, with the control of the parse, whose memory
-// counts the strict pass no longer holds, and whose default compute limit, if it has one, gains the
-// default of the recovery pass (state.BudgetControl.AddPass). It releases p, whose input it moves. A
+// counts the strict pass no longer holds, and whose default compute limit, if it has one, caps the
+// recovery pass on its own (state.BudgetControl.AddPass). It releases p, whose input it moves. A
 // reader parse commits again (state.Input.ReaderCommits) when commits reads it.
 func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *state.BudgetControl, commits bool) *state.Parser {
 	q := state.AcquirePooledParser(&active.sharedProgram)
@@ -219,7 +219,7 @@ func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *st
 	q.ReaderCommits = commits
 	control.ReleasePass()
 	if ps.mut != state.PassRecoveryOneBudget {
-		control.AddPass()
+		control.AddPass(ps.mut == state.PassRecoveryCumulativeBudget)
 	}
 	if ps.mut == state.PassRecoveryUnits && control != nil {
 		control.Used = 0
