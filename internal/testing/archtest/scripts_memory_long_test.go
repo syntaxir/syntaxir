@@ -510,8 +510,8 @@ func historyPeak(b []byte) (int, bool) {
 	return peak, err == nil
 }
 
-// A command that passes its reservation is stopped by the watch; its peak goes to the history, and the job
-// reruns: shared, reserving that peak with the margin of a known command, while that is less than the whole
+// A command that passes its reservation is stopped by the watch (a lower bound of its peak, which the history does
+// not note), and the job reruns: shared, reserving the reservation it passed with the margin of a known command, while that is less than the whole
 // budget, and alone with the whole budget when it is not, where the same command fits. A shared rerun plans
 // its CPU share again from the history; a rerun alone has the machine's CPU budget. Either has a guard of its
 // own, not the stopped run's share, and only the rerun's threads go to the history.
@@ -545,6 +545,7 @@ func TestQueueScriptsReservationStopReruns(t *testing.T) {
 			}
 			rerunReported(t, what, rb.how, out)
 			b, _ := os.ReadFile(hist)
+			// The rerun completed, and its peak replaced the history's.
 			if peak, ok := historyPeak(b); !ok || float64(peak) <= rerunFirstReserveGB*(1<<30) {
 				t.Errorf("%s: the history did not take the peak of the command: %q", what, b)
 			}

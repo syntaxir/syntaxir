@@ -24,8 +24,8 @@
 # takes threads from the whole budget, at least 2 even when planned with SXIR_CPU_AT_PLAN=1 (mg_res_try). Memory has a
 # reserve of the light jobs too (SXIR_MEM_LIGHT_RESERVE_GB, memguard.sh plan): the heavy jobs together reserve at most
 # the budget less it, and a heavy plan is at most that. The reservation is the job's cap
-# (SXIR_MEM_CAP_GB): a job that passes it is stopped, its peak is kept in the history, and it reruns
-# (mg_rerun_how): shared, reserving that peak with the margin of a known command, or alone with the whole
+# (SXIR_MEM_CAP_GB): a job that passes it is stopped and reruns (mg_rerun_how): shared, reserving the reservation it
+# passed with the margin of a known command, or alone with the whole
 # budget when that reservation would reach the most its class may reserve shared. Admission is atomic with the job's queue slot or lock, so a waiting job holds nothing;
 # a job that does not fit, in memory or in threads, takes the barrier, and another job is admitted before it only
 # when that cannot delay it past its shadow time, the time by which the deadlines of the holders free what it needs
@@ -1278,18 +1278,19 @@ mg_res_release() {
   mg_res_unlock
 }
 
-# mg_history_note KEY BYTES [CLASS [BOUND]] notes a run of KEY that peaked at BYTES (reserve/history/<sha1 of KEY>:
+# mg_history_note KEY BYTES [CLASS] notes a run of KEY that peaked at BYTES (reserve/history/<sha1 of KEY>:
 # the line "<peak> <key>", then "class <class>", the class of the run whose peak it is, and "peak <bytes>/<class> ...",
 # the peaks of the last 10 runs that the window holds, oldest first, each with the class it ran in). The first line's
 # peak, which the reservation of
 # the next run is planned from (hack/memguard.sh plan), is the largest of those 10, so that a peak of a run long ago
 # (an old regression, a branch that has gone) ages out after 10 later runs instead of holding the reservation of every
-# later run up. A run enters the window when it tells the command's peak: it ran to its end and exited 0, or its
-# reservation stopped it, with the peak it reached, so that its rerun reserves more. Any other run (BOUND 1: it
-# failed, ran past its time limit, or was stopped for the machine's budget) ended early, and its peak is only a lower
-# bound of the command's: it enters the window only when it is above the window's largest, so that it can raise the
-# plan and never lower it. Entering, it takes a place in the window as any run does, the oldest leaving a full one;
-# being the largest, it is the peak that the window ages out last. A go test under the queue never takes its results from the test cache, since its
+# later run up. Only a run that tells the command's peak is noted (mg_finish): one that ran to its end and exited 0.
+# A run that ended early (it failed, ran past its time limit, or memguard stopped it, for its reservation or for the
+# machine's budget) tells only a lower bound of the peak, and a stop for the reservation is one that the next plan
+# would multiply by its margin: noted as a peak, each stop would raise the plan of every later run by the margin, and
+# a run that grows without bound (a leak on one branch) would keep raising it. The rerun of a stopped job plans from
+# the reservation it passed (SXIR_MEM_RERUN, mg_rerun_how), and a run that completes notes its own peak, so a stop
+# raises the plan of its rerun only. A go test under the queue never takes its results from the test cache, since its
 # -exec (hack/memguard.sh env) makes them uncacheable, so a complete run of one ran every test. A history without a
 # peak line (an older copy of this file wrote it) starts the line with its peak, of the class of its class line, which
 # ages out as any run's; a peak without a class (from before the classes were kept per run) has that class too. The
@@ -1299,15 +1300,10 @@ mg_res_release() {
 # CLASS for it. A KEY of several lines is folded to one line, as mg_key writes it, since the history holds it on
 # its first line.
 mg_history_note() {
-  local f tmp class=${3:-} key=${1//$'\n'/ } old=
+  local f tmp class=${3:-} key=${1//$'\n'/ }
   [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
   f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
   mg_res_lock
-  if [ "${4:-}" = 1 ] && [ -f "$f" ]; then
-    { read -r old _ < "$f"; } 2>/dev/null || true
-    case $old in '' | *[!0-9]*) old= ;; esac
-    if [ -n "$old" ] && [ "$2" -le "$old" ]; then mg_res_unlock; return 0; fi
-  fi
   tmp=$f.$$
   { [ -f "$f" ] && cat "$f"; true; } | K=$key awk -v r="$2" -v C="$class" '
     BEGIN { n = 0 }
@@ -1439,8 +1435,8 @@ mg_children_cpu() {
 }
 
 # mg_rerun_how decides how a job that its reservation stopped (mg_reserve_stop) reruns, sets mg_rerun_class
-# and mg_rerun_bytes, and says so on stderr. The rerun reserves the peak that the stop put into the history,
-# at least the reservation it passed, with the margin of a known command (hack/memguard.sh plan with
+# and mg_rerun_bytes, and says so on stderr. The rerun reserves the larger of its history's peak and the reservation
+# it passed (the stop is not noted in the history, mg_finish), with the margin of a known command (hack/memguard.sh plan with
 # SXIR_MEM_RERUN=<the bytes it passed>), in place of a declared reservation: mg_rerun_bytes. mg_rerun_class is
 # "shared" when that is less than the most its class may reserve shared (the whole budget, or for a heavy job the
 # budget less the memory reserve of the light jobs), so the rerun runs beside the other jobs instead of
@@ -1464,10 +1460,10 @@ mg_rerun_how() {
   [ "$cl" != heavy ] || most=$((mg_res_budget - lr))
   if [ "$next" -ge "$most" ]; then
     mg_rerun_class=alone
-    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): its peak with a margin needs more than a shared job of its class may reserve, so it reruns alone" >&2
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped: its peak with a margin needs more than a shared job of its class may reserve, so it reruns alone" >&2
   else
     mg_rerun_class=shared
-    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped (its peak is in the history): it reruns shared, reserving $gb GB for that peak with a margin" >&2
+    echo "${0##*/}: $mg_job passed its reservation of $mg_cap_gb GB and was stopped: it reruns shared, reserving $gb GB for that peak with a margin" >&2
   fi
 }
 
@@ -1502,12 +1498,12 @@ mg_watch_start() {
 # failed and memguard stopped one of its test binaries (which exits 1, so go test reports a failure)
 # or found that it could not measure. The reason is on stderr as the last lines of the job's output.
 # A stop for the job's reservation sets mg_reserve_stop: the wrapper reruns the job (mg_rerun_how). The job's peak
-# goes into its command's history (mg_history_note): into its window of peaks when the run completed or its
-# reservation stopped it, and as a lower bound of the peak otherwise. A run that memguard did not stop notes the
+# goes into its command's window of peaks (mg_history_note) when the run completed: exit 0, and memguard did not stop
+# it. A run that ended early tells only a lower bound, which plans its rerun alone. A run that memguard did not stop notes the
 # threads it kept busy on average, with the share it had (mg_history_cpu), for a run of at least a second, and its
 # wall time (mg_history_wall).
 mg_finish() {
-  local rc=$1 wrc=0 why= ev= peak= st hc used= t1 ran bound
+  local rc=$1 wrc=0 why= ev= peak= st hc used= t1 ran
   mg_reserve_stop=
   # A watch that still runs is ended here, and its status then says nothing; a watch that ended
   # before the job did (a zombie counts as ended) left the job unwatched, and its status counts.
@@ -1536,14 +1532,9 @@ mg_finish() {
   # The class of the command, not of this run: a rerun alone is a rerun of a heavy or light command.
   hc=$mg_plan_class
   [ "$hc" != alone ] || hc=${SXIR_MEM_CLASS:-heavy}
-  # A run that ended early tells only a lower bound of the command's peak (mg_history_note): one that failed, ran past
-  # its time limit or was stopped for the machine's budget. A run that its reservation stopped tells the peak it
-  # reached, which its rerun plans from.
-  bound=1
-  if [ -z "$why$ev" ] && [ "$rc" = 0 ]; then bound=
-  else case "$why$ev" in *"time limit exceeded"*) ;; *"memory reservation exceeded"*) bound= ;; esac
-  fi
-  [ -z "$peak" ] || mg_history_note "$mg_key" "$peak" "$hc" "$bound"
+  # Only a completed run tells the command's peak (mg_history_note); a run that ended early tells a lower bound,
+  # which plans its rerun only (SXIR_MEM_RERUN, mg_rerun_how).
+  if [ -n "$peak" ] && [ -z "$why$ev" ] && [ "$rc" = 0 ]; then mg_history_note "$mg_key" "$peak" "$hc"; fi
   # A run that memguard stopped ended early, so its threads and its wall time say little of the command's: they
   # are not noted.
   ran=$(awk -v t0="$mg_t0" -v t1="$t1" 'BEGIN { w = t1 - t0; s = int(w); if (s < w) s++; printf "%d", s }')
