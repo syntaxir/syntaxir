@@ -61,6 +61,23 @@ const (
 	envNodeBytes = uint64(unsafe.Sizeof(Env{})) + envWidth*anyBytes
 )
 
+// ctxRecordBytes returns the bytes of the entry e that a context result or the seed of a growth
+// holds, with its records: they are on the heap, outside the chunks of the memo table. It returns
+// zero for a nil entry, as the outcome of a lookahead has.
+func ctxRecordBytes(e *ctxRes) uint64 {
+	if e == nil {
+		return 0
+	}
+	n := memoBytes
+	if x := e.x; x != nil {
+		n += uint64(unsafe.Sizeof(memoExt{}))
+		if x.rare != nil {
+			n += uint64(unsafe.Sizeof(memoRare{}))
+		}
+	}
+	return n
+}
+
 // AttachMemory makes the memory check of c read the counters and buffers of p. The memo table's
 // counter is read whole: a pooled table starts at zero (MemoTable.Reset), and a Document's table
 // carries the bytes it retains from earlier parses. With a finite limit, p takes no partially used
@@ -131,6 +148,9 @@ func (p *Parser) heldBytes() uint64 {
 	n += uint64(cap(p.DiagnosticTail.Errors))*ptrBytes + p.DiagnosticTail.bytes
 	for _, t := range p.ctxs {
 		n += t.bytes
+	}
+	for i := range p.gamma {
+		n += ctxRecordBytes(p.gamma[i].seed)
 	}
 	n += uint64(cap(p.skipTables))*ptrBytes + uint64(cap(p.skips))*uint64(unsafe.Sizeof(skipWalk{}))
 	n += p.skipBytes

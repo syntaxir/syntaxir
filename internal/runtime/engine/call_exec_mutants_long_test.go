@@ -52,7 +52,7 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 				{"\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n",
 					"\terrs := p.RecSince(rec)\n\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n"},
 				{"\t\t\tentry.SetRecs(p.Memo, p.RecSince(rec))", "\t\t\tentry.SetRecs(p.Memo, errs)"},
-				{"\t\t\te.SetRecs(p.Memo, p.RecSince(rec))", "\t\t\te.SetRecs(p.Memo, errs)"},
+				{"\t\t\te.SetRecs(nil, p.RecSince(rec))", "\t\t\te.SetRecs(nil, errs)"},
 			},
 			"^TestBudgetCallEndChargesErrorsAfterExpectations$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
@@ -868,5 +868,21 @@ func TestMemoRecordMutantsFail(t *testing.T) {
 		{"a present set of a leader of 16 or more is lost", []printedEdit{{"\te.rare(t).present = s\n", "\t_ = e.rare(t)\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a cleared entry drops its records", []printedEdit{{"\t*e = MemoEntry{x: x}\n", "\t*e = MemoEntry{}\n"}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
 		{"a cleared entry keeps the edits of its last result", []printedEdit{{"\t\t*x = memoExt{rare: r}\n", ""}}, "^TestMemoEntryKeepsWhatItIsGiven$", state},
+	})
+}
+
+// TestContextRecordMemoryMutantsFail binds the count of the entries that contexts hold: the results
+// in their tables and the seeds of the growths in progress.
+func TestContextRecordMemoryMutantsFail(t *testing.T) {
+	tests := []string{"syntaxir.dev/sxir/internal/runtime/state"}
+	runPrintedMutants(t, "internal/runtime/state/context_table.go", []printedMutant{
+		{"a context table does not count the entries of its results",
+			[]printedEdit{{"\tt.bytes += ctxRecordBytes(slot.e)\n", ""}},
+			"^TestContextResultRecordCounted$", tests},
+	})
+	runPrintedMutants(t, "internal/runtime/state/budget_memory.go", []printedMutant{
+		{"the seed of a growth is not counted",
+			[]printedEdit{{"n += ctxRecordBytes(p.gamma[i].seed)\n", "_ = i\n"}},
+			"^TestContextResultRecordCounted$", tests},
 	})
 }

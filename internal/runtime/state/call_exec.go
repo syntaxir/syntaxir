@@ -300,11 +300,11 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		} else {
 			e = new(MemoEntry)
 			*e = MemoEntry{Node: v, Ok: ok, End: int32(p.Pos), Examined: uint32(p.Hw), From: int32(p.lw), silent: p.Silent > 0, Positional: r.Positional}
-			e.setVgen(p.Memo, p.Gen)
-			e.SetRecs(p.Memo, p.RecSince(rec))
+			e.setVgen(nil, p.Gen)
+			e.SetRecs(nil, p.RecSince(rec))
 		}
 		e.Far = int32(far)
-		e.SetExps(p.Memo, kept)
+		e.SetExps(nil, kept)
 		p.ctxKeep(&c, r, start, min, env, e)
 	}
 	if c.framed {
