@@ -28,15 +28,19 @@ import (
 //     count runs the recovery pass;
 //   - without a limit, the recovery pass reads the kept input and the parse gives what the string
 //     parse gives.
+//
+// The parses recognize, so that their memory is that of the input and not that of a tree that grows
+// with it, and the input is long enough for the window to be well below its length. The invalid
+// input misses a ";" late and recovers by its insertion.
 func TestRecoveryPassesReaderMemory(t *testing.T) {
 	t.Parallel()
 	prog, _ := compileReaderCommits(t, "rule main = xs:stmt* $$\nrule stmt = name \";\" #missing \"\\n\"?\nrule name = [a-z] [0-9]", 1)
-	valid := strings.Repeat("a1;\n", 4000)
-	invalid := valid + "a1\nb2" + strings.Repeat("a1;\n", 4) + "!"
+	valid := strings.Repeat("a1;\n", 40000)
+	invalid := valid + "a1\nb2" + strings.Repeat("a1;\n", 4)
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {
 		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			t.Run(b.String()+"/"+u.String(), func(t *testing.T) {
-				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true}
+				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true, Recognize: true}
 				passes := 0
 				parse := func(o ParseOptions, limit uint64, in string) (string, error) {
 					o.Limits.Memory = limit
@@ -106,11 +110,12 @@ func TestRecoveryPassesReaderMemory(t *testing.T) {
 // reads its source again for the recovery pass instead of keeping the input: its peak memory does
 // not hold the input, so the least memory limit at which it recovers an input that fails late is
 // below the length of the input, and the mutant whose strict pass keeps the input stops at that
-// limit for memory. It gives what the string parse gives, in value, errors and units.
+// limit for memory. It gives what the string parse gives, in value, errors and units. The parses
+// recognize and the input is long, as in TestRecoveryPassesReaderMemory.
 func TestRecoveryPassesReaderAtRereads(t *testing.T) {
 	t.Parallel()
 	prog, _ := compileReaderCommits(t, "rule main = xs:stmt* $$\nrule stmt = name \";\" #missing \"\\n\"?\nrule name = [a-z] [0-9]", 1)
-	invalid := strings.Repeat("a1;\n", 4000) + "a1\nb2" + strings.Repeat("a1;\n", 4) + "!"
+	invalid := strings.Repeat("a1;\n", 40000) + "a1\nb2" + strings.Repeat("a1;\n", 4)
 	at := readerShapes[len(readerShapes)-1]
 	if at.chunks != nil {
 		t.Fatal("the last reader shape is not the io.ReaderAt one")
@@ -118,7 +123,7 @@ func TestRecoveryPassesReaderAtRereads(t *testing.T) {
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {
 		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			t.Run(b.String()+"/"+u.String(), func(t *testing.T) {
-				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true}
+				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true, Recognize: true}
 				passes := 0
 				parse := func(o ParseOptions, limit uint64) error {
 					o.Limits.Memory = limit
