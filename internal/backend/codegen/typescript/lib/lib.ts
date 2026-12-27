@@ -1166,6 +1166,13 @@ function missingSiteKey(site: number, act: number, pos: number): string {
   return site + "," + act + "," + pos;
 }
 
+// missingSinceIndex returns the index in the path of s of the first insertion at or after the mark n.
+function missingSinceIndex(s: MissingState, n: number): number {
+  let i = s.path.length;
+  while (i > 0 && s.indices[i - 1]! >= n) i--;
+  return i;
+}
+
 // MissingState is the state of a parse in the missing-token mode (Parser.missing).
 export interface MissingState {
   readonly limit: number;
@@ -1174,9 +1181,14 @@ export interface MissingState {
   // what the parse did depends on the insertions while it changes, so a Document keeps no run of the
   // repetition elements in which it changed (DocumentParser.runClean).
   reached: number;
-  // path is the insertions on the current path, in order; installed holds the keys of their sites
-  // (missingSiteKey).
+  // path is the insertions on the current path that no commit dropped, in order (commitMissing);
+  // installed holds the keys of their sites (missingSiteKey). indices holds, in the order of path, the
+  // number of insertions on the path before each, those that a commit dropped included, and length the
+  // number of insertions on the path, which marks count (missingLen): a reset to a mark drops the
+  // insertions at or after it, whichever commits dropped before.
   readonly path: MissingToken[];
+  readonly indices: number[];
+  length: number;
   readonly installed: Set<string>;
   // ids identifies the recording of each insertion on the path (newestMissing), in the order of path:
   // installMissing gives each recording a new one, also of an insertion that a match or a seed records
@@ -5358,7 +5370,7 @@ export class Parser {
   // startMissing sets up the missing-token mode of a parse with the limit limit.
   startMissing(limit: number): void {
     if ((usedFeatures & featureMissing) !== 0 && limit > 0 && this.g.hasMissing) {
-      this.missing = { limit, attempts: 0, reached: 0, path: [], installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
+      this.missing = { limit, attempts: 0, reached: 0, path: [], indices: [], length: 0, installed: new Set(), ids: [], events: 0, label: 0, seedBytes: 0, activation: 0 };
     }
     void limit;
   }
@@ -5374,22 +5386,52 @@ export class Parser {
   // (missing.mark).
   missingLen(): number {
     const s = this.missing;
-    return s === null ? 0 : s.path.length;
+    return s === null ? 0 : s.length;
   }
 
   // resetMissing drops the insertions on the current path after the first n, so that their sites may
   // insert at their positions again (missing.reset). It does nothing outside the missing-token mode.
   resetMissing(n: number): void {
     const s = this.missing;
-    if (s === null || n >= s.path.length) {
+    if (s === null || n >= s.length) {
       return;
     }
-    for (let i = n; i < s.path.length; i++) {
+    const from = missingSinceIndex(s, n);
+    for (let i = from; i < s.path.length; i++) {
       const t = s.path[i]!;
       s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
     }
-    truncate(s.path, n);
-    truncate(s.ids, n);
+    truncate(s.path, from);
+    truncate(s.ids, from);
+    truncate(s.indices, from);
+    s.length = n;
+  }
+
+  // commitMissing drops, at a commit at pos of a stream (missing.commit), the insertions on the path
+  // before pos with the records by which their sites insert at most once for an activation at a
+  // position: no evaluation reads below pos again, so no site asks for them. The attempts stay
+  // counted, and the inserted values and the recovered errors stay in the result. The marks stay
+  // valid (MissingState.length).
+  commitMissing(pos: number): void {
+    const s = this.missing;
+    if (s === null) {
+      return;
+    }
+    let k = 0;
+    for (let i = 0; i < s.path.length; i++) {
+      const t = s.path[i]!;
+      if (t.pos >= pos) {
+        s.path[k] = t;
+        s.ids[k] = s.ids[i]!;
+        s.indices[k] = s.indices[i]!;
+        k++;
+      } else {
+        s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
+      }
+    }
+    truncate(s.path, k);
+    truncate(s.ids, k);
+    truncate(s.indices, k);
   }
 
   // newestMissing returns the id of the newest insertion on the path, 0 for an empty path or outside
@@ -5433,6 +5475,7 @@ export class Parser {
     s.installed.add(k);
     s.path.push(t);
     s.ids.push(++s.events);
+    s.indices.push(s.length++);
     return true;
   }
 
@@ -5503,11 +5546,12 @@ export class Parser {
   // (spec/runtime/parsing.md, Compute Units).
   missingSince(n: number): MissingToken[] | null {
     const s = this.missing;
-    if (s === null || n >= s.path.length) {
+    if (s === null || n >= s.length) {
       return null;
     }
-    this.unitsSized(s.path.length - n);
-    return s.path.slice(n);
+    const from = missingSinceIndex(s, n);
+    this.unitsSized(s.path.length - from);
+    return s.path.slice(from);
   }
 
   // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed

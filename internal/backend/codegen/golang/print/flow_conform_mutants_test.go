@@ -150,7 +150,7 @@ var flowConformMutants = []flowConformMutant{
 	{name: "an insertion that counts no unit for the error it builds", op: flow.OpInsertMissing, from: "p.InsertMissingLogical(", to: "p.InsertMissing(",
 		cases: []string{"missing"}},
 	{name: "a copy of the insertions of a result that counts no unit", op: flow.OpCallRule, file: "missing.go",
-		from: "\tp.unitsSized(len(s.path) - n)\n", to: "",
+		from: "\tp.unitsSized(len(s.path) - i)\n", to: "",
 		cases: []string{"missing"}},
 	{name: "a reused result that counts no unit for the insertions it records again", op: flow.OpCallRule, file: "missing.go",
 		from: "\tp.unitsSized(len(seed))\n\tp.missing.reached", to: "\tp.missing.reached",
