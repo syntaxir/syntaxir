@@ -2,6 +2,7 @@ package libgo
 
 import (
 	"fmt"
+	"unsafe"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -34,6 +35,11 @@ func (c *TypedDocumentCloneBase) Remember(from, to any) {
 		c.Values = make(map[any]any)
 	}
 	c.Values[from] = to
+}
+
+// TableBytes returns the bytes of the tables of the copied values and slices: their keys and values.
+func (c *TypedDocumentCloneBase) TableBytes() uint64 {
+	return uint64(len(c.Values))*2*anyBytes + uint64(len(c.Slices))*(uint64(unsafe.Sizeof(DocumentSliceKey{}))+anyBytes)
 }
 
 func (c *TypedDocumentCloneBase) ReleaseBase() {
@@ -80,14 +86,14 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	defer a.SetBudgetControl(nil)
 	st.passStats = [2]documentStats{}
 	first := st.firstPass()
-	p, v, parseErr := st.runTypedPass(root, o, a, mover, first, nil, nil, checkpoints{})
+	p, v, parseErr := st.runTypedPass(root, o, a, mover, first, nil, nil, checkpoints{}, TMove{})
 	if strictErr := st.fallsBack(first, p.Parser, parseErr); strictErr != nil && !p.stopped {
 		// The strict pass failed with a syntax error: the recovery pass runs on the recovery memo,
 		// and the values of the strict pass stay in the strict memo.
 		units, resume := p.endPassUnits(), p.takeTypedCheckpoints()
 		p.releaseObservation()
 		o.control.releasePass()
-		p, v, parseErr = st.runTypedPass(root, o, a, mover, passRecovery, strictErr, units, resume)
+		p, v, parseErr = st.runTypedPass(root, o, a, mover, passRecovery, strictErr, units, resume, p.move)
 		if !p.stopped {
 			var keep bool
 			if parseErr, keep = passOutcome(strictErr, parseErr); !keep {
@@ -125,9 +131,11 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 // runNodePass does for a Node parse, and returns its parser, its value and its error. The recovery
 // pass follows a strict pass that failed with strictErr and whose counter ended as prev, and
 // resumes from the checkpoint that resume holds, if any (takeTypedCheckpoints); when the
-// missing-token limit stops it, it drops the recovery memo alone. A pass that completes keeps its memo
+// missing-token limit stops it, it drops the recovery memo alone. moves holds the copies of moved
+// values that the strict pass made, which the recovery pass goes on with, as mover does with those of
+// the struct values: the passes of a parse copy each value once. A pass that completes keeps its memo
 // and runs for the next parse.
-func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetControlSetter, mover TMover, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits, resume checkpoints) (*TParser, any, error) {
+func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetControlSetter, mover TMover, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits, resume checkpoints, moves TMove) (*TParser, any, error) {
 	memo, pass := &d.typedMemo, 0
 	if k == passRecovery {
 		memo, pass = &d.recovery.typedMemo, 1
@@ -137,7 +145,7 @@ func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetContro
 		cache = &typedDocumentState{}
 		*memo = cache
 	}
-	p := &TParser{Parser: &Parser{Document: d}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	p := &TParser{Parser: &Parser{Document: d}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, move: moves, mover: mover}
 	if k == passRecovery {
 		p.strictTyped, _ = d.typedMemo.(*typedDocumentState)
 		p.StrictError = strictErr

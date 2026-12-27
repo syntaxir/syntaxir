@@ -463,18 +463,46 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 // strictLookup is the lookup of the recovery pass of a Document, which reads the strict pass's memo
 // (strictMemo), after the call of the rule r found no entry to reuse in its own memo: e, the entry
 // that memoGet found there, if any, with the key of memoGet. It returns the entry of the strict memo
-// for a pass-independent rule (passIndependent), applied the edits as the next strict pass would
-// apply them (advanceEntry), and whether the call reuses it. A miss returns e, never an entry of the
-// strict memo, which the recovery pass stores nothing in (spec/runtime/documents.md#recovery).
+// for a pass-independent rule (passIndependent), with the edits that it does not account for yet
+// applied to a copy (strictAdvanced), and whether the call reuses it. A miss returns e, never an entry
+// of the strict memo.
+//
+// The read changes nothing in the strict memo, so that the strict pass of a later parse finds what it
+// would find with recovery off (spec/runtime/documents.md#recovery): the recovery pass stores nothing
+// there and leaves each entry's positions, edit generation and value shift as the strict pass left
+// them. It compares at most memoScan entries that do not lag and then misses, using and building no
+// index; like any lookup it may unlink the lagging entries it passes, which no lookup finds.
 func (p *Parser) strictLookup(r *Rule, e *memoEntry, rule, pos, min int, key []any, docOnly bool) (*memoEntry, bool) {
 	if !p.passIndependent(r) {
 		return e, false
 	}
-	t := p.strictMemo
-	if s := p.memoGetControlled(t, rule, pos, min, key, docOnly); s != nil && (s.vgen() == p.gen || p.advanceEntry(s.withExt(&t.sides), p.edits)) {
-		return s, true
+	if s := p.memoGetIn(p.strictMemo, rule, pos, min, key, docOnly, true); s != nil {
+		if c, ok := p.strictAdvanced(s); ok {
+			return c, true
+		}
 	}
 	return e, false
+}
+
+// strictAdvanced returns the entry s of the strict memo with the Document edits that it does not
+// account for yet applied, and reports whether it is still valid (advanceEntry). An entry that
+// accounts for every edit and holds no shift is returned itself, as the caller then changes nothing
+// in it. Any other is copied first and the edits are applied to the copy: the strict entry keeps the
+// positions, edit generation and shift that the strict pass left. The copy shares the entry's value,
+// key and rare part, which neither changes. The call places the value under the copy's shift
+// (documentMove), so two reads, of one entry or of two that hold one node, give the same node at the
+// same distance, which the comparison of growing results takes for one value (nodesEqualAt).
+func (p *Parser) strictAdvanced(s *memoEntry) (*memoEntry, bool) {
+	if s.vgen() == p.gen && s.shift() == 0 {
+		return s, true
+	}
+	c := new(memoEntry)
+	*c = *s
+	c.next, c.x = nil, new(memoExt)
+	if s.x != nil {
+		*c.x = *s.x
+	}
+	return c, c.vgen() == p.gen || p.advanceEntry(c, p.edits)
 }
 
 // passIndependent reports whether the rule r of a recovery pass computes the same results in the
@@ -488,11 +516,16 @@ func (p *Parser) passIndependent(r *Rule) bool {
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
 // the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
-// index of the position, so it costs at most a constant plus the size of the key.
-//
-// t is the memo of the parse, or the strict memo that the recovery pass of a Document reads
-// (memoLookup).
+// index of the position, so it costs at most a constant plus the size of the key. t is the memo of
+// the parse.
 func (p *Parser) memoGetControlled(t *memoTable, rule, pos, min int, key []any, ident bool) *memoEntry {
+	return p.memoGetIn(t, rule, pos, min, key, ident, false)
+}
+
+// memoGetIn is memoGetControlled in the table t, which misses after the walk instead of probing the
+// index of the position when bounded is set: the read of a Document's strict memo by its recovery
+// pass (strictLookup).
+func (p *Parser) memoGetIn(t *memoTable, rule, pos, min int, key []any, ident, bounded bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
 	i := t.slot(pos)
@@ -509,7 +542,7 @@ func (p *Parser) memoGetControlled(t *memoTable, rule, pos, min int, key []any, 
 			return e
 		}
 	}
-	if *link == nil || ident {
+	if *link == nil || ident || bounded {
 		return nil
 	}
 	p.unlinkLagged(t, i, link, -1)
