@@ -40,7 +40,8 @@ func (prog *Program) planPasses(start string, o ParseOptions) passes {
 }
 
 // strictOnly returns the plan of a parse that runs one pass, which is strict only when the options
-// o turn recovery off: a stream or a Document, which do not fall back to a recovery pass.
+// o turn recovery off: a stream, which does not fall back to a recovery pass, or a Document without
+// recovery enabled.
 func strictOnly(o ParseOptions) passes {
 	return passes{strict: o.NoRecovery, mut: o.Tune.PassMut}
 }
@@ -173,13 +174,9 @@ func (ps passes) fallsBack(p *state.Parser, err error) *value.SyntaxError {
 // the recognizer when it recognizes, and the metered program under a control, prepared as
 // admitParse prepares the program of a pass.
 func (prog *Program) recoveryProgram(start string, o ParseOptions, f state.Family, c *state.BudgetControl) (*Program, error) {
-	base := prog
-	if o.MissingTokens > 0 && prog.HasMissing && !prog.insertion {
-		ins, err := prog.insertionProgram()
-		if err != nil {
-			return nil, err
-		}
-		base = ins
+	base, err := prog.recoveryBase(o)
+	if err != nil {
+		return nil, err
 	}
 	c.Check()
 	if o.Recognize {
@@ -200,6 +197,15 @@ func (prog *Program) recoveryProgram(start string, o ParseOptions, f state.Famil
 	}
 	_, err = active.prepareControlledRule(o.Backend, start, f, c)
 	return active, err
+}
+
+// recoveryBase returns the program, before any metering, that runs the recovery pass of a parse of
+// prog with the options o: the insertion program when the parse inserts, and prog otherwise.
+func (prog *Program) recoveryBase(o ParseOptions) (*Program, error) {
+	if o.MissingTokens > 0 && prog.HasMissing && !prog.insertion {
+		return prog.insertionProgram()
+	}
+	return prog, nil
 }
 
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
