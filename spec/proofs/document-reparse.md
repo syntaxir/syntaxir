@@ -1,6 +1,6 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2026-12-24
+Arata Furukawa · Last revised 2026-12-27
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
@@ -50,7 +50,10 @@ Each assumption names the place where it is stated or argued, and what the repos
   - *The threshold entries*, exact by (R1′), which give (R4′) there. No implementation keeps them,
     so the engine's parse from scratch does not meet this premise for a grammar with a scanning
     source in a threshold rule. For such a grammar A2 assumes what the theorem takes from the
-    entries, (R4′) itself, of the parse from scratch as the engine makes it.
+    entries, (R4′) itself, of the parse from scratch as the engine makes it. That is enough,
+    though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
+    for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
+    from one, so (R1′) holds of it with nothing to show.
   - *The hypotheses (H2) to (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
   - *The scan cost of the written grammar.* The theorem bounds the cost of the grammar as written
@@ -219,8 +222,8 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
    [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
    bound: $W \le c_1 \cdot (U_0 + J)$.
 
-2. **Units of the parse from scratch.** By the Linear Cost theorem, which applies under every premise of A2 and not
-   under conditions 1 to 5 and (R1) alone, $C_s \le
+2. **Units of the parse from scratch.** By the Linear Cost theorem, which applies under every
+   premise of A2 and not under conditions 1 to 5 and (R1) alone, $C_s \le
    c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
    $U_0 \le c_4 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
 
