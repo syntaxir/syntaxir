@@ -192,7 +192,10 @@ values and the recovered errors stay in the result.
 
 The parse keeps the position of the farthest failure, and of each one that an
 open expectation record set aside, with its line and column when the window passes
-it. It converts an offset to a
+it. A failure can become the farthest at a position that the window has passed, as
+when a later alternative of a choice fails at the start of the choice; it then
+takes the line and column of the anchor there, and keeps them when the anchor is
+released. The parse converts an offset to a
 position in the position unit, and to a line and a column, only while it holds
 the input from the base of the window to that offset, or for a position that an
 anchor or a farthest failure keeps with its conversion. So a value is converted
