@@ -900,7 +900,11 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		// The top call of the start rule records the checkpoints of its streaming repetition, or
 		// resumes from one, as a plain repetition.
 		record, resume := stream && p.CheckpointsIn(inID, inRec), stream && p.ResumesIn(inID, inRec)
-		if run != 0 && !record && !resume && p.RunHot(run) {
+		// The walk that delivers, records or resumes is no walk of the run site, as in the stream body
+		// of the rule on the other backends: a walk of the site takes elements from records, and only
+		// an ordinary call of the start rule below the top makes one.
+		walk := run != 0 && !(stream && p.TopBody(inID, inRec))
+		if walk && p.RunHot(run) {
 			return hot(p)
 		}
 		start := p.Pos
@@ -972,7 +976,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 			p.TruncateKids(base)
 			return nil, false
 		}
-		if run != 0 && p.Pos-start >= p.Tuning().RunHotSpan() {
+		if walk && p.Pos-start >= p.Tuning().RunHotSpan() {
 			p.RunWalked(run, start)
 		}
 		if !build {
