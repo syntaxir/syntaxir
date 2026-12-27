@@ -109,7 +109,8 @@ it uses them.
   recovered errors of the recovery pass in their order, without the first of
   them that is equal to $E_s$, if there is one. Two errors are equal when
   they have the same position and the same messages of `@error` labels and,
-  when neither carries a message, the same expected items. When they carry
+  when neither carries a message, the same whole list of expected items.
+  When they carry
   messages, nothing else is compared. Later errors equal to $E_s$ are kept. The
   dropped error is no diagnostic: a diagnostic callback does not receive it and a
   diagnostic limit does not count it. A stream delivers
@@ -142,7 +143,7 @@ it uses them.
   of $G$: in a batch
   parse and a Document parse every entry of the strict memo, and in a stream
   the entries at positions at or after the commit point of (D6), which are
-  the entries that the stream still holds. A lookup of any other rule checks its own memo only.
+  the entries that the stream still holds. A lookup of any other rule, or of a rule that has no identity in the strict program, checks its own memo only.
   An answer from either memo counts the units of a memo hit. No result that
   (D) of the [memoization proof](memoization.md#setting) keeps in a context
   passes from one pass to the other. In a batch parse the storage of the
@@ -152,7 +153,10 @@ it uses them.
 - **(D4) Units and checks.** An inert `#recover` counts the units of its
   expression and no unit of its own, whether its expression matches or
   fails, on every backend; its node adds the constant of work of a node.
-  The driver counts no event of its own. The compute counter of the recovery
+  The driver counts no event of its own. A strict pass that fails builds
+  its syntax error and counts it, as a failed parse does. A recovery pass
+  that fails with a syntax error or stops at the limit of missing tokens
+  builds no error of its own and counts none. The compute counter of the recovery
   pass continues from that of the strict pass, and a limit that the options
   give holds for the sum. The default budget, which a zero `Compute`
   selects, applies per pass: each pass is stopped when its own units exceed
@@ -249,7 +253,10 @@ it uses them.
   Each memo follows the rules of [Reuse Model](../runtime/documents.md#reuse-model)
   for its pass: the strict memo those of a parse without insertion, the
   recovery memo those of the parse's insertion mode. Each edit applies to both
-  memos. A parse that does not complete, in either pass, drops both memos.
+  memos. A parse that does not complete, in either pass, drops both memos,
+  with one exception: a recovery pass that stops at the limit of missing
+  tokens drops the recovery memo with its records and keeps the strict memo
+  with its records, and the parse returns $E_s$ (D1).
   When the start rule has a `#stream` repetition, the strict pass answers
   the call of the start rule at depth 1 from the strict memo only with an
   entry that is a success ending where the parse accepts it, at the end of
@@ -749,7 +756,8 @@ of its current text from scratch returns, when no limit stops it: in every
 case without insertion, and with insertion as far as the [Documents
 theorem](documents.md#theorem-document-parses-equal-fresh-parses) covers
 insertion. A release of recovery-memo entries under a memory limit (D4)
-changes no outcome.
+changes no outcome, and neither does an earlier parse whose recovery pass
+stopped at the limit of missing tokens.
 
 *Proof.* The strict pass gives the strict pass of a parse from scratch, as in
 Theorem 1, whether it succeeds or fails. If it fails, the recovery pass runs
@@ -766,7 +774,8 @@ sound through consecutive edits with no parse between them (its Lemma 2), so
 the recovery memo is sound for the current text when the recovery pass
 starts. The recovery pass therefore starts from a table of sound entries. A
 parse that does not complete drops both memos (D8), as rule (P) of that proof
-requires of the one memo. So the induction of the Documents
+requires of the one memo; the stop at the limit of missing tokens, which
+keeps the strict memo, is treated below. So the induction of the Documents
 theorem applies to the sequence of recovery passes, and the recovery pass
 returns what the recovery pass of a parse from scratch returns. (D1) picks
 the same result in both parses.
@@ -794,6 +803,18 @@ shared strict entries, both sound. The induction of the memoization theorem
 runs over the evaluations that complete, so it holds of the evaluations after
 the checkpoint, as Theorem 3 uses it for a stream. So this pass also returns
 what the recovery pass from scratch returns.
+
+A recovery pass that stops at the limit of missing tokens leaves the
+recovery memo empty (D8), and an empty memo is sound. Its strict pass
+completed: it failed with $E_s$ after every evaluation of it had completed,
+so it satisfies the invariant of the memoization theorem as the strict pass
+of any completed parse does, and the strict memo that it leaves is sound for
+its text. The recovery pass stored nothing in it (D8). So the strict memo is
+kept as the strict pass of a completed parse leaves it, and the two
+inductions hold of the parses after the stop. The recovery memo could not be
+kept: the stop leaves evaluations of the recovery pass unfinished, and what
+they stored, such as the current result of a growth in progress, is not
+shown sound.
 
 A release of recovery-memo entries (D4) leaves a subset of a table of sound
 entries, which is sound. So the next recovery pass starts from a sound table,
