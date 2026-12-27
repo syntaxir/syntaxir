@@ -48,4 +48,9 @@ type Options struct {
 	// compare parses with and without them. They are not written to the text of a pipeline: a program
 	// without sites is not reproducible from it.
 	NoRunSites, NoScanSites bool
+	// StrictPass builds the program of the strict passes of the parses with recovery enabled, with
+	// the rule flags of the strict analysis (Model.StrictFlags). Its rules memoize as those of the
+	// grammar do: a leader of the grammar that the strict analysis does not make a leader is
+	// memoized, as the grammar's program memoizes its leaders, however many places call it.
+	StrictPass bool
 }

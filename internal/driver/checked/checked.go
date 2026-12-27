@@ -381,7 +381,7 @@ func (s *Source) Strict() (state.Source, error) {
 	if s.prog.StrictFlags == nil {
 		return s, nil
 	}
-	return s.again(driver.Strict, func(*check.Options) {}, s.prog.StrictFlags)
+	return s.again(driver.Strict, func(o *check.Options) { o.StrictPass = true }, s.prog.StrictFlags)
 }
 
 // again checks the program of the role from the canonical grammar of this one (frontend.Derive),

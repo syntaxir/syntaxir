@@ -191,6 +191,9 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 			twin = r.Action == nil && !isOperatorsRule && rf.Cycle == 0 && !hasStream(r.Def.Expr, control)
 		}
 		r.Transient, r.Rec, r.Vars, r.Recovers, r.RecoversIns = rf.Transient, rf.Rec, rf.Vars, rf.Recovers, rf.RecoversIns
+		if opts.StrictPass && rf.Leader && !r.Leader {
+			r.Transient = false // memoized as the grammar's program memoizes its leaders
+		}
 		r.TwinOK = twin
 	}
 	if flags == nil && prog.HasMissing {
