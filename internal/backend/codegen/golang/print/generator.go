@@ -1228,7 +1228,8 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 				name = g.traceCallWrapper(r, name, g.valType(), false)
 			}
 			ds := g.ruleFunc("ds", r.ID)
-			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n return %[4]s(p)\n}\n", name, g.Table, r.ID, ds)
+			// DocumentCall counts the unit of the call that it makes.
+			fmt.Fprintf(m, "func %s(p *TParser) (any, bool) {\n if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n%[5]s return %[4]s(p)\n}\n", name, g.Table, r.ID, ds, g.callUnit("p", r))
 			plain(ds, false)
 			return
 		}
