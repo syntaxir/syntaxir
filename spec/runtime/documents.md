@@ -224,19 +224,19 @@ recovered errors are completed outcomes and keep their reusable caches.
 ### Missing Tokens
 
 With a positive `WithMissingTokens(n)` at construction, every parse of a
-Document inserts missing tokens for
-[`#missing`](../language/pragmas.md#missing) as a parse of its text from
-scratch with that limit does: each `Parse` and `Snapshot` has the whole limit
-`n`, and attempts of earlier parses do not count. No result that depends on
-insertions reaches a later parse. A parse with insertion memoizes no inserting
-rule other than a leader, and the memo answers no call of an inserting leader
-([Evaluations of Rules](parsing.md#evaluations-of-rules)): a call of an
-inserting rule is evaluated, or answered by a growth in progress in the same
-parse ([Growths of Left Recursion](parsing.md#growths-of-left-recursion)). Such
-a parse also records no run during which an iteration reached a `#missing`
-literal that did not match, in a lookahead or the `skip` of an Operators Rule
-too, or restored an insertion ([Reuse Model](#reuse-model)); so a result that a
-later parse reuses has neither inserted a token nor taken an attempt. A parse
+Document inserts missing tokens for [`#missing`](../language/pragmas.md#missing)
+as a parse of its text from scratch with that limit does: each `Parse` and
+`Snapshot` has the whole limit `n`, and attempts of earlier parses do not count.
+No result that depends on insertions reaches a later parse. A parse with
+insertion memoizes no inserting rule other than a leader, and the memo answers
+no call of an inserting leader ([Evaluations of
+Rules](parsing.md#evaluations-of-rules)): a call of an inserting rule is
+evaluated, or answered by a growth in progress in the same parse ([Growths of
+Left Recursion](parsing.md#growths-of-left-recursion)). Such a parse also
+records no run during which a `#missing` literal failed to match its text in an
+iteration, in a lookahead or the `skip` of an Operators Rule too, or an
+iteration restored an insertion ([Reuse Model](#reuse-model)); so a result that
+a later parse reuses has neither inserted a token nor taken an attempt. A parse
 that exhausts the limit returns a `*MissingTokenLimitError` and no result, and
 clears the memo and the runs as an [interruption](#interruption) does;
 `Snapshot` returns a nil snapshot, so the snapshot published before stays the
@@ -418,9 +418,11 @@ at least 16 iterations.
   recorded. What the parse that recorded a run read is no read of a run that
   reuses it. A repetition that is not seeded has no condition on reads. In a
   parse with missing-token insertion, for every repetition, no
-  iteration reached a `#missing` literal that did not match, or restored an
-  insertion ([Missing Tokens](#missing-tokens)). This holds in a lookahead and
-  the `skip` of an Operators Rule too, where nothing is inserted: a call of an
+  `#missing` literal failed to match its text during an iteration, whether it
+  then inserted, found its insertion on the path already or failed, and also
+  where the parse backtracked over it; and no iteration restored an insertion
+  ([Missing Tokens](#missing-tokens)). This holds in a lookahead and the `skip`
+  of an Operators Rule too, where nothing is inserted: a call of an
   inserting leader there may have grown the leader without insertion, while the
   same call reads the current result of a growth where the repetition runs again
   inside that growth
