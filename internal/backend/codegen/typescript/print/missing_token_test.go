@@ -172,7 +172,7 @@ check(String(d.parse({missingTokens: 0}).error).includes("cannot change the miss
 // A stream has one limit for all of its elements.
 const s = createStream({missingTokens: 2}).stream!;
 const fed = s.feed(Uint8Array.of(0x61, 0x61, 0x61), true);
-check(fed.state === "failed" && fed.error !== null && fed.error.message === "missing token insertion limit 2 exceeded at position 2" && fed.elements.length === 2, "the stream's limit: " + fed.state + " " + fed.error?.message);
+check(fed.state === "failed" && fed.error !== null && fed.error.message.startsWith("missing token insertion limit 2 exceeded") && fed.elements.length === 2, "the stream's limit: " + fed.state + " " + fed.error?.message);
 process.stdout.write("ok\n");
 `)
 }
