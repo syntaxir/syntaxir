@@ -297,6 +297,35 @@ func (p *Program) RecoveryFacts(name string) (missing, recovers, recoversIns boo
 	return missing, recovers, recoversIns
 }
 
+// AdoptableRules returns the names of the rules that are adoptable in a recovery pass that inserts
+// missing tokens or not, as inserts says (Rule.AdoptableIn); a value-free twin has the fact of its
+// rule. A program loaded from a compiled grammar lists no rules, and reads them from the marks of
+// its module or, for a pass that inserts, of its insertion module (InsertionBytecode).
+func (p *Program) AdoptableRules(inserts bool) map[string]bool {
+	names := map[string]bool{}
+	if len(p.RuleList) > 0 {
+		for _, r := range p.RuleList {
+			if r.AdoptableIn(inserts) {
+				names[r.Name] = true
+			}
+		}
+		return names
+	}
+	m := p.Bytecode
+	if inserts && p.InsertionBytecode != nil {
+		m = p.InsertionBytecode
+	}
+	if m == nil {
+		return names
+	}
+	for i := range m.Rules {
+		if m.Rules[i].Adoptable {
+			names[m.Strings[m.Rules[i].Name]] = true
+		}
+	}
+	return names
+}
+
 // definesRule reports whether the grammar defines the rule name, without preparing a backend.
 func (p *Program) definesRule(name string) bool {
 	if p.Bytecode == nil {

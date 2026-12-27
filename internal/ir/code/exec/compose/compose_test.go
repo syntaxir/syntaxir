@@ -272,8 +272,8 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{args[0].(*trule).memo}
 	case "rule.leader":
 		return []any{args[0].(*trule).leader}
-	case "rule.plain", "rule.docOnlyMemo", "rule.strictHit":
-		// The machine runs one pass, without the memo of a strict pass (rule.strictHit).
+	case "rule.plain", "rule.docOnlyMemo", "rule.answersDeferred":
+		// The machine runs one pass, without the memo of a strict pass (rule.answersDeferred).
 		return []any{false}
 	case "budget.freeBegin":
 		return []any{uint64(0)}

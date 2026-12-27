@@ -140,9 +140,11 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 		})
 	case "rule.positional":
 		return flag(func(s RuleSpec) bool { return s.Positional })
-	case "rule.strictHit":
+	case "rule.answersDeferred":
 		// The model runs one pass, without the memo of a strict pass.
 		return flag(func(RuleSpec) bool { return false })
+	case "rule.deferredAnswer":
+		return []any{nil, false, false}, true
 	case "rule.id":
 		return []any{args[0].(RuleRef).Index}, true
 	case "rule.seen":

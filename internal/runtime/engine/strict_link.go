@@ -61,3 +61,25 @@ func (prog *Program) ruleSet(b Backend, f state.Family, c *state.BudgetControl) 
 	}
 	return v.Rules(), nil
 }
+
+// keptRules reports which rules of its strict program the strict pass of a reader parse of prog with
+// the options o keeps the entries of for the recovery pass (state.Parser.KeepForReread): those that
+// are adoptable in the recovery pass (program.Rule.AdoptableIn), by name, since a rule and its
+// value-free twin have the same fact. It reads the facts of prog, which are of both insertion modes,
+// as the strict program of a compiled grammar has only those of the parses without insertion, and
+// builds no program for a recovery pass that may not run. Under the mutants that read the entries of
+// every pass-independent rule, it keeps those.
+func (prog *Program) keptRules(o ParseOptions) func(*state.Rule) bool {
+	inserts := prog.recoveryInserts(o)
+	switch o.Tune.ShareMut {
+	case state.ShareEveryRule, state.ShareContextKept, state.ShareDependent:
+		return func(r *state.Rule) bool { return r.PassIndependent(inserts) }
+	}
+	i := 0
+	if inserts {
+		i = 1
+	}
+	k := &prog.kept[i]
+	k.once.Do(func() { k.names = prog.AdoptableRules(inserts) })
+	return func(r *state.Rule) bool { return k.names[r.Name] }
+}

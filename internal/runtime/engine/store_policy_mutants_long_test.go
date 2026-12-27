@@ -40,7 +40,7 @@ func TestMemoStorePolicyMutantsFail(t *testing.T) {
 	const firstCall = "\treturn p.seenFirst(s, p.Pos)\n"
 	const dense = "\t\tfirst = f.markSeen(pos, r)\n"
 	const sparse = "\t\tfirst = markSeenPage(page, pos)\n"
-	const document = "\tfm = p.FreeBegin(p.docOnlyMemo(r))\n\tdirect = !p.memoized(r) && !r.Leader || p.FirstCall(r) && !p.StrictHit(r, min)\n"
+	const document = "\tfm = p.FreeBegin(p.docOnlyMemo(r))\n\tdirect = !p.memoized(r) && !r.Leader || p.FirstCall(r)\n"
 	const iterative = "\tdirect := !p.Memoizes(r) || p.FirstCall(r)\n"
 	all := []string{"closure", "bytecode", "bytecode-iterative"}
 	mutants := []storePolicyMutant{

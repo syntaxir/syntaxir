@@ -504,8 +504,10 @@ func engineTarget() *print.Target {
 			return "len(" + a[0] + ".Scope.Names) == 0"
 		case "rule.positional":
 			return a[0] + ".Positional"
-		case "rule.strictHit":
-			return fmt.Sprintf("p.StrictHit(%s, %s)", a[0], a[1])
+		case "rule.answersDeferred":
+			return "p.AnswersDeferred(" + a[0] + ")"
+		case "rule.deferredAnswer":
+			return fmt.Sprintf("p.DeferredAnswer(%s, %s)", a[0], a[1])
 		case "rule.id":
 			return a[0] + ".ID"
 		case "rule.seen":
@@ -729,7 +731,7 @@ func engineTarget() *print.Target {
 				panic("core: the engine's memo.lookup needs its found result")
 			}
 			// A Document applies its edits to an entry when the entry is found, and a recovery pass
-			// reads the strict pass's entries of pass-independent rules (MemoLookup), which needs the
+			// takes the strict pass's entries (MemoLookup), which needs the
 			// rule whose ID the key holds.
 			rule, ok := strings.CutSuffix(a[0], ".ID")
 			if !ok {

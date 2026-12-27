@@ -15,7 +15,7 @@ import (
 
 // TestRecoverySharingReader checks the strict entries that the strict pass of a reader parse with
 // recovery enabled keeps for its recovery pass, from the start of the input to the end of the
-// strict pass: those of pass-independent rules that its commits prune or store below the commit
+// strict pass: those of adoptable rules that its commits prune or store below the commit
 // point. The grammar calls name twice at each statement, so the strict pass stores its entries,
 // and the recovery pass reads them on its first calls. Over an input whose watermark prunes the
 // memo many times:
@@ -186,14 +186,14 @@ rule digit = [0-9]`, 1)
 // TestRecoverySharingReaderAnchors checks the prune of the strict memo in the recovery pass of a
 // reader parse, which commits too: the entries at the positions of anchors move into the anchors,
 // where a later alternative of a choice finds them below the commit point. The recovery pass
-// answers both calls of r at the start from the strict memo, so its own memo holds no entry for r
-// there; after the first alternative commits and fails, the second calls r at the start again,
-// below the commit point. Every reader parse gives what the string parse gives, in value, errors,
+// answers the call of r at the start, whose memoization is deferred, from the strict memo and stores
+// nothing for it, so its own memo holds no entry for r there; after the first alternative commits and
+// fails, the second calls r at the start again, below the commit point, and takes the strict entry. Every reader parse gives what the string parse gives, in value, errors,
 // units, evaluations and memo hits, and the mutant that drops the strict entries at the anchors
 // too (ShareAnchorDrop) changes some parse.
 func TestRecoverySharingReaderAnchors(t *testing.T) {
 	t.Parallel()
-	prog, _ := compileReaderCommits(t, "rule main = r? r? (\"a\" xs:item* \"!\" / r \"z\") (\";\" #missing)?\nrule r = z \"y\"\nrule z = \"z\"\nrule item = [a-z]", 1, "guards", "trivia-guards", "dispatch")
+	prog, _ := compileReaderCommits(t, "rule main = r? (\"a\" xs:item* \"!\" / r \"z\") (\";\" #missing)?\nrule r = z \"y\"\nrule z = \"z\"\nrule item = [a-z]", 1, "guards", "trivia-guards", "dispatch")
 	inputs := []string{"a" + strings.Repeat("x", 3000) + "?", "zy" + "a" + strings.Repeat("x", 3000) + "?"}
 	caught := 0
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {

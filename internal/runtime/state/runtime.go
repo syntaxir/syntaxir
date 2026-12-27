@@ -87,9 +87,11 @@ type Parser struct {
 	Cut       bool   // whether a cut has been passed in the current alternative
 	Memo      *MemoTable
 	// StrictMemo, when not nil, is the memo of the strict pass that a recovery pass follows: the
-	// recovery pass answers a call of a pass-independent rule from it when its own memo has no
-	// entry for the call, and stores nothing in it (MemoLookup, strict_memo.go).
+	// recovery pass takes results from it when its own memo has no entry for a call, and stores
+	// nothing in it (MemoLookup, strict_memo.go). strictUses tells what the pass of a batch parse or
+	// a stream takes (ReadStrict); a Document answers every pass-independent rule from it.
 	StrictMemo *MemoTable
+	strictUses StrictUses
 	// EvalStreamTop makes the top call of the start rule evaluate its body rather than reuse a
 	// result from the memo when the rule has a #stream repetition (MemoLookup), unless the result is
 	// a success that reaches the end of the input, which is reused.
@@ -461,6 +463,8 @@ type Rule struct {
 	// it on every rule of a program before a recovery pass of that program reads a strict memo
 	// (LinkStrict), and nothing reads it otherwise.
 	StrictID int
+	// strictUse holds the uses of the rule's strict entries (useAdopt), set with StrictID.
+	strictUse uint8
 	// Kinds are the node kinds the rule makes (valueimpl.NewRuleKinds).
 	Kinds valueimpl.RuleKinds
 	// Body matches the body of the rule at the current position and returns its node; min is the

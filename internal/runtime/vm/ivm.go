@@ -163,8 +163,8 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 		return &traceFrame{r: r, min: min}
 	}
 	// What callChild does, written out on this hot path
-	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r) && !p.StrictHit(r, min)) || p.MemoAll && p.DirectCallDoc(r) {
-		if len(r.Scope.Names) == 0 {
+	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
+		if len(r.Scope.Names) == 0 && !p.AnswersDeferred(r) {
 			p.CallCharge(r)
 			return mc.plainCallFrame(r, min)
 		}
@@ -176,8 +176,8 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 // callChild returns the frame that runs a call of r (the same steps as call).
 func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 	p := mc.p
-	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r) && !p.StrictHit(r, min)) || p.MemoAll && p.DirectCallDoc(r) {
-		if len(r.Scope.Names) == 0 {
+	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
+		if len(r.Scope.Names) == 0 && !p.AnswersDeferred(r) {
 			p.CallCharge(r)
 			return mc.plainCallFrame(r, min)
 		}
@@ -424,7 +424,8 @@ type callFrame struct {
 	min   int
 	state int
 	// memoized is set for a memoized call (CallBegin and CallEnd); otherwise the call is not
-	// memoized (unmemoized calls of rules without captures use plainCallFrame instead).
+	// memoized (unmemoized calls of rules without captures use plainCallFrame instead, unless the
+	// strict memo may answer them, state.Parser.AnswersDeferred).
 	memoized            bool
 	st                  state.CallState
 	g                   state.GrowState
@@ -444,6 +445,11 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 	case cBegin:
 		p.CallCharge(r) // the charge of Parser.Call
 		if !f.memoized {
+			if p.AnswersDeferred(r) {
+				if v, ok, hit := p.DeferredAnswer(r, f.min); hit {
+					return nil, iresult{v: v, ok: ok}, true
+				}
+			}
 			f.start, f.rec, f.missing = p.Pos, len(p.Recovered), p.MissingLen
 			return f.invoke(mc), iresult{}, false
 		}

@@ -5,8 +5,8 @@ package state
 import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Call calls rule r at binding level min in the engine: unmemoized while its
-// memoization is deferred, and otherwise between the begin and the end of the split call protocol,
-// growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
+// memoization is deferred, unless the strict memo of a recovery pass answers it, and otherwise
+// between the begin and the end of the split call protocol, growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
 // engineCallDoc instead, which is decided by one test of a field that the parse sets once.
 //
 // Printed from Exec IR function engineCall of internal/ir/code/exec/compose, specialized for document, missing, units.
@@ -31,8 +31,14 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ChargeKey(r)
 	}
 	start := p.Pos
-	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r) && !p.StrictHit(r, min)
+	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
 	if direct {
+		if p.AnswersDeferred(r) {
+			v, ok, hit = p.DeferredAnswer(r, min)
+			if hit {
+				return v, ok
+			}
+		}
 		if len(r.Scope.Names) == 0 {
 			v, ok = p.InvokePlain(r, min)
 			return v, ok
@@ -108,7 +114,7 @@ func (p *Parser) callDoc(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	start := p.Pos
 	fm = p.FreeBegin(p.docOnlyMemo(r))
-	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r) && !p.StrictHit(r, min)
+	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
 	p.FreeEnd(fm)
 	if direct {
 		if len(r.Scope.Names) == 0 {

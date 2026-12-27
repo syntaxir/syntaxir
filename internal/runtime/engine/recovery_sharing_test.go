@@ -13,8 +13,8 @@ import (
 )
 
 // The tests of the entries that the strict pass of a batch parse hands to its recovery pass
-// (spec/proofs/strict-first.md, (D3) and Lemma 2): the recovery pass answers the calls of
-// pass-independent rules from the strict pass's entries, as memo hits, which changes its units and
+// (spec/proofs/strict-first.md, (D3) and Lemma 2): the recovery pass takes the results of
+// adoptable rules from the strict pass's entries, as memo hits, which changes its units and
 // nothing else, and the entries stay counted in the memory of the parse. The checks run on every
 // backend of the engine, under the mutants of the hand-off (state.Tuning.ShareMut), which they must
 // catch.
@@ -70,14 +70,16 @@ func sharingDiffs(t *testing.T, c recoveryCase, mut int) (diffs []sharingDiff, c
 }
 
 // spineCase is a statement spine: the rule of an item recovers, and the statements, their names
-// and their expressions reach no #recover and no #missing. Each statement tries a call before an
+// and their expressions reach no #recover and no #missing. The parenthesis of a call may be inserted,
+// so the recovery pass keeps no records of repetitions and the name, a repetition, is adoptable. Each
+// statement tries a call before an
 // assignment, so the strict pass calls the name of each statement twice and memoizes it, and each
 // item is called twice, so the strict pass memoizes the items too, whose entries the hand-off drops.
 var spineCase = recoveryCase{"spine", `
 rule prog = (item "!" / item)* $$
 rule item = stmt #recover(skip=[^;]* ";")
 rule stmt = call / assign
-rule call = name "(" expr ")" ";"
+rule call = name "(" expr ")" #missing ";"
 rule assign = name "=" expr ";"
 rule name = letter+
 rule letter = [a-z]
@@ -85,14 +87,16 @@ rule expr = term ("+" term)*
 rule term = name / [0-9]+
 `, "prog", []string{"a=1;b=c+2;d=e;f=g+h+1;x=;", "a=1;b(2);c=d+e;)", "a=1;b=2;"}}
 
-// deferCase is the spine on an input whose strict pass ends at the third statement, so that only the
+// deferCase is the spine with one call of each item, on an input whose strict pass ends at the third statement, so that only the
 // recovery pass reads the rest. There a statement calls its name once, except one in 21, which calls
 // it twice. The recovery pass records every first call of name, those that the strict memo answers
 // included, so that it decides when to memoize name on its first call as the recovery pass with an
-// empty memo does. A protocol that asked the strict memo before it recorded the call would count the
-// repeats of name against fewer calls, turn it eager sooner, and so count more units than that pass
-// (the mutant ShareStrictHit).
-var deferCase = recoveryCase{"defer", spineCase.grammar, "prog",
+// empty memo does: at once, since the first statement calls name twice. A protocol that asked the
+// strict memo before it recorded the call would not count those calls and would evaluate each
+// repeated name of the rest twice, and so count more units than that pass (the mutant
+// ShareStrictHit). A second call of an item would evaluate it again, as the memo of a pass that inserts
+// answers no call of a rule that reaches a #missing, and so repeat every call of name.
+var deferCase = recoveryCase{"defer", strings.Replace(spineCase.grammar, `(item "!" / item)*`, "item*", 1), "prog",
 	[]string{"a=1;a=1;x=;" + strings.Repeat(strings.Repeat("b(2);", 20)+"abcdefgh=1;", 60)}}
 
 // contextCase is a growth whose kept results the recovery pass never reads in another context, so
