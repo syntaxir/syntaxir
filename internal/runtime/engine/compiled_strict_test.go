@@ -186,16 +186,16 @@ rule gap = "," #missing`)
 	}
 }
 
-// TestRecoveryMarksByInsertionMode checks a recovery that is sure only with token insertion, whose
-// expression is a #missing literal: the module, lowered without insertion, marks its rule recovers
-// and tests for a strict pass there, while the insertion module does neither. The file loads, a
-// loaded program reads each mode's fact from the marks of its modules, and a parse that inserts has
-// no recovery enabled where one that does not insert has.
+// TestRecoveryMarksByInsertionMode checks a recovery that is sure only without token insertion: its
+// expression calls u, which only insertion puts on a left-recursion cycle, on which the expression
+// can read a failing seed. The module, lowered without insertion, neither marks main recovers nor
+// tests for a strict pass there, while the insertion module does both. The file loads, a loaded
+// program reads each mode's fact from the marks of its modules, and only a parse that inserts has
+// recovery enabled.
 func TestRecoveryMarksByInsertionMode(t *testing.T) {
 	t.Parallel()
-	prog := mustCompile(t, `rule main = item* $$
-rule item = "x" semi
-rule semi = (";" #missing) #recover(skip=[^;x]+)`)
+	prog := mustCompile(t, `rule main = u #recover(skip="!") $$
+rule u = "(" #missing u "k" / ""`)
 	ins, err := prog.insertionProgram()
 	if err != nil {
 		t.Fatal(err)
@@ -215,12 +215,12 @@ rule semi = (";" #missing) #recover(skip=[^;x]+)`)
 		return false, false
 	}
 	for _, c := range []struct {
-		mod  *bytecode.Module
-		want bool
-	}{{prog.Module(), true}, {ins.Module(), false}} {
-		for _, name := range []string{"semi", "item", "main"} {
-			if marked, tests := strictTest(c.mod, name); marked != c.want || tests != (c.want && name == "semi") {
-				t.Errorf("inserting %v, rule %s: marked %v, tests for a strict pass %v", !c.want, name, marked, tests)
+		mod     *bytecode.Module
+		inserts bool
+	}{{prog.Module(), false}, {ins.Module(), true}} {
+		for name, want := range map[string]bool{"main": c.inserts, "u": false} {
+			if marked, tests := strictTest(c.mod, name); marked != want || tests != want {
+				t.Errorf("inserting %v, rule %s: marked %v, tests for a strict pass %v, want %v", c.inserts, name, marked, tests, want)
 			}
 		}
 	}
@@ -232,27 +232,24 @@ rule semi = (";" #missing) #recover(skip=[^;x]+)`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The program and the loaded program read the fact of each mode, the latter from the marks of
-	// each of its modules, and a parse that inserts has no recovery enabled where one that does not
-	// insert has.
 	for name, p := range map[string]*Program{"compiled": prog, "loaded": loaded} {
-		if _, recovers, recoversIns := p.sharedProgram.RecoveryFacts("main"); !recovers || recoversIns {
-			t.Errorf("%s: recovers %v without insertion and %v with it, want true and false", name, recovers, recoversIns)
+		if _, recovers, recoversIns := p.sharedProgram.RecoveryFacts("main"); recovers || !recoversIns {
+			t.Errorf("%s: recovers %v without insertion and %v with it, want false and true", name, recovers, recoversIns)
 		}
 		for _, n := range []int{0, 8} {
-			if got := state.RecoveryEnabled(ParseOptions{MissingTokens: n}, &p.sharedProgram, "main"); got != (n == 0) {
+			if got := state.RecoveryEnabled(ParseOptions{MissingTokens: n}, &p.sharedProgram, "main"); got != (n > 0) {
 				t.Errorf("%s: missing-token limit %d: recovery enabled %v", name, n, got)
 			}
 		}
 	}
-	// The insertion module's mark agrees with its own code, not with the module's: setting it as
-	// the module has it is refused.
+	// The insertion module's marks agree with its own code, not with the module's: clearing them
+	// as the module has them is refused.
 	bad := *ins.Module()
 	bad.Rules = append([]bytecode.RuleInfo(nil), bad.Rules...)
 	for i := range bad.Rules {
-		bad.Rules[i].Recovers = true
+		bad.Rules[i].Recovers = false
 	}
-	if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, prog.Module(), &bad, nil)); err == nil || !strings.Contains(err.Error(), "reaches no test") {
+	if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, prog.Module(), &bad, nil)); err == nil || !strings.Contains(err.Error(), "not marked recovers") {
 		t.Errorf("insertion module marked as the module: loaded (%v)", err)
 	}
 }
