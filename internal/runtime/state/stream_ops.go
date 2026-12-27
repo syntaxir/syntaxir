@@ -59,6 +59,11 @@ func (p *Parser) streamSettleErrors() {
 		p.Recovered = nil
 	}
 	p.diagnosed, p.diagnosedSkip, p.diagnosedList = 0, 0, nil
+	if p.strictSkipped {
+		// The recovered error that the parse leaves out as equal to the strict pass's error is among
+		// the forgotten ones: the lists of the later errors leave out none (dropStrict).
+		p.StrictError = nil
+	}
 	if BudgetControlsEnabled && p.Control != nil {
 		// With a diagnostic limit, the tail counts the errors it keeps, and only memo entries
 		// may still hold the originals, until the next prune recounts them (recountMemoHeld);
@@ -78,8 +83,14 @@ func (p *Parser) ReportRecovered() error {
 	}
 	if e := p.seed; e != nil {
 		p.seed = nil
-		if err := p.reportError(e); err != nil {
+		if err := p.callDiagnostic(e); err != nil {
 			return err
+		}
+		if p.DiagnosticTail.Limit > 0 {
+			p.DiagnosticTail.AddStrict(e)
+		}
+		if BudgetControlsEnabled {
+			p.Control.Check()
 		}
 	}
 	return p.deliverRecovered()
@@ -88,6 +99,21 @@ func (p *Parser) ReportRecovered() error {
 // reportError delivers the recovered error original to the diagnostic callback, as a copy that
 // the callback owns, and to the diagnostic tail (deliverRecovered).
 func (p *Parser) reportError(original *value.SyntaxError) error {
+	if err := p.callDiagnostic(original); err != nil {
+		return err
+	}
+	if p.DiagnosticTail.Limit > 0 {
+		p.DiagnosticTail.Add(original)
+	}
+	if BudgetControlsEnabled {
+		p.Control.Check()
+	}
+	return nil
+}
+
+// callDiagnostic delivers original to the diagnostic callback, if there is one, as a copy that the
+// callback owns.
+func (p *Parser) callDiagnostic(original *value.SyntaxError) error {
 	if BudgetControlsEnabled {
 		p.Control.Check()
 	}
@@ -101,12 +127,6 @@ func (p *Parser) reportError(original *value.SyntaxError) error {
 		if err != nil {
 			return err
 		}
-	}
-	if p.DiagnosticTail.Limit > 0 {
-		p.DiagnosticTail.Add(original)
-	}
-	if BudgetControlsEnabled {
-		p.Control.Check()
 	}
 	return nil
 }

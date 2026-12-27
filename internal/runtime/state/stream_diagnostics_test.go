@@ -195,7 +195,11 @@ rule item = "ab" #recover(skip=[^a]+)`)
 				t.Fatalf("%v/%v tail: callbacks=%d elements=%d working=%d err=%v", backend, unit, callbacks, elements, maxWorking, err)
 			}
 			for i, e := range truncated.Errors {
-				if e.Pos != (count-3+i)*4+2 {
+				want := (count-3+i)*4 + 2
+				if i == 0 {
+					want = 2 // the strict pass's error, which the tail never drops
+				}
+				if e.Pos != want {
 					t.Fatalf("%v/%v tail[%d] position=%d", backend, unit, i, e.Pos)
 				}
 			}
@@ -368,6 +372,55 @@ func TestStreamDiagnosticCallbackSyntaxErrorAtEnd(t *testing.T) {
 			}})
 			if err != error(stop) || calls != 1 {
 				t.Errorf("%v %q: %d callbacks, error %v, want the callback's", backend, tc.grammar, calls, err)
+			}
+		}
+	}
+}
+
+// TestStreamDiagnosticTailKeepsStrictError checks that the tail retains the strict pass's error first,
+// with the latest of the other errors in the rest of its limit, in the result and in the preview of a
+// trace, and counts it in Total.
+func TestStreamDiagnosticTailKeepsStrictError(t *testing.T) {
+	t.Parallel()
+	for limit := 1; limit <= 4; limit++ {
+		for others := 0; others <= 6; others++ {
+			for suffix := 0; suffix <= others; suffix++ {
+				tail := state.StreamDiagnosticTail{Limit: limit}
+				tail.AddStrict(&value.SyntaxError{Pos: 0})
+				var rest []*value.SyntaxError
+				want := []int{0}
+				for pos := 1; pos <= others; pos++ {
+					if pos > others-(limit-1) {
+						want = append(want, pos)
+					}
+					if e := (&value.SyntaxError{Pos: pos}); pos <= others-suffix {
+						tail.Add(e)
+					} else {
+						rest = append(rest, e)
+					}
+				}
+				positions := func(errs []*value.SyntaxError) (out []int) {
+					for _, e := range errs {
+						out = append(out, e.Pos)
+					}
+					return out
+				}
+				if got := positions(tail.Preview(&state.Parser{}, rest)); !reflect.DeepEqual(got, want) {
+					t.Fatalf("limit %d, %d others, %d of them in the suffix: preview %v, want %v", limit, others, suffix, got, want)
+				}
+				for _, e := range rest {
+					tail.Add(e)
+				}
+				var got value.SyntaxErrors
+				err := tail.Result(&state.Parser{})
+				if !errors.As(err, &got) || !reflect.DeepEqual(positions(got), want) {
+					t.Fatalf("limit %d, %d others: %v, want %v", limit, others, err, want)
+				}
+				var truncated *value.TruncatedSyntaxErrors
+				dropped := uint64(1 + others - len(want))
+				if errors.As(err, &truncated) != (dropped > 0) || dropped > 0 && (truncated.Total != uint64(1+others) || truncated.Dropped != dropped) {
+					t.Fatalf("limit %d, %d others: %+v, want %d dropped", limit, others, err, dropped)
+				}
 			}
 		}
 	}
