@@ -1,6 +1,7 @@
 package codegentest
 
 import (
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -196,4 +197,36 @@ func StreamDropInsertionCorpus() []Case {
 	return []Case{{Name: "insertions over several windows",
 		Src:    "rule main = [a-z]+ \";\" #missing \"!\" [\\n]* / [a-z]+ \";\" #missing [ \\n]*",
 		Inputs: []string{strings.Repeat(block, 8) + "abc", strings.Repeat(block, 40) + "abc"}}}
+}
+
+// A StreamRestCase is a stream whose start rule follows its #stream repetition of the rule main of Src
+// with Rest, which the start rule matches after the last element.
+type StreamRestCase struct {
+	Name, Src, Rest string
+	Inputs          []string
+}
+
+// Grammar returns the grammar of c with the start rule start, which repeats the rule main of Src,
+// renamed element, under the label items, and then matches Rest.
+func (c StreamRestCase) Grammar(start, element string) string {
+	src := c.Src
+	if element != "main" {
+		src = regexp.MustCompile(`\bmain\b`).ReplaceAllString(src, element)
+	}
+	return "@start\nrule " + start + " = items:" + element + "* #stream " + c.Rest + "\n" + src
+}
+
+// StreamFailAfterDropsCorpus returns streams that commit past several windows, so that their commits
+// drop the insertions before the commit point (spec/runtime/streaming.md, Missing Tokens), and whose
+// start rule then fails after its repetition, at once or after an insertion, so that its call goes
+// back before the dropped insertions and the parse ends; in the third the rest inserts and matches.
+// Every element inserts a semicolon.
+func StreamFailAfterDropsCorpus() []StreamRestCase {
+	src := "rule main = [a-z]+ \";\" #missing [\\n]*"
+	inputs := []string{strings.Repeat(strings.Repeat("a", 300)+"\n", 8)}
+	return []StreamRestCase{
+		{Name: "the rest fails after the drops", Src: src, Rest: `"$"`, Inputs: inputs},
+		{Name: "the rest fails after an insertion after the drops", Src: src, Rest: `"$" #missing "!"`, Inputs: inputs},
+		{Name: "the rest inserts after the drops", Src: src, Rest: `"$" #missing`, Inputs: inputs},
+	}
 }

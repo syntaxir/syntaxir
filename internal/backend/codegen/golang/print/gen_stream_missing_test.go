@@ -32,7 +32,8 @@ var streamInsertionLimits = []int{0, 1, 2, 64}
 // The stream rule repeats the start rule of each case, so that an element that inserts follows one
 // that does not and the limit spans elements. With a library that gives each element a limit of its
 // own, some parse must differ. The streams of StreamDropInsertionCorpus commit past several windows, so
-// their commits drop the insertions before the commit point, and one reaches the limit after them.
+// their commits drop the insertions before the commit point, and one reaches the limit after them;
+// those of StreamFailAfterDropsCorpus then fail their start rule, which goes back before the drops.
 func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -44,6 +45,9 @@ func TestGeneratedStreamsInsertMissingTokens(t *testing.T) {
 		t.Skip("go command not found")
 	}
 	cases := append(codegentest.IncrementalInsertionCorpus(), codegentest.StreamDropInsertionCorpus()...)
+	for _, c := range codegentest.StreamFailAfterDropsCorpus() {
+		cases = append(cases, codegentest.Case{Name: c.Name, Src: c.Grammar("streamed", "main"), Inputs: c.Inputs})
+	}
 	if ms := generatedStreamInsertionMismatches(t, goBin, codegentest.LibCopy(), cases); len(ms) > 0 {
 		for _, m := range ms {
 			t.Error(m)
@@ -103,8 +107,12 @@ func generatedStreamInsertionMismatches(t *testing.T, goBin, lib string, cases [
 	var runs []streamInsertionRun
 	var want, names []string
 	for i, c := range cases {
-		// The stream rule is the start rule of the generated parser, which some cases mark (@start).
-		src := "@start(default)\nrule streamed = items:main* #stream\n" + c.Src
+		// The stream rule is the start rule of the generated parser, which some cases mark (@start). A case
+		// that declares it (StreamRestCase.Grammar) keeps its own.
+		src := c.Src
+		if !strings.Contains(src, "rule streamed =") {
+			src = "@start(default)\nrule streamed = items:main* #stream\n" + src
+		}
 		g, err := parseTest(src)
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
