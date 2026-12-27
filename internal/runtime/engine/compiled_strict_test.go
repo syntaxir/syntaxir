@@ -520,6 +520,20 @@ func TestStrictModuleMemoization(t *testing.T) {
 		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, m, nil, strict)); err != nil {
 			t.Errorf("memoization off %v: %v", off, err)
 		}
+		// The strict a marked transient, which ordinary parses would not memoize, is refused.
+		transient := *strict
+		transient.Rules = append([]bytecode.RuleInfo(nil), strict.Rules...)
+		for i := range transient.Rules {
+			if r := &transient.Rules[i]; transient.Strings[r.Name] == "a" {
+				if r.Transient {
+					t.Fatalf("memoization off %v: the strict a is transient", off)
+				}
+				r.Transient = true
+			}
+		}
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, m, nil, &transient)); err == nil || !strings.Contains(err.Error(), "strict module does not match") {
+			t.Errorf("memoization off %v: a transient strict a loaded (%v)", off, err)
+		}
 		bad := *strict
 		bad.Rules = append([]bytecode.RuleInfo(nil), strict.Rules...)
 		flipped := false
