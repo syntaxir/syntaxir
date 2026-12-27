@@ -64,7 +64,7 @@ dsMain.body = (p: Parser) => {
 };
 
 function dsEntry(d: any, rule: number): any {
-  for (let e = d.memo.slots[0] ?? null; e; e = e.next) if (e.rule === rule) return e;
+  for (let e = d.memo.strict.slots[0] ?? null; e; e = e.next) if (e.rule === rule) return e;
   return null;
 }
 
@@ -131,7 +131,7 @@ for (const unit of [CodePoints, Bytes]) {
     let at = skip;
     if (unit === Bytes) at = encodeUTF8(Array.from(input).slice(0, skip).join("")).length;
     let got: number | null = null;
-    for (let e = (d as any).memo.slots[at] ?? null; e; e = e.next) if (e.rule === 1) got = e.examined;
+    for (let e = (d as any).memo.strict.slots[at] ?? null; e; e = e.next) if (e.rule === 1) got = e.examined;
     const want = unit === Bytes ? wantBytes : wantCP;
     if (got !== want) throw new Error("literal " + JSON.stringify(literal) + " in " + JSON.stringify(input) + " unit " + unit + ": examined " + got + ", want " + want);
   }
