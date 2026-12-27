@@ -878,6 +878,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 		return nil, strictErr
 	}
 	q := acquireParser()
+	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
 	q.resumeAt(p)
 	if src != nil {
 		p.moveReaderInput(q)
@@ -1177,7 +1178,8 @@ type Parser struct {
 	Carry OperatorsRuleCarry
 	memo  memoTable
 	// strictMemo is the memo of the strict pass that the recovery pass of a Document reads for the
-	// pass-independent rules (memoLookup); nil in every other parse.
+	// pass-independent rules (strictLookup), or the table of the entries that the strict pass of a
+	// batch parse handed to its recovery pass (handStrictEntries); nil in every other parse.
 	strictMemo *memoTable
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.

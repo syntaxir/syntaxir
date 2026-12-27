@@ -381,8 +381,8 @@ func TestGeneratedCheckpointMemoryCounted(t *testing.T) {
 		}
 		return src
 	}, nil)
-	m := generatedCheckpointMemory(t, goBin, uncounted, 0, 0)
-	got := generatedCheckpointMemory(t, goBin, codegentest.LibCopy(), m.Least, m.TypedLeast)
+	m := generatedCheckpointMemory(t, goBin, uncounted, checkpointGrammar, checkpointMemoryInput, 0, 0)
+	got := generatedCheckpointMemory(t, goBin, codegentest.LibCopy(), checkpointGrammar, checkpointMemoryInput, m.Least, m.TypedLeast)
 	if got.Least <= m.Least || !got.Stopped {
 		t.Errorf("Parse needs %d bytes, and %d without the checkpoint counted; stopped under %d: %t", got.Least, m.Least, m.Least, got.Stopped)
 	}
@@ -391,10 +391,10 @@ func TestGeneratedCheckpointMemoryCounted(t *testing.T) {
 	}
 }
 
-// generatedCheckpointMemory generates the parser of checkpointGrammar against the library copy lib
-// and returns what it needs of memory for checkpointMemoryInput, with whether its Parse stops under
+// generatedCheckpointMemory generates the parser of grammar, whose start rule is main, against the
+// library copy lib and returns what it needs of memory for input, with whether its Parse stops under
 // limit and its ParseValue under typed.
-func generatedCheckpointMemory(t *testing.T, goBin, lib string, limit, typed uint64) checkpointMemory {
+func generatedCheckpointMemory(t *testing.T, goBin, lib, grammar, input string, limit, typed uint64) checkpointMemory {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
@@ -405,7 +405,7 @@ func generatedCheckpointMemory(t *testing.T, goBin, lib string, limit, typed uin
 		}
 	}
 	write("go.mod", codegentest.GoModAt("checkpoints", lib))
-	g, err := parseTest(checkpointGrammar)
+	g, err := parseTest(grammar)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +477,7 @@ func main() {
 	fmt.Println(string(out))
 }
 `)
-	cmd := childexec.Command(goBin, "run", ".", checkpointMemoryInput, fmt.Sprint(limit), fmt.Sprint(typed))
+	cmd := childexec.Command(goBin, "run", ".", input, fmt.Sprint(limit), fmt.Sprint(typed))
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
 	out, err := cmd.CombinedOutput()

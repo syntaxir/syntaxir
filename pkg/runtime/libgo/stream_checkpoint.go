@@ -125,18 +125,26 @@ func (q *Parser) resumeAt(p *Parser) int {
 
 // strictKept returns the memory of the strict pass on p that the checkpoint ck keeps reachable for
 // the recovery pass (checkpoints.kept), when the parse counts memory: the bytes of ck, and, if it
-// holds a value, the chunks that the strict pass took and the values it counted itself, any of which
-// a value may keep. p is still attached to the control (attachMemory).
+// holds a value, the storage of the strict pass's values (strictValueBytes), unless the entries that
+// the strict pass handed to the recovery pass count it already (BudgetControl.sharedValues). p is
+// still attached to the control (attachMemory).
 func (p *Parser) strictKept(ck *streamCheckpoint) uint64 {
 	c := p.Control.memoryControl()
 	if c == nil || c.memP != p {
 		return 0
 	}
 	n := ck.bytes()
-	if ck.holdsValues() {
-		n = saturatingAdd(n, saturatingAdd(p.memUsed+p.memKept, c.values))
+	if ck.holdsValues() && !c.sharedValues {
+		n = saturatingAdd(n, p.strictValueBytes(c))
+		c.sharedValues = true
 	}
 	return n
+}
+
+// strictValueBytes returns the storage of the values of the strict pass on p, which a value that the
+// recovery pass reads may keep: the chunks that the pass took and the values that c counted itself.
+func (p *Parser) strictValueBytes(c *BudgetControl) uint64 {
+	return saturatingAdd(p.memUsed+p.memKept, c.values)
 }
 
 // keptBytes returns the memory that the checkpoint of the parse keeps of its strict pass
@@ -318,9 +326,10 @@ func TraceTRule(r *TRule) *TRule {
 }
 
 // keepStrictPass makes the memory count of the recovery pass on q, which resumes from a checkpoint
-// of the strict pass on p, hold what p holds (checkpoints.kept): a typed parse keeps p, whose arenas
-// and the chunks of ext hold the typed values of the checkpoint, until it ends. p is still attached
-// to the control.
+// of the strict pass on p or reads typed entries with values that p handed to it
+// (TParser.handStrictEntries), hold what p holds (checkpoints.kept): a typed parse keeps p, whose
+// arenas and the chunks of ext hold those typed values, until it ends. p is still attached to the
+// control.
 func (q *TParser) keepStrictPass(p *TParser) {
 	c := p.Control.memoryControl()
 	if c == nil || c.memT != p {

@@ -107,6 +107,14 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
+	// shared is the memory of a batch parse's strict pass that its recovery pass keeps reachable
+	// through the entries the strict pass handed to it (Parser.handStrictEntries): their keys and
+	// expectations, the records of a typed table, and the storage of the strict pass's values when an
+	// entry holds one. sharedValues reports that the parse counts the storage of the strict pass's
+	// values (strictValueBytes), which the handed entries and the checkpoint the recovery pass resumes
+	// from (Parser.strictKept) may both keep, once. releasePass keeps both.
+	shared       uint64
+	sharedValues bool
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or
@@ -450,12 +458,13 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 	return p.memo.get(rule, pos, min, key)
 }
 
-// strictLookup is the lookup of the recovery pass of a Document, which reads the strict pass's memo
-// (strictMemo), after the call of the rule r found no entry to reuse in its own memo: e, the entry
-// that memoGet found there, if any, with the key of memoGet. It returns the entry of the strict memo
-// for a pass-independent rule (passIndependent), applied the edits as the next strict pass would
-// apply them (advanceEntry), and whether the call reuses it. A miss returns e, never an entry of the
-// strict memo, which the recovery pass stores nothing in (spec/runtime/documents.md#recovery).
+// strictLookup is the lookup of the recovery pass of a Document or of a batch parse, which reads the
+// strict pass's memo (strictMemo), after the call of the rule r found no entry to reuse in its own
+// memo: e, the entry that memoGet found there, if any, with the key of memoGet. It returns the entry
+// of the strict memo for a pass-independent rule (passIndependent), applied the edits as the next
+// strict pass would apply them (advanceEntry), and whether the call reuses it. A miss returns e,
+// never an entry of the strict memo, which the recovery pass stores nothing in
+// (spec/runtime/documents.md#recovery).
 func (p *Parser) strictLookup(r *Rule, e *memoEntry, rule, pos, min int, key []any, docOnly bool) (*memoEntry, bool) {
 	if !p.passIndependent(r) {
 		return e, false
@@ -473,7 +482,13 @@ func (p *Parser) strictLookup(r *Rule, e *memoEntry, rule, pos, min int, key []a
 // same name and value form, since the tables of both programs list the rules in the same order
 // (SetStrict), so its entries are under the same rule ID.
 func (p *Parser) passIndependent(r *Rule) bool {
-	return !r.Recovers && !(r.Missing && p.Inserting())
+	return passIndependent(r, p.Inserting())
+}
+
+// passIndependent reports whether the rule r of a recovery pass computes the same results in the
+// strict pass, in a parse that inserts missing tokens when inserting is set (Parser.passIndependent).
+func passIndependent(r *Rule, inserting bool) bool {
+	return !r.Recovers && !(r.Missing && inserting)
 }
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for

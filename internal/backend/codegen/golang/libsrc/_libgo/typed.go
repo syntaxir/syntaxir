@@ -1040,8 +1040,10 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	v, err := p.runSource(r, input, src, o, ext, first, nil)
 	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
 		q := acquireTParser()
+		values := q.handStrictEntries(p, r.forPass(o, passRecovery).Rule, o)
 		resumes := q.resumeAt(p.Parser) >= 0
-		if resumes {
+		keeps := resumes || values
+		if keeps {
 			q.keepStrictPass(p)
 		}
 		if src != nil {
@@ -1053,9 +1055,10 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 		}
 		units := p.endPassUnits()
 		p.Ext = nil // the scratch stacks lent to ext stay there for the recovery pass
-		if resumes {
-			// The values of the checkpoint are in the scratch memory of the strict pass, which the
-			// result of the recovery pass holds: it is released with the parser of the last pass.
+		if keeps {
+			// The values of the checkpoint and of the handed entries are in the scratch memory of the
+			// strict pass, which the result of the recovery pass holds: it is released with the
+			// parser of the last pass.
 			defer p.releaseTParser()
 		} else {
 			p.releaseTParser()
@@ -1344,8 +1347,10 @@ type TParser struct {
 	// slots (typedDocumentState); a parse from scratch has none.
 	memoGap memoGap
 	// strictTyped is the typed memo of the strict pass that the recovery pass of a typed Document reads
-	// for the pass-independent rules (strictLookup), nil in every other parse; strictIndexes are the
-	// hash indexes of its long chains, which belong to the pass as memoIndexes do, with their bytes.
+	// for the pass-independent rules (strictLookup), or the chains of the typed entries that the strict
+	// pass of a batch parse handed to its recovery pass (handStrictEntries), with the slots only; nil in
+	// every other parse. strictIndexes are the hash indexes of its long chains, which belong to the
+	// pass as memoIndexes do, with their bytes.
 	strictTyped      *typedDocumentState
 	strictIndexes    map[int]memoIndex[tmemoEntry]
 	strictIndexBytes uint64
@@ -1641,8 +1646,8 @@ func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any
 	return x
 }
 
-// strictLookup is Parser.strictLookup for the recovery pass of a typed Document, which reads the
-// typed memo of the strict pass (strictTyped) with indexes of its own (strictIndexes).
+// strictLookup is Parser.strictLookup for the recovery pass of a typed Document or batch parse, which
+// reads the typed memo of the strict pass (strictTyped) with indexes of its own (strictIndexes).
 func (p *TParser) strictLookup(r *Rule, e *tmemoEntry, rule, pos, min int, key []any, docOnly bool) (*tmemoEntry, bool) {
 	if !p.passIndependent(r) {
 		return e, false
