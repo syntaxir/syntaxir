@@ -280,14 +280,18 @@ performs and can count more than the recovery pass of a parse from scratch.
   memoizes.
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
 - A parse that an [interruption](#interruption) ends, in either pass, clears
-  both.
+  both. So does a parse that returns a memory `LimitError` because it released its
+  checkpoint and its strict pass then failed: that pass completed, but a memo kept
+  from it would count in the next parse from its start.
 - The memory of a Document is the sum of its two memos. Under a finite `Memory`,
-  during the strict pass, the Document releases entries of the recovery memo, which
-  come from earlier parses, before it reports a memory stop, so it stops on a valid
-  text only where a Document without recovery does. The recovery pass releases none
-  of its entries: passing `Memory` there is a memory stop of the recovery pass.
-  Releasing entries in the strict pass leaves recovery on, since a recovery pass can still answer from
-  the strict memo and evaluate the rest. Only the release of
+  during the strict pass, the Document releases the recovery memo, which comes from
+  earlier parses, before it reports a memory stop, so it stops on a valid
+  text only where a Document without recovery does. It releases that memo as a whole,
+  with its runs and all storage kept only for them: entries share the storage of their
+  values, so releasing some of them need not lower the count. The recovery pass
+  releases nothing of it: passing `Memory` there is a memory stop of the recovery
+  pass. The release in the strict pass leaves recovery on, since a recovery pass can
+  still answer from the strict memo and evaluate the rest. Only the release of
   [retained input or a checkpoint](parsing.md#memory-limit) makes a parse go on
   strict-only.
 
