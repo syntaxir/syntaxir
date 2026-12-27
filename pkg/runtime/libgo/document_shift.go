@@ -11,6 +11,9 @@ const documentShifts = true
 // documentCopies is empty: this build places reused values under shifts.
 type documentCopies struct{}
 
+// bytes returns 0: this build keeps no copies.
+func (documentCopies) bytes() uint64 { return 0 }
+
 // placeAt returns the value x of a reused result placed at the distance d: x under a shift object
 // in normal form.
 func (p *Parser) placeAt(x *valueimpl.Node, d int32) *valueimpl.Node { return p.shift(x, d) }

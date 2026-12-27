@@ -141,8 +141,9 @@ func (a *frameScratch) bytes() uint64 {
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
 // text, a stream's window, its conversion marks and the tables of line starts by their length, the
 // position index, the working stacks and the walks in progress at the most that each has held at once
-// (stackPeaks), the context tables and skip-run records by the counts they keep, and the open walks of the run
-// sites by their number.
+// (stackPeaks), the context tables and skip-run records by the counts they keep, the open walks of the run
+// sites by their number, and, in a Document parse, the run records it made and, in the reference control
+// of relative positions, the map of the copies of reused values.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(len(p.lines))*intBytes
 	if d := p.Document; d != nil {
@@ -175,10 +176,10 @@ func (p *Parser) heldBytes() uint64 {
 	if p.Inserting() {
 		// The insertions on the path, the sites they installed and the insertions that seeds hold.
 		m := p.missing
-		n += notePeak(&p.peaks.path, m.path)*missingTokenBytes + m.seedBytes
+		n += notePeak(&p.peaks.path, m.path)*missingTokenBytes + p.seedHeldBytes()
 		n += uint64(len(m.installed)) * uint64(unsafe.Sizeof(missingSite{})+1)
 	}
-	return n
+	return n + p.runBytes + p.copies.bytes()
 }
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
