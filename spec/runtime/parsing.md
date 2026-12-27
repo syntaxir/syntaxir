@@ -393,11 +393,11 @@ recovery pass when:
   through calls of rules that the pass does not memoize, contain no call of a
   rule that the pass memoizes and, when the pass does not insert, no repetition;
 - when the analysis with recovery finds a left-recursion cycle anywhere in the
-  grammar, it is also quiet in the strict pass, whose memoized rules count there,
+  grammar, also among rules that the start rule does not reach, it is also quiet in the strict pass, whose memoized rules count there,
   and contains no repetition in that sense.
 
 Every expression of a body counts, those in lookaheads and in the skips of
-`#recover`s included. A call of a value-free twin counts as a call of its rule. A
+`#recover`s included, also where the pass never evaluates the skip. A call of a value-free twin counts as a call of its rule. A
 repetition is `*`, `+` or `#repeat`, whatever its bounds; an option is none.
 
 - **Adoption.** Let a call of an adoptable rule be one that the recovery pass
@@ -413,7 +413,7 @@ repetition is `*`, `+` or `#repeat`, whatever its bounds; an option is none.
   read no strict entry. When it would evaluate a call of an adoptable rule and
   store nothing, and the strict memo has an entry of the key that answers the
   call, it returns the result of that entry and stores nothing, provided that
-  the analysis with recovery finds no left-recursion cycle in the grammar, or
+  the analysis with recovery finds no left-recursion cycle anywhere in the grammar, or
   that the call returns no value: a call of a value-free twin, or, in a
   recognition, of a rule that builds no value there. Otherwise it evaluates the
   call.
@@ -436,8 +436,11 @@ own memo, and stores nothing for them. It is not compared with a pass that reads
 no strict entry.
 
 In every parse the recovery pass stores the results that it computes in its own
-memo, those of pass-independent rules included, and none in the strict memo, and
-its reads change nothing in the strict memo.
+memo, those of pass-independent rules included, and none in the strict memo. Its
+reads change nothing in the strict memo: a read does not count as finding the
+entry, and applies no edit to it in place. Outside a Document, a read finds the
+entry of the key however many entries the position has. The bound on the entries
+that a read compares is that of a [Document](documents.md#recovery) alone.
 
 A whole-input parse releases the other storage of its strict pass before the
 recovery pass starts, the entries of rules that are not adoptable included.
@@ -1327,8 +1330,8 @@ evaluation would. The first call that the memo answers ends the skip, with the
 expectations of its entry. So does, in a recovery pass, the first call that would
 take the result of a strict entry ([Pass-Independent
 Rules](#pass-independent-rules)), after the skip has counted it and marked its
-position: a call that would adopt the entry stores it first, and a deferred call
-stores nothing. On the way back, the skip stores the failure of each
+position: a call that would adopt the entry stores it first; a deferred call, and
+any such call in a Document, stores nothing. On the way back, the skip stores the failure of each
 call that the evaluation would store, innermost first, with the expectation of
 the terminal and whether the call is inside a lookahead or a `skip`. A lookahead, an option, a
 repetition, a choice, a predicate or an expression with an `@` attribute or
