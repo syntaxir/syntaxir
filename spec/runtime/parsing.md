@@ -222,7 +222,7 @@ beginning or from the last commit point of a
 recovery enabled therefore keeps, until its strict pass ends, what the recovery
 pass needs from that point: its commit sites are no points to resume from. It
 keeps the strict memo entries of
-[pass-independent rules](#pass-independent-rules) there, and, when its source has
+[adoptable rules](#pass-independent-rules) there, and, when its source has
 no size, the input. A source with a size (`ParseReaderAt`) keeps no input, since
 the recovery pass reads it again from the source.
 
@@ -377,19 +377,70 @@ through calls, the calls of skips included, and, when the parse inserts, no
 `#missing` literal is. So a rule that reaches `#missing` is pass-independent in a
 parse without insertion. Both passes evaluate a pass-independent rule alike.
 
-In a whole-input parse, typed parses, recognition, prefix parsing and reader input
-included, and in a [Document](documents.md#recovery) parse, the recovery pass
-looks up a call of a pass-independent rule in its own memo first, and then
-answers it from the entry that the strict pass stored for the same key, unless
-that entry is kept for a context of open growths. Such an answer counts the units
-of a memo answer ([Compute Units](#compute-units)). The recovery pass stores the
-results that it computes in its own memo, those of pass-independent rules
-included, and none in the strict memo. A stream parse shares in the same way the
-entries of the strict memo that start at or after its last
-[commit point](streaming.md#recovery-in-a-stream).
+A recovery pass takes results from the strict memo. It takes them as follows, and
+only entries that are not kept for a context of open growths. The result of the
+parse does not depend on what it takes, but its [compute units](#compute-units)
+do, so what it takes is the same on every backend.
+
+**Whole-input parses and streams.** In a whole-input parse, typed parses,
+recognition, prefix parsing and reader input included, and in a stream, the
+recovery pass **adopts** entries of adoptable rules. A rule is **adoptable** in a
+recovery pass when:
+
+- it is pass-independent, the strict analysis has the same rule (a value-free
+  twin counts as a rule of its own), and the recovery pass memoizes it;
+- it is **quiet** in the recovery pass: its body, and the bodies that it reaches
+  through calls of rules that the pass does not memoize, contain no call of a
+  rule that the pass memoizes and, when the pass does not insert, no repetition;
+- when the analysis with recovery finds a left-recursion cycle anywhere in the
+  grammar, it is also quiet in the strict pass, whose memoized rules count there,
+  and contains no repetition in that sense.
+
+Every expression of a body counts, those in lookaheads and in the skips of
+`#recover`s included. A call of a value-free twin counts as a call of its rule. A
+repetition is `*`, `+` or `#repeat`, whatever its bounds; an option is none.
+
+- **Adoption.** Let a call of an adoptable rule be one that the recovery pass
+  would evaluate and store: the lookup of the recovery memo finds no entry of the
+  call's key, not even one that does not answer the call, and the call is not
+  deferred (below). When the strict memo has an entry of the key that answers the
+  call, the pass does not evaluate the call. It stores in the recovery memo the
+  entry that the evaluation would store, with the result of the strict entry and
+  the lookahead state of the call, and returns that result.
+- **Deferred calls.** In an ordinary parse the first evaluation of a rule at a
+  position may leave no result ([Evaluations of Rules](#evaluations-of-rules)).
+  The recovery pass counts its calls and decides which evaluations store as if it
+  read no strict entry. When it would evaluate a call of an adoptable rule and
+  store nothing, and the strict memo has an entry of the key that answers the
+  call, it returns the result of that entry and stores nothing, provided that
+  the analysis with recovery finds no left-recursion cycle in the grammar, or
+  that the call returns no value: a call of a value-free twin, or, in a
+  recognition, of a rule that builds no value there. Otherwise it evaluates the
+  call.
+- A call that is neither is evaluated or answered from the recovery memo as in a
+  pass that reads no strict entry.
+
+Such a call counts the units of a call that the memo answers. So a recovery pass
+counts the units of the same pass that reads no strict entry, less those of the
+evaluations that the strict memo replaces, and it leaves the same memo, the same
+counts of calls and the same records of its repetitions, unless a limit, a
+cancellation or an error of the reader ends one of the two, or entries are
+released under `Memory`. A stream adopts only entries that start at or after its
+last [commit point](streaming.md#recovery-in-a-stream). An adopted entry makes no
+[demand](#checks-and-interruptions) of its own: the strict pass has demanded every
+position that it examined.
+
+**Documents.** In a [Document](documents.md#recovery) parse the recovery pass
+answers the calls of every pass-independent rule from the strict memo, after its
+own memo, and stores nothing for them. It is not compared with a pass that reads
+no strict entry.
+
+In every parse the recovery pass stores the results that it computes in its own
+memo, those of pass-independent rules included, and none in the strict memo, and
+its reads change nothing in the strict memo.
 
 A whole-input parse releases the other storage of its strict pass before the
-recovery pass starts.
+recovery pass starts, the entries of rules that are not adoptable included.
 
 ### Strict-Only Parses
 
@@ -731,8 +782,8 @@ The total of a parse with [recovery enabled](#strict-first-recovery) is the tota
 of its strict pass, and, when that fails, the total of the strict pass plus the
 total of the recovery pass. Each pass counts the events that it performs, the
 syntax error of a failed strict pass included; a recovery pass that fails builds
-and counts no final error, and it counts a memo answer for each call that it
-answers from the [strict memo](#pass-independent-rules). An input that the strict pass accepts
+and counts no final error, and it counts a memo answer for each call whose result
+it takes from the [strict memo](#pass-independent-rules). An input that the strict pass accepts
 therefore counts what a [strict-only](#strict-only-parses) parse counts. One
 `Compute` limit covers the sum: the parse stops when the counter exceeds it, in
 either pass.
@@ -859,13 +910,18 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) counts at most the total of an
-ordinary parse of its text from scratch, pass by pass, and can count less: an ordinary parse
+The [strict pass](#strict-pass) of the first parse of a [Document](documents.md)
+counts at most the total of the strict pass of an ordinary parse of its text from
+scratch, and can count less: an ordinary parse
 may leave the first evaluation of a memoized rule at a position without a result
 ([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
 the next call there, while a Document stores the result of every evaluation and
 also memoizes the transient rules that carry a memo, so it answers such calls
-from its memo. A later parse counts the events it performs: a result that it
+from its memo. A Document parse without recovery enabled is its strict pass. The
+[recovery pass](documents.md#recovery) of a Document has no such comparison, in
+its first parse or a later one: it can count more than the recovery pass of a parse
+from scratch, since an answer from the strict memo leaves neither the entries nor
+the records that the evaluation would have left. A later parse counts the events it performs: a result that it
 reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
@@ -1245,7 +1301,11 @@ the way, outermost first, and with limit controls counts its unit and the key
 of each call of a rule that the parse memoizes; for such a call it marks the
 position as seen and counts the call among the calls of the rule as the
 evaluation would. The first call that the memo answers ends the skip, with the
-expectations of its entry. On the way back, the skip stores the failure of each
+expectations of its entry. So does, in a recovery pass, the first call that would
+take the result of a strict entry ([Pass-Independent
+Rules](#pass-independent-rules)), after the skip has counted it and marked its
+position: a call that would adopt the entry stores it first, and a deferred call
+stores nothing. On the way back, the skip stores the failure of each
 call that the evaluation would store, innermost first, with the expectation of
 the terminal and whether the call is inside a lookahead or a `skip`. A lookahead, an option, a
 repetition, a choice, a predicate or an expression with an `@` attribute or
@@ -3666,17 +3726,19 @@ splits the input into reads, on what a parser reads ahead or on which
 alternatives it skips. A parser generated without limit controls spends no
 budget and accepts only a zero `Compute` and `Unlimited`.
 
-For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts at most the total of a parse of its text from
-scratch, and a later parse counts the events that it performs
+For a `Document`, `n` is the length of the text at each `Parse`. The strict pass
+of the first parse of a `Document` counts at most the total of the strict pass of a
+parse of its text from scratch, and every pass counts the events that it performs
 ([Compute Units](#compute-units)); an explicit `Compute` limit and the default
 count the same events. A result that a later parse reuses counts as a call,
 and its key if the rule is memoized, where the parse from scratch counts at
-least that call, so a later parse counts no more than a parse of the same text
-from scratch, and under the default limit it succeeds whenever that parse does,
-and returns its result; the
+least that call, so the strict pass of a later parse counts no more than that of a
+parse of the same text from scratch, and under the default limit it completes
+whenever that pass does, and returns its result; the
 [linear cost proof](../proofs/linear-cost.md#lemma-12-document-units) argues
-this and does not prove it. The work of the `Document` itself is not an
+this and does not prove it. This does not hold of the recovery pass, which can
+count more than that of a parse from scratch and so can reach the default limit
+where that pass does not. The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits
 to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
 copying the diagnostics it returns. Pending edits add at most 128 steps to a
@@ -3816,7 +3878,7 @@ most `Memory` succeeds.
 
 A whole-input parse that runs both [passes](#strict-first-recovery) releases the
 storage of its strict pass before the recovery pass starts, except the entries of
-[pass-independent rules](#pass-independent-rules) and, for a `#stream` start
+[adoptable rules](#pass-independent-rules) and, for a `#stream` start
 rule, what a [resume](streaming.md#recovery-in-a-stream) keeps. Its memory is the
 larger of the peak of the strict pass and the peak during the recovery pass,
 which holds those entries, the recovery memo and the working state.
