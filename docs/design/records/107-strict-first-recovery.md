@@ -185,11 +185,13 @@ units depend on it.
 
 - It is pass-independent, its strict ID is not −1, and the recovery pass memoizes it.
 - It is **quiet**: the following holds of its body and of the bodies that it reaches through calls of rules that the
-  recovery pass does not memoize, with every lookahead and skip in them. They hold no call of a rule that the recovery
+  recovery pass does not memoize. Every expression of those bodies counts, in lookaheads and in the skips of
+  `#recover`s too, also where the skip is never evaluated. They hold no call of a rule that the recovery
   pass memoizes, a call of a value-free twin counting as a call of its rule. In a recovery pass without insertion,
   which keeps records of skip runs, run sites and scan sites, they hold no repetition either (`*`, `+`, `#repeat`; an
   option is none).
-- If the recovery analysis of the grammar has a left-recursion cycle, the rule is also quiet in the strict program,
+- If the recovery analysis has a left-recursion cycle anywhere in the grammar, also among rules that the start rule
+  does not reach, the rule is also quiet in the strict program,
   with no repetition. The value of its strict entry then shares no object with another value, as the value of an
   evaluation shares none. The comparison of growing results, which has a cap, can tell the difference.
 
@@ -203,7 +205,7 @@ The rules are:
   call does what the pass that reads no strict entry does.
 - **Deferred calls.** The recovery pass of an ordinary parse counts its calls and defers its first results as a pass
   that reads no strict entry does. A deferred call of an adoptable rule returns the result of a strict entry that
-  answers it, and stores nothing, when the recovery analysis has no left-recursion cycle or the result of the call
+  answers it, and stores nothing, when the recovery analysis has no left-recursion cycle anywhere or the result of the call
   holds no value: the call is of a twin, or the parse is a recognition and the rule builds no value there. Both are
   known at compile time. Every other deferred call evaluates its body. A stream defers nothing.
 - **Skipped alternatives.** A skip by the next character does at each call on its way what the evaluation would do. At
@@ -219,18 +221,28 @@ This applies to every pass-independent rule, not only to the adoptable ones: a D
 pass-independent rule reaches, so its quiet rules would be only those that call nothing and repeat nothing, and an edit
 that makes a valid text invalid would evaluate the whole text.
 
+In a Document, a skip by the next character that ends at a call that a strict entry answers stores nothing for that
+call. All reads of one strict entry in one pass give one value, the same stored value at the same distance: the
+comparison of growing results takes them as one value, so a backend that copies values keeps its copy for the pass.
+
 **Both.**
 
 - **Store.** The recovery pass stores every result it computes in the recovery memo, pass-independent ones included,
   under the memo policy of its program. It never stores in the strict memo. Otherwise a pass-independent call that
   the strict pass never stored, because the strict pass never made it at that key, could be evaluated at every call
   of the recovery pass, which breaks the linear bound.
-- **A read changes nothing.** A read of the strict memo by a recovery pass does not count as finding the entry. In a
-  Document it applies the pending edits to a copy, again at each read, and leaves the entry, its positions and its lag
-  as they are. It compares at most 32 entries that do not lag and uses no index, and it may unlink the lagging entries
-  that it passes, which no lookup finds. So the lag of a strict entry counts from the strict pass that stored it or
-  last found it, and the strict pass of a later parse finds what the strict pass of a Document with recovery off
-  finds.
+- **A read changes nothing.** A read of the strict memo by a recovery pass does not count as finding the entry, and it
+  applies no edit to the entry in place.
+  - In a batch parse and a stream, the read finds the entry of the key as any lookup does, however many entries the
+    position has. It may use an index, within the work of any lookup. So the units do not depend on the order in which
+    a backend keeps the entries.
+  - In a Document, the read applies the pending edits to a copy, again at each read, and leaves the entry, its
+    positions and its lag as they are. It compares at most the first 32 entries that do not lag, uses no index and then
+    misses. An entry that an edit dropped counts among the 32 while it stays in the chain, as in the lookup of a rule
+    that only a Document memoizes. The read may unlink the lagging entries that it passes, which no lookup finds. So
+    the lag of a strict entry counts from the strict pass that stored it or last found it, and the strict pass of a
+    later parse finds what the strict pass of a Document with recovery off finds. The one exception is a `#stream`
+    start rule, whose start call the strict pass evaluates where its entry is a failure ([Documents](#documents)).
 - **Contexts.** No entry that is kept for a context of open growths passes from one pass to the other.
 
 The answer is the one that evaluating the call in the recovery pass gives. Let `r` be pass-independent, called at the

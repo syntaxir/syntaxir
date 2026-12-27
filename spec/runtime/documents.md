@@ -269,8 +269,12 @@ performs and can count more than the recovery pass of a parse from scratch.
   entry in one pass returns one value for the
   [comparison of growing results](parsing.md#evaluations-of-rules). So the strict
   pass of a later parse finds what the strict pass of a Document with recovery off
-  finds. The read compares at most the first 32 entries at the position that do not
-  lag, uses no index, and may unlink the entries that lag.
+  finds, except where it evaluates the call of a `#stream` start rule that an entry
+  would answer (below). The read compares at most the first 32 entries at the
+  position that do not lag, uses no index, and may unlink the entries that lag. An
+  entry that an edit dropped counts among the 32 while it stays in the chain
+  ([Reuse Model](#reuse-model)), as in the lookup of a rule that only a Document
+  memoizes.
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
 - A parse that an [interruption](#interruption) ends, in either pass, clears
   both.
@@ -476,7 +480,7 @@ both up to date, by placing the reused value under a shift or by copying it
 Edits are applied to an entry in order, either all at once or when the entry is
 next looked up. Every backend applies them to an entry when a lookup finds it, and
 at once to the entries at the positions a to b, both included. An entry found to be
-dropped may stay where it is, where no lookup returns it, until a store under
+dropped stays where it is, where no lookup returns it, until a store under
 its key replaces it, a later edit whose positions include its position drops
 it, a walk of its chain finds that it lags behind by more than 128 edits
 ([Work of a Document Parse](#work-of-a-document-parse)), or the whole memo is
