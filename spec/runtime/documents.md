@@ -263,11 +263,14 @@ performs and can count more than the recovery pass of a parse from scratch.
   the recovery memo, those of pass-independent rules included, and none in the
   strict memo. The recovery memo keeps no result that depends on insertions
   ([Missing Tokens](#missing-tokens)).
-- A read of the strict memo by the recovery pass changes nothing in it. It does not
+- A read of the strict memo by the recovery pass changes no entry that a lookup
+  finds. It does not
   count as finding the entry. It applies the edits since the entry was stored or
-  last found by a strict pass to a copy, again at each read, and every read of one
-  entry in one pass returns one value for the
-  [comparison of growing results](parsing.md#evaluations-of-rules). So the strict
+  last found by a strict pass to a copy, again at each read. For the
+  [comparison of growing results](parsing.md#evaluations-of-rules), one stored
+  value read at one distance is one value in the pass, whichever entry it is read
+  from: two entries can hold the same value, as those of `p` and `q` do with
+  `p = q`. So the strict
   pass of a later parse finds what the strict pass of a Document with recovery off
   finds, except where it evaluates the call of a `#stream` start rule that an entry
   would answer (below). The read compares at most the first 32 entries at the
@@ -664,10 +667,15 @@ proportional to their number.
 The `ParseValue` of a generated Go parser copies a reused value that an edit
 shifted, in one pass and at most once for each distinct value and shift in a
 parse, at one unit of work for each value it copies and one for each child and
-field of it. A generated TypeScript parser copies it at each reuse, in two
-passes, one that checks the value and one that copies it, each of which does one
-unit of work for each distinct node it visits and one for each child and field
-of it.
+field of it. A generated TypeScript parser copies it in two passes, one that
+checks the value and one that copies it, each of which does one unit of work
+for each distinct node it visits and one for each child and field of it. A
+backend that copies keeps, until the pass ends, a table from each stored value
+and distance to its copy, so it copies each at most once in a pass, and a read
+of a value that it has copied, or of one inside it, returns that copy. The
+table and the copies count toward the [memory limit](parsing.md#memory-limit)
+of that backend, whose counts depend on the representation. They count no unit,
+and the units of a parse are the same on every backend.
 
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into
@@ -754,19 +762,19 @@ Let:
 Then, for a constant c:
 
 1. **Units.** The units of the strict pass of P are at most those of the strict pass
-   of the parse from scratch. So U is at most U₀ when P runs no recovery pass. P counts the events that it performs: a result
-   that it reuses counts its call, and its key if an ordinary parse memoizes
-   the rule, which the parse from scratch counts at that call too, and a
-   result that it evaluates again counts its evaluation ([Reuse](#reuse)).
-   This is argued and checked by the tests on random edits, not proved: which
-   calls a parse evaluates also depends on the state of that parse, the memo
-   entries that it stores, the evaluations of a key that it keeps and the
-   records of its run sites with the walks that make a site keep them
-   ([Run Sites](parsing.md#run-sites)), and that state differs between P and
-   the parse from scratch. The recovery pass of P can count more than that of the
-   parse from scratch ([Recovery](#recovery)): an entry of the strict memo answers a
-   call without the entries and records that its evaluation leaves, and a later call
-   or walk then counts in full. It is to count at most c · U₀, which is not proved.
+   of the parse from scratch. So U is at most U₀ when P runs no recovery pass. P counts
+   the events that it performs: a result that it reuses counts its call, and its key if
+   an ordinary parse memoizes the rule, which the parse from scratch counts at that call
+   too, and a result that it evaluates again counts its evaluation ([Reuse](#reuse)).
+   This is argued and checked by the tests on random edits, not proved: which calls a
+   parse evaluates also depends on the state of that parse, the memo entries that it
+   stores, the evaluations of a key that it keeps and the records of its run sites with
+   the walks that make a site keep them ([Run Sites](parsing.md#run-sites)), and that
+   state differs between P and the parse from scratch. The recovery pass of P can count
+   more than that of the parse from scratch ([Recovery](#recovery)): an entry of the
+   strict memo answers a call without the entries and records that its evaluation
+   leaves, and a later call or walk then counts in full. It is to count at most c · U₀,
+   which is not proved.
 2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
    at most c · (U₀ + D + J) in a parse whose recovery pass inserts, whose
    errors the specification does not bound by the cost
