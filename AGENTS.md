@@ -68,7 +68,8 @@ every job on the queue runs one version of them.
 - Targeted `go test`: `$Q/testslot.sh <cmd...>`
 - Timed run (alone on the machine): `$Q/benchlock.sh <tag> <cmd...>`;
   other heavy run: `BENCHLOCK_CLASS=shared $Q/benchlock.sh <tag> <cmd...>`
-- Stop your own job: `$Q/benchstop.sh <tag>` (a testslot job: `testslot.<pid>`)
+- Stop your own job: `$Q/benchstop.sh <tag>` (a testslot job: `testslot.<pid>`); its stacks: `$Q/benchstop.sh -q <tag>`.
+  Signal no other job, and no process found by `ps`.
 - Queue stuck?: `$Q/queue-status.sh`
 - Alpha-parsers check: `$Q/alpha-check.sh [-c]`
 - Before and for a push: `hack/check-commits.sh [base]`, `.agents/scripts/push-branch.sh [branch...]`

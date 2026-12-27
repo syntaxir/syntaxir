@@ -484,9 +484,17 @@ own `GOMAXPROCS` matters more than how many run at once.
   `testslot.sh` job is `testslot.<pid>`, the pid that `queue-status.sh` shows for it: its wrapper is stopped,
   running or waiting, and gives back its slot and reservation. It stops only jobs whose working directory is in
   the worktree you call it from, and refuses the rest (exit 3); `--any` stops another lane's job, for the
-  integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`. Never kill
-  a process you did not start. Before any manual kill, confirm in the same command that the
-  PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
+  integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`.
+- Signal only a job whose tag, job id or recorded PID is your own, and only through `benchstop.sh`: stop it with
+  `benchstop.sh <tag>`, and see where it hangs with `benchstop.sh -q <tag>`, which sends QUIT to the job's
+  running test binaries alone, so that each prints its stacks while the job goes on. Never signal a process found
+  by `ps` or `pgrep`: a test binary on the list may be another lane's job, and a QUIT ends it with a failure that
+  its lane cannot explain. A job id names its owner: `testslot.<pid>` or `<tag>.<pid of its wrapper>`, as
+  `queue-status.sh` shows it. Outside the queue, never kill a process you did not start, and confirm in the same
+  command that the PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
+- Every signal that memguard and `benchstop.sh` send is a line of `mem/signals.log`: the job, the signal, the
+  target and its role, and the reason or the caller. A test binary that got a signal that `signals.log` does not
+  name got it from outside the queue.
 - Requeue your waiting jobs when a switch of the queue scripts waits for the old version to drain
   (rollout, above), so that it does not wait behind a long queue. Requeue only your own jobs, and only
   while they still wait. Restarting a running job would waste its work, so let those end.

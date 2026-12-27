@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: benchstop.sh [--any] <tag>
+# Usage: benchstop.sh [--any] [-q] <tag>
 # Stops the process groups that benchlock.sh started under <tag>, as recorded in runs/. It signals
 # only a recorded group whose leader is still alive in that group; anything else is left alone. A job
 # that waits for the queue or for memory has no group yet: its wrapper is stopped, and gives back what
@@ -16,14 +16,44 @@
 # A lane stops only its own jobs: a job whose working directory is outside the git worktree of the caller's working
 # directory is refused, and nothing is stopped, unless --any is given (the integrator, or an owner who stops a stuck
 # job of another lane on purpose).
+# -q stops nothing: it sends QUIT to the running test binaries of the same jobs (memguard quit, by the job ids of
+# their guards in the memory ledger), so that each prints the stacks of its running tests while the job goes on;
+# go test then reports the binary as failed. It is the way to see where a job of one's own hangs: never signal a
+# process found by ps or pgrep, which may be another lane's.
+# Every signal benchstop.sh sends is a line of signals.log (in $SXIR_MEM_DIR) with its target and reason, as each
+# signal of memguard is, so that a signal that a job got and signals.log does not name came from outside the queue.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 R=$sxir_state/runs
-any=
-[ "${1:-}" != --any ] || { any=1; shift; }
+any= quit=
+while :; do
+  case ${1:-} in
+    --any) any=1; shift ;;
+    -q) quit=1; shift ;;
+    *) break ;;
+  esac
+done
 tag=${1:-}
-[ -n "$tag" ] || { echo "usage: benchstop.sh [--any] <tag>" >&2; exit 2; }
+[ -n "$tag" ] && [ $# -eq 1 ] || { echo "usage: benchstop.sh [--any] [-q] <tag>" >&2; exit 2; }
+M=${SXIR_MEM_DIR:-$sxir_state/mem}
+by="benchstop.sh${any:+ --any}${quit:+ -q} $tag from ${PWD}"
+# signal SIG PID ROLE: send SIG to PID (a negative PID is a group), and log it with its target and reason.
+signal() {
+  local rc=0
+  kill "-$1" -- "$2" 2>/dev/null || rc=$?
+  mkdir -p "$M" 2>/dev/null || true
+  printf '%s job=%s sent SIG%s to %s %s (%s): %s%s\n' "$(date +%FT%T)" "$tag" "$1" \
+    "$([ "${2#-}" != "$2" ] && echo group || echo pid)" "${2#-}" "$3" "$by" \
+    "$([ "$rc" = 0 ] || echo " (the signal failed)")" >> "$M/signals.log" 2>/dev/null || true
+  return "$rc"
+}
+# quit PREFIX: QUIT, for their stacks, to the running test binaries of the jobs whose id starts with PREFIX.
+quit() {
+  local mg
+  mg=$("$(dirname "${BASH_SOURCE[0]}")/../../hack/memguard.sh" build) || { echo "benchstop.sh: cannot build memguard" >&2; return 1; }
+  SXIR_MEM_DIR=$M "$mg" quit "$1" "$by"
+}
 # own DIR: DIR, a job's working directory, is in the caller's git worktree (or --any is given).
 mine=
 if [ -z "$any" ]; then
@@ -45,7 +75,7 @@ case $tag in
   testslot.*)
     pid=${tag#testslot.}
     case $pid in '' | *[!0-9]*) echo "benchstop.sh: a testslot job is named testslot.<pid>, not $tag" >&2; exit 2 ;; esac
-    S=$sxir_state/slots M=${SXIR_MEM_DIR:-$sxir_state/mem}
+    S=$sxir_state/slots
     # The records of the job: its slot (slots/<i>/pid, with "<pid> <start>" in slots/<i>.start), its waiter's
     # record in the queue of either lane ("<pid> <start>"), or its reservation (reserve/holders/<pid>, tag testslot,
     # start last). Each gives the start time of the pid it names, so a record left by a job that was killed does
@@ -69,8 +99,10 @@ case $tag in
     fi
     cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)
     own "${cwd:-/nonexistent}" || refuse "$tag" "${cwd:-an unknown directory}"
+    # The job's id is testslot.<pid>.<time>.<n> (hack/memguard-lib.sh mg_setup).
+    if [ -n "$quit" ]; then quit "$tag."; exit; fi
     echo "stopping testslot job $tag: $(ps -o command= -p "$pid" 2>/dev/null | cut -c1-200)"
-    kill -TERM "$pid" 2>/dev/null || true
+    signal TERM "$pid" "the testslot.sh of the job" || true
     wait_s=${BENCHSTOP_WAIT:-30}
     for _ in $(seq $((wait_s * 10))); do
       # Ended: gone, or a zombie that only waits for its parent to reap it.
@@ -88,7 +120,7 @@ for rec in "$R/$tag".*; do
   cwd=$(grep -o 'cwd=[^ ]*' "$rec" | head -1 | cut -d= -f2- || true)
   own "${cwd:-/nonexistent}" || refuse "${rec##*/}" "${cwd:-an unknown directory}"
 done
-found=0
+found=0 quitrc=1
 for rec in "$R/$tag".*; do
   [ -f "$rec" ] || continue
   pgid=$(grep -o 'pgid=[0-9]*' "$rec" | cut -d= -f2 || true)
@@ -96,17 +128,24 @@ for rec in "$R/$tag".*; do
   # The job's own tag is the record's name without its pid: "<tag>" or "<tag>.<step>" (a gate's step).
   job=${rec##*/}; job=${job%.*}
   if [ -z "$pgid" ]; then
+    if [ -n "$quit" ]; then echo "queued, no test binary runs yet: $(cat "$rec")"; found=1; continue; fi
     echo "queued, stopping wrapper $wrapper: $(cat "$rec")"
     if ps -o command= -p "$wrapper" 2>/dev/null | grep -qF "benchlock.sh $job "; then
-      kill -TERM "$wrapper" && rm -f "$rec"
+      signal TERM "$wrapper" "the benchlock.sh of the queued job $job" && rm -f "$rec"
     fi
     found=1; continue
   fi
   if [ "$(ps -o pgid= -p "$pgid" 2>/dev/null | tr -d ' ')" != "$pgid" ]; then
     echo "stale record, group $pgid is gone: $rec"; rm -f "$rec"; continue
   fi
-  echo "stopping group $pgid: $(cat "$rec")"
-  kill -TERM -- "-$pgid"
   found=1
+  if [ -n "$quit" ]; then
+    # The job's id is <job>.<the pid of its benchlock.sh>.<time>.<n> (hack/memguard-lib.sh mg_setup).
+    quit "$job.$wrapper." && quitrc=0
+    continue
+  fi
+  echo "stopping group $pgid: $(cat "$rec")"
+  signal TERM "-$pgid" "the process group of the job $job"
 done
-[ "$found" = 1 ] || echo "no live run recorded for tag $tag"
+[ "$found" = 1 ] || { echo "no live run recorded for tag $tag"; [ -z "$quit" ] || exit 1; exit 0; }
+[ -z "$quit" ] || exit "$quitrc"

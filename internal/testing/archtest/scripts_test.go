@@ -139,6 +139,7 @@ func memguardStub(t *testing.T) string {
 	memDir(t)
 	return fmt.Sprintf(`#!/bin/sh
 if [ "$1" = share ]; then echo "export SXIR_CPU_BUDGET='$SXIR_CPU_BUDGET/$2'"; exit 0; fi
+if [ "$1" = build ]; then echo '%[1]s'; exit 0; fi
 if [ "$1" = plan ]; then echo "res=34359738368 cpumax=12 total=14 budget=34359738368 dir=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem} tlim=7200"; exit 0; fi
 d=${SXIR_MEM_DIR:-$SXIR_AGENT_STATE/mem}
 mkdir -p "$d" || exit 1
