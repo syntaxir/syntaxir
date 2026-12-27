@@ -140,6 +140,7 @@ cmds=()
 besides=()
 envs=()
 pkgsof=()
+keysof=()
 # The problems of the gate's settings (test_steps), reported with those of the environment before the first step.
 problems=()
 # step NAME DESCRIPTION COMMAND [beside] [ENV] [PACKAGES]: append a step unless one of that name is already planned. COMMAND runs
@@ -147,6 +148,7 @@ problems=()
 # the planned steps next to it that are marked too (see the run loop below). ENV, words NAME=VALUE, is the environment
 # of the step's job: a step wrapper is started with it (run_step), so that it plans the job. PACKAGES are the packages
 # whose tests are all that the step runs, for hack/gate-carry.py; none for any other step, which is never carried.
+# KEY is the step's reservation history key (run_step), "gate:NAME" when none is given.
 step() {
 	local n
 	for n in ${names[@]+"${names[@]}"}; do [ "$n" = "$1" ] && return 0; done
@@ -156,6 +158,7 @@ step() {
 	besides+=("$([ "${4:-}" = beside ] && echo 1 || echo 0)")
 	envs+=("${5:-}")
 	pkgsof+=("${6:-}")
+	keysof+=("${7:-gate:$1}")
 }
 
 # The packages whose tests take longest, longest first. In the test steps of the code, engine and full levels each of
@@ -348,7 +351,14 @@ test_steps() {
 			return 0
 		fi
 	fi
-	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs" "$rest"
+	# The packages of this step change from gate to gate, and its peak with them, so its history is keyed by the
+	# step and its packages (run_step): the peak of a run over other packages measures another job. When the affected
+	# packages cannot be computed the step tests every package, under a key of its own.
+	local key="gate:$name@all"
+	if [ "$aff_state" = ok ]; then
+		key="gate:$name@$(printf '%s\n' $rest | LC_ALL=C sort -u | shasum | cut -c1-12)"
+	fi
+	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs" "$rest" "$key"
 }
 
 if want code || want engine; then
@@ -514,19 +524,22 @@ begin_step() {
 record_step() {
 	[ -z "$run_dir" ] || python3 -I hack/gate-carry.py record --run "$run_dir" --step "$1" --exit "$2" --seconds "$3"
 }
-# run_step NAME CMD [ENV [RAN]] runs one step (RAN: the file that the step's job adds its run times to): directly at GATE_NICE, within the CPU share of its group (share), or, with a
+# run_step NAME CMD [ENV [RAN [KEY]]] runs one step (RAN: the file that the step's job adds its run times to): directly at GATE_NICE, within the CPU share of its group (share), or, with a
 # step wrapper, as a job of its own (except the steps that run directly, see below): benchlock.sh in the shared class (heavy steps) or testslot.sh, each with the
 # step's memory class (light for the short steps named in run_step, heavy otherwise), the gate's nice level and ENV
 # (the step's environment, see step). Each job reserves the peak of its own step, so the steps of a gate hold the
 # machine only for their own runs, and it is admitted only with the threads that its plan gives it
 # (SXIR_CPU_AT_PLAN=1, hack/memguard-lib.sh mg_res_try): a step keeps the share it was admitted with for its whole
 # run, so a long step admitted with the few threads that happened to be free would run far longer than planned, and
-# it waits for its threads instead. The reservation history of a step is keyed by its name (SXIR_MEM_KEY
-# "gate:<step>"), not by its command: a step runs the same command at every level that plans it, and its command text
-# changes whenever this script is edited, which would start the step's history over; each gate reserves the peak and
-# the threads that the step reached in the gates before it.
+# it waits for its threads instead. The reservation history of a step is keyed by what it runs (SXIR_MEM_KEY KEY, of
+# step), not by its command: a step runs the same command at every level that plans it, and its command text
+# changes whenever this script is edited, which would start the step's history over. A step of fixed packages is keyed
+# by its name, "gate:<step>"; the step of the other affected packages (test_steps), whose packages differ from gate to
+# gate, by its name and a digest of its packages, "gate:<step>@<digest>", so that the peak of one set of packages
+# plans only a run of that set. Each gate reserves the peak and the threads that the step reached in the gates before
+# it over the same packages.
 run_step() {
-	local n=$1 c=$2 mc=heavy k e=() ran=${4:-}
+	local n=$1 c=$2 mc=heavy k=${5:-gate:$1} e=() ran=${4:-}
 	# Without a wrapper every step runs here. With one, so do the steps that only read files (fmt) or do nothing
 	# (selftest), with no compiler and no test binary: they end sooner than a job would be admitted.
 	case $wrap:$n in :* | *:fmt | *:selftest) nice -n "$nice_n" bash -c "$share$c"; return ;; esac
@@ -534,7 +547,6 @@ run_step() {
 	# the rest of the budget (hack/memguard-lib.sh mg_res_try). Every other step is heavy unless its recorded
 	# history shows it small (hack/memguard.sh plan).
 	case $n in build | vet | vet-tags | site-test | site-build | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
-	k="gate:$n"
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)
 	case $wrap in
@@ -576,7 +588,7 @@ while [ "$i" -lt "$total" ]; do
 			lead=$k
 		else
 			others="$others ${names[$k]}"
-			( s=$SECONDS; r=0; { begin_step "${names[$k]}" && run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran"; } >"$gdir/$k.out" 2>&1 || r=$?; s=$((SECONDS - s)); echo "$r $s" >"$gdir/$k.rc"; record_step "${names[$k]}" "$r" "$s" || : >"$gdir/unrecorded" ) &
+			( s=$SECONDS; r=0; { begin_step "${names[$k]}" && run_step "${names[$k]}" "${cmds[$k]}" "${envs[$k]}" "$gdir/$k.ran" "${keysof[$k]}"; } >"$gdir/$k.out" 2>&1 || r=$?; s=$((SECONDS - s)); echo "$r $s" >"$gdir/$k.rc"; record_step "${names[$k]}" "$r" "$s" || : >"$gdir/unrecorded" ) &
 			bg_pids+=("$!")
 		fi
 		k=$((k + 1))
@@ -585,7 +597,7 @@ while [ "$i" -lt "$total" ]; do
 		if [ -n "$others" ]; then echo "gate: == ${names[$lead]} (beside:$others)" >&2; else echo "gate: == ${names[$lead]}" >&2; fi
 		start=$SECONDS
 		rc=0
-		{ begin_step "${names[$lead]}" && run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" "$gdir/$lead.ran"; } || rc=$?
+		{ begin_step "${names[$lead]}" && run_step "${names[$lead]}" "${cmds[$lead]}" "${envs[$lead]}" "$gdir/$lead.ran" "${keysof[$lead]}"; } || rc=$?
 		start=$((SECONDS - start))
 		echo "$rc $start" >"$gdir/$lead.rc"
 		record_step "${names[$lead]}" "$rc" "$start" || : >"$gdir/unrecorded"
