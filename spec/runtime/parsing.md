@@ -309,7 +309,7 @@ with insertion off.
   matches, the `#recover` has the outcome and counts the units of one that does
   not recover. When the expression fails, the `#recover` fails with its outcome:
   it evaluates no skip, records no error and builds no error value, and it counts
-  the units of its expression and of its own node only.
+  the units of its expression and no unit of its own.
 - No literal inserts and no insertion is attempted.
 
 Every other option applies unchanged: the start rule, the position unit, the
