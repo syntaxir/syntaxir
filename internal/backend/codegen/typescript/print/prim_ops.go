@@ -157,6 +157,13 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		if p.g.Logical {
 			p.write("p.units += " + n + ";\n")
 		}
+	case prim.OpAdvanceLit:
+		// The comparison in place found the literal in code points, each one unit.
+		n := len([]rune(litText(c.Imm.(prim.Lit))))
+		p.write(fmt.Sprintf("p.pos += %d;\n", n))
+		if p.g.Logical {
+			p.write(fmt.Sprintf("p.units += %d;\n", n))
+		}
 	case prim.OpExpect:
 		p.read(c.Args...)
 		x := c.Imm.(prim.Expectation)
@@ -305,6 +312,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("p.resumeMore(%s)", args()[0])
 	case prim.OpResumeNext:
 		return fmt.Sprintf("p.resumeNext(%s)", args()[0])
+	case prim.OpHasLit:
+		return tsHasLit(litText(c.Imm.(prim.Lit)))
 	case prim.OpMatchLit:
 		lit := c.Imm.(prim.Lit)
 		if p.dry {
@@ -328,7 +337,13 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return fmt.Sprintf("!(%s && (%s)) && %s", more, tsClassIn(p.class(guard.Class), ch), tsDepthLimit(guard.Depth))
 	case prim.OpGuardLitFails:
 		guard := c.Imm.(prim.Guard)
-		return fmt.Sprintf("p.matchChar(%d, %t) < 0 && %s", guard.Rune, guard.Fold, tsDepthLimit(guard.Depth))
+		fails := fmt.Sprintf("p.matchChar(%d, %t) < 0", guard.Rune, guard.Fold)
+		if !guard.Fold && !p.dry && !p.gen && g.directRead() {
+			// At the end of the input, and in a parse that reads nothing in place, the library reads it.
+			fails = fmt.Sprintf("(p.pos < p.inPlace.length ? p.inPlace[p.pos] !== %d : %s)", guard.Rune, fails)
+		}
+		// The parentheses hold the text together where it is negated (wrapTS).
+		return "(" + fails + " && " + tsDepthLimit(guard.Depth) + ")"
 	case prim.OpInClass:
 		return tsClassIn(p.class(c.Imm.(prim.ClassID)), args()[0])
 	case prim.OpAtAnchor, prim.OpAtEnd:
@@ -730,6 +745,26 @@ func (p *tsPrimPrinter) litConst(lit prim.Lit) string {
 		p.decl(v, fmt.Sprintf("const %s: Lit = { text: %s, cps: %s, bytes: %s, replacement: %t };\n", v, TsString(val), TsInts([]rune(val)), TsInts([]byte(val)), slices.Contains([]rune(val), utf8.RuneError)))
 	}
 	return v
+}
+
+// tsHasLit returns the condition that the input in place (Parser.inPlace) holds the text at the position. It
+// is false in a parse that reads nothing in place, whose literals the library matches.
+func tsHasLit(text string) string {
+	var b strings.Builder
+	rs := []rune(text)
+	if len(rs) == 1 {
+		b.WriteString("p.pos < p.inPlace.length")
+	} else {
+		fmt.Fprintf(&b, "p.pos + %d <= p.inPlace.length", len(rs))
+	}
+	for i, r := range rs {
+		at := "p.pos"
+		if i > 0 {
+			at = fmt.Sprintf("p.pos + %d", i)
+		}
+		fmt.Fprintf(&b, " && p.inPlace[%s] === %d", at, r)
+	}
+	return b.String()
 }
 
 // litText returns the text of the literal lit that the library matches: its value, folded if it is

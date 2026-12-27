@@ -13,7 +13,9 @@
 Eligible generated Go bodies can read an ASCII character of the input in place
 instead of calling the general `peek` helper for every test. Generated
 TypeScript parsers match the characters of a scan loop, and the library reads the
-next character, over the code points that the parser prepared.
+next character, over the code points that the parser prepared. The guard of an
+alternative that begins with an exact literal compares its first character there
+too.
 
 ## Mechanism and Invariants
 
@@ -58,8 +60,8 @@ else about the body stays the same, so the comparison isolates the read; the
 in-place literal comparisons are `inline-literals`, a separate control. Record
 152 measures the setting within each profile. In TypeScript, off prints no
 stretch, and the library's terminals read as they do for a parse in bytes; the
-stretch of each scan loop is a site of the setting, and the reads of the library
-are one site.
+stretch of each scan loop and the guard of each exact literal are sites of the
+setting, and the reads of the library are one site.
 
 ## Evidence and Implementation
 

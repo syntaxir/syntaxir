@@ -35,9 +35,9 @@ func flowPassed(m *code.Module, target flowpass.Target) (*code.Module, error) {
 // lowerdata.Options.Suspend, as the TypeScript -stream parser does, and checks every function with
 // flow.UncoveredReads: each read of input must be dominated by a demand (flow.inputDemand) on every path with no
 // change of position in between. It checks the functions as lowered, and then after the Flow passes of the Go
-// and TypeScript targets. The Flow passes refuse a suspended function (flowpass.run) while no form pass is
-// demand-aware, so the Go target is refused for every function a form pass applies to, and the refusal must name
-// the pass; the TypeScript target runs no form pass, and the verifier (flow.VerifyDemands) checks what it keeps.
+// and TypeScript targets. No form pass is demand-aware, so none applies to a suspended function: a pass that ran
+// on one would refuse it (flowpass.run), which fails the test, and the verifier (flow.VerifyDemands) checks what
+// the passes keep.
 // The tables are those the Go decision planned (coresOf), with the Core IR and the options that the generator
 // gives each one; the Go and batch lowerings are not changed by Suspend, so this test is the only one that sees
 // the demands.
@@ -51,7 +51,6 @@ func TestSuspendedLoweringDemandsItsReads(t *testing.T) {
 		target flowpass.Target
 	}{{"go", gobackend.FlowTarget}, {"ts", tsbackend.FlowTarget}}
 	found := map[string]int{}
-	refused := map[string]int{}
 	checked := map[string]int{}
 	var failures []string
 	for _, mode := range coreGenModes {
@@ -129,10 +128,6 @@ func TestSuspendedLoweringDemandsItsReads(t *testing.T) {
 						checked[tg.name]++
 						g, err = flowPassed(g, tg.target)
 						if err != nil {
-							if strings.Contains(err.Error(), "is not demand-aware") {
-								refused[tg.name]++
-								continue
-							}
 							failures = append(failures, fmt.Sprintf("%s %s %s: %v", gen.name, u.Label, tg.name, err))
 							continue
 						}
@@ -162,7 +157,6 @@ func TestSuspendedLoweringDemandsItsReads(t *testing.T) {
 		}
 		t.Error(msg)
 	}
-	t.Logf("functions checked by target: go %d, ts %d; refused as not demand-aware by target: go %d, ts %d",
-		checked["go"], checked["ts"], refused["go"], refused["ts"])
+	t.Logf("functions checked by target: go %d, ts %d", checked["go"], checked["ts"])
 	t.Logf("uncovered reads by operation: %s", strings.Join(names, " "))
 }

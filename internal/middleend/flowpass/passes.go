@@ -157,15 +157,16 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 }
 
 // funcIs reports whether the function of the unit of c has attributes that make p hold: false for a
-// function without attributes, which no pass applies to.
+// function without attributes, which no pass applies to, and for a function of a suspended stream, whose
+// forms carry the demands of their reads (flow.inputDemand), which no form pass keeps: a stream reads
+// nothing in place, so it keeps the statements that the lowering wrote.
 func funcIs(c *pipe.Ctx[Unit], p func(*flow.Attrs) bool) bool {
 	a, err := pipe.Query(c, FuncAttrs)
-	return err == nil && a != nil && p(a)
+	return err == nil && a != nil && !a.Suspend && p(a)
 }
 
 // run adapts the pass name over the function of a unit, which it changes in place. A function of a
-// suspended stream is refused: a form pass replaces the statements of its forms, which carry the
-// demands of the reads (flow.inputDemand), and no form pass keeps them yet.
+// suspended stream is refused: no form pass applies to one (funcIs).
 func run(name string, f func(fn *code.Func, a *flow.Attrs, c *pipe.Ctx[Unit])) func(*pipe.Ctx[Unit], Unit) (Unit, pass.PreservedSet, error) {
 	return func(c *pipe.Ctx[Unit], u Unit) (Unit, pass.PreservedSet, error) {
 		fn := flow.FuncOf(u.Module())

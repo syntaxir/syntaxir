@@ -10,7 +10,7 @@
 | `inline-literals` | setting (flow pass) | 4 | speed 4, memory 4, size 0 | adopted (speed, memory) | Go Node, Go recognizer, typed Go | [136](../logs/136-measured-effect-of-the-generation-flags.md) |
 <!-- /generated:facts -->
 
-Generated direct Go rules can match common punctuation without calling the
+Generated Go and TypeScript rules can match common punctuation without calling the
 general literal helper on the successful path.
 
 ## Mechanism and Invariants
@@ -24,9 +24,17 @@ the match of U+FFFD against an invalid byte. Unicode literals and
 one-to-five-point boundary tests prevent treating the byte length as the
 character count.
 
+A TypeScript parser compares the code points of the literal with those that the
+parse reads in place (`Parser.inPlace`, [M080](M080-direct-code-point-access.md)),
+and advances by their number, which is also the units it counts. The code points
+are empty in a parse in bytes, a stream and a Document or observed parse, so the
+comparison fails there and `matchLiteral` matches the literal and records what
+it examined.
+
 ## Scope
 
-Eligible generated Go Node and typed direct bodies, in both position units.
+Eligible generated Go Node and typed direct bodies, in both position units, and
+the bodies of generated TypeScript parsers in code points.
 Longer literals, fallback bodies, streams, Documents in code points and other
 backends retain their literal route.
 
@@ -47,7 +55,8 @@ Evidence records:
 [062](../logs/062-comparing-short-literals-in-place-in-direct-rules.md),
 [136](../logs/136-measured-effect-of-the-generation-flags.md).
 
-Source owners: the Flow pass package and the generated-parser library (`pkg/runtime/libgo`).
+Source owners: the Flow pass package, the generated-parser library
+(`pkg/runtime/libgo`) and the TypeScript code printer.
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.
