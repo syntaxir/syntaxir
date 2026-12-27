@@ -1,6 +1,6 @@
 # Operator Carries
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the levels of an [Operators Rule](../language/operators-rule.md) that end at one position
 may share one evaluation there, as [Expressions That Repeat
@@ -320,7 +320,8 @@ The theorem asks nothing of how $\mathcal{P}$ answers its other calls beyond (I1
 insertion, those hold of the evaluations outside the Operators Rule expressions by the induction of the Memoization
 proof for such a parse, with the insertion path in the state as in the [Setting](#setting); Lemma 5 is proved with
 that state. In a parse of a [Document](documents.md), they hold by the cases of the [Documents
-theorem](documents.md#theorem-document-parses-equal-fresh-parses), and Lemma 5 is its case for an Operators Rule
+theorem](documents.md#theorem-document-parses-equal-fresh-parses), and with insertion of the [theorem with
+insertion](documents.md#theorem-document-parses-with-insertion), and Lemma 5 is its case for an Operators Rule
 expression.
 
 **The budget.** Where the budget of missing tokens would stop $\mathcal{R}$, it may not stop $\mathcal{P}$, which
