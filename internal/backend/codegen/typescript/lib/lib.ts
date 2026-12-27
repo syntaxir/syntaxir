@@ -1806,6 +1806,9 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
   // The strict pass's storage, which no later pass reads, is no longer held. A Document keeps its
   // strict memo, which the recovery pass reads.
   if (document === null) control?.releasePass();
+  // Under the default compute limit the recovery pass has a cap of its own; an explicit limit caps
+  // the sum of the passes.
+  if (strict.p !== null) control?.addPass(strict.p.units);
   const ins = forMissing(r, limit);
   const rec = runPass(g, ins ?? own, false, ins !== null ? limit : 0, input, u, maxDepth, control, traceOptions, document, true, strict.p);
   if (rec.stop !== null && rec.stop.err instanceof InsertionLimit) return passResult(strict, null, document);
@@ -1860,7 +1863,8 @@ function passResult(end: PassEnd, control: BudgetControl | null, document: Docum
 // follows the strict pass that ran on from, whose units it continues and whose input it reads
 // without decoding it again. In a Document parse the strict pass reads and stores the strict memo of
 // the Document, and the recovery pass its recovery memo, reading the strict memo's entries of
-// pass-independent rules (DocumentParser.strictSlots); a pass that stops clears both.
+// pass-independent rules (DocumentParser.strictSlots); a pass that stops clears both, except at the
+// missing-token limit, which clears the recovery memo alone.
 function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, input: string | Uint8Array | DocumentText, u: Unit, maxDepth: number, control: BudgetControl | null, traceOptions: ResolvedParseOptions | null, document: DocumentMemo | null, recovery: boolean, from: Parser | null): PassEnd {
   let p: Parser | null = null;
   const r = entry.rule;
@@ -1872,10 +1876,14 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
     const prepared = from === null || input instanceof DocumentText ? input : from.preparedInput();
     if ((usedFeatures & featureDocument) !== 0 && document !== null) {
       const memo = recovery ? document.recovery : document.strict;
-      // Under a memory limit the count starts at what the Document keeps; if that alone passes the
-      // limit, the Document drops it and the parse runs from scratch. The recovery pass counts on
-      // from what the strict pass counted.
-      if (!recovery && control !== null && !control.retain(() => document.retainedBytes())) document.clear();
+      // Under a memory limit the count starts at what the Document keeps (DocumentMemo.retainFor);
+      // the recovery pass counts on from what the strict pass counted, and releases nothing.
+      if (!recovery && control !== null) {
+        document.retainFor(control);
+      }
+      if (recovery && control !== null) {
+        control.releasable = null;
+      }
       const d = new DocumentParser(g, prepared, u, entry.seen, maxDepth, control);
       d.memoState = document;
       d.slots = memo.slots;
@@ -1924,8 +1932,18 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
     }
     return { res: result(p, p.call(r, 0)), stopped: false, stop: null, p };
   } catch (x) {
-    // A parse that ends with an exception leaves no memo for the next one.
-    document?.clear();
+    // A parse that ends with an exception leaves no memo for the next one, except that a recovery
+    // pass that stops at the missing-token limit leaves the strict memo: the strict pass completed,
+    // so its memo is sound, and the parse returns its error (run). The recovery memo can hold the
+    // entries of an unfinished evaluation, such as a growth in progress.
+    let kept = false;
+    if ((usedFeatures & featureDocument) !== 0 && document !== null && recovery && x instanceof Fatal && x.err instanceof InsertionLimit) {
+      kept = true;
+      document.recovery.clear();
+      const d = p as DocumentParser;
+      document.recoveryCounts = { evaluated: d.evaluated, reused: d.reused, resumed: d.resumed };
+    }
+    if (!kept) document?.clear();
     if (x instanceof Fatal) {
       return { res: { node: null, error: x.err }, stopped: true, stop: x, p };
     }
@@ -2102,7 +2120,8 @@ export class MemoSlots {
  * the strict memo, which the strict pass of each parse reads and stores, and which is the only memo of
  * a parse without recovery enabled, and the recovery memo, which the recovery pass of a parse whose
  * strict pass failed stores, and reads with the strict memo's entries of pass-independent rules. Each
- * edit applies to both, and a parse that ends with an exception, in either pass, leaves both empty.
+ * edit applies to both, and a parse that ends with an exception, in either pass, leaves both empty,
+ * except a recovery pass that stops at the missing-token limit, which leaves the strict memo.
  */
 export class DocumentMemo {
   readonly strict = new MemoSlots();
@@ -2136,8 +2155,39 @@ export class DocumentMemo {
   // next parse (spec/runtime/documents.md): its two memos and the log of the edits. It walks the runs,
   // so a parse reads it only under a memory limit (BudgetControl.retain).
   retainedBytes(): number {
-    const n = this.strict.retainedBytes() + this.recovery.retainedBytes();
+    return this.strictBytes() + this.recovery.retainedBytes();
+  }
+
+  // strictBytes is retainedBytes without the recovery memo.
+  private strictBytes(): number {
+    const n = this.strict.retainedBytes();
     return n + (this.edits.length === 0 ? 0 : arrayBytes(this.edits.length) + this.edits.length * objectBytes(3));
+  }
+
+  /**
+   * retainFor starts the memory count of a parse under control at what the Document keeps, before
+   * its strict pass (spec/runtime/documents.md#memory). The recovery memo, which comes from earlier
+   * parses and which no strict pass reads, is a cache: when the count with it passes the limit, the
+   * Document releases it first, and while the strict pass runs the count releases it before it reports
+   * a memory stop (BudgetControl.releasable). When what is left alone passes the limit, the Document
+   * drops it all and the parse runs from scratch, as a Document with recovery off does.
+   */
+  retainFor(control: BudgetControl): void {
+    if (!control.retain(() => this.strictBytes())) {
+      this.clear();
+      return;
+    }
+    let held = 0;
+    if (!control.retain(() => (held = this.recovery.retainedBytes()))) {
+      this.recovery.clear();
+      return;
+    }
+    if (held !== 0) {
+      control.releasable = () => {
+        this.recovery.clear();
+        return held;
+      };
+    }
   }
 
   // edit applies an edit to the memo and records it in the log. It counts no units: the work of a
@@ -3977,7 +4027,8 @@ export class Parser {
   }
 
   // continueUnits continues the count of compute units of from, the parser of the strict pass that
-  // this recovery pass follows, under the same control: one limit holds for the sum of the passes.
+  // this recovery pass follows, under the same control (BudgetControl.addPass): an explicit limit
+  // holds for the sum of the passes.
   continueUnits(from: Parser): void {
     this.units = from.units;
     if (this.control !== null) this.unitsCheck = this.control.unitsCheck();
