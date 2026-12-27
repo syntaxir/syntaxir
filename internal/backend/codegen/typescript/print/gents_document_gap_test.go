@@ -109,7 +109,7 @@ rule stmt = [a-z]+ " "* "=" " "* [0-9]+ ";" "\n"*`)
 		}
 		return strings.ReplaceAll(src, old, new)
 	}
-	if c := run(mutate("this.gapLen !== 0 && ", "", 2)); ok(c) {
+	if c := run(mutate("m.gapLen !== 0 && ", "", 2)); ok(c) {
 		t.Errorf("a library that moves an empty gap passes: %v", c)
 	}
 	const head = "function moveSlots(slots: (MemoEntry | null | undefined)[], to: number, from: number, n: number): void {\n"

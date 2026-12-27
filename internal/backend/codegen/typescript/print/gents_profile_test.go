@@ -38,7 +38,7 @@ func TestGeneratedTSProfile(t *testing.T) {
 		{"nocontext", "type W = { Text string }\nrule main W = t:(e \"!\" / w \"?\") #atomic => W{Text: text($t)}\nrule e W = t:(e \"+\" w / w \"#\" / w) #atomic => W{Text: text($t)}\nrule w W = t:(l+) #atomic => W{Text: text($t)}\nrule l W = t:([a-z]) #atomic => W{Text: text($t)}", "a?", `const w=s.rules.find(r=>r.rule==="w")!;check(w.evals===2&&w.memoHits===3,"off-cycle call in a growth");`},
 		{"repeat", "type W = { Text string }\nrule main W = (&part \"x\" / &part) p:part => $p\nrule part W = t:([a-z]) #atomic => W{Text: text($t)}", "b", `check(s.rules.some(r=>r.repeats>0),"repeated position evaluations");`},
 		{"operators", "type W = { Text string }\ntype B = { Left Expr; Right Expr }\ntype Expr ~ W | B\nrule main Expr = l:level(expr, product) \"+\" r:expr => B{Left:$l,Right:$r}\nrule expr Expr = #operators {operand num;level sum {infix left \"+\" => B{Left:$lhs,Right:$rhs}};level product {infix left \"*\" => B{Left:$lhs,Right:$rhs}}}\nrule num W = t:([0-9]+) #atomic => W{Text: text($t)}", "1+2*3", ``},
-		{"recover", "type W = { Text string }\nrule main W = t:((first / second) #recover(skip=\"!\")) #atomic => W{Text: text($t)}\nrule first W = t:(\"a\") #atomic => W{Text: text($t)}\nrule second W = t:(\"b\") #atomic => W{Text: text($t)}", "!", `check(s.skipped===2,"recovery skips");`},
+		{"recover", "type W = { Text string }\nrule main W = t:((first / second) #recover(skip=\"!\")) #atomic => W{Text: text($t)}\nrule first W = t:(\"a\") #atomic => W{Text: text($t)}\nrule second W = t:(\"b\") #atomic => W{Text: text($t)}", "!", `check(s.skipped===4&&s.parses===2,"recovery skips, two in each pass, and a parse in each pass");`},
 		{"unicode", "type W = { Text string }\nrule main W = t:(part part) #atomic => W{Text: text($t)}\nrule part W = t:(\"é\") #atomic => W{Text: text($t)}", "éé", `check(s.rules.find(r=>r.rule==="main")!.consumed===(unit===p.Bytes?4:2),"position units");`},
 		{"nilvalue", "type W = { Text string }\nrule main *W = part => nil\nrule part W = t:(\"a\") #atomic => W{Text: text($t)}", "a", ``},
 	} {
@@ -121,14 +121,19 @@ function errorView(e:Error|null):unknown{return e===null?null:{name:e.name,messa
 function plain(o:p.ParseOptions):p.ParseOptions{const {profile,trace,traceRules,traceMaxDepth,...rest}=o;void profile;void trace;void traceRules;void traceMaxDepth;return rest}
 check(String(reference.parseWithOptions("a",{profile:new reference.Profile()}).error?.message).includes("observability"),"a parser without observability rejects the profile option");
 function counts(s:p.ProfileSnapshot):unknown{return {...s,time:0,rules:s.rules.map(r=>({...r,time:0,selfTime:0}))}}
+// A profile counts each pass of a parse as a parse: each enters the start rule at depth 1, and the
+// evaluations at a position and binding level count from the start of each pass, which is its own
+// parse, so the recovery pass repeats none of the strict pass's.
 function checkProfile(s:p.ProfileSnapshot,events:readonly p.TraceEvent[]):void{
+ let pass=0;const passOf=new Map<p.TraceEvent,number>();
+ for(const e of events){if(e.kind==="enter"&&e.depth===1)pass++;passOf.set(e,pass)}
  const exits=events.filter(e=>e.kind==="exit"),entries=events.filter(e=>e.kind==="enter"),skips=events.filter(e=>e.kind==="skipped");
- check(s.parses===1&&s.entered===entries.length&&s.calls===exits.length&&s.evals===exits.reduce((a,e)=>a+e.evals,0)&&s.memoHits===exits.filter(e=>e.memo).length&&s.skipped===skips.length,"event totals");
+ check(s.parses===entries.filter(e=>e.depth===1).length&&s.entered===entries.length&&s.calls===exits.length&&s.evals===exits.reduce((a,e)=>a+e.evals,0)&&s.memoHits===exits.filter(e=>e.memo).length&&s.skipped===skips.length,"event totals");
  check(Number.isFinite(s.time)&&s.time>=0,"root time");
  check(stable(s.rules.map(r=>r.rule))===stable(Array.from(new Set(events.map(e=>e.rule))).sort()),"sorted complete rows");
  for(const r of s.rules){
   const calls=exits.filter(e=>e.rule===r.rule),seen=new Map<string,number>();let repeats=0,max=0,at={pos:0,line:0,col:0,level:0};
-  for(const e of calls)if(!e.memo&&e.evals>0){const key=e.pos+":"+e.level,n=(seen.get(key)??0)+1;seen.set(key,n);if(n>1)repeats++;if(n>max){max=n;at={pos:e.pos,line:0,col:0,level:e.level}}}
+  for(const e of calls)if(!e.memo&&e.evals>0){const key=passOf.get(e)+":"+e.pos+":"+e.level,n=(seen.get(key)??0)+1;seen.set(key,n);if(n>1)repeats++;if(n>max){max=n;at={pos:e.pos,line:0,col:0,level:e.level}}}
   check(r.entered===entries.filter(e=>e.rule===r.rule).length&&r.calls===calls.length&&r.evals===calls.reduce((a,e)=>a+e.evals,0)&&r.memoHits===calls.filter(e=>e.memo).length,"row counters");
   check(r.matched===calls.filter(e=>e.matched).length&&r.failed===calls.filter(e=>!e.matched).length&&r.consumed===calls.reduce((a,e)=>a+(e.matched?e.end-e.pos:0),0),"outcome counters");
   check(r.skipped===skips.filter(e=>e.rule===r.rule).length&&r.skipReasons.reduce((a,e)=>a+e.count,0)===r.skipped,"skip counters");
@@ -158,7 +163,8 @@ for(const route of routes)for(const unit of [p.CodePoints,p.Bytes])for(const con
   const other=new p.Profile();route(source,{...options,...filter,profile:other,trace:()=>{}});check(stable(counts(other.snapshot()))===stable(counts(s)),"filters independent");
  }
  const alone=new p.Profile();route(source,{...options,profile:alone});check(stable(counts(alone.snapshot()))===stable(counts(s)),"profile without trace");
- const inside=new p.Profile();let recorded=false;route(source,{...options,profile:inside,trace:e=>{if(e.kind==="exit"&&e.depth===1){recorded=true;check(inside.snapshot().calls===profile.snapshot().calls,"exit recorded before the trace functions receive it")}}});check(recorded,"root exit callback");
+ // The last root exit, that of the last pass, is recorded before the trace functions receive it.
+ const inside=new p.Profile();let recorded=false,last=-1;route(source,{...options,profile:inside,trace:e=>{if(e.kind==="exit"&&e.depth===1){recorded=true;last=inside.snapshot().calls}}});check(recorded,"root exit callback");check(last===profile.snapshot().calls,"exit recorded before the trace functions receive it");
  const saved=stable(s);s.rules[0]!.rule="mutated";s.rules[0]!.maxEvalsAt.pos=-1;for(const row of s.rules)for(const reason of row.skipReasons)reason.count=-1;s.rules.length=0;
  check(stable(profile.snapshot())===saved,"deep owned snapshot");
  const prior=profile.snapshot();route(source,{...options,profile});const twice=profile.snapshot();check(twice.parses===2&&twice.calls===prior.calls*2&&twice.evals===prior.evals*2,"accumulating profile");

@@ -1,7 +1,9 @@
 package print_test
 
 import (
+	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,7 +15,8 @@ var tsExpectedText = regexp.MustCompile(`syntax error: expected [^"]*`)
 
 // A TypeScript parser generated without expectations, and one generated with them that a parse
 // does not ask to record, return the trees of a parse that records and fail at the same
-// positions, with no expected list and no messages, with and without budget controls.
+// positions, with no expected list and no messages, with and without budget controls. A recovering
+// parse that records may list one more error (withoutStrictTwin).
 func TestGeneratedTSWithoutExpectations(t *testing.T) {
 	t.Parallel()
 	grammars := []string{
@@ -55,7 +58,7 @@ for (const s of ["xy", "xz", "z", "(ab)", "(a", "ab;1x;cd;", "ab;cd;", ""]) {
 			failed := 0
 			for k := range off {
 				listedOff, listedOn := lastField(off[k]), lastField(on[k])
-				if strip(off[k]) != strip(on[k]) {
+				if strip(off[k]) != withoutStrictTwin(t, strip(on[k]), strip(off[k])) {
 					t.Errorf("grammar %d controls %v: results differ\n off %s\n on  %s", i, controls, off[k], on[k])
 				}
 				if off[k] != avail[k] {
@@ -88,4 +91,39 @@ func lastField(line string) string {
 func strip(line string) string {
 	line = line[:strings.LastIndex(line, `,"listed":`)]
 	return tsExpectedText.ReplaceAllString(line, "syntax error")
+}
+
+// withoutStrictTwin returns the result line on of a parse that records expectations as the parse
+// that records none returns it, given that one's line off. The diagnostics of a successful recovery
+// pass leave out the first recovered error equal to the strict error, and errors without recorded
+// expectations are equal when they have the same position (spec/runtime/parsing.md#strict-first-recovery).
+// So where the recorded expected lists tell a recovered error apart from the strict error at its
+// position, the parse that records lists it, and the one that records none leaves it out: on then
+// loses the first error after the strict one at the strict one's position.
+func withoutStrictTwin(t *testing.T, on, off string) string {
+	type result struct {
+		S      string   `json:"s"`
+		Node   any      `json:"node"`
+		Errors [][3]int `json:"errors"`
+	}
+	var a, b result
+	if err := json.Unmarshal([]byte(on+"}"), &a); err != nil {
+		t.Fatalf("%s: %v", on, err)
+	}
+	if err := json.Unmarshal([]byte(off+"}"), &b); err != nil {
+		t.Fatalf("%s: %v", off, err)
+	}
+	if len(a.Errors) != len(b.Errors)+1 || len(a.Errors) < 2 {
+		return on
+	}
+	i := slices.IndexFunc(a.Errors[1:], func(e [3]int) bool { return e == a.Errors[0] })
+	if i < 0 {
+		return on
+	}
+	a.Errors = slices.Delete(a.Errors, i+1, i+2)
+	out, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSuffix(string(out), "}")
 }

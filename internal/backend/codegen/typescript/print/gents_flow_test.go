@@ -131,8 +131,9 @@ rule item = [a-z]+ ";"`
 const check = (x: boolean, why: string): void => { if (!x) throw new Error(why); };
 const limit = (Error as { stackTraceLimit?: number }).stackTraceLimit;
 const r = p.parse("a;1;b;", p.CodePoints);
-check(r.error instanceof p.SyntaxErrors && r.error.errors.length === 1, "one recovered error");
-const e = r.error.errors[0]!;
+// The strict pass's error leads the recovered one.
+check(r.error instanceof p.SyntaxErrors && r.error.errors.length === 2 && r.error.errors[0]!.message.includes("end of input"), "the strict error and one recovered error");
+const e = r.error.errors[1]!;
 check(e instanceof p.SyntaxError && e instanceof Error, "a recovered error is a SyntaxError");
 check(e.pos === 2 && e.line === 1 && e.col === 3 && e.expected.length > 0 && e.message.startsWith("1:3: syntax error: expected"), "position and message");
 check(e.stack === undefined || !e.stack.includes("\n    at "), "no stack frames: " + e.stack);
