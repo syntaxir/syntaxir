@@ -75,8 +75,9 @@ type Model struct {
 	InsertionFlags []RuleFlags
 	// StrictFlags are the rule flags of the strict pass of a parse with recovery enabled, in which
 	// every #recover is inert, so that left recursion through the skip of a recovery forms no cycle
-	// (RuleFact.CycleStrict), when they differ from the flags of the rules; nil otherwise. Such
-	// passes run a program built with them.
+	// (RuleFact.CycleStrict), when some rule may recover in either program (Rule.Recovers,
+	// Rule.RecoversIns) and they differ from the flags of the rules; nil otherwise. Such passes run
+	// a program built with them.
 	StrictFlags []RuleFlags
 
 	// chk checks the types of the model (Checker), made on first use under checkerOnce.
