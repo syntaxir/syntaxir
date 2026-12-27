@@ -203,7 +203,11 @@ func runExec(bin string, args []string) int {
 			}
 			return exitCode(err)
 		case s := <-sigs:
-			cmd.Process.Signal(s)
+			// A signal that reaches the guard (go test's own stop, a wrapper that ends its job, or a process
+			// outside the queue) goes on to the binary, logged as any signal the queue sends.
+			sig, _ := s.(syscall.Signal)
+			signalLogged(c.dir, c.job, map[int]uint64{me.child: me.cstart}, sig, "test binary "+me.label,
+				fmt.Sprintf("forwarded by its guard (pid %d), which received %s", me.owner, signalName(sig)))
 			continue
 		case <-tick.C:
 		}
@@ -216,7 +220,7 @@ func runExec(bin string, args []string) int {
 	msg := fmt.Sprintf("memguard: %s: %s; peak %s GB; stopping it (SIGQUIT for the stacks, then SIGKILL)", me.label, stop, gb(me.peak))
 	fmt.Fprintln(os.Stderr, msg)
 	logEvent(c.dir, fmt.Sprintf("job=%s %s", c.job, strings.TrimPrefix(msg, "memguard: ")))
-	signalListed(map[int]uint64{me.child: me.cstart}, syscall.SIGQUIT)
+	signalLogged(c.dir, c.job, map[int]uint64{me.child: me.cstart}, syscall.SIGQUIT, "test binary "+me.label, "its guard's stop: "+stop)
 	ended := false
 	select {
 	case <-done:
@@ -228,7 +232,7 @@ func runExec(bin string, args []string) int {
 			ids[p] = st
 		}
 	}
-	signalListed(ids, syscall.SIGKILL)
+	signalLogged(c.dir, c.job, ids, syscall.SIGKILL, "test binary "+me.label+" or a process under it", "its guard's stop: "+stop)
 	if !ended {
 		select {
 		case <-done:

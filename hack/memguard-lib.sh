@@ -47,8 +47,8 @@
 # command key>, "<peak bytes> <key>", "class <class>", "cpu <runs>" and "wall <seconds> ..." (mg_history_note,
 # mg_history_cpu, mg_history_wall;
 # hack/memguard.sh reset-history forgets it); reserve/.lock (flock,
-# fd 8); reports/<job> (the watch's reason and peak); events.log (one line per stop); bin/ (memguard builds);
-# bins/ (the ledger).
+# fd 8); reports/<job> (the watch's reason and peak); events.log (one line per stop); signals.log (one line
+# per signal that memguard or benchstop.sh sends); bin/ (memguard builds); bins/ (the ledger).
 
 mg_die() { echo "${0##*/}: $*" >&2; exit 1; }
 

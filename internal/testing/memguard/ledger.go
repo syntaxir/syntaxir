@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -259,18 +260,22 @@ func stopOrphan(root string, e entry, ps []proc, why string) {
 	}
 	ids := identify(tree(ps, e.child, 0))
 	logEvent(root, fmt.Sprintf("job=%s %s (of a guard that is gone): %s; stopping it (SIGQUIT, then SIGKILL)", e.job, e.label, why))
-	signalListed(map[int]uint64{e.child: e.cstart}, syscall.SIGQUIT)
+	reason := "stop of a binary whose guard is gone"
+	signalLogged(root, e.job, map[int]uint64{e.child: e.cstart}, syscall.SIGQUIT, "test binary "+e.label, reason)
 	go func() {
 		time.Sleep(2 * time.Second)
-		signalListed(ids, syscall.SIGKILL)
+		signalLogged(root, e.job, ids, syscall.SIGKILL, "test binary "+e.label+" or a process under it", reason)
 	}()
 }
 
 // logEvent appends a line to events.log. It is best effort: a stop goes on when the log fails.
-func logEvent(root, line string) {
-	f, err := os.OpenFile(filepath.Join(root, "events.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+func logEvent(root, line string) { logTo(root, "events.log", line) }
+
+// logTo appends a line, with the time, to the log name in root; best effort.
+func logTo(root, name, line string) {
+	f, err := os.OpenFile(filepath.Join(root, name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "memguard: events.log: %v\n", err)
+		fmt.Fprintf(os.Stderr, "memguard: %s: %v\n", name, err)
 		return
 	}
 	fmt.Fprintf(f, "%s %s\n", time.Now().Format("2006-01-02T15:04:05"), line)
@@ -289,13 +294,50 @@ func identify(pids []int) map[int]uint64 {
 	return ids
 }
 
-// signalListed sends sig to each process of ids that still is the process that was listed.
-func signalListed(ids map[int]uint64, sig syscall.Signal) {
-	for p, st := range ids {
-		if startTime(p) == st {
-			syscall.Kill(p, sig)
-		}
+// signalLogged sends sig to each process of ids that still is the process that was listed, in pid
+// order, and appends one line per signal sent to signals.log: the job, the signal, the target pid, the
+// target's role in the job and the reason. A process that has ended (or whose pid now names another
+// process) gets no signal and no line. It returns the number of processes it signalled. Every signal
+// that memguard sends goes through it, so that a signal that a job of the queue got from the queue
+// can be found there; a signal that signals.log does not name came from outside the queue. The lines
+// are kept apart from events.log, whose lines the wrapper reads as the stops of its job.
+func signalLogged(root, job string, ids map[int]uint64, sig syscall.Signal, role, why string) int {
+	pids := make([]int, 0, len(ids))
+	for p := range ids {
+		pids = append(pids, p)
 	}
+	sort.Ints(pids)
+	sent := 0
+	for _, p := range pids {
+		if startTime(p) != ids[p] {
+			continue
+		}
+		line := fmt.Sprintf("job=%s sent %s to pid %d (%s): %s", job, signalName(sig), p, role, why)
+		if err := syscall.Kill(p, sig); err != nil {
+			line += fmt.Sprintf(" (the signal failed: %v)", err)
+		} else {
+			sent++
+		}
+		logTo(root, "signals.log", line)
+	}
+	return sent
+}
+
+// signalName is the conventional name of sig, such as SIGQUIT.
+func signalName(sig syscall.Signal) string {
+	switch sig {
+	case syscall.SIGHUP:
+		return "SIGHUP"
+	case syscall.SIGINT:
+		return "SIGINT"
+	case syscall.SIGQUIT:
+		return "SIGQUIT"
+	case syscall.SIGKILL:
+		return "SIGKILL"
+	case syscall.SIGTERM:
+		return "SIGTERM"
+	}
+	return fmt.Sprintf("signal %d", int(sig))
 }
 
 // lazyProcesses lists the processes once per poll, on the first call.

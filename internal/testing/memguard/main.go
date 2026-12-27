@@ -11,6 +11,10 @@
 //	                               watch one job: the process group PGID and its descendants, for
 //	                               the wrapper WRAPPER, which waits for the job
 //	memguard footprint PID         print the footprint of PID and its descendants, in bytes
+//	memguard quit JOB-PREFIX REASON
+//	                               send SIGQUIT to the running test binaries of the jobs whose id
+//	                               starts with JOB-PREFIX (the ledger's exec entries), so that each
+//	                               prints its stacks while the job goes on (benchstop.sh -q)
 //
 // The figure is the physical footprint of each process (proc_pid_rusage ri_phys_footprint on
 // macOS, compressed memory included; VmRSS plus VmSwap on Linux), summed over a process and its
@@ -19,7 +23,8 @@
 // configures it; hack/memguard.sh sets it:
 //
 //	SXIR_MEM_DIR         the machine's memory directory (required): bins/ is the ledger, with one
-//	                     entry per guard and per watch, events.log has one line per stop.
+//	                     entry per guard and per watch, events.log has one line per stop, signals.log
+//	                     one per signal that memguard or benchstop.sh sends, with its target and reason.
 //	SXIR_MEM_BUDGET_GB   the budget in GiB (required).
 //	SXIR_MEM_CAP_GB      the job's reservation in GiB, at most the budget (default the budget). A stop past
 //	                     a cap below the budget says "memory reservation exceeded", which the wrapper reruns.
@@ -146,13 +151,18 @@ func main() {
 			fatalf("footprint: %v", err)
 		}
 		fmt.Println(fp)
+	case "quit":
+		if len(os.Args) != 4 || os.Args[2] == "" {
+			usage()
+		}
+		os.Exit(runQuit(os.Args[2], os.Args[3]))
 	default:
 		usage()
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: memguard exec BINARY ARGS... | memguard watch PGID REPORT WRAPPER | memguard footprint PID")
+	fmt.Fprintln(os.Stderr, "usage: memguard exec BINARY ARGS... | memguard watch PGID REPORT WRAPPER | memguard footprint PID | memguard quit JOB-PREFIX REASON")
 	os.Exit(2)
 }
 

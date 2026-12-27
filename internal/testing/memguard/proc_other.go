@@ -15,3 +15,4 @@ func machine() (m machineState, err error) { return m, errUnsupported }
 
 func runExec(string, []string) int  { fatalf("%v", errUnsupported); return 125 }
 func runWatch(int, string, int) int { fatalf("%v", errUnsupported); return 125 }
+func runQuit(string, string) int    { fatalf("%v", errUnsupported); return 125 }

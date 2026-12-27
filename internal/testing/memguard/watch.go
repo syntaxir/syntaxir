@@ -197,7 +197,7 @@ func runWatch(pgid int, report string, wrapper int) int {
 		// A job past its deadline is likely hung: QUIT makes its test binaries print their stacks, which name the
 		// test that hung, before TERM ends the rest; KILL follows thirty seconds after TERM. The QUIT goes to the test
 		// binaries alone: go test, which runs them, would end on it before it printed what they print.
-		signalListed(bins, syscall.SIGQUIT)
+		signalLogged(c.dir, c.job, bins, syscall.SIGQUIT, fmt.Sprintf("a test binary of group %d", pgid), "watch stop: "+stop)
 		for i := 0; i < 30; i++ {
 			time.Sleep(100 * time.Millisecond)
 			if ps, err := processes(); err == nil && len(list(ps)) == 0 {
@@ -209,7 +209,8 @@ func runWatch(pgid int, report string, wrapper int) int {
 	if late {
 		grace = 300
 	}
-	signalListed(ids, syscall.SIGTERM)
+	role := fmt.Sprintf("a process of the job, group %d", pgid)
+	signalLogged(c.dir, c.job, ids, syscall.SIGTERM, role, "watch stop: "+stop)
 	for i := 0; i < grace; i++ {
 		time.Sleep(100 * time.Millisecond)
 		if ps, err := processes(); err == nil {
@@ -221,12 +222,12 @@ func runWatch(pgid int, report string, wrapper int) int {
 			for p, st := range identify(ms) {
 				if _, ok := ids[p]; !ok {
 					ids[p] = st
-					signalListed(map[int]uint64{p: st}, syscall.SIGTERM)
+					signalLogged(c.dir, c.job, map[int]uint64{p: st}, syscall.SIGTERM, role, "watch stop: "+stop)
 				}
 			}
 		}
 	}
-	signalListed(ids, syscall.SIGKILL)
+	signalLogged(c.dir, c.job, ids, syscall.SIGKILL, role, "watch stop: "+stop)
 	writePeak()
 	return 0
 }

@@ -91,6 +91,12 @@ func TestQueueScriptsStopAJobAtItsTimeLimit(t *testing.T) {
 		if !strings.Contains(string(ev), "FAILED: time limit 3s exceeded") {
 			t.Errorf("%s: events.log does not record the time limit:\n%s", script, ev)
 		}
+		// Each signal of the stop is logged with its target: QUIT to the test binary alone, then TERM.
+		sl, _ := os.ReadFile(filepath.Join(mem, "signals.log"))
+		if !regexp.MustCompile(`sent SIGQUIT to pid \d+ \(a test binary of group \d+\): watch stop: time limit exceeded`).Match(sl) ||
+			!regexp.MustCompile(`sent SIGTERM to pid \d+ \(a process of the job, group \d+\): watch stop: time limit exceeded`).Match(sl) {
+			t.Errorf("%s: signals.log does not record the QUIT and TERM of the stop:\n%s", script, sl)
+		}
 		sum := sha1.Sum([]byte("bash -c " + cmd))
 		if b, err := os.ReadFile(filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])); err == nil && strings.Contains(string(b), "\nwall ") {
 			t.Errorf("%s: the stopped run noted its wall time: %q", script, b)
