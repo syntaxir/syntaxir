@@ -129,7 +129,7 @@ func (tsg *Generator) generate(p *Parser) error {
 				return tsg.PrintErr
 			}
 		}
-		if tsg.streamParser && (t.table == "rules" || t.table == "insRules") {
+		if tsg.streamParser && NodeTable(t.table) {
 			tsg.streamRules()
 			if tsg.PrintErr != nil {
 				return tsg.PrintErr
@@ -146,10 +146,11 @@ type tsTable struct {
 }
 
 // tables returns the rule tables of p in the order in which they are generated: the Node table, the
-// recognizer, the insertion table and the recognizer of the insertion program, as far as p has them.
+// recognizer, the insertion table, the recognizer of the insertion program, the strict table and the
+// recognizer of the strict program, as far as p has them.
 func (p *Parser) tables() []tsTable {
 	var out []tsTable
-	for _, t := range []tsTable{{"rules", p.Prog}, {"recRules", p.Rec}, {"insRules", p.Ins}, {"insRecRules", p.InsRec}} {
+	for _, t := range []tsTable{{"rules", p.Prog}, {"recRules", p.Rec}, {"insRules", p.Ins}, {"insRecRules", p.InsRec}, {"strictRules", p.Strict}, {"strictRecRules", p.StrictRec}} {
 		if t.prog != nil {
 			out = append(out, t)
 		}
@@ -276,6 +277,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	out.WriteString("\n")
 	out.WriteString(tsg.Init.String())
 	tsg.insertionLinks(&out, p)
+	tsg.strictLinks(&out, p)
 	out.WriteString("\n")
 	out.WriteString(tsg.Methods.String())
 	// The features are those that ts-library decided and specialized the library for; leaving out the
@@ -286,7 +288,7 @@ export function recognizeWithOptions(input: string | Uint8Array, options?: %[1]s
 	}
 	features := common.FeatureSet(tsg.tables.Library.Features)
 	shake := tsg.Params.UsedFeatures && opts.Lib != common.LibImport && tsg.Params.Decide(common.UsedFeatures, common.LibraryShaking)
-	return tsFiles(opts, features, prog.Run.HasMissing, shake, tsg.tables.Library, tsg.lib.refs(), out.String(), types)
+	return tsFiles(opts, features, shake, tsg.tables.Library, tsg.lib.refs(), out.String(), types)
 }
 
 // useSparseMemo reports whether the parser keeps the representation selector of its first-call table:
@@ -327,6 +329,32 @@ func (tsg *Generator) insertionLinks(out *strings.Builder, p *Parser) {
 	if p.InsRec != nil {
 		ref, _ := tsg.recognizerEntry(p.Rec, p.Start)
 		fmt.Fprintf(out, "setInsertion(%s, J%d, insRecNseen, null);\n", ref, p.InsRec.ByName[p.Start.Name].ID)
+	}
+}
+
+// strictLinks writes the links of the entry points of the parser p to their rules in the tables of
+// the strict program (setStrict), which the strict passes of the parses and recognitions with recovery
+// enabled and the strict-only parses run in their place (strictEntry): every start rule of the Node
+// table, which parse, parseRule, the typed entry points, a Document and a stream enter, to its rule of
+// the strict table, with the resumable bodies of the strict table's stream for the stream's start
+// rule; and the rule that recognize runs to its rule of the recognizer of the strict program.
+func (tsg *Generator) strictLinks(out *strings.Builder, p *Parser) {
+	if p.Strict != nil {
+		names := slices.Clone(p.Prog.StartRules)
+		if !slices.Contains(names, p.Start.Name) {
+			names = append(names, p.Start.Name)
+		}
+		for _, name := range names {
+			gens := "null"
+			if tsg.streamParser && name == p.Start.Name {
+				gens = streamBodyGens("strictRules")
+			}
+			fmt.Fprintf(out, "setStrict(R%d, K%d, strictNseen, %s);\n", p.Prog.ByName[name].ID, p.Strict.ByName[name].ID, gens)
+		}
+	}
+	if p.StrictRec != nil {
+		ref, _ := tsg.recognizerEntry(p.Rec, p.Start)
+		fmt.Fprintf(out, "setStrict(%s, L%d, strictRecNseen, null);\n", ref, p.StrictRec.ByName[p.Start.Name].ID)
 	}
 }
 
@@ -470,10 +498,12 @@ func (g *Generator) recognizerEntry(rec *common.Program, start *common.Rule) (re
 // the constants of its rules, the prefix of the functions of its plain rules (plainCall) and the
 // number of its rules whose memoization is deferred.
 var tsTableNames = map[string]struct{ rule, plain, seen string }{
-	"rules":       {"R", "r", "nseen"},
-	"recRules":    {"Q", "q", "recNseen"},
-	"insRules":    {"I", "i", "insNseen"},
-	"insRecRules": {"J", "j", "insRecNseen"},
+	"rules":          {"R", "r", "nseen"},
+	"recRules":       {"Q", "q", "recNseen"},
+	"insRules":       {"I", "i", "insNseen"},
+	"insRecRules":    {"J", "j", "insRecNseen"},
+	"strictRules":    {"K", "k", "strictNseen"},
+	"strictRecRules": {"L", "l", "strictRecNseen"},
 }
 
 func (g *Generator) seenVar() string { return tsTableNames[g.Table].seen }
@@ -599,10 +629,16 @@ func (g *Generator) rules() {
 		if g.FreshFrame(r) {
 			fmt.Fprintf(init, "%s.freshFrame = true;\n", g.ruleVar(r))
 		}
-		if r.Missing && g.insertionTable() {
+		if r.Missing {
 			// The rule can insert a missing token: in the missing-token mode its results depend on the
-			// insertions before them (Parser.insertsRule).
+			// insertions before them (Parser.insertsRule), and a parse from it with a positive limit has
+			// recovery enabled (recoveryEnabled).
 			fmt.Fprintf(init, "%s.missing = true;\n", g.ruleVar(r))
+		}
+		if r.Recovers {
+			// A parse from the rule has recovery enabled (recoveryEnabled), and the passes differ in its
+			// calls (passIndependent).
+			fmt.Fprintf(init, "%s.recovers = true;\n", g.ruleVar(r))
 		}
 		if r.Cycle != 0 {
 			fmt.Fprintf(init, "%s.cycle = %d;\n", g.ruleVar(r), r.Cycle)

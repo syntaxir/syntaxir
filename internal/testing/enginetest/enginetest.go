@@ -33,6 +33,7 @@ import (
 func UseEngine() {
 	codegentest.Compile = CompileForGenerator
 	codegentest.Reference = Reference
+	codegentest.ReferenceStrictOnly = ReferenceStrictOnly
 	codegentest.ReferenceStream = ReferenceStream
 	codegentest.ReferenceTraced = ReferenceTraced
 }
@@ -140,6 +141,20 @@ func Reference(t *testing.T, src string, opts check.Options) codegentest.Referen
 			unit = sxirinput.Bytes
 		}
 		return prog.ParseWith("main", input, engine.ParseOptions{Unit: unit, Recognize: recognize, Expectations: true, MissingTokens: missing, ComputeReport: units})
+	}
+}
+
+// ReferenceStrictOnly is Reference for strict-only parses: every parse has WithoutRecovery
+// (codegentest.ReferenceStrictOnly).
+func ReferenceStrictOnly(t *testing.T, src string, opts check.Options) codegentest.ReferenceParse {
+	t.Helper()
+	prog := CompileBare(t, src, opts)
+	return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
+		unit := sxirinput.CodePoints
+		if bytes {
+			unit = sxirinput.Bytes
+		}
+		return prog.ParseWith("main", input, engine.ParseOptions{Unit: unit, Recognize: recognize, Expectations: true, MissingTokens: missing, NoRecovery: true, ComputeReport: units})
 	}
 }
 

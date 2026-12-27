@@ -37,6 +37,20 @@ type ReferenceStreamParse func(input string, bytes bool, units *uint64) error
 // it compiles src with opts and returns the stream parse of its rule main.
 var ReferenceStream func(t *testing.T, src string, opts check.Options) ReferenceStreamParse
 
+// ReferenceStrictOnly is Reference for strict-only parses (WithoutRecovery): the parse function of
+// rule main of src compiled with opts, each of whose parses is strict-only. The test package sets it
+// with Reference.
+var ReferenceStrictOnly func(t *testing.T, src string, opts check.Options) ReferenceParse
+
+// refStrictProgram is refProgram for strict-only parses (ReferenceStrictOnly).
+func refStrictProgram(t *testing.T, src string, opts check.Options) ReferenceParse {
+	t.Helper()
+	if ReferenceStrictOnly == nil {
+		t.Fatal("codegentest.ReferenceStrictOnly is not set: the test package must set it to compile with the engine")
+	}
+	return ReferenceStrictOnly(t, src, opts)
+}
+
 func refProgram(t *testing.T, src string, opts check.Options) ReferenceParse {
 	t.Helper()
 	if Reference == nil {
