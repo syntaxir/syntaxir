@@ -1221,9 +1221,14 @@ export interface Rule {
   missing: boolean;
   // recovers means the rule or a rule it calls has a #recover whose expression can fail. A parse from
   // a rule that recovers, or with a positive missing-token limit from one that is missing, has
-  // recovery enabled (recoveryEnabled); a rule that neither recovers nor is missing is
-  // pass-independent (passIndependent).
+  // recovery enabled (recoveryEnabled).
   recovers: boolean;
+  // strictId is the ID under which the memo of a strict pass holds the entries of the rule, that of
+  // the rule of the same name and value form in the table that the strict pass runs, if the rule is
+  // pass-independent in the recovery pass that runs its table: the strict pass and the recovery pass
+  // give its calls the same outcomes, since it reaches no #recover whose expression can fail and, in a
+  // table that inserts, no #missing. It is -1 for any other rule, and where no recovery pass reads it.
+  strictId: number;
   // ins is what a parse with missing-token insertion enabled runs for the rule, an entry point:
   // the rule of the same name in the table of the insertion program (setInsertion); null for a
   // grammar without #missing, for a rule that is no entry point and in the insertion table itself.
@@ -1326,6 +1331,7 @@ export function mkRule(
     leader,
     missing: false,
     recovers: false,
+    strictId: -1,
     ins: null,
     strict: null,
     rec: false,
@@ -1459,13 +1465,6 @@ function strictOnly(o: ResolvedParseOptions | null): boolean {
   }
   void o;
   return false;
-}
-
-// passIndependent reports whether the strict pass and the recovery pass give every call of r the same
-// outcome: r reaches neither a #missing nor a #recover whose expression can fail. The recovery pass of
-// a Document parse reads the strict memo's entries of such a rule (DocumentParser.strictSlots).
-export function passIndependent(r: Rule): boolean {
-  return !r.missing && !r.recovers;
 }
 
 /**
@@ -9351,20 +9350,25 @@ export class DocumentParser extends TrackedParser {
   gen = 0;
   freeRuns: RunState[] = [];
   // strictSlots is, in the recovery pass of a Document parse, the strict memo of the Document, whose
-  // entries of pass-independent rules (passIndependent) answer the calls that the recovery memo has
+  // entries of pass-independent rules (Rule.strictId) answer the calls that the recovery memo has
   // no valid entry for (strictGet), and strictIndex the hash index of its chains; null in a strict
   // pass and in a parse without recovery enabled.
   strictSlots: MemoSlots | null = null;
   strictIndex: Map<number, Map<number, MemoEntry>> | null = null;
+  // moved holds, for each distance by which the pass moved a value of an earlier parse (movedValue), the
+  // copies of the nodes that it moved by that distance.
+  moved: Map<number, Map<Node, Node>> = new Map();
 
   // docLookup returns the entry of the call of r at pos with the level min and the key env that a
   // lookup of the Document parse finds (memo.lookup), with the pending edits applied to it
   // (memoAdvance), or null: the entry of the memo of the pass, or, in a recovery pass, where that memo
-  // has no valid entry and r is pass-independent, a copy of the strict memo's (strictGet) with the
-  // pending edits applied to the copy. The read leaves the strict entry as the strict pass left it:
-  // its positions, ranges, value shift and the edits it accounts for, from which its lag counts, so
-  // the units of a later strict pass do not depend on whether recovery passes ran
-  // (spec/runtime/documents.md). The copy is not stored; a later read copies again.
+  // has no valid entry and r is pass-independent (Rule.strictId), that of the strict memo (strictGet).
+  // The read leaves the strict entry as the strict pass left it: its positions, ranges, value shift and
+  // the edits it accounts for, from which its lag counts, so the units of a later strict pass do not
+  // depend on whether recovery passes ran (spec/runtime/documents.md). An entry that does not account
+  // for every edit, or whose value is not moved yet, is therefore read through a copy, which takes the
+  // pending edits and the move of its value (documentMove). Every read of the entry returns one value
+  // (movedValue). No memo stores the copy.
   docLookup(r: Rule, pos: number, min: number, env: Binding[] | null, docOnly: boolean): MemoEntry | null {
     const log = this.memoState.edits;
     const top = this.evalTop;
@@ -9372,9 +9376,9 @@ export class DocumentParser extends TrackedParser {
     const e = this.memoGet(r.id, pos, min, env, docOnly);
     if (top) return e !== null && (e.vgen === log.length || this.memoAdvance(e, log)) && e.ok && e.end === this.n ? e : null;
     if (e !== null && (e.vgen === log.length || this.memoAdvance(e, log))) return e;
-    if (this.strictSlots === null || !passIndependent(r)) return null;
-    const s = this.strictGet(r.id, pos, min, env);
-    if (s === null) return null;
+    if (this.strictSlots === null || r.strictId < 0) return null;
+    const s = this.strictGet(r.strictId, pos, min, env);
+    if (s === null || s.vgen === log.length && s.shift === 0) return s;
     const c: MemoEntry = { ...s, next: null };
     return c.vgen === log.length || this.memoAdvance(c, log) ? c : null;
   }
@@ -9579,12 +9583,29 @@ export class DocumentParser extends TrackedParser {
       e.shift = 0;
       return true;
     }
-    if (!this.movable(n, new Set())) {
+    const v = this.movedValue(n, e.shift);
+    if (v === undefined) {
       throw new Error("internal error: the value of a memo entry holds a host value that cannot move");
     }
-    e.node = this.moveNode(n, e.shift, new Map());
+    e.node = v;
     e.shift = 0;
     return true;
+  }
+
+  // movedValue returns a copy of the node n moved by shift, or undefined if it cannot move (movable).
+  // Within the pass a node moved by one distance has one copy, whichever entries, elements of runs or
+  // other nodes hold it, so that the comparison of growing results (canonicalSeed) finds two results that
+  // hold it equal without looking inside it, as the engine does, which compares the node and the
+  // distance (spec/runtime/parsing.md#evaluations-of-rules).
+  movedValue(n: Node, shift: number): Node | undefined {
+    let moved = this.moved.get(shift);
+    if (moved === undefined) {
+      moved = new Map();
+      this.moved.set(shift, moved);
+    }
+    const done = moved.get(n);
+    if (done !== undefined) return done;
+    return this.movable(n, new Set()) ? this.moveNode(n, shift, moved)! : undefined;
   }
 
   // movable reports whether moveNode can move n: its fields and box hold only nodes and basic values.
@@ -9612,9 +9633,9 @@ export class DocumentParser extends TrackedParser {
   }
 
   // moveNode returns a copy of the movable node n with its positions and those of its descendants
-  // moved by shift. moved maps the nodes copied so far
-  // to their copies, so that a node that occurs more than once is copied once and its copies are
-  // shared as it was. It keeps its own stack of the nodes whose children remain to be copied, as the trees it
+  // moved by shift. moved maps the nodes that the pass
+  // moved by shift so far to their copies, so that a node that occurs more than once is copied once and
+  // its copies are shared as it was. It keeps its own stack of the nodes whose children remain to be copied, as the trees it
   // moves are as deep as the nesting of the input.
   moveNode(n: Node | null, shift: number, moved: Map<Node, Node>): Node | null {
     if (n === null) return null;
@@ -9760,11 +9781,12 @@ export class DocumentParser extends TrackedParser {
   // of the Document that a parse from scratch does not do.
   moveRunValue(v: Node | null, shift: number): Node | null {
     if (v === null) return null;
-    if (!this.movable(v, new Set())) {
+    const c = this.movedValue(v, shift);
+    if (c === undefined) {
       // A run whose values may move holds nodes and basic values only (flow.resumeStart).
       throw new Error("internal error: the value of an element of a run holds a host value that cannot move");
     }
-    return this.moveNode(v, shift, new Map());
+    return c;
   }
 
   // runAdd is run.add.

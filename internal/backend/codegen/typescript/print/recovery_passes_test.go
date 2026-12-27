@@ -135,7 +135,7 @@ var recoveryMutants = []struct {
 	{"strict inserts", "runPass(g, strictEntry(r, seen, null), true, 0,", "runPass(g, forMissing(r, limit) ?? strictEntry(r, seen, null), true, limit,", 8, false, false},
 	{"plain program", "return r.strict ?? { rule: r, seen, bodyGens };", "return { rule: r, seen, bodyGens };", 0, false, false},
 	{"strict-only recovers", "if ((usedFeatures & featureRecovery) !== 0 && o !== null && o.withoutRecovery) {\n    return true;", "if ((usedFeatures & featureRecovery) !== 0 && o !== null && o.withoutRecovery && false) {\n    return true;", 8, true, false},
-	{"shared memo", "if (this.strictSlots === null || !passIndependent(r)) return null;", "if (this.strictSlots === null) return null;", 0, false, true},
+	{"shared memo", "|| r.strictId < 0) return null;\n    const s = this.strictGet(r.strictId,", ") return null;\n    const s = this.strictGet(r.strictId < 0 ? r.id : r.strictId,", 0, false, true},
 	{"one memo", "const memo = recovery ? document.recovery : document.strict;\n      memo.slots", "const memo = document.strict;\n      memo.slots", 0, false, true},
 }
 
