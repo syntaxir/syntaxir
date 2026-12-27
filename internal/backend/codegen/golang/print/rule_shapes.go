@@ -95,6 +95,14 @@ type flatRule struct {
 	static, str string
 }
 
+// failed returns the value that the flat rule d returns when it fails.
+func (d *flatRule) failed() string {
+	if d.static == stackRange || d.str != "" {
+		return d.static + "{}"
+	}
+	return "nil"
+}
+
 // resultType returns the Go type of the value of the flat rule d, which may be nil.
 func (g *Generator) resultType(d *flatRule) string {
 	if d != nil && d.static != "" {
@@ -193,11 +201,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if d.binds {
 			m.WriteString("\tp.Env = prevEnv\n")
 		}
-		zero := "nil"
-		if d.static == stackRange || d.str != "" {
-			zero = d.static + "{}"
-		}
-		m.WriteString(rewind + "\treturn " + zero + ", false\n")
+		m.WriteString(rewind + "\treturn " + d.failed() + ", false\n")
 	}
 	m.WriteString("}\n\n")
 }
