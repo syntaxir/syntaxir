@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -142,6 +143,40 @@ func TestNewMatchText(t *testing.T) {
 			if *av != *bv {
 				t.Errorf("NewMatchOrdinaryTextV(%d) over %q = %+v, want %+v", start, in, *av, *bv)
 			}
+		}
+	}
+}
+
+// TestRuleValue checks RuleValue against the two steps that the generated code prints in full without
+// the setting construction-helpers: the value is that of ScopeValue, and a node is no longer fresh.
+func TestRuleValue(t *testing.T) {
+	fresh := func(p *TParser) TVal { return p.NewMatch(1, 4, "bcd", true) }
+	for _, tc := range []struct {
+		name string
+		s    Shaper
+		v    func(p *TParser) any
+		node bool
+	}{
+		{"one element", Shaper{K: 1}, func(p *TParser) any { return fresh(p) }, true},
+		{"the element of a tuple", Shaper{Elems: true, K: 1}, func(p *TParser) any { return p.NewNode("tuple", 1, 4, []any{fresh(p)}) }, true},
+		{"a tuple", Shaper{Tuple: true, Elems: true, K: 2}, func(p *TParser) any { return p.NewNode("tuple", 1, 4, []any{fresh(p), fresh(p)}) }, true},
+		{"no value", Shaper{K: 1}, func(*TParser) any { return nil }, false},
+		{"no node", Shaper{K: 1}, func(*TParser) any { return 7 }, false},
+	} {
+		got, want := constructionState("abcdef", 4), constructionState("abcdef", 4)
+		g, w := got.RuleValue(tc.s, tc.v(got), 1), want.ScopeValue(tc.s, tc.v(want), 1)
+		n := AsTval(w)
+		if (n != nil) != tc.node {
+			t.Fatalf("%s: ScopeValue = %v", tc.name, w)
+		}
+		if n != nil {
+			if !n.TFresh() {
+				t.Fatalf("%s: the value is not fresh before the rule ends, so the case shows nothing", tc.name)
+			}
+			n.TSetFresh(false)
+		}
+		if !reflect.DeepEqual(g, w) {
+			t.Errorf("%s: RuleValue = %#v, want %#v", tc.name, g, w)
 		}
 	}
 }

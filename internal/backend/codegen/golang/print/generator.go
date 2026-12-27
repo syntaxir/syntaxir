@@ -125,7 +125,7 @@ const LazyInputCount = "lazy-input-count"
 const GuardHelpers = "guard-helpers"
 
 // ConstructionHelpers is the parameter of the Go printer that prints the construction of the context of
-// an action and of the string cell of a rule's text as one call of the library each
+// an action, of the string cell of a rule's text and of the value of a rule as one call of the library each
 // (Params.ConstructionHelpers). Each such form is one site of it (Params.Decide), a constructionHelper.
 const ConstructionHelpers = "construction-helpers"
 
@@ -154,8 +154,8 @@ type Params struct {
 	// GuardHelpers prints a first-character guard on one or two characters, and the expectation that
 	// its failure records, as one call of the library (GuardHelpers).
 	GuardHelpers bool
-	// ConstructionHelpers prints the context of an action and the string cell of the text of a rule as
-	// one call of the library each (ConstructionHelpers).
+	// ConstructionHelpers prints the context of an action, the string cell of the text of a rule and
+	// the value of a rule as one call of the library each (ConstructionHelpers).
 	ConstructionHelpers bool
 	// SpanlessValues prints the typed values without input ranges (SpanlessValues of the registry): no Span on
 	// a struct, no range on a node; Error and Missing keep theirs. It acts on typed output only.

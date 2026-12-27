@@ -65,7 +65,7 @@ func init() {
 			Tradeoff:  "A smaller generated parser against a call that the compiler inlines on the path where the guard holds and leaves where it fails",
 			Mechanism: "G380", Record: 198, Backends: pass.GeneratedGo,
 			Witnesses: []string{"guards"}},
-		pass.Flag{Name: print.ConstructionHelpers, Kind: pass.KindPrinter, Default: 0, Doc: "print the context of an action and the string cell of a rule's text as one call of the library each (Go)",
+		pass.Flag{Name: print.ConstructionHelpers, Kind: pass.KindPrinter, Default: 0, Doc: "print the context of an action, the string cell of a rule's text and the value of a rule as one call of the library each (Go)",
 			Tradeoff:  "A smaller generated parser against a call of the library that the compiler may leave out of line",
 			Mechanism: "G400", Record: 200, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"guards"}},

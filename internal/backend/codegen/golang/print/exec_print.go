@@ -46,6 +46,11 @@ type Target struct {
 	// a Set, with "_" for a discarded result, or none for a call without results. It reports false
 	// to print the call with Op.
 	Stmt func(c *code.Call, args []string, dst []string, define bool) (string, bool)
+	// Pair, if not nil, prints two statements as one: an assignment of a call of an operation to the
+	// one place dst, and the call next of an operation without results that follows it and whose one
+	// argument is that place. args prints the arguments of c, for a pair that it takes only: printing
+	// has effects on the target. It reports false to print each statement on its own.
+	Pair func(c, next *code.Call, args func(*code.Call) []string, dst string) (string, bool)
 	// If, if not nil, prints the head of an if statement of its own: it returns the condition that
 	// replaces s.Cond and the number of leading statements of s.Then that the condition takes over (it
 	// performs them), or reports false to print the statement as it is. The printed arguments of a call
@@ -343,15 +348,45 @@ func (p *execPrinter) stmts(b *code.Block) {
 		fr.goName = p.label(b.Label)
 	}
 	p.scope = append(p.scope, fr)
-	for i, st := range b.Stmts {
-		if l, ok := st.(*code.Let); ok {
+	for i := 0; i < len(b.Stmts); i++ {
+		if l, ok := b.Stmts[i].(*code.Let); ok {
 			p.let(l, b.Stmts[i+1:])
+		} else if i+1 < len(b.Stmts) && p.pair(b.Stmts[i], b.Stmts[i+1]) {
+			i++
 		} else {
-			p.stmt(st)
+			p.stmt(b.Stmts[i])
 		}
 	}
 	p.scope = p.scope[:len(p.scope)-1]
 	p.end(fr)
+}
+
+// pair prints the statements s and next as one, if they are what Target.Pair takes and it does.
+func (p *execPrinter) pair(s, next code.Stmt) bool {
+	if p.t.Pair == nil || p.dead {
+		return false
+	}
+	set, ok := s.(*code.Set)
+	if !ok || len(set.Dst) != 1 || len(set.Values) != 1 || set.Dst[0].Reg || p.stores != nil && (p.stores.Removed[set] || p.stores.Dead[set.Dst[0].Name]) {
+		return false
+	}
+	do, ok := next.(*code.Do)
+	if !ok || len(do.Call.Args) != 1 {
+		return false
+	}
+	l, ok := do.Call.Args[0].(*code.Local)
+	if !ok || l.Name != set.Dst[0].Name {
+		return false
+	}
+	c, ok := set.Values[0].(*code.Call)
+	if !ok || p.m.Op(c.Callee) == nil || p.m.Op(do.Call.Callee) == nil {
+		return false
+	}
+	text, ok := p.t.Pair(c, do.Call, p.args, p.places(set)[0])
+	if ok {
+		p.w("%s\n", text)
+	}
+	return ok
 }
 
 // end ends the block of the frame fr: its label follows if a jump named it, and makes the point

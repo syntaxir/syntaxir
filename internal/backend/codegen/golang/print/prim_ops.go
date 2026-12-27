@@ -625,6 +625,16 @@ func (p *primPrinter) constructionHelper() bool {
 	return g.Params.Decide(ConstructionHelpers, constructionHelper(g.constructionSites))
 }
 
+// ruleValue prints the value of a scope and the end of its freshness as one call of the library
+// (Target.Pair), a form of ConstructionHelpers.
+func (p *primPrinter) ruleValue(c, next *code.Call, args func(*code.Call) []string, dst string) (string, bool) {
+	if c.Callee != prim.OpScopeValue || next.Callee != prim.OpUnfresh || p.untyped() || !p.constructionHelper() {
+		return "", false
+	}
+	a := args(c)
+	return fmt.Sprintf("%s = p.RuleValue(%s, %s, %s)", dst, p.shaper(c.Imm.(prim.Shape)), a[0], a[1]), true
+}
+
 // insertText returns the name of the library form of NewMatch form name for the text up to the
 // position: Text goes before the suffix V of a parser whose values have no ranges.
 func insertText(name string) string {

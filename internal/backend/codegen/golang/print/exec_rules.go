@@ -179,6 +179,7 @@ func (p *primPrinter) target() *Target {
 			}
 			return "", false
 		},
+		Pair:   p.ruleValue,
 		Negate: func(c *code.Call, args []string) (string, bool) { return p.negate(c, args), true },
 		If:     p.guardIf,
 		Prec:   goPrec,

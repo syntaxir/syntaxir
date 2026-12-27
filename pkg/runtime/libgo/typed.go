@@ -2178,6 +2178,18 @@ func (p *TParser) ScopeValue(s Shaper, v any, start int) any {
 	return tone(s, v)
 }
 
+// RuleValue is ScopeValue for the value of a rule, which no later match may change: a node is no
+// longer fresh.
+//
+// RuleValue is for generated parsers; not a stable API.
+func (p *TParser) RuleValue(s Shaper, v any, start int) any {
+	v = p.ScopeValue(s, v, start)
+	if n := AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	return v
+}
+
 // --- Terminals ---
 
 func (p *TParser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (any, bool) {

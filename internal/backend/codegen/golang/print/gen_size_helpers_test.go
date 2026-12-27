@@ -32,7 +32,7 @@ func testSizeHelpersForms(t *testing.T) {
 	}
 	forms := []form{
 		{"guard-helpers", []string{"p.GuardRunes(", "p.RejectRunes(", "p.GuardCharOrdinary("}},
-		{"construction-helpers", []string{"p.UseCtxFrom(", "p.NewMatchOrdinaryText(", "p.NewMatchOrdinaryTextV("}},
+		{"construction-helpers", []string{"p.UseCtxFrom(", "p.NewMatchOrdinaryText(", "p.NewMatchOrdinaryTextV(", "p.RuleValue("}},
 	}
 	for _, f := range forms {
 		on, off := map[string]bool{}, map[string]bool{}
