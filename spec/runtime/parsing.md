@@ -115,7 +115,10 @@ Parsers](generated-parsers.md#reader-input)). The parse reads the input as its
 evaluation demands it, and never more than the decision needs: a parse that
 fails or succeeds before the end of the input need not read the rest.
 
-Let `s` be the input that the reader yields. A reader parse returns what the
+A source with a size must yield the same bytes at an offset each time it is read
+there, for the whole parse: the parse may read an offset more than once, and the
+[recovery pass](#strict-first-recovery) reads the source again. Let `s` be the
+input that the reader yields. Under that contract a reader parse returns what the
 parse of `s` as a string returns: outcome, values, ranges, texts, syntax errors
 with their lines, columns and expectations, compute units and limit decisions,
 on every backend and in both position units, whatever the sizes of the reads
@@ -150,7 +153,10 @@ panic of the reader is held and raised at that demand in the same way, with the
 value that the reader raised. A check comes before that demand ([Checks and
 Interruptions](#checks-and-interruptions), check 6). A source with a size that
 ends before `size` bytes fails with an error that wraps `io.ErrUnexpectedEOF`,
-and a negative size is an error.
+and a negative size is an error. These rules hold for the reads of each pass: a
+read error or a short read while the recovery pass reads the source again ends
+the parse in the recovery pass with that error, not with the syntax error of the
+strict pass.
 
 A reader parse, with a size or of chunks, may drop the input that it has read
 below a **commit point**: a position before which no evaluation of the parse
