@@ -33,6 +33,11 @@ type Control struct {
 	// Positive marks a control that is linear and guards against a classifier or runtime that
 	// reports growth where there is none.
 	Positive bool
+	// Invalid marks a control whose input has a syntax error that recovery cannot repair, so that
+	// a parse runs its recovery pass after the strict pass fails, and both passes fail
+	// (spec/runtime/parsing.md#strict-first-recovery). The control measures the work of both
+	// passes, which a valid input would leave to the strict pass alone, where #recover is inert.
+	Invalid bool
 }
 
 // Cap is the budget that stops an exponential control. It keeps the exponential cases short.
@@ -217,32 +222,35 @@ func Controls() []Control {
 			Sizes:  double(500), ShortSizes: double(250), Order: Linear, Class: ClassLinear,
 		},
 		{
-			Name: "E8 recovery skips", Family: "E8", Positive: true,
+			// The E8 inputs end in a character that nothing accepts, so the strict pass fails and
+			// the recovery pass walks the skips from every position; a valid input would leave
+			// #recover inert. The recovery pass fails too, at that character.
+			Name: "E8 recovery skips", Family: "E8", Positive: true, Invalid: true,
 			Source: "rule main = (x / \"a\")* $$\nrule x = (y #recover(skip=[a]+)) \"c\"\nrule y = \"b\"\n",
-			Input:  func(n int) string { return rep("a", n) },
+			Input:  func(n int) string { return rep("a", n) + "." },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
 			// An iteration of the skip consumes one or two characters; the walks still share their
 			// runs, whose iterations each examine a constant amount of the input.
-			Name: "E8 recovery skips of two characters", Family: "E8", Positive: true,
+			Name: "E8 recovery skips of two characters", Family: "E8", Positive: true, Invalid: true,
 			Source: "rule main = (x / \"a\")* $$\nrule x = (y #recover(skip=(\"aa\" / \"a\")+)) \"c\"\nrule y = \"b\"\n",
-			Input:  func(n int) string { return rep("a", n) },
+			Input:  func(n int) string { return rep("a", n) + "." },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
 			// Each walk starts one position before the one before it and runs to the end.
-			Name: "E8 nested recovery skips", Family: "E8", Positive: true,
+			Name: "E8 nested recovery skips", Family: "E8", Positive: true, Invalid: true,
 			Source: "rule main = (s \"!\" / [a(]*) $$\nrule s = (\"(\" s \")\") #recover(skip=[a(]+)\n",
-			Input:  func(n int) string { return rep("(", n) + "a" },
+			Input:  func(n int) string { return rep("(", n) + "a." },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
 			// The walks alternate between the two runs of "a": one from each position of the first
 			// and one from the start of the second.
-			Name: "E8 recovery skips in alternating regions", Family: "E8", Positive: true,
+			Name: "E8 recovery skips in alternating regions", Family: "E8", Positive: true, Invalid: true,
 			Source: "rule main = (p / \"a\" / \"b\")* $$\nrule p = x \"b\" x \"z\"\nrule x = \"c\" #recover(skip=[a]+)\n",
-			Input:  func(n int) string { return rep("a", n) + "b" + rep("a", n) },
+			Input:  func(n int) string { return rep("a", n) + "b" + rep("a", n) + "." },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		{
@@ -1106,10 +1114,11 @@ func Controls() []Control {
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassLinear,
 		},
 		// A recovery ends after its skip, which reaches sp from every position of a run of letters.
+		// The input is invalid, as those of the E8 controls are, so that the recovery pass runs.
 		{
-			Name: "Scan behind a recovery with many starts", Family: "bounded scans",
+			Name: "Scan behind a recovery with many starts", Family: "bounded scans", Invalid: true,
 			Source: "rule main = ((\"q\" #recover(skip=[ab]+)) sp \"!\" / [ab])* sp $$\nrule sp = [ ]*\n",
-			Input:  func(n int) string { return rep("a", n) + rep(" ", n) },
+			Input:  func(n int) string { return rep("a", n) + rep(" ", n) + "." },
 			Sizes:  double(250), ShortSizes: double(100), Order: Linear, Class: ClassPoly,
 		},
 		// An Operators Rule applies any number of prefix operators, so it reaches sp from every

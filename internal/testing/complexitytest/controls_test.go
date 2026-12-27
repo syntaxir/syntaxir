@@ -29,7 +29,7 @@ func TestControls(t *testing.T) {
 			}
 			var slopes [][]float64
 			for _, b := range Backends {
-				s, err := Measure(p, c.Input, sizes, b, Cap)
+				s, err := c.Measure(p, sizes, b, Cap)
 				if err != nil {
 					t.Fatalf("%s: %v", BackendName(b), err)
 				}
