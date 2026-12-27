@@ -177,17 +177,17 @@ var budgetCountedCases = []budgetSoundCase{
 		complexity.SetBudgetRunSites, false, 1 * (6 + 1*(6+1))},
 	// The alternatives of s are committing by the word "let" !id, of length 3, which the growths of
 	// the leader e count once for each growth: 3 more steps for each position in each of the 2
-	// lookahead states, each evaluating the call of e (1) and its "x" (2).
+	// lookahead states, each a step (1) that evaluates the call of e (1) and its "x" (2).
 	{"committing words in growths", "@start\nrule main = s* $$\nrule s = e \"let\" !id [a-z]* \";\" / e !kw [a-z]+ \".\"\n" +
 		"rule e = e \"x\" / \"\"\nrule kw = \"let\" !id\nrule id = [a-z]\n",
 		func(n int) string { return strings.Repeat("xlet;xab.", n/9+1) },
-		complexity.SetBudgetCommittingWord, false, 2 * 3 * 3},
+		complexity.SetBudgetCommittingWord, false, 2 * 3 * 4},
 	// The same with the word "λλλ" of 3 code points and 6 bytes: a word counts its length in bytes,
 	// which is at least its length in code points, so the bound holds for both position units.
 	{"committing words of more bytes than code points", "@start\nrule main = s* $$\nrule s = e \"λλλ\" !id [a-zλ]* \";\" / e !kw [a-zλ]+ \".\"\n" +
 		"rule e = e \"x\" / \"\"\nrule kw = \"λλλ\" !id\nrule id = [a-zλ]\n",
 		func(n int) string { return strings.Repeat("xλλλ;xab.", n/12+1) },
-		complexity.SetBudgetCommittingWord, false, 2 * 6 * 3},
+		complexity.SetBudgetCommittingWord, false, 2 * 6 * 4},
 }
 
 // TestBudgetCountsTerms checks that the bound of each of budgetCountedCases is the bound without

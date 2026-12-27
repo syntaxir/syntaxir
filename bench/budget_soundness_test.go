@@ -4,10 +4,12 @@ import (
 	"context"
 	"math"
 	"os"
+	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/bench/inputs"
+	gboundedlogical "syntaxir.dev/sxir/internal/bench/parsers/boundedlogical"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/pkg/lint"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
@@ -27,8 +29,8 @@ type budgetCase struct {
 }
 
 // budgetCases returns the Linear grammars of the logical-unit corpus, the grammar with #recover
-// among them. XML (unknown), chain (polynomial)
-// and keyed (linear-env) have no budget, which TestBudgetCorpusClasses checks.
+// among them, and the grammar whose actions read matches of bounded length. XML (unknown), chain
+// (polynomial) and keyed (linear-env) have no budget, which TestBudgetCorpusClasses checks.
 func budgetCases() []budgetCase {
 	var out []budgetCase
 	for _, c := range exactCases() {
@@ -50,6 +52,33 @@ func budgetCases() []budgetCase {
 			continue
 		}
 		out = append(out, budgetCase{c.name, grammar, append(ladder, in...), c.logical})
+	}
+	out = append(out, budgetCase{"bounded", "grammars/budget_bounded.sxir", boundedInputs(), [2]unitsParse{
+		func(s string, o ...sxirruntime.ParseOption) error {
+			_, err := gboundedlogical.Parse(s, o...)
+			return err
+		},
+		func(s string, o ...sxirruntime.ParseOption) error {
+			_, err := gboundedlogical.ParseValue(s, o...)
+			return err
+		},
+	}})
+	return out
+}
+
+// boundedInputs returns inputs of bench/grammars/budget_bounded.sxir: runs of "a", in which join and
+// same match their 200 letters at each position and fail at their last literal, so that their
+// actions read each letter 200 times; the words that join and same match in full; and runs that a
+// ";" breaks before the 200 letters, where no action is evaluated.
+func boundedInputs() []string {
+	word := strings.Repeat("a", 200)
+	var out []string
+	for _, n := range []int{0, 1, 199, 200, 201, 1 << 10, 1 << 12, 1 << 14} {
+		out = append(out, strings.Repeat("a", n))
+	}
+	for _, n := range []int{1, 16, 64} {
+		out = append(out, strings.Repeat(word+"!", n), strings.Repeat(word+"?", n), strings.Repeat(word+"!"+word+"?"+word, n),
+			strings.Repeat(strings.Repeat("a", 150)+";", n), strings.Repeat(word+";", n))
 	}
 	return out
 }
@@ -146,6 +175,7 @@ func TestBudgetCorpusClasses(t *testing.T) {
 		{"../testdata/grammars/json/json.sxir", lint.Linear},
 		{"grammars/logical_policy.sxir", lint.Linear},
 		{"grammars/budget_recover.sxir", lint.Linear},
+		{"grammars/budget_bounded.sxir", lint.Linear},
 		{"grammars/logical_keyed.sxir", lint.LinearEnv},
 		{"grammars/logical_chain.sxir", lint.Polynomial},
 	} {

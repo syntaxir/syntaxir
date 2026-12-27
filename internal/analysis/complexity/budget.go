@@ -119,6 +119,9 @@ const (
 	// that the walk takes from a record: one for each element copied (Compute Units in
 	// spec/runtime/parsing.md).
 	budgetRunSuffixCopy = 1
+	// budgetGrowthStep is the unit of each step of a growth, which evaluates the body of the
+	// leader once (Compute Units in spec/runtime/parsing.md).
+	budgetGrowthStep = 1
 )
 
 // The evaluations of the parts of an Operators Rule at one position, for m evaluations of its
@@ -313,9 +316,6 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		c.NoBudget = ch.reason
 		return nil
 	}
-	// perByte is the position units of one byte of read input at the most: an action reads its
-	// input in bytes, and a position unit holds at most the bytes of the widest character.
-	perByte := w.classWidth()
 	// sites gives, for each callee and caller, the evaluations of the places in the body of the
 	// caller that call the callee at one position, as a count of the evaluations of the body of the
 	// caller there: N(s) of Lemma 10,
@@ -446,12 +446,16 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 		if r == nil || !k.reach[r.Name] {
 			continue
 		}
-		events, open := k.bodyEvents(&s, r, recovers, w, ch, perByte)
+		events, open := k.bodyEvents(&s, r, recovers, w, ch)
 		unproved = unproved || open
 		total = s.add(total, s.at(events, evalsOf(r.Name, map[string]bool{})))
 	}
 	per := s.mul(total, uint64(max(c.Combinations, 1)))
 	fixed := s.add(per, budgetEntry)
+	// The entry call counts the key of a start rule that the parse memoizes, as any call of it.
+	if k.memoWithoutInsertion[k.start] || budgetMemberKeysOn && k.membersWithoutInsertion[k.start] {
+		fixed = s.add(fixed, uint64(len(k.vars[k.start])))
+	}
 	if s.over || unmemoizedCycle {
 		return nil
 	}
@@ -546,22 +550,18 @@ func (k *classifier) hasRecover() bool {
 // when r calls no rule and is not memoized at its calls (Lemma 4, Cover of a source, which leaves
 // out the iterations of the walks of a site that keeps records), or an action, predicate or
 // binding whose charge grows with the input (Lemma 6).
-func (k *classifier) bodyEvents(s *satCount, r *core.Rule, recovers bool, w *classifier, ch *actionCharges, perByte uint64) (events budgetCount, unproved bool) {
+func (k *classifier) bodyEvents(s *satCount, r *core.Rule, recovers bool, w *classifier, ch *actionCharges) (events budgetCount, unproved bool) {
 	var total budgetCount
-	leaf := !k.memoWithoutInsertion[r.Name]
-	core.Walk(r.Body, func(n core.Node) {
-		switch n.(type) {
-		case *core.Call, *core.Nest:
-			leaf = false
-		}
-	})
 	addTimes := func(units uint64, f budgetCount) { total = s.plus(total, s.scale(units, f)) }
 	rules := k.facts.source.Module.Rules
 	sites := k.compilerSites()
 	visit := func(n core.Node, f budgetCount) {
 		switch n.(type) {
 		case *core.Repeat, *core.Scan, *core.OperatorsRule:
-			if source, boundedScan := k.budgetSource(n); source && leaf || boundedScan {
+			// The cover of a source is conditional on step 1 of Open Steps where the proof states
+			// it, and has no stated constant elsewhere (record 079), so every count that takes it
+			// is unproved.
+			if source, boundedScan := k.budgetSource(n); source || boundedScan {
 				unproved = true
 			}
 		}
@@ -646,13 +646,14 @@ func (k *classifier) bodyEvents(s *satCount, r *core.Rule, recovers bool, w *cla
 		}
 	}
 	// The charge of an expression is k + a * u + the sum of i * it over the repetitions of the rule
-	// (budget_actions.go). k counts at the place of the expression, as any other part. u, the read
-	// input, is the input that the expression examines as a scanning source (Lemma 6), so its
-	// bytes are activations of a source at the place: budgetActivations for each evaluation of the
-	// place, and perByte position units for each byte. The proof bounds the read input and the
-	// iterations by a constant that it does not state (Lemma 6), in whatever rule the expression
-	// stands, so a bound with such a term is conditional on the count taken here; a charge that
-	// is a constant has no such term.
+	// (budget_actions.go). k counts at the place of the expression, as any other part: it holds the
+	// bytes that the grammar bounds, which each evaluation reads again (the local cost of Lemma
+	// 6). u, the read input, is the input of the scanning sources that the expression examines,
+	// so a counts for each activation of a source at the place, budgetActivations for each
+	// evaluation of the place; a holds the bytes of an activation. The proof bounds the read
+	// input and the iterations by a constant that it does not state (Lemma 6), in whatever rule
+	// the expression stands, so a bound with such a term is conditional on the count taken here;
+	// a charge that is a constant has no such term.
 	action := func(t core.ActionExpr, _ core.Node, f budgetCount) {
 		c, ok := ch.expr[t]
 		if !ok {
@@ -661,7 +662,7 @@ func (k *classifier) bodyEvents(s *satCount, r *core.Rule, recovers bool, w *cla
 		addTimes(c.k, f)
 		if c.a > 0 {
 			unproved = true
-			addTimes(s.mul(c.a, perByte), s.times(budgetActivations, f))
+			addTimes(c.a, s.times(budgetActivations, f))
 		}
 	}
 	budgetWalk(s, r.Body, once, visit, action)
@@ -670,6 +671,10 @@ func (k *classifier) bodyEvents(s *satCount, r *core.Rule, recovers bool, w *cla
 	}
 	if recovers {
 		addTimes(budgetRecoverTake, once)
+	}
+	// Each evaluation of the body of a leader is a step of one of its growths.
+	if k.an.Leaders[r.Name] {
+		addTimes(budgetGrowthStep, once)
 	}
 	return total, unproved
 }

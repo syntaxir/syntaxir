@@ -94,12 +94,19 @@ func (f sizeForm) scale(c uint64) sizeForm {
 	return out
 }
 
-// smaller returns one of the forms, the one with the smaller sum of coefficients that has a bound.
+// smaller returns one of the forms, each a bound of what it measures: a constant, which no input
+// passes, before a form that grows with the input, and otherwise the one with the smaller sum of
+// coefficients that has a bound.
 func (f sizeForm) smaller(g sizeForm) sizeForm {
 	switch {
 	case f.inf:
 		return g
 	case g.inf:
+		return f
+	case f.isConst() != g.isConst():
+		if g.isConst() {
+			return g
+		}
 		return f
 	case g.weight() < f.weight():
 		return g
@@ -255,9 +262,11 @@ func undisjoint(v *aval, level int) *aval {
 
 // sumEach returns the sum of the per-element form c, at the level inner of the lambda that visits
 // the elements, over a list of size at the level inner-1: the terms of level inner add up to the
-// terms of the list, and the constant counts once for each element. Over a list of a constant size
-// every term counts that many times; over another list a term that is not of the element has no
-// bound.
+// terms of the list, and the constant counts once for each element. A term of the read input of
+// an element is that of a scanning source inside the iterations of the list, which is activated
+// for each of them, 6 + (6 + m) times at a position for the m evaluations of the place: twice the
+// 6 + m of the term bounds it (bytesOf). Over a list of a constant size every term counts that
+// many times; over another list a term that is not of the element has no bound.
 func sumEach(c, size sizeForm, inner int) sizeForm {
 	if c.zero() {
 		return c
@@ -272,6 +281,9 @@ func sumEach(c, size sizeForm, inner int) sizeForm {
 	for t, x := range c.terms {
 		if t.level != inner {
 			return infForm()
+		}
+		if t.rep == nil {
+			x = satMul(x, 2)
 		}
 		out = out.plus(termForm(inner-1, t.rep, x))
 	}
@@ -312,6 +324,12 @@ type actionCharges struct {
 	caps    [2]map[[2]string]*aval  // the value of each capture by rule and name, by valMode (capVal)
 	minLen  map[string]uint64       // the fewest bytes that a match of each rule consumes (minRuleLen)
 	minBusy map[string]bool         // the rules whose fewest bytes are being found
+	// bytes is the form of the most bytes of a match of each rule that is not recursive
+	// (ruleBytes), bytesBusy the rules whose form is being found, and width the bytes of the widest
+	// character that a terminal of the grammar can consume (classWidth).
+	bytes     map[string]sizeForm
+	bytesBusy map[string]bool
+	width     uint64
 }
 
 // exprCharge is the charge of one action expression apart from its terms for the iterations of
@@ -326,7 +344,8 @@ var actionChargesOn = true
 // deriveCharges derives the charges of the actions of the rules that the start rule reaches.
 func (k *classifier) deriveCharges() *actionCharges {
 	ch := &actionCharges{expr: map[core.ActionExpr]exprCharge{}, it: map[*core.Repeat]uint64{},
-		minLen: map[string]uint64{}, minBusy: map[string]bool{}}
+		minLen: map[string]uint64{}, minBusy: map[string]bool{},
+		bytes: map[string]sizeForm{}, bytesBusy: map[string]bool{}, width: k.classWidth()}
 	if !actionChargesOn {
 		for _, r := range k.rules {
 			if t := k.ruleAction(r.Name); t != nil {
@@ -419,13 +438,113 @@ func (k *classifier) holdsRec(n core.Node, rule string) bool {
 	return found
 }
 
-// matchBytes is the form of the bytes of the match of n in the evaluation of rule: of its own span,
-// unless the match holds a call on the recursion of the rule, which reaches deeper levels.
-func (k *classifier) matchBytes(n core.Node, rule string) sizeForm {
+// matchBytes is the form of the bytes of the match of n in the evaluation of rule, unless the match
+// holds a call on the recursion of the rule, which reaches deeper levels.
+//
+// The bytes that the grammar bounds are a constant: an evaluation reads them again wherever it is
+// evaluated, so they count for each evaluation of the place, as the local cost of Lemma 6. Only
+// the bytes of a scanning source are read input: the term counts the activations of the source,
+// with the most bytes of one activation as its coefficient.
+func (k *classifier) matchBytes(ch *actionCharges, n core.Node, rule string) sizeForm {
 	if k.holdsRec(n, rule) {
 		return infForm()
 	}
-	return termForm(0, nil, 1)
+	return k.bytesOf(ch, n)
+}
+
+// classBytes is the bytes of the widest UTF-8 encoding of a character of c.
+func classBytes(c *core.Class) uint64 {
+	if c == nil || c.Negated {
+		return utf8.UTFMax
+	}
+	w := 1
+	for _, r := range c.Ranges {
+		w = max(w, utf8.RuneLen(r.Hi))
+	}
+	return uint64(w)
+}
+
+// bytesOf is the form of the most bytes that a match of n consumes: a constant for what the
+// grammar bounds, and a term of the read input for each scanning source.
+func (k *classifier) bytesOf(ch *actionCharges, n core.Node) sizeForm {
+	if n == nil {
+		return sizeForm{}
+	}
+	if callee, ok := k.calledRule(n); ok {
+		return k.ruleBytes(ch, callee)
+	}
+	switch n := n.(type) {
+	case *core.Lit:
+		if n.Fold {
+			// A letter of either case: at most the widest encoding for each character.
+			return constForm(satMul(uint64(utf8.RuneCountInString(n.Text)), utf8.UTFMax))
+		}
+		return constForm(uint64(len(n.Text)))
+	case *core.ClassNode:
+		return constForm(classBytes(n.Class))
+	case *core.Any:
+		return constForm(utf8.UTFMax)
+	case *core.ClassRun:
+		var b uint64
+		for _, c := range n.Classes {
+			b = sat(b, classBytes(c))
+		}
+		return constForm(b)
+	case *core.Scan:
+		if n.Max < 0 {
+			return termForm(0, nil, classBytes(n.Class))
+		}
+		return constForm(satMul(uint64(n.Max), classBytes(n.Class)))
+	case *core.Look, *core.Pred, *core.BindNode:
+		return sizeForm{}
+	case *core.Choice:
+		var f sizeForm
+		for _, a := range n.Alts {
+			f = f.join(k.bytesOf(ch, a.Body))
+		}
+		return f
+	case *core.Repeat:
+		b := k.bytesOf(ch, n.Body)
+		switch {
+		case b.inf:
+			return b
+		case n.Max >= 0:
+			return b.scale(uint64(n.Max))
+		}
+		// A scanning source: each activation consumes the constant of the body at the most. A
+		// source inside it is activated for each of these activations, 6 + (6 + m) times at a
+		// position for the m evaluations of the place, which twice the 6 + m of the term bounds.
+		out := termForm(0, nil, b.k)
+		for t, c := range b.terms {
+			out = out.plus(termForm(t.level, t.rep, satMul(c, 2)))
+		}
+		return out
+	case *core.OperatorsRule:
+		return termForm(0, nil, ch.width)
+	}
+	// A sequence, or a node around its parts: the sum of the parts.
+	var f sizeForm
+	for _, c := range core.Children(n) {
+		f = f.plus(k.bytesOf(ch, c))
+	}
+	return f
+}
+
+// ruleBytes is bytesOf of the body of the rule name. The match of a recursive rule has no constant
+// and no source of its own that bounds it: its bytes are read input, at most the widest character
+// for each position.
+func (k *classifier) ruleBytes(ch *actionCharges, name string) sizeForm {
+	if f, ok := ch.bytes[name]; ok {
+		return f
+	}
+	if k.recursive[name] || ch.bytesBusy[name] {
+		return termForm(0, nil, ch.width)
+	}
+	ch.bytesBusy[name] = true
+	f := k.bytesOf(ch, k.ruleBody(name))
+	delete(ch.bytesBusy, name)
+	ch.bytes[name] = f
+	return f
 }
 
 // ruleValOf returns the value of the rule name as a form of its read input and the iterations of
@@ -456,13 +575,14 @@ func (k *classifier) ruleValOf(ch *actionCharges, name string, mode valMode) *av
 func (k *classifier) callVal(ch *actionCharges, rule, callee string, mode valMode) *aval {
 	if !k.sameRec(rule, callee) {
 		// The match lies in the own span of the rule: the read input of the callee is in it, and
-		// an iteration of the callee at most one element more than its bytes.
+		// an iteration of the callee at most one element more than its bytes, which are at most
+		// those of the widest character for each position.
 		return k.ruleValOf(ch, callee, valDown).forms(func(f sizeForm) sizeForm {
 			return f.mapTerms(func(t termKey) sizeForm {
 				if t.rep == nil {
 					return termForm(t.level, nil, 1)
 				}
-				return termForm(t.level, nil, 1).plus(constForm(1))
+				return termForm(t.level, nil, ch.width).plus(constForm(1))
 			})
 		}, true)
 	}
@@ -473,8 +593,11 @@ func (k *classifier) callVal(ch *actionCharges, rule, callee string, mode valMod
 	// repetition of it too when each iteration consumes a byte outside the calls on the recursion.
 	return k.ruleValOf(ch, callee, valOwn).forms(func(f sizeForm) sizeForm {
 		return f.mapTerms(func(t termKey) sizeForm {
-			if t.rep == nil || k.minOwn(ch, t.rep.Body, callee) >= 1 {
+			switch {
+			case t.rep == nil:
 				return termForm(t.level, nil, 1)
+			case k.minOwn(ch, t.rep.Body, callee) >= 1:
+				return termForm(t.level, nil, ch.width)
 			}
 			return infForm()
 		})
@@ -511,9 +634,9 @@ func (k *classifier) exprVal(ch *actionCharges, n core.Node, rule string, mode v
 	case *core.Look, *core.Pred, *core.BindNode, *core.Drop:
 		return zeroVal()
 	case *core.Lit, *core.ClassNode, *core.Any, *core.Scan, *core.ClassRun, *core.Text:
-		return uniformVal(k.matchBytes(n, rule))
+		return uniformVal(k.matchBytes(ch, n, rule))
 	case *core.Seq:
-		m := k.matchBytes(n, rule)
+		m := k.matchBytes(ch, n, rule)
 		v := &aval{size: m.plus(constForm(uint64(len(n.Items)))), text: m}
 		v.deep = v.size
 		for _, x := range n.Items {
@@ -522,7 +645,7 @@ func (k *classifier) exprVal(ch *actionCharges, n core.Node, rule string, mode v
 		return v
 	}
 	// A node of a match and the values in it.
-	m := k.matchBytes(n, rule)
+	m := k.matchBytes(ch, n, rule)
 	v := uniformVal(m)
 	for _, c := range core.Children(n) {
 		cv := k.exprVal(ch, c, rule, mode)
@@ -543,6 +666,10 @@ func (k *classifier) exprVal(ch *actionCharges, n core.Node, rule string, mode v
 // at most one more than its bytes, or it_n when it holds a call on the recursion of the rule.
 func (k *classifier) listVal(ch *actionCharges, n *core.Repeat, rule string, mode valMode) *aval {
 	elems := termForm(0, nil, 1).plus(constForm(1))
+	if n.Max >= 0 {
+		// The grammar bounds the iterations.
+		elems = constForm(uint64(n.Max))
+	}
 	if k.holdsRec(n.Body, rule) {
 		elems = termForm(0, n, 1)
 	}
@@ -574,7 +701,7 @@ func (k *classifier) listVal(ch *actionCharges, n *core.Repeat, rule string, mod
 	}
 	el = el.relabelVal(0, relLevel)
 	deep := elems.plus(sumEach(el.deep.relabel(relLevel, 1), elems, 1))
-	return &aval{size: elems, text: k.matchBytes(n, rule), deep: deep, elem: el, disjoint: true}
+	return &aval{size: elems, text: k.matchBytes(ch, n, rule), deep: deep, elem: el, disjoint: true}
 }
 
 // minOwn returns the fewest bytes that a match of n consumes outside the calls on the recursion of
@@ -718,7 +845,7 @@ func (k *classifier) evalAction(ch *actionCharges, t core.ActionExpr, env *actio
 		return v, c
 	case *core.Tuple:
 		n := uint64(len(t.Elems))
-		v := &aval{size: constForm(n), deep: constForm(n), text: k.ruleRange(env), fields: map[string]*aval{}}
+		v := &aval{size: constForm(n), deep: constForm(n), text: k.ruleRange(ch, env), fields: map[string]*aval{}}
 		c := constForm(n)
 		for i, x := range t.Elems {
 			xv, xc := k.evalAction(ch, x, env)
@@ -756,11 +883,11 @@ func (v *aval) elemOr(f sizeForm) *aval {
 }
 
 // ruleRange is the text of the range of a value that the action builds: the match of the rule.
-func (k *classifier) ruleRange(env *actionEnv) sizeForm {
+func (k *classifier) ruleRange(ch *actionCharges, env *actionEnv) sizeForm {
 	if k.recursive[env.rule] {
 		return infForm()
 	}
-	return termForm(0, nil, 1)
+	return k.ruleBytes(ch, env.rule)
 }
 
 func (k *classifier) evalBuiltin(ch *actionCharges, t *core.Builtin, env *actionEnv) (*aval, sizeForm) {
@@ -811,7 +938,7 @@ func (k *classifier) evalBuiltin(ch *actionCharges, t *core.Builtin, env *action
 		return uniformVal(args[0].text), c
 	case "list":
 		n := uint64(len(args))
-		v := &aval{size: constForm(n), text: k.ruleRange(env)}
+		v := &aval{size: constForm(n), text: k.ruleRange(ch, env)}
 		v.deep = constForm(n)
 		for _, a := range args {
 			v.deep = v.deep.plus(a.deep)
@@ -819,7 +946,7 @@ func (k *classifier) evalBuiltin(ch *actionCharges, t *core.Builtin, env *action
 		}
 		return v, c.plus(constForm(n))
 	case "concat":
-		v := &aval{text: k.ruleRange(env), disjoint: len(args) == 1}
+		v := &aval{text: k.ruleRange(ch, env), disjoint: len(args) == 1}
 		for _, a := range args {
 			if len(args) > 1 {
 				a = undisjoint(a, env.depth)
@@ -851,7 +978,7 @@ func (k *classifier) evalBuiltin(ch *actionCharges, t *core.Builtin, env *action
 		if t.Func == "filter" {
 			return xs, c
 		}
-		v := &aval{size: xs.size, text: k.ruleRange(env), disjoint: xs.disjoint}
+		v := &aval{size: xs.size, text: k.ruleRange(ch, env), disjoint: xs.disjoint}
 		el := res
 		if !xs.disjoint || hasOuter(res, inner) {
 			el, v.disjoint = res.relabelVal(inner, env.depth), false

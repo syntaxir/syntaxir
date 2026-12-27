@@ -172,3 +172,32 @@ func TestBudgetMeasuredConstructs(t *testing.T) {
 		})
 	}
 }
+
+// TestBudgetBoundedReadWitness checks the charge of an action that reads a match whose length the
+// grammar bounds. t is evaluated at each position of the input, matches 200 letters there and
+// fails at "!", so each letter is read by 200 evaluations: the bytes of the match are a constant
+// of each evaluation, not read input that the cover of a scanning source counts for each position.
+// The first action joins the text ten times; the second grammar compares it with a literal of the
+// same length in 20 predicates, where the charge is the shorter operand and either is 200.
+func TestBudgetBoundedReadWitness(t *testing.T) {
+	const n = 1000
+	word := strings.Repeat("a", 200)
+	join := strings.TrimSuffix(strings.Repeat("text($x) + ", 10), " + ")
+	for _, c := range []struct {
+		name, body string
+		units      uint64
+	}{
+		{"join", "{len(" + join + ") > 0}", 10415002},
+		{"comparison", strings.Repeat("{text($x) == \""+word+"\"} ", 20), 3366202},
+	} {
+		src := "@start\nrule main = (t / \"a\")* $$\nrule t = x:\"" + word + "\" " + c.body + " \"!\"\n"
+		b, units := budgetWitness(t, src, strings.Repeat("a", n))
+		if units != c.units {
+			t.Errorf("%s: measured %d units, want %d", c.name, units, c.units)
+		}
+		if units > bound(b, n) {
+			t.Errorf("%s: measured %d units over the budget %d*n+%d = %d", c.name, units, b.PerUnit, b.Fixed, bound(b, n))
+		}
+		t.Logf("%s: measured %d units; budget %d*n+%d", c.name, units, b.PerUnit, b.Fixed)
+	}
+}

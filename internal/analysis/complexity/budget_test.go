@@ -12,9 +12,9 @@ func TestBudgetDerivation(t *testing.T) {
 		name, src string
 		per       uint64
 		// unproved marks a bound that depends on a count that has no proved constant: of a scanning
-		// source in a rule that calls no rule and is not memoized at its calls, of a bounded scan, of
-		// a repetition whose walks keep records, of the growth activations of a leader, or of
-		// values that grow with the input.
+		// source, a repetition without an upper bound or the operators of an Operators Rule, of a
+		// bounded scan, of a repetition whose walks keep records, of the growth activations of a
+		// leader, or of values that grow with the input.
 		unproved bool
 	}{
 		// "ab" counts its two bytes and an error, "c" one byte and an error; the start rule is
@@ -40,12 +40,13 @@ func TestBudgetDerivation(t *testing.T) {
 		// e leads a cycle of one rule, with a growth at each position in each of the 2 lookahead
 		// states, 2 steps each, and the growth activations of a scanning source, 6 for each of the
 		// 2 call places of the cycle's rule: main's call and e's left call. Each of the 16
-		// evaluations counts its call and three literals, 7, and main 1 for its call of e (Lemma 5).
+		// evaluations is a step of a growth, 1, and counts its call and three literals, 7, and main
+		// 1 for its call of e (Lemma 5).
 		// The 6 growth activations have no proved constant, so the bound is unproved.
-		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6*2)*7 + 1, true},
+		{"left recursion", "@start\nrule main = e $$\nrule e = e \"+\" \"a\" / \"a\"\n", (2*2+6*2)*(1+7) + 1, true},
 		// The start rule leads the cycle: its 2 call places are the entry call and its left call, so
-		// again 2*2 + 6*2 = 16 evaluations, each with its left call and three literals, 7.
-		{"start rule on a cycle", "@start\nrule main = main \"+\" \"a\" / \"a\"\n", (2*2 + 6*2) * 7, true},
+		// again 2*2 + 6*2 = 16 evaluations, each a step, 1, with its left call and three literals, 7.
+		{"start rule on a cycle", "@start\nrule main = main \"+\" \"a\" / \"a\"\n", (2*2 + 6*2) * (1 + 7), true},
 		// An Operators Rule without a skip, of one level, evaluated once at each position: the
 		// operand line is evaluated in each of the 13 + 39 * 6 = 247 heads, its "a" 2 units, and the
 		// infix line in each of the 246 + 247 = 493 rounds, its "+" 2 units; e is not memoized and
@@ -60,8 +61,9 @@ func TestBudgetDerivation(t *testing.T) {
 		// e, called at two binding levels and memoized as it calls n from two call sites, is
 		// evaluated 3 times for each level (Lemma 3), m = 6: 234 + 13 * 6 = 312 heads, each with the
 		// call of n, which evaluates "a" (2), and 468 + 25 * 6 = 618 rounds, each with "+" and "*" (2
-		// each); main counts 2 calls and ",". One level would give m = 3.
-		{"operators at two binding levels", "@start\nrule main = e \",\" level(e, mul) $$\nrule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n", 2 + 2 + 312*(1+2) + 618*(2+2), false},
+		// each); main counts 2 calls and ",". One level would give m = 3. The activations of the
+		// operators that succeed are those of a scanning source, so the bound is unproved.
+		{"operators at two binding levels", "@start\nrule main = e \",\" level(e, mul) $$\nrule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n", 2 + 2 + 312*(1+2) + 618*(2+2), true},
 		{"operators with a skip", "@start\nrule main = e $$\nrule e = #operators { skip \" \"; operand \"a\"; level add { infix left \"+\" } }\n", 1 + 740*2 + 247*2 + 493*2, true},
 		// The outer repetition, evaluated once at each position, counts 6 + 1 = 7 iterations, and the
 		// inner one, evaluated in each of those, 6 + 7 = 13: "a" 2 * 7 and "b" 2 * 13. The inner
@@ -161,8 +163,9 @@ func TestBudgetMemoKey(t *testing.T) {
 // TestBudgetActionCharges checks the charge of actions (record 079, The Charge of an Action). In
 // each grammar main, the start rule, is evaluated once at a position, by the entry call, and its
 // body is a class (5) under a repetition, a scanning source of 6 + 1 activations: 35 in all. The
-// constant of a charge counts once, at the place of the action; W is 1, so a charge of a per byte
-// of read input adds 7 * a, the activations of a source at that place.
+// constant of a charge counts once, at the place of the action; an activation of the class reads
+// 1 byte, so a charge of a for each byte of read input adds 7 * a, the activations of a source at
+// that place.
 func TestBudgetActionCharges(t *testing.T) {
 	for _, c := range []struct {
 		name, action string
@@ -186,20 +189,27 @@ func TestBudgetActionCharges(t *testing.T) {
 			t.Errorf("%s: budget %+v (%s), want per unit %d", c.name, got.Budget, got.NoBudget, c.per)
 		}
 	}
-	// map over the list of a repetition visits 2 per element and builds an element of 1 + the bytes
-	// of x: a list of at most one element more than its bytes gives 2(u + 1) + u + (u + 1), so the
-	// constant 3 counts once and 4 per byte, 7 times; the body is the class (5) and "," (2), 7
-	// times for the repetition.
+	// map over the list of a repetition visits 2 per element and builds an element of 1 + the byte
+	// of x, which the grammar bounds: a list of at most one element more than the activations u
+	// of the repetition gives 4 * (u + 1), so the constant 4 counts once and 4 for each activation,
+	// 7 times; the body is the class (5) and "," (2), 7 times for the repetition.
 	got := classifySource(t, "@start\nrule main = xs:(x:[a-z] \",\")* $$ => map($xs, (e) => text(e.$x) + \"!\")\n")
-	if want := uint64(7*7 + 3 + 7*4); got.Budget == nil || got.Budget.PerUnit != want {
+	if want := uint64(7*7 + 4 + 7*4); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("map: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
-	// A character of four bytes, which a negated class can match, makes W 4.
+	// A list joined from two lists holds an element twice, but an element that the grammar bounds
+	// has a constant charge: 2 * (u + 1) elements joined, each visited (2) and built as 2 bytes,
+	// 10 * (u + 1); the body is the class (5) and ";" (2), 7 times.
+	got = classifySource(t, "@start\nrule main = xs:(x:[a-z] \";\")* $$ => map(concat($xs, $xs), (e) => text(e.$x) + \"!\")\n")
+	if want := uint64(7*7 + 10 + 7*10); got.Budget == nil || got.Budget.PerUnit != want {
+		t.Errorf("joined list: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
+	}
+	// An activation of a negated class, which can match a character of four bytes, reads 4 bytes.
 	got = classifySource(t, "@start\nrule main = a:[^\"]* $$ => text($a) + text($a)\n")
 	if want := uint64(35 + 7*4*2); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("negated: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
-	// A character of two bytes makes W 2.
+	// An activation of a class with a character of two bytes reads 2.
 	got = classifySource(t, "@start\nrule main = a:[a-zé]* $$ => text($a) + text($a)\n")
 	if want := uint64(35 + 7*2*2); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("wide: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
@@ -269,7 +279,8 @@ func TestBudgetBindingLevels(t *testing.T) {
 // the Operators Rule evaluate its operand line, the call of b, 13 * 3 + 234 times and its infix
 // line, of 2, 25 * 3 + 468 times. The leader of a left-recursion cycle counts its growth steps,
 // 2 for each of its 2 growths and 6 for each of the 3 places that call it, 22; its body counts the
-// calls of a and b twice and "+" 2, and b, called twice in it, 2 * 22 evaluations.
+// calls of a and b twice and "+" 2, and 1 for the step, and b, called twice in it, 2 * 22
+// evaluations.
 func TestBudgetVariants(t *testing.T) {
 	for _, c := range []struct {
 		name, a string
@@ -280,7 +291,7 @@ func TestBudgetVariants(t *testing.T) {
 		{"operators", "#operators {\n operand b\n level s { infix left \"+\" }\n}", 6 + 273*1 + 543*2 + 273*2},
 		{"repetition", "b*", 6 + 12*1 + 12*2},
 		{"stream", "b* #stream", 6 + 9*1 + 9*2},
-		{"left recursion", "a \"+\" b / b", 6 + 22*5 + 44*2},
+		{"left recursion", "a \"+\" b / b", 6 + 22*(1+5) + 44*2},
 	} {
 		got := classifySource(t, "@start\nrule main = a \"1\" a \"2\" $$\nrule a = "+c.a+"\nrule b = \"x\"\n")
 		if !got.Memoized["a"] {
@@ -294,12 +305,13 @@ func TestBudgetVariants(t *testing.T) {
 
 // TestBudgetListsWithoutSize checks the values whose elements the derivation does not bound one by
 // one. A list joined from two lists may hold an element twice, so a charge for each element of it
-// has no size form, even when, as here, the lists are those of one repetition or a constant list.
+// that grows with the input has no size form, even when, as here, the lists are those of one
+// repetition or a constant list.
 // And an action that builds a list from a capture outside its elements, or reads one in a lambda,
 // can build more than linearly: the class of such a grammar is not Linear, so it has no budget.
 func TestBudgetListsWithoutSize(t *testing.T) {
 	for _, src := range []string{
-		"@start\nrule main = xs:(x:[a-z] \";\")* $$ => map(concat($xs, $xs), (e) => text(e.$x) + \"!\")\n",
+		"@start\nrule main = xs:(x:[a-z]+ \";\")* $$ => map(concat($xs, $xs), (e) => text(e.$x) + \"!\")\n",
 		"@start\nrule main = v:p $$ => map($v, (s) => text(s) + \"!\")\nrule p = xs:(x:[a-z]+ \";\")* => concat($xs, list(\"a\"))\n",
 	} {
 		got := classifySource(t, src)
@@ -359,6 +371,25 @@ func TestRelabelNestedElement(t *testing.T) {
 	}
 }
 
+// TestBudgetEntryKey checks the key of the entry call: a start rule that the parse memoizes and
+// that reads a variable counts its key at the entry call, 1 for the variable, besides the entry
+// call and the final error. The grammars differ in the predicate that reads v alone, which counts
+// nothing itself: a parse of "((x))" counts 10 units without it and 13 with it, one more for
+// each of the entry call and the two calls of main.
+func TestBudgetEntryKey(t *testing.T) {
+	plain := classifySource(t, "@start\nrule main = \"(\" main \")\" / a a\nrule a = \"x\"?\n")
+	keyed := classifySource(t, "var v int = 0\n@start\nrule main = {v == 0} (\"(\" main \")\" / a a)\nrule a = \"x\"?\n")
+	if plain.Budget == nil || keyed.Budget == nil {
+		t.Fatalf("budgets %v %v, classes %v %v", plain.Budget, keyed.Budget, plain.Class, keyed.Class)
+	}
+	if got := plain.Budget.Fixed - plain.Budget.PerUnit; got != budgetEntry {
+		t.Errorf("plain: fixed %d over per unit %d, want %d more", plain.Budget.Fixed, plain.Budget.PerUnit, budgetEntry)
+	}
+	if got := keyed.Budget.Fixed - keyed.Budget.PerUnit; got != budgetEntry+1 {
+		t.Errorf("keyed: fixed %d over per unit %d, want %d more", keyed.Budget.Fixed, keyed.Budget.PerUnit, budgetEntry+1)
+	}
+}
+
 // TestBudgetMemberKey checks the term of the memo key of a rule of a left-recursion cycle other
 // than its leader: the parse memoizes such a rule at the calls outside the growths of its cycle
 // and counts its key there, so the bound counts the key at each call of the rule. The grammar has
@@ -385,13 +416,13 @@ func TestBudgetMemberKey(t *testing.T) {
 	t.Logf("with %+v, without %+v", with.Budget, without.Budget)
 }
 
-// TestBudgetUnproved checks which counts leave the bound conditional. An Operators Rule in a rule
-// that calls a rule, with a cover of its own, is proved, and so is a repetition without records in
-// such a rule. A repetition whose walks keep records is not: the cover leaves out the iterations
-// of its walks, which the proof counts without a stated constant. Nor is a repetition that the
-// classification bounds as a scan, a source in a rule that calls no rule, the successful
-// activations of the call that starts the growth of a leader, or an action whose units grow with
-// the input, in whatever rule it stands; an action whose values have a constant size is proved.
+// TestBudgetUnproved checks which counts leave the bound conditional. Every scanning source does,
+// in whatever rule it stands: the proof shows its cover under an open step in a rule that calls
+// a rule, and states no constant for it in another. So does a repetition whose walks keep
+// records, a repetition that the classification bounds as a scan, the successful activations of
+// the call that starts the growth of a leader, and an action whose units grow with the input. A
+// grammar without a source is proved, with an action whose values have a constant size or that
+// reads a match whose length the grammar bounds.
 func TestBudgetUnproved(t *testing.T) {
 	const operators = "rule e = #operators { operand n; level add { infix left \"+\" }; level mul { infix left \"*\" } }\nrule n = \"a\"\n"
 	const nested = "rule a any = \"(\" main \")\"\n"
@@ -402,16 +433,19 @@ func TestBudgetUnproved(t *testing.T) {
 		noSites  bool
 		unproved bool
 	}{
-		{"source in a calling rule", "@start\nrule main = e \",\" level(e, mul) $$\n" + operators, false, false},
+		{"source in a calling rule", "@start\nrule main = e \",\" level(e, mul) $$\n" + operators, false, true},
 		{"run site in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, false, true},
-		{"repetition without records in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, true, false},
+		{"repetition without records in a calling rule", "@start\nrule main = (a / \"a\")* $$\n" + nested, true, true},
 		{"bounded scan", "@start\nrule main = a* $$\nrule a = \"x\" b\nrule b = \"y\"\n", false, true},
 		{"source in a leaf rule", "@start\nrule main = a a $$\nrule a = [a-z]*\n", false, true},
 		{"growth of a leader", "@start\nrule main = e $$\nrule e = e \"+\" n / n\nrule n = \"x\"\n", false, true},
 		// The action walks and copies a list with an element for each iteration, in a rule that
 		// calls a rule: without records, nothing but its values marks the bound.
 		{"values that grow with the input", "@start\nrule main []int = xs:(a / \"a\")* $$ => concat(map($xs, (x) => 1), map($xs, (x) => 1))\n" + nested, true, true},
-		{"values of a constant size", "@start\nrule main []int = e \",\" level(e, mul) $$ => list(1, 2, 3)\n" + operators, false, false},
+		{"values of a constant size beside a source", "@start\nrule main []int = e \",\" level(e, mul) $$ => list(1, 2, 3)\n" + operators, false, true},
+		{"no source", "@start\nrule main = a \",\" a $$\nrule a = \"x\" b\nrule b = \"y\"\n", false, false},
+		{"values of a constant size", "@start\nrule main []int = a \",\" a $$ => list(1, 2, 3)\nrule a = \"x\"\n", false, false},
+		{"a bounded match read by an action", "@start\nrule main = x:\"abc\" y:[a-z] #repeat(3) $$ => text($x) + text($x) + text($y)\n", false, false},
 	} {
 		sw := corepass.SiteSwitches{NoRunSites: c.noSites}
 		got := classifySourceWith(t, c.src, sw)

@@ -60,7 +60,8 @@ grammar-size term. `c` sums `B(r, E(r))` over every rule that the start rule rea
 each of them, so `c` contains one evaluation of every reached rule with the memo keys of its calls: a grammar whose
 memo keys read 280 variables has a large `c` and therefore a large `k`, which is why the default of 2^20 rejects it on a
 one-character input. The second term, 2, is the two events that no position carries: the entry call of the start rule
-and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076).
+and the final syntax error of a failed parse (the first and the eighth rows of the table of record 076). The entry call
+of a start rule that the parse memoizes also counts its key, 1 for each variable, which adds to `k`.
 
 `B(r, e)` is the events of `e` evaluations of the body of `r` at one position, each part counted as often as those
 evaluations evaluate it there (its multiplicity, below). A multiplicity has the form `f + p * e`: `p` for each
@@ -81,14 +82,16 @@ the units it counts.
 | In a grammar with a recovery: a call | 1 more, for the list of recovered errors that the call may record when it reuses a result (the `A` of Lemma 14) |
 | In a grammar with a recovery: the body of a rule | 1 more for the take at the store that ends its evaluation, and for an Operators Rule 1 more for each evaluation of each line (the `S` of Lemma 14) |
 | The action of the rule | the units of its values, once |
+| The body of the leader of a left-recursion cycle | 1 more, for the step of the growth that evaluates it |
 
 The multiplicity of a part is `e` outside every scanning source. A scanning source that is evaluated `m` times at one
 position has at most `6 + m` activations there over all evaluations (Lemma 4, the cover of a scanning source): 6 for
 each position, the 3 evaluations of a memo key in each of the 2 variants, and 1 more for each evaluation, its last,
-which does not succeed, plus the growth terms of Lemma 5 that `E` counts. The proof shows this for a source, other than
+which does not succeed, plus the growth terms of Lemma 5 that `E` counts. The proof shows this, given step 1 of its
+Open Steps, for a source, other than
 a bounded scan, in a rule that calls a rule or is memoized at its calls; the derivation takes the same count for a
-source in a rule that calls no rule and is not memoized at its calls and for a bounded scan, which it reports as
-unproved ([The Report](#the-report)). So the body of a repetition without an upper bound counts `6 + m` for a
+source in a rule that calls no rule and is not memoized at its calls and for a bounded scan. It reports a bound that
+takes the count for any source as unproved ([The Report](#the-report)). So the body of a repetition without an upper bound counts `6 + m` for a
 repetition of multiplicity `m`, and nested repetitions add: the body of a repetition inside one evaluated `e` times
 counts `6 + 6 + e`. A repetition with an upper bound `u` is no scanning source and counts its body `u` times for each
 evaluation, `u * m`; an option counts it once. A line of an Operators Rule counts as often as the evaluations of the body evaluate it
@@ -117,7 +120,7 @@ binding levels at which a place calls `r` (the start rule is called at none, whi
 
 | Rule | Evaluations |
 | --- | --- |
-| The leader of a left-recursion cycle | `(2 + W) * g + 6 * P` with `g = 2 * L(r)` growths at one position, one in each lookahead state and binding level: 2 steps of each outer growth, `W` for the growth activations that start within `W` positions after the growth, and the other successful growth activations, 6 for each of the `P` places that can start a growth of the cycle |
+| The leader of a left-recursion cycle | `(2 + c_W) * g + 6 * P` with `g = 2 * L(r)` growths at one position, one in each lookahead state and binding level: 2 steps of each outer growth, `c_W` for the growth activations that start within `c_W` positions after the growth, and the other successful growth activations, 6 for each of the `P` places that can start a growth of the cycle |
 | Memoized by a parse without missing-token insertion | `3 * V(r) * L(r)`, where `V(r)` is 2 when the rule can have a value-free twin (a rule calls it, and it has no action, is not an Operators Rule, has no `#stream` and is on no cycle) and 1 otherwise |
 | Any other, the other rules of a left-recursion cycle included | the sum, over the places in the bodies of its callers that call it, of the multiplicity of the place for `E` of the caller evaluations, and 1 more for the start rule, which the entry call evaluates |
 
@@ -167,10 +170,12 @@ Each action expression, the action of a rule, of an operand or an operator line,
 
 `k + a * u + sum over the repetitions s of the rule of i_s * it_s`
 
-where `u` is the **read input** of the evaluation in bytes, as Lemma 6 defines it: the own span of the evaluation of the
-rule, and the own spans of the evaluations of the same recursion that it reaches through the values of calls on the
-recursion; and `it_s` is the number of iterations of the repetition `s` of the rule in the evaluation. `k`, `a` and
-`i_s` are constants of the grammar.
+where `u` is the **read input** of the evaluation, as Lemma 6 defines it: the activations of the scanning sources in
+the own span of the evaluation of the rule, and in the own spans of the evaluations of the same recursion that it
+reaches through the values of calls on the recursion; and `it_s` is the number of iterations of the repetition `s` of
+the rule in the evaluation. `k`, `a` and `i_s` are constants of the grammar. The bytes of a match that the grammar
+bounds are part of `k`, not of `u`: an evaluation reads them again wherever it is evaluated, so they are a constant of
+each evaluation (the local cost of Lemma 6), and no cover counts them for each position.
 
 The classifier derives the charge from the structure of the expression and the unit table. Each value that the
 expression reads or builds has a **size form** of the same shape for three quantities: its size (the bytes of a string,
@@ -194,9 +199,18 @@ Each `+` counts the string it builds, so a left-associated chain of `m` operands
 
 The size of a capture comes from its match:
 
-- a match that holds no call on a recursion with the rule lies in the own span: its text is at most its bytes, a list
-  of a repetition has at most one element more than its bytes, and the value of a call has the form of the value of
-  the callee with each of its quantities bounded by the bytes of the match;
+- the bytes of a match that holds no call on a recursion with the rule are a constant plus a term of `u`. A literal
+  counts its bytes (four for each character with `#ignorecase`), a character or a class the widest encoding of its
+  characters, a sequence the sum of its parts, a choice the largest of each, a repetition with an upper bound that many
+  times its body, a call of a rule that is not recursive the bytes of its body. A repetition without an upper bound is
+  a scanning source: it adds no constant, and its term has the constant of its body as coefficient, the most bytes of
+  one activation. A source inside it is activated for each of its activations, `6 + (6 + m)` times at a position for
+  `m` evaluations of the place, so its term counts twice. The match of a recursive rule off the recursion of the rule
+  has the term alone, with `W` as coefficient: the widest UTF-8 encoding of a character that a terminal the start rule
+  reaches can consume, 1 for a grammar of ASCII terminals and 4 with `.`, a negated class or `#ignorecase`;
+- the text of such a match is at most its bytes, a list of a repetition without an upper bound has at most one element
+  more than the activations of the repetition and a list of one with an upper bound at most that bound, and the value
+  of a call has the form of the value of the callee;
 - the list of a repetition of the rule that holds such a call has `it_s` elements;
 - the value of a call on the recursion has the form of the value of the callee one level down: the bytes of its own
   span count in `u`, and the iterations of one of its repetitions too when each iteration consumes a byte outside the
@@ -204,19 +218,19 @@ The size of a capture comes from its match:
   `$lhs`, `$rhs` and `$value` of an Operators Rule.
 
 In `map`, `filter` and the folds over a list whose elements are distinct matches (a repetition, and `map`, `filter` and
-`concat` of such lists), the terms that the charge of the lambda reads from the element add up to those of the list, and
+`concat` of such lists), the terms that the charge of the lambda reads from the element add up to those of the list, twice for a
+term of `u`, which is that of a source inside the iterations of the list, and
 its constant counts once for each element; over a list of `c` elements that the grammar bounds, the charge counts `c`
 times. A term that the lambda reads from outside it and that is not a constant has no such sum.
 
 **Placement.** The constant `k` counts at the place of the expression, at the multiplicity of that place, as any other
 part. `i_s` counts as a part of the body of `s`, once for each iteration, so at the multiplicity of the body of `s`.
-`a` counts once for each byte of the read input of each evaluation of the expression: Lemma 6 counts the read input of
-a copy as activations of a scanning source (Lemma 4), so an expression at a place of multiplicity `m` counts
-`a * W * (6 + m)`, the cover of a source at that place. A byte is a position unit of a byte parse and at most `W` of a
-code-point parse, with `W` the widest UTF-8 encoding of a character that a terminal the start rule reaches can consume:
-1 for a grammar of ASCII terminals, and 4 with `.`, a negated class or `#ignorecase`. Lemma 6 states no constant for
-this count, so a bound with an expression whose `a` is not 0, or with an `i_s` on a repetition without an upper bound,
-is reported as unproved ([The Report](#the-report)).
+`a` counts once for each activation of a scanning source in the read input of each evaluation of the expression: Lemma
+6 counts the read input of a copy as activations of a scanning source (Lemma 4), so an expression at a place of
+multiplicity `m` counts `a * (6 + m)`, the cover of a source at that place. Lemma 6 states no constant for this count,
+so a bound with an expression whose `a` is not 0, or with an `i_s` on a repetition without an upper bound, is reported
+as unproved ([The Report](#the-report)). A comparison of strings counts the shorter operand; the charge takes the
+operand whose form is a constant when one is, and otherwise the form with the smaller coefficients.
 
 The charges are derived on the rules as the grammar writes them, the rules whose parts `B` counts, not on the cost
 view.
@@ -236,8 +250,8 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Constant | Value | Lemma | Status |
 | --- | --- | --- | --- |
 | Evaluations of a memoized rule | 3 per variant, binding level and combination | Lemma 3 | proved |
-| Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed and the input that an operation reads | Lemma 4, *Cover of a source* | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, for which the proof states no constant; for a bounded scan, which the claim leaves out; for the iterations of the walks of a site that keeps records, which in a parse that keeps records are those of Lemma 17, counted there without a stated constant; and for what lies inside those iterations, for which the count of Lemma 4 is not shown (step 8 of Open Steps); the derivation takes the same count for all four and reports the bound as unproved |
-| Evaluations of the parts of an Operators Rule | for `s` activations that succeed: `12 + 39 * s` tries and operator actions, `13 + 39 * s` levels, prefix parts, operand items and operand actions, `25 + 78 * s` rounds and infix and postfix parts, `38 + 117 * s` evaluations of the `skip`; the activations that do not succeed are among the tries | Lemma 4, Evaluations of the parts of an Operators Rule | proved; the activations that succeed counted by the cover |
+| Cover of a scanning source | `6 + m` activations at one position for `m` evaluations of the source, over the whole parse, plus the growth terms of Lemma 5; this counts the iterations of a repetition, the activations of the operators that succeed and the input that an operation reads | Lemma 4, *Cover of a source* | conditional on step 1 of Open Steps for a source, other than a bounded scan, in a rule that calls a rule or is memoized at its calls; unproved for a source in a rule that calls no rule and is not memoized at its calls, for which the proof states no constant; for a bounded scan, which the claim leaves out; for the iterations of the walks of a site that keeps records, which in a parse that keeps records are those of Lemma 17, counted there without a stated constant; and for what lies inside those iterations, for which the count of Lemma 4 is not shown (step 8 of Open Steps); the derivation takes the same count for all four and reports the bound as unproved; a bound that takes the cover for any source is reported as unproved, the conditional case included |
+| Evaluations of the parts of an Operators Rule | for `s` activations that succeed: `12 + 39 * s` tries and operator actions, `13 + 39 * s` levels, prefix parts, operand items and operand actions, `25 + 78 * s` rounds and infix and postfix parts, `38 + 117 * s` evaluations of the `skip`; the activations that do not succeed are among the tries | Lemma 4, Evaluations of the parts of an Operators Rule | proved; the activations that succeed counted by the cover, so a bound with the operators of an Operators Rule is reported as unproved |
 | Steps of the outer growths of a leader | 2 for each position, lookahead state, binding level and combination, and their successful growth activations | Lemma 5, Steps of the growths of a cycle, part 1 | conditional on steps 1 and 4 of Open Steps |
 | Successful growth activations | `c_W`, the longest committing word in bytes, for each growth, and 6 at each position for each place that can start a growth of the cycle | Lemma 5, Steps of the growths of a cycle, part 1 | `c_W` for each growth conditional on steps 1 and 4 of Open Steps; the 6 for each place derived, not proved: the proof gives no explicit constant, and counts second outer growths, dropped steps, repeats inside a family and its part 3 without constants, so a bound with a leader is reported as unproved |
 | Evaluations of the other rules of a cycle in a step | 1 for each chain of left calls from the leader through rules other than leaders | Lemma 5, Steps of the growths of a cycle, part 3 | conditional on steps 1 and 4 of Open Steps |
@@ -245,7 +259,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Lookahead states | 2 | Evaluations of Rules | specified |
 | Evaluations of a rule that is not memoized | the evaluations of the places that call it, the activations of the scanning sources of the caller that enclose a place included | Lemma 10 | proved |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 | proved |
-| The read input of an action | `a * W * (6 + m)` for an expression of charge `a` for each byte at a place of multiplicity `m`, and its charge for each iteration at the multiplicity of the body of the repetition (The Charge of an Action) | Lemma 6 | derived, not proved: Lemma 6 bounds the sizes by a constant times `K(L + 1) * n` given step 1 of Open Steps, without an explicit constant |
+| The read input of an action | `a * (6 + m)` for an expression of charge `a` for each activation of a scanning source at a place of multiplicity `m`, and its charge for each iteration at the multiplicity of the body of the repetition; the bytes of a match that the grammar bounds are a constant of each evaluation (The Charge of an Action) | Lemma 6 | the constant of a bounded match proved, as the local cost; the term of the read input derived, not proved: Lemma 6 bounds the sizes by a constant times `K(L + 1) * n` given step 1 of Open Steps, without an explicit constant |
 | Iterations of a run site | the cover of the repetition, as without records, each copied at most once | Lemma 17 and (R2) of the Setting; [Lemma 7](../../../spec/proofs/run-sites.md#lemma-7-run-site-walks-again-from-one-start) of the Run Sites proof for the suffix copies | derived, not proved: Lemma 17 bounds the iterations of the recorded walks by a constant that it does not state, so a bound with a site that keeps records is reported as unproved |
 | The width of a class | 4 | the UTF-8 encoding | specified |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 | proved |
@@ -266,11 +280,13 @@ For a Linear grammar whose charge of an action reads a value with no size form, 
 the expression, the JSON member `noBudget` and `lint.Classification.NoBudget` carry the same text, and the class stays
 Linear.
 When the bound holds a count for which the proof states no constant, it is also marked as conditional on those
-counts. There are five: a scanning source in a rule that calls no rule and is not memoized at its calls; a bounded scan;
+counts. There are five: a scanning source, a repetition without an upper bound or the operators of an Operators Rule,
+whose cover the proof shows only under step 1 of Open Steps in a rule that calls a rule or is memoized at its calls,
+and for which it states no constant in any other rule; a bounded scan;
 a repetition whose walks keep records; the call that starts the growth of a leader, whose 6 at each position for each
 place is derived, not proved; and an action, predicate or binding whose units grow with the input, in whatever rule it
 stands, because Lemma 6 bounds the values that it builds and reads without a stated constant. An action whose values
-have a constant size, such as `list(1, 2, 3)`, adds no such count. The line says
+have a constant size, such as `list(1, 2, 3)` or the text of a match that the grammar bounds, adds no such count. The line says
 `derived; conditional on unproved counts`, and the JSON member and `lint.Budget` carry `unproved`.
 Every Linear grammar of the corpus that has a bound has such a source, the three of the table below among them.
 
@@ -319,7 +335,8 @@ The measured soundness of the bound (below) stays as a test after the switch.
   class, the error, the list and the take of a recovery (the cases `recovery` and `recovery with a call`), and the
   entry, which every case checks as the difference of the two constants. `TestBudgetMemoKey` pins the memo key term
   against a grammar with and without a variable, and `TestBudgetMemberKey` the key of a rule of a cycle other than its
-  leader. `TestBudgetUnproved` pins which counts mark the bound as conditional.
+  leader, and `TestBudgetEntryKey` the key of the entry call of a memoized start rule that reads a variable.
+  `TestBudgetUnproved` pins which counts mark the bound as conditional.
 - Seven terms of the derivation have a switch that leaves the term out, and a test that fails without it: the
   activations of the operators, the evaluations of a memoized rule, the caller cover, the charges of actions, the keys
   and suffix copies of run sites, the steps of growths and the committing word. The key of a rule of a cycle other than
@@ -334,6 +351,10 @@ The measured soundness of the bound (below) stays as a test after the switch.
   recursion and a value with no size form. Two witnesses are parsed on the closure and the bytecode backends in both
   position units: the joined text above, and a grammar whose memoized rule is evaluated three times. The budget bounds
   each, and the mutant that charges 1 for each action, or that counts two evaluations of a memoized rule, does not.
+  Two more witnesses read a bounded match in an action, at a place that is evaluated at every position: a join of ten
+  texts of a match of 200 bytes, and twenty comparisons of such a text with a constant. Their parses count about 10,400
+  and 3,400 units for each position, and the budget, which charges the bytes of the match at each evaluation of the
+  place, bounds both.
 - A long-tier property test derives the budget of random Linear grammars with actions (joins of up to 128 operands,
   lists, `map`, `filter`, `concat`, folds, comparisons and `len`, over a flat list and over nested parentheses whose
   levels hold the lists of the levels below) and of JSON, and checks it against parses of valid and truncated random
@@ -351,8 +372,12 @@ The measured soundness of the bound (below) stays as a test after the switch.
   | JSON | `1756 * n + 1758` | 68 | 0.007 |
   | policy | `162 * n + 164` | 5 | 0.018 |
   | recover | `355 * n + 357` | 53 | 0.022 |
+  | bounded | `120484 * n + 120486` | 23 | 0.141 |
 
-  The bound is about 45 to 140 times the largest count. A bound with half the constants still holds on this corpus, so the
+  The bounded grammar is not part of that corpus. It is in the test for the reads of bounded matches: its rules join
+  and compare the text of a match of 200 bytes at every position, so a derivation that charges such a read by the
+  input it covers and not by its length at each evaluation falls below the measured units. The bound of the other
+  three is about 45 to 140 times the largest count, and that of the bounded grammar about 7 times. A bound with half the constants still holds on this corpus, so the
   mutant divides them by 256 and must be exceeded by some parse of each grammar; this also fails a derivation that grows
   looser than that. The divisor must pass the largest ratio of the bound to the measured units, about 143 for JSON, for
   the mutant to be exceeded at all; 256, the next power of two, leaves JSON a margin of about 1.8, so that a change of
