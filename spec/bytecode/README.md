@@ -109,7 +109,6 @@ A walk of the site keeps a record of a position for the values that the variable
 | Capture trail | Writes to captures (frame, slot, previous value) |
 | Environment | The values of the declared variables, as a persistent vector indexed by variable slot (the position in the variable table). Saved environments are never modified: rebinding a variable copies only the path to its slot. A parse starts from the environment built from the variable table, so every declared variable is bound before the start rule runs. |
 | Recovered errors | Syntax errors recovered by `#recover` |
-| Strict | Set in a [strict pass](../runtime/parsing.md#strict-first-recovery): `#recover` is inert |
 | `silent` | While positive, expectations are not recorded |
 | Farthest failure | A position and the set of expectations recorded there. A parse that does not [record expectations](../runtime/parsing.md#recording-expectations) tracks the position only: the set holds at most a placeholder that stands for a failure at the position and describes nothing |
 | Memo | (rule, position, level) → result |
@@ -123,24 +122,29 @@ there is no stack of backtrack entries.
 
 A parse runs its strict pass, and then its recovery pass where [Strict-First
 Recovery](../runtime/parsing.md#strict-first-recovery) says so, as two runs of the
-VM with separate state. The strict pass runs with the Strict state set and with
-the rule flags and left-recursion leaders of the [strict
-analysis](../language/parser-expressions.md#left-recursion). A recovery pass that
-inserts runs the insertion module, and one that does not runs the module of the
-parse, in both cases with the Strict state clear. In a Strict run a `#recover`
-whose expression fails fails with it: the run records no error, does not run the
-skip and builds no error value, and it counts only the units of the expression
-and of the `#recover` itself. A
-[strict-only](../runtime/parsing.md#strict-only-parses) parse is the strict pass
-alone.
+VM with separate state.
 
-A module carries the rule flags of the strict analysis explicitly beside those of
-its recovery analysis, and a module flag records that it does; a module without
-that flag is rejected. It also carries for each rule whether the rule
-[reaches](../runtime/parsing.md#recovery-enabled) a fallible `#recover` and whether
-it reaches a `#missing` literal. A runtime decides whether recovery is enabled and
-whether a rule is [pass-independent](../runtime/parsing.md#pass-independent-rules)
-from these two, not from the instructions.
+The strict pass needs the rule flags and left-recursion leaders of the [strict
+analysis](../language/parser-expressions.md#left-recursion), which the
+instructions of [Flow bodies](#flow-bodies) depend on. Where they differ from
+those of the module of the parse, a compiled grammar carries a **strict module**,
+a part of its own as the insertion module is, and the strict pass runs it.
+Otherwise the strict pass runs the module of the parse. A recovery pass that
+inserts runs the insertion module, and one that does not runs the module of the
+parse.
+
+`STRICT` answers whether the run is a strict pass. In a strict pass a `#recover`
+whose expression fails fails with it: the run records no error, does not run the
+skip and builds no error value, and it counts only the units of the expression and
+of the `#recover` itself. A [strict-only](../runtime/parsing.md#strict-only-parses)
+parse is the strict pass alone.
+
+Each rule of a module carries the bit `Recovers`, whether the rule
+[reaches](../runtime/parsing.md#recovery-enabled) a fallible `#recover`, and the
+bit `Missing`, whether it reaches a `#missing` literal. A runtime derives whether
+recovery is enabled and whether a rule is
+[pass-independent](../runtime/parsing.md#pass-independent-rules) from these two;
+a module does not store pass independence.
 
 ## Rule Calls
 
