@@ -48,33 +48,14 @@ func parseChargedTuned(t *testing.T, prog *Program, input string, b Backend, tun
 // recording of expectations and the test-only settings), returning the tree as a node.
 func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions) (value.Node, string, uint64) {
 	t.Helper()
-	start := prog.ResolveStart("")
-	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, textSource(input))
-	if err != nil {
-		t.Fatal(err)
-	}
-	control.Check()
-	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
-	p.Input = state.NewControlledTextInput(input, o.Unit, true, p.Scratch, control)
-	control.AttachMemory(p)
-	p.MaxDepth, _ = state.DepthLimit(o, o.Backend)
-	p.Expectations = o.Expectations
-	p.DeferMemo = true
-	p.SetTuning(o.Tune)
-	n, err := active.Run(p, o.Backend, start)
-	if !p.Aborted {
-		control.Check()
-	}
+	var used uint64 // nothing is charged where budget controls are compiled out
+	o.ComputeReport = &used
+	n, err := prog.ParseWith("", input, o)
 	msg := "<nil>"
 	if err != nil {
 		msg = err.Error()
 	}
-	var used uint64 // nothing is charged where budget controls are compiled out
-	if control != nil {
-		used = control.Used
-	}
-	return value.NodeOf(n), msg, used
+	return n, msg, used
 }
 
 // jsonFlowPrograms returns the JSON grammar compiled as usual, and the same grammar compiled to a

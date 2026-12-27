@@ -16,6 +16,7 @@ import (
 	"syntaxir.dev/sxir/internal/driver/entry"
 	gensrc "syntaxir.dev/sxir/internal/driver/generate"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -120,14 +121,16 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 			t.Fatal(backend, n, err, "want", want, wantErr)
 		}
 	}
-	// Stream parses, iterators and Documents insert as the parse of the whole input does.
+	// Stream parses and iterators run one recovering pass, without a strict pass before it, so they
+	// insert as such a parse of the whole input does.
+	_, passErr := p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOnly}).Parse(";", engine.WithMissingTokens(2))
 	var streamed []string
 	streamErr := p.ParseStream(strings.NewReader(";"), func(n value.Node) error {
 		streamed = append(streamed, fmt.Sprint(n))
 		return nil
 	}, engine.WithMissingTokens(2))
-	if fmt.Sprint(streamErr) != fmt.Sprint(wantErr) || len(streamed) == 0 {
-		t.Fatal("stream", streamed, streamErr, "want", wantErr)
+	if fmt.Sprint(streamErr) != fmt.Sprint(passErr) || len(streamed) == 0 {
+		t.Fatal("stream", streamed, streamErr, "want", passErr)
 	}
 	it, err := p.Iterate(strings.NewReader(";"), engine.WithMissingTokens(2))
 	if err != nil {
@@ -137,8 +140,8 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 	for {
 		n, ok, err := it.Next()
 		if !ok {
-			if fmt.Sprint(err) != fmt.Sprint(wantErr) {
-				t.Fatal("iterator", err, "want", wantErr)
+			if fmt.Sprint(err) != fmt.Sprint(passErr) {
+				t.Fatal("iterator", err, "want", passErr)
 			}
 			break
 		}
@@ -147,6 +150,7 @@ func TestMissingTokensPublicPaths(t *testing.T) {
 	if fmt.Sprint(iterated) != fmt.Sprint(streamed) {
 		t.Fatal("iterator", iterated, "stream", streamed)
 	}
+	// Documents insert as the parse of the whole input does.
 	doc, err := p.NewDocument(";", engine.WithMissingTokens(2))
 	if err != nil {
 		t.Fatal(err)

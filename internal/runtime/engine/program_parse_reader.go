@@ -203,7 +203,8 @@ func (prog *Program) ParseReaderAtWith(start string, r io.ReaderAt, size int64, 
 
 // parseSource parses the input of src as ParseWith parses a string: the string of a text source,
 // or else the input that r yields, read as the parse demands it. A reader parse keeps the whole
-// input that it reads. It returns the stored value of the parse.
+// input that it reads. It runs the passes of the parse (planPasses) and returns the stored value of
+// the parse.
 func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseOptions) (n *valueimpl.Node, err error) {
 	reportCompute(o, nil)
 	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
@@ -227,14 +228,18 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if err := prog.checkMode(o, false); err != nil {
 		return nil, err
 	}
-	active, _, control, err := prog.admitParse(start, o, optionsFamily(o), false, src)
+	if err := prog.admitPasses(start, o); err != nil {
+		return nil, err
+	}
+	ps := prog.planPasses(start, o)
+	active, _, control, err := prog.admitFirst(start, o, ps, optionsFamily(o), false, src)
 	if err != nil {
 		return nil, err
 	}
 	defer reportCompute(o, control)
 	control.Check()
 	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
+	defer func() { p.ReleaseBatchScratch() }() // the parser of the last pass
 	switch {
 	case r == nil:
 		p.Input = state.NewControlledTextInput(src.text, o.Unit, !o.Recognize, p.Scratch, control)
@@ -243,6 +248,35 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	default:
 		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
 	}
+	commits := p.ReaderCommits
+	if ps.recovers && commits && ps.mut != state.PassRereadCounted {
+		// The recovery pass reads the input from its start, so the strict pass keeps what it
+		// drops, outside its memory count.
+		p.KeepForReread()
+	} else if ps.recovers {
+		p.ReaderCommits = false // the mutant: the strict pass holds the whole input in its window
+	}
+	n, err = active.runBatchPass(p, o, start, control, ps.first())
+	strictErr := ps.fallsBack(p, err)
+	if strictErr == nil {
+		return n, err
+	}
+	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
+		return nil, err
+	}
+	p = ps.startRecoveryPass(p, active, control, commits)
+	n, err = active.runBatchPass(p, o, start, control, recoveryPass)
+	err, ok := ps.outcome(p, strictErr, err)
+	if !ok {
+		n = nil
+	}
+	return n, err
+}
+
+// runBatchPass runs the pass run of a whole-input parse with the options o on p, whose input is
+// set: a strict pass inserts nothing, and any other pass inserts under the whole missing-token
+// limit when the program of active inserts.
+func (active *Program) runBatchPass(p *state.Parser, o ParseOptions, start string, control *state.BudgetControl, run passRun) (n *valueimpl.Node, err error) {
 	control.AttachMemory(p)
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
@@ -250,7 +284,8 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	p.ContextMemoOff = o.ContextMemoOff
 	p.SetTuning(o.Tune)
 	p.ContextMemoExamined = o.ContextMemoExamined
-	if o.MissingTokens > 0 && active.HasMissing {
+	run.set(p)
+	if !run.strict && o.MissingTokens > 0 && active.HasMissing {
 		p.StartMissing(o.MissingTokens)
 	}
 	if o.Traced() {
@@ -261,6 +296,9 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	n, err = active.Run(p, o.Backend, start)
 	if !p.Aborted {
 		control.Check()
+	}
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
 	}
 	if o.Recognize {
 		n = nil

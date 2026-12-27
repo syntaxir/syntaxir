@@ -10,7 +10,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
-	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -47,8 +46,13 @@ func TestMissingTokensInsertionOnlyLeftRecursion(t *testing.T) {
 			}
 			for xs := 1; xs <= 4; xs++ {
 				input := "y" + strings.Repeat("x", xs)
-				// The insertions are all at the start, where their diagnostics are one syntax error.
-				n, _ := requireInsertions(t, prog, input, o, 1)
+				// The strict pass's error, after "y", leads; the insertions are all at the start, where
+				// their diagnostics are one syntax error (spec/runtime/parsing.md, "Strict-First
+				// Recovery").
+				n, errs := requireInsertions(t, prog, input, o, 2)
+				if errs[0].Pos != 1 || errs[1].Pos != 0 {
+					t.Fatalf("controlled %v: %q: errors %v", controlled, input, errs)
+				}
 				if !recognize && len(statetest.MissingNodes(t, n)) != xs {
 					t.Fatalf("controlled %v: %q: missing nodes %d", controlled, input, len(statetest.MissingNodes(t, n)))
 				}
@@ -87,9 +91,9 @@ func TestMissingTokensInsertionOnlyLeftRecursionLimits(t *testing.T) {
 		want := render(prog.ParseWith("main", input, ParseOptions{Expectations: true, MissingTokens: 1000}))
 		capped := false
 		for limit := 1; limit <= 50; limit++ {
-			n, err := prog.ParseWith("main", input, ParseOptions{Expectations: true, MissingTokens: limit})
-			var exceeded *runtime.MissingTokenLimitError
-			if errors.As(err, &exceeded) {
+			var exceeded *state.MissingLimitStop
+			n, err := prog.ParseWith("main", input, withLimitStop(ParseOptions{Expectations: true, MissingTokens: limit}, &exceeded))
+			if exceeded != nil {
 				if capped {
 					t.Fatalf("%q: limit %d exceeded after a smaller limit sufficed", input, limit)
 				}

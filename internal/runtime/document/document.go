@@ -39,20 +39,47 @@ type Document struct {
 	back     state.Backend // resolved construction backend
 	defaults state.ParseOptions
 	in       state.Input // current text (fully loaded)
-	memo     *state.MemoTable
+	// strict is the strict memo with its records: the memo of the strict pass of a parse with
+	// recovery enabled, and the one memo of any other parse. recovery is the recovery memo with its
+	// records, for the recovery pass, or nil when the Document has recovery disabled or is
+	// strict-only (spec/runtime/documents.md#recovery).
+	strict   pass
+	recovery *recoveryPass
 	stats    runtime.ParseStats
-	edits    []state.DocEdit // all edits so far, which memo entries apply when they are looked up
-	runs     map[state.RunKey]*state.RunRecord
-	runGen   uint32             // edit generation of runs; unchanged parses keep this map
-	kids     []*valueimpl.Node  // the parser's stack of repetition values, kept for the next parse
-	machine  state.BackendState // the backend state of the last parse, cleared and kept for the next one
-	// resumed is the number of repetition elements the last Parse resumed (for tests).
-	resumed int
+	edits    []state.DocEdit   // all edits so far, which memo entries apply when they are looked up
+	kids     []*valueimpl.Node // the parser's stack of repetition values, kept for the next parse
 	// Candidate-only weak reference: dropped snapshots must remain collectible.
 	previousSnapshot weak.Pointer[snapshotGraph]
 	// previousRoot is the root of the last published snapshot graph (0 before one): the logical
 	// fact that a snapshot was taken, which stays when the collector drops previousSnapshot.
 	previousRoot int
+}
+
+// pass is a memo of a Document with the records kept beside it, for the parses of one pass.
+type pass struct {
+	runner  Runner // the program of the pass
+	memo    *state.MemoTable
+	runs    map[state.RunKey]*state.RunRecord
+	runGen  uint32             // edit generation of runs; unchanged parses keep this map
+	machine state.BackendState // the backend state of the pass's last parse, cleared and kept for the next one
+	// resumed is the number of repetition elements the pass's last parse resumed (for tests).
+	resumed int
+}
+
+// recoveryPass is the recovery memo of a Document with recovery enabled and what runs its passes.
+type recoveryPass struct {
+	pass
+	// outcome returns the error of a parse whose recovery pass ended on p with err after a strict
+	// pass that failed with strictErr, and whether the value of the recovery pass is the parse's
+	// (the engine's rule of the passes, under the mutant mut of the tests, state.Tuning.PassMut).
+	outcome func(mut int, p *state.Parser, strictErr *value.SyntaxError, err error) (error, bool)
+}
+
+// Recovery is the recovery pass of a Document with recovery enabled: the program that runs it and
+// the rule that picks the outcome of a parse whose strict pass fails (recoveryPass.outcome).
+type Recovery struct {
+	Runner  Runner
+	Outcome func(mut int, p *state.Parser, strictErr *value.SyntaxError, err error) (error, bool)
 }
 
 // Runner is the program a Document parses with. The engine's Program
@@ -67,12 +94,30 @@ type Runner interface {
 	Shared() *state.SharedProgram
 	// Run parses p's input from the rule start on backend b.
 	Run(p *state.Parser, b state.Backend, start string) (*valueimpl.Node, error)
+	// LinkStrict prepares the rules of this runner on backend b for a recovery pass that reads the
+	// memo of a strict pass that strict ran (state.Rule.StrictID), under the budget control c. Both
+	// are runners that PrepareRun returned for the parse.
+	LinkStrict(strict Runner, b state.Backend, c *state.BudgetControl) error
 }
 
-// New returns a Document that parses the text in from the rule start
-// with runner on backend back. o holds the construction options.
-func New(runner Runner, start string, back state.Backend, o state.ParseOptions, in state.Input) *Document {
-	return &Document{identity: new(documentIdentity), sequence: 1, runner: runner, start: start, back: back, defaults: o, in: in, memo: state.NewMemoTable()}
+// New returns a Document that parses the text in from the rule start on backend back: with runner
+// alone, or, with recovery enabled (rec not nil), with runner in the strict pass and rec.Runner in
+// the recovery pass. o holds the construction options.
+func New(runner Runner, rec *Recovery, start string, back state.Backend, o state.ParseOptions, in state.Input) *Document {
+	d := &Document{identity: new(documentIdentity), sequence: 1, start: start, back: back, defaults: o, in: in}
+	d.strict = pass{runner: runner, memo: state.NewMemoTable()}
+	if rec != nil {
+		d.recovery = &recoveryPass{pass: pass{runner: rec.Runner, memo: state.NewMemoTable()}, outcome: rec.Outcome}
+	}
+	return d
+}
+
+// passes returns the memos of the Document: the strict memo, then the recovery memo if it has one.
+func (d *Document) passes() []*pass {
+	if d.recovery == nil {
+		return []*pass{&d.strict}
+	}
+	return []*pass{&d.strict, &d.recovery.pass}
 }
 
 // maxEdits bounds the edit log: when it is full, the memo is dropped and the log restarts. It is a
@@ -112,6 +157,11 @@ func (d *Document) parseStored(o state.ParseOptions) (*valueimpl.Node, error) {
 
 // parseWithCapture keeps parsing and result capture inside one interruption and
 // cleanup boundary. capture uses the same controller as the parser.
+//
+// With recovery enabled the parse runs the strict pass on the strict memo and, only when that pass
+// fails with a syntax error, the recovery pass on the recovery memo, under the same control, whose
+// units continue from the strict pass (spec/runtime/documents.md#recovery). capture sees the parser
+// and the outcome of the pass that decides the parse.
 func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Parser, *valueimpl.Node, error) error) (n *valueimpl.Node, err error) {
 	if err := d.checkOptions(o); err != nil {
 		return nil, err
@@ -120,20 +170,22 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		*o.ComputeReport = 0
 	}
 	var p *state.Parser
-	executionStarted := false
+	cur := &d.strict                          // the pass that p runs
+	executionStarted, counted := false, false // counted: the counts of p are in d.stats
+	limited := false                          // the missing-token limit stopped the recovery pass
 	defer func() {
 		x := recover()
 		if p != nil {
+			p.CloseTrace()
 			if executionStarted {
 				if x != nil {
 					p.Aborted = true
 				}
-				d.finishParse(p)
+				d.finishParse(cur, p, !counted, limited)
 			}
 			// Setup has not changed Document-owned state. Detach only the
 			// temporary parser if admission or the pre-run check failed.
-			p.Control = nil
-			p.ReleaseTraceReferences()
+			d.detach(p)
 		}
 		if x != nil {
 			if f, ok := x.(state.Fatal); ok {
@@ -165,51 +217,66 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		defer func() { *o.ComputeReport = c.Used - c.Doc }()
 	}
 	c.Check()
+	if lim.Memory != 0 && d.retainedBytes() > lim.Memory && d.recovery != nil && o.Tune.DocPassMut != state.DocPassReleaseBoth {
+		// The caches pass the limit: release the recovery memo first. Recovery stays on, and the
+		// recovery pass reads the strict memo for the pass-independent rules.
+		d.invalidatePass(&d.recovery.pass)
+	}
 	if lim.Memory != 0 && d.retainedBytes() > lim.Memory {
 		// The caches alone pass the limit: drop them and parse from scratch, rather than fail
 		// every later parse of the Document.
 		d.ResetHistory()
 	}
-	active, setupErr := d.runner.PrepareRun(d.back, c)
+	d.stats = runtime.ParseStats{} // the counts of this parse's passes (countPass)
+	active, setupErr := d.strict.runner.PrepareRun(d.back, c)
 	if setupErr != nil {
 		return nil, setupErr
 	}
-	runs, lastRuns := d.runs, d.runs
-	gen := uint32(len(d.edits))
-	if runs != nil && d.runGen == gen {
-		// Memo hits may skip every repetition. Keep valid same-generation
-		// records without copying the map or advancing their edit generation.
-		lastRuns = nil
-	} else {
-		runs = map[state.RunKey]*state.RunRecord{}
-	}
-	p = &state.Parser{Prog: active.Shared(), Input: d.in, Memo: d.memo, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
-		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
-	p.Control = c
-	p.SetTuning(o.Tune)
-	if o.MissingTokens > 0 && p.Prog.HasMissing {
-		// Each parse has the whole limit, as a parse from scratch of the text has. The memo keeps
-		// no result of a rule that can insert and the runs keep no element that reached an
-		// insertion, so a later parse reuses no insertion and no attempt of this one.
-		p.StartMissing(o.MissingTokens)
-	}
-	if c != nil && lim.Memory != 0 {
-		c.SetRetained(d.historyBytes())
-		c.AttachMemory(p)
-	}
-	if o.Traced() {
-		p.SetTrace(o.Trace, o.Profiles)
-		p.SelectTrace(o.TraceSelection)
-		defer p.CloseTrace()
-	}
-	c.Check()
-	if reuseDocumentVMValues && d.machine != nil {
-		d.machine.Keep(d.in.Loaded(), false)
-		d.machine.Attach(p)
-		p.Backend = d.machine
-	}
+	// The strict pass of a Document with recovery enabled, and every parse of a strict-only one
+	// (WithoutRecovery, fixed at construction), runs the program without insertion with #recover
+	// inert. A Document without recovery enabled runs its one pass as a parse from scratch would.
+	strict := o.NoRecovery || d.recovery != nil
+	strictActive := active
+	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
 	executionStarted = true
 	n, err = active.Run(p, d.back, d.start)
+	if strictErr := d.fallsBack(p, err); strictErr != nil {
+		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs
+		// from fresh state on the recovery memo, reading the strict memo for the pass-independent
+		// rules (state.Parser.MemoLookup). The memory that the strict pass held, apart from what
+		// the Document retains, is no longer reachable.
+		p.CloseTrace()
+		d.finishParse(&d.strict, p, true, false)
+		d.detach(p)
+		p, executionStarted = nil, false
+		rec := d.recovery
+		c.Check()
+		if active, setupErr = rec.runner.PrepareRun(d.back, c); setupErr != nil {
+			return nil, setupErr
+		}
+		if setupErr = active.LinkStrict(strictActive, d.back, c); setupErr != nil {
+			return nil, setupErr
+		}
+		c.ReleasePass()
+		share := d.strict.memo
+		if o.Tune.DocPassMut == state.DocPassShareNone {
+			share = nil
+		}
+		pm := &rec.pass
+		if o.Tune.DocPassMut == state.DocPassOneMemo {
+			pm, share = &d.strict, nil
+		}
+		cur = pm
+		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
+		executionStarted = true
+		n, err = active.Run(p, d.back, d.start)
+		_, limited = err.(*state.MissingLimitStop)
+		limited = limited && p.Aborted
+		var keep bool
+		if err, keep = rec.outcome(o.Tune.PassMut, p, strictErr, err); !keep {
+			n = nil
+		}
+	}
 	if !p.Aborted {
 		c.Check()
 		// Snapshot capture publishes its own diagnostics. Ordinary Parse must
@@ -223,10 +290,15 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 			}
 		}
 	}
-	if capture != nil {
+	if capture != nil && !limited {
+		// A stop at the missing-token limit publishes no snapshot, although the parse returns the
+		// syntax error of its strict pass (spec/runtime/documents.md#missing-tokens).
+		//
 		// The capture and the comparison of a snapshot are work that a parse from scratch does not do:
 		// Document units, which no Compute limit counts and which keep the polls for cancellation and
 		// memory (spec/runtime/documents.md#change-notifications).
+		d.countPass(cur, p)
+		counted = true
 		m := p.FreeBegin(true)
 		err = capture(p, n, err)
 		p.FreeEnd(m)
@@ -234,23 +306,121 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	return n, err
 }
 
+// fallsBack returns the syntax error of the strict pass that ended on p with err when the recovery
+// pass follows it: the Document has recovery enabled, and the pass failed with a syntax error,
+// which is no stop of the parse (state.Parser.Aborted). It returns nil otherwise.
+func (d *Document) fallsBack(p *state.Parser, err error) *value.SyntaxError {
+	if d.recovery == nil || p.Aborted {
+		return nil
+	}
+	e, _ := err.(*value.SyntaxError)
+	return e
+}
+
+// newPassParser returns the parser of a pass of a parse with the options o on the memo pm, run by
+// active under the control c with the limits lim and the depth limit depth: strict reports a strict
+// pass, which inserts nothing and leaves #recover inert (state.Parser.Strict), and share is the
+// strict memo that a recovery pass reads, or nil.
+func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, c *state.BudgetControl, lim runtime.Limits, depth int, strict bool, share *state.MemoTable) *state.Parser {
+	runs, lastRuns := pm.runs, pm.runs
+	gen := uint32(len(d.edits))
+	if runs != nil && pm.runGen == gen {
+		// Memo hits may skip every repetition. Keep valid same-generation
+		// records without copying the map or advancing their edit generation.
+		lastRuns = nil
+	} else {
+		runs = map[state.RunKey]*state.RunRecord{}
+	}
+	p := &state.Parser{Prog: active.Shared(), Input: d.in, Memo: pm.memo, StrictMemo: share, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
+		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
+	p.Control = c
+	p.SetTuning(o.Tune)
+	p.Strict = strict && o.Tune.PassMut != state.PassStrictRecovers
+	// The strict pass of a parse with recovery evaluates the top call of a start rule with #stream,
+	// whose inner calls reuse the memo as usual (spec/runtime/documents.md#recovery).
+	p.EvalStreamTop = strict && d.recovery != nil
+	if !strict && o.MissingTokens > 0 && p.Prog.HasMissing {
+		// Each parse has the whole limit, as a parse from scratch of the text has. The memo keeps
+		// no result of a rule that can insert and the runs keep no element that reached an
+		// insertion, so a later parse reuses no insertion and no attempt of this one.
+		p.StartMissing(o.MissingTokens)
+	}
+	if c != nil && lim.Memory != 0 {
+		// The memory of a Document is the sum of its memos: a pass counts its own memo and the
+		// strict memo it reads through the parser, and what the Document retains besides them.
+		c.SetRetained(d.retainedBesides(pm, share != nil, o.Tune.DocPassMut))
+		c.AttachMemory(p)
+	}
+	if o.Traced() {
+		p.SetTrace(o.Trace, o.Profiles)
+		p.SelectTrace(o.TraceSelection)
+	}
+	c.Check()
+	if reuseDocumentVMValues && pm.machine != nil {
+		pm.machine.Keep(d.in.Loaded(), false)
+		pm.machine.Attach(p)
+		p.Backend = pm.machine
+	}
+	return p
+}
+
+// detach lets the parser p of a pass that has ended, whose trace is closed, go of the parse's
+// control and trace.
+func (d *Document) detach(p *state.Parser) {
+	p.Control = nil
+	p.ReleaseTraceReferences()
+}
+
 // checkOptions rejects the options of a parse that the Document cannot run: stream diagnostics, and a
-// unit, backend, recognition mode, expectations mode or missing-token limit other than those of its
-// construction. A rejected parse changes nothing, not even the change notifications.
+// unit, backend, recognition mode, expectations mode, missing-token limit or recovery setting other
+// than those of its construction. A rejected parse changes nothing, not even the change notifications.
 func (d *Document) checkOptions(o state.ParseOptions) error {
 	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
 		return err
 	}
-	if o.Unit != d.in.Unit || d.runner.SelectBackend(o.Backend) != d.back || o.Recognize || o.Expectations != d.defaults.Expectations || o.MissingTokens != d.defaults.MissingTokens {
-		return fmt.Errorf("document parse cannot change unit, backend, recognition mode, expectations or missing-token limit")
+	if o.Unit != d.in.Unit || d.strict.runner.SelectBackend(o.Backend) != d.back || o.Recognize || o.Expectations != d.defaults.Expectations || o.MissingTokens != d.defaults.MissingTokens || o.NoRecovery != d.defaults.NoRecovery {
+		return fmt.Errorf("document parse cannot change unit, backend, recognition mode, expectations, missing-token limit or recovery")
 	}
 	return nil
 }
 
-// finishParse transfers reusable state before any traced parser is detached.
-// Mandatory cleanup is unbudgeted, so interruption cannot abort it.
-func (d *Document) finishParse(p *state.Parser) {
-	d.stats = p.ReportedStats()
+// finishParse transfers the reusable state of the pass on the memo pm that ended on p, whose trace
+// is closed, before the parser is detached, and adds the counts of the pass to the statistics of
+// the parse when count is set (countPass). Mandatory cleanup is unbudgeted, so interruption cannot
+// abort it.
+//
+// limited reports that the missing-token limit stopped the recovery pass on p: the parse returns
+// the strict error, and the stop drops the recovery memo alone, since the strict pass before it
+// completed (spec/runtime/documents.md#recovery).
+func (d *Document) finishParse(pm *pass, p *state.Parser, count, limited bool) {
+	if count {
+		d.countPass(pm, p)
+	}
+	d.keepPass(pm, p, limited)
+}
+
+// countPass adds the counts of the pass on the memo pm that ended on p to the statistics of the
+// parse: to its totals, and as the counts of the strict or the recovery pass.
+func (d *Document) countPass(pm *pass, p *state.Parser) {
+	s := p.ReportedStats()
+	ps := runtime.PassStats{Evaluated: s.Evaluated, Reused: s.Reused, MemoHits: s.MemoHits, ResumedElements: s.ResumedElements}
+	if pm == &d.strict {
+		d.stats.Strict = ps
+	} else {
+		d.stats.Recovery = ps
+	}
+	if p.Tuning().DocPassMut == state.DocPassStatsLast {
+		d.stats.Evaluated, d.stats.Reused, d.stats.MemoHits, d.stats.ResumedElements = 0, 0, 0, 0
+	}
+	d.stats.Evaluated += ps.Evaluated
+	d.stats.Reused += ps.Reused
+	d.stats.MemoHits += ps.MemoHits
+	d.stats.ResumedElements += ps.ResumedElements
+}
+
+// keepPass keeps the reusable state of the pass on the memo pm that ended on p, or drops the memos
+// when the pass stopped: only the recovery memo when the missing-token limit stopped it (limited).
+func (d *Document) keepPass(pm *pass, p *state.Parser, limited bool) {
 	// Let go of the nodes, even on a trace panic. Every truncation of the stack clears the slots
 	// it drops (state.Parser.TruncateKids and the functions beside it), so only the slots still on
 	// it hold nodes: clearing them costs what this parse pushed, not the capacity that earlier
@@ -258,32 +428,56 @@ func (d *Document) finishParse(p *state.Parser) {
 	clear(p.KidStack)
 	d.kids = p.KidStack[:0]
 	if reuseDocumentVMValues {
-		d.machine = p.Backend
-		if d.machine != nil {
+		pm.machine = p.Backend
+		if pm.machine != nil {
 			// A whole-rule memo hit evaluates no bodies and never writes the
 			// backend's stacks. Their already cleared storage needs no second scan.
-			d.machine.Keep(d.in.Loaded(), p.Stats.Evaluated != 0)
+			pm.machine.Keep(d.in.Loaded(), p.Stats.Evaluated != 0)
 		}
 	}
 	// Keep the tables the parse built on demand, so later parses and edits reuse them.
 	d.in.Offs, d.in.Lines = p.Offs, p.Lines
 	if p.Aborted {
-		// The parse stopped inside growths and runs: discard its state rather than
-		// sort out which of its results a completed parse would have kept.
-		d.invalidateParseState()
+		// The parse stopped inside growths and runs: discard its state rather than sort out which
+		// of its results a completed parse would have kept. An interruption in either pass drops
+		// both memos (spec/runtime/documents.md#recovery).
+		if limited && p.Tuning().DocPassMut != state.DocPassLimitDropsBoth || p.Tuning().DocPassMut == state.DocPassAbortKeepsOther {
+			d.invalidatePass(pm)
+		} else {
+			d.invalidateParseState()
+		}
 	} else {
-		state.KeepSeedResults(d.memo, p)
-		d.runs, d.resumed = p.Runs, p.Resumed
-		d.runGen = p.Gen
+		state.KeepSeedResults(pm.memo, p)
+		pm.runs, pm.resumed = p.Runs, p.Resumed
+		pm.runGen = p.Gen
 	}
 }
 
+// invalidateParseState drops the memos of the Document with their records.
 func (d *Document) invalidateParseState() {
-	if d.machine != nil {
-		d.machine.Release()
+	for _, pm := range d.passes() {
+		d.invalidatePass(pm)
 	}
-	d.memo = state.NewMemoTable()
-	d.runs, d.kids, d.machine, d.resumed = nil, nil, nil, 0
+	d.kids = nil
+}
+
+// resetPasses drops the memos of the Document with their records, without releasing the backend
+// states, which a later parse does not attach.
+func (d *Document) resetPasses() {
+	for _, pm := range d.passes() {
+		pm.memo = state.NewMemoTable()
+		pm.runs, pm.machine, pm.resumed, pm.runGen = nil, nil, 0, 0
+	}
+	d.kids = nil
+}
+
+// invalidatePass drops the memo pm with its records.
+func (d *Document) invalidatePass(pm *pass) {
+	if pm.machine != nil {
+		pm.machine.Release()
+	}
+	pm.memo = state.NewMemoTable()
+	pm.runs, pm.machine, pm.resumed, pm.runGen = nil, nil, 0, 0
 }
 
 // Edit replaces [start, end) of the text (in the Document's position unit) with text.
@@ -321,9 +515,16 @@ func (d *Document) Edit(start, end int, text string) error {
 		d.in.In, d.in.Bs, d.in.Src, d.in.Offs, d.in.SrcOK = nil, nil, "", nil, false
 	}
 	if len(d.edits) == maxEdits {
-		d.memo, d.edits, d.runs = state.NewMemoTable(), nil, nil
+		for _, pm := range d.passes() {
+			pm.memo, pm.runs = state.NewMemoTable(), nil
+		}
+		d.edits = nil
 		return nil
 	}
-	d.edits = state.EditMemo(d.memo, d.edits, state.DocEdit{Start: start, End: end, Delta: delta})
+	// The edit applies to both memos by the same rule (spec/runtime/documents.md#recovery).
+	d.edits = state.EditMemo(d.strict.memo, d.edits, state.DocEdit{Start: start, End: end, Delta: delta})
+	if d.recovery != nil && d.defaults.Tune.DocPassMut != state.DocPassEditStrictOnly {
+		d.recovery.memo.Splice(d.edits)
+	}
 	return nil
 }

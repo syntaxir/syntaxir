@@ -188,7 +188,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 			_, isOperatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 			twin = r.Action == nil && !isOperatorsRule && rf.Cycle == 0 && !hasStream(r.Def.Expr, control)
 		}
-		r.Transient, r.Rec, r.Vars, r.Recovers = rf.Transient, rf.Rec, rf.Vars, rf.Recovers
+		r.Transient, r.Rec, r.Vars, r.Recovers, r.RecoversIns = rf.Transient, rf.Rec, rf.Vars, rf.Recovers, rf.RecoversIns
 		r.TwinOK = twin
 	}
 	if flags == nil && prog.HasMissing {
@@ -322,7 +322,7 @@ func (c *Compiler) twinOf(r *Rule) *Rule {
 	if r.Twin == nil {
 		prog := c.Model
 		r.Twin = &Rule{ID: len(prog.RuleList) + len(prog.Twins), Name: r.Name, Def: r.Def, Scope: NewScope(),
-			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
+			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, RecoversIns: r.RecoversIns, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
 		prog.Twins = append(prog.Twins, r.Twin)
 	}
 	return r.Twin

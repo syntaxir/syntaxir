@@ -211,12 +211,23 @@ func WithContext(ctx context.Context) ParseOption { return sxirruntime.WithConte
 // evaluation, while it counts the compute units of the evaluation it skips. A parse that observes
 // or keeps every call, as a Document's does, takes fewer such skips, so it may count more
 // evaluations than another parse of the same input, with the same result and compute units.
+//
+// A parse with recovery enabled runs a strict pass and, when that pass fails, a recovery pass. The
+// counts are then the totals of the passes, and Strict and Recovery hold the counts of each; Recovery
+// is zero when the recovery pass did not run. A parse of a Document without recovery enabled, or
+// strict-only, has its one pass in Strict.
 type ParseStats = sxirruntime.ParseStats
 
 // CacheStats describes the incremental history a Document retains. EstimatedBytes includes
 // backing buffers and run records, but excludes map buckets, allocator metadata, the document
 // text, result trees, shared expectation, error and environment payloads, and strings shared with
 // results the caller holds.
+//
+// The counts are the totals over the memos of the Document: a Document with recovery enabled keeps a
+// strict memo and a recovery memo, each with its run records, and Strict and Recovery describe each
+// with what it retains beside it (its runs and its backend's buffers). EstimatedBytes also counts
+// what the memos share, the edit log and the child stack. A Document without recovery enabled, or
+// strict-only, has its one memo in Strict and a zero Recovery.
 type CacheStats = sxirruntime.CacheStats
 
 // Span is a range [Start, End) of the input, in the position unit of the parse that produced
