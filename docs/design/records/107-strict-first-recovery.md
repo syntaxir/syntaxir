@@ -89,9 +89,10 @@ not those of its skip, so the two programs agree on it. Sureness comes from the 
 strict one. A cycle of left calls that only skips create can make a body fail in the recovery pass alone, where the
 strict analysis would prove it sure. Only fallible `#recover`s count below.
 
-The compiler records, for each rule, whether it reaches a fallible `#recover` and whether it reaches a `#missing`. The
-program, the bytecode module and the generated code carry these two bits, and every runtime decides recovery enabled
-and [pass independence](#reading-the-strict-memo) from them, never by inspecting the code.
+The compiler records, for each rule, two exact reachability bits: `Recovers`, whether it reaches a fallible
+`#recover`, and `Missing`, whether it reaches a `#missing` literal. The program, the bytecode module and the generated
+code carry these two bits. Every runtime decides recovery enabled from them, never by inspecting the code.
+[Pass independence](#reading-the-strict-memo) is derived from them and is not stored.
 
 ### The Strict Pass
 
@@ -99,9 +100,13 @@ The strict pass evaluates the grammar with every `#recover` removed, with insert
 
 - **The strict program.** Its analyses are those of the grammar without the `skip` expressions and without
   insertion: nullability, left calls, cycles, leaders, memoization and twins. A call in a `skip` is no left call for
-  it. For a grammar without `#recover`, this is the program that a parse without `WithMissingTokens` runs today. A
-  bytecode module carries the strict program's rule flags explicitly beside those of the recovery program, as it
-  carries those of the insertion program, and records in a module flag that it does.
+  it. For a grammar without `#recover`, this is the program that a parse without `WithMissingTokens` runs today.
+  - **A separate module.** In a compiled file the strict program is a module of its own, as the insertion program
+    is, present only when its rule flags differ from those of the program without insertion. One module cannot carry
+    both flag sets, because the Flow code depends on the leader flags. The container version goes from 10 to 11.
+  - **Rule IDs.** Rule IDs can differ between the strict and the recovery program, since twins are numbered after
+    the list of rules. Each rule of the recovery program records the ID of the same rule in the strict program
+    (same name, same value-free form), or −1 when it has none (`state.Rule.StrictID`).
 - **Inert `#recover`.** A `#recover` keeps its place in the value: the annotated expression's value is one element
   of the sequence around it, as with recovery (`#recover`'s value rules in pragmas.md). When the expression fails,
   the `#recover` fails with it, charges the node's own constant and nothing else, and evaluates no skip. It records
@@ -127,7 +132,7 @@ takes when a skip fails. The proof obligation is [stated below](#proof-obligatio
 
 The recovery pass is today's parse with recovery on: the program with insertion when insertion is enabled (the
 program without insertion otherwise), with today's analyses, active `#recover` and the whole missing-token limit. It
-starts with an empty list of recovered errors, no insertions, no attempts and its own memo for pass-dependent rules.
+starts with an empty list of recovered errors, no insertions, no attempts and its own memo, the recovery memo.
 The compute counter continues from the strict pass. Its outcomes:
 
 | Recovery pass | Parse |
@@ -139,11 +144,19 @@ The compute counter continues from the strict pass. Its outcomes:
 
 ### Reading the Strict Memo
 
-A rule is **pass-independent** in a parse when it reaches no fallible `#recover` and, if the parse has insertion enabled, no
-`#missing`. Every other rule is pass-dependent. The recovery pass answers a call of a pass-independent rule from the
-strict pass's memo entry for the same key, when the strict pass stored one that is not kept for a context of open
-growths. It stores entries only for pass-dependent rules in its own memo. This holds in batch parses, Documents and
-streams alike.
+A rule is **pass-independent** in a parse when it reaches no fallible `#recover` (`!Recovers`) and, if the parse has
+insertion enabled, no `#missing` (`!Missing`). Every other rule is pass-dependent. A pass-independent rule that has
+a strict ID (`StrictID >= 0`) may share. That is the test at run time.
+
+- **Lookup.** A call in the recovery pass looks up the recovery memo first. For a rule that may share, it then looks
+  up the strict memo under the rule's strict ID, taking an entry that is not kept for a context of open growths.
+- **Store.** The recovery pass stores every result it computes in the recovery memo, pass-independent ones included,
+  under the memo policy of its program. It never stores in the strict memo. Otherwise a pass-independent call that
+  the strict pass never stored, because the strict pass never made it at that key, could be evaluated more than
+  once in the recovery pass, which breaks the linear bound.
+
+This holds in batch parses, Documents and streams alike. The strict memo lookup is one shared mechanism of the
+runtimes (`Parser.StrictMemo` and `MemoLookup` in the engine and the generated libraries).
 
 The answer is the one that evaluating the call in the recovery pass gives. Let `r` be pass-independent, called at the
 same position, with the same minimum and the same variable values:
@@ -167,8 +180,8 @@ today's recovery parse, by the units of the evaluations that the strict memo ans
 starts, a batch parse releases the strict entries of pass-dependent rules, which no later read can reach. So the
 peak memory of a batch parse is the larger of two amounts:
 - the peak of the strict pass;
-- during the recovery pass, the strict entries of pass-independent rules, plus the recovery memo of pass-dependent
-  rules, plus the recovery pass's working state.
+- during the recovery pass, the strict entries of pass-independent rules, plus the recovery memo, plus the recovery
+  pass's working state.
 
 ### Units and Limits
 
@@ -253,12 +266,12 @@ A Document keeps two memos with their run records: the **strict memo** and the *
 
 - **Passes.** Each `Parse` and `Snapshot` runs the strict pass on the strict memo, and the recovery pass on the
   recovery memo only when the strict pass fails. The recovery pass answers pass-independent rules from the strict
-  memo. So the recovery memo holds only pass-dependent rules.
+  memo when the recovery memo has no entry, and stores what it computes in the recovery memo.
 - **Reuse rules.** The strict memo follows the reuse rules of a parse without insertion. A Document with insertion
   enabled therefore reuses, on valid text, the rules that reach `#missing`, which it never reuses today. The
   recovery memo keeps today's rules for insertion: no rule that reaches `#missing`, and no run that reached a
-  `#missing` literal or restored an insertion. With insertion enabled every rule that reaches `#missing` is
-  pass-dependent, so the recovery memo stores none of them.
+  `#missing` literal or restored an insertion. So across parses the recovery memo keeps no rule that reaches
+  `#missing`, while the strict memo keeps them.
 - **Edits and interruption.** Edits invalidate both memos by the same examined-range rule. An interruption in either
   pass clears both memos, as an interruption clears the memo today.
 - **Results.** Each parse that completes returns what a parse of its text from scratch returns. A first parse
@@ -271,8 +284,8 @@ A Document keeps two memos with their run records: the **strict memo** and the *
   `program = stmt*` with `stmt = (let / assign) #recover(skip=...)`, that is a constant per statement, not a parse
   of the whole text. Later edits while the text stays invalid reuse both memos, and an edit back to valid text
   reuses the strict memo.
-- **Stats.** `Stats` count the work of both passes. The counters of the strict pass and of the recovery pass are
-  each reported beside the totals, under the pass names of [Observation](#observation).
+- **Stats.** `ParseStats` are reported per pass, strict and recovery, and as their total, under the pass names of
+  [Observation](#observation). `CacheStats` are reported per memo, strict and recovery.
 - **Memory.** The Document's memory is the sum of its two memos. Under a finite `Memory`, the Document releases
   recovery-memo entries before it reports a memory stop. Those entries are a cache that no strict pass reads, so a
   Document stops on valid text only where a Document with recovery off stops.
@@ -334,10 +347,10 @@ The two passes form one driver around the existing evaluation, at each entry poi
 |:--|:--|
 | Closure (`internal/backend/closure`) | Inert `#recover` in the strict pass. The strict program built from the strict analyses. Shared answers of pass-independent rules |
 | Engine and front end (`internal/runtime/engine`, `internal/runtime/state`, `internal/frontend/check`) | The two reachability bits per rule and the strict analyses. The driver: the strict pass on the strict program, then the recovery pass on today's program, the summed units, the per-pass default budget, the error and outcome rules, the strict-memo reading, and `WithoutRecovery` |
-| Bytecode VMs (`internal/runtime/vm`, `pkg/runtime/vm`, lowering in `internal/backend/vmlower`) | Inert `#recover` in the recovery protocol. The strict rule flags, the two bits and the module flag in the bytecode format. Shared answers |
+| Bytecode VMs (`internal/runtime/vm`, `pkg/runtime/vm`, lowering in `internal/backend/vmlower`) | The shared strict operation: `OpStrict` in the Flow and primitive IR, inert `#recover` in the Flow lowering, the print of `p.Strict` in generated Go and TypeScript, and the bytecode `STRICT` operation (125), ISA version 51 to 52. The strict module and the two bits in the compiled file, container version 10 to 11 |
 | Generated Go (`internal/backend/codegen/golang`, library `pkg/runtime/libgo`) | The exact tier's driver, the generated tables of the strict program and the two bits, `WithoutRecovery` in every parser, and the fast tier below |
 | Generated TypeScript (`internal/backend/codegen/typescript`) | As generated Go, in its single tier |
-| Documents (`internal/runtime/document`) | The two memos, `Stats`, memory release and the option rule |
+| Documents (`internal/runtime/document`; the generated Go Documents in `pkg/runtime/libgo` and the TypeScript Documents) | The two memos, `ParseStats` per pass and `CacheStats` per memo, memory release and the option rule. The shared strict-memo lookup (`Parser.StrictMemo`, `MemoLookup`) |
 | Streams and reader input (engine, VMs, generated Go and TypeScript stream and reader entry points) | Checkpoints and resume, and retention of reader input |
 
 **The generated Go fast tier.** This record amends [092](092-two-tier-generated-go-parsers.md) in four places:
@@ -424,11 +437,11 @@ Each unit lands with its tests. The shared tests are:
 |:--|:--|:--|:--|
 | S. Spec and guides | `spec/language/pragmas.md` (`#missing`, `#recover`, `#stream`, option resolution), `spec/language/parser-expressions.md` (Left Recursion, Lookahead), `spec/language/operators-rule.md` (`skip`), `spec/runtime/parsing.md` (Results, Prefix Parsing, Syntax Errors, Compute Units, Default Limits, Classification), `spec/runtime/documents.md` (Parsing, Statistics, Missing Tokens, Memory), `spec/runtime/streaming.md` (Grammar rows "Ordinary parses" and "Recognition", Options, Missing Tokens, Memory), `spec/runtime/generated-parsers.md`, `spec/runtime/test-formats.md`, `spec/bytecode/README.md`, `docs/design/observability.md`, records 079 and 092. Guides: `docs/guide/recovery.md`, `prefix-parsing.md`, `incremental-reuse.md`, `error-messages.md`, `streaming.md`, `generated-streams.md`, `playground.md`, `command-line.md`, and the recovery recipes in `docs/cookbook/` | The left-recursion insertion spec change, which rewrites the same passages of pragmas.md and parser-expressions.md | Docs gate |
 | E. Engine, front end and Closure | The reachability bits and the strict analyses, the driver for Node, typed, recognition and prefix entry points, the per-pass budget, the outcome and error rules, shared answers, and `WithoutRecovery` in `pkg/runtime` and the engine | S's wording | R1 to R3 on the Closure. A compute stop in each pass. The default per pass. A fatal stop in the strict pass has no fallback. The missing-token limit returns the strict error |
-| V. Bytecode VMs | Inert `#recover`, the strict rule flags, the two bits and the module flag in the bytecode format, and shared answers | E | R1 to R3, VM against Closure. A module without the flag is rejected |
-| G. Generated Go | The exact-tier driver, the strict tables and bits, the `WithoutRecovery` export, and the fast-tier amendments | E | R1 to R3 against the Closure. The fast-tier differential with insertion and `#recover`, including the strict error and units from the fast tier. The typed direct route |
-| T. Generated TypeScript | The driver, tables, bits and `withoutRecovery` | E | R1 to R3 in the TypeScript conformance suite |
-| D. Documents | The two memos, shared answers, `Stats`, `Snapshot`, memory release, and the option rule | E, V | The edit fuzzer with insertion and `#recover`: a reparse equals the parse from scratch. Reuse of `#missing` rules on valid text. The transition cost on the statement grammar. A memory stop on valid text only where recovery off stops |
-| M. Streams and reader input | Checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs, generated Go and TypeScript | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. A reader parse equals the string parse |
+| V. Strict operation and VMs | The shared strict operation across backends: `OpStrict` in the Flow and primitive IR, inert `#recover` in the Flow lowering, the print of `p.Strict` in generated Go and TypeScript, and the bytecode `STRICT` operation 125 (ISA 51 to 52). The separate strict module and the two bits in the compiled file (container 10 to 11), and shared answers in both VMs | E | R1 to R3, VM against Closure. A compiled file of container version 10 is rejected. Strict IDs map across the two modules |
+| G. Generated Go | The exact-tier driver, the strict tables and bits, the `WithoutRecovery` export, the fast-tier amendments, and the generated Go Documents (`document.go`, `typed_document.go` in `pkg/runtime/libgo`) | E, V, D's lookup | R1 to R3 against the Closure. The fast-tier differential with insertion and `#recover`, including the strict error and units from the fast tier. The typed direct route |
+| T. Generated TypeScript | The driver, tables, bits, `withoutRecovery` and the TypeScript Documents | E, V, D's lookup | R1 to R3 in the TypeScript conformance suite |
+| D. Documents and the strict-memo lookup | `internal/runtime/document`: the two memos, `ParseStats` per pass, `CacheStats` per memo, `Snapshot`, memory release and the option rule. The shared strict-memo lookup (`Parser.StrictMemo`, `MemoLookup`) and the lookup and store order that every backend uses | E, V | The edit fuzzer with insertion and `#recover`: a reparse equals the parse from scratch. Reuse of `#missing` rules on valid text. The transition cost on the statement grammar. A memory stop on valid text only where recovery off stops |
+| M. Streams and reader input | The stream semantics on every backend: checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs and the generated Go and TypeScript stream printing. It lands with no backend gate: every backend at once | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. A reader parse equals the string parse |
 | B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, the `ComputeReport` struct of `WithComputeReport` in `pkg/runtime`, the engine, every generated Go parser and the bytecode VMs, the TypeScript `ComputeReport` fields, the callers of the report in the tree (benchmarks, tests, `cmd/sxir`), and `sxir trace`, `profile` and `debug` | E | Traces of both passes on every backend. A compute stop names its pass. On every backend, the report's split sums to its total and equals the units of each pass, and a parse without recovery reports all its units as strict |
 | O. Tool surfaces | `-missing-tokens` and `-no-recovery` on `parse`, `debug`, `trace`, `profile`, `test`, `editfuzz` and `lsp`. The playground's `missingTokens` and `noRecovery` fields and controls (`cmd/playground`, `site/`, with the playground build pin) | E, B | CLI and playground round trips in the three modes. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected |
 | P. Proofs | The obligations above | S | Proof review |
@@ -494,8 +507,9 @@ These choices follow from the requirements and the decisions above, as the ideal
 - **The strict pass is the grammar without `#recover`.** Its analyses leave out skip calls, since a grammar without
   the pragma has none. Otherwise a valid input could fail strictly through a leader that only a skip creates, and
   the strict pass would not be the parse with recovery off. "Recovery enabled" follows: the two programs differ on
-  the rule of the parse. Bytecode modules state it in a flag, since a heuristic over the code could diverge from the
-  compiler.
+  the rule of the parse. A compiled file states it with the exact reachability bits and a separate strict module,
+  since a heuristic over the code could diverge from the compiler, and one module cannot carry two sets of leader
+  flags that its Flow code depends on.
 - **Only a fallible `#recover` makes a rule pass-dependent.** A sure `#recover`, whose body the recovery analysis
   proves always succeeds, evaluates the same in both passes. Counting it would turn off recovery-free parses and
   shared answers for no difference in outcome.
