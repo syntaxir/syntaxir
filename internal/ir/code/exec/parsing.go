@@ -151,6 +151,12 @@ time: for it the operation reports false and clears the mark that says so.`})
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})
 	}
+	m.AddOp(&code.Op{Name: "rule.strictHit", Component: Rules, Params: call, Results: []code.Type{code.TBool},
+		Contract: `Reports whether the call of the rule at the binding level min at the position finds a result
+in the memo of the strict pass that the parse reads beside its own: in the recovery pass of a parse
+that defers memoization (seen.defers), for a pass-independent rule, a valid entry under the key of the
+call that the call may reuse. Such a call is not deferred, and its begin reuses the entry as a memo
+hit. It is false in every other parse. It stores nothing and charges nothing.`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})
 	m.AddOp(&code.Op{Name: "rule.slots", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},

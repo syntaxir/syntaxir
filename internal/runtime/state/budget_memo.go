@@ -91,7 +91,11 @@ func (p *Parser) lagged(e *MemoEntry) bool {
 // walk does not (memo.lookup): each entry is removed once, after the counted call that stored it. The
 // index of the position, if there is one, no longer matches the chain and is dropped.
 func (p *Parser) unlinkLagged(pos int, link **MemoEntry, limit int) **MemoEntry {
-	t := p.Memo
+	return p.unlinkLaggedIn(p.Memo, pos, link, limit)
+}
+
+// unlinkLaggedIn is unlinkLagged in the chain of the table t.
+func (p *Parser) unlinkLaggedIn(t *MemoTable, pos int, link **MemoEntry, limit int) **MemoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
 		if !p.lagged(e) {
@@ -147,14 +151,18 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 			return e, found
 		}
 	}
+	return p.memoGetIn(p.Memo, k)
+}
+
+// memoGetIn is MemoGet in the table t, at a position that no commit point has passed.
+func (p *Parser) memoGetIn(t *MemoTable, k MemoKey) (*MemoEntry, bool) {
 	if !p.walksMemo() {
-		return p.Memo.Get(k)
+		return t.Get(k)
 	}
 	ident := k.DocOnly // see MemoKey.DocOnly
 	if p.MemoAll {
 		defer p.FreeEnd(p.FreeBegin(true))
 	}
-	t := p.Memo
 	i := t.slot(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
 		return nil, false
@@ -163,7 +171,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	if ident {
 		scan = docOnlyScan
 	}
-	link := p.unlinkLagged(k.Pos, &t.Slots[i], scan)
+	link := p.unlinkLaggedIn(t, k.Pos, &t.Slots[i], scan)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
 			e.setSeen(t, p.Gen)
@@ -173,7 +181,7 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 	if *link == nil || ident {
 		return nil, false
 	}
-	p.unlinkLagged(k.Pos, link, -1)
+	p.unlinkLaggedIn(t, k.Pos, link, -1)
 	if *link == nil {
 		return nil, false
 	}

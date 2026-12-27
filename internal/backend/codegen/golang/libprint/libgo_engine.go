@@ -504,6 +504,8 @@ func engineTarget() *print.Target {
 			return "len(" + a[0] + ".Scope.Names) == 0"
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.strictHit":
+			return fmt.Sprintf("p.StrictHit(%s, %s)", a[0], a[1])
 		case "rule.id":
 			return a[0] + ".ID"
 		case "rule.seen":
@@ -718,9 +720,14 @@ func engineTarget() *print.Target {
 			if found == "_" {
 				panic("core: the engine's memo.lookup needs its found result")
 			}
-			// A Document applies its edits to an entry when the entry is found (AdvanceEntry).
-			return fmt.Sprintf("%s, %s%sp.MemoGet(%s)\nif %[2]s && %[1]s.Vgen() != p.Gen && !p.AdvanceEntry(%[1]s.withExt(p.Memo), p.Edits[:p.Gen]) {\n%[2]s = false\n}",
-				e, found, op, key(a, a[4])), true
+			// A Document applies its edits to an entry when the entry is found, and a recovery pass
+			// reads the strict pass's entries of pass-independent rules (MemoLookup), which needs the
+			// rule whose ID the key holds.
+			rule, ok := strings.CutSuffix(a[0], ".ID")
+			if !ok {
+				panic("core: the engine's memo.lookup needs the ID of a rule, not " + a[0])
+			}
+			return fmt.Sprintf("%s, %s%sp.MemoLookup(%s, %s)", e, found, op, rule, key(a, a[4])), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			cs, seed := dst[0], dst[1]

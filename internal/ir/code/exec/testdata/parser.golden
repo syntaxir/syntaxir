@@ -735,6 +735,16 @@ op rule.freshFrame(r Rule) bool
   contract:
     // Reports whether the frame that an invocation of the rule opens is a frame of its own although the rule's body has no capture slots, rather than the shared empty one (the setting empty-scopes off at the rule); never for a rule with slots.
 
+op rule.strictHit(r Rule, min int) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the call of the rule at the binding level min at the position finds a result
+    // in the memo of the strict pass that the parse reads beside its own: in the recovery pass of a parse
+    // that defers memoization (seen.defers), for a pass-independent rule, a valid entry under the key of the
+    // call that the call may reuse. Such a call is not deferred, and its begin reuses the entry as a memo
+    // hit. It is false in every other parse. It stores nothing and charges nothing.
+
 op rule.id(r Rule) int
   component rules
   cost <= 0
