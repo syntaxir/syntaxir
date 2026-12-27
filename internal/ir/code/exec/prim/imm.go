@@ -77,6 +77,12 @@ type RuleCall struct {
 	Rule, Level int
 	// Left reports the left call of a leader at the start of a step rule (core.Call.Left).
 	Left bool
+	// Growing reports the left call of a leader that reads the growing result of the growth in progress
+	// at the position, in the body of a leader whose growth has the shape of core.GrowthShape, the
+	// inline form included, or of one of its step rules. It is a fact of the call, whatever the setting
+	// that Left depends on: the exact tiers leave it out, and the fast tier of generated Go parsers
+	// answers the call from the result that its growth loop holds (design record 098).
+	Growing bool
 	// Commit reports a committed call: the callee's frame is committed when the caller's is and the
 	// guard that the call is passed, if any, holds.
 	Commit bool
@@ -230,6 +236,9 @@ func ImmString(imm any) string {
 		return "one"
 	case RuleCall:
 		s := fmt.Sprintf("rule %d level %d", x.Rule, x.Level)
+		if x.Growing {
+			s += " growing"
+		}
 		if x.Commit {
 			s += " commit"
 		}

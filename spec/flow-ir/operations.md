@@ -157,8 +157,10 @@ name without the package. The immediates are the following; a listing prints eac
 - `expid`: an expectation of the grammar, by its index in the expectations of the module's
   [tables](functions.md#tables). The other immediates name an expectation the same way.
 - `spread`: whether the children of a tuple node are appended instead of the node.
-- `rulecall`: the rule that a call names, the level of the Operators Rule it is called from, and whether the call is
-  committed.
+- `rulecall`: the rule that a call names, the level of the Operators Rule it is called from, whether the call is a left
+  call of a leader that reads its growing result, and whether the call is committed. The call has the same results and
+  counts the same units whether or not it is named as such a left call. The name lets a backend that holds the growing
+  result itself answer the call from it, as the fast tier of a generated Go parser does.
 - `keep`: the offsets from the start of a choice that its later alternatives read before they fail, in bytes and in
   UTF-16 units; 0 for an anchor that is no choice's.
 - `outline`: an outlined call, by its number, the slots of the capture scope of the current frame, and whether the call
