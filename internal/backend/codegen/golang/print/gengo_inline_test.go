@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -22,6 +23,22 @@ import (
 // and of the other generated parsers; an entry no fixture calls is not checked. Each entry is as
 // the compiler names it.
 var outOfLine = []string{
+	"(*Parser).ActionBinary",
+	"(*Parser).ActionConforms",
+	"(*Parser).ActionCover",
+	"(*Parser).ActionEnter",
+	"(*Parser).ActionFilterKeep",
+	"(*Parser).ActionHull",
+	"(*Parser).ActionHullLogical",
+	"(*Parser).ActionItemAt",
+	"(*Parser).ActionItems",
+	"(*Parser).ActionLength",
+	"(*Parser).ActionLogic",
+	"(*Parser).ActionMade",
+	"(*Parser).ActionMember",
+	"(*Parser).ActionPush",
+	"(*Parser).ActionPushItems",
+	"(*Parser).ActionText",
 	"(*Parser).AttachCaptures",
 	"(*Parser).Bind",
 	"(*Parser).Call",
@@ -62,6 +79,23 @@ var outOfLine = []string{
 	"(*Parser).StepCall",
 	"(*Parser).StreamStart",
 	"(*Parser).Text",
+	"(*Parser).TextEqualLogical",
+	"(*Parser).UnitsOfItems",
+	"(*TParser).ActionBinary",
+	"(*TParser).ActionConforms",
+	"(*TParser).ActionCover",
+	"(*TParser).ActionEnter",
+	"(*TParser).ActionFilterKeep",
+	"(*TParser).ActionHull",
+	"(*TParser).ActionHullLogical",
+	"(*TParser).ActionItems",
+	"(*TParser).ActionLength",
+	"(*TParser).ActionLogic",
+	"(*TParser).ActionMade",
+	"(*TParser).ActionMember",
+	"(*TParser).ActionPush",
+	"(*TParser).ActionPushItems",
+	"(*TParser).ActionText",
 	"(*TParser).AttachCaptures",
 	"(*TParser).Bind",
 	"(*TParser).Call",
@@ -71,6 +105,7 @@ var outOfLine = []string{
 	"(*TParser).InvokePlain",
 	"(*TParser).Kids",
 	"(*TParser).LeftAnswer",
+	"(*TParser).MatchLiteral",
 	"(*TParser).MatchLiteralOrdinary",
 	"(*TParser).NewMatch",
 	"(*TParser).NewMatchOrdinary",
@@ -91,16 +126,17 @@ var outOfLine = []string{
 	"(*TParser).SkipValue",
 	"(*TParser).TConvertResult",
 	"(*TParser).TConvertResultOwned",
+	"(*TParser).UnitsOfItems",
 }
 
 // inlinedSite matches a call site that the compiler inlines, in the output of -gcflags=-m=2 of the
 // generated packages. The name is as the compiler writes it, with its package qualifier.
 var inlinedSite = regexp.MustCompile(`inlining call to (\S+)`)
 
-// parserCall matches a call of an exported method on the parser of a generated body. A typed body
-// also calls methods of the Parser that its parser embeds, by naming it: the first group is then
-// not empty.
-var parserCall = regexp.MustCompile(`\bp\.(Parser\.)?([A-Z]\w*)\(`)
+// parserCall matches a call of an exported method on the parser of a generated body, or on the
+// parser that the context of its action code holds (c.P). A typed body also calls methods of the
+// Parser that its parser embeds, by naming it: the first group is then not empty.
+var parserCall = regexp.MustCompile(`\b(?:p|c\.P)\.(Parser\.)?([A-Z]\w*)\(`)
 
 // parserReceivers are the receivers that a method called on the parser of a generated body has: the
 // two parsers and the state that both embed. embeddedReceivers are those of a method called on the
@@ -115,6 +151,11 @@ var (
 // paths.
 var callFixtures = []string{"grammars/json"}
 
+// actionCallFixtures are the grammars whose action code TestGeneratedCallsInline generates beside
+// callFixtures, so that the calls that action code makes on the library are checked too: bindings,
+// variables, folds, filters and struct values.
+var actionCallFixtures = map[string]string{"action environment": codegentest.ActionEnvironmentGrammar}
+
 // compilerName is the name of a function or method as the compiler writes it in its inlining
 // report, without the package qualifier, which outOfLine and the library's report do not carry.
 func compilerName(name string) string {
@@ -127,10 +168,10 @@ func compilerName(name string) string {
 	return name
 }
 
-// TestGeneratedCallsInline generates the parsers of callFixtures typed and untyped, and checks every
-// method that they call on their parser or on the Parser that it embeds: the compiler inlines it on
-// each call site that reaches it, or outOfLine names it. An entry of outOfLine that the compiler
-// inlines in these parsers is stale.
+// TestGeneratedCallsInline generates the parsers of callFixtures and actionCallFixtures, typed and
+// untyped, and checks every method that they call on their parser, on the Parser that it embeds or
+// on the parser of an action context: the compiler inlines it on each call site that reaches it, or
+// outOfLine names it. An entry of outOfLine that the compiler inlines in these parsers is stale.
 func TestGeneratedCallsInline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
@@ -145,23 +186,27 @@ func TestGeneratedCallsInline(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(codegentest.GoMod("codegentest")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var pkgs []string
+	fixtures := map[string]string{}
 	for _, c := range codegentest.CorpusWithParsers(t) {
-		if !slices.Contains(callFixtures, c.Name) {
-			continue
+		if slices.Contains(callFixtures, c.Name) {
+			fixtures[c.Name] = c.Src
 		}
-		g := mustParse(c.Src)
+	}
+	if len(fixtures) != len(callFixtures) {
+		t.Fatalf("the corpus has %d of %v", len(fixtures), callFixtures)
+	}
+	maps.Copy(fixtures, actionCallFixtures)
+	var pkgs []string
+	for _, name := range slices.Sorted(maps.Keys(fixtures)) {
+		g := mustParse(fixtures[name])
 		for _, typed := range []bool{false, true} {
-			pkg := strings.ReplaceAll(c.Name, "/", "_")
+			pkg := strings.NewReplacer("/", "_", " ", "_").Replace(name)
 			if typed {
 				pkg += "_typed"
 			}
 			codegentest.GeneratePackage(t, dir, pkg, g, common.GenOptions{Types: typed, Recognize: true})
 			pkgs = append(pkgs, "./"+pkg)
 		}
-	}
-	if len(pkgs) == 0 {
-		t.Fatalf("the corpus has none of %v", callFixtures)
 	}
 	cmd := childexec.Command(goBin, append([]string{"build", "-gcflags=-m=2"}, pkgs...)...)
 	cmd.Dir = dir

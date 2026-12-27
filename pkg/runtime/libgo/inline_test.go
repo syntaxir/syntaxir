@@ -72,6 +72,12 @@ var hotInline = []string{
 	"(*TParser).ClassFast",
 	// The value of a scope, which for a scope that takes its one element as it is is the result.
 	"(*TParser).ScopeValue",
+	// The calls of action code that a generated parser reaches through the parser of a context or of
+	// a typed parser: the count of the units of a sized value, the comparison of two texts, and the
+	// read of an item of a list.
+	"(*Parser).TextEqual",
+	"(*Parser).UnitsSized",
+	"(*TParser).ActionItemAt",
 }
 
 // inlineDecisions builds the library and the stored node of valueimpl and returns the compiler's
