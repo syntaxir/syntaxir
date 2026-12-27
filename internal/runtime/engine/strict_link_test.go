@@ -180,14 +180,14 @@ func TestLinkStrictInsertionMode(t *testing.T) {
 }
 
 // TestStrictMemoFirstCalls checks that a recovery pass of a parse that defers memoization reuses the
-// entries of the strict memo on the first calls of a rule at a position (state.Parser.StrictHit):
+// entries of the strict memo on the first calls of a rule at a position (state.Parser.DeferredAnswer):
 // the strict pass stores w where it calls it twice, in the first alternative of an item and again in
 // the second, and the recovery pass reuses both calls there, the first, which it would otherwise
 // defer, included. The rule w calls a rule, so that it is not transient and its calls are memoized,
-// and both calls use its value, so that neither evaluates its value-free twin (spec/parsing.md).
+// and repeats nothing, so that it is adoptable without insertion, and both calls use its value, so that neither evaluates its value-free twin (spec/parsing.md).
 func TestStrictMemoFirstCalls(t *testing.T) {
 	t.Parallel()
-	prog := mustCompile(t, "rule main = item* $$\nrule item = (w \",\" / w \";\") #recover(skip=[^;]* \";\")\nrule w = l+\nrule l = [a-z]")
+	prog := mustCompile(t, "rule main = item* $$\nrule item = (w \",\" / w \";\") #recover(skip=[^;]* \";\")\nrule w = l l\nrule l = [a-z]")
 	const input = "ab;cd;1;ef;"
 	strict, err := prog.strictProgram()
 	if err != nil {
@@ -198,7 +198,9 @@ func TestStrictMemoFirstCalls(t *testing.T) {
 		p := state.NewParser(&active.sharedProgram, input, 0, true)
 		p.DeferMemo = true
 		p.Strict = isStrict
-		p.StrictMemo = strictMemo
+		if strictMemo != nil {
+			p.ReadStrict(strictMemo, state.StrictUsesOf(0))
+		}
 		active.Run(p, Closure, "main")
 		return p
 	}
@@ -211,8 +213,10 @@ func TestStrictMemoFirstCalls(t *testing.T) {
 	}
 	alone := pass(prog, false, nil).Stats.Reused
 	shared := pass(prog, false, first.Memo).Stats.Reused
-	// The strict pass reaches the items before the error: two of them, each with two calls of w.
-	if shared < alone+4 {
-		t.Errorf("the recovery pass reused %d results with the strict memo and %d without; want 4 more, both calls of w in each valid item", shared, alone)
+	// The strict pass reaches the items before the error: two of them, each with two calls of w. The
+	// pass takes the four results. Without the strict memo it finds one of them, the second call of the
+	// second item, in its own memo, as the first item made it memoize w on the first call.
+	if shared != alone+3 {
+		t.Errorf("the recovery pass reused %d results with the strict memo and %d without; want 3 more, both calls of w in the first valid item and the first call in the second", shared, alone)
 	}
 }

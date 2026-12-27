@@ -220,14 +220,14 @@ func (prog *Program) recoveryInserts(o ParseOptions) bool {
 // of p, with the control of the parse, whose memory counts the strict pass no longer holds, and whose
 // default compute limit, if it has one, caps the recovery pass on its own
 // (state.BudgetControl.AddPass). The new parser reads the entries of p's memo that the recovery pass
-// shares with the strict pass, those of the pass-independent rules that some rule of active reads
-// them for (strictReads, state.Parser.TakeStrictEntries); the memory of those entries stays counted.
+// may take, those of the adoptable rules that some rule of active reads them for (strictReads,
+// state.Parser.TakeStrictEntries); the memory of those entries stays counted.
 // It releases p, whose input it moves, before it takes the scratch of the new parser. A reader
 // parse commits again (state.Input.ReaderCommits) when commits reads it. When reread is not nil,
 // the recovery pass reads its input from reread, the source read again from its start, with the
 // unit and the input limit of the strict pass, instead of taking the input of p.
 func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b Backend, f state.Family, control *state.BudgetControl, commits bool, reread io.Reader) (*state.Parser, error) {
-	reads, err := active.strictReads(strict, b, f, control)
+	reads, err := active.strictReads(strict, b, f, control, state.StrictUsesOf(p.Tuning().ShareMut))
 	if err != nil {
 		return nil, err
 	}
@@ -277,9 +277,9 @@ func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b B
 
 // strictReads links the rules that a recovery pass of active runs on the backend b in the family f to
 // those of strict, the program of the strict pass before it (linkStrict), and reports which rules of
-// strict, by ID, the pass reads strict entries for: the rules that the StrictID of some rule of
-// active names.
-func (active *Program) strictReads(strict *Program, b Backend, f state.Family, c *state.BudgetControl) (func(rule int32) bool, error) {
+// strict, by ID, the pass reads strict entries for with the uses u: the rules that the StrictID of
+// some rule of active that u reads names.
+func (active *Program) strictReads(strict *Program, b Backend, f state.Family, c *state.BudgetControl, u state.StrictUses) (func(rule int32) bool, error) {
 	if err := active.linkStrict(strict, b, f, c); err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func (active *Program) strictReads(strict *Program, b Backend, f state.Family, c
 	}
 	var read []bool
 	for _, r := range rules {
-		if r == nil || r.StrictID < 0 {
+		if r == nil || !u.Reads(r) {
 			continue
 		}
 		if r.StrictID >= len(read) {

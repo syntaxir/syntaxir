@@ -187,7 +187,7 @@ func (p *Parser) memoGetIn(t *MemoTable, k MemoKey, strict bool) (*MemoEntry, bo
 			return e, true
 		}
 	}
-	if *link == nil || ident || strict && p.MemoAll && p.tune.DocPassMut != DocPassStrictIndex {
+	if *link == nil || ident || strict && (p.MemoAll && p.tune.DocPassMut != DocPassStrictIndex || p.tune.ShareMut == ShareScanBound) {
 		return nil, false
 	}
 	p.unlinkLaggedIn(t, k.Pos, link, -1)

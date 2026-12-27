@@ -151,12 +151,19 @@ time: for it the operation reports false and clears the mark that says so.`})
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})
 	}
-	m.AddOp(&code.Op{Name: "rule.strictHit", Component: Rules, Params: call, Results: []code.Type{code.TBool},
-		Contract: `Reports whether the call of the rule at the binding level min at the position finds a result
-in the memo of the strict pass that the parse reads beside its own: in the recovery pass of a parse
-that defers memoization (seen.defers), for a pass-independent rule, a valid entry under the key of the
-call that the call may reuse. Such a call is not deferred, and its begin reuses the entry as a memo
-hit. It is false in every other parse. It stores nothing and charges nothing.`})
+	m.AddOp(&code.Op{Name: "rule.answersDeferred", Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool},
+		Contract: `Reports whether a call of the rule whose memoization is deferred may take its result from the memo
+of the strict pass that the parse reads beside its own (rule.deferredAnswer): in the recovery pass of a
+batch parse, for an adoptable rule that makes no value or in a program without a left-recursion
+cycle. It is false of a rule that the parse does not memoize, and in every other parse except the
+recovery pass of a stream, which defers no memoization and so has no call to ask it for.`})
+	m.AddOp(&code.Op{Name: "rule.deferredAnswer", Component: Rules, Params: call, Results: []code.Type{value, code.TBool, code.TBool}, Reads: []string{Memo, Pos, Silent}, Writes: []string{Rules, Pos},
+		Contract: `Makes the deferred call of the rule at the binding level min at the position from the memo of the
+strict pass, if that memo holds a valid entry under the key of the call that the call may reuse: it
+returns the value and the success of the entry and true, and leaves the position, the expectations and
+the examined input as the evaluation of the rule would. Otherwise it returns null, false and false and
+changes nothing. It stores nothing in either memo and charges nothing.`,
+		Requires: `rule.answersDeferred is true of r, and the call was recorded (seen.first).`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})
 	m.AddOp(&code.Op{Name: "rule.slots", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},

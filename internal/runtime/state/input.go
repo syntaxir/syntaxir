@@ -182,7 +182,7 @@ type Input struct {
 	// reread, when not nil, holds what the strict pass of a reader parse with recovery enabled lets
 	// go below its floor and its recovery pass, which reads the input again from its start, needs
 	// (KeepForReread): the units from the start of the input, unless the source is read again, and
-	// the strict entries of pass-independent rules. They count against the memory limit. Where
+	// the strict entries of adoptable rules. They count against the memory limit. Where
 	// keeping them would pass it, the parse releases the entries, without which the recovery pass
 	// still runs, and then, if it must, the units, and runs its strict pass alone (dropReread,
 	// RereadStop).
@@ -201,8 +201,8 @@ type rereadUnits struct {
 	rs    []rune
 	end   int
 	units bool
-	// keep reports, by rule ID of the strict program, the pass-independent rules whose entries a
-	// recovery pass can read (program.Rule.PassIndependent); nil keeps no entry.
+	// keep reports, by rule ID of the strict program, the adoptable rules, whose entries a recovery
+	// pass can read (program.Rule.AdoptableIn); nil keeps no entry.
 	keep []bool
 	// memo holds the kept entries below the base of the parse's memo, under their keys, and
 	// keyBytes the bytes of the keys that they alone hold.

@@ -38,16 +38,16 @@ func RecoveryEnabled(o ParseOptions, prog *SharedProgram, start string) bool {
 // KeepForReread makes the strict pass of a reader parse keep what its watermark lets go and its
 // recovery pass reads again (Input.reread): the units that it drops, when units holds (a source
 // that is not read again), and the entries of the rules among rules, the rules of the strict program
-// by ID, that are pass-independent in a recovery pass that inserts missing tokens or not, as inserts
-// says, that its memo prunes or stores below the commit point. From the start of the input to the
+// by ID, for which reads reports true, that its memo prunes or stores below the commit point: the
+// rules whose entries the recovery pass may take. From the start of the input to the
 // end of the strict pass, the recovery pass then finds the input and the strict entries that a parse
 // of a string finds (spec/proofs/strict-first.md, (D6)). The window of the strict pass stays that of
 // the parse with recovery off; its memory count holds what it keeps too, as long as that keeps it
 // within the limit.
-func (p *Parser) KeepForReread(units bool, rules []*Rule, inserts bool) {
+func (p *Parser) KeepForReread(units bool, rules []*Rule, reads func(*Rule) bool) {
 	r := &rereadUnits{units: units}
 	for _, rule := range rules {
-		if rule == nil || !rule.PassIndependent(inserts) {
+		if rule == nil || !reads(rule) {
 			continue
 		}
 		if r.keep == nil {
@@ -212,7 +212,7 @@ func (c *BudgetControl) HoldPassStorage(p *Parser) {
 // TakeStrictEntries takes, from p, a parser whose strict pass has ended, the entries of p's memo
 // that the recovery pass may read (HandStrictEntries): those of the rules for which reads reports
 // true, which are the rules that some rule of the recovery pass reads the strict memo for
-// (Rule.StrictID). Those are pass-independent rules, whose entries are sound for the recovery pass
+// (StrictUses.Reads). Those are adoptable rules, whose entries are sound for the recovery pass
 // (spec/proofs/strict-first.md, Lemma 2). The entries are copied into a table of their own, which
 // the recovery pass reads and never stores in, so that the storage of every other entry, and of the
 // first-call records, goes with p's scratch, which can then be released before the recovery pass
@@ -246,9 +246,8 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 	// The entries of the strict pass lie in t and, below its base, in the anchors of a reader
 	// parse (Anchor.memo) or, when the strict pass kept them for the recovery pass, all in the
 	// table of the re-read (rereadUnits.memo), which holds those of the anchors too: the rules
-	// that reads reports are among those it keeps, as a StrictID names a rule of the strict
-	// program that PassIndependent reports under the same insertion mode (LinkStrict,
-	// KeepForReread).
+	// that reads reports are among those it keeps, as both are the adoptable rules of the program
+	// of the recovery pass (KeepForReread).
 	kept := p.reread != nil && p.reread.memo != nil
 	base := t.Base
 	switch {
@@ -309,20 +308,22 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 		return StrictEntries{}
 	}
 	if c == nil || c.memP != p {
-		return StrictEntries{table: shared}
+		return StrictEntries{table: shared, uses: StrictUsesOf(p.tune.ShareMut)}
 	}
 	carried := keyBytes
 	if values {
 		carried = saturatingAdd(carried, p.MemUsed+p.MemKept+uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes+c.values)
 	}
 	c.shared = carried
-	return StrictEntries{table: shared}
+	return StrictEntries{table: shared, uses: StrictUsesOf(p.tune.ShareMut)}
 }
 
-// StrictEntries are the entries of a strict pass that TakeStrictEntries took for the recovery pass.
-// own marks those of the mutant ShareDependent, which the recovery pass takes into its own memo.
+// StrictEntries are the entries of a strict pass that TakeStrictEntries took for the recovery pass,
+// with the uses that the recovery pass makes of them. own marks those of the mutant ShareDependent,
+// which the recovery pass takes into its own memo.
 type StrictEntries struct {
 	table *MemoTable
+	uses  StrictUses
 	own   bool
 }
 
@@ -333,7 +334,7 @@ func (q *Parser) HandStrictEntries(s StrictEntries) {
 		return
 	}
 	if !s.own {
-		q.StrictMemo = s.table
+		q.ReadStrict(s.table, s.uses)
 		return
 	}
 	s.table.EachAt(func(pos int, e *MemoEntry) {

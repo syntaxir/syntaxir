@@ -62,6 +62,12 @@ type Program struct {
 	strictOnce sync.Once
 	strict     *Program
 	strictErr  error
+	// kept holds the names of the adoptable rules of the recovery passes of the program without
+	// insertion and with it (keptRules), each made on first use.
+	kept [2]struct {
+		once  sync.Once
+		names map[string]bool
+	}
 	// links records the rule sets whose StrictID a recovery pass of the program has set
 	// (linkStrict).
 	links strictLinks
