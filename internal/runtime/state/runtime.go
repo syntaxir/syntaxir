@@ -167,6 +167,9 @@ type Parser struct {
 	// DeferMemo defers memoizing a rule at a position to its second call there (FirstCall). It is
 	// set for whole-input parses; Document and streams memoize on the first call.
 	DeferMemo bool
+	// strictHitRules holds the rules by seen index under the mutant ShareStrictHit
+	// (SetStrictHitRules), and is nil otherwise.
+	strictHitRules []*Rule
 
 	// Backend is the state that the backend running the parse keeps beside the parser, or nil
 	// when it keeps none.

@@ -4,6 +4,7 @@ package engine_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
@@ -21,12 +22,21 @@ import (
 // sharingBackends are the backends that the hand-off runs on.
 var sharingBackends = []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative}
 
+// sharingDiff is a difference that sharingDiffs reports, of the outcome (a value or errors) or of
+// the units.
+type sharingDiff struct {
+	outcome bool
+	text    string
+}
+
+func (d sharingDiff) String() string { return d.text }
+
 // sharingDiffs returns the differences between the parse with recovery enabled with the hand-off
 // under the setting mut and the parse whose recovery pass starts with an empty memo (ShareOff), for
 // each backend and entry point: they must return the same value and errors, a parse whose strict
 // pass succeeds the same units, and any other parse no more units. It reports in lower how many
 // parses counted fewer units with the hand-off.
-func sharingDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checked, lower int) {
+func sharingDiffs(t *testing.T, c recoveryCase, mut int) (diffs []sharingDiff, checked, lower int) {
 	t.Helper()
 	compiled, err := compileTestSource(c.grammar, c.start)
 	if err != nil {
@@ -45,11 +55,11 @@ func sharingDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 				where := fmt.Sprintf("%s %v %s %q", c.name, b, e.name, input)
 				switch {
 				case !got.sameResult(want):
-					diffs = append(diffs, fmt.Sprintf("%s: got %v, without the hand-off %v", where, got, want))
+					diffs = append(diffs, sharingDiff{true, fmt.Sprintf("%s: got %v, without the hand-off %v", where, got, want)})
 				case strict.err == "" && got.units != want.units:
-					diffs = append(diffs, fmt.Sprintf("%s: a valid input counts %d units, without the hand-off %d", where, got.units, want.units))
+					diffs = append(diffs, sharingDiff{false, fmt.Sprintf("%s: a valid input counts %d units, without the hand-off %d", where, got.units, want.units)})
 				case got.units > want.units:
-					diffs = append(diffs, fmt.Sprintf("%s: %d units, more than %d without the hand-off", where, got.units, want.units))
+					diffs = append(diffs, sharingDiff{false, fmt.Sprintf("%s: %d units, more than %d without the hand-off", where, got.units, want.units)})
 				case got.units < want.units:
 					lower++
 				}
@@ -75,14 +85,35 @@ rule expr = term ("+" term)*
 rule term = name / [0-9]+
 `, "prog", []string{"a=1;b=c+2;d=e;f=g+h+1;x=;", "a=1;b(2);c=d+e;)", "a=1;b=2;"}}
 
-// TestRecoverySharingOutcomes checks that the hand-off changes no outcome: over R1 to R3 and the
-// spine, the parse with the hand-off returns the value and errors of the parse without it, the same
-// units on valid inputs, and no more units on invalid ones. The units are lower on the invalid
-// inputs of the spine, whose recovery pass reads the strict pass's entries.
+// deferCase is the spine on an input whose strict pass ends at the third statement, so that only the
+// recovery pass reads the rest. There a statement calls its name once, except one in 21, which calls
+// it twice. The recovery pass records every first call of name, those that the strict memo answers
+// included, so that it decides when to memoize name on its first call as the recovery pass with an
+// empty memo does. A protocol that asked the strict memo before it recorded the call would count the
+// repeats of name against fewer calls, turn it eager sooner, and so count more units than that pass
+// (the mutant ShareStrictHit).
+var deferCase = recoveryCase{"defer", spineCase.grammar, "prog",
+	[]string{"a=1;a=1;x=;" + strings.Repeat(strings.Repeat("b(2);", 20)+"abcdefgh=1;", 60)}}
+
+// contextCase is a growth whose kept results the recovery pass never reads in another context, so
+// the mutant that hands them as entries (ShareContextKept) changes no outcome on it: the recovery
+// pass calls e and t only where the strict pass called them.
+var contextCase = recoveryCase{"context", `rule s = e ";" "!" #recover(skip=[^;]* ";") / e ";" "?"
+rule e = t "+" n / n
+rule t = e
+rule n = [0-9]`, "s", []string{"1+2+3;", "1+2;x"}}
+
+// TestRecoverySharingOutcomes checks that the hand-off changes no outcome: over R1 to R3, the spine
+// and the cases of the mutants, the parse with the hand-off returns the value and errors of the
+// parse without it, the same units on valid inputs, and no more units on invalid ones. The units are
+// lower on the invalid inputs of the spine, whose recovery pass reads the strict pass's entries.
 func TestRecoverySharingOutcomes(t *testing.T) {
 	t.Parallel()
 	cases := append(append(append(corpusCases(t, true), corpusCases(t, false)...), r1Cases...), r3Cases...)
-	cases = append(cases, spineCase)
+	cases = append(cases, spineCase, contextCase)
+	for _, m := range sharingMutants {
+		cases = append(cases, m.c)
+	}
 	total, lower := 0, 0
 	for _, c := range cases {
 		diffs, checked, l := sharingDiffs(t, c, 0)
@@ -194,44 +225,47 @@ rule digit = [0-9]
 // back to a rule it passed. That closes a strict cycle through some c, which the strict analysis
 // does not prove succeeds. A single #recover can be proven by the strict analysis alone, but such
 // a #recover always reaches one that neither analysis proves, so the bit of the rule is the same.
-var sharingMutants = map[int][]recoveryCase{
-	state.ShareDependent: {
-		{"dependent", `rule s = r "x" / r "y" / r "z"
+var sharingMutants = []struct {
+	name string
+	mut  int
+	// outcome is set when the case catches the mutant by a value or errors, and clear when by units.
+	outcome bool
+	c       recoveryCase
+}{
+	{"dependent", state.ShareDependent, true, recoveryCase{"dependent", `rule s = r "x" / r "y" / r "z"
 rule r = a #recover(skip=[a-z])
-rule a = "a"`, "s", []string{"bz", "bw"}},
-	},
-	state.ShareContextKept: {
-		{"context", `rule s = e ";" "!" #recover(skip=[^;]* ";") / e ";" "?"
-rule e = t "+" n / n
-rule t = e
-rule n = [0-9]`, "s", []string{"1+2+3;", "1+2;x"}},
-		// The growth of e at the start calls t with each seed of e, and the dependency memo keeps
-		// the results of those calls, after the first, which defers, in their contexts: t with the
-		// seed 1 matches 1. The recovery pass calls t at the start outside the growth, where only
-		// its final result, 1+2, answers: the second alternative fails at ";", the third at !t, and
-		// the parse fails. A kept result handed for every context answers it with 1, a failure
-		// with a failure, and the second or the third alternative then matches.
-		{"context call", `rule s = e ";" "!" #recover(skip=[^;]* ";") / t "+" n ";" "x" / !t n "+" n ";" "x"
+rule a = "a"`, "s", []string{"bz", "bw"}}},
+	// The growth of e at the start calls t with each seed of e, and the dependency memo keeps the
+	// results of those calls, after the first, which defers, in their contexts: t with the seed 1
+	// matches 1. The recovery pass calls t at the start outside the growth, where only its final
+	// result, 1+2, answers: the second alternative fails at ";", the third at !t, and the parse
+	// fails. A kept result handed for every context answers it with 1, a failure with a failure, and
+	// the second or the third alternative then matches.
+	{"context kept", state.ShareContextKept, true, recoveryCase{"context call", `rule s = e ";" "!" #recover(skip=[^;]* ";") / t "+" n ";" "x" / !t n "+" n ";" "x"
 rule e = t "+" n / n
 rule t = e
 rule n = d
-rule d = [0-9]`, "s", []string{"1+2;x"}},
-	},
+rule d = [0-9]`, "s", []string{"1+2;x"}}},
+	{"strict hit unrecorded", state.ShareStrictHit, false, deferCase},
 }
 
-// TestRecoverySharingMutants checks that each broken hand-off changes an outcome.
+// TestRecoverySharingMutants checks that each broken hand-off changes an outcome of its case: the
+// value or errors where the case says so, and the units otherwise. TestRecoverySharingOutcomes checks
+// that the hand-off itself changes nothing on the same cases.
 func TestRecoverySharingMutants(t *testing.T) {
 	t.Parallel()
-	for mut, cases := range sharingMutants {
+	for _, m := range sharingMutants {
+		diffs, _, _ := sharingDiffs(t, m.c, m.mut)
 		caught := false
-		for _, c := range cases {
-			if diffs, _, _ := sharingDiffs(t, c, mut); len(diffs) > 0 {
+		for _, d := range diffs {
+			if d.outcome == m.outcome {
 				caught = true
-				t.Logf("mutant %d: %s", mut, diffs[0])
+				t.Logf("mutant %s, case %s: %s", m.name, m.c.name, d)
+				break
 			}
 		}
 		if !caught {
-			t.Errorf("mutant %d not caught", mut)
+			t.Errorf("mutant %s not caught by case %s (outcome %t): %v", m.name, m.c.name, m.outcome, diffs)
 		}
 	}
 }
