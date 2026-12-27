@@ -102,7 +102,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	a.SetBudgetControl(o.control.memoryControl())
 	defer a.SetBudgetControl(nil)
 	d.State.stats = documentStats{}
-	v, parseErr := p.run(root, "", o, a) // the input is the Document's text (useDocumentInput)
+	v, parseErr := p.run(root, "", o, a, strictOnly(o)) // the input is the Document's text (useDocumentInput)
 	// Context implementations may return any public error type. A fatal stop (a limit, the context
 	// or the memory count) must not be mistaken for a completed syntax failure.
 	if p.stopped || o.control != nil && o.control.interrupted {

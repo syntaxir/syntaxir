@@ -50,9 +50,9 @@ func MakeDocument(root *Rule, text string, opts []sxirruntime.ParseOption) (d *D
 	if err != nil {
 		return nil, err
 	}
-	// With a missing-token limit, every parse of the Document runs the insertion table: the limit
-	// is fixed at construction.
-	root = root.forMissing(o)
+	// With a missing-token limit, every parse of the Document runs the insertion table, and with
+	// recovery off the strict table: both are fixed at construction.
+	root = root.forPass(o, strictOnly(o))
 	defer recoverParse(&d, &err)
 	o = prepareText(o, text)
 	// Construction performs the same input decoding and budget checks as a parse,
@@ -125,6 +125,10 @@ func (d *Document) ResolveParseOptions(opts []sxirruntime.ParseOption) (parseOpt
 	if o.missingTokens != d.defaults.missingTokens {
 		// The Document runs the table that its limit selected at construction.
 		return o, fmt.Errorf("document parse cannot change the missing-token limit")
+	}
+	if o.noRecovery != d.defaults.noRecovery {
+		// And the table that turning recovery off selected.
+		return o, fmt.Errorf("document parse cannot change recovery")
 	}
 	if o.computeOut != nil {
 		*o.computeOut = 0
@@ -497,7 +501,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	// of a rule that can insert and the runs keep no element that reached an insertion site
 	// (runClean), so a later parse reuses no insertion and no attempt of this one. A parse that
 	// reaches the limit panics, which drops the memo and the runs.
-	p.startMissing(o)
+	p.startPass(o, strictOnly(o))
 	o.control.attachMemory(p)
 	// The parse takes the kept stack, after attachMemory, which gives a pooled parser no stack: this
 	// one is the Document's, and the parse counts it as it holds it (heldBytes). A parse that stops

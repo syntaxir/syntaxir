@@ -175,7 +175,7 @@ func (p *Parser) PushRecovered(e *sxirvalue.SyntaxError) {
 
 // The recovery pass that follows a strict pass reports the strict pass's error (StrictError) first,
 // so the parse leaves out the first error that the recovery pass recovered equal to it
-// (sameSyntaxError), which reports it again: its record keeps it, as the record of any pass keeps
+// (SameSyntaxError), which reports it again: its record keeps it, as the record of any pass keeps
 // what backtracking has not undone, and its lists and reports skip it (recoveredErrors,
 // deliverRecovered). A stream delivers its record in order, so the error that its reports skip is
 // the one that its list skips.
@@ -183,7 +183,7 @@ func (p *Parser) PushRecovered(e *sxirvalue.SyntaxError) {
 // skipsStrict reports whether the report of the error e skips it as the first recovered error equal
 // to the strict pass's error, and notes that the reports have skipped it.
 func (c *core) skipsStrict(e *sxirvalue.SyntaxError) bool {
-	if c.StrictError == nil || c.strictSkipped || e == c.StrictError || !sameSyntaxError(e, c.StrictError) {
+	if c.StrictError == nil || c.strictSkipped || e == c.StrictError || !SameSyntaxError(e, c.StrictError) {
 		return false
 	}
 	c.strictSkipped = true
@@ -197,17 +197,17 @@ func dropStrict(errs []*sxirvalue.SyntaxError, strict *sxirvalue.SyntaxError) []
 		return errs
 	}
 	for i, e := range errs {
-		if e != strict && sameSyntaxError(e, strict) {
+		if e != strict && SameSyntaxError(e, strict) {
 			return append(errs[:i], errs[i+1:]...)
 		}
 	}
 	return errs
 }
 
-// sameSyntaxError reports whether a and b report the same error: the same position and the same
+// SameSyntaxError reports whether a and b report the same error: the same position and the same
 // reported content, which is the @error messages when either has some, whatever expected items they
 // hide, and the expected items otherwise.
-func sameSyntaxError(a, b *sxirvalue.SyntaxError) bool {
+func SameSyntaxError(a, b *sxirvalue.SyntaxError) bool {
 	if a.Pos != b.Pos {
 		return false
 	}

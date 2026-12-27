@@ -701,6 +701,7 @@ const (
 	RulePositional
 	RuleMissing
 	RuleFreshFrame
+	RuleRecovers
 )
 
 // RuleExtra holds the fields of the Rule with the Id that are rarely set.
@@ -747,6 +748,7 @@ func NewRules[S ~struct {
 		r.Memo, r.Leader, r.Novalue = s.Flags&RuleMemo != 0, s.Flags&RuleLeader != 0, s.Flags&RuleNovalue != 0
 		r.DocMemo, r.Splice, r.Rec = s.Flags&RuleDocMemo != 0, s.Flags&RuleSplice != 0, s.Flags&RuleRec != 0
 		r.Positional, r.Missing, r.FreshFrame = s.Flags&RulePositional != 0, s.Flags&RuleMissing != 0, s.Flags&RuleFreshFrame != 0
+		r.Recovers = s.Flags&RuleRecovers != 0
 		r.Scope, r.Vars = strs[s.Scope], strs[s.Vars]
 	}
 	for _, extra := range extras {
@@ -824,6 +826,10 @@ type TRule struct {
 	// parse with missing-token insertion enabled runs instead (SetTInsertion, forMissing); nil for a
 	// grammar without #missing and in the typed table of the insertion program itself.
 	ins *TRule
+	// strict is the typed rule of the same name in the typed table of the strict program, which the
+	// strict pass of a typed parse runs instead (SetTStrict, forStrict); nil for a grammar whose strict
+	// pass runs the rules of its program, and in the typed table of the strict program itself.
+	strict *TRule
 }
 
 // SetTInsertion makes each typed rule of trules run as the typed rule of the same position of ins, the
@@ -1017,37 +1023,39 @@ func TParseResolved[T any](r *TRule, input string, o parseOptions, ext any, conv
 }
 
 // tparsePrepared is TParseResolved with the options o prepared, for the input string, or the input
-// of src if src is not nil (a reader parse).
+// of src if src is not nil (a reader parse), in the passes of the parse (recovery_passes.go).
 func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOptions, ext any, conv func(any) T) (res T, err error) {
-	var p *TParser
-	if scratchPools {
-		p, _ = tpool.Get().(*TParser)
+	first, recovers := planPasses(r.Rule, o)
+	p := acquireTParser()
+	defer func() { p.releaseTParser() }() // the parser of the last pass
+	p.startTParse(o, ext)
+	if target, ok := ext.(budgetControlSetter); ok && o.control.memoryControl() != nil {
+		defer target.SetBudgetControl(nil)
 	}
-	if p == nil {
-		p = &TParser{Parser: &Parser{}}
-	}
-	defer func() {
-		if !scratchPools {
-			p.Observation.release()
-			return
+	v, err := p.runSource(r, input, src, o, ext, first, nil)
+	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
+		q := acquireTParser()
+		if src != nil {
+			p.moveReaderInput(q.Parser)
 		}
-		p.recycle()
-		tpool.Put(p)
-	}()
-	p.setControl(o.control)
-	o.control.attachTypedMemory(p, ext)
-	if s, ok := ext.(StackSet); ok {
-		s.LendStacks(p.stacks)
-	}
-	p.stacks = nil
-	p.Observation = newObservation(&o.observe, p.Parser, nil)
-	if c := o.control.memoryControl(); c != nil {
-		if target, ok := ext.(budgetControlSetter); ok {
-			target.SetBudgetControl(c)
-			defer target.SetBudgetControl(nil)
+		o.control.releasePass()
+		if rp, ok := ext.(passReleaser); ok {
+			rp.ReleasePass()
+		}
+		units := p.endPassUnits()
+		p.Ext = nil // the scratch stacks lent to ext stay there for the recovery pass
+		p.releaseTParser()
+		p = q
+		p.startTParse(o, ext)
+		p.StrictError = strictErr
+		v, err = p.runSource(r, input, src, o, ext, passRecovery, units)
+		if _, limit := err.(*missingLimitStop); limit || !p.stopped {
+			var ok bool
+			if err, ok = passOutcome(strictErr, err); !ok {
+				v = nil
+			}
 		}
 	}
-	v, err := p.runSource(r, input, src, o, ext)
 	if v == nil {
 		return res, err
 	}
@@ -1057,18 +1065,60 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	return res, err
 }
 
-// run parses the whole input, a string, with the typed rule r.
-func (p *TParser) run(r *TRule, input string, o parseOptions, ext any) (any, error) {
-	return p.runSource(r, input, nil, o, ext)
+// acquireTParser returns a typed parser for a pass, from tpool when it keeps one.
+func acquireTParser() *TParser {
+	var p *TParser
+	if scratchPools {
+		p, _ = tpool.Get().(*TParser)
+	}
+	if p == nil {
+		p = &TParser{Parser: &Parser{}}
+	}
+	return p
 }
 
-// runSource parses the whole input with the typed rule r: the string input, or the input of src if
-// src is not nil.
-func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOptions, ext any) (v any, err error) {
+// releaseTParser ends the pass of p and returns p to tpool.
+func (p *TParser) releaseTParser() {
+	if !scratchPools {
+		p.Observation.release()
+		return
+	}
+	p.recycle()
+	tpool.Put(p)
+}
+
+// startTParse sets up p for a pass of a typed parse with the prepared options o and the chunks ext of
+// the generated code, which the passes of the parse share.
+func (p *TParser) startTParse(o parseOptions, ext any) {
+	p.setControl(o.control)
+	o.control.attachTypedMemory(p, ext)
+	if s, ok := ext.(StackSet); ok && p.stacks != nil {
+		s.LendStacks(p.stacks)
+	}
+	p.stacks = nil
+	p.Observation = newObservation(&o.observe, p.Parser, nil)
+	if c := o.control.memoryControl(); c != nil {
+		if target, ok := ext.(budgetControlSetter); ok {
+			target.SetBudgetControl(c)
+		}
+	}
+}
+
+// run parses the whole input, a string, with the typed rule r in a pass of the kind k.
+func (p *TParser) run(r *TRule, input string, o parseOptions, ext any, k passKind) (any, error) {
+	return p.runSource(r, input, nil, o, ext, k, nil)
+}
+
+// runSource parses the whole input with the typed rule r in a pass of the kind k: the string input,
+// or the input of src if src is not nil. The recovery pass, which follows a strict pass whose counter
+// ended as prev, takes the input of a reader parse that moveReaderInput moved to it, and continues
+// the counter (continueUnits).
+func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOptions, ext any, k passKind, prev *passUnits) (v any, err error) {
 	p.stopped = false
 	p.MaxDepth = o.maxDepth
 	p.Ext = ext
-	p.setGrammar(r.g)
+	r = r.forPass(o, k)
+	p.setGrammar(r.g) // the grammar of the table that the pass runs
 	p.Expectations = o.expectations
 	switch {
 	case p.Document != nil:
@@ -1078,8 +1128,8 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	}
 	p.setTracking()
 	p.setDeferMemo()
-	p.startMissing(o)
-	r = r.forMissing(o).forParse(p.Parser)
+	p.startPass(o, k)
+	r = r.forParse(p.Parser)
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
 	defer func() {
 		if x := recover(); x != nil {
@@ -1092,9 +1142,13 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 		}
 	}()
 	var ok bool
-	p.startUnits(o)
+	if prev != nil {
+		p.continueUnits(prev)
+	} else {
+		p.startUnits(o)
+	}
 	defer p.reportUnits()
-	if src != nil {
+	if src != nil && prev == nil {
 		p.setReaderSource(src, o)
 	}
 	if r.Entry != nil {
@@ -1119,10 +1173,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 		}
 		return v, nil
 	}
-	if ok {
-		p.Expect(p.Pos, IdEndInput)
-	}
-	e := p.MakeError(p.farthest, p.exp[p.expBase:])
+	e := p.passError(ok)
 	p.Control.Check()
 	return nil, e
 }

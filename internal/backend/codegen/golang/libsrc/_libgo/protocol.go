@@ -31,10 +31,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // that version, and the library refers to the new constant.
 
 // Protocol79 is declared because the library implements protocol version 79. Version 79 adds the
-// field Parser.Strict, flow.strict: whether the parse is the strict pass of a parse with recovery
-// enabled, in which every #recover is inert. Generated code of version 79 reads it at each #recover
-// whose recovery the analysis does not prove sure, so it does not build against the library of an
-// earlier version.
+// passes of a parse with recovery enabled (spec/runtime/parsing.md#recovery-passes): the field
+// Parser.Strict, which generated code reads where a #recover is inert in a strict pass; the rule flag
+// RuleRecovers, which sets Rule.Recovers, at the end of the flags of a RuleSpec; SetStrict and
+// SetTStrict, which link the rules to those of the tables of the strict program; and the method
+// ReleasePass of the storage of the typed values, which drops the values of a strict pass that
+// failed. A rule table of version 79 sets RuleRecovers where a parse runs a strict pass first, so the
+// library of an earlier version would run its #recover sites recovering in every parse.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

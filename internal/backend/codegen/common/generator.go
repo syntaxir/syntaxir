@@ -345,7 +345,8 @@ func (g *Generator) Unprintable(what string) {
 }
 
 // IRTable is the name of the table being generated in the dumps of the IR: "typed" for the typed
-// rules, as Core IR names it, "insTyped" for those of the insertion program, and the name of the table
+// rules, as Core IR names it, "insTyped" and "strictTyped" for those of the insertion and the strict
+// program, and the name of the table
 // otherwise; with TracedSuffix in the traced pass.
 func (g *Generator) IRTable() string {
 	switch g.Table {
@@ -353,6 +354,8 @@ func (g *Generator) IRTable() string {
 		return "typed" + g.TracedSuffix()
 	case "insTrules":
 		return "insTyped" + g.TracedSuffix()
+	case "strictTrules":
+		return "strictTyped" + g.TracedSuffix()
 	}
 	return g.Table + g.TracedSuffix()
 }
