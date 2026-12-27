@@ -50,6 +50,8 @@ func TestDecideSteps(t *testing.T) {
 		"threshold rule, Operators Rule":        nil,
 		"threshold rule, variable":              nil,
 		"threshold rule, stream start":          nil,
+		"threshold rule, stream elements":       nil,
+		"stream of scan elements":               nil,
 	}
 	for _, c := range codegentest.EqualUnitsCases() {
 		w, ok := want[c.Name]

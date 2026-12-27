@@ -24,6 +24,7 @@ func TestThresholdCorpusHasThresholdRules(t *testing.T) {
 		"threshold rule, Operators Rule":        "e",
 		"threshold rule, variable":              "w g",
 		"threshold rule, stream start":          "main",
+		"threshold rule, stream elements":       "w",
 	}
 	seen := 0
 	for _, c := range codegentest.EqualUnitsCases() {
