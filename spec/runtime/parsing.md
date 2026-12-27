@@ -188,7 +188,7 @@ A parse has one of the following outcomes.
 | Outcome | What the parse returns |
 |:--|:--|
 | Success | The value of the start rule, which is a [node](#nodes) or `nil` |
-| Success with recovered errors | The value, together with the diagnostics of the [recovery pass](#recovery-pass): the [syntax error](#syntax-errors) of the strict pass and those that the recovery pass recovered from |
+| Success with recovered errors | The value, together with the diagnostics of the [recovery pass](#recovery-pass): the [syntax error](#syntax-errors) of the strict pass and then those that the recovery pass recovered from |
 | Syntax error | No value; the [syntax error](#syntax-errors) of the [strict pass](#strict-first-recovery) |
 | Run-time error | No value; the error of an [action](../language/actions.md#types-and-errors) or a [limit](#limits) that was exceeded. It aborts the whole parse |
 
@@ -273,12 +273,12 @@ strict pass. It starts at the beginning of the input, except where a
 [`#stream`](streaming.md#recovery-in-a-stream) repetition of the start rule lets
 it resume after elements that the strict pass matched.
 
-The diagnostics of a successful recovery pass are the syntax error of the strict
-pass, followed by the errors that the recovery pass recovered, in encounter order.
-The strict error is left out when one of the recovered errors equals it: the same
-position, expected items and messages. So the list is never empty, also when
-every recovery of the pass was made inside a lookahead or the `skip` of an
-Operators Rule, which keeps no error.
+The diagnostics of a successful recovery pass begin with the syntax error of the
+strict pass, which is never left out. The errors that the recovery pass recovered
+follow it in encounter order, without those that equal the strict error: the same
+position, expected items and messages. So the list is never empty, also when every
+recovery of the pass was made inside a lookahead or the `skip` of an Operators
+Rule, which keeps no error.
 
 | Recovery pass | Parse |
 |:--|:--|
