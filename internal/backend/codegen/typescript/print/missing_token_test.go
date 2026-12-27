@@ -169,10 +169,11 @@ check(made.document !== null, "createDocument: " + made.error?.message);
 const d = made.document!;
 check(d.parseValue().value?.Items?.[0]?.type === "missing", "the Document's insertion");
 check(String(d.parse({missingTokens: 0}).error).includes("cannot change the missing-token limit"), "a Document parse changed the limit");
-// A stream has one limit for all of its elements.
+// A stream has one limit for all of its elements: it keeps the two that its recovery pass
+// committed, and past the limit fails with its strict pass's error.
 const s = createStream({missingTokens: 2}).stream!;
 const fed = s.feed(Uint8Array.of(0x61, 0x61, 0x61), true);
-check(fed.state === "failed" && fed.error !== null && fed.error.message.startsWith("missing token insertion limit 2 exceeded") && fed.elements.length === 2, "the stream's limit: " + fed.state + " " + fed.error?.message);
+check(fed.state === "failed" && fed.error instanceof SyntaxError && fed.error.message === strict.error?.message && fed.elements.length === 2, "the stream's limit: " + fed.state + " " + fed.error?.message + " " + fed.elements.length);
 process.stdout.write("ok\n");
 `)
 }

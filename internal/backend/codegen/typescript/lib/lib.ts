@@ -1132,8 +1132,8 @@ export class TruncatedSyntaxErrors extends SyntaxErrors {
 // InsertionLimit stops the recovery pass of a parse that needs to insert more missing tokens than
 // the limit that ParseOptions.missingTokens set: the pass tried to insert at position when it had
 // inserted limit tokens already, counting the insertions of the alternatives it abandoned. It is no
-// error of a parse: the parse returns the strict pass's error instead (run). Only a stream, whose
-// recovery runs as one pass, ends with it.
+// error of a parse: a batch parse, a Document parse and a stream return the strict pass's error
+// instead (run, Stream.feed).
 class InsertionLimit extends Error {
   constructor(limit: number, position: number) {
     super(`missing token insertion limit ${limit} exceeded at position ${position}`);
@@ -2268,7 +2268,7 @@ export class DocumentMemo {
 
   /**
    * retainFor starts the memory count of a parse under control at what the Document keeps, before
-   * its strict pass (spec/runtime/documents.md#memory). The recovery memo, which comes from earlier
+   * its strict pass (spec/runtime/documents.md#recovery). The recovery memo, which comes from earlier
    * parses and which no strict pass reads, is a cache: when the count with it passes the limit, the
    * Document releases it first, and while the strict pass runs the count releases it before it reports
    * a memory stop (BudgetControl.releasable). When what is left alone passes the limit, the Document
@@ -5647,7 +5647,8 @@ export class Parser {
   // that keeps or resumes checkpoints. A recovery pass that resumes continues the call of its strict
   // pass from the checkpoint instead, which counts no unit of a call: it continues the evaluation of
   // the call that the strict pass made and counted, so it neither looks up the memo nor stores in it,
-  // which no later call of the start rule at the start of the input could read either.
+  // which no later call of the start rule at the start of the input could read either. A failure of
+  // the resumed call fails the pass, which returns the strict pass's error, so it restores no state.
   callTop(r: Rule): R {
     if (this.ckMode === ckNone) return this.call(r, 0);
     r = topOf(r);
@@ -5660,16 +5661,7 @@ export class Parser {
       }
     }
     if (r.scope.length === 0 && !r.freshFrame) return this.invokePlainBody(r, 0);
-    const start = this.pos;
-    const rec = this.recovered.length;
-    const mm = this.missingLen();
-    const v = this.invoke(r, 0);
-    if (v === undefined) {
-      this.pos = start;
-      truncate(this.recovered, rec);
-      this.resetMissing(mm);
-    }
-    return v;
+    return this.invoke(r, 0);
   }
 
   // ckTop reports whether the call of the rule of ID id, recursive if rec, is the top call of the start
@@ -8138,16 +8130,7 @@ export class StreamParser extends Parser {
   *callTopGen(r: Rule): Generator<number, R, void> {
     if (this.ckMode !== ckResume) return yield* this.callBodyGen(r, 0);
     if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(r, 0);
-    const start = this.pos;
-    const rec = this.recovered.length;
-    const mm = this.missingLen();
-    const v = yield* this.invokeGen(r, 0);
-    if (v === undefined) {
-      this.pos = start;
-      truncate(this.recovered, rec);
-      this.resetMissing(mm);
-    }
-    return v;
+    return yield* this.invokeGen(r, 0);
   }
 
   // A stream delivers the elements of its #stream repetition, so its checkpoints keep none of them.
