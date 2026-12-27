@@ -141,6 +141,16 @@ type flowSource struct {
 
 func (s flowSource) Module() (*bytecode.Module, error) { return s.m, nil }
 
+// Strict is the source of the strict passes: s itself when the grammar's is its own, so that a
+// grammar whose strict passes run its program has no strict program of its own (strictProgram).
+func (s flowSource) Strict() (state.Source, error) {
+	src, err := s.Source.Strict()
+	if src == s.Source {
+		return s, err
+	}
+	return src, err
+}
+
 var jsonDifferentialInputs = []string{
 	`{}`, `[]`, `1`, `"a\"b"`, `true`, `null`, `-0.5e+10`,
 	`{"a":[1,2,{"b":null}],"c":"xA"}`, `[[[[]]]]`, `{"k":{"k":{"k":[]}}}`,

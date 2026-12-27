@@ -303,11 +303,12 @@ func LoadProgram(data []byte) (*Program, string, error) {
 		prog.HasMissing, prog.InsertionBytecode = true, ins
 		prog.insOnce.Do(func() { prog.ins = p })
 	}
-	// The file holds a strict module only for a grammar with a #recover that can recover, whose
-	// strict passes may have rule flags of their own; it has the rules of the module, so it inserts
-	// where the module does.
+	// The file holds a strict module only for a grammar with a #recover that can recover, with
+	// insertion or without, whose strict passes may have rule flags of their own; it has the rules
+	// of the module, so it inserts where the module does.
 	if strict != nil {
-		if !slices.ContainsFunc(m.Rules, func(r bytecode.RuleInfo) bool { return r.Recovers }) {
+		recovers := func(r bytecode.RuleInfo) bool { return r.Recovers }
+		if !slices.ContainsFunc(m.Rules, recovers) && (ins == nil || !slices.ContainsFunc(ins.Rules, recovers)) {
 			return nil, "", errors.New("invalid compiled grammar: a grammar without a #recover that can recover has a strict module")
 		}
 		p, err := loadModule(strict, mode)
@@ -364,8 +365,9 @@ func moduleInserts(m *bytecode.Module) bool {
 // m has too, by name and by being a value-free twin, carries the same Missing mark and, if recovers
 // holds, the same Recovers mark. A parse decides whether recovery is enabled and which rules are
 // pass-independent from the marks of whichever module its pass runs. The strict module is lowered
-// without insertion as m is, so it agrees with m on both; the insertion module may prove more
-// recoveries sure (a #missing literal inserts its text), so only its Missing marks are m's, and its
+// without insertion as m is, so it agrees with m on both; what the recovery analysis proves of the
+// insertion module differs (insertion can put a rule on a left-recursion cycle of its own, on which
+// an expression can read a failing seed), so only its Missing marks are m's, and its
 // Recovers marks are checked against its own code (bytecode.Validate).
 func sameRecoveryMarks(m, part *bytecode.Module, recovers bool) bool {
 	type key struct {
