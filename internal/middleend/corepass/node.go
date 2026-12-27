@@ -22,6 +22,13 @@ func (f *Facts) WithControl(control *cancel.Control) *Facts {
 // (see Rule.Succeeds). Errors that end the parse are not failures.
 func (f *Facts) Succeeds(n core.Node) bool { return f.c.alwaysSucceeds(n, plainAnalysis) }
 
+// RecoverySure reports a proof that the expression of the recovery n always succeeds in a recovery
+// program that inserts missing tokens or not, as inserts says, so that the recovery never runs
+// there and does not count in the rule's Recovers (RecoversIns) fact (recoverCanFail).
+func (f *Facts) RecoverySure(n *core.Recover, inserts bool) bool {
+	return !f.c.recoverCanFail(n, analysisOf(inserts))
+}
+
 // SucceedsIns reports a proof that n cannot fail, at any position, in a parse with token insertion
 // enabled (see Rule.SucceedsIns). The proofs of the two parses differ where a rule is on a
 // left-recursion cycle of one parse and not of the other.

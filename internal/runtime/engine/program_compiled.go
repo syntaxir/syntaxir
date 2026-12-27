@@ -296,11 +296,11 @@ func LoadProgram(data []byte) (*Program, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		if moduleInserts(ins) != moduleInserts(m) || !sameStarts(m, ins) {
+		if moduleInserts(ins) != moduleInserts(m) || !sameStarts(m, ins) || !sameRecoveryMarks(m, ins, false) {
 			return nil, "", errors.New("invalid compiled grammar: the insertion module does not match the module of the grammar")
 		}
 		p.insertion, p.HasMissing = true, true
-		prog.HasMissing = true
+		prog.HasMissing, prog.InsertionBytecode = true, ins
 		prog.insOnce.Do(func() { prog.ins = p })
 	}
 	// The file holds a strict module only for a grammar with a #recover that can recover, whose
@@ -314,7 +314,7 @@ func LoadProgram(data []byte) (*Program, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		if moduleInserts(strict) != moduleInserts(m) || !sameStarts(m, strict) || !strictMemoCovers(m, strict) {
+		if moduleInserts(strict) != moduleInserts(m) || !sameStarts(m, strict) || !sameRecoveryMarks(m, strict, true) || !strictMemoCovers(m, strict) {
 			return nil, "", errors.New("invalid compiled grammar: the strict module does not match the module of the grammar")
 		}
 		p.HasMissing = prog.HasMissing
@@ -358,6 +358,32 @@ func moduleInserts(m *bytecode.Module) bool {
 		}
 	}
 	return false
+}
+
+// sameRecoveryMarks reports whether every rule of the validated module part that the validated module
+// m has too, by name and by being a value-free twin, carries the same Missing mark and, if recovers
+// holds, the same Recovers mark. A parse decides whether recovery is enabled and which rules are
+// pass-independent from the marks of whichever module its pass runs. The strict module is lowered
+// without insertion as m is, so it agrees with m on both; the insertion module may prove more
+// recoveries sure (a #missing literal inserts its text), so only its Missing marks are m's, and its
+// Recovers marks are checked against its own code (bytecode.Validate).
+func sameRecoveryMarks(m, part *bytecode.Module, recovers bool) bool {
+	type key struct {
+		name string
+		twin bool
+	}
+	marks := make(map[key][2]bool, len(m.Rules))
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		marks[key{m.Strings[r.Name], r.ValueFreeTwin}] = [2]bool{r.Missing, r.Recovers && recovers}
+	}
+	for i := range part.Rules {
+		r := &part.Rules[i]
+		if mk, ok := marks[key{part.Strings[r.Name], r.ValueFreeTwin}]; ok && mk != [2]bool{r.Missing, r.Recovers && recovers} {
+			return false
+		}
+	}
+	return true
 }
 
 // strictMemoCovers reports whether the validated strict module strict memoizes every call that the
