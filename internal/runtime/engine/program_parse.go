@@ -81,7 +81,10 @@ func (prog *Program) insertionProgram() (*Program, error) {
 // strictProgram returns the program that the strict passes of the parses with recovery enabled run
 // (spec/runtime/parsing.md#recovery-passes): the grammar built with the rule flags of the strict pass
 // (check.Model.StrictFlags), in which the skip of a recovery makes no left call, so that its leaders
-// are those of the grammar with every #recover replaced by its expression. It is prog itself when
+// are those of the grammar with every #recover replaced by its expression. Its memoization is
+// prog's: which rules are transient follows from the call sites of the grammar, skips included
+// (check.RuleFact.Transient), so it memoizes every rule that prog memoizes, and a rule that only a
+// skip calls a second time is still memoized in the strict pass. It is prog itself when
 // those flags are prog's own, and for a program loaded from a compiled grammar, which has no
 // source to build it from. It is built on first use.
 func (prog *Program) strictProgram() (*Program, error) {

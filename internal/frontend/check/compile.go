@@ -84,7 +84,9 @@ func strictFlags(prog *Model, facts *RuleFacts, opts Options, control *cancel.Co
 
 // variantFlags returns the rule flags of prog under the leaders, members and cycles that cycle
 // reads of each rule's facts, set as the compilation sets the rules' own, or nil if they equal the
-// rules' own.
+// rules' own. A variant keeps the rules' transience (RuleFact.Transient), which the call sites of
+// the grammar decide: so the strict program, whose skips are inert, memoizes every rule that the
+// program with recovery memoizes.
 func variantFlags(prog *Model, facts *RuleFacts, opts Options, control *cancel.Control, cycle func(*RuleFact) (leader, member bool, id int)) []RuleFlags {
 	out := make([]RuleFlags, len(prog.RuleList))
 	differ := false
