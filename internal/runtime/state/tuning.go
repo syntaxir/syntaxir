@@ -176,4 +176,7 @@ const (
 	PassRecoveryNoStrictDiagnostic
 	// PassRecoveryUnits drops the units of the strict pass when the recovery pass starts.
 	PassRecoveryUnits
+	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
+	// the recovery program instead of its ID in the strict program (Rule.StrictID).
+	PassStrictOwnID
 )

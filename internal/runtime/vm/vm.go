@@ -89,6 +89,9 @@ func New(m *bytecode.Module, actionExprs []*state.ActionProgram, f state.Family)
 // Rule returns the rule called name, or nil when the module has none.
 func (vm *Program) Rule(name string) *state.Rule { return vm.byName[name] }
 
+// Rules returns the rules of the program by ID.
+func (vm *Program) Rules() []*state.Rule { return vm.rules }
+
 // Descs returns the expectation table of the program: program.FixedDescs followed by the string
 // table.
 func (vm *Program) Descs() []string { return vm.descs }
