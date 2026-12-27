@@ -209,7 +209,8 @@ A complete program that handles all of these outcomes is in [Using the Errors fr
 Things to keep in mind:
 
 - A valid input never recovers: a parse [recovers only when the input is invalid](recovery.md#when-recovery-runs)
-  without recovery, and a parse that fails reports the same error with and without it.
+  without recovery, and a parse that fails reports the same error with and without it. The `SyntaxErrors` of a
+  recovered parse start with that error, listed once when a recovered error is the same.
 - With recovery, `err != nil` does **not** mean that there is no tree. A caller that does `if err != nil { return err }`
   throws the tree away; check for `SyntaxErrors` first if you want the tree.
 - `SyntaxErrors` is a slice type, so `errors.As` needs a variable of that type, not a pointer type.
