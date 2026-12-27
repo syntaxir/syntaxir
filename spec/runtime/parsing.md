@@ -2245,7 +2245,8 @@ The conditions below use these action expressions.
   neither does a negative lookahead that a path of the unit passes before it
   parts; when `!K` is on the side of the continuation, the alternatives of `K`
   before `A` contain no scanning source, as a lookahead that only the
-  continuation evaluates contains none, and no call of `A` that the unit passes
+  continuation evaluates and that is passed over contains none, and no call of
+  `A` that the unit passes
   alike contains a scanning source: where the continuation reaches a copy of the unit through
   a left call, each step of the growth evaluates the unit again, and the
   scan of such a call would repeat in every step.
@@ -2276,9 +2277,10 @@ The conditions below use these action expressions.
     variables is looked into only where both sides still have them. A
     lookahead is not looked into: one that the unit passes before it parts
     contains no scanning source, and one that only the continuation evaluates
-    contains none either (below);
+    contains none either, unless the two part at it (below);
   - a lookahead that only the continuation evaluates, or an alternative of it
-    before the one that the unit's match implies, contains no scanning source:
+    before the one that the unit's match implies, contains no scanning source,
+    unless it is a positive lookahead at which the two part (next item):
     it has none of its own, and no call in it reaches one, directly or through
     the rules that it calls. That the parse memoizes the rule of such a call is
     not enough: the memo answers the call at one position, and units that nest
@@ -2287,6 +2289,18 @@ The conditions below use these action expressions.
     `X = "d"` and a second call of `M` elsewhere, on `(` n times and `b`, each level
     fails in turn and its second alternative walks the repetition of `M` from
     its own position, so the cost grows as n^2;
+  - a positive lookahead `&K` of the continuation at which the two part, because
+    `K` is disjoint from the next symbol of the unit or from the expression of a
+    positive lookahead of the unit there, can contain a scanning source, but no
+    copying operation that is one, of its own or in a rule that a call in it
+    reaches. Where the unit consumed the character at that position, `K`
+    examines nothing after that character: the character is no first character
+    of `K`, whose first characters include those of the lookaheads inside it;
+    where `K` examines more, the unit failed at that character. So
+    `E = [(\[] ":" E "c" / [(<] &M "[" / "b"` with `M = "a" [(:a]* X` and
+    `X = "d"` meets the condition, and with `M = ":" [(:a]* X` it does not.
+    Neither does `&(&(.* "x") "y")` in place of `&M`: every character is a
+    first character of its expression, which evaluates `.*` at every character;
   - a predicate or a binding whose copying operation is a scanning source
     ends the path, as an unbounded repetition does, instead of being passed
     over, and so does an inline action with such a copy, after its
@@ -2315,7 +2329,8 @@ The conditions below use these action expressions.
 
   After a unit that its continuation decides is abandoned, the continuation
   evaluates again only cheap symbols before it parts. At the decisive symbol it
-  does not consume the character at which the two part, fails within a cheap
+  does not consume the character at which the two part where the unit consumed
+  it, inside a lookahead or outside, fails within a cheap
   lookahead, or ends the parse, and a unit that ends after cheap symbols
   examined no more than the continuation evaluates again at their costs.
   Nothing then starts a scanning source again inside the input that the unit

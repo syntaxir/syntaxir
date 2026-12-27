@@ -102,7 +102,9 @@ the memoization proof, is evaluated again and repeats the first activation at
 the position in it, or, when the unit decides the continuation, a call that
 the two pass alike, which the reference parse evaluates again in the same
 way; a lookahead that only the continuation evaluates holds no activation,
-since the strict conditions let it contain no scanning source, and a
+since the strict conditions let it contain no scanning source, except a
+positive one at which the two part, which holds one only where the unit fails
+at the character at which they part, and a
 grammar after *Repeats* whose cost is quadratic shows why they ask it; the memo bounds these for a
 memoized rule and the cycles of calls that nest at one end bound for a rule that
 calls no rule when the call is the first that the two share, and it shows,
@@ -2757,7 +2759,10 @@ a unit is committing give the following cases.
    nothing evaluated after the failure passes the place where they part, and
    a scanning source that the unit evaluates beyond that place is not
    evaluated again by the continuation outside the calls that it passes
-   alike.
+   alike. When they part at a positive lookahead of the continuation, that
+   lookahead can hold a scanning source; its expression examines more than the
+   character at which they part only where the unit examined no more than that
+   character there (*The lookahead at which the two part*).
 
 A unit that fails only before its sources examined input gives back no more
 input than its parts before the sources examined, which Lemma 1 bounds. A unit
@@ -2946,9 +2951,13 @@ the expression of a positive lookahead `&K` that the parting reads on the
 side of $w$, which starts at $u$ and consumes the character at $u$ before
 $\alpha$ ends, since $\alpha$ starts at $q \ge u$ and consumes input.
 Either way the evaluation of $w$ gets past the parting. A lookahead that only
-$\kappa$ evaluates has no scanning source of its own, and $\alpha'$ lies in
+$\kappa$ evaluates and that the comparison passes over has no scanning source
+of its own, and $\alpha'$ lies in
 no call of $\kappa$, so in the same way $\alpha'$ lies after the parting on
-$Q$, and the evaluation of $\kappa$ gets past it, and after the end of the
+$Q$, or inside the expression of a positive lookahead that the parting reads
+on the side of $\kappa$, which starts at $u$ and consumes the character at $u$
+before $\alpha'$ ends. Either way the evaluation of $\kappa$ gets past the
+parting, and after the end of the
 parse it would evaluate nothing. This contradicts *Decisive symbols*. Only
 case 5 remains. Activations that form unchecked pairs with one another lie in
 parts of the one round or head in which the first lies in a part that cannot
@@ -2983,7 +2992,8 @@ $t$, so it consumes the character at $t$ after them, in $\alpha'$ or before
 it, and that character is a first character of $\kappa$ after them too; and
 a call of $w$ after the shared calls that contains $\alpha$ contains a
 scanning source, so case 3 does not hold either. In case 6, a lookahead
-that only $\kappa$ evaluates contains no scanning source: it has none of its
+that only $\kappa$ evaluates and that the comparison passes over contains no
+scanning source: it has none of its
 own, and no call in it reaches one ([Conditions for Linear
 Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $\alpha'$ lies
 outside every such lookahead, and in no alternative of a decisive `!K` of
@@ -3013,7 +3023,9 @@ parting, which contradicts *Decisive symbols*. The call of each case starts
 at or before $q$, since it holds an activation at $q$. $\square$
 
 The strict conditions ask that a lookahead that only the continuation
-evaluates contain no scanning source, also inside the rules that it calls.
+evaluates contain no scanning source, also inside the rules that it calls,
+unless it is a positive lookahead at which the two part (*The lookahead at
+which the two part*).
 That the parse memoizes the rule of such a call is not enough: the memo
 answers the call at one position, and units that nest through a recursion
 each evaluate the lookahead at their own start, over the same input.
@@ -3049,6 +3061,82 @@ continuation, and the two commit in no other way. With
 `W = "(" [(b] W / "("` in place of `M`, a recursion without a repetition
 that the parse memoizes, the lookahead contains no scanning source, the
 conditions accept the grammar, and the compute is $6k + 15$.
+
+**The lookahead at which the two part.** Let $w$ decide $\kappa$, and let the
+evaluations of the two pass symbols alike up to a position $u$ where the
+comparison of the paths that they follow parts these. Let the parting read, on
+the side of $\kappa$, a positive lookahead `&K`, and, on the side of $w$, $a$:
+the next symbol, or the expression of a positive lookahead there, with which `K`
+is disjoint. `K` can contain a scanning source, but no copying operation that is
+one, of its own or in a rule that it reaches ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). Then:
+
+1. If the evaluation of $a$ from $u$ in $w$ consumes the character at $u$, in
+   a lookahead inside it or outside one, or if $u$ is the end of the input,
+   the evaluation of `K` from $u$ in $\kappa$ consumes no character. It holds
+   no successful activation of a scanning source, and examines no input but
+   the character at $u$.
+2. If the evaluation of `K` from $u$ consumes the character at $u$, as it does
+   when it holds a successful activation of a scanning source, the evaluation
+   of $a$ from $u$ in $w$ consumes no character and fails.
+
+*Proof.* The first characters of an expression are those that an evaluation of
+it can consume first and those that every lookahead that it can evaluate
+before it consumes input can consume first, through rule calls ([Conditions
+for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)). So
+whatever part of an evaluation from $u$ consumes the character at $u$, a
+literal, a class or `.` in a lookahead at any depth or outside one, or the
+read of a growing result or an answer of the memo that is not empty, that
+character is a first character of the expression. Disjoint expressions have no
+first character in common, so at most one of the evaluations of $a$ and `K`
+from $u$ consumes the character at $u$. An evaluation that does not consume
+it consumes nothing, since every character that it consumes later follows the
+character at $u$ in the input. A literal, a class or `.` that it evaluates
+then fails at $u$. The argument uses the input and the grammar alone, not the
+values of the variables, the growths in progress or the lookahead state, which
+can differ between the two evaluations.
+
+An activation of a scanning source that is no copying operation is successful
+only when it consumes input. A copying operation reads the input that a
+capture or a value of an enclosing evaluation covers, which can come before
+$u$, so the argument does not reach it; `K` contains none that is a scanning
+source. This gives 1.
+
+For 2, $a$ does not consume the character at $u$ when `K` does, and it fails,
+since it cannot match nothing. $\square$
+
+*Direct activations* and *Repeats* treat the two sides of the parting alike,
+so they place an activation in `K` as they place one in the expression of a
+positive lookahead of $w$. A unit that holds another one and evaluates it
+after it consumed the character at which it parts leaves its continuation a
+lookahead that scans nothing, by 1, so of the levels of a recursion that nest
+in this way only one at which $a$ failed scans. Where the levels end at $u$
+instead, each can leave the lookahead to its continuation at $u$. The
+lookahead is then abandoned at one level and evaluated again at the next, and
+it is a unit of its own, which condition 2 checks against that continuation.
+In
+
+```sxir
+@start
+rule main = E $$
+rule E = [(\[] ":" E "c" / [(<] &M "[" / "b"
+rule M = "a" [(:a]* X
+rule X = "d"
+rule Z = M
+```
+
+the first two alternatives pass one character alike, `(`, and part at `":"`
+against `&M`. On `(:` $k$ times and `(a:(:(`, only the innermost level evaluates
+the repetition of `M`; every level around it fails at its call of `E` and
+evaluates `M` at a `:`, where `M` fails at once. With `":"` in place of `"a"` in
+`M`, the two are not disjoint, `M` walks the rest of the input at every level of
+`(:` $k$ times and `b`, and the conditions refuse the grammar.
+
+That the expression of the lookahead matches only at characters that $a$
+cannot begin with would not be enough. `&(&(.* "x") "y")` matches only at `y`,
+and evaluates `.*` at every character. Every character is a first character of
+its expression, because the nested lookahead can consume it, so it is disjoint
+from no symbol that consumes a character.
 
 The second case of the claim arises: in `main = R &(R "x") "!" / R "d"`
 with `R = ("a" [ ]* "b")*`, on `a` followed by spaces and `d`, the first
@@ -6158,9 +6246,11 @@ passed alike stands for the paths of the body of its rule, the path goes on
 through such calls to the expression that holds $\sigma$ in the body of $R$,
 which ends it, and a path that ends there before it parts decides nothing; so
 the activation lies after the parting, or inside a call or the expression of a
-positive lookahead that the parting reads, and every symbol passed alike comes
+positive lookahead that the parting reads on either side, and every symbol
+passed alike comes
 before the parting. A lookahead that $P$ passes before it parts holds no
-scanning source, and neither does one that only $\kappa$ evaluates.
+scanning source, and neither does one that only $\kappa$ evaluates and that
+the comparison passes over.
 
 (iii) No evaluation inside the evaluation $e$ of a call that the comparison
 passes alike reads a growth $G$ open at the start of $e$. Such a read is a
@@ -6267,7 +6357,10 @@ paths beyond what the comparison passes alike or passes over, lets the rule
 of the call read variables, with the same values on both sides, and follows
 a call whose rule is not memoized at the call down to the memoized calls of
 its body. No activation lies inside a lookahead that only the
-continuation evaluates, which contains no scanning source (*Repeats*).
+continuation evaluates and that the comparison passes over, which contains no
+scanning source (*Repeats*), and one inside a positive lookahead at which the
+two part comes after every symbol passed alike, by (ii), so it is not
+the $\beta'$ of the claim.
 
 **Starts at a position.** Let $\sigma$ be a scanning source of the body of a
 rule $R$, other than a bounded scan, and $q$ a position. The **start** of a successful activation of
@@ -8273,10 +8366,14 @@ By *Decisive symbols* the evaluation of no path of $\kappa$ gets past it,
 unless the parting is the end of the parse. So each path that $\kappa$
 evaluates passes, from $p$, symbols alike with those of $P$, which
 consume nothing and which $W$ evaluated at $p$ before its read, and
-lookaheads that only $\kappa$ evaluates, which contain no scanning source
+lookaheads that only $\kappa$ evaluates and that the comparison passes
+over, which contain no scanning source
 (the strict conditions), and then fails at a symbol that the parting
-reads without consuming the character at $p$, or ends the parse. A
-successful activation consumes input at or after $p$, and so lies in none
+reads, or in the expression of a positive lookahead that it reads, without
+consuming the character at $p$, or ends the parse. Such an expression holds
+no copying operation that is a scanning source (the strict conditions). A
+successful activation of any other source consumes input at or after $p$, and
+so lies in none
 of this outside the calls and repetitions passed alike.
 
 Let the parting be at a negative lookahead `!K` of $W$, which the rest of
@@ -15571,7 +15668,12 @@ where the one before it ended. The same holds on the side of $\kappa$ with
 $c_2$, $\alpha'$ and the position of $g'$: a lookahead that only $\kappa$
 evaluates, which the comparison passes over, contains no scanning source,
 also inside the rules that it calls, so $c_2$, the start of a growth, lies
-in none. When the parting reads a `!K` on the side of $\kappa$, with the
+in none. When $c_2$ lies in the expression of a positive lookahead that the
+parting reads on the side of $\kappa$, that expression starts at the position
+$u$ of the parting and holds $g'$, whose result ends after $q$, so its
+evaluation consumes the character at $u$ and the evaluation of $\kappa$ gets
+past the parting, as on the side of $w$. When the parting reads a `!K` on the
+side of $\kappa$, with the
 alternative $A$ that the rest of the side of $w$ passes, $c_2$ lies
 nowhere inside `K`: the alternatives of `K` before $A$ contain no scanning
 source; every call of $A$ is passed by an alike call of $w$, which is the
@@ -15660,7 +15762,8 @@ evaluation of $w$ has passed every symbol of $P$ that the comparison passes
 alike, and likewise in the evaluation of $\kappa$ with $Q$. This is what
 the proof of the claim above shows of the call that starts the growth:
 that call lies in no lookahead that the path passes before it parts and
-in none that only $\kappa$ evaluates, and in each of its other cases the
+in none that only $\kappa$ evaluates and the comparison passes over, and in each
+of its other cases the
 two paths part at or before symbols that the evaluation passes on its way
 to the call, or the call lies in a call or the expression of a positive
 lookahead that the parting reads; every symbol passed alike comes before
@@ -18914,7 +19017,8 @@ names a definition or condition of the specification and the lemmas that use it.
   a unit, the symbols passed alike, the decisive symbols, dead symbols, the
   form of a decisive `!K`, the symbols at which neither side can go on, the
   trivia rules and the strict conditions: Lemma 4, case 6, *Decisive
-  symbols*, *Direct activations* and *Repeats*, with *Nesting at one end*
+  symbols*, *Direct activations*, *Repeats* and *The lookahead at which the
+  two part*, with *Nesting at one end*
   and *Negative lookaheads at one end*; Lemma 5, *Sources at fixed offsets*
   and *Decided units at the position of the growth*; and *Later steps that
   abandon their reads of the seed*. The links through the calls that such a
@@ -19352,7 +19456,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    shared call: when the unit decides its continuation (case 6), *Repeats*
    places one of the two activations in a joint call that the comparison
    passes alike and the two need not share; a lookahead that only the
-   continuation evaluates contains no scanning source, and the grammar
+   continuation evaluates contains no scanning source, unless it is a positive
+   one at which the two part, and the grammar
    after *Repeats* shows that the conditions must ask it. *Reference links
    of a decided continuation*
    gives the reference link: the call can read variables, with the same

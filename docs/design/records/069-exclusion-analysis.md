@@ -195,9 +195,10 @@ constant, or no more than the unit paid for it there:
 | A call of a rule whose body is cheap in all its parts | the sum of the above for its parts | 2 and 3 |
 | A call of a rule that reads variables, under the same variables | as above, with the memo keyed by their values | 2 |
 | A lookahead that only C evaluates, or its alternatives before the one that U's match implies (*fresh*) | its first evaluation at the position, a constant: no scanning source of its own, and no call reaching one | 3 |
+| A positive lookahead of C at which the two part, disjoint from what U evaluates there | its first evaluation at the position: a constant where U consumed the character there, and else what it scans, after U failed at that character | 6 |
 
-The last row is not a second evaluation. U does not evaluate a lookahead of C, so there is no first evaluation of it to
-charge to, and a rule that calls no rule but scans, which is cheap in the rows above, costs a scan there. A fresh symbol
+The last two rows are not second evaluations. U does not evaluate a lookahead of C, so there is no first evaluation of
+it to charge to, and a rule that calls no rule but scans, which is cheap in the rows above, costs a scan there. A fresh symbol
 must cost a constant by itself, so it reaches no scanning source (case 3). That the memo answers a call in it is not
 enough: the memo answers the call at one position, but units nested through a recursion each leave the lookahead to
 their own continuation at their own start, over the same input, so its scan repeats once per level. In
@@ -205,6 +206,17 @@ their own continuation at their own start, over the same input, so its scan repe
 repetition of `M` from its own position, and the cost grows as n². In
 `e = "a" e "x" / !s "b" / "c"` with a scanning rule `s` that calls no rule, `!s` is evaluated by the continuation of the
 first alternative and by nothing else, so it is not fresh, and the first alternative is not decided against it.
+
+A positive lookahead `&K` of C that decides needs less, because the first characters of `K` decide it. They include what
+every lookahead inside `K` can consume first, so a character that U consumed at the position is one that nothing in `K`
+can consume, and `K` fails there after that character alone, whatever it scans elsewhere. Where `K` does scan, U failed
+at that character. A unit that evaluates a nested one after it consumed the character at which it parts so leaves no
+scan to C, and only a level that failed there does. Levels that end at one position can each leave `&K` there, but `&K`
+is a unit too, which is checked against its own continuations. `K` may therefore reach a scanning source, but no copying
+operation that is one: a copy can read what a capture before the lookahead covers, which first characters say nothing
+about. In `E = [(\[] ":" E "c" / [(<] &M "[" / "b"` with `M = "a" [(:a]* X`, the first alternative is decided against
+the second; with `M = ":" [(:a]* X` it is not. A test on what `K` *matches* first would be unsound: `&(&(.* "x") "y")`
+matches only at `y` but scans at every character, and its first characters are all characters.
 
 A call of a rule that calls no rule is not memoized, and its second evaluation repeats its scan. Lemma 4 bounds how
 often such a scan is repeated at one position (*Calls that call no rule*) only where the continuation does not reach
@@ -247,7 +259,9 @@ with every path of C pass the symbols σ_1, ..., σ_m alike, with m < k, and par
 - At d, at most one of U and C passes. If d is a literal, a class or a symbol whose first characters decide, C does not
   consume the character at which they part, which is case 1 of Lemma 4 at the position after the shared symbols. If d
   is a lookahead of U whose expression C must match, C fails within that match, and in strict mode the expression is
-  cheap in all its parts, so the match costs C what the shared symbols do. If d is the end of the parse, C ends the
+  cheap in all its parts, so the match costs C what the shared symbols do. If d is a positive lookahead of C, its
+  expression examines no more than the character at which they part where U consumed that character, and where it
+  examines more, U failed at that character. If d is the end of the parse, C ends the
   parse after the shared symbols at a constant cost.
 - If U ends after shared and cheap symbols, it examined nothing more than C evaluates again at the costs of the table,
   which is case 3.
