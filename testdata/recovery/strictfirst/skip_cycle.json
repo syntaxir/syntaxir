@@ -1,0 +1,7 @@
+{"start":"s","missingTokens":0,"cases":[
+{"name":"leader a","input":"axw","outcome":"accepted","errors":[]},
+{"name":"seed","input":"ax","outcome":"accepted","errors":[]},
+{"name":"plain a","input":"a","outcome":"accepted","errors":[]},
+{"name":"skip to z","input":"(axz","outcome":"recovered","errors":[]},
+{"name":"unrecoverable","input":"q","outcome":"rejected","errors":[]}
+]}

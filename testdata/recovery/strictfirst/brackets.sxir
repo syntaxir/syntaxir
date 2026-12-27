@@ -1,0 +1,7 @@
+// Two insertions of the same closing bracket at one position. Each activation of list inserts its
+// own "]" at the end of [[. Without recorded expectations an error is its position alone, so the
+// strict error equals both insertion errors, and only the first of them is dropped.
+
+rule list = "[" (list / [0-9])* "]" #missing
+@start
+rule main = list $$

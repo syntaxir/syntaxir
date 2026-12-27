@@ -1,0 +1,10 @@
+// An @error label that makes the strict error and an insertion error print the same. A missing
+// semicolon fails the strict pass at the end of the statement with the label as its message, and
+// the recovery pass inserts the semicolon there with the same label, so the inserted error is the
+// strict error again and is dropped after it.
+
+@start
+rule main = stmt* $$
+rule stmt = "let " name semi
+rule semi = (";" #missing) @error("a semicolon")
+rule name = [a-z]+ #atomic

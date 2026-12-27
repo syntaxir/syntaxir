@@ -166,6 +166,7 @@ var layout = []place{
 	{pkg: "internal/testing/factstest", target: "internal/testing/factstest"},
 	{pkg: "internal/testing/linearity", target: "internal/testing/linearity"},
 	{pkg: "internal/testing/recoveryquality", target: "internal/testing/recoveryquality"},
+	{pkg: "internal/testing/strictfirst", target: "internal/testing/strictfirst"},
 	{pkg: "internal/testing/starttest", target: "internal/testing/starttest"},
 	{pkg: "internal/testing/exectest", target: "internal/testing/exectest"},
 	{pkg: "internal/testing/...", target: "internal/testing"},

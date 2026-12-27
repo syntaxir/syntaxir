@@ -1,0 +1,8 @@
+{"start":"main","missingTokens":8,"cases":[
+{"name":"empty list","input":"[]","outcome":"accepted","errors":[]},
+{"name":"nested","input":"[[1]]","outcome":"accepted","errors":[]},
+{"name":"double insertion","input":"[[","outcome":"recovered","plain":true,"errors":[]},
+{"name":"double insertion with expectations","input":"[[","outcome":"recovered","errors":[]},
+{"name":"one insertion","input":"[1","outcome":"recovered","plain":true,"errors":[]},
+{"name":"extra bracket","input":"[1]]","outcome":"rejected","errors":[]}
+]}

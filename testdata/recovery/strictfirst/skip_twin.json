@@ -1,0 +1,7 @@
+{"start":"main","missingTokens":0,"cases":[
+{"name":"one","input":"a=b;","outcome":"accepted","errors":[]},
+{"name":"two","input":"a=b;c=d;","outcome":"accepted","errors":[]},
+{"name":"missing value","input":"a=;c=d;","outcome":"recovered","errors":[]},
+{"name":"missing equals","input":"a b;c=d;","outcome":"recovered","errors":[]},
+{"name":"no statement","input":"=","outcome":"rejected","errors":[]}
+]}

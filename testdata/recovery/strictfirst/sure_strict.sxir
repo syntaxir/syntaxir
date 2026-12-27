@@ -1,0 +1,10 @@
+// A #recover whose expression is sure only in the strict analysis. The rule r always succeeds
+// without its skips: its last alternative matches the empty input. With them, the skip of the
+// #recover in t calls r at its start, so r and t form a cycle of left calls that only the skip
+// creates, and r becomes a leader whose first call inside its growth fails. The #recover of an item
+// is therefore inert in the strict pass, where r cannot fail, and fallible in the recovery pass.
+
+@start
+rule s = (r #recover(skip=[^;]+) ";")* $$
+rule r = t "a" / "b"?
+rule t = "x" #recover(skip=r "y")

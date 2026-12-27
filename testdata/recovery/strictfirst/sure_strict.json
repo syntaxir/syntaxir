@@ -1,0 +1,7 @@
+{"start":"s","missingTokens":0,"cases":[
+{"name":"valid items","input":"xa;;b;","outcome":"accepted","errors":[]},
+{"name":"empty","input":"","outcome":"accepted","errors":[]},
+{"name":"broken item","input":"q;xa;","outcome":"recovered","errors":[]},
+{"name":"broken t","input":"zya;","outcome":"recovered","errors":[]},
+{"name":"no semicolon","input":"xa","outcome":"rejected","errors":[]}
+]}

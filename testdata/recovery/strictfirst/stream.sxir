@@ -1,0 +1,7 @@
+// A #stream start rule whose input fails after k elements. The end of each element that the strict
+// pass matched is a commit point, so the recovery pass resumes at the last one: the elements before
+// it keep their strict values, and recovery starts there, not at the beginning of the input.
+
+@start
+rule main = item* #stream $$
+rule item = "a" ";" #missing / "b" ("c" ";") #recover(skip=[^;]* ";")
