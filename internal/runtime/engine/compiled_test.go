@@ -731,10 +731,10 @@ func TestCompiledFormatVersion(t *testing.T) {
 	}
 }
 
-// TestCompiledPreviousFormat checks that a file of the previous container format, 9, is refused with the
+// TestCompiledPreviousFormat checks that a file of the previous container format is refused with the
 // message that asks for the grammar to be compiled again, for a grammar that names the type missing without
-// #missing as well as for a plain one: the insertion part of the first is written by the previous format
-// and not by this one, so the file must not reach the insertion checks.
+// #missing as well as for a plain one: the parts of a file of the previous format end where this one
+// expects another, so the file must not reach the checks of its parts.
 func TestCompiledPreviousFormat(t *testing.T) {
 	t.Parallel()
 	for _, src := range []string{"@start\nrule main = \"a\"\n", "type Gap ~ missing\n@start\nrule main = \"a\"\n"} {
@@ -743,9 +743,10 @@ func TestCompiledPreviousFormat(t *testing.T) {
 			t.Fatal(err)
 		}
 		previous := append([]byte(nil), data...)
-		previous[len(compiledMagic)] = 9
+		previous[len(compiledMagic)] = compiledVersion - 1
 		_, _, err = LoadProgram(previous)
-		if err == nil || !strings.Contains(err.Error(), "unsupported compiled grammar version 9 (want 10): compile the grammar again") {
+		want := fmt.Sprintf("unsupported compiled grammar version %d (want %d): compile the grammar again", compiledVersion-1, compiledVersion)
+		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want the recompile message", src, err)
 		}
 	}
