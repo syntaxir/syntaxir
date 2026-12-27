@@ -2,13 +2,13 @@ package state
 
 // The entries that a recovery pass shares with the strict pass before it
 // (spec/proofs/strict-first.md, (D3) and (D8)). A rule is pass-independent (program.Rule.PassIndependent)
-// when it reaches, through calls, the calls of skips included, no #missing literal and no #recover
-// whose expression can fail: the two passes give its calls the same outcomes and examined ranges
-// (Lemma 2 of that proof), so an entry that the strict pass stored for it answers the recovery pass
-// too. The recovery pass reads such entries from the strict pass's memo (Parser.StrictMemo) and
-// stores every result it computes in its own memo, so the strict memo holds the results of strict
-// passes only. Results kept in a context (CallBegin's context lookups) never enter a table, so none
-// passes from one pass to the other.
+// when it reaches, through calls, the calls of skips included, no #recover whose expression can fail
+// and, when the recovery pass inserts, no #missing literal: the two passes give its calls the same
+// outcomes and examined ranges (Lemma 2 of that proof), so an entry that the strict pass stored for
+// it answers the recovery pass too. The recovery pass reads such entries from the strict pass's
+// memo (Parser.StrictMemo) and stores every result it computes in its own memo, so the strict memo
+// holds the results of strict passes only. Results kept in a context (CallBegin's context lookups)
+// never enter a table, so none passes from one pass to the other.
 
 // MemoLookup looks up the entry of the call of rule r with the key k (memo.lookup): the entry stored
 // under k in the memo of the parse, with the Document edits it does not account for yet applied
@@ -74,19 +74,20 @@ func (p *Parser) advanced(t *MemoTable, e *MemoEntry) bool {
 	return e.Vgen() == p.Gen || p.AdvanceEntry(e.withExt(t), p.Edits[:p.Gen])
 }
 
-// LinkStrict sets the StrictID of each rule of rules, the rules of a program by ID, to the ID of
-// the rule of strict, the rules of its strict program by ID, with the same name and Novalue, when
-// both are pass-independent, and to -1 otherwise. The Missing and Recovers facts of the rules of
+// LinkStrict sets the StrictID of each rule of rules, the rules by ID of the program of a recovery
+// pass that inserts missing tokens or not as inserts says, to the ID of the rule of strict, the rules
+// of its strict program by ID, with the same name and Novalue, when both are pass-independent in
+// that pass, and to -1 otherwise. The Missing and Recovers facts of the rules of
 // every backend are exact: a VM program takes them from the marks of its module, which a loader
 // checks.
-func LinkStrict(rules, strict []*Rule) {
+func LinkStrict(rules, strict []*Rule, inserts bool) {
 	type key struct {
 		name    string
 		novalue bool
 	}
 	ids := map[key]int{}
 	for _, s := range strict {
-		if s != nil && s.PassIndependent() {
+		if s != nil && s.PassIndependent(inserts) {
 			ids[key{s.Name, s.Novalue}] = s.ID
 		}
 	}
@@ -95,7 +96,7 @@ func LinkStrict(rules, strict []*Rule) {
 			continue
 		}
 		r.StrictID = -1
-		if id, ok := ids[key{r.Name, r.Novalue}]; ok && r.PassIndependent() {
+		if id, ok := ids[key{r.Name, r.Novalue}]; ok && r.PassIndependent(inserts) {
 			r.StrictID = id
 		}
 	}

@@ -63,7 +63,7 @@ func TestLinkStrictTwinIDs(t *testing.T) {
 					if r == nil {
 						continue
 					}
-					if !r.PassIndependent() {
+					if !r.PassIndependent(false) {
 						if r.StrictID != -1 {
 							t.Errorf("%s %v family %d: rule %s (novalue %v) is linked to %d, want none", name, b, f, r.Name, r.Novalue, r.StrictID)
 						}
@@ -82,6 +82,72 @@ func TestLinkStrictTwinIDs(t *testing.T) {
 				if !moved {
 					t.Errorf("%s %v family %d: every rule has its own ID in the strict program; the test needs a twin that moves", name, b, f)
 				}
+			}
+		}
+	}
+}
+
+// strictLinkMissingGrammar is strictLinkGrammar whose main also calls a rule, m, that reaches
+// #missing and no #recover: pass-independent in a recovery pass that does not insert, and not in
+// one that does.
+const strictLinkMissingGrammar = `
+rule main = &a &c (a / c) m $$
+rule a = "x" #recover(skip=a "y")
+rule c = "c" "d"
+rule m = "m" ";" #missing
+`
+
+// TestLinkStrictInsertionMode checks that the links of a recovery pass follow its insertion mode
+// (program.Rule.PassIndependent): the rule m, which reaches #missing, is linked to its strict
+// counterpart in the program of a pass that does not insert and to none in the insertion program,
+// on every backend. Links made without regard to the mode are caught.
+func TestLinkStrictInsertionMode(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, strictLinkMissingGrammar)
+	strict, err := prog.strictProgram()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ins, err := prog.insertionProgram()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// linkedM reports whether the rule m of rules is linked to a rule m of strictRules.
+	linkedM := func(rules, strictRules []*state.Rule) bool {
+		for _, r := range rules {
+			if r != nil && r.Name == "m" && !r.Novalue {
+				return r.StrictID >= 0 && strictRules[r.StrictID].Name == "m"
+			}
+		}
+		t.Fatal("no rule m")
+		return false
+	}
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
+			strictRules, err := strict.ruleSet(b, f, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range []struct {
+				p       *Program
+				inserts bool
+			}{{prog, false}, {ins, true}} {
+				if err := c.p.linkStrict(strict, b, f, nil); err != nil {
+					t.Fatal(err)
+				}
+				rules, err := c.p.ruleSet(b, f, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := linkedM(rules, strictRules); got == c.inserts {
+					t.Errorf("%v family %d, inserting %v: m linked %v", b, f, c.inserts, got)
+				}
+				// The mutant links in the other mode.
+				state.LinkStrict(rules, strictRules, !c.inserts)
+				if linkedM(rules, strictRules) != c.inserts {
+					t.Errorf("%v family %d, inserting %v: links in the other mode are not caught", b, f, c.inserts)
+				}
+				state.LinkStrict(rules, strictRules, c.inserts)
 			}
 		}
 	}
