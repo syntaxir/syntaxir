@@ -282,15 +282,24 @@ entry point, so a stream still delivers the elements of the batch parse of its i
 ### Reader Input
 
 The recovery pass reads the input again from the beginning, or from the last commit point of a `#stream` start rule.
-So a reader parse with recovery enabled retains its input from that point until the strict pass ends, within
-`Memory` as [Memory Stops](#memory-stops) states. A reader parse without recovery enabled keeps today's window. The commit sites of a reader parse do not serve as resume
-points: the recovery pass of a reader parse must give what the parse of the same input as a string gives.
+From that resume point until the strict pass ends, a reader parse with recovery enabled keeps what the recovery
+pass needs, and all of it counts against `Memory`:
+- **The input.** A source without a size keeps its input from the resume point. A source with a size (an
+  `io.ReaderAt`) keeps none: the recovery pass reads it again from the source.
+- **The strict entries of pass-independent rules** from the resume point, which the recovery pass reads as shared
+  answers. A source with a size counts only these.
+
+A reader parse without recovery enabled keeps today's window. The commit sites of a reader parse do not serve as
+resume points: the recovery pass of a reader parse must give what the parse of the same input as a string gives.
 
 ### Memory Stops
 
 `Memory` stays a hard bound in every parse. What is kept only for a possible recovery pass counts against it
-while the strict pass runs: the input that a reader parse retains beyond today's window, and the checkpoint of a
-`#stream` start rule. When keeping it would take the parse over `Memory`, the parse releases it and continues
+while the strict pass runs: the input that a reader parse from a source without a size retains beyond today's
+window, the strict entries that a reader parse keeps for shared answers ([Reader Input](#reader-input)), and the
+checkpoint of a `#stream` start rule. The release below applies to the retained input and the checkpoint. A source
+with a size keeps no input, so it never releases input. The kept strict entries are a cache, as a Document's
+recovery memo is: a parse releases them before the retained input, and recovery stays on without them. When keeping it would take the parse over `Memory`, the parse releases it and continues
 strict-only: recovery is off for the rest of the parse. The release returns its count, as a stream's delivered
 elements do. This is an exception to the rule of the Memory Limit that storage taken into use stays counted, and
 the spec states it there. A later syntax failure returns a memory `LimitError` whose `Pass` is `recovery`, not the
@@ -298,8 +307,8 @@ strict error. The memory limit stopped the recovery pass from running, and memor
 so the caller sees that more memory would let recovery run. The strict pass itself is unaffected. It holds what the
 parse with recovery off holds and stops for memory exactly where that parse stops, so recovery changes no valid
 input's outcome under a finite `Memory`. Recovery gives way, not the bound. A Document that releases its recovery memo under
-`Memory` keeps recovery on ([Documents](#documents)): that memo is a cache. Only the release of retained input or of
-a stream checkpoint turns recovery off and leads to this memory stop.
+`Memory` keeps recovery on ([Documents](#documents)): that memo is a cache. Only the release of input retained from a source
+without a size, or of a stream checkpoint, turns recovery off and leads to this memory stop.
 
 ### Documents
 
@@ -454,7 +463,7 @@ evaluations plus one abandoned prefix, as 092 already allows for a single pass.
 | [Interruptions](../../../spec/proofs/interruptions.md) | An explicit limit stops the parse when the total of both passes exceeds it. The default stops each pass when its own units exceed it. The check at the end of the strict pass |
 | [Errors](../../../spec/proofs/errors.md) | The error of a failed parse is the strict pass's, except for the stops that the Goals list. A recovered result leads with it |
 | [Documents](../../../spec/proofs/documents.md), [Document Reparse Cost](../../../spec/proofs/document-reparse.md) | Two memos and the shared answers. The strict pass of every Document is within today's reparse bound, insertion enabled or not. A transition edit adds one evaluation of each pass-dependent call that the recovery memo does not answer |
-| [Streaming](../../../spec/proofs/streaming.md), [Reader Input](../../../spec/proofs/reader-input.md) | A stream equals the batch parse under the commit-point rule, and the memory theorem retains one checkpoint. A reader parse with recovery enabled retains its input from the resume point. When the checkpoint or the retained input would pass `Memory`, the parse releases it, its count returns, and the strict pass continues within the bound of the parse with recovery off; a later syntax failure is a memory stop of the recovery pass. A stream and a batch parse keep different amounts, so one can release where the other does not: the equality of a stream with the batch parse holds when neither releases under `Memory` |
+| [Streaming](../../../spec/proofs/streaming.md), [Reader Input](../../../spec/proofs/reader-input.md) | A stream equals the batch parse under the commit-point rule, and the memory theorem retains one checkpoint. A reader parse with recovery enabled keeps its input from the resume point when its source has no size, rereads it when the source has one, and keeps the strict entries of pass-independent rules; all of it counts against `Memory`. When the checkpoint or the retained input would pass `Memory`, the parse releases it, its count returns, and the strict pass continues within the bound of the parse with recovery off; a later syntax failure is a memory stop of the recovery pass. A stream and a batch parse keep different amounts, so one can release where the other does not: the equality of a stream with the batch parse holds when neither releases under `Memory` |
 | [Typed Direct Route](../../../spec/proofs/typed-direct.md) | The typed values of a failed strict pass are dropped, except the elements before the checkpoint of a `#stream` start rule |
 
 ### Effect on Existing Grammars
@@ -518,7 +527,7 @@ Each unit lands with its tests. The shared tests are:
 | G. Generated Go | The exact-tier driver, the strict tables and bits, the `WithoutRecovery` export, the removal of the generated `MissingTokenLimitError`, the fast-tier amendments, and the generated Go Documents, Node and typed, in `pkg/runtime/libgo` | E, V, D's lookup | R1 to R3 against the Closure. The fast-tier differential with insertion and `#recover`, including the strict error and units from the fast tier. The typed direct route |
 | T. Generated TypeScript | The driver, tables, bits, `withoutRecovery`, the removal of the `MissingTokenLimitError` class, and the TypeScript Documents | E, V, D's lookup | R1 to R3 in the TypeScript conformance suite |
 | D. Documents and the strict-memo lookup | The lookup first: the strict-memo lookup that the engine and the generated libraries share, with the lookup and store order that every backend uses. Then `internal/runtime/document`: the two memos, `ParseStats` per pass, `CacheStats` per memo, `Snapshot`, memory release, the stop at the insertion limit and the option rule | The lookup: E. The Documents: E, V | The edit fuzzer with insertion and `#recover`: a reparse equals the parse from scratch. Reuse of `#missing` rules on valid text. The transition cost on the statement grammar. A `#stream` start rule: a reparse answers a start call from a strict success that reaches the needed end, evaluates it otherwise, and after a failure the recovery pass resumes from the checkpoint. A release of the recovery memo under `Memory` keeps recovery on. A memory stop on valid text only where recovery off stops |
-| M. Streams and reader input | The stream semantics on every backend: checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs and the generated Go and TypeScript stream printing. It lands with no backend gate: every backend at once | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. The give-way under `Memory`: a valid input parses as with recovery off, and an invalid one returns a memory `LimitError` with `Pass` `recovery`. A reader parse equals the string parse |
+| M. Streams and reader input | The stream semantics on every backend: checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs and the generated Go and TypeScript stream printing. It lands with no backend gate: every backend at once | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. The give-way under `Memory`: a valid input parses as with recovery off, and an invalid one returns a memory `LimitError` with `Pass` `recovery`. A reader parse equals the string parse, from a source with a size, which rereads its input, and from one without |
 | B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, the `ComputeReport` struct of `WithComputeReport` in `pkg/runtime`, the engine, every generated Go parser and the bytecode VMs, the TypeScript `ComputeReport` fields, the callers of the report in the tree (benchmarks, tests, `cmd/sxir`), and `sxir trace`, `profile` and `debug` | E, V | Traces of both passes on every backend. A compute stop names its pass. On every backend, the report's split sums to its total and equals the units of each pass, and a parse without recovery reports all its units as strict |
 | O. Tool surfaces | `-missing-tokens` and `-no-recovery` on `parse`, `debug`, `trace`, `profile`, `explain`, `test`, `editfuzz` and `lsp`. The playground's `missingTokens` and `noRecovery` fields and controls (`cmd/playground`, `site/`, with the playground build pin) | E, B | CLI and playground round trips in the three modes. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected |
 | P. Proofs | The obligations above | S | Proof review |
