@@ -177,8 +177,10 @@ The [recovery pass](#strict-first-recovery) reads the input again, from its
 beginning or from the last commit point of a
 [`#stream`](streaming.md#recovery-in-a-stream) start rule. A reader parse with
 recovery enabled therefore drops no input at or after that point until its strict
-pass ends: its commit sites are no points to resume from, and a finite `Memory`
-counts the input that it retains. A reader parse without recovery enabled keeps
+pass ends: its commit sites are no points to resume from. A finite `Memory`
+counts what it retains beyond the window above from the start of the recovery
+pass, so the strict pass stops for memory where the parse with recovery off does,
+and a recovery pass that cannot hold that input stops with the memory limit. A reader parse without recovery enabled keeps
 the window above.
 
 ## Results
@@ -275,8 +277,9 @@ it resume after elements that the strict pass matched.
 
 The diagnostics of a successful recovery pass begin with the syntax error of the
 strict pass, which is never left out. The errors that the recovery pass recovered
-follow it in encounter order, without those that equal the strict error: the same
-position, expected items and messages. A recovered error that is dropped so is no
+follow it in encounter order, without the first of them that equals the strict
+error (the same position, expected items and messages), if there is one; later
+errors that equal it are kept. The error that is dropped so is no
 diagnostic: it is not listed, a [diagnostic callback](streaming.md#recovered-errors)
 never receives it and a diagnostic limit does not count it. So the list is never empty, also when every
 recovery of the pass was made inside a lookahead or the `skip` of an Operators
@@ -315,8 +318,9 @@ answers it from the entry that the strict pass stored for the same key, unless
 that entry is kept for a context of open growths. Such an answer counts the units
 of a memo answer ([Compute Units](#compute-units)). The recovery pass stores the
 results that it computes in its own memo, those of pass-independent rules
-included, and none in the strict memo. A stream parse shares no entry between its
-passes.
+included, and none in the strict memo. A stream parse shares in the same way the
+entries of the strict memo that start at or after its last
+[commit point](streaming.md#recovery-in-a-stream).
 
 A whole-input parse releases the other storage of its strict pass before the
 recovery pass starts.
