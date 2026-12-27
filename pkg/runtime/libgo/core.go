@@ -1,5 +1,7 @@
 package libgo
 
+import sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+
 // The library of generated parsers and the engine (internal/runtime/state) share the source of their
 // parsing mechanisms: this package holds it, and the engine's copies differ from it only in their
 // package clause (internal/runtime/state/sharedsrc lists the files and checks the copies). A shared
@@ -21,4 +23,10 @@ type core struct {
 	diagnosed     int
 	diagnosedSkip int
 	diagnosedList *errList
+	// StrictError is the error of the strict pass in the recovery pass that follows it, which
+	// reports it first, so that its lists and reports leave out the first recovered error equal to it
+	// (skipsStrict); strictSkipped notes that the reports have left it out. It is nil in every other
+	// pass.
+	StrictError   *sxirvalue.SyntaxError
+	strictSkipped bool
 }
