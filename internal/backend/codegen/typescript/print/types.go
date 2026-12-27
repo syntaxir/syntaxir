@@ -815,17 +815,12 @@ function lazyResult<T>(r: ParseResult, repr: number): Types.TypedParseResult<T> 
 const lazyNode = Symbol("node");
 type LazyObject = { [name: string]: unknown; [lazyNode]?: Node };
 
-// lazyData makes the property name of o, an accessor until now, the data property of the value v that
-// astConvert's object has.
-function lazyData(o: LazyObject, name: string, v: unknown): void {
-  Object.defineProperty(o, name, { value: v, writable: true, enumerable: true, configurable: true });
-}
-
 // LazyValues gives the typed values of the Node result of one Document parse: those that astConvert
 // gives, with the same keys in the same order and the same sharing, one value for each node and
 // recipe of the result, cached here for the life of the result. A struct field or the value of a
 // node whose recipe is no scalar is an own accessor that converts it when it is first read and then
-// becomes the data property of astConvert's object; an assignment makes it one too. Lists and tuples
+// becomes the data property of astConvert's object; an assignment makes it one too (lazyProperty, which
+// also says what an object that the host sealed or froze keeps). Lists and tuples
 // are arrays, made with their elements when the property that holds them is read. Reads count no
 // units and poll nothing, since the parse is over, and the nodes of a Document result never change.
 class LazyValues {
@@ -983,18 +978,7 @@ class LazyValues {
   // accessor returns the accessor of the property name, whose value read gives from the node of its
   // object.
   accessor(name: string, read: (n: Node) => unknown): PropertyDescriptor {
-    return {
-      get(this: LazyObject): unknown {
-        const v = read(this[lazyNode]!);
-        lazyData(this, name, v);
-        return v;
-      },
-      set(this: LazyObject, v: unknown): void {
-        lazyData(this, name, v);
-      },
-      enumerable: true,
-      configurable: true,
-    };
+    return lazyProperty(name, (o: LazyObject) => read(o[lazyNode]!));
   }
 }
 

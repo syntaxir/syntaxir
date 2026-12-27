@@ -181,8 +181,8 @@ const documentViewsScript = `
     }
   }
   if (views && part === "host") {
-    // A write of the host to a view changes that object only: the host reads it there, and a later
-    // parse, which reads the node that the view shows, does not. A field that the host adds to a view
+    // A field that the host writes on a view is read by the host there, and not by a later parse,
+    // which reads the fields of the node that the view shows. A field that the host adds to a view
     // is absent to the parse, and a field that it sets keeps the stored value for the parse.
     const d = doc("[(a=b)(c!d)][(e=f)(g!h)]");
     d.parse();
@@ -233,8 +233,8 @@ var documentViewsMutants = []struct{ name, old, new, check string }{
 // normal form and give the stored node back when the distances of edits cancel, an action read of a
 // member of a view does not trigger its accessors, a view has the keys and the JSON of the node built
 // from scratch, and the views placed by a parse after an edit before the pairs do not depend on the
-// length of the text, on a grammar whose pairs read no position; and a write of the host to a view is
-// read by the host from that view and never by a later parse. In the reference build, which copies reused values, the checks of views pass by
+// length of the text, on a grammar whose pairs read no position; and a field that the host writes or adds on a
+// view is read by the host from that view and not by a later parse. In the reference build, which copies reused values, the checks of views pass by
 // construction. The mutants of documentViewsMutants must each fail their check.
 func TestTSDocumentViews(t *testing.T) {
 	g, err := parseTest(documentViewsGrammar)

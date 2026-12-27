@@ -437,7 +437,10 @@ and, with `-types`, `parseValue(options?)`.
   value keeps reading the result of its own parse after later parses.
   `Object.getOwnPropertyDescriptor` shows the accessor before the first read; `JSON`,
   `Object.keys`, spread, `structuredClone` and deep equality see the values of
-  `parseValue`.
+  `parseValue`. A host may freeze or seal a returned value: reading it gives the
+  same values, an accessor that had not been read stays one, and an assignment is
+  taken or refused as for a data property, except that a refused one always
+  throws a `TypeError`.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
   returned as views of its nodes: objects with the own properties of the nodes in
@@ -447,13 +450,13 @@ and, with `-types`, `parseValue(options?)`.
   text at one position is one object, in a result and across the results of later
   parses while a value holds it. `Object.getOwnPropertyDescriptor` shows the
   accessors before the first read; `JSON`, `Object.keys`, spread, `structuredClone`
-  and deep equality see the node that a parse from scratch builds. A write to a
-  view, an assignment to one of its properties, changes that object only: its
-  own properties and `field` show the write, while later parses, their actions,
-  units and memory, and the typed values of `parseValue` read the node that the
-  view shows and never the write. A view is one object across the results that
-  hold it, so the write shows in each of those trees. A write to a node that is not a view changes
-  the node that later parses reuse.
+  and deep equality see the node that a parse from scratch builds. A view is one
+  object across the results that hold it, so a write to one, an assignment to one
+  of its properties, shows in each of those trees. As with any node of a returned
+  tree, a write to a view can change what later parses return. A host may freeze
+  or seal a returned node: reading it gives the same values, an accessor that had
+  not been read stays one, and an assignment is taken or refused as for a data
+  property, except that a refused one always throws a `TypeError`.
 
 ### Streaming
 

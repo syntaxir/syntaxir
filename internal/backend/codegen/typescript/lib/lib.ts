@@ -231,13 +231,15 @@ export class Node {
 
   /**
    * The struct fields and captures, in the order they were set. The records are made on the first read
-   * and kept: every read returns the same array, which follows the fields that the parse still sets.
+   * and kept: every read returns the same array, which follows the fields that the parse still sets. A
+   * node that the host froze keeps the array outside itself (frozenRecords).
    */
   get fields(): readonly NodeField[] {
     let c = this.cache;
     if (c === null) {
-      c = fieldRecords(this);
-      this.cache = c;
+      c = frozenRecords.get(this) ?? fieldRecords(this);
+      // Reflect.set returns false, and an assignment would throw, on a frozen node.
+      if (!Reflect.set(this, "cache", c)) frozenRecords.set(this, c);
     }
     return c;
   }
@@ -326,7 +328,8 @@ export class Node {
 // of the elements and field values when first read and then become the data properties that hold them,
 // so that JSON, Object.keys, spread, structuredClone and deep equality see a node built from scratch;
 // the prototype's fields reads vals as for any node. The runtime reads a view's slots through its link
-// (ViewLink) and places each value it reads (kidAt, Parser.field), and never triggers the accessors.
+// (ViewLink) and places each value it reads (kidAt, Parser.field), and never triggers the accessors. A
+// view that the host sealed or froze keeps them (lazyProperty).
 
 // viewLink is the hidden property of a view that links it to the node it shows. It is a symbol and not
 // enumerable, so readers of values do not see it.
@@ -335,10 +338,11 @@ const viewLink: unique symbol = Symbol("view");
 // ViewLink is the stored node that a view shows and the distance it shows it at, never 0. The target is
 // never a view (placeNode).
 //
-// The library reads a view through its link, and the host through the view's own properties. A write of
-// the host to a view (an assignment, or setField) changes that object only: its own properties show it,
-// and the library, which reads the target, never does. So a later parse, its actions, units and memory,
-// and the typed values that a Document converts, read the node that the parse stored.
+// The library reads the elements and field values of a view through its link, and the host through the
+// view's own properties, so a write of the host to them (an assignment, or setField) changes that object
+// and not the values that a later parse reads. The library reads the other properties of a node (type,
+// rule, start, end and text) from the view itself, which a write to them therefore changes for a later
+// parse too.
 interface ViewLink {
   readonly target: Node;
   readonly dist: number;
@@ -397,41 +401,59 @@ function makeView(x: Node, d: number): Node {
   return v;
 }
 
-// viewData makes the property name of the view v, an accessor until now, the data property of the
-// value x.
-function viewData(v: Node, name: "children" | "vals", x: unknown): void {
-  Object.defineProperty(v, name, { value: x, writable: true, enumerable: true, configurable: true });
+// frozenRecords holds the field records of the nodes that the host froze before they were read.
+const frozenRecords = new WeakMap<Node, NodeField[]>();
+
+// heldValues holds, by object and property name, the values of the lazy properties that could not become
+// data properties, since the host had sealed or frozen the object (lazyProperty).
+const heldValues = new WeakMap<object, Map<string, unknown>>();
+
+// lazyProperty returns the accessor of the property name, whose value read gives from its object when the
+// property is first read, and which then becomes the data property of that value, as an assignment makes
+// it one of the assigned value. An object that the host sealed or froze keeps the accessor, since its
+// property cannot be redefined: the accessor then gives the value that was read or assigned before, and,
+// as a data property does, takes an assignment on a sealed object and throws on a frozen one.
+export function lazyProperty<O extends object>(name: string, read: (o: O) => unknown): PropertyDescriptor {
+  return {
+    get(this: O): unknown {
+      const held = heldValues.get(this);
+      if (held !== undefined && held.has(name)) return held.get(name);
+      const v = read(this);
+      keepValue(this, name, v);
+      return v;
+    },
+    set(this: O, v: unknown): void {
+      if (Object.isFrozen(this)) throw new TypeError(`Cannot assign to read only property '${name}' of object`);
+      keepValue(this, name, v);
+    },
+    enumerable: true,
+    configurable: true,
+  };
+}
+
+// keepValue makes the property name of o the data property of the value v, or holds v for its accessor if o
+// cannot redefine the property.
+function keepValue(o: object, name: string, v: unknown): void {
+  if (Reflect.defineProperty(o, name, { value: v, writable: true, enumerable: true, configurable: true })) return;
+  let held = heldValues.get(o);
+  if (held === undefined) {
+    held = new Map();
+    heldValues.set(o, held);
+  }
+  held.set(name, v);
 }
 
 // viewChildren is the accessor of the children of a view: the views of the target's elements.
-const viewChildren: PropertyDescriptor = {
-  get(this: Node): readonly (Node | null)[] {
-    const l = this[viewLink]!;
-    const c = placedKids(l.target, l.dist);
-    viewData(this, "children", c);
-    return c;
-  },
-  set(this: Node, x: readonly (Node | null)[]): void {
-    viewData(this, "children", x);
-  },
-  enumerable: true,
-  configurable: true,
-};
+const viewChildren = lazyProperty("children", (v: Node) => {
+  const l = v[viewLink]!;
+  return placedKids(l.target, l.dist);
+});
 
 // viewVals is the accessor of the field values of a view: the target's, with each node placed.
-const viewVals: PropertyDescriptor = {
-  get(this: Node): Value[] {
-    const l = this[viewLink]!;
-    const vals = l.target.vals.map(x => placeValue(x, l.dist));
-    viewData(this, "vals", vals);
-    return vals;
-  },
-  set(this: Node, x: Value[]): void {
-    viewData(this, "vals", x);
-  },
-  enumerable: true,
-  configurable: true,
-};
+const viewVals = lazyProperty("vals", (v: Node) => {
+  const l = v[viewLink]!;
+  return l.target.vals.map(x => placeValue(x, l.dist));
+});
 
 // placedKids returns the elements of the stored node t placed d further, in a new array.
 function placedKids(t: Node, d: number): (Node | null)[] {

@@ -274,7 +274,7 @@ console.log("ok");
 	}
 	for _, m := range []struct{ name, old, new string }{
 		{"eager", "r => lazyResult<", "r => astResult<"},
-		{"accessor keeps nothing", "        lazyData(this, name, v);\n        return v;", "        return v;"},
+		{"accessor keeps nothing", "      keepValue(this, name, v);\n      return v;", "      return v;"},
 	} {
 		out := run(func(src string) string {
 			if strings.Count(src, m.old) != 1 {
