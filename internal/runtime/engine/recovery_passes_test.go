@@ -485,58 +485,63 @@ func starts(t *testing.T, p *engine.Parser, input string, opts ...engine.ParseOp
 // parse without the recovery pass; and observation sees each pass as a parse of its own.
 func TestRecoveryPassesStops(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`rule main = (("a" ";") #recover(skip=[^;]* ";"))* $$`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p = p.OnBackend(engine.Closure)
-	const input = "a;b;a;a;"
-	var total, strict uint64
-	if _, err := p.Parse(input, engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
-		t.Fatal("no recovery", err)
-	}
-	if _, err := p.Parse(input, engine.WithoutRecovery(), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
-		t.Fatal("the strict parse", err)
-	}
-	if strict == 0 || total <= strict {
-		t.Fatalf("units: strict %d, total %d", strict, total)
-	}
-	for _, limit := range []uint64{strict - 1, strict + 1, total - 1} {
-		var used uint64
-		_, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: limit}), engine.Use(runtime.WithComputeReport(&used)))
-		var le *runtime.LimitError
-		if !errors.As(err, &le) || le.Kind != runtime.LimitCompute || used <= limit {
-			t.Errorf("limit %d (strict %d, total %d): %v, used %d", limit, strict, total, err, used)
-		}
-		n, _ := starts(t, p, input, engine.WithLimits(runtime.Limits{Compute: limit}))
-		if want := 1 + btoi(limit >= strict); n != want {
-			t.Errorf("limit %d: %d passes, want %d", limit, n, want)
-		}
-	}
-	if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: total})); !isSyntaxErrors(err) {
-		t.Errorf("limit %d: %v", total, err)
-	}
-	// Observation: a valid input runs one pass, an invalid one two, and WithoutRecovery one.
-	for _, c := range []struct {
-		input string
-		opts  []engine.ParseOption
-		want  int
-	}{{"a;a;", nil, 1}, {input, nil, 2}, {input, []engine.ParseOption{engine.WithoutRecovery()}, 1}} {
-		if n, _ := starts(t, p, c.input, c.opts...); n != c.want {
-			t.Errorf("%q: %d passes, want %d", c.input, n, c.want)
-		}
-	}
-	// A depth limit stops the strict pass: the parse ends with it.
-	deep, err := compileTestSource(`rule main = n $$ / "x"
+	for _, b := range sharingBackends {
+		t.Run(fmt.Sprint(b), func(t *testing.T) {
+			t.Parallel()
+			p, err := compileTestSource(`rule main = (("a" ";") #recover(skip=[^;]* ";"))* $$`, "main")
+			if err != nil {
+				t.Fatal(err)
+			}
+			p = p.OnBackend(b)
+			const input = "a;b;a;a;"
+			var total, strict uint64
+			if _, err := p.Parse(input, engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
+				t.Fatal("no recovery", err)
+			}
+			if _, err := p.Parse(input, engine.WithoutRecovery(), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
+				t.Fatal("the strict parse", err)
+			}
+			if strict == 0 || total <= strict {
+				t.Fatalf("units: strict %d, total %d", strict, total)
+			}
+			for _, limit := range []uint64{strict - 1, strict + 1, total - 1} {
+				var used uint64
+				_, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: limit}), engine.Use(runtime.WithComputeReport(&used)))
+				var le *runtime.LimitError
+				if !errors.As(err, &le) || le.Kind != runtime.LimitCompute || used <= limit {
+					t.Errorf("limit %d (strict %d, total %d): %v, used %d", limit, strict, total, err, used)
+				}
+				n, _ := starts(t, p, input, engine.WithLimits(runtime.Limits{Compute: limit}))
+				if want := 1 + btoi(limit >= strict); n != want {
+					t.Errorf("limit %d: %d passes, want %d", limit, n, want)
+				}
+			}
+			if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: total})); !isSyntaxErrors(err) {
+				t.Errorf("limit %d: %v", total, err)
+			}
+			// Observation: a valid input runs one pass, an invalid one two, and WithoutRecovery one.
+			for _, c := range []struct {
+				input string
+				opts  []engine.ParseOption
+				want  int
+			}{{"a;a;", nil, 1}, {input, nil, 2}, {input, []engine.ParseOption{engine.WithoutRecovery()}, 1}} {
+				if n, _ := starts(t, p, c.input, c.opts...); n != c.want {
+					t.Errorf("%q: %d passes, want %d", c.input, n, c.want)
+				}
+			}
+			// A depth limit stops the strict pass: the parse ends with it.
+			deep, err := compileTestSource(`rule main = n $$ / "x"
 rule n = "(" n ")" / ("a" ";") #recover(skip="b")`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	deep = deep.OnBackend(engine.Closure)
-	n, err := starts(t, deep, "((((b))))", engine.WithLimits(runtime.Limits{Depth: 2}))
-	var le *runtime.LimitError
-	if !errors.As(err, &le) || le.Kind != runtime.LimitDepth || n != 1 {
-		t.Errorf("depth: %v after %d passes", err, n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			deep = deep.OnBackend(b)
+			n, err := starts(t, deep, "((((b))))", engine.WithLimits(runtime.Limits{Depth: 2}))
+			var le *runtime.LimitError
+			if !errors.As(err, &le) || le.Kind != runtime.LimitDepth || n != 1 {
+				t.Errorf("depth: %v after %d passes", err, n)
+			}
+		})
 	}
 }
 
@@ -552,59 +557,64 @@ func btoi(b bool) int {
 // negative limit invalid.
 func TestWithoutRecovery(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`rule main = (item #recover(skip=[^;]* ";"))* $$
+	for _, b := range sharingBackends {
+		t.Run(fmt.Sprint(b), func(t *testing.T) {
+			t.Parallel()
+			p, err := compileTestSource(`rule main = (item #recover(skip=[^;]* ";"))* $$
 rule item = "a" ";" #missing`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p = p.OnBackend(engine.Closure)
-	for _, opts := range [][]engine.ParseOption{
-		{engine.WithoutRecovery()},
-		{engine.WithoutRecovery(), engine.WithMissingTokens(4)},
-		{engine.WithMissingTokens(4), engine.WithoutRecovery()},
-	} {
-		for _, input := range []string{"a", "b;", "a;a;"} {
-			n, err := p.Parse(input, opts...)
-			if input == "a;a;" {
-				if !n.IsValid() || err != nil {
-					t.Errorf("%q: %v %v", input, n, err)
-				}
-				continue
-			}
-			var se *value.SyntaxError
-			if n.IsValid() || !errors.As(err, &se) || isSyntaxErrors(err) {
-				t.Errorf("%q recovered without recovery: %v %v", input, n, err)
-			}
-			if r, err := p.ParsePrefix("main", input, opts...); r.Consumed != 0 || isSyntaxErrors(err) {
-				t.Errorf("prefix %q: %v %v", input, r, err)
-			}
-			if err := p.ParseStream(strings.NewReader(input), nil, opts...); err == nil || isSyntaxErrors(err) {
-				t.Errorf("stream %q: %v", input, err)
-			}
-			d, err := p.NewDocument(input, opts...)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if n, err := d.Parse(); n.IsValid() || err == nil || isSyntaxErrors(err) {
-				t.Errorf("document %q: %v %v", input, n, err)
+			p = p.OnBackend(b)
+			for _, opts := range [][]engine.ParseOption{
+				{engine.WithoutRecovery()},
+				{engine.WithoutRecovery(), engine.WithMissingTokens(4)},
+				{engine.WithMissingTokens(4), engine.WithoutRecovery()},
+			} {
+				for _, input := range []string{"a", "b;", "a;a;"} {
+					n, err := p.Parse(input, opts...)
+					if input == "a;a;" {
+						if !n.IsValid() || err != nil {
+							t.Errorf("%q: %v %v", input, n, err)
+						}
+						continue
+					}
+					var se *value.SyntaxError
+					if n.IsValid() || !errors.As(err, &se) || isSyntaxErrors(err) {
+						t.Errorf("%q recovered without recovery: %v %v", input, n, err)
+					}
+					if r, err := p.ParsePrefix("main", input, opts...); r.Consumed != 0 || isSyntaxErrors(err) {
+						t.Errorf("prefix %q: %v %v", input, r, err)
+					}
+					if err := p.ParseStream(strings.NewReader(input), nil, opts...); err == nil || isSyntaxErrors(err) {
+						t.Errorf("stream %q: %v", input, err)
+					}
+					d, err := p.NewDocument(input, opts...)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if n, err := d.Parse(); n.IsValid() || err == nil || isSyntaxErrors(err) {
+						t.Errorf("document %q: %v %v", input, n, err)
+					}
+				}
 			}
-		}
-	}
-	// The same inputs recover with recovery on.
-	for _, input := range []string{"a", "b;"} {
-		if _, err := p.Parse(input, engine.WithMissingTokens(4)); !isSyntaxErrors(err) {
-			t.Errorf("%q does not recover: %v", input, err)
-		}
-	}
-	if _, err := p.Parse("a;", engine.WithoutRecovery(), engine.WithMissingTokens(-1)); err == nil || !strings.Contains(err.Error(), "nonnegative") {
-		t.Errorf("negative limit: %v", err)
-	}
-	d, err := p.NewDocument("a;", engine.WithoutRecovery())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.Parse(engine.Use(func(o *runtime.ParseOptions) { o.NoRecovery = false })); err == nil || !strings.Contains(err.Error(), "recovery") {
-		t.Errorf("a Document parse changed the recovery setting: %v", err)
+			// The same inputs recover with recovery on.
+			for _, input := range []string{"a", "b;"} {
+				if _, err := p.Parse(input, engine.WithMissingTokens(4)); !isSyntaxErrors(err) {
+					t.Errorf("%q does not recover: %v", input, err)
+				}
+			}
+			if _, err := p.Parse("a;", engine.WithoutRecovery(), engine.WithMissingTokens(-1)); err == nil || !strings.Contains(err.Error(), "nonnegative") {
+				t.Errorf("negative limit: %v", err)
+			}
+			d, err := p.NewDocument("a;", engine.WithoutRecovery())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(engine.Use(func(o *runtime.ParseOptions) { o.NoRecovery = false })); err == nil || !strings.Contains(err.Error(), "recovery") {
+				t.Errorf("a Document parse changed the recovery setting: %v", err)
+			}
+		})
 	}
 }
 
@@ -615,66 +625,71 @@ rule item = "a" ";" #missing`, "main")
 // that gives the recovery pass what the strict pass left of its default completes it.
 func TestRecoveryPassesDefaultBudget(t *testing.T) {
 	t.Parallel()
-	// Each character runs a lookahead of many literals, so a pass costs about 700 units per
-	// character: below the default of 1024 per character, and both passes together above it.
-	look := strings.Repeat(`"a" `, 900)
-	p, err := compileTestSource(`rule main = c* end
+	for _, b := range sharingBackends {
+		t.Run(fmt.Sprint(b), func(t *testing.T) {
+			t.Parallel()
+			// Each character runs a lookahead of many literals, so a pass costs about 700 units per
+			// character: below the default of 1024 per character, and both passes together above it.
+			look := strings.Repeat(`"a" `, 900)
+			p, err := compileTestSource(`rule main = c* end
 rule c = !(`+look+`"b") [a-z]
 rule end = "." #recover(skip="!")`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p = p.OnBackend(engine.Closure)
-	input := strings.Repeat("a", 2000) + "!"
-	var strict, total uint64
-	if _, err := p.Parse(input, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
-		t.Fatal("the strict parse", err)
-	}
-	if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
-		t.Fatal("no recovery", err)
-	}
-	one := limits.DefaultBudget(uint64(len(input)))
-	if strict > one || total-strict > one || total <= one {
-		t.Fatalf("units: strict %d, total %d, the default of a pass %d", strict, total, one)
-	}
-	for _, e := range passEntries {
-		if got := e.run(p, input); !got.recovered {
-			t.Errorf("%s: %v", e.name, got)
-		}
-		if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") {
-			t.Errorf("%s: mutant not caught: %v", e.name, got)
-		}
-	}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p = p.OnBackend(b)
+			input := strings.Repeat("a", 2000) + "!"
+			var strict, total uint64
+			if _, err := p.Parse(input, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
+				t.Fatal("the strict parse", err)
+			}
+			if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
+				t.Fatal("no recovery", err)
+			}
+			one := limits.DefaultBudget(uint64(len(input)))
+			if strict > one || total-strict > one || total <= one {
+				t.Fatalf("units: strict %d, total %d, the default of a pass %d", strict, total, one)
+			}
+			for _, e := range passEntries {
+				if got := e.run(p, input); !got.recovered {
+					t.Errorf("%s: %v", e.name, got)
+				}
+				if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") {
+					t.Errorf("%s: mutant not caught: %v", e.name, got)
+				}
+			}
 
-	// The strict pass fails at the first character; the recovery pass skips it and runs, at every
-	// character after it, a lookahead that reads up to 1120 characters, a little more than the
-	// default of a character: the pass exceeds its default by less than the default of the strict
-	// pass of every entry, which is the floor when a reader stops after its first characters.
-	heavy, err := compileTestSource(`rule main = first c* $$
+			// The strict pass fails at the first character; the recovery pass skips it and runs, at every
+			// character after it, a lookahead that reads up to 1120 characters, a little more than the
+			// default of a character: the pass exceeds its default by less than the default of the strict
+			// pass of every entry, which is the floor when a reader stops after its first characters.
+			heavy, err := compileTestSource(`rule main = first c* $$
 rule first = "x" #recover(skip="!")
 rule c = !(`+strings.Repeat(`"a" `, 1120)+`"b") [a-z]`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	heavy = heavy.OnBackend(engine.Closure)
-	skipped := "!" + strings.Repeat("a", 10000)
-	one = limits.DefaultBudget(uint64(len(skipped)))
-	if _, err := heavy.Parse(skipped, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
-		t.Fatal("the strict parse", err)
-	}
-	if _, err := heavy.Parse(skipped, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
-		t.Fatal("no recovery", err)
-	}
-	if recovery := total - strict; strict > one/100 || recovery <= one || recovery >= one+limits.DefaultBudgetFloor-strict {
-		t.Fatalf("units: strict %d, recovery pass %d, the default of a pass %d", strict, recovery, one)
-	}
-	for _, e := range passEntries {
-		if got := e.run(heavy, skipped); !strings.Contains(got.err, "compute") {
-			t.Errorf("%s: the recovery pass past its default: %v", e.name, got)
-		}
-		if got := e.run(heavy.WithTuning(state.Tuning{PassMut: state.PassRecoveryCumulativeBudget}), skipped); !got.recovered {
-			t.Errorf("%s: cumulative mutant not caught: %v", e.name, got)
-		}
+			if err != nil {
+				t.Fatal(err)
+			}
+			heavy = heavy.OnBackend(b)
+			skipped := "!" + strings.Repeat("a", 10000)
+			one = limits.DefaultBudget(uint64(len(skipped)))
+			if _, err := heavy.Parse(skipped, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
+				t.Fatal("the strict parse", err)
+			}
+			if _, err := heavy.Parse(skipped, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
+				t.Fatal("no recovery", err)
+			}
+			if recovery := total - strict; strict > one/100 || recovery <= one || recovery >= one+limits.DefaultBudgetFloor-strict {
+				t.Fatalf("units: strict %d, recovery pass %d, the default of a pass %d", strict, recovery, one)
+			}
+			for _, e := range passEntries {
+				if got := e.run(heavy, skipped); !strings.Contains(got.err, "compute") {
+					t.Errorf("%s: the recovery pass past its default: %v", e.name, got)
+				}
+				if got := e.run(heavy.WithTuning(state.Tuning{PassMut: state.PassRecoveryCumulativeBudget}), skipped); !got.recovered {
+					t.Errorf("%s: cumulative mutant not caught: %v", e.name, got)
+				}
+			}
+		})
 	}
 }
 
@@ -684,22 +699,27 @@ rule c = !(`+strings.Repeat(`"a" `, 1120)+`"b") [a-z]`, "main")
 // without insertion has recovery disabled and runs one pass, and one with insertion runs two.
 func TestRecoveryEnabledPerProgram(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`rule main = u #recover(skip="!") $$
+	for _, b := range sharingBackends {
+		t.Run(fmt.Sprint(b), func(t *testing.T) {
+			t.Parallel()
+			p, err := compileTestSource(`rule main = u #recover(skip="!") $$
 rule u = "(" #missing u "k" / ""`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p = p.OnBackend(engine.Closure)
-	for _, c := range []struct {
-		mut, limit, want int
-	}{{0, 0, 1}, {0, 8, 2}, {state.PassRecoveryBitsJoined, 0, 2}} {
-		n, err := starts(t, p.WithTuning(state.Tuning{PassMut: c.mut}), "!", engine.WithMissingTokens(c.limit))
-		if err == nil {
-			t.Fatalf("mutant %d, limit %d: the invalid input parses", c.mut, c.limit)
-		}
-		if n != c.want {
-			t.Errorf("mutant %d, limit %d: %d passes, want %d", c.mut, c.limit, n, c.want)
-		}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p = p.OnBackend(b)
+			for _, c := range []struct {
+				mut, limit, want int
+			}{{0, 0, 1}, {0, 8, 2}, {state.PassRecoveryBitsJoined, 0, 2}} {
+				n, err := starts(t, p.WithTuning(state.Tuning{PassMut: c.mut}), "!", engine.WithMissingTokens(c.limit))
+				if err == nil {
+					t.Fatalf("mutant %d, limit %d: the invalid input parses", c.mut, c.limit)
+				}
+				if n != c.want {
+					t.Errorf("mutant %d, limit %d: %d passes, want %d", c.mut, c.limit, n, c.want)
+				}
+			}
+		})
 	}
 }
 
@@ -707,21 +727,26 @@ rule u = "(" #missing u "k" / ""`, "main")
 // expects: the strict pass runs no skip, and a recovery pass that fails returns the strict error.
 func TestStrictErrorListsNoSkip(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`rule main = (s ";")* $$
+	for _, b := range sharingBackends {
+		t.Run(fmt.Sprint(b), func(t *testing.T) {
+			t.Parallel()
+			p, err := compileTestSource(`rule main = (s ";")* $$
 rule s = ("a" / "b") #recover(skip=[^;}]+)`, "main")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p = p.OnBackend(engine.Closure)
-	for _, opts := range [][]engine.ParseOption{nil, {engine.WithMissingTokens(8)}, {engine.Use(runtime.WithoutRecovery())}} {
-		_, err := p.Parse("a;}", append(opts, engine.WithExpectations())...)
-		var se *value.SyntaxError
-		if !errors.As(err, &se) || se.Pos != 2 {
-			t.Fatalf("%v: want the syntax error at 2", err)
-		}
-		if !slices.Equal(se.Expected, []string{"end of input", `"a"`, `"b"`}) {
-			t.Errorf("expected %q, want the items of the strict pass alone", se.Expected)
-		}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p = p.OnBackend(b)
+			for _, opts := range [][]engine.ParseOption{nil, {engine.WithMissingTokens(8)}, {engine.Use(runtime.WithoutRecovery())}} {
+				_, err := p.Parse("a;}", append(opts, engine.WithExpectations())...)
+				var se *value.SyntaxError
+				if !errors.As(err, &se) || se.Pos != 2 {
+					t.Fatalf("%v: want the syntax error at 2", err)
+				}
+				if !slices.Equal(se.Expected, []string{"end of input", `"a"`, `"b"`}) {
+					t.Errorf("expected %q, want the items of the strict pass alone", se.Expected)
+				}
+			}
+		})
 	}
 }
 
