@@ -41,11 +41,11 @@ func TestDeepThreshold(t *testing.T) {
 		p := &Parser{}
 		p.deep.begin()
 		p.deep.at, p.Depth = 7, 7
-		if _, ok := p.body(r, 0); !ok || plain != 1 || deep != 0 {
+		if _, ok := p.bodyOf(r)(p, 0); !ok || plain != 1 || deep != 0 {
 			t.Errorf("at the threshold: ok %v, plain form ran %d times, resumable form %d times; want the plain form once", ok, plain, deep)
 		}
 		p.Depth = 8
-		if _, ok := p.body(r, 0); !ok || plain != 1 || deep != 1 {
+		if _, ok := p.bodyOf(r)(p, 0); !ok || plain != 1 || deep != 1 {
 			t.Errorf("past the threshold: ok %v, plain form ran %d times, resumable form %d times; want the resumable form once", ok, plain, deep)
 		}
 	})
@@ -61,11 +61,11 @@ func TestDeepThreshold(t *testing.T) {
 		p := &TParser{Parser: &Parser{}}
 		p.deep.begin()
 		p.deep.at, p.Depth = 7, 7
-		if _, ok := p.body(r, 0); !ok || plain != 1 || deep != 0 {
+		if _, ok := p.bodyOf(r)(p, 0); !ok || plain != 1 || deep != 0 {
 			t.Errorf("at the threshold: ok %v, plain form ran %d times, resumable form %d times; want the plain form once", ok, plain, deep)
 		}
 		p.Depth = 8
-		if _, ok := p.body(r, 0); !ok || plain != 1 || deep != 1 {
+		if _, ok := p.bodyOf(r)(p, 0); !ok || plain != 1 || deep != 1 {
 			t.Errorf("past the threshold: ok %v, plain form ran %d times, resumable form %d times; want the resumable form once", ok, plain, deep)
 		}
 	})
@@ -257,5 +257,105 @@ func TestDepthStopIsNoEvaluation(t *testing.T) {
 		p.deep.begin()
 		p.deep.at, p.Depth = c.at, 4
 		reached(t, "typed "+c.name, &ran, func() { c.call(p, r) })
+	}
+}
+
+// TestBodyAtTheCallSite checks the printed call sites of rule.body, through invoke and the plain
+// invocation, in the Node and the typed library: a rule entered at the threshold runs its plain form
+// and one entered past it its resumable form, the deepest nesting is the depth of the deepest call, and a
+// call within the threshold that an observation tracks counts its evaluation while an untracked one runs
+// the body in place.
+func TestBodyAtTheCallSite(t *testing.T) {
+	node := []struct {
+		name string
+		call func(p *Parser, r *Rule)
+	}{
+		{"invoke", func(p *Parser, r *Rule) { p.invoke(r, 0) }},
+		{"plain invocation", func(p *Parser, r *Rule) { p.invokePlainBody(r, 0) }},
+	}
+	for _, c := range node {
+		var plain, deep int
+		r := &Rule{Rec: true,
+			Body: func(*Parser, int) (*valueimpl.Node, bool) { plain++; return nil, true },
+			Deep: func(*Parser, int) Frame[*Parser] {
+				return &formSpy[*Parser]{ran: &deep, set: func(p *Parser) { p.DeepV, p.DeepOK = nil, true }}
+			},
+		}
+		p := &Parser{MaxDepth: 1 << 20}
+		p.deep.begin()
+		p.deep.at, p.Depth = 7, 6
+		c.call(p, r)
+		if plain != 1 || deep != 0 || p.depthPeak != 7 {
+			t.Errorf("node %s entered at the threshold: plain form %d, resumable form %d, deepest nesting %d; want the plain form once at 7", c.name, plain, deep, p.depthPeak)
+		}
+		p.Depth = 7
+		c.call(p, r)
+		if plain != 1 || deep != 1 || p.depthPeak != 8 {
+			t.Errorf("node %s entered past the threshold: plain form %d, resumable form %d, deepest nesting %d; want the resumable form once at 8", c.name, plain, deep, p.depthPeak)
+		}
+		if p.bodyRule != nil {
+			t.Errorf("node %s: bodyRule holds a rule after the call", c.name)
+		}
+		// Within the threshold, an observed parse counts the evaluation of the body, and an
+		// untracked one does not reach the observation.
+		for _, tracked := range []bool{true, false} {
+			plain = 0
+			o := &observation{stack: make([]observationCall, 1)}
+			p := &Parser{MaxDepth: 1 << 20}
+			p.deep.begin()
+			if tracked {
+				p.Observation = o
+				p.setTracking()
+			}
+			c.call(p, r)
+			if want := map[bool]int{true: 1, false: 0}[tracked]; plain != 1 || o.stack[0].event.Evals != want {
+				t.Errorf("node %s, tracked %v: the body ran %d times and the observation counted %d evaluations, want once and %d", c.name, tracked, plain, o.stack[0].event.Evals, want)
+			}
+		}
+	}
+	typed := []struct {
+		name string
+		call func(p *TParser, r *TRule)
+	}{
+		{"invoke", func(p *TParser, r *TRule) { p.invoke(r, 0) }},
+		{"plain invocation", func(p *TParser, r *TRule) { p.invokePlainBody(r, 0) }},
+	}
+	for _, c := range typed {
+		var plain, deep int
+		r := &TRule{Rule: &Rule{Rec: true},
+			Body: func(*TParser, int) (any, bool) { plain++; return nil, true },
+			Deep: func(*TParser, int) Frame[*TParser] {
+				return &formSpy[*TParser]{ran: &deep, set: func(p *TParser) { p.DeepTV, p.DeepOK = nil, true }}
+			},
+		}
+		p := &TParser{Parser: &Parser{MaxDepth: 1 << 20}}
+		p.deep.begin()
+		p.deep.at, p.Depth = 7, 6
+		c.call(p, r)
+		if plain != 1 || deep != 0 || p.depthPeak != 7 {
+			t.Errorf("typed %s entered at the threshold: plain form %d, resumable form %d, deepest nesting %d; want the plain form once at 7", c.name, plain, deep, p.depthPeak)
+		}
+		p.Depth = 7
+		c.call(p, r)
+		if plain != 1 || deep != 1 || p.depthPeak != 8 {
+			t.Errorf("typed %s entered past the threshold: plain form %d, resumable form %d, deepest nesting %d; want the resumable form once at 8", c.name, plain, deep, p.depthPeak)
+		}
+		if p.bodyRule != nil {
+			t.Errorf("typed %s: bodyRule holds a rule after the call", c.name)
+		}
+		for _, tracked := range []bool{true, false} {
+			plain = 0
+			o := &observation{stack: make([]observationCall, 1)}
+			p := &TParser{Parser: &Parser{MaxDepth: 1 << 20}}
+			p.deep.begin()
+			if tracked {
+				p.Observation = o
+				p.setTracking()
+			}
+			c.call(p, r)
+			if want := map[bool]int{true: 1, false: 0}[tracked]; plain != 1 || o.stack[0].event.Evals != want {
+				t.Errorf("typed %s, tracked %v: the body ran %d times and the observation counted %d evaluations, want once and %d", c.name, tracked, plain, o.stack[0].event.Evals, want)
+			}
+		}
 	}
 }

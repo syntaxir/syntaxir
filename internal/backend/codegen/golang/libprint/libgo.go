@@ -513,7 +513,7 @@ func goTarget(s goSpec) *print.Target {
 		case "rule.finish":
 			return fmt.Sprintf("p.Finish(%s, %s, %s, %s)", a[0], a[1], a[2], a[3])
 		case "rule.body":
-			return fmt.Sprintf("p.body(%s, %s)", a[0], a[1])
+			return fmt.Sprintf("p.bodyOf(%s)(p, %s)", a[0], a[1])
 		case "rule.cyclic":
 			return a[0] + ".Rec"
 		case "rec.entries":

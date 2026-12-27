@@ -239,10 +239,27 @@ func (p *TParser) DeepOperatorsRuleParse(r *TRule, min int) Frame[*TParser] {
 	return p.deepTakeOperatorsRuleParse(r, min)
 }
 
-// body is the operation rule.body of the typed library: it counts the evaluation, and runs the body of
-// r, past the threshold in its resumable form on the frame stack.
-func (p *TParser) body(r *TRule, min int) (any, bool) {
-	p.tevaluating()
+// bodyOf is Parser.bodyOf for the typed library.
+func (p *TParser) bodyOf(r *TRule) func(*TParser, int) (any, bool) {
+	if p.track || p.Depth > p.deep.at {
+		p.bodyRule = r
+		return (*TParser).bodyPending
+	}
+	return r.Body
+}
+
+// bodyPending is Parser.bodyPending for the typed library.
+func (p *TParser) bodyPending(min int) (any, bool) {
+	r := p.bodyRule
+	p.bodyRule = nil
+	return p.bodyTracked(r, min)
+}
+
+// bodyTracked is Parser.bodyTracked for the typed library.
+func (p *TParser) bodyTracked(r *TRule, min int) (any, bool) {
+	if p.track {
+		p.tevaluating()
+	}
 	if p.Depth > p.deep.at && r.Deep != nil {
 		p.deep.tdriver.drive(p, r.Deep(p, min))
 		return p.DeepTV, p.DeepOK

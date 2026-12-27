@@ -1110,7 +1110,9 @@ type Parser struct {
 	DeepV  *valueimpl.Node
 	DeepOK bool
 	// deep is the state of the resumable forms: the driver, the threshold and the frame stacks.
-	deep     deepState
+	deep deepState
+	// bodyRule is the rule whose body bodyOf left for bodyPending, which takes it at once.
+	bodyRule *Rule
 	Env      *Env
 	envDepth int // the depth of Env (grammar.envDepth)
 	Frame    *CaptureFrame
@@ -3148,10 +3150,31 @@ func (p *Parser) setTracking() {
 	p.UntrackedInPlace = p.Src != "" && !p.track
 }
 
-// body runs the body of rule r at binding level min, as the operation rule.body: an evaluation of the
-// rule's body, which the Document's statistics and the observation count.
-func (p *Parser) body(r *Rule, min int) (*valueimpl.Node, bool) {
-	if p.Document != nil || p.Observation != nil {
+// bodyOf returns the function that runs the body of rule r, as the operation rule.body, which its
+// caller calls with the binding level: an evaluation of the rule's body, which the Document's statistics
+// and the observation count, run past the threshold in its resumable form on the frame stack. For a
+// call that nothing tracks (track) within the threshold it is the body itself, and bodyOf makes no
+// call, so that it is inlined and a call site of rule.body costs the call of the body alone; for the
+// others it is bodyPending, which runs bodyTracked for r.
+func (p *Parser) bodyOf(r *Rule) func(*Parser, int) (*valueimpl.Node, bool) {
+	if p.track || p.Depth > p.deep.at {
+		p.bodyRule = r
+		return (*Parser).bodyPending
+	}
+	return r.Body
+}
+
+// bodyPending runs bodyTracked for the rule that bodyOf left in bodyRule, as soon as it returned.
+func (p *Parser) bodyPending(min int) (*valueimpl.Node, bool) {
+	r := p.bodyRule
+	p.bodyRule = nil
+	return p.bodyTracked(r, min)
+}
+
+// bodyTracked runs the body of r at binding level min for a call that a Document or an observation
+// counts, or past the threshold.
+func (p *Parser) bodyTracked(r *Rule, min int) (*valueimpl.Node, bool) {
+	if p.track {
 		p.evaluating()
 	}
 	if p.Depth > p.deep.at && r.Deep != nil {

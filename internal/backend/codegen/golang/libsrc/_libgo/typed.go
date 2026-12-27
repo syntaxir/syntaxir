@@ -1537,7 +1537,9 @@ type TParser struct {
 	*Parser
 	// DeepTV is Parser.DeepV for the typed library: the value that a resumable form leaves for the
 	// frame below it (design record 094).
-	DeepTV   any
+	DeepTV any
+	// bodyRule is Parser.bodyRule for the typed library.
+	bodyRule *TRule
 	Ext      any    // the generated code's allocation chunks
 	Where    string // the rule whose action is being evaluated
 	Frame    *TCaptureFrame

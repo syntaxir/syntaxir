@@ -293,7 +293,7 @@ func (p *Parser) invoke(r *Rule, min int) (*valueimpl.Node, bool) {
 		}
 	}
 	start := p.Pos
-	v, ok := p.body(r, min)
+	v, ok := p.bodyOf(r)(p, min)
 	if r.Rec {
 		p.Depth--
 	}
@@ -333,7 +333,7 @@ func (p *Parser) invokePlainBody(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.deeper()
 			}
 		}
-		v, ok := p.body(r, min)
+		v, ok := p.bodyOf(r)(p, min)
 		if r.Rec {
 			p.Depth--
 		}
@@ -380,7 +380,7 @@ func (p *TParser) invoke(r *TRule, min int) (any, bool) {
 		}
 	}
 	start := p.Pos
-	v, ok := p.body(r, min)
+	v, ok := p.bodyOf(r)(p, min)
 	if r.Rec {
 		p.Depth--
 	}
@@ -421,7 +421,7 @@ func (p *TParser) invokePlainBody(r *TRule, min int) (any, bool) {
 				p.deeper()
 			}
 		}
-		v, ok := p.body(r, min)
+		v, ok := p.bodyOf(r)(p, min)
 		if r.Rec {
 			p.Depth--
 		}
