@@ -485,7 +485,6 @@ The errors are those of the engine, with the same messages:
 | Syntax error | The input does not match | `SyntaxError`: `pos`, `line`, `col`, `expected`, `messages` |
 | Recovered errors | `#recover` skipped parts of the input | `SyntaxErrors` (and `node` is set) |
 | Runtime error in an action | e.g. `action in main: division by zero` | `Error` |
-| Missing-token limit exhausted | a parse with a positive `missingTokens` needed more insertions than the limit | `MissingTokenLimitError`: `limit`, `position`; `missing token insertion limit 2 exceeded at position 7` |
 | Too deep nesting | more than the configured nested recursive rule-call limit (100,000 by default) | `ParseInterruptionError` of kind `"depth-limit"`: `nesting too deep: more than 100000 nested recursive rule calls` |
 | JavaScript stack exhausted | before the limit, with `ts-deep-calls` off, see below | `Error`: `nesting too deep: the JavaScript stack overflowed at N nested recursive rule calls` |
 
@@ -526,7 +525,7 @@ A parser of a grammar that marks literals with [`#missing`](../../spec/language/
 they are absent when a parse sets a positive `missingTokens` in its options, as `WithMissingTokens` does in Go: each
 insertion is a recovered error in `SyntaxErrors`, the tree holds a missing node whose JSON form has `expected`, and
 typed values hold a `Missing`. Zero, the default, inserts nothing. The limit counts the insertions of abandoned
-alternatives too, and a parse that needs more returns a `MissingTokenLimitError` and no tree. `recognize`, the streams
+alternatives too, and a parse that needs more returns the syntax error of the parse without recovery and no tree. `recognize`, the streams
 and the parses of a Document insert alike; a Document takes the limit when it is created, and a stream has one limit
 for the whole stream. The results, errors and compute units are those of the engine. A positive limit for a grammar
 without `#missing` is an error. See [Inserting a Missing Literal](recovery.md#inserting-a-missing-literal) for how insertion chooses its tokens.

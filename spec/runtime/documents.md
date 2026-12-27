@@ -32,7 +32,8 @@ the document is created; see [Positions](parsing.md#positions).
 
 A `Document` has one owner and is not safe for concurrent use; a `Parser` is safe
 for concurrent use. A document is always parsed as a whole: `#stream` has no
-effect on it and it is not a stream parse. `WithMissingTokens` fixes the
+effect on it, apart from where a [recovery pass](#recovery) resumes, and it is
+not a stream parse. `WithMissingTokens` fixes the
 missing-token limit of every parse ([Missing Tokens](#missing-tokens)), and
 `WithoutRecovery` makes every parse [strict-only](parsing.md#strict-only-parses)
 ([Recovery](#recovery)).
@@ -227,21 +228,37 @@ recovered errors are completed outcomes and keep their reusable caches.
 
 A Document with [recovery enabled](parsing.md#strict-first-recovery) keeps two
 memos, each with its records of runs: the **strict memo** and the **recovery
-memo**. Each parse runs the strict pass on the strict memo, and, only when that
-pass fails, the recovery pass on the recovery memo. Each parse that completes
-returns what a parse of its text from scratch returns, and the first parse of a
-Document counts at most the total of that parse, pass by pass.
+memo**. Each `Parse` and `Snapshot` runs the strict pass on the strict memo, and,
+only when that pass fails, the recovery pass on the recovery memo. Each parse
+that completes returns what a parse of its text from scratch returns, and the
+first parse of a Document counts at most the total of that parse, pass by pass.
 
-- The strict memo follows the reuse rules of a parse without insertion, so it
-  reuses results of rules that contain `#missing`.
-- The recovery memo keeps no result that depends on insertions
+- The strict pass reads and stores only the strict memo, which follows the reuse
+  rules of a parse without insertion. So a Document with insertion reuses, on a
+  valid text, the results of rules that reach `#missing`.
+- The recovery pass stores only in the recovery memo. It also answers the calls
+  of [pass-independent rules](parsing.md#pass-independent-rules) from the strict
+  memo. The recovery memo keeps no result that depends on insertions
   ([Missing Tokens](#missing-tokens)).
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
-- An interruption in either pass clears both.
-- The memory of a Document is the sum of its two memos.
+- A parse that an [interruption](#interruption) ends, in either pass, clears
+  both.
+- The memory of a Document is the sum of its two memos. Under a finite `Memory`,
+  the Document releases entries of the recovery memo before it reports a memory
+  stop, so it stops on a valid text only where a Document without recovery does.
+
+`Stats` counts the work of both passes, and gives the counts of the strict pass
+and of the recovery pass beside the totals.
+
+A Document with a [`#stream`](streaming.md#recovery-in-a-stream) start rule
+resumes its recovery pass as a batch parse does.
 
 A [strict-only](parsing.md#strict-only-parses) Document and a Document without
-recovery enabled keep only the strict memo.
+recovery enabled keep only the strict memo. `WithoutRecovery` and the
+missing-token limit are fixed at construction. Each is compared as it resolves,
+independently of the precedence between them: a call that passes a value that
+resolves to another one than the construction's changes a fixed setting
+([Parsing](#parsing)).
 
 ### Missing Tokens
 
@@ -256,8 +273,8 @@ rules it calls ([Evaluations of Rules](parsing.md#evaluations-of-rules)), and
 records no run during which an iteration reached a `#missing` literal outside a
 lookahead or restored an insertion ([Reuse Model](#reuse-model)); so a result
 that a later parse reuses has neither inserted a token nor taken an attempt. A
-parse that exhausts the limit returns a `*MissingTokenLimitError` and no result,
-and clears the memos and the runs as an [interruption](#interruption) does;
+parse that exhausts the limit returns the syntax error of its strict pass and no
+result, and clears the memos and the runs as an [interruption](#interruption) does;
 `Snapshot` returns a nil snapshot, so the snapshot published before stays the
 latest. A grammar that uses `#missing` parses with strict literals when the
 limit is zero.
@@ -825,7 +842,7 @@ edit: edits that follow an outcome are not part of it.
 | `Edit` range outside the text, or inside a character in `Bytes` | Error; text and version unchanged |
 | `EditBatch` with a foreign or stale version, unordered or overlapping edits, repeated starts or invalid ranges | The whole batch is rejected |
 | Parse option that changes unit, backend, start rule, mode or missing-token limit | Error before execution; caches and statistics kept |
-| Missing-token limit exhausted during `Parse` or `Snapshot` | `*MissingTokenLimitError`, no result and a nil snapshot; execution state cleared ([Missing Tokens](#missing-tokens)) |
+| Missing-token limit exhausted during `Parse` or `Snapshot` | The `*SyntaxError` of the strict pass, no result and a nil snapshot; execution state cleared ([Missing Tokens](#missing-tokens)) |
 | Cancellation, or a compute or memory limit, during `Parse` | Error and no result; execution state cleared |
 | Cancellation or a memory limit during `Snapshot`, or a compute limit during its parse | Nil snapshot and a fatal error |
 | Unsupported field value type while freezing | Nil snapshot and `*SnapshotCaptureError` |
