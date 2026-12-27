@@ -161,7 +161,7 @@ if [ -s "$M/reserve/barrier" ]; then
   cap=; [ -z "${SXIR_MEM_BARRIER_BYPASS:-}" ] || cap=" of at most $SXIR_MEM_BARRIER_BYPASS (this shell's SXIR_MEM_BARRIER_BYPASS)"
   case $sc in
     heavy | light) if [ "${sp:-}" != "${bp:-}" ]; then pass="no state: no job passes it"
-      elif [ -n "${wa:-}" ] && [ "$wa" -le 999 ]; then pass="$sc, a landing train: no job passes it"
+      elif [ -n "${wa:-}" ] && [ "$wa" -le 999 ]; then pass="$sc, a landing train: passed by ${pn:-0} jobs that could not delay it past its shadow time, and by none while it has none"
       elif [ -n "${pn:-}" ]; then pass="$sc, passed by $pn jobs$cap that could not delay it past its shadow time"
       else pass="$sc, written by an earlier copy of the scripts: no job passes it until a current one looks"; fi ;;
     *) [ "${sp:-}" = "${bp:-}" ] && pass="$sc: no job passes it" || pass="no state: no job passes it" ;;

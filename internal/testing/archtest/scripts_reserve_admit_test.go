@@ -250,7 +250,7 @@ func TestReserveStartsTheBarrierJobWithTheFreeThreads(t *testing.T) {
 		{"passes left, a waiter that fits: waits for the plan", "heavy", "6", "2", []string{"P_AT_PLAN=1"}, waits, ""},
 		{"passes left, alone in line: waits for the plan, holding nobody back", "heavy", "6", "", []string{"P_AT_PLAN=1"}, waits, ""},
 		{"passes left, a waiter that needs more than is free: none will pass", "heavy", "6", "8", []string{"P_AT_PLAN=1"}, "admitted cpu=4", waived},
-		{"a train's job, a waiter that fits: no job may pass it", "heavy", "6", "2", []string{"P_AT_PLAN=1", "P_ARRIVAL=5"}, "admitted cpu=4", waived},
+		{"a train's job, a waiter that fits: it goes first", "heavy", "6", "2", []string{"P_AT_PLAN=1", "P_ARRIVAL=5"}, "admitted cpu=4", waived},
 		{"passes used up, 4 free of a plan of 12: below half the plan, waits", "heavy", "12", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "refused: the reservations hold 8 of the 14 CPU threads, leaving 4 to heavy jobs besides the 2 kept for light jobs (SXIR_CPU_LIGHT_RESERVE), and this job needs at least 6, half the threads of its plan as the first job in line that no job takes threads from (SXIR_CPU_AT_PLAN=1)", ""},
 		{"passes used up, 4 free of a plan of 8: half the plan", "heavy", "8", "2", []string{"P_AT_PLAN=1", "SXIR_MEM_BARRIER_BYPASS=3"}, "admitted cpu=4",
 			"memguard: probe is first in line and no job takes the threads that free up, so it starts with 4 of the 8 threads of its plan (SXIR_CPU_AT_PLAN=1), with a time limit of 1200s for that share"},
@@ -999,9 +999,11 @@ func TestReserveServesALandingTrainFirst(t *testing.T) {
 	}
 }
 
-// TestReserveLetsNoLanePassATrain checks that no job passes the barrier of a landing train's job, whether the job that
+// TestReserveLetsNoLanePassATrain checks that no job passes the barrier of a landing train's job while it waits for a
+// holder without a deadline (no shadow time is known, so no pass is known not to delay it), whether the job that
 // looks knows trains or is one of an older copy (admitParams.old), and that a copy that knows them restores the passes
-// that an older one reset; a train's job that fits passes a lane's barrier, however often it was passed.
+// that an older one reset; a train's job that fits passes a lane's barrier, however often it was passed. With a
+// shadow time, jobs pass a train's job by the backfill rule (TestReserveBackfillsPastATrain).
 func TestReserveLetsNoLanePassATrain(t *testing.T) {
 	mem := t.TempDir()
 	pid, start := liveJob(t)

@@ -221,7 +221,14 @@ jobs, and a different light slot count changes which light slots a job may take.
 - A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it that
   starts in the train's worktree (`wt/train-<name>`; elsewhere the variable changes nothing) takes a
   place before every other waiter, in the test slots and in the memory order (arrivals 1 to 999; the
-  other jobs count from 1000), so it holds the barrier as soon as it does not fit, and no heavy job passes it.
+  other jobs count from 1000), so it holds the barrier as soon as it does not fit. While it does, a heavy
+  job passes only when it takes nothing that any waiting job of a train would get by its shadow time: at each
+  of their shadow times that comes before the job ends, it fits beside every one of them whose shadow time has
+  come, together, with the threads of their plans (not the fewer that the first may start with) and their
+  slots. `SXIR_MEM_BARRIER_BYPASS` does not
+  cap these passes. While any of them has no shadow time (it needs a holder without a deadline to end) or must
+  run alone, nothing passes. So the room beside a train's large jobs stays in use while they wait, and no train
+  job starts later than its shadow time or gets less for a pass.
   Running jobs are not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
   start time; a train's job there goes first only in the memory order.
 - Why this cannot deadlock. A waiting job holds nothing, its queue turn included: neither queue ranks
@@ -367,7 +374,7 @@ reserve applies only when the heavy jobs keep at least 2 threads beside it. A jo
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
 maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
 moment would run far longer than planned. The one exception is the job first in line once no other job takes the threads
-that free up (no job may pass it, as its passes are used up or it is a train's, or no heavy waiter that waits would be
+that free up (it is a train's, whose passes are judged against the threads of its plan, so none takes them; its passes are used up; or no heavy waiter that waits would be
 admitted with the free threads, because it does not fit in them or the backfill keeps it from passing): it starts with the free threads, at least half its plan, and says so, with its time limit
 grown by its plan over its share, since waiting for its whole plan would leave the threads idle while a long holder
 runs. A job alone in line waits for its plan: it holds nobody back. A job that runs
