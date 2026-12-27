@@ -24,7 +24,9 @@ func TestBudgetDocumentDiagnosticPublication(t *testing.T) {
 				}
 				warm := base
 				warm.Trace = func(e TraceEvent) {
-					if e.Kind == TraceExit && e.Rule == "main" {
+					// The strict pass exits main without recovered errors; the
+					// recovery pass's exit holds the one this test enlarges.
+					if e.Kind == TraceExit && e.Rule == "main" && len(e.Recovered()) > 0 {
 						// The large private diagnostic makes copying span poll
 						// boundaries without making the warm memo hit expensive.
 						private := e.Recovered()[0]
