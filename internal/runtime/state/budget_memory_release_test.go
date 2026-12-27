@@ -32,7 +32,7 @@ func TestMemoryReleaseRequested(t *testing.T) {
 			t.Parallel()
 			ctl := state.NewBudgetControl(nil, runtime.Limits{Memory: limit})
 			p := &state.Parser{}
-			p.KeepForReread()
+			p.KeepForReread(true, nil, nil)
 			ctl.AttachMemory(p)
 			start := ctl.MemoryUsed()
 			if start > 10_000 {
