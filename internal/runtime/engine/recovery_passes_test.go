@@ -206,8 +206,8 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 // calls of a skip add, ordered choice taking an inserting alternative, a #recover that takes over
 // from a later alternative, and a #recover in a lookahead.
 var r1Cases = []recoveryCase{
-	{"leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start rule s = &\"(\" \"(\" #missing s / a", "s", []string{"axw", "ax", "a", "(ax"}},
-	{"skip leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start rule s = \"(\" #recover(skip=s \"z\") / a", "s", []string{"axw", "ax", "a"}},
+	{"leaders", "rule a = s \"x\" / a \"w\" / \"a\"\nrule s = &\"(\" \"(\" #missing s / a", "s", []string{"axw", "ax", "a", "(ax"}},
+	{"skip leaders", "rule a = s \"x\" / a \"w\" / \"a\"\nrule s = \"(\" #recover(skip=s \"z\") / a", "s", []string{"axw", "ax", "a"}},
 	{"lookahead", `rule s = !("a" #recover(skip="b")) "b" $$`, "s", []string{"b"}},
 	{"ordered choice", `rule main = ("x" ";" #missing / "x" "y") $$`, "main", []string{"xy", "x;"}},
 	{"recover takes over", `rule main = (("a" ";") #recover(skip=[^;]* ";") / "b" "c" ";") $$`, "main", []string{"bc;", "a;"}},
@@ -353,7 +353,7 @@ var r3Cases = []recoveryCase{
 	{"lookahead recovers", `rule main = &("a" #recover(skip="b")) "b" $$`, "main", []string{"b"}},
 	{"recovers the strict error", `rule main = ("a" ";") #recover(skip="b"+) $$`, "main", []string{"bb"}},
 	{"limit", `rule main = ("x" ";" #missing)* "y" $$`, "main", []string{"xxxxxxxxxxy"}},
-	{"equal insertions", "@start rule main = l $$\nrule l = \"[\" l? \"]\" #missing", "main", []string{"[[", "[[]", "[[["}},
+	{"equal insertions", "rule main = l $$\nrule l = \"[\" l? \"]\" #missing", "main", []string{"[[", "[[]", "[[["}},
 }
 
 // TestRecoveryPassesInvalid checks R3: on the invalid inputs, the parse with recovery enabled returns
@@ -539,9 +539,9 @@ rule item = "a" ";" #missing`, "main")
 // that gives the recovery pass what the strict pass left of its default completes it.
 func TestRecoveryPassesDefaultBudget(t *testing.T) {
 	t.Parallel()
-	// Each character runs a lookahead of many literals, so a pass costs about as many units per
-	// character as the default allows.
-	look := strings.Repeat(`"a" `, 600)
+	// Each character runs a lookahead of many literals, so a pass costs about 700 units per
+	// character: below the default of 1024 per character, and both passes together above it.
+	look := strings.Repeat(`"a" `, 900)
 	p, err := compileTestSource(`rule main = c* end
 rule c = !(`+look+`"b") [a-z]
 rule end = "." #recover(skip="!")`, "main")
@@ -607,7 +607,7 @@ rule c = !(`+strings.Repeat(`"a" `, 2000)+`"b") [a-z]`, "main")
 // without insertion has recovery disabled and runs one pass, and one with insertion runs two.
 func TestRecoveryEnabledPerProgram(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`@start rule main = u #recover(skip="!") $$
+	p, err := compileTestSource(`rule main = u #recover(skip="!") $$
 rule u = "(" #missing u "k" / ""`, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -630,7 +630,7 @@ rule u = "(" #missing u "k" / ""`, "main")
 // expects: the strict pass runs no skip, and a recovery pass that fails returns the strict error.
 func TestStrictErrorListsNoSkip(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`@start rule main = (s ";")* $$
+	p, err := compileTestSource(`rule main = (s ";")* $$
 rule s = ("a" / "b") #recover(skip=[^;}]+)`, "main")
 	if err != nil {
 		t.Fatal(err)
