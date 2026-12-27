@@ -78,3 +78,68 @@ func TestChargeDocumentDefaultCount(t *testing.T) {
 		}
 	}
 }
+
+// TestChargeDocumentRecoveryFailure checks that a Document with recovery enabled counts the units of a
+// parse from scratch when both passes fail: the strict pass counts its error, and the recovery pass,
+// whose failure returns the strict error, builds and counts none, as in a parse from scratch
+// (state.Parser.SyntaxError). The grammars store the same results in both parses, so that the totals
+// are equal. The mutant that builds the error of the recovery pass counts one unit more.
+func TestChargeDocumentRecoveryFailure(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("built without budget controls")
+	}
+	cases := []struct{ name, grammar, input string }{
+		{"skip fails", `rule main = ("a" ";") #recover(skip="b"+) "!" $$`, "ac"},
+		{"recovers then fails", `rule main = ("a" ";") #recover(skip="b"+) "!" $$`, "bb?"},
+		{"insertion then fails", `rule main = "x" ";" #missing "y" $$`, "xz"},
+	}
+	for _, c := range cases {
+		prog := mustCompile(t, c.grammar)
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			opts := ParseOptions{Backend: b, MissingTokens: 8, Expectations: true}
+			if _, err := prog.ParseWith("main", c.input, opts); !isSyntaxError(err) {
+				t.Fatalf("%s %v: the parse from scratch returned %v; want a syntax error", c.name, b, err)
+			}
+			fresh := uint64(0)
+			for l := uint64(1); l < 1<<20; l++ {
+				o := opts
+				o.Limits = runtime.Limits{Compute: l}
+				_, err := prog.ParseWith("main", c.input, o)
+				var le *runtime.LimitError
+				if !errors.As(err, &le) || le.Kind != runtime.LimitCompute {
+					fresh = l
+					break
+				}
+			}
+			for _, mut := range []int{0, state.PassRecoveryErrorBuilt} {
+				o := opts
+				o.Tune = state.Tuning{PassMut: mut}
+				d, err := prog.NewDocumentWith("main", c.input, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var counted uint64
+				if _, err := d.ParseWithCapture(d.ParseDefaults(), func(p *state.Parser, n value.Node, err error) error {
+					if p.Control != nil {
+						counted = p.Control.Used - p.Control.Doc
+					}
+					return err
+				}); !isSyntaxError(err) {
+					t.Fatalf("%s %v mutant %d: the Document parse returned %v; want a syntax error", c.name, b, mut, err)
+				}
+				switch {
+				case mut == 0 && counted != fresh:
+					t.Errorf("%s %v: a Document whose passes both fail counts %d units; a parse from scratch counts %d", c.name, b, counted, fresh)
+				case mut != 0 && counted == fresh:
+					t.Errorf("%s %v: the mutant that builds the error counts the %d units of a parse from scratch", c.name, b, counted)
+				}
+			}
+		}
+	}
+}
+
+// isSyntaxError reports whether err is a syntax error of a failed parse.
+func isSyntaxError(err error) bool {
+	var se *value.SyntaxError
+	return errors.As(err, &se)
+}

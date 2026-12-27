@@ -23,7 +23,7 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 		p.memo.put(i, 3, 0, nil, e, nil, 0)
 	}
 	for i, w := range want {
-		e := p.memoGetControlled(i, 3, 0, nil, false)
+		e := p.memoGetControlled(&p.memo, i, 3, 0, nil, false)
 		if got := e != nil && (e.vgen() == p.gen || p.advanceEntry(e, p.edits)); got != w {
 			t.Errorf("entry at %d of %d edits: found %v, want %v", seen[i], epoch, got, w)
 		}
@@ -43,7 +43,7 @@ func TestEntriesBeyondTheEditLimitAreMisses(t *testing.T) {
 		e.next, tp.memoSlots[3] = tp.memoSlots[3], e
 	}
 	for i, w := range want {
-		e := tp.memoGetControlled(i, 3, 0, nil, false)
+		e := tp.memoGetControlled(tp.ownChains(), i, 3, 0, nil, false)
 		if got := e != nil && (e.vgen() == tp.gen || tp.advanceEntry(e, tp.edits)); got != w {
 			t.Errorf("typed entry at %d of %d edits: found %v, want %v", seen[i], epoch, got, w)
 		}

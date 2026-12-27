@@ -280,6 +280,8 @@ func goTarget(s goSpec) *print.Target {
 	}
 	libGoActionNames(names)
 	valueField, alloc, sides := "node", "p.memo.alloc()", "&p.memo.sides"
+	// strictMemo is the strict memo that the recovery pass of a Document reads (strictLookup).
+	strictMemo := "p.strictMemo"
 	attemptType := "OperatorsRuleAttempt"
 	// carry and carryType are the field of the carry of an Operators Rule activation and its type.
 	carry, carryType := "Carry", "OperatorsRuleCarry"
@@ -304,6 +306,7 @@ func goTarget(s goSpec) *print.Target {
 		}
 		libGoActionNames(names)
 		valueField, alloc, sides = "val", "p.memoSlab.one()", "&p.memoSides"
+		strictMemo = "p.strictTyped"
 		attemptType, created = "TOperatorsRuleAttempt", "Created"
 		carry, carryType = "TCarry", "TOperatorsRuleCarry"
 		rule = func(r string) string { return r + ".Rule" }
@@ -782,6 +785,13 @@ func goTarget(s goSpec) *print.Target {
 				s += "\n" + dst[1] + op + dst[0] + " != nil"
 				// A Document applies its edits to an entry when the entry is found (advanceEntry).
 				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
+				// The recovery pass of a Document reads the strict pass's memo for the pass-independent
+				// rules (strictLookup), which needs the rule whose ID the key holds.
+				r, ok := strings.CutSuffix(a[0], ".Id")
+				if !ok {
+					panic("core: the library's memo.lookup needs the ID of a rule, not " + a[0])
+				}
+				s += fmt.Sprintf("\nif !%[2]s && %[3]s != nil {\n%[1]s, %[2]s = p.strictLookup(%[4]s, %[1]s, %[5]s, %[6]s)\n}", dst[0], dst[1], strictMemo, rule(r), key(), a[4])
 			}
 			return s, true
 		case "ctx.enter":
