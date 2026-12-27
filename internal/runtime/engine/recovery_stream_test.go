@@ -361,3 +361,50 @@ rule item = ("b" ";") #recover(skip=[^;]* ";")`, "main")
 		}
 	}
 }
+
+// TestStreamRecoveryResumesOpenStarts checks that the recovery pass resumes in the start frame and in
+// the capture and the @error label of the path that are open at the commit point, at the positions,
+// with the lines and columns, where the strict pass entered them: the values begin where they began,
+// and an insertion after the commit point takes the message of the label, at its line and column. The
+// resumed parse equals a recovery pass from the beginning of the input, which this input allows.
+func TestStreamRecoveryResumesOpenStarts(t *testing.T) {
+	t.Parallel()
+	const grammar = `@start rule main = h:"h" "\n" "(" w:((xs:item* #stream) @error("bad list")) ")" $$
+rule item = [ab] #missing ";" "\n"`
+	const input = "h\n(a;\nb\nb\n)"
+	want := streamOutcome{err: "3:2: bad list; 4:2: bad list"}
+	p, err := compileTestSource(grammar, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range streamBackends {
+		q := p.OnBackend(b)
+		strict := streamed(q, input, append(recovering[:len(recovering):len(recovering)], engine.WithoutRecovery())...)
+		if len(strict.elems) != 1 || strict.err != "3:2: bad list" {
+			t.Fatalf("%v: the strict pass commits %v, not one element before its error", b, strict)
+		}
+		n, err := q.Parse(input, recovering...)
+		if err == nil || !n.IsValid() {
+			t.Fatalf("%v: the batch parse fails: %v", b, err)
+		}
+		var starts []int
+		for _, e := range n.Field("w").Field("xs").Elems() {
+			starts = append(starts, e.Start())
+		}
+		if n.Start() != 0 || n.Field("h").Start() != 0 || n.Field("w").Start() != 3 || fmt.Sprint(starts) != "[3 6 8]" {
+			t.Errorf("%v: the value begins at %d, h at %d, w at %d and its elements at %v", b, n.Start(), n.Field("h").Start(), n.Field("w").Start(), starts)
+		}
+		got := batched(q, input, recovering...)
+		if got.err != want.err || len(got.elems) != 3 {
+			t.Errorf("%v: the batch parse is %v, want 3 elements and %q", b, got, want.err)
+		}
+		if s := streamed(q, input, recovering...); !s.equal(got) || s.err != want.err {
+			t.Errorf("%v: the stream is %v, the batch parse %v", b, s, got)
+		}
+		restart := q.WithTuning(state.Tuning{PassMut: state.PassNoCheckpoints})
+		m, _ := restart.Parse(input, recovering...)
+		if nodeJSON(m) != nodeJSON(n) || batched(restart, input, recovering...).err != got.err {
+			t.Errorf("%v: the resumed parse differs from a pass from the beginning: %s, %s", b, nodeJSON(n), nodeJSON(m))
+		}
+	}
+}
