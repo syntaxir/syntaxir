@@ -124,7 +124,7 @@ func TestCompiledInsertion(t *testing.T) {
 		{"a grammar without #missing with an insertion module", strict.Module(), ins.Module()},
 		{"an insertion module without #missing", withMissing.Module(), strict.Module()},
 	} {
-		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, bad.m, bad.part)); err == nil || !strings.Contains(err.Error(), "insertion module") {
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, bad.m, bad.part, nil)); err == nil || !strings.Contains(err.Error(), "insertion module") {
 			t.Errorf("%s: loaded (%v)", bad.name, err)
 		}
 	}

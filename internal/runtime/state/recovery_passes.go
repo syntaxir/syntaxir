@@ -9,19 +9,16 @@ package state
 // RecoveryEnabled reports whether a parse of prog from the start rule start with the options o has
 // recovery enabled, which is when its strict pass can differ from its recovery pass: its options do
 // not turn recovery off, and the start rule reaches a #recover whose expression can fail
-// (program.Rule.Recovers) or, with a positive MissingTokens limit, a #missing (program.Rule.Missing).
-// A program loaded from a compiled grammar lists no rules; there it holds for the whole module,
-// with a #recover that can recover (program.Program.HasRecover) or a #missing anywhere. A parse with
-// recovery enabled runs a strict pass first and the recovery pass only after a failed strict pass.
-// Any other parse is its own pass.
+// (program.Rule.Recovers) or, with a positive MissingTokens limit, a #missing (program.Rule.Missing),
+// facts that a program loaded from a compiled grammar reads from the marks of its module
+// (program.Program.RecoveryFacts). A parse with recovery enabled runs a strict pass first and the
+// recovery pass only after a failed strict pass. Any other parse is its own pass.
 func RecoveryEnabled(o ParseOptions, prog *SharedProgram, start string) bool {
 	if o.NoRecovery {
 		return false
 	}
-	if r := prog.ByName[start]; r != nil {
-		return r.Recovers || o.MissingTokens > 0 && r.Missing
-	}
-	return prog.HasRecover || o.MissingTokens > 0 && prog.HasMissing
+	missing, recovers := prog.RecoveryFacts(start)
+	return recovers || o.MissingTokens > 0 && missing
 }
 
 // MoveInput moves the input of p, a parser whose strict pass has ended, to q, the parser of the

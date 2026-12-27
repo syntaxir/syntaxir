@@ -82,13 +82,14 @@ func (prog *Program) insertionProgram() (*Program, error) {
 // (spec/runtime/parsing.md#recovery-passes): the grammar built with the rule flags of the strict pass
 // (check.Model.StrictFlags), in which the skip of a recovery makes no left call, so that its leaders
 // are those of the grammar with every #recover replaced by its expression. It is prog itself when
-// those flags are prog's own, and for a program loaded from a compiled grammar, which has no
-// source to build it from. It is built on first use.
+// those flags are prog's own. A program loaded from a compiled grammar has it from the strict part
+// of its file (LoadProgram), or is its own when the file has none. It is built on first use.
 func (prog *Program) strictProgram() (*Program, error) {
-	if prog.src == nil {
-		return prog, nil
-	}
 	prog.strictOnce.Do(func() {
+		if prog.src == nil {
+			prog.strict = prog
+			return
+		}
 		src, err := prog.src.Strict()
 		switch {
 		case err != nil:
