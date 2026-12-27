@@ -155,8 +155,9 @@ it uses them.
   fails, on every backend; its node adds the constant of work of a node.
   The driver counts no event of its own. A strict pass that fails builds
   its syntax error and counts it, as a failed parse does. A recovery pass
-  that fails with a syntax error or stops at the limit of missing tokens
-  builds no error of its own and counts none. The compute counter of the recovery
+  that fails with a syntax error builds no final error of its own and
+  counts none; the errors that it recovered before were counted as they
+  were built. The compute counter of the recovery
   pass continues from that of the strict pass, and a limit that the options
   give holds for the sum. The default budget, which a zero `Compute`
   selects, applies per pass: each pass is stopped when its own units exceed
@@ -810,11 +811,11 @@ completed: it failed with $E_s$ after every evaluation of it had completed,
 so it satisfies the invariant of the memoization theorem as the strict pass
 of any completed parse does, and the strict memo that it leaves is sound for
 its text. The recovery pass stored nothing in it (D8). So the strict memo is
-kept as the strict pass of a completed parse leaves it, and the two
-inductions hold of the parses after the stop. The recovery memo could not be
-kept: the stop leaves evaluations of the recovery pass unfinished, and what
-they stored, such as the current result of a growth in progress, is not
-shown sound.
+kept as the strict pass of a completed parse leaves it, and the inductions
+of Theorem 1 and of this proof hold of the parses after the stop. The
+recovery memo is not kept: the stop leaves evaluations of the recovery pass
+unfinished, and what they stored, such as the current result of a growth in
+progress, is not shown sound.
 
 A release of recovery-memo entries (D4) leaves a subset of a table of sound
 entries, which is sound. So the next recovery pass starts from a sound table,
