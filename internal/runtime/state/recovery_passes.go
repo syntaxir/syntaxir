@@ -116,6 +116,9 @@ func (c *BudgetControl) ReleasePass() {
 // contexts are never in the table: they are dropped when their growth ends, and a seed that grows
 // is no result of a call. A table without entries is not handed over.
 //
+// The entries of a reader parse that commits include those that the anchors took when the memo was
+// pruned past them (Anchor.memo), which are results at the anchors' positions like any other.
+//
 // The memory of the handed entries stays counted under c: the table by its own count, which
 // MemoryUsed reads through q, and the keys of the entries and the storage of the strict pass's
 // values, which entries with values keep reachable, in c.shared. The values are counted by the
@@ -135,12 +138,18 @@ func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule 
 		})
 		return
 	}
-	shared := &MemoTable{Base: t.Base}
+	base := t.Base
+	for i := range p.Anchors {
+		if a := &p.Anchors[i]; a.memo != nil && p.anchorAt(a.Pos) == a {
+			base = min(base, a.Pos)
+		}
+	}
+	shared := &MemoTable{Base: base}
 	dropped := 0
 	values := false
 	keys := map[*any]struct{}{}
 	var keyBytes uint64
-	t.EachAt(func(pos int, e *MemoEntry) {
+	p.eachStrictEntry(func(pos int, e *MemoEntry) {
 		if e.Growing || !reads(e.Rule) {
 			dropped++
 			return
@@ -179,6 +188,22 @@ func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule 
 		carried = saturatingAdd(carried, p.MemUsed+p.MemKept+uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes+c.values)
 	}
 	c.shared = carried
+}
+
+// eachStrictEntry passes every entry of the strict pass that ended on p to f with its position: those
+// that the anchors of a reader parse hold (Anchor.memo, the first anchor at each position), then
+// those of the memo table.
+func (p *Parser) eachStrictEntry(f func(pos int, e *MemoEntry)) {
+	for i := range p.Anchors {
+		a := &p.Anchors[i]
+		if p.anchorAt(a.Pos) != a {
+			continue
+		}
+		for e := a.memo; e != nil; e = e.Next {
+			f(a.Pos, e)
+		}
+	}
+	p.Memo.EachAt(f)
 }
 
 // adopt returns an entry of t with the result of e, an entry of another table, with records of
