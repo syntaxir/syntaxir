@@ -4085,11 +4085,12 @@ reject, the comparison for the demand decides `Limit`. `Requested` is zero: a
 check covers many events, so no request failed. `Used` may differ between
 backends within the overshoot; the decision does not.
 
-A `LimitError` of kind `LimitCompute` or `LimitMemory` also has `Pass`, the
+Every `LimitError` also has `Pass`, the
 [pass](#strict-first-recovery) in which the parse stopped, strict or recovery; a
-parse without recovery enabled stops in its strict pass. A parse that
-[released what it kept](#memory-limit) for a recovery pass and then fails with a
-syntax error stops for memory in the recovery pass.
+parse without recovery enabled, and a parse that stops before it starts, stop in
+the strict pass. A parse that [released what it kept](#memory-limit) for a
+recovery pass and then fails with a syntax error stops for memory in the recovery
+pass.
 [`WithComputeReport`](#reporting-the-units-spent) reports the units of each pass
 and their total.
 
@@ -4159,7 +4160,9 @@ count, then the compute limit: a check that finds the context ended and the
 memory exceeded reports the context, and one that finds the memory and the
 compute limit exceeded reports the memory. A count above `Memory` fails the parse with a `LimitError` of kind
 `LimitMemory`, message `parse memory limit exceeded: limit N, used M`, whose
-`Limit` is `Memory`, `Used` the count, and `Requested` zero: memory is checked
+`Limit` is `Memory`, `Used` the count, and `Requested` zero (except in the stop
+of a parse that released what it kept for a recovery
+pass, below): memory is checked
 at observations, not reserved before an allocation, so the count can pass
 `Memory` by what the parse allocates between two observations, which are at
 most 256 + K + B compute units apart, plus the units of a sized event that
@@ -4177,7 +4180,10 @@ The input and the checkpoint that a parse keeps only for a possible recovery
 pass count against `Memory`. When keeping them would push the count past
 `Memory`, the parse releases them, which lowers the count, and goes on
 strict-only: a success is not affected, and a syntax failure returns a
-`LimitError` of kind `LimitMemory` whose `Pass` is recovery.
+`LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`, its `Used` the count
+at the point where the parse releases them, what it kept included, its
+`Requested` the amount whose charge would have passed `Memory`, and its `Pass`
+recovery.
 
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
