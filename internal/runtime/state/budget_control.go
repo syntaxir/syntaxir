@@ -62,6 +62,9 @@ type BudgetControl struct {
 	shared uint64
 	// memSeen is the memory count at the previous memory check (memoryCheck).
 	memSeen uint64
+	// release, when not nil, releases cached storage that the parse may drop before it reports a
+	// memory stop (SetRelease): the recovery memo of a Document during its strict pass.
+	release func()
 	memP    *Parser
 	// hotP is the parser whose profile names the hotspot of an exceeded compute limit.
 	hotP *Parser
