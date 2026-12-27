@@ -76,6 +76,10 @@ type Tuning struct {
 	// DocPassMut, when not 0, breaks the two memos of a Document with recovery enabled (the DocPass
 	// constants), for the tests of the Document's passes.
 	DocPassMut int
+	// StrictRead, when not nil, receives the copy of each strict entry that a recovery pass of a
+	// Document reads with edits to apply, after they are applied, so that a test can count the reads
+	// or give each a value of its own.
+	StrictRead func(e *MemoEntry)
 	// ShareMut, when not 0, turns off the entries that the strict pass of a batch parse hands to its
 	// recovery pass (ShareOff, the reference with a fresh memo) or breaks the hand-off (the other Share
 	// constants), for the tests of the hand-off (Parser.TakeStrictEntries).
@@ -245,6 +249,9 @@ const (
 	// DocPassStrictAdvances lets a recovery pass's read of the strict memo of a Document apply the
 	// pending edits to the entry that it finds in place, and nothing else of DocPassStrictReadWrites.
 	DocPassStrictAdvances
+	// DocPassStrictIndex lets a recovery pass's read of the strict memo of a Document go on past the
+	// entries that it compares and read the index of the position.
+	DocPassStrictIndex
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
