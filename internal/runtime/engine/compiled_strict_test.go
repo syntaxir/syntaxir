@@ -321,8 +321,10 @@ func TestStrictPassMemoOfSkipCalls(t *testing.T) {
 	if small, large := units(64), units(256); large <= 6*small {
 		t.Errorf("without the call of the skip, the strict pass counts %d units on m=64 and %d on m=256", small, large)
 	}
-	// A strict module that does not memoize what the module grows as a leader is refused.
-	lead := mustCompile(t, skipLeaders)
+	// A strict module that does not memoize what the module grows as a leader is refused. Rule b,
+	// which is no leader, shows that the grammar memoizes: with every rule a leader, the same file
+	// is the one that the grammar compiled with memoization off gives, which loads.
+	lead := mustCompile(t, strings.Replace(skipLeaders, `/ "a"`, `/ b`, 1)+"\nrule b = \"a\"")
 	sp, err := lead.strictProgram()
 	if err != nil {
 		t.Fatal(err)
