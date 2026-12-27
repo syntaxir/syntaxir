@@ -435,7 +435,8 @@ A Document keeps two memos with their run records: the **strict memo** and the *
   `#missing` literal or restored an insertion. So across parses the recovery memo keeps no rule that reaches
   `#missing`, while the strict memo keeps them.
 - **Edits and interruption.** Edits invalidate both memos by the same examined-range rule. An interruption in either
-  pass clears both memos, as an interruption clears the memo today.
+  pass clears both memos, as an interruption clears the memo today. The memory stop of a parse that released its
+  checkpoint does so too: a memo kept there would count in the next parse from its start.
 - **A stop at the insertion limit.** A recovery pass that stops at the missing-token limit clears the recovery memo
   and keeps the strict memo, and the parse returns the strict error. The recovery memo can hold entries of an
   unfinished evaluation, such as a growth in progress, so it is not kept. The strict pass completed, so its memo is
@@ -470,7 +471,7 @@ A Document keeps two memos with their run records: the **strict memo** and the *
 - **Stats.** `ParseStats` are reported per pass, strict and recovery, and as their total, under the pass names of
   [Observation](#observation). `CacheStats` are reported per memo, strict and recovery.
 - **Memory.** The Document's memory is the sum of its two memos. Under a finite `Memory`, during the strict pass, the
-  Document releases recovery-memo entries, which come from earlier parses, before it reports a memory stop. The
+  Document releases the recovery memo, which comes from earlier parses, as a whole before it reports a memory stop. The
   recovery pass releases none of its entries: passing `Memory` there is a memory stop of the recovery pass. Those entries are a cache that no strict pass reads, so a
   Document stops on valid text only where a Document with recovery off stops. Recovery stays on after the release:
   the recovery pass runs correctly without the released entries, evaluating their calls again or answering them
