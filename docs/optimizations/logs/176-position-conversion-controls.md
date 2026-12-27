@@ -80,4 +80,5 @@ The numbers above are those of the index that counts characters from a block's s
 [Design record 100](../../design/records/100-lazy-positions.md) replaces it with one that converts in
 constant time from a count and a mask per block. The new index builds each block when a conversion
 first needs it, because the memory count holds every block built. It has no build-ahead, so R210 and
-its reference control are retired. R200 and R220 keep their controls.
+its reference control are retired. R200 and R220 keep their controls, and R220 now covers the run of
+offsets that a conversion takes from the mask of its block.

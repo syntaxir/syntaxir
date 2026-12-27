@@ -132,6 +132,19 @@ func (p *Parser) streamConvert(off int, observer bool) int {
 	return n
 }
 
+// segment is posIndex.segment for the offset off of the window, from the floor of the conversions on.
+// ok is false where the index holds no block of off, and in a block that no conversion of the parse has
+// needed: an observer can have built it, and the run would then answer its offsets uncounted.
+func (s *streamInput) segment(off int) (first, last int, ok bool) {
+	x := &s.index
+	rel := off - x.from
+	if !x.started || rel < 0 || rel>>posBlockBits >= len(x.counts) || off>>posBlockBits >= x.needed || off < s.lineRef {
+		return 0, 0, false
+	}
+	first, last, ok = x.posIndex.segment(rel)
+	return max(first+x.from, s.lineRef), last + x.from, ok
+}
+
 // streamOffset returns the offset of the position pos in code points of the stream, the inverse of
 // streamConvert: a position past the input loaded is as far past its end; a position before the
 // floor of the conversions has an offset before it.

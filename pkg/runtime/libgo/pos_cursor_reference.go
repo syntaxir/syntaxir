@@ -2,5 +2,5 @@
 
 package libgo
 
-// The reference build counts every conversion from the start of its block.
+// The reference build converts every offset past the ASCII prefix through the index.
 const posCursor = false

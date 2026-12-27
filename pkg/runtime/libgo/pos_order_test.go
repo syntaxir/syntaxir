@@ -9,10 +9,10 @@ import (
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// TestPositionBehindConversion checks the order in which a parse converts: the start of a node after
+// TestPositionRunStaysAhead checks the order in which a parse converts: the start of a node after
 // the ends of its children, behind the conversion before, and then the next offset ahead. Every
-// conversion is exact.
-func TestPositionBehindConversion(t *testing.T) {
+// conversion is exact, and the run follows the conversions ahead only.
+func TestPositionRunStaysAhead(t *testing.T) {
 	// Records of ASCII after a non-ASCII byte, so that no conversion past the first is in the ASCII
 	// prefix of the input.
 	src := strings.Repeat("é{\"key\": 12345, \"v\": [1, 2, 3]}\n", 40)
@@ -27,9 +27,17 @@ func TestPositionBehindConversion(t *testing.T) {
 		if got := p.position(ahead); got != want(ahead) {
 			t.Fatalf("position(%d) = %d, want %d", ahead, got, want(ahead))
 		}
+		// The run holds the conversion and reaches the next one, or the end of the block before it.
+		run, end := [3]int{p.runOff, int(p.runLen), p.runShift}, p.runOff+int(p.runLen)
+		if posCursor && (p.runOff > ahead || end < min(next, ahead|(posBlock-1))) {
+			t.Fatalf("the run after the conversion of %d is [%d, %d]", ahead, p.runOff, end)
+		}
 		// The start of the node, behind the conversion before.
 		if got := p.position(start); got != want(start) {
 			t.Fatalf("position(%d) = %d, want %d", start, got, want(start))
+		}
+		if got := [3]int{p.runOff, int(p.runLen), p.runShift}; got != run {
+			t.Fatalf("the conversion of %d behind the run %v moved it to %v", start, run, got)
 		}
 		// The next conversion ahead.
 		if got := p.position(next); got != want(next) {
@@ -38,8 +46,8 @@ func TestPositionBehindConversion(t *testing.T) {
 	}
 }
 
-// TestStreamPositionBehindConversion is TestPositionBehindConversion for a stream window.
-func TestStreamPositionBehindConversion(t *testing.T) {
+// TestStreamPositionRunStaysAhead is TestPositionRunStaysAhead for a stream window.
+func TestStreamPositionRunStaysAhead(t *testing.T) {
 	src := strings.Repeat("é{\"key\": 12345, \"v\": [1, 2, 3]}\n", 40)
 	want := func(off int) int { return utf8.RuneCountInString(src[:off]) }
 	p := streamWindow(src, sxirinput.CodePoints, true)
@@ -51,8 +59,16 @@ func TestStreamPositionBehindConversion(t *testing.T) {
 		if got := p.position(ahead); got != want(ahead) {
 			t.Fatalf("position(%d) = %d, want %d", ahead, got, want(ahead))
 		}
+		// The run holds the conversion and reaches the next one, or the end of the block before it.
+		run, end := [3]int{p.runOff, int(p.runLen), p.runShift}, p.runOff+int(p.runLen)
+		if posCursor && (p.runOff > ahead || end < min(next, ahead|(posBlock-1))) {
+			t.Fatalf("the run after the conversion of %d is [%d, %d]", ahead, p.runOff, end)
+		}
 		if got := p.position(start); got != want(start) {
 			t.Fatalf("position(%d) = %d, want %d", start, got, want(start))
+		}
+		if got := [3]int{p.runOff, int(p.runLen), p.runShift}; got != run {
+			t.Fatalf("the conversion of %d behind the run %v moved it to %v", start, run, got)
 		}
 		if got := p.position(next); got != want(next) {
 			t.Fatalf("position(%d) = %d, want %d", next, got, want(next))
@@ -75,7 +91,8 @@ func positionText(rng *rand.Rand, pieces int) string {
 
 // TestPositionOrders checks the conversions of a parser of a string against decoding from the start, in
 // orders near those of a parse: mostly at the frontier, some behind it and some past it. The blocks
-// counted are those through the furthest conversion, and an observer's conversions do not change them.
+// counted are those through the furthest conversion, whichever of them the run answered, and an
+// observer's conversions change neither them nor the run.
 func TestPositionOrders(t *testing.T) {
 	t.Parallel()
 	rng := rand.New(rand.NewPCG(5, 6))
@@ -99,11 +116,12 @@ func TestPositionOrders(t *testing.T) {
 			}
 			off := offs[k]
 			if rng.IntN(4) == 0 {
+				run := [3]int{p.runOff, int(p.runLen), p.runShift}
 				if got := p.observedPosition(off); got != k {
 					t.Fatalf("%q: observedPosition(%d) = %d, want %d", text, off, got, k)
 				}
-				if p.idx.counted != blocks {
-					t.Fatalf("%q: %d blocks counted after an observer's conversion of %d, want %d", text, p.idx.counted, off, blocks)
+				if got := [3]int{p.runOff, int(p.runLen), p.runShift}; got != run || p.idx.counted != blocks {
+					t.Fatalf("%q: an observer's conversion of %d moves the run from %v to %v with %d blocks counted, want %d", text, off, run, got, p.idx.counted, blocks)
 				}
 				continue
 			}

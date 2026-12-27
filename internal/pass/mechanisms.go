@@ -175,7 +175,7 @@ var mechanisms = []Mechanism{
 	{ID: "R200", Title: "ASCII-Prefix Positions", Page: "R200-ascii-prefix-positions.md",
 		Scope: "Positions of offsets in the ASCII prefix of a code-point input", Partial: GeneratedGo},
 	{ID: "R220", Title: "Position Cursor", Page: "R220-position-cursor.md",
-		Scope: "Positions of offsets in the ASCII run after a conversion, or less than a block after the last one in valid UTF-8", Partial: GeneratedGo},
+		Scope: "Positions of offsets past the ASCII prefix that follow the last conversion ahead with characters of one byte between", Partial: GeneratedGo},
 }
 
 var referenceControls = []ReferenceControl{

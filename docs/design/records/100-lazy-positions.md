@@ -22,7 +22,7 @@ This record makes positions lazy in two ways:
 
 1. **A constant-time index.** The index keeps, for each block of 64 offsets, the count of characters before the block
    and a 64-bit mask of the offsets where a character starts. A conversion is two loads, a mask, a population count and
-   an add. Nothing scans the input at a conversion, and no cursor or look-ahead is kept.
+   an add. Nothing scans the input at a conversion.
 2. **Offsets until publication.** A range stays in offsets while the parse holds it in its own storage: action
    contexts, marks and memo entries. It is converted once, when it is **published**: written into a value or error that
    the caller reads, read by an action, or emitted to an observer. A range that is never published is never converted.
@@ -246,12 +246,13 @@ the two loads. That bound is the end of the blocks under the **counted** bound (
 start, so only the parse's own conversions extend it, never a block that only an observer built. A conversion below
 it is below the counted bound, so it changes no count.
 
-**What stays inlined.** Today `Parser.At` and `Parser.position` inline a test of one run, the ASCII prefix of R200 or
-the ASCII run after the last conversion of R220, and return the offset less a shift. Under this record the inlined
-part is the test of the ASCII prefix when R200 stays, and otherwise the test against the counted bound followed by
-the two loads, the mask, the population count and the add. Whether that whole conversion fits Go's inlining budget
-is measured in step 1. If it does not, `At` inlines the prefix test and calls the conversion. The three fields of
-the run become the one bound of the prefix.
+**What stays inlined.** The whole conversion costs 115 against Go's inlining budget of 80, so it cannot be inlined.
+`Parser.At` and `Parser.position` inline a test of one run of offsets, each of which is its position plus the same
+shift, and call the conversion for any other offset. The run starts as the ASCII prefix. With R220, a conversion past
+its end takes the starts next to the offset that follow one another with no gap, from the mask of the block it has
+loaded, with two counts of zero bits and no scan of the input. It extends the run to the last of them if the shift is
+the same, and moves the run there otherwise. The run lies in counted blocks, so a conversion that it answers changes
+no count. An observer's conversion does not move it, and one behind it leaves it in place.
 
 **Build-ahead (R210), retired, and the cursor (R220), proposed for removal.** R210 built 64 blocks past the one that a
 conversion needs, so that the scanning index entered its build once per 64 blocks. Under this record a built block is
@@ -506,7 +507,7 @@ Under [record 080](080-optimization-management.md):
 | Offsets until publication for typed values | Part of typed lowering, under the proposed amendment of [Decision 1](#decisions) | Record 102 classifies and controls it, with the setting `typed-lowering`. This record adds no control |
 | ASCII prefix (R200) | Optimization, kept only if measured | A test before two loads. It stays with its control if the timed window shows a gain, and is retired otherwise |
 | Build-ahead (R210) | Retired with the scanning index | Blocks built ahead would count storage that no conversion has needed, and the constant-time build is entered once per block (The Index). Nothing is left for its control to select |
-| Position cursor (R220) | Proposed for removal, by step 1's measurement | A constant-time conversion leaves the cursor little to save. Removed if step 1 shows no gain beyond the noise; otherwise kept with its control |
+| Position cursor (R220) | Proposed for removal, by step 1's measurement | The scanning index's cursor is gone. What the control now covers is the run that a conversion past the prefix moves (The Index), which saves the call of a conversion that cannot be inlined. Removed if step 1 shows no gain beyond the noise; otherwise kept with its control |
 
 ## Alternatives Considered
 
@@ -525,8 +526,8 @@ Under [record 080](080-optimization-management.md):
   the Go allocator aligns allocations, and it does not apply to TypeScript.
 - **Larger blocks with sub-counts.** Blocks of 256 bytes with a 32-bit count and a 16-bit count per 64 bytes take
   about 0.17 bytes per byte instead of 0.19, at the cost of one more load and add per conversion.
-- **A cursor beside the constant-time index.** It would save a load for a conversion near the last one, at the cost
-  of a branch and two stores on every conversion.
+- **A run found by a scan of the input.** The library before this record read up to 256 bytes ahead of a conversion for
+  the next run of ASCII. The mask of the block gives the run without reading the input again.
 
 ## Testing
 

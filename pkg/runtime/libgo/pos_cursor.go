@@ -2,8 +2,7 @@
 
 package libgo
 
-// posCursor makes a conversion count from the last conversion when that lies less than a block before
-// it in valid UTF-8 (posIndex.curOff), and a node take the position of an offset just converted as it
-// is (Parser.At). The reference build (sxir_reference_position_cursor) counts every conversion from
-// the start of its block.
+// posCursor makes the run that a parser converts inline follow the conversions of the parse
+// (Parser.moveRun). The reference build (sxir_reference_position_cursor) keeps the run on the ASCII
+// prefix of the input, and converts every other offset through the index.
 const posCursor = true
