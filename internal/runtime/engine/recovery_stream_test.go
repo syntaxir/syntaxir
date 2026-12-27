@@ -325,6 +325,43 @@ rule word = [a-z]+`, "main")
 	}
 }
 
+// TestStreamRecoveryDuplicateNotCounted checks that the recovered error that the parse leaves out as
+// a duplicate of the strict error counts toward no diagnostic limit and reaches no callback: with
+// the limit at the number of errors that remain, the stream keeps them all (no
+// TruncatedSyntaxErrors), and the callback receives each of them once, while a driver that reports
+// the duplicate (state.PassRecoveryDuplicates) is caught.
+func TestStreamRecoveryDuplicateNotCounted(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(`@start rule main = xs:item* #stream $$
+rule item = ("b" ";") #recover(skip=[^;]* ";")`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const input = "bz;b;"
+	run := func(q *engine.Parser, limit int) (calls int, err error) {
+		opts := append(recovering[:len(recovering):len(recovering)], engine.WithDiagnosticLimit(limit),
+			engine.WithDiagnosticCallback(func(*value.SyntaxError) error { calls++; return nil }))
+		return calls, q.ParseStream(&smallReads{s: input}, func(value.Node) error { return nil }, opts...)
+	}
+	for _, b := range streamBackends {
+		q := p.OnBackend(b)
+		var remain value.SyntaxErrors
+		if _, err := q.Parse(input, recovering...); !errors.As(err, &remain) {
+			t.Fatalf("%v: %v", b, err)
+		}
+		calls, err := run(q, len(remain))
+		var truncated *value.TruncatedSyntaxErrors
+		var got value.SyntaxErrors
+		if errors.As(err, &truncated) || !errors.As(err, &got) || len(got) != len(remain) || calls != len(remain) {
+			t.Errorf("%v: limit %d: %d callbacks, %v", b, len(remain), calls, err)
+		}
+		dup := q.WithTuning(state.Tuning{PassMut: state.PassRecoveryDuplicates})
+		if calls, err := run(dup, len(remain)); !errors.As(err, &truncated) || calls != len(remain)+1 {
+			t.Errorf("%v: the driver that reports the duplicate is not caught: %d callbacks, %v", b, calls, err)
+		}
+	}
+}
+
 // TestStreamRecoveryRecursiveStartDiagnostics checks the diagnostics of the recovery pass of a stream
 // whose start rule a nested call reaches, so that its top call is memoized and takes a mark of the
 // recovered errors: the commits settle the errors before them, and the strict pass's error, which
