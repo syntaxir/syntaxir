@@ -295,7 +295,7 @@ func (g *Generator) directRead() bool {
 		return false
 	}
 	g.reads++
-	return g.Params.Decide(DirectReads, directRead(g.reads))
+	return g.Params.Decide(common.DirectReads, directRead(g.reads))
 }
 
 // fixedExpNames names the expectations of the library that every parser has, by ID.

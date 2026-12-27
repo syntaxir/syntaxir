@@ -90,7 +90,7 @@ pipeline program -> []output {
           within go-library {
             specialize!
           }
-          print-go![method-sharing,literal-sharing,used-features,typed-object-slabs,typed-list-slabs,typed-output-bootstrap,typed-chunk-growth,spanless-values,direct-reads,lazy-input-count]
+          print-go![method-sharing,literal-sharing,used-features,direct-reads,typed-object-slabs,typed-list-slabs,typed-output-bootstrap,typed-chunk-growth,spanless-values,lazy-input-count]
         }
       }
     }
@@ -173,7 +173,7 @@ pipeline program -> []output {
             specialize!
           }
           ts-printable!
-          print-ts![method-sharing,literal-sharing,used-features,sparse-memo,ts-guarded-lengths,ts-shared-empty-fields,ts-frame-reuse,ts-pop-shrinks,ts-deep-calls,ts-owned-conversion,ts-packed-failures,ts-settled-limit,ts-growth-in-place,ts-lazy-fields,ts-carry-fields]
+          print-ts![method-sharing,literal-sharing,used-features,direct-reads,sparse-memo,ts-guarded-lengths,ts-shared-empty-fields,ts-frame-reuse,ts-pop-shrinks,ts-deep-calls,ts-owned-conversion,ts-packed-failures,ts-settled-limit,ts-growth-in-place,ts-lazy-fields,ts-carry-fields]
         }
       }
     }

@@ -39,6 +39,7 @@ const (
 	MethodSharing  = common.MethodSharing
 	LiteralSharing = common.LiteralSharing
 	UsedFeatures   = common.UsedFeatures
+	DirectReads    = common.DirectReads
 )
 
 func init() {
@@ -55,11 +56,15 @@ func init() {
 			Tradeoff:  "The features are such as left recursion, recovery, Operators Rules, streams or Documents; `-lib only` writes the whole library. Off, the parser carries every feature; what a parse returns and charges is the same either way. Smaller source and binary, at no cost on average; single TypeScript workloads move by about 3% either way, as the JavaScript engine inlines the smaller library differently",
 			Mechanism: "G250", Record: 144, Backends: pass.Generated,
 			Witnesses: []string{"guards"}},
+		pass.Flag{Name: DirectReads, Kind: pass.KindPrinter, Default: 1, Doc: "read the input in place, the next character and the run of characters that a scan loop matches, with the library's read as the fallback",
+			Tradeoff:  "In Go, a read inlined into the body against a call of the library's read: faster parsing, a larger binary. In TypeScript, a loop over the prepared code points in each scan loop against a call of the library per character: a larger source",
+			Mechanism: "M080", Record: 152, Backends: pass.Generated,
+			Witnesses: []string{"guards"}},
 	)
 }
 
 // Params are the parameters that the printing steps of both backends declare: those above.
-var Params = []string{MethodSharing, LiteralSharing, UsedFeatures}
+var Params = []string{MethodSharing, LiteralSharing, UsedFeatures, DirectReads}
 
 // ParamsOf returns the values of Params that value, the parameter reader of a printing step's context
 // (pipe.Ctx.Value), gives, with the decisions of their sites to allow (pipe.Ctx.Allow), the step's
@@ -69,6 +74,7 @@ func ParamsOf(value func(string) int, allow func(param string, site any) bool) c
 		MethodSharing:  value(MethodSharing) != 0,
 		LiteralSharing: value(LiteralSharing) != 0,
 		UsedFeatures:   value(UsedFeatures) != 0,
+		DirectReads:    value(DirectReads) != 0,
 		Allow:          allow,
 	}
 }

@@ -110,16 +110,12 @@ type Parser struct {
 	Direct map[int]bool
 }
 
-// DirectReads is the parameter of the Go printer that reads the next character in place (Params.DirectReads).
-// Each printed read is one site of it (Params.Decide), a directRead.
-const DirectReads = "direct-reads"
-
 // LazyInputCount is the parameter of the Go printer that lets a parse in code points under the default
 // compute budget count the code points of its input only when its units pass the budget of a lower
 // bound of them (Params.LazyInputCount). It is decided once for the parser.
 const LazyInputCount = "lazy-input-count"
 
-// directRead is a site of DirectReads: the number of the read among the reads that the printer printed.
+// directRead is a site of common.DirectReads: the number of the read among the reads that the printer printed.
 type directRead int
 
 // Params are the values of the parameters of the step print-go that the Go printer reads: those of
@@ -130,10 +126,6 @@ type Params struct {
 	// TypedOutputBootstrap sizes the first slab of the typed output from the input, and
 	// TypedChunkGrowth lets the slabs grow with the values allocated before them.
 	TypedObjectSlabs, TypedListSlabs, TypedOutputBootstrap, TypedChunkGrowth bool
-	// DirectReads reads the next character of a code-point input in place, from the bytes of its
-	// UTF-8 when the character is ASCII, with the library's read as the fallback; off, every read is
-	// the library's (DirectReads).
-	DirectReads bool
 	// SpanlessValues prints the typed values without input ranges (SpanlessValues of the registry): no Span on
 	// a struct, no range on a node; Error and Missing keep theirs. It acts on typed output only.
 	SpanlessValues bool
@@ -554,7 +546,7 @@ type Generator struct {
 	// their range while the parse runs (TMatch, whose public form is a TView of it) and which build them without
 	// one (TMatchV); see common.RangeDemand. Nil otherwise.
 	rangeDemand *common.RangeDemand
-	// reads counts the reads that the printer decided (directRead), which number the sites of DirectReads.
+	// reads counts the reads that the printer decided (directRead), which number the sites of common.DirectReads.
 	reads int
 	// varNames names the package variables that hold the tables of the parser (classes, class steps,
 	// terminal programs) by their content, so that each is declared once.
