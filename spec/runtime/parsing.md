@@ -3159,6 +3159,13 @@ defines them; a backend that charges other units for the same parse can report
 not applied: it never changes the default of `Compute` or any limit. No other class has a
 budget, because no constant of the grammar bounds its cost.
 
+For a start rule with [recovery](#strict-first-recovery), where a left call in a
+`#recover` skip lies on a cycle of rules reachable from that start rule, the
+classification also classifies the strict program on its own, beside the grammar
+with recovery. The start rule is then Linear only when both are, and each of `c`
+and `k` of its budget is the larger of the two. It has no budget if either of the
+two has none.
+
 | Class | Promise |
 |:--|:--|
 | Linear | Every parse from the start rule has a cost of at most c · (n + 1) |
