@@ -130,13 +130,13 @@ it uses them.
   limit is not per pass.
   A memory limit bounds every parse. The memory count of a parse with
   recovery enabled is that of the parse with recovery off plus what it keeps
-  only for a possible recovery pass: the input that it retains beyond the
-  window of the parse with recovery off (D6), the checkpoint of (D6), and in
+  only for a possible recovery pass: the input and the strict entries that it
+  retains beyond those of the parse with recovery off (D6), the checkpoint of (D6), and in
   a Document the recovery memo (D8). When an observation in the strict pass
   finds the count above the limit and part of it is kept only for a recovery
   pass, the parse releases that part first. A Document releases entries of
   its recovery memo, all of them if need be. Any other parse releases the
-  retained input and the checkpoint, and the release lowers the count. Its
+  retained input, the retained entries and the checkpoint, and the release lowers the count. Its
   strict pass goes on unchanged. If that pass then fails with a syntax error,
   no recovery pass runs, and the parse ends with the error of the memory
   limit, marked as a stop of the recovery pass, with the units of the strict
@@ -180,9 +180,11 @@ it uses them.
   replaces the insertion state with an empty path, the activation of the start
   rule's body that began at its call and no attempts. It holds no recovered
   error, no farthest failure and no memo entry. A stream keeps the checkpoint
-  of its last commit. A parse that reads its input from a reader retains the
-  input from the point where its recovery pass would start, the beginning of
-  the input or $c_k$, until the strict pass ends. The commit points at which
+  of its last commit. A parse that reads its input from a reader retains,
+  from the point where its recovery pass would start, the beginning of the
+  input or $c_k$, until the strict pass ends, the input and the strict
+  entries of pass-independent rules, which its commit points would otherwise
+  let it drop. Its recovery pass commits only where it inserts nothing. The commit points at which
   a reader parse releases its input ([Reader Input](reader-input.md)) are no
   resume points: the recovery pass starts only where this rule says.
 - **(D7) Strict-only parses.** A strict-only parse runs the strict pass alone,
@@ -390,14 +392,14 @@ theorem that the case names, applied to $G^s$ through Lemma 1.
 - **Prefix parses.** A prefix parse is the same evaluation without the test of
   the end of the input (D5), so the same theorems apply to it in its mode.
 - **Reader input.** The strict pass of a reader parse is a reader parse of
-  $G^s$ without insertion. The [Reader Input
-  theorem](reader-input.md#theorem-reader-parses-follow-string-parses)
-  states that such a parse, which drops the input below each commit point,
-  takes the steps of the parse of the same input as a string. Its proof is
-  open, and this case rests on it. The input that the strict pass retains
-  for a recovery pass (D6) is input that the reader parse with recovery off
-  drops, so by that statement no step of the pass examines it, and retaining
-  or releasing it changes no step.
+  $G^s$ without insertion that drops at most what its commit points let it
+  drop: it retains more (D6). By the [Reader Input
+  theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
+  part 2, it makes the steps of the reader parse that keeps all its input,
+  and by part 1 those of the parse of the same input as a string. The
+  theorem holds of every parse that drops at most what the commit points
+  allow, so retaining the input and the entries, or releasing them (D4),
+  changes no step.
 - **Streams.** The strict pass of a stream parse runs on $G^s$ without
   insertion. By the [Streaming
   theorem](streaming.md#theorem-stream-parses-follow-batch-parses) it succeeds
@@ -484,10 +486,15 @@ is the recovery parse of $G$. So the entries that it reads from the strict
 pass change no outcome. No other state of the strict pass reaches it. The
 counter continues (D4), so the units are the sum. $U_r$ counts a memo hit
 for each call answered from a strict entry, so sharing changes the units and
-nothing else. (D1) picks the result. A reader parse retains its input from
-the point where its recovery pass starts until the strict pass ends (D6), so
-its recovery pass reads the input that the parse of the same input as a string reads, and
-it is the recovery pass of that parse. A parse that released what it kept
+nothing else. (D1) picks the result. A reader parse retains its input and the
+strict entries of pass-independent rules from the point where its recovery
+pass starts until the strict pass ends (D6). So its recovery pass starts with
+the input and the strict entries that the recovery pass of the parse of the
+same input as a string reads there. It commits only where it inserts nothing
+(D6), so it drops at most what its commit points allow, and by the [Reader
+Input theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
+applied to the evaluations after its start as Theorem 3 applies the
+Streaming proof, it makes the steps of that recovery pass. A parse that released what it kept
 (D4) cannot run its recovery pass, so its failure ends with the memory limit
 of the recovery pass and the units of its strict pass (D4).
 
@@ -859,9 +866,8 @@ theorem](linear-cost.md#theorem-linear-cost) for its program. Then:
 ## What the Proof Does Not Show
 
 - That each backend follows (D1) to (D8) is its conformance.
-- Reader parses rest on the [Reader Input
-  theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
-  whose proof is open.
+- Reader parses rest on the rules of the runtime that the [Reader Input
+  proof](reader-input.md#rules-of-the-runtime) names.
 - A Document parse whose recovery pass inserts is covered only as far as the
   Documents theorem covers insertion.
 - A stream is covered within the scope of the Streaming proof. The bound on
