@@ -159,7 +159,9 @@ type RuleInfo struct {
 	// Recovers reports that the rule or a rule it calls, through the calls of skips too, has a
 	// #recover whose expression can fail (a fallible #recover), lookaheads included: a parse from the
 	// rule may recover, so its strict pass, in which every #recover is inert, can differ from its
-	// recovery pass, and a parse from it as a start rule has recovery enabled.
+	// recovery pass, and a parse from it as a start rule has recovery enabled. It is the fact of the
+	// parses that the module is for: an insertion module marks the rules by the analysis with
+	// insertion, which may prove more expressions to succeed.
 	Recovers bool
 	// Plain reports that the calls of the rule take the plain route: they leave out the call
 	// protocol and run the body unmemoized, as the call protocol runs a rule that is never memoized
