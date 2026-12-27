@@ -276,7 +276,9 @@ it resume after elements that the strict pass matched.
 The diagnostics of a successful recovery pass begin with the syntax error of the
 strict pass, which is never left out. The errors that the recovery pass recovered
 follow it in encounter order, without those that equal the strict error: the same
-position, expected items and messages. So the list is never empty, also when every
+position, expected items and messages. A recovered error that is dropped so is no
+diagnostic: it is not listed, a [diagnostic callback](streaming.md#recovered-errors)
+never receives it and a diagnostic limit does not count it. So the list is never empty, also when every
 recovery of the pass was made inside a lookahead or the `skip` of an Operators
 Rule, which keeps no error.
 
@@ -308,12 +310,13 @@ alike.
 
 In a whole-input parse, typed parses, recognition, prefix parsing and reader input
 included, and in a [Document](documents.md#recovery) parse, the recovery pass
-answers a call of a pass-independent rule from the entry that the strict pass
-stored in its memo for the same key, unless that entry is kept for a context of
-open growths. The answer counts the units of a memo answer
-([Compute Units](#compute-units)). The recovery pass never stores in the strict
-memo, and it stores entries of pass-dependent rules in its own. A stream parse
-shares no entry between its passes.
+looks up a call of a pass-independent rule in its own memo first, and then
+answers it from the entry that the strict pass stored for the same key, unless
+that entry is kept for a context of open growths. Such an answer counts the units
+of a memo answer ([Compute Units](#compute-units)). The recovery pass stores the
+results that it computes in its own memo, those of pass-independent rules
+included, and none in the strict memo. A stream parse shares no entry between its
+passes.
 
 A whole-input parse releases the other storage of its strict pass before the
 recovery pass starts.
