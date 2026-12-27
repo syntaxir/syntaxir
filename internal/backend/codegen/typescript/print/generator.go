@@ -364,6 +364,9 @@ type Generator struct {
 	common.Generator
 	// plainUsed holds the plain rules whose function (plainCall) is called.
 	plainUsed map[*common.Rule]bool
+	// reads counts the scan loops that the printer decided (directRead), which number the sites of
+	// common.DirectReads.
+	reads int
 	// streamParser reports a -stream parser, which prints the resumable functions of its stream after
 	// the batch code (streamRules); stream reports that the printer prints them.
 	streamParser, stream bool

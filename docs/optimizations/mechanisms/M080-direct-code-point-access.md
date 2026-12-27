@@ -11,7 +11,9 @@
 <!-- /generated:facts -->
 
 Eligible generated Go bodies can read an ASCII character of the input in place
-instead of calling the general `peek` helper for every test.
+instead of calling the general `peek` helper for every test. Generated
+TypeScript parsers match the characters of a scan loop, and the library reads the
+next character, over the code points that the parser prepared.
 
 ## Mechanism and Invariants
 
@@ -22,12 +24,27 @@ ASCII, which is the character and one unit wide in both position units
 Otherwise they call `peek`, which decodes the character and handles the end of
 the input and invalid bytes.
 
+A TypeScript parse in code points holds the prepared code points of its input
+in a field of its own (`Parser.inPlace`), which is empty for every parse that
+reads each character with `peek`: a parse in bytes, a stream, whose buffer
+moves, and a Document or observed parse, whose terminals record what they
+examine. The library's `peek`, `matchChar` and `matchLiteral` read it first. A
+scan loop begins with a stretch: a loop over the code points in locals that
+stores the position, the count of compute units and the count of matched
+characters once, after the run. The stretch ends the scan loop at the character
+that ends the run. It stops before each character whose iteration would poll the
+limit controls and before the one at which a scan site looks for the record of
+its walk, and the iteration of the scan loop makes those as before. The results,
+the units and the points at which a limit, a cancellation or the memory count is
+observed are those of the loop without the stretch.
+
 ## Scope
 
 Eligible generated Go Node and typed direct bodies, in both position units.
 A parse that does not read a string in place (a stream, or a Document in
-code points) takes the fallback. Closure, VMs and TypeScript do not
-use this Go direct-emitter access route.
+code points) takes the fallback. In generated TypeScript, parses in code points from
+scratch, and the scan loops whose iterations only advance and count
+characters. Closure and the VMs do not use this access route.
 
 ## Controls and Measurements
 
@@ -39,7 +56,10 @@ own, decided when its loop is printed, so off, the loop reads each character
 with the library's read. Everything
 else about the body stays the same, so the comparison isolates the read; the
 in-place literal comparisons are `inline-literals`, a separate control. Record
-152 measures the setting within each profile.
+152 measures the setting within each profile. In TypeScript, off prints no
+stretch, and the library's terminals read as they do for a parse in bytes; the
+stretch of each scan loop is a site of the setting, and the reads of the library
+are one site.
 
 ## Evidence and Implementation
 
@@ -50,7 +70,8 @@ figures do not quantify Node or Bytes benefits.
 Evidence records: [061](../logs/061-reading-code-points-directly-in-direct-rules.md),
 [152](../logs/152-the-direct-reads-setting.md).
 
-Source owners: the Flow lowering package and the generated-parser library (`pkg/runtime/libgo`).
+Source owners: the Flow lowering package, the generated-parser library (`pkg/runtime/libgo`), and the
+TypeScript printer and library (`internal/backend/codegen/typescript`).
 
 The [comparison policy](../../design/records/024-optimization-mechanism-controls.md)
 distinguishes same-source controls, historical changes and full checkpoints.

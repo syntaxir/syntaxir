@@ -3429,6 +3429,9 @@ export class Parser {
   unit: Unit;
   cps: Int32Array; // code points (CodePoints)
   bs: Uint8Array; // the input (Bytes)
+  // inPlace holds the code points that the parse reads in place, those of the input from its beginning, and
+  // is empty for a parse that reads each character with peek (inPlaceUnits).
+  readonly inPlace: Int32Array;
   n: number; // input length in units
   // base is the position of the first unit that cps and bs hold: 0 for a parse of the whole input, and
   // in a stream (StreamParser) the position before which it discarded the input.
@@ -3693,12 +3696,33 @@ export class Parser {
       this.src = this.decodeCodePoints(input);
       this.n = this.cps.length;
     }
+    this.inPlace = this.inPlaceUnits();
     if (control !== null && control.settle(this.n)) {
       this.unitsCheck = control.unitsCheck();
     }
     // The decoded input, its offsets, and the per-rule tables of the parse.
     this.alloc(typedBytes(this.cps.byteLength) + (this.offs === null ? 0 : typedBytes((this.offs as Int32Array).byteLength)) + 2 * typedBytes(stride * 4) + typedBytes(stride));
     this.sparse = g.sparse && stride > 64 && this.n > 1024;
+  }
+
+  // inPlaceUnits returns the code points that the parse reads in place (inPlace): the input in code points,
+  // and none in bytes, whose cps is empty. A parse whose terminals record what they examine (trackedLayer) or
+  // whose buffer moves (StreamParser) reads none in place.
+  inPlaceUnits(): Int32Array {
+    return this.cps;
+  }
+
+  // inPlaceEnd returns the end of the characters from the position that a scan loop may match in place without
+  // the check of the counter that each of its iterations makes: at most most of them, up to the end of the
+  // input in place, and none after the one whose check would call pollUnits. The iteration of the loop after
+  // them makes that check, at the count at which it is made without the read in place.
+  inPlaceEnd(most: number): number {
+    let n = this.inPlace.length - this.pos;
+    if (n > most) n = most;
+    const left = this.unitsCheck - this.units;
+    // left is below n here, so its integer part fits 32 bits.
+    if (n > left) n = left < 0 ? 0 : (left | 0) + 1;
+    return this.pos + n;
   }
 
   // sxir:reference input-preparation begin
@@ -4284,6 +4308,11 @@ export class Parser {
   // peek returns the character at the current position (-1 at the end) and sets psize to its size
   // in units.
   peek(): number {
+    const at = this.inPlace;
+    if (this.pos < at.length) {
+      this.psize = 1;
+      return at[this.pos]!;
+    }
     if (this.pos >= this.n) {
       return -1;
     }
@@ -6731,14 +6760,21 @@ export class Parser {
       }
       this.pos += b.length;
     } else {
-      for (const r of lit.cps) {
-        if (this.pos >= this.n || this.cps[this.pos] !== r) {
-          this.pos = start;
+      // A literal past the end of the input fails as one that differs: both record it at the position.
+      const cps = lit.cps;
+      const m = cps.length;
+      if (start + m > this.n) {
+        this.expect(start, desc);
+        return undefined;
+      }
+      const at = this.cps;
+      for (let i = 0; i < m; i++) {
+        if (at[start + i] !== cps[i]) {
           this.expect(start, desc);
           return undefined;
         }
-        this.pos++;
       }
+      this.pos = start + m;
     }
     this.units += this.pos - start;
     if (!build) {
@@ -6813,6 +6849,11 @@ export class Parser {
   // in either case. It records the input it examined and consumes nothing. It is also the guard of an
   // alternative that begins with a literal whose first character is want.
   matchChar(want: number, fold: boolean): number {
+    const at = this.inPlace;
+    if (this.pos < at.length) {
+      const got = at[this.pos]!;
+      return got === want || (fold && foldASCII(got) === want) ? 1 : -1;
+    }
     if (this.unit !== Bytes || want === 0xfffd) {
       const got = this.peek();
       return got >= 0 && (got === want || (fold && foldASCII(got) === want)) ? this.psize : -1;
@@ -7371,6 +7412,11 @@ export class StreamParser extends Parser {
   override readonly deferMemo: boolean = false;
   // final reports that the input is complete: no chunk follows the input that n holds.
   final = false;
+
+  override inPlaceUnits(): Int32Array {
+    return new Int32Array(0);
+  }
+
   // bodyGens are the resumable bodies of the rules of the Node table by ID, null for a rule whose
   // body never suspends (its body is Rule.body); the start rule's is its stream body.
   bodyGens: readonly (BodyGen | null)[] = [];
@@ -8336,6 +8382,10 @@ type ParserClass<P extends Parser = Parser> = new (...args: any[]) => P;
 export function trackedLayer<B extends ParserClass>(Base: B) {
   class Tracked extends Base {
     override track = true;
+
+    override inPlaceUnits(): Int32Array {
+      return new Int32Array(0);
+    }
 
     // Document and observed parses make every call through call (Parser.stepCall).
     override stepCall(r: Rule): R {

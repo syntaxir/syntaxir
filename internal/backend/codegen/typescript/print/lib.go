@@ -41,6 +41,7 @@ const (
 	refAllocatedGrowths                     // ts-growth-in-place off
 	refEagerFields                          // ts-lazy-fields off
 	refObjectCarries                        // ts-carry-fields off
+	refLibraryReads                         // direct-reads off
 )
 
 // libSwitches are the optimized texts of lib.ts that a setting turns into their reference forms: each
@@ -54,6 +55,42 @@ var libSwitches = []struct {
 	// that the parser does not specialize); otherwise it occurs once.
 	every bool
 }{
+	{refLibraryReads, "direct-reads", `    const at = this.inPlace;
+    if (this.pos < at.length) {
+      this.psize = 1;
+      return at[this.pos]!;
+    }
+`, "", false},
+	{refLibraryReads, "direct-reads", `    const at = this.inPlace;
+    if (this.pos < at.length) {
+      const got = at[this.pos]!;
+      return got === want || (fold && foldASCII(got) === want) ? 1 : -1;
+    }
+`, "", false},
+	{refLibraryReads, "direct-reads", `      // A literal past the end of the input fails as one that differs: both record it at the position.
+      const cps = lit.cps;
+      const m = cps.length;
+      if (start + m > this.n) {
+        this.expect(start, desc);
+        return undefined;
+      }
+      const at = this.cps;
+      for (let i = 0; i < m; i++) {
+        if (at[start + i] !== cps[i]) {
+          this.expect(start, desc);
+          return undefined;
+        }
+      }
+      this.pos = start + m;
+`, `      for (const r of lit.cps) {
+        if (this.pos >= this.n || this.cps[this.pos] !== r) {
+          this.pos = start;
+          this.expect(start, desc);
+          return undefined;
+        }
+        this.pos++;
+      }
+`, false},
 	{refBareLengths, "ts-guarded-lengths", "if (a.length > n) a.length = n;", "a.length = n;", false},
 	{refOwnFields, "ts-shared-empty-fields", "v.vals === noVals ? noVals : v.vals.slice()", "v.vals.slice()", false},
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
@@ -451,6 +488,8 @@ type LibSettings struct {
 	// CarryFields holds the carry of an Operators Rule in fields of the parser and the printed code's locals
 	// (ts-carry-fields).
 	CarryFields bool
+	// LibraryReads leaves the terminals of the library without their reads in place (common.DirectReads off).
+	LibraryReads bool
 }
 
 // refs returns the reference forms that the library gets under the settings.
@@ -488,6 +527,9 @@ func (st LibSettings) refs() libRef {
 	}
 	if !st.CarryFields {
 		r |= refObjectCarries
+	}
+	if st.LibraryReads {
+		r |= refLibraryReads
 	}
 	return r
 }

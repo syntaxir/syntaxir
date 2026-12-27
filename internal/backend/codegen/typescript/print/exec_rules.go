@@ -209,6 +209,9 @@ func (p *tsPrimPrinter) bodyTarget() *BodyTarget {
 			at(dead, func() { text = p.testedCond(c, v, expr) })
 			return text, true
 		},
-		Pure: tsPrimPure,
+		// The stretch reads no local that the loop does not read, so the passes that collect reads leave it out.
+		Scan:  func() bool { return !p.dry && !p.gen && p.g.directRead() },
+		Units: p.g.Logical,
+		Pure:  tsPrimPure,
 	}
 }
