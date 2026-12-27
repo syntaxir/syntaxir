@@ -487,6 +487,12 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	if err != nil {
 		return err
 	}
+	if ps.mut == state.PassStreamFreshMemo {
+		reads = nil
+	}
+	// The recovery pass reads the entries of the pass-independent rules that the strict pass stored
+	// at or after the commit point (state.Parser.MemoLookup); it stores its own results in a memo of
+	// its own.
 	q := ps.recoveryParser(p, state.NewStreamParserOf(&active.sharedProgram, control), strictErr, control, reads, nil, false)
 	p.ReleaseTraceReferences()
 	p = q
