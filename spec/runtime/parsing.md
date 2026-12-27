@@ -158,7 +158,19 @@ reads the input again, which the compiler finds in the grammar and marks in the
 [bytecode](../bytecode/README.md#flow-bodies) under the [optimization
 setting](optimization-settings.md) `reader-commits`. The parse then holds a
 window of its input from the unit before its latest commit point, with what the
-anchors of the evaluations that may still reset below it keep. Commit points
+anchors of the evaluations that may still reset below it keep. While an anchor is
+held, it keeps its position with its line and column, and the memo entries and
+first-call sets at it, those stored there after the window passed it included;
+the anchor of a choice keeps the input that its later alternatives read
+([`flow.anchor`](../flow-ir/operations.md)). The parse keeps the position of the
+farthest failure, and of each one that an open expectation record set aside, with
+its line and column when the window passes it. It converts an offset to a
+position in the position unit, and to a line and a column, only while it holds
+the input from the base of the window to that offset, or for a position that an
+anchor or a farthest failure keeps with its conversion. So a value is converted
+when it is built: its range and, for a string node, its text, which the parse
+copies. A syntax error has its position, line and column converted when it is
+made. Commit points
 change only the memory that the parse holds: its outcome, values, ranges, texts,
 errors, compute units and the decisions of the other limits are those of the
 reader parse that keeps all the input it has read, and the [memory
@@ -176,12 +188,16 @@ nothing keeps all the input that it has read until it ends.
 The [recovery pass](#strict-first-recovery) reads the input again, from its
 beginning or from the last commit point of a
 [`#stream`](streaming.md#recovery-in-a-stream) start rule. A reader parse with
-recovery enabled therefore keeps the input at and after that point until its
-strict pass ends: its commit sites are no points to resume from. A finite
-`Memory` is a hard bound, and the input kept for a possible recovery pass counts
-against it. When keeping it would pass `Memory`, the parse releases it, which
-lowers the [memory count](#memory-limit), and goes on
-[strict-only](#strict-only-parses), dropping input by the window above. A success
+recovery enabled therefore keeps, until its strict pass ends, the input at and
+after that point and the strict memo entries of
+[pass-independent rules](#pass-independent-rules) there: its commit sites are no
+points to resume from. A source with a size (`ParseReaderAt`) keeps no input for
+the recovery pass, which reads it again from the source; it keeps the entries. A
+finite `Memory` is a hard bound, and what is kept for a possible recovery pass,
+input and entries, counts against it. When keeping it would pass `Memory`, the
+parse releases it, which lowers the [memory count](#memory-limit), and goes on
+[strict-only](#strict-only-parses), dropping input and entries by the window
+above. A success
 is not affected. A syntax failure then returns a `LimitError` of kind
 `LimitMemory` whose `Pass` is recovery, since the recovery pass cannot run, and
 not the syntax error of the strict pass. So the strict pass stops for memory only
@@ -4176,8 +4192,8 @@ rule, what a [resume](streaming.md#recovery-in-a-stream) keeps. Its memory is th
 larger of the peak of the strict pass and the peak during the recovery pass,
 which holds those entries, the recovery memo and the working state.
 
-The input and the checkpoint that a parse keeps only for a possible recovery
-pass count against `Memory`. When keeping them would push the count past
+The input, the memo entries and the checkpoint that a parse keeps only for a
+possible recovery pass count against `Memory`. When keeping them would push the count past
 `Memory`, the parse releases them, which lowers the count, and goes on
 strict-only: a success is not affected, and a syntax failure returns a
 `LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`, its `Used` the count
