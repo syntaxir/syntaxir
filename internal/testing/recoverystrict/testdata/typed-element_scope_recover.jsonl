@@ -1,0 +1,13 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"ab","result":"{\"node\":{\"type\":\"R\",\"start\":0,\"end\":2,\"fields\":{\"S\":\"a\"}}}","kunits":5,"units":5}
+{"input":"a;b","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":5,"units":5}
+{"input":"b","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":2,"units":2}
+{"input":"a","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":4,"units":4}
+{"input_base64":"Yf9i","result":"nil err=1:2: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"YWLigg==","result":"nil err=1:3: syntax error","rejected":true,"kunits":6,"units":6}
+{"input_base64":"Yf87Yg==","result":"nil err=1:2: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"YTti4oI=","result":"nil err=1:2: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"/2I=","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"YuKC","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"/2E=","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"YeKC","result":"nil err=1:2: syntax error","rejected":true,"kunits":5,"units":5}

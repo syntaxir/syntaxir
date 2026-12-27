@@ -1,0 +1,16 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"(xx)","result":"{\"node\":{\"type\":\"Box\",\"start\":0,\"end\":4,\"fields\":{\"Items\":{\"start\":1,\"end\":3,\"value\":[{\"start\":1,\"end\":2,\"value\":\"x\"},{\"start\":2,\"end\":3,\"value\":\"x\"}]}}}}","kunits":6,"units":6}
+{"input":"(ab)","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":4,"units":4}
+{"input":"(x)","result":"{\"node\":{\"type\":\"Box\",\"start\":0,\"end\":3,\"fields\":{\"Items\":{\"start\":1,\"end\":2,\"value\":[{\"start\":1,\"end\":2,\"value\":\"x\"}]}}}}","kunits":5,"units":5}
+{"input":"(xxxx)","result":"{\"node\":{\"type\":\"Box\",\"start\":0,\"end\":6,\"fields\":{\"Items\":{\"start\":1,\"end\":5,\"value\":[{\"start\":1,\"end\":2,\"value\":\"x\"},{\"start\":2,\"end\":3,\"value\":\"x\"},{\"start\":3,\"end\":4,\"value\":\"x\"},{\"start\":4,\"end\":5,\"value\":\"x\"}]}}}}","kunits":8,"units":8}
+{"input":"(xxx)","result":"{\"node\":{\"type\":\"Box\",\"start\":0,\"end\":5,\"fields\":{\"Items\":{\"start\":1,\"end\":4,\"value\":[{\"start\":1,\"end\":2,\"value\":\"x\"},{\"start\":2,\"end\":3,\"value\":\"x\"},{\"start\":3,\"end\":4,\"value\":\"x\"}]}}}}","kunits":7,"units":7}
+{"input_base64":"KHj/eCk=","result":"nil err=1:3: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"KHh4KeKC","result":"nil err=1:5: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"KGH/Yik=","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"KGFiKeKC","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"KP94KQ==","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"KHgp4oI=","result":"nil err=1:4: syntax error","rejected":true,"kunits":6,"units":6}
+{"input_base64":"KHh4/3h4KQ==","result":"nil err=1:4: syntax error","rejected":true,"kunits":6,"units":6}
+{"input_base64":"KHh4eHgp4oI=","result":"nil err=1:7: syntax error","rejected":true,"kunits":9,"units":9}
+{"input_base64":"KHj/eHgp","result":"nil err=1:3: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"KHh4eCnigg==","result":"nil err=1:6: syntax error","rejected":true,"kunits":8,"units":8}

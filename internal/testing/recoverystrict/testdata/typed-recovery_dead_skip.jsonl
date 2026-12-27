@@ -1,0 +1,10 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"result":"{\"node\":{\"type\":\"Doc\",\"start\":0,\"end\":0,\"fields\":{\"N\":0}}}","kunits":1,"units":1}
+{"input":"x","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":2,"units":2}
+{"input":"é","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":2,"units":2}
+{"input_base64":"/w==","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"4oI=","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"/3g=","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"eOKC","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"w/+p","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
+{"input_base64":"w6nigg==","result":"nil err=1:1: syntax error","rejected":true,"kunits":2,"units":2}
