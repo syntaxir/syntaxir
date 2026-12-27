@@ -83,13 +83,16 @@ it uses them.
 - **(D3) The recovery pass.** The recovery pass evaluates $G$ on the program
   of the recovery analysis, inserting when the options enable insertion, with
   every `#recover` active. It starts with a memo of its own, fresh records,
-  the whole limit of missing tokens and no recovered errors. In a batch parse
-  and in a Document parse it may also answer a call from an entry of the
-  strict pass's memo when the rule of the
-  call is **pass-independent**: no `#missing` literal and no `#recover`
-  whose body the recovery analysis does not prove always succeeds is
-  reachable from the rule through calls, the calls of skips included. An
-  answer from such an entry counts the units of a memo hit. No result that
+  the whole limit of missing tokens and no recovered errors. It stores every
+  result that it computes in its own memo, the results of pass-independent
+  rules included, and never in the strict pass's memo. In a batch parse and
+  in a Document parse, a lookup of a call whose rule is **pass-independent**
+  (no `#missing` literal and no `#recover` whose body the recovery analysis
+  does not prove always succeeds is reachable from the rule through calls,
+  the calls of skips included) checks its own memo first, and then the strict
+  pass's memo under the rule's identity in the strict program, which names
+  the same rule of $G$. A lookup of any other rule checks its own memo only.
+  An answer from either memo counts the units of a memo hit. No result that
   (D) of the [memoization proof](memoization.md#setting) keeps in a context
   passes from one pass to the other. In a batch parse the storage of the
   strict pass, apart from those entries, is released before the recovery pass
@@ -130,9 +133,9 @@ it uses them.
   is strict-only keeps only its strict memo.
 - **(D8) Documents.** A Document keeps a **strict memo** and a **recovery
   memo**, each with its records. The strict pass of a Document parse reads and
-  stores only the strict memo. The recovery pass stores only in the recovery
-  memo, and it reads the recovery memo and, for pass-independent rules (D3),
-  the strict memo.
+  stores only the strict memo. The recovery pass stores every result in the recovery memo and never
+  in the strict memo, and it looks up the recovery memo first and then, for
+  pass-independent rules, the strict memo, as (D3) states.
   Each memo follows the rules of [Reuse Model](../runtime/documents.md#reuse-model)
   for its pass: the strict memo those of a parse without insertion, the
   recovery memo those of the parse's insertion mode. Each edit applies to both
@@ -256,7 +259,14 @@ cycle is a set of leaders of that cycle, which are the same in both. Soundness
 ([Sound Entries](memoization.md#sound-entries)) is a statement about
 $F(\kappa, \lambda)$ and that range, so it carries over. The rule of the entry
 is not inserting, as (N) of that proof asks of an entry in a parse with
-insertion. $\square$
+insertion.
+
+The lookup of (D3) finds the strict entry under the rule's identity in the
+strict program, which names the same rule $A$ of $G$ and so the same key
+$\kappa$. The recovery pass stores only in its own memo, so every entry of
+the strict memo was stored by a strict pass and is sound for it. When both
+memos hold an entry of $\kappa$, both are sound for the recovery pass, so
+the order of the lookup changes no outcome. $\square$
 
 The proof needs the recovery analysis to prove that the body always succeeds.
 A proof in the strict analysis alone is not enough: the skip's calls can add a
@@ -573,6 +583,16 @@ theorem](linear-cost.md#theorem-linear-cost) for its program. Then:
    counts no insertion attempt and no recovery;
 2. an invalid input costs $U_s + U_r \le B_s(n) + B_r(n)$, at most twice the
    larger bound;
+   here $B_r(n)$ bounds the recovery pass from an empty memo. Sharing
+   (D3) makes the recovery pass answer some of the calls of that pass from
+   the strict memo. The calls that it then makes are among the calls of the
+   pass from an empty memo, since an answered call makes no call inside it,
+   and it evaluates only calls that the pass from an empty memo evaluates,
+   storing each in its own memo as that pass does. Each lookup probes at most
+   two memos and an answer counts the units of one memo hit, so sharing adds
+   at most a constant per call. The step to show is that a memo hit counts no
+   more than the evaluation it replaces, which together with this gives
+   $U_r \le c \cdot B_r(n)$;
 3. one compute limit covers the sum (Theorem 6), and the default budget of a
    parse bounds the sum;
 4. the memory of a batch parse is at most the larger of the two passes plus
