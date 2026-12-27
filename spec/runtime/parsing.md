@@ -953,12 +953,13 @@ exceptions are these.
   changes only the constant of the bound.
 
 Every other result of a rule of a left-recursion cycle is memoized like that of
-any rule. Calls at a later position finish their own growth, outside the
-growth at the earlier position, and are memoized. A growth that begins from a
-result that includes the growing result of another growth at its position is
-new in each step of that growth, since each step reads another growing result;
-when the steps drop its result and it goes on over the input that later steps
-cover, it covers that input again in each step. Condition 5 of
+any rule, except that of an inserting leader in a parse with missing-token
+insertion, as said below. Calls at a later position finish their own growth,
+outside the growth at the earlier position, and are memoized. A growth that
+begins from a result that includes the growing result of another growth at its
+position is new in each step of that growth, since each step reads another
+growing result; when the steps drop its result and it goes on over the input
+that later steps cover, it covers that input again in each step. Condition 5 of
 [Conditions for Linear Cost](#conditions-for-linear-cost) excludes it.
 
 An ordinary parse without missing-token insertion therefore memoizes every rule
@@ -976,8 +977,13 @@ leaders from the analysis with insertion
 leaves unmemoized every inserting rule other than a leader. An inserting leader
 keeps its growths, and the memo answers no call of it: it grows at every call
 that its own growing result does not answer, since what an inserting rule
-matches depends on the insertions already on the path. Such a parse is outside
-the classes of [Classification](#classification).
+matches depends on the insertions already on the path. The result of such a
+call outside every context of growths is stored in the memo as that of any
+leader, and the entries of its recovered errors are taken; the result of a call
+in a context of growths is stored nowhere, so no entries are taken for that
+result. The steps of the growth in such a call take, and count, the entries of
+their own results as the steps of any growth do. Such a parse is outside the
+classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
 evaluating it, only where the alternative must begin with a terminal, a
