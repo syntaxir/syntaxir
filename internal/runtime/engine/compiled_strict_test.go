@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
 )
@@ -400,6 +401,57 @@ rule item = "a" ";"`)
 			if got, want := units(with), units(without); got != want {
 				t.Errorf("%v %q strict-only %v: %d units with the #recover, %d without", b, c.input, c.strict, got, want)
 			}
+		}
+	}
+}
+
+// TestStrictModuleMemoization checks the memoization that the loader requires of a strict module,
+// on a grammar whose skip closes the only left-recursion cycle: a is a leader of the module and a
+// rule that the strict module does not grow, so the strict module memoizes it exactly when the
+// grammar memoizes at all. Both compilations load; a strict module that leaves it unmemoized with
+// memoization on is refused by the check of the strict module, and one that memoizes it with
+// memoization off by the module validator.
+func TestStrictModuleMemoization(t *testing.T) {
+	t.Parallel()
+	const src = "rule main = a\nrule a = \"x\" #recover(skip=a) / \"y\""
+	for _, off := range []bool{false, true} {
+		prog := mustCompile(t, src, checkpkg.Options{DisableMemo: off})
+		sp, err := prog.strictProgram()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sp == prog {
+			t.Fatalf("memoization off %v: no strict program", off)
+		}
+		m, err := prog.modeModule(CompiledParse)
+		if err != nil {
+			t.Fatal(err)
+		}
+		strict, err := sp.modeModule(CompiledParse)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, m, nil, strict)); err != nil {
+			t.Errorf("memoization off %v: %v", off, err)
+		}
+		bad := *strict
+		bad.Rules = append([]bytecode.RuleInfo(nil), strict.Rules...)
+		flipped := false
+		for i := range bad.Rules {
+			if r := &bad.Rules[i]; bad.Strings[r.Name] == "a" {
+				if r.Leader || r.Memo == off {
+					t.Fatalf("memoization off %v: the strict a is leader %v, memoized %v", off, r.Leader, r.Memo)
+				}
+				r.Memo, flipped = off, true
+			}
+		}
+		if !flipped {
+			t.Fatal("no rule a in the strict module")
+		}
+		// With memoization off the module validator already refuses the memoized a, a plain rule.
+		_, _, err = LoadProgram(encodeCompiled("main", CompiledParse, m, nil, &bad))
+		if err == nil || !off && !strings.Contains(err.Error(), "strict module does not match") {
+			t.Errorf("memoization off %v: the strict a memoized %v loaded (%v)", off, off, err)
 		}
 	}
 }

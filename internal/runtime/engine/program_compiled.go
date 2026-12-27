@@ -393,8 +393,23 @@ func sameRecoveryMarks(m, part *bytecode.Module, recovers bool) bool {
 // the grammar with recovery, the calls of skips included, so that a strict pass memoizes a rule that
 // a skip calls a second time (spec/proofs/strict-first.md#cost). A rule of the same name and kind
 // (value-free twin or not) that m memoizes, or grows as a leader, ordinary parses or Documents, is
-// memoized or grown as a leader in strict too; a rule that only one of them has is not compared.
+// memoized or grown as a leader in strict too, except that a leader of m that strict does not
+// grow is memoized only when the grammar memoizes at all: the compiler memoizes every rule that is
+// not a leader exactly when memoization is on (check.Options.DisableMemo), which the rules that are
+// not leaders show. A rule that only one of the modules has is not compared.
 func strictMemoCovers(m, strict *bytecode.Module) bool {
+	memoizes := func(x *bytecode.Module) (on, known bool) {
+		for i := range x.Rules {
+			if r := &x.Rules[i]; !r.Leader {
+				return r.Memo, true
+			}
+		}
+		return false, false
+	}
+	memoOn, known := memoizes(m)
+	if !known {
+		memoOn, _ = memoizes(strict)
+	}
 	type key struct {
 		name string
 		twin bool
@@ -410,7 +425,7 @@ func strictMemoCovers(m, strict *bytecode.Module) bool {
 		if s == nil {
 			continue
 		}
-		if r.Leader && !s.Leader && !s.Memo || r.Memo && !s.Leader && !s.Memo || r.Memo && !r.Transient && !s.Leader && s.Transient {
+		if r.Leader && !s.Leader && s.Memo != memoOn || r.Memo && !s.Leader && !s.Memo || r.Memo && !r.Transient && !s.Leader && s.Transient {
 			return false
 		}
 	}
