@@ -74,8 +74,9 @@ func (p *Parser) RereadStop() *runtime.LimitError { return p.rereadStop }
 // recovery pass, which reads it from its start: the input that p has decoded or read stays decoded
 // and read, so a reader is not read again. The units that the strict pass of a reader parse let go
 // below its floor (KeepForReread) join the window again, which then starts at the start of the
-// input. The buffers of the input then belong to q, whose
-// scratch keeps them for later parses when it is released (ReleaseScratch), and p keeps no input.
+// input. The reader's results then report to q (Input.observer), and the buffers of the input
+// belong to q, whose scratch keeps them for later parses when it is released (ReleaseScratch); p
+// keeps no input.
 func (p *Parser) MoveInput(q *Parser) {
 	if r := p.reread; r != nil {
 		in := &p.Input
@@ -88,6 +89,9 @@ func (p *Parser) MoveInput(q *Parser) {
 		in.reread, in.anchored, in.streamLines, in.TextFloor = nil, nil, nil, 0
 	}
 	q.Input = p.Input
+	if o := q.observer; o != nil {
+		o.Result = &q.readerResult // the reads of the recovery pass report to q
+	}
 	if sc := p.Scratch; sc != nil {
 		sc.runes, sc.offs, sc.bytes = nil, nil, nil
 	}
