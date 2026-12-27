@@ -136,6 +136,8 @@ off does. The outcomes of the strict pass:
 | Fatal stop: compute or memory limit, cancellation, input error or limit, depth limit, action or predicate run-time error | That error, as the parse with recovery off returns it. The recovery pass does not run |
 
 The strict pass is linear wherever $G^s$, with the memo set of the grammar with recovery, is classified linear.
+That is the program of $G^k$, in which each skip `s` is replaced by `_|_ s`: its skips fail first and keep their
+call sites.
 That $G^s$ with that memo set is classified no worse than the grammar with recovery is a
 [proof obligation](#proof-obligations), not yet proved; with its own memo set it can be worse, as the memoization
 rule above states. The argument for it: the cost view of $G^s$ is that of the grammar with recovery, less the
@@ -220,8 +222,10 @@ peak memory of a batch parse is the larger of two amounts:
   evaluations of the input.
 - **Units under memory pressure.** When a parse releases cached entries under `Memory`, kept strict entries of a
   reader parse or a Document's recovery memo, the recovery pass evaluates the released calls again. Its units can
-  then exceed those of the same parse without the release, while its result is unchanged. The equivalence of
-  results holds in every case. The strict pass reads none of these caches, so the units of a valid input do not
+  then exceed those of the same parse without the release. Its result is unchanged unless an explicit `Compute`
+  limit is reached: the parse can then return a compute `LimitError` where a parse without memory pressure would
+  not. The default per-pass budget is unaffected, since the recovery pass's default is that of today's recovery
+  parse, which shares no answers. The strict pass reads none of these caches, so the units of a valid input do not
   change. The claims about the units of the recovery pass, and of an invalid input, hold for parses that release
   nothing under `Memory`, as the equality of a stream with the batch parse does.
 - **Missing-token limit.** The strict pass attempts no insertion. The recovery pass has the whole limit, and a stop
@@ -291,12 +295,16 @@ The recovery pass reads the input again from the beginning, or from the last com
 From that resume point until the strict pass ends, a reader parse with recovery enabled keeps what the recovery
 pass needs, and all of it counts against `Memory`:
 - **The input.** A source without a size keeps its input from the resume point. A source with a size (an
-  `io.ReaderAt`) keeps none: the recovery pass reads it again from the source.
+  `io.ReaderAt`) keeps none: the recovery pass reads it again from the source. The caller's contract is that such a
+  source yields the same bytes for the whole parse. A read error in the recovery pass returns the reader's
+  own error, as any reader error is returned, and a short read returns an error that wraps `io.ErrUnexpectedEOF`.
+  Neither names a pass: only a `LimitError` does.
 - **The strict entries of pass-independent rules** from the resume point, which the recovery pass reads as shared
   answers. A source with a size counts only these.
 
 A reader parse without recovery enabled keeps today's window. The commit sites of a reader parse do not serve as
-resume points: the recovery pass of a reader parse must give what the parse of the same input as a string gives.
+resume points: the recovery pass of a reader parse must give what the parse of the same input as a string gives. For a source
+with a size, that equality holds under its contract.
 
 ### Memory Stops
 
@@ -353,8 +361,9 @@ A Document keeps two memos with their run records: the **strict memo** and the *
   reuses the strict memo.
 - **Stats.** `ParseStats` are reported per pass, strict and recovery, and as their total, under the pass names of
   [Observation](#observation). `CacheStats` are reported per memo, strict and recovery.
-- **Memory.** The Document's memory is the sum of its two memos. Under a finite `Memory`, the Document releases
-  recovery-memo entries before it reports a memory stop. Those entries are a cache that no strict pass reads, so a
+- **Memory.** The Document's memory is the sum of its two memos. Under a finite `Memory`, during the strict pass, the
+  Document releases recovery-memo entries, which come from earlier parses, before it reports a memory stop. The
+  recovery pass releases none of its entries: passing `Memory` there is a memory stop of the recovery pass. Those entries are a cache that no strict pass reads, so a
   Document stops on valid text only where a Document with recovery off stops. Recovery stays on after the release:
   the recovery pass runs correctly without the released entries, evaluating their calls again or answering them
   from the strict memo where it may share.
@@ -509,16 +518,18 @@ Each unit lands with its tests. The shared tests are:
   `examples/minilang/`, the typed fixtures in `internal/testing/codegentest/testdata/typed/`, the codegen route
   fixtures, `bench/grammars/budget_recover.sxir`, and the corpus grammars that unit C adds. On their accepted inputs,
   taken from their test suites and from the sample generator (`pkg/sample`), the parse with recovery on and the
-  strict-only parse both equal the oracle in value and errors. The oracle is today's engine parsing $G^s$, the
-  grammar with each skip replaced by `_|_`, without insertion: by Lemma 1 of the strict-first proof, it gives the
-  strict pass's value and errors. It does not give its units, since a failing `#recover` costs more in $G^s$ than an
-  inert one in the strict pass, as `rule s = ("a" #recover(skip="z")) / "b"` on `b` shows. So the units are checked
-  against golden counts of the strict-only parse. The oracle's goldens are pinned before unit E lands, beside the R3
+  strict-only parse both equal the oracle in value and errors. The oracle is today's engine parsing $G^k$, the
+  grammar with each skip `s` replaced by `_|_ s`, without insertion. Its skips fail first but keep their call sites,
+  so its memo set is that of the grammar with recovery, and its program is exactly the strict program. By Lemma 1 of
+  the strict-first proof, it gives the strict pass's value and errors. It does not give its units, since a failing
+  `#recover` costs more in $G^k$ than an inert one in the strict pass, as `rule s = ("a" #recover(skip="z")) / "b"`
+  on `b` shows. So the units are checked against golden counts of the strict-only parse. The oracle's goldens are pinned before unit E lands, beside the R3
   goldens. The unit counts are pinned from the strict-only parse of the Closure when E lands, and every other
   backend is checked against them. The unit goldens are also checked on their own, against the oracle less the
-  exact difference of Lemma 1 at each evaluation of a failing `#recover`: the skip `_|_` and its error, replaced by
-  the charge of an inert `#recover`. The oracle counts those evaluations, so the check applies wherever it can
-  compute the difference, including the difference that the larger memo set of the strict program makes.
+  exact difference of Lemma 1, taken against $G^k$, at each evaluation of a failing `#recover`: the skip's `_|_` and
+  its error, replaced by the charge of an inert `#recover`. The oracle counts those evaluations, so the check
+  applies wherever it can compute the difference. R2 excludes inputs that stop at the nesting limit, whose
+  difference it does not state.
 - **R3, the invalid differential.** The reference is goldens pinned from today's recovery parse before unit E lands,
   and the Closure against the other backends afterwards. On rejected inputs the value and the recovered errors match
   the goldens and the strict error leads them. The units equal the strict plus the recovery pass, and the error is
