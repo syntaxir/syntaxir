@@ -208,6 +208,37 @@ func TestMemoryLimitAlone(t *testing.T) {
 	}
 }
 
+// A first parse of a Document counts at least what it leaves the Document for the next parse (the
+// memo and the run records), as the engine and TypeScript do: under the least limit of the first
+// parse, the next parse keeps what the Document retains instead of dropping it as one that alone
+// passes the limit. A dropped history parses from scratch, which that limit admits, and reuses
+// nothing; a kept one reuses, or fails on the count of what it reuses with.
+func TestMemoryLimitDocumentFirstParseCountsRetained(t *testing.T) {
+	text := input(300)
+	for name, parse := range map[string]func(d *Document, opts ...ParseOption) error{
+		"Parse":      func(d *Document, opts ...ParseOption) error { _, err := d.Parse(opts...); return err },
+		"ParseValue": func(d *Document, opts ...ParseOption) error { _, err := d.ParseValue(opts...); return err },
+	} {
+		first := minMemory(t, func(mem uint64) error {
+			d, err := NewDocument(text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return parse(d, memory(mem)...)
+		})
+		d, err := NewDocument(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := parse(d); err != nil {
+			t.Fatal(err)
+		}
+		if err := parse(d, memory(first)...); err == nil && d.Stats().Reused == 0 {
+			t.Fatalf("%s: under the %d bytes of a first parse, the Document dropped what the first parse left it", name, first)
+		}
+	}
+}
+
 // A Document keeps its memo for later parses under a limit its count fits.
 func TestMemoryLimitDocumentReuse(t *testing.T) {
 	d, err := NewDocument(input(300))
