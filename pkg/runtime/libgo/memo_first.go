@@ -6,9 +6,11 @@ import "unsafe"
 // (position, rule) pairs called once, and per rule how often its calls repeat at a position. A rule
 // whose calls repeat often is memoized on its first call from then on (eager).
 type firstCalls struct {
-	// seen is a bit set of the (position, rule) pairs called once, with stride bits per position.
-	seen   []uint64
-	stride int
+	// seen is a bit set of the (position, rule) pairs called once, with stride bits per position;
+	// seen[0] is the word wordBase of the set, the words before it dropped (prune).
+	seen     []uint64
+	wordBase int
+	stride   int
 	// sparse selects, once per parse from the rule count and the input length in bytes, which index
 	// the record, a page of 1,024 offsets per rule and visited region instead of the dense bit set.
 	sparse   bool
@@ -24,7 +26,9 @@ type firstCalls struct {
 // seenRulePages caches the last visited page beside its directory. Most calls
 // of a rule stay within one region, avoiding a second dependent pointer lookup.
 type seenRulePages struct {
+	// pages are the pages of the regions from base on; the regions before base were dropped (prune).
 	pages []*[16]uint64
+	base  int
 	last  *[16]uint64
 	at    int
 }
@@ -47,14 +51,7 @@ func (f *firstCalls) first(pos, r int) bool {
 	if c.eager {
 		return false
 	}
-	// Discount old observations before the compact counters can wrap. Eager
-	// mode is sticky; this estimator only chooses when to enter it.
-	calls := uint32(c.calls) + 1
-	if calls&(1<<31) != 0 {
-		calls >>= 1
-		c.repeats >>= 1
-	}
-	c.calls = int32(calls)
+	c.call()
 	var first bool
 	if sparseMemo && f.sparse {
 		page := f.cachedSeenPage(pos, r)
@@ -68,13 +65,29 @@ func (f *firstCalls) first(pos, r int) bool {
 	if first {
 		return true
 	}
-	// Deferring costs an extra evaluation for each position where the rule is called again, and
-	// saves a memo entry for each position where it is not. Evaluations cost several entries.
+	c.repeat()
+	return false
+}
+
+// call counts a call of the rule. It discounts old observations before the compact counters can
+// wrap: eager mode is sticky, and the estimator only chooses when to enter it.
+func (c *seenCalls) call() {
+	calls := uint32(c.calls) + 1
+	if calls&(1<<31) != 0 {
+		calls >>= 1
+		c.repeats >>= 1
+	}
+	c.calls = int32(calls)
+}
+
+// repeat counts a call that repeated one of the rule at its position, and makes the rule eager once
+// repeats are frequent: deferring costs an extra evaluation for each position where the rule is called
+// again, and saves a memo entry for each position where it is not. Evaluations cost several entries.
+func (c *seenCalls) repeat() {
 	c.repeats++
 	if c.repeats > c.calls>>4 {
 		c.eager = true
 	}
-	return false
 }
 
 // startCalls gives every rule a call counter, reusing the storage of an earlier parse.
@@ -90,7 +103,9 @@ func (f *firstCalls) startCalls() {
 // the first.
 func (f *firstCalls) markSeen(pos, r int) bool {
 	i := pos*f.stride + r
-	w, b := i>>6, uint64(1)<<(i&63)
+	// No call is below the dropped words: a reader parse drops them below the unit before its
+	// commit point, below which the anchors record its calls (Parser.firstCall in the engine).
+	w, b := i>>6-f.wordBase, uint64(1)<<(i&63)
 	if w >= len(f.seen) {
 		f.seen = append(f.seen, make([]uint64, max(w+1-len(f.seen), len(f.seen), 64))...)
 	}
@@ -139,23 +154,25 @@ func (f *firstCalls) sparsePage(pos, r int) *[16]uint64 {
 	at := pos >> 10
 	page := dir.last
 	if page == nil || dir.at != at {
+		// No call is below the dropped regions, as for the dense set (markSeen).
+		k := at - dir.base
 		pages := dir.pages
-		if at >= len(pages) {
-			f.pageBytes += uint64(at+1-len(pages)) * uint64(unsafe.Sizeof((*[16]uint64)(nil)))
-			if at < cap(pages) {
-				pages = pages[:at+1]
+		if k >= len(pages) {
+			f.pageBytes += uint64(k+1-len(pages)) * uint64(unsafe.Sizeof((*[16]uint64)(nil)))
+			if k < cap(pages) {
+				pages = pages[:k+1]
 			} else {
-				grown := make([]*[16]uint64, at+1, max(at+1, 2*cap(pages), 4))
+				grown := make([]*[16]uint64, k+1, max(k+1, 2*cap(pages), 4))
 				copy(grown, pages)
 				pages = grown
 			}
 			dir.pages = pages
 		}
-		page = pages[at]
+		page = pages[k]
 		if page == nil {
 			page = f.bitPages.alloc()
 			f.pageBytes += uint64(unsafe.Sizeof(*page))
-			pages[at] = page
+			pages[k] = page
 		}
 		dir.last, dir.at = page, at
 	}
@@ -198,7 +215,7 @@ func (f *firstCalls) reset(b *keepBudget) {
 	} else {
 		f.calls = nil
 	}
-	f.pageBytes = 0
+	f.pageBytes, f.wordBase = 0, 0
 	f.stride, f.sparse = 0, false
 	if !b.keep(f.sparseBytes()) {
 		f.pages, f.bitPages = nil, seenPageArena{}
@@ -208,7 +225,7 @@ func (f *firstCalls) reset(b *keepBudget) {
 		dir := &f.pages[i]
 		clear(dir.pages)
 		dir.pages = dir.pages[:0] // the length of a directory is the parse's own
-		dir.last, dir.at = nil, 0
+		dir.last, dir.at, dir.base = nil, 0, 0
 	}
 	f.pages = f.pages[:0]
 	f.bitPages.reset()
@@ -224,13 +241,21 @@ func (f *firstCalls) sparseBytes() uint64 {
 	return n + uint64(cap(f.bitPages.chunks))*ptrBytes + uint64(len(f.bitPages.chunks))*uint64(unsafe.Sizeof([64][16]uint64{}))
 }
 
-// seenPageArena batches stable bit pages without one allocation per page.
+// seenPageArena batches stable bit pages without one allocation per page. The pages that a parse
+// dropped (prune) are reused before new ones.
 type seenPageArena struct {
 	chunks []*[64][16]uint64
 	n      int
+	free   []*[16]uint64
 }
 
 func (a *seenPageArena) alloc() *[16]uint64 {
+	if k := len(a.free); k > 0 {
+		page := a.free[k-1]
+		a.free = a.free[:k-1]
+		*page = [16]uint64{}
+		return page
+	}
 	c := a.n / 64
 	if c == len(a.chunks) {
 		a.chunks = append(a.chunks, new([64][16]uint64))
@@ -245,4 +270,6 @@ func (a *seenPageArena) reset() {
 		a.chunks[i/64][i%64] = [16]uint64{}
 	}
 	a.n = 0
+	clear(a.free)
+	a.free = a.free[:0]
 }
