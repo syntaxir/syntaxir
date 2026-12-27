@@ -107,11 +107,12 @@ matches them, cuts the stack with `tval.cut` on every way that drops them, and t
 `tval.part` and makes the list with `tval.take`. A rule that returns such a list may return the `tval.range` instead, and
 its function then counts the units of the list with `tval.made`. A value of a string node type may stay as the two
 offsets of its match, `tval.offsets`, and `tval.str` makes the node where a struct field, a list or the result stores
-it. A held join takes such offsets with `tval.up` and a struct value with `tval.hold`, and `tval.str` gives the value of
-the join. A logical operator calls `logic` on its left
-operand, and evaluates its right operand and calls `logic` on it only when the left one does not decide the result.
-An equality or inequality of two calls of `text` compares the two strings with `action.textEqual`, without making a
-value of either.
+it. On an input whose texts are copies, `tval.offsets` makes the match cell instead, with the text of the literal in its
+operand if it has one, and the register holds the cell as it holds that of a memo entry. A held join takes such
+offsets with `tval.up` and a struct value with `tval.hold`, and `tval.str` gives the value of the join. A logical
+operator calls `logic` on its left operand, and evaluates its right operand and calls `logic` on it only when the left
+one does not decide the result. An equality or inequality of two calls of `text` compares the two strings with
+`action.textEqual`, without making a value of either.
 
 A tuple literal and a call of `list` take the mark of the elements gathered (the component `gathered`) with `action.kids`, push the
 value of each element with `push`, take the elements gathered above the

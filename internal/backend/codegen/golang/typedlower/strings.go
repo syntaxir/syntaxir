@@ -13,7 +13,9 @@ import (
 // type returns the two offsets of its value (tval.offsets) in place of a match cell: of the match of its body, or
 // of a capture of the type that its action gives on. A capture of a terminal, a class or an #atomic expression,
 // a node of the plain string node type (core.PlainString), keeps the offsets of its match in the same way
-// (capturedMatch). A local keeps the offsets only where its one read makes one value: the push of an element of
+// (capturedMatch). On reader input, whose texts are copies that Memory counts, a register holds the match cell in
+// place of the offsets, made where they would be, so the texts are copied in the order in which the runtime copies
+// them (tval.offsets). A local keeps the offsets only where its one read makes one value: the push of an element of
 // a list and the evaluation of an action that stores the value into a struct, which make the node (tval.str),
 // the end of a rule that gives the offsets on, or a copy. Any other local takes the match cell of today where it
 // is assigned (tval.box). The memo entry of such a rule holds the match cell of its offsets, which a hit hands
@@ -174,9 +176,9 @@ func matchEnd(f *code.Func, a *prim.Attrs, id int) (ending, bool) {
 	return ending{at: at, match: x.Name}, true
 }
 
-// capturedMatch returns the local of the position at which the match of the capture s began, or nil: s assigns
-// to one local the match of a terminal, a class or an #atomic expression, whose text is the input from that
-// position, as runtime.text reads it or as a literal that matched it unit by unit:
+// capturedMatch returns the offsets (tval.offsets) of the match of the capture s, or nil: s assigns to one local
+// the match of a terminal, a class or an #atomic expression, whose text is the input from the position at which
+// it began, as runtime.text reads it or as a literal that matched it unit by unit, whose text the offsets keep:
 //
 //	v = runtime.newMatch(x, runtime.text(x))
 //	v = runtime.newMatch(x, runtime.str["a"])
@@ -185,7 +187,7 @@ func matchEnd(f *code.Func, a *prim.Attrs, id int) (ending, bool) {
 // form, since runtime.LiteralText returns the literal's text, and reads the input only in the bytes unit when the
 // match is not as long as the literal. This function names no reason beyond that; the costs of the two forms are
 // not measured (see record 229).
-func capturedMatch(s *code.Set) *code.Local {
+func capturedMatch(s *code.Set) *code.Call {
 	if len(s.Dst) != 1 || s.Dst[0].Reg || len(s.Values) != 1 {
 		return nil
 	}
@@ -197,14 +199,16 @@ func capturedMatch(s *code.Set) *code.Local {
 	if !ok {
 		return nil
 	}
+	imm := tval.Offsets{Type: core.PlainString}
 	text, ok := c.Args[1].(*code.Call)
 	switch {
 	case ok && text.Callee == prim.OpText && len(text.Args) == 1 && isLocal(text.Args[0], x.Name):
 	case ok && text.Callee == prim.OpStr:
+		imm.Literal, imm.Text = true, string(text.Imm.(prim.Chars))
 	default:
 		return nil
 	}
-	return x
+	return code.CI(tval.OpOffsets, imm, x, code.R(prim.Pos))
 }
 
 // assignedSet returns the assignment s of the value of one call to one local, or nil.
@@ -257,7 +261,7 @@ func entered(f *code.Func, name string, at int) bool {
 // strEnd rewrites the end of the body of the rule r, which returns the offsets of its match.
 func (w *rewriter) strEnd(r *typedRule) {
 	stmts := w.f.Body.Stmts[:r.end.at:r.end.at]
-	end := code.CI(tval.OpOffsets, tval.Type(r.static.Name), code.L(r.end.match), code.R(prim.Pos))
+	end := code.CI(tval.OpOffsets, tval.Offsets{Type: r.static.Name}, code.L(r.end.match), code.R(prim.Pos))
 	w.f.Body.Stmts = append(stmts, code.Assign(w.a.Result, end))
 }
 

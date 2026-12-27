@@ -39,6 +39,12 @@ rule sep = "," / "\n" / &$$`,
 // asked, chunks of three bytes) or as a source with a size.
 func GeneratedReaderMismatches(t *testing.T, goBin string, cases []Case) []string {
 	t.Helper()
+	return GeneratedReaderMismatchesOpt(t, goBin, cases, nil)
+}
+
+// GeneratedReaderMismatchesOpt is GeneratedReaderMismatches for parsers generated with the settings opt.
+func GeneratedReaderMismatchesOpt(t *testing.T, goBin string, cases []Case, opt map[string]int) []string {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
@@ -55,7 +61,7 @@ func GeneratedReaderMismatches(t *testing.T, goBin string, cases []Case) []strin
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		GeneratePackage(t, dir, fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, Recognize: true})
+		GeneratePackage(t, dir, fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, Recognize: true, Opt: opt})
 		fmt.Fprintf(&imports, "\tg%d \"codegentest/g%d\"\n", i, i)
 		fmt.Fprintf(&checks, readerCheckSource, i)
 		inputs = append(inputs, c.Inputs)
