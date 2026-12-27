@@ -170,9 +170,9 @@ func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule 
 		type call struct{ rule, pos, min int }
 		first := map[call]bool{}
 		for _, k := range p.keptSeedResults {
-			c := call{k.key.Rule, k.key.Pos, k.key.Min}
-			if reads(int32(k.key.Rule)) && !first[c] {
-				first[c] = true
+			at := call{k.key.Rule, k.key.Pos, k.key.Min}
+			if reads(int32(k.key.Rule)) && !first[at] {
+				first[at] = true
 				e := shared.adopt(k.e)
 				e.setPresent(shared, ^uint32(0))
 				shared.Put(k.key, e)

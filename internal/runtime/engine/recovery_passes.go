@@ -230,6 +230,13 @@ func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b B
 	}
 	q := state.AcquirePooledParser(&active.sharedProgram)
 	p.HandStrictEntries(q, control, reads)
+	if p.Tuning().ShareMut == state.ShareStrictHit {
+		rules, err := active.ruleSet(active.backend(b), f, control)
+		if err != nil {
+			return nil, err
+		}
+		q.SetStrictHitRules(rules)
+	}
 	if reread != nil {
 		q.SetReaderInput(reread, p.Unit, control, p.MaxInput)
 	} else {

@@ -163,7 +163,7 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 		return &traceFrame{r: r, min: min}
 	}
 	// What callChild does, written out on this hot path
-	if !p.MemoAll && (!p.Memoizes(r) || !p.StrictHit(r, min) && p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
+	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r) && !p.StrictHit(r, min)) || p.MemoAll && p.DirectCallDoc(r) {
 		if len(r.Scope.Names) == 0 {
 			p.CallCharge(r)
 			return mc.plainCallFrame(r, min)
@@ -176,7 +176,7 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 // callChild returns the frame that runs a call of r (the same steps as call).
 func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 	p := mc.p
-	if !p.MemoAll && (!p.Memoizes(r) || !p.StrictHit(r, min) && p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
+	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r) && !p.StrictHit(r, min)) || p.MemoAll && p.DirectCallDoc(r) {
 		if len(r.Scope.Names) == 0 {
 			p.CallCharge(r)
 			return mc.plainCallFrame(r, min)

@@ -705,7 +705,9 @@ dependencies send it, and restores the state from before the call.`
 			work(b, C("rule.docOnlyMemo", r), func(b *Builder) {
 				// A call whose result the strict memo that a recovery pass reads holds is not deferred: its
 				// begin reuses the result (rule.strictHit). Any other call is deferred as in any parse.
-				b.Set("direct", Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), And(Not(C("rule.strictHit", r, L("min"))), C("firstCall", r))))
+				// firstCall comes first, so that the record of first calls counts every call, those that
+				// the strict memo answers included, as in the recovery pass with an empty memo.
+				b.Set("direct", Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), And(C("firstCall", r), Not(C("rule.strictHit", r, L("min"))))))
 			})
 			b.If(L("direct"), func(b *Builder) {
 				unmemoized(b)

@@ -50,9 +50,10 @@ func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 // StrictHit reports whether the call of rule r at binding level min at the position finds a result
 // in the strict memo (rule.strictHit): in a recovery pass that defers memoization (DeferMemo), for a
 // pass-independent rule outside a growing left recursion, a valid entry under the key of the call
-// that CallBegin reuses. The engine's call then skips the deferral of FirstCall, whose first calls
-// would otherwise never reach the strict memo, and the call is a memo hit; a miss defers as before.
-// CallBegin looks the entry up again (MemoLookup), which finds it the same way.
+// that CallBegin reuses. The engine's call asks it after FirstCall has recorded the call and deferred
+// it, and then skips the deferral, whose first calls would otherwise never reach the strict memo, and
+// the call is a memo hit; a miss defers as before. CallBegin looks the entry up again (MemoLookup),
+// which finds it the same way. It stores nothing and charges nothing.
 func (p *Parser) StrictHit(r *Rule, min int) bool {
 	if p.StrictMemo == nil || r.StrictID < 0 || !p.DeferMemo || r.Cycle != 0 && len(p.gamma) != 0 {
 		return false
@@ -66,6 +67,51 @@ func (p *Parser) StrictHit(r *Rule, min int) bool {
 	}
 	e, found := p.strictGet(k)
 	return found && p.advanced(p.StrictMemo, e) && (!e.silent || p.Silent > 0)
+}
+
+// seenFirst records a call of the rule with the seen index s at pos and reports whether its
+// memoization is deferred (seen.first), in the record of the parse's memo (MemoTable.first). Under
+// the mutant ShareStrictHit it reads the strict memo first (strictHitMutant).
+func (p *Parser) seenFirst(s, pos int) bool {
+	if p.strictHitRules != nil {
+		return p.strictHitMutant(s, pos)
+	}
+	return p.Memo.first(pos, s)
+}
+
+// SetStrictHitRules gives the recovery pass the rules of its program by seen index (Rule.Seen),
+// which only the mutant ShareStrictHit reads.
+func (p *Parser) SetStrictHitRules(rules []*Rule) {
+	seen := []*Rule{}
+	for _, r := range rules {
+		if r == nil || r.Seen < 0 {
+			continue
+		}
+		if r.Seen >= len(seen) {
+			seen = append(seen, make([]*Rule, r.Seen+1-len(seen))...)
+		}
+		seen[r.Seen] = r
+	}
+	p.strictHitRules = seen
+}
+
+// strictHitMutant is seenFirst under the mutant ShareStrictHit: a call of the rule with the seen
+// index s whose result the strict memo holds at binding level 0 (the level of every call of the case
+// that catches the mutant) is not deferred and not recorded as a call, as when the call protocol
+// asked rule.strictHit before firstCall; any other call is recorded as in any parse.
+func (p *Parser) strictHitMutant(s, pos int) bool {
+	r := p.strictHitRules[s]
+	if r == nil || r.StrictID < 0 || r.Cycle != 0 && len(p.gamma) != 0 {
+		return p.Memo.first(pos, s)
+	}
+	k := MemoKey{Rule: r.StrictID, Pos: pos, DocOnly: p.docOnlyMemo(r)}
+	if len(r.Vars) > 0 {
+		k.Env = p.memoEnv(r)
+	}
+	if e, found := p.strictGet(k); !found || !p.advanced(p.StrictMemo, e) || e.silent && p.Silent == 0 {
+		return p.Memo.first(pos, s)
+	}
+	return false
 }
 
 // advanced applies to the entry e of the table t the Document edits that it does not account for
