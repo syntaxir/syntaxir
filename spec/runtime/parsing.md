@@ -162,9 +162,22 @@ anchors of the evaluations that may still reset below it keep. While an anchor i
 held, it keeps its position with its line and column, and the memo entries and
 first-call sets at it, those stored there after the window passed it included;
 the anchor of a choice keeps the input that its later alternatives read
-([`flow.anchor`](../flow-ir/operations.md)). The parse keeps the position of the
-farthest failure, and of each one that an open expectation record set aside, with
-its line and column when the window passes it. It converts an offset to a
+([`flow.anchor`](../flow-ir/operations.md)).
+
+After a commit point, the parse may therefore drop the input before the unit
+before it, and the memo entries, first-call sets, scan records and skip slots
+below it, except what the anchors keep. A commit of a reader parse with
+[`#missing` insertion](../language/pragmas.md#missing) keeps the count of
+attempted insertions and the insertions on the path at or after the commit point,
+and drops those before it, as a
+[stream commit](streaming.md#missing-tokens) does. Backtracking below a commit
+point never brings a dropped insertion back. Only the record by which a site
+inserts at most once for an activation at a position is dropped: the inserted
+values and the recovered errors stay in the result.
+
+The parse keeps the position of the farthest failure, and of each one that an
+open expectation record set aside, with its line and column when the window passes
+it. It converts an offset to a
 position in the position unit, and to a line and a column, only while it holds
 the input from the base of the window to that offset, or for a position that an
 anchor or a farthest failure keeps with its conversion. So a value is converted
