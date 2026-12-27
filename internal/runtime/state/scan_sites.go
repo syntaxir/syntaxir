@@ -102,6 +102,9 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.N
 	}
 	if kids != nil {
 		rec.vals = valSuffix[*valueimpl.Node]{buf: &valBuf[*valueimpl.Node]{a: kids}}
+		// The record holds the elements, which a stream's commit may let go of: it is a holder, as a
+		// memo entry is, so a prune keeps them counted while it remains.
+		p.noteStored(start)
 	}
 	s.put(start, nil, rec)
 }

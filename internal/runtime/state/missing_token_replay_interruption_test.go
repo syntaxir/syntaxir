@@ -29,7 +29,7 @@ type missingReplayCancelContext struct {
 func (c *missingReplayCancelContext) Err() error {
 	if p := c.p; p != nil && p.Missing != nil && p.InnermostSeed() != nil {
 		s := p.Missing
-		events := s.Seeds[p.InnermostSeed()]
+		events := p.InnermostSeed().SeedEvents()
 		if len(events) == c.literalCount && s.Attempts > c.literalCount && len(s.Path) > 0 && len(s.Path) < len(events) {
 			c.interrupted = true
 			c.installedAtCancel, c.attemptsAtCancel = len(s.Path), s.Attempts

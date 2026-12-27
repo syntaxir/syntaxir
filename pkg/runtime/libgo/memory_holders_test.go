@@ -1,0 +1,131 @@
+package libgo
+
+import (
+	"testing"
+	"unsafe"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
+
+// A Document parse charges the run records it makes while it parses, Node and typed alike: the lists
+// of new elements by the capacity each growth takes, and a record by its struct, its entry in the map
+// when the key is new, and its list of elements when it does not fit in the old run's list. A record
+// that fits there is built in place and charges only its struct. The memory count reads the charge.
+func TestRunRecordsCharged(t *testing.T) {
+	t.Run("node", func(t *testing.T) {
+		p := &Parser{runs: map[runKey]*runRecord{}}
+		checkRunCharges(t, p, p.runs, func(r *RunState, after bool, i int) {
+			p.runAdd(r, after, i, i+1, i, i+1, i, nil, nil)
+		}, func(r *RunState) { p.runRecord(r) })
+	})
+	t.Run("typed", func(t *testing.T) {
+		p := &TParser{Parser: &Parser{}, truns: map[runKey]*trunRecord{}}
+		checkRunCharges(t, p.Parser, p.truns, func(r *TRunState, after bool, i int) {
+			p.runAdd(r, after, i, i+1, i, i+1, i, nil, i)
+		}, func(r *TRunState) { p.runRecord(r) })
+	})
+}
+
+func checkRunCharges[V any](t *testing.T, p *Parser, runs map[runKey]*runRecordOf[V], add func(*RunStateOf[V], bool, int), record func(*RunStateOf[V])) {
+	t.Helper()
+	elem := uint64(unsafe.Sizeof(runElemOf[V]{}))
+	rec := uint64(unsafe.Sizeof(runRecordOf[V]{}))
+	r := &RunStateOf[V]{key: runKey{1, 0}, J: -1}
+	var want uint64
+	for i := range 5 {
+		c := cap(r.mid)
+		add(r, false, i)
+		if cap(r.mid) != c {
+			want += uint64(cap(r.mid)) * elem
+		}
+		if p.runBytes != want {
+			t.Fatalf("after %d elements: %d bytes, want %d", i+1, p.runBytes, want)
+		}
+	}
+	add(r, true, 5)
+	want += uint64(cap(r.post)) * elem
+	if p.runBytes != want {
+		t.Fatalf("an element after the edit: %d bytes, want %d", p.runBytes, want)
+	}
+	r.post = nil
+
+	record(r)
+	first := runs[r.key]
+	if len(first.elems) != 5 || cap(first.elems) != 5 {
+		t.Fatalf("record of %d elements, capacity %d, want 5 and 5", len(first.elems), cap(first.elems))
+	}
+	want += rec + runEntryBytes + 5*elem
+	if p.runBytes != want {
+		t.Fatalf("a new record: %d bytes, want %d", p.runBytes, want)
+	}
+	if got := runBytes(runs); got != rec+runEntryBytes+5*elem {
+		t.Fatalf("runBytes %d does not count the record as the parse charged it", got)
+	}
+
+	r2 := &RunStateOf[V]{key: r.key, J: -1, K: 3, old: first.elems}
+	r2.mid = append(r2.mid, runElemOf[V]{start: 3}, runElemOf[V]{start: 4})
+	record(r2)
+	want += rec
+	if p.runBytes != want || unsafe.SliceData(runs[r.key].elems) != unsafe.SliceData(first.elems) {
+		t.Fatalf("a record in place: %d bytes, want %d, in the old list %v", p.runBytes, want,
+			unsafe.SliceData(runs[r.key].elems) == unsafe.SliceData(first.elems))
+	}
+
+	r3 := &RunStateOf[V]{key: r.key, J: -1, K: 5, old: runs[r.key].elems, mid: []runElemOf[V]{{start: 5}}}
+	record(r3)
+	want += rec + 6*elem
+	if p.runBytes != want {
+		t.Fatalf("a record that outgrows the old list: %d bytes, want %d", p.runBytes, want)
+	}
+	if p.heldBytes() < p.runBytes {
+		t.Fatalf("the memory count reads %d bytes, below the %d of the runs", p.heldBytes(), p.runBytes)
+	}
+}
+
+// A scan record that holds elements is a holder, as a memo entry is: its store raises the highest
+// position of a holder, so that a stream's prune keeps the elements counted while the record remains.
+// A record without elements holds nothing that a commit lets go of, and raises nothing.
+func TestScanRecordWithElementsIsHolder(t *testing.T) {
+	if usedFeatures&featureBudget == 0 {
+		t.Skip("a build without budget controls counts no memory")
+	}
+	for _, typed := range []bool{false, true} {
+		p := &Parser{}
+		p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		p.scanStore(0, 20, scanRecord{end: 40, count: 3})
+		if p.Control.memoHigh != 0 {
+			t.Fatalf("a record without elements raised the holders to %d", p.Control.memoHigh)
+		}
+		rec := scanRecord{end: 40, count: 3}
+		if typed {
+			rec.tkids = []any{1}
+		} else {
+			rec.kids = []*valueimpl.Node{nil}
+		}
+		p.scanStore(0, 30, rec)
+		if p.Control.memoHigh != 30 {
+			t.Fatalf("typed %v: a record with elements at 30 left the holders at %d", typed, p.Control.memoHigh)
+		}
+	}
+}
+
+// The insertions of a growth's seed are counted while a growth in progress holds them: a seed that
+// the growth replaces or that ends with it is no longer counted.
+func TestSeedInsertionsCountedWhileHeld(t *testing.T) {
+	p := &Parser{}
+	if p.seedHeldBytes() != 0 {
+		t.Fatal("no growth holds insertions")
+	}
+	p.gamma = append(p.gamma, growRec{}, growRec{})
+	p.gamma[0].inl.ins = make(missingSeed, 2)
+	p.gamma[1].inl.ins = make(missingSeed, 3)
+	if got := p.seedHeldBytes(); got != 5*missingTokenBytes {
+		t.Fatalf("two growths hold %d bytes of insertions, want %d", got, 5*missingTokenBytes)
+	}
+	p.gamma[1].inl = ctxResult{} // the growth adopted a seed without insertions
+	clear(p.gamma[0:1])          // and the outer one ended
+	if got := p.seedHeldBytes(); got != 0 {
+		t.Fatalf("after the seeds were let go, %d bytes are counted", got)
+	}
+}

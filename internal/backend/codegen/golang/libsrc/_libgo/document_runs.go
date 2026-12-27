@@ -182,16 +182,21 @@ func (el *runElemOf[V]) shift(shift int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
-	r.add(after, start, end, from, examined, far, exp, v)
+	r.add(p, after, start, end, from, examined, far, exp, v)
 }
 
-// add is run.add.
-func (r *RunStateOf[V]) add(after bool, start, end, from, examined, far int, exp []ExpID, v V) {
+// add is run.add. A list of new elements that grows charges its new capacity to p: the list it
+// leaves is not returned, and a run kept for the next one keeps its lists.
+func (r *RunStateOf[V]) add(p *Parser, after bool, start, end, from, examined, far int, exp []ExpID, v V) {
 	el := runElemOf[V]{start: start, end: end, from: from, examined: examined, far: far, exp: exp, v: v}
+	l := &r.mid
 	if after {
-		r.post = append(r.post, el)
-	} else {
-		r.mid = append(r.mid, el)
+		l = &r.post
+	}
+	c := cap(*l)
+	*l = append(*l, el)
+	if cap(*l) != c {
+		p.runBytes += uint64(cap(*l)) * uint64(unsafe.Sizeof(el))
 	}
 }
 
@@ -207,29 +212,60 @@ func runCleanOf[V any](p *Parser, r *RunStateOf[V]) bool {
 }
 
 // runRecord is run.record.
-func (p *Parser) runRecord(r *RunState) { p.runs[r.key] = recordOf(r, p.gen) }
+func (p *Parser) runRecord(r *RunState) { recordRun(p, p.runs, r) }
 
-// recordOf returns the record of the run r of a parse after gen edits.
-func recordOf[V any](r *RunStateOf[V], gen uint32) *runRecordOf[V] {
-	var elems []runElemOf[V]
-	if r.J < 0 {
-		elems = append(r.old[:r.K], r.mid...)
-	} else {
-		elems = append(slices.Replace(r.old[:r.J+r.T], r.K, r.J, r.mid...), r.post...)
+// recordRun records the run r of the parse p in runs (run.record). It charges the record, its entry
+// in the map when the key is new, and its elements when they do not fit in the old run's list, which
+// it then updates in place.
+func recordRun[V any](p *Parser, runs map[runKey]*runRecordOf[V], r *RunStateOf[V]) {
+	elems, fresh := recordElems(r.old, r.mid, r.post, r.K, r.J, r.T)
+	n := len(runs)
+	runs[r.key] = &runRecordOf[V]{gen: p.gen, elems: elems}
+	p.runBytes += uint64(unsafe.Sizeof(runRecordOf[V]{}))
+	if len(runs) != n {
+		p.runBytes += runEntryBytes
 	}
-	return &runRecordOf[V]{gen: gen, elems: elems}
+	if fresh {
+		p.runBytes += uint64(cap(elems)) * uint64(unsafe.Sizeof(runElemOf[V]{}))
+	}
 }
+
+// recordElems returns the elements of a run that takes over old: old[:k] and mid, and, when j is not
+// negative, old[j:j+t] and post after them. It builds them in old's list when they fit there, and
+// otherwise in a new list of exactly their number, which it reports as fresh.
+func recordElems[E any](old, mid, post []E, k, j, t int) (elems []E, fresh bool) {
+	n := k + len(mid)
+	if j >= 0 {
+		n += t + len(post)
+	}
+	if n > cap(old) {
+		elems = append(make([]E, 0, n), old[:k]...)
+		elems = append(elems, mid...)
+		if j >= 0 {
+			elems = append(append(elems, old[j:j+t]...), post...)
+		}
+		return elems, true
+	}
+	if j < 0 {
+		return append(old[:k], mid...), false
+	}
+	return append(slices.Replace(old[:j+t], k, j, mid...), post...), false
+}
+
+// runEntryBytes is the bytes of the entry of a record in a map of runs: its key and pointer.
+const runEntryBytes = uint64(unsafe.Sizeof(runKey{})) + ptrBytes
 
 // seedRead counts a read of the seed of a growth, or a reuse of a result that depends on seeds, of
 // the growths from gamma[i] on: a run in which one happens is not recorded (runClean). The engine
 // also logs i for a test; the library needs only the count.
 func (p *Parser) seedRead(int) { p.seedReads++ }
 
-// runBytes returns the bytes of the run records runs, as a parse under a memory limit counts them.
+// runBytes returns the bytes of the run records runs, as a parse under a memory limit counts them:
+// each record, its entry in the map and its list of elements by capacity.
 func runBytes[V any](runs map[runKey]*runRecordOf[V]) uint64 {
 	var n uint64
 	for _, run := range runs {
-		n += uint64(unsafe.Sizeof(runRecordOf[V]{})) + uint64(cap(run.elems))*uint64(unsafe.Sizeof(runElemOf[V]{}))
+		n += uint64(unsafe.Sizeof(runRecordOf[V]{})) + runEntryBytes + uint64(cap(run.elems))*uint64(unsafe.Sizeof(runElemOf[V]{}))
 	}
 	return n
 }
