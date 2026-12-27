@@ -16,7 +16,10 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   base), then messages the integrator. A
   new READY line for the same work says which line it supersedes.
 - **Withdraw**: `.agents/scripts/ready.sh --withdraw <branch> <sha> "<reason>"` appends the `WITHDRAWN` line that
-  takes a READY line back. Don't edit a line by hand.
+  takes a READY line back. Don't edit a line by hand. The READY copies of one branch at one tip are numbered
+  `copy 1`, `copy 2`, … in file order. One call withdraws every outstanding copy; `--copy <k>` withdraws only copy
+  `<k>`, so a superseded copy can go while a newer copy with its review verdict stays READY. A WITHDRAWN line
+  names its copy (`copy <k>`); a line without a number covers the earliest copy that no numbered line covers.
 - **LEADER go**: the leader appends `LEADER go <branch> <sha> (<why: review verdict, perf
   result>)`, and names the train when ordering matters. A candidate enters a train only after
   its acceptance conditions are met: review, perf and the leader's go.
@@ -26,7 +29,9 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - The leader moves finished history (LANDED, WITHDRAWN and superseded lines) into
   `landing-train-archive.md`. Do it in one quick read-modify-write, and re-read the file
   right before writing so that no concurrent append is lost. Keep every current READY line,
-  every LEADER line and every open note.
+  every LEADER line and every open note. Move all lines of one branch at one tip together:
+  copy numbers are positions in this file, so a WITHDRAWN line that stays while its READY
+  copies move would cover a different copy.
 
 ## Lane checks before READY
 
