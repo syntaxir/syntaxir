@@ -85,9 +85,7 @@ rule ws = [ ]*
 		// A walk of r from an earlier start after walks that fell short of the minimum: it must build
 		// its own elements, though those walks left records that it passes.
 		{Name: "a walk past the record of one below the minimum", Src: ScanPastBelowMinimum, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
-		// A stream whose element rule is a leaf with a scan: under threshold-store-all every evaluation of
-		// the element is long and stores an entry, so the stream units of the control differ from the
-		// default ones, and the stream parse is compared with the engine in the control's mode.
+		// A stream whose element rule is a threshold rule that the stream calls once at each position.
 		{Name: "stream of scan elements", Src: `@start
 rule main = item* #stream !.
 rule item = (&([a-z]* ";") [a-z])* ";"
@@ -365,6 +363,15 @@ rule g = "k" { s != "q" } ("a" @error("an a"))*
 		{Name: "threshold rule, stream start", Src: `rule main = (([a-c] / "é") ";" @error("an item"))* #stream $$
 `, Inputs: []string{"", "a;", "a;b;c;é;a;b;c;é;", strings.Repeat("a;", 7), strings.Repeat("a;", 8), strings.Repeat("é;", 9), strings.Repeat("a;", 30),
 			strings.Repeat("a;", 8) + "?", strings.Repeat("a;", 30) + "a", "a"}},
+		// The alternatives of an element call w at one start, so its entries answer calls inside a
+		// stream. An evaluation below the threshold stores none, and under threshold-store-all it
+		// does, so the stream units of that control differ from the default ones
+		// (TestStreamUnitsOfTheStoreAllControl).
+		{Name: "threshold rule, stream elements", Src: `@start
+rule main = item* #stream $$
+rule item = w "x" / w "y" / w ";"
+rule w = ("a" @error("an a"))*
+`, Inputs: append(thresholdRuns([]string{"a"}, "x", ";", "?"), "", "aa;aay;", strings.Repeat("aaa;", 20))},
 	}
 }
 
