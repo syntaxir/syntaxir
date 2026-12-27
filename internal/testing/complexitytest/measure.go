@@ -197,6 +197,53 @@ type Series struct {
 	Costs []Cost
 }
 
+// Measure measures the control on the parser p at sizes with backend b, as the package function
+// Measure does, except that the parse of an input of an Invalid control must fail with a syntax
+// error (ParseOutcome), so that the input keeps its recovery pass.
+func (c Control) Measure(p *engine.Parser, sizes []int, b engine.Backend, cap uint64) (Series, error) {
+	s := Series{Sizes: sizes}
+	for _, n := range sizes {
+		cost, err := c.steps(p, c.Input(n), b, cap, 256)
+		if err != nil {
+			return s, fmt.Errorf("size %d: %w", n, err)
+		}
+		s.Costs = append(s.Costs, cost)
+	}
+	return s, nil
+}
+
+// ExactSteps is the package function ExactSteps for an input of the control, whose parse must end
+// as ParseOutcome expects.
+func (c Control) ExactSteps(p *engine.Parser, input string, b engine.Backend, cap uint64) (Cost, error) {
+	return c.steps(p, input, b, cap, 0)
+}
+
+func (c Control) steps(p *engine.Parser, input string, b engine.Backend, cap, tolDiv uint64) (Cost, error) {
+	cost, err := steps(ordinary(p, input, b), cap, tolDiv)
+	if err != nil || cost.Capped {
+		return cost, err
+	}
+	if err := c.ParseOutcome(cost.ParseErr); err != nil {
+		return Cost{}, err
+	}
+	return cost, nil
+}
+
+// ParseOutcome checks the error err of a parse of an input of the control, which finished within
+// its limits: no error for a valid control, and a syntax error for an Invalid one. It returns the
+// error that breaks that, or nil.
+func (c Control) ParseOutcome(err error) error {
+	switch {
+	case !c.Invalid:
+		return err
+	case err == nil:
+		return errors.New("complexitytest: the input of an invalid control parses")
+	case isSyntaxError(err):
+		return nil
+	}
+	return err
+}
+
 // Measure builds the input of every size with build, checks that it parses, and measures the
 // cost with the untraced Steps. The sizes are n, 2n and 4n for the three-point series of the
 // suite; any number of doubling sizes is accepted.
