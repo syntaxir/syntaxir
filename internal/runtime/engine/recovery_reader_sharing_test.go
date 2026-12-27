@@ -39,13 +39,13 @@ func TestRecoverySharingReader(t *testing.T) {
 			t.Run(b.String()+"/"+u.String(), func(t *testing.T) {
 				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true}
 				units := func(o ParseOptions) uint64 {
-					var n uint64
+					var n runtime.ComputeReport
 					o.ComputeReport = &n
 					_, err := prog.ParseWith("main", invalid, o)
 					if !isSyntaxErrors(err) {
 						t.Fatalf("string parse: %v, want the recovered parse", err)
 					}
-					return n
+					return n.Units
 				}
 				off := o
 				off.Tune.ShareMut = state.ShareOff
@@ -76,13 +76,13 @@ func TestRecoverySharingReader(t *testing.T) {
 				want := units(o)
 				differs := 0
 				for _, sh := range readerShapes {
-					var n uint64
+					var n runtime.ComputeReport
 					mut.ComputeReport = &n
 					gn, err := prog.parseShape(sh, invalid, mut)
 					if !isSyntaxErrors(err) {
 						t.Fatalf("mutant, %s: %s", sh.name, codegentest.ResultJSON(gn, err))
 					}
-					if n != want {
+					if n.Units != want {
 						differs++
 					}
 				}
@@ -124,20 +124,21 @@ rule digit = [0-9]`, 1)
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {
 		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true}
-			var free uint64
-			o.ComputeReport = &free
+			var freeReport runtime.ComputeReport
+			o.ComputeReport = &freeReport
 			if _, err := prog.ParseWith("main", invalid, o); !isSyntaxErrors(err) {
 				t.Fatalf("%s/%s, string parse: %v, want the recovered parse", b, u, err)
 			}
+			free := freeReport.Units
 			for _, sh := range shapes {
 				run := func(mut int, memory uint64) (string, uint64, error) {
 					q := o
-					var n uint64
+					var n runtime.ComputeReport
 					q.ComputeReport = &n
 					q.Tune.ShareMut = mut
 					q.Limits.Memory = memory
 					gn, err := prog.parseShape(sh, invalid, q)
-					return codegentest.ResultJSON(gn, err), n, err
+					return codegentest.ResultJSON(gn, err), n.Units, err
 				}
 				// least returns the least memory limit under which the parse under the mutant mut
 				// recovers.

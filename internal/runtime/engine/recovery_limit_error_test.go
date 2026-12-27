@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -55,7 +56,7 @@ rule d = `+strings.Repeat("&[a-z] ", 4000)+`[a-z]`, "main")
 		q := p.OnBackend(b)
 		for _, e := range limitErrorForms {
 			t.Run(fmt.Sprintf("%v/%s", b, e.name), func(t *testing.T) {
-				var strict, total uint64
+				var strict, total runtime.ComputeReport
 				unlimited := engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited})
 				if err := e.run(q, in, unlimited, engine.WithoutRecovery(), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
 					t.Fatal("the strict parse", err)
@@ -63,8 +64,8 @@ rule d = `+strings.Repeat("&[a-z] ", 4000)+`[a-z]`, "main")
 				if err := e.run(q, in, unlimited, engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
 					t.Fatal("no recovery", err)
 				}
-				if strict < 100_000 || strict > one || total-strict <= one+strict {
-					t.Fatalf("units: strict %d, total %d, the default of a pass %d", strict, total, one)
+				if strict.Units < 100_000 || strict.Units > one || total.Units-strict.Units <= one+strict.Units {
+					t.Fatalf("units: strict %d, total %d, the default of a pass %d", strict.Units, total.Units, one)
 				}
 				// A stop overshoots the limit by the units between two checks, far fewer than those of
 				// the strict pass.
@@ -72,12 +73,12 @@ rule d = `+strings.Repeat("&[a-z] ", 4000)+`[a-z]`, "main")
 					var le *runtime.LimitError
 					if !errors.As(err, &le) || le.Kind != runtime.LimitCompute {
 						t.Errorf("%s: %v, want a compute limit", name, err)
-					} else if le.Limit != limit || le.Used <= limit || le.Used-limit >= strict/2 || le.Requested != 0 {
-						t.Errorf("%s: limit %d, used %d, requested %d, want the limit %d and a use just past it; the strict pass spent %d", name, le.Limit, le.Used, le.Requested, limit, strict)
+					} else if le.Limit != limit || le.Used <= limit || le.Used-limit >= strict.Units/2 || le.Requested != 0 || le.Pass != instrument.PassRecovery {
+						t.Errorf("%s: limit %d, used %d, requested %d, %v pass, want the limit %d and a use just past it in the recovery pass; the strict pass spent %d", name, le.Limit, le.Used, le.Requested, le.Pass, limit, strict.Units)
 					}
 				}
 				check("default", e.run(q, in), one)
-				check("explicit", e.run(q, in, engine.WithLimits(runtime.Limits{Compute: total - 1})), total-1)
+				check("explicit", e.run(q, in, engine.WithLimits(runtime.Limits{Compute: total.Units - 1})), total.Units-1)
 			})
 		}
 	}

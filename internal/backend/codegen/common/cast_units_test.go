@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // castUnitsGrammar casts lists and tuples in predicates, so that a cast that fails lets the parse go
@@ -108,16 +109,16 @@ func TestCastJoinUnitsWithinBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, in := range inputs {
-		var used uint64
+		var used sxirruntime.ComputeReport
 		if _, err := prog.ParseWith("main", in, engine.ParseOptions{ComputeReport: &used}); err != nil {
 			t.Fatal(err)
 		}
 		n := uint64(len(in))
-		if each := 63 * n; used < each {
-			t.Errorf("%d characters: %d units, want at least %d for the alternatives of the join", n, used, each)
+		if each := 63 * n; used.Units < each {
+			t.Errorf("%d characters: %d units, want at least %d for the alternatives of the join", n, used.Units, each)
 		}
-		if limit := c.Budget.PerUnit*n + c.Budget.Fixed; used > limit {
-			t.Errorf("%d characters: %d units over the budget of %d", n, used, limit)
+		if limit := c.Budget.PerUnit*n + c.Budget.Fixed; used.Units > limit {
+			t.Errorf("%d characters: %d units over the budget of %d", n, used.Units, limit)
 		}
 	}
 }

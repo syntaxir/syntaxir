@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 )
 
 // BudgetCheckInterval is the number of compute units between two observations of cancellation.
@@ -74,6 +75,65 @@ type BudgetControl struct {
 	memP    *Parser
 	// hotP is the parser whose profile names the hotspot of an exceeded compute limit.
 	hotP *Parser
+
+	// Pass is the pass of the parse that the control counts, which a LimitError of an exceeded
+	// compute limit names. recovering is set once the recovery pass of the parse has started, and
+	// strictUnits then holds the units of its strict pass (StartRecoveryPass).
+	Pass        instrument.Pass
+	recovering  bool
+	strictUnits uint64
+}
+
+// Units returns the compute units that the control has counted, what a Compute limit counts (as
+// LimitError.Used does): Used without the Document work Doc.
+func (c *BudgetControl) Units() uint64 { return c.Used - c.Doc }
+
+// StartRecoveryPass marks the start of the recovery pass of the parse whose units c counts, which
+// the pass p labels (instrument.PassRecovery, unless a test swaps the passes): the units so far are
+// those of the strict pass, and those that follow are the recovery pass's. The count goes on, as one
+// Compute limit covers both passes. It is safe on a nil receiver.
+func (c *BudgetControl) StartRecoveryPass(p instrument.Pass) {
+	if c == nil {
+		return
+	}
+	c.strictUnits, c.Pass, c.recovering = c.Units(), p, true
+}
+
+// LabelPass returns the pass that the observation of a parse names for the pass p: p itself, unless
+// a test swaps the passes (mut is PassSwapped).
+func LabelPass(mut int, p instrument.Pass) instrument.Pass {
+	if mut == PassSwapped {
+		return instrument.PassRecovery - p
+	}
+	return p
+}
+
+// ReportPasses is Report, as the driver of the passes calls it: under the setting mut of the tests
+// (Tuning.PassMut) it swaps the units of the passes or reports all of them as strict.
+func (c *BudgetControl) ReportPasses(out *runtime.ComputeReport, mut int) {
+	c.Report(out)
+	switch mut {
+	case PassSwapped:
+		out.StrictUnits, out.RecoveryUnits = out.RecoveryUnits, out.StrictUnits
+	case PassReportAllStrict:
+		out.StrictUnits, out.RecoveryUnits = out.Units, 0
+	}
+}
+
+// Report stores in out the units that c has counted, in total and by pass: before the start of the
+// recovery pass every unit is the strict pass's (StartRecoveryPass). A nil control, which a parse
+// rejected before it starts has, reports zeros.
+func (c *BudgetControl) Report(out *runtime.ComputeReport) {
+	if c == nil {
+		*out = runtime.ComputeReport{}
+		return
+	}
+	units := c.Units()
+	if !c.recovering {
+		*out = runtime.ComputeReport{Units: units, StrictUnits: units}
+		return
+	}
+	*out = runtime.ComputeReport{Units: units, StrictUnits: c.strictUnits, RecoveryUnits: units - c.strictUnits}
 }
 
 // ResolveLimits returns the limits a parse runs under for an input of n units of its position
@@ -285,7 +345,7 @@ func (c *BudgetControl) chargeSlow() {
 	if c.Limits.Compute != 0 && c.Used > c.Limits.Compute {
 		panic(Fatal{Err: &runtime.LimitError{
 			Kind: runtime.LimitCompute, Limit: c.Limits.Compute - c.unreported(),
-			Used: c.Used - c.unreported(), Hotspot: c.hotspot(),
+			Used: c.Used - c.unreported(), Hotspot: c.hotspot(), Pass: c.Pass,
 		}})
 	}
 }

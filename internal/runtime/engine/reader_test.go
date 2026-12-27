@@ -65,7 +65,7 @@ func checkReaderMatchesString(t *testing.T, prog *Program, in string, o ParseOpt
 // checkReaderMatchesStringRecording is checkReaderMatchesString with expectations recorded or not.
 func checkReaderMatchesStringRecording(t *testing.T, prog *Program, in string, o ParseOptions, expectations bool) {
 	t.Helper()
-	var wantUnits, wantRecUnits uint64
+	var wantUnits, wantRecUnits runtime.ComputeReport
 	o.Expectations, o.ComputeReport = expectations, &wantUnits
 	n, err := prog.ParseWith("main", in, o)
 	want := codegentest.ResultJSON(n, err)
@@ -73,17 +73,17 @@ func checkReaderMatchesStringRecording(t *testing.T, prog *Program, in string, o
 	rec.Recognize, rec.ComputeReport = true, &wantRecUnits
 	_, rerr := prog.ParseWith("main", in, rec)
 	for _, sh := range readerShapes {
-		var units, recUnits uint64
+		var units, recUnits runtime.ComputeReport
 		o.ComputeReport = &units
 		gn, gerr := prog.parseShape(sh, in, o)
 		got := codegentest.ResultJSON(gn, gerr)
-		if got != want || units != wantUnits {
-			t.Errorf("input %q, %s, expectations %v: reader parse differs from the string parse\n string %s (%d units)\n reader %s (%d units)", in, sh.name, expectations, want, wantUnits, got, units)
+		if got != want || units.Units != wantUnits.Units {
+			t.Errorf("input %q, %s, expectations %v: reader parse differs from the string parse\n string %s (%d units)\n reader %s (%d units)", in, sh.name, expectations, want, wantUnits.Units, got, units.Units)
 		}
 		rec.ComputeReport = &recUnits
 		_, gerr = prog.parseShape(sh, in, rec)
-		if fmt.Sprint(gerr) != fmt.Sprint(rerr) || recUnits != wantRecUnits {
-			t.Errorf("input %q, %s: reader recognition gives %v (%d units), string recognition %v (%d units)", in, sh.name, gerr, recUnits, rerr, wantRecUnits)
+		if fmt.Sprint(gerr) != fmt.Sprint(rerr) || recUnits.Units != wantRecUnits.Units {
+			t.Errorf("input %q, %s: reader recognition gives %v (%d units), string recognition %v (%d units)", in, sh.name, gerr, recUnits.Units, rerr, wantRecUnits.Units)
 		}
 	}
 }
@@ -115,7 +115,7 @@ func TestReaderLimits(t *testing.T) {
 	prog := mustCompile(t, readerTextGrammar)
 	in := "é,日本\n𝄞x,y,abc,é,\x80d"
 	readerVariants(t, func(t *testing.T, o ParseOptions) {
-		var units uint64
+		var units runtime.ComputeReport
 		o.ComputeReport = &units
 		if _, err := prog.ParseWith("main", in, o); err != nil {
 			t.Fatal(err)
@@ -124,7 +124,7 @@ func TestReaderLimits(t *testing.T) {
 		if o.Unit == sxirinput.CodePoints {
 			n = uint64(len([]rune(in)))
 		}
-		for _, c := range []uint64{1, units / 2, units - 1, units} {
+		for _, c := range []uint64{1, units.Units / 2, units.Units - 1, units.Units} {
 			o := o
 			o.Limits.Compute = c
 			checkReaderMatchesString(t, prog, in, o)
@@ -170,17 +170,17 @@ func TestReaderDefaultBudget(t *testing.T) {
 	prog := mustCompile(t, streamScanGrammar)
 	head := "#records\n" + strings.Repeat("a", 300) + "\n"
 	readerVariants(t, func(t *testing.T, o ParseOptions) {
-		var units uint64
+		var units runtime.ComputeReport
 		o.ComputeReport = &units
 		o.Limits.Compute = runtime.Unlimited
 		if _, err := prog.ParseWith("main", head, o); err != nil {
 			t.Fatal(err)
 		}
-		if units <= limits.DefaultBudget(uint64(len(head))) {
-			t.Fatalf("the first record costs %d units, within the default budget of its input", units)
+		if units.Units <= limits.DefaultBudget(uint64(len(head))) {
+			t.Fatalf("the first record costs %d units, within the default budget of its input", units.Units)
 		}
 		o.Limits.Compute = 0
-		in := head + strings.Repeat("k\n", int(units/1024))
+		in := head + strings.Repeat("k\n", int(units.Units/1024))
 		if _, err := prog.ParseWith("main", in, o); err != nil {
 			t.Fatalf("string: %v", err)
 		}

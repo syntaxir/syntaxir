@@ -311,6 +311,13 @@ func untimed(prof *sxirinstrument.Profile) sxirinstrument.ProfileSnapshot {
 	for k := range snap.Rules {
 		snap.Rules[k].Time, snap.Rules[k].SelfTime = 0, 0
 	}
+	for j := range snap.Passes {
+		p := &snap.Passes[j]
+		p.Time = 0
+		for k := range p.Rules {
+			p.Rules[k].Time, p.Rules[k].SelfTime = 0, 0
+		}
+	}
 	return snap
 }
 
@@ -580,6 +587,13 @@ func engineObservation(t *testing.T, prog *engine.Program, r agreeReport, in str
 	snap.Time = 0
 	for k := range snap.Rules {
 		snap.Rules[k].Time, snap.Rules[k].SelfTime = 0, 0
+	}
+	for j := range snap.Passes {
+		p := &snap.Passes[j]
+		p.Time = 0
+		for k := range p.Rules {
+			p.Rules[k].Time, p.Rules[k].SelfTime = 0, 0
+		}
 	}
 	return events, snap, err
 }

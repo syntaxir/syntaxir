@@ -151,7 +151,7 @@ const tsSpentHarness = tsWorkerMain + `
     const m = await import("./g" + i + ".ts");
     for (const input of inputs[i]) {
       for (const unit of [m.CodePoints, m.Bytes]) {
-        const report = { units: 0 };
+        const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
         let err;
         try {
           const r = m.parseWithOptions(input, { unit, computeReport: report, limits: { compute: 2 ** 40 } });

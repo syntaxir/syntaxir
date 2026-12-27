@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
@@ -209,13 +210,13 @@ func TestParseStreamStartActionNotEvaluated(t *testing.T) {
 	// The reference build counts no units and refuses a report, so there the units are 0 and the
 	// other checks run alone.
 	units := func(prog *Program, in string, emit func(value.Node) error, b Backend) (uint64, error) {
-		var u uint64
+		var u sxirruntime.ComputeReport
 		o := ParseOptions{Backend: b}
 		if state.BudgetControlsEnabled {
 			o.ComputeReport = &u
 		}
 		err := prog.ParseStreamWith("main", strings.NewReader(in), emit, o)
-		return u, err
+		return u.Units, err
 	}
 	count := func(n *int) func(value.Node) error { return func(value.Node) error { *n++; return nil } }
 	// The action takes a text and a length, whose units an evaluation would count.

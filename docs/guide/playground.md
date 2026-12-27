@@ -24,7 +24,7 @@ a result panel. Every edit re-parses after a short pause; the grammar is compile
 | **Format** | Formats the grammar like `sxir fmt`, keeping comments. The change can be undone |
 | **Share** | Copies a link that holds the grammar, the input and the options (see [shared links](#shared-links)) |
 | Status line | Whether the input matched (with or without a value, or after recovering from errors), the number of nodes, the start rule and the parse time |
-| Errors | Grammar errors with their positions, the syntax error that stopped the parse, or, for an input that the parse recovered from, the syntax error of the parse without recovery followed by the other errors it recovered from. A mistake that both report is listed once. Click one to jump to it. The editors also mark the position and the line number |
+| Errors | Grammar errors with their positions, the syntax error that stopped the parse, or, for an input that the parse recovered from, the syntax error of the parse without recovery followed by the other errors it recovered from. A mistake that both report is listed once. When a recovery pass ran, the status line says so and each error names its pass. Click one to jump to it. The editors also mark the position and the line number |
 
 The result panel has six tabs:
 
@@ -111,15 +111,15 @@ page or Node:
 | Method | Request | Response |
 |:--|:--|:--|
 | `compile` | `{grammar}` | `{ok, package, rules: [{name, type, line, col}], types: [{name, kind, spec, line, col}], start, diagnostics: [{line, col, message}]}` |
-| `parse` | `{grammar, input, start, unit, backend, recognize, missingTokens, noRecovery, sourceInfo, defaultValue, maxDepth, runs}` | `{compile, start, matched, json, sexpr, nodes, depth, errors: [{pos, line, col, expected, messages, message}], recovered, error, micros, runs}` |
+| `parse` | `{grammar, input, start, unit, backend, recognize, missingTokens, noRecovery, sourceInfo, defaultValue, maxDepth, runs}` | `{compile, start, matched, json, sexpr, nodes, depth, errors: [{pos, line, col, expected, messages, message}], recovered, pass, error, micros, runs}` |
 | `format` | `{grammar}` | `{formatted, diagnostics}` |
 | `generate` | `{grammar, language, package, start, types, recognize}` | `{code, files: [{path, content}], diagnostics}` |
-| `version` | | `{go, module, revision, modified}` |
+| `version` | | `{go, module, revision, modified, recoveryOptions}` |
 
 `matched` is true when the parse succeeded, including a start rule that matches without producing a value (then
 `json` is empty) and a parse that recovered from errors (then `recovered` is true and `errors` lists them); a syntax
 error that stops the parse, or another error such as a runtime error in an action, makes it false. `json` and `sexpr` are exactly what `sxir parse` prints with `-f json` and `-f sexpr` (with `-source-info` when `sourceInfo` is true, without the final newline), and
-`message` is the description of an error as the command prints it after `line:col:`. `missingTokens` and `noRecovery` are the `-missing-tokens` and `-no-recovery` of the command; a negative `missingTokens` is an `error`. `maxDepth` overrides the [nesting limit](#nesting-limits) (for any backend); `nodes` and `depth` are the number of
+`message` is the description of an error as the command prints it after `line:col:`. `missingTokens` and `noRecovery` are the `-missing-tokens` and `-no-recovery` of the command; a negative `missingTokens` is an `error`. `pass` is `recovery` when a recovery pass ran, and absent otherwise. `recoveryOptions` in the response of `version` is true when the binary takes `missingTokens` and `noRecovery`. `maxDepth` overrides the [nesting limit](#nesting-limits) (for any backend); `nodes` and `depth` are the number of
 nodes of the tree and how deeply they nest. `runs` (default 1, at most 100) parses the input that many times; `micros`
 is then the median time of those parses and `runs` is the number of parses it is measured over. An empty `start` selects the grammar's default start rule; a `start` that is not a start rule is reported as the
 error `rule X is not a start rule; parsing can begin only at a rule marked @start`, or `rule X is not defined` if

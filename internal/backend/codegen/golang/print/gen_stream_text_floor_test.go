@@ -117,7 +117,7 @@ func main() {
 				var opts []g.ParseOption
 				name := "plain"
 				if report {
-					var units uint64
+					var units sxirruntime.ComputeReport
 					opts, name = append(opts, sxirruntime.WithComputeReport(&units)), "report"
 				}
 				err := g.ParseStream(&chunkReader{s: in, size: size}, func(g.Node) error { return nil }, opts...)

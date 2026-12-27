@@ -195,7 +195,7 @@ func TestTraceEventJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"kind":"skipped","rule":"r","level":0,"depth":0,"pos":0,"lookahead":false,"matched":false,"end":0,"memo":false,"evals":0,"reusedElements":0,"examined":0,"skipReason":"first-character"}`
+	want := `{"kind":"skipped","pass":"strict","rule":"r","level":0,"depth":0,"pos":0,"lookahead":false,"matched":false,"end":0,"memo":false,"evals":0,"reusedElements":0,"examined":0,"skipReason":"first-character"}`
 	if string(b) != want {
 		t.Fatalf("got %s", b)
 	}
@@ -351,6 +351,13 @@ func TestProfileSnapshotJSON(t *testing.T) {
 	for i := range s.Rules {
 		s.Rules[i].Time, s.Rules[i].SelfTime = 0, 0
 	}
+	for j := range s.Passes {
+		p := &s.Passes[j]
+		p.Time = 0
+		for i := range p.Rules {
+			p.Rules[i].Time, p.Rules[i].SelfTime = 0, 0
+		}
+	}
 	got, err := json.MarshalIndent(struct {
 		Events   []TraceEvent    `json:"events"`
 		Snapshot ProfileSnapshot `json:"snapshot"`
@@ -411,8 +418,100 @@ func TestProfileHotspot(t *testing.T) {
 	if got := pr.Hotspot(); got != "a" {
 		t.Errorf("ties go to more repeats, then the smaller name: %q", got)
 	}
-	pr = &Profile{rows: []*RuleProfile{{Rule: "once", MaxEvals: 1}}}
+	pr = &Profile{profileTable: profileTable{rows: []*RuleProfile{{Rule: "once", MaxEvals: 1}}}}
 	if got := pr.Hotspot(); got != "" {
 		t.Errorf("a rule evaluated once at each position is no hotspot: %q", got)
+	}
+}
+
+// inPass returns e as an event of the pass p.
+func inPass(p Pass, e TraceEvent) TraceEvent {
+	e.Pass = p
+	return e
+}
+
+// TestProfilePasses replays a parse with recovery enabled whose strict pass fails and whose
+// recovery pass skips a call: the rows of each pass count the calls of that pass and add up to the
+// totals, the parse is one parse with one call of the start rule in each pass, and a rule that both
+// passes evaluate at a position makes no repeat, while one that the recovery pass evaluates there
+// twice does.
+func TestProfilePasses(t *testing.T) {
+	var pr Profile
+	r := pr.Recorder()
+	for _, e := range []TraceEvent{
+		enter("s", 1, 0), enter("e", 2, 0), exit("e", 2, 0, 0, false, 1, 3), exit("s", 1, 0, 0, false, 1, 3),
+	} {
+		r.Record(inPass(PassStrict, e))
+	}
+	for _, e := range []TraceEvent{
+		enter("s", 1, 0), enter("e", 2, 0), exit("e", 2, 0, 0, false, 1, 3), enter("e", 2, 0), exit("e", 2, 0, 0, false, 1, 3),
+		{Kind: TraceSkipped, Rule: "c", Depth: 2, Pos: 1, SkipReason: SkipFirstCharacter}, exit("s", 1, 0, 3, true, 1, 3),
+	} {
+		r.Record(inPass(PassRecovery, e))
+	}
+	r.Close()
+	s := pr.Snapshot()
+	if len(s.Passes) != 2 || s.Passes[0].Pass != PassStrict || s.Passes[1].Pass != PassRecovery {
+		t.Fatalf("passes %+v", s.Passes)
+	}
+	sp, rp := s.Passes[0], s.Passes[1]
+	if s.Parses != 1 || sp.Parses != 1 || rp.Parses != 1 {
+		t.Errorf("parses %d, strict pass %d, recovery pass %d", s.Parses, sp.Parses, rp.Parses)
+	}
+	if s.Calls != 5 || sp.Calls != 2 || rp.Calls != 3 || s.Skipped != 1 || sp.Skipped != 0 || rp.Skipped != 1 || s.Examined != 6 || rp.Examined != 3 {
+		t.Errorf("totals %+v, strict pass %+v, recovery pass %+v", s, sp, rp)
+	}
+	if sp.Passes != nil || rp.Passes != nil {
+		t.Error("the snapshot of a pass has passes")
+	}
+	row := func(ps ProfileSnapshot, rule string) RuleProfile {
+		for _, r := range ps.Rules {
+			if r.Rule == rule {
+				return r
+			}
+		}
+		return RuleProfile{}
+	}
+	if e := row(s, "e"); e.Calls != 3 || e.Repeats != 1 || e.MaxEvals != 2 {
+		t.Errorf("e: %+v", e)
+	}
+	if e := row(sp.ProfileSnapshot, "e"); e.Calls != 1 || e.Repeats != 0 || e.MaxEvals != 1 {
+		t.Errorf("e in the strict pass: %+v", e)
+	}
+	if e := row(rp.ProfileSnapshot, "e"); e.Calls != 2 || e.Repeats != 1 || e.MaxEvals != 2 {
+		t.Errorf("e in the recovery pass: %+v", e)
+	}
+	if s := row(s, "s"); s.Repeats != 0 || s.MaxEvals != 1 || s.Calls != 2 {
+		t.Errorf("s, the start rule of both passes: %+v", s)
+	}
+	if c := row(rp.ProfileSnapshot, "c"); c.Skipped != 1 || len(c.SkipReasons) != 1 || row(sp.ProfileSnapshot, "c").Rule != "" {
+		t.Errorf("c: recovery pass %+v, strict pass %+v", c, row(sp.ProfileSnapshot, "c"))
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back ProfileSnapshot
+	if err := json.Unmarshal(data, &back); err != nil || !strings.Contains(string(data), `"passes":[{"pass":"strict","parses":1,`) || !reflect.DeepEqual(back, s) {
+		t.Errorf("JSON %s: %v, read back %+v", data, err, back)
+	}
+}
+
+// TestPassText checks the names of the passes and that only those read back.
+func TestPassText(t *testing.T) {
+	for p, name := range map[Pass]string{PassStrict: "strict", PassRecovery: "recovery"} {
+		b, err := p.MarshalText()
+		var back Pass
+		if err != nil || string(b) != name || p.String() != name || back.UnmarshalText(b) != nil || back != p {
+			t.Errorf("%d: %q, %v, read back %v", p, b, err, back)
+		}
+	}
+	var p Pass
+	if err := p.UnmarshalText([]byte("other")); err == nil {
+		t.Error("an unknown pass reads back")
+	}
+	e := TraceEvent{Kind: TraceEnter, Pass: PassRecovery, Rule: "s"}
+	if data, _ := json.Marshal(e); !strings.Contains(string(data), `"kind":"enter","pass":"recovery"`) {
+		t.Errorf("event JSON %s", data)
 	}
 }

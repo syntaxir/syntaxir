@@ -135,23 +135,23 @@ func main() {
 	input := strings.Repeat("z", 1000) + "!" + strings.Repeat("a", 20000)
 	budget := uint64(len(input)) * 1024
 	for _, f := range forms {
-		var strict, total uint64
+		var strict, total sxirruntime.ComputeReport
 		f.parse(input, s.WithoutRecovery(), compute(sxirruntime.Unlimited), sxirruntime.WithComputeReport(&strict))
-		if strict < 100_000 || strict > budget {
-			findings = append(findings, fmt.Sprintf("%s: the strict pass spends %d units", f.name, strict))
+		if strict.Units < 100_000 || strict.Units > budget {
+			findings = append(findings, fmt.Sprintf("%s: the strict pass spends %d units", f.name, strict.Units))
 		}
 		check := func(name string, limit, base uint64, opts ...option) {
 			err := f.parse(input, append(opts, sxirruntime.WithComputeReport(&total))...)
 			var e *sxirruntime.LimitError
 			if !errors.As(err, &e) || e.Kind != sxirruntime.LimitCompute {
 				findings = append(findings, fmt.Sprintf("%s, %s: no compute stop: %.200v", f.name, name, err))
-			} else if e.Limit != limit || e.Used != total-base || e.Used <= e.Limit || total <= strict {
-				findings = append(findings, fmt.Sprintf("%s, %s: limit %d and used %d, want %d and %d of %d units", f.name, name, e.Limit, e.Used, limit, total-base, total))
+			} else if e.Limit != limit || e.Used != total.Units-base || e.Used <= e.Limit || total.Units <= strict.Units {
+				findings = append(findings, fmt.Sprintf("%s, %s: limit %d and used %d, want %d and %d of %d units", f.name, name, e.Limit, e.Used, limit, total.Units-base, total.Units))
 			}
 		}
-		check("default", budget, strict)
-		check("default in code points", budget, strict, sxirruntime.WithUnit(sxirinput.CodePoints))
-		check("explicit", strict+50_000, 0, compute(strict+50_000))
+		check("default", budget, strict.Units)
+		check("default in code points", budget, strict.Units, sxirruntime.WithUnit(sxirinput.CodePoints))
+		check("explicit", strict.Units+50_000, 0, compute(strict.Units+50_000))
 	}
 	out, err := json.Marshal(findings)
 	if err != nil {

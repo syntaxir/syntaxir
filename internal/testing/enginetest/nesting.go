@@ -33,7 +33,7 @@ func NestingRuns(t *testing.T, c codegentest.NestingCase, s pass.Settings, b eng
 	for _, limit := range c.Limits {
 		for _, in := range c.Inputs(limit) {
 			for _, recognize := range []bool{false, true} {
-				var used uint64
+				var used sxirruntime.ComputeReport
 				o := engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize,
 					Limits: sxirruntime.Limits{Depth: uint64(limit), Compute: sxirruntime.Unlimited}}
 				units := "-"
@@ -42,7 +42,7 @@ func NestingRuns(t *testing.T, c codegentest.NestingCase, s pass.Settings, b eng
 				}
 				n, err := prog.ParseWith("", in, o)
 				if controlled {
-					units = fmt.Sprint(used)
+					units = fmt.Sprint(used.Units)
 				}
 				fmt.Fprintf(&out, "%d %q recognize=%t: %s units=%s\n", limit, in, recognize, codegentest.ResultJSON(n, err), units)
 			}

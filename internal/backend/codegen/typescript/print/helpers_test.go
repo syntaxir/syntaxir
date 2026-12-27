@@ -39,12 +39,12 @@ var (
 // its units too.
 func engineUnits(t *testing.T, src, start, in string, unit input.PositionUnit, recognize bool) uint64 {
 	t.Helper()
-	var units uint64
+	var units runtime.ComputeReport
 	_, err := mustCompile(t, src).ParseWith(start, in, engine.ParseOptions{Unit: unit, Recognize: recognize, ComputeReport: &units})
 	if limit := (*runtime.LimitError)(nil); errors.As(err, &limit) {
 		t.Fatalf("the engine's parse of %q from %s: %v", in, start, err)
 	}
-	return units
+	return units.Units
 }
 
 // tsEngineUnits returns a TypeScript Map from the position units of a generated parser, imported as
@@ -58,7 +58,7 @@ func tsEngineUnits(t *testing.T, src, start, in string, recognize bool) string {
 // tsUnitsOf is TypeScript that declares unitsOf, which returns the compute units that a run of a
 // generated parser, given its options, reports.
 const tsUnitsOf = `
-function unitsOf(unit:p.Unit,run:(o:p.ParseOptions)=>unknown):number{const report={units:0};run({unit,computeReport:report});return report.units}
+function unitsOf(unit:p.Unit,run:(o:p.ParseOptions)=>unknown):number{const report={units:0,strictUnits:0,recoveryUnits:0};run({unit,computeReport:report});return report.units}
 `
 
 // inferredType returns the value type the checker infers for the rule name, with the rules it

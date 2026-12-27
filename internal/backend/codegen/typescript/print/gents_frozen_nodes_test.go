@@ -214,7 +214,7 @@ const session = (mode: Mode): string[] => {
     kept.push({ v, was: dump(v) });
   };
   for (let k = 0; k <= c.edits.length; k++) {
-    const report = { units: 0 };
+    const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     const r = d.parse({ computeReport: report });
     const s = d.stats();
     let shared = 0;
@@ -422,7 +422,7 @@ const show = (n: P.Node | null): string => n === null ? "null" : P.marshal(n) + 
 const run = (freeze: boolean): string[] => {
   const out: string[] = [];
   try {
-    const report = { units: 0 };
+    const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     const { stream, error } = P.createStream({ computeReport: report, expectations: true });
     if (stream === null) throw error;
     const kept: { n: P.Node | null; was: string }[] = [];

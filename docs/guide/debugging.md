@@ -115,6 +115,8 @@ Some things to know:
   is part of the error, the last line says so: `The start rule matched up to L:C, but the input does not end there.`
 - Errors recovered with `#recover` are explained one by one, each marked `(recovered)`. The expectations of the
   expression a `#recover` recovered from are listed under the call that contains it, marked `(recovered by #recover)`.
+  The error of the parse without recovery comes first and is explained by the calls of that parse. When the parse with
+  recovery did not recover from that same error, it is marked `(without recovery)`.
 - `-n` limits the number of entries per error (default 10).
 
 ## What Does the Parser Do?
@@ -245,7 +247,8 @@ Traces grow quickly, so narrow them down:
 
   (`args` matched, so there is no failure to show; the error comes after the trace.)
 
-For tools, `-f json` prints one JSON object per event and line. Enter events have `event`, `rule`, `level` (if not 0),
+For tools, `-f json` prints one JSON object per event and line. Enter events have `event`, `pass` (`strict`, or
+`recovery` for the calls of the parse with recovery that an invalid input runs after the one without), `rule`, `level` (if not 0),
 `depth` (the absolute nesting depth, 1 for the start rule), `pos`, `line`, `col` and `lookahead`; exit events add
 `matched`, `end`, `endLine`, `endCol`, `memo`, `evals` (body evaluations), `examined` (the end of the input the call
 looked at), `reusedElements` when nonzero, and, with `-failures`, `failure`:
@@ -255,8 +258,8 @@ sxir trace -g config.sxir -f json -rule call -show-depth 1 -failures < bad.txt
 ```
 
 ```text
-{"event":"enter","rule":"call","depth":3,"pos":20,"line":2,"col":1}
-{"event":"exit","rule":"call","depth":3,"pos":20,"line":2,"col":1,"matched":false,"end":20,"endLine":2,"endCol":1,"evals":1,"examined":34,"failure":{"pos":33,"line":2,"col":14,"expected":["\")\"","\",\"","[ \\t\\n]"]}}
+{"event":"enter","pass":"strict","rule":"call","depth":3,"pos":20,"line":2,"col":1}
+{"event":"exit","pass":"strict","rule":"call","depth":3,"pos":20,"line":2,"col":1,"matched":false,"end":20,"endLine":2,"endCol":1,"evals":1,"examined":34,"failure":{"pos":33,"line":2,"col":14,"expected":["\")\"","\",\"","[ \\t\\n]"]}}
 sxir: 2:14: syntax error: expected ")", ",", [ \t\n]
 ```
 
@@ -343,7 +346,9 @@ places, which is normal.
 Flags: `-sort` chooses the column to sort by (`self`, the default, `time`, `calls`, `evals`, `memo`, `failed`,
 `repeats`, `consumed`, `wasted` or `name`), `-n` the number of rules shown (default 30, 0 for all), `-f json` prints the
 same data as JSON (times in nanoseconds), and `-s`, `-i`, `-unit` and `-backend` work as for `parse`. The profile is
-printed even when the input has a syntax error (the `result` line shows it), and the exit status is 0.
+printed even when the input has a syntax error (the `result` line shows it), and the exit status is 0. When a parse
+with recovery ran after the one without, a line before the table gives the calls of each, and the JSON has the counts
+of each in `passes`.
 
 ## Reading the Profile
 

@@ -55,6 +55,13 @@ func report(id, name string, run func(string, ...sxirruntime.ParseOption) error,
 	for i := range snap.Rules {
 		snap.Rules[i].Time, snap.Rules[i].SelfTime = 0, 0
 	}
+	for j := range snap.Passes {
+		p := &snap.Passes[j]
+		p.Time = 0
+		for i := range p.Rules {
+			p.Rules[i].Time, p.Rules[i].SelfTime = 0, 0
+		}
+	}
 	fmt.Printf("%s %s events=%d trace=%s profile=%s entered=%d err=%q perr=%q\n", id, name, len(events), sum(events), sum(snap), snap.Entered, fmt.Sprint(err), fmt.Sprint(perr))
 	if detail {
 		for _, e := range events {

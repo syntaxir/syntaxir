@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -47,15 +48,15 @@ func TestElementWiseUnitsOracle(t *testing.T) {
 				for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 					for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 						at := fmt.Sprintf("%q on %s in %s", input, backend, unit)
-						var got, want uint64
+						var got, want sxirruntime.ComputeReport
 						if _, err := p.ParseWith("file", input, ParseOptions{Backend: backend, Unit: unit, ComputeReport: &got}); err != nil {
 							t.Fatalf("%s: %v", at, err)
 						}
 						if _, err := base.ParseWith("file", input, ParseOptions{Backend: backend, Unit: unit, ComputeReport: &want}); err != nil {
 							t.Fatalf("%s, returning the capture: %v", at, err)
 						}
-						if want += c.extra(n, k); got != want {
-							t.Errorf("%s: %d units, want %d: those of the capture returned as it is plus the functions' for N=%d, K=%d", at, got, want, n, k)
+						if want.Units += c.extra(n, k); got.Units != want.Units {
+							t.Errorf("%s: %d units, want %d: those of the capture returned as it is plus the functions' for N=%d, K=%d", at, got.Units, want.Units, n, k)
 						}
 					}
 				}

@@ -7,6 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // A rule call counts one unit at its entry. A rule that reads no captures and takes callBody's unmemoized
@@ -21,17 +22,17 @@ rule expr = expr "+" "a" / "a"`
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want uint64
+	var want sxirruntime.ComputeReport
 	if _, err := mustCompile(t, src).ParseWith("main", "a+a+a", engine.ParseOptions{ComputeReport: &want}); err != nil {
 		t.Fatal(err)
 	}
 	out := codegentest.RunTSGrammarScriptWith(t, g, `import * as p from "./parser.ts";
-const report = { units: 0 };
+const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
 const r = p.parseWithOptions("a+a+a", { unit: p.CodePoints, computeReport: report });
 if (r.error !== null) throw new Error("parse failed");
 console.log(report.units);
 `, common.GenOptions{Start: "main"})
-	if out != fmt.Sprintf("%d\n", want) {
-		t.Fatalf("the parse counted %q units, want the engine's %d", out, want)
+	if out != fmt.Sprintf("%d\n", want.Units) {
+		t.Fatalf("the parse counted %q units, want the engine's %d", out, want.Units)
 	}
 }

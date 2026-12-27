@@ -25,7 +25,7 @@ type passUnits struct{ strict, recovery uint64 }
 
 // watch returns o with the units of each parse recorded in u.
 func (u *passUnits) watch(o ParseOptions) ParseOptions {
-	o.ComputeReport = new(uint64) // the parse counts its units
+	o.ComputeReport = new(runtime.ComputeReport) // the parse counts its units
 	o.Tune.PassEnd = func(p *state.Parser, _ error) {
 		n := p.Control.Used - p.Control.Doc
 		if p.RecoveryPass {
@@ -308,11 +308,11 @@ rule w = [a-z]+`)
 				t.Errorf("%s: the recovery pass evaluated the first statement %d times; want its strict entry", b, got)
 			}
 			strictOnly := o
-			var scratch uint64
+			var scratch runtime.ComputeReport
 			strictOnly.NoRecovery, strictOnly.ComputeReport = true, &scratch
 			prog.ParseWith("", c.on.Text(), strictOnly)
-			if c.onUnits.strict > scratch {
-				t.Errorf("%s: the strict pass of the first parse counted %d units; from scratch %d", b, c.onUnits.strict, scratch)
+			if c.onUnits.strict > scratch.Units {
+				t.Errorf("%s: the strict pass of the first parse counted %d units; from scratch %d", b, c.onUnits.strict, scratch.Units)
 			}
 			units = append(units, c.onUnits.recovery)
 		}

@@ -212,6 +212,12 @@ const (
 	// PassForeignInitEnv makes the recovery pass of a start rule with a #stream repetition resume in the
 	// initial environment of the strict pass's program, as if a variable had been rebound.
 	PassForeignInitEnv
+	// PassSwapped swaps the passes that the observation names: the events of the strict pass and
+	// a limit stop in it name the recovery pass, those of the recovery pass the strict pass, and
+	// the compute report swaps the units of the two passes.
+	PassSwapped
+	// PassReportAllStrict reports the units of the recovery pass as units of the strict pass.
+	PassReportAllStrict
 )
 
 // The settings of Tuning.DocPassMut.

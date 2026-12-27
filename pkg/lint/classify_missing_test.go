@@ -38,12 +38,12 @@ func TestBudgetExcludesMissingTokenInsertion(t *testing.T) {
 	}
 	units := func(d, insertions int) uint64 {
 		t.Helper()
-		var u uint64
+		var u runtime.ComputeReport
 		in := strings.Repeat("(", d) + "x" + strings.Repeat(")", d)
 		if _, err := p.Parse(in, runtime.WithMissingTokens(insertions), runtime.WithComputeReport(&u)); err != nil {
 			t.Fatalf("d=%d, insertion limit %d: %v", d, insertions, err)
 		}
-		return u
+		return u.Units
 	}
 	var prev uint64
 	for _, d := range []int{4, 8, 12, 16} {

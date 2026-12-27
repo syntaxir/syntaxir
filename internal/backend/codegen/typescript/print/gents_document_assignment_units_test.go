@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // documentUnitsScript reports, for each input of INPUTS, the compute units of the first parse of a
@@ -21,7 +22,7 @@ const documentUnitsScript = `
   const out: string[] = [];
   for (const input of INPUTS) {
     const { document } = createDocument(input);
-    const r = { units: 0 };
+    const r = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     const res = document!.parse({ computeReport: r });
     out.push(r.units + "/" + (res.error === null));
   }
@@ -58,11 +59,11 @@ func TestTSDocumentUnitsAgreeWithEngineOnAssignments(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				var units uint64
+				var units sxirruntime.ComputeReport
 				o := d.ParseDefaults()
 				o.ComputeReport = &units
 				_, err = d.ParseWith(o)
-				want = append(want, fmt.Sprintf("%d/%v", units, err == nil))
+				want = append(want, fmt.Sprintf("%d/%v", units.Units, err == nil))
 			}
 			quoted, err := json.Marshal(c.inputs)
 			if err != nil {

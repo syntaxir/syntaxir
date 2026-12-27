@@ -30,7 +30,8 @@ function depthHint(res, req) {
 
 export function describeResult(res, req) {
   const errs = shownErrors(res);
-  const info = `start ${res.start || "?"} · ${fmtTime(res.micros ?? 0)}`;
+  const passes = res.pass === "recovery" ? " · recovery pass ran" : "";
+  const info = `start ${res.start || "?"} · ${fmtTime(res.micros ?? 0)}${passes}`;
   const nodes = res.json ? ` · ${plural(res.nodes ?? 0, "node")}` : "";
   let status;
   if (!res.matched) {

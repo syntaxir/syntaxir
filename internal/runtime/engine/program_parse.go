@@ -461,6 +461,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	control.Check()
 	p := state.NewControlledStreamParser(&active.sharedProgram, r, o.Unit, control)
 	p.Input.MaxInput = int(state.ResolveInput(o.Limits.Input))
+	ps.startStrictPass(p, control)
 	// p is the parser of the pass that runs, which the recovery below reads, and strictErr the
 	// error of the strict pass once the recovery pass runs.
 	var strictErr *value.SyntaxError
@@ -493,6 +494,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 		return err
 	}
 	strict := active
+	ps.beginRecoveryPass(control)
 	recovery, err := prog.recoveryProgram(start, o, optionsFamily(o), control)
 	if err != nil {
 		return err
@@ -615,17 +617,4 @@ func admitMissing(o ParseOptions) error {
 		return fmt.Errorf("missing token limit must be nonnegative")
 	}
 	return nil
-}
-
-// reportCompute stores in the report of o, if it has one, the compute units that c has spent: zero
-// for a nil control, which a parse that is rejected before it starts has.
-func reportCompute(o ParseOptions, c *state.BudgetControl) {
-	if o.ComputeReport == nil {
-		return
-	}
-	if c == nil {
-		*o.ComputeReport = 0
-		return
-	}
-	*o.ComputeReport = c.Used - c.Doc // what an explicit Compute limit counts: the units of both passes
 }

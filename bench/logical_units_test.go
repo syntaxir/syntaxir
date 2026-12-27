@@ -49,7 +49,7 @@ var logicalUnitsOf = map[string]sxirinput.PositionUnit{"Bytes": sxirinput.Bytes,
 func TestLogicalUnitsAgree(t *testing.T) {
 	for _, c := range logicalCases(16) {
 		for un, unit := range logicalUnitsOf {
-			var nu, vu uint64
+			var nu, vu sxirruntime.ComputeReport
 			n, err := c.parse(c.input, sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&nu), sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))
 			if err != nil {
 				t.Fatal(c.name, un, err)
@@ -66,8 +66,8 @@ func TestLogicalUnitsAgree(t *testing.T) {
 			if err != nil || !sameJSON(t, v, wantV) {
 				t.Fatal(c.name, un, "ParseValue differs from the parser without limit controls", err)
 			}
-			t.Logf("%s %s: %d bytes, Parse %d units (%.2f/byte), ParseValue %d units (%.2f/byte)", c.name, un, len(c.input), nu, float64(nu)/float64(len(c.input)), vu, float64(vu)/float64(len(c.input)))
-			if nu == 0 || vu == 0 {
+			t.Logf("%s %s: %d bytes, Parse %d units (%.2f/byte), ParseValue %d units (%.2f/byte)", c.name, un, len(c.input), nu.Units, float64(nu.Units)/float64(len(c.input)), vu.Units, float64(vu.Units)/float64(len(c.input)))
+			if nu.Units == 0 || vu.Units == 0 {
 				t.Fatal("no units counted")
 			}
 			// The limit accepts at the count and rejects one below it, with the count at the check.
@@ -76,13 +76,13 @@ func TestLogicalUnitsAgree(t *testing.T) {
 				run   func(...sxirruntime.ParseOption) error
 				total uint64
 			}{
-				{"Parse", func(o ...sxirruntime.ParseOption) error { _, err := c.parse(c.input, o...); return err }, nu},
-				{"ParseValue", func(o ...sxirruntime.ParseOption) error { _, err := c.value(c.input, o...); return err }, vu},
+				{"Parse", func(o ...sxirruntime.ParseOption) error { _, err := c.parse(c.input, o...); return err }, nu.Units},
+				{"ParseValue", func(o ...sxirruntime.ParseOption) error { _, err := c.value(c.input, o...); return err }, vu.Units},
 			} {
 				if err := f.run(sxirruntime.WithUnit(unit), sxirruntime.WithLimits(sxirruntime.Limits{Compute: f.total})); err != nil {
 					t.Fatal(c.name, un, f.name, "rejected at its count", err)
 				}
-				var used uint64
+				var used sxirruntime.ComputeReport
 				err := f.run(sxirruntime.WithUnit(unit), sxirruntime.WithLimits(sxirruntime.Limits{Compute: f.total - 1}), sxirruntime.WithComputeReport(&used))
 				var le *sxirruntime.LimitError
 				if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute || le.Used <= le.Limit {

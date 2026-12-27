@@ -247,15 +247,15 @@ func line(f form, s string, bytes bool) string {
 		u = sxirruntime.WithUnit(BYTES)
 	}
 	var b strings.Builder
-	var units uint64
+	var units sxirruntime.ComputeReport
 	n, err := f.parse(s, u, sxirruntime.WithComputeReport(&units))
-	fmt.Fprintf(&b, "parse %s units %d", result(n, err), units)
-	var vunits uint64
+	fmt.Fprintf(&b, "parse %s units %d", result(n, err), units.Units)
+	var vunits sxirruntime.ComputeReport
 	verr := f.value(s, u, sxirruntime.WithComputeReport(&vunits))
-	fmt.Fprintf(&b, " | value %v units %d", verr, vunits)
-	var runits uint64
+	fmt.Fprintf(&b, " | value %v units %d", verr, vunits.Units)
+	var runits sxirruntime.ComputeReport
 	rn, rerr := f.reader(s, u, sxirruntime.WithComputeReport(&runits))
-	fmt.Fprintf(&b, " | reader %s units %d", result(rn, rerr), runits)
+	fmt.Fprintf(&b, " | reader %s units %d", result(rn, rerr), runits.Units)
 	fmt.Fprintf(&b, " | compute %s", smallest(f, s, u, func(l uint64) sxirruntime.Limits { return sxirruntime.Limits{Compute: l} }))
 	fmt.Fprintf(&b, " | memory %s", smallest(f, s, u, func(l uint64) sxirruntime.Limits { return sxirruntime.Limits{Memory: l} }))
 	fmt.Fprintf(&b, " | depth %s", smallest(f, s, u, func(l uint64) sxirruntime.Limits { return sxirruntime.Limits{Depth: l} }))
@@ -264,9 +264,9 @@ func line(f form, s string, bytes bool) string {
 	tr, _ := json.Marshal(events)
 	fmt.Fprintf(&b, " | trace %s", tr)
 	if f.missing {
-		var munits uint64
+		var munits sxirruntime.ComputeReport
 		mn, merr := f.parse(s, u, sxirruntime.WithMissingTokens(8), sxirruntime.WithComputeReport(&munits))
-		fmt.Fprintf(&b, " | missing %s units %d", result(mn, merr), munits)
+		fmt.Fprintf(&b, " | missing %s units %d", result(mn, merr), munits.Units)
 	}
 	fmt.Fprintf(&b, " | document %s", strings.Join(f.document(s, u), "; "))
 	return b.String()
@@ -298,10 +298,10 @@ const staticAgreeForm = `{
 			}
 			var out []string
 			step := func() {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				n, err := d.Parse(sxirruntime.WithComputeReport(&units))
 				st := d.Stats()
-				out = append(out, fmt.Sprintf("%s units %d evaluated %d reused %d", result(n, err), units, st.Evaluated, st.Reused))
+				out = append(out, fmt.Sprintf("%s units %d evaluated %d reused %d", result(n, err), units.Units, st.Evaluated, st.Reused))
 				_, verr := d.ParseValue()
 				out = append(out, fmt.Sprint(verr))
 			}

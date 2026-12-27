@@ -213,6 +213,14 @@ rule stmt = s:([a-z]+ ";") #recover(skip=[^;]+ ";") => $s
 		!slices.Contains(strict.Expected, "end of input") || slices.Contains(recovered.Expected, "end of input") {
 		t.Errorf("errors = %+v", r.Errors)
 	}
+	if r.Pass != "recovery" {
+		t.Errorf("pass %q, want recovery", r.Pass)
+	}
+	for _, req := range []parseRequest{{Grammar: src, Input: "ab;cd;"}, {Grammar: src, Input: "ab;1;cd;", NoRecovery: true}} {
+		if r := call[parseResult](t, "parse", req); r.Pass != "" {
+			t.Errorf("%+v: pass %q without a recovery pass", req, r.Pass)
+		}
+	}
 }
 
 func TestFormatAndGenerate(t *testing.T) {

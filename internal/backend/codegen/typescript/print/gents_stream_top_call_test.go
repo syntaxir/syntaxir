@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -148,10 +149,12 @@ func engineTopCallUnits(t *testing.T, src string, opts []engine.ParseOptions) ma
 		for _, in := range topCallInputs {
 			row := make([]uint64, len(opts))
 			for i, o := range opts {
-				o.Unit, o.ComputeReport = input.CodePoints, &row[i]
+				var report sxirruntime.ComputeReport
+				o.Unit, o.ComputeReport = input.CodePoints, &report
 				if err := parse(in, o); err != nil {
 					t.Fatalf("engine, %s of %q: %v", way, codegentest.Clip(in, 0), err)
 				}
+				row[i] = report.Units
 			}
 			units[way] = append(units[way], row)
 		}

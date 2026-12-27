@@ -41,10 +41,10 @@ func TestTextFieldComparisons(t *testing.T) {
 func parseSteps(t *testing.T, prog *Program, backend Backend, unit sxirinput.PositionUnit, input string) (uint64, string) {
 	t.Helper()
 	o := ParseOptions{Backend: backend, Unit: unit, Limits: runtime.Limits{Compute: 1 << 40}}
-	var used uint64
+	var used runtime.ComputeReport
 	o.ComputeReport = &used
 	n, err := prog.ParseWith("main", input, o)
-	return used, codegentest.ResultJSON(n, err)
+	return used.Units, codegentest.ResultJSON(n, err)
 }
 
 // textCompareEdgeGrammar compares fields in actions that fail, read the built-in members of a

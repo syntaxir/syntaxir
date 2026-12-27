@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // documentFreeScript parses a Document of the input, edits it and parses it again, and reports the
@@ -20,7 +21,7 @@ import (
 const documentFreeScript = `
 {
   const units = (f: (r: { units: number }) => void): number => {
-    const r = { units: 0 };
+    const r = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     f(r);
     return r.units;
   };
@@ -57,7 +58,7 @@ rule item = "a"`
 	if err != nil {
 		t.Fatal(err)
 	}
-	var first, after uint64
+	var first, after sxirruntime.ComputeReport
 	o := d.ParseDefaults()
 	o.ComputeReport = &first
 	if _, err := d.ParseWith(o); err != nil {
@@ -70,7 +71,7 @@ rule item = "a"`
 	if _, err := d.ParseWith(o); err != nil {
 		t.Fatal(err)
 	}
-	want := fmt.Sprintf("%d,%d null compute-limit", first, after)
+	want := fmt.Sprintf("%d,%d null compute-limit", first.Units, after.Units)
 	opts := common.GenOptions{Start: "main", Document: true}
 	node := tooltest.RequireNode(t)
 	run := func(mutate func(string) string) string {
@@ -110,7 +111,7 @@ rule item = "a"`
 const documentGuardScript = `
 {
   const units = (f: (r: { units: number }) => void): number => {
-    const r = { units: 0 };
+    const r = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     f(r);
     return r.units;
   };
@@ -139,7 +140,8 @@ rule k = "a"`
 	prog := mustCompile(t, src)
 	var want []string
 	for _, in := range inputs {
-		var plain, doc uint64
+		var doc sxirruntime.ComputeReport
+		var plain sxirruntime.ComputeReport
 		// An input that the grammar does not take fails with a syntax error, which counts its units too.
 		_, _ = prog.ParseWith("main", in, engine.ParseOptions{ComputeReport: &plain})
 		d, err := prog.NewDocumentWith("main", in, engine.ParseOptions{})
@@ -149,7 +151,7 @@ rule k = "a"`
 		o := d.ParseDefaults()
 		o.ComputeReport = &doc
 		_, _ = d.ParseWith(o)
-		want = append(want, fmt.Sprintf("%d/%d", plain, doc))
+		want = append(want, fmt.Sprintf("%d/%d", plain.Units, doc.Units))
 	}
 	js, _ := json.Marshal(inputs)
 	script := strings.ReplaceAll(documentGuardScript, "INPUTS", string(js))

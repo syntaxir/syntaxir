@@ -5,6 +5,7 @@ import (
 
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -19,7 +20,7 @@ func init() {
 func referenceProgram(t *testing.T, src string, opts checkpkg.Options) codegentest.ReferenceParse {
 	t.Helper()
 	prog := compileBare(t, src, opts)
-	return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
+	return func(input string, bytes, recognize bool, missing int, units *sxirruntime.ComputeReport) (value.Node, error) {
 		unit := sxirinput.CodePoints
 		if bytes {
 			unit = sxirinput.Bytes

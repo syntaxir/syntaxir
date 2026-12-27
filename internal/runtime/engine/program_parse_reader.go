@@ -248,6 +248,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	default:
 		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
 	}
+	ps.startStrictPass(p, control)
 	commits := p.ReaderCommits
 	// The recovery pass reads the input from its start, or from the last commit point of a #stream
 	// repetition. A source with a size is read again, so the strict pass keeps none of the input for
@@ -273,6 +274,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		return n, err
 	}
 	strict := active
+	ps.beginRecoveryPass(control)
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 )
 
 // Memory is counted in bytes of logical capacity: the element count of a buffer times the size of
@@ -103,7 +104,11 @@ func (c *BudgetControl) checkMemory() {
 		used, _ = c.memoryRise()
 	}
 	if used > limit {
-		c.stopMemory(&sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used})
+		var pass sxirinstrument.Pass
+		if c.memP != nil {
+			pass = c.memP.pass
+		}
+		c.stopMemory(&sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used, Pass: pass})
 	}
 }
 

@@ -567,7 +567,7 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 	valid := strings.Repeat("ab\n", 300)
 	broken := valid[:897] + "1" + valid[898:]
 	for _, b := range docBackends {
-		var units uint64 // of the last parse
+		var units runtime.ComputeReport // of the last parse
 		// parse returns the outcome and the strict counts of the parse of the valid text, after a
 		// parse of the invalid one, under the limit limit(retained), and the bytes retained before it.
 		parse := func(noRecovery bool, mut int, limit func(retained uint64) uint64) (outcome string, strict runtime.PassStats, retained uint64) {
@@ -591,7 +591,7 @@ func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
 		var counted [2]uint64
 		for less := range uint64(2) {
 			want, counts, alone := parse(true, 0, func(retained uint64) uint64 { return retained - less })
-			counted[less] = units
+			counted[less] = units.Units
 			for _, mut := range []int{0, state.DocPassReleaseBoth} {
 				got, strict, both := parse(false, mut, func(uint64) uint64 { return alone - less })
 				if both <= alone {
@@ -621,7 +621,7 @@ func TestDocumentRecoveryReleaseKeepsStrictCount(t *testing.T) {
 	broken := valid[:897] + "1" + valid[898:]
 	running, parsed := 0, 0 // the stops after the pass counted units, and the parses that ended
 	for _, b := range docBackends {
-		var units uint64
+		var units runtime.ComputeReport
 		parse := func(noRecovery bool, limit func(retained uint64) uint64) (string, runtime.PassStats, uint64) {
 			o := docRecovering(b, state.Tuning{})
 			o.NoRecovery = noRecovery
@@ -641,7 +641,7 @@ func TestDocumentRecoveryReleaseKeepsStrictCount(t *testing.T) {
 			switch {
 			case err == nil:
 				parsed++
-			case units > 0:
+			case units.Units > 0:
 				running++
 			}
 			return resultJSON(n, err), d.Stats().Strict, retained
@@ -696,7 +696,7 @@ func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
 		prog := mustCompile(t, c.grammar)
 		for _, b := range docBackends {
 			for _, text := range c.texts {
-				var got, want uint64
+				var got, want runtime.ComputeReport
 				o := docRecovering(b, mut)
 				o.ComputeReport = &got
 				d, err := prog.NewDocumentWith("", text, o)
@@ -707,8 +707,8 @@ func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
 				f := docRecovering(b, state.Tuning{})
 				f.ComputeReport = &want
 				_, err = prog.ParseWith("", text, f)
-				if got > want {
-					diffs = append(diffs, fmt.Sprintf("%s %s %q: the first parse counted %d units (%v); from scratch %d (%v)", c.name, b, text, got, derr, want, err))
+				if got.Units > want.Units {
+					diffs = append(diffs, fmt.Sprintf("%s %s %q: the first parse counted %d units (%v); from scratch %d (%v)", c.name, b, text, got.Units, derr, want.Units, err))
 				}
 			}
 		}
@@ -813,13 +813,14 @@ func TestDocumentRecoveryDefaultBudget(t *testing.T) {
 	for k := 300; k <= 1500; k += 100 {
 		g := "rule main = line* $$\nrule line = (" + strings.Repeat("&[a-z] ", k) + "[a-z] \"\\n\") #recover(skip=[^\\n]* \"\\n\")"
 		prog := mustCompile(t, g)
-		var strict, total uint64
+		var strictReport, totalReport runtime.ComputeReport
 		so := docRecovering(Closure, state.Tuning{})
-		so.NoRecovery, so.ComputeReport = true, &strict
+		so.NoRecovery, so.ComputeReport = true, &strictReport
 		prog.ParseWith("main", text, so)
 		fo := docRecovering(Closure, state.Tuning{})
-		fo.ComputeReport = &total
+		fo.ComputeReport = &totalReport
 		want := resultJSON(prog.ParseWith("main", text, fo))
+		strict, total := strictReport.Units, totalReport.Units
 		if strict > budget || total-strict > budget || total <= budget {
 			continue
 		}
@@ -856,15 +857,15 @@ func TestDocumentRecoveryLimitError(t *testing.T) {
 	const small = "ab.c"
 	budget := max(uint64(1<<20), uint64(1024*len(text))) // the default of the text
 	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
-		var strict uint64
+		var strict runtime.ComputeReport
 		so := docRecovering(b, state.Tuning{})
 		so.NoRecovery, so.ComputeReport = true, &strict
 		prog.ParseWith("main", text, so)
-		if strict < 100_000 || strict > budget {
-			t.Fatalf("%v: the strict pass spends %d units, the default is %d", b, strict, budget)
+		if strict.Units < 100_000 || strict.Units > budget {
+			t.Fatalf("%v: the strict pass spends %d units, the default is %d", b, strict.Units, budget)
 		}
 		for _, first := range []string{text, small} {
-			for _, explicit := range []uint64{0, strict + budget/2} {
+			for _, explicit := range []uint64{0, strict.Units + budget/2} {
 				o := docRecovering(b, state.Tuning{})
 				o.Limits.Compute = explicit
 				d, err := prog.NewDocumentWith("main", first, o)
@@ -887,8 +888,8 @@ func TestDocumentRecoveryLimitError(t *testing.T) {
 				var le *runtime.LimitError
 				if !errors.As(err, &le) || le.Kind != runtime.LimitCompute {
 					t.Errorf("%v, limit %d: %v, want a compute limit", b, explicit, err)
-				} else if le.Limit != limit || le.Used <= limit || le.Used-limit >= strict/2 {
-					t.Errorf("%v, edited %v: limit %d, used %d, want the limit %d and a use just past it; the strict pass spent %d", b, first != text, le.Limit, le.Used, limit, strict)
+				} else if le.Limit != limit || le.Used <= limit || le.Used-limit >= strict.Units/2 || le.Pass != instrument.PassRecovery {
+					t.Errorf("%v, edited %v: limit %d, used %d, %v pass, want the limit %d and a use just past it in the recovery pass; the strict pass spent %d", b, first != text, le.Limit, le.Used, le.Pass, limit, strict.Units)
 				}
 			}
 		}

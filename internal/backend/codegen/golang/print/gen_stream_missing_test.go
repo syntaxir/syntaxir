@@ -127,7 +127,7 @@ func generatedStreamInsertionMismatches(t *testing.T, goBin, lib string, cases [
 		}
 		write(fmt.Sprintf("g%d/parser.go", i), string(code))
 		fmt.Fprintf(&imports, "\tg%d \"streammissing/g%d\"\n", i, i)
-		fmt.Fprintf(&parsers, `	%[1]d: func(r io.Reader, emit func(any) error, bytes bool, limit int, units *uint64, opts ...sxirruntime.ParseOption) error {
+		fmt.Fprintf(&parsers, `	%[1]d: func(r io.Reader, emit func(any) error, bytes bool, limit int, units *sxirruntime.ComputeReport, opts ...sxirruntime.ParseOption) error {
 		u := g%[1]d.CodePoints
 		if bytes {
 			u = g%[1]d.Bytes
@@ -164,7 +164,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
 `+imports.String()+`)
 
-var parsers = map[int]func(io.Reader, func(any) error, bool, int, *uint64, ...sxirruntime.ParseOption) error{
+var parsers = map[int]func(io.Reader, func(any) error, bool, int, *sxirruntime.ComputeReport, ...sxirruntime.ParseOption) error{
 `+parsers.String()+`}
 
 type run struct {
@@ -205,9 +205,11 @@ func main() {
 		if v.Observed {
 			opts = append(opts, sxirruntime.WithTrace(func(instrument.TraceEvent) { res.Traced = true }))
 		}
-		if err := parsers[v.Case](iotest.OneByteReader(strings.NewReader(string(v.Input))), emit, v.Bytes, v.Limit, &res.Units, opts...); err != nil {
+		var report sxirruntime.ComputeReport
+		if err := parsers[v.Case](iotest.OneByteReader(strings.NewReader(string(v.Input))), emit, v.Bytes, v.Limit, &report, opts...); err != nil {
 			res.Err = err.Error()
 		}
+		res.Units = report.Units
 		b, _ := json.Marshal(res)
 		fmt.Println(string(b))
 	}
@@ -251,7 +253,8 @@ func engineStreamInsertion(prog *engine.Program, v streamInsertionRun) string {
 	if v.Bytes {
 		o.Unit = input.Bytes
 	}
-	opts := []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&res.Units)}
+	var report sxirruntime.ComputeReport
+	opts := []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&report)}
 	if v.Observed {
 		opts = append(opts, sxirruntime.WithTrace(func(instrument.TraceEvent) { res.Traced = true }))
 	}
@@ -259,6 +262,7 @@ func engineStreamInsertion(prog *engine.Program, v streamInsertionRun) string {
 	if err := prog.ParseStreamWith("streamed", strings.NewReader(string(v.Input)), emit, o); err != nil {
 		res.Err = err.Error()
 	}
+	res.Units = report.Units
 	b, _ := json.Marshal(res)
 	return string(b)
 }

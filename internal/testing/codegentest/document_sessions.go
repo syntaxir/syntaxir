@@ -571,7 +571,7 @@ func main() {
 			}
 			continue
 		}
-		var units uint64
+		var units sxirruntime.ComputeReport
 		v, err := d.ParseValue(sxirruntime.WithComputeReport(&units))
 		want, wantErr := p.ParseValue(d.Text(), p.WithUnit(unit))
 		if !reflect.DeepEqual(v, want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
@@ -582,7 +582,7 @@ func main() {
 		if cs, ns := d.CacheStats(), nd.CacheStats(); cs.LiveMemoEntries != ns.LiveMemoEntries || cs.RepetitionElements != ns.RepetitionElements {
 			panic(fmt.Sprintf("parse %d of %q: cache %+v; after Parse %+v", k, d.Text(), cs, ns))
 		}
-		fmt.Println(st.Evaluated, st.Reused, units, err != nil)
+		fmt.Println(st.Evaluated, st.Reused, units.Units, err != nil)
 		k++
 	}
 }

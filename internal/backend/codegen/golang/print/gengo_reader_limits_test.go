@@ -168,13 +168,13 @@ func readerLimitRuns(t *testing.T, text, records *engine.Program) []readerRun {
 		if bytes {
 			o.Unit, n = input.Bytes, uint64(len(in))
 		}
-		var units uint64
+		var units sxirruntime.ComputeReport
 		o.ComputeReport = &units
 		if _, err := text.ParseWith("main", in, o); err != nil {
 			t.Fatal(err)
 		}
 		base := readerRun{Input: in, Bytes: bytes}
-		for _, c := range []uint64{1, units / 2, units - 1, units} {
+		for _, c := range []uint64{1, units.Units / 2, units.Units - 1, units.Units} {
 			v := base
 			v.Compute = c
 			runs = append(runs, shapes(v)...)
@@ -201,10 +201,10 @@ func readerLimitRuns(t *testing.T, text, records *engine.Program) []readerRun {
 		if _, err := records.ParseWith("main", head, o); err != nil {
 			t.Fatal(err)
 		}
-		if units <= limits.DefaultBudget(uint64(len(head))) {
-			t.Fatalf("the first record costs %d units, within the default budget of its input", units)
+		if units.Units <= limits.DefaultBudget(uint64(len(head))) {
+			t.Fatalf("the first record costs %d units, within the default budget of its input", units.Units)
 		}
-		recs := head + strings.Repeat("k\n", int(units/1024))
+		recs := head + strings.Repeat("k\n", int(units.Units/1024))
 		runs = append(runs, shapes(readerRun{Grammar: 1, Input: recs, Bytes: bytes})...)
 		// A read error that cuts a character.
 		for _, ch := range [][]string{{"a\xe6"}, {"a", "\xe6"}, {"a\xe6\x97"}} {
@@ -242,7 +242,7 @@ func chunks(s string, n int) []string {
 
 // engineReaderRun runs v on the engine.
 func engineReaderRun(prog *engine.Program, v readerRun) string {
-	var units uint64
+	var units sxirruntime.ComputeReport
 	o := engine.ParseOptions{Expectations: true, Unit: input.CodePoints, ComputeReport: &units,
 		Limits: sxirruntime.Limits{Input: v.Input_, Compute: v.Compute}}
 	if v.Ordinary {
@@ -269,7 +269,7 @@ func engineReaderRun(prog *engine.Program, v readerRun) string {
 	default:
 		_, err = prog.ParseReaderWith("main", readerOf(v), o)
 	}
-	return renderRun(v, err, units, elements)
+	return renderRun(v, err, units.Units, elements)
 }
 
 // generatedReaderRuns generates the parsers of the grammars, runs the runs with their reader entry
@@ -346,7 +346,7 @@ func main() {
 	}
 	for _, v := range runs {
 		p := parsers[v.Grammar]
-		var units uint64
+		var units sxirruntime.ComputeReport
 		u := p.points
 		if v.Bytes {
 			u = p.bytes
@@ -372,7 +372,7 @@ func main() {
 		default:
 			_, err = p.reader(readerOf(v), opts...)
 		}
-		fmt.Println(renderRun(v, err, units, elements))
+		fmt.Println(renderRun(v, err, units.Units, elements))
 	}
 }
 `)

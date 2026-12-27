@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // TestDocumentTopCallUnits checks that the call that a Document parse makes of a recursive start rule
@@ -49,7 +50,7 @@ rule part = "a" ";"? / ("b" ";") #recover(skip=[^;]* ";")`, false},
 						reused = e.ReusedElements
 					}
 				}
-				var count uint64
+				var count runtime.ComputeReport
 				o.ComputeReport = &count
 				d, err := prog.NewDocumentWith("main", strings.Repeat("a", n), o)
 				if err != nil {
@@ -58,7 +59,7 @@ rule part = "a" ";"? / ("b" ";") #recover(skip=[^;]* ";")`, false},
 				if _, err := d.Parse(); err != nil {
 					t.Fatal(err)
 				}
-				units[0] = count
+				units[0] = count.Units
 				if elements != n {
 					t.Errorf("%s, %v, recovery off %v: the start call called %d elements, want %d", c.name, b, off, elements, n)
 				}
@@ -71,7 +72,7 @@ rule part = "a" ";"? / ("b" ";") #recover(skip=[^;]* ";")`, false},
 				if _, err := d.Parse(); err != nil {
 					t.Fatal(err)
 				}
-				units[1] = count
+				units[1] = count.Units
 				// The start call reuses every element but the last, which examined the end of the text,
 				// where the edit is; the nested calls resume runs of their own.
 				if c.resumes && reused < n-1 || !c.resumes && reused != 0 {

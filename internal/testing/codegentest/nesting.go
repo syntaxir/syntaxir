@@ -79,7 +79,7 @@ func GeneratedNestingRuns(t *testing.T, goBin, src string, variants []common.Gen
 		case o.Stream:
 			parse = fmt.Sprintf("var v []sxirvalue.Node; err := %s.ParseStream(strings.NewReader(s), func(n sxirvalue.Node) error { v = append(v, n); return nil }, opts...)", o.Package)
 		}
-		fmt.Fprintf(&parsers, "\tfunc(s string, l uint64, recognize bool) (any, error, string) { var n uint64; opts := []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Depth: l})%[2]s}; units := func() string { if %[3]t { return \"-\" }; return fmt.Sprint(n) }; if recognize { err := %[1]s.Recognize(s, opts...); return nil, err, units() }; %[4]s; return v, err, units() },\n", o.Package, report, o.NoLimitControls, parse)
+		fmt.Fprintf(&parsers, "\tfunc(s string, l uint64, recognize bool) (any, error, string) { var n sxirruntime.ComputeReport; opts := []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Depth: l})%[2]s}; units := func() string { if %[3]t { return \"-\" }; return fmt.Sprint(n.Units) }; if recognize { err := %[1]s.Recognize(s, opts...); return nil, err, units() }; %[4]s; return v, err, units() },\n", o.Package, report, o.NoLimitControls, parse)
 	}
 	type run struct {
 		Limit  int
@@ -212,7 +212,7 @@ for (let k = 0; k < %d; k++) {
   for (const r of runs) {
     for (const s of r.inputs) {
       for (const recognize of [false, true]) {
-        const used = { units: "-" };
+        const used = { units: "-", strictUnits: 0, recoveryUnits: 0 };
         const opts = { unit: m.CodePoints, limits: { depth: r.limit } };
         if (controlled[k]) {
           used.units = 0;

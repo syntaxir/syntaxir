@@ -54,9 +54,10 @@ func TestGeneratedTypedDocumentUnits(t *testing.T) {
 		}
 		fmt.Fprintf(&imports, "\tg%d \"codegentest/g%d\"\n", i, i)
 		fmt.Fprintf(&rows, `	{%q, %#v, func(s string) (node, typed uint64) {
-		g%[3]d.Parse(s, sxirruntime.WithComputeReport(&node))
-		g%[3]d.ParseValue(s, sxirruntime.WithComputeReport(&typed))
-		return
+		var n, v sxirruntime.ComputeReport
+		g%[3]d.Parse(s, sxirruntime.WithComputeReport(&n))
+		g%[3]d.ParseValue(s, sxirruntime.WithComputeReport(&v))
+		return n.Units, v.Units
 	}},
 `, c.Name, c.Inputs, i)
 	}

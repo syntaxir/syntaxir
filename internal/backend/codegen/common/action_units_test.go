@@ -23,8 +23,8 @@ import (
 // "stopped".
 const actionUnitsScript = `
 {
-  const units = (limit: number, f: (o: { computeReport: { units: number }; limits: { compute: number } }) => unknown): string => {
-    const r = { units: 0 };
+  const units = (limit: number, f: (o: { computeReport: { units: number; strictUnits: number; recoveryUnits: number }; limits: { compute: number } }) => unknown): string => {
+    const r = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     f({ computeReport: r, limits: { compute: limit } });
     return limit > 0 && r.units >= limit && r.units < limit + 100 ? "stopped" : String(r.units);
   };
@@ -57,12 +57,12 @@ func actionUnitsAgree(t *testing.T, module, src string, inputs []string) {
 		t.Fatal(err)
 	}
 	parse := func(b engine.Backend, r actionUnitsRun) string {
-		var used uint64
+		var used sxirruntime.ComputeReport
 		_, _ = prog.ParseWith("main", r.Input, engine.ParseOptions{Backend: b, ComputeReport: &used, Limits: sxirruntime.Limits{Compute: r.Limit}})
-		if r.Limit > 0 && used >= r.Limit && used < r.Limit+100 {
+		if r.Limit > 0 && used.Units >= r.Limit && used.Units < r.Limit+100 {
 			return "stopped"
 		}
-		return fmt.Sprint(used)
+		return fmt.Sprint(used.Units)
 	}
 	var runs []actionUnitsRun
 	var want []string
@@ -132,11 +132,11 @@ func main() {
 		Input string
 		Limit uint64
 	}{%s} {
-		var n, v uint64
+		var n, v sxirruntime.ComputeReport
 		limits := sxirruntime.WithLimits(sxirruntime.Limits{Compute: r.Limit})
 		_, _ = g.Parse(r.Input, sxirruntime.WithComputeReport(&n), limits)
 		_, _ = g.ParseValue(r.Input, sxirruntime.WithComputeReport(&v), limits)
-		out = append(out, units(r.Limit, n)+"/"+units(r.Limit, v))
+		out = append(out, units(r.Limit, n.Units)+"/"+units(r.Limit, v.Units))
 	}
 	fmt.Println(strings.Join(out, " "))
 }

@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -60,12 +61,12 @@ func engineUnitsAgree(t *testing.T, c codegentest.Case) {
 	backends := []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative}
 	for i, in := range c.Inputs {
 		for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
-			used := make([]uint64, len(backends))
+			used := make([]sxirruntime.ComputeReport, len(backends))
 			for k, b := range backends {
 				_, _ = prog.ParseWith("main", in, engine.ParseOptions{Backend: b, Unit: unit, Expectations: true, ComputeReport: &used[k]})
 			}
 			if used[1] != used[0] || used[2] != used[0] {
-				t.Errorf("%s: input %d %s (%v): units: closure %d, bytecode %d, iterative bytecode %d", c.Name, i, fmt.Sprintf("%.40q", in), unit, used[0], used[1], used[2])
+				t.Errorf("%s: input %d %s (%v): units: closure %+v, bytecode %+v, iterative bytecode %+v", c.Name, i, fmt.Sprintf("%.40q", in), unit, used[0], used[1], used[2])
 			}
 		}
 	}
