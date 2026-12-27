@@ -15,11 +15,12 @@ package state
 // (AdvanceEntry), or, when there is none or it is no longer valid and r is pass-independent
 // (Rule.StrictID), the entry stored in the strict memo (StrictMemo) under k with the ID of the rule
 // in the strict program (strictGet, which below the commit point of a reader parse reads the
-// anchor of the position), with the edits applied the same way; an entry that is no longer valid
-// is a miss. A lookup in the strict memo stores no result there. It does what any
-// lookup of the table does to it, deterministically: it drops the entries that lag behind, stamps
-// the entry it finds as seen, builds the index of the position and applies the pending edits to
-// the entry, as the next strict pass would.
+// anchor of the position), with the edits applied to a copy (strictAdvanced); an entry that is no
+// longer valid is a miss. A read of the strict memo changes nothing in it, so that the strict pass
+// of a later parse finds what it would find with recovery off: it stores no result there, stamps
+// no entry as seen and leaves each entry's positions, lag and value shift as the strict pass left
+// them. It may unlink the entries that lag behind, which no lookup finds, and in a Document it
+// compares at most memoScan entries that do not lag and uses no index (memoGetIn).
 func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 	if p.EvalStreamTop && r == p.Top && r.Stream && (!r.Rec || p.Depth == 0) && p.tune.DocPassMut != DocPassStreamTopHit {
 		// The top call of a start rule with #stream reuses a success that reaches the end of the
@@ -41,8 +42,10 @@ func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 	if p.tune.PassMut == PassStrictOwnID {
 		k.Rule = r.ID
 	}
-	if s, found := p.strictGet(k); found && p.advanced(p.StrictMemo, s) {
-		return s, true
+	if s, found := p.strictGet(k); found {
+		if c, ok := p.strictAdvanced(s); ok {
+			return c, true
+		}
 	}
 	return e, false // a miss never hands out an entry of the strict memo
 }
@@ -65,7 +68,34 @@ func (p *Parser) StrictHit(r *Rule, min int) bool {
 		k.Env = p.memoEnv(r)
 	}
 	e, found := p.strictGet(k)
-	return found && p.advanced(p.StrictMemo, e) && (!e.silent || p.Silent > 0)
+	if !found {
+		return false
+	}
+	e, found = p.strictAdvanced(e)
+	return found && (!e.silent || p.Silent > 0)
+}
+
+// strictAdvanced returns the entry s of the strict memo with the Document edits that it does not
+// account for yet applied, and reports whether it is still valid. An entry that accounts for every
+// edit and holds no shift to place is returned itself, as the caller then changes nothing in it.
+// Any other is copied first and the edits are applied to the copy, which the caller may place under
+// its shift (shiftResult): the strict entry keeps the positions, lag and shift that the strict pass
+// left, and each read applies the edits again. The copy shares the entry's value and rare part,
+// which neither changes.
+func (p *Parser) strictAdvanced(s *MemoEntry) (*MemoEntry, bool) {
+	if p.tune.DocPassMut == DocPassStrictReadWrites {
+		return s, p.advanced(p.StrictMemo, s)
+	}
+	if s.Vgen() == p.Gen && s.shift() == 0 {
+		return s, true
+	}
+	c := *s
+	c.Next = nil
+	c.x = new(memoExt)
+	if s.x != nil {
+		*c.x = *s.x
+	}
+	return &c, c.Vgen() == p.Gen || p.AdvanceEntry(&c, p.Edits[:p.Gen])
 }
 
 // advanced applies to the entry e of the table t the Document edits that it does not account for
