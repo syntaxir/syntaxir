@@ -21,7 +21,8 @@ import (
 )
 
 // The tests of the passes of a parse with recovery enabled (spec/runtime/parsing.md#recovery-passes)
-// on the closure backend: a parse whose strict pass succeeds returns the strict parse (R1, R2), and
+// on the closure backend, on both bytecode VMs and on a program loaded from a compiled grammar, each
+// of which must also return what the closure backend returns: a parse whose strict pass succeeds returns the strict parse (R1, R2), and
 // a parse whose strict pass fails returns the recovering parse that the passes replace, with the
 // units of both passes and, when both fail, the strict error (R3). Each check runs under the
 // mutants of the driver (state.Tuning.PassMut), which it must catch.
@@ -116,6 +117,57 @@ func (r *smallReads) Read(b []byte) (int, error) {
 	return n, nil
 }
 
+// passVariant is a backend that runs the passes: parsers returns the parser of each entry point
+// (passEntries) for the parser p of a grammar.
+type passVariant struct {
+	name    string
+	parsers func(t *testing.T, p *engine.Parser) map[string]*engine.Parser
+}
+
+// onBackend returns the parsers of the backend b.
+func onBackend(b engine.Backend) func(*testing.T, *engine.Parser) map[string]*engine.Parser {
+	return func(_ *testing.T, p *engine.Parser) map[string]*engine.Parser {
+		ps := map[string]*engine.Parser{}
+		for _, e := range passEntries {
+			ps[e.name] = p.OnBackend(b)
+		}
+		return ps
+	}
+}
+
+// loadedParsers returns the parsers loaded from the compiled grammars of p, which run on the bytecode
+// backend: one in recognize mode for recognition and one in parse mode for the other entry points.
+// Their strict passes run the strict module of the file when it has one.
+func loadedParsers(t *testing.T, p *engine.Parser) map[string]*engine.Parser {
+	t.Helper()
+	load := func(mode engine.CompiledMode) *engine.Parser {
+		data, err := p.Marshal(mode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q, err := engine.LoadParser(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	parse, recognize := load(engine.CompiledParse), load(engine.CompiledRecognize)
+	ps := map[string]*engine.Parser{}
+	for _, e := range passEntries {
+		ps[e.name] = parse
+	}
+	ps["recognize"] = recognize
+	return ps
+}
+
+// passVariants are the backends of the tests; the closure backend is the reference of the others.
+var passVariants = []passVariant{
+	{"closure", onBackend(engine.Closure)},
+	{"bytecode", onBackend(engine.Bytecode)},
+	{"iterative", onBackend(engine.BytecodeIterative)},
+	{"loaded", loadedParsers},
+}
+
 // recoveryCase is a grammar with recovery and its inputs.
 type recoveryCase struct {
 	name, grammar, start string
@@ -127,25 +179,30 @@ var recovering = []engine.ParseOption{engine.WithMissingTokens(8), engine.WithEx
 
 // strictValidDiffs returns the differences between the parse with recovery enabled and the strict
 // parse (WithoutRecovery) of the inputs that the strict parse accepts, under the setting mut of the
-// driver, for each entry point: they must return the same value, no errors and the same units. It
-// reports in checked how many inputs the strict parse accepted.
-func strictValidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checked int) {
+// driver, on the backend v, for each entry point: they must return the same value, no errors and
+// the same units, and the strict parse must be that of the closure backend. It reports in checked
+// how many inputs the strict parse accepted.
+func strictValidDiffs(t *testing.T, c recoveryCase, v passVariant, mut int) (diffs []string, checked int) {
 	t.Helper()
 	p, err := compileTestSource(c.grammar, c.start)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p = p.OnBackend(engine.Closure)
-	tuned := p.WithTuning(state.Tuning{PassMut: mut})
+	ref := p.OnBackend(engine.Closure)
+	ps := v.parsers(t, p)
 	for _, input := range c.inputs {
 		for _, e := range passEntries {
+			p := ps[e.name]
 			strict := e.run(p, input, append(recovering, engine.WithoutRecovery())...)
+			if want := e.run(ref, input, append(recovering, engine.WithoutRecovery())...); strict != want {
+				diffs = append(diffs, fmt.Sprintf("%s %s %s %q: the strict parse %v, on the closure backend %v", v.name, c.name, e.name, input, strict, want))
+			}
 			if strict.err != "" {
 				continue
 			}
 			checked++
-			if got := e.run(tuned, input, recovering...); got != strict {
-				diffs = append(diffs, fmt.Sprintf("%s %s %q: got %v, the strict parse %v", c.name, e.name, input, got, strict))
+			if got := e.run(p.WithTuning(state.Tuning{PassMut: mut}), input, recovering...); got != strict {
+				diffs = append(diffs, fmt.Sprintf("%s %s %s %q: got %v, the strict parse %v", v.name, c.name, e.name, input, got, strict))
 			}
 		}
 	}
@@ -156,22 +213,25 @@ func strictValidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, ch
 // strict parse rejects from what the passes define, under the setting mut of the driver: the value
 // and the errors of the recovering parse that the passes replace (PassRecoveryOnly), or the strict
 // error when that fails with a syntax error, and the units of the strict parse plus those of the
-// recovering parse. It reports in checked how many inputs the strict parse rejected, and in both
-// how many of them the recovering parse rejected too.
-func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checked, both int) {
+// recovering parse, on the backend v, which must also return what the closure backend returns. It
+// reports in checked how many inputs the strict parse rejected, and in both how many of them the
+// recovering parse rejected too.
+func invalidDiffs(t *testing.T, c recoveryCase, v passVariant, mut int) (diffs []string, checked, both int) {
 	t.Helper()
 	p, err := compileTestSource(c.grammar, c.start)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p = p.OnBackend(engine.Closure)
-	// The recovery pass starts with an empty memo here, so that its units are those of the
-	// recovering parse; the entries that the strict pass hands to it change its units and nothing
-	// else (recovery_sharing_test.go).
-	tuned := p.WithTuning(state.Tuning{PassMut: mut, ShareMut: state.ShareOff})
-	alone := p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOnly})
+	ref := p.OnBackend(engine.Closure)
+	ps := v.parsers(t, p)
 	for _, input := range c.inputs {
 		for _, e := range passEntries {
+			p := ps[e.name]
+			// The recovery pass starts with an empty memo here, so that its units are those of the
+			// recovering parse; the entries that the strict pass hands to it change its units and
+			// nothing else (recovery_sharing_test.go).
+			tuned := p.WithTuning(state.Tuning{PassMut: mut, ShareMut: state.ShareOff})
+			alone := p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOnly})
 			strict := e.run(p, input, append(recovering, engine.WithoutRecovery())...)
 			if !strict.syntax {
 				continue
@@ -197,8 +257,12 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 			case today.err == "":
 				want.err, want.recovered = strict.err, true
 			}
-			if got := e.run(tuned, input, recovering...); !got.sameResult(want) || got.units != want.units {
-				diffs = append(diffs, fmt.Sprintf("%s %s %q: got %v, want %v (strict %v, recovering %v)", c.name, e.name, input, got, want, strict, today))
+			got := e.run(tuned, input, recovering...)
+			if !got.sameResult(want) || got.units != want.units {
+				diffs = append(diffs, fmt.Sprintf("%s %s %s %q: got %v, want %v (strict %v, recovering %v)", v.name, c.name, e.name, input, got, want, strict, today))
+			}
+			if closure := e.run(ref, input, recovering...); mut == 0 && got != closure {
+				diffs = append(diffs, fmt.Sprintf("%s %s %s %q: got %v, on the closure backend %v", v.name, c.name, e.name, input, got, closure))
 			}
 		}
 	}
@@ -209,39 +273,42 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 // calls of a skip add, ordered choice taking an inserting alternative, a #recover that takes over
 // from a later alternative, and a #recover in a lookahead.
 var r1Cases = []recoveryCase{
-	{"leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start rule s = &\"(\" \"(\" #missing s / a", "s", []string{"axw", "ax", "a", "(ax"}},
-	{"skip leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start rule s = \"(\" #recover(skip=s \"z\") / a", "s", []string{"axw", "ax", "a"}},
+	{"leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start\nrule s = &\"(\" \"(\" #missing s / a", "s", []string{"axw", "ax", "a", "(ax"}},
+	{"skip leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start\nrule s = \"(\" #recover(skip=s \"z\") / a", "s", []string{"axw", "ax", "a"}},
 	{"lookahead", `rule s = !("a" #recover(skip="b")) "b" $$`, "s", []string{"b"}},
 	{"ordered choice", `rule main = ("x" ";" #missing / "x" "y") $$`, "main", []string{"xy", "x;"}},
 	{"recover takes over", `rule main = (("a" ";") #recover(skip=[^;]* ";") / "b" "c" ";") $$`, "main", []string{"bc;", "a;"}},
 }
 
-// TestRecoveryPassesValidReproductions checks R1: on each of the three reproductions, the parse with
-// recovery enabled returns the strict parse, which the recovering parse that the passes replace
-// does not, nor a driver whose strict pass recovers or runs the insertion program.
+// TestRecoveryPassesValidReproductions checks R1 on each backend (passVariants): on each of the
+// three reproductions, the parse with recovery enabled returns the strict parse, which the
+// recovering parse that the passes replace does not, nor a driver whose strict pass recovers or runs
+// the insertion program.
 func TestRecoveryPassesValidReproductions(t *testing.T) {
 	t.Parallel()
-	for _, c := range r1Cases {
-		diffs, checked := strictValidDiffs(t, c, 0)
-		for _, d := range diffs {
-			t.Error(d)
-		}
-		if checked == 0 {
-			t.Errorf("%s: the strict parse accepts no input", c.name)
-		}
-	}
-	// On the first input of each reproduction, the recovering parse differs from the strict one.
-	for _, c := range r1Cases {
-		c.inputs = c.inputs[:1]
-		if diffs, _ := strictValidDiffs(t, c, state.PassRecoveryOnly); len(diffs) == 0 {
-			t.Errorf("%s: the recovering parse returns the strict parse on %q", c.name, c.inputs[0])
-		}
-	}
-	for name, mut := range map[string]int{"leaders": state.PassStrictInsertionProgram, "recover takes over": state.PassStrictRecovers, "skip leaders": state.PassStrictPlainProgram} {
+	for _, v := range passVariants {
 		for _, c := range r1Cases {
-			if c.name == name {
-				if diffs, _ := strictValidDiffs(t, c, mut); len(diffs) == 0 {
-					t.Errorf("%s: mutant %d not caught", name, mut)
+			diffs, checked := strictValidDiffs(t, c, v, 0)
+			for _, d := range diffs {
+				t.Error(d)
+			}
+			if checked == 0 {
+				t.Errorf("%s %s: the strict parse accepts no input", v.name, c.name)
+			}
+		}
+		// On the first input of each reproduction, the recovering parse differs from the strict one.
+		for _, c := range r1Cases {
+			c.inputs = c.inputs[:1]
+			if diffs, _ := strictValidDiffs(t, c, v, state.PassRecoveryOnly); len(diffs) == 0 {
+				t.Errorf("%s %s: the recovering parse returns the strict parse on %q", v.name, c.name, c.inputs[0])
+			}
+		}
+		for name, mut := range map[string]int{"leaders": state.PassStrictInsertionProgram, "recover takes over": state.PassStrictRecovers, "skip leaders": state.PassStrictPlainProgram} {
+			for _, c := range r1Cases {
+				if c.name == name {
+					if diffs, _ := strictValidDiffs(t, c, v, mut); len(diffs) == 0 {
+						t.Errorf("%s %s: mutant %d not caught", v.name, name, mut)
+					}
 				}
 			}
 		}
@@ -317,32 +384,34 @@ func corpusCases(t *testing.T, valid bool) []recoveryCase {
 	return append(cases, c)
 }
 
-// TestRecoveryPassesStrictValid checks R2: on the valid inputs of the corpora and the reproductions,
+// TestRecoveryPassesStrictValid checks R2 on each backend: on the valid inputs of the corpora and the reproductions,
 // the parse with recovery enabled returns the strict parse, units included, which the recovering
 // parse that the passes replace does not.
 func TestRecoveryPassesStrictValid(t *testing.T) {
 	t.Parallel()
 	cases := append(corpusCases(t, true), r1Cases...)
-	total := 0
-	for _, c := range cases {
-		diffs, checked := strictValidDiffs(t, c, 0)
-		for _, d := range diffs {
-			t.Error(d)
+	for _, v := range passVariants {
+		total := 0
+		for _, c := range cases {
+			diffs, checked := strictValidDiffs(t, c, v, 0)
+			for _, d := range diffs {
+				t.Error(d)
+			}
+			total += checked
+			if checked == 0 {
+				t.Errorf("%s %s: the strict parse accepts no input", v.name, c.name)
+			}
 		}
-		total += checked
-		if checked == 0 {
-			t.Errorf("%s: the strict parse accepts no input", c.name)
+		t.Logf("%s: %d valid parses", v.name, total)
+		caught := 0
+		for _, c := range cases {
+			if diffs, _ := strictValidDiffs(t, c, v, state.PassRecoveryOnly); len(diffs) > 0 {
+				caught++
+			}
 		}
-	}
-	t.Logf("%d valid parses", total)
-	caught := 0
-	for _, c := range cases {
-		if diffs, _ := strictValidDiffs(t, c, state.PassRecoveryOnly); len(diffs) > 0 {
-			caught++
+		if caught == 0 {
+			t.Errorf("%s: the recovering parse returns the strict parse on every valid input", v.name)
 		}
-	}
-	if caught == 0 {
-		t.Error("the recovering parse returns the strict parse on every valid input")
 	}
 }
 
@@ -359,37 +428,39 @@ var r3Cases = []recoveryCase{
 	{"equal insertions", "@start rule main = l $$\nrule l = \"[\" l? \"]\" #missing", "main", []string{"[[", "[[]", "[[["}},
 }
 
-// TestRecoveryPassesInvalid checks R3: on the invalid inputs, the parse with recovery enabled returns
+// TestRecoveryPassesInvalid checks R3 on each backend: on the invalid inputs, the parse with recovery enabled returns
 // the value and errors of the recovering parse that the passes replace, or the strict error when
 // that parse fails too, with the units of both. A driver that returns the recovery pass's error or
 // drops the units of the strict pass is caught.
 func TestRecoveryPassesInvalid(t *testing.T) {
 	t.Parallel()
 	cases := append(corpusCases(t, false), r3Cases...)
-	total, totalBoth := 0, 0
-	for _, c := range cases {
-		diffs, checked, both := invalidDiffs(t, c, 0)
-		for _, d := range diffs {
-			t.Error(d)
-		}
-		total, totalBoth = total+checked, totalBoth+both
-		if checked == 0 {
-			t.Errorf("%s: the strict parse rejects no input", c.name)
-		}
-	}
-	if totalBoth == 0 {
-		t.Error("no input fails both passes")
-	}
-	t.Logf("%d invalid parses, %d failing both passes", total, totalBoth)
-	for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt, state.PassRecoveryDuplicateStrict} {
-		caught := false
-		for _, c := range r3Cases {
-			if diffs, _, _ := invalidDiffs(t, c, mut); len(diffs) > 0 {
-				caught = true
+	for _, v := range passVariants {
+		total, totalBoth := 0, 0
+		for _, c := range cases {
+			diffs, checked, both := invalidDiffs(t, c, v, 0)
+			for _, d := range diffs {
+				t.Error(d)
+			}
+			total, totalBoth = total+checked, totalBoth+both
+			if checked == 0 {
+				t.Errorf("%s %s: the strict parse rejects no input", v.name, c.name)
 			}
 		}
-		if !caught {
-			t.Errorf("mutant %d not caught", mut)
+		if totalBoth == 0 {
+			t.Errorf("%s: no input fails both passes", v.name)
+		}
+		t.Logf("%s: %d invalid parses, %d failing both passes", v.name, total, totalBoth)
+		for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt, state.PassRecoveryDuplicateStrict} {
+			caught := false
+			for _, c := range r3Cases {
+				if diffs, _, _ := invalidDiffs(t, c, v, mut); len(diffs) > 0 {
+					caught = true
+				}
+			}
+			if !caught {
+				t.Errorf("%s: mutant %d not caught", v.name, mut)
+			}
 		}
 	}
 }

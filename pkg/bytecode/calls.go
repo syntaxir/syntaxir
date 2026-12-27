@@ -18,12 +18,34 @@ func validateRec(m *Module) error {
 	sc := recScratchPool.Get().(*recScratch)
 	defer recScratchPool.Put(sc)
 	g := newCallGraph(m, sc)
-	return g.components(func(v int32, cycle bool) error {
+	if err := g.components(func(v int32, cycle bool) error {
 		if m.Rules[v].Rec || !cycle && !slices.Contains(g.succ(v), v) {
 			return nil
 		}
 		return fmt.Errorf("rule %s is on a cycle of calls but is not marked recursive", m.Strings[m.Rules[v].Name])
-	})
+	}); err != nil {
+		return err
+	}
+	return validateRecovery(m, &g)
+}
+
+// validateRecovery checks that the marks of recovery of the rules of m are closed under the calls of
+// the graph g: a rule that calls a rule marked Recovers is marked Recovers too, so that the fact a
+// parse reads of its start rule holds of every rule it reaches. The marks are not checked against
+// the code: the lowering of a #recover tests for a strict pass (FlowStrict) whenever the code of its
+// expression can fail, which the recovery analysis may prove never happens, and a mark selects only
+// whether a parse runs a strict pass before its recovery pass.
+func validateRecovery(m *Module, g *callGraph) error {
+	for i := range m.Rules {
+		if r := &m.Rules[i]; !r.Recovers {
+			for _, k := range g.succ(int32(i)) {
+				if callee := &m.Rules[k]; callee.Recovers {
+					return fmt.Errorf("rule %s calls %s, which recovers, but is not marked recovers", m.Strings[r.Name], m.Strings[callee.Name])
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // recScratch holds the buffer of newCallGraph, which loads reuse.
