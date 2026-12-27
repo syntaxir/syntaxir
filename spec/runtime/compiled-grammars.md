@@ -107,7 +107,7 @@ version.
 | Number | Current value | Meaning |
 |:--|--:|:--|
 | Format version | 11 | The outer frame of the file: its header, the order of its sections, when the insertion part exists (exactly when a rule uses `#missing`) and when the strict part exists (exactly when the strict passes have rule flags of their own). A runtime loads only version 11 and refuses any other version |
-| Instruction-set version | 52 | The encoding of the module's contents, its action code included. Every module declares it |
+| Instruction-set version | 62 | The encoding of the module's contents, its action code included. Every module declares it |
 
 - A runtime refuses a file of another format version with
   `unsupported compiled grammar version N (want 11): compile the grammar again`.

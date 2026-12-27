@@ -151,6 +151,7 @@ rule gap = "," #missing`)
 		for i := range bad.Rules {
 			if bad.Strings[bad.Rules[i].Name] == name {
 				bad.Rules[i].Recovers = !bad.Rules[i].Recovers
+				bad.Rules[i].Adoptable = false // a rule that recovers is not adoptable
 			}
 		}
 		return &bad
@@ -378,7 +379,7 @@ rule empty = ""`)
 	bad := *m
 	bad.Rules = append([]bytecode.RuleInfo(nil), m.Rules...)
 	for i := range bad.Rules {
-		bad.Rules[i].Recovers = true
+		bad.Rules[i].Recovers, bad.Rules[i].Adoptable = true, false
 	}
 	marked, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, nil, nil))
 	if err != nil {
@@ -556,7 +557,9 @@ func TestStrictModuleMemoization(t *testing.T) {
 	}
 }
 
-// TestModuleAdoptableMarks checks the Adoptable marks of a module and of its insertion module.
+// TestModuleAdoptableMarks checks the Adoptable marks of a module and of its insertion module, that
+// a compiled grammar keeps them, and that a loader refuses a mark on a rule that is not memoized,
+// that recovers or that reaches a call of a memoized rule.
 func TestModuleAdoptableMarks(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `rule main = item* gap? $$
@@ -587,5 +590,28 @@ rule gap = "," #missing`)
 	}
 	if got, want := marked(ins.Module()), []string{"kw", "name"}; !slices.Equal(got, want) {
 		t.Errorf("adoptable rules with insertion %v, want %v", got, want)
+	}
+	data, err := prog.Marshal("main", CompiledParse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := LoadProgram(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := marked(loaded.Module()), marked(m); !slices.Equal(got, want) {
+		t.Errorf("adoptable rules of the loaded module %v, want %v", got, want)
+	}
+	for _, name := range []string{"idc", "item", "outer"} {
+		bad := *m
+		bad.Rules = slices.Clone(m.Rules)
+		for i := range bad.Rules {
+			if bad.Strings[bad.Rules[i].Name] == name {
+				bad.Rules[i].Adoptable = true
+			}
+		}
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, ins.Module(), nil)); err == nil || !strings.Contains(err.Error(), "adoptable") {
+			t.Errorf("%s marked adoptable: loaded (%v)", name, err)
+		}
 	}
 }

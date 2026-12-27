@@ -35,7 +35,7 @@ func validateRec(m *Module) error {
 // give recovery disabled, and no rule that they make pass-independent, reaches such a test. The
 // converse is not checked: the mark is a fact of the grammar, which counts every fallible #recover of
 // the rules that a rule calls, and the lowering writes no code for some of them, such as those of an
-// alternative after one that cannot fail.
+// alternative after one that cannot fail. It checks the Adoptable marks too (validateAdoptable).
 func validateRecovery(m *Module, g *callGraph) error {
 	for i := range m.Rules {
 		r := &m.Rules[i]
@@ -60,6 +60,45 @@ func validateRecovery(m *Module, g *callGraph) error {
 		}
 		if strict {
 			return fmt.Errorf("rule %s tests for a strict pass but is not marked recovers", m.Strings[r.Name])
+		}
+	}
+	return validateAdoptable(m, g)
+}
+
+// validateAdoptable checks the Adoptable marks of the rules of m against the graph g of its calls: a
+// marked rule is memoized, is not marked Recovers, and reaches no call of a memoized rule through
+// calls of rules that are not memoized. The code does not tell every repetition of the grammar from
+// a form without a loop, so the clauses on repetitions are not checked.
+func validateAdoptable(m *Module, g *callGraph) error {
+	memoized := func(r *RuleInfo) bool { return r.Leader || r.Memo && !r.Transient }
+	// seen holds the rules without memoization that a marked rule reaches, whose calls are checked
+	// once for all marked rules.
+	var seen []bool
+	var work []int32
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		if !r.Adoptable {
+			continue
+		}
+		if !memoized(r) || r.Recovers {
+			return fmt.Errorf("rule %s is marked adoptable but is not memoized or is marked recovers", m.Strings[r.Name])
+		}
+		if seen == nil {
+			seen = make([]bool, len(m.Rules))
+		}
+		work = append(work, int32(i))
+		for len(work) > 0 {
+			v := work[len(work)-1]
+			work = work[:len(work)-1]
+			for _, k := range g.succ(v) {
+				if memoized(&m.Rules[k]) {
+					return fmt.Errorf("rule %s is marked adoptable but reaches a call of a memoized rule", m.Strings[r.Name])
+				}
+				if !seen[k] {
+					seen[k] = true
+					work = append(work, k)
+				}
+			}
 		}
 	}
 	return nil
