@@ -142,3 +142,75 @@ func TestMemKeyNamesTheJobOnly(t *testing.T) {
 		t.Errorf("the history is %q, want the key gate:step", h)
 	}
 }
+
+// TestGateShardsKeyTheirHistoryByTestList runs hack/gate.sh at the full level in a scratch repository with only
+// internal/backend/codegen/golang/print affected, whose test files change from gate to gate. Each shard runs every
+// N-th test of the tree's sorted test list, so it is keyed by its name and the digest of the names of the tests that
+// the package's test files declare, "gate:test-long-print.K@<digest>": the same names give the same key, whatever the
+// files that declare them and their order, and another list another key, so that the peak of a shard of one list
+// never plans a shard of another.
+func TestGateShardsKeyTheirHistoryByTestList(t *testing.T) {
+	needTools(t)
+	w := t.TempDir()
+	state := t.TempDir()
+	env := scriptEnv(t, state)
+	for _, f := range []string{"gate.sh", "gate-levels.sh", "gate-paths.sh"} {
+		b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(w, "hack", f), string(b), 0o755)
+	}
+	stubGateEnv(t, w)
+	log := filepath.Join(state, "wrapper.log")
+	write(t, filepath.Join(state, "benchlock.sh"), "#!/bin/sh\necho \"${SXIR_MEM_KEY-unset} $1\" >> '"+log+"'\n", 0o755)
+	const print = "syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	affected := filepath.Join(state, "affected.sh")
+	write(t, affected, "#!/bin/sh\necho "+print+"\n", 0o755)
+	dir := filepath.Join(w, "internal", "backend", "codegen", "golang", "print")
+	write(t, filepath.Join(dir, "a_test.go"), "package print\n", 0o644)
+	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
+	mustRun(t, w, env, "git", "add", ".")
+	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
+	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
+	gate := func(files map[string]string) string {
+		t.Helper()
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range files {
+			write(t, filepath.Join(dir, name), "package print\n\n"+body, 0o644)
+		}
+		if err := os.Remove(log); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		gateEnv := append(append([]string{}, env...), "GATE_STEP_WRAP="+filepath.Join(state, "benchlock.sh"), "GATE_STEP_TAG=t-gate",
+			"GATE_AFFECTED_CMD="+affected, "SXIR_TRAIN=t")
+		out, err := runIn(t, w, gateEnv, "bash", filepath.Join(w, "hack", "gate.sh"), "--base", base, "--summary", filepath.Join(state, "sum"), "full")
+		if err != nil {
+			t.Fatalf("the gate failed: %v\n%s", err, out)
+		}
+		rec, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatalf("the wrapper ran no step: %v\n%s", err, out)
+		}
+		return strings.Join(slices.Sorted(slices.Values(strings.Split(strings.TrimSpace(string(rec)), "\n"))), "\n")
+	}
+	shards := func(names ...string) string {
+		d := gateDigest(t, names...)
+		return "gate:test-long-print.0@" + d + " t-gate.test-long-print.0\ngate:test-long-print.1@" + d + " t-gate.test-long-print.1"
+	}
+	one := gate(map[string]string{"a_test.go": "func TestB(t *testing.T) {}\n\nfunc helper() {}\n\nfunc TestA(t *testing.T) {}\n"})
+	if want := shards("TestA", "TestB"); one != want {
+		t.Errorf("the shards ran with the keys and tags\n%s\nwant\n%s", one, want)
+	}
+	// The same tests, declared in two files in another order, give the same keys.
+	if same := gate(map[string]string{"b_test.go": "func TestA(t *testing.T) {}\n", "c_test.go": "func TestB(t *testing.T) {}\n"}); same != one {
+		t.Errorf("the same test list in other files has the keys\n%s\nwant\n%s", same, one)
+	}
+	// Another list gives other keys.
+	other := gate(map[string]string{"a_test.go": "func TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n\nfunc FuzzC(f *testing.F) {}\n\nfunc ExampleD() {}\n"})
+	if want := shards("ExampleD", "FuzzC", "TestA", "TestB"); other != want || other == one {
+		t.Errorf("another test list has the keys\n%s\nwant\n%s, apart from those of the first list", other, want)
+	}
+}

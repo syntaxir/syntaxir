@@ -503,9 +503,11 @@ func TestMemguardHistoryPeakAgesOut(t *testing.T) {
 	}
 }
 
-// TestMemguardHistoryRerunEscalates checks that the window keeps the escalation of the reruns: a run that its
-// reservation stopped notes the peak it reached, above the reservation it passed, and the rerun plans from it
-// (SXIR_MEM_RERUN), so each rerun reserves more than the run before it, however small the earlier runs were.
+// TestMemguardHistoryRerunEscalates checks that a stop raises the plan of its rerun only: a run that its reservation
+// stopped is not noted in the history (mg_finish; TestMemguardHistoryWindowTakesCompleteRuns), and its rerun plans
+// from the reservation it passed (SXIR_MEM_RERUN), so each rerun reserves more than the run before it, however small
+// the earlier runs were, while every other run of the key plans from the window of completed runs as before. A run
+// that completes then notes its own peak, which plans the runs after it.
 func TestMemguardHistoryRerunEscalates(t *testing.T) {
 	const gib = 1 << 30
 	const key = "go test ./internal/y"
@@ -514,17 +516,28 @@ func TestMemguardHistoryRerunEscalates(t *testing.T) {
 	for range 9 {
 		note(key, gib)
 	}
+	plan := func(env ...string) int {
+		t.Helper()
+		p := reservePlanWith(t, key, "heavy", map[string]string{historyName(key): historyText(t, mem, key)}, env...)
+		got, _ := strconv.Atoi(p["res"])
+		return got
+	}
 	res := planMargin(gib)
-	for _, reached := range []int{res + gib/2, planMargin(res+gib/2) + gib} {
-		// The run passed its reservation res and was stopped at the peak it reached.
-		note(key, reached)
-		plan := reservePlanWith(t, key, "heavy", map[string]string{historyName(key): historyText(t, mem, key)},
-			"SXIR_MEM_RERUN="+strconv.Itoa(res))
-		got, _ := strconv.Atoi(plan["res"])
-		if want := planMargin(reached); got != want || got <= res {
-			t.Fatalf("the rerun after a stop at %d (reservation %d) reserves %d, want %d, more than the reservation it passed", reached, res, got, want)
+	for range 2 {
+		// The run passed its reservation res and was stopped; its rerun plans from res.
+		got := plan("SXIR_MEM_RERUN=" + strconv.Itoa(res))
+		if want := planMargin(res); got != want || got <= res {
+			t.Fatalf("the rerun after a stop at the reservation %d reserves %d, want %d, more than the reservation it passed", res, got, want)
+		}
+		if other := plan(); other != planMargin(gib) {
+			t.Fatalf("after a stop at %d another run of the key reserves %d, want %d, from the completed runs only", res, other, planMargin(gib))
 		}
 		res = got
+	}
+	// The last rerun completed at its peak, which plans the next run.
+	note(key, 5*gib)
+	if got := plan(); got != planMargin(5*gib) {
+		t.Fatalf("after a completed run of 5 GiB the key reserves %d, want %d", got, planMargin(5*gib))
 	}
 }
 
@@ -567,11 +580,10 @@ func historyFirstPeak(t *testing.T, mem, key string) int {
 }
 
 // TestMemguardHistoryWindowTakesCompleteRuns checks which runs enter the window of peaks (mg_finish and
-// mg_history_note): a run that completed (exit 0, not stopped) and a run that its reservation stopped enter it with
-// their peaks; a run that ended early otherwise (it failed, ran past its time limit, or was stopped for the machine's
-// budget) is a lower bound of the peak, which enters only above the window's largest (not at it), so that it never
-// lowers the plan; entering a full window, it takes a place as any run does, and the oldest leaves. A run past its
-// time limit is a lower bound even when its reservation stopped it too.
+// mg_history_note): only a run that completed (exit 0, not stopped) enters it, with its peak. A run that ended early
+// (it failed, ran past its time limit, or was stopped for its reservation or for the machine's budget) tells only a
+// lower bound of the peak and leaves the window as it was, above the window's largest too: a stop noted as a peak
+// would raise the plan of every later run of the key by the margin, at each stop.
 func TestMemguardHistoryWindowTakesCompleteRuns(t *testing.T) {
 	needTools(t)
 	const gib = 1 << 30
@@ -595,17 +607,21 @@ func TestMemguardHistoryWindowTakesCompleteRuns(t *testing.T) {
 		{"a complete run", window, "", "", 0, gib, peaks(8*gib, 2*gib, gib)},
 		{"a failed run below the largest", window, "", "", 1, gib, unchanged},
 		{"a failed run at the largest", window, "", "", 1, 8 * gib, unchanged},
-		{"a failed run above the largest", window, "", "", 1, 9 * gib, peaks(8*gib, 2*gib, 9*gib)},
+		{"a failed run above the largest", window, "", "", 1, 9 * gib, unchanged},
 		{"a failed run above the largest of a full window", full, "", "", 1, 9 * gib,
-			peaks(gib, gib, gib, gib, gib, gib, gib, gib, 2*gib, 9*gib)},
+			fmt.Sprintf("peak %d %d %d %d %d %d %d %d %d %d", 8*gib, gib, gib, gib, gib, gib, gib, gib, gib, 2*gib)},
+		{"a complete run of a full window", full, "", "", 0, 3 * gib,
+			peaks(gib, gib, gib, gib, gib, gib, gib, gib, 2*gib, 3*gib)},
 		{"a run past its time limit", window, "time limit exceeded after 10m0s", "", 1, gib, unchanged},
 		{"a run past its time limit that its reservation stopped too", window, "time limit exceeded after 10m0s",
 			"x job=probe print.test@x: " + reservation, 1, 3 * gib, unchanged},
 		{"a run stopped for the machine's budget", window, "", "x job=probe print.test@x: memory budget exceeded: 40 GB > 32 GB", 1, gib,
 			unchanged},
-		{"a run its reservation stopped", window, reservation, "", 1, 3 * gib, peaks(8*gib, 2*gib, 3*gib)},
-		{"a binary its reservation stopped", window, "", "x job=probe print.test@x: " + reservation, 1, 3 * gib,
-			peaks(8*gib, 2*gib, 3*gib)},
+		{"a run its reservation stopped", window, reservation, "", 1, 9 * gib, unchanged},
+		{"a binary its reservation stopped", window, "", "x job=probe print.test@x: " + reservation, 1, 9 * gib,
+			unchanged},
+		{"a binary its reservation stopped in a run that exited 0", window, "", "x job=probe print.test@x: " + reservation, 0, 9 * gib,
+			unchanged},
 	}
 	script := `set -u
 source "$1"

@@ -306,12 +306,25 @@ fi
 # (SXIR_MEM_PROCS=1), so that the binary's GOMAXPROCS and GOMEMLIMIT are the job's whole CPU share and planned peak.
 # The NAME step runs many small binaries at -p GATE_REST_PROCS (default 3, the heavy class's binaries), whatever its
 # reservation: planned by memory (the reservation over 4 GiB a binary), a step whose history was measured at -p 1 would
-# plan -p 1 again and run its packages one after another. A binary past the reservation stops the step, whose peak
-# then becomes its history, as with any reservation.
+# plan -p 1 again and run its packages one after another. A binary past the reservation stops the step, which reruns
+# with more, as with any reservation.
+# print_tests DIR prints the digest of the test list of the package in DIR (relative to the module root): the first 12
+# hexadecimal digits of the SHA-1 of the names of the top-level tests, fuzz targets and examples that its test files
+# declare, sorted, one to a line. It reads the files, not go test -list, which would build the test binary while the
+# gate is only planning: a list that a build tag changes has the same digest on the trees that share the files, as
+# its shards then run the same tests.
+print_tests() {
+	{ grep -h -o -E '^func (Test|Fuzz|Example)[A-Za-z0-9_]*' "$1"/*_test.go 2>/dev/null || true; } | sed 's/^func //' \
+		| LC_ALL=C sort -u | shasum | cut -c1-12
+}
+
+# The shards of internal/backend/codegen/golang/print take every N-th test of the tree's sorted test list, so the tests
+# a shard runs differ from tree to tree: their history is keyed by the shard and a digest of that list (print_tests),
+# "gate:<step>@<digest>", so that the peak of a shard of one list plans only a shard of that list.
 test_steps() {
 	local rest_procs=${GATE_REST_PROCS:-3}
 	case $rest_procs in '' | *[!0-9]* | 0) problems+=("GATE_REST_PROCS must be a positive integer, not '$rest_procs'"); rest_procs=3 ;; esac
-	local name=$1 what=$2 args=$3 h rel own= shards k rest=
+	local name=$1 what=$2 args=$3 h rel own= shards k rest= tl
 	for h in $GATE_HEAVY; do
 		rel=${h#syntaxir.dev/sxir/}
 		if [ "$rel" = internal/backend/codegen/golang/print ]; then
@@ -319,12 +332,13 @@ test_steps() {
 			case $shards in '' | *[!0-9]* | 0) problems+=("GATE_SHARDS must be a positive integer, not '$shards'"); shards=2 ;; esac
 			if aff_has_pkg "$rel"; then
 				own="$own $h"
+				tl=$(print_tests "$rel")
 				if [ "$shards" = 1 ]; then
-					step "$name-print" "$what of $rel" "$(affected_cmd "$args" "shard 0 1")" beside SXIR_MEM_PROCS=1 "$h"
+					step "$name-print" "$what of $rel" "$(affected_cmd "$args" "shard 0 1")" beside SXIR_MEM_PROCS=1 "$h" "gate:$name-print@$tl"
 				else
 					k=0
 					while [ "$k" -lt "$shards" ]; do
-						step "$name-print.$k" "$what of $rel, shard $k of $shards" "$(affected_cmd "$args" "shard $k $shards")" beside SXIR_MEM_PROCS=1 "$h"
+						step "$name-print.$k" "$what of $rel, shard $k of $shards" "$(affected_cmd "$args" "shard $k $shards")" beside SXIR_MEM_PROCS=1 "$h" "gate:$name-print.$k@$tl"
 						k=$((k + 1))
 					done
 				fi
@@ -534,7 +548,7 @@ record_step() {
 # it waits for its threads instead. The reservation history of a step is keyed by what it runs (SXIR_MEM_KEY KEY, of
 # step), not by its command: a step runs the same command at every level that plans it, and its command text
 # changes whenever this script is edited, which would start the step's history over. A step of fixed packages is keyed
-# by its name, "gate:<step>"; the step of the other affected packages (test_steps), whose packages differ from gate to
+# by its name, "gate:<step>"; a shard of print by its name and the digest of the tree's test list (test_steps); the step of the other affected packages (test_steps), whose packages differ from gate to
 # gate, by its name and a digest of its packages, "gate:<step>@<digest>", so that the peak of one set of packages
 # plans only a run of that set. Each gate reserves the peak and the threads that the step reached in the gates before
 # it over the same packages.
