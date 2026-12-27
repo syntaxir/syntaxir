@@ -364,6 +364,16 @@ var flowOtherTargets = map[string]string{
 	flow.OpScanHot:    "no Go table is lowered with commit points yet",
 	flow.OpAnchor:     "no Go table is lowered with commit points yet",
 	flow.OpUnanchor:   "no Go table is lowered with commit points yet",
+	// The checkpoints of a #stream repetition are lowered only with lowerdata.Options.Checkpoints, which
+	// no pipeline of the Go generator sets yet.
+	flow.OpCheckpointOn:   "no Go table keeps checkpoints yet",
+	flow.OpResumeTop:      "no Go table keeps checkpoints yet",
+	flow.OpCheckpointItem: "no Go table keeps checkpoints yet",
+	flow.OpCheckpointSlot: "no Go table keeps checkpoints yet",
+	flow.OpRestoreItem:    "no Go table keeps checkpoints yet",
+	flow.OpRestoreSlot:    "no Go table keeps checkpoints yet",
+	flow.OpCheckpoint:     "no Go table keeps checkpoints yet",
+	flow.OpResumeStream:   "no Go table keeps checkpoints yet",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.
@@ -919,8 +929,8 @@ var flowFactHookList = []flowFactHook{
 		"\t\tw.key = p.runKeyOf(site)\n\t\tconfFact(\"walkStart\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n", 1},
 	{"the key of a walk's lookup", "skip_walks.go", "\tk := p.walkKey()\n",
 		"\tk := p.walkKey()\n\tif w.key != nil {\n\t\tconfFact(\"walkLookup\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n\t}\n", 1},
-	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n",
-		"\tconfFact(\"insertion\", len(s.path)-n, nil)\n\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n", 1},
+	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[i:]...))\n",
+		"\tconfFact(\"insertion\", len(s.path)-i, nil)\n\treturn missingSeed(append([]missingToken(nil), s.path[i:]...))\n", 1},
 	{"the insertions that a reused result records again", "missing.go", "\tfor _, t := range seed {\n\t\tif !p.installMissing(t, charge) {\n",
 		"\tconfFact(\"insertion\", len(seed), nil)\n\tfor _, t := range seed {\n\t\tif !p.installMissing(t, charge) {\n", 1},
 	{"the errors that a reused result records one by one", "missing.go", "\tall := appendRecErrors(nil, []recEntry{errs})\n",

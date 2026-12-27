@@ -24,9 +24,12 @@ type Checked struct {
 // Derived builds the programs that a generator derives from the checked program of a grammar, as the
 // engine derives them, each checked on its first call: the recognizer, in which no rule builds a
 // value; the insertion program, which the parses with missing-token insertion enabled run, with the
-// rule flags of insertion; and the recognizer of the insertion program.
+// rule flags of insertion; the recognizer of the insertion program; and the strict program, which the
+// strict passes of the parses with recovery enabled run with the rule flags of the strict pass
+// (check.Model.StrictFlags), with its recognizer. The strict program is the program itself when the
+// strict pass has the program's own rule flags.
 type Derived struct {
-	Recognizer, Insertion, InsertionRecognizer func() (Checked, error)
+	Recognizer, Insertion, InsertionRecognizer, Strict, StrictRecognizer func() (Checked, error)
 }
 
 // TargetFeature is the target of the pipeline of a backend (with target=go), which its printing step
