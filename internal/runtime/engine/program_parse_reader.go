@@ -258,7 +258,9 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	}
 	n, err = active.runBatchPass(p, o, start, control, ps.first())
 	strictErr := ps.fallsBack(p, err)
-	if strictErr == nil {
+	if strictErr == nil || p.RereadDropped() {
+		// No recovery pass, or none that the memory limit leaves room for: the input that it
+		// would read again is gone.
 		return n, err
 	}
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
