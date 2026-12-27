@@ -254,6 +254,9 @@ func (p *Parser) dropBelow(w int) {
 			r.rs = append(r.rs, p.In[r.end-p.Base:f-p.Base]...)
 		}
 		r.end = f
+		if c := p.Control; c != nil && c.Limits.Memory != 0 && c.MemoryUsed() > c.Limits.Memory {
+			p.dropReread() // keeping the units would pass the limit, which the strict pass did not
+		}
 	}
 	if p.tune.PoisonDropped {
 		p.lineCol(f) // the line starts below f are found before the units go
