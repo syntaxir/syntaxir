@@ -114,9 +114,12 @@ execution state is cleared for retry.
 
 Under a finite [memory limit](parsing.md#memory-limit), the count of a `Parse`
 starts at the bytes the document retains from earlier parses: its memo table,
-its repetition records and edits, and the stacks it keeps. If they alone exceed
-`Memory`, the document drops them before parsing, as `ResetHistory` does, and
-the parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
+its repetition records and edits. The stacks that a document keeps for the next
+parse are empty working stacks, which count nowhere between parses: the parse
+that takes one counts it at the most it holds at once, whatever room an earlier
+parse left it, and `EstimatedBytes` reports their storage. If the retained bytes
+alone exceed `Memory`, the document drops them before parsing, as `ResetHistory` does, and the
+parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained
 bytes are counted as the memory limit counts storage, not as `EstimatedBytes`

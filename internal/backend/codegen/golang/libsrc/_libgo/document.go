@@ -148,13 +148,16 @@ func (d *documentState) resetHistory() {
 
 // retainedBytes returns the bytes that a parse of either form under a memory limit starts its count
 // at: everything the Document keeps from earlier parses, each once. If they alone pass the limit,
-// the parse resets the whole history first (resetHistory).
+// the parse resets the whole history first (resetHistory). The kept stack of repetition values is an
+// empty working stack, which holds nothing between parses, so it counts nowhere: the Node parse that
+// takes it counts it at the most it holds on it at once (heldBytes), whatever room an earlier parse left
+// it (spec/runtime/parsing.md#memory-limit).
 func (d *documentState) retainedBytes() uint64 {
-	return saturatingAdd(d.memo.chargedBytes(), saturatingAdd(d.historyBytes(), d.kidsBytes()))
+	return saturatingAdd(d.memo.chargedBytes(), d.historyBytes())
 }
 
-// kidsBytes returns the bytes of the kept stack of repetition values. A Node parse holds the stack
-// and counts it itself (heldBytes), so its control starts at historyBytes without it.
+// kidsBytes returns the bytes of the storage of the kept stack of repetition values, which CacheStats
+// reports and the memory count does not hold (retainedBytes).
 func (d *documentState) kidsBytes() uint64 {
 	return uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 }

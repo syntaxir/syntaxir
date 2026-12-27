@@ -31,15 +31,15 @@ func (d *Document) historyBytes() uint64 {
 	return n + uint64(cap(d.edits))*uint64(unsafe.Sizeof(state.DocEdit{}))
 }
 
-// retainedBytes returns the bytes a parse under a memory limit starts with: the history, the memo
-// table's count, and the kept child and backend stacks.
+// retainedBytes returns the bytes a parse under a memory limit starts with: the history and the memo
+// table's count. The child and backend stacks that the Document keeps for the next parse are empty
+// working stacks, which hold nothing between parses, so they count nowhere: the parse that takes them
+// counts them at the most it holds on them at once (spec/runtime/parsing.md#memory-limit), whatever room
+// an earlier parse left them. CacheStats reports their storage.
 func (d *Document) retainedBytes() uint64 {
-	n := d.historyBytes() + uint64(cap(d.kids))*uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
+	n := d.historyBytes()
 	if d.memo != nil {
 		n += d.memo.ChargedBytes()
-	}
-	if d.machine != nil {
-		n += d.machine.StackBytes()
 	}
 	return n
 }
