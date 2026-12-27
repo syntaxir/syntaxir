@@ -1,13 +1,14 @@
 # Incremental Parsing Performance
 
-How much an edit costs depends on the grammar and on where the edit is. This guide gives measurements of reparsing after
-a one-character edit, and the limits of the engine `Document`. It assumes the `Document` API of [Incremental
-Parsing](incremental.md).
+How much an edit costs depends on the grammar and on where the edit is. This guide shows what a reparse after a
+one-character edit reuses, with programs that time it on your machine, and lists the limits of the engine `Document`. It
+assumes the `Document` API of [Incremental Parsing](incremental.md). Published timings of editing and reparsing are in
+[Performance](../performance.md#where-syntaxir-stands).
 
 ## Reparsing After One Edit
 
-Measured with this program (Apple silicon, Go 1.27.1, averages over repeated runs; it edits one digit in the middle of
-the text and checks that the incremental tree equals a fresh parse):
+This program edits one digit in the middle of the text, times each step over repeated runs, and checks that the
+incremental tree equals a fresh parse:
 
 <details>
 <summary>The benchmark program</summary>
@@ -151,39 +152,48 @@ func main() {
 
 ```text
 settings, one rule per line
-    1000 lines: Parse 230µs    NewDocument+Parse 580µs    Edit 0s       reparse 20µs     (evaluated 3, reused 1002) equal=true
-   10000 lines: Parse 2.47ms   NewDocument+Parse 5.21ms   Edit 30µs     reparse 70µs     (evaluated 3, reused 10002) equal=true
-  100000 lines: Parse 25.06ms  NewDocument+Parse 41.75ms  Edit 330µs    reparse 610µs    (evaluated 3, reused 100002) equal=true
+    1000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 3, reused 1002) equal=true
+   10000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 3, reused 10002) equal=true
+  100000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 3, reused 100002) equal=true
   memory at 100000 lines (1.9 MiB of text): tree from Parse 6 MiB, Document with its tree 81 MiB
 calc (Operators Rule expressions)
-    1000 lines: Parse 1.8ms    NewDocument+Parse 2.24ms   Edit 10µs     reparse 30µs     (evaluated 3, reused 1003) equal=true
-   10000 lines: Parse 15.55ms  NewDocument+Parse 18.74ms  Edit 40µs     reparse 190µs    (evaluated 3, reused 10003) equal=true
-  100000 lines: Parse 158.72ms NewDocument+Parse 169.44ms Edit 360µs    reparse 1.85ms   (evaluated 3, reused 100003) equal=true
+    1000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 3, reused 1003) equal=true
+   10000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 3, reused 10003) equal=true
+  100000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 3, reused 100003) equal=true
 settings, everything in one rule
-    1000 lines: Parse 170µs    NewDocument+Parse 180µs    Edit 0s       reparse 10µs     (evaluated 1, reused 999) equal=true
-   10000 lines: Parse 1.74ms   NewDocument+Parse 2.51ms   Edit 40µs     reparse 100µs    (evaluated 1, reused 9999) equal=true
-  100000 lines: Parse 19.91ms  NewDocument+Parse 25.23ms  Edit 360µs    reparse 620µs    (evaluated 1, reused 99999) equal=true
+    1000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 1, reused 999) equal=true
+   10000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 1, reused 9999) equal=true
+  100000 lines: Parse ... NewDocument+Parse ... Edit ... reparse ... (evaluated 1, reused 99999) equal=true
 ```
 
 ## What the Numbers Mean
 
-- **Neither step grows much with the document.** The program replaces one digit, so nothing after the edit moves:
-  the reparse takes the lines before and after the edit from the resumed `line*` and parses one line, about 0.6 ms at
-  100,000 lines. An edit that changes the length also moves the nodes of every reused line after it in place, which is
-  linear in the size of the document. `Edit` splices the text and its offset table, and in the memo table touches only
-  the entries at the edited positions (the others are brought up to date when they are next looked up): about 0.3 ms
-  at 100,000 lines, most of it copying the text.
-- **The gain depends on how much a reused unit costs.** With the Operators Rule-expression lines, `Edit` and the reparse together
-  take about 2 ms against 159 ms for a fresh parse at 100,000 lines. With the cheap `key = value` lines, about 1 ms
-  against 25 ms. Everything in one rule gains as much: its repetition resumes.
-- **The first parse is slower than `Parse`** (up to about 1.5 times with cheap rules, close to equal otherwise), because
-  nearly every rule call is memoized (an ordinary parse memoizes only calls that repeat).
+The times, shown here as `...`, depend on the machine. The counts in parentheses and the comparison with a fresh parse
+do not.
+
+- **Here the reparse evaluates a few rules, whatever the size of the document.** With one rule per line, it takes the
+  lines before and after the edit from the resumed `line*` and parses one line. Each reused line is still one step, so
+  the reparse takes longer in a longer document, though much less time than a fresh parse.
+- **`Edit` does not visit the whole memo table.** It updates the entries at the positions that it replaced; any other
+  entry is brought up to date when it is next looked up. A text of 4,096 positions or more is held in pieces, so an
+  edit copies their descriptors and not the text, except when the pieces become so many that they are merged.
+- **An edit that changes the length moves no node.** Each reused result after the edit is placed under one shift, a
+  small object that holds how far its positions moved: constant work for each reused line, however large it is. No node
+  is visited or changed, and trees from earlier parses keep their positions. Reading the elements of a shifted list, or
+  the children of a shifted node, builds each of them at its position, which takes time in proportion to their number. Generated `ParseValue` and
+  generated TypeScript parsers copy such a reused value instead.
+- **The gain depends on how much a reused unit costs.** An Operators Rule-expression line costs much more to parse than
+  a `key = value` line, and no more to reuse, so a reparse saves more there. A file that one rule parses still gains:
+  its repetition resumes.
+- **The first parse does more work than `Parse`**, because nearly every rule call is memoized (an ordinary parse
+  memoizes only calls that repeat).
 - **Memory is a multiple of the tree.** The line starting "memory" shows the live heap for the first grammar at 100,000
   lines: the tree from `Parse` alone against a `Document` that also holds the memo table (an entry per rule call), the
   records of long repetitions (about 80 bytes per element), the text as code points (four bytes each) and an offset
   table next to the string.
-- **Bursts of edits are fine.** An `Edit` costs little on its own, and entries that several edits affect are brought
-  up to date once, when they are looked up. Merging adjacent changes into one `Edit` still saves copying the text.
+- **Bursts of edits are fine up to a point.** Entries that several edits affect are brought up to date once, when they
+  are looked up. An entry that is more than 128 edits behind is not used, and its call is evaluated again, so parse from
+  time to time during a long run of edits.
 
 ## A Real Grammar
 
@@ -280,11 +290,8 @@ Edit:                 ...
 reparse:              ... {11 5024 26 4998}
 ```
 
-The times vary with the machine and the run: about 16 ms for `Parse`, 31 ms for the first `Document.Parse`, 60 µs for
-the edit and 1.2 ms for the reparse on the machine above.
-
-The numbers in braces are the `ParseStats` of the Document: evaluated, reused, memo hits and resumed repetition
-elements. The full parse evaluates 315,007 rule bodies; after the edit 11 run and 5,024 results are reused: 26 from
+The times depend on the machine, so they are not shown. The numbers in braces are the `ParseStats` of the Document:
+evaluated, reused, memo hits and resumed repetition elements. The full parse evaluates 315,007 rule bodies; after the edit 11 run and 5,024 results are reused: 26 from
 the memo table and 4,998 elements of the top-level array, which the reparse resumes instead of looking each one up.
 
 ## Limits
