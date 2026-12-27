@@ -75,10 +75,10 @@ func (p *Parser) advanced(t *MemoTable, e *MemoEntry) bool {
 
 // LinkStrict sets the StrictID of each rule of rules, the rules of a program by ID, to the ID of
 // the rule of strict, the rules of its strict program by ID, with the same name and Novalue, when
-// both are pass-independent, and to -1 otherwise. exact reports that the Missing and Recovers facts
-// of rules are exact; when they are not, as in a VM program whose module does not carry Recovers,
-// every StrictID is -1 and the recovery pass reads no strict entry.
-func LinkStrict(rules, strict []*Rule, exact bool) {
+// both are pass-independent, and to -1 otherwise. The Missing and Recovers facts of the rules of
+// every backend are exact: a VM program takes them from the marks of its module, which a loader
+// checks.
+func LinkStrict(rules, strict []*Rule) {
 	type key struct {
 		name    string
 		novalue bool
@@ -94,7 +94,7 @@ func LinkStrict(rules, strict []*Rule, exact bool) {
 			continue
 		}
 		r.StrictID = -1
-		if id, ok := ids[key{r.Name, r.Novalue}]; ok && exact && r.PassIndependent() {
+		if id, ok := ids[key{r.Name, r.Novalue}]; ok && r.PassIndependent() {
 			r.StrictID = id
 		}
 	}
