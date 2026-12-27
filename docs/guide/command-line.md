@@ -74,8 +74,8 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 
 `sxir parse`, like `explain`, `trace`, `profile`, `test` and `edit-fuzz`, records [expectations](error-messages.md#recording-expectations), so a syntax error lists what was expected.
 
-`-missing-tokens` and `-no-recovery` apply to every command that parses: `parse`, `debug`, `trace`, `profile`, `test`,
-`edit-fuzz` and `lsp`.
+`-missing-tokens` and `-no-recovery` apply to every command that parses: `parse`, `debug`, `trace`, `profile`, `explain`,
+`test`, `edit-fuzz` and `lsp`.
 
 A parse that reaches a limit prints the message of the `*runtime.LimitError` (for example `parse compute limit exceeded: limit 1048576, used 1048576, requested 1`) to standard error and exits with status 1, like any other failed parse. See [cancellation-and-limits.md](cancellation-and-limits.md).
 
