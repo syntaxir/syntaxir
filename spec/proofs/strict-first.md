@@ -70,7 +70,8 @@ insertion makes the evaluations of the parse of $G^s$ on the same program. The c
 as they accept $G$: the skip `_|_ s` has the captures of `s`, cannot match
 without consuming input and adds no left call. A call in `s` is no
 left call in $G^k$, since `_|_` is not nullable ((LC) of the Termination
-proof), so the analysis of $G^k$ without insertion is the strict analysis.
+proof), so the analysis of $G^k$ without insertion agrees with the strict
+analysis in its left calls, cycles, leaders, members and twins.
 The calls of `s` are still written in $G^k$, so every rule calls the rules
 and is called from the places that it has in $G$. The cost view replaces
 `_|_ s` by `_|_` (N4 of [Cost View](../runtime/parsing.md#cost-view)), so
@@ -221,12 +222,11 @@ it uses them.
   input or $c_k$, until the strict pass ends, the strict entries of
   pass-independent rules, which its commit points would otherwise let it
   drop. A reader of chunks also retains its input from that point. When
-  the point is $c_k$, the checkpoint also holds the anchors that the strict
-  pass holds there ([Reader Input](reader-input.md#rules-of-the-runtime),
-  (W3)), those of the start frame and of the expressions of the start rule
-  open at $c_k$, with what they keep: their positions, lines and columns, the
-  units that the anchor of a choice keeps, and the strict entries of
-  pass-independent rules at their starts. A source
+  the point is $c_k$, the checkpoint also holds the start of the start
+  rule's frame and of each capture, group and `@error` label of the start
+  rule that is open at $c_k$, each with its line and column: the resumed pass
+  reads them below $c_k$ to store the start call's result, to build the range
+  of a node and to report a run-time error of the start rule's action. A source
   with a size retains no input for the recovery pass: the recovery pass
   reads its input from the source again. The theorems below take a source
   that yields the same bytes at an offset each time it is read there. The
@@ -461,8 +461,8 @@ theorem that the case names, applied to $G^k$ through Lemma 1.
   drop: it retains more (D6). By the [Reader Input
   theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
   part 2, it makes the steps of the reader parse that keeps all its input,
-  which is the reader parse with recovery off, so whether it succeeds does not
-  depend on what the reader parse drops. Under the condition of part 1, a
+  as the reader parse with recovery off, which drops at its commit points,
+  does too, so whether it succeeds does not depend on what either drops. Under the condition of part 1, a
   compute limit that the options give or a source with a size, it also makes
   the steps of the parse of the same input as a string; under the default
   budget of a reader of chunks the budget can stop it where the string parse
@@ -572,10 +572,14 @@ Then it starts with fewer of them, which are still sound, so it is the
 memoized parse $\mathcal{M}$ of the recovery analysis from a smaller table,
 with the same result by the memoization theorem; it evaluates the calls that
 the released entries would have answered, so its steps and $U_r$ are not
-those of the string parse. When it resumes at $c_k$, the open expressions of
-the start rule began below $c_k$, and the checkpoint restores their anchors
-with what they keep (D6), so a later alternative of a choice among them reads
-the input and the strict entries that it reads in the batch recovery pass. It drops at most what its commit points allow, the insertions
+those of the string parse. When it resumes at $c_k$, only sequences, groups, captures and the
+attributes `@error`, `@diagnostic` and `#ignorecase` stand on the way from the
+start rule's body to $\rho$ ((T) of the [Streaming proof](streaming.md)), and
+by its [Lemma 1](streaming.md#lemma-1-open-evaluations-at-a-commit) every evaluation after $c_k$ begins at or after $c_k$: no
+choice is open at $c_k$, and no call looks up an entry below it. What the
+resumed pass reads below $c_k$ is the start of the start frame and of the
+captures, groups and labels open there, with their lines and columns, which
+the checkpoint holds (D6), as the batch recovery pass holds them. It drops at most what its commit points allow, the insertions
 before them included, and by the [Reader
 Input theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
 applied to the evaluations after its start as Theorem 3 applies the
