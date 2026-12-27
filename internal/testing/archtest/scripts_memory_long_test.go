@@ -588,8 +588,14 @@ func TestQueueScriptsMemoryStop(t *testing.T) {
 		{"watch", "benchlock.sh", hog, "stopped by the memory watch"},
 		{"watch", "testslot.sh", hog, "stopped by the memory watch"},
 		// The job runs the hog as go test -exec runs a test binary, through memguard's -exec link,
-		// which GOFLAGS holds as "-exec=LINK -p=N", and fails as go test fails then.
-		{"exec", "benchlock.sh", `link=${GOFLAGS##*-exec=}; link=${link%% *}; "$link" ` + hog + `; exit 1`, "memguard stopped a test binary"},
+		// which GOFLAGS holds as "-exec=LINK -p=N", and fails as go test fails then. It starts the hog once the
+		// watch has taken its first sample (its job entry in the ledger, bins/<pid>), so that the binary's guard,
+		// which samples every SXIR_MEM_POLL_MS, sees the hog before the watch samples again: the watch counts the
+		// binary in the job's whole footprint too, and a first sample that came after the hog had grown would
+		// stop the job itself.
+		{"exec", "benchlock.sh", `for i in $(seq 200); do grep -qs '^kind=job ' "$SXIR_MEM_DIR"/bins/[0-9]* && break; sleep 0.05; done
+grep -qs '^kind=job ' "$SXIR_MEM_DIR"/bins/[0-9]* || { echo "the watch wrote no job entry"; exit 3; }
+link=${GOFLAGS##*-exec=}; link=${link%% *}; "$link" ` + hog + `; exit 1`, "memguard stopped a test binary"},
 	} {
 		state := t.TempDir()
 		mem := t.TempDir()
@@ -599,7 +605,7 @@ func TestQueueScriptsMemoryStop(t *testing.T) {
 			args = append(args, "m")
 		}
 		if c.name == "exec" {
-			// The watch samples at the start and then after the binary's guard has stopped it.
+			// The watch samples at the start, before the hog, and then after the binary's guard has stopped it.
 			env = append(env, "SXIR_MEM_WATCH_MS=5000")
 		}
 		args = append(args, "bash", "-c", c.cmd)
