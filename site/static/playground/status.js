@@ -8,6 +8,19 @@ export function fmtTime(micros) {
 
 const plural = (n, word) => (n === 1 ? `1 ${word}` : `${n} ${word}s`);
 
+// shownErrors returns the errors of res as the page shows them, one per mistake. A recovery pass can
+// report the mistake of the strict pass's error, which is first, again: at the same position, expecting
+// nothing that the first does not. The first error then stands for both and is marked so.
+export function shownErrors(res) {
+  const [first, ...rest] = res.errors ?? [];
+  if (!first) return [];
+  if (!res.recovered && res.pass !== "recovery") return [first, ...rest];
+  const among = (a = [], b = []) => a.every((x) => b.includes(x));
+  const says = (e) => e.expected?.length || e.messages?.length;
+  const others = rest.filter((e) => e.pos !== first.pos || !says(e) || !among(e.expected, first.expected) || !among(e.messages, first.messages));
+  return [others.length < rest.length ? { ...first, both: true } : first, ...others];
+}
+
 // depthHint explains the playground's nesting limit, which is lower than the engine's because the
 // browser's stack is small (see cmd/playground/main_js.go).
 function depthHint(res, req) {
@@ -16,7 +29,7 @@ function depthHint(res, req) {
 }
 
 export function describeResult(res, req) {
-  const errs = res.errors ?? [];
+  const errs = shownErrors(res);
   const info = `start ${res.start || "?"} · ${fmtTime(res.micros ?? 0)}`;
   const nodes = res.json ? ` · ${plural(res.nodes ?? 0, "node")}` : "";
   let status;
