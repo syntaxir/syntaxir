@@ -83,9 +83,17 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 	}
 }
 
-// checkMemory fails the parse when the memory count exceeds the limit.
+// checkMemory fails the parse when the memory count exceeds the limit, after it has released, once,
+// the storage that the parse may drop for room (SetRelease), then the units kept for a recovery pass
+// (Parser.dropReread), and counted again.
 func (c *BudgetControl) checkMemory() {
 	used := c.MemoryUsed()
+	if used > c.Limits.Memory && c.release != nil {
+		release := c.release
+		c.release = nil
+		release()
+		used = c.MemoryUsed()
+	}
 	if used > c.Limits.Memory && c.memP.dropReread(c.Limits.Memory, used) {
 		used = c.MemoryUsed()
 	}

@@ -227,6 +227,15 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		// every later parse of the Document.
 		d.ResetHistory()
 	}
+	if lim.Memory != 0 && d.recovery != nil && o.Tune.DocPassMut != state.DocPassStrictKeepsRecovery {
+		// During the strict pass, which never reads the recovery memo, the Document releases that
+		// memo before it reports a memory stop, so that it stops on a valid text only where a
+		// Document without recovery does. Recovery stays on.
+		c.SetRelease(func() {
+			d.invalidatePass(&d.recovery.pass)
+			c.SetRetained(d.retainedBesides(&d.strict, false, o.Tune.DocPassMut))
+		})
+	}
 	d.stats = runtime.ParseStats{} // the counts of this parse's passes (countPass)
 	active, setupErr := d.strict.runner.PrepareRun(d.back, c)
 	if setupErr != nil {
@@ -240,6 +249,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
 	executionStarted = true
 	n, err = active.Run(p, d.back, d.start)
+	c.SetRelease(nil) // the recovery pass releases none of its entries
 	if strictErr := d.fallsBack(p, err); strictErr != nil {
 		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs
 		// from fresh state on the recovery memo, reading the strict memo for the pass-independent

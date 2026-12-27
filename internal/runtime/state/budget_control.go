@@ -60,7 +60,10 @@ type BudgetControl struct {
 	// pass keep reachable, besides their table (Parser.HandStrictEntries): their keys, and the
 	// storage of the values of the strict pass when an entry holds one.
 	shared uint64
-	memP   *Parser
+	// release, when not nil, releases cached storage that the parse may drop before it reports a
+	// memory stop (SetRelease): the recovery memo of a Document during its strict pass.
+	release func()
+	memP    *Parser
 	// hotP is the parser whose profile names the hotspot of an exceeded compute limit.
 	hotP *Parser
 }
