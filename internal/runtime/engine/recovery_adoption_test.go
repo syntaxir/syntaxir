@@ -150,16 +150,17 @@ func adoptionDiffs(t *testing.T, c adoptionCase, mut int) (diffs []string) {
 	if err != nil {
 		t.Fatalf("%s: %v", c.name, err)
 	}
-	return adoptionDiffsOf(t, compiled, c, mut)
+	return adoptionDiffsOf(t, compiled, c, mut, passEntries)
 }
 
-// adoptionDiffsOf is adoptionDiffs with the compiled grammar of the case.
-func adoptionDiffsOf(t *testing.T, compiled *engine.Parser, c adoptionCase, mut int) (diffs []string) {
+// adoptionDiffsOf is adoptionDiffs with the compiled grammar of the case and the entry points entries,
+// the first of them "parse".
+func adoptionDiffsOf(t *testing.T, compiled *engine.Parser, c adoptionCase, mut int, entries []passEntry) (diffs []string) {
 	t.Helper()
 	for _, b := range sharingBackends {
 		p := compiled.OnBackend(b)
 		var first *adoptionRun
-		for _, e := range passEntries {
+		for _, e := range entries {
 			diff := func(format string, args ...any) {
 				diffs = append(diffs, fmt.Sprintf("%s, %v, %s: %s", c.name, b, e.name, fmt.Sprintf(format, args...)))
 			}
@@ -193,6 +194,10 @@ func adoptionDiffsOf(t *testing.T, compiled *engine.Parser, c adoptionCase, mut 
 			case "reader", "reader at":
 				if first != nil && (both.stats.Taken != first.stats.Taken || both.out.units != first.out.units) {
 					diff("%d evaluations replaced, %d units, the string parse %d and %d", both.stats.Taken, both.out.units, first.stats.Taken, first.out.units)
+				}
+			case "stream":
+				if more := streamTakesMore[c.name]; first != nil && both.stats.Taken != first.stats.Taken+more {
+					diff("%d evaluations replaced, by the string parse %d; want %d more", both.stats.Taken, first.stats.Taken, more)
 				}
 			}
 		}
@@ -242,7 +247,7 @@ func TestRecoveryAdoptionCorpus(t *testing.T) {
 				continue
 			}
 			checked++
-			for _, d := range adoptionDiffsOf(t, compiled, adoptionCase{name: fmt.Sprintf("%s %.40q", c.name, input), grammar: c.grammar, input: input, taken: -1}, 0) {
+			for _, d := range adoptionDiffsOf(t, compiled, adoptionCase{name: fmt.Sprintf("%s %.40q", c.name, input), grammar: c.grammar, input: input, taken: -1}, 0, passEntries) {
 				t.Error(d)
 			}
 		}
