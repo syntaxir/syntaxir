@@ -1,5 +1,7 @@
 # 100. Lazy Positions
 
+<!-- former-mechanism R210: Positions of an input in code points convert through an index whose blocks are built one at a time, in constant time each, and counted when they are built, so nothing builds ahead -->
+
 - **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-14
@@ -247,17 +249,18 @@ the two loads, the mask, the population count and the add. Whether that whole co
 is measured in step 1. If it does not, `At` inlines the prefix test and calls the conversion. The three fields of
 the run become the one bound of the prefix.
 
-**Build-ahead (R210) and the cursor (R220), proposed for removal.** R210 builds 64 blocks past the one that a
-conversion needs, so that the scanning index enters its build once per 64 blocks. Under this record a built block is
+**Build-ahead (R210), retired, and the cursor (R220), proposed for removal.** R210 built 64 blocks past the one that a
+conversion needs, so that the scanning index entered its build once per 64 blocks. Under this record a built block is
 counted when it is built (Memory), so blocks built ahead would count storage for offsets that no conversion has
 needed yet, and the constant-time build is entered only when a conversion passes the last block built, about once
 per 64 bytes at a parse's frontier. R220 saves the count of the bytes between two nearby conversions, which the
 constant-time conversion no longer has. Record 080 removes an optimization with the standing measurement that shows
-another mechanism supersedes it. Step 1 therefore measures both before they go: the constant-time index against the
-same index with build-ahead (whose blocks would then be counted), and against it with a cursor, in instructions per
-byte and in the timed window. Each is removed if it shows no gain beyond the noise, and otherwise stays as an
-optimization with its reference control, as R200 does. If the call per block shows, the first remedy is a cheaper
-entry to the build.
+another mechanism supersedes it. Step 1 therefore measures both: the constant-time index against the same index with
+build-ahead (whose blocks would then be counted), and against it with a cursor, in instructions per byte and in the
+timed window. The cursor is removed if it shows no gain beyond the noise, and otherwise stays as an optimization with
+its reference control, as R200 does. The new index has no build-ahead, so the reference control of R210 selected
+nothing and is gone with it; a gain in that measurement would bring a build-ahead back as a new mechanism. If the call
+per block shows, the first remedy is a cheaper entry to the build.
 
 ### Memory
 
@@ -492,7 +495,7 @@ Under [record 080](080-optimization-management.md):
 | Constant-time index | Implementation design | It is the representation of record 088's index. The scanning count is another form of the same component, and it stays only as the oracle of the tests |
 | Offsets until publication for typed cells and sequence nodes | Optimization, reference control `sxir_reference_eager_positions` | Separable: converting at the build is correct and is what Documents and reader parses with commits do; under the tag every parse takes that path (Streams). The choice lives in the library that every generated Go parser calls, so no setting can select it at no cost on the default path |
 | ASCII prefix (R200) | Optimization, kept only if measured | A test before two loads. It stays with its control if the timed window shows a gain, and is retired otherwise |
-| Build-ahead (R210) | Proposed for removal, by step 1's measurement | Blocks built ahead would count storage that no conversion has needed, and the constant-time build is entered once per block (The Index). Removed if step 1 shows no gain beyond the noise; otherwise kept with its control and its blocks counted |
+| Build-ahead (R210) | Retired with the scanning index | Blocks built ahead would count storage that no conversion has needed, and the constant-time build is entered once per block (The Index). Nothing is left for its control to select |
 | Position cursor (R220) | Proposed for removal, by step 1's measurement | A constant-time conversion leaves the cursor little to save. Removed if step 1 shows no gain beyond the noise; otherwise kept with its control |
 
 ## Alternatives Considered
@@ -591,17 +594,14 @@ Under [record 080](080-optimization-management.md):
      their rows (Registry). For each mechanism that is removed: its mechanism row and its reference control row in the
      compiler's registry of mechanisms go, and its ID joins the former IDs there, which the catalog's Former
      Mechanism IDs table shows with the page that carries it; its reference tag's files in the Go library and their
-     embedded copy are deleted (`sxir_reference_ascii_positions`, `sxir_reference_index_ahead`,
-     `sxir_reference_position_cursor`); its mechanism page records the removal and the measurement; and optimization log
-     176, which adopted the three, gets the follow-up entry. The catalog generator rewrites the catalog
-     from the registry.
-2. **Offsets until publication in typed Go.** Cells and sequence nodes keep offsets. The constructors
-   (`NewMatchOrdinary`, `NewNodeOrdinary`) already take offsets and keep their signatures. What changes is the
-   `TVal` interface that printed code calls on every value: `TSpan` and `TSetSpan` of a cell would read and write
-   offsets while those of a struct hold positions, and publication converts, which needs the parser. So the printed
-   calls that read, respan or publish a value's range go through the parser, which converts for a cell. That changes
-   the protocol: it bumps once, in this step, and the generation goldens are regenerated. The reference control is
-   added. It waits on nothing.
+     embedded copy are deleted (`sxir_reference_ascii_positions`, `sxir_reference_position_cursor`); this record
+     carries its former ID; and optimization log 176, which adopted the three, gets the follow-up entry. The catalog
+     generator rewrites the catalog from the registry. R210 has gone this way.
+2. **Offsets until publication in typed Go.** Under the proposed amendment of Decision 1, nothing of its own: stage 3
+   of record 102 realizes it ([Typed Values](#typed-values)). That stage is not in the generator yet. Without the
+   amendment, cells and sequence nodes keep offsets: the calls of printed code that read, respan or publish a value's
+   range go through the parser, which converts for a cell, the library protocol rises once, and the control
+   `sxir_reference_eager_positions` converts at the build.
 3. **Node trees.** Nothing beyond step 1: nodes convert at the build, through the index of step 1 (Decision 1).
 4. **Streams and reader parses.** The window's index blocks with their base count, and the count that follows the
    window. Streams in generated Go wait on nothing, since their window exists today. Reader parses with commits in
@@ -611,7 +611,7 @@ Under [record 080](080-optimization-management.md):
    them: the engines then take the Go library's index, and TypeScript the layout of The Index.
 6. **The fast tier.** It waits on record 092's steps 4 and 6, which give the fast tier typed values and nodes.
 7. **Specification and guides** with each step: in Memory Limit, the size of the index and, in the list of what is
-   not counted, the index blocks that only observation needs; the mechanism pages of R200, R210 and R220 as step 1
+   not counted, the index blocks that only observation needs; the mechanism pages of R200 and R220 as step 1
    decides them.
 
 Steps 1 and 2 are the ones the measured cost needs, and neither waits on another record. Step 1 alone is expected

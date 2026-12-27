@@ -45,6 +45,6 @@ conversions with and without the prefix.
 
 The position index of the Go library and the stream reads of the same library hold the prefix.
 
-Related mechanisms: [R210](R210-position-index-build-ahead.md), [R220](R220-position-cursor.md).
+Related mechanism: [R220](R220-position-cursor.md).
 
 [Optimization Catalog](../README.md)
