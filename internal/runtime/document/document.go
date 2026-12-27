@@ -336,6 +336,10 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 	p.Control = c
 	p.SetTuning(o.Tune)
 	p.Strict = strict && o.Tune.PassMut != state.PassStrictRecovers
+	// The recovery pass of a parse with recovery enabled: its failure returns the strict pass's
+	// error, so it builds no final error and charges no unit for one (state.Parser.SyntaxError), as
+	// the recovery pass of a parse from scratch does.
+	p.RecoveryPass = !strict && d.recovery != nil
 	// The strict pass of a parse with recovery evaluates the top call of a start rule with #stream,
 	// whose inner calls reuse the memo as usual (spec/runtime/documents.md#recovery).
 	p.EvalStreamTop = strict && d.recovery != nil
