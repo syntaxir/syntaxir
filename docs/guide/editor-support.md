@@ -26,8 +26,16 @@ sxir lsp     # speaks LSP on standard input and output; editors start it for you
 `go install` puts `sxir` in `$(go env GOPATH)/bin` (or `$GOBIN`). Editors start the command by name, so that
 directory must be on the `PATH` the editor sees, or the editor must be given the full path.
 
-`sxir lsp` takes no options. It ignores the arguments that clients add, such as `--stdio` and `--clientProcessId=N`:
-standard input and output are the only transport.
+`sxir lsp` takes the two recovery options of the parsing commands, which apply to the parse of each `.sxir` file.
+It ignores the other arguments that clients add, such as `--stdio` and `--clientProcessId=N`: standard input and
+output are the only transport.
+
+| Flag | `initializationOptions` member | Meaning |
+|:--|:--|:--|
+| `-missing-tokens n` | `missingTokens` | The limit of missing tokens that a parse may insert. The grammar of `.sxir` files marks no literal `#missing`, so no token is inserted |
+| `-no-recovery` | `noRecovery` | Parse with recovery off: a file with a syntax error reports that one error, and has no definitions, symbols or completions until it is fixed |
+
+A member of the client's `initializationOptions` replaces the flag of the same setting.
 
 ## What the Server Does
 

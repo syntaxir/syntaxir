@@ -378,7 +378,7 @@ func newF08BenchmarkPeer(b *testing.B) *f08BenchmarkPeer {
 	serverInput, writer := io.Pipe()
 	peer := &f08BenchmarkPeer{b: b, input: bufio.NewReader(reader), output: protocol.NewConn(writer), readPipe: reader, writePipe: writer, done: make(chan error, 1)}
 	go func() {
-		err := Serve(serverInput, serverOutput, "benchmark")
+		err := Serve(serverInput, serverOutput, "benchmark", Recovery{})
 		serverOutput.Close()
 		serverInput.Close()
 		peer.done <- err

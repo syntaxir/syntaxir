@@ -536,7 +536,7 @@ saved to failures/editfuzz-0be4ccb60eadff90.json
 minimized to 4 operations in failures/editfuzz-9d0bcab55578f1b5.json
 ```
 
-`edit-fuzz` also takes `-max-compute`, `-max-memory`, `-max-input` and `-max-depth` (see [cancellation-and-limits.md](cancellation-and-limits.md)). A saved sequence does not record them, so pass them again to `-replay`. A check at which the
+`edit-fuzz` also takes `-max-compute`, `-max-memory`, `-max-input` and `-max-depth` (see [cancellation-and-limits.md](cancellation-and-limits.md)). A saved sequence does not record them, so pass them again to `-replay`. `-missing-tokens n` and `-no-recovery` choose how the Documents and the fresh parses [recover](recovery.md); a saved sequence records them, so `-replay` takes neither. A check at which the
 `Document` parse or the fresh parse exhausts the compute limit compares nothing and counts as skipped in the `ok` line;
 a run, or a replay, that skips every check fails with an error that names the compute limit.
 
@@ -577,7 +577,7 @@ space and an invalid byte, and checks again:
 }
 ```
 
-`-replay file` runs a saved sequence, which records its start rule, backend and unit; with `-minimize`, it
+`-replay file` runs a saved sequence, which records its start rule, backend, unit and recovery options; with `-minimize`, it
 minimizes the sequence into the file's directory unless `-save-failures` is given. The file records the exact text
 and replacements in base64, so invalid UTF-8 survives, and the SHA-256 of the exact grammar source: replaying with
 another grammar, even one differing only in whitespace, is refused. A saved file is never replaced.

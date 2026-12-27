@@ -45,7 +45,7 @@ func newServer(t *testing.T) *testClient {
 	sr, cw := io.Pipe() // client to server
 	c := &testClient{t: t, w: cw, msgs: make(chan map[string]json.RawMessage, 100), done: make(chan error, 1)}
 	go func() {
-		err := Serve(sr, sw, "test")
+		err := Serve(sr, sw, "test", Recovery{})
 		sw.Close()
 		sr.Close()
 		c.done <- err
