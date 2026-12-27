@@ -43,9 +43,9 @@ import (
 // outside every growth, and the leader stores its last result.
 //
 // A grammar whose recognizer reaches a construct outside the fast tier's subset from its start rule
-// has no fast tier, and the generator says which construct (Generator.FastTierOff): first a
-// construct that the entry point's eligibility rules out (fastsubset.Analysis.Entry), then one that
-// the printer does not print.
+// has no fast tier, and the generator says which construct (fastEntry.off): first a construct that
+// the entry point's eligibility rules out (fastsubset.Analysis.Entry), then one that the printer
+// does not print.
 
 // fastLowerings are the lowerings of the fast tier's printer, each on by default. The variable is a
 // test hook: each off setting is a printer that leaves the lowering out, which the parity tests
@@ -151,10 +151,28 @@ type fastFn struct {
 	inlined map[*code.Call]*fastFn
 }
 
-// fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
-// the body of a leader.
-func fastRuleFunc(id int) string { return fastRuleFuncs + strconv.Itoa(id) }
-func fastBodyFunc(id int) string { return fastBodyFuncs + strconv.Itoa(id) }
+// fastEntry is an entry point that the printer gives a fast tier where it can: start is its start rule in
+// the program of the table that it runs, nil if the program has none. Once the table is printed, run is
+// the function of the fast tier that runs the start rule, or empty, and off then says why the entry point
+// has no fast tier: the first construct outside the fast tier's subset that its start rule reaches.
+type fastEntry struct {
+	start    *common.Rule
+	run, off string
+}
+
+// note returns the comment that says why the entry point named name has no fast tier, or "" if the printer was not
+// asked for one (e is nil).
+func (e *fastEntry) note(name string) string {
+	if e == nil {
+		return ""
+	}
+	return fmt.Sprintf("//\n// %s has no fast tier: %s is outside its subset.\n", name, e.off)
+}
+
+// fastRuleFunc names the function of the fast tier that calls rule id of the table being printed, and
+// fastBodyFunc the one of the body of a leader.
+func (g *Generator) fastRuleFunc(id int) string { return fastRuleFuncs + strconv.Itoa(id) }
+func (g *Generator) fastBodyFunc(id int) string { return fastBodyFuncs + strconv.Itoa(id) }
 
 // fastGrown is the parameter of the body of an eligible leader, and of the functions of its step rules,
 // that holds the end of the current result of the growth in progress, or -1 while it is a failure.
@@ -225,23 +243,22 @@ type fastPrinter struct {
 	tmp     int
 }
 
-// fastTier prints the fast tier of the recognizer table, whose rules g.rules has printed, and
-// records in g.fastStart the function that runs the start rule, or in g.FastTierOff why the table
-// has none. It runs inside rules, with the table's plan.
-func (g *Generator) fastTier() {
-	start := g.Prog.ByName[g.fastStartName]
+// fastTier prints the fast tier of the entry point e, which runs the table being printed, whose rules
+// g.rules has printed, and records its outcome in e. It runs inside rules, with the table's plan.
+func (g *Generator) fastTier(e *fastEntry) {
+	start := e.start
 	if start == nil {
-		g.FastTierOff = "no start rule"
+		e.off = "no start rule"
 		return
 	}
 	m := g.Core()
 	if len(m.Calls) != len(m.Rules) || start.ID >= len(m.Rules) {
-		g.FastTierOff = "a recognizer without its call graph"
+		e.off = "a table without its call graph"
 		return
 	}
 	sub := fastsubset.Analyze(m)
 	if v := sub.Entry(start.ID); !v.Eligible() {
-		g.FastTierOff = v.Blockers[0].String()
+		e.off = v.Blockers[0].String()
 		return
 	}
 	funcs := map[int]*fastFn{}
@@ -251,7 +268,7 @@ func (g *Generator) fastTier() {
 		return fn, why
 	})
 	if why != "" {
-		g.FastTierOff = why
+		e.off = why
 		return
 	}
 	scans := map[int]prim.ClassID{}
@@ -284,7 +301,7 @@ func (g *Generator) fastTier() {
 		g.Cur = r
 		g.fastRule(r, funcs[id], sub, scans)
 	}
-	g.fastStart = fastRuleFunc(start.ID)
+	e.run = g.fastRuleFunc(start.ID)
 }
 
 // eachFastRule calls fn once for the rule start and for each rule that the functions which fn returns call,
@@ -553,9 +570,9 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 		if !fastLowerings["growBase"] {
 			params += ", first *fastFirst"
 		}
-		fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastBodyFunc(r.ID), params)
+		fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, g.fastBodyFunc(r.ID), params)
 	} else {
-		fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastRuleFunc(r.ID), params)
+		fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, g.fastRuleFunc(r.ID), params)
 		if memo {
 			m.WriteString(g.fastDoor(r, row, x.store))
 		} else {
@@ -896,7 +913,7 @@ func (g *Generator) fastUnit(r *common.Rule, units, poll string) string {
 // is stored, a failure with the start as its end, as the exact tier's growth ends and stores it.
 func (g *Generator) fastGrowth(r *common.Rule, row string) {
 	m := &g.Methods
-	fmt.Fprintf(m, "// %s, a left-recursion leader, called in the fast tier: its growth (design record 098).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, fastRuleFunc(r.ID))
+	fmt.Fprintf(m, "// %s, a left-recursion leader, called in the fast tier: its growth (design record 098).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, g.fastRuleFunc(r.ID))
 	door := fastLowerings["door"]
 	if door {
 		m.WriteString(g.fastDoor(r, row, ""))
@@ -913,7 +930,7 @@ func (g *Generator) fastGrowth(r *common.Rule, row string) {
 	if fastLowerings["nesting"] {
 		m.WriteString(enterRec(r))
 	}
-	fmt.Fprintf(m, "\t\tend, ok := %s(p, pos, %s%s)\n", fastBodyFunc(r.ID), fastGrown, first)
+	fmt.Fprintf(m, "\t\tend, ok := %s(p, pos, %s%s)\n", g.fastBodyFunc(r.ID), fastGrown, first)
 	if fastLowerings["nesting"] {
 		m.WriteString(leaveRec(r))
 	}
@@ -995,6 +1012,9 @@ func markFailing(b *code.Block) map[*code.Call]bool {
 // target returns the Go implementation of the operations of the fast tier.
 func (fp *fastPrinter) target() *Target {
 	t := fp.exact.target()
+	// The ASCII stretch of a scan loop reads at the parser's position (scan_stretch.go). The fast tier's
+	// loops have stretches of their own (fast_tier_stretch.go), at its own position.
+	t.Scan = nil
 	t.Reg = func(name string) string {
 		return map[string]string{prim.Pos: "pos", prim.Cut: "p.Cut"}[name]
 	}
@@ -1113,12 +1133,12 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 	case prim.OpCallRule:
 		id := g.RuleOf(c.Imm.(prim.RuleCall).Rule).ID
 		if _, ok := fp.steps[id]; ok {
-			return fastRuleFunc(id) + "(p, pos, " + fastGrown + ")" // only the leader's body calls it
+			return g.fastRuleFunc(id) + "(p, pos, " + fastGrown + ")" // only the leader's body calls it
 		}
 		if fp.leader && !fastLowerings["growBase"] {
-			return "first.call(p, pos, " + fastGrown + ", " + fastRuleFunc(id) + ")"
+			return "first.call(p, pos, " + fastGrown + ", " + g.fastRuleFunc(id) + ")"
 		}
-		return fastRuleFunc(id) + "(p, pos)"
+		return g.fastRuleFunc(id) + "(p, pos)"
 	case prim.OpPred:
 		return fp.predExpr(fp.preds[c])
 	}

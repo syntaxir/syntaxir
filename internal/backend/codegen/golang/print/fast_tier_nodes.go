@@ -106,14 +106,10 @@ var fastNodeOps = map[string]bool{
 // fastNodeFunc names the function of the fast tier of Parse for the rule id.
 func fastNodeFunc(id int) string { return "fastN" + strconv.Itoa(id) }
 
-// fastNodes prints the fast tier of the Node table, whose rules g.rules has printed, from the start rule named
-// start, and records in g.fastNodeStart the function that runs it, or in g.FastNodesOff why the table has none.
-func (g *Generator) fastNodes(start string) {
-	first := g.Prog.ByName[start]
-	if first == nil {
-		g.FastNodesOff = "no start rule"
-		return
-	}
+// fastNodes prints the fast tier of the entry point e, which runs the Node table, whose rules g.rules has
+// printed, and records its outcome in e.
+func (g *Generator) fastNodes(e *fastEntry) {
+	first := e.start
 	var fns []*fastNode
 	work, seen := []int{first.ID}, map[int]bool{first.ID: true}
 	for len(work) > 0 {
@@ -121,7 +117,7 @@ func (g *Generator) fastNodes(start string) {
 		work = work[1:]
 		fn, why := g.fastNode(r)
 		if why != "" {
-			g.FastNodesOff = fmt.Sprintf("rule %s: %s", r.Name, why)
+			e.off = fmt.Sprintf("rule %s: %s", r.Name, why)
 			return
 		}
 		fns = append(fns, fn)
@@ -139,7 +135,7 @@ func (g *Generator) fastNodes(start string) {
 		fn.directEnd()
 		fn.print()
 	}
-	g.fastNodeStart = fastNodeFunc(first.ID)
+	e.run = fastNodeFunc(first.ID)
 }
 
 // fastNode is the function of the fast tier of Parse for one rule: the copy l of the lowered function of its
