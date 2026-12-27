@@ -146,8 +146,13 @@ jobs, and a different light slot count changes which light slots a job may take.
   without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
   budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
-  A run that its reservation stopped counts the peak it reached, so its rerun reserves more; a peak of long
-  ago (an old regression, a branch that has gone) ages out after 10 later runs. A change that makes a command's
+  Only a run that tells the peak enters that window: one that completed (exit 0, not stopped) or that its
+  reservation stopped, with the peak it reached, so its rerun reserves more. A run that ended early otherwise (it
+  failed, ran past its limit, or was stopped for the machine's budget) gives a lower bound only, which enters
+  the window only when it is above the window's largest peak (it then takes a place in the window as any run
+  does). Each peak keeps the class of its run, and the history's class is that of its largest peak. A queued `go test` never uses the test cache
+  (its `-exec` makes results uncacheable), so a completed run ran every test. A peak of long ago (an old
+  regression, a branch that has gone) ages out after 10 later runs. A change that makes a command's
   peak lower (a landing that makes a test package hold less memory) reaches its reservation at once only when its
   history is forgotten:
   `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and

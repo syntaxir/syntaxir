@@ -130,12 +130,12 @@ case $build in *[[:space:]\']*) die "the build directory '$build' must not hold 
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # reset-history KEY... forgets the reservation history of each KEY (the key that plan reads: a command as
-# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>"), so that its next job plans as a
-# command without history, and its history starts again from that job's peak. A history only grows, so a
-# change that lowers a command's peak (a landing that makes a test package hold less memory) reaches its
-# reservation only through this. It removes the history under the reservation lock, which a job takes to
-# write its peak, and prints the peak it forgot, or that there was none. Reservations still follow the
-# history: a job whose new peak passes the reservation of the default reruns with that peak, as any job does.
+# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>"), so that its next job plans as a command
+# without history, and its history starts again from that job's peak. A history plans the largest peak of the command's last 10 runs, so a change that lowers a command's peak (a
+# landing that makes a test package hold less memory) reaches its reservation at once only through this, and
+# otherwise after 10 runs. It removes the history under the reservation lock, which a job takes to write its peak,
+# and prints the peak it forgot, or that there was none. Reservations still follow the history: a job whose new peak
+# passes the reservation of the default reruns with that peak, as any job does.
 if [ "$mode" = reset-history ]; then
 	shift
 	[ $# -ge 1 ] || die "reset-history takes the keys whose history to forget"
@@ -172,10 +172,10 @@ fi
 # heavy is at most that: a heavy command without history reserves the budget less the reserve, not the whole budget.
 # The reservation
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", the largest of the peaks of
-# the command's last 10 runs, then "class <class>" (the class of the command whose peak it is; older histories have
+# the command's last 10 runs, then "class <class>" (the class of the run whose peak it is; older histories have
 # none), "cpu <used>/<share> ..." (the command's last runs: the threads each kept busy on average, in hundredths, and
-# the threads it had) and "peak <bytes> ..." (the peaks of the last 10 runs, a run that was stopped with the peak it
-# reached), written by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
+# the threads it had) and "peak <bytes>/<class> ..." (the peaks of the last 10 runs, a run that was stopped with the
+# peak it reached, each with its class), written by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
 # alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs more than its class may reserve shared).
 #   known:   res = peak * 21/16 + 256 MiB, at most the budget. The 21/16 (a quarter, and 5% more)
 #            covers the watch's one-second sampling and the run-to-run variation of a command; the

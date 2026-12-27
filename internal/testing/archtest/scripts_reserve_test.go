@@ -288,9 +288,10 @@ func TestMemguardPlanDefaultsToTheTypicalPeak(t *testing.T) {
 	}
 }
 
-// TestMemguardHistoryRecordsTheClass checks the class line of mg_history_note: the class of the command whose
-// peak the history holds, kept while the peak stays, replaced with the peak, and added to a history that has
-// none (written by an older copy) without changing its peak, which starts the window of peaks.
+// TestMemguardHistoryRecordsTheClass checks the classes of mg_history_note: each peak of the window keeps the class of
+// its run (a run without one, that of the class line), and the class line is the class of the window's largest peak,
+// kept while that peak stays, replaced with it, following it as it ages out, and added to a history that has none
+// (written by an older copy) without changing its peak, which starts the window of peaks.
 func TestMemguardHistoryRecordsTheClass(t *testing.T) {
 	needTools(t)
 	mem := t.TempDir()
@@ -306,25 +307,41 @@ func TestMemguardHistoryRecordsTheClass(t *testing.T) {
 		}
 	}
 	note(`mg_history_note "key a" 100 heavy`)
-	if got, want := read("key a"), "100 key a\nclass heavy\npeak 100\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeak 100/heavy\n"; got != want {
 		t.Errorf("a first note: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 50 light`)
-	if got, want := read("key a"), "100 key a\nclass heavy\npeak 100 50\n"; got != want {
+	if got, want := read("key a"), "100 key a\nclass heavy\npeak 100/heavy 50/light\n"; got != want {
 		t.Errorf("a lower peak of another class: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 200`)
-	if got, want := read("key a"), "200 key a\nclass heavy\npeak 100 50 200\n"; got != want {
+	if got, want := read("key a"), "200 key a\nclass heavy\npeak 100/heavy 50/light 200/heavy\n"; got != want {
 		t.Errorf("a higher peak without a class: %q, want %q", got, want)
 	}
 	note(`mg_history_note "key a" 300 light`)
-	if got, want := read("key a"), "300 key a\nclass light\npeak 100 50 200 300\n"; got != want {
+	if got, want := read("key a"), "300 key a\nclass light\npeak 100/heavy 50/light 200/heavy 300/light\n"; got != want {
 		t.Errorf("a higher peak of another class: %q, want %q", got, want)
 	}
 	write(t, filepath.Join(mem, "reserve", "history", historyName("key b")), "500 key b\n", 0o644)
 	note(`mg_history_note "key b" 100 heavy`)
-	if got, want := read("key b"), "500 key b\nclass heavy\npeak 500 100\n"; got != want {
+	if got, want := read("key b"), "500 key b\nclass heavy\npeak 500/heavy 100/heavy\n"; got != want {
 		t.Errorf("a history without a class: %q, want %q", got, want)
+	}
+	// A light peak, the largest, ages out under ten heavy runs, and the class follows the largest peak left.
+	note(`mg_history_note "key c" 5000 light; for i in 999 998 997 996 995 994 993 992 991 990; do mg_history_note "key c" $i heavy; done`)
+	if got, want := read("key c"), "999 key c\nclass heavy\npeak 999/heavy 998/heavy 997/heavy 996/heavy 995/heavy 994/heavy 993/heavy 992/heavy 991/heavy 990/heavy\n"; got != want {
+		t.Errorf("a light peak that aged out: %q, want %q", got, want)
+	}
+	// Of two equal largest peaks the class is that of the later run.
+	note(`mg_history_note "key d" 700 light; mg_history_note "key d" 700 heavy`)
+	if got, want := read("key d"), "700 key d\nclass heavy\npeak 700/light 700/heavy\n"; got != want {
+		t.Errorf("two equal peaks: %q, want %q", got, want)
+	}
+	// A legacy window, its peaks without classes, takes the class line's for them.
+	write(t, filepath.Join(mem, "reserve", "history", historyName("key e")), "900 key e\nclass light\npeak 900 100\n", 0o644)
+	note(`mg_history_note "key e" 50 heavy`)
+	if got, want := read("key e"), "900 key e\nclass light\npeak 900/light 100/light 50/heavy\n"; got != want {
+		t.Errorf("a window without classes: %q, want %q", got, want)
 	}
 	if m, _ := filepath.Glob(filepath.Join(mem, "reserve", "history", "*.*")); len(m) != 0 {
 		t.Errorf("temporary history files stay: %v", m)
@@ -370,7 +387,7 @@ mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
 	if err != nil {
 		t.Fatalf("no history under the one-line key: %v", err)
 	}
-	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\npeak %d\ncpu 200/4\n", 1*gib, 1*gib); got != want {
+	if got, want := string(b), fmt.Sprintf("%d bash -c a=1 go test ./x\nclass heavy\npeak %d/heavy\ncpu 200/4\n", 1*gib, 1*gib); got != want {
 		t.Errorf("the history is %q, want %q", got, want)
 	}
 	plan := func(key string) string {
@@ -395,8 +412,10 @@ mg_history_cpu "$(printf 'bash -c a=1\ngo test ./x')" 200 4`
 	}
 }
 
-// TestMemguardHistoryOnlyGrows checks mg_history_note: the peak of a command is kept at its largest value.
-func TestMemguardHistoryOnlyGrows(t *testing.T) {
+// TestMemguardHistoryKeepsTheLargestPeak checks mg_history_note: the peak the plan reads is the largest of the
+// window's runs, so a lower run after a higher one does not lower it, and a higher one raises it. (The window ages a
+// peak out after 10 later runs: TestMemguardHistoryPeakAgesOut.)
+func TestMemguardHistoryKeepsTheLargestPeak(t *testing.T) {
 	needTools(t)
 	mem := t.TempDir()
 	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM") })
@@ -545,4 +564,78 @@ func historyFirstPeak(t *testing.T, mem, key string) int {
 		t.Fatalf("the history of %q starts %q", key, f[0])
 	}
 	return n
+}
+
+// TestMemguardHistoryWindowTakesCompleteRuns checks which runs enter the window of peaks (mg_finish and
+// mg_history_note): a run that completed (exit 0, not stopped) and a run that its reservation stopped enter it with
+// their peaks; a run that ended early otherwise (it failed, ran past its time limit, or was stopped for the machine's
+// budget) is a lower bound of the peak, which enters only above the window's largest (not at it), so that it never
+// lowers the plan; entering a full window, it takes a place as any run does, and the oldest leaves. A run past its
+// time limit is a lower bound even when its reservation stopped it too.
+func TestMemguardHistoryWindowTakesCompleteRuns(t *testing.T) {
+	needTools(t)
+	const gib = 1 << 30
+	const key = "go test ./internal/z"
+	window := fmt.Sprintf("%d %s\nclass heavy\npeak %d %d\n", 8*gib, key, 8*gib, 2*gib)
+	full := fmt.Sprintf("%d %s\nclass heavy\npeak %d %d %d %d %d %d %d %d %d %d\n", 8*gib, key, 8*gib, gib, gib, gib, gib, gib, gib, gib, gib, 2*gib)
+	peaks := func(v ...int) string {
+		l := "peak"
+		for _, p := range v {
+			l += " " + strconv.Itoa(p) + "/heavy"
+		}
+		return l
+	}
+	unchanged := fmt.Sprintf("peak %d %d", 8*gib, 2*gib) // a history that the run leaves as it was
+	const reservation = "memory reservation exceeded: 3 GB > 2 GB reserved for the job"
+	cases := []struct {
+		name, history, why, ev string
+		rc, peak               int
+		want                   string // the peak line after the run
+	}{
+		{"a complete run", window, "", "", 0, gib, peaks(8*gib, 2*gib, gib)},
+		{"a failed run below the largest", window, "", "", 1, gib, unchanged},
+		{"a failed run at the largest", window, "", "", 1, 8 * gib, unchanged},
+		{"a failed run above the largest", window, "", "", 1, 9 * gib, peaks(8*gib, 2*gib, 9*gib)},
+		{"a failed run above the largest of a full window", full, "", "", 1, 9 * gib,
+			peaks(gib, gib, gib, gib, gib, gib, gib, gib, 2*gib, 9*gib)},
+		{"a run past its time limit", window, "time limit exceeded after 10m0s", "", 1, gib, unchanged},
+		{"a run past its time limit that its reservation stopped too", window, "time limit exceeded after 10m0s",
+			"x job=probe print.test@x: " + reservation, 1, 3 * gib, unchanged},
+		{"a run stopped for the machine's budget", window, "", "x job=probe print.test@x: memory budget exceeded: 40 GB > 32 GB", 1, gib,
+			unchanged},
+		{"a run its reservation stopped", window, reservation, "", 1, 3 * gib, peaks(8*gib, 2*gib, 3*gib)},
+		{"a binary its reservation stopped", window, "", "x job=probe print.test@x: " + reservation, 1, 3 * gib,
+			peaks(8*gib, 2*gib, 3*gib)},
+	}
+	script := `set -u
+source "$1"
+mg_job=probe mg_key=$P_KEY mg_plan_class=heavy mg_res_bytes=1 mg_watch= mg_time_report= mg_report=$SXIR_MEM_DIR/reports/probe
+mg_time_lim=600 mg_time_ran=0 mg_time_start=$(date +%s) mg_attempts=1
+mkdir -p "$SXIR_MEM_DIR/reports"
+printf '%s\n' "$P_PEAK" > "$mg_report.peak"
+[ -z "$P_WHY" ] || printf '%s\n' "$P_WHY" > "$mg_report"
+[ -z "$P_EV" ] || printf '%s\n' "$P_EV" >> "$SXIR_MEM_DIR/events.log"
+mg_c0=0 mg_t0=$(mg_now)
+mg_finish "$P_RC" 2>/dev/null
+echo done`
+	for _, c := range cases {
+		mem := t.TempDir()
+		write(t, filepath.Join(mem, "reserve", "history", historyName(key)), c.history, 0o644)
+		env := append(slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM") }),
+			"SXIR_MEM_DIR="+mem, "SXIR_MEM_BUDGET_GB=32", "P_KEY="+key, "P_WHY="+c.why, "P_EV="+c.ev,
+			"P_RC="+strconv.Itoa(c.rc), "P_PEAK="+strconv.Itoa(c.peak))
+		out, err := runIn(t, ".", env, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+		if err != nil || !strings.Contains(out, "done") {
+			t.Fatalf("%s: mg_finish: %v: %s", c.name, err, out)
+		}
+		var got string
+		for l := range strings.Lines(historyText(t, mem, key)) {
+			if strings.HasPrefix(l, "peak ") {
+				got = strings.TrimSpace(l)
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: the window is %q, want %q", c.name, got, c.want)
+		}
+	}
 }
