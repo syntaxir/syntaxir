@@ -3485,6 +3485,10 @@ L3:
 	goto L18
 L17:
 	x15, x16 = p.Unisolate(x14)
+	if p.Strict {
+		p.MergeExpected(x15, x16)
+		goto fail
+	}
 	x16 = p.Keep(x16)
 	p.Reset(x13)
 	if _, ok = u278(p); !ok {
@@ -3581,6 +3585,10 @@ L13:
 	goto L9
 L8:
 	x6, x7 = p.Unisolate(x5)
+	if p.Strict {
+		p.MergeExpected(x6, x7)
+		goto fail
+	}
 	x7 = p.Keep(x7)
 	p.Reset(x4)
 	if _, ok = u278(p); !ok {
@@ -3657,6 +3665,10 @@ L16:
 	goto L10
 L9:
 	x7, x8 = p.Unisolate(x6)
+	if p.Strict {
+		p.MergeExpected(x7, x8)
+		goto fail
+	}
 	x8 = p.Keep(x8)
 	p.Reset(x5)
 	if _, ok = u278(p); !ok {
@@ -3807,6 +3819,10 @@ L27:
 	goto L21
 L20:
 	x18, x19 = p.Unisolate(x17)
+	if p.Strict {
+		p.MergeExpected(x18, x19)
+		goto fail
+	}
 	x19 = p.Keep(x19)
 	p.Reset(x16)
 	if _, ok = u278(p); !ok {
@@ -3886,6 +3902,10 @@ L4:
 	goto L11
 L10:
 	x8, x9 = p.Unisolate(x7)
+	if p.Strict {
+		p.MergeExpected(x8, x9)
+		goto fail
+	}
 	x9 = p.Keep(x9)
 	p.Reset(x6)
 	if _, ok = s291(p); !ok {
@@ -4061,6 +4081,10 @@ L15:
 	goto L11
 L10:
 	x8, x9 = p.Unisolate(x7)
+	if p.Strict {
+		p.MergeExpected(x8, x9)
+		goto fail
+	}
 	x9 = p.Keep(x9)
 	p.Reset(x6)
 	if _, ok = u299(p); !ok {
@@ -4169,6 +4193,10 @@ L15:
 	goto L11
 L10:
 	x8, x9 = p.Unisolate(x7)
+	if p.Strict {
+		p.MergeExpected(x8, x9)
+		goto fail
+	}
 	x9 = p.Keep(x9)
 	p.Reset(x6)
 	if _, ok = u299(p); !ok {
@@ -4248,6 +4276,10 @@ L4:
 	goto L11
 L10:
 	x8, x9 = p.Unisolate(x7)
+	if p.Strict {
+		p.MergeExpected(x8, x9)
+		goto fail
+	}
 	x9 = p.Keep(x9)
 	p.Reset(x6)
 	if _, ok = u299(p); !ok {
@@ -4312,6 +4344,10 @@ L16:
 	goto L5
 L5:
 	x3, x4 = p.Unisolate(x2)
+	if p.Strict {
+		p.MergeExpected(x3, x4)
+		goto fail
+	}
 	x4 = p.Keep(x4)
 	p.Reset(x1)
 	if _, ok = s307(p); !ok {
@@ -31576,4 +31612,4 @@ fail:
 
 const _ = types.SXIRSchema_44ed8b7685739a4c
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79
