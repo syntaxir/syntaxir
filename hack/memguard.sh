@@ -130,8 +130,9 @@ case $build in *[[:space:]\']*) die "the build directory '$build' must not hold 
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # reset-history KEY... forgets the reservation history of each KEY (the key that plan reads: a command as
-# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>"), so that its next job plans as a command
-# without history, and its history starts again from that job's peak. A history plans the largest peak of the command's last 10 runs, so a change that lowers a command's peak (a
+# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>" or "gate:<step>@<digest>", hack/gate.sh
+# run_step), so that its next job plans as a command without history, and its history starts again from that job's
+# peak. A history plans the largest peak of the command's last 10 runs, so a change that lowers a command's peak (a
 # landing that makes a test package hold less memory) reaches its reservation at once only through this, and
 # otherwise after 10 runs. It removes the history under the reservation lock, which a job takes to write its peak,
 # and prints the peak it forgot, or that there was none. Reservations still follow the history: a job whose new peak
@@ -253,6 +254,22 @@ if [ "$mode" = plan ]; then
 			walls=$(awk 'NR > 1 && $1 == "wall" { $1 = ""; print; exit }' "$hist")
 		fi
 		case $peak in '' | *[!0-9]*) peak= ;; esac
+		# A gate step keyed by its packages ("gate:<step>@<digest>", hack/gate.sh run_step) that has no runs of its
+		# own over this set plans its threads from the latest run of the step over any set: the threads a step keeps
+		# busy follow its binaries more than its packages, and without it the plan would be the class maximum, which
+		# a step admitted at its plan (SXIR_CPU_AT_PLAN=1) waits for whole. The latest run is the last on the cpu
+		# line of the step's history written last.
+		case $key in
+		gate:*@*)
+			if [ -z "$runs" ] && [ -d "$dir/reserve/history" ]; then
+				runs=$(cd "$dir/reserve/history" && ls -t 2>/dev/null | grep -E '^[0-9a-f]{40}$' | while IFS= read -r f; do
+						K=${key%%@*}@ awk 'NR == 1 { k = $0; sub(/^[0-9]+ /, "", k); if (index(k, ENVIRON["K"]) != 1) exit 1; next }
+							$1 == "cpu" && NF > 1 { print $NF; found = 1; exit }
+							END { exit !found }' "$f" && break
+					done) || runs=
+			fi
+			;;
+		esac
 	fi
 	rerun=${SXIR_MEM_RERUN:-}
 	case $rerun in '' ) ;; *[!0-9]* | 0*) die "SXIR_MEM_RERUN must be the positive number of bytes of the reservation a job passed, not '$rerun'" ;; esac

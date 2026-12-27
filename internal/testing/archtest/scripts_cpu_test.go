@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The CPU share of a job: a command's share of threads is planned from the threads its runs kept busy
@@ -56,6 +57,57 @@ func TestMemguardPlanSizesTheThreadsFromTheRuns(t *testing.T) {
 		got := reservePlanWith(t, key, c.class, cpuHistory(key, c.runs))
 		if got["cpumax"] != c.want {
 			t.Errorf("%s: cpumax=%s, want %s", c.name, got["cpumax"], c.want)
+		}
+	}
+}
+
+// TestMemguardPlanTakesTheStepsLatestRun checks the threads of a gate step keyed by its packages
+// ("gate:<step>@<digest>") over a set without runs of its own: the plan sizes them from the latest run of the same
+// step over any set, the last run on the cpu line of the step's history written last, and not from another step's
+// history, however recent; a set with runs of its own plans from them; a key of no set plans the class maximum.
+func TestMemguardPlanTakesTheStepsLatestRun(t *testing.T) {
+	needTools(t)
+	mem := t.TempDir()
+	base := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv) || strings.HasPrefix(kv, "SXIR_TIME_")
+	})
+	base = append(base, "SXIR_MEM_DIR="+mem, "SXIR_MEM_BUILD_DIR="+memDir(t), "SXIR_CPU_BUDGET=14", "SXIR_MEM_BUDGET_GB=32",
+		"SXIR_MEM_LIGHT_RESERVE_GB=0")
+	now := time.Now()
+	for i, h := range []struct{ key, runs string }{
+		{"gate:test-long@older", "100/12"},
+		{"gate:test-long@newer", "300/12 450/12"},
+		{"gate:test", "1100/12"},
+	} {
+		f := filepath.Join(mem, "reserve", "history", historyName(h.key))
+		write(t, f, "1073741824 "+h.key+"\nclass heavy\ncpu "+h.runs+"\n", 0o644)
+		at := now.Add(time.Duration(i-3) * time.Minute)
+		if err := os.Chtimes(f, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan := func(key string) string {
+		t.Helper()
+		out, err := runIn(t, ".", base, filepath.Join(moduleRoot, "hack", "memguard.sh"), "plan", key, "heavy")
+		if err != nil {
+			t.Fatalf("memguard.sh plan %q: %v: %s", key, err, out)
+		}
+		for _, kv := range strings.Fields(out) {
+			if k, v, ok := strings.Cut(kv, "="); ok && k == "cpumax" {
+				return v
+			}
+		}
+		t.Fatalf("memguard.sh plan %q printed no cpumax: %s", key, out)
+		return ""
+	}
+	for _, c := range []struct{ name, key, want string }{
+		{"a new set of a step: the step's latest run, 4.5 threads", "gate:test-long@new", "6"},
+		{"a set with runs of its own", "gate:test-long@older", "2"},
+		{"a step of fixed packages without history: the class maximum", "gate:vet", "12"},
+		{"a new set of a step without any history: the class maximum", "gate:test-all@new", "12"},
+	} {
+		if got := plan(c.key); got != c.want {
+			t.Errorf("%s: cpumax=%s, want %s", c.name, got, c.want)
 		}
 	}
 }
