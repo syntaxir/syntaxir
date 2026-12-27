@@ -157,6 +157,17 @@ rule a = "a"`, "s", []string{"bz", "bw"}},
 rule e = t "+" n / n
 rule t = e
 rule n = [0-9]`, "s", []string{"1+2+3;", "1+2;x"}},
+		// The growth of e at the start calls t with each seed of e, and the dependency memo keeps
+		// the results of those calls, after the first, which defers, in their contexts: t with the
+		// seed 1 matches 1. The recovery pass calls t at the start outside the growth, where only
+		// its final result, 1+2, answers: the second alternative fails at ";", the third at !t, and
+		// the parse fails. A kept result handed for every context answers it with 1, a failure
+		// with a failure, and the second or the third alternative then matches.
+		{"context call", `rule s = e ";" "!" #recover(skip=[^;]* ";") / t "+" n ";" "x" / !t n "+" n ";" "x"
+rule e = t "+" n / n
+rule t = e
+rule n = d
+rule d = [0-9]`, "s", []string{"1+2;x"}},
 	},
 }
 
