@@ -421,22 +421,31 @@ func TestCacheTrimRunsAloneHourlyAndNotBesideATimedRun(t *testing.T) {
 }
 
 // TestTestSlotStartsTheCacheTrim checks that a queued job starts the trim of the build cache of its go
-// command, here a fake one.
+// command, here a fake one, also when its caller runs at the lowest priority already, as a job inside a
+// job does.
 func TestTestSlotStartsTheCacheTrim(t *testing.T) {
-	c := newTrimCache(t)
-	c.add("aa", 9*time.Hour)
-	c.add("bb", 10*time.Hour)
-	env := append(scriptEnv(t, c.state), "GOCACHE="+c.cache, "SXIR_CACHE_CAP_GB="+strconv.FormatFloat(1.0/1024, 'f', -1, 64))
-	mustRun(t, c.state, env, "bash", scriptPath(t, "testslot.sh"), "true")
-	for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
-		if _, err := os.Stat(filepath.Join(c.cache, "sxir-trim.stamp")); err == nil {
-			break
-		}
-		if time.Since(begin) > 30*time.Second {
-			t.Fatalf("no trim ran; log %q", c.log())
-		}
-	}
-	if _, err := os.Stat(c.path("bb")); !os.IsNotExist(err) {
-		t.Errorf("the older entry is left (%v); log %q", err, c.log())
+	for name, caller := range map[string][]string{
+		"caller":                        {"bash"},
+		"caller at the lowest priority": {"nice", "-n", "20", "bash"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newTrimCache(t)
+			c.add("aa", 9*time.Hour)
+			c.add("bb", 10*time.Hour)
+			env := append(scriptEnv(t, c.state), "GOCACHE="+c.cache, "SXIR_CACHE_CAP_GB="+strconv.FormatFloat(1.0/1024, 'f', -1, 64))
+			args := append(slices.Clone(caller[1:]), scriptPath(t, "testslot.sh"), "true")
+			mustRun(t, c.state, env, caller[0], args...)
+			for begin := time.Now(); ; time.Sleep(50 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(c.cache, "sxir-trim.stamp")); err == nil {
+					break
+				}
+				if time.Since(begin) > 30*time.Second {
+					t.Fatalf("no trim ran; log %q", c.log())
+				}
+			}
+			if _, err := os.Stat(c.path("bb")); !os.IsNotExist(err) {
+				t.Errorf("the older entry is left (%v); log %q", err, c.log())
+			}
+		})
 	}
 }
