@@ -128,8 +128,8 @@ var recoveryMutants = []struct {
 	document       bool
 }{
 	{"strict recovers", "p.strict = strict;", "p.strict = false;", 0, false, false},
-	{"recovery error", "if (e instanceof SyntaxError) return passResult(strict, control, document);", "if (e instanceof SyntaxError) return passResult(rec, control, document);", 0, false, false},
-	{"units reset", "if (from !== null) p.continueUnits(from);", "", 0, false, false},
+	{"recovery error", "  if (!ok && failure !== null) return { node: null, error: failure };\n", "", 0, false, false},
+	{"units reset", "      p.continueUnits(from);\n      p.resumeAt(from);\n", "      p.resumeAt(from);\n", 0, false, false},
 	{"no strict diagnostic", "const errors = [es, ...withoutFirstEqual(", "const errors = [...withoutFirstEqual(", 0, false, false},
 	{"limit error", "if (rec.stop !== null && rec.stop.err instanceof InsertionLimit) return passResult(strict, null, document);", "", 8, false, false},
 	{"strict inserts", "runPass(g, strictEntry(r, seen, null), true, 0,", "runPass(g, forMissing(r, limit) ?? strictEntry(r, seen, null), true, limit,", 8, false, false},

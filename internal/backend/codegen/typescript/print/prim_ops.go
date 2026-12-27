@@ -256,6 +256,17 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.write(fmt.Sprintf("p.resumeEnd(%s, %s, %s);\n", a[0], a[1], a[2]))
 	case prim.OpResumeFinish:
 		p.write(fmt.Sprintf("p.resumeFinish(%s);\n", args()[0]))
+	// The records of the checkpoints of the stream body of a start rule (Parser.checkpointItem of the library).
+	case prim.OpCheckpointItem:
+		p.read(c.Args...)
+		p.write(fmt.Sprintf("p.checkpointItem(%s);\n", args()[0]))
+	case prim.OpCheckpointSlot:
+		p.read(c.Args...)
+		p.write(fmt.Sprintf("p.checkpointSlot(%s);\n", args()[0]))
+	case prim.OpCheckpoint:
+		p.read(c.Args...)
+		a := args()
+		p.write(fmt.Sprintf("p.checkpoint(%s, %s, %s, %s);\n", a[0], a[1], a[2], a[3]))
 	case prim.OpObserveSkip:
 		if p.dead || p.dry {
 			return
@@ -285,7 +296,21 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 	case prim.OpKidsLen:
 		return "p.kidStack.length"
 	case prim.OpStreamOn:
+		if !g.stream {
+			// The stream body of a batch table, which a pass that keeps or resumes checkpoints runs
+			// (topBody): a batch parse delivers nothing.
+			return "false"
+		}
 		return fmt.Sprintf("%s.streamsIn(%d, %t)", p.streamParser(), g.Cur.ID, g.Cur.Rec)
+	// The checkpoints of the stream body of a start rule (Parser.checkpointsIn of the library).
+	case prim.OpCheckpointOn:
+		return fmt.Sprintf("p.checkpointsIn(%d, %t)", g.Cur.ID, g.Cur.Rec)
+	case prim.OpResumeTop:
+		return fmt.Sprintf("p.resumesIn(%d, %t)", g.Cur.ID, g.Cur.Rec)
+	case prim.OpRestoreItem:
+		return "p.restoreItem()"
+	case prim.OpRestoreSlot:
+		return "p.restoreSlot()"
 	case prim.OpSkipHit:
 		return "p.skipHit()"
 	case prim.OpRunHot:
@@ -537,6 +562,23 @@ func (p *tsPrimPrinter) setText(s *code.Set, expr func(code.Expr) string, stmt b
 			return fmt.Sprintf("%s%s%s = p.isoIds%s", call, stmtSep(stmt), ids, end)
 		}
 		return call + end
+	}
+	if len(s.Dst) == 2 && name == prim.OpResumeStream {
+		// The number of the elements before the commit point, and in p.resumeEnded whether the
+		// repetition ended there.
+		p.read(c.Args...)
+		count, ended := local(s.Dst[0]), local(s.Dst[1])
+		call := fmt.Sprintf("p.resumeStream(%s)", expr(c.Args[0]))
+		var parts []string
+		if p.isRead(count) {
+			parts = append(parts, count+" = "+call)
+		} else {
+			parts = append(parts, call)
+		}
+		if p.isRead(ended) {
+			parts = append(parts, ended+" = p.resumeEnded")
+		}
+		return strings.Join(parts, stmtSep(stmt)) + end
 	}
 	if len(s.Dst) == 2 && name == prim.OpInsertMissing {
 		// The syntax error of the insertion, null where the site does not insert, and whether it

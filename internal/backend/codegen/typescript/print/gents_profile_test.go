@@ -167,8 +167,8 @@ for(const route of routes)for(const unit of [p.CodePoints,p.Bytes])for(const con
  const inside=new p.Profile();let recorded=false,last=-1;route(source,{...options,profile:inside,trace:e=>{if(e.kind==="exit"&&e.depth===1){recorded=true;last=inside.snapshot().calls}}});check(recorded,"root exit callback");check(last===profile.snapshot().calls,"exit recorded before the trace functions receive it");
  const saved=stable(s);s.rules[0]!.rule="mutated";s.rules[0]!.maxEvalsAt.pos=-1;for(const row of s.rules)for(const reason of row.skipReasons)reason.count=-1;s.rules.length=0;
  check(stable(profile.snapshot())===saved,"deep owned snapshot");
- const prior=profile.snapshot();route(source,{...options,profile});const twice=profile.snapshot();check(twice.parses===2&&twice.calls===prior.calls*2&&twice.evals===prior.evals*2,"accumulating profile");
- const reentrant=new p.Profile();let entered=false;route(source,{...options,profile:reentrant,trace:()=>{if(!entered){entered=true;route(source,{profile:reentrant})}}});check(reentrant.snapshot().parses===2&&reentrant.snapshot().calls===prior.calls*2,"reentrant accounting");
+ const prior=profile.snapshot();route(source,{...options,profile});const twice=profile.snapshot();check(twice.parses===prior.parses*2&&twice.calls===prior.calls*2&&twice.evals===prior.evals*2,"accumulating profile");
+ const reentrant=new p.Profile();let entered=false;route(source,{...options,profile:reentrant,trace:()=>{if(!entered){entered=true;route(source,{profile:reentrant})}}});check(reentrant.snapshot().parses===prior.parses*2&&reentrant.snapshot().calls===prior.calls*2,"reentrant accounting");
  for(const input of ["",source+"?",new Uint8Array([0xff]),new Uint8Array(Array.from(source).flatMap(ch=>{const c=ch.codePointAt(0)!;return c<128?[c]:[0xc0|(c>>6),0x80|(c&63)]}))]){
   const profile=new p.Profile();events=[];const r=route(input,{...options,profile,trace:e=>events.push(e)});check(stable(errorView(r.error))===stable(errorView(r.referenceError)),"input/error parity");checkProfile(profile.snapshot(),events);
  }
