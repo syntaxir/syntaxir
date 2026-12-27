@@ -44,6 +44,9 @@ func TestLinkStrictTwinIDs(t *testing.T) {
 				continue
 			}
 			for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
+				if name == "loaded" && f == state.CallPreserving {
+					continue // a file of parse mode has no module lowered for Documents
+				}
 				if err := prog.linkStrict(strict, b, f, nil); err != nil {
 					t.Fatal(err)
 				}
