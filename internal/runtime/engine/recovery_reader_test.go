@@ -104,3 +104,52 @@ func TestRecoveryPassesReaderMemory(t *testing.T) {
 		}
 	}
 }
+
+// TestRecoveryPassesReaderAtRereads checks that a parse of an io.ReaderAt with recovery enabled
+// reads its source again for the recovery pass instead of keeping the input: its peak memory does
+// not hold the input, so the least memory limit at which it recovers an input that fails late is
+// below the length of the input, and the mutant whose strict pass keeps the input stops at that
+// limit for memory. It gives what the string parse gives, in value, errors and units. The parses
+// recognize and the input is long, as in TestRecoveryPassesReaderMemory.
+func TestRecoveryPassesReaderAtRereads(t *testing.T) {
+	t.Parallel()
+	prog, _ := compileReaderCommits(t, "rule main = xs:stmt* $$\nrule stmt = name \";\" #missing \"\\n\"?\nrule name = [a-z] [0-9]", 1)
+	invalid := strings.Repeat("a1;\n", 40000) + "a1\nb2" + strings.Repeat("a1;\n", 4)
+	at := readerShapes[len(readerShapes)-1]
+	if at.chunks != nil {
+		t.Fatal("the last reader shape is not the io.ReaderAt one")
+	}
+	for _, b := range []Backend{Bytecode, BytecodeIterative} {
+		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
+			t.Run(b.String()+"/"+u.String(), func(t *testing.T) {
+				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true, Recognize: true}
+				passes := 0
+				parse := func(o ParseOptions, limit uint64) error {
+					o.Limits.Memory = limit
+					passes = 0
+					o.Tune.PassEnd = func(*state.Parser, error) { passes++ }
+					_, err := prog.parseShape(at, invalid, o)
+					return err
+				}
+				lo, hi := uint64(1), uint64(1<<30)
+				for lo < hi {
+					if mid := lo + (hi-lo)/2; isSyntaxErrors(parse(o, mid)) {
+						hi = mid
+					} else {
+						lo = mid + 1
+					}
+				}
+				if err := parse(o, hi); !isSyntaxErrors(err) || passes != 2 || hi >= uint64(len(invalid)) {
+					t.Errorf("limit %d for %d bytes of input: %v in %d passes, want the recovered parse below the length", hi, len(invalid), err, passes)
+				}
+				mut := o
+				mut.Tune.PassMut = state.PassReaderAtKept
+				var le *runtime.LimitError
+				if err := parse(mut, hi); !errors.As(err, &le) || le.Kind != runtime.LimitMemory {
+					t.Errorf("mutant keeping the input, limit %d: %v, want a memory stop", hi, err)
+				}
+				checkReaderMatchesString(t, prog, invalid, o)
+			})
+		}
+	}
+}
