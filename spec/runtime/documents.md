@@ -255,7 +255,13 @@ first parse of a Document counts at most the total of that parse, pass by pass.
   their calls, after its own memo. It stores the results that it computes only in
   the recovery memo, those of pass-independent rules included, and none in the
   strict memo. The recovery memo keeps no result that depends on insertions
-  ([Missing Tokens](#missing-tokens)).
+  ([Missing Tokens](#missing-tokens)). A read of the strict memo changes nothing
+  in it: it does not count as finding the entry, and it applies the edits since
+  the entry was stored or last found by a strict pass to a copy, again at each
+  read. So the strict pass of a later parse finds what the strict pass of a
+  Document with recovery off finds. The read compares at most the 32 entries at
+  the position that do not lag, uses no index, and may unlink the entries that
+  lag.
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
 - A parse that an [interruption](#interruption) ends, in either pass, clears
   both.
@@ -364,7 +370,8 @@ constant. An edit applies itself at once only to the entries at the positions it
 ([Reuse Model](#reuse-model)), so it costs time in proportion to them and to its distance from the
 previous edit, not to the memo. The number 128 is where reuse stops paying when the edits are
 spread over the whole text; it is one constant shared by every backend, and every backend counts
-the lag of each entry from the parse that stored it or last found it.
+the lag of each entry from the parse that stored it or last found it in its own memo; a
+recovery pass's read of the strict memo does not count ([Recovery](#recovery)).
 
 A result that read the growing result of a left recursion in progress when it
 started depends on that growth, not only on the text. A parse keeps it only
