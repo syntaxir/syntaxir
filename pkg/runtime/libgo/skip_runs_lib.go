@@ -1,7 +1,6 @@
 package libgo
 
 import (
-
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
