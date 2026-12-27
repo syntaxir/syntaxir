@@ -227,6 +227,13 @@ def detach(state):
     os.closerange(3, 1024)
 
 
+def deprioritize():
+    """Lowers the priority to 19, the lowest that every system has, unless it is that low already: the
+    queue's jobs run niced, a job inside a job more so, and macOS refuses to lower the lowest further."""
+    if os.getpriority(os.PRIO_PROCESS, 0) < 19:
+        os.setpriority(os.PRIO_PROCESS, 0, 19)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--state", required=True, help="the queue's state directory (SXIR_AGENT_STATE)")
@@ -245,7 +252,7 @@ def main():
     state = os.path.abspath(args.state)
     if args.detach:
         detach(state)
-        os.nice(19)
+        deprioritize()
     cache = args.cache or subprocess.run(["go", "env", "GOCACHE"], check=True, capture_output=True, text=True).stdout.strip()
     if not (os.path.isabs(cache) and os.path.isdir(cache)):  # "off" has nothing to trim
         return
