@@ -223,6 +223,9 @@ const (
 	// DocPassReleaseBoth drops both memos of a Document whose caches pass its memory limit, where
 	// releasing the recovery memo would bring them within it.
 	DocPassReleaseBoth
+	// DocPassRecoveryUnmarked runs the recovery pass of a Document without Parser.RecoveryPass, so
+	// that a failure of the pass builds and counts its own error.
+	DocPassRecoveryUnmarked
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch

@@ -271,6 +271,10 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		// The recovered errors leave out the first one equal to the strict error, which the outcome
 		// puts first (state.Parser.StrictError), as in a batch parse.
 		p.StrictError = strictErr
+		// A failure of the recovery pass returns the strict pass's error (rec.outcome): the pass builds
+		// no error and counts none, as the recovery pass of a parse from scratch
+		// (state.Parser.SyntaxError).
+		p.RecoveryPass = o.Tune.DocPassMut != state.DocPassRecoveryUnmarked
 		executionStarted = true
 		n, err = active.Run(p, d.back, d.start)
 		_, limited = err.(*state.MissingLimitStop)
