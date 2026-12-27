@@ -50,7 +50,7 @@ func TestGeneratedTSRecoveryPassesCorpus(t *testing.T) {
 	cases := recoveryCorpus(t)
 	for _, opts := range []common.GenOptions{{Expectations: true}, {Expectations: true, Document: true}} {
 		for _, o := range recoveryOptions {
-			for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, cases, opts, o.missing, o.strict, nil) {
+			for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryCasesFor(cases, o.missing), opts, o.missing, o.strict, nil) {
 				t.Errorf("Document %v, limit %d, strict-only %v: %s", opts.Document, o.missing, o.strict, m)
 			}
 		}

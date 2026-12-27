@@ -1864,6 +1864,8 @@ function passResult(end: PassEnd, control: BudgetControl | null, document: Docum
 function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, input: string | Uint8Array | DocumentText, u: Unit, maxDepth: number, control: BudgetControl | null, traceOptions: ResolvedParseOptions | null, document: DocumentMemo | null, recovery: boolean, from: Parser | null): PassEnd {
   let p: Parser | null = null;
   const r = entry.rule;
+  // Only a Document parse tells its passes apart by recovery.
+  void recovery;
   try {
     // Made inside the try, so that decoding the input fails as parsing does.
     const observed = traceOptions !== null && (traceOptions.traces.length !== 0 || traceOptions.profiles.length !== 0);
