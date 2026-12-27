@@ -252,7 +252,10 @@ first parse of a Document counts at most the total of that parse, pass by pass.
   stop, so it stops on a valid text only where a Document without recovery does.
 
 A Document with a [`#stream`](streaming.md#recovery-in-a-stream) start rule
-resumes its recovery pass as a batch parse does.
+resumes its recovery pass as a batch parse does. So that the
+[checkpoint](streaming.md#recovery-in-a-stream) exists, its strict pass evaluates
+the call of the start rule at call depth 1 and does not answer it from the strict
+memo; the calls inside that rule are answered as usual.
 
 A [strict-only](parsing.md#strict-only-parses) Document and a Document without
 recovery enabled keep only the strict memo. `WithoutRecovery` and the
