@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -171,6 +172,122 @@ func TestReserveBackfillsPastAHeadThatDoesNotFit(t *testing.T) {
 	earlier.earlier = true
 	if got := admit(t, old, earlier); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "passed it already") {
 		t.Errorf("the earlier copy with the passes used up: got %q, want the refusal that left the room idle", got)
+	}
+}
+
+// TestReserveBackfillsPastATrain checks the backfill past a landing train's job first in line (an arrival of a train,
+// at most mg_train_last): a job passes it only by the backfill rule, so the room beside the train's large job is
+// used while it waits for its holders, and it still starts at its shadow time. The cap on the passes
+// (SXIR_MEM_BARRIER_BYPASS) does not apply, since no such pass can delay the train's job; with no shadow time known no
+// job passes it (TestReserveLetsNoLanePassATrain). The earlier rule let no job pass a train's job at all, and left the
+// rest of the machine idle for as long as each of its jobs waited.
+func TestReserveBackfillsPastATrain(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	shadow := holdUntil(t, mem, holder, start, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
+	head, hstart := liveJob(t)
+	waiterOf(t, mem, head, hstart, "heavy", 1)
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	capped := func(p admitParams) admitParams {
+		p.env = append(slices.Clone(p.env), "SXIR_MEM_BARRIER_BYPASS=0")
+		return p
+	}
+	// A job that ends before the holder passes, however many passed already and whatever the cap.
+	if got := admit(t, mem, capped(job(4, 600))); got != "admitted cpu=4" {
+		t.Fatalf("a short job beside a train's job that does not fit: got %q", got)
+	}
+	if got, want := barrierCount(mem), head+" heavy 1"; got != want {
+		t.Errorf("the barrier after the pass is %q, want %q", got, want)
+	}
+	held := adopt(t, mem)
+	// A job that would still hold the train's room at its shadow time waits, with the shadow time in its reason.
+	if got := admit(t, mem, job(4, 7200)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "shadow time") {
+		t.Errorf("a long job that would hold the train's room at its shadow time: got %q", got)
+	}
+	// A long job that leaves the train's job room at its shadow time passes.
+	if got := admit(t, mem, capped(job(2, 7200))); got != "admitted cpu=4" {
+		t.Errorf("a long job that fits beside the train's job at its shadow time: got %q", got)
+	}
+	for pid, d := range adopt(t, mem) {
+		held[pid] = d
+	}
+	if got, want := barrierCount(mem), head+" heavy 2"; got != want {
+		t.Errorf("the barrier after two passes is %q, want %q", got, want)
+	}
+	// The holder and the jobs that end by the shadow time end; the train's job starts beside the long one.
+	end(t, mem, holder)
+	for pid, d := range held {
+		if d <= shadow {
+			end(t, mem, pid)
+		}
+	}
+	if got := headTry(t, mem, head); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("the train's job at its shadow time, beside the job that passed it: got %q", got)
+	}
+}
+
+// TestReserveBackfillLeavesATrainItsPlan checks that a pass past a train's job first in line is judged against the
+// threads of its plan (reserve/waittime), not the fewer it records as its need (reserve/waitcpu) as the first in
+// line that may start with half its plan (SXIR_CPU_AT_PLAN=1): a job that would still hold threads at the train
+// job's shadow time, so that it would start with fewer than its plan, waits; one that ends by then passes.
+func TestReserveBackfillLeavesATrainItsPlan(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(4*gbytes), "10", "heavy", 3600)
+	head, hstart := liveJob(t)
+	waiterOf(t, mem, head, hstart, "heavy", 1)
+	waitsFor(t, mem, head, 4*gbytes, 6)
+	write(t, filepath.Join(mem, "reserve", "waittime", head), "600 12 "+hstart+"\n", 0o644)
+	if got := admit(t, mem, job(2, 28800)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "threads of their plans") {
+		t.Errorf("a long job that would take threads of the train job's plan at its shadow time: got %q", got)
+	}
+	if got := admit(t, mem, job(2, 600)); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a short job that ends before the train job's shadow time: got %q", got)
+	}
+}
+
+// TestReserveBackfillGuardsEveryTrainJob checks that a pass past a train's job first in line keeps every waiting job
+// of a train from delay, not only the first: a job that outlives their shadow time passes only when it fits then
+// beside all of them together. Before, a job that fitted beside the first one took the room of the second, which
+// then waited for it.
+func TestReserveBackfillGuardsEveryTrainJob(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(24*gbytes), "2", "heavy", 600)
+	first, fstart := liveJob(t)
+	waiterOf(t, mem, first, fstart, "heavy", 1)
+	waitsFor(t, mem, first, 16*gbytes, 2)
+	second, sstart := liveJob(t)
+	waiterOf(t, mem, second, sstart, "heavy", 2)
+	waitsFor(t, mem, second, 10*gbytes, 2)
+	if got := admit(t, mem, job(8, 28800)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "need together") {
+		t.Errorf("a long job that fits beside the first train job but not beside both: got %q", got)
+	}
+	if got := admit(t, mem, job(2, 28800)); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a long job that fits beside both train jobs at their shadow time: got %q", got)
+	}
+	if got := admit(t, mem, job(8, 300)); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a job that ends before the train jobs' shadow time: got %q", got)
+	}
+	// A job of a train that must run alone leaves no bound, and nothing passes.
+	third, tstart := liveJob(t)
+	waiterOf(t, mem, third, tstart, "alone", 3)
+	if got := admit(t, mem, job(1, 60)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "must run alone") {
+		t.Errorf("a short job while a train's job that must run alone waits: got %q", got)
+	}
+}
+
+// TestReserveRefusalBesideATrainsAloneJob checks the reason a job is refused when a train's job that must run alone
+// (a rerun alone) is first in line: it must run alone, not a holder without a deadline, whose deadline is known here.
+func TestReserveRefusalBesideATrainsAloneJob(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(4*gbytes), "2", "heavy", 600)
+	head, hstart := liveJob(t)
+	waiterOf(t, mem, head, hstart, "alone", 1)
+	waitsFor(t, mem, head, 32*gbytes, 14)
+	if got := admit(t, mem, job(1, 60)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "must run alone (alone)") {
+		t.Errorf("a job behind a train's job that must run alone: got %q", got)
 	}
 }
 
@@ -631,6 +748,130 @@ func slotHolder(t *testing.T, mem string, i int) (string, string) {
 	write(t, filepath.Join(d, "pid"), pid+"\n", 0o644)
 	write(t, d+".start", pid+" "+start+"\n", 0o644)
 	return pid, start
+}
+
+// TestReserveBackfillKeepsATrainHeadsSlot checks the queue slot of a train's job first in line: a job that passes it
+// is judged at the train job's start, so one that ends before then passes though the slots are short now, and one
+// that would still hold a slot then, when another holder of the lane still holds one, waits.
+func TestReserveBackfillKeepsATrainHeadsSlot(t *testing.T) {
+	mem := t.TempDir()
+	hp, hs := slotHolder(t, mem, 1)
+	holdUntil(t, mem, hp, hs, strconv.Itoa(20*gbytes), "2", "heavy", 3600)
+	op, ostart := slotHolder(t, mem, 2)
+	holdUntil(t, mem, op, ostart, strconv.Itoa(gbytes), "2", "heavy", 7200)
+	head, hstart := liveJob(t)
+	waiterOf(t, mem, head, hstart, "heavy", 1)
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	write(t, filepath.Join(mem, "reserve", "waittime", head), "3600 2 "+hstart+"\n", 0o644)
+	write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2 "+hstart+"\n", 0o644)
+	if got := admit(t, mem, withSlot(job(1, 60), mem, "ts-heavy", "2")); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a job of the lane that ends before the train job's start: got %q", got)
+	}
+	if got := admit(t, mem, withSlot(job(1, 28800), mem, "ts-heavy", "2")); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "or a slot") {
+		t.Errorf("a long job that would hold the train job's slot at its start: got %q", got)
+	}
+}
+
+// TestReserveBackfillPlansTrainJobsInTurn checks that the starts of the waiting jobs of a train are planned in arrival
+// order: two jobs of 30 GiB beside a heavy budget of 40 GiB cannot run together, so the second starts when the first
+// ends, and a long job of 2 GiB that fits beside each of them in turn passes; one of 12 GiB, which fits beside neither,
+// waits.
+func TestReserveBackfillPlansTrainJobsInTurn(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(20*gbytes), "2", "heavy", 600)
+	for i := 1; i <= 2; i++ {
+		w, ws := liveJob(t)
+		waiterOf(t, mem, w, ws, "heavy", i)
+		waitsFor(t, mem, w, 30*gbytes, 2)
+		write(t, filepath.Join(mem, "reserve", "waittime", w), "3600 2 "+ws+"\n", 0o644)
+	}
+	at := func(gib, limit int) admitParams {
+		p := job(gib, limit)
+		p.budget = strconv.Itoa(40 * gbytes)
+		return p
+	}
+	if got := admit(t, mem, at(2, 28800)); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a long job of 2 GiB beside two train jobs of 30 GiB in turn: got %q", got)
+	}
+	if got := admit(t, mem, at(12, 28800)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "in arrival order") {
+		t.Errorf("a long job of 12 GiB, which fits beside neither train job: got %q", got)
+	}
+}
+
+// TestReserveTrainJobGuardsOnlyEarlierOnes checks that a train's job guards only the train jobs that came before it,
+// in both directions: the second of three, which fits beside the first at its start, is not held back by the third;
+// the third, which does not fit beside the first two then, waits for them.
+func TestReserveTrainJobGuardsOnlyEarlierOnes(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(20*gbytes), "2", "heavy", 600)
+	first, fstart := liveJob(t)
+	waiterOf(t, mem, first, fstart, "heavy", 1)
+	waitsFor(t, mem, first, 20*gbytes, 2)
+	third, tstart := liveJob(t)
+	waiterOf(t, mem, third, tstart, "heavy", 3)
+	waitsFor(t, mem, third, 10*gbytes, 2)
+	second := job(8, 7200)
+	second.env = append(second.env, "P_WAITER=2")
+	if got := admit(t, mem, second); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("the second train job, behind the first only: got %q", got)
+	}
+	// The other direction: the second waits, and the third looks.
+	mem = t.TempDir()
+	holder, start = liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(20*gbytes), "2", "heavy", 600)
+	first, fstart = liveJob(t)
+	waiterOf(t, mem, first, fstart, "heavy", 1)
+	waitsFor(t, mem, first, 20*gbytes, 2)
+	w2, w2start := liveJob(t)
+	waiterOf(t, mem, w2, w2start, "heavy", 2)
+	waitsFor(t, mem, w2, 8*gbytes, 2)
+	look := job(10, 7200)
+	look.env = append(look.env, "P_WAITER=3")
+	if got := admit(t, mem, look); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "in arrival order") {
+		t.Errorf("the third train job, behind the first two: got %q", got)
+	}
+}
+
+// TestReserveTrainGuardSkipsAStoppedWaiter checks that a stopped waiter of a train is out of the guard while it stays
+// stopped, as it is out of the order: a train's job that must run alone and is stopped holds no pass back.
+func TestReserveTrainGuardSkipsAStoppedWaiter(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	holdUntil(t, mem, holder, start, strconv.Itoa(20*gbytes), "2", "heavy", 600)
+	head, hstart := liveJob(t)
+	waiterOf(t, mem, head, hstart, "heavy", 1)
+	waitsFor(t, mem, head, 20*gbytes, 2)
+	cmd := exec.Command("sleep", "600")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	pid := strconv.Itoa(cmd.Process.Pid)
+	out, err := exec.Command("ps", "-o", "lstart=", "-p", pid).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiterOf(t, mem, pid, strings.TrimSpace(string(out)), "alone", 2)
+	if got := admit(t, mem, job(2, 60)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "must run alone") {
+		t.Fatalf("a job while a train's job that must run alone waits: got %q", got)
+	}
+	if err := cmd.Process.Signal(syscall.SIGSTOP); err != nil {
+		t.Fatal(err)
+	}
+	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
+		st, _ := exec.Command("ps", "-o", "stat=", "-p", pid).Output()
+		if strings.HasPrefix(strings.TrimSpace(string(st)), "T") {
+			break
+		}
+		if time.Since(begin) > 10*time.Second {
+			t.Fatalf("the waiter never stopped: %q", st)
+		}
+	}
+	if got := admit(t, mem, job(2, 60)); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("a job while that train job is stopped: got %q", got)
+	}
 }
 
 // TestReserveBackfillKeepsTheHeadsSlot checks the slots of the queues in the backfill: a job that passes the job first
