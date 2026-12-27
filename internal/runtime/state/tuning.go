@@ -206,6 +206,9 @@ const (
 	PassRestartStream
 	// PassStreamFreshMemo gives the recovery pass of a stream no access to the strict pass's memo.
 	PassStreamFreshMemo
+	// PassUncountedCheckpoint leaves the checkpoint of a start rule with a #stream repetition, and what
+	// it keeps of the strict pass, out of the memory count, and never drops it.
+	PassUncountedCheckpoint
 )
 
 // The settings of Tuning.DocPassMut.
@@ -307,7 +310,7 @@ const (
 	ShareStrictHit
 	// ShareKeptStop releases the strict entries that a reader parse keeps for its recovery pass
 	// together with its kept units when they pass the memory limit, and so stops the recovery
-	// pass for memory, in place of releasing the entries alone first (dropReread).
+	// pass for memory, in place of releasing the entries alone first (dropKept).
 	ShareKeptStop
 	// ShareEveryRule adopts the entries of every pass-independent rule that the pass memoizes and
 	// that is on no left-recursion cycle, and answers its deferred calls, whether or not the rule is

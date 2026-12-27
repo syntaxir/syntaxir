@@ -249,11 +249,11 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
 	}
 	commits := p.ReaderCommits
-	// The recovery pass reads the input from its start. A source with a size is read again from
-	// there, so the strict pass keeps none of the input for it; a reader of chunks cannot be, so the
-	// strict pass keeps what it drops, outside its window and within the memory count. Either way it
-	// keeps the entries of the adoptable rules that its commits would drop, which the
-	// recovery pass reads as a parse of a string does.
+	// The recovery pass reads the input from its start, or from the last commit point of a #stream
+	// repetition. A source with a size is read again, so the strict pass keeps none of the input for
+	// it; a reader of chunks cannot be, so the strict pass keeps what it drops, outside its window and
+	// within the memory count. Either way it keeps the entries of the adoptable rules that its commits
+	// would drop, which the recovery pass reads as a parse of a string does.
 	rereads := src.at != nil && ps.mut != state.PassReaderAtKept
 	switch {
 	case !ps.recovers || !commits:
@@ -268,14 +268,9 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	}
 	ps.keepCheckpoints(p)
 	n, err = active.runBatchPass(p, o, start, control, ps.first())
-	strictErr := ps.fallsBack(p, err)
+	strictErr, err := ps.fallsBack(p, err)
 	if strictErr == nil {
 		return n, err
-	}
-	if stop := p.RereadStop(); stop != nil {
-		// The memory limit left no room for the input that the recovery pass would read again,
-		// with no strict entry kept, so that pass stops for memory before it starts.
-		return nil, stop
 	}
 	strict := active
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {

@@ -59,11 +59,13 @@ type BudgetControl struct {
 	// retains outside its memo table when its parse starts (SetRetained). The memory check adds the
 	// counters of the parser attached by AttachMemory (MemoryUsed).
 	memoryCounts
-	// shared is the memory of a strict pass that the entries the recovery pass reads keep reachable,
-	// besides their table: in a batch parse those it handed to the recovery pass
-	// (Parser.TakeStrictEntries), in a Document those of its strict memo (HoldPassStorage). It is
-	// their keys, and the storage of the values of the strict pass when an entry holds one.
-	shared uint64
+	// shared is the memory of a strict pass that what the recovery pass takes from it keeps reachable,
+	// besides the table of its memo entries and the checkpoint itself, which are counted by their own
+	// sizes: in a batch parse and a stream the keys of the entries (Parser.TakeStrictEntries), and
+	// sharedValues, the storage of the values of the strict pass, when an entry or the checkpoint holds
+	// one (Parser.TakeCheckpoint); in a Document the keys and the values of its strict memo
+	// (HoldPassStorage).
+	shared, sharedValues uint64
 	// memSeen is the memory count at the previous memory check (memoryCheck).
 	memSeen uint64
 	// release, when not nil, releases cached storage that the parse may drop before it reports a
