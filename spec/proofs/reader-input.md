@@ -409,8 +409,12 @@ input.
   $c$, and drops those before $c$, as a stream commit does ([Missing
   Tokens](../runtime/streaming.md#missing-tokens)).
 
-(W1), (W2) and (W6) are stated in the parsing specification, (W7) in the
-streaming specification for a stream commit, and (W3) in
+(W1), (W2) and (W6) are stated in the parsing specification, and what (W7)
+keeps in the streaming specification for a stream commit; that a commit drops
+the insertions before it is stated nowhere yet, and no commit of a backend
+makes the drop. A parse that keeps them drops less than (W2) and (W7) allow,
+so the theorem holds of it as it is, and the drop decides only its memory.
+(W3) is stated in
 `flow.anchor` as far as the positions, the memo entries and the kept input of
 a choice go. The line and column of an anchor, its first-call sets, (W4)
 and (W5) are rules of the runtimes that the specification must state with
