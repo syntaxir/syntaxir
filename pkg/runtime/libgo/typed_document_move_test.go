@@ -91,6 +91,13 @@ func TestTypedMoveSharing(t *testing.T) {
 	if !pair.equalSpan(0, 4) || list.Start != 1 || m.start != 1 || pair.Name != m.pub || m.pub.Start != 1 || list.Kids[0] != m {
 		t.Error("a move changed the original values")
 	}
+	// The memory count holds the tables of the copies: one node, its published form and one list.
+	held, tables := p.heldBytes(), p.move
+	p.move = TMove{}
+	if got, want := held-p.heldBytes(), 3*2*ptrBytes; got != want {
+		t.Errorf("the tables of the copies count %d bytes, want %d", got, want)
+	}
+	p.move = tables
 	if mover.forgets != 0 {
 		t.Error("the moves forgot their copies before the parse ended")
 	}
