@@ -215,7 +215,8 @@ shard)
 	;;
 esac
 if raw=$("${GATE_AFFECTED_CMD:-hack/affected-tests.sh}" "$GATE_BASE" HEAD); then
-	pkgs=$(printf "%s\n" "$raw" | grep -v "^#" || true)
+	# grep exits with 1 when it keeps no line; any other failure must not pass for an empty list.
+	pkgs=$(printf "%s\n" "$raw" | { grep -v "^#" || [ $? = 1 ]; }) || { echo "gate: cannot read the affected packages" >&2; exit 1; }
 else
 	echo "gate: the affected packages could not be computed; testing every package" >&2
 	# go list takes the build tags of the run (and none of its test flags), so that a package that builds only
@@ -225,7 +226,7 @@ else
 	while [ $# -gt 0 ]; do case $1 in -tags) lt="-tags ${2:-}"; shift ;; -tags=*) lt=$1 ;; esac; shift; done
 	pkgs=$(go list $lt ./...) || { echo "gate: go list ./... failed" >&2; exit 1; }
 fi
-[ -z "$own" ] || pkgs=$(printf "%s\n" "$pkgs" | grep -Fvx -f <(printf "%s\n" $own) || true)
+[ -z "$own" ] || pkgs=$(printf "%s\n" "$pkgs" | { grep -Fvx -f <(printf "%s\n" $own) || [ $? = 1 ]; }) || { echo "gate: cannot tell the packages without a step of their own" >&2; exit 1; }
 [ -n "$pkgs" ] || { echo "gate: no package without a step of its own affected since $GATE_BASE"; exit 0; }
 echo "$pkgs" | sed "s/^/gate: affected /"
 exec go test -count=1 $args $pkgs
@@ -324,7 +325,7 @@ print_tests() {
 test_steps() {
 	local rest_procs=${GATE_REST_PROCS:-3}
 	case $rest_procs in '' | *[!0-9]* | 0) problems+=("GATE_REST_PROCS must be a positive integer, not '$rest_procs'"); rest_procs=3 ;; esac
-	local name=$1 what=$2 args=$3 h rel own= shards k rest= tl
+	local name=$1 what=$2 args=$3 h rel own= shards k rest= rest_known=1 tl
 	for h in $GATE_HEAVY; do
 		rel=${h#syntaxir.dev/sxir/}
 		if [ "$rel" = internal/backend/codegen/golang/print ]; then
@@ -357,11 +358,14 @@ test_steps() {
 	done
 	affected_load
 	if [ "$aff_state" = ok ]; then
-		rest=$(printf '%s\n' "$aff_raw" | grep -v '^#' | grep -Fvx -f <(printf '%s\n' ${own:-none}) | tr '\n' ' ' || true)
+		# grep exits with 1 when it keeps no line; any other failure leaves the packages of this step unknown.
+		rest=$(printf '%s\n' "$aff_raw" | { grep -v '^#' || [ $? = 1 ]; } | { grep -Fvx -f <(printf '%s\n' ${own:-none}) || [ $? = 1 ]; } | tr '\n' ' ') || rest='' rest_known=0
+	fi
+	if [ "$aff_state" = ok ] && [ "$rest_known" = 1 ]; then
 		# Every affected package has a step of its own (a change to the queue scripts affects archtest alone): the step
 		# would queue for a reservation only to test nothing.
 		if [ -z "${rest// /}" ]; then
-			skipstep "$name" "every affected package has a step of its own"
+			skipstep "$name" "no affected package is without a step of its own"
 			return 0
 		fi
 	fi
@@ -369,7 +373,7 @@ test_steps() {
 	# step and its packages (run_step): the peak of a run over other packages measures another job. When the affected
 	# packages cannot be computed the step tests every package, under a key of its own.
 	local key="gate:$name@all"
-	if [ "$aff_state" = ok ]; then
+	if [ "$aff_state" = ok ] && [ "$rest_known" = 1 ]; then
 		key="gate:$name@$(printf '%s\n' $rest | LC_ALL=C sort -u | shasum | cut -c1-12)"
 	fi
 	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs" "$rest" "$key"

@@ -197,7 +197,7 @@ exec "$@"
 
 	// When every affected package has a step of its own, test-long is left out: it would queue only to test nothing.
 	r = gate(filepath.Join(state, "engine-only.sh"))
-	if s := "test-long\tskipped (every affected package has a step of its own)"; !strings.Contains(r.summary, s) {
+	if s := "test-long\tskipped (no affected package is without a step of its own)"; !strings.Contains(r.summary, s) {
 		t.Errorf("test-long is not left out when every affected package has a step of its own:\n%s", r.summary)
 	}
 	check("only engine affected", r.golog, engineStep+": "+args+" "+engine)
