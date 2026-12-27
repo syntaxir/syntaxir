@@ -8,11 +8,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
+	"syntaxir.dev/sxir/internal/driver/entry"
+	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/examinedref"
+	"syntaxir.dev/sxir/pkg/sample"
 )
 
 // fastTierGrammar has a hot scan site (w, which three alternatives walk from one start, so that the
@@ -91,10 +96,59 @@ func TestFastTierPredicates(t *testing.T) {
 	}
 }
 
+// TestFastTierGrowth checks the growth of left-recursion leaders in the fast tier (design record 098,
+// stage F2) against the exact tier on the grammars of codegentest.FastGrowthCases, as
+// TestFastTierPredicates does. It also checks which inputs Recognize accepts against the reference
+// evaluator (examinedref), which reads the grammar through the frontend only: a leader that both
+// tiers took for an eligible one wrongly would otherwise agree with itself. The calculator also has
+// sampled inputs.
+func TestFastTierGrowth(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds and runs generated parsers")
+	}
+	if failed := runFastTierFixture(t, growthCases(t, 8, nil)); len(failed) > 0 {
+		t.Fatalf("fast tier fixture: %v failed", failed)
+	}
+}
+
+// growthCases returns the cases of codegentest.FastGrowthCases, checked against the reference
+// evaluator. The calculator has samples more inputs, which the sampler draws from its grammar
+// (pkg/sample), the same in every run, and each case has the inputs that more, if set, returns for it.
+func growthCases(t *testing.T, samples int, more func(codegentest.FastTierCase) []string) []fastTierCase {
+	t.Helper()
+	var cases []fastTierCase
+	for _, c := range codegentest.FastGrowthCases() {
+		if c.Src == codegentest.CalcLR {
+			g, err := parseTest(c.Src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := entry.CompileParser(g, "main", entry.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			drawn, err := sample.Generate(engine.Reference(p), samples, sample.WithSeed(98), sample.WithMaxLen(60))
+			if err != nil {
+				t.Fatalf("%s: the sampler: %v", c.Name, err)
+			}
+			c.Inputs = slices.Concat(c.Inputs, drawn)
+		}
+		inputs := c.Inputs
+		if more != nil {
+			inputs = slices.Concat(inputs, more(c))
+		}
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: inputs, fast: len(c.Exact) == 0, off: c.Exact, oracle: true})
+	}
+	return cases
+}
+
 // TestFastTierCasesMatchEngine checks the exact tier on the grammars of codegentest.FastTierCases
-// against the engine: the generated parsers' results and compute units, those of Recognize
-// included, are the engine's. With TestFastTierPredicates, which checks the fast tier against the
-// exact tier, it compares the fast tier with the engine on these grammars.
+// and codegentest.FastGrowthCases against the engine: the generated parsers' results and compute
+// units, those of Recognize included, are the engine's. With TestFastTierPredicates and
+// TestFastTierGrowth, which check the fast tier against the exact tier, it compares the fast tier
+// with the engine on these grammars.
 func TestFastTierCasesMatchEngine(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -103,7 +157,7 @@ func TestFastTierCasesMatchEngine(t *testing.T) {
 	}
 	goBin := "go"
 	var cases []codegentest.Case
-	for _, c := range codegentest.FastTierCases() {
+	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
 		cases = append(cases, c.Case)
 	}
 	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{}, nil) {
@@ -156,6 +210,9 @@ type fastTierCase struct {
 	// off, if set, are the constructs outside the subset of a recognizer without a fast tier, one
 	// of which its code names.
 	off []string
+	// oracle checks for each input whether Recognize accepts it against the reference evaluator, whose
+	// match of the rule main must end at the end of the input. The inputs are valid UTF-8.
+	oracle bool
 }
 
 // corpusFastTierCase returns the case of the corpus grammar name of testdata/grammars, with its
@@ -198,7 +255,7 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 			t.Fatal(err)
 		}
 	}
-	entry := regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`)
+	fastEntry := regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`)
 	for i, c := range cases {
 		g, err := parseTest(c.src)
 		if err != nil {
@@ -209,9 +266,17 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 		if !strings.Contains(c.src, "@start") {
 			startRule = "main"
 		}
-		var inputs strings.Builder
+		var inputs, accepted strings.Builder
 		for _, in := range c.inputs {
 			fmt.Fprintf(&inputs, "\t%q,\n", in)
+			if c.oracle {
+				res, _, err := examinedref.Evaluate(g, "main", in)
+				if err != nil {
+					t.Fatalf("%s: the reference evaluator on %q: %v", c.name, in, err)
+				}
+				// Recognize takes the whole input, and the match of a start rule may end before it.
+				fmt.Fprintf(&accepted, "\t%t,\n", res.Matched && res.End == utf8.RuneCountInString(in))
+			}
 		}
 		// Each case is generated with limit controls and without them (the ordinary form, whose
 		// parses have no control).
@@ -238,8 +303,10 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 				case pkg == exact && strings.Contains(string(code), "StartFast"):
 					t.Fatalf("%s: the parser without go-fast-tier runs the fast tier", c.name)
 				case pkg == exact:
-				case entry.Match(code):
-					m := entry.FindSubmatch(code)
+				case fastEntry.Match(code) && len(c.off) > 0:
+					t.Fatalf("%s: the parser with go-fast-tier has a fast tier, though its grammar has the constructs %q", c.name, c.off)
+				case fastEntry.Match(code):
+					m := fastEntry.FindSubmatch(code)
 					start, run = string(m[1]), string(m[2])
 				case c.fast:
 					t.Fatalf("%s: the parser with go-fast-tier has no fast tier", c.name)
@@ -260,6 +327,9 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 				fixture = fixtureFastTierOrdinary
 			}
 			write(fast+"/fast_test.go", strings.NewReplacer("PKG", fast, "EXACT", exact, "START", start, "RUN", run, "ACCEPTS", fmt.Sprint(c.fast), "INPUTS", inputs.String()).Replace(fixture))
+			if c.oracle {
+				write(fast+"/oracle_test.go", strings.NewReplacer("PKG", fast, "ACCEPTED", accepted.String()).Replace(fixtureOracle))
+			}
 		}
 	}
 	write("go.mod", codegentest.GoMod("fixture"))
@@ -286,7 +356,8 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 }
 
 // fastTierMutantCases are the cases of codegentest.FastTierCases that show the lowerings of the
-// captures and predicates left out; the others are shown by the grammar of sites.
+// captures and predicates left out, and those of codegentest.FastGrowthCases that show the lowerings
+// of a growth; the others are shown by the grammar of sites.
 var fastTierMutantCases = map[string]string{
 	"restore":    "absorbed false comparison",
 	"setFlag":    "absorbed false comparison",
@@ -303,12 +374,19 @@ var fastTierMutantCases = map[string]string{
 	"scanEnd":              "len of a list node of a hot scan site",
 	"scanThreshold":        "len of a list node of a hot scan site",
 	"hitCount":             "len of a list node of a hot scan site",
+	"growUnit":             "growth: inline",
+	"growPoll":             "growth: inline",
+	"leftUnit":             "growth: inline",
+	"leftPoll":             "growth: inline",
+	"growBase":             "left recursion",
+	"growEnd":              "growth: inline",
+	"growStore":            "growth: the leader at a later position",
 }
 
-// TestFastTierMutants checks that TestFastTierParity and TestFastTierPredicates detect each
-// lowering of the fast tier's printer left out (print.FastLowerings): the recognizer of the grammar
-// of sites, or of the case of fastTierMutantCases, printed without it fails the checks of
-// fixtureFastTier.
+// TestFastTierMutants checks that TestFastTierParity, TestFastTierPredicates and TestFastTierGrowth
+// detect each lowering of the fast tier's printer left out (print.FastLowerings): the recognizer of
+// the grammar of sites, or of the case of fastTierMutantCases, printed without it fails the checks
+// of fixtureFastTier.
 func TestFastTierMutants(t *testing.T) {
 	// The lowerings are switched for the whole package while a mutant is printed, so this test does
 	// not run in parallel with the others, which run after it.
@@ -317,7 +395,7 @@ func TestFastTierMutants(t *testing.T) {
 		t.Skip("builds and runs generated parsers")
 	}
 	byName := map[string]codegentest.FastTierCase{}
-	for _, c := range codegentest.FastTierCases() {
+	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
 		byName[c.Name] = c
 	}
 	var cases []fastTierCase
@@ -545,6 +623,24 @@ func TestFastTierOrdinary(t *testing.T) {
 	}
 	if ACCEPTS && completed == 0 {
 		t.Fatal("no input was accepted: the checks of the fast tier are void")
+	}
+}
+`
+
+// fixtureOracle checks which inputs of the fixture beside it Recognize accepts against the outcomes of
+// the reference evaluator.
+const fixtureOracle = `package PKG
+
+import "testing"
+
+var accepted = []bool{
+ACCEPTED}
+
+func TestOracle(t *testing.T) {
+	for i, in := range inputs {
+		if err := Recognize(in); (err == nil) != accepted[i] {
+			t.Errorf("%q: Recognize returned %v, and the reference evaluator matches the whole input: %t", in, err, accepted[i])
+		}
 	}
 }
 `

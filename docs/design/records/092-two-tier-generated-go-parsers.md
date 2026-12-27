@@ -408,7 +408,8 @@ They are tested together as one tier against the exact tier.
 The first stage prints the fast tier for an entry point only when every rule reachable from its start rule is within
 this subset:
 - sequences, choices, options, repetitions, lookaheads and terminals;
-- calls of rules that are not left-recursive;
+- calls of rules that are not left-recursive, and since stage F2 of record 098 calls of eligible left-recursion
+  leaders and of their step rules;
 - `#recover`, which bails out as above;
 - no Operators Rule, predicate, binding, variable or action whose evaluation the twin needs;
 - no `#cut`: this record defines no lowering for it, so an entry point that reaches a cut stays exact-only. Lowering

@@ -1,13 +1,19 @@
 // Package fastsubset decides which entry points of a generated Go parser get the fast tier of
-// mechanism G480, and in what form its predicates and captures run there (design records 092 and
-// 098, stage F1). It is a pure analysis of the Core IR module of the recognizer's table: it reads
-// the rules, their calls and their action expressions, and decides nothing at run time.
+// mechanism G480, and in what form its predicates, captures and left recursion run there (design
+// records 092 and 098, stages F1 and F2). It is a pure analysis of the Core IR module of the
+// recognizer's table: it reads the rules, their calls and their action expressions, and decides
+// nothing at run time.
 //
 // An entry point is eligible when no rule that its start rule reaches has a construct outside the
-// subset. Outside it are left recursion, an Operators Rule, a cut, a binding, a variable, a
-// #missing literal and a predicate outside the in-place fragment. An entry point that is not
-// eligible keeps the exact tier only, and the analysis names each construct that keeps it there
-// (Blocker).
+// subset. Outside it are a left-recursion leader that is not eligible, an Operators Rule, a cut, a
+// binding, a variable, a #missing literal and a predicate outside the in-place fragment. An entry point
+// that is not eligible keeps the exact tier only, and the analysis names each construct that keeps it
+// there (Blocker).
+//
+// A leader is eligible when its growth has the shape of core.GrowthShape, the inline form included, and
+// none of its step rules is a start rule: the growth is then a loop that keeps the end of the current
+// result in a local, which the left calls read (Leaders, Steps). A step rule that the parse enters as its
+// start rule would make its left call outside any growth, which needs a second lowering of the rule.
 //
 // The in-place fragment is that of record 098: Boolean expressions over text($x), len($x) of a
 // string node or a list node, $x == nil and $x != nil, literals, comparisons of two strings or two
@@ -35,9 +41,10 @@ import (
 // Construct is a kind of construct outside the fast tier's subset.
 type Construct string
 
-// The constructs outside the subset of stage F1.
+// The constructs outside the subset of stages F1 and F2.
 const (
-	// LeftRecursion is a left-recursion leader that the start rule reaches (stage F2 of record 098).
+	// LeftRecursion is a left-recursion leader that is not eligible, or the entry of a parse at a step
+	// rule of an eligible one.
 	LeftRecursion Construct = "left recursion"
 	// OperatorsRule is an Operators Rule (stage 5 of record 092).
 	OperatorsRule Construct = "Operators Rule"
@@ -120,25 +127,70 @@ type Analysis struct {
 	// Offsets holds the captures that an in-place predicate reads, which the fast tier holds as
 	// offsets, with how len of each is computed: LenNone for a capture whose len no predicate takes.
 	Offsets map[*core.Capture]LenKind
+	// Leaders holds the growth shapes of the eligible leaders, by rule ID, and Steps the leader of each of
+	// their step rules, by the step rule's ID.
+	Leaders map[int]core.GrowthShape
+	Steps   map[int]int
 }
 
 // Analyze analyzes the module m, whose call graph and attributes are set (core.Analyze).
 func Analyze(m *core.Module) *Analysis {
-	a := &Analysis{m: m, local: make([][]Blocker, len(m.Rules)), InPlace: map[*core.Pred][]*core.Capture{}, Offsets: map[*core.Capture]LenKind{}}
+	a := &Analysis{m: m, local: make([][]Blocker, len(m.Rules)), InPlace: map[*core.Pred][]*core.Capture{}, Offsets: map[*core.Capture]LenKind{},
+		Leaders: map[int]core.GrowthShape{}, Steps: map[int]int{}}
+	shapes := m.GrowthShapes(true)
+	for id, g := range shapes {
+		if a.startStep(g) != nil {
+			continue
+		}
+		a.Leaders[id] = g
+		for _, b := range g.Steps {
+			a.Steps[b] = id
+		}
+	}
 	actions := a.actionClosure()
 	for _, r := range m.Rules {
 		if r == nil {
 			continue
+		}
+		if r.Policy.Leader {
+			a.leader(r, shapes)
 		}
 		a.rule(r, actions)
 	}
 	return a
 }
 
+// startStep returns a step rule of the growth g that is a start rule of the module, or nil.
+func (a *Analysis) startStep(g core.GrowthShape) *core.Rule {
+	for _, b := range g.Steps {
+		if slices.Contains(a.m.Starts, b) {
+			return a.m.Rules[b]
+		}
+	}
+	return nil
+}
+
+// leader records the blocker of the leader r if it is not eligible, where shapes are the growth shapes
+// of the leaders of the module.
+func (a *Analysis) leader(r *core.Rule, shapes map[int]core.GrowthShape) {
+	if _, ok := a.Leaders[r.ID]; ok {
+		return
+	}
+	why := "the leader does not have the shape of an eligible growth"
+	if g, ok := shapes[r.ID]; ok {
+		why = fmt.Sprintf("the step rule %s of the leader is a start rule", a.startStep(g).Name)
+	}
+	a.local[r.ID] = append(a.local[r.ID], Blocker{Rule: r.Name, Construct: LeftRecursion, Detail: why})
+}
+
 // Entry returns the verdict for the entry point whose start rule is start: the blockers of every
 // rule that start reaches through calls, itself included.
 func (a *Analysis) Entry(start int) Verdict {
 	v := Verdict{Start: a.m.Rules[start].Name}
+	if l, ok := a.Steps[start]; ok {
+		v.Blockers = append(v.Blockers, Blocker{Rule: v.Start, Construct: LeftRecursion,
+			Detail: fmt.Sprintf("the parse enters a step rule of the leader %s", a.m.Rules[l].Name)})
+	}
 	for _, id := range a.reach(start) {
 		v.Blockers = append(v.Blockers, a.local[id]...)
 	}
@@ -220,9 +272,6 @@ type scope struct {
 func (a *Analysis) rule(r *core.Rule, actions []bool) {
 	add := func(c Construct, detail string) {
 		a.local[r.ID] = append(a.local[r.ID], Blocker{Rule: r.Name, Construct: c, Detail: detail})
-	}
-	if r.Policy.Leader {
-		add(LeftRecursion, "the rule is a leader")
 	}
 	if len(r.Policy.Vars) > 0 {
 		add(Variable, fmt.Sprintf("reads %v", r.Policy.Vars))

@@ -1,12 +1,16 @@
 package codegentest
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
-// FastTierCase is a grammar of the tests of the fast tier's predicates, captures and streams (design
-// record 098, stage F1), with the inputs to compare the fast tier with the exact tier on, and the
-// exact tier with the engine. Exact lists the constructs that keep the Recognize of its start rule exact-only, by their names
-// in the analysis of the subset (internal/middleend/fastsubset, Construct), each once; none for an
-// entry point that gets the fast tier.
+// FastTierCase is a grammar of the tests of the fast tier's predicates, captures, streams and left
+// recursion (design record 098, stages F1 and F2), with the inputs to compare the fast tier with the
+// exact tier on, and the exact tier with the engine. Exact lists the constructs that keep the
+// Recognize of its start rule exact-only, by their names in the analysis of the subset
+// (internal/middleend/fastsubset, Construct), each once; none for an entry point that gets the fast
+// tier.
 type FastTierCase struct {
 	Case
 	Exact []string
@@ -54,6 +58,8 @@ const (
 //     failure ended, past the scan, as the exact tier's do;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
 //   - the constructs outside the subset, which keep the entry point exact-only.
+//
+// FastGrowthCases holds those of left recursion.
 func FastTierCases() []FastTierCase {
 	long := strings.Repeat("a", 5000)
 	longE := strings.Repeat("é", 2500)
@@ -198,7 +204,133 @@ rule main = "a" #cut x:"b" {text($x) == "b"} $$ / "c" $$
 rule main = x:"a" {text($x) == "a"} semi $$
 rule semi = ";" #missing
 `, Inputs: []string{"a;", "a"}}, Exact: []string{fastMissing}},
-		{Case: Case{Name: "left recursion", Src: CalcLR, Inputs: calcInputs}, Exact: []string{fastLeft}},
 		{Case: Case{Name: "Operators Rule", Src: CalcOps, Inputs: calcInputs}, Exact: []string{fastOperators}},
+	}
+}
+
+// FastGrowthCases returns the grammars of the growth of left-recursion leaders in the fast tier (design
+// record 098, stage F2). They cover:
+//   - the calculator, whose two leaders have step rules with captures and call one another, with
+//     chains of each operator, runs of blanks that turn its scan site hot, and nested parentheses;
+//   - the inline form, step rules, and both in one leader;
+//   - step alternatives whose suffixes share a first byte and whose suffixes do not;
+//   - a base alternative that calls a memoized rule, and one that walks a scan site that turns hot,
+//     which each step evaluates again, at the units of the memo and of the site's record;
+//   - a base alternative before the step alternative, whose steps make no left call;
+//   - a suffix that succeeds empty, which ends the growth at a step that matches;
+//   - a right operand and a base alternative that call the leader at a later position;
+//   - calls of a leader at one position inside and outside a lookahead;
+//   - lookaheads in the body of a leader, after its left call and before a base alternative, and in
+//     that of a step rule, where the lookahead calls the leader at a later position;
+//   - a leader that is the start rule;
+//   - leaders that are not eligible: two leaders on one cycle, hidden left recursion, a predicate in a
+//     step rule, a nullable leader and a step rule that is a start rule; and cuts, which are outside
+//     the subset wherever they are.
+//
+// Every input is valid UTF-8, so that a position in code points tells whether a match of the reference
+// evaluator ends at the end of the input. Only the match of the leader that is the start rule may end
+// before it: the other start rules end with $$.
+func FastGrowthCases() []FastTierCase {
+	calc := slices.Concat(calcInputs, []string{
+		"1" + strings.Repeat("+2", 12), "1" + strings.Repeat("*2", 12), "1" + strings.Repeat("-2*3", 6), "2" + strings.Repeat("^2", 8),
+		strings.Repeat("(", 8) + "1" + strings.Repeat("+2)", 8), "(1+2)*(3-4)/(5%6)", "1+2)", "(1+2", "1+2*", "1*2+",
+		"1" + strings.Repeat(" ", 16) + "+" + strings.Repeat(" ", 17) + "2" + strings.Repeat(" ", 15) + "*" + strings.Repeat(" ", 16) + "3",
+	})
+	return []FastTierCase{
+		{Case: Case{Name: "left recursion", Src: CalcLR, Inputs: calc}},
+		{Case: Case{Name: "growth: inline", Src: `@start
+rule main = a $$
+rule a = a "x" / "y"
+`, Inputs: []string{"y", "yx", "yxxxx", "y" + strings.Repeat("x", 40), "", "x", "yy", "yxy"}}},
+		{Case: Case{Name: "growth: step rules", Src: `@start
+rule main = a $$
+rule a = b / c / "y"
+rule b = a "x"
+rule c = l:a "z" r:[0-9]+
+`, Inputs: []string{"y", "yx", "yz1", "yxz12xx", "yz1z2z3", "", "yz", "z1", "yxz"}}},
+		{Case: Case{Name: "growth: inline and a step rule", Src: `@start
+rule main = a $$
+rule a = l:a "x" / b / "y"
+rule b = a "z"
+`, Inputs: []string{"y", "yx", "yz", "yxzzx", "", "yw", "zx"}}},
+		{Case: Case{Name: "growth: suffixes that share a first byte", Src: `@start
+rule main = a $$
+rule a = a "+=" n / a "++" / a "+" n / a "-" n / a "é" / n
+rule n = [0-9]+
+`, Inputs: []string{"1", "1+=2", "1++", "1+2", "1-2", "1é", "1+=2++-3+4é++", "1++2", "1+", "1-", "1=", "", "+1"}}},
+		{Case: Case{Name: "growth: memoized base alternative", Src: `@start
+rule main = sum $$
+rule sum = add / neg
+rule add = sum "+" neg
+rule neg = "-" neg / "-" "(" sum ")" / prim "!" / prim
+rule prim = "(" sum ")" / [0-9]+
+`, Inputs: []string{"1", "1+2", "1!+2!", "--1+-2", "-(1+2)+3", "((1+2)!+3)+-(4)", "(1", "1+", "", "-", "-(1", "1+2)"}}},
+		{Case: Case{Name: "growth: base alternative over a hot scan site", Src: `@start
+rule main = a $$
+rule a = a "+" t / ws "n" / ws "m" / ws "k"
+rule t = ws "n" / ws "k"
+rule ws = [ ]*
+`, Inputs: []string{"n", "m", " k", strings.Repeat(" ", 15) + "k", strings.Repeat(" ", 16) + "k", strings.Repeat(" ", 17) + "k+n",
+			strings.Repeat(" ", 40) + "m+n+k", strings.Repeat(" ", 40) + "k+" + strings.Repeat(" ", 40) + "k+" + strings.Repeat(" ", 16) + "n",
+			strings.Repeat(" ", 40) + "x", "n+", "", "+n"}}},
+		{Case: Case{Name: "growth: base alternative first", Src: `@start
+rule main = a ";" $$
+rule a = "y" / a "x"
+`, Inputs: []string{"y;", "yx;", "", "x;", "y"}}},
+		{Case: Case{Name: "growth: suffix that matches empty", Src: `@start
+rule main = a $$
+rule a = a "x"? / "y"
+`, Inputs: []string{"y", "yx", "yxxx", "", "x", "yxz"}}},
+		{Case: Case{Name: "growth: the leader at a later position", Src: `@start
+rule main = a $$
+rule a = a "+" a / "(" a ")" / "[" a "]" / "n"
+`, Inputs: []string{"n", "n+n", "n+n+n+n", "(n)", "((n+n)+[n])+n", "[(n)]+n+(n)", "(n", "n+", "", "(n]", "[n+(n+n]"}}},
+		{Case: Case{Name: "growth: inside and outside a lookahead", Src: `@start
+rule main = (&a a ";" / a "!" / &(a "?") a "?" / !(a ".") "-")* $$
+rule a = a "x" / "y"
+`, Inputs: []string{"", "y;", "yx!", "yxx?", "-", "y;yx!yxx?-", "yxxx?" + "yxxx;", "y", "y.", "yx", "-y"}}},
+		{Case: Case{Name: "growth: lookaheads in the bodies", Src: `@start
+rule main = a "xz"? $$
+rule a = a !"xz" "x" / b / &"y" "y"
+rule b = a &("+" a) "+" a
+`, Inputs: []string{"y", "yx", "yxxx", "yxz", "yxxxz", "y+y", "yx+yxx+y", "yxx+yxz", "", "x", "xz", "y+", "y+x", "yxzx", "yz"}}},
+		{Case: Case{Name: "growth: start rule", Src: `@start
+rule main = main "x" / "y"
+`, Inputs: []string{"y", "yx", "yxxx", "", "x", "yy", "yxy"}}},
+		{Case: Case{Name: "two leaders on one cycle", Src: `@start
+rule main = a $$
+rule a = b "x" / c "z" / "y"
+rule b = a "w" / c "v"
+rule c = b "u" / "t"
+`, Inputs: []string{"y", "tz", "ywx", "tvx", "tvuz", "tvuvx", "ywuz", "", "t", "yw"}}, Exact: []string{fastLeft}},
+		{Case: Case{Name: "hidden left recursion", Src: `@start
+rule main = a $$
+rule a = "-"? a "x" / "-" a / "y"
+`, Inputs: []string{"y", "yx", "yxxx", "-y", "-yx", "--yxx", "", "-", "x", "-x", "yy"}}, Exact: []string{fastLeft}},
+		{Case: Case{Name: "predicate in a step rule", Src: `@start
+rule main = a $$
+rule a = b / "y"
+rule b = a "+" r:[a-z]+ {text($r) != "no"}
+`, Inputs: []string{"y", "y+a", "y+a+bc", "y+no", "", "y+"}}, Exact: []string{fastLeft}},
+		{Case: Case{Name: "nullable leader", Src: `@start
+rule main = a $$
+rule a = a "+" t / t
+rule t = [0-9]*
+`, Inputs: []string{"", "1", "1+2", "+", "1++2", "+1", "x"}}, Exact: []string{fastLeft}},
+		{Case: Case{Name: "step rule that is a start rule", Src: `@start(default)
+rule main = a $$
+rule a = b / "y"
+@start
+rule b = a "x"
+`, Inputs: []string{"y", "yx", "yxx", "", "x"}}, Exact: []string{fastLeft}},
+		{Case: Case{Name: "cut in a step rule", Src: `@start
+rule main = a $$
+rule a = b / "y"
+rule b = a "+" #cut "y"
+`, Inputs: []string{"y", "y+y", "y+y+y", "y+", "", "y+x"}}, Exact: []string{fastCut}},
+		{Case: Case{Name: "cut that commits the leader's choice", Src: `@start
+rule main = a $$
+rule a = a "+" #cut "y" / "y"
+`, Inputs: []string{"y", "y+y", "y+y+y", "y+", "", "y+x"}}, Exact: []string{fastCut}},
 	}
 }
