@@ -19,7 +19,7 @@ func TestGoLibraryCopyHasNoMaintainerNotes(t *testing.T) {
 		t.Fatal("no files of the library")
 	}
 	for _, f := range files {
-		for _, note := range []string{"codegen/golang/libsrc", "go generate"} {
+		for _, note := range []string{"libsrc", "go generate"} {
 			if bytes.Contains(f.Content, []byte(note)) {
 				t.Errorf("%s mentions %q", f.Path, note)
 			}
