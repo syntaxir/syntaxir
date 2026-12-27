@@ -39,9 +39,9 @@ A [parse from a reader](../runtime/parsing.md#reader-input) whose reader
 returns no error is covered when it keeps all the input that it has read: it
 examines the input $t$ that the reader yields, whatever the sizes of the
 reads, so it is a parse of $t$. A reader parse that drops input below commit
-points is not covered. That it makes the steps of the string parse is the
-theorem that the [Reader Input](reader-input.md) proof leaves open, and the
-theorem here holds of it once that one does.
+points makes the steps of the string parse by the [Reader
+Input](reader-input.md#theorem-reader-parses-follow-string-parses) theorem,
+so the theorem here holds of it too.
 
 **Outcomes.** The evaluations of expressions and calls have the outcomes
 $\omega = (s, q, v, \varepsilon, o)$ of the [memoization
@@ -450,8 +450,9 @@ the recovered errors.
 
 ## The Limit of Missing Tokens
 
-A parse with insertion that takes more attempts than its limit ends with a
-`MissingTokenLimitError` and no result. No step reads the count of attempts
+A parse with insertion that takes more attempts than its limit stops at the
+limit with no result of its own; the parse then returns the strict error
+([Strict-First Recovery](strict-first.md)). No step reads the count of attempts
 but that check, so a parse that the limit does not stop reports the errors of
 $\mathcal{R}$, which has no limit. Whether the limit stops a parse does not
 depend on its memo: the memoized parse takes the attempts of the parse that
