@@ -900,9 +900,8 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		// The top call of the start rule records the checkpoints of its streaming repetition, or
 		// resumes from one, as a plain repetition.
 		record, resume := stream && p.CheckpointsIn(inID, inRec), stream && p.ResumesIn(inID, inRec)
-		// The walk that delivers, records or resumes is no walk of the run site, as in the stream body
-		// of the rule on the other backends: a walk of the site takes elements from records, and only
-		// an ordinary call of the start rule below the top makes one.
+		// The top call walks its streaming repetition outside the run site, as the stream body of the
+		// rule does on the other backends (spec/runtime/parsing.md#run-sites).
 		walk := run != 0 && !(stream && p.TopBody(inID, inRec))
 		if walk && p.RunHot(run) {
 			return hot(p)

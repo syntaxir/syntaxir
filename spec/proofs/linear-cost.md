@@ -427,8 +427,13 @@ site of a parse depends on the records that the implementation keeps:
   cost in proportion to the size of the key and not to the number of
   combinations at the position, which the memo assumes as well, and
   a walk that takes a record binds the variables that the site binds, a
-  constant number of steps. So, with $c_R$ at least the constants of those
-  lemmas, such a site is a recorded site of every such parse.
+  constant number of steps. The call that a parse makes of its start rule
+  walks the `#stream` repetition of that rule without records
+  ([Scope](run-sites.md#scope) of the Run Sites proof): one walk in a pass,
+  with at most $\hat{n}$ evaluations of the element and no lookup or store,
+  which adds at most 1 to the constant of (R2) and nothing to that of (R3). So,
+  with $c_R$ at least the constants of those lemmas plus 1, such a site is a
+  recorded site of every such parse.
 - *Repetitions of a single character.* In a rule that calls no rule, such a
   repetition is a [scan site](../runtime/parsing.md#scan-sites), and the
   engine and the generated Go and TypeScript parsers keep one record for a

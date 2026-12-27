@@ -32,12 +32,15 @@ import (
 type checkpointMode uint8
 
 const (
-	// checkpointNone: the parse keeps no checkpoint.
+	// checkpointNone: the parse keeps no checkpoint, or its top call has not begun.
 	checkpointNone checkpointMode = iota
+	// checkpointTop: the top call keeps no checkpoint and runs the same body as one that does
+	// (TopBody), so that the walk of rho counts the same units with recovery on and off.
+	checkpointTop
 	// checkpointRecord: the strict pass records the checkpoint at each commit point.
 	checkpointRecord
 	// checkpointResume: the recovery pass resumes the top call from the checkpoint; it returns to
-	// checkpointNone when rho has taken the state of the commit point (ResumeStream).
+	// checkpointTop when rho has taken the state of the commit point (ResumeStream).
 	checkpointResume
 )
 
@@ -143,7 +146,10 @@ func (p *Parser) BeginResume(ck *StreamCheckpoint) {
 	p.ck, p.ckMode = ck, checkpointResume
 }
 
-// CallTop makes the top call of the start rule r of a parse at the position. A pass that keeps
+// CallTop makes the top call of the start rule r of a parse at the position. When r has a streaming
+// repetition, the call walks it outside the run site of the repetition, in every form and pass of a
+// parse, so that it counts the same units in each (spec/runtime/parsing.md#run-sites): it runs the body
+// that TopBody selects. A Document instead resumes the run of the repetition. A pass that keeps
 // checkpoints (KeepCheckpoints) records them in the call when r has a streaming repetition, and a
 // recovery pass that resumes (BeginResume) continues the call of its strict pass from the
 // checkpoint instead. The resume charges no unit of a call: it continues the evaluation of the
@@ -152,14 +158,17 @@ func (p *Parser) BeginResume(ck *StreamCheckpoint) {
 // reports the call as it reports any other.
 func (p *Parser) CallTop(r *Rule) (*valueimpl.Node, bool) {
 	switch {
-	case p.ckMode == checkpointNone:
-		return p.Call(r, 0)
 	case !r.Stream:
 		p.ck, p.ckMode = nil, checkpointNone
 		return p.Call(r, 0)
+	case p.ckMode != checkpointNone:
+	case p.Runs != nil:
+		return p.Call(r, 0)
+	default:
+		p.ckMode = checkpointTop
 	}
 	p.StreamID = r.ID
-	if p.ckMode == checkpointRecord {
+	if p.ckMode != checkpointResume {
 		return p.Call(r, 0)
 	}
 	// The checkpoint's position is the commit point of the pass: it reads no entry of the strict
@@ -199,9 +208,9 @@ func (p *Parser) ResumesIn(id int, rec bool) bool {
 	return p.ckMode == checkpointResume && p.top(id, rec)
 }
 
-// TopBody reports whether the call of the rule of ID id, recursive if rec, runs the body that
-// delivers or checkpoints the elements of its streaming repetition: it delivers them
-// (StreamsIn), records the checkpoint or resumes from it.
+// TopBody reports whether the call of the rule of ID id, recursive if rec, runs the body whose
+// streaming repetition is no run site and can deliver its elements, record the checkpoint or resume
+// from it: it is the top call of the start rule (CallTop) or delivers the elements (StreamsIn).
 func (p *Parser) TopBody(id int, rec bool) bool {
 	return p.StreamsIn(id, rec) || p.ckMode != checkpointNone && p.top(id, rec)
 }
@@ -273,7 +282,7 @@ func (p *Parser) ResumeStream(max int) (count int, ended bool) {
 	ck := p.ck
 	p.Pos, p.Env = ck.pos, ck.env
 	p.KidStack = append(p.KidStack, ck.elems...)
-	p.ckMode = checkpointNone
+	p.ckMode = checkpointTop
 	return ck.count, ck.empty || max >= 0 && ck.count >= max
 }
 

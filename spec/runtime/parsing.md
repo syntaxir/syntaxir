@@ -1352,6 +1352,16 @@ made, so their nesting does not count toward the [nesting limit](#limits), as
 for a call answered from the memo: whether a parse that comes close to the
 limit succeeds can depend on records.
 
+The call that a parse makes of its start rule walks the `#stream` repetition of
+that rule outside the run site: the walk neither reuses nor keeps a record,
+charges nothing for one, and does not count among the walks that show whether
+the site restarts. This holds in every form of a parse and in each of its
+passes, whether recovery is enabled or not, so that they count the same units.
+Every other call of the rule, such as a nested call of a recursive start rule,
+walks the repetition as the run site that it is. In an
+[incremental document](documents.md) the call of the start rule resumes the run
+of the repetition instead, where the document can resume it.
+
 The walks of run sites nest: the expression of a site can call rules that walk
 sites of their own, and the walks in progress are a stack. Records never
 change the result of a parse, and they last for one parse, as those of skip
