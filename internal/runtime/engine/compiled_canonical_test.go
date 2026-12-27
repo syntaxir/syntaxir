@@ -33,6 +33,7 @@ func encodeTables(m, ins *bytecode.Module, start string, edit, editIns func(*byt
 		editIns(iw)
 		w.Part(iw)
 	}
+	w.Bool(false) // no strict part
 	edit(w)
 	var out bytes.Buffer
 	out.WriteString(compiledMagic)
