@@ -422,8 +422,8 @@ whatever its bounds; an option is none.
 - A call that is neither is evaluated or answered from the recovery memo as in a
   pass that reads no strict entry.
 
-Such a call counts the units of a call that the memo answers. So, by an argument
-that is not yet a proof, a recovery pass
+Such a call counts the units of a call that the memo answers. So, by the
+[adoption theorem](../proofs/strict-first.md#theorem-11-adoption), a recovery pass
 counts the units of the same pass that reads no strict entry, less those of the
 evaluations that the strict memo replaces, and it leaves the same memo, the same
 counts of calls and the same records of its repetitions, unless a limit, a

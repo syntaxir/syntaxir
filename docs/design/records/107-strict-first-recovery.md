@@ -269,11 +269,11 @@ same position, with the same minimum and the same variable values:
 
 An adoption, a deferred answer and an answer without a store count the units of a call that the memo answers.
 
-- **A batch parse and a stream.** By an argument that is not yet a proof, the recovery pass counts what the same pass
-  that reads no strict entry counts, less exactly the units of the evaluations that the strict memo replaces, and it
-  leaves the same memo and records. In a batch parse the pass that reads no strict entry is today's recovery parse. The
-  statement holds where no limit (`Compute`, `Memory`, nesting), cancellation or reader error ends either pass, and
-  nothing is released under `Memory`.
+- **A batch parse and a stream.** By the [adoption theorem](../../../spec/proofs/strict-first.md#theorem-11-adoption),
+  the recovery pass counts what the same pass that reads no strict entry counts, less exactly the units of the
+  evaluations that the strict memo replaces, and it leaves the same memo and records. In a batch parse the pass that
+  reads no strict entry is today's recovery parse. The statement holds where no limit (`Compute`, `Memory`, nesting),
+  cancellation or reader error ends either pass, and nothing is released under `Memory`.
 - **A Document.** The recovery pass counts the events that it performs. It is to keep the linear bound, which is not
   proved, and it has no comparison: it can count
   more than a pass that reads no strict entry, and more than the recovery pass of a parse of its text from scratch,
@@ -570,7 +570,7 @@ evaluations plus one abandoned prefix, as 092 already allows for a single pass.
 |:--|:--|
 | New lemma: strict-first | If the strict pass succeeds, the parse equals the parse with recovery off in value, errors and units, under the same limits. It follows from the driver, the strict program and the per-pass default |
 | New lemma: shared answers | Steps 1 to 5 of [Reading the Strict Memo](#reading-the-strict-memo): an entry of a pass-independent rule is the recovery pass's answer. It rests on the Memoization theorem and on the agreement of the two analyses on the rules that a pass-independent rule reaches |
-| New theorem: adoption | The recovery pass of a batch parse or a stream counts the units of the pass that reads no strict entry, less the units of the evaluations that the strict memo replaces, and leaves the same memo and records |
+| [Theorem 11 of Strict-First Recovery](../../../spec/proofs/strict-first.md#theorem-11-adoption) (new) | The recovery pass of a batch parse or a stream counts the units of the pass that reads no strict entry, less the units of the evaluations that the strict memo replaces, and leaves the same memo and records |
 | [Left-Recursion Growth](../../../spec/proofs/left-recursion.md) | Per pass: the strict pass grows the leaders of the strict analyses, without insertion and without skip calls. The recovery pass grows today's |
 | [Termination](../../../spec/proofs/termination.md) | A parse is at most two terminating passes, and a resume starts a pass at a checkpoint |
 | [Memoization](../../../spec/proofs/memoization.md) | Per pass, plus the shared-answers lemma. In a Document, the strict pass reads only the strict memo. The recovery pass reads its own memo first and then, by that lemma, strict entries of pass-independent rules |
