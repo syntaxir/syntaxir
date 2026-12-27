@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"slices"
 
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/diagnostic"
@@ -199,7 +200,9 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 	if flags == nil && prog.HasMissing {
 		prog.InsertionFlags = insertionFlags(prog, facts, opts, control)
 	}
-	if flags == nil && prog.HasRecover {
+	if flags == nil && slices.ContainsFunc(facts.Rules, func(rf RuleFact) bool { return rf.Recovers || rf.RecoversIns }) {
+		// Only a parse with recovery enabled runs a strict pass, and only one whose start rule
+		// may recover has it enabled.
 		prog.StrictFlags = strictFlags(prog, facts, opts, control)
 	}
 	if flags == nil && !opts.LeftRecursionBindings {
