@@ -456,8 +456,13 @@ for the elements: the values that the parse gathers are not an item of the cost
 	// pays a branch for each.
 	op(&code.Op{Name: OpCommit, Params: []code.Param{P("guard", b)}, Variadic: true, Reads: pos, Writes: []string{State},
 		Contract: `Marks a commit point at the position, the end of an iteration of a commit site or of a chunk of a
-scan: in a committed frame, without a guard or with one that holds, it lets the parse drop the input below the
-position except what the anchors keep; elsewhere it does nothing. It changes no result and charges nothing.`,
+scan: in a committed frame, without a guard or with one that holds, it lets the parse drop, below the position
+and except what the anchors keep (flow.anchor), the input before the unit before the position, and the memo
+entries, the first-call sets, the scan records and the skip slots; in a parse with #missing insertion it keeps
+the count of attempted insertions and the insertion records on the path at or after the position, and drops
+those before it, the records by which a site inserts at most once for an activation at a position, not the
+inserted values or the recovered errors (spec/runtime/parsing.md#reader-input,
+spec/runtime/streaming.md#missing-tokens); elsewhere it does nothing. It changes no result and charges nothing.`,
 		Requires: "a guard is the result of flow.minReached."})
 	op(&code.Op{Name: OpMinReached, Params: []code.Param{P("x", i)}, Variadic: true, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports whether each count of the arguments, which come in pairs of a count and its least value, is
@@ -472,8 +477,12 @@ the site after it, whose records its walks keep, as flow.scanReach names it. Tes
 	withImm(op(&code.Op{Name: OpAnchor, Params: []code.Param{P("start", i)}, Results: []code.Type{i}, Reads: []string{State}, Writes: []string{State},
 		Contract: `Records start, the start of an expression on a committed path, as an anchor in a committed frame, with
 the input that the later alternatives of a choice read from it (Keep), and returns the number of anchors before
-it; in a frame that is not committed it records nothing and returns that number. A commit point keeps what the
-anchors keep: their positions and the memo entries at them, and the kept input of a choice.`}), "the input a choice keeps (Keep)", immOf[prim.Keep]())
+it; in a frame that is not committed it records nothing and returns that number. A committed frame has an
+anchor at its start too. An anchor is held until its expression matches, until an expression around it that
+goes on after a failure releases it (flow.unanchor), or until the call of its frame returns. While it is held,
+a commit point keeps its position with its line and column, and the memo entries and first-call sets at that
+position, those stored there after the window passed it included; the anchor of a choice also keeps the input
+that its later alternatives read (spec/runtime/parsing.md#reader-input).`}), "the input a choice keeps (Keep)", immOf[prim.Keep]())
 	op(&code.Op{Name: OpUnanchor, Params: []code.Param{P("n", i)}, Writes: []string{State},
 		Contract: "Releases, in a committed frame, the anchors recorded after the first n, where n is the result of the flow.anchor that the expression began with; in a frame that is not committed it does nothing."})
 
