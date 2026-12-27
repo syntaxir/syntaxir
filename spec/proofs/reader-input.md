@@ -417,13 +417,10 @@ input.
   activation at a position; the inserted values and the recovered errors stay
   in the result.
 
-(W1) to (W3) and (W5) to (W7) are stated in [Reader
+(W1) to (W7) are stated in [Reader
 Input](../runtime/parsing.md#reader-input) of the parsing specification, and
 (W7) for a stream commit in [Missing
-Tokens](../runtime/streaming.md#missing-tokens). Of (W4) it states the first
-sentence: that a failure which becomes the farthest at a position the window
-has passed takes the line and column of the anchor there, and keeps them when
-the anchor is released, is a rule of the runtimes that it must state too. No
+Tokens](../runtime/streaming.md#missing-tokens). No
 commit of a backend drops insertions yet; a parse that keeps them drops less
 than (W7) allows, so the theorem holds of it as it is, and the drop decides
 only its memory.

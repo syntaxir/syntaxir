@@ -223,7 +223,8 @@ it uses them.
   pass-independent rules, which its commit points would otherwise let it
   drop. A reader of chunks also retains its input from that point. When
   the point is $c_k$, the checkpoint also holds the start of the start
-  rule's frame and of each capture, group and `@error` label of the start
+  rule's frame and of each capture, group, `@error` label and `@diagnostic`
+  attribute of the start
   rule that is open at $c_k$, each with its line and column: the resumed pass
   reads them below $c_k$ to store the start call's result, to build the range
   of a node and to report a run-time error of the start rule's action. A source
@@ -583,7 +584,8 @@ start rule's body to $\rho$ ((T) of the [Streaming proof](streaming.md)), and
 by its [Lemma 1](streaming.md#lemma-1-open-evaluations-at-a-commit) every evaluation after $c_k$ begins at or after $c_k$: no
 choice is open at $c_k$, and no call looks up an entry below it. What the
 resumed pass reads below $c_k$ is the start of the start frame and of the
-captures, groups and labels open there, with their lines and columns, which
+captures, groups, `@error` labels and `@diagnostic` attributes open there,
+with their lines and columns, which
 the checkpoint holds (D6), as the batch recovery pass holds them. It drops at most what its commit points allow, the insertions
 before them included, and by the [Reader
 Input theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
