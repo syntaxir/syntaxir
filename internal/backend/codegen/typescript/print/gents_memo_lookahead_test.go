@@ -16,7 +16,9 @@ import (
 // TestGeneratedTSMemoLookaheadState checks that generated TypeScript parsers bound the evaluations
 // of calls that alternate between lookahead states, as the engine does: a parse and a recognition,
 // without and with limit controls, evaluate the rule a of codegentest.MemoLookaheadCases as often as
-// the engine does, whether or not its result has recovered errors.
+// the engine does, whether or not its result has recovered errors. An input that a #recover recovers
+// fails the strict pass, and the recovery pass evaluates a again, so a twice as often in all, as in
+// the engine's TestMemoLookaheadStateEvaluations.
 func TestGeneratedTSMemoLookaheadState(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -65,7 +67,11 @@ func TestGeneratedTSMemoLookaheadState(t *testing.T) {
 	}
 	for i, c := range cases {
 		got := strings.Fields(lines[i])
-		want := strings.Fields(strings.Repeat(fmt.Sprintf("%d %d ", c.Evals, c.Recognized), 2))
+		evals, recognized := c.Evals, c.Recognized
+		if strings.Contains(c.Src, "#recover") {
+			evals, recognized = 2*evals, 2*recognized
+		}
+		want := strings.Fields(strings.Repeat(fmt.Sprintf("%d %d ", evals, recognized), 2))
 		if strings.Join(got, " ") != strings.Join(want, " ") {
 			t.Errorf("%s: a evaluated %v times (parse, recognition; then with limit controls), want %v", c.Name, got, want)
 		}
