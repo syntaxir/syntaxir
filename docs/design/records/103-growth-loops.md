@@ -321,7 +321,7 @@ A mechanism of its own under [record 080](080-optimization-management.md), becau
 | Field | Value |
 |:--|:--|
 | Setting | `growth-loops`, kind `build` (the elaboration decides it, as for `direct-left-calls`) |
-| Mechanism | M210, "Growth Loops", page and log with the first stage |
+| Mechanism | M223, "Growth Loops", page and log with the first stage |
 | Default | Off while the stages land |
 | Lifecycle state | Experiment, with its parity tests, until a window measures it |
 | Expected values | On in `speed`; `memory` and `size` decided by the window (less `Memory`, more code) |
@@ -534,7 +534,7 @@ The owner decided the questions of the proposal on 2026-12-19, each as recommend
    specialized `grow` in each runtime, which keeps the typed row dynamic.
 2. **Backends and staging.** Go's three tables first, then the engines and TypeScript. Rejected: every backend in one
    landing, and Go only.
-3. **Control.** A build setting of its own, `growth-loops` (mechanism M210), independent of `direct-left-calls`.
+3. **Control.** A build setting of its own, `growth-loops` (mechanism M223), independent of `direct-left-calls`.
    Rejected: an extension of `direct-left-calls`.
 4. **The final step.** The final step evaluates the base alternatives again, as the growth does. A cheaper final step,
    answered from the seed's local or by eliding memo doors, would be a mechanism of its own with its own exactness

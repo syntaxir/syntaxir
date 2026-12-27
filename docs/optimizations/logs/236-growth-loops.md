@@ -1,8 +1,8 @@
-# 229. Growth Loops
+# 236. Growth Loops
 
 - **Status**: Experiment
 - **Date**: 2026-12-19
-- **Mechanisms**: [M210](../mechanisms/M210-growth-loops.md)
+- **Mechanisms**: [M223](../mechanisms/M223-growth-loops.md)
 - **Flags**: `growth-loops`
 - **Decides**: `growth-loops` experiment
 
@@ -16,7 +16,7 @@ own frame, and the left call answered by a lookup of the growth in progress
 
 The setting `growth-loops` makes the build mark such leaders, and the plan of the generated Go recognizer and typed
 tables gives each a growth-loop function: the leader's body in a loop, with the step rules lowered in place and the left
-call read from the current result ([Growth Loops](../mechanisms/M210-growth-loops.md)). The leader's call keeps its
+call read from the current result ([Growth Loops](../mechanisms/M223-growth-loops.md)). The leader's call keeps its
 memo door and runs the loop in place of the growth when the parse takes direct calls.
 
 ## Applicability

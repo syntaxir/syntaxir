@@ -1,5 +1,5 @@
 <!-- generated:facts -->
-# M210: Growth Loops
+# M223: Growth Loops
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Recognizer and typed growths of left-recursion leaders whose body is a choice of steps
@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `growth-loops` | setting (build) | off | speed off, memory off, size off | experiment | Go recognizer, typed Go | [229](../logs/229-growth-loops.md) |
+| `growth-loops` | setting (build) | off | speed off, memory off, size off | experiment | Go recognizer, typed Go | [236](../logs/236-growth-loops.md) |
 <!-- /generated:facts -->
 
 A left-recursion leader grows its result by evaluating its body again and again from the result of the step before,
@@ -55,7 +55,7 @@ off.
 
 ## Evidence and Implementation
 
-Record [229](../logs/229-growth-loops.md) introduces the setting. The design is
+Record [236](../logs/236-growth-loops.md) introduces the setting. The design is
 [design record 103](../../design/records/103-growth-loops.md).
 
 The elaboration decides the leaders, the flow plan adds the function under a use of its own, the Flow lowering lowers it

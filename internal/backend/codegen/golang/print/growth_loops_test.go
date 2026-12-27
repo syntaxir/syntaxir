@@ -213,7 +213,7 @@ func TestGrowthLoops(t *testing.T) {
 		} else if !tables["trules"] || !tables["recRules"] {
 			t.Errorf("%s: the typed table and the recognizer hold no growth loops (%v)", c.Name, tables)
 		}
-		// The Node table refuses its growth loops (M210), so that Go Node parses grow every leader.
+		// The Node table refuses its growth loops (M223), so that Go Node parses grow every leader.
 		if nodeLoops.Match(code) {
 			t.Errorf("%s: the Node table holds a growth loop", c.Name)
 		}
