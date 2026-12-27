@@ -182,6 +182,10 @@ func (p *Parser) runRecord(r *RunState) {
 // RunOpenGrowthsOnly records a run that read only seeds of growths that started and ended within it.
 const RunOpenGrowthsOnly = 1
 
+// RunForgetsEntryReads records a run that reused a memo entry whose evaluation read a seed as if the
+// reuse read none (Tuning.RunMut).
+const RunForgetsEntryReads = 4
+
 // readSeedIn reports whether a call of the run r read the seed of a growth, directly or by reusing
 // a result that depends on one, including a growth that started and ended within the run: an
 // iteration that grew a leader where it started and read its seed would, resumed at the position of

@@ -154,11 +154,12 @@ type CallState struct {
 type CtxState struct {
 	// gp is the index in gamma of the first growth of the rule's cycle at the position. ctx reports
 	// a call in a context, with the present set present; framed reports that the call records its
-	// dependencies.
-	gp      int
-	present uint64
-	ctx     bool
-	framed  bool
+	// dependencies. outerReads is Parser.readSeed of the enclosing call.
+	gp         int
+	present    uint64
+	ctx        bool
+	framed     bool
+	outerReads bool
 	// ds are the dependencies that the call's evaluation recorded, and sd those that a result kept
 	// in its context stores (ctxPop).
 	ds []dep

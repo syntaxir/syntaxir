@@ -56,18 +56,20 @@ type MemoEntry struct {
 	// Positional reports that the result depends on position values (.Start, .End). It cannot
 	// be shifted past an edit.
 	Positional bool
-	// form says where the expectations at Far are (formExps) and whether the present set is in the
-	// rare part (formWidePresent).
+	// form says where the expectations at Far are (formExps), whether the present set is in the rare
+	// part (formWidePresent) and whether the evaluation read a seed (formReadSeed).
 	form uint8
 }
 
-// The bits of MemoEntry.form: where the entry keeps its expectations at Far, and its present set.
+// The bits of MemoEntry.form: where the entry keeps its expectations at Far and its present set, and
+// what its evaluation read.
 const (
 	expNone         = 0 // the empty set
 	expInline       = 1 // the one expectation MemoEntry.exp
 	expRare         = 2 // memoRare.expp and memoRare.expN, of more than one
 	formExps        = 3 // the bits that hold one of the above
 	formWidePresent = 4 // the present set is memoRare.present, not MemoEntry.present
+	formReadSeed    = 8 // the evaluation read the seed of a growth (readSeed)
 )
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
@@ -219,6 +221,19 @@ func (e *MemoEntry) setPresent(t *MemoTable, s uint32) {
 	e.present = 0
 	e.rare(t).present = s
 	e.form |= formWidePresent
+}
+
+// readSeed reports whether the evaluation that made the result of e, a result of a Document parse
+// that depends on no growth in progress, read the seed of a growth that ended within it, itself or
+// by reusing a result whose evaluation did.
+func (e *MemoEntry) readSeed() bool { return e.form&formReadSeed != 0 }
+
+// setReadSeed records in e whether its evaluation read a seed.
+func (e *MemoEntry) setReadSeed(read bool) {
+	e.form &^= formReadSeed
+	if read {
+		e.form |= formReadSeed
+	}
 }
 
 // Recs returns the errors recovered in the call.

@@ -126,6 +126,30 @@ func RunFields() []RunField {
 	}
 }
 
+// documentReads adds to m the operations that note which evaluations of a Document parse read the current
+// result of a growth. The growths hold the note of the evaluation in progress, and the memo keeps it with
+// each entry; the repetition runs only read it, to decide what they record (documentRuns).
+func documentReads(m *code.Module) {
+	host := func(o *code.Op) {
+		o.Kind = code.OpHost
+		o.Features = []string{Document}
+		m.AddOp(o)
+	}
+	c, e := code.P("c", code.THandle(Ctx)), code.P("e", code.THandle(Entry))
+	host(&code.Op{Component: Growth, Name: "ctx.readsBegin", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
+		Contract: `Starts the note of whether the evaluation of the call of the context state c reads the current result of
+a growth, as run.clean counts the reads, and sets the note of the enclosing evaluation aside in c.`})
+	host(&code.Op{Component: Memo, Name: "memo.keepRead", Params: []code.Param{e}, Reads: []string{Growth}, Writes: []string{Memo},
+		Contract: `Records with the entry e whether the evaluation in progress, whose result e holds, read the current
+result of a growth, for ctx.replayRead.`,
+		Requires: `ctx.readsBegin started the note of the evaluation, and ctx.readsEnd has not ended it.`})
+	host(&code.Op{Component: Growth, Name: "ctx.readsEnd", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
+		Contract: `Ends the note that ctx.readsBegin(c) started: a read that it notes is one of the enclosing evaluation too.`})
+	host(&code.Op{Component: Growth, Name: "ctx.replayRead", Params: []code.Param{e}, Reads: []string{Growth, Memo}, Writes: []string{Growth},
+		Contract: `Counts the reuse of the entry e as a read of the current result of a growth, for run.clean and the note
+of the evaluation in progress, if memo.keepRead recorded one with e.`})
+}
+
 // documentRuns adds to m the host operations of the repetition runs of a Document (spec/runtime/documents.md,
 // "Runs"). A backend calls the compositions of the runs (runStart, runMore, runNext, runBegin, runEnd,
 // runFinish) where a repetition of a Document parse starts, reuses elements and evaluates its
@@ -151,7 +175,7 @@ recorded so far in this parse.`)
 	}
 	host(&code.Op{Name: "run.init", Writes: []string{Runs},
 		Params: []code.Param{r, code.P("site", code.TInt), code.P("min", code.TInt), code.P("max", code.TInt), code.P("shiftable", code.TBool)},
-		Reads:  []string{Runs, Pos, Rec},
+		Reads:  []string{Runs, Growth, Pos, Rec},
 		Contract: `Starts the run r of the repetition site at the position: its fields are the zero values except min, max
 and shiftable, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
 elements. It notes the recovered errors and the reads of growing results so far, for run.clean.`})
@@ -196,7 +220,7 @@ and in its count of resumed elements.`})
 		Contract: `Adds to r an element that the parse evaluated: from start to end, having examined [from, examined),
 with the expectations kept at far and the value v. It belongs to the new elements before the old elements
 after the edit that r reuses, or, with after, to those after them.`})
-	host(&code.Op{Name: "run.clean", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Rec},
+	host(&code.Op{Name: "run.clean", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Growth, Rec},
 		Contract: `Reports whether, since run.init(r), no recovered error remains and no call read the current result of
 a growth, directly or by reusing a result that read one, even of a growth that started and ended within
 the run.`})

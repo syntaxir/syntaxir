@@ -261,6 +261,26 @@ func LeftRecursionMemberDocumentCases() []Case {
 	return cases
 }
 
+// LeftRecursionRunCases returns grammars whose repetition, in a Document parse, runs at a position
+// first outside every growth, where each element reuses a memo entry whose evaluation read the seed of
+// a growth that ended within it, and later at the start of a growth of the same leader, where the
+// element reads the seed of that growth instead. A Document that recorded the first run resumed it
+// there and gave another outcome than a parse from scratch, already in its first parse. The runs of
+// the inputs reach the number of elements from which a Document records one.
+func LeftRecursionRunCases() []Case {
+	xs := strings.Repeat("x", 16)
+	return []Case{{
+		Name: "run of entries that read a seed",
+		// The lookahead stores entries of l at each x. In the second r of the first alternative of main,
+		// each element reuses one. In l, the first step of the growth matches no element.
+		Src: `rule main = &r r "!" / l $$
+rule l = r "?" / "x"+ "?" "z"
+rule r = x*
+rule x = &l "x"`,
+		Inputs: []string{xs + "?z", xs + "xxx?z", xs + "?", xs + "!"},
+	}}
+}
+
 // DependencyMemoControlSeeds are the seeds, of RandomCycleGrammar with cuts and of
 // RandomRecoveringCycleGrammar, whose grammars give a different result when the dependency memo
 // ignores the growths present at a call (state.CtxIgnorePresent): the first of each kind above the

@@ -243,6 +243,7 @@ func Build() *Module {
 				inDocument(b, doc, func(b *Builder) {
 					b.If(C("memo.before", e), func(b *Builder) { b.Do("doc.touchFrom", Add(L("start"), Int(-1))) })
 					b.Do("doc.reused")
+					b.Do("ctx.replayRead", e)
 				})
 			})
 			b.Do("mergeKept", C("memo.far", e), C("memo.expected", e))
@@ -268,6 +269,9 @@ func Build() *Module {
 		})
 		b.Let("rec", C("rec.mark"))
 		b.Do("ctx.push", c)
+		if doc != typedTrack {
+			b.Do("ctx.readsBegin", c)
+		}
 		if doc == engineDoc {
 			b.LetN([]string{"oldExamined", "oldLow"}, C("doc.enter", L("start")))
 		}
@@ -275,7 +279,8 @@ func Build() *Module {
 		b.Let("m", C("exp.isolate", L("start")))
 	}
 	// recordEntry records with the entry that the call stored the expectations of the call and, with
-	// doc, the input it examined, and pins the entry of a rule whose results depend on positions.
+	// doc, the input it examined and whether it read a growing result, and pins the entry of a rule whose
+	// results depend on positions.
 	recordEntry := func(b *Builder, entry Expr, doc docMode) {
 		b.Do("memo.setExpected", entry, L("far"), L("kept"))
 		// The start of the examined input serves only a Document (doc.low), the end also the report of a
@@ -289,12 +294,14 @@ func Build() *Module {
 			case nodeDoc:
 				b.IfElse(C("doc.active"), func(b *Builder) {
 					examine(Bin("<", C("doc.low"), L("start")))(b)
+					b.Do("memo.keepRead", entry)
 					pin(b)
 				}, examine(BoolC(false)))
 			case typedTrack:
 				examine(BoolC(false))(b)
 			default:
 				examine(Bin("<", C("doc.low"), L("start")))(b)
+				b.Do("memo.keepRead", entry)
 				pin(b)
 			}
 		})
@@ -344,6 +351,9 @@ func Build() *Module {
 			})
 		})
 		b.Do("ctx.done", c)
+		if doc != typedTrack {
+			b.Do("ctx.readsEnd", c)
+		}
 		b.Do("mergeExpected", L("far"), L("inner"))
 		if doc == engineDoc {
 			b.Do("doc.leave", L("oldExamined"), L("oldLow"))

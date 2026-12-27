@@ -2705,6 +2705,9 @@ export interface MemoEntry {
   examined: number;
   from: number;
   pinned: boolean;
+  // readSeed means that the evaluation of the entry in a Document parse read the seed of a growth that
+  // ended within it, itself or by reusing a result whose evaluation did (Parser.seedRead).
+  readSeed: boolean;
   // pos is the position of the entry, and vgen the number of edits of the Document's log that pos,
   // end, examined, from and far account for (DocumentParser.memoAdvance); shift is how far those edits
   // moved the entry since its value was last moved (DocumentParser.documentMove).
@@ -2714,7 +2717,7 @@ export interface MemoEntry {
 }
 
 export function newEntry(node: R, ok: boolean, end: number, silent: boolean, errs: Errs): MemoEntry {
-  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, pos: 0, vgen: 0, shift: 0 };
+  return { node, errs, expected: noExp, next: null, env: null, end, far: 0, rule: 0, min: 0, ok, silent, present: 0, examined: 0, from: 0, pinned: false, readSeed: false, pos: 0, vgen: 0, shift: 0 };
 }
 
 export const noExp: number[] = [];
@@ -3540,6 +3543,9 @@ export class Parser {
   // seedReads counts the reads of growing seeds and the reuses of results that depend on them: a run of
   // a repetition in which one happens is not recorded (DocumentParser.runClean).
   seedReads = 0;
+  // readSeed notes that the memoized call being evaluated read a seed, for its memo entry
+  // (MemoEntry.readSeed).
+  readSeed = false;
 
   // scanTables are the records of the walks of scan sites by site, scanCold whether each site is hot,
   // by 2*site, plus 1 in a lookahead, and scanHotNow, scanHit and scanRec the state of the walk that
@@ -5617,7 +5623,7 @@ export class Parser {
     if (s === null || !this.reusable(s.e!.silent)) {
       return null;
     }
-    this.seedReads++;
+    this.seedRead();
     this.replayDeps(this.pos, c.gp, c.present, s.deps);
     return s.e;
   }
@@ -5716,9 +5722,16 @@ export class Parser {
     }
   }
 
+  // seedRead counts a read of the seed of a growth, or a reuse of a result that depends on seeds or
+  // whose evaluation read one.
+  seedRead(): void {
+    this.seedReads++;
+    this.readSeed = true;
+  }
+
   // noteSeedRead records that the evaluation read the seed of gamma[i].
   noteSeedRead(i: number): void {
-    this.seedReads++;
+    this.seedRead();
     const n = this.depFrames.length;
     if (n === 0 || i >= this.depFrames[n - 1]!.depth) {
       return;
@@ -6158,7 +6171,7 @@ export class Parser {
       const id = this.gamma[g.gi]!.id;
       const j = this.findJump(g, id);
       if (j !== null) {
-        this.seedReads++;
+        this.seedRead();
         this.replayDeps(g.start, g.gp, g.present, j.deps);
         this.mergeKept(j.far, j.exp);
         // The step after the jump reads the seed it lands on, whose examined range is the jump's
@@ -6172,7 +6185,7 @@ export class Parser {
       if (s === null || !this.reusable(s.silent)) {
         return null;
       }
-      this.seedReads++;
+      this.seedRead();
       this.replayDeps(g.start, g.gp, g.present, s.deps);
       this.mergeKept(s.far, s.exp);
       // A step taken from the context records what it examined, like every other reuse: the last step

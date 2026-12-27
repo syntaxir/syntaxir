@@ -43,8 +43,8 @@ type Tuning struct {
 	// SkipMut, when not 0, breaks the records: a reused record leaves out one part of what it
 	// records (SkipKeepPos and the other Skip constants), or walks never record (SkipNeverRecord).
 	SkipMut int
-	// RunMut, when not 0, breaks the condition on seed reads (RunOpenGrowthsOnly) or on insertions
-	// (RunIgnoresInsertions) under which a run is recorded.
+	// RunMut, when not 0, breaks the condition on seed reads (RunOpenGrowthsOnly,
+	// RunForgetsEntryReads) or on insertions (RunIgnoresInsertions) under which a run is recorded.
 	RunMut int
 	// MemoMut, when not 0, breaks one check of the dependency memo (the Ctx constants name the
 	// checks).
