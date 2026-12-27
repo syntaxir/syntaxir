@@ -3420,6 +3420,10 @@ export class Parser {
   // inDocument is flow.inDocument: whether the parse is a Document's (DocumentParser), whose memo a
   // dispatch guard must not skip past.
   readonly inDocument: boolean = false;
+  // strict is flow.strict: whether the parse is the strict pass of a parse with recovery enabled, in
+  // which every #recover is inert (spec/runtime/parsing.md#strict-first-recovery). A generated parser
+  // runs each parse as one pass, with strict false, so a #recover whose expression fails recovers.
+  strict: boolean = false;
   // deferMemo is seen.defers: whether the parse defers the memoization of a rule at a position to the
   // rule's second call there (firstCall). The parse of a whole input does; a stream (StreamParser) and
   // a Document parse (DocumentParser) memoize on the first call.
