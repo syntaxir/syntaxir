@@ -69,8 +69,8 @@ type Tuning struct {
 	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
 	// driver of the passes (the other Pass constants), for the tests of the passes.
 	PassMut int
-	// PassEnd, when not nil, receives the parser of each pass of a whole-input parse or a Document
-	// parse and the error that the pass ended with when the pass ends, before the parser is moved to
+	// PassEnd, when not nil, receives the parser of each pass of a whole-input parse, a stream or a
+	// Document parse and the error that the pass ended with when the pass ends, before the parser is moved to
 	// the next pass or released, so that the tests that check the state of a parse, or a stop inside
 	// a pass that the driver replaces with the strict error (MissingLimitStop), read it from the
 	// parse that the entry points run.
@@ -82,13 +82,13 @@ type Tuning struct {
 	// Document reads with edits to apply, after they are applied, so that a test can count the reads
 	// or give each a value of its own.
 	StrictRead func(e *MemoEntry)
-	// ShareMut, when not 0, turns off the entries that the strict pass of a batch parse hands to its
-	// recovery pass (ShareOff, the reference with a fresh memo) or breaks the hand-off (the other Share
-	// constants), for the tests of the hand-off (Parser.TakeStrictEntries).
+	// ShareMut, when not 0, turns off the entries that the strict pass of a batch parse or a stream
+	// hands to its recovery pass (ShareOff, the reference with a fresh memo) or breaks the hand-off (the
+	// other Share constants), for the tests of the hand-off (Parser.TakeStrictEntries).
 	ShareMut int
-	// Handoff, when not nil, receives what the hand-off of a batch parse did (HandoffStats), or the
-	// memory counts around the hand-off of a Document parse, for the tests of its memory. Nothing in
-	// a parse reads it.
+	// Handoff, when not nil, receives what the hand-off of a batch parse or a stream did
+	// (HandoffStats), or the memory counts around the hand-off of a Document parse, for the tests of
+	// its memory. Nothing in a parse reads it.
 	Handoff *HandoffStats
 	// ShareMeasure makes the recovery pass also evaluate the body of each call whose result it takes
 	// from the strict memo (Parser.measureReplaced). The parse then counts the units of those
@@ -270,7 +270,7 @@ const (
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
-// parse did (Parser.TakeStrictEntries, Tuning.Handoff). A Document, whose recovery pass reads its
+// parse or a stream did (Parser.TakeStrictEntries, Tuning.Handoff). A Document, whose recovery pass reads its
 // strict memo instead, reports only the memory counts.
 type HandoffStats struct {
 	// Handed and Dropped count the entries handed to the recovery pass and those released.
