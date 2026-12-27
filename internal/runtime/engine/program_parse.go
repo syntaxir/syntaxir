@@ -371,7 +371,7 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *valueimpl
 	}()
 	p.BeginCommits()
 	p.Top = r
-	v, ok := p.Call(r, 0)
+	v, ok := p.CallTop(r)
 	if ok && p.AtEOF() {
 		if len(p.Recovered) > 0 {
 			return v, value.SyntaxErrors(p.RecoveredErrors())
@@ -446,10 +446,10 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	if err := prog.admitPasses(start, o); err != nil {
 		return err
 	}
-	// Without recovery the stream is its strict pass alone, which runs the strict program without
-	// insertion. With recovery a stream is today's single recovering parse.
-	ps := strictOnly(o)
-	strict := ps.strict
+	// With recovery enabled the stream runs its strict pass first, which keeps the checkpoint of
+	// each commit point, and on a syntax failure the recovery pass, which resumes at the last one
+	// (spec/runtime/streaming.md#recovery-in-a-stream).
+	ps := prog.planPasses(start, o)
 	active, rule, control, err := prog.admitFirst(start, o, ps, optionsFamily(o), true, chunkSource())
 	if err != nil {
 		return err
@@ -457,16 +457,71 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	defer reportCompute(o, control)
 	control.Check()
 	p := state.NewControlledStreamParser(&active.sharedProgram, r, o.Unit, control)
+	p.Input.MaxInput = int(state.ResolveInput(o.Limits.Input))
+	// p is the parser of the pass that runs, which the recovery below reads.
+	defer func() { p.ReleaseTraceReferences() }() // after error recovery, including rethrown panics
+	defer func() {
+		x := recover()
+		if x != nil && (p.ReaderCall || p.EmitCall) {
+			// A caller panic is not a VM fault. Trace callbacks may have
+			// already attributed a nested reader panic; unwrap it as usual.
+			if tp, ok := x.(state.TracePanic); ok {
+				panic(tp.Value)
+			}
+			panic(x)
+		}
+		recoverParse(x, active.backend(o.Backend), &err)
+	}()
+	ps.keepCheckpoints(p)
+	err = active.runStreamPass(p, o, rule, emit, control, ps.first())
+	strictErr := ps.fallsBack(p, err)
+	if strictErr == nil {
+		return err
+	}
+	strict := active
+	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
+		return err
+	}
+	reads, err := active.strictReads(strict, o.Backend, optionsFamily(o), control)
+	if err != nil {
+		return err
+	}
+	q := ps.recoveryParser(p, state.NewStreamParserOf(&active.sharedProgram, control), strictErr, control, reads, nil, false)
+	p.ReleaseTraceReferences()
+	p = q
+	if rule, err = active.rule(o.Backend, start, optionsFamily(o), control); err != nil {
+		return err
+	}
+	if ck := p.StreamResume(); ck != nil {
+		// The input before the commit point is gone, and so are the memo entries there.
+		p.Memo.Base = ck.Pos()
+	}
+	if ps.mut != state.PassRecoveryNoStrictDiagnostic {
+		// The strict pass's error is the first diagnostic of the stream, delivered with the first
+		// element of the recovery pass, or at its end when it delivers none.
+		p.SeedRecovered(strictErr)
+	}
+	err = active.runStreamPass(p, o, rule, emit, control, recoveryPass)
+	if _, syntax := err.(*value.SyntaxError); syntax || p.Aborted {
+		err, _ = ps.outcome(p, strictErr, err)
+	}
+	return err
+}
+
+// runStreamPass runs one pass of the stream parse with the options o on p, whose input is set, from
+// the start rule rule, delivering the elements to emit: the pass run, which inserts nothing when it
+// is strict, and otherwise inserts under the whole missing-token limit when the program of active
+// inserts. A recovery pass resumes from the checkpoint that the strict pass kept, if any
+// (passes.resumeAt).
+func (active *Program) runStreamPass(p *state.Parser, o ParseOptions, rule *state.Rule, emit func(value.Node) error, control *state.BudgetControl, run passRun) error {
 	p.SetTuning(o.Tune)
-	p.Strict = strict
-	if !strict && o.MissingTokens > 0 && active.HasMissing {
+	run.set(p)
+	if !run.strict && o.MissingTokens > 0 && active.HasMissing {
 		// One limit for the whole stream. The insertions before a committed element stay on the
 		// path, as no backtracking reaches them, so the stream inserts what the batch parse does.
 		p.StartMissing(o.MissingTokens)
 	}
 	control.AttachMemory(p)
-	p.Input.MaxInput = int(state.ResolveInput(o.Limits.Input))
-	defer p.ReleaseTraceReferences() // after error recovery, including rethrown panics
 	control.Check()
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
@@ -496,21 +551,9 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 		p.SelectTrace(o.TraceSelection)
 		defer p.CloseTrace()
 	}
-	defer func() {
-		x := recover()
-		if x != nil && (p.ReaderCall || p.EmitCall) {
-			// A caller panic is not a VM fault. Trace callbacks may have
-			// already attributed a nested reader panic; unwrap it as usual.
-			if tp, ok := x.(state.TracePanic); ok {
-				panic(tp.Value)
-			}
-			panic(x)
-		}
-		recoverParse(x, active.backend(o.Backend), &err)
-	}()
 	control.Check()
 	p.SeedVars()
-	_, ok := p.Call(rule, 0)
+	_, ok := p.CallTop(rule)
 	if ok && p.AtEOF() {
 		control.Check()
 		if p.Diagnostic != nil || p.DiagnosticTail.Limit > 0 {
@@ -529,7 +572,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	if ok {
 		p.Expect(p.Pos, program.IDEndInput)
 	}
-	err = p.SyntaxError()
+	err := p.SyntaxError()
 	control.Check()
 	return err
 }

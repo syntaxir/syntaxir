@@ -189,6 +189,15 @@ const (
 	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
 	// the recovery program instead of its ID in the strict program (Rule.StrictID).
 	PassStrictOwnID
+	// PassRecoveryDuplicates reports the first error of the recovery pass equal to the strict pass's
+	// error, which the parse leaves out (Parser.StrictError unset).
+	PassRecoveryDuplicates
+	// PassNoCheckpoints keeps no checkpoint in the strict pass of a start rule with a #stream
+	// repetition, so that its recovery pass starts at the beginning of the input.
+	PassNoCheckpoints
+	// PassRestartStream starts the recovery pass at the beginning of the input although the strict
+	// pass kept a checkpoint.
+	PassRestartStream
 )
 
 // The settings of Tuning.DocPassMut.

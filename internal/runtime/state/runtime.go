@@ -135,7 +135,11 @@ type Parser struct {
 	// which the driver sets before the pass. A syntax failure of the recovery pass returns the strict
 	// pass's error, so the pass builds no final error of its own and charges none (SyntaxError).
 	RecoveryPass bool
-	Missing      *MissingTokenState // invocation-local opt-in insertion accounting
+	// ck is the checkpoint of the top call of a start rule with a #stream repetition, which a strict
+	// pass records and a recovery pass resumes from as ckMode says (stream_checkpoint.go).
+	ck      *StreamCheckpoint
+	ckMode  checkpointMode
+	Missing *MissingTokenState // invocation-local opt-in insertion accounting
 	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
 	// need no pointer chase or call on strict parses.
 	MissingLen int
