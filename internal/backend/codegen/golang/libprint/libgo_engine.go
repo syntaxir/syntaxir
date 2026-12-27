@@ -483,7 +483,7 @@ func engineTarget() *print.Target {
 		case "seen.defers":
 			return "p.DeferMemo"
 		case "seen.first":
-			return "p.Memo.first(" + a[1] + ", " + a[0] + ")"
+			return "p.seenFirst(" + a[0] + ", " + a[1] + ")"
 		case "call.state":
 			return "&CallState{}"
 		case "call.save":

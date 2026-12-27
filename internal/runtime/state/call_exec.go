@@ -31,7 +31,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ChargeKey(r)
 	}
 	start := p.Pos
-	direct = !p.memoized(r) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r)
+	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r) && !p.StrictHit(r, min)
 	if direct {
 		if len(r.Scope.Names) == 0 {
 			v, ok = p.InvokePlain(r, min)
@@ -80,7 +80,7 @@ func (p *Parser) FirstCall(r *Rule) bool {
 	if !(p.DeferMemo && s >= 0) {
 		return false
 	}
-	return p.Memo.first(p.Pos, s)
+	return p.seenFirst(s, p.Pos)
 }
 
 // callDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
@@ -108,7 +108,7 @@ func (p *Parser) callDoc(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	start := p.Pos
 	fm = p.FreeBegin(p.docOnlyMemo(r))
-	direct = !p.memoized(r) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r)
+	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r) && !p.StrictHit(r, min)
 	p.FreeEnd(fm)
 	if direct {
 		if len(r.Scope.Names) == 0 {

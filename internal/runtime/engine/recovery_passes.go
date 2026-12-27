@@ -228,6 +228,12 @@ func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b B
 	if stats != nil {
 		*stats = state.HandoffStats{Strict: control.MemoryUsed()}
 	}
+	var strictHit []*state.Rule // the rules by seen index of the mutant ShareStrictHit
+	if p.Tuning().ShareMut == state.ShareStrictHit {
+		if strictHit, err = active.ruleSet(active.backend(b), f, control); err != nil {
+			return nil, err
+		}
+	}
 	// What the recovery pass takes from p leaves p's scratch before p releases it, so that the
 	// recovery pass can take that scratch and the two passes do not hold two scratches at once.
 	entries := p.TakeStrictEntries(control, reads)
@@ -239,6 +245,9 @@ func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b B
 	p.ReleaseBatchScratch()
 	q := state.AcquirePooledParser(&active.sharedProgram)
 	q.HandStrictEntries(entries)
+	if strictHit != nil {
+		q.SetStrictHitRules(strictHit)
+	}
 	if reread != nil {
 		q.SetReaderInput(reread, unit, control, maxInput)
 	} else {

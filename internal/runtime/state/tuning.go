@@ -280,4 +280,8 @@ const (
 	// the entries at the positions of anchors too, so that a lookup below the commit point misses
 	// them.
 	ShareAnchorDrop
+	// ShareStrictHit asks, in the call protocol of a recovery pass that reads the strict memo,
+	// whether the strict memo answers a call before the first call is recorded, so that a call it
+	// answers is not recorded as a call (SetStrictHitRules).
+	ShareStrictHit
 )
