@@ -164,13 +164,11 @@ fi
 # tlim=<seconds>", which the scripts read;
 # class is the class of the admission (light, heavy or alone): CLASS, except that a heavy command whose history
 # shows it small (a peak under SXIR_MEM_SMALL_GB, default 2 GiB, and runs that plan at most 2 threads; no declared
-# reservation and no rerun) is admitted as light, into the CPU reserve of the light jobs (hack/memguard-lib.sh
-# mg_res_try). A command without that history is never light by guess. lrsv is the memory reserve of the light jobs:
-# SXIR_MEM_LIGHT_RESERVE_GB (default SXIR_MEM_LIGHT_GB times SXIR_LIGHT_SLOTS, or SXIR_MEM_LIGHT_GB alone when that is
-# unset: the reserve keeps room for one light job, and the light lanes, whose slots then follow the CPU budget, run more
-# beside it while their reservations fit), 0 when it is more than half the
-# budget. The heavy jobs together reserve at most the budget less it (mg_res_try), so the plan of a job admitted as
-# heavy is at most that: a heavy command without history reserves the budget less the reserve, not the whole budget.
+# reservation and no rerun) is admitted as light, which the dispatcher's standing release covers (hack/memguard-lib.sh
+# mg_q_released). A command without that history is never light by guess. lrsv is the memory reserve of the light jobs:
+# SXIR_MEM_LIGHT_RESERVE_GB (default SXIR_MEM_LIGHT_GB), 0 when it is more than
+# half the budget. It bounds the plan of one job admitted as heavy, at the budget less it: a heavy command without
+# history reserves at most that, not the whole budget. Admission holds nothing back (mg_res_admit).
 # The reservation
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", the largest of the peaks of
 # the command's last 10 runs, then "class <class>" (the class of the run whose peak it is; older histories have
@@ -214,21 +212,19 @@ fi
 # sxir_long), for a job that runs alone (a timed run, which should declare its limit) and for a whole gate (a key that
 # runs hack/gate.sh: a direct gate run, or one that run-gate.sh queues as one job; a gate whose steps are jobs of
 # their own holds no reservation); SXIR_TIME_FLOOR_S, when set, is the floor of every kind. Every job that holds a
-# reservation thus has a deadline, by which the barrier's job counts the time it can start (hack/memguard-lib.sh
-# mg_res_shadow). The limit stops a hung job, and is not meant to stop a slow one: a run that stopped silently for longer
+# reservation thus has a deadline, which queue-status.sh shows. The limit stops a hung job, and is not meant to stop a slow one: a run that stopped silently for longer
 # than its limit is a hang, but a job's output says nothing of its progress (go test prints a package only when it
 # ends), so only time can tell.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
-# binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy takes at most the total less the CPU
-# reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2), which is all that
-# the heavy jobs together may hold. A heavy or light command whose history holds runs
+# binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy plans at most the total less the CPU
+# reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2). A heavy or light command whose history holds runs
 # plans the 90th percentile (nearest rank) of the threads its runs kept busy, x, as the least share that keeps x
 # with a tenth of a thread more below 9/10 busy, int((x + 0.1) / 0.9) + 1: the percentile already keeps the runs that
 # needed more, so the plan adds only what keeps a run of about the same x from counting as held by its share (below),
 # which would plan the class maximum next. The plan is thus a fixed point: a run like the last ones plans the same share again. It is at least 2 and
 # at most the class maximum; a run that kept 9/10 of its share busy or more was held by its share, so it counts as
 # the class maximum. The percentile, not the mean, keeps the runs that needed
-# more. The memory reservation does not decide the CPUs: mg_res_try gives a job min(cpumax, the free threads),
+# more. The memory reservation does not decide the CPUs: mg_res_admit gives a job min(cpumax, the free threads),
 # and admits it only with at least 2 free threads; the job's -p and GOMAXPROCS are set within the threads it
 # gets (env), so a share planned from the history bounds the job's parallelism too.
 if [ "$mode" = plan ]; then
@@ -318,9 +314,7 @@ if [ "$mode" = plan ]; then
 	# margin is the one margin of every planned peak (known, typical and rerun): 21/16 of it plus 256 MiB.
 	small_gb=${SXIR_MEM_SMALL_GB:-2}
 	case $small_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_SMALL_GB must be a positive number of GiB, not '$small_gb'" ;; esac
-	light_slots=${SXIR_LIGHT_SLOTS:-1}
-	case $light_slots in '' | *[!0-9]* | 0) die "SXIR_LIGHT_SLOTS must be a positive integer, not '$light_slots'" ;; esac
-	lrsv_gb=${SXIR_MEM_LIGHT_RESERVE_GB:-$(awk -v L="$light_gb" -v N="$light_slots" 'BEGIN { printf "%.17g", L * N }')}
+	lrsv_gb=${SXIR_MEM_LIGHT_RESERVE_GB:-$light_gb}
 	case $lrsv_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_RESERVE_GB must be a number of GiB, not '$lrsv_gb'" ;; esac
 	cpu_rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
 	case $cpu_rsv in '' | *[!0-9]*) die "SXIR_CPU_LIGHT_RESERVE must be a nonnegative integer, not '$cpu_rsv'" ;; esac
@@ -352,15 +346,14 @@ if [ "$mode" = plan ]; then
 		}
 		# The class of the admission: a heavy command whose recorded history shows it small (a measured peak under
 		# SXIR_MEM_SMALL_GB and runs that plan at most 2 threads), with no declared reservation and no rerun, is
-		# admitted as light, into the CPU reserve of the light jobs. Without that history it stays heavy.
+		# admitted as light. Without that history it stays heavy.
 		e = C
 		if (C == "heavy" && D == "" && RR == "" && P != "" && P + 0 < SG * gib && n > 0 && m <= 2) e = "light"
 		# The memory reserve of the light jobs, kept only when it is at most half the budget; a job admitted as heavy
 		# plans at most the budget less it.
 		lr = int(LR * gib); if (lr * 2 > b) lr = 0
-		# The CPU reserve of the light jobs: the heavy jobs together hold at most the CPU budget less it (when that
-		# leaves them at least 2, as hack/memguard-lib.sh mg_res_try keeps it), so a job admitted as heavy plans at
-		# most that many threads. A plan above it could never be admitted with all of its threads (SXIR_CPU_AT_PLAN=1).
+		# The CPU reserve of the light jobs: a job admitted as heavy plans at most the CPU budget less it (when that
+		# leaves at least 2).
 		if (e == "heavy" && T - RS_ >= 2 && m > T - RS_) m = T - RS_
 		if (e == "heavy" && r > b - lr) r = b - lr
 		printf "%d %d %s %d", r, m, e, lr

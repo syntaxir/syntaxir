@@ -100,6 +100,9 @@ rec=$(sxir_gate_record "$tip")
 mkdir -p "${rec%/*}"
 rm -f "$rec"
 rc=0
+# The queue records of the gate's jobs name it (hack/memguard-lib.sh mg_q_register), so that the dispatcher sees which
+# pending steps belong together.
+export SXIR_QUEUE_GATE="$tag"
 ${wrap[@]+"${wrap[@]}"} "${run[@]}" > "$log" 2>&1 || rc=$?
 [ -f "$sum" ] && cat "$sum"
 echo "run-gate: exit $rc (log $log)"
