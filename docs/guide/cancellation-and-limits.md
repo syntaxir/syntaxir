@@ -90,7 +90,13 @@ They are the units that the `Compute` limit counts, so a parse that succeeded wi
 `Compute: r` and rejected by any lower limit. A parse rejected before it starts, by an invalid option or an input over
 the `Input` limit, stores zero. Every entry point that runs a parse reports, a stream when it ends. Generated Go
 parsers take the same option, and TypeScript parsers a `computeReport` object whose `units` the parse sets; a parser
-generated with `-no-limits` rejects both.
+generated with `-no-limits` rejects both. `ParseValue` reports the units of `Parse`, also in a parser generated with
+`-types -document`.
+
+Choose a limit with a margin above the units you measured, and measure again when you regenerate a parser with
+another version of SyntaxIR. A generated parser counts the units that its generator and library implement: if it
+counts a call that the parser you measured left out, it reports more units, and a limit without a margin stops a
+parse that it accepted before.
 
 ## Bounding the Input Length
 
