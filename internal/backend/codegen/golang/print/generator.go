@@ -149,7 +149,7 @@ type Params struct {
 	// that keep the position in a local and leave out the diagnostics, which Recognize runs first on
 	// a host parser (StartFast, FinishFast), and the exact tier for a parse that the fast tier does
 	// not complete. A recognizer that reaches a construct outside the fast tier's subset has none
-	// (Generator.FastTierOff).
+	// (fastEntry.off).
 	FastTier bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
@@ -270,7 +270,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 			return nil, nil, err
 		}
 		if genGo.params.FastTier && start != nil {
-			genGo.fastStartName = start.Name
+			genGo.fastEntries = map[string]*fastEntry{"recRules": {start: rec.ByName[start.Name]}}
 		}
 		genGo.rules()
 		genGo.Exec = nil
@@ -398,13 +398,14 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 	if rec != nil {
 		fmt.Fprintf(&out, "// Recognize checks that the whole input matches the rule %s without building a tree, and returns the\n", start.Name)
 		out.WriteString("// syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by\n// predicates are evaluated and can report runtime errors; other actions are skipped.\n")
-		if genGo.fastStart != "" {
+		fast := genGo.fastEntries["recRules"]
+		if fast != nil && fast.run != "" {
 			// The fast tier first, and the exact tier for a parse that it does not complete.
-			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\tif p, ok := StartFast(recRules[%[1]d], input, opts); ok {\n\t\tif err, done := FinishFast(p, %[2]s); done {\n\t\t\treturn err\n\t\t}\n\t}\n\t_, err := RunParse(recRules[%[1]d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID, genGo.fastStart)
+			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\tif p, ok := StartFast(recRules[%[1]d], input, opts); ok {\n\t\tif err, done := FinishFast(p, %[2]s); done {\n\t\t\treturn err\n\t\t}\n\t}\n\t_, err := RunParse(recRules[%[1]d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID, fast.run)
 		} else {
-			if genGo.FastTierOff != "" {
+			if fast != nil {
 				// The generator says why the recognizer has no fast tier.
-				fmt.Fprintf(&out, "//\n// Recognize has no fast tier: %s is outside its subset.\n", genGo.FastTierOff)
+				fmt.Fprintf(&out, "//\n// Recognize has no fast tier: %s is outside its subset.\n", fast.off)
 			}
 			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\t_, err := RunParse(recRules[%d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
 		}
@@ -572,15 +573,12 @@ func goFieldType(t *types.FieldType) string {
 // TypeScript generator through common.Generator.
 type Generator struct {
 	common.Generator
-	// fastStartName is the start rule of the recognizer whose fast tier the printer prints, if
-	// Params.FastTier; fastStart is the fast tier's function that calls it, once printed.
-	fastStartName, fastStart string
+	// fastEntries holds, if Params.FastTier, the entry points whose fast tier the printer prints, by the
+	// table that they run (Generator.Table), each printed after the rules of its table (fastTier).
+	fastEntries map[string]*fastEntry
 	// fastSkips are the functions of the fast tier that make the effects of skipped calls, by the rules
 	// that they call (fastSkipFunc).
 	fastSkips map[string]string
-	// FastTierOff says why a recognizer printed with Params.FastTier has no fast tier: the first
-	// construct outside the fast tier's subset that its start rule reaches.
-	FastTierOff string
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
 	params Params
 	// countsMemory says that a parse can have a Memory limit: that the parser has budget controls.
@@ -1088,8 +1086,8 @@ func (g *Generator) rules() {
 		}
 	}
 	g.dropUnusedWrappers()
-	if g.Table == "recRules" && g.fastStartName != "" && !g.Traced {
-		g.fastTier()
+	if e := g.fastEntries[g.Table]; e != nil && !g.Traced {
+		g.fastTier(e)
 	}
 	if g.Table != "rules" || g.Traced {
 		return // the recognizer and the traced copy share the struct fields
