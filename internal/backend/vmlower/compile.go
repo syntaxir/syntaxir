@@ -230,7 +230,8 @@ func (c *compiler) compile() {
 	}
 	// The Recovers mark of a rule is its fact in the parses that the module is for: those of the
 	// insertion program for a module lowered with insertion (bytecode.RuleInfo.Recovers), so that
-	// it agrees with the tests for a strict pass that the lowering left in the code.
+	// it agrees with the tests for a strict pass that the lowering left in the code. The Adoptable
+	// mark is the fact of the same parses.
 	inserts := c.in.Table.IR.Opts.Inserts
 	for _, r := range all {
 		recovers := r.Recovers
@@ -239,7 +240,7 @@ func (c *compiler) compile() {
 		}
 		ri := bytecode.RuleInfo{Name: int(c.str(r.Name)), Action: -1, NodeType: -1, OperatorsRule: -1,
 			Memo: r.Memo, Leader: r.Leader, Member: r.Member, Cycle: r.Cycle, PositionDependent: r.Positional, ValueFreeTwin: r.Novalue,
-			Transient: r.Transient, Rec: r.Rec, Where: -1, Splice: r.Splice, Missing: r.Missing, Recovers: recovers, Plain: c.core.Rules[r.ID].Policy.Plain, Step: c.core.Rules[r.ID].Policy.Step && !c.core.Rules[r.ID].Policy.Plain, Vars: c.strList(r.Vars)}
+			Transient: r.Transient, Rec: r.Rec, Where: -1, Splice: r.Splice, Missing: r.Missing, Recovers: recovers, Adoptable: r.AdoptableIn(inserts), Plain: c.core.Rules[r.ID].Policy.Plain, Step: c.core.Rules[r.ID].Policy.Step && !c.core.Rules[r.ID].Policy.Plain, Vars: c.strList(r.Vars)}
 		if r.Where != "" && r.Where != r.Name {
 			ri.Where = int(c.str(r.Where))
 		}
