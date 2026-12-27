@@ -74,6 +74,7 @@ func (t *Target) Decide(direct func(*common.Rule) bool) (*Decision, error) {
 		t.decision, t.err = Decide(t.Prog, t.Derived, t.Start, t.Opts, direct)
 		if t.err == nil && t.hooks != nil {
 			t.decision.refuse = t.hooks.RefuseRecRule
+			t.decision.defaultStreamOnly = t.hooks.StreamStartsDefaultOnly
 		}
 	})
 	return t.decision, t.err
@@ -107,6 +108,8 @@ type Decision struct {
 	specs []tableSpec
 	// refuse is a test's hook (hooks.RefuseRecRule).
 	refuse func(*common.Rule, *core.Rule) bool
+	// defaultStreamOnly is a test's mutant (hooks.StreamStartsDefaultOnly).
+	defaultStreamOnly bool
 	// guards is what the guards of choices do under logical units (common.GenOptions.LogicalVariant).
 	guards lowerdata.LogicalGuards
 }
@@ -272,43 +275,68 @@ func (d *Decision) hasTable(table string) bool {
 	return false
 }
 
-// typedTable reports whether the rule table table is a typed one: the typed table, or that of the
-// insertion or the strict program.
-// streamBody reports whether the table of the spec s has the stream body of the start rule. The
-// Node tables of a stream parser run it in ParseStream: the Node table, the insertion table, which a
-// stream parse with missing-token insertion enabled runs, and the strict table, which a strict-only
-// stream parse runs. Every table that a batch parse of the start rule runs has it when that parse may
-// recover, a start rule with a #stream repetition whose recovery pass resumes from the checkpoint of
-// the strict pass (spec/runtime/streaming.md#recovery-in-a-stream): the typed tables and the tables
-// of the recognizer, which record and replay the checkpoints alone, and the Node tables of a parser
-// with Node parses.
-func (d *Decision) streamBody(s tableSpec) bool {
-	if !d.Start.Stream {
-		return false
-	}
-	switch s.table {
-	case "rules", "insRules", "strictRules":
-		return d.Opts.Stream || d.startRecovers() && !print.NoNodeRules(d.Opts)
-	case "trules", "insTrules", "strictTrules", "recRules", "insRecRules", "strictRecRules":
-		return d.startRecovers()
-	}
-	return false
-}
-
-// startRecovers reports whether a batch parse of the start rule may run a recovery pass: the rule or
-// a rule it calls has a #recover, or a #missing site, with or without insertion.
-func (d *Decision) startRecovers() bool {
-	for _, prog := range []*common.Program{d.Prog, d.Ins} {
-		if prog == nil {
+// streamStarts returns the start rules whose stream bodies the table of the spec s has, in the order
+// of the program's start rules. The Node tables of a stream parser run that of the start rule of
+// ParseStream: the Node table, the insertion table, which a stream parse with missing-token insertion
+// enabled runs, and the strict table, which a strict-only stream parse runs. Every table that a batch
+// parse of a start rule with a #stream repetition runs has its stream body when that parse may
+// recover, as its recovery pass resumes from the checkpoint of the strict pass
+// (spec/runtime/streaming.md#recovery-in-a-stream): the typed tables and the Node tables of a parser
+// with Node parses for every such start rule, which ParseRule and ParseRuleValue parse, and the tables
+// of the recognizer, which record and replay the checkpoints alone, for the start rule of Recognize.
+func (d *Decision) streamStarts(s tableSpec) []*common.Rule {
+	var starts []*common.Rule
+	for _, name := range d.Prog.StartRules {
+		if !d.Prog.ByName[name].Stream {
 			continue
 		}
-		if r := prog.ByName[d.Start.Name]; r != nil && (r.Recovers || r.Missing) {
+		start, recovers := name == d.Start.Name, d.startRecovers(name)
+		if !start && d.defaultStreamOnly {
+			continue
+		}
+		var has bool
+		switch s.table {
+		case "rules", "insRules", "strictRules":
+			has = start && d.Opts.Stream || recovers && !print.NoNodeRules(d.Opts)
+		case "trules", "insTrules", "strictTrules":
+			has = recovers
+		case "recRules", "insRecRules", "strictRecRules":
+			has = start && recovers
+		}
+		if has {
+			starts = append(starts, s.prog.ByName[name])
+		}
+	}
+	return starts
+}
+
+// checkpoints reports whether a stream body of the table of the spec s keeps and resumes checkpoints:
+// whether the table has that of a start rule whose batch parse may recover (streamStarts).
+func (d *Decision) checkpoints(s tableSpec) bool {
+	for _, r := range d.streamStarts(s) {
+		if d.startRecovers(r.Name) {
 			return true
 		}
 	}
 	return false
 }
 
+// startRecovers reports whether a batch parse of the start rule name may run a recovery pass: the rule
+// or a rule it calls has a #recover, or a #missing site, with or without insertion.
+func (d *Decision) startRecovers(name string) bool {
+	for _, prog := range []*common.Program{d.Prog, d.Ins} {
+		if prog == nil {
+			continue
+		}
+		if r := prog.ByName[name]; r != nil && (r.Recovers || r.Missing) {
+			return true
+		}
+	}
+	return false
+}
+
+// typedTable reports whether the rule table table is a typed one: the typed table, or that of the
+// insertion or the strict program.
 func typedTable(table string) bool {
 	return table == "trules" || table == "insTrules" || table == "strictTrules"
 }
@@ -483,8 +511,8 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 		for j, r := range all {
 			u.Rules[j] = r.PlanRule()
 		}
-		if d.streamBody(s) {
-			u.Streams = []*plandata.Rule{s.prog.ByName[d.Start.Name].PlanRule()}
+		for _, r := range d.streamStarts(s) {
+			u.Streams = append(u.Streams, r.PlanRule())
 		}
 		if d.refuse != nil && !u.Typed {
 			refuse := d.refuse
@@ -507,13 +535,13 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// Node is false: a function lowered with the options of one runtime is never printed for the other.
 		// A typed Document parse resumes the runs of its repetitions, as a Node one does.
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: d.guards, Recovers: flowlower.Recovers(m), Sure: flowplan.SureRecoveries(m, false), Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, TextRanges: true, Checkpoints: d.startRecovers()}}
+			Resume: o.Document, Traced: s.traced, TextRanges: true, Checkpoints: d.checkpoints(s)}}
 	}
 	if s.table == "insTrules" {
 		// The typed table of the insertion program lowers the #missing sites with their insertions and
 		// keeps no guard, as the Node table of the program does (insRules).
 		return &plandata.TableIR{M: m, Values: true, Opts: lowerdata.Options{Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Recovers: flowlower.Recovers(m),
-			Inserts: flowlower.Inserts(m), Sure: flowplan.SureRecoveries(m, flowlower.Inserts(m)), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true, Checkpoints: d.startRecovers()}}
+			Inserts: flowlower.Inserts(m), Sure: flowplan.SureRecoveries(m, flowlower.Inserts(m)), Observe: s.traced, Document: examined, Resume: o.Document, Traced: s.traced, TextRanges: true, Checkpoints: d.checkpoints(s)}}
 	}
 	if s.table == "insRules" || s.table == "insRecRules" {
 		// The tables of the insertion program, which only parses inserting missing tokens run: they
@@ -521,15 +549,15 @@ func (d *Decision) tableIR(s tableSpec, m *core.Module) *plandata.TableIR {
 		// the insertion modules of the VMs do. A Document with a missing-token limit runs them, so with
 		// Documents they resume runs as the other tables do; an observed parse records the examined input.
 		return flowplan.TableOf(m, plandata.TableConfig{Values: s.table == "insRules", Logical: o.LogicalUnits(), Guards: lowerdata.GuardsNone, Observe: s.traced, Document: examined,
-			Resume: o.Document, Traced: s.traced, Inserts: true, Checkpoints: d.startRecovers()})
+			Resume: o.Document, Traced: s.traced, Inserts: true, Checkpoints: d.checkpoints(s)})
 	}
 	return flowplan.TableOf(m, plandata.TableConfig{Values: s.table != "recRules" && s.table != "strictRecRules", Logical: o.LogicalUnits(), Guards: d.guards, Observe: s.traced, Document: examined,
 		// A parser with Documents resumes the runs of its repetitions; an observed parse records the
 		// examined input (Document) but keeps no runs (lowerdata.Options.Resume). Its #missing sites
 		// lower as their literals, so that the parses without insertion pay nothing for them. The
-		// stream body of the start rule keeps and resumes its checkpoints when a parse of the rule may
-		// recover (lowerdata.Options.Checkpoints, startRecovers).
-		Resume: o.Document, Traced: s.traced, Checkpoints: d.startRecovers()})
+		// stream body of a start rule keeps and resumes its checkpoints when a parse of the rule may
+		// recover (lowerdata.Options.Checkpoints, checkpoints).
+		Resume: o.Document, Traced: s.traced, Checkpoints: d.checkpoints(s)})
 }
 
 // printingParams are the parameters of print-go, each also a pattern: the decisions of its sites.
