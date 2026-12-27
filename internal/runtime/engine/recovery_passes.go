@@ -2,7 +2,6 @@ package engine
 
 import (
 	"io"
-	"slices"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -40,8 +39,7 @@ func (prog *Program) planPasses(start string, o ParseOptions) passes {
 }
 
 // strictOnly returns the plan of a parse that runs one pass, which is strict only when the options
-// o turn recovery off: a stream, which does not fall back to a recovery pass, or a Document without
-// recovery enabled.
+// o turn recovery off: a Document without recovery enabled.
 func strictOnly(o ParseOptions) passes {
 	return passes{strict: o.NoRecovery, mut: o.Tune.PassMut}
 }
@@ -85,9 +83,9 @@ func (r passRun) set(p *state.Parser) { p.Strict, p.RecoveryPass = r.inert, r.re
 // the missing-token limit stops, leaves the strict pass's error, without a value. Any other stop,
 // such as a compute limit or a cancellation, is the parse's as it is. A recovery pass that succeeds
 // carries the strict pass's error as its first diagnostic, before the errors it recovered, even when
-// it recovered none, as a #recover in a lookahead leaves none. The first recovered error equal to
-// it (sameSyntaxError) is left out after it, so that the list is what a stream, which delivers the
-// strict error before any element of the recovery pass, delivers.
+// it recovered none, as a #recover in a lookahead leaves none. It only leads them: the recovery
+// pass reports its errors without the first one equal to the strict error, which the recovered
+// errors leave out where they are collected, for every parse alike.
 func (ps passes) outcome(p *state.Parser, strictErr *value.SyntaxError, err error) (error, bool) {
 	if p.Aborted {
 		if _, limit := err.(*state.MissingLimitStop); limit && ps.mut != state.PassRecoveryLimitError {
@@ -105,17 +103,7 @@ func (ps passes) outcome(p *state.Parser, strictErr *value.SyntaxError, err erro
 		if ps.mut == state.PassRecoveryNoStrictDiagnostic {
 			return e, true
 		}
-		errs := append(make(value.SyntaxErrors, 0, len(e)+1), strictErr)
-		equal := func(r *value.SyntaxError) bool { return sameSyntaxError(r, strictErr) }
-		switch i := slices.IndexFunc(e, equal); {
-		case ps.mut == state.PassRecoveryDropAllEqual:
-			errs = append(errs, slices.DeleteFunc(slices.Clone(e), equal)...)
-		case i >= 0 && ps.mut != state.PassRecoveryDuplicateStrict:
-			errs = append(append(errs, e[:i]...), e[i+1:]...)
-		default:
-			errs = append(errs, e...)
-		}
-		return errs, true
+		return append(append(make(value.SyntaxErrors, 0, len(e)+1), strictErr), e...), true
 	case *value.SyntaxError:
 		if ps.mut == state.PassRecoveryError {
 			return e, false
@@ -142,19 +130,6 @@ func (ps passes) firstOptions(o ParseOptions) ParseOptions {
 		o.MissingTokens = 0
 	}
 	return o
-}
-
-// sameSyntaxError reports whether a and b report the same error: the same position and the same
-// reported content (value.SyntaxError.Message), which is the messages of @error when either has
-// any, whatever expected items they hide, and the expected items otherwise.
-func sameSyntaxError(a, b *value.SyntaxError) bool {
-	if a.Pos != b.Pos {
-		return false
-	}
-	if len(a.Messages) > 0 || len(b.Messages) > 0 {
-		return slices.Equal(a.Messages, b.Messages)
-	}
-	return slices.Equal(a.Expected, b.Expected)
 }
 
 // fallsBack returns the syntax error of a pass that ended on p with err when the pass is a strict
@@ -216,27 +191,44 @@ func (prog *Program) recoveryInserts(o ParseOptions) bool {
 }
 
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
-// of strict that ended on p, on the backend b in the closure family f: a fresh parser over the input
-// of p, with the control of the parse, whose memory counts the strict pass no longer holds, and whose
-// default compute limit, if it has one, caps the recovery pass on its own
-// (state.BudgetControl.AddPass). The new parser reads the entries of p's memo that the recovery pass
-// may take, those of the adoptable rules that some rule of active reads them for (strictReads,
-// state.Parser.TakeStrictEntries); the memory of those entries stays counted.
-// It releases p, whose input it moves, before it takes the scratch of the new parser. A reader
-// parse commits again (state.Input.ReaderCommits) when commits reads it. When reread is not nil,
-// the recovery pass reads its input from reread, the source read again from its start, with the
-// unit and the input limit of the strict pass, instead of taking the input of p.
-func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b Backend, f state.Family, control *state.BudgetControl, commits bool, reread io.Reader) (*state.Parser, error) {
+// of strict that ended on p with the error strictErr, on the backend b in the closure family f: a
+// fresh parser over the input of p (recoveryParser) that reads the entries of p's memo that the
+// recovery pass may take, those of the adoptable rules that some rule of active reads them for
+// (strictReads). A reader parse commits again (state.Input.ReaderCommits) when
+// commits reads it. When reread is not nil, the recovery pass reads its input from reread, the source
+// read again from its start, with the unit and the input limit of the strict pass, instead of taking
+// the input of p.
+func (ps passes) startRecoveryPass(p *state.Parser, strictErr *value.SyntaxError, strict, active *Program, b Backend, f state.Family, control *state.BudgetControl, commits bool, reread io.Reader) (*state.Parser, error) {
 	reads, err := active.strictReads(strict, b, f, control, state.StrictUsesOf(p.Tuning().ShareMut))
 	if err != nil {
 		return nil, err
 	}
+	q, err := ps.recoveryParser(p, active, b, f, strictErr, control, reads, reread, false)
+	if err != nil {
+		return nil, err
+	}
+	q.ReaderCommits = commits
+	return q, nil
+}
+
+// recoveryParser returns a fresh parser of active on the backend b in the family f for the recovery
+// pass that follows the strict pass that ended on p with the error strictErr: the parser of a
+// stream when stream, and otherwise a pooled one, before whose scratch it takes it releases p's.
+// The new parser reads the entries of p's memo for the rules that reads reports
+// (state.Parser.TakeStrictEntries), whose memory stays counted. It takes the input of p, or reads
+// it again from reread when that is not nil. It resumes from the last checkpoint of the strict pass
+// (resumeAt), and its recovered errors leave out the first one equal to strictErr
+// (state.Parser.StrictError). It runs under the control of the parse, whose memory counts the
+// strict pass no longer holds, and whose default compute limit, if it has one, caps the recovery
+// pass on its own (state.BudgetControl.AddPass).
+func (ps passes) recoveryParser(p *state.Parser, active *Program, b Backend, f state.Family, strictErr *value.SyntaxError, control *state.BudgetControl, reads func(rule int32) bool, reread io.Reader, stream bool) (*state.Parser, error) {
 	stats := p.Tuning().Handoff
 	if stats != nil {
 		*stats = state.HandoffStats{Strict: control.MemoryUsed()}
 	}
 	var strictHit []*state.Rule // the rules by seen index of the mutant ShareStrictHit
 	if p.Tuning().ShareMut == state.ShareStrictHit {
+		var err error
 		if strictHit, err = active.ruleSet(active.backend(b), f, control); err != nil {
 			return nil, err
 		}
@@ -244,23 +236,32 @@ func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b B
 	// What the recovery pass takes from p leaves p's scratch before p releases it, so that the
 	// recovery pass can take that scratch and the two passes do not hold two scratches at once.
 	entries := p.TakeStrictEntries(control, reads)
+	ck := p.TakeCheckpoint()
 	unit, maxInput := p.Unit, p.MaxInput
 	var in state.Input
 	if reread == nil {
 		in = p.TakeInput()
 	}
-	p.ReleaseBatchScratch()
-	q := state.AcquirePooledParser(&active.sharedProgram)
+	var q *state.Parser
+	if stream {
+		q = state.NewStreamParserOf(&active.sharedProgram, control)
+	} else {
+		p.ReleaseBatchScratch()
+		q = state.AcquirePooledParser(&active.sharedProgram)
+	}
 	q.HandStrictEntries(entries)
 	if strictHit != nil {
 		q.SetStrictHitRules(strictHit)
 	}
+	if ps.mut != state.PassRecoveryDuplicates {
+		q.StrictError = strictErr
+	}
+	ps.resumeAt(q, ck)
 	if reread != nil {
 		q.SetReaderInput(reread, unit, control, maxInput)
 	} else {
 		q.SetMovedInput(in)
 	}
-	q.ReaderCommits = commits
 	control.ReleasePass()
 	if ps.mut != state.PassRecoveryOneBudget {
 		control.AddPass(ps.mut == state.PassRecoveryCumulativeBudget)
@@ -301,4 +302,23 @@ func (active *Program) strictReads(strict *Program, b Backend, f state.Family, c
 		return nil, nil
 	}
 	return func(rule int32) bool { return int(rule) < len(read) && read[rule] }, nil
+}
+
+// keepCheckpoints makes the strict pass on p record the checkpoints of a start rule with a #stream
+// repetition (state.Parser.KeepCheckpoints) when a recovery pass follows it, which resumes from the
+// last one (resumeAt). A strict-only parse keeps none.
+func (ps passes) keepCheckpoints(p *state.Parser) {
+	if ps.recovers && ps.mut != state.PassNoCheckpoints {
+		p.KeepCheckpoints()
+	}
+}
+
+// resumeAt makes the recovery pass on q resume from ck, the checkpoint that the strict pass recorded
+// at its last commit point. When ck is nil, since no element of the streaming repetition of the start
+// rule matched (state.Parser.TakeCheckpoint), the recovery pass starts at the beginning of the input
+// (spec/runtime/streaming.md#recovery-in-a-stream).
+func (ps passes) resumeAt(q *state.Parser, ck *state.StreamCheckpoint) {
+	if ck != nil && ps.mut != state.PassRestartStream {
+		q.BeginResume(ck)
+	}
 }

@@ -348,3 +348,27 @@ rule part = "ab" #recover(skip=[^a;,!]+)`)
 		}
 	}
 }
+
+// TestStreamDiagnosticCallbackSyntaxErrorAtEnd checks that a syntax error that the diagnostic callback
+// returns for a recovery after the last element ends the stream as it is, as one that it returns
+// before an element does: it is no failure of the recovery pass, which would leave the strict error.
+func TestStreamDiagnosticCallbackSyntaxErrorAtEnd(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ grammar, input string }{
+		{`rule main = "a"* #stream ("b" #recover(skip="x")) $$`, "ax"},
+		{`rule main = ("a" #recover(skip="x"))* #stream $$`, "ax"},
+	} {
+		p := enginetest.MustCompile(t, tc.grammar)
+		stop := &value.SyntaxError{Pos: 99, Messages: []string{"stop"}}
+		for _, backend := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+			calls := 0
+			err := p.ParseStreamWith("main", strings.NewReader(tc.input), nil, engine.ParseOptions{Backend: backend, DiagnosticCallback: func(*value.SyntaxError) error {
+				calls++
+				return stop
+			}})
+			if err != error(stop) || calls != 1 {
+				t.Errorf("%v %q: %d callbacks, error %v, want the callback's", backend, tc.grammar, calls, err)
+			}
+		}
+	}
+}

@@ -195,9 +195,7 @@ func snapshotJSON(t *testing.T, s interface {
 // elements it delivers are those of the batch result, with the same errors, and it fails where the
 // batch parse fails, with its error. The stream rule repeats the start rule of each case, which
 // ends at the end of the input, so that an element that inserts at the end follows it. With
-// MissingLimitPerElement, which gives each element a limit of its own, some parse must differ. A
-// stream parse runs one recovering pass, without a strict pass before it, so the batch parse runs
-// that pass alone too (state.PassRecoveryOnly).
+// MissingLimitPerElement, which gives each element a limit of its own, some parse must differ.
 func TestStreamInsertionMatchesBatch(t *testing.T) {
 	t.Parallel()
 	for _, mutant := range []bool{false, true} {
@@ -239,7 +237,7 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 		return nil
 	}, o)
 	batch := o
-	batch.Tune = state.Tuning{PassMut: state.PassRecoveryOnly}
+	batch.Tune = state.Tuning{}
 	whole, err := prog.ParseWith("streamed", in, batch)
 	errText := func(err error) string {
 		if err == nil {

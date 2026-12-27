@@ -1,0 +1,340 @@
+//go:build !sxir_budget_controls_reference
+
+package engine_test
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
+	"syntaxir.dev/sxir/pkg/runtime/value"
+)
+
+// The tests of the passes of a parse with recovery enabled whose start rule has a #stream repetition
+// (spec/runtime/streaming.md#recovery-in-a-stream): the strict pass keeps the checkpoint of each
+// commit point of the repetition, and the recovery pass resumes from the last one, after the
+// elements that the strict pass committed, with the strict error leading its errors. A batch parse of
+// the rule follows the same rule, so that a stream delivers the elements of the batch value with its
+// errors, on every backend.
+
+// streamItems is the grammar of the items of the stream cases: an item that recovers by insertion,
+// one that the strict pass takes instead, and one that recovers by a skip.
+const streamItems = `
+rule item = "a" ";" #missing / "a" "x" / "b" ";" #missing / ("c" ";") #recover(skip=[^;]* ";")`
+
+// streamCases are the start rules with a #stream repetition xs: at the top of the body, after
+// captures and a label of the path to it, bounded by #repeat, with an element that can be empty, and
+// with no capture.
+var streamCases = []recoveryCase{
+	{"top", `@start
+rule main = xs:item* #stream $$` + streamItems, "main",
+		[]string{"", "ax", "axb", "axa;b", "b", "cz;b", "axq", "axcz;", "axaxb", "axbax", "q"}},
+	{"path", `@start
+rule main = h:"h" "(" w:(xs:item* #stream) ")" $$` + streamItems, "main",
+		[]string{"h()", "h(ax)", "h(axb)", "h(axq", "h(axb", "hq", "h(b)"}},
+	{"bounded", `@start
+rule main = xs:item#repeat(,2) #stream "z" $$` + streamItems, "main",
+		[]string{"z", "axz", "axaxz", "axbz", "axaxb", "axaxaxz", "bz"}},
+	{"empty element", `@start
+rule main = xs:item* #stream "z" $$
+rule item = "a" ";" #missing / "a" "x" / "b"?`, "main",
+		[]string{"z", "axz", "axbz", "axaz", "axq", "ax"}},
+	{"uncaptured", `@start
+rule main = item* #stream $$` + streamItems, "main",
+		[]string{"axb", "ax", "q"}},
+}
+
+var streamBackends = []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative}
+
+// streamOutcome is what a stream parse delivers: the elements, then its error.
+type streamOutcome struct {
+	elems []string
+	err   string
+	none  bool // a batch parse that returns no value
+}
+
+func (o streamOutcome) String() string {
+	return fmt.Sprintf("elements [%s], error %q", strings.Join(o.elems, " "), o.err)
+}
+
+// equal reports whether o and w report the same error and deliver the same elements; a stream that
+// fails delivers the elements committed before its error, of which a batch parse returns none.
+func (o streamOutcome) equal(w streamOutcome) bool {
+	return o.err == w.err && (o.none || w.none || strings.Join(o.elems, " ") == strings.Join(w.elems, " "))
+}
+
+func nodeJSON(n value.Node) string {
+	data, err := json.Marshal(n)
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
+
+// streamed returns what the stream parse of input delivers.
+func streamed(p *engine.Parser, input string, opts ...engine.ParseOption) streamOutcome {
+	var o streamOutcome
+	err := p.ParseStream(&smallReads{s: input}, func(n value.Node) error {
+		o.elems = append(o.elems, nodeJSON(n))
+		return nil
+	}, opts...)
+	if err != nil {
+		o.err = err.Error()
+	}
+	return o
+}
+
+// batched returns the elements of the repetition in the batch value of input, which a stream
+// delivers, and the error of the parse. The list of the repetition is the capture xs of the value, or
+// w, a group that holds only the repetition, when source information records them, and otherwise the
+// last element of the value.
+func batched(p *engine.Parser, input string, opts ...engine.ParseOption) streamOutcome {
+	var o streamOutcome
+	n, err := p.Parse(input, opts...)
+	if err != nil {
+		o.err = err.Error()
+	}
+	if !n.IsValid() {
+		o.none = true
+		return o
+	}
+	list := n.Field("xs")
+	if !list.IsValid() {
+		list = n.Field("w")
+	}
+	if !list.IsValid() {
+		list = n.Elem(n.Len() - 1)
+	}
+	for _, e := range list.Elems() {
+		o.elems = append(o.elems, nodeJSON(e))
+	}
+	return o
+}
+
+// streamDiffs returns, for every backend, the differences of the stream parse of each input from
+// its batch parse and of either from the closure backend's, under the setting mut of the driver,
+// with recovery enabled and without it.
+func streamDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string) {
+	t.Helper()
+	p, err := compileTestSource(c.grammar, c.start, enginetest.WithSourceInfo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, opts := range [][]engine.ParseOption{recovering, append(recovering[:len(recovering):len(recovering)], engine.WithoutRecovery())} {
+		for _, input := range c.inputs {
+			var first streamOutcome
+			for i, b := range streamBackends {
+				q := p.OnBackend(b).WithTuning(state.Tuning{PassMut: mut})
+				s, bt := streamed(q, input, opts...), batched(q, input, opts...)
+				if !s.equal(bt) {
+					diffs = append(diffs, fmt.Sprintf("%s %v %q: the stream delivers %v, the batch parse returns %v", c.name, b, input, s, bt))
+				}
+				if i == 0 {
+					first = bt
+				} else if !bt.equal(first) {
+					diffs = append(diffs, fmt.Sprintf("%s %v %q: %v, closure %v", c.name, b, input, bt, first))
+				}
+			}
+		}
+	}
+	return diffs
+}
+
+// TestStreamRecoveryMatchesBatch checks that a stream with recovery enabled delivers the elements
+// and errors of the batch parse, on valid and invalid inputs, on every backend.
+func TestStreamRecoveryMatchesBatch(t *testing.T) {
+	t.Parallel()
+	for _, c := range streamCases {
+		for _, d := range streamDiffs(t, c, 0) {
+			t.Error(d)
+		}
+	}
+}
+
+// resumeDiffs returns the differences of the parses with recovery enabled of the inputs that the
+// strict pass rejects from the resumption of the recovery pass, under the setting mut of the
+// driver: the elements that the strict stream delivers before its error lead the elements of the
+// parse with recovery enabled, which reports the strict error first.
+func resumeDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, resumed int) {
+	t.Helper()
+	p, err := compileTestSource(c.grammar, c.start, enginetest.WithSourceInfo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range streamBackends {
+		q := p.OnBackend(b).WithTuning(state.Tuning{PassMut: mut})
+		for _, input := range c.inputs {
+			strict := streamed(p.OnBackend(b), input, append(recovering[:len(recovering):len(recovering)], engine.WithoutRecovery())...)
+			if strict.err == "" {
+				continue
+			}
+			for _, got := range []streamOutcome{streamed(q, input, recovering...), batched(q, input, recovering...)} {
+				if got.none {
+					continue
+				}
+				if len(strict.elems) > 0 {
+					resumed++
+				}
+				if len(got.elems) < len(strict.elems) || strings.Join(got.elems[:len(strict.elems)], " ") != strings.Join(strict.elems, " ") {
+					diffs = append(diffs, fmt.Sprintf("%s %v %q: %v does not resume after the strict elements %v", c.name, b, input, got, strict.elems))
+				}
+				if !strings.HasPrefix(got.err, strict.err) {
+					diffs = append(diffs, fmt.Sprintf("%s %v %q: %v does not lead with the strict error %q", c.name, b, input, got, strict.err))
+				}
+			}
+		}
+	}
+	return diffs, resumed
+}
+
+// TestStreamRecoveryResumes checks that the recovery pass resumes after the elements that the
+// strict pass committed, in streams and in batch parses, and that a driver that keeps no
+// checkpoints or restarts the repetition is caught.
+func TestStreamRecoveryResumes(t *testing.T) {
+	t.Parallel()
+	total := 0
+	for _, c := range streamCases {
+		diffs, resumed := resumeDiffs(t, c, 0)
+		for _, d := range diffs {
+			t.Error(d)
+		}
+		total += resumed
+	}
+	if total == 0 {
+		t.Error("no recovery pass resumes after an element")
+	}
+	for _, mut := range []int{state.PassNoCheckpoints, state.PassRestartStream} {
+		caught := false
+		for _, c := range streamCases {
+			if diffs, _ := resumeDiffs(t, c, mut); len(diffs) > 0 {
+				caught = true
+			} else if len(streamDiffs(t, c, mut)) > 0 {
+				caught = true
+			}
+		}
+		if !caught {
+			t.Errorf("mutant %d not caught", mut)
+		}
+	}
+}
+
+// TestStreamRecoveryGoldens pins the outcome of resumed recovery passes: "axb" keeps the strict
+// element "a" "x", which a restarted pass would replace by "a" with an inserted ";", and the bounded
+// repetition resumes after the strict element to reach its maximum with an inserted ";".
+func TestStreamRecoveryGoldens(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		grammar, input string
+		elems          int
+	}{
+		{streamCases[0].grammar, "axb", 2},
+		{streamCases[2].grammar, "axaz", 2},
+	} {
+		p, err := compileTestSource(tc.grammar, "main", enginetest.WithSourceInfo())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range streamBackends {
+			got := streamed(p.OnBackend(b), tc.input, recovering...)
+			t.Logf("%v %q: %v", b, tc.input, got)
+			if len(got.elems) != tc.elems || !strings.Contains(got.elems[0], `"x"`) {
+				t.Errorf("%v %q: %v", b, tc.input, got)
+			}
+		}
+	}
+}
+
+// TestStreamRecoveryUnits checks that a checkpoint charges no units: a stream with recovery enabled
+// of an input that the strict pass accepts counts the units of the strict stream.
+func TestStreamRecoveryUnits(t *testing.T) {
+	t.Parallel()
+	for _, c := range streamCases {
+		p, err := compileTestSource(c.grammar, c.start, enginetest.WithSourceInfo())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range streamBackends {
+			q := p.OnBackend(b)
+			for _, input := range c.inputs {
+				var strict, got uint64
+				so := streamed(q, input, withUnits(&strict, append(recovering[:len(recovering):len(recovering)], engine.WithoutRecovery()))...)
+				if so.err != "" {
+					continue
+				}
+				streamed(q, input, withUnits(&got, recovering)...)
+				if got != strict {
+					t.Errorf("%s %v %q: %d units, the strict stream %d", c.name, b, input, got, strict)
+				}
+			}
+		}
+	}
+}
+
+// TestStreamRecoveryDropsStrictDuplicate checks that the first error of the recovery pass equal to
+// the strict error is not reported again, in streams and in batch parses, and that a driver that
+// reports it is caught.
+func TestStreamRecoveryDropsStrictDuplicate(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ grammar, input string }{
+		{`@start
+rule main = xs:item* #stream $$
+rule item = ("b" ";") #recover(skip=[^;]* ";")`, "bz;"},
+		{`@start
+rule main = xs:item* #stream $$
+rule item = "b" ";" #missing`, "b"},
+	} {
+		p, err := compileTestSource(tc.grammar, "main", enginetest.WithSourceInfo())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mut := range []int{0, state.PassRecoveryDuplicates} {
+			for _, b := range streamBackends {
+				q := p.OnBackend(b).WithTuning(state.Tuning{PassMut: mut})
+				for _, got := range []streamOutcome{streamed(q, tc.input, recovering...), batched(q, tc.input, recovering...)} {
+					t.Logf("mutant %d %v %q: %v", mut, b, tc.input, got)
+					n := strings.Count(got.err, "\n") + 1
+					if want := 1 + btoi(mut != 0); n != want {
+						t.Errorf("mutant %d %v %q: %d errors, want %d: %v", mut, b, tc.input, n, want, got)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestStreamRecoveryRecursiveStartDiagnostics checks the diagnostics of the recovery pass of a stream
+// whose start rule a nested call reaches, so that its top call is memoized and takes a mark of the
+// recovered errors: the commits settle the errors before them, and the strict pass's error, which
+// the stream delivers first, is no entry of that record. The callback and the tail receive the
+// strict error first, then the errors that the batch parse reports after it.
+func TestStreamRecoveryRecursiveStartDiagnostics(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(`@start
+rule main = stmt* #stream fin
+rule stmt = "(" main ")" / ([a-z]+ "=" [0-9]+ ";") #recover(skip=[^;!()]* ";")
+rule fin = "!" #recover(skip=[^!()]* "!") / ""`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{"(a=1;b;)", "a;(b;(c=1;d;)e;)f;"} {
+		for _, b := range streamBackends {
+			q := p.OnBackend(b)
+			var want value.SyntaxErrors
+			if _, err := q.Parse(input, recovering...); !errors.As(err, &want) {
+				t.Fatalf("%v %q: %v", b, input, err)
+			}
+			var got []string
+			opts := append(recovering[:len(recovering):len(recovering)], engine.WithDiagnosticLimit(len(want)),
+				engine.WithDiagnosticCallback(func(e *value.SyntaxError) error { got = append(got, e.Error()); return nil }))
+			err := q.ParseStream(&smallReads{s: input}, func(value.Node) error { return nil }, opts...)
+			if err == nil || err.Error() != want.Error() || strings.Join(got, "\n") != want.Error() {
+				t.Errorf("%v %q: callbacks %q, error %v, want %v", b, input, got, err, want)
+			}
+		}
+	}
+}

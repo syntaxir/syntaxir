@@ -165,9 +165,6 @@ const (
 	// PassRecoveryLimitError returns the missing-token limit error of a recovery pass that the limit
 	// stops, instead of the strict pass's error.
 	PassRecoveryLimitError
-	// PassRecoveryDuplicateStrict keeps the first recovered error equal to the strict pass's error
-	// after it.
-	PassRecoveryDuplicateStrict
 	// PassRecoveryOneBudget keeps the default compute limit of the strict pass alone for both passes.
 	PassRecoveryOneBudget
 	// PassRecoveryCumulativeBudget gives the recovery pass, under the default compute limit, what
@@ -186,9 +183,6 @@ const (
 	// recovery pass, as that of a reader of chunks does, instead of the recovery pass reading the
 	// source again.
 	PassReaderAtKept
-	// PassRecoveryDropAllEqual leaves out every recovered error equal to the strict pass's error
-	// after it, not the first alone.
-	PassRecoveryDropAllEqual
 	// PassRecoveryErrorBuilt builds and charges the final error of a recovery pass that fails.
 	PassRecoveryErrorBuilt
 	// PassRecoveryNoStrictDiagnostic leaves the strict pass's error out of the diagnostics of a
@@ -199,6 +193,15 @@ const (
 	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
 	// the recovery program instead of its ID in the strict program (Rule.StrictID).
 	PassStrictOwnID
+	// PassRecoveryDuplicates reports the first error of the recovery pass equal to the strict pass's
+	// error, which the parse leaves out (Parser.StrictError unset).
+	PassRecoveryDuplicates
+	// PassNoCheckpoints keeps no checkpoint in the strict pass of a start rule with a #stream
+	// repetition, so that its recovery pass starts at the beginning of the input.
+	PassNoCheckpoints
+	// PassRestartStream starts the recovery pass at the beginning of the input although the strict
+	// pass kept a checkpoint.
+	PassRestartStream
 )
 
 // The settings of Tuning.DocPassMut.

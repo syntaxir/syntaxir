@@ -230,7 +230,7 @@ func (f *operatorsRuleCallFrame) next(mc *ivmMachine, vm *Program, res iresult) 
 
 // ruleFlow returns the Flow body that a call of r runs, as Program.ruleFlow does.
 func (mc *ivmMachine) ruleFlow(r *state.Rule) *xflow {
-	if f := mc.streams[r.ID]; f != nil && mc.p.StreamsIn(r.ID, r.Rec) {
+	if f := mc.streams[r.ID]; f != nil && mc.p.TopBody(r.ID, r.Rec) {
 		return f
 	}
 	return mc.flows[r.ID]
