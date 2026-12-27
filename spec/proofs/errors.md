@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input, whether the parse records
@@ -28,9 +28,6 @@ below treats a parse that the nesting limit stops, and *The Limit of Missing Tok
 the limit of missing tokens stops. In a parse with insertion the recovered errors of an outcome
 include the errors of the insertions on its path, in the order in which they were recorded, and
 the reference parse $\mathcal{R}$ inserts with no limit of attempts. A
-parse of a [Document](../runtime/documents.md) with insertion is not
-covered: the [Documents](documents.md) theorem, on which Lemma 2 rests for
-Documents, is stated for parses without insertion. A
 [stream parse](../runtime/streaming.md) is not treated: the proof covers the
 parses that return one result for the whole input, and the
 [streaming proof](streaming.md) relates the errors of a stream to them.
@@ -131,7 +128,7 @@ read from the outcome of the start rule (Setting). $\square$
 A parse that answers calls from its memo, that reuses the records of run
 sites or skip runs, that shares the evaluations of the levels of an Operators
 Rule through carries, or that is a parse of a Document after any sequence of
-edits and inserts no missing tokens, reports the errors that $\mathcal{R}$
+edits, with or without insertion, reports the errors that $\mathcal{R}$
 reports.
 
 *Proof.* The [memoization
@@ -165,7 +162,9 @@ without them; $\mathcal{R}$ has no limit of attempts, so that premise holds of
 it. The
 [Documents theorem](documents.md#theorem-document-parses-equal-fresh-parses)
 shows that a parse of a Document returns what a parse of its current text from
-scratch returns; that theorem is stated for parses without insertion.
+scratch returns, and the [theorem with
+insertion](documents.md#theorem-document-parses-with-insertion) shows the same
+of a Document with a limit of missing tokens, with the same insertions.
 $\square$
 
 ## Lemma 3 (Values That Are Not Built)
@@ -355,15 +354,13 @@ alternative began.
 
 Every parse of the grammar from the start rule on the input, in a recording
 mode, with or without the insertion of `#missing` tokens, that no limit
-stops, that is not a parse of a Document with insertion, that is not a
-stream parse and that is not a reader parse that drops input below
-commit points,
-reports the errors that $\mathcal{R}$ reports, whichever calls it answers
-from its memo, whichever records it reuses, whichever Document it parses
-without insertion,
-whichever calls evaluate a twin and whichever alternatives it skips by the
-next character or through leading trivia. These errors are a function of the grammar, the start rule, the position unit,
-the input, the recording mode and whether the parse inserts missing tokens.
+stops, that is not a stream parse and that is not a reader parse that drops
+input below commit points, reports the errors that $\mathcal{R}$ reports,
+whichever calls it answers from its memo, whichever records it reuses,
+whichever Document it parses, whichever calls evaluate a twin and whichever
+alternatives it skips by the next character or through leading trivia. These
+errors are a function of the grammar, the start rule, the position unit, the
+input, the recording mode and whether the parse inserts missing tokens.
 
 *Proof.* Lemmas 2 to 5 compose: the induction of the memoization theorem
 holds with the twins of Lemma 3, whose outcomes differ only in values that
@@ -481,7 +478,9 @@ $\mathcal{R}$, which has no limit. Whether the limit stops a parse does not
 depend on its memo: the memoized parse takes the attempts of the parse that
 evaluates every call, in the same order
 ([Memoization](memoization.md#theorem-memoization-never-changes-the-result),
-*The budget*). It does depend on carries, which the specification fixes for
+*The budget*), and a parse of a Document takes those of a parse of its text
+from scratch ([Documents](documents.md#missing-token-insertion), *Attempts*).
+It does depend on carries, which the specification fixes for
 every backend: a level that takes a carry attempts no insertion
 ([Expressions That Repeat Cost](../runtime/parsing.md#expressions-that-repeat-cost)),
 so a parse with carries takes at most the attempts of the parse without them
