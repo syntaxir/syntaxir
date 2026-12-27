@@ -59,11 +59,13 @@ func sharingDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 	return diffs, checked, lower
 }
 
-// spineCase is a statement spine: the rule of a statement recovers, and the statements, their names
+// spineCase is a statement spine: the rule of an item recovers, and the statements, their names
 // and their expressions reach no #recover and no #missing. Each statement tries a call before an
-// assignment, so the strict pass calls the name of each statement twice and memoizes it.
+// assignment, so the strict pass calls the name of each statement twice and memoizes it, and each
+// item is called twice, so the strict pass memoizes the items too, whose entries the hand-off drops.
 var spineCase = recoveryCase{"spine", `
-rule prog = (stmt #recover(skip=[^;]* ";"))* $$
+rule prog = (item "!" / item)* $$
+rule item = stmt #recover(skip=[^;]* ";")
 rule stmt = call / assign
 rule call = name "(" expr ")" ";"
 rule assign = name "=" expr ";"
