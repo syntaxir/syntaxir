@@ -200,11 +200,12 @@ stay delivered.
 The compute units of both passes add up, as for a batch parse
 ([Compute Units](parsing.md#compute-units)). An explicit `Compute` limit applies
 to the sum, and the default budget of a stream applies to each pass on its own
-([Default Limits](parsing.md#default-limits)). The recovery pass reads the
-strict pass's memo entries of
-[pass-independent rules](parsing.md#pass-independent-rules) that start at or
-after the position of the checkpoint it continues from, and none that starts
-before it. A finite `Memory` is a hard bound, and what a parse keeps
+([Default Limits](parsing.md#default-limits)). The recovery pass
+[adopts](parsing.md#pass-independent-rules) the strict pass's memo entries of
+adoptable rules that start at or after the position of the checkpoint it continues
+from, and none that starts before it. Since a stream stores every result, it defers
+no call. A commit of the recovery pass drops an adopted entry before the commit
+point as it drops any other result. A finite `Memory` is a hard bound, and what a parse keeps
 for a possible recovery pass counts against it: the checkpoint and, for a reader,
 the strict entries that it keeps for the recovery pass and, from a source without
 a size, the input that the pass would read again. The entries are a cache, which
