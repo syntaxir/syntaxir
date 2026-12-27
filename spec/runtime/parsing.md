@@ -1122,8 +1122,10 @@ another value other than one that backtracking undid (an assignment of a value
 equal to the one the variable holds keeps the environment), takes the settled
 outcome instead of evaluating the
 `skip` and the operator parts again, and makes its own checks with it: its
-binding level, the associativity of the operator that it applied last, and
-whether an application would consume no input. When a level parses the right
+binding level, the associativity of the operator that it applied last, the
+bound that this operator sets on the operators after its operand
+([Operators after a right operand](../language/operators-rule.md#parsing-rules)),
+and whether an application would consume no input. When a level parses the right
 operand of the selected infix part and that right operand fails, the carry
 records the failure, keyed by the part and the minimum binding level of the
 right operand, and a level around it that took the carry and would parse the
