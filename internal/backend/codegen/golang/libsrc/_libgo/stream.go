@@ -189,8 +189,9 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	p.Stream.tail.limit = o.diagnosticLimit
 	p.Stream.maxInput = o.maxInput
 	p.setDeferMemo()
-	// One limit for the whole stream: the insertions before a delivered element stay on the path, as
-	// no backtracking reaches them, so the stream inserts what the batch parse does.
+	// One limit for the whole stream, whose attempts its commits keep counted; a commit drops the
+	// insertions before it (commitMissing), which no backtracking reaches, so the stream inserts what
+	// the batch parse does.
 	p.startMissing(o)
 	o.control.attachMemory(p)
 	p.Control.Check()

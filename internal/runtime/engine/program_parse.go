@@ -540,8 +540,9 @@ func (active *Program) runStreamPass(p *state.Parser, o ParseOptions, rule *stat
 	p.SetTuning(o.Tune)
 	run.set(p)
 	if !run.strict && o.MissingTokens > 0 && active.HasMissing {
-		// One limit for the whole stream. The insertions before a committed element stay on the
-		// path, as no backtracking reaches them, so the stream inserts what the batch parse does.
+		// One limit for the whole stream, whose attempts its commits keep counted. A commit drops
+		// the insertions before it (state.Parser.CommitMissing), which no backtracking reaches, so
+		// the stream inserts what the batch parse does.
 		p.StartMissing(o.MissingTokens)
 	}
 	control.AttachMemory(p)
