@@ -92,20 +92,11 @@ type watermark struct{ floor, window, anchors int }
 // does, and returns the state of its watermark.
 func watermarkState(t testing.TB, prog *Program, in string, o ParseOptions) watermark {
 	t.Helper()
-	active, _, control, err := prog.admitParse(prog.ResolveStart("main"), o, optionsFamily(o), false, chunkSource())
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
-	p.SetReaderInput(&budgetStreamReader{chunks: chunks(in, 3)}, o.Unit, control, int(state.ResolveInput(o.Limits.Input)))
-	control.AttachMemory(p)
-	p.MaxDepth, _ = state.DepthLimit(o, o.Backend)
-	p.DeferMemo = true
+	var w watermark
 	o.Tune.PoisonDropped = true
-	p.SetTuning(o.Tune)
-	_, _ = active.Run(p, o.Backend, prog.ResolveStart("main"))
-	return watermark{p.Floor, len(p.Bs) + len(p.In), p.MaxAnchors()}
+	o.Tune.PassEnd = func(p *state.Parser, _ error) { w = watermark{p.Floor, len(p.Bs) + len(p.In), p.MaxAnchors()} } // the last pass's
+	_, _ = prog.ParseReaderWith("main", &budgetStreamReader{chunks: chunks(in, 3)}, o)
+	return w
 }
 
 // readerDiffers reports whether a reader parse of in, in chunks of 3 bytes, differs from the string

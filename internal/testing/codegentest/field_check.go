@@ -35,7 +35,9 @@ var FieldCheckFields = map[string]string{
 // FieldCheckGrammar gives S a field F of type typ, set from the dynamically typed value of val, which
 // the grammar must cast to typ. Constructing S succeeds with an accepted value (input
 // "<value>.") and is an action error of the cast otherwise; in a predicate (input "<value>!")
-// the rejected value makes the predicate fail, so the rule no matches instead.
+// the rejected value makes the predicate fail, so the rule no matches instead. The Error value "?"
+// comes from a #recover, which only a recovery pass runs, so nothing accepts "?" in the strict pass:
+// the rule no takes it by the same #recover.
 func FieldCheckGrammar(typ string) string {
 	return `type Int = { Text string }
 type Alias ~ Int
@@ -45,7 +47,7 @@ type Result ~ S | Int
 rule main Result = nodeCase / nodePred / no
 rule nodeCase = v:val "." => S{F: $v.(` + typ + `)}
 rule nodePred = v:val {S{F: $v.(` + typ + `)} != nil} "!" => Int{Text: "yes"}
-rule no = [a-z!.?;]+ => Int{Text: "no"}
+rule no = ([a-z!.;] / vr)+ => Int{Text: "no"}
 rule val _ = vm / vt / vl / vk / ve / vn / vq / vr / vw / vp / vz / vi / vs / vb
 rule vm = "m"
 rule vt = "t" => Int{Text: "t"}

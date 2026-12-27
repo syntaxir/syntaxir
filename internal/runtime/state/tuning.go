@@ -63,9 +63,19 @@ type Tuning struct {
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
 	// missed changes the result.
 	PoisonDropped bool
-	// PassMut, when not 0, breaks how a recovery pass reads the strict memo (the Pass constants), for
-	// the tests of the passes.
+	// PassMut, when not 0, selects the reference of the passes of a batch parse with recovery
+	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
+	// driver of the passes (the other Pass constants), for the tests of the passes.
 	PassMut int
+	// PassEnd, when not nil, receives the parser of each pass of a whole-input parse and the error
+	// that the pass ended with when the pass ends, before the parser is moved to the next pass or
+	// released, so that the tests that check the state of a parse, or a stop inside a pass that the
+	// driver replaces with the strict error (MissingLimitStop), read it from the parse that the
+	// entry points run.
+	PassEnd func(p *Parser, err error)
+	// DocPassMut, when not 0, breaks the two memos of a Document with recovery enabled (the DocPass
+	// constants), for the tests of the Document's passes.
+	DocPassMut int
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -122,7 +132,68 @@ func (p *Parser) SetTuning(t Tuning) { p.tune = t }
 
 // The settings of Tuning.PassMut.
 const (
+	// PassRecoveryOnly runs a parse with recovery enabled as one recovering pass, without a strict
+	// pass: the parse that the passes replace, which the tests compare the recovery pass with.
+	PassRecoveryOnly = iota + 1
+	// PassStrictRecovers leaves #recover active in the strict pass (Parser.Strict unset).
+	PassStrictRecovers
+	// PassStrictInsertionProgram runs the strict pass on the program with insertion, without
+	// inserting.
+	PassStrictInsertionProgram
+	// PassStrictPlainProgram runs the strict pass on the program of the parse instead of the strict
+	// program, whose leaders leave out the left calls of the skips of recoveries.
+	PassStrictPlainProgram
+	// PassRecoveryError returns the recovery pass's syntax error when both passes fail.
+	PassRecoveryError
+	// PassRecoveryLimitError returns the missing-token limit error of a recovery pass that the limit
+	// stops, instead of the strict pass's error.
+	PassRecoveryLimitError
+	// PassRecoveryDuplicateStrict keeps the first recovered error equal to the strict pass's error
+	// after it.
+	PassRecoveryDuplicateStrict
+	// PassRecoveryOneBudget keeps the default compute limit of the strict pass alone for both passes.
+	PassRecoveryOneBudget
+	// PassRecoveryBitsJoined enables recovery in a parse without insertion when a #recover can fail
+	// by the analysis of either recovery program, not that of the program the parse runs.
+	PassRecoveryBitsJoined
+	// PassRereadCounted keeps the whole input of a reader parse in the window of its strict pass,
+	// counted in the memory of the strict pass, instead of keeping what the watermark drops aside.
+	PassRereadCounted
+	// PassRecoveryDropAllEqual leaves out every recovered error equal to the strict pass's error
+	// after it, not the first alone.
+	PassRecoveryDropAllEqual
+	// PassRecoveryErrorBuilt builds and charges the final error of a recovery pass that fails.
+	PassRecoveryErrorBuilt
+	// PassRecoveryNoStrictDiagnostic leaves the strict pass's error out of the diagnostics of a
+	// recovery pass that succeeds.
+	PassRecoveryNoStrictDiagnostic
+	// PassRecoveryUnits drops the units of the strict pass when the recovery pass starts.
+	PassRecoveryUnits
 	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
 	// the recovery program instead of its ID in the strict program (Rule.StrictID).
-	PassStrictOwnID = iota + 1
+	PassStrictOwnID
+)
+
+// The settings of Tuning.DocPassMut.
+const (
+	// DocPassShareNone runs the recovery pass of a Document without reading the strict memo.
+	DocPassShareNone = iota + 1
+	// DocPassOneMemo runs both passes of a Document on the strict memo.
+	DocPassOneMemo
+	// DocPassEditStrictOnly applies an edit of a Document to the strict memo only.
+	DocPassEditStrictOnly
+	// DocPassAbortKeepsOther drops only the memo of the pass that an interruption stops.
+	DocPassAbortKeepsOther
+	// DocPassStatsLast reports the counts of the last pass of a parse as the parse's.
+	DocPassStatsLast
+	// DocPassMemoryOwnOnly leaves the memo of the other pass out of the memory of a pass.
+	DocPassMemoryOwnOnly
+	// DocPassLimitDropsBoth drops both memos when the missing-token limit stops the recovery pass.
+	DocPassLimitDropsBoth
+	// DocPassStreamTopHit answers the top call of a start rule with #stream from the strict memo in
+	// the strict pass of a Document also when the entry is a failure.
+	DocPassStreamTopHit
+	// DocPassReleaseBoth drops both memos of a Document whose caches pass its memory limit, where
+	// releasing the recovery memo would bring them within it.
+	DocPassReleaseBoth
 )

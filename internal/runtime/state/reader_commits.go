@@ -247,6 +247,14 @@ func (p *Parser) dropBelow(w int) {
 	if w-p.Memo.Base >= 1024 {
 		p.pruneBelow(w)
 	}
+	if r := p.reread; r != nil {
+		if p.Unit == input.Bytes {
+			r.bs = append(r.bs, p.Bs[r.end-p.Base:f-p.Base]...)
+		} else {
+			r.rs = append(r.rs, p.In[r.end-p.Base:f-p.Base]...)
+		}
+		r.end = f
+	}
 	if p.tune.PoisonDropped {
 		p.lineCol(f) // the line starts below f are found before the units go
 		p.poison(f)

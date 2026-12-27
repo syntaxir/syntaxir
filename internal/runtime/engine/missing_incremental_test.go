@@ -11,7 +11,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
-	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -115,8 +114,9 @@ func minimalEdit(from, to string, u sxirinput.PositionUnit) (start, end int, tex
 }
 
 // TestDocumentInsertionLimitKeepsSnapshot checks that a reparse of a Document that reaches the
-// missing-token limit fails without a snapshot, keeping the one published before it, and that the
-// parse after an edit within the limit again matches the parse from scratch.
+// missing-token limit fails without a snapshot, with the error of its strict pass, as the parse from
+// scratch does, keeping the snapshot published before it, and that the parse after an edit within the
+// limit again matches the parse from scratch.
 func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, "rule main = item* $$\nrule item = \"a\" \";\" #missing")
@@ -134,9 +134,14 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 		if err := d.Edit(3, 3, "aa"); err != nil {
 			t.Fatal(err)
 		}
-		var limit *runtime.MissingTokenLimitError
-		if s, err := d.SnapshotWith(o); s != nil || !errors.As(err, &limit) {
-			t.Fatalf("%v: past the limit: snapshot %v, error %v", b, s, err)
+		var limit *state.MissingLimitStop
+		_, scratch := prog.ParseWith("main", "a;aaa", withLimitStop(o, &limit))
+		var strict *value.SyntaxError
+		if limit == nil || !errors.As(scratch, &strict) {
+			t.Fatalf("%v: the parse from scratch: %v, limit stop %v", b, scratch, limit)
+		}
+		if s, err := d.SnapshotWith(o); s != nil || !errors.As(err, &strict) || err.Error() != scratch.Error() {
+			t.Fatalf("%v: past the limit: snapshot %v, error %v, from scratch %v", b, s, err, scratch)
 		}
 		if after := snapshotJSON(t, first); after != before {
 			t.Errorf("%v: the published snapshot changed:\n before %s\n after  %s", b, before, after)
@@ -149,6 +154,17 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 			t.Errorf("%v: after the failed parse:\n document     %s\n from scratch %s", b, got, want)
 		}
 	}
+}
+
+// withLimitStop returns o, which then stores in *stop the stop of a pass of the parse at the limit of
+// missing tokens, whose error the strict error replaces.
+func withLimitStop(o ParseOptions, stop **state.MissingLimitStop) ParseOptions {
+	o.Tune.PassEnd = func(_ *state.Parser, err error) {
+		if s, ok := err.(*state.MissingLimitStop); ok {
+			*stop = s
+		}
+	}
+	return o
 }
 
 func isSyntaxErrors(err error) bool {
@@ -175,7 +191,9 @@ func snapshotJSON(t *testing.T, s interface {
 // elements it delivers are those of the batch result, with the same errors, and it fails where the
 // batch parse fails, with its error. The stream rule repeats the start rule of each case, which
 // ends at the end of the input, so that an element that inserts at the end follows it. With
-// MissingLimitPerElement, which gives each element a limit of its own, some parse must differ.
+// MissingLimitPerElement, which gives each element a limit of its own, some parse must differ. A
+// stream parse runs one recovering pass, without a strict pass before it, so the batch parse runs
+// that pass alone too (state.PassRecoveryOnly).
 func TestStreamInsertionMatchesBatch(t *testing.T) {
 	t.Parallel()
 	for _, mutant := range []bool{false, true} {
@@ -217,7 +235,7 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 		return nil
 	}, o)
 	batch := o
-	batch.Tune = state.Tuning{}
+	batch.Tune = state.Tuning{PassMut: state.PassRecoveryOnly}
 	whole, err := prog.ParseWith("streamed", in, batch)
 	errText := func(err error) string {
 		if err == nil {

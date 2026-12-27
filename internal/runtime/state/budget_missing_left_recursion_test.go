@@ -60,10 +60,14 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		ctxOff    bool
 	}
 	type usage struct{ compute, memory uint64 }
+	// The strict pass fails at the first "b", where only the skip of g goes on, so the recovery pass
+	// runs and the compute is the units of both passes: the strict pass's, then the 43 of the
+	// recovery pass. The memory is the larger of the two passes, the recovery pass's
+	// (spec/runtime/parsing.md, "Strict-First Recovery").
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 21508},
-		{engine.Closure, true, 10, false}:            {43, 5084},
-		{engine.Closure, false, 0, true}:             {43, 23052},
+		{engine.Closure, false, 10, false}:           {53, 21508},
+		{engine.Closure, true, 10, false}:            {53, 5084},
+		{engine.Closure, false, 0, true}:             {52, 23052},
 		{engine.Bytecode, false, 0, true}:            {43, 51660},
 		{engine.BytecodeIterative, false, 0, true}:   {43, 53884},
 		{engine.Bytecode, false, 10, false}:          {43, 50116},

@@ -79,9 +79,12 @@ type Rule struct {
 	// Missing reports that the rule or a rule it calls has a #missing insertion.
 	Missing bool
 	// Recovers reports that the rule or a rule it calls has a #recover whose expression is not
-	// proven to succeed in the recovery passes (recoverCanFail), anywhere in its body, lookaheads
-	// included: a parse from the rule may recover, so its strict pass differs from its recovery pass.
-	Recovers bool
+	// proven to succeed by the analysis of the recovery program without insertion (recoverCanFail),
+	// anywhere in its body, lookaheads included: a parse from the rule without insertion may
+	// recover, so its strict pass differs from its recovery pass. RecoversIns is the same fact for
+	// the recovery program with insertion, by the insertion analysis; a parse from the rule with
+	// insertion may also insert when the rule is Missing.
+	Recovers, RecoversIns bool
 }
 
 // Cyclic reports a rule on a left-recursion cycle.
@@ -583,13 +586,13 @@ func (c *computer) alwaysSucceeds(n core.Node, a analysis) bool {
 	return false
 }
 
-// recoverCanFail reports that the expression of the recovery n is not proven to succeed in the
-// recovery passes, with insertion or without: by the analyses that count the calls of skips as left
-// calls, since a skip can close a left-recursion cycle that only the recovery pass grows, on which
-// the expression can read a failing seed. The strict analysis, in which the skip makes no call, may
-// prove more.
-func (c *computer) recoverCanFail(n *core.Recover) bool {
-	return !c.succeedsEveryMode(n.Body)
+// recoverCanFail reports that the expression of the recovery n is not proven to succeed by the
+// analysis a of a recovery program, without insertion or with it. Those analyses count the calls of
+// skips as left calls, since a skip can close a left-recursion cycle that only the recovery pass
+// grows, on which the expression can read a failing seed; the strict analysis, in which the skip
+// makes no call, may prove more.
+func (c *computer) recoverCanFail(n *core.Recover, a analysis) bool {
+	return !c.alwaysSucceeds(n.Body, a)
 }
 
 // succeedsEveryMode reports a proof that n cannot fail at any position in a parse with token
@@ -834,7 +837,7 @@ func (c *computer) memo() {
 		}
 		return false
 	}
-	missing, recovers := make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules))
+	missing, recovers, recoversIns := make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules))
 	for _, id := range c.order {
 		r := &c.rules[id]
 		r.Memo = !r.Leader
@@ -844,15 +847,15 @@ func (c *computer) memo() {
 			case *core.Missing:
 				missing[id] = true
 			case *core.Recover:
-				if c.recoverCanFail(n) {
-					recovers[id] = true
-				}
+				recovers[id] = recovers[id] || c.recoverCanFail(n, plainAnalysis)
+				recoversIns[id] = recoversIns[id] || c.recoverCanFail(n, insertionAnalysis)
 			}
 		})
 	}
 	c.propagate(missing)
 	c.propagate(recovers)
+	c.propagate(recoversIns)
 	for _, id := range c.order {
-		c.rules[id].Missing, c.rules[id].Recovers = missing[id], recovers[id]
+		c.rules[id].Missing, c.rules[id].Recovers, c.rules[id].RecoversIns = missing[id], recovers[id], recoversIns[id]
 	}
 }

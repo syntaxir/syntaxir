@@ -367,6 +367,7 @@ func (prog *Program) Run(p *state.Parser, b Backend, start string) (n *valueimpl
 		}
 	}()
 	p.BeginCommits()
+	p.Top = r
 	v, ok := p.Call(r, 0)
 	if ok && p.AtEOF() {
 		if len(p.Recovered) > 0 {
@@ -439,7 +440,14 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	if err := prog.checkMode(o, false); err != nil {
 		return err
 	}
-	active, rule, control, err := prog.admitParse(start, o, optionsFamily(o), true, chunkSource())
+	if err := prog.admitPasses(start, o); err != nil {
+		return err
+	}
+	// Without recovery the stream is its strict pass alone, which runs the strict program without
+	// insertion. With recovery a stream is today's single recovering parse.
+	ps := strictOnly(o)
+	strict := ps.strict
+	active, rule, control, err := prog.admitFirst(start, o, ps, optionsFamily(o), true, chunkSource())
 	if err != nil {
 		return err
 	}
@@ -447,7 +455,8 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	control.Check()
 	p := state.NewControlledStreamParser(&active.sharedProgram, r, o.Unit, control)
 	p.SetTuning(o.Tune)
-	if o.MissingTokens > 0 && active.HasMissing {
+	p.Strict = strict
+	if !strict && o.MissingTokens > 0 && active.HasMissing {
 		// One limit for the whole stream. The insertions before a committed element stay on the
 		// path, as no backtracking reaches them, so the stream inserts what the batch parse does.
 		p.StartMissing(o.MissingTokens)
