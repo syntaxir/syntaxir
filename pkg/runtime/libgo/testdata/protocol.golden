@@ -1,4 +1,4 @@
-protocol 79
+protocol 80
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -84,6 +84,7 @@ func RunParseSourceConverted[T any](*Rule, ReaderSource, parseOptions, func(*syn
 func RunParseSourceResolved(*Rule, ReaderSource, parseOptions) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
 func RunParseStream(*Rule, io.Reader, func(syntaxir.dev/sxir/pkg/runtime/value.Node) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
 func RunParseStreamWithBudget(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
+func SameSyntaxError(*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) bool
 func SetInsertion([]*Rule, []*Rule)
 func SetMemoReport(*string)
 func SetNodeElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
@@ -91,8 +92,10 @@ func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetStorageReport(*syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts)
+func SetStreamBody(*Rule, *Rule)
 func SetStrict([]*Rule, []*Rule)
 func SetTInsertion([]*TRule, []*TRule)
+func SetTStreamBody(*TRule, *TRule)
 func SetTStrict([]*TRule, []*TRule)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
@@ -127,6 +130,7 @@ func TSetNodeType(any, uint16) any
 func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
+func TraceTRule(*TRule) *TRule
 func TraceTRules([]*TRule) []*TRule
 func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, TMover, func(any) T) (T, error)
 func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) any
@@ -185,6 +189,10 @@ method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, 
 method (*Parser) BacktrackCarry(int)
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) Checkpoint(int, bool, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) CheckpointItem(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
+method (*Parser) CheckpointSlot(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
+method (*Parser) CheckpointsIn(int, bool) bool
 method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) DropKids(int)
 method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
@@ -270,7 +278,9 @@ method (*Parser) ReplayMissing(missingSeed, recEntry, bool)
 method (*Parser) Reset(Mark)
 method (*Parser) ResetMissing(int)
 method (*Parser) Restore(int, int)
+method (*Parser) RestoreItem() *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) RestoreMissing(int, int, int)
+method (*Parser) RestoreSlot() *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ResumeBegin(*RunState)
 method (*Parser) ResumeEnd(*RunState, bool, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) ResumeFinish(*RunState)
@@ -278,6 +288,8 @@ method (*Parser) ResumeMore(*RunState) bool
 method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ResumeOn() bool
 method (*Parser) ResumeStart(int, int, int, bool) *RunState
+method (*Parser) ResumeStream(int) (int, bool)
+method (*Parser) ResumesIn(int, bool) bool
 method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
@@ -398,6 +410,9 @@ method (*TParser) BacktrackCarry(int)
 method (*TParser) Bind(int, func(*TActCtx) (any, any)) bool
 method (*TParser) Call(*TRule, int) (any, bool)
 method (*TParser) CallMemo(*TRule, func(*TParser) (any, bool)) (any, bool)
+method (*TParser) Checkpoint(int, bool, any, bool)
+method (*TParser) CheckpointItem(any)
+method (*TParser) CheckpointSlot(any)
 method (*TParser) ClassFast(*Class) bool
 method (*TParser) ClassFastLogical(*Class) bool
 method (*TParser) ClassSkip(*Class, ExpID) bool
@@ -444,6 +459,8 @@ method (*TParser) Predicate(func(*TActCtx) (any, any)) bool
 method (*TParser) PushKid(any)
 method (*TParser) RecoverAttr(tmatcher, tmatcher, bool) (any, bool)
 method (*TParser) Reset(Mark)
+method (*TParser) RestoreItem() any
+method (*TParser) RestoreSlot() any
 method (*TParser) ResumeBegin(*TRunState)
 method (*TParser) ResumeEnd(*TRunState, bool, any)
 method (*TParser) ResumeFinish(*TRunState)
@@ -451,6 +468,7 @@ method (*TParser) ResumeMore(*TRunState) bool
 method (*TParser) ResumeNext(*TRunState) (any, bool)
 method (*TParser) ResumeOn() bool
 method (*TParser) ResumeStart(int, int, int, bool) *TRunState
+method (*TParser) ResumeStream(int) (int, bool)
 method (*TParser) RunBegin(int, bool, bool)
 method (*TParser) ScanKids(int, int, int, int) []any
 method (*TParser) ScopeValue(Shaper, any, int) any
@@ -597,7 +615,7 @@ type OperatorsRuleAttempt struct{Op *OperatorsRuleOp; Frame *CaptureFrame; V *sy
 type OperatorsRuleCarry struct{FailOp *OperatorsRuleOp; FailMin int}
 type OperatorsRuleLine struct{Scope []string; FreshFrame bool; Span bool; OpUnused bool; M matcher; Action func(*ActCtx) (any, any); Value Shaper}
 type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *OperatorsRuleLine}
-type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Strict bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
+type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Strict bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Silent int; Expectations bool; Recovered []recEntry; StrictError *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
 type ReaderSource struct{}
 type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Recovers bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
