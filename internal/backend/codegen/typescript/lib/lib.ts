@@ -1902,9 +1902,10 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
       memo.entries = d.memoEntries;
       memo.runs = d.runs;
       memo.runGen = d.gen;
-      document.evaluated += d.evaluated;
-      document.reused += d.reused;
-      document.resumed += d.resumed;
+      const counts = recovery ? document.recoveryCounts : document.strictCounts;
+      counts.evaluated = d.evaluated;
+      counts.reused = d.reused;
+      counts.resumed = d.resumed;
       return { res, stopped: false, stop: null, p };
     }
     return { res: result(p, p.call(r, 0)), stopped: false, stop: null, p };
@@ -2095,11 +2096,11 @@ export class DocumentMemo {
   // edits is the log of the edits since the memos were last dropped; an entry accounts for the first
   // MemoEntry.vgen of them.
   edits: DocumentEdit[] = [];
-  // evaluated, reused and resumed are the statistics of the last parse, the sums of its passes:
-  // resumed counts the elements of repetitions that it reused, which reused counts with the memo hits.
-  evaluated = 0;
-  reused = 0;
-  resumed = 0;
+  // strictCounts and recoveryCounts are the statistics of the passes of the last parse: the strict
+  // pass, or the one pass of a parse without recovery enabled, and the recovery pass, zero when it
+  // did not run.
+  strictCounts: PassCounts = { evaluated: 0, reused: 0, resumed: 0 };
+  recoveryCounts: PassCounts = { evaluated: 0, reused: 0, resumed: 0 };
   // assignments counts the assignments of string variables that the parses of the Document made, which
   // stamp them (DocumentParser.binding): over the life of the Document, so that no two assignments
   // whose bindings the memo's keys hold share a stamp.
@@ -2113,9 +2114,8 @@ export class DocumentMemo {
 
   // startParse starts the statistics of a parse.
   startParse(): void {
-    this.evaluated = 0;
-    this.reused = 0;
-    this.resumed = 0;
+    this.strictCounts = { evaluated: 0, reused: 0, resumed: 0 };
+    this.recoveryCounts = { evaluated: 0, reused: 0, resumed: 0 };
   }
 
   // retainedBytes returns the bytes that the memory limit counts for what the Document keeps for the
@@ -2295,8 +2295,21 @@ function basicValue(v: unknown): boolean {
   return v === null || v === undefined || typeof v === "boolean" || typeof v === "number" || typeof v === "bigint" || typeof v === "string";
 }
 
-/** DocumentStats are the statistics of the last parse of a Document. */
-export interface DocumentStats {
+/**
+ * DocumentStats are the statistics of the last parse of a Document. A parse with recovery enabled runs
+ * a strict pass and, when that pass fails, a recovery pass: the counts are then the totals of the
+ * passes, and strict and recovery hold the counts of each; recovery is zero when the recovery pass did
+ * not run. A parse without recovery enabled, or strict-only, has its one pass in strict.
+ */
+export interface DocumentStats extends PassStats {
+  /** strict is the statistics of the strict pass. */
+  strict: PassStats;
+  /** recovery is the statistics of the recovery pass. */
+  recovery: PassStats;
+}
+
+/** PassStats are the statistics of one pass of a parse, as DocumentStats are those of the parse. */
+export interface PassStats {
   /** evaluated is the number of rule evaluations. */
   evaluated: number;
   /** reused is the number of results reused instead of evaluating a rule again: memoHits plus resumedElements. */
@@ -2305,6 +2318,18 @@ export interface DocumentStats {
   memoHits: number;
   /** resumedElements is the number of elements of repetitions reused from the runs of the parse before. */
   resumedElements: number;
+}
+
+// PassCounts are the counts of a pass of a Document parse (DocumentMemo): resumed counts the elements
+// of repetitions that it reused, which reused counts with the memo hits.
+interface PassCounts {
+  evaluated: number;
+  reused: number;
+  resumed: number;
+}
+
+function passStats(c: PassCounts): PassStats {
+  return { evaluated: c.evaluated, reused: c.reused, memoHits: c.reused - c.resumed, resumedElements: c.resumed };
 }
 
 /**
@@ -2457,10 +2482,20 @@ export class DocumentBase {
     return null;
   }
 
-  /** stats returns the rule evaluations, the reused results and the resumed elements of repetitions of the last parse. */
+  /**
+   * stats returns the rule evaluations, the reused results and the resumed elements of repetitions of
+   * the last parse, in total and of each of its passes.
+   */
   stats(): DocumentStats {
-    const m = this.memo;
-    return { evaluated: m.evaluated, reused: m.reused, memoHits: m.reused - m.resumed, resumedElements: m.resumed };
+    const strict = passStats(this.memo.strictCounts), recovery = passStats(this.memo.recoveryCounts);
+    return {
+      evaluated: strict.evaluated + recovery.evaluated,
+      reused: strict.reused + recovery.reused,
+      memoHits: strict.memoHits + recovery.memoHits,
+      resumedElements: strict.resumedElements + recovery.resumedElements,
+      strict,
+      recovery,
+    };
   }
 
   /**
