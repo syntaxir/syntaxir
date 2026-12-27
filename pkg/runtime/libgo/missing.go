@@ -24,7 +24,9 @@ import (
 
 // missingToken is an insertion: the site of the grammar that inserted, the offset of the start of the
 // activation of its rule that it inserted for, the offset of the insertion, and the syntax error it
-// recovered.
+// recovered. One without an error records no insertion: it marks, on the path, that a result holding
+// an insertion was taken where all its insertions were on the path already, so that what a match
+// leaves on the path is empty exactly when its result holds no insertion (repeatMissing).
 type missingToken struct {
 	site, act, pos int
 	err            *sxirvalue.SyntaxError
@@ -136,7 +138,8 @@ func (p *Parser) missingReached() int {
 	return p.missing.reached
 }
 
-// MissingLen returns the number of insertions on the current path, 0 outside the missing-token mode.
+// MissingLen returns the mark of the path of insertions for ResetMissing, its length in entries, 0 outside
+// the missing-token mode.
 //
 // MissingLen is for generated parsers; not a stable API.
 func (p *Parser) MissingLen() int {
@@ -155,7 +158,7 @@ func (p *Parser) NewestMissing() int {
 	return p.missing.path[len(p.missing.path)-1].id
 }
 
-// ResetMissing drops the insertions on the current path after the first n, so that their sites may
+// ResetMissing drops the insertions on the current path after the mark n, so that their sites may
 // insert at their positions again. It does nothing outside the missing-token mode.
 //
 // ResetMissing is for generated parsers; not a stable API.
@@ -168,7 +171,9 @@ func (p *Parser) ResetMissing(n int) {
 		return
 	}
 	for _, t := range s.path[n:] {
-		delete(s.installed, t.key())
+		if t.err != nil {
+			delete(s.installed, t.key())
+		}
 	}
 	clear(s.path[n:])
 	s.path = s.path[:n]
@@ -276,6 +281,23 @@ func (p *Parser) MissingScopeEnd(prev int) {
 	}
 }
 
+// insertionCount returns the number of entries of seed that record an insertion.
+func insertionCount(seed []missingToken) int {
+	n := 0
+	for i := range seed {
+		if seed[i].err != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// repeatMissing puts on the path an entry that records no insertion. It keeps the id of the newest
+// insertion, since the insertions on the path are as before.
+func (p *Parser) repeatMissing() {
+	p.missing.path = append(p.missing.path, missingToken{id: p.NewestMissing()})
+}
+
 // MissingSince returns a copy of the insertions on the path after the first n, nil if there are none,
 // counting one compute unit for each insertion it copies before it copies them (spec/runtime/parsing.md,
 // Compute Units).
@@ -287,7 +309,9 @@ func (p *Parser) MissingSince(n int) missingSeed {
 	if n >= len(s.path) {
 		return nil
 	}
-	p.unitsSized(len(s.path) - n)
+	if k := insertionCount(s.path[n:]); k > 0 {
+		p.unitsSized(k)
+	}
 	return missingSeed(append([]missingToken(nil), s.path[n:]...))
 }
 
@@ -315,16 +339,28 @@ func (p *Parser) ReplayMissing(seed missingSeed, errs recEntry, charge bool) {
 		}
 		return
 	}
-	p.unitsSized(len(seed))
-	p.missing.reached += len(seed)
+	if n := insertionCount(seed); n > 0 {
+		p.unitsSized(n)
+		p.missing.reached += n
+	}
 	var dup map[*sxirvalue.SyntaxError]bool
+	appended := false
 	for _, t := range seed {
-		if !p.installMissing(t, charge) {
-			if dup == nil {
-				dup = make(map[*sxirvalue.SyntaxError]bool)
-			}
-			dup[t.err] = true
+		if t.err == nil {
+			continue
 		}
+		if p.installMissing(t, charge) {
+			appended = true
+			continue
+		}
+		if dup == nil {
+			dup = make(map[*sxirvalue.SyntaxError]bool)
+		}
+		dup[t.err] = true
+	}
+	if !appended {
+		// The result taken holds an insertion, and nothing on the path says so yet.
+		p.repeatMissing()
 	}
 	if dup == nil {
 		if !errs.None() {

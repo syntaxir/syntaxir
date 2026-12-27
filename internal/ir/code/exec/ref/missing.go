@@ -12,7 +12,8 @@ import (
 // activation of its rule that began at a position, and at a position, with the error it recovered,
 // and the tokens that a memo entry's call inserted. A token is inserted at most once at a site for an
 // activation and a position, until missing.reset removes it; the start of the innermost activation
-// of an Operators Rule is what missing.activation returns.
+// of an Operators Rule is what missing.activation returns. An entry of the path whose error is nil
+// holds no token: missing.replay records it where the call inserted one and none is recorded anew.
 
 // Names of the operations that conformance cases use to insert a token and to record the tokens that
 // a call inserted. They are not operations of the parser VM: the grammar's code makes them.
@@ -127,7 +128,9 @@ func (m *Model) resetMissing(mark int64) {
 		return
 	}
 	for _, t := range s.path[mark:] {
-		delete(s.installed, t.key())
+		if t.err != nil {
+			delete(s.installed, t.key())
+		}
 	}
 	s.path = s.path[:mark]
 }
@@ -161,6 +164,10 @@ func (m *Model) observeMissing() []string {
 	}
 	out := []string{}
 	for _, t := range m.missing.path {
+		if t.err == nil {
+			out = append(out, "no token")
+			continue
+		}
 		out = append(out, fmt.Sprintf("site %d for %d at %d error %d", t.site, t.act, t.pos, t.err.ID))
 	}
 	return out
@@ -172,12 +179,23 @@ func (m *Model) observeMissing() []string {
 func (m *Model) replayMissing(tokens []missingToken, errs any) {
 	s := &m.missing
 	dup := map[*Err]bool{}
+	appended := false
 	for _, t := range tokens {
-		if s.installed[t.key()] {
+		switch {
+		case t.err == nil:
+		case s.installed[t.key()]:
 			dup[t.err] = true
-		} else {
+		default:
 			s.install(t)
+			appended = true
 		}
+	}
+	if len(tokens) != 0 && !appended {
+		newest := int64(0)
+		if len(s.path) != 0 {
+			newest = s.path[len(s.path)-1].event
+		}
+		s.path = append(s.path, missingToken{event: newest})
 	}
 	l, _ := errs.(*ErrList)
 	switch {
@@ -225,6 +243,9 @@ func (m *Model) errsQuantity(o *code.Op, args []any) int64 {
 func (s *missingState) repeats(tokens []missingToken) bool {
 	seen := map[[3]int64]bool{}
 	for _, t := range tokens {
+		if t.err == nil {
+			continue
+		}
 		k := t.key()
 		if s.installed[k] || seen[k] {
 			return true
@@ -234,6 +255,17 @@ func (s *missingState) repeats(tokens []missingToken) bool {
 	return false
 }
 
+// countTokens returns the number of entries of path that hold a token.
+func countTokens(path []missingToken) int64 {
+	n := int64(0)
+	for _, t := range path {
+		if t.err != nil {
+			n++
+		}
+	}
+	return n
+}
+
 // tokensQuantity returns exec.QTokens for a call of o with args, in the state before the call.
 func (m *Model) tokensQuantity(o *code.Op, args []any) int64 {
 	switch o.Name {
@@ -241,16 +273,16 @@ func (m *Model) tokensQuantity(o *code.Op, args []any) int64 {
 		if !m.cfg.Missing {
 			return 0
 		}
-		return int64(len(m.missing.path)) - args[0].(int64)
+		return countTokens(m.missing.path[args[0].(int64):])
 	case "missing.replay":
-		return int64(len(args[0].(*Entry).seed))
+		return countTokens(args[0].(*Entry).seed)
 	case "missing.replayResult":
-		return int64(len(ctxRes(args[0]).seed))
+		return countTokens(ctxRes(args[0]).seed)
 	case "opr.attemptMissing":
 		// The tokens inserted after the mark, which the match copies.
-		return int64(len(m.missing.path)) - args[6].(int64)
+		return countTokens(m.missing.path[args[6].(int64):])
 	case "opr.replay":
-		return int64(len(args[0].(*OprAttempt).missing))
+		return countTokens(args[0].(*OprAttempt).missing)
 	case "rule.invokePlain":
 		// The tokens that a failed evaluation inserted, which the call removes.
 		e := m.next(args[0].(RuleRef).Index)
