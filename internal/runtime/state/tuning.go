@@ -80,8 +80,9 @@ type Tuning struct {
 	// recovery pass (ShareOff, the reference with a fresh memo) or breaks the hand-off (the other Share
 	// constants), for the tests of the hand-off (Parser.HandStrictEntries).
 	ShareMut int
-	// Handoff, when not nil, receives what the hand-off of a batch parse did (HandoffStats), for
-	// the tests of its memory. Nothing in a parse reads it.
+	// Handoff, when not nil, receives what the hand-off of a batch parse did (HandoffStats), or the
+	// memory counts around the hand-off of a Document parse, for the tests of its memory. Nothing in
+	// a parse reads it.
 	Handoff *HandoffStats
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
@@ -225,10 +226,14 @@ const (
 	// DocPassBetweenKeeps keeps both memos of a Document when an interruption or a setup error ends
 	// the parse between its strict and its recovery pass.
 	DocPassBetweenKeeps
+	// DocPassStrictUncounted leaves out of the memory of the recovery pass of a Document the storage
+	// of the strict pass's values and the kept backend stacks of the strict pass.
+	DocPassStrictUncounted
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
-// parse did (Parser.HandStrictEntries, Tuning.Handoff).
+// parse did (Parser.HandStrictEntries, Tuning.Handoff). A Document, whose recovery pass reads its
+// strict memo instead, reports only the memory counts.
 type HandoffStats struct {
 	// Handed and Dropped count the entries handed to the recovery pass and those released.
 	Handed, Dropped int

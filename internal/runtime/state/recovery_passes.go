@@ -106,6 +106,20 @@ func (c *BudgetControl) ReleasePass() {
 	c.memP = nil
 }
 
+// HoldPassStorage keeps counted under c, across ReleasePass, the storage that the pass that ended on
+// p built and that a memo it stored in keeps reachable for the next pass: the keys of its memo
+// entries and the recovered error lists that they hold, and the storage of its values, by the chunks
+// the pass took, as HandStrictEntries counts them for the entries it hands over. A Document's strict
+// memo keeps every entry of its strict pass, and its recovery pass reads them. It is safe on a nil
+// c, and does nothing when c does not count the memory of p.
+func (c *BudgetControl) HoldPassStorage(p *Parser) {
+	if c == nil || c.memP != p {
+		return
+	}
+	held := saturatingAdd(c.memoHeld, p.MemUsed+p.MemKept+uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes)
+	c.shared = saturatingAdd(c.shared, saturatingAdd(held, c.values))
+}
+
 // HandStrictEntries gives q, the parser of the recovery pass that follows the strict pass that
 // ended on p, the entries of p's memo that the recovery pass may read (q.StrictMemo): those of the
 // rules for which reads reports true, which are the rules that some rule of the recovery pass reads
