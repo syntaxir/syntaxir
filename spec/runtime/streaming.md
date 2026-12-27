@@ -201,7 +201,8 @@ the input that the recovery pass would read again. When keeping them would push
 the count past `Memory`, the parse releases them, which lowers the
 [memory count](parsing.md#memory-limit), and goes on strict-only. A success is
 not affected. A syntax failure then ends the stream with a `LimitError` of kind
-`LimitMemory` whose `Pass` is recovery, not with the error of the strict pass. So
+`LimitMemory` whose `Pass` is recovery, not with the error of the strict pass
+(the fields are those of the [memory limit](parsing.md#memory-limit)). So
 the strict pass stops for memory only where the parse with recovery off does. A
 [strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does
 not resume.
