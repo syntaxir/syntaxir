@@ -374,8 +374,7 @@ input.
   input ([Reader Input](../runtime/parsing.md#reader-input)). A demand of a
   unit at an offset that the parse does not hold reads until the parse holds
   it or the reader ends, and the end of the input is the offset at which the
-  reader ended. A source with a size yields the same bytes at an offset each
-  time it is read there. A character is decoded only when all its bytes are held or the
+  reader ended. A character is decoded only when all its bytes are held or the
   input has ended. A read error or a panic of the reader is reported at the
   demand of the position after the input read before it, after the check
   that comes before that demand.
@@ -394,7 +393,11 @@ input.
   choice, the units in $[s, s + k)$, with $k$ as in (C).
 - **(W4) Farthest failures.** The parse keeps the farthest failure position
   and the one that each open expectation record set aside, each with its
-  line and column, when the window passes it (*Lemma 4*).
+  line and column, when the window passes it (*Lemma 4*). A failure can
+  become the farthest at a position that the window has passed, as when a
+  later alternative of a choice fails at the choice's start; it then takes
+  the line and column of the anchor there, and keeps them when the anchor is
+  released.
 - **(W5) Conversions.** The parse converts an offset to a position in the
   position unit, and to a line and a column, only when it holds the input from
   the base of the window to that offset, or when the offset is one that (W3) or
@@ -409,23 +412,29 @@ input.
   $c$, and drops those before $c$, as a stream commit does ([Missing
   Tokens](../runtime/streaming.md#missing-tokens)).
 
-(W1), (W2) and (W6) are stated in the parsing specification, and what (W7)
-keeps in the streaming specification for a stream commit; that a commit drops
-the insertions before it is stated nowhere yet, and no commit of a backend
-makes the drop. A parse that keeps them drops less than (W2) and (W7) allow,
-so the theorem holds of it as it is, and the drop decides only its memory.
-(W3) is stated in
-`flow.anchor` as far as the positions, the memo entries and the kept input of
-a choice go. The line and column of an anchor, its first-call sets, (W4)
-and (W5) are rules of the runtimes that the specification must state with
-them.
+(W1) and (W6) are stated in the parsing specification. Of (W2) it states,
+as the contract of `flow.commit` does, the drop of the input; that the parse
+may drop the memo entries, the first-call sets, the records and the slot marks
+below $c$ is stated nowhere yet. Of (W3) the contract of `flow.anchor` states
+the anchor at the start of an expression on a committed path, with its
+position, its memo entries and the kept input of a choice; the anchor at the
+start of a committed frame, the line and column of an anchor and its
+first-call sets are not stated. Of (W7) the streaming specification states
+what a stream commit keeps and not that it drops the rest, and it states
+nothing of a reader commit. No commit of a backend drops insertions yet; a
+parse that keeps them drops less than (W7) allows, so the theorem holds of it
+as it is, and the drop decides only its memory. So the specification must
+state the rest of (W2), (W3) and (W7), and (W4) and (W5), as rules of the
+runtimes.
 
 ## Theorem (Reader Parses Follow String Parses)
 
 *Statement.* Let $\mathcal{K}$ be the reader parse of $t$ that keeps all the
 input it has read, and $\mathcal{D}$ a reader parse of $t$ that drops at most
-what (W2) lets it drop at each commit point. Let the reader yield $t$ with no
-read error, and let neither a memory limit nor, for a reader of chunks, the
+what (W2) lets it drop at each commit point and, with insertion, at most the
+insertions that (W7) drops there. Let the reader yield $t$ with no read
+error, a source with a size the same bytes at an offset each time it is read
+there, and let neither a memory limit nor, for a reader of chunks, the
 `Input` limit stop either parse.
 
 1. With a compute limit that the options give, or with any limit for a
@@ -500,7 +509,20 @@ which by Lemma 3 read only $[s, s + k)$ and fail without consuming.
   between two commits, and the argument of that lemma shows that the
   comparison has the same result whether the insertions before $c$ are
   dropped or kept. The count is kept (W7), so the limit of missing tokens
-  decides alike.
+  decides alike. Unlike a stream, a reader parse backtracks below a commit
+  point: a choice $C$ on the committed path resets to its start $s < c$ to
+  try a later alternative (Lemma 4), and the reset restores the path of
+  insertions to what it was at $s$ ([`#missing`](../language/pragmas.md#missing)).
+  In $\mathcal{K}$ that is the insertions made before $C$ was entered, all
+  at positions of at most $s$, so below $c$. In $\mathcal{D}$ the restored
+  path is that of $\mathcal{K}$ without the insertions that the commits
+  dropped, which is the path of $\mathcal{K}$ without its insertions below
+  $c$, so $\mathcal{D}$ is again in the state of $\mathcal{K}$ apart from what
+  it dropped, and the three kinds of step read no insertion below $c$ after
+  the reset either. This asks of the runtime that the reset take a mark at $s$
+  that the drop does not move, such as the number of insertions ever added to
+  the path: a mark by the length of the path, restored by truncation, would
+  after a drop keep insertions that the reset removes in $\mathcal{K}$.
 - *Records and slot marks.* No walk takes a record of a position below $c$
   (Corollary), so dropping them changes neither the result nor the units.
 - *Texts.* A string node built after $c$ is the text that a literal, a
@@ -520,8 +542,16 @@ which by Lemma 3 read only $[s, s + k)$ and fail without consuming.
   its frame, which is at least $c$ or the start of a committed frame, which its
   anchor keeps. A syntax error is made at the farthest failure position, or at
   one that an expectation record restores. Below $c$ (W4) keeps them with their
-  lines and columns, and at or after $c$ (W2) holds the input that converts
-  them. A recovered error is a value, converted when it is built.
+  lines and columns: one that became the farthest before the window passed it
+  is kept when the window passes it, and one that became the farthest after
+  is a failure of a later alternative of $C$ at $s$ (Lemma 3), while the
+  anchor of $C$ is held, which gives it the line and column of $s$. At or after
+  $c$ (W2) holds the input that converts them. A recovered error is a value,
+  converted when it is built. A run-time error of an action reports the line
+  and column of the start of its rule's evaluation or of the current
+  position. The first is the start of its frame, at least $c$ or the start
+  of a committed frame, which its anchor keeps; the second is at least $c$
+  or, in a later alternative of $C$, $s$, which the anchor of $C$ keeps.
 
 No access of the step is to something that $\mathcal{D}$ dropped, so
 $\mathcal{D}$ reads what $\mathcal{K}$ reads and makes the same step, and it
@@ -538,4 +568,6 @@ It does not cover push streams.
 It does not show that the analysis finds every repetition that could be a
 commit site: the analysis over-approximates the guarded rules and the reads
 of texts, which can only leave out commit sites. That each runtime follows
-(W1) to (W6) is its conformance.
+(W1) to (W7) is its conformance. What a parse returns when a source with a
+size yields other bytes at an offset that it reads again is left to the
+specification: the theorem takes a source that does not.
