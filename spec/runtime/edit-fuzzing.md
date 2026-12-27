@@ -45,6 +45,7 @@ whose version `editfuzz.Version` is.
 | `Start` | The start rule; required |
 | `Backend` | `editfuzz.Closure`, `editfuzz.Bytecode` or `editfuzz.BytecodeIterative`, with the values `closure`, `bytecode` and `bytecode-iterative`. The zero value is invalid in a sequence. `ParseBackend(name)` returns the backend of a name and an error for another |
 | `Unit` | The position unit of the Documents, the fresh parses and the edits: `input.CodePoints` (the zero value) or `input.Bytes` |
+| `MissingTokens`, `NoRecovery` | The missing-token limit of the Documents and the fresh parses, which MUST NOT be negative, and whether they parse with recovery off, which takes precedence over the limit. The file records them |
 | `Limits` | The `runtime.Limits` of the Documents and the fresh parses of a replay. The file does not record them, so a replay supplies them again; the zero value selects the defaults |
 | `Seed` | The seed that generated the sequence. It is provenance only: a replay does not use it |
 | `Initial` | The initial text, as bytes, which MAY be invalid UTF-8 |
@@ -108,6 +109,7 @@ that is unusable.
 | `Backend` | The backend. The zero value selects `closure` (unlike a `Sequence`, where it is invalid) |
 | `Unit` | The position unit. The zero value is `codepoints` |
 | `Limits` | The limits of the Documents and the fresh parses |
+| `MissingTokens`, `NoRecovery` | The recovery options of the Documents and the fresh parses, as in a `Sequence`; `sxir edit-fuzz` takes them as `-missing-tokens` and `-no-recovery` |
 | `Seed` | The seed of the generated sequences. The same seed, options and version, with the same Go release, generate the same sequences; the saved sequence, not the seed, is the reproducer |
 | `Corpus` | The initial texts, which the seed selects from in order. Without a corpus the initial texts are the empty text and inputs that [Input Generation](sampling.md) generates from the grammar with the seed. In some sequences several texts are joined into a text of a few kilobytes |
 | `Sequences` | The number of sequences; zero or less selects `editfuzz.DefaultSequences`, 100 |

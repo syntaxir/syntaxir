@@ -47,7 +47,7 @@ rule ws = [ \t\n]*
 ```text
 sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-recognize]
            [-unit codepoints|bytes] [-backend closure|bytecode|bytecode-iterative] [-source-info] [-default-value]
-           [-optimize <profile>] [-opt <names>] [-no-opt <names>]
+           [-optimize <profile>] [-opt <names>] [-no-opt <names>] [-missing-tokens <n>] [-no-recovery]
            [-max-compute <n|unlimited>] [-max-memory <n|unlimited>] [-max-input <n|unlimited>] [-max-depth <n|unlimited>]
 ```
 
@@ -64,10 +64,16 @@ sxir parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-rec
 | `-default-value` | off | Drop value actions and declared rule types, so the parse returns the default node tree; predicates still run (see [Default Values](../../spec/language/actions.md#default-values)) |
 | `-stream` | off | Print each `#stream` element as soon as it matches, one per line (see [streaming.md](streaming.md)) |
 | `-optimize`, `-opt`, `-no-opt` | the `speed` profile | The [optimization settings](../../spec/runtime/optimization-settings.md) that the grammar is compiled under, as in `gen`. None changes what the parse returns. Not accepted with a compiled grammar (`.sxirc`), which holds the bytecode that its own settings built |
+| `-missing-tokens` | `0` | How many missing [`#missing`](recovery.md#inserting-a-missing-literal) literals the parse may insert in an invalid input. `0` inserts nothing, and a negative number is an error |
+| `-no-recovery` | off | Parse with recovery off: `#recover` and `#missing` do nothing. It takes precedence over `-missing-tokens` |
 | `-max-compute` | `0` | `Limits.Compute`: the cost a parse may spend, in compute units. `0` selects the default and `unlimited` disables the limit |
 | `-max-memory` | `0` | `Limits.Memory`: the bytes of storage a parse may take into use. `0` and `unlimited` disable the limit |
 | `-max-input` | `0` | `Limits.Input`: the longest input accepted, in the position unit. `0` and `unlimited` select the longest input of any parse, 2^31−1 units |
 | `-max-depth` | `0` | `Limits.Depth`: the deepest nesting of recursive rule calls. `0` selects the default (100,000 on every backend), and `unlimited`, accepted only with `bytecode-iterative`, disables the limit |
+
+`explain`, `trace`, `profile`, `test`, `edit-fuzz` and `lsp` take `-missing-tokens` and `-no-recovery` too. `edit-fuzz`
+records them in a saved sequence, so `-replay` takes neither, and [`lsp`](editor-support.md) applies them to the parse of
+each `.sxir` file.
 
 `sxir parse`, like `explain`, `trace`, `profile`, `test` and `edit-fuzz`, records [expectations](error-messages.md#recording-expectations), so a syntax error lists what was expected.
 
@@ -348,7 +354,7 @@ sxir trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>
 sxir profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>] [-f text|json]
 ```
 
-Debugging tools; all three also take `-unit`, `-backend`, `-optimize`, `-opt`, `-no-opt`, `-max-compute`, `-max-memory`, `-max-input` and `-max-depth` (as in `parse`), and all read the input from standard input without `-i`. The `-show-depth` of `trace` selects the calls it shows; `-max-depth` is the depth limit of the parse.
+Debugging tools; all three also take `-unit`, `-backend`, `-optimize`, `-opt`, `-no-opt`, `-missing-tokens`, `-no-recovery`, `-max-compute`, `-max-memory`, `-max-input` and `-max-depth` (as in `parse`), and all read the input from standard input without `-i`. The `-show-depth` of `trace` selects the calls it shows; `-max-depth` is the depth limit of the parse.
 `explain` shows which rule calls recorded what a syntax error says was expected, `trace` prints every rule call of a
 parse as an indented tree, and `profile` prints the cost of each rule with hints. In Go, the same information comes
 from `runtime.WithTrace` and `runtime.WithProfile`. A parse that reaches a limit ends the trace or profile at that point; `profile` prints the limit error as its `result`. See [debugging.md](debugging.md).

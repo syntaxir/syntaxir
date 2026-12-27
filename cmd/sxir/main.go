@@ -2,26 +2,26 @@
 //
 // Usage:
 //
-//	sxir parse -g grammar.sxir [-s main] [-i input] [-f json|sexpr] [-stream] [-unit u] [-backend b] [-source-info] [-default-value] [-optimize profile] [-opt names] [-no-opt names] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
-//	sxir test -f suite.json [-format text|json] [-backend closure,bytecode] [-equivalence] [-update] [-optimize profile] [-opt names] [-no-opt names] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
+//	sxir parse -g grammar.sxir [-s main] [-i input] [-f json|sexpr] [-stream] [-unit u] [-backend b] [-source-info] [-default-value] [-optimize profile] [-opt names] [-no-opt names] [-missing-tokens n] [-no-recovery] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
+//	sxir test -f suite.json [-format text|json] [-backend closure,bytecode] [-equivalence] [-update] [-optimize profile] [-opt names] [-no-opt names] [-missing-tokens n] [-no-recovery] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
 //	sxir fmt [-w] [-l] [-check] [-syntax] [grammar.sxir ...]
 //	sxir convert [-to sxir|json] [-o output] grammar.sxir|grammar.json
 //	sxir gen -g grammar.sxir -module path -o dir [-pkg name] [-lib embed|import|only] [-s main] [-types] [-document] [-stream] [-recognize] [-observability] [-no-limits] [-typed-only] [-recognize-only] [-nodoc] [-max-depth n] [-source-info] [-default-value] [-expectations] [-optimize profile] [-opt names] [-no-opt names] [-print-before passes] [-print-after passes] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit n] [-print-pipeline]
 //	sxir gen -lang ts -g grammar.sxir -o dir [-lib embed|import|only] [-lib-module specifier] [-s main] [-types] [-document] [-stream] [-typed-only] [-recognize] [-recognize-only] [-observability] [-no-limits] [-max-depth n] [-source-info] [-default-value] [-expectations] [-optimize profile] [-opt names] [-no-opt names] [-print-before passes] [-print-after passes] [-print-changed] [-verify-each] [-stats] [-time-passes] [-opt-bisect-limit n] [-print-pipeline]
 //	sxir gen -lang go,ts -g grammar.sxir -o dir [-go.o dir] [-ts.o dir] [-go.flag value] [-ts.flag value] [flags of both targets]
 //	sxir compile -g grammar.sxir [-s main] [-mode parse|recognize|document] [-source-info] [-default-value] [-optimize profile] [-opt names] [-no-opt names] -o grammar.sxirc
-//	sxir trace -g grammar.sxir [-s main] [-i input] [-show-depth n] [-rule name] [-failures] [-f text|json] [-optimize profile] [-opt names] [-no-opt names] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
-//	sxir profile -g grammar.sxir [-s main] [-i input] [-sort column] [-n rows] [-f text|json] [-optimize profile] [-opt names] [-no-opt names] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
-//	sxir explain -g grammar.sxir [-s main] [-i input] [-n calls] [-optimize profile] [-opt names] [-no-opt names] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
+//	sxir trace -g grammar.sxir [-s main] [-i input] [-show-depth n] [-rule name] [-failures] [-f text|json] [-optimize profile] [-opt names] [-no-opt names] [-missing-tokens n] [-no-recovery] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
+//	sxir profile -g grammar.sxir [-s main] [-i input] [-sort column] [-n rows] [-f text|json] [-optimize profile] [-opt names] [-no-opt names] [-missing-tokens n] [-no-recovery] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
+//	sxir explain -g grammar.sxir [-s main] [-i input] [-n calls] [-optimize profile] [-opt names] [-no-opt names] [-missing-tokens n] [-no-recovery] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
 //	sxir lint -g grammar.sxir [-s main] [-f text|json] [-disable checks] [-strict] [-classify] [-list]
 //	sxir sample -g grammar.sxir [-s main] [-n 10] [-seed N] [-max-depth D] [-max-repeat R] [-max-len L] [-budget B]
 //	            [-coverage] [-invalid] [-f lines|json]
 //	sxir schema -g grammar.sxir [-s main] [-all-rules] [-o schema.json]
 //	sxir schema diff [-s main] [-all-rules] [-f text|json] before after
 //	sxir edit-fuzz -g grammar.sxir [-s main] [-backend names] [-unit names] [-seed N] [-corpus path] [-sequences n]
-//	               [-operations n] [-save-failures dir] [-minimize] [-max-attempts n] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
+//	               [-operations n] [-save-failures dir] [-minimize] [-max-attempts n] [-missing-tokens n] [-no-recovery] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
 //	sxir edit-fuzz -g grammar.sxir -replay sequence.json [-minimize] [-save-failures dir] [-max-compute n] [-max-memory n] [-max-input n] [-max-depth n]
-//	sxir lsp
+//	sxir lsp [-missing-tokens n] [-no-recovery]
 package main
 
 import (
@@ -59,6 +59,7 @@ Commands:
   parse -g <grammar> [-s <rule>] [-i <input>] [-f json|sexpr] [-stream] [-recognize]
         [-unit codepoints|bytes] [-backend closure|bytecode|bytecode-iterative] [-source-info]
         [-default-value] [-optimize <profile>] [-opt <names>] [-no-opt <names>]
+        [-missing-tokens <n>] [-no-recovery]
         [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
       Parse the input with a grammar and print the syntax tree. Without -i,
       the input is read from standard input. -source-info also prints the
@@ -69,7 +70,8 @@ Commands:
       -max-memory, -max-input and -max-depth bound the parse: see Limits below.
 
   test -f <suite.json> [-format text|json] [-backend <names>] [-equivalence] [-update]
-       [-optimize <profile>] [-opt <names>] [-no-opt <names>] [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
+       [-optimize <profile>] [-opt <names>] [-no-opt <names>]
+       [-missing-tokens <n>] [-no-recovery] [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
       Run a versioned JSON fixture suite. Outcomes distinguish accepted,
       recovered, and rejected parses; selected backend equivalence is reported
       separately. -update refreshes node and location goldens for one backend.
@@ -201,6 +203,7 @@ Commands:
 
   trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>]
         [-failures] [-f text|json] [-unit u] [-backend b] [-optimize <profile>] [-opt <names>] [-no-opt <names>]
+        [-missing-tokens <n>] [-no-recovery]
         [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
       Parse the input and print every rule call as an indented call tree
       with positions, results and memo hits (-f json: one event per line).
@@ -208,12 +211,14 @@ Commands:
 
   profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>]
         [-f text|json] [-unit u] [-backend b] [-optimize <profile>] [-opt <names>] [-no-opt <names>]
+        [-missing-tokens <n>] [-no-recovery]
         [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
       Parse the input and print the cost of each rule, with hints on where
       the grammar does more work than it needs to.
 
   explain -g <grammar> [-s <rule>] [-i <input>] [-n <calls>] [-unit u] [-backend b]
-          [-optimize <profile>] [-opt <names>] [-no-opt <names>] [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
+          [-optimize <profile>] [-opt <names>] [-no-opt <names>] [-missing-tokens <n>] [-no-recovery]
+          [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
       Parse the input and, for a syntax error, print the rule calls that
       recorded what it says was expected, each with the calls it was
       nested in.
@@ -247,7 +252,8 @@ Commands:
 
   edit-fuzz -g <grammar.sxir> [-s <rule>] [-backend <names>] [-unit <names>] [-seed <n>]
             [-corpus <path>] [-sequences <n>] [-operations <n>] [-save-failures <dir>]
-            [-minimize] [-max-attempts <n>] [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
+            [-minimize] [-max-attempts <n>]
+            [-missing-tokens <n>] [-no-recovery] [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
   edit-fuzz -g <grammar.sxir> -replay <sequence.json> [-minimize] [-save-failures <dir>]
             [-max-compute <n>] [-max-memory <n>] [-max-input <n>] [-max-depth <n>]
       Apply generated edit, undo and redo sequences to incremental Documents
@@ -257,7 +263,7 @@ Commands:
       fails the same way. The limits apply to every Document and fresh parse; a
       saved sequence does not record them, so pass them again to -replay.
 
-  lsp
+  lsp [-missing-tokens <n>] [-no-recovery]
       Run a Language Server Protocol server for .sxir files on standard
       input and output, for editors: diagnostics, formatting, go to
       definition, references, hover, rename and completion.
@@ -267,6 +273,12 @@ Optimization: gen, parse, test, compile, trace, profile and explain take
 and single optimizations that the grammar is compiled under. No setting
 changes what a parser returns. A compiled grammar (.sxirc) holds the bytecode
 that its own setting built, so a command given one takes none of them.
+
+Recovery: parse, test, trace, profile, explain, edit-fuzz and lsp take -missing-tokens
+and -no-recovery. -missing-tokens inserts up to that many missing #missing literals in
+an invalid input. -no-recovery parses with recovery off: #recover and #missing do
+nothing, and it takes precedence over -missing-tokens. edit-fuzz saves both in a
+sequence, so -replay takes neither.
 
 Limits: parse, test, trace, profile, explain and edit-fuzz take -max-compute,
 -max-memory, -max-input and -max-depth. -max-compute bounds the cost of a parse in
@@ -664,6 +676,8 @@ func runParse(args []string, stdin io.Reader, stdout io.Writer) error {
 	optFlags := registerOptimizeFlags(fs)
 	var lim limitFlags
 	lim.register(fs)
+	var recovery recoveryFlags
+	recovery.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -706,6 +720,7 @@ func runParse(args []string, stdin io.Reader, stdout io.Writer) error {
 	default:
 		return fmt.Errorf("unknown backend %q", *backendName)
 	}
+	opts := append([]engine.ParseOption{unit, backend, lim.option(), engine.WithExpectations()}, recovery.options()...)
 	if *stream {
 		var r io.Reader = stdin
 		if isFlagSet(fs, "i") {
@@ -717,7 +732,7 @@ func runParse(args []string, stdin io.Reader, stdout io.Writer) error {
 				return err
 			}
 			return json.NewEncoder(stdout).Encode(n)
-		}, unit, backend, lim.option(), engine.WithExpectations())
+		}, opts...)
 	}
 	src := *input
 	if !isFlagSet(fs, "i") {
@@ -728,13 +743,13 @@ func runParse(args []string, stdin io.Reader, stdout io.Writer) error {
 		src = string(b)
 	}
 	if *recognize {
-		if _, err := p.Parse(src, unit, backend, lim.option(), engine.WithExpectations(), engine.WithRecognize()); err != nil {
+		if _, err := p.Parse(src, append(opts, engine.WithRecognize())...); err != nil {
 			return err
 		}
 		fmt.Fprintln(stdout, "ok")
 		return nil
 	}
-	node, perr := p.Parse(src, unit, backend, lim.option(), engine.WithExpectations())
+	node, perr := p.Parse(src, opts...)
 	if !node.IsValid() {
 		return perr
 	}

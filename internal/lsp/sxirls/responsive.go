@@ -58,7 +58,7 @@ func (s *Server) runResponsive() error {
 	s.actor = actor
 	lintEnabled := s.client.Experimental.SXIR.LintDiagnostics
 	s.queue = newAnalysisQueue(func(ctx context.Context, snapshot analysisSnapshot) (*analysis, error) {
-		a, err := analyzeContextSafely(ctx, snapshot.Text)
+		a, err := analyzeContextSafely(ctx, snapshot.Text, s.parse...)
 		if err != nil {
 			return nil, err
 		}

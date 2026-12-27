@@ -200,6 +200,10 @@ type RunOptions struct {
 	Context     context.Context
 	Limits      runtime.Limits
 	Settings    pass.Settings
+	// MissingTokens and NoRecovery are the recovery options of every case: the limit of
+	// runtime.WithMissingTokens and, when set, runtime.WithoutRecovery.
+	MissingTokens int
+	NoRecovery    bool
 }
 
 // Outcome describes whether parsing matched cleanly, recovered, or rejected input.
@@ -412,7 +416,7 @@ func Run(suite *Suite, opts RunOptions) (Report, error) {
 					return report, err
 				}
 			}
-			actual, err := runCase(parsers[backend], backend, unit, c.Input, opts.Context, opts.Limits)
+			actual, err := runCase(parsers[backend], backend, unit, c.Input, opts)
 			if err != nil {
 				return report, fmt.Errorf("case %q backend %s: %w", c.Name, backend, err)
 			}
@@ -619,7 +623,7 @@ func setGoldens(exp *Expectation, actual Actual) {
 	copy(exp.Errors, actual.Errors)
 }
 
-func runCase(p *engine.Parser, backend string, unit sxirinput.PositionUnit, input string, ctx context.Context, limits runtime.Limits) (Actual, error) {
+func runCase(p *engine.Parser, backend string, unit sxirinput.PositionUnit, input string, opts RunOptions) (Actual, error) {
 	var b engine.Backend
 	switch backend {
 	case "default":
@@ -631,9 +635,12 @@ func runCase(p *engine.Parser, backend string, unit sxirinput.PositionUnit, inpu
 	case "bytecode-iterative":
 		b = engine.BytecodeIterative
 	}
-	options := []engine.ParseOption{engine.WithExpectations(), engine.WithUnit(unit), engine.WithBackend(b), engine.WithLimits(limits)}
-	if ctx != nil {
-		options = append(options, engine.WithContext(ctx))
+	options := []engine.ParseOption{engine.WithExpectations(), engine.WithUnit(unit), engine.WithBackend(b), engine.WithLimits(opts.Limits), engine.WithMissingTokens(opts.MissingTokens)}
+	if opts.NoRecovery {
+		options = append(options, engine.WithoutRecovery())
+	}
+	if opts.Context != nil {
+		options = append(options, engine.WithContext(opts.Context))
 	}
 	node, parseErr := p.Parse(input, options...)
 	actual := Actual{}

@@ -427,6 +427,9 @@ semicolon was read;
 `map(filter(list($x), (i) => i.Value == nil), (i) => i.(missing).message)` gives
 the message of an inserted token and nothing for a string node.
 
+The `sxir` commands that parse take the limit as `-missing-tokens n`, which is zero by default. With `-no-recovery` they
+run the strict parse alone, without insertion or `#recover`, whatever `-missing-tokens` says.
+
 The limit counts abandoned attempts too. Exhaustion ends the recovery run, and the parse returns the strict parse's
 `*value.SyntaxError` with no tree. The closure backend, both
 bytecode VMs, compiled grammars and generated Go parsers, typed values included,
