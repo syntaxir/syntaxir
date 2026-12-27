@@ -1,6 +1,6 @@
 # Termination
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that every parse of a grammar that passes the checks
 terminates on every finite input, as
@@ -628,7 +628,8 @@ parse with insertion the memo answers only calls of rules that contain no
 call depends on no insertion
 ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). A call
 that a [Document](../runtime/documents.md) answers from an earlier parse has
-that outcome by the theorem of the [Documents](documents.md) proof.
+that outcome by the theorems of the [Documents](documents.md) proof, without
+and with insertion.
 
 ## Correspondence
 
@@ -644,12 +645,6 @@ that outcome by the theorem of the [Documents](documents.md) proof.
 | Variables | Memo keys | 10 |
 
 ## What the Proof Does Not Show
-
-**Document reuse under insertion.** That a call which a Document answers from
-an earlier parse fails as its evaluation would follows from the Documents
-theorem, which is stated for parses without insertion. In a Document parse
-with insertion, Lemma 11 covers the calls that are evaluated and those that
-the memo of the parse answers.
 
 **The implementation of the analyses.** The lemmas are about the analyses as
 the specification defines them; that the compiler computes those definitions

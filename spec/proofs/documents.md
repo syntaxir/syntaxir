@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -22,9 +22,9 @@ one edit in this sense for the text, and it clears all reuse state
 ([Edits](../runtime/documents.md#edits)). Keys, lookahead states, outcomes,
 growths, the parses $\mathcal{R}$ and $\mathcal{M}$, soundness and the
 scope and assumptions are as in the [memoization proof](memoization.md#setting),
-on the text at hand, outside the missing-token mode: a Document with a
-missing-token limit keeps no result that depends on insertions
-([Missing Tokens](../runtime/documents.md#missing-tokens)).
+on the text at hand. Lemmas 1 to 4 and the first theorem are stated for parses
+without insertion; [Missing-Token Insertion](#missing-token-insertion) extends
+them to a Document with a limit of missing tokens.
 
 **Slots, examined ranges and position-free evaluations** are those of
 [Reuse Model](../runtime/documents.md#reuse-model). In particular, for an
@@ -295,6 +295,183 @@ memo. $\square$
 The statistics of a parse and the identity of nodes are not part of the
 outcome
 ([Parsing](../runtime/documents.md#parsing)).
+
+## Missing-Token Insertion
+
+With a positive limit of missing tokens, every parse of a Document
+[inserts](../runtime/documents.md#missing-tokens) `#missing` tokens, each with
+the whole limit. This section extends the theorem to such a Document. The
+insertion state, the inserting rules, the events, the attempts and condition
+(N) are those of the [memoization proof](memoization.md#setting), and
+$\mathcal{R}$ here has no limit of attempts. A step **reads the insertion
+state** when it is
+
+- the failure of a `#missing` literal to match its text outside a lookahead,
+  after which the literal inserts or finds its insertion on the path already;
+  or
+- the taking of a result that holds an event: the current result of a growth,
+  the last result of a growth or an attempt of an Operators Rule.
+
+By (A4) of that proof no other step reads the state, apart from the carry of
+an Operators Rule: a literal that matches its text, and a literal inside a
+lookahead, are ordinary literals. A lookahead here includes the `skip` of an
+Operators Rule. Besides (E), (P) and (R) the section uses these rules:
+
+- **(R′) Runs under insertion.** The condition of (R) for a parse with
+  insertion: a run is recorded only if none of its iterations made a step that
+  reads the insertion state, on a path that the parse kept or on one that it
+  left by backtracking.
+- **(T) Growths and lookaheads.** The current result of a growth of an
+  inserting leader that began outside a lookahead answers no call inside one:
+  a lookahead [disables insertion](../language/pragmas.md#missing) in the
+  rules that it calls, so the leader grows there on its own.
+
+**Entries.** By (N) every entry that answers a call is one of a rule that is
+not inserting, whose evaluation reads no part of the insertion state and takes
+no attempt
+([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). So
+Lemmas 1 and 2 hold of the calls of such rules as stated: the entries that can
+answer a call are sound for the current text when a parse starts.
+
+**Recorded iterations.** *The evaluation in $\mathcal{R}$ of an iteration of a
+recorded run, on the text on which it was recorded, makes no step that reads
+the insertion state, and no level in it takes an attempt.* By induction on the
+order in which runs are recorded. $\mathcal{R}$ makes the steps that the parse
+made and those of the evaluations that the parse left out within the
+iteration, which are of three kinds:
+
+- A call that an entry or a result kept in a context answered is of a rule
+  that is not inserting, whose evaluation makes no such step.
+- An iteration that a nested repetition reused is one of a run recorded
+  before, and the induction hypothesis holds of it on its text. By Lemma 1 its
+  steps on the text at hand correspond to those, so none of them reads the
+  state.
+- A round that took a carry, or a level that took a recorded failure, stands
+  for an evaluation that repeats from the same state one that an earlier round
+  of the same evaluation of the Operators Rule expression made
+  ([Lemma 3](operator-carries.md#lemma-3-rounds-at-one-position-begin-alike) and
+  [Lemma 4](operator-carries.md#lemma-4-right-operands-at-one-position-begin-alike)
+  of Operator Carries). The
+  iteration holds the whole of that evaluation of the expression, because a
+  level is nested directly only in levels of its own expression, so the
+  earlier round lies within the iteration too. By (R′) it made no such step,
+  and the evaluations that it left out are of these kinds again and completed
+  earlier.
+
+An attempt is taken only by a step that reads the state. $\square$
+
+**Lemma 3 under insertion.** *Lemma 3 holds for a parse with insertion, with
+the insertion state in the state of (I1) and the events in its outcomes. The
+reused iterations append no event and take no attempt, neither in the parse
+nor in $\mathcal{R}$, on whatever insertion path the repetition resumes.*
+
+*Proof.* By *Recorded iterations*, the evaluation of a recorded iteration in
+$\mathcal{R}$ reads no part of the insertion state. So Lemma 1 of the
+memoization proof, which asks that the rule be not inserting only for that
+reason, holds of the iteration, and its outcome is again a function $G(r)$ of
+its start and the text, once Lemma 4 holds. Lemma 1 above matches its steps on
+the two texts, so on the current text too none of them reads the state, and
+the insertion path, the activation and the label of the resuming repetition do
+not enter. The iterations append no event and take no attempt, and the rest of
+the proof of Lemma 3 is unchanged: the iterations that are not reused, the one
+that ends the repetition included, are evaluated in the state of
+$\mathcal{R}$.
+
+It remains to prove Lemma 4, whose proof compares segments of $A$, the
+evaluation on the text of the record, and $B$, the evaluation where the run
+resumes, that start with the same expression at corresponding positions. Here
+the segments may start in different insertion states, and in different
+lookahead states. In a segment of $A$ no step reads the insertion state.
+
+- The first comparison is of $I$ in $A$ and in $B$. A run is recorded and
+  resumed only outside a lookahead (R), so both start in lookahead state $0$.
+  A first difference that is not an answer with a current result would be a
+  step that reads the insertion state in one of them. The other makes the same
+  step at the same expression with the same input, or takes the same result,
+  so $A$ would make it, which it does not. So the first difference is a call
+  $x$ of $B$ that is answered with the current result of some $G_j$, as
+  before.
+- In step 2, let $L_j$ be the leader of that growth, and suppose first that it
+  is inserting. $G_j$ is open around the repetition, which resumes outside a
+  lookahead, so $G_j$ began outside one, and by (T) $x$ is outside one. So the
+  corresponding call of $L_j$ in $A$, which begins the growth there, is
+  outside a lookahead too, and the segment of $B$ from the body of $L_j$ and
+  the first step of $L_j$ in $A$ both start in lookahead state $0$. As in the
+  first comparison, their first difference is an answer with a current result.
+  If there is none before $x$, $A$ reaches the call of $L_j$ in the lookahead
+  state in which its growth began, so it is answered with the current result,
+  by which $A$ reads one, a contradiction. Suppose now that $L_j$ is not
+  inserting. Then neither segment holds a call of an inserting rule or a
+  `#missing` literal, so no step of either reads the insertion state, and the
+  lookahead state decides nothing in them, by Lemma 1 of the memoization proof;
+  (T) does not concern $L_j$, and the comparison is that of Lemma 4.
+- In step 3 the call $z$ takes the place of $x$ and $G_i$ that of $G_j$. The
+  growth $G_i$ is open around the repetition as well, so the same two cases
+  apply. $\square$
+
+(T) is needed. Without it, a call of an inserting leader in a lookahead of the
+iteration could be answered where the run resumes with a current result, and
+the segment before the run could have inserted a token that the growth in the
+lookahead, where the run was recorded, could not.
+
+**Attempts.** *After any history of the Document, its parse of the current
+text and a parse of that text from scratch take the same attempts in the same
+order.*
+
+*Proof.* Leave out of both parses the evaluations of the calls of rules that
+are not inserting, answered or not, and the iterations that the Document
+reuses, which the parse from scratch evaluates. By (I1), and by Lemma 3 under
+insertion, each has the same outcome in both. None of them appends an event or
+takes an attempt. None changes the environment of the evaluation around it: a
+call ends its own bindings, and the element of a recorded run has no predicate.
+None changes the carry of an Operators Rule expression around it, which a call
+restores and which only the levels of that expression change. The two parses
+start in the same state, and what remains of them are the same steps in the
+same order, by induction on the steps:
+
+- By (N) both evaluate every call of an inserting rule that the current result
+  of an open growth does not answer, and every step of the growth of an
+  inserting leader. Which growth answers a call depends on the growths open,
+  the same in both.
+- A round takes the carry, and a level a recorded failure, by the position, the
+  nesting, the newest event, the environment and the part and minimum level
+  that the carry holds ([Operator Carries](operator-carries.md#setting)). An
+  earlier step of the same evaluation set them, the same step in both parses,
+  so both take it or neither does. The nesting is that of the calls open
+  around the round, which both parses evaluate.
+- Every other step is decided by the state, the same in both by (I1), and by
+  (A4) so is whether it takes an attempt. $\square$
+
+## Theorem (Document Parses With Insertion)
+
+*A parse of a Document with a positive limit of missing tokens, after any
+sequence of edits, batches, parses, interrupted parses and aborted parses,
+returns the value, the recovered errors and the syntax error, with the same
+insertions, that a parse of its current text from scratch with that limit
+returns, or ends with the same `MissingTokenLimitError`, when no other limit
+stops it.*
+
+*Proof.* By induction on the parses of the Document, as for the theorem above.
+A parse that exhausts the limit clears the memo and the runs as an
+interruption does ([Missing Tokens](../runtime/documents.md#missing-tokens)),
+so every entry and record that a parse can use was left by completed parses,
+with the edits since applied, or stored earlier in the same parse. By
+*Entries* those entries are sound.
+
+The parse follows the induction of the
+[memoization theorem](memoization.md#theorem-memoization-never-changes-the-result)
+for a parse with insertion, with the resumed runs as one more case, which
+Lemma 3 under insertion shows to satisfy the invariant, and with the levels of
+the Operators Rules as the case that the [Operator Carries
+theorem](operator-carries.md#theorem-carries-keep-the-outcome) adds. No step
+reads the number of attempts but the check against the limit, so up to that
+check the evaluations of the parse have their outcomes in $\mathcal{R}$. The
+parse from scratch is the case of an empty table and no record. So where the
+limit stops neither parse, both return what $\mathcal{R}$ returns, with its
+insertions. Both start with no attempt taken and by *Attempts* take the same
+attempts in the same order, so the limit stops both at the same insertion, and
+they end with the `MissingTokenLimitError` of that limit and position, or it
+stops neither. $\square$
 
 ## Cost of a Document Parse
 
