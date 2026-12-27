@@ -50,6 +50,13 @@ func TestReadyWithdrawCoversEveryCopy(t *testing.T) {
 		t.Fatalf("an unnumbered WITHDRAWN covers copy 1; the call must write copy 2 alone:\n%s", out)
 	}
 
+	// A numbered line and an unnumbered one together cover both copies: the unnumbered line must not spend
+	// itself on the copy that the numbered line already covers.
+	reset(sprintf(ready, "none") + sprintf(ready, "verdict") +
+		"WITHDRAWN fix/x 7f66bb319a 2026-12-27 copy 1 | numbered\n" +
+		"WITHDRAWN fix/x 7f66bb319a 2026-12-27 | unnumbered\n")
+	r.readyRefused("--withdraw", "fix/x", "7f66bb319", "nothing is outstanding")
+
 	// A copy appended after a full withdrawal is outstanding again, and is numbered after the others.
 	appendLine(sprintf(ready, "resubmitted"))
 	out = r.readyOK("--withdraw", "fix/x", "7f66bb319", "resubmitted copy")
