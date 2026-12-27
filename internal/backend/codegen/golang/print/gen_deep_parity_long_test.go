@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -25,8 +26,9 @@ var deepParityBuilds = []string{"", "sxir_deep_at0", "sxir_deep_at1"}
 // TestGeneratedDeepFormsParity parses the samples of the grammars of testdata/grammars, whole and cut at a
 // few points, with the generated Go Node and typed parsers of each grammar, in each build of
 // deepParityBuilds and each form of the fixtures, and requires every build to print what the default
-// build prints: the tree or the value, the error, with its expectations and missing tokens, and the
-// compute units. The resumable forms perform the operations of the plain forms in the same order.
+// build prints: the tree or the value, the error, with its expectations and missing tokens, and, when the
+// fixtures have limit controls, the compute units. The resumable forms perform the operations of the plain
+// forms in the same order.
 func TestGeneratedDeepFormsParity(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testGeneratedDeepFormsParity)
@@ -48,6 +50,9 @@ var entries = []struct {
 }{
 ENTRIES}
 
+// controls reports whether the parsers have limit controls, without which they refuse WithComputeReport.
+const controls = CONTROLS
+
 func main() {
 	var inputs [][]string
 	data, _ := os.ReadFile(os.Args[1])
@@ -61,7 +66,11 @@ func main() {
 					c--
 				}
 				var units uint64
-				out, err := e.parse(s[:c], sxirruntime.WithComputeReport(&units), sxirruntime.WithMissingTokens(3), sxirruntime.WithExpectations())
+				opts := []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(3), sxirruntime.WithExpectations()}
+				if controls {
+					opts = append(opts, sxirruntime.WithComputeReport(&units))
+				}
+				out, err := e.parse(s[:c], opts...)
 				fmt.Printf("%s sample %d cut %d units=%d err=%v\n%s\n", e.name, j, c, units, err, out)
 			}
 		}
@@ -128,6 +137,7 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 	}
 	var imports, entries strings.Builder
 	var inputs [][]string
+	var entryNames []string
 	for i, sc := range sources {
 		name := sc.name
 		g, err := parseTest(sc.src)
@@ -146,12 +156,16 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 			}
 			write(pkg+"/parser.go", []byte(code))
 			fmt.Fprintf(&imports, "\t%s \"deepparity/%s\"\n", pkg, pkg)
+			entry := fmt.Sprintf("%s %s", name, api)
+			entryNames = append(entryNames, entry)
 			fmt.Fprintf(&entries, "\t{%q, func(s string, o ...sxirruntime.ParseOption) (string, error) { v, err := %s.%s(s, o...); return %s, err }},\n",
-				fmt.Sprintf("%s %s", name, api), pkg, api, show)
+				entry, pkg, api, show)
 			inputs = append(inputs, sc.texts)
 		}
 	}
-	write("main/main.go", []byte(strings.NewReplacer("IMPORTS", imports.String(), "ENTRIES", entries.String()).Replace(deepParityMain)))
+	controls := codegentest.FixtureBudgetControls(t)
+	write("main/main.go", []byte(strings.NewReplacer("IMPORTS", imports.String(), "ENTRIES", entries.String(),
+		"CONTROLS", fmt.Sprint(controls)).Replace(deepParityMain)))
 	data, _ := json.Marshal(inputs)
 	write("inputs.json", data)
 	goCmd := filepath.Join(runtime.GOROOT(), "bin", "go")
@@ -177,6 +191,13 @@ func testGeneratedDeepFormsParity(t *testing.T) {
 	want := outs[""]
 	if strings.Count(want, "\n") < 2*len(sources) {
 		t.Fatalf("the default build printed %d lines for %d grammars", strings.Count(want, "\n"), len(sources))
+	}
+	// Each parser must parse some input: one that refuses every parse, as a parser without limit controls
+	// refuses WithComputeReport, prints the same error in every build and would compare nothing.
+	for _, name := range entryNames {
+		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(name) + ` sample \d+ cut \d+ units=\d+ err=<nil>$`).MatchString(want) {
+			t.Errorf("%s parsed no input in the default build", name)
+		}
 	}
 	for _, tag := range deepParityBuilds[1:] {
 		if got := outs[tag]; got != want {
