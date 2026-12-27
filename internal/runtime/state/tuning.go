@@ -239,4 +239,8 @@ const (
 	// seed, which the dependency memo keeps in the contexts of their growths, as entries for every
 	// context.
 	ShareContextKept
+	// ShareAnchorDrop drops, at a prune of the strict memo in the recovery pass of a reader parse,
+	// the entries at the positions of anchors too, so that a lookup below the commit point misses
+	// them.
+	ShareAnchorDrop
 )
