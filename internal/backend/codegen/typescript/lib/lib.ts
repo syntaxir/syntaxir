@@ -184,7 +184,7 @@ export class Node {
    * into an array on its first read.
    */
   get children(): readonly (Node | null)[] {
-    if (this.kids === null) this.kids = this.chunk === null ? [] : chunkChildren(this.chunk, this.chunkShift, this.memo ?? newCopyMemo());
+    if (this.kids === null) this.kids = chunkChildren(this.chunk);
     return this.kids;
   }
   /** childCount is the number of children, read from the chunk without materializing them (spec/runtime/parsing.md#cost). */
@@ -194,11 +194,8 @@ export class Node {
   }
   /** @internal The elements, or null until a list node materializes them from its chunk. */
   kids: readonly (Node | null)[] | null;
-  /** @internal The chunked list of a list node of a skip walk, or null, and the distance its elements take. */
+  /** @internal The chunked list of a list node of a skip walk, or null. */
   chunk: Chunked | null = null;
-  chunkShift = 0;
-  /** @internal The copies of the parse that made the list node (one memo per parse result). */
-  memo: CopyMemo | null = null;
   /** @internal The names of the struct fields and captures, in the order they were set. */
   layout: FieldLayout;
   /** @internal The values of the fields, in the order of their names in layout. */
@@ -2763,32 +2760,20 @@ interface SkipRecord {
 }
 
 // Chunked lists of the skip walks: the elements that walks collect, shared by the records of the walks.
-// The chunked lists of skip walks (record 081, Chunked Lists), ported from pkg/runtime/value/impl/chunked.go.
-// A leaf holds slots: a node reached at the slot's own distance d, which is added to the distances of the
-// path to the leaf. A moved slot changes only d, so a split or join copies no node (record 082's lazy views
-// are its later stage; here a node is copied when a list is taken out, see copyAt).
+// The chunked lists of skip walks (record 081, Chunked Lists), ported from pkg/runtime/value/impl/chunked.go
+// with the same fill, splits and joins, and so the same chunk nodes. The Go lists carry a distance on each
+// entry, for the values that a Go Document shifts in place; the positions of TypeScript nodes are absolute,
+// and the records of the walks belong to one parse, so a take never moves an element: the lists here carry
+// no distance, and a split or join copies no node.
 
 const chunkMin = 16;
 const chunkMax = 32;
 
-/** An element of a chunked list: a node (null for an omitted element) at the slot's distance d. */
-interface Slot {
-  readonly n: Node | null;
-  readonly d: number;
-}
-
-/** A node of a chunked list: a leaf holds slots, an inner node kids, reached at dists (null when all are 0). */
+/** A node of a chunked list: a leaf holds elements (null for an omitted one), an inner node kids. */
 interface ChunkNode {
   size: number;
-  elems: Slot[] | null;
+  elems: (Node | null)[] | null;
   kids: ChunkNode[] | null;
-  dists: number[] | null;
-}
-
-/** A node reached at an absolute distance d, which the algorithms carry so that the entries take differences. */
-interface Sub {
-  readonly n: ChunkNode;
-  readonly d: number;
 }
 
 /** The chunk nodes a split, join or constructor creates, and their entries (Go's valueimpl.Made). */
@@ -2797,11 +2782,10 @@ interface Made {
   entries: number;
 }
 
-/** A chunked list: a root at height inner levels, reached at dist. The empty list is null. */
+/** A chunked list: a root at height inner levels. The empty list is null. */
 interface Chunked {
   readonly root: ChunkNode;
   readonly height: number;
-  readonly dist: number;
 }
 
 function chunkCount(made: Made | null, n: number): void {
@@ -2815,37 +2799,16 @@ function chunkEntries(n: ChunkNode): number {
   return n.kids !== null ? n.kids.length : n.elems!.length;
 }
 
-function chunkKidDist(n: ChunkNode, j: number): number {
-  return n.dists === null ? 0 : n.dists[j]!;
-}
-
-function chunkNewLeaf(made: Made | null, elems: Slot[]): ChunkNode {
+function chunkNewLeaf(made: Made | null, elems: (Node | null)[]): ChunkNode {
   chunkCount(made, elems.length);
-  return { size: elems.length, elems, kids: null, dists: null };
+  return { size: elems.length, elems, kids: null };
 }
 
-function chunkNewInner(kids: ChunkNode[]): ChunkNode {
-  let size = 0;
-  for (const k of kids) size += k.size;
-  return { size, elems: null, kids, dists: null };
-}
-
-/** The inner node of kids, reached at base: an entry at another distance keeps the difference. */
-function chunkNewInnerAt(made: Made | null, kids: Sub[], base: number): ChunkNode {
+function chunkNewInner(made: Made | null, kids: ChunkNode[]): ChunkNode {
   chunkCount(made, kids.length);
   let size = 0;
-  let dists: number[] | null = null;
-  const ns: ChunkNode[] = new Array<ChunkNode>(kids.length);
-  for (let j = 0; j < kids.length; j++) {
-    const k = kids[j]!;
-    ns[j] = k.n;
-    size += k.n.size;
-    if (k.d !== base) {
-      if (dists === null) dists = new Array<number>(kids.length).fill(0);
-      dists[j] = k.d - base;
-    }
-  }
-  return { size, elems: null, kids: ns, dists };
+  for (const k of kids) size += k.size;
+  return { size, elems: null, kids };
 }
 
 /** n entries in ceil(n/chunkMax) consecutive parts of sizes that differ by at most one. */
@@ -2862,8 +2825,8 @@ function chunkEvenParts(n: number): [number, number][] {
   return parts;
 }
 
-/** The chunked list of slots, with every node as full as the fill allows to be even. Null when empty. */
-function chunkNewList(made: Made | null, elems: Slot[]): Chunked | null {
+/** The chunked list of elems, with every node as full as the fill allows to be even. Null when empty. */
+function chunkNewList(made: Made | null, elems: readonly (Node | null)[]): Chunked | null {
   if (elems.length === 0) return null;
   let level: ChunkNode[] = [];
   for (const [a, b] of chunkEvenParts(elems.length)) {
@@ -2873,29 +2836,12 @@ function chunkNewList(made: Made | null, elems: Slot[]): Chunked | null {
   while (level.length > 1) {
     const next: ChunkNode[] = [];
     for (const [a, b] of chunkEvenParts(level.length)) {
-      const kids = level.slice(a, b);
-      chunkCount(made, kids.length);
-      next.push(chunkNewInner(kids));
+      next.push(chunkNewInner(made, level.slice(a, b)));
     }
     level = next;
     height++;
   }
-  return { root: level[0]!, height, dist: 0 };
-}
-
-/** The children of the inner node n, reached at d, at their absolute distances. */
-function chunkSubs(n: ChunkNode, d: number): Sub[] {
-  const out: Sub[] = new Array<Sub>(n.kids!.length);
-  for (let j = 0; j < n.kids!.length; j++) {
-    out[j] = { n: n.kids![j]!, d: d + chunkKidDist(n, j) };
-  }
-  return out;
-}
-
-/** The slots shifted by delta: a new slot per element, or elems itself when delta is 0. */
-function chunkShiftSlots(elems: Slot[], delta: number): Slot[] {
-  if (delta === 0) return elems;
-  return elems.map((s) => ({ n: s.n, d: s.d + delta }));
+  return { root: level[0]!, height };
 }
 
 /** The number of elements of the list c. */
@@ -2903,12 +2849,11 @@ function chunkLen(c: Chunked | null): number {
   return c === null ? 0 : c.root.size;
 }
 
-/** Forest is the carry of one side of a split: items of height f, or at f = -1 the slots of one leaf. */
+/** Forest is the carry of one side of a split: items of height f, or at f = -1 the elements of one leaf. */
 interface Forest {
   f: number;
-  elems: Slot[];
-  d: number;
-  items: Sub[];
+  elems: (Node | null)[];
+  items: ChunkNode[];
 }
 
 function forestCount(F: Forest): number {
@@ -2922,19 +2867,18 @@ function forestSettle(made: Made | null, F: Forest, t: number): void {
   if (n < chunkMin) return;
   if (n > chunkMax) throw new Error("settle: forest overflows one node");
   if (F.f < 0) {
-    F.items = [{ n: chunkNewLeaf(made, F.elems), d: F.d }];
+    F.items = [chunkNewLeaf(made, F.elems)];
     F.elems = [];
   } else {
-    const base = F.items[0]!.d;
-    F.items = [{ n: chunkNewInnerAt(made, F.items, base), d: base }];
+    F.items = [chunkNewInner(made, F.items)];
   }
   F.f = t;
 }
 
 /** addBefore puts the entries L of height t-1 before the forest: the left side at level t. */
-function forestAddBefore(made: Made | null, F: Forest, L: Sub[], t: number): void {
+function forestAddBefore(made: Made | null, F: Forest, L: ChunkNode[], t: number): void {
   if (L.length === 0) return;
-  let items: Sub[];
+  let items: ChunkNode[];
   if (F.f === t - 1) {
     items = [...L, ...F.items];
   } else {
@@ -2949,9 +2893,9 @@ function forestAddBefore(made: Made | null, F: Forest, L: Sub[], t: number): voi
 }
 
 /** addAfter puts the entries R of height t-1 after the forest: the right side at level t. */
-function forestAddAfter(made: Made | null, F: Forest, R: Sub[], t: number): void {
+function forestAddAfter(made: Made | null, F: Forest, R: ChunkNode[], t: number): void {
   if (R.length === 0) return;
-  let items: Sub[];
+  let items: ChunkNode[];
   if (F.f === t - 1) {
     items = [...F.items, ...R];
   } else {
@@ -2965,70 +2909,55 @@ function forestAddAfter(made: Made | null, F: Forest, R: Sub[], t: number): void
 }
 
 /** mergeRight appends the forest F to the node x of height h > F.f, along its right edge. */
-function chunkMergeRight(made: Made | null, x: Sub, h: number, F: Forest): Sub[] {
+function chunkMergeRight(made: Made | null, x: ChunkNode, h: number, F: Forest): ChunkNode[] {
   if (h === F.f + 1) {
-    if (F.f < 0) {
-      const elems = [...x.n.elems!, ...chunkShiftSlots(F.elems, F.d - x.d)];
-      return chunkSplitElems(made, elems, x.d);
-    }
-    return chunkSplitKids(made, [...chunkSubs(x.n, x.d), ...F.items], x.d);
+    if (F.f < 0) return chunkSplitElems(made, [...x.elems!, ...F.elems]);
+    return chunkSplitKids(made, [...x.kids!, ...F.items]);
   }
-  const ks = chunkSubs(x.n, x.d);
+  const ks = x.kids!;
   const last = ks.length - 1;
   const tail = chunkMergeRight(made, ks[last]!, h - 1, F);
-  return chunkSplitKids(made, [...ks.slice(0, last), ...tail], x.d);
+  return chunkSplitKids(made, [...ks.slice(0, last), ...tail]);
 }
 
 /** mergeLeft prepends the forest F to the node y of height h > F.f, along its left edge. */
-function chunkMergeLeft(made: Made | null, y: Sub, h: number, F: Forest): Sub[] {
+function chunkMergeLeft(made: Made | null, y: ChunkNode, h: number, F: Forest): ChunkNode[] {
   if (h === F.f + 1) {
-    if (F.f < 0) {
-      const elems = [...chunkShiftSlots(F.elems, F.d - y.d), ...y.n.elems!];
-      return chunkSplitElems(made, elems, y.d);
-    }
-    return chunkSplitKids(made, [...F.items, ...chunkSubs(y.n, y.d)], y.d);
+    if (F.f < 0) return chunkSplitElems(made, [...F.elems, ...y.elems!]);
+    return chunkSplitKids(made, [...F.items, ...y.kids!]);
   }
-  const ks = chunkSubs(y.n, y.d);
+  const ks = y.kids!;
   const head = chunkMergeLeft(made, ks[0]!, h - 1, F);
-  return chunkSplitKids(made, [...head, ...ks.slice(1)], y.d);
+  return chunkSplitKids(made, [...head, ...ks.slice(1)]);
 }
 
-/** A leaf of elems, reached at d, or two of even fill when they are more than chunkMax. */
-function chunkSplitElems(made: Made | null, elems: Slot[], d: number): Sub[] {
-  if (elems.length <= chunkMax) return [{ n: chunkNewLeaf(made, elems), d }];
+/** A leaf of elems, or two of even fill when they are more than chunkMax. */
+function chunkSplitElems(made: Made | null, elems: (Node | null)[]): ChunkNode[] {
+  if (elems.length <= chunkMax) return [chunkNewLeaf(made, elems)];
   const h = Math.floor((elems.length + 1) / 2);
-  return [
-    { n: chunkNewLeaf(made, elems.slice(0, h)), d },
-    { n: chunkNewLeaf(made, elems.slice(h)), d },
-  ];
+  return [chunkNewLeaf(made, elems.slice(0, h)), chunkNewLeaf(made, elems.slice(h))];
 }
 
-/** An inner node of kids, reached at base, or two of even fill when they are more than chunkMax. */
-function chunkSplitKids(made: Made | null, kids: Sub[], base: number): Sub[] {
-  if (kids.length <= chunkMax) return [{ n: chunkNewInnerAt(made, kids, base), d: base }];
+/** An inner node of kids, or two of even fill when they are more than chunkMax. */
+function chunkSplitKids(made: Made | null, kids: ChunkNode[]): ChunkNode[] {
+  if (kids.length <= chunkMax) return [chunkNewInner(made, kids)];
   const h = Math.floor((kids.length + 1) / 2);
-  return [
-    { n: chunkNewInnerAt(made, kids.slice(0, h), base), d: base },
-    { n: chunkNewInnerAt(made, kids.slice(h), base), d: base },
-  ];
+  return [chunkNewInner(made, kids.slice(0, h)), chunkNewInner(made, kids.slice(h))];
 }
 
 /** The list the forest makes: its one item, or a root over its items. */
 function forestList(made: Made | null, F: Forest): Chunked | null {
   if (F.f < 0) {
     if (F.elems.length === 0) return null;
-    return { root: chunkNewLeaf(made, F.elems), height: 0, dist: F.d };
+    return { root: chunkNewLeaf(made, F.elems), height: 0 };
   }
   if (F.items.length === 0) return null;
-  if (F.items.length === 1) {
-    return { root: F.items[0]!.n, height: F.f, dist: F.items[0]!.d };
-  }
-  const base = F.items[0]!.d;
-  return { root: chunkNewInnerAt(made, F.items, base), height: F.f + 1, dist: base };
+  if (F.items.length === 1) return { root: F.items[0]!, height: F.f };
+  return { root: chunkNewInner(made, F.items), height: F.f + 1 };
 }
 
 /**
- * chunkSplit returns the list of the slots of c before i, the list of those from i, and the chunk nodes it
+ * chunkSplit returns the list of the elements of c before i, the list of those from i, and the chunk nodes it
  * creates (O(height) of them: at most 4h+2 for a list of height h).
  */
 function chunkSplit(c: Chunked | null, i: number): [Chunked | null, Chunked | null, Made] {
@@ -3038,27 +2967,27 @@ function chunkSplit(c: Chunked | null, i: number): [Chunked | null, Chunked | nu
   if (i === 0) return [null, c, made];
   if (i === n) return [c, null, made];
   const cc = c!;
-  const path: { ks: Sub[]; j: number }[] = [];
-  let left: Forest = { f: -1, elems: [], d: 0, items: [] };
-  let right: Forest = { f: -1, elems: [], d: 0, items: [] };
-  let s: Sub = { n: cc.root, d: cc.dist };
+  const path: { ks: ChunkNode[]; j: number }[] = [];
+  let left: Forest = { f: -1, elems: [], items: [] };
+  let right: Forest = { f: -1, elems: [], items: [] };
+  let s = cc.root;
   let h = cc.height;
   let k = i;
   for (;;) {
-    if (s.n.kids === null) {
-      left = { f: -1, elems: s.n.elems!.slice(0, k), d: s.d, items: [] };
-      right = { f: -1, elems: s.n.elems!.slice(k), d: s.d, items: [] };
+    if (s.kids === null) {
+      left = { f: -1, elems: s.elems!.slice(0, k), items: [] };
+      right = { f: -1, elems: s.elems!.slice(k), items: [] };
       break;
     }
-    const ks = chunkSubs(s.n, s.d);
+    const ks = s.kids;
     let j = 0;
-    while (k >= ks[j]!.n.size) {
-      k -= ks[j]!.n.size;
+    while (k >= ks[j]!.size) {
+      k -= ks[j]!.size;
       j++;
     }
     if (k === 0) {
-      left = { f: h - 1, elems: [], d: 0, items: ks.slice(0, j) };
-      right = { f: h - 1, elems: [], d: 0, items: ks.slice(j) };
+      left = { f: h - 1, elems: [], items: ks.slice(0, j) };
+      right = { f: h - 1, elems: [], items: ks.slice(j) };
       break;
     }
     path.push({ ks, j });
@@ -3076,185 +3005,71 @@ function chunkSplit(c: Chunked | null, i: number): [Chunked | null, Chunked | nu
   return [forestList(made, left), forestList(made, right), made];
 }
 
-/** chunkJoin returns the list of the slots of a followed by those of b, and the chunk nodes it creates. */
+/** chunkJoin returns the list of the elements of a followed by those of b, and the chunk nodes it creates. */
 function chunkJoin(a: Chunked | null, b: Chunked | null): [Chunked | null, Made] {
   const made: Made = { nodes: 0, entries: 0 };
   if (chunkLen(a) === 0) return [b, made];
   if (chunkLen(b) === 0) return [a, made];
-  const x: Sub = { n: a!.root, d: a!.dist };
-  const y: Sub = { n: b!.root, d: b!.dist };
-  let top: Sub[];
+  let top: ChunkNode[];
   let height: number;
   if (a!.height === b!.height) {
-    top = chunkMerge(made, x, y);
+    top = chunkMerge(made, a!.root, b!.root);
     height = a!.height;
   } else if (a!.height > b!.height) {
-    top = chunkJoinRight(made, x, a!.height, y, b!.height);
+    top = chunkJoinRight(made, a!.root, a!.height, b!.root, b!.height);
     height = a!.height;
   } else {
-    top = chunkJoinLeft(made, x, a!.height, y, b!.height);
+    top = chunkJoinLeft(made, a!.root, a!.height, b!.root, b!.height);
     height = b!.height;
   }
-  return [chunkRooted(made, top, height), made];
-}
-
-/** The list whose top level, at height, holds the one or two nodes of top. */
-function chunkRooted(made: Made, top: Sub[], height: number): Chunked {
-  if (top.length === 1) return { root: top[0]!.n, height, dist: top[0]!.d };
-  return { root: chunkNewInnerAt(made, top, top[0]!.d), height: height + 1, dist: top[0]!.d };
+  if (top.length === 1) return [{ root: top[0]!, height }, made];
+  return [{ root: chunkNewInner(made, top), height: height + 1 }, made];
 }
 
 /** The entries of x followed by those of y, of the same height, as one node or two of even fill. */
-function chunkMerge(made: Made, x: Sub, y: Sub): Sub[] {
-  if (x.n.kids === null) {
-    const elems = [...x.n.elems!, ...chunkShiftSlots(y.n.elems!, y.d - x.d)];
-    if (elems.length <= chunkMax) return [{ n: chunkNewLeaf(made, elems), d: x.d }];
-    const h = Math.floor((elems.length + 1) / 2);
-    return [
-      { n: chunkNewLeaf(made, elems.slice(0, h)), d: x.d },
-      { n: chunkNewLeaf(made, elems.slice(h)), d: x.d },
-    ];
-  }
-  return chunkSplitKids(made, [...chunkSubs(x.n, x.d), ...chunkSubs(y.n, y.d)], x.d);
+function chunkMerge(made: Made, x: ChunkNode, y: ChunkNode): ChunkNode[] {
+  if (x.kids === null) return chunkSplitElems(made, [...x.elems!, ...y.elems!]);
+  return chunkSplitKids(made, [...x.kids, ...y.kids!]);
 }
 
 /** joinRight places the tree b of height hb at the right edge of the node n of height h > hb. */
-function chunkJoinRight(made: Made, n: Sub, h: number, b: Sub, hb: number): Sub[] {
-  const ks = chunkSubs(n.n, n.d);
+function chunkJoinRight(made: Made, n: ChunkNode, h: number, b: ChunkNode, hb: number): ChunkNode[] {
+  const ks = n.kids!;
   const last = ks.length - 1;
-  let tail: Sub[];
+  let tail: ChunkNode[];
   if (h - 1 === hb) {
-    if (chunkEntries(b.n) >= chunkMin) {
-      tail = [ks[last]!, b];
-    } else {
-      tail = chunkMerge(made, ks[last]!, b);
-    }
+    tail = chunkEntries(b) >= chunkMin ? [ks[last]!, b] : chunkMerge(made, ks[last]!, b);
   } else {
     tail = chunkJoinRight(made, ks[last]!, h - 1, b, hb);
   }
-  return chunkSplitKids(made, [...ks.slice(0, last), ...tail], n.d);
+  return chunkSplitKids(made, [...ks.slice(0, last), ...tail]);
 }
 
 /** joinLeft places the tree a of height ha at the left edge of the node n of height h > ha. */
-function chunkJoinLeft(made: Made, a: Sub, ha: number, n: Sub, h: number): Sub[] {
-  const ks = chunkSubs(n.n, n.d);
-  let head: Sub[];
+function chunkJoinLeft(made: Made, a: ChunkNode, ha: number, n: ChunkNode, h: number): ChunkNode[] {
+  const ks = n.kids!;
+  let head: ChunkNode[];
   if (h - 1 === ha) {
-    if (chunkEntries(a.n) >= chunkMin) {
-      head = [a, ks[0]!];
-    } else {
-      head = chunkMerge(made, a, ks[0]!);
-    }
+    head = chunkEntries(a) >= chunkMin ? [a, ks[0]!] : chunkMerge(made, a, ks[0]!);
   } else {
     head = chunkJoinLeft(made, a, ha, ks[0]!, h - 1);
   }
-  return chunkSplitKids(made, [...head, ...ks.slice(1)], n.d);
+  return chunkSplitKids(made, [...head, ...ks.slice(1)]);
 }
 
-/**
- * The copies of one take: each (node, distance) pair is copied once in it. The memo belongs to the take that
- * makes it, so it is freed with the result the take returns; no copy outlives its take.
- */
-type CopyMemo = Map<Node, Map<number, Node>> & { copies: number };
-
-/** newCopyMemo returns the empty memo of a take. */
-function newCopyMemo(): CopyMemo {
-  const m = new Map<Node, Map<number, Node>>() as CopyMemo;
-  m.copies = 0;
-  return m;
-}
-
-/**
- * @internal Materializes the whole result below root, as reads of its children do, and reports the copies that
- * the parse of root made over all its takes and the distinct nodes of the result (reached through the elements
- * and fields). A copy is a node of the result, so copies are at most nodes when each node is copied once.
- */
-export function resultCopyCounts(root: Node): { copies: number; nodes: number } {
-  const seen = new Set<Node>();
-  const todo: (Node | null)[] = [root];
-  let memo: CopyMemo | null = null;
-  while (todo.length !== 0) {
-    const x = todo.pop()!;
-    if (x === null || seen.has(x)) continue;
-    seen.add(x);
-    if (x.memo !== null) memo = x.memo;
-    for (const c of x.children) todo.push(c);
-    for (const v of x.vals) if (v instanceof Node) todo.push(v);
-  }
-  return { copies: memo === null ? 0 : memo.copies, nodes: seen.size };
-}
-
-/** nodeAt returns n with its positions moved by d: n itself when d is 0. */
-function nodeAt(n: Node, d: number, memo: CopyMemo): Node {
-  return d === 0 ? n : copyNode(n, d, memo);
-}
-
-/**
- * copyNode returns a copy of root with its positions moved by d, and of the nodes below it, each copy made
- * once per node and distance. A list node is copied in constant work: its chunked list is shared, and its
- * elements take the distance on top of its own (chunkShift). Each copy is a node of the result it appears
- * in, so the copies of a result are at most its nodes.
- */
-function copyNode(root: Node, d: number, memo: CopyMemo): Node {
-  const todo: Node[] = [];
-  const copies = (k: Node): Node => {
-    let byDist = memo.get(k);
-    if (byDist === undefined) {
-      byDist = new Map<number, Node>();
-      memo.set(k, byDist);
-    }
-    const done = byDist.get(d);
-    if (done !== undefined) return done;
-    memo.copies++;
-    const c: Node = Object.assign(Object.create(Object.getPrototypeOf(k)), k);
-    // The copy makes its own records of its fields when they are read.
-    c.cache = null;
-    c.start += d;
-    c.end += d;
-    if (k.chunk !== null) {
-      c.chunkShift = k.chunkShift + d;
-      c.kids = null;
-    }
-    byDist.set(d, c);
-    todo.push(k);
-    return c;
-  };
-  const top = copies(root);
-  while (todo.length !== 0) {
-    const k = todo.pop()!;
-    const c = memo.get(k)!.get(d)!;
-    if (k.chunk !== null) {
-      // A list node's elements are materialized here, in the same take, so that its nested lists share
-      // the copies of this take.
-      c.kids = chunkChildren(k.chunk, k.chunkShift + d, memo);
-    } else if (k.kids !== null && k.kids.length !== 0) {
-      c.kids = k.kids.map(x => (x === null ? null : copies(x)));
-    }
-    if (k.vals.length !== 0) {
-      c.vals = k.vals.map(v => (v instanceof Node ? copies(v) : v));
-      keepFieldRecords(c);
-    }
-  }
-  return top;
-}
-
-/** chunkEach calls f with each slot of the list below n, reached at d, and the distance of its path. */
-function chunkEach(n: ChunkNode, d: number, f: (s: Slot, d: number) => void): void {
+/** chunkEach calls f with each element of the list below n, in order. */
+function chunkEach(n: ChunkNode, f: (x: Node | null) => void): void {
   if (n.kids === null) {
-    for (const s of n.elems!) f(s, d);
+    for (const x of n.elems!) f(x);
     return;
   }
-  for (let j = 0; j < n.kids.length; j++) {
-    chunkEach(n.kids[j]!, d + chunkKidDist(n, j), f);
-  }
+  for (const k of n.kids) chunkEach(k, f);
 }
 
-/** chunkChildren returns the elements of the list c, each moved by the distance of its path and shift. */
-function chunkChildren(c: Chunked, shift: number, memo: CopyMemo): (Node | null)[] {
+/** chunkChildren returns the elements of the list c as a new array. */
+function chunkChildren(c: Chunked | null): (Node | null)[] {
   const out: (Node | null)[] = [];
-  chunkEach(c.root, c.dist, (s, d) => {
-    out.push(s.n === null ? null : nodeAt(s.n, d + s.d + shift, memo));
-  });
+  if (c !== null) chunkEach(c.root, x => out.push(x));
   return out;
 }
 
@@ -4040,9 +3855,6 @@ export class Parser {
   skipTables: (SkipSlots | undefined)[] = [];
   skips: SkipWalk[] = [];
   skipN = 0;
-  // copyMemo holds the copies that the lists of this parse take out: one memo per parse result, so a
-  // node is copied once in it, and the memo is freed with the result.
-  copyMemo: CopyMemo = newCopyMemo();
   runCold: RunCold[] = [];
   // track reports a parse that records how far each call examined the input: a Document parse
   // (DocumentParser) or an observed one (ObservedParser, ObservedStreamParser), whose parsers read
@@ -5242,14 +5054,13 @@ export class Parser {
   }
 
   // skipList ends a walk begun with build as skipEnd does, and returns its list node: the values of its
-  // iterations, then those of the record it took. The elements are read when the node's children are read,
-  // and a list node is not copied on the way (see copyNode).
+  // iterations, then those of the record it took. The node holds the chunked list, which its children are
+  // made of when they are first read.
   skipList(start: number): Node {
     const list = this.skipTake();
     const n = new Node("list", "", start, this.pos, "", [], noFields, true, false);
     n.kids = null;
     n.chunk = list;
-    n.memo = this.copyMemo;
     return n;
   }
 
@@ -5262,7 +5073,7 @@ export class Parser {
       list = w.chunk;
     } else {
       const made: Made = { nodes: 0, entries: 0 };
-      list = chunkNewList(made, w.vals.map(v => ({ n: v, d: 0 })));
+      list = chunkNewList(made, w.vals);
       this.allocValue(made.entries * chunkPtrBytes);
     }
     truncate(w.vals, 0);
@@ -5339,7 +5150,7 @@ export class Parser {
   // parse; no node or element is copied, and placing the values counts no units (skipList).
   placeVals(w: SkipWalk, hit: SkipRecord | null): void {
     const madeOwn: Made = { nodes: 0, entries: 0 };
-    let list = chunkNewList(madeOwn, w.vals.map(v => ({ n: v, d: 0 })));
+    let list = chunkNewList(madeOwn, w.vals);
     this.allocValue(madeOwn.entries * chunkPtrBytes);
     if (hit !== null && hit.at < chunkLen(hit.chunk)) {
       const [, tail, cut] = chunkSplit(hit.chunk, hit.at);
@@ -9347,6 +9158,8 @@ export class DocumentParser extends TrackedParser {
       moved.set(k, c);
       c.start += shift;
       c.end += shift;
+      // The copy holds its moved children as an array, not the list of the node it copies.
+      c.chunk = null;
       todo.push(k);
       return c;
     };

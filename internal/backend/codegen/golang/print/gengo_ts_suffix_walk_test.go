@@ -20,7 +20,7 @@ import (
 // parse materializes: it wraps the children getter of Node, and counts the elements of each first
 // materialization of a node. The wrapper reads the node's chunk-internal field kids to tell a first
 // materialization from a later read; that is the named exception, since the library's own reads of kids
-// (chunk internals of the split, join and copy) never materialize a list. The count is taken before the
+// (chunk internals of the split and join) never materialize a list. The count is taken before the
 // result is read, so it counts the parse's work only.
 
 // tsMaterializeMain parses each input of inputs.json as a fresh Document and reports, per input, its
@@ -78,8 +78,8 @@ rule s = "s"`
 // at the end of the walk. It is applied through TSLibPatchEnv to the skipList of lib.ts.
 var materializeAtWalkEndTS = mutanttest.Edit{
 	File: "internal/backend/codegen/typescript/lib/lib.ts",
-	Old:  "    n.chunk = list;\n    n.memo = this.copyMemo;\n    return n;",
-	New:  "    n.chunk = list;\n    n.memo = this.copyMemo;\n    void n.children;\n    return n;",
+	Old:  "    n.chunk = list;\n    return n;",
+	New:  "    n.chunk = list;\n    void n.children;\n    return n;",
 }
 
 // runTSMaterialize generates grammar as a TypeScript parser with the library patch of TSLibPatchEnv (if

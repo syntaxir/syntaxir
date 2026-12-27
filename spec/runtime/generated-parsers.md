@@ -562,9 +562,8 @@ export function marshal(n: Node | null): string;
   [Nodes and Values](nodes.md). A field value is a `Node`, a number, a bigint, a
   string, a boolean or `null`. `children` is a read-only property: its first read
   materializes the elements of a list node once and keeps them, so a list that nothing
-  reads is never materialized. A parse shares the chunks of its lists and copies a shifted
-  node once per node and distance, with the copies of all its takes kept in one memo of the
-  parse result; so the copies of a result are at most its nodes.
+  reads is never materialized. The lists of a parse share their chunks, and sharing them
+  copies no node.
 - `SyntaxError` has `pos`, `line`, `col`, `expected`, `messages` and `reason()`, and
   its `message` is the text of the engine's error; `SyntaxErrors` has `errors`.
 - The `SyntaxError` values of `SyntaxErrors`, the errors that `#recover` recovered from, carry
