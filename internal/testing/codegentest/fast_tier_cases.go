@@ -216,6 +216,9 @@ rule semi = ";" #missing
 //   - step alternatives whose suffixes share a first byte and whose suffixes do not;
 //   - a base alternative that calls a memoized rule, and one that walks a scan site that turns hot,
 //     which each step evaluates again, at the units of the memo and of the site's record;
+//   - a base alternative that begins with a threshold rule (design record 097), whose evaluations end
+//     short of the threshold, at it and past it, in blanks and in comments, and which the first step,
+//     the last step and a second base alternative evaluate at one position;
 //   - a base alternative before the step alternative, whose steps make no left call;
 //   - a suffix that succeeds empty, which ends the growth at a step that matches;
 //   - a right operand and a base alternative that call the leader at a later position;
@@ -273,6 +276,15 @@ rule ws = [ ]*
 `, Inputs: []string{"n", "m", " k", strings.Repeat(" ", 15) + "k", strings.Repeat(" ", 16) + "k", strings.Repeat(" ", 17) + "k+n",
 			strings.Repeat(" ", 40) + "m+n+k", strings.Repeat(" ", 40) + "k+" + strings.Repeat(" ", 40) + "k+" + strings.Repeat(" ", 16) + "n",
 			strings.Repeat(" ", 40) + "x", "n+", "", "+n"}}},
+		{Case: Case{Name: "growth: base alternative over a threshold rule", Src: `@start
+rule main = a $$
+rule a = a "+" t / ws "n" / ws "m"
+rule t = ws "n" / ws "k"
+rule ws = ([ ] / "#" [^\n]* "\n")*
+`, Inputs: []string{"n", "m", "n+n", " #\nm+k", strings.Repeat(" ", 15) + "m+n", strings.Repeat(" ", 16) + "m+n", strings.Repeat(" ", 17) + "m+n",
+			"#" + strings.Repeat("c", 13) + "\nm+k", "#" + strings.Repeat("c", 14) + "\nm+k", "#" + strings.Repeat("c", 15) + "\nm+k",
+			"  # " + strings.Repeat("é", 8) + "\n  m+ #" + strings.Repeat("c", 40) + "\n k+n", strings.Repeat(" #c\n", 12) + "m" + strings.Repeat("+"+strings.Repeat(" ", 20)+"k", 5),
+			strings.Repeat(" ", 40) + "x", strings.Repeat(" ", 40) + "m+", "#" + strings.Repeat("c", 40), strings.Repeat(" ", 40), "", "+n"}}},
 		{Case: Case{Name: "growth: base alternative first", Src: `@start
 rule main = a ";" $$
 rule a = "y" / a "x"
