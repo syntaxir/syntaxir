@@ -206,6 +206,43 @@ func TestDocumentRecoveryMemos(t *testing.T) {
 	}
 }
 
+// TestDocumentRecoveryValidAgainCost pins what an edit from invalid text back to valid text costs
+// when the error is in the middle of the text. The strict pass stops at the first error, so the
+// strict memo holds nothing for the lines from it on, and the strict pass reads no other memo: the
+// parse of the valid text evaluates line and word again on each of those lines, as a parse from
+// scratch of them does, while it reuses the lines before the error. The recovery pass, which holds
+// results for those lines, does not run on valid text. This is the cost that the design allows today;
+// a design in which the strict pass reuses those results lowers it to the bound of a local edit.
+func TestDocumentRecoveryValidAgainCost(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 1000)
+	broken := valid[:1500] + "1" + valid[1501:]
+	for _, b := range docBackends {
+		d, err := prog.NewDocumentWith("main", broken, docRecovering(b, state.Tuning{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Parse(); !isRecovered(err) {
+			t.Fatalf("%s: %v", b, err)
+		}
+		if err := d.Edit(1500, 1501, "a"); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", valid, docRecovering(b, state.Tuning{}))); got != want {
+			t.Fatalf("%s: got %s; from scratch %s", b, got, want)
+		}
+		s := d.Stats()
+		if s.Recovery != (runtime.PassStats{}) {
+			t.Fatalf("%s: a recovery pass ran on valid text: %+v", b, s)
+		}
+		// 500 lines from the error on, two rules each; a local edit evaluates at most 20.
+		if s.Strict.Evaluated < 2*500 || s.Strict.Evaluated > 2*500+20 || s.Strict.ResumedElements < 499 {
+			t.Fatalf("%s: the parse of the valid text again counted %+v; want the 500 lines from the error evaluated and the 500 before it resumed", b, s.Strict)
+		}
+	}
+}
+
 // TestDocumentRecoveryStatsMutant checks that a Document that reports the counts of its last pass as
 // those of the parse is caught.
 func TestDocumentRecoveryStatsMutant(t *testing.T) {
