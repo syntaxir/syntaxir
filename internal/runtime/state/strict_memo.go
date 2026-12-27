@@ -21,9 +21,10 @@ package state
 // the entry, as the next strict pass would.
 func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 	if p.EvalStreamTop && r == p.Top && r.Stream && (!r.Rec || p.Depth == 0) && p.tune.DocPassMut != DocPassStreamTopHit {
-		// The top call of a start rule with #stream reuses a success and evaluates its body after a
-		// failure, for the checkpoint of the recovery pass (EvalStreamTop).
-		if e, found := p.MemoGet(k); found && p.advanced(p.Memo, e) && e.Ok {
+		// The top call of a start rule with #stream reuses a success that reaches the end of the
+		// input, which the parse of the whole input needs, and evaluates its body otherwise, for the
+		// checkpoint of the recovery pass (EvalStreamTop).
+		if e, found := p.MemoGet(k); found && p.advanced(p.Memo, e) && e.Ok && (int(e.End) == p.Loaded() || p.tune.DocPassMut == DocPassStreamTopShort) {
 			return e, true
 		}
 		return nil, false

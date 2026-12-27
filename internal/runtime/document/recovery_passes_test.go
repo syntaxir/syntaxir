@@ -472,3 +472,29 @@ func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 		}
 	}
 }
+
+// TestDocumentRecoveryStreamTopShort checks that the strict pass of a Document with recovery enabled
+// evaluates the top call of a start rule with #stream whose stored success ends before the end of the
+// input, which the parse then expects, rather than reusing it, which the mutant does.
+func TestDocumentRecoveryStreamTopShort(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, "rule main = item* #stream\nrule item = (word \";\") #recover(skip=[^;]* \";\")\nrule word = [a-z]+")
+	text := strings.Repeat("ab;", 100) + "1"
+	for _, b := range docBackends {
+		for _, mut := range []int{0, state.DocPassStreamTopShort} {
+			d, err := prog.NewDocumentWith("main", text, docRecovering(b, state.Tuning{DocPassMut: mut}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 2; i++ {
+				if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", text, docRecovering(b, state.Tuning{}))); got != want {
+					t.Fatalf("%s mutant %d: got %s; from scratch %s", b, mut, got, want)
+				}
+			}
+			s := d.Stats().Strict
+			if evaluated := s.Evaluated >= 1 && s.Evaluated < 10 && s.Reused > 0; evaluated != (mut == 0) {
+				t.Errorf("%s mutant %d: the parse without an edit counted %+v; want the top call evaluated and its items reused", b, mut, s)
+			}
+		}
+	}
+}
