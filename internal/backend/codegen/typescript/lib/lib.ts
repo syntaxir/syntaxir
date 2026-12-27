@@ -3237,8 +3237,9 @@ const ctxCallKind = 0;
 const ctxStepKind = 1;
 const ctxLookKind = 2;
 
-// The ways a memoized call stores its result (Parser.ctxPop): in the memo; in the table of the
-// context.
+// The ways a memoized call stores its result (Parser.ctxPop): not at all, where the context keeps no
+// result of the call; in the memo; in the table of the context.
+const storeNowhere = 0;
 export const storeMemo = 1;
 export const storeCtx = 2;
 
@@ -5682,18 +5683,16 @@ export class Parser {
         return this.gamma[i]!.seed;
       }
     }
-    if (this.insertsRule(r)) {
-      // Its results depend on the insertions before them: none is kept in the context.
-      return null;
-    }
-    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: false };
+    // The results of a rule that inserts depend on the insertions before them: the context keeps none, so the
+    // call records no dependencies, and without them the memo cannot tell whether the result read a seed.
+    this.entered = { gp, present: this.presentOf(gp), ctx: true, framed: !this.insertsRule(r) };
     return null;
   }
 
   // ctxLookup returns the result kept in the context c for a call of rule at level min with the
   // variable values env, or null.
   ctxLookup(c: CtxCall, rule: number, min: number, env: Binding[] | null): CtxResult | null {
-    if (!c.ctx) {
+    if (!c.framed) {
       return null;
     }
     const s = this.ctxFind(this.pos, c.gp, headKey(ctxCallKind, rule, min, c.present), c.present, env);
@@ -5705,28 +5704,32 @@ export class Parser {
     return s.e;
   }
 
-  // ctxPush starts recording the dependencies of a call in the context c.
+  // ctxPush starts recording the dependencies of a call in the context c, if the call records them.
   ctxPush(c: CtxCall): void {
-    if (c.ctx) {
+    if (c.framed) {
       this.pushFrame(this.pos, c.gp);
-      c.framed = true;
     }
   }
 
   // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
   // result: in the table of the context if it read a seed or made an observation or its present set
-  // has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for
-  // ctxKeep until ctxDone.
+  // has no word of bits (presentWide), nowhere if the call records no dependencies, and otherwise in
+  // the memo, as a call outside every context does. The dependencies stay readable for ctxKeep until
+  // ctxDone.
   ctxPop(c: CtxCall): number {
-    if (c.framed) {
-      this.popped = this.popFrame().deps;
-      if (c.present < 0) {
+    if (!c.ctx) {
+      return storeMemo;
+    }
+    if (!c.framed) {
+      return storeNowhere;
+    }
+    this.popped = this.popFrame().deps;
+    if (c.present < 0) {
+      return storeCtx;
+    }
+    for (const d of this.popped) {
+      if (d.kind !== depShadow) {
         return storeCtx;
-      }
-      for (const d of this.popped) {
-        if (d.kind !== depShadow) {
-          return storeCtx;
-        }
       }
     }
     return storeMemo;
