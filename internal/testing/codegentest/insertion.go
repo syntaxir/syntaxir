@@ -45,6 +45,8 @@ func InsertionCorpus() []Case {
 		Case{Name: "twins of an inserting rule", Src: "rule main = token #atomic token $$" + token, Inputs: []string{"", ";", ";;"}},
 		Case{Name: "an insertion seeding left recursion", Src: "rule main = e $$\nrule e = e \"x\" / \";\" #missing", Inputs: []string{"", "x", "xx", ";x"}},
 		Case{Name: "an insertion seeding left recursion under a lookahead", Src: "rule main = e $$\nrule e = e !e \"x\" / \";\" #missing", Inputs: []string{"", "x", "xx"}},
+		Case{Name: "a growth with an insertion read under a lookahead", Src: "rule main = e $$\nrule e = e \"(\" \")\" #missing / &(e \"!\") e \"!\" / \"a\"", Inputs: []string{"a(!", "a!", "a()!", "a(", "a!!", "a!(", "a!(!"}},
+		Case{Name: "a growth with an insertion read in the skip of an Operators Rule", Src: "rule main = e $$\nrule e = e \"(\" \")\" #missing / w / \"a\"\nrule w = #operators {\n    skip e \"!\"\n    operand \"x\"\n}", Inputs: []string{"a(!x", "a!x", "a()!x", "x", "a(", "a!!x", "a!(x", "a!(!x"}},
 		Case{Name: "an insertion seeding indirect left recursion", Src: "rule main = e $$\nrule e = other \"x\" / \";\" #missing\nrule other = e", Inputs: []string{"", "x", "xx"}},
 		Case{Name: "rules on a left-recursive cycle only with insertion, called without their values", Src: "rule main = l $$\nrule l = \"(\" #missing r \"?\" / \"x\"\nrule r = x*\nrule x = &l \"x\"", Inputs: []string{"x", "x?", "(x?", "xx?", "?", ""}},
 		Case{Name: "an insertion in a growth", Src: "rule main = e $$\nrule e = e \";\" #missing / \"x\"", Inputs: []string{"x", "x;", ""}},
@@ -68,8 +70,15 @@ func InsertionCorpus() []Case {
 }
 
 // IncrementalInsertionCorpus is InsertionCorpus with cases whose repetitions a Document resumes and a
-// stream commits: elements that insert, and elements whose insertion backtracks, which takes an
-// attempt of the limit and records no error.
+// stream commits: elements that insert, elements whose insertion backtracks, which takes an attempt of
+// the limit and records no error, and elements that call an inserting leader in a lookahead or the skip
+// of an Operators Rule.
+//
+// The last two cases run the repetition r at 0 first outside a growth of l, where the element's call of
+// l grows l without insertion, and then, once l inserted "(", inside the growth of l at 0, where the
+// call reads the failing seed of that growth. On "x?z" the lookahead then fails and r is empty; on "xxx"
+// the skip then fails and r ends at 3, not at 2. So a run recorded the first time must not be resumed
+// the second.
 func IncrementalInsertionCorpus() []Case {
 	item := func(body string) string { return "rule main = item* $$\nrule item = " + body }
 	return append(InsertionCorpus(),
@@ -77,6 +86,12 @@ func IncrementalInsertionCorpus() []Case {
 			Inputs: []string{"a;a;a;", "a;aa;a", "aaa", "a;a;a;a;a", "a"}},
 		Case{Name: "elements whose insertion backtracks", Src: item(`"a" ";" #missing "!" / "a" "?"`),
 			Inputs: []string{"a?", "a?a?a?", "a;!a?", "a?a?a?a?a?", "a!a?"}},
+		Case{Name: "elements that call an inserting leader in a lookahead",
+			Src:    "rule main = r \"!\" / l $$\nrule l = \"(\" #missing r \"?\" / \"x\"+ \"?\" \"z\"\nrule r = x*\nrule x = &l \"x\"",
+			Inputs: []string{"x?z", "xx?z", "xxx?", "(xx?", "xxxx?z", "!"}},
+		Case{Name: "elements that call an inserting leader in the skip of an Operators Rule",
+			Src:    "rule main = r \"!\" / l $$\nrule l = \"(\" #missing r / \"x\"\nrule r = w*\nrule w = #operators {\n    skip l\n    operand \"x\"\n}",
+			Inputs: []string{"xxx", "xx", "xx!", "xxxxx", "(xxx", "x"}},
 	)
 }
 

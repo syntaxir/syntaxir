@@ -25,32 +25,42 @@ var insertionLimits = []int{1, 2, 64}
 // the same results, errors and insertions after each edit from one input of a case to the next,
 // and after a parse without an edit. The Document records the runs of every repetition, so that the
 // parses after an edit resume them. With RunIgnoresInsertions, which keeps the runs whose elements
-// reached an insertion, some parse must differ.
+// reached an insertion, some parse must differ, and with RunIgnoresSilentSites, which keeps those whose
+// elements reached an insertion site only in a lookahead or the skip of an Operators Rule, some parse
+// of a case of each kind must differ on every backend.
 func TestDocumentInsertionMatchesFromScratch(t *testing.T) {
 	t.Parallel()
-	for _, mutant := range []bool{false, true} {
+	silent := map[string]bool{}
+	for _, mutant := range []int{0, state.RunIgnoresInsertions, state.RunIgnoresSilentSites} {
 		differences := 0
 		for _, c := range codegentest.IncrementalInsertionCorpus() {
 			prog := mustCompile(t, c.Src)
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 					for _, limit := range insertionLimits {
-						tune := state.Tuning{MinRec: 1}
-						if mutant {
-							tune.RunMut = state.RunIgnoresInsertions
-						}
+						tune := state.Tuning{MinRec: 1, RunMut: mutant}
 						for _, d := range documentInsertionDifferences(t, prog, c.Inputs, ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: limit, Tune: tune}) {
 							differences++
-							if !mutant {
+							switch mutant {
+							case 0:
 								t.Errorf("%s %v %v limit %d: %s", c.Name, b, u, limit, d)
+							case state.RunIgnoresSilentSites:
+								silent[fmt.Sprintf("%s %v", c.Name, b)] = true
 							}
 						}
 					}
 				}
 			}
 		}
-		if mutant && differences == 0 {
-			t.Error("RunIgnoresInsertions: every Document parse matched the parse from scratch")
+		if mutant != 0 && differences == 0 {
+			t.Errorf("run mutant %d: every Document parse matched the parse from scratch", mutant)
+		}
+	}
+	for _, name := range []string{"elements that call an inserting leader in a lookahead", "elements that call an inserting leader in the skip of an Operators Rule"} {
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			if !silent[fmt.Sprintf("%s %v", name, b)] {
+				t.Errorf("RunIgnoresSilentSites, %s %v: every Document parse matched the parse from scratch", name, b)
+			}
 		}
 	}
 }

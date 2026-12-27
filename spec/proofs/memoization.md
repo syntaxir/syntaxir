@@ -8,7 +8,7 @@ the value, the recovered errors and the syntax error of a parse that evaluates
 every call, including calls of the rules of left-recursion cycles and calls
 whose results read the growing result of a left recursion. It covers the
 parses that insert [`#missing`](../language/pragmas.md#missing) tokens: the
-memo answers there no call of a rule that can insert, and the results that it
+memo answers there no call of an inserting rule, and the results that it
 does answer with depend on no insertion. The proof also
 states what a memo entry must satisfy to be reused, so that the
 [Document proof](documents.md) can extend the same induction to entries and
@@ -53,13 +53,19 @@ by $c \cdot o$ and its range by the hull with $\rho$.
 growth of $L$ at $p$ is **open** from the start of that call to its end, and
 while it is open it has a **current result**. A call of $L$ at $p$ while the
 growth is open is answered with the current result, whatever its $\eta$. A
-call **reads** an open growth when it, or a call evaluated within it, is
-answered with that growth's current result. The **context** of a call of $A$
-at $p$ is $\Gamma$, the sequence of the growths of the leaders of the cycle of
-$A$ that are open at $p$ when it starts, each with its leader and its current
-result, and its **present set** $P$ is the set of those leaders. By Lemma 2 a
-call reads no other open growth. A lookahead at $p$ in a context can **observe** its outcome: whether
-its expression matched, and its examined range; (D) states which lookaheads do.
+growth is kept for each binding level, and in a parse with insertion the growth
+of an inserting leader also apart for each lookahead state, except that a call
+in state $1$ with no open growth of its own state reads the growth opened in
+state $0$ while its current result holds no insertion ([Growths of Left
+Recursion](../runtime/parsing.md#growths-of-left-recursion)): "the growth of $L$
+at $p$" below is the growth that the call would read. A call **reads** an open
+growth when it, or a call evaluated within it, is answered with that growth's
+current result. The **context** of a call of $A$ at $p$ is $\Gamma$, the
+sequence of the growths of the leaders of the cycle of $A$ that are open at $p$
+when it starts, each with its leader and its current result, and its **present
+set** $P$ is the set of those leaders. By Lemma 2 a call reads no other open
+growth. A lookahead at $p$ in a context can **observe** its outcome: whether its
+expression matched, and its examined range; (D) states which lookaheads do.
 
 **Insertion.** A parse **with insertion** has a positive limit of missing
 tokens and a grammar with a [`#missing`](../language/pragmas.md#missing)
@@ -103,9 +109,9 @@ inserting rule, anywhere in it, a lookahead included: the fact Missing of
 inserting calls only rules that are not inserting, so a left-recursion cycle
 holds only inserting rules or none. The growths, contexts and present sets
 above enter the conditions below only for rules that are not inserting. Which
-growth answers a call of an inserting leader, and whether a growth of it that
-began inside a lookahead is told apart from one that began outside, is the
-same in both parses and changes nothing below.
+growth answers a call of an inserting leader follows from the lookahead state of
+the call and the events of the current results, which are the same in both
+parses, and changes nothing below.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
@@ -173,14 +179,14 @@ evaluating it, under these conditions:
 concerns the table, and (C) and (D) state the item on contexts; (L) is
 assumption (A2) below, which applies to what (D) keeps as to an entry. (N) is
 the rule of the same section for a parse with missing-token insertion: it
-memoizes no rule that contains `#missing`, directly or through the rules it
-calls, grows a leader that contains one at every call, and keeps in a context
-no result of such a rule or leader. Which
-outcomes $\mathcal{M}$ stores, and when it uses them, is otherwise free. Storing none, storing from the second call at a
-position, or not storing the results of some rules are all instances of
-$\mathcal{M}$. A test of equality of two current results that only ever
-claims equality for equal results, such as one that compares identities given
-to equal results, is an instance too: it can only make $\mathcal{M}$ reuse less.
+memoizes no inserting rule, grows an inserting leader at every call, and keeps
+in a context no result of an inserting rule. Which outcomes $\mathcal{M}$
+stores, and when it uses them, is otherwise free. Storing none, storing from the
+second call at a position, or not storing the results of some rules are all
+instances of $\mathcal{M}$. A test of equality of two current results that only
+ever claims equality for equal results, such as one that compares identities
+given to equal results, is an instance too: it can only make $\mathcal{M}$ reuse
+less.
 
 **Parses that compare no range.** Examined ranges enter the comparisons of
 (D) only in a [Document](../runtime/documents.md) parse, as
