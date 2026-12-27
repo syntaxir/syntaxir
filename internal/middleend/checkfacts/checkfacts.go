@@ -37,7 +37,7 @@ func (Source) RuleFacts(am *pass.AnalysisManager[*core.Module], m *core.Module, 
 			CycleIns: r.CycleIns, LeaderIns: r.LeaderIns, MemberIns: r.MemberIns,
 			CycleStrict: r.CycleStrict, LeaderStrict: r.LeaderStrict, MemberStrict: r.MemberStrict,
 			Positional: r.Positional, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Recovers: r.Recovers, RecoversIns: r.RecoversIns,
-			Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns}
+			Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns, AnswersDeferred: r.AnswersDeferred, AnswersDeferredIns: r.AnswersDeferredIns}
 		if r.Recovering >= 0 {
 			rf.Recovering = m.Rules[r.Recovering].Name
 		}

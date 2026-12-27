@@ -31,7 +31,10 @@ type Rule struct {
 	RecoversIns bool
 	// Adoptable and AdoptableIns are the facts of the same names (RuleFact.Adoptable).
 	Adoptable, AdoptableIns bool
-	Leader                  bool
+	// AnswersDeferred and AnswersDeferredIns are the facts of the same names
+	// (RuleFact.AnswersDeferred), which hold of every adoptable rule that is Novalue too.
+	AnswersDeferred, AnswersDeferredIns bool
+	Leader                              bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader: its
 	// results may read the growing seed of a leader at their own position.
 	Member bool

@@ -48,6 +48,10 @@ type RuleFact struct {
 	// the strict pass's result of the rule in place of an evaluation; AdoptableIns is the same fact
 	// for a pass with insertion.
 	Adoptable, AdoptableIns bool
+	// AnswersDeferred reports that such a pass may take the strict pass's result, with its value, for
+	// a call that it evaluates without storing the result too; AnswersDeferredIns is the same fact for
+	// a pass with insertion.
+	AnswersDeferred, AnswersDeferredIns bool
 	// Positional reports that the rule or a rule it calls reads positions.
 	Positional bool
 	// Transient reports that ordinary parses do not memoize the rule.

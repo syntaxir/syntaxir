@@ -194,7 +194,7 @@ func runtimeRule(r *check.Rule) *program.Rule {
 	return &program.Rule{
 		Where: r.Where, Splice: r.Splice, ID: r.ID, Name: r.Name, Scope: runtimeScope(r.Scope),
 		NodeType: r.NodeType, OpNodeType: r.OpNodeType, Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, RecoversIns: r.RecoversIns,
-		Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns,
+		Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns, AnswersDeferred: r.AnswersDeferred, AnswersDeferredIns: r.AnswersDeferredIns,
 		Leader: r.Leader, Member: r.Member, Cycle: r.Cycle,
 		Stream: r.Stream, Positional: r.Positional, Vars: r.Vars,
 		Transient: r.Transient, Seen: r.Seen, Rec: r.Rec, Novalue: r.Novalue,
