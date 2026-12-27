@@ -179,11 +179,13 @@ beginning or from the last commit point of a
 recovery enabled therefore keeps the input at and after that point until its
 strict pass ends: its commit sites are no points to resume from. A finite
 `Memory` is a hard bound, and the input kept for a possible recovery pass counts
-against it. When keeping it would pass `Memory`, the parse stops keeping it and
-goes on [strict-only](#strict-only-parses): it drops input by the window above,
-and a syntax failure then returns the error of the strict pass, with no recovery
-pass. So the strict pass stops for memory only where the parse with recovery off
-does. A reader parse without recovery enabled keeps the window above.
+against it. When keeping it would pass `Memory`, the parse releases it, which
+lowers the [memory count](#memory-limit), and goes on
+[strict-only](#strict-only-parses), dropping input by the window above. A success
+is not affected. A syntax failure then returns a `LimitError` of kind
+`LimitMemory` whose `Pass` is recovery, since the recovery pass cannot run, and
+not the syntax error of the strict pass. So the strict pass stops for memory only
+where the parse with recovery off does. A reader parse without recovery enabled keeps the window above.
 
 ## Results
 
@@ -4083,9 +4085,11 @@ reject, the comparison for the demand decides `Limit`. `Requested` is zero: a
 check covers many events, so no request failed. `Used` may differ between
 backends within the overshoot; the decision does not.
 
-A `LimitError` of kind `LimitCompute` also has `Pass`, the
+A `LimitError` of kind `LimitCompute` or `LimitMemory` also has `Pass`, the
 [pass](#strict-first-recovery) in which the parse stopped, strict or recovery; a
-parse without recovery enabled stops in its strict pass.
+parse without recovery enabled stops in its strict pass. A parse that
+[released what it kept](#memory-limit) for a recovery pass and then fails with a
+syntax error stops for memory in the recovery pass.
 [`WithComputeReport`](#reporting-the-units-spent) reports the units of each pass
 and their total.
 
@@ -4129,7 +4133,9 @@ overhead, except in the chunks of the engine's memo table: the engine counts
 each chunk of memo entries, of their records of edits and of their rare parts
 at the bytes the Go allocator takes for it, the size class of the request with
 the header of an object that holds pointers and is larger than 512 bytes, or
-the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
+the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned, and
+storage in use stays counted, with the exception of what a parse releases when it
+cannot keep it for a [recovery pass](#strict-first-recovery) (below). Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted by its capacity, so a reused
 frame is counted once. A stream returns the storage of the elements it has
@@ -4165,10 +4171,13 @@ storage of its strict pass before the recovery pass starts, except the entries o
 [pass-independent rules](#pass-independent-rules) and, for a `#stream` start
 rule, what a [resume](streaming.md#recovery-in-a-stream) keeps. Its memory is the
 larger of the peak of the strict pass and the peak during the recovery pass,
-which holds those entries, the recovery memo and the working state. Input and
-state that are kept only for a possible recovery pass count against `Memory`, and
-a parse that cannot hold them goes on strict-only, as for [reader
-input](#reader-input).
+which holds those entries, the recovery memo and the working state.
+
+The input and the checkpoint that a parse keeps only for a possible recovery
+pass count against `Memory`. When keeping them would push the count past
+`Memory`, the parse releases them, which lowers the count, and goes on
+strict-only: a success is not affected, and a syntax failure returns a
+`LimitError` of kind `LimitMemory` whose `Pass` is recovery.
 
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
