@@ -268,6 +268,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		}
 		cur = pm
 		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
+		// The recovered errors leave out the first one equal to the strict error, which the outcome
+		// puts first (state.Parser.StrictError), as in a batch parse.
+		p.StrictError = strictErr
 		executionStarted = true
 		n, err = active.Run(p, d.back, d.start)
 		_, limited = err.(*state.MissingLimitStop)
