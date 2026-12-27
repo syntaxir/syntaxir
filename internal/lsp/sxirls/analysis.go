@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/driver/tooling"
 	"syntaxir.dev/sxir/internal/lsp/protocol"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // symKind is the namespace of a name: rules and types have separate namespaces.
@@ -99,11 +100,11 @@ type analysis struct {
 var analyzeHook func(text string)
 
 // analyzeSafely analyzes text, turning a panic into an error.
-func analyzeSafely(text string) (*analysis, error) {
-	return analyzeContextSafely(context.Background(), text)
+func analyzeSafely(text string, opts ...runtime.ParseOption) (*analysis, error) {
+	return analyzeContextSafely(context.Background(), text, opts...)
 }
 
-func analyzeContextSafely(ctx context.Context, text string) (a *analysis, err error) {
+func analyzeContextSafely(ctx context.Context, text string, opts ...runtime.ParseOption) (a *analysis, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -115,7 +116,7 @@ func analyzeContextSafely(ctx context.Context, text string) (a *analysis, err er
 	if analyzeHook != nil {
 		analyzeHook(text)
 	}
-	return analyzeContext(ctx, text)
+	return analyzeContext(ctx, text, opts...)
 }
 
 // frontCell holds the front-end result of a program, built on first use. Copies of an analysis
@@ -163,7 +164,7 @@ func analyze(text string) *analysis {
 // analyzeContext polls during text indexing, tokenization, parsing, selected
 // compiler traversals and local metadata construction. Individual primitives
 // and other shared compiler operations remain indivisible.
-func analyzeContext(ctx context.Context, text string) (*analysis, error) {
+func analyzeContext(ctx context.Context, text string, opts ...runtime.ParseOption) (*analysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -189,7 +190,7 @@ func analyzeContext(ctx context.Context, text string) (*analysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	a.g, a.syntaxErrs, err = tooling.ParsePartialContext(ctx, text)
+	a.g, a.syntaxErrs, err = tooling.ParsePartialContext(ctx, text, opts...)
 	if err != nil {
 		return nil, err
 	}

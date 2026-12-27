@@ -154,7 +154,7 @@ func (d *document) verifiedFix(ctx context.Context, findings []tooling.LintFindi
 		start, end = ruleSpan(d.text, start, end)
 	}
 	candidateText := d.text[:start] + rw.NewText + d.text[end:]
-	candidate, err := analyzeContextSafely(ctx, candidateText)
+	candidate, err := analyzeContextSafely(ctx, candidateText, d.parse...)
 	if err != nil || candidate.prog == nil || len(candidate.syntaxErrs) > 0 {
 		return lintFix{}, false
 	}

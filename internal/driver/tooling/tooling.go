@@ -18,6 +18,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	syntaxfmt "syntaxir.dev/sxir/internal/syntax/fmt"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // Sources: parsing, tokens and names.
@@ -55,8 +56,8 @@ func ParsePartial(src string) (*ast.Grammar, ParseErrorList) { return parser.Par
 
 // ParsePartialContext is ParsePartial with cancellation; a cancelled call returns no grammar or
 // errors.
-func ParsePartialContext(ctx context.Context, src string) (*ast.Grammar, ParseErrorList, error) {
-	return parser.ParsePartialContext(ctx, src)
+func ParsePartialContext(ctx context.Context, src string, opts ...runtime.ParseOption) (*ast.Grammar, ParseErrorList, error) {
+	return parser.ParsePartialContext(ctx, src, opts...)
 }
 
 // TokenizeContext returns the tokens of a grammar source, comments included, with cancellation; a

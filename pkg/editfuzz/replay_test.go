@@ -438,3 +438,85 @@ func TestReplayComparesNothingAtComputeLimitOne(t *testing.T) {
 		}
 	}
 }
+
+// The recovery options of a sequence are saved with it, and a replay parses with them.
+func TestSequenceRecoveryOptions(t *testing.T) {
+	seq := sequence("g", Closure, input.CodePoints, "")
+	seq.MissingTokens, seq.NoRecovery = 3, true
+	data, err := json.Marshal(seq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"unit":"codepoints","missing_tokens":3,"no_recovery":true,"seed":0`; !strings.Contains(string(data), want) {
+		t.Fatalf("got %s, want %s", data, want)
+	}
+	var back Sequence
+	if err := json.Unmarshal(data, &back); err != nil || back.MissingTokens != 3 || !back.NoRecovery {
+		t.Fatalf("read %+v, %v", back, err)
+	}
+	for _, tc := range []struct{ old, new, want string }{
+		{`"missing_tokens":3`, `"missing_tokens":-1`, "negative missing-token limit"},
+		{`"missing_tokens":3`, `"missing_tokens":null`, `field "missing_tokens" is null`},
+		{`"no_recovery":true`, `"no_recovery":1`, `field "no_recovery"`},
+	} {
+		bad := strings.Replace(string(data), tc.old, tc.new, 1)
+		if err := json.Unmarshal([]byte(bad), &back); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: got %v, want an error containing %q", tc.new, err, tc.want)
+		}
+	}
+	// A negative limit of a Sequence value reaches the parser, which rejects it.
+	const g = "@start\nrule main = \"a\" #missing $$\n"
+	bad := sequence(g, Closure, input.CodePoints, "a")
+	bad.MissingTokens = -1
+	var invalid *InvalidError
+	if err := Replay([]byte(g), bad); !errors.As(err, &invalid) {
+		t.Errorf("replay with a negative limit: %v", err)
+	}
+	if _, err := Fuzz([]byte(g), Options{MissingTokens: -1}); err == nil {
+		t.Error("Fuzz accepted a negative limit")
+	}
+}
+
+// Without recovery, a Document and a fresh parse of an invalid text give the strict error.
+func TestFuzzWithoutRecovery(t *testing.T) {
+	const g = "@start\nrule main = stmt* $$\nrule stmt = (\"a\" \";\") #recover(skip=[^;]* \";\")\n"
+	if _, err := Fuzz([]byte(g), Options{NoRecovery: true, Sequences: 20}); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestReplayParsesWithSavedOptions checks that the Documents and the fresh parses of a replay of a saved
+// sequence parse with its recovery options: they agree with each other whatever the options are, so the
+// result of the parse shows which were used.
+func TestReplayParsesWithSavedOptions(t *testing.T) {
+	const g = "@start\nrule main = \"a\" \";\" #missing $$\n"
+	for _, tc := range []struct {
+		missing    int
+		noRecovery bool
+		recovers   bool
+	}{{0, false, false}, {1, false, true}, {1, true, false}} {
+		seq := sequence(g, Closure, input.CodePoints, "a")
+		seq.MissingTokens, seq.NoRecovery = tc.missing, tc.noRecovery
+		data, err := json.Marshal(seq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved Sequence
+		if err := json.Unmarshal(data, &saved); err != nil {
+			t.Fatal(err)
+		}
+		p, err := compileFor([]byte(g), &saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := start(p, &saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = r.doc.Parse()
+		var recovered value.SyntaxErrors
+		if errors.As(err, &recovered) != tc.recovers {
+			t.Errorf("missing %d, no recovery %v: %v", tc.missing, tc.noRecovery, err)
+		}
+	}
+}

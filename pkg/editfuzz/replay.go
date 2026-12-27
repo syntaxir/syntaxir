@@ -230,7 +230,10 @@ func replay(p *engine.Parser, seq *Sequence) (Checks, error) {
 
 // start creates the Document of seq's initial text and checks it.
 func start(p *engine.Parser, seq *Sequence) (r *replayer, err error) {
-	r = &replayer{p: p, seq: seq, opts: []engine.ParseOption{engine.WithExpectations(), engine.WithBackend(seq.Backend.engine()), engine.WithUnit(seq.Unit), engine.WithLimits(seq.Limits)}}
+	r = &replayer{p: p, seq: seq, opts: []engine.ParseOption{engine.WithExpectations(), engine.WithBackend(seq.Backend.engine()), engine.WithUnit(seq.Unit), engine.WithLimits(seq.Limits), engine.WithMissingTokens(seq.MissingTokens)}}
+	if seq.NoRecovery {
+		r.opts = append(r.opts, engine.WithoutRecovery())
+	}
 	initial := string(seq.Initial)
 	defer func() {
 		if x := recover(); x != nil {

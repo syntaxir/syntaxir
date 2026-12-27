@@ -23,6 +23,7 @@ type debugFlags struct {
 	unit     *string
 	backend  *string
 	limits   limitFlags
+	recovery recoveryFlags
 	optimize optimizeFlags
 }
 
@@ -38,6 +39,7 @@ func newDebugFlags(name string) *debugFlags {
 	}
 	f.optimize = registerOptimizeFlags(fs)
 	f.limits.register(fs)
+	f.recovery.register(fs)
 	return f
 }
 
@@ -74,6 +76,7 @@ func (f *debugFlags) load(args []string, stdin io.Reader) (*engine.Parser, strin
 		return nil, "", nil, fmt.Errorf("unknown backend %q", *f.backend)
 	}
 	opts = append(opts, f.limits.option())
+	opts = append(opts, f.recovery.options()...)
 	flags, err := compileFlags{}.withOptimize(f.optimize)
 	if err != nil {
 		return nil, "", nil, err

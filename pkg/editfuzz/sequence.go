@@ -171,6 +171,12 @@ type Sequence struct {
 	// spends less than a fresh parse, so a check in which either parse exhausts its budget compares
 	// nothing. The saved format does not record the limits, so a replay supplies them again.
 	Limits runtime.Limits
+	// MissingTokens is the missing-token limit of the Documents and the fresh parses
+	// (runtime.WithMissingTokens), and NoRecovery turns recovery off for them (runtime.WithoutRecovery),
+	// which takes precedence over the limit. Unlike Limits, they are part of the saved sequence, because
+	// they decide what the grammar accepts and returns.
+	MissingTokens int
+	NoRecovery    bool
 	// Seed is the seed that generated the sequence, kept only as provenance: replay does not use it.
 	Seed       uint64
 	Initial    []byte
@@ -184,6 +190,8 @@ type sequenceJSON struct {
 	Start                string      `json:"start"`
 	Backend              string      `json:"backend"`
 	Unit                 string      `json:"unit"`
+	MissingTokens        int         `json:"missing_tokens,omitempty"`
+	NoRecovery           bool        `json:"no_recovery,omitempty"`
 	Seed                 uint64      `json:"seed"`
 	TextEncoding         string      `json:"text_encoding"`
 	Initial              []byte      `json:"initial_base64"`
@@ -200,6 +208,9 @@ func GrammarHash(src []byte) string {
 func (s Sequence) MarshalJSON() ([]byte, error) {
 	if err := checkHash(s.GrammarSHA256); err != nil {
 		return nil, err
+	}
+	if s.MissingTokens < 0 {
+		return nil, fmt.Errorf("negative missing-token limit %d", s.MissingTokens)
 	}
 	if s.Start == "" {
 		return nil, errors.New("missing start rule")
@@ -226,6 +237,8 @@ func (s Sequence) MarshalJSON() ([]byte, error) {
 		Start:                s.Start,
 		Backend:              backend,
 		Unit:                 unit,
+		MissingTokens:        s.MissingTokens,
+		NoRecovery:           s.NoRecovery,
 		Seed:                 s.Seed,
 		TextEncoding:         "base64",
 		Initial:              initial,
@@ -233,8 +246,8 @@ func (s Sequence) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// UnmarshalJSON reads a sequence, requiring exactly the fields of the format and rejecting unknown
-// versions, backends and units.
+// UnmarshalJSON reads a sequence, requiring the fields of the format, of which only the recovery
+// options may be absent, and rejecting unknown fields, versions, backends and units.
 func (s *Sequence) UnmarshalJSON(data []byte) error {
 	fields, err := object(data)
 	if err != nil {
@@ -248,8 +261,12 @@ func (s *Sequence) UnmarshalJSON(data []byte) error {
 		field(fields, "grammar_normalization", &j.GrammarNormalization), field(fields, "start", &j.Start),
 		field(fields, "backend", &j.Backend), field(fields, "unit", &j.Unit), field(fields, "seed", &j.Seed),
 		field(fields, "text_encoding", &j.TextEncoding), field(fields, "initial_base64", &j.Initial),
-		field(fields, "operations", &j.Operations)); err != nil {
+		field(fields, "operations", &j.Operations), optionalField(fields, "missing_tokens", &j.MissingTokens),
+		optionalField(fields, "no_recovery", &j.NoRecovery)); err != nil {
 		return err
+	}
+	if j.MissingTokens < 0 {
+		return fmt.Errorf("negative missing-token limit %d", j.MissingTokens)
 	}
 	if j.Version != Version {
 		return fmt.Errorf("unsupported sequence version %d", j.Version)
@@ -281,12 +298,12 @@ func (s *Sequence) UnmarshalJSON(data []byte) error {
 		j.Operations = []Operation{}
 	}
 	*s = Sequence{GrammarSHA256: j.GrammarSHA256, Start: j.Start, Backend: backend, Unit: unit, Seed: j.Seed,
-		Initial: j.Initial, Operations: j.Operations}
+		MissingTokens: j.MissingTokens, NoRecovery: j.NoRecovery, Initial: j.Initial, Operations: j.Operations}
 	return nil
 }
 
 var sequenceFields = []string{"version", "grammar_sha256", "grammar_normalization", "start", "backend", "unit", "seed",
-	"text_encoding", "initial_base64", "operations"}
+	"text_encoding", "initial_base64", "operations", "missing_tokens", "no_recovery"}
 
 func backendName(b Backend) (string, error) {
 	if b == "" {
@@ -374,4 +391,12 @@ func field(fields map[string]json.RawMessage, name string, v any) error {
 		return fmt.Errorf("field %q: %w", name, err)
 	}
 	return nil
+}
+
+// optionalField is field for a member that may be absent, which leaves v as it is.
+func optionalField(fields map[string]json.RawMessage, name string, v any) error {
+	if _, ok := fields[name]; !ok {
+		return nil
+	}
+	return field(fields, name, v)
 }

@@ -323,6 +323,9 @@ Run the suite with:
 sxir test -f suite.json
 ```
 
+`sxir test` also takes `-missing-tokens <n>` and `-no-recovery`, which choose how the parses of the cases
+[recover](recovery.md) from an invalid input.
+
 The three outcomes are independent of whether the parse produced a node: a successful or recovered parse may have
 `node: null`. `accepted` means a clean whole-input match, `recovered` means the whole input matched after `#recover`,
 and `rejected` means parsing failed. The report gives a result for each case/backend. Runtime errors are reported for

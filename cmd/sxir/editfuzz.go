@@ -32,6 +32,8 @@ func editFuzzCmd(args []string, stdout io.Writer) error {
 	minimize := fs.Bool("minimize", false, "minimize a failing sequence and save the result too")
 	var lim limitFlags
 	lim.register(fs)
+	var recovery recoveryFlags
+	recovery.register(fs)
 	maxAttempts := fs.Int("max-attempts", editfuzz.DefaultMaxAttempts, "replays that -minimize tries at most")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -95,7 +97,7 @@ func editFuzzCmd(args []string, stdout io.Writer) error {
 	for _, b := range bs {
 		for _, u := range us {
 			c, err := editfuzz.Fuzz(src, editfuzz.Options{Start: *start, Backend: b, Unit: u, Seed: *seed, Corpus: texts,
-				Limits: lim.limits(), Sequences: *sequences, Operations: *operations, SaveFailures: *save, Minimize: *minimize, MaxAttempts: *maxAttempts})
+				Limits: lim.limits(), MissingTokens: int(recovery.missingTokens), NoRecovery: recovery.noRecovery, Sequences: *sequences, Operations: *operations, SaveFailures: *save, Minimize: *minimize, MaxAttempts: *maxAttempts})
 			var none *editfuzz.NothingComparedError
 			if errors.As(err, &none) {
 				return fmt.Errorf("%s (seed %d): %s/%s: %w; raise -max-compute", *grammarPath, *seed, b, u, err)
