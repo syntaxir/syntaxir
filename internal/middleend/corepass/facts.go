@@ -129,6 +129,37 @@ func Compute(m *core.Module, control *cancel.Control) *Facts {
 	return &Facts{Rules: c.rules, c: c}
 }
 
+// Query calls f with the facts of m, which Compute computes, and leaves m as it was: the Rec and
+// Leader policies of its rules, and the node attributes that follow them (core.Analyze). The rules of
+// a program derived for one kind of parse (the insertion and the strict program) have the leaders of
+// that parse, which those of Compute, the leaders of a parse without insertion, would replace. f must
+// ask the facts for what it needs, since they read the node attributes of Compute. A non-nil control
+// polls for cancellation.
+func Query(m *core.Module, control *cancel.Control, f func(*Facts)) {
+	policies := make([]core.Policy, len(m.Rules))
+	for i, r := range m.Rules {
+		if r != nil {
+			policies[i] = r.Policy
+		}
+	}
+	defer func() { // also when control cancels the analysis
+		changed := false
+		for i, r := range m.Rules {
+			if r == nil {
+				continue
+			}
+			if p := policies[i]; r.Policy.Rec != p.Rec || r.Policy.Leader != p.Leader {
+				r.Policy.Rec, r.Policy.Leader = p.Rec, p.Leader
+				changed = true
+			}
+		}
+		if changed {
+			core.Analyze(m)
+		}
+	}()
+	f(Compute(m, control))
+}
+
 // analysis is the parse that the left-recursion facts are computed for.
 type analysis uint8
 
