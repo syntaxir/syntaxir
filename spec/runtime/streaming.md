@@ -191,12 +191,16 @@ When the recovery pass fails, the stream ends with the syntax error of the stric
 pass, and the elements delivered before stay delivered.
 
 The compute units of both passes add up, as for a batch parse
-([Compute Units](parsing.md#compute-units)). The default budget of a stream
-bounds their sum. The recovery pass reads the strict pass's memo entries of
+([Compute Units](parsing.md#compute-units)). An explicit `Compute` limit applies
+to the sum, and the default budget of a stream applies to each pass on its own
+([Default Limits](parsing.md#default-limits)). The recovery pass reads the strict pass's memo entries of
 [pass-independent rules](parsing.md#pass-independent-rules) that start at or
-after the commit point. A finite `Memory` counts the checkpoint from the start of
-the recovery pass, so the strict pass stops for memory where the parse with
-recovery off does. A
+after the commit point. A finite `Memory` is a hard bound, and what a parse keeps
+for a possible recovery pass counts against it: the checkpoint and, for a reader,
+the input that the recovery pass would read again. When keeping them would pass
+`Memory`, the parse stops keeping them and goes on strict-only; a syntax failure
+then ends the stream with the error of the strict pass. So the strict pass stops
+for memory only where the parse with recovery off does. A
 [strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does
 not resume.
 

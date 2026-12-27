@@ -54,7 +54,7 @@ Compared with the engine's API:
   grammar with `#missing` exports `WithMissingTokens` and inserts missing tokens in `Parse`, `ParseRule`,
   `Recognize`, the stream parses and Documents, and with `-types` in the typed parses, with the results, diagnostics
   and compute units of the engine ([Documents](../../spec/runtime/documents.md#compatibility-and-support)).
-  A parser of a grammar with `#recover` or `#missing` also exports `WithoutRecovery`, which parses
+  Every parser also exports `WithoutRecovery`, which parses
   [without recovery](recovery.md#when-recovery-runs). The events of `WithTrace` carry no parser state: their `LineCol`, `Text` and `Failure` return zero values.
 - **`Parse` and `ParseRule` replace `Parser.Parse`.** Position units and rule-call limits use
   functional options (`Parse(input, pairsparser.WithUnit(pairsparser.Bytes))`), like the engine. `ParseRule(name, input)` plays the role of
