@@ -16,7 +16,7 @@ import (
 // a parse runs the strict pass on the strict memo and, when it fails with a syntax error, the
 // recovery pass on the recovery memo, which reads the strict memo for the pass-independent rules.
 // Each parse returns what a parse from scratch of the text with the same options returns (R1 to R3
-// of spec/runtime/parsing.md#recovery-passes), and the mutants of the two memos
+// of spec/runtime/parsing.md#strict-first-recovery), and the mutants of the two memos
 // (state.Tuning.DocPassMut) are caught.
 
 var docBackends = []Backend{Closure, Bytecode, BytecodeIterative}

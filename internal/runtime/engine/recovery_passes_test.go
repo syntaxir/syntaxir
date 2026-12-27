@@ -20,7 +20,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-// The tests of the passes of a parse with recovery enabled (spec/runtime/parsing.md#recovery-passes)
+// The tests of the passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery)
 // on the closure backend, on both bytecode VMs and on a program loaded from a compiled grammar, each
 // of which must also return what the closure backend returns: a parse whose strict pass succeeds returns the strict parse (R1, R2), and
 // a parse whose strict pass fails returns the recovering parse that the passes replace, with the

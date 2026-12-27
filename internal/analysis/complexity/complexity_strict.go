@@ -7,7 +7,7 @@ import (
 )
 
 // A parse with recovery enabled runs a strict pass before the pass that recovers
-// (spec/runtime/parsing.md#recovery-passes). The strict pass runs the grammar with every #recover
+// (spec/runtime/parsing.md#strict-first-recovery). The strict pass runs the grammar with every #recover
 // inert: its skips make no call, and its left-recursion cycles and leaders are those that are left.
 // Where no left call in a skip is on a cycle, those are the cycles of the grammar as written, and a
 // strict pass is classified no worse than the grammar.
