@@ -55,7 +55,7 @@ var printed = map[string]bool{
 	prim.OpNewTerminalNode: true, prim.OpTextValue: true, prim.OpNewBranchNode: true, prim.OpNewVals: true, prim.OpKids: true,
 	prim.OpShapeSingle: true, prim.OpShapeCapture: true, prim.OpScopeValue: true, prim.OpAttachFrame: true,
 	prim.OpMarkState: true, prim.OpMarkPos: true, prim.OpNewFrame: true, prim.OpFrameVal: true,
-	prim.OpPred: true, prim.OpBind: true, prim.OpInDocument: true, prim.OpStreamOn: true,
+	prim.OpPred: true, prim.OpBind: true, prim.OpInDocument: true, prim.OpStrict: true, prim.OpStreamOn: true,
 	// The missing-token mode of the tables of the insertion program.
 	prim.OpInsertMissing: true, prim.OpNewMissingNode: true, prim.OpMissingScope: true,
 	prim.OpMissingScopeEnd: true, prim.OpMissingLen: true, prim.OpResetMissing: true, prim.OpMissingActivation: true,
