@@ -172,6 +172,7 @@ func newGenerator(p *Parser) *Generator {
 	if o.Stream {
 		g.streamStart = p.Start
 	}
+	g.start = p.Start
 	return g
 }
 
@@ -602,8 +603,12 @@ type Generator struct {
 	// streamStart is the start rule of ParseStream, whose separate body
 	// (generated while streamBody is set) emits its #stream elements.
 	streamStart *common.Rule
-	streamBody  bool
-	streamErr   error
+	// start is the start rule of the parser, whose stream body the tables have when the plan has one:
+	// the Node tables of a stream parser, and every table that a batch parse runs when that parse
+	// keeps checkpoints (plandata.StreamBody).
+	start      *common.Rule
+	streamBody bool
+	streamErr  error
 	// plainCalled holds the plain rules that a generated call refers to by their wrapper
 	// (ruleCall). wrappers are the methods of the plain rules, which dropUnusedWrappers keeps only
 	// for the rules in plainCalled.
@@ -1025,14 +1030,16 @@ func (g *Generator) rules() {
 			g.wrappers = append(g.wrappers, wrapperSpan{r: r, start: start, end: g.Methods.Len()})
 		}
 	}
-	if stream := streamRuleVar(g.Table); g.streamStart != nil && stream != "" {
+	g.typedStreamCopy(flats, scopes)
+	if stream := streamRuleVar(g.Table); stream != "" && (g.streamStart != nil || g.hasStreamBody()) {
 		// ParseStream calls a copy of the start rule whose body emits the
 		// #stream elements, generated last so that the batch code is the same
 		// as without streams. Its captures have a layout of their own. The
 		// insertion table has its own copy, which a stream parse with
 		// missing-token insertion enabled runs (SetInsertion), and so has the
-		// strict table, which a strict-only stream parse runs (SetStrict).
-		r := g.Prog.ByName[g.streamStart.Name]
+		// strict table, which a strict-only stream parse runs (SetStrict). A
+		// batch parse that keeps checkpoints runs it too (SetStreamBody).
+		r := g.Prog.ByName[g.start.Name]
 		s := check.NewScope()
 		body := g.streamBodyFunc(r, s)
 		if body != "" {
@@ -1050,7 +1057,9 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "\t%[1]sTraced = TraceRule(%[1]s)\n\t%[1]sTraced.Body = %[2]s\n", stream, body)
 			fmt.Fprintf(&g.Methods, "// %[1]sTraced is the traced copy of %[1]s, which an observed parse runs.\nvar %[1]sTraced *Rule\n\n", stream)
 		} else {
-			fmt.Fprintf(init, "\t%[1]s = new(Rule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Scope = %[4]s\n\t%[1]s.Body = %[5]s\n", stream, g.Table, r.ID, goStrings(s.Names), body)
+			// The top call of a batch pass that keeps or resumes checkpoints runs the copy too
+			// (SetStreamBody), which then delivers nothing.
+			fmt.Fprintf(init, "\t%[1]s = new(Rule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Scope = %[4]s\n\t%[1]s.Body = %[5]s\n\tSetStreamBody(%[2]s[%[3]d], %[1]s)\n", stream, g.Table, r.ID, goStrings(s.Names), body)
 			switch g.Table {
 			case "rules":
 				g.Methods.WriteString("// streamRule is the start rule of ParseStream.\nvar streamRule *Rule\n\n")
@@ -1325,6 +1334,64 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 
 // streamRuleVar names the copy of the start rule that ParseStream runs in the rule table table, or
 // returns "" if the table has none: the Node table, the insertion table and the strict table have one.
+// hasStreamBody reports whether the plan of the table being generated has the stream body of the
+// start rule.
+func (g *Generator) hasStreamBody() bool {
+	if g.start == nil {
+		return false
+	}
+	r := g.Prog.ByName[g.start.Name]
+	_, ok := g.plan.Func(plandata.Key{Use: plandata.StreamBody, Rule: r.ID})
+	return ok
+}
+
+// typedStreamCopy prints, for a typed table whose plan has the stream body of the start rule, the copy
+// of the start rule that runs it (SetTStreamBody): the top call of a typed parse that keeps or resumes
+// checkpoints calls it as a rule, so the copy has the action of the rule, which a flat rule has as a
+// function of its own here. flats are the flat rules of the table and scopes the frame layouts.
+func (g *Generator) typedStreamCopy(flats map[*common.Rule]*flatRule, scopes map[*common.Rule]*check.Scope) {
+	stream := typedStreamRuleVar(g.Table)
+	if stream == "" || !g.hasStreamBody() {
+		return
+	}
+	r := g.Prog.ByName[g.start.Name]
+	s := check.NewScope()
+	body := g.streamBodyFunc(r, s)
+	if strings.Join(s.Names, "\x00") != strings.Join(scopes[r].Names, "\x00") && len(scopes[r].Names) > 0 {
+		g.streamErr = fmt.Errorf("internal error: the typed stream body of %s has a different capture layout", r.Name)
+	}
+	init := &g.Init
+	if g.Traced {
+		fmt.Fprintf(init, "\t%[1]sTraced = TraceTRule(%[1]s)\n\t%[1]sTraced.Body = %[2]s\n", stream, body)
+		fmt.Fprintf(&g.Methods, "// %[1]sTraced is the traced copy of %[1]s, which an observed parse runs.\nvar %[1]sTraced *TRule\n\n", stream)
+		return
+	}
+	if flats[r] != nil && r.Action != nil && !r.Novalue {
+		// The action of the flat rule, which its function inlines.
+		fmt.Fprintf(&g.Methods, "// The action of %s, which its stream body runs.\nfunc %s(c *TActCtx) (any, any) { %s }\n\n", r.Name, g.typedAction(r), g.actionBody(g.RuleSite(r), s, nil))
+	}
+	action := "nil"
+	if r.Action != nil && !r.Novalue {
+		action = g.typedAction(r)
+	}
+	fmt.Fprintf(init, "\t%[1]s = new(TRule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Body, %[1]s.Entry, %[1]s.Action = %[4]s, nil, %[5]s\n\tSetTStreamBody(%[2]s[%[3]d], %[1]s)\n", stream, g.Table, r.ID, body, action)
+	fmt.Fprintf(&g.Methods, "// %s is the copy of the typed start rule whose body keeps and resumes the checkpoints of its\n// #stream repetition.\nvar %[1]s *TRule\n\n", stream)
+}
+
+// typedStreamRuleVar names the copy of the typed start rule that runs its stream body in the typed
+// table table, or returns "" for a table of another library.
+func typedStreamRuleVar(table string) string {
+	switch table {
+	case "trules":
+		return "tStreamRule"
+	case "insTrules":
+		return "insTStreamRule"
+	case "strictTrules":
+		return "strictTStreamRule"
+	}
+	return ""
+}
+
 func streamRuleVar(table string) string {
 	switch table {
 	case "rules":

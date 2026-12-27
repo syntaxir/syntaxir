@@ -86,7 +86,11 @@ func planUnits(c *plandata.Cores, p *plandata.Program, control *cancel.Control) 
 		plan := func(live func(int) bool) *plandata.Plan {
 			if u.Typed {
 				frames := layouts[u.Frames]
-				return PlanTyped(u.IR, u.Rules, live, func(id int) []string { return frames[id] })
+				t := PlanTyped(u.IR, u.Rules, live, func(id int) []string { return frames[id] })
+				for _, r := range u.Streams {
+					StreamTyped(t, u.IR, r, frames[r.ID])
+				}
+				return t
 			}
 			t := Plan(u.IR, u.Rules, live)
 			for _, r := range u.Streams {

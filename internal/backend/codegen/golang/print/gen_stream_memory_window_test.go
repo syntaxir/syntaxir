@@ -14,8 +14,8 @@ import (
 )
 
 // windowLib returns a copy of the library whose streams call CommitHook after each commit with the
-// commit point, the floor of the memo and the memory count, and with the commits of mutate applied
-// to its source if not nil.
+// parser, the commit point, the floor of the memo and the memory count, and with the commits of mutate
+// applied to its source if not nil.
 func windowLib(t *testing.T, mutate func(name, src string) string) string {
 	t.Helper()
 	patch, check := codegentest.GoLibPatch(t, func(name, src string) string {
@@ -29,9 +29,9 @@ func windowLib(t *testing.T, mutate func(name, src string) string) string {
 		if strings.Count(src, end) != 1 {
 			t.Fatalf("runtime anchor changed: %q", end)
 		}
-		return strings.Replace(src, end, strings.TrimSuffix(end, "}\n")+"\tif CommitHook != nil {\n\t\tCommitHook(pos, p.Stream.memoBase, p.Control.memoryUsed())\n\t}\n}\n", 1)
+		return strings.Replace(src, end, strings.TrimSuffix(end, "}\n")+"\tif CommitHook != nil {\n\t\tCommitHook(p, pos, p.Stream.memoBase, p.Control.memoryUsed())\n\t}\n}\n", 1)
 	})
-	lib := codegentest.LibCopyWith(t, patch, map[string]string{"zz_hooks.go": "package libgo\n\nvar CommitHook func(commit, floor int, used uint64)\n"})
+	lib := codegentest.LibCopyWith(t, patch, map[string]string{"zz_hooks.go": "package libgo\n\nvar CommitHook func(p *Parser, commit, floor int, used uint64)\n"})
 	check()
 	return lib
 }
@@ -64,13 +64,19 @@ func (r *lineReader) Read(b []byte) (int, error) {
 
 // most runs parse and returns the largest memory count after a commit and the first problem of the
 // window: the floor is a commit point fewer than 1,024 units before the commit point, and it moves only
-// to a commit point at least 1,024 units past it.
+// to a commit point at least 1,024 units past it. The recovery pass, a parser of its own, begins with an
+// empty memo whose floor is the commit point that it resumes from.
 func most(parse func(r io.Reader, opts ...sxirruntime.ParseOption) error, line string, n, limit int) (uint64, string) {
 	var m uint64
 	floor, problem := 0, ""
 	commits := map[int]bool{0: true}
-	sxirrt.CommitHook = func(commit, f int, used uint64) {
+	var pass *sxirrt.Parser
+	sxirrt.CommitHook = func(p *sxirrt.Parser, commit, f int, used uint64) {
 		m = max(m, used)
+		if pass != nil && p != pass && commits[f] {
+			floor = f
+		}
+		pass = p
 		commits[commit] = true
 		switch {
 		case problem != "":
