@@ -52,19 +52,15 @@ func (p *Parser) docOnlyMemo(r *Rule) bool {
 // SkipGuarded reports whether a choice may skip an alternative whose guard rejects the next
 // character, and counts the units of the skip. calls are the calls that the evaluation of the
 // alternative makes before it fails at its first terminal, outermost first, and exact reports
-// whether they are known (core.GuardCalls). Under limit controls and in a Document parse (MemoAll),
-// a skip must leave the memo, and under limit controls the compute units, as the evaluation leaves
-// them (spec/runtime/parsing.md#evaluations-of-rules), so that neither depends on whether a skip
-// happened, nor a Document's memo and statistics on its limits. A skip whose calls are known and
-// none of whose rules the parse memoizes is allowed, and under limit controls counts one unit for
-// each call, which is all that those calls count before the terminal fails; any other skip is
-// refused, and the alternative is evaluated. Outside Documents, without limit controls, every skip
-// is allowed.
+// whether they are known (core.GuardCalls). A skip must leave the memo as the evaluation leaves it,
+// in every parse, and under limit controls the compute units too
+// (spec/runtime/parsing.md#evaluations-of-rules): a memo entry answers a later call without
+// nesting, so a failure that the skip did not store would change where the nesting limit ends the
+// parse, and a Document keeps its memo for later parses. A skip whose calls are known and none of
+// whose rules the parse memoizes is allowed, and under limit controls counts one unit for each
+// call, which is all that those calls count before the terminal fails; any other skip is refused,
+// and the alternative is evaluated.
 func (p *Parser) SkipGuarded(calls []*Rule, exact bool) bool {
-	controlled := BudgetControlsEnabled && p.Control != nil
-	if !controlled && !p.MemoAll {
-		return true
-	}
 	if !exact {
 		return false
 	}
@@ -73,7 +69,7 @@ func (p *Parser) SkipGuarded(calls []*Rule, exact bool) bool {
 			return false
 		}
 	}
-	if controlled && len(calls) > 0 {
+	if BudgetControlsEnabled && p.Control != nil && len(calls) > 0 {
 		p.Control.Charge(uint64(len(calls)))
 	}
 	return true

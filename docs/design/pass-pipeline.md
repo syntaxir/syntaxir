@@ -323,10 +323,11 @@ Dispatch and outline run before the Flow stage, on the tables of the program rig
 choice is made once, and the lowering of every part of a table reads it from the table's lowering options.
 
 Dispatch chooses, from the Core IR of each table and its lowering options, the alternatives that keep the guard that
-the Core pass `guards` gave them, and what the skip of each makes. Without logical units and Documents every guard is
-kept. Otherwise a guard is kept when the calls that evaluating the alternative makes before its first terminal fails are
-known; under logical units the skip makes the effects of these calls, and a Document parse evaluates an alternative
-whose skip would pass over a call of a rule it memoizes. Both pipelines run it, on by default; `-no-opt dispatch`
+the Core pass `guards` gave them, and what the skip of each makes. A guard is kept when the calls that evaluating the
+alternative makes before its first terminal fails are known. The skip makes the effects of these calls on the memo in
+every table, since a stored failure answers a later call without nesting and so decides where the nesting limit ends
+the parse, and under logical units their units too; a Document parse evaluates an alternative whose skip would pass
+over a call of a rule it memoizes. Both pipelines run it, on by default; `-no-opt dispatch`
 lowers every alternative without its guard, and `-print-after dispatch` writes each table with its guarded alternatives
 by path. The VM chooses the guards of its table the same way when it lowers it.
 
