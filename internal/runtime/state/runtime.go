@@ -173,6 +173,9 @@ type Parser struct {
 	// (context_memo.go). It only increases, so a repetition run that it does not change read
 	// none (runClean).
 	SeedReads int
+	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
+	// (MemoEntry.readSeed).
+	readSeed bool
 	// seedReadLog lists, under RunOpenGrowthsOnly, the index in gamma of the outermost growth that
 	// each read may concern (seedRead).
 	seedReadLog []int

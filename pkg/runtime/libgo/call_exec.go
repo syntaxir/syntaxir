@@ -905,6 +905,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 					p.documentTouchFrom(start + -1)
 				}
 				p.Document.stats.Reused++
+				p.replayRead(&e.memoSide)
 			}
 		}
 		p.MergeExpected(int(e.far), e.exps())
@@ -943,6 +944,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
 	if r.Leader {
 		v, ok = p.grow(r, min)
@@ -981,6 +983,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			if p.track {
 				if p.Document != nil {
 					entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+					entry.setReadSeed(p.readSeed)
 					if r.Positional {
 						entry.pinned = true
 					}
@@ -1001,6 +1004,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{node: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	p.readSeed = p.readSeed || c.outerReads
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start
@@ -1132,6 +1136,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			p.documentTouchFrom(start + -1)
 		}
 		p.Document.stats.Reused++
+		p.replayRead(&e.memoSide)
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
 			return nil, false
@@ -1164,6 +1169,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	}
 	rec := len(p.Recovered)
 	p.ctxPush(&c)
+	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
 	if r.Leader {
 		v, ok = p.grow(r, min)
@@ -1205,6 +1211,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 			entry.far = int32(far)
 			entry.setExps(&p.memoSides, kept)
 			entry.examined, entry.from, entry.pinned = uint32(p.docExamined), int32(p.docLow), false
+			entry.setReadSeed(p.readSeed)
 			if r.Positional {
 				entry.pinned = true
 			}
@@ -1221,6 +1228,7 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 		p.ctxKeep(&c, r.Id, start, min, env, &ctxResult{val: v, ok: ok, end: p.Pos, examined: p.examinedNow(), from: p.fromNow(), silent: p.Silent > 0, errs: p.RecSince(rec), far: far, expected: kept})
 	}
 	p.ctxDone(&c)
+	p.readSeed = p.readSeed || c.outerReads
 	p.MergeExpected(far, inner)
 	if !ok {
 		p.Pos = start

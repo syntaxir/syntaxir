@@ -1107,6 +1107,16 @@ var tsTarget = &Target{
 			return fmt.Sprintf("this.ctxLookup(%s, %s.id, %s, %s)", a[0], a[1], a[2], a[3])
 		case "ctx.push", "ctx.pop", "ctx.done":
 			return fmt.Sprintf("this.%s(%s)", map[string]string{"ctx.push": "ctxPush", "ctx.pop": "ctxPop", "ctx.done": "ctxDone"}[c.Callee], a[0])
+		// The note of the enclosing evaluation is a local beside the context state: a call outside a
+		// context has no state of its own (noCtx).
+		case "ctx.readsBegin":
+			return "const " + a[0] + "Reads = this.readSeed;\nthis.readSeed = false"
+		case "memo.keepRead":
+			return a[0] + ".readSeed = this.readSeed"
+		case "ctx.readsEnd":
+			return "this.readSeed = this.readSeed || " + a[0] + "Reads"
+		case "ctx.replayRead":
+			return "if (" + a[0] + "!.readSeed) this.seedRead()"
 		case "ctx.storeMemo":
 			return "storeMemo"
 		case "ctx.storeCtx":
@@ -1369,6 +1379,7 @@ var tsObsTarget = func() *Target {
 		case "memo.examine":
 			return fmt.Sprintf("%s.examined = %s", a[0], a[2])
 		case "doc.touchFrom", "doc.low", "doc.reused", "doc.evaluated", "doc.move", "memo.before", "memo.pin",
+			"memo.keepRead", "ctx.replayRead",
 			"memo.seed", "memo.from", "memo.pinned", "memo.applied", "memo.advance",
 			"edit.count", "edit.start", "edit.end", "edit.delta", "edit.shift":
 			panic("tsgen: the Document operation " + c.Callee + " in a method of an observed parse")

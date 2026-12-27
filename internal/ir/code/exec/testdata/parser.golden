@@ -1718,9 +1718,50 @@ host op edit.shift(log EditLog, i int) int
   requires:
     // 0 <= i < edit.count(log).
 
+host op ctx.readsBegin(c Ctx)
+  component growth
+  reads growth
+  writes growth
+  features document
+  cost <= 0
+  contract:
+    // Starts the note of whether the evaluation of the call of the context state c reads the current result of
+    // a growth, as run.clean counts the reads, and sets the note of the enclosing evaluation aside in c.
+
+host op memo.keepRead(e Entry)
+  component memo
+  reads growth
+  writes memo
+  features document
+  cost <= 0
+  contract:
+    // Records with the entry e whether the evaluation in progress, whose result e holds, read the current
+    // result of a growth, for ctx.replayRead.
+  requires:
+    // ctx.readsBegin started the note of the evaluation, and ctx.readsEnd has not ended it.
+
+host op ctx.readsEnd(c Ctx)
+  component growth
+  reads growth
+  writes growth
+  features document
+  cost <= 0
+  contract:
+    // Ends the note that ctx.readsBegin(c) started: a read that it notes is one of the enclosing evaluation too.
+
+host op ctx.replayRead(e Entry)
+  component growth
+  reads growth, memo
+  writes growth
+  features document
+  cost <= 0
+  contract:
+    // Counts the reuse of the entry e as a read of the current result of a growth, for run.clean and the note
+    // of the evaluation in progress, if memo.keepRead recorded one with e.
+
 host op run.init(r Run, site int, min int, max int, shiftable bool)
   component runs
-  reads runs, pos, recovered
+  reads runs, growth, pos, recovered
   writes runs
   features document
   cost <= 0
@@ -1868,7 +1909,7 @@ host op run.add(r Run, after bool, start int, end int, from int, examined int, f
 
 host op run.clean(r Run) bool
   component runs
-  reads runs, recovered
+  reads runs, growth, recovered
   features document
   cost <= 0
   contract:

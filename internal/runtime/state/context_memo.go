@@ -171,8 +171,17 @@ func (p *Parser) recordsIn(present presentSet) bool {
 // the growths from gamma[i] on.
 func (p *Parser) seedRead(i int) {
 	p.SeedReads++
+	p.readSeed = true
 	if p.tune.RunMut == RunOpenGrowthsOnly {
 		p.seedReadLog = append(p.seedReadLog, i)
+	}
+}
+
+// replayRead counts the reuse of the memo entry e as a read of a seed if its evaluation read one. The
+// growth of that seed ended within the evaluation, so the reuse reads the seed of none in progress.
+func (p *Parser) replayRead(e *MemoEntry) {
+	if e.readSeed() && p.tune.RunMut != RunForgetsEntryReads {
+		p.seedRead(len(p.gamma))
 	}
 }
 

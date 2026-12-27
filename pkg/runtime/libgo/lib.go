@@ -1188,6 +1188,9 @@ type Parser struct {
 	// seedReads counts the reads of growing seeds and the reuses of results that depend on them, in a
 	// Document parse: a run in which one happens is not recorded (runClean).
 	seedReads int
+	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
+	// (memoSide.readSeed).
+	readSeed bool
 	// interned and internSeq number keys too large for a word while a growth is in progress (intern).
 	// They come last, away from the fields of every parse.
 	interned  map[string]uint64
@@ -1444,18 +1447,20 @@ type memoSide struct {
 	silent bool
 	// pinned keeps the entry from moving with an edit (memo.pin).
 	pinned bool
-	// form says where the expectations at far are (memoExps) and whether the present set is in the
-	// rare part (memoWidePresent).
+	// form says where the expectations at far are (memoExps), whether the present set is in the rare
+	// part (memoWidePresent) and whether the evaluation read a seed (memoReadSeed).
 	form uint8
 }
 
-// The bits of memoSide.form: where the entry keeps its expectations at far, and its present set.
+// The bits of memoSide.form: where the entry keeps its expectations at far and its present set, and
+// what its evaluation read.
 const (
 	memoExpNone     = 0 // the empty set
 	memoExpInline   = 1 // the one expectation memoSide.exp
 	memoExpRare     = 2 // memoRare.expp and memoRare.expN, of more than one
 	memoExps        = 3 // the bits that hold one of the above
 	memoWidePresent = 4 // the present set is memoRare.present, not memoSide.present
+	memoReadSeed    = 8 // the evaluation read the seed of a growth (readSeed)
 )
 
 // memoExt holds the record of a Document's edits for a memo entry, and the rare part.
@@ -1654,6 +1659,19 @@ func (m *memoSide) setPresentSetRare(s *memoSides, p uint32) {
 	m.present = 0
 	m.rareOf(s).present = p
 	m.form |= memoWidePresent
+}
+
+// readSeed reports whether the evaluation that made the result of the entry, a result of a Document
+// parse that depends on no growth in progress, read the seed of a growth that ended within it, itself
+// or by reusing a result whose evaluation did.
+func (m *memoSide) readSeed() bool { return m.form&memoReadSeed != 0 }
+
+// setReadSeed records in the entry whether its evaluation read a seed.
+func (m *memoSide) setReadSeed(read bool) {
+	m.form &^= memoReadSeed
+	if read {
+		m.form |= memoReadSeed
+	}
 }
 
 // recs returns the errors recovered in the call.
