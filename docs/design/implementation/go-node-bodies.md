@@ -13,6 +13,10 @@ under the frame it owns. The wrapper of a rule keeps its depth, memoization, nam
 bodies may call framed rules through the rule table. The entry bodies of an external rule table leave the invocation to
 their caller.
 
+The Node and recognizer tables of the strict and the insertion program have the rules of the program in its order; a
+row whose code is that of the program's row is the program's row, and its code is printed once
+([G610](../../optimizations/mechanisms/G610-shared-rows-of-derived-tables.md)).
+
 ## Scope
 
 Generated Go Node parsing and recognition. Typed Go prints its rules through [its own route](typed-go-printing.md);
