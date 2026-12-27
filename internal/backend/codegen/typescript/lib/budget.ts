@@ -106,14 +106,28 @@ export class BudgetControl {
    */
   counted: (() => number) | null = null;
   private heldPeak = 0;
+  /**
+   * releasable releases, for the strict pass of a Document parse, the Document's recovery memo,
+   * which the count holds from the start of the parse, and returns the bytes it held: a memory check
+   * that the count passes releases it before it reports a memory stop (check). It is null when there
+   * is nothing to release.
+   */
+  releasable: (() => number) | null = null;
 
   // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
   private pending: boolean;
+  // passDefault is whether the compute limit is the default, which caps each pass of a parse on its
+  // own (spec/runtime/parsing.md#recovery-passes): the limit is base, the units that the passes
+  // before the current one counted, plus the default of the current pass, and raise and settle keep
+  // that base. An explicit limit caps the sum of the passes, and its base stays 0.
+  private readonly passDefault: boolean;
+  private base = 0;
 
   constructor(o: ResolvedParseOptions) {
     this.signal = o.signal;
     this.limit = o.budget;
     this.pending = o.settle === true;
+    this.passDefault = this.pending;
     this.memory = o.memory;
     this.profile = o.profiles[0] ?? null;
   }
@@ -135,7 +149,13 @@ export class BudgetControl {
       if (aborted) throw new Fatal(new ParseInterruptionError("canceled", 0, 0, 0, reason));
     }
     if (this.memory !== 0) {
-      const used = this.memoryUsed();
+      let used = this.memoryUsed();
+      if (used > this.memory && this.releasable !== null) {
+        const release = this.releasable;
+        this.releasable = null;
+        this.mem -= release();
+        used = this.memoryUsed();
+      }
       if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0));
     }
   }
@@ -201,12 +221,26 @@ export class BudgetControl {
   // next observation again.
   observeNow(units: number): void { this.observe(units); }
 
-  // raise raises the compute limit to limit if that is higher, for the default limit of a stream, and
-  // reports whether it did.
+  // raise raises the compute limit of the current pass to limit, past the units of the passes before
+  // it, if that is higher, for the default limit of a stream, and reports whether it did.
   raise(limit: number): boolean {
-    if (limit <= this.limit) return false;
-    this.limit = limit;
+    const l = this.base + limit;
+    if (l <= this.limit) return false;
+    this.limit = l;
     return true;
+  }
+
+  /**
+   * addPass starts the compute limit of a further pass of the parse, the recovery pass, which reads
+   * the same input, after the passes before it counted units: an explicit limit caps the sum of the
+   * passes and stays as it is, and under the default the new pass has a cap of its own, the default
+   * of the input past those units.
+   */
+  addPass(units: number): void {
+    if (!this.passDefault) return;
+    const one = this.limit - this.base;
+    this.base = units;
+    this.limit = units + one;
   }
 
   // settle raises a default compute limit, set at its floor, to the default limit of an input of n units, once, and reports
