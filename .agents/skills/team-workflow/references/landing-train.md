@@ -83,7 +83,8 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
 - Stacks ready candidates with a go on current main, in the order the leader set:
   `.agents/scripts/train.sh stack <name> <rev>...`. Runs one gate on the tip through the
   queue: `train.sh gate <name>` (the levels the stack needs, as `hack/gate.sh auto` chooses
-  them with `hack/gate-levels.sh`, but `code` in place of `engine`; one summary line per step). A stack that edits the classifier
+  them with `hack/gate-levels.sh`, but `code` in place of `engine`; one summary line per step). The dispatcher releases
+  the jobs of a train first. A stack that edits the classifier
   is judged by its own copy: `train.sh` runs the train worktree's `hack/gate-levels.sh`.
   `train.sh land` accepts a gate whose levels cover those (`engine` covers `code`).
 - After a fix that changes only tests or test data, gate the new tip again: steps whose inputs are the same carry their

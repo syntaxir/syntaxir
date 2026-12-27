@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -63,7 +64,7 @@ func TestGateStepsRunThroughTheirWrapper(t *testing.T) {
 }
 
 // TestNodeCheckFailsBeforeQueuing checks that a run of tests that need node names the missing node before it
-// queues: testslot.sh exits with the message and claims no slot. The run is a go test of the engine package, which
+// queues: testslot.sh exits with the message and leaves no queue record. The run is a go test of the engine package, which
 // needs node (its tests import tooltest), from the module root with a PATH that has no node and no nodenv shims.
 func TestNodeCheckFailsBeforeQueuing(t *testing.T) {
 	needTools(t)
@@ -221,11 +222,11 @@ func TestBenchstopStopsAGatesQueuedSteps(t *testing.T) {
 }
 
 // TestBenchlockRefusesTheTagsOfOtherJobs checks that benchlock.sh refuses an owner tag that names the jobs of another
-// kind: light.<n>, the holders of the light lane, and testslot.<pid>, the testslot.sh jobs that benchstop.sh stops.
+// kind: testslot.<pid>, the testslot.sh jobs that benchstop.sh stops.
 func TestBenchlockRefusesTheTagsOfOtherJobs(t *testing.T) {
 	needTools(t)
 	env := scriptEnv(t, t.TempDir())
-	for _, tag := range []string{"light.1", "testslot.123"} {
+	for _, tag := range []string{"testslot.123", "testslot.x"} {
 		out, err := runIn(t, ".", env, "bash", scriptPath(t, "benchlock.sh"), tag, "true")
 		if ee := (*exec.ExitError)(nil); !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(out, "name the job otherwise") {
 			t.Errorf("benchlock.sh %s: %v, want exit 2 refusing the tag:\n%s", tag, err, out)
@@ -233,56 +234,45 @@ func TestBenchlockRefusesTheTagsOfOtherJobs(t *testing.T) {
 	}
 }
 
-// TestQueueStatusNamesWaitersThatDoNotPoll checks how queue-status.sh shows a test slot waiter that testslot.sh passes
-// over: a live one that has not touched its record for TESTSLOT_STALE seconds is not polling, and a stopped one
-// (ps state T) is stopped; a waiter that polls is waiting, and a record whose process ended is gone.
+// TestQueueStatusNamesWaitersThatDoNotPoll checks how queue-status.sh shows a pending job that would not take its
+// release: a stopped one (ps state T) is named as stopped, one whose process ended, or whose pid now belongs to a
+// process that started at another time, is stale and no pending job, and one that polls is listed without a note.
 func TestQueueStatusNamesWaitersThatDoNotPoll(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
-	env := scriptEnv(t, state)
-	queue := filepath.Join(state, "slots", "queue")
-	if err := os.MkdirAll(queue, 0o755); err != nil {
+	env := queueEnv(t, state)
+	mem := filepath.Join(state, "mem")
+	record := func(seq int, pid, start string) {
+		write(t, filepath.Join(mem, "queue", "pending", fmt.Sprintf("%012d", seq)), fmt.Sprintf(
+			"seq=%012d\npid=%s\nstart=%s\nscript=benchlock\ntag=t%d\nclass=light\nbytes=0\ncpu_min=2\ncpu_max=4\nqueued=%d\ncmd=true\n",
+			seq, pid, start, seq, time.Now().Unix()), 0o644)
+	}
+	polling, pstart := liveJob(t)
+	stopped, sstart := liveJob(t)
+	pid, err := strconv.Atoi(stopped)
+	if err != nil {
 		t.Fatal(err)
 	}
-	sleeper := func() *exec.Cmd {
-		cmd := exec.Command("sleep", "300")
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = cmd.Process.Signal(syscall.SIGCONT); _ = cmd.Process.Kill(); _ = cmd.Wait() })
-		return cmd
-	}
-	lib := scriptPath(t, "lib.sh")
-	record := func(seq, pid int, age time.Duration) string {
-		start := strings.TrimSpace(mustRun(t, ".", env, "bash", "-c", `source "$1"; sxir_lstart "$2"`, "_", lib, strconv.Itoa(pid)))
-		name := fmt.Sprintf("%012d.%d", seq, pid)
-		f := filepath.Join(queue, name)
-		write(t, f, fmt.Sprintf("%d %s\n", pid, start), 0o644)
-		at := time.Now().Add(-age)
-		if err := os.Chtimes(f, at, at); err != nil {
-			t.Fatal(err)
-		}
-		return name
-	}
-	polling, idle, stopped := sleeper(), sleeper(), sleeper()
-	if err := stopped.Process.Signal(syscall.SIGSTOP); err != nil {
+	if err := syscall.Kill(pid, syscall.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
-	gone := exec.Command("true")
-	if err := gone.Run(); err != nil {
-		t.Fatal(err)
+	record(1, polling, pstart)
+	record(2, stopped, sstart)
+	record(3, deadJob(t), "Mon Jan  1 00:00:00 2001")
+	record(4, polling, "Mon Jan  1 00:00:00 2001")
+	out, err := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	if err == nil {
+		t.Errorf("queue-status.sh exited 0 with stale records:\n%s", out)
 	}
-	want := map[string]string{
-		record(1001, polling.Process.Pid, 0):            "waiting",
-		record(1002, idle.Process.Pid, time.Minute):     "not polling (skipped)",
-		record(1003, stopped.Process.Pid, time.Minute):  "stopped (skipped: it does not poll)",
-		fmt.Sprintf("%012d.%d", 1004, gone.Process.Pid): "gone",
-	}
-	write(t, filepath.Join(queue, fmt.Sprintf("%012d.%d", 1004, gone.Process.Pid)), fmt.Sprintf("%d x\n", gone.Process.Pid), 0o644)
-	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
-	for name, w := range want {
-		if !strings.Contains(out, "slot waiter "+name+" pid ") || !strings.Contains(out, name+" pid "+strings.TrimPrefix(filepath.Ext(name), ".")+": "+w+"\n") {
-			t.Errorf("queue-status.sh does not show %s as %q:\n%s", name, w, out)
+	for _, want := range []string{
+		`(?m)^pending: 2$`,
+		`(?m)^  000000000001 t1 pid ` + polling + `: light, 0\.0 GB, 2-4 threads, waited \d+s; $`,
+		`(?m)^  000000000002 t2 pid ` + stopped + `: .*STOPPED by a signal$`,
+		`(?m)^STALE: pending 000000000003 \(t3\): its job is gone$`,
+		`(?m)^STALE: pending 000000000004 \(t4\): its job is gone$`,
+	} {
+		if !regexp.MustCompile(want).MatchString(out) {
+			t.Errorf("queue-status.sh output does not match %q:\n%s", want, out)
 		}
 	}
 }

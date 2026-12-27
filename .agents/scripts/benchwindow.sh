@@ -3,12 +3,12 @@
 # Declares the measurement window of the machine: the time in which timed runs (benchmarks, A/B
 # runs, profiles) are made, with the rest of the queue paused.
 #   open     opens a window for MINUTES (default 120) and prints its record. While it is open,
-#            testslot.sh claims and shared benchlock.sh jobs wait (the ones running finish), and an
-#            exclusive benchlock.sh job starts once the running ones have drained. Fails when a
-#            window is already open.
-#   close    closes the window; the paused claims and jobs go on.
-#   status   prints the window, and the test slots and the holders of the light lanes that still run, which
-#            an exclusive job waits for; it exits 0 when one is open, 1 otherwise.
+#            no job but a timed one starts (hack/memguard-lib.sh mg_res_admit refuses its release; the ones
+#            running finish), and an exclusive benchlock.sh job starts once the running ones have drained.
+#            Fails when a window is already open.
+#   close    closes the window; the paused jobs may be released again.
+#   status   prints the window, and the reservations that still run, which an exclusive job waits for; it
+#            exits 0 when one is open, 1 otherwise.
 # A window past its end no longer counts: the first script that sees it moves it to window-expired/
 # and logs that, so a window that is not closed cannot stop the queue for good. Every open, close and
 # expiry is logged to window.log. The record is $SXIR_AGENT_STATE/window, one line:
@@ -57,8 +57,7 @@ case $cmd in
   status)
     if sxir_window_live; then
       echo "window: open, $(cat "$W")"
-      echo "test slots held: $(sxir_slots_held heavy) heavy, $(sxir_slots_held light) light"
-      echo "light benchlock holders: $(sxir_light_bench_held)"
+      echo "reservations held: $(find "${SXIR_MEM_DIR:-$D/mem}/reserve/holders" -mindepth 1 -maxdepth 1 -type f ! -name '.*' 2>/dev/null | wc -l | tr -d ' ')"
       exit 0
     fi
     echo "window: none"
