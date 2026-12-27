@@ -165,11 +165,23 @@ func (prog *Program) recoveryBase(o ParseOptions) (*Program, error) {
 }
 
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
-// that ended on p: a fresh parser over the input of p, with the control of the parse, whose memory
-// counts the strict pass no longer holds. It releases p, whose input it moves. A reader parse
-// commits again (state.Input.ReaderCommits) when commits reads it.
-func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *state.BudgetControl, commits bool) *state.Parser {
+// of strict that ended on p, on the backend b in the closure family f: a fresh parser over the input
+// of p, with the control of the parse, whose memory counts the strict pass no longer holds. The new
+// parser reads the entries of p's memo that the recovery pass shares with the strict pass, those of
+// the pass-independent rules that some rule of active reads them for (strictReads,
+// state.Parser.HandStrictEntries); the memory of those entries stays counted. It releases p, whose
+// input it moves. A reader parse commits again (state.Input.ReaderCommits) when commits reads it.
+func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b Backend, f state.Family, control *state.BudgetControl, commits bool) (*state.Parser, error) {
+	reads, err := active.strictReads(strict, b, f, control)
+	if err != nil {
+		return nil, err
+	}
+	stats := p.Tuning().Handoff
+	if stats != nil {
+		*stats = state.HandoffStats{Strict: control.MemoryUsed()}
+	}
 	q := state.AcquirePooledParser(&active.sharedProgram)
+	p.HandStrictEntries(q, control, reads)
 	p.MoveInput(q)
 	p.ReleaseBatchScratch()
 	q.ReaderCommits = commits
@@ -177,5 +189,37 @@ func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *st
 	if ps.mut == state.PassRecoveryUnits && control != nil {
 		control.Used = 0
 	}
-	return q
+	if stats != nil {
+		control.AttachMemory(q)
+		stats.Recovery = control.MemoryUsed()
+	}
+	return q, nil
+}
+
+// strictReads links the rules that a recovery pass of active runs on the backend b in the family f to
+// those of strict, the program of the strict pass before it (linkStrict), and reports which rules of
+// strict, by ID, the pass reads strict entries for: the rules that the StrictID of some rule of
+// active names.
+func (active *Program) strictReads(strict *Program, b Backend, f state.Family, c *state.BudgetControl) (func(rule int32) bool, error) {
+	if err := active.linkStrict(strict, b, f, c); err != nil {
+		return nil, err
+	}
+	rules, err := active.ruleSet(active.backend(b), f, c)
+	if err != nil {
+		return nil, err
+	}
+	var read []bool
+	for _, r := range rules {
+		if r == nil || r.StrictID < 0 {
+			continue
+		}
+		if r.StrictID >= len(read) {
+			read = append(read, make([]bool, r.StrictID+1-len(read))...)
+		}
+		read[r.StrictID] = true
+	}
+	if read == nil {
+		return nil, nil
+	}
+	return func(rule int32) bool { return int(rule) < len(read) && read[rule] }, nil
 }

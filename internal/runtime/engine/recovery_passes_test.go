@@ -163,7 +163,10 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 		t.Fatal(err)
 	}
 	p = p.OnBackend(engine.Closure)
-	tuned := p.WithTuning(state.Tuning{PassMut: mut})
+	// The recovery pass starts with an empty memo here, so that its units are those of the
+	// recovering parse; the entries that the strict pass hands to it change its units and nothing
+	// else (recovery_sharing_test.go).
+	tuned := p.WithTuning(state.Tuning{PassMut: mut, ShareMut: state.ShareOff})
 	alone := p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOnly})
 	for _, input := range c.inputs {
 		for _, e := range passEntries {

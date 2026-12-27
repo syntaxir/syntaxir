@@ -258,10 +258,15 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if strictErr == nil {
 		return n, err
 	}
+	strict := active
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return nil, err
 	}
-	p = ps.startRecoveryPass(p, active, control, commits)
+	q, err := ps.startRecoveryPass(p, strict, active, o.Backend, optionsFamily(o), control, commits)
+	if err != nil {
+		return nil, err
+	}
+	p = q
 	n, err = active.runBatchPass(p, o, start, control, false, false)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {

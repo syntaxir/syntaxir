@@ -48,7 +48,11 @@ type BudgetControl struct {
 	// retains outside its memo table when its parse starts (SetRetained). The memory check adds the
 	// counters of the parser attached by AttachMemory (MemoryUsed).
 	memoryCounts
-	memP *Parser
+	// shared is the memory of a batch parse's strict pass that the entries it handed to the recovery
+	// pass keep reachable, besides their table (Parser.HandStrictEntries): their keys, and the
+	// storage of the values of the strict pass when an entry holds one.
+	shared uint64
+	memP   *Parser
 	// hotP is the parser whose profile names the hotspot of an exceeded compute limit.
 	hotP *Parser
 }
