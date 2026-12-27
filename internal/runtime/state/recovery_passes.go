@@ -5,7 +5,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// The passes of a parse with recovery enabled (spec/runtime/parsing.md#recovery-passes): the
+// The passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery): the
 // strict pass, the parse with recovery off, and, when it fails with a syntax error, the recovery
 // pass, the parse with recovery on, from fresh state over the same input and under the same budget
 // control. The engine's driver runs them; these are the pieces of the run-time state that it moves

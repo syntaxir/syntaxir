@@ -34,7 +34,7 @@ type BudgetControl struct {
 	// those of the exact budget (resolveLazy).
 	Lazy func() uint64
 	// PassDefault is set for a parse whose compute limit is the default, which caps each pass on its
-	// own (spec/runtime/parsing.md#recovery-passes): the limit is PassBase, the units that the passes
+	// own (spec/runtime/parsing.md#strict-first-recovery): the limit is PassBase, the units that the passes
 	// before the current one spent, plus the default of the current pass, and Demand and
 	// resolveLazy keep that base. An explicit limit caps the sum of the passes, with PassDefault
 	// clear.
