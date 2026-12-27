@@ -64,7 +64,8 @@ scope.
   framed function of the rule checks its frame against it.
 
 A rule that the plan gives no function, other than an Operators Rule, whose runtime runs the functions of its skip and
-lines, cannot run from Flow IR; a generated parser reports it as a rule that it cannot print.
+lines, cannot run from Flow IR. A backend that runs the table from Flow IR MUST report it as an error of the build, for
+a rule that an entry point reaches and for the skip and each line of an Operators Rule that one reaches.
 
 ### Uses
 
@@ -288,9 +289,10 @@ shared.
 ## Requirements
 
 The requirements below hold of every function that the lowering makes, before and after the passes of the Flow stage,
-which preserve them ([Passes](passes.md)). The specification states them here; the proofs that the lowering meets the
-requirements of Outcome, Size, Work and Compute Units are pending, and the proofs of the bounds on a parse use them as
-stated.
+which preserve them ([Passes](passes.md)). The specification states them here. That the lowering meets the
+requirements of Outcome and Compute Units, given the contracts of the operations, is Lemma 12 of the
+[Lowering](../proofs/lowering.md#lemma-12-flow-lowering) proof; the proofs that it meets the requirements of Size and
+Work are pending, and the proofs of the bounds on a parse use them as stated.
 
 ### Outcome
 
