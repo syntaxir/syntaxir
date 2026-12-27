@@ -204,40 +204,49 @@ rule line = [a-z]* #atomic "\n"`)
 }
 
 // TestLimitHotspot checks that a compute limit error names the rule that the profile of the parse
-// ranks first, on each backend, and that a parse without a profile leaves it empty.
+// ranks first, on each backend, that the hotspot is empty where no rule evaluated twice at one
+// position, and that a parse without a profile leaves it empty.
 func TestLimitHotspot(t *testing.T) {
 	if !state.BudgetControlsEnabled {
 		t.Skip("stops parses at a compute limit, which the reference build leaves out")
 	}
 	t.Parallel()
-	prog := mustCompile(t, `rule main = y / x "a" / x "b" / x "c"
+	for _, c := range []struct{ name, src, in, hotspot string }{
+		// k matches at most two characters, so it stores no threshold entry and its second call at 0
+		// evaluates it again.
+		{"evaluated twice", `rule main = k "a" / k "b" / k "c"
+rule k = "x" "x"`, "xxc", "k"},
+		// The first call of x stores its threshold entry at 0, and the later calls take it.
+		{"threshold entry", `rule main = y / x "a" / x "b" / x "c"
 rule y = "x"+ "!"
-rule x = "x"+`)
-	in := strings.Repeat("x", 40) + "c"
-	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
-		// One unit less than the parse needs, so the check that fails comes after every evaluation.
-		need := uint64(1)
-		for {
-			if _, err := prog.ParseWith("main", in, ParseOptions{Backend: b, Limits: sxirruntime.Limits{Compute: need}}); err == nil {
-				break
+rule x = "x"+`, strings.Repeat("x", 40) + "c", ""},
+	} {
+		prog := mustCompile(t, c.src)
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			// One unit less than the parse needs, so the check that fails comes after every evaluation.
+			need := uint64(1)
+			for {
+				if _, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Limits: sxirruntime.Limits{Compute: need}}); err == nil {
+					break
+				}
+				if need++; need > 5000 {
+					t.Fatalf("%s: %v: the parse needs more than 5000 units", c.name, b)
+				}
 			}
-			if need++; need > 5000 {
-				t.Fatalf("%v: the parse needs more than 5000 units", b)
+			limits := sxirruntime.Limits{Compute: need - 1}
+			var prof instrument.Profile
+			_, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Limits: limits, Profiles: []*instrument.Profile{&prof}})
+			var le *sxirruntime.LimitError
+			if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute {
+				t.Fatalf("%s: %v: error %v, want a compute limit error", c.name, b, err)
 			}
-		}
-		limits := sxirruntime.Limits{Compute: need - 1}
-		var prof instrument.Profile
-		_, err := prog.ParseWith("main", in, ParseOptions{Backend: b, Limits: limits, Profiles: []*instrument.Profile{&prof}})
-		var le *sxirruntime.LimitError
-		if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute {
-			t.Fatalf("%v: error %v, want a compute limit error", b, err)
-		}
-		if le.Hotspot != "x" || !strings.Contains(le.Error(), "hotspot rule x") {
-			t.Errorf("%v: hotspot %q, error %q", b, le.Hotspot, le.Error())
-		}
-		_, err = prog.ParseWith("main", in, ParseOptions{Backend: b, Limits: limits})
-		if !errors.As(err, &le) || le.Hotspot != "" || strings.Contains(le.Error(), "hotspot") {
-			t.Errorf("%v: without a profile: %v", b, err)
+			if le.Hotspot != c.hotspot || strings.Contains(le.Error(), "hotspot rule "+c.hotspot) != (c.hotspot != "") {
+				t.Errorf("%s: %v: hotspot %q, want %q, error %q", c.name, b, le.Hotspot, c.hotspot, le.Error())
+			}
+			_, err = prog.ParseWith("main", c.in, ParseOptions{Backend: b, Limits: limits})
+			if !errors.As(err, &le) || le.Hotspot != "" || strings.Contains(le.Error(), "hotspot") {
+				t.Errorf("%s: %v: without a profile: %v", c.name, b, err)
+			}
 		}
 	}
 }
