@@ -57,7 +57,8 @@ type Tuning struct {
 	Commits *[]int
 	// CommitMut, when not 0, breaks the watermark of a reader parse: it drops the unit before the
 	// commit point too (CommitDropBefore), keeps none of the units of the anchors of choices
-	// (CommitDropKept), or drops the memo entries at the anchors' positions (CommitDropAnchorMemo).
+	// (CommitDropKept), drops the memo entries at the anchors' positions (CommitDropAnchorMemo), or
+	// drops the first evaluations at them (CommitDropAnchorFirst).
 	CommitMut int
 	// PoisonDropped makes the watermark of a reader parse overwrite the input that it drops with
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
