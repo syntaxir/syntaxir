@@ -1098,8 +1098,8 @@ func leadingClass(n core.Node) *core.ClassNode {
 	return c
 }
 
-// guard reports whether the alternative a keeps its guard, the rules whose calls its skip makes under
-// logical units, and whether only a parse that is not a Document's takes the guard (outside), as the
+// guard reports whether the alternative a keeps its guard, the rules whose calls its skip makes, and
+// whether only a parse that is not a Document's takes the guard (outside), as the
 // pass dispatch chose them (lowerdata.Options.Guarded).
 func (l *lowerer) guard(a *core.Alt) (keep bool, calls []int, outside bool) {
 	g, keep := l.opts.Guarded[a]
