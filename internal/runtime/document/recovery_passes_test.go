@@ -1,10 +1,12 @@
 package document_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"syntaxir.dev/sxir/internal/runtime/document"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
@@ -650,4 +652,118 @@ func TestDocumentRecoveryDefaultBudget(t *testing.T) {
 		return
 	}
 	t.Fatal("no grammar has passes that each fit the default and together pass it")
+}
+
+// pollCtx is a context that is canceled from its at-th poll on, which counts the polls in n.
+type pollCtx struct{ n, at int }
+
+var pollDone = make(chan struct{})
+
+func (c *pollCtx) Deadline() (time.Time, bool) { return time.Time{}, false }
+func (c *pollCtx) Done() <-chan struct{}       { return pollDone }
+func (c *pollCtx) Value(any) any               { return nil }
+func (c *pollCtx) Err() error {
+	if c.n++; c.n >= c.at {
+		return context.Canceled
+	}
+	return nil
+}
+
+// statsLosses returns the cancellations at each poll of a parse without an edit of a Document with
+// recovery enabled, with the Tuning mut, that stop the parse before its execution, so that it keeps
+// its memos, and lose the statistics of the last parse. It fails the test if no cancellation stops
+// a parse after its first poll and before its execution.
+func statsLosses(t *testing.T, mut state.Tuning) []string {
+	t.Helper()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 50)
+	broken := valid[:75] + "1" + valid[76:]
+	var losses []string
+	setup := 0 // cancellations after the first poll and before the execution
+	for at := 1; ; at++ {
+		o := docRecovering(Closure, mut)
+		d, err := prog.NewDocumentWith("main", broken, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.Parse()
+		stats, cache := d.Stats(), d.CacheStats()
+		o.Context = &pollCtx{at: at}
+		if _, err := d.ParseWith(o); !errors.Is(err, context.Canceled) {
+			break
+		}
+		if d.CacheStats() != cache {
+			continue // the execution started
+		}
+		if at > 1 {
+			setup++
+		}
+		if d.Stats() != stats {
+			losses = append(losses, fmt.Sprintf("canceled at poll %d before the execution: statistics %+v; before %+v", at, d.Stats(), stats))
+		}
+	}
+	if setup == 0 {
+		t.Fatal("no cancellation stops a parse in its setup")
+	}
+	return losses
+}
+
+// TestDocumentRecoveryStatsBeforeExecution checks that a cancellation of a Document parse before its
+// execution starts, in its setup, keeps the last statistics with the memos
+// (spec/runtime/documents.md#interruption). The mutant that clears them before the setup is caught.
+func TestDocumentRecoveryStatsBeforeExecution(t *testing.T) {
+	t.Parallel()
+	for _, loss := range statsLosses(t, state.Tuning{}) {
+		t.Error(loss)
+	}
+	if len(statsLosses(t, state.Tuning{DocPassMut: state.DocPassStatsBeforeSetup})) == 0 {
+		t.Error("the mutant that clears the statistics before the setup is not caught")
+	}
+}
+
+// betweenKeeps returns the cancellations at each poll of the first parse of a Document with recovery
+// enabled on an invalid text, with the Tuning mut, that leave memo entries. It fails the test if no
+// cancellation stops the parse between its strict and its recovery pass.
+func betweenKeeps(t *testing.T, mut state.Tuning) []string {
+	t.Helper()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 50)
+	broken := valid[:75] + "1" + valid[76:]
+	var kept []string
+	between := 0
+	for at := 1; ; at++ {
+		o := docRecovering(Closure, mut)
+		d, err := prog.NewDocumentWith("main", broken, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.Context = &pollCtx{at: at}
+		if _, err := d.ParseWith(o); !errors.Is(err, context.Canceled) {
+			break
+		}
+		if s := d.Stats(); s.Strict.Evaluated > 0 && s.Recovery == (runtime.PassStats{}) {
+			between++
+		}
+		if cs := d.CacheStats(); cs.LiveMemoEntries != 0 || cs.RepetitionElements != 0 {
+			kept = append(kept, fmt.Sprintf("canceled at poll %d: cache %+v, statistics %+v", at, cs, d.Stats()))
+		}
+	}
+	if between == 0 {
+		t.Fatal("no cancellation stops the parse between its passes")
+	}
+	return kept
+}
+
+// TestDocumentRecoveryInterruptionBetween checks that a cancellation between the strict pass of a
+// Document parse and the execution of its recovery pass, in the setup of that pass, clears both
+// memos, as an interruption in either pass does (spec/runtime/documents.md#recovery). The mutant
+// that keeps them is caught.
+func TestDocumentRecoveryInterruptionBetween(t *testing.T) {
+	t.Parallel()
+	for _, k := range betweenKeeps(t, state.Tuning{}) {
+		t.Error(k)
+	}
+	if len(betweenKeeps(t, state.Tuning{DocPassMut: state.DocPassBetweenKeeps})) == 0 {
+		t.Error("the mutant that keeps the memos between the passes is not caught")
+	}
 }
