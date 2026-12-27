@@ -46,6 +46,15 @@ var readerWatermarkForms = []watermarkForm{
 		[]string{strings.Repeat("ab\n", 1000) + "!", strings.Repeat("ab\n", 1000) + "a!", strings.Repeat("ab\n", 1000)}}, nil},
 	{readerCommitForm{"memo at the anchor", "rule main = r? r? (\"a\" xs:item* \"!\" / r \"z\")\nrule r = z \"y\"\nrule z = \"z\"\nrule item = [a-z]", nil,
 		[]string{"a" + strings.Repeat("x", 3000) + "?", "a" + strings.Repeat("x", 3000) + "!", "zyzyzyz"}}, []string{"guards", "trivia-guards", "dispatch"}},
+	// y is called at the start of the choice, below the commit points of its first alternative, after
+	// the record of first calls was pruned past it: for the first time there, and again after a call
+	// before the commit points, which the anchor of the choice keeps. The third call there finds the
+	// entry that the second stored only if the second was not taken for a first call, so the memo hits
+	// tell an anchor that lost the first call (state.CommitDropAnchorFirst).
+	{readerCommitForm{"first call at the anchor", "rule main = \"q\" (\"a\" xs:item* \"!\" / y \"b\")\nrule y = \"b\" y / \"c\"\nrule item = [a-z]", nil,
+		[]string{"qa" + strings.Repeat("x", 3000) + "?", "qa" + strings.Repeat("x", 3000) + "!", "qbbcb"}}, []string{"guards", "trivia-guards", "dispatch"}},
+	{readerCommitForm{"later calls at the anchor", "rule main = \"q\" y? (\"a\" xs:item* \"!\" / y \"b\" / y \"d\")\nrule y = \"b\" y / \"c\"\nrule item = [a-z]", nil,
+		[]string{"qa" + strings.Repeat("x", 3000) + "?", "qa" + strings.Repeat("x", 3000) + "!", "qbcbcd"}}, []string{"guards", "trivia-guards", "dispatch"}},
 	{readerCommitForm{"scan", "rule main = \"<\" [a-z]* \">\"", nil,
 		[]string{"<" + strings.Repeat("abcdefgh", 500) + ">", "<" + strings.Repeat("abcdefgh", 500) + "?"}}, nil},
 	{readerCommitForm{"committed call", "rule main = \"<\" r \">\" / \"(\" r\nrule r = xs:item*\nrule item = [a-z] [0-9]?", nil,
@@ -133,7 +142,7 @@ func TestReaderWatermarkMutants(t *testing.T) {
 	mutants := []struct {
 		name string
 		mut  int
-	}{{"unit before", state.CommitDropBefore}, {"kept units", state.CommitDropKept}, {"anchor memo", state.CommitDropAnchorMemo}}
+	}{{"unit before", state.CommitDropBefore}, {"kept units", state.CommitDropKept}, {"anchor memo", state.CommitDropAnchorMemo}, {"anchor first calls", state.CommitDropAnchorFirst}}
 	progs := make([]*Program, len(readerWatermarkForms))
 	for i, c := range readerWatermarkForms {
 		progs[i], _ = compileReaderCommits(t, c.src, 1, c.off...)
