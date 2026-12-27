@@ -107,6 +107,9 @@ func (w *skipWalk) valPlace(p *Parser, hit bool) {
 		p.checkListLen(list.Len())
 		w.vals.tlist = list
 		w.vals.tvals.placed = true
+		if placedHook != nil {
+			placedHook()
+		}
 		return
 	}
 	own, made := valueimpl.NewChunkedCounted(w.vals.nodes.vals)

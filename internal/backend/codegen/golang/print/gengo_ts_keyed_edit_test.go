@@ -33,22 +33,26 @@ for (const { text, at } of inputs) {
   const d = made.document;
   d.parse();
   globalThis.copyCalls = 0;
-  const e = d.edit(at, at, "zz");
+  const e = d.edit(at, at, "xy");
   if (e !== null) {
     console.log(JSON.stringify({ err: String(e.message), copies: 0, reused: 0 }));
     continue;
   }
   const r = d.parse();
   const err = r.error === null ? "" : String(r.error.message);
-  console.log(JSON.stringify({ err, copies: globalThis.copyCalls, reused: d.stats().reused }));
+  // Copies are made when the children of a list are read, so the result is materialized here, as a reader does.
+  if (r.node !== null) m.resultCopyCounts(r.node);
+  const st = d.stats();
+  console.log(JSON.stringify({ err, copies: globalThis.copyCalls, reused: st.reused, evaluated: st.evaluated }));
 }
 `
 
 // tsEditReport is one line of tsEditProbeMain.
 type tsEditReport struct {
-	Err    string `json:"err"`
-	Copies int    `json:"copies"`
-	Reused int    `json:"reused"`
+	Err       string `json:"err"`
+	Copies    int    `json:"copies"`
+	Reused    int    `json:"reused"`
+	Evaluated int    `json:"evaluated"`
 }
 
 // countCopiesTS counts each copy that copyNode makes in lib.ts (memo.copies++).
@@ -88,9 +92,11 @@ func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	var inputs []edit
 	for _, n := range complexitytest.KeyedRunSizes {
 		text := complexitytest.KeyedRunInput(n)
-		// Insert inside the head (after its first letter): the head accepts letters, so the text stays valid,
-		// and the run after the ";" moves by two characters.
-		inputs = append(inputs, edit{Text: text, At: 1})
+		// Insert "xy" in the middle of the run, after its first n characters (the run starts at 65, after the
+		// ";"). The run stays valid, the head (whose text is the key of the run's records, k) is unchanged, so
+		// the records of the run after the insertion are reused and shift by two characters, while the
+		// elements before it keep their positions.
+		inputs = append(inputs, edit{Text: text, At: 65 + n})
 	}
 	data, err := json.Marshal(inputs)
 	if err != nil {
@@ -99,6 +105,7 @@ func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	write("inputs.json", data)
 	cmd := childexec.Command(node, "--stack-size=65500", "main.mjs", "inputs.json")
 	cmd.Dir = dir
+	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("node: %v", err)
@@ -114,26 +121,31 @@ func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	return reports
 }
 
-// TestTSKeyedEditReusesAndCopies checks that the copy path of the TypeScript library is reached by its
-// Document reuse (H1 of #397's review): a reparse after an insertion before a keyed run reuses its records
-// and copies the shifted ones.
-func TestTSKeyedEditReusesAndCopies(t *testing.T) {
+// TestTSKeyedEditReusesWithBoundedWork checks the contract of a reparse after an insertion in the middle of a
+// keyed run (#397, H1 of the review): the reparse reuses the records of the run, and its work does not grow
+// with the run. The work is the rule evaluations of the reparse (stats().evaluated), which must be equal at
+// every size. The copies that the library makes while the result is read are reported, not required: how
+// shifted elements are placed (copies or views) is the library's choice, and it is pinned by its own tests.
+func TestTSKeyedEditReusesWithBoundedWork(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	data, err := json.Marshal(countCopiesTS)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(codegentest.TSLibPatchEnv, string(data))
-	for i, r := range runTSEditProbes(t, node) {
+	reports := runTSEditProbes(t, node)
+	for i, r := range reports {
+		n := complexitytest.KeyedRunSizes[i]
 		if r.Err != "" {
-			t.Fatalf("n=%d: %s", complexitytest.KeyedRunSizes[i], r.Err)
+			t.Fatalf("n=%d: %s", n, r.Err)
 		}
 		if r.Reused == 0 {
-			t.Fatalf("n=%d: the reparse reused no record", complexitytest.KeyedRunSizes[i])
+			t.Fatalf("n=%d: the reparse reused no record", n)
 		}
-		if r.Copies == 0 {
-			t.Fatalf("n=%d: the reparse copied no shifted node", complexitytest.KeyedRunSizes[i])
+		if r.Evaluated != reports[0].Evaluated {
+			t.Fatalf("n=%d: the reparse evaluated %d rules, n=%d evaluated %d: its work grows with the run",
+				n, r.Evaluated, complexitytest.KeyedRunSizes[0], reports[0].Evaluated)
 		}
-		t.Logf("n=%d reused=%d copies=%d", complexitytest.KeyedRunSizes[i], r.Reused, r.Copies)
+		t.Logf("n=%d reused=%d evaluated=%d copies=%d", n, r.Reused, r.Evaluated, r.Copies)
 	}
 }

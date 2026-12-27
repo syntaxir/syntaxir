@@ -21,15 +21,30 @@ func TestSuffixWalkMaterializesLinearly(t *testing.T) {
 	}
 }
 
-// TestSuffixWalkBrokenCopyIsQuadratic checks that the check of TestSuffixWalkMaterializesLinearly is
-// not vacuous: with each list materialized at its walk's end, the same parse must fail as not linear.
+// TestSuffixWalkPlainMaterializesLinearly checks the suffix walk on the typed plain parser (ParseValue, no
+// Document), where the walks' lists are placed (the placed branch of the library runs at every size).
+func TestSuffixWalkPlainMaterializesLinearly(t *testing.T) {
+	t.Parallel()
+	passed, out := codegentest.SuffixWalkPlainLinear(t)
+	if !passed {
+		t.Fatalf("the plain suffix walk is not linear on the library:\n%s", out)
+	}
+	if !strings.Contains(out, "suffix walk plain n=") {
+		t.Fatalf("the plain suffix walk test printed no sizes:\n%s", out)
+	}
+}
+
+// TestSuffixWalkBrokenCopyIsQuadratic checks that the check of TestSuffixWalkPlainMaterializesLinearly is
+// not vacuous: with each list materialized at its walk's end, the same parse must fail as not linear. The
+// control runs on the plain parser, because the Document parse of this grammar never places a list (its
+// walks are resumed), so a broken placed branch could not fail it.
 func TestSuffixWalkBrokenCopyIsQuadratic(t *testing.T) {
 	t.Setenv(codegentest.GoLibPatchEnv, codegentest.MaterializeAtWalkEndSpec())
-	passed, out := codegentest.SuffixWalkLinear(t)
+	passed, out := codegentest.SuffixWalkPlainLinear(t)
 	if passed {
 		t.Fatalf("the broken copy passed the linearity check; the check proves nothing:\n%s", out)
 	}
-	if !strings.Contains(out, "not linear") {
+	if !strings.Contains(out, "not linear") && !strings.Contains(out, "materialized") {
 		t.Fatalf("the broken copy failed for another reason than its cost:\n%s", out)
 	}
 }
@@ -44,13 +59,37 @@ func TestFailedBranchMaterializesNothing(t *testing.T) {
 	}
 }
 
-// TestFailedBranchBrokenCopyRejected checks that the failed-branch case is not vacuous: the broken copy
-// materializes the failed walk's list at its end, and the check must reject it.
+// TestFailedBranchPlainMaterializesNothing checks the failed-branch case on the typed plain parser, where the
+// placed branch runs (see TestSuffixWalkPlainMaterializesLinearly).
+func TestFailedBranchPlainMaterializesNothing(t *testing.T) {
+	t.Parallel()
+	passed, out := codegentest.FailedBranchPlainCheck(t)
+	if !passed {
+		t.Fatalf("the plain failed branch materializes children on the library:\n%s", out)
+	}
+}
+
+// TestFailedValuesMaterializeNothing checks that the failed alternatives of FailedValuesGrammar, whose walks
+// build values before they fail, materialize none of them on the typed plain parser.
+func TestFailedValuesMaterializeNothing(t *testing.T) {
+	t.Parallel()
+	passed, out := codegentest.FailedValuesCheck(t)
+	if !passed {
+		t.Fatalf("the failed alternatives materialize children on the library:\n%s", out)
+	}
+}
+
+// TestFailedBranchBrokenCopyRejected checks that the failed-branch case is not vacuous: with the failed
+// alternatives' lists materialized at their placement, the check must reject the parse with the count
+// (not with a missing placement, which would show the control cannot fire).
 func TestFailedBranchBrokenCopyRejected(t *testing.T) {
 	t.Setenv(codegentest.GoLibPatchEnv, codegentest.MaterializeAtWalkEndSpec())
-	passed, out := codegentest.FailedBranchCheck(t)
+	passed, out := codegentest.FailedValuesCheck(t)
 	if passed {
-		t.Fatalf("the broken copy passed the failed-branch check:\n%s", out)
+		t.Fatalf("the broken copy passed the failed-values check; the check proves nothing:\n%s", out)
+	}
+	if strings.Contains(out, "placed no list") {
+		t.Fatalf("the control did not reach the placed branch:\n%s", out)
 	}
 	if !strings.Contains(out, "must be 0") {
 		t.Fatalf("the broken copy failed for another reason than its materialization:\n%s", out)

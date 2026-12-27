@@ -146,6 +146,142 @@ func SuffixWalkLinear(t *testing.T) (passed bool, out string) {
 	return libraryCheck(t, "suffixwalk", SuffixWalkGrammar, suffixWalkTest, SuffixWalkSizes, common.GenOptions{Types: true, Document: true})
 }
 
+// suffixWalkPlainTest is suffixWalkTest for the parser without a Document: the typed plain parse (ParseValue)
+// places the walks' lists, which the Document parse of the suffix walk never does, so the test counts the
+// placements too (X_placedHook) and requires each parse to place at least one list.
+const suffixWalkPlainTest = `package suffixwalk
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+func TestSuffixWalkPlainMaterializesLinearly(t *testing.T) {
+	var count, placed int
+	sxirrt.X_kidsMaterialized = func(n int) { count += n }
+	sxirrt.X_placedHook = func() { placed++ }
+	defer func() { sxirrt.X_kidsMaterialized = nil; sxirrt.X_placedHook = nil }()
+	for _, n := range []int{SIZES} {
+		count, placed = 0, 0
+		if _, err := ParseValue(strings.Repeat("s", n)); err != nil {
+			t.Fatalf("n=%d: %v", n, err)
+		}
+		if placed == 0 {
+			t.Fatalf("n=%d: the parse placed no list, so the placed branch did not run", n)
+		}
+		if count > 2*n {
+			t.Fatalf("n=%d: the parse materialized %d children, more than 2n", n, count)
+		}
+		fmt.Printf("suffix walk plain n=%d placed=%d materialized=%d\n", n, placed, count)
+	}
+}
+`
+
+// SuffixWalkPlainSizes are the n of the plain suffix walk. A run site turns hot only when a walk spans
+// runHotSpan (64) characters, and only a hot site places its lists (the placed branch), so the sizes start
+// above that span; at n = 50 the plain parse never places a list.
+var SuffixWalkPlainSizes = []int{100, 200, 400}
+
+// SuffixWalkPlainLinear checks the suffix walk on the typed plain parser (no Document; see libraryCheck).
+func SuffixWalkPlainLinear(t *testing.T) (passed bool, out string) {
+	t.Helper()
+	return libraryCheck(t, "suffixwalk", SuffixWalkGrammar, suffixWalkPlainTest, SuffixWalkPlainSizes, common.GenOptions{Types: true})
+}
+
+// failedBranchPlainTest is failedBranchTest for the typed plain parser (ParseValue, no Document). The placed
+// branch does not run in this grammar at any size (its failed walk is never placed), so the test does not
+// require it.
+const failedBranchPlainTest = `package failedbranch
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+func TestFailedBranchPlainMaterializesNothing(t *testing.T) {
+	var count int
+	sxirrt.X_kidsMaterialized = func(n int) { count += n }
+	defer func() { sxirrt.X_kidsMaterialized = nil }()
+	for _, n := range []int{SIZES} {
+		count = 0
+		if _, err := ParseValue(strings.Repeat("s", n) + "x"); err != nil {
+			t.Fatalf("n=%d: %v", n, err)
+		}
+		if count != 0 {
+			t.Fatalf("n=%d: %d children materialized by the failed walk (must be 0)", n, count)
+		}
+		fmt.Printf("failed branch plain n=%d materialized=%d\n", n, count)
+	}
+}
+`
+
+// FailedBranchPlainSizes are the n of the plain failed-branch case, above the hot span (see SuffixWalkPlainSizes).
+var FailedBranchPlainSizes = []int{100, 200, 400}
+
+// FailedBranchPlainCheck checks the failed-branch case on the typed plain parser (see libraryCheck).
+func FailedBranchPlainCheck(t *testing.T) (passed bool, out string) {
+	t.Helper()
+	return libraryCheck(t, "failedbranch", FailedBranchGrammar, failedBranchPlainTest, FailedBranchPlainSizes, common.GenOptions{Types: true})
+}
+
+// FailedValuesGrammar is a failed branch that builds values before it fails: the first two alternatives
+// walk the run s+ and fail at their trailing literal ("?" and "!"), the walk of the second is hot and records
+// its visits, and the third alternative walks the run again and matches "x". The values of the failed
+// alternatives are never read, so a parse of s^n "x" must materialize none of them.
+const FailedValuesGrammar = "rule main = (a / b / c) $$\nrule a = t:s+ \"!\" => len($t)\nrule b = u:s+ \"?\" => len($u)\nrule c = v:s+ \"x\" => len($v)\nrule s = \"s\" => 1"
+
+// failedValuesTest checks, on the typed plain parser, that the failed alternatives place their lists (the
+// placed branch ran: X_placedHook counts it) and that the parse materializes none of their children.
+const failedValuesTest = `package failedvalues
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	sxirrt "syntaxir.dev/sxir/pkg/runtime/libgo"
+)
+
+func TestFailedValuesMaterializeNothing(t *testing.T) {
+	var count, placed, recorded int
+	sxirrt.X_kidsMaterialized = func(n int) { count += n }
+	sxirrt.X_placedHook = func() { placed++ }
+	sxirrt.X_recordedHook = func(n int) { recorded += n }
+	defer func() { sxirrt.X_kidsMaterialized = nil; sxirrt.X_placedHook = nil; sxirrt.X_recordedHook = nil }()
+	for _, n := range []int{SIZES} {
+		count, placed, recorded = 0, 0, 0
+		if _, err := ParseValue(strings.Repeat("s", n) + "x"); err != nil {
+			t.Fatalf("n=%d: %v", n, err)
+		}
+		if placed == 0 {
+			t.Fatalf("n=%d: the parse placed no list, so the placed branch did not run", n)
+		}
+		if recorded == 0 {
+			t.Fatalf("n=%d: the walks that reused no record recorded no values (the failed alternatives built none)", n)
+		}
+		if count != 0 {
+			t.Fatalf("n=%d: %d children materialized by the failed alternatives (must be 0)", n, count)
+		}
+		fmt.Printf("failed values n=%d placed=%d recorded=%d materialized=%d\n", n, placed, recorded, count)
+	}
+}
+`
+
+// FailedValuesSizes are the n of the failed-values case, above the hot span (see SuffixWalkPlainSizes).
+var FailedValuesSizes = []int{100, 200, 400}
+
+// FailedValuesCheck checks the failed-values case on the typed plain parser (see libraryCheck).
+func FailedValuesCheck(t *testing.T) (passed bool, out string) {
+	t.Helper()
+	return libraryCheck(t, "failedvalues", FailedValuesGrammar, failedValuesTest, FailedValuesSizes, common.GenOptions{Types: true})
+}
+
 // FailedBranchCheck checks the failed-branch case on the library (see libraryCheck).
 func FailedBranchCheck(t *testing.T) (passed bool, out string) {
 	t.Helper()

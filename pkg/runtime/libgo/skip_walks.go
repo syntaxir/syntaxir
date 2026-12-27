@@ -330,6 +330,9 @@ func (p *Parser) skipEnd() {
 		return
 	}
 	vs := w.visits
+	if recordedHook != nil && !w.hitOK {
+		recordedHook(len(vs))
+	}
 	endBind := p.walkBind()
 	var next skipRecord
 	if w.hitOK && !p.skipMut(skipKeepEnv) {

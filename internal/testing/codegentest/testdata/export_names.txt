@@ -31,3 +31,5 @@ idx dec decInv counts flags scratchKeepBytes
 newMatchAt
 shiftedMoves
 kidsMaterialized
+placedHook
+recordedHook

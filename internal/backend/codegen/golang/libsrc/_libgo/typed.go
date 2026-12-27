@@ -651,6 +651,14 @@ func (n *TSeq) TKids() []any {
 // X_kidsMaterialized); it is nil in production, so it costs a nil check.
 var kidsMaterialized func(n int)
 
+// placedHook, if set, is told each time a walk's values are placed as a typed list (valPlace). It is a test
+// hook like kidsMaterialized (the fixtures read it through X_placedHook): it is nil in production.
+var placedHook func()
+
+// recordedHook, if set, is told the number of visits that a walk which reused no record recorded at its end
+// (skipEnd). It is a test hook like placedHook (X_recordedHook): nil in production.
+var recordedHook func(n int)
+
 // kidsLen is the number of children of n, read without materializing them.
 func (n *TSeq) kidsLen() int {
 	if c := n.lazyCell(); c != nil {
