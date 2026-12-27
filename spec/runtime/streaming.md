@@ -221,8 +221,12 @@ the same insertions and recovered errors, and fails where the batch parse fails.
 The limit `n` holds for the recovery pass of the whole stream, not for each
 element. A delivered element of the recovery pass fixes the insertions before its
 end, which no backtracking reaches. A commit of that pass keeps the count of
-attempted insertions and the insertions on the path at or after the commit point,
-so a rule that begins at the commit point inserts there as in the batch parse. A
+attempted insertions and the records of the insertions on the path at or after the
+commit point, so a rule that begins at the commit point inserts there as in the
+batch parse, and drops the records before it: the records by which a site inserts
+at most once for an activation at a position, not the inserted values or the
+recovered errors. Backtracking below a commit point never brings a dropped record
+back. A
 parse that exhausts the limit ends with the syntax error of its strict pass, and
 the elements delivered before stay delivered.
 
