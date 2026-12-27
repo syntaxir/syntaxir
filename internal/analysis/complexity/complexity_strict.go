@@ -49,12 +49,16 @@ func (k *classifier) needsStrict() bool {
 // strictSource returns src with the facts of the strict program (check.Model.StrictFlags): the
 // cycles, leaders and members of the strict analysis, and no rule whose value holds a recovered
 // error. Which rules are memoized follows, as in that program, from those leaders and from the call
-// sites of the grammar, skips included (corepass.Rule.Transient).
+// sites of the grammar, skips included (corepass.Rule.Transient), and a leader of the grammar that
+// the strict analysis does not make a leader is memoized (check.Options.StrictPass).
 func strictSource(src *Source) *Source {
 	facts := *src.Facts
 	facts.Rules = slices.Clone(facts.Rules)
 	for i := range facts.Rules {
 		r := &facts.Rules[i]
+		if r.Leader && !r.LeaderStrict {
+			r.Transient = false
+		}
 		r.LeftCalls, r.Cycle, r.Leader, r.Member, r.Succeeds = r.LeftCallsStrict, r.CycleStrict, r.LeaderStrict, r.MemberStrict, r.SucceedsStrict
 		r.Recovering = -1
 	}
