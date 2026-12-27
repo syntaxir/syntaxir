@@ -101,6 +101,11 @@ type Options struct {
 	// guards of choices skip only in a parse that does not insert missing tokens. Without it a #missing
 	// site lowers as its literal, for a module that only parses without insertion run.
 	Inserts bool
+	// Sure holds the recoveries of the module whose expression its facts prove always succeeds in the
+	// parses that the lowering is for, with insertion as Inserts says (corepass.Facts.RecoverySure):
+	// such a recovery never runs, so it lowers as an inert one without the test for a strict pass,
+	// and the code of a rule tests for one exactly where its Recovers fact counts a recovery.
+	Sure map[*core.Recover]bool
 	// Suspend lowers the reads of a literal in a stream parse whose input arrives in chunks with flow.inputDemand before
 	// the match, so that a backend can suspend until the input holds the literal (the TypeScript -stream parser). The
 	// lowering emits nothing else for it: the charges and the results of the parse are those of the lowering without it.
