@@ -21,9 +21,15 @@ independent check.
 ## Setting
 
 Fix a grammar, a start rule $S$, a position unit and an input $t$, and let
-$\mathcal{P}$ be the parse of $t$ as a string. The proof covers parses without
-the insertion of [`#missing`](../language/pragmas.md#missing) tokens, as the
-[Memoization](memoization.md) proof does.
+$\mathcal{P}$ be the parse of $t$ as a string. The proof covers parses with
+and without the insertion of [`#missing`](../language/pragmas.md#missing)
+tokens, as the [Memoization](memoization.md) proof does. With insertion, the
+state of a step includes the insertion state of (I) of the [Streaming
+proof](streaming.md#setting): the count of attempted insertions and the
+insertions on the path, each with its site, its activation and its position.
+The analysis of a parse with insertion takes the facts of its program with
+insertion: its left-recursion cycles, its nullability and the sure successes
+of (S).
 
 The analysed object is the program that the backends run: the Core IR module
 of the parse after the Core passes, with the value-free twins of rules, the
@@ -368,7 +374,8 @@ input.
   input ([Reader Input](../runtime/parsing.md#reader-input)). A demand of a
   unit at an offset that the parse does not hold reads until the parse holds
   it or the reader ends, and the end of the input is the offset at which the
-  reader ended. A character is decoded only when all its bytes are held or the
+  reader ended. A source with a size yields the same bytes at an offset each
+  time it is read there. A character is decoded only when all its bytes are held or the
   input has ended. A read error or a panic of the reader is reported at the
   demand of the position after the input read before it, after the check
   that comes before that demand.
@@ -397,8 +404,13 @@ input.
 - **(W6) Floor.** An access below the window to anything that (W2) let the
   parse drop and no anchor keeps ends the parse with the error of invalid
   bytecode ([Reader Input](../runtime/parsing.md#reader-input)).
+- **(W7) Insertions.** A commit point $c$ of a parse with insertion keeps the
+  count of attempted insertions and the insertions on the path at or after
+  $c$, and drops those before $c$, as a stream commit does ([Missing
+  Tokens](../runtime/streaming.md#missing-tokens)).
 
-(W1), (W2) and (W6) are stated in the parsing specification, and (W3) in
+(W1), (W2) and (W6) are stated in the parsing specification, (W7) in the
+streaming specification for a stream commit, and (W3) in
 `flow.anchor` as far as the positions, the memo entries and the kept input of
 a choice go. The line and column of an anchor, its first-call sets, (W4)
 and (W5) are rules of the runtimes that the specification must state with
@@ -463,6 +475,28 @@ which by Lemma 3 read only $[s, s + k)$ and fail without consuming.
   is a committed frame (Lemma 1), whose start the anchor of its frame keeps
   until it returns, so its store and the first-call set it reads are kept.
   So every entry and record that $\mathcal{K}$ reads, $\mathcal{D}$ holds.
+- *Insertions.* With insertion, three kinds of step read the insertion
+  state, as the proof of [Lemma 2 of the Streaming
+  proof](streaming.md#lemma-2-discards-drop-nothing-that-is-read)
+  lists them, and none reads an insertion before $c$. An attempt to insert
+  at $q$ reads the count and the insertions at $q$. It is made by an
+  evaluation of a `#missing` literal at $q$. After $c$ that is a position of
+  at least $c$: a later alternative of $C$ reaches no `#missing` literal,
+  since every way through it ends at a first terminal that is not one and
+  fails there (Lemma 3). The recording again of the events of a result kept
+  with them, the current result of a growth or an attempt of an Operators
+  Rule, reads the events of the path at the positions of the result's events.
+  No growth and no Operators Rule expression is open at $c$, by (P) and Lemma
+  1, and no call on the way through a later alternative is on a
+  left-recursion cycle or an Operators Rule, so such a result was made by an
+  evaluation that began after $c$, at a position of at least $c$, and its
+  events are at such positions. A round of an Operators Rule expression that
+  keeps or takes a carry compares which insertion is newest on the path at
+  two times. No Operators Rule expression is open at $c$, so both times lie
+  between two commits, and the argument of that lemma shows that the
+  comparison has the same result whether the insertions before $c$ are
+  dropped or kept. The count is kept (W7), so the limit of missing tokens
+  decides alike.
 - *Records and slot marks.* No walk takes a record of a position below $c$
   (Corollary), so dropping them changes neither the result nor the units.
 - *Texts.* A string node built after $c$ is the text that a literal, a
@@ -496,8 +530,7 @@ differs, which the statement leaves out. $\square$
 
 ## What the Proof Does Not Show
 
-It does not cover the insertion of `#missing` tokens, which fixes the
-insertions before a commit point as a stream fixes them, nor push streams.
+It does not cover push streams.
 It does not show that the analysis finds every repetition that could be a
 commit site: the analysis over-approximates the guarded rules and the reads
 of texts, which can only leave out commit sites. That each runtime follows
