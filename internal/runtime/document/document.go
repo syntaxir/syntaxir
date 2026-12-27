@@ -46,8 +46,7 @@ type Document struct {
 	strict   pass
 	recovery *recoveryPass
 	stats    runtime.ParseStats
-	edits    []state.DocEdit   // all edits so far, which memo entries apply when they are looked up
-	kids     []*valueimpl.Node // the parser's stack of repetition values, kept for the next parse
+	edits    []state.DocEdit // all edits so far, which memo entries apply when they are looked up
 	// Candidate-only weak reference: dropped snapshots must remain collectible.
 	previousSnapshot weak.Pointer[snapshotGraph]
 	// previousRoot is the root of the last published snapshot graph (0 before one): the logical
@@ -62,6 +61,9 @@ type pass struct {
 	runs    map[state.RunKey]*state.RunRecord
 	runGen  uint32             // edit generation of runs; unchanged parses keep this map
 	machine state.BackendState // the backend state of the pass's last parse, cleared and kept for the next one
+	// kids is the parser's stack of repetition values, kept for the pass's next parse. Each pass keeps
+	// its own, so that a strict pass never counts the capacity that a recovery pass grew.
+	kids []*valueimpl.Node
 	// resumed is the number of repetition elements the pass's last parse resumed (for tests).
 	resumed int
 }
@@ -390,7 +392,7 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 		runs = map[state.RunKey]*state.RunRecord{}
 	}
 	p := &state.Parser{Prog: active.Shared(), Input: d.in, Memo: pm.memo, StrictMemo: share, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
-		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
+		Runs: runs, LastRuns: lastRuns, KidStack: pm.kids}
 	p.Control = c
 	p.SetTuning(o.Tune)
 	p.Strict = strict && o.Tune.PassMut != state.PassStrictRecovers
@@ -488,7 +490,7 @@ func (d *Document) keepPass(pm *pass, p *state.Parser, limited bool) {
 	// it hold nodes: clearing them costs what this parse pushed, not the capacity that earlier
 	// parses left (spec/runtime/documents.md#work-of-a-document-parse).
 	clear(p.KidStack)
-	d.kids = p.KidStack[:0]
+	pm.kids = p.KidStack[:0]
 	if reuseDocumentVMValues {
 		pm.machine = p.Backend
 		if pm.machine != nil {
@@ -520,7 +522,6 @@ func (d *Document) invalidateParseState() {
 	for _, pm := range d.passes() {
 		d.invalidatePass(pm)
 	}
-	d.kids = nil
 }
 
 // resetPasses drops the memos of the Document with their records, without releasing the backend
@@ -528,9 +529,8 @@ func (d *Document) invalidateParseState() {
 func (d *Document) resetPasses() {
 	for _, pm := range d.passes() {
 		pm.memo = state.NewMemoTable()
-		pm.runs, pm.machine, pm.resumed, pm.runGen = nil, nil, 0, 0
+		pm.runs, pm.machine, pm.kids, pm.resumed, pm.runGen = nil, nil, nil, 0, 0
 	}
-	d.kids = nil
 }
 
 // invalidatePass drops the memo pm with its records.
@@ -539,7 +539,7 @@ func (d *Document) invalidatePass(pm *pass) {
 		pm.machine.Release()
 	}
 	pm.memo = state.NewMemoTable()
-	pm.runs, pm.machine, pm.resumed, pm.runGen = nil, nil, 0, 0
+	pm.runs, pm.machine, pm.kids, pm.resumed, pm.runGen = nil, nil, nil, 0, 0
 }
 
 // Edit replaces [start, end) of the text (in the Document's position unit) with text.
