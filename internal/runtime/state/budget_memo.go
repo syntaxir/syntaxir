@@ -181,7 +181,7 @@ func (p *Parser) memoGetIn(t *MemoTable, k MemoKey, strict bool) (*MemoEntry, bo
 	link := p.unlinkLaggedIn(t, k.Pos, &t.Slots[i], scan)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
-			if !strict {
+			if !strict || p.tune.DocPassMut == DocPassStrictStamps {
 				e.setSeen(t, p.Gen)
 			}
 			return e, true

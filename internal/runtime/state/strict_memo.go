@@ -83,7 +83,7 @@ func (p *Parser) StrictHit(r *Rule, min int) bool {
 // left, and each read applies the edits again. The copy shares the entry's value and rare part,
 // which neither changes.
 func (p *Parser) strictAdvanced(s *MemoEntry) (*MemoEntry, bool) {
-	if p.tune.DocPassMut == DocPassStrictReadWrites {
+	if m := p.tune.DocPassMut; m == DocPassStrictReadWrites || m == DocPassStrictAdvances {
 		return s, p.advanced(p.StrictMemo, s)
 	}
 	if s.Vgen() == p.Gen && s.shift() == 0 {
