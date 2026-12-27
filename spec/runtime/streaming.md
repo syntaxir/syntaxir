@@ -197,10 +197,12 @@ to the sum, and the default budget of a stream applies to each pass on its own
 [pass-independent rules](parsing.md#pass-independent-rules) that start at or
 after the commit point. A finite `Memory` is a hard bound, and what a parse keeps
 for a possible recovery pass counts against it: the checkpoint and, for a reader,
-the input that the recovery pass would read again. When keeping them would pass
-`Memory`, the parse stops keeping them and goes on strict-only; a syntax failure
-then ends the stream with the error of the strict pass. So the strict pass stops
-for memory only where the parse with recovery off does. A
+the input that the recovery pass would read again. When keeping them would push
+the count past `Memory`, the parse releases them, which lowers the
+[memory count](parsing.md#memory-limit), and goes on strict-only. A success is
+not affected. A syntax failure then ends the stream with a `LimitError` of kind
+`LimitMemory` whose `Pass` is recovery, not with the error of the strict pass. So
+the strict pass stops for memory only where the parse with recovery off does. A
 [strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does
 not resume.
 
