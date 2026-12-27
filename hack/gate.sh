@@ -543,7 +543,7 @@ record_step() {
 # step's memory class (light for the short steps named in run_step, heavy otherwise), the gate's nice level and ENV
 # (the step's environment, see step). Each job reserves the peak of its own step, so the steps of a gate hold the
 # machine only for their own runs, and it is admitted only with the threads that its plan gives it
-# (SXIR_CPU_AT_PLAN=1, hack/memguard-lib.sh mg_res_try): a step keeps the share it was admitted with for its whole
+# (SXIR_CPU_AT_PLAN=1, hack/memguard-lib.sh mg_res_admit): a step keeps the share it was admitted with for its whole
 # run, so a long step admitted with the few threads that happened to be free would run far longer than planned, and
 # it waits for its threads instead. The reservation history of a step is keyed by what it runs (SXIR_MEM_KEY KEY, of
 # step), not by its command: a step runs the same command at every level that plans it, and its command text
@@ -557,9 +557,9 @@ run_step() {
 	# Without a wrapper every step runs here. With one, so do the steps that only read files (fmt) or do nothing
 	# (selftest), with no compiler and no test binary: they end sooner than a job would be admitted.
 	case $wrap:$n in :* | *:fmt | *:selftest) nice -n "$nice_n" bash -c "$share$c"; return ;; esac
-	# The light steps, by name: short steps that the CPU reserve of the light jobs admits while heavy steps hold
-	# the rest of the budget (hack/memguard-lib.sh mg_res_try). Every other step is heavy unless its recorded
-	# history shows it small (hack/memguard.sh plan).
+	# The light steps, by name: short steps, which the dispatcher's standing release of light jobs covers
+	# (hack/memguard-lib.sh mg_q_released). Every other step is heavy unless its recorded history shows it small
+	# (hack/memguard.sh plan).
 	case $n in build | vet | vet-tags | site-test | site-build | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)

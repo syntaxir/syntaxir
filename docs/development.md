@@ -125,37 +125,31 @@ they measure to one ledger for the machine; a binary starts only when the sum le
 passes the budget the largest part is stopped: a test binary with its goroutine stacks and `memory budget exceeded`, or
 the gate. Each step of a gate that `run-gate.sh` starts is a job of its own, except `fmt`
 (and the `selftest` step of `GATE_SELFTEST_FAIL`), which compiles and tests nothing and runs at once, outside the queue.
-A job has with its own reservation: the peak of that step's
-command in the history (with a margin), or, when it has none, the budget less the memory reserve of the light jobs, so
-that the first run of a step runs alone among the heavy jobs (`SXIR_MEM_CLASS=light` plans a light reservation for a small step: vet, build, the site steps, generate and
-the archtest steps). Light jobs have reserves of their own: heavy jobs together hold at most `SXIR_CPU_BUDGET` less
-`SXIR_CPU_LIGHT_RESERVE` (default 2) threads and the memory budget less `SXIR_MEM_LIGHT_RESERVE_GB` (default 4 GiB), a
-light step that fits in both passes a heavy step waiting first in line, and light steps wait in a queue slot and a line of their own
-(`SXIR_LIGHT_SLOTS`), so that a light step does not wait behind heavy ones. The slot counts of the queues follow from
-the CPU budget: as many as its admission can let run at once, each job with at least 2 threads (6 heavy and 7 light
-jobs with the default budget of 14), so the reservations, not a fixed count, bound the work on the machine. A job that
-does not fit waits first in line, and a later job that fits passes it only when it cannot delay it: when the later job's
-deadline (its time limit from its admission) comes before the time by which the deadlines of the holders free what the
-first job needs, or when the first job still fits then beside it, the slot of its queue included. So small and short jobs use the room a big job cannot
-use yet, and the big job still starts by that time. Every queued job has a time limit (at most 8 hours unless
-`SXIR_TIME_LIMIT` declares more, grown for a step that starts with fewer threads than its plan), a whole gate run through a queue 4 hours at least, counted from its admission (`reserve/times/<pid>` of the memory directory), not from the process start
-that the ledger records, which includes the time the job waited in the queue. A step also
-reserves the threads that its runs kept busy (at most 12), and waits until that many are free rather than start
-with fewer: a job keeps the share it was admitted with for its whole run, so a long step started on the few threads
-that happened to be free would run far longer than planned (`SXIR_CPU_AT_PLAN`). The step first in line, once no
-other job takes the threads that free up (none may pass it, or others wait and none of them would be admitted with them, by its
-fit or by the backfill), starts with the threads
-that are free instead, at least half its plan, with its time limit grown by its plan over its share: no other job takes the threads that free up,
-so waiting would leave them idle while a long holder, such as another step of its gate, runs. `run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh`
-run these steps through `benchlock.sh` (the shared class, for the code, engine, full and all levels) or `testslot.sh`
-(the code level) instead of holding the machine for the whole gate. The gate itself reserves no memory, so a targeted
-test or a docs gate runs beside a gate's long step while their reservations fit. The gate holds a shared slot only
-for the steps that run; an exclusive (timed) job can start between two steps, and a step then waits for it, unless
-the step passes that job: a shared job may run before a queued exclusive job, at most `SXIR_BENCHLOCK_PASSES` times
-(default 2) per exclusive job, each job counting on its own, gate steps included, so a long gate cannot hold the timed job back. A run
-outside `run-gate.sh` keeps the whole-gate job (`hack/memguard-lib.sh` `mg_run`), and so does a worktree whose `hack/gate.sh`
-predates the steps as jobs: `run-gate.sh` then runs its gate as one job and notes that a rebase onto main gives each step its own
-reservation. The tests of the affected packages
+A job has its own reservation: the peak of that step's
+command in the history (with a margin), or, when it has none, the typical peak of steps of its kind, and the budget less
+the memory reserve of the light jobs while the history holds too few of them (`SXIR_MEM_CLASS=light` plans a light reservation
+for a small step: vet, build, the site steps, generate and the archtest steps). The reserves of the light jobs,
+`SXIR_MEM_LIGHT_RESERVE_GB` (default 4 GiB) of memory and `SXIR_CPU_LIGHT_RESERVE` (default 2) threads, bound what
+one heavy job plans: the budget less them.
+
+A queued job waits, holding nothing, until the dispatcher releases it: one agent that decides when each job starts and
+in what order (its rules are in `.agents/skills/queue-dispatch/SKILL.md`). The released job starts when its
+memory fits the budget beside the running jobs and enough CPU threads are free; a timed (exclusive) job needs the
+machine alone, and only timed jobs start in a measurement window. A job that doesn't fit needs a new release. Every
+queued job has a time limit (at most 8 hours unless `SXIR_TIME_LIMIT` declares more), and a whole gate run through a
+queue 4 hours at least, counted from its admission (`reserve/times/<pid>` of the memory directory), not from the
+process start that the ledger records, which includes the time the job waited in the queue. A step also reserves the
+threads that its runs kept busy (at most 12), and starts only when that many are free: a job keeps the share it was
+admitted with for its whole run, so a long step started on the few threads that happened to be free would run far
+longer than planned (`SXIR_CPU_AT_PLAN`).
+
+`run-gate.sh` sets `GATE_STEP_WRAP`, which makes `hack/gate.sh` run these steps through `benchlock.sh` (the shared
+class, for the engine, full and all levels) or `testslot.sh` (the code level) instead of holding the machine for the
+whole gate. The gate itself reserves no memory, so a targeted test or a docs gate runs beside a gate's long step while
+their reservations fit, and a timed job can run between two steps. A run outside `run-gate.sh` keeps the whole-gate job
+(`hack/memguard-lib.sh` `mg_run`), and so does a worktree whose `hack/gate.sh` does not run its steps as jobs:
+`run-gate.sh` then runs its gate as one job and notes that a rebase onto main gives each step its own reservation. The
+tests of the affected packages
 run in several steps (`test-long` and its parts; `test` in the default tier): each of the longest packages
 (`GATE_HEAVY` in `hack/gate.sh`) is a step of its own, `test-long.<path with dots>`, the longest of them,
 `internal/backend/codegen/golang/print`, one step per shard of its tests (`test-long-print.<k>`, `GATE_SHARDS`), and
@@ -331,8 +325,8 @@ outputs.
   machine without them.
   The queue scripts (`.agents/scripts`) put `$HOME/.nodenv/shims` first on `PATH` when it exists, and `run-gate.sh` (for
   the code, engine, full and all levels) and `testslot.sh` (for a run that names a TypeScript, tsconform, playground,
-  schemaexport or tooltest package) stop before they queue when no node of 22.18 or later is found, instead of after a
-  slot or a shared slot is held.
+  schemaexport or tooltest package) stop before they queue when no node of 22.18 or later is found, instead of after
+  the job has waited and started.
 - **Test support.** Code that the tests of several packages share lives under `internal/testing/`, one package per
   concern, named `<subject>test` when it serves the tests of `<subject>` ([its rule](../internal/testing/doc.go)).
   Non-test code does not import it; the import-graph test fails when it does.

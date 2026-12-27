@@ -52,9 +52,9 @@ the long tier (`sxir_long`).
 Export one absolute `SXIR_AGENT_STATE` for every lane on the machine (required), so that all
 share one queue and one set of worktrees. `-h` prints usage. Heavy runs go through the queue only.
 Every queued job and gate counts in one machine-wide memory budget (`SXIR_MEM_BUDGET_GB`,
-default 44, of which heavy jobs together hold all but 4 GiB, kept for light steps) and a CPU share
-(`SXIR_CPU_BUDGET`, default the CPUs less 4, of which heavy jobs hold all but 2) before it runs,
-and jobs run together while the reservations fit; light steps wait in a slot and a line of their own. A gate's `fmt` step
+default 44) and CPU budget (`SXIR_CPU_BUDGET`, default the CPUs less 4; one heavy job plans at most
+all but 4 GiB and 2 threads of them). A queued job starts when the dispatcher releases it (the
+`queue-dispatcher` agent, `queue-dispatch` skill) and it fits. A gate's `fmt` step
 only reads files and runs outside the queue. A command that
 passes its reservation reruns beside the others with the reservation of its peak, and alone only
 when that reaches the most its class may reserve; a timed run runs alone. A job that memory stopped exits 76.
@@ -69,7 +69,7 @@ every job on the queue runs one version of them.
 - Timed run (alone on the machine): `$Q/benchlock.sh <tag> <cmd...>`;
   other heavy run: `BENCHLOCK_CLASS=shared $Q/benchlock.sh <tag> <cmd...>`
 - Stop your own job: `$Q/benchstop.sh <tag>` (a testslot job: `testslot.<pid>`)
-- Queue stuck?: `$Q/queue-status.sh`
+- Job not starting?: `$Q/queue-status.sh`; if the dispatcher is absent, tell the leader
 - Alpha-parsers check: `$Q/alpha-check.sh [-c]`
 - Before and for a push: `hack/check-commits.sh [base]`, `.agents/scripts/push-branch.sh [branch...]`
 - Submit to the landing train: `.agents/scripts/ready.sh [--base REV] "<scope>" "<checks>"`

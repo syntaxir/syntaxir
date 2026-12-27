@@ -53,8 +53,7 @@ func repoEnv() []string {
 
 // scriptEnv returns the environment of the queue scripts under test, with their state in state. It drops
 // SXIR_IN_TESTSLOT, which the tests inherit when they run in a test slot job: the scripts under test run
-// against their own state, not inside the caller's slot. It drops the caller's TESTSLOT_N and
-// TESTSLOT_STALL too, which each test sets for its own state. It drops the memory guard's settings and
+// against their own state, not inside the caller's job. It drops the settings of the queue (SXIR_QUEUE_*) and the memory guard's settings and
 // GOFLAGS, which carry the caller's guard when the tests run under one: the scripts under test wire their own.
 // It drops the settings of benchlock.sh and the variables that it exports to its job, too: run-gate.sh
 // starts a gate under BENCHLOCK_CLASS=shared, and a test that starts benchlock.sh without a class would
@@ -63,25 +62,30 @@ func repoEnv() []string {
 // levels names its own train. The settings the tests need they set after this.
 // Their jobs are light (SXIR_MEM_CLASS=light), so that the tests of the run classes see those classes alone;
 // the tests of the memory reservations set heavy. memguard is built into one directory for every test. The test
-// fails when a process it started outlives it (reapProcesses).
+// fails when a process it started outlives it (reapProcesses). A dispatcher that releases every job at once serves the
+// queue of the state (dispatch); a test that decides the releases itself takes queueEnv.
 func scriptEnv(t *testing.T, state string) []string {
+	t.Helper()
+	env := queueEnv(t, state)
+	dispatch(t, filepath.Join(state, "mem"))
+	return env
+}
+
+// queueEnv is scriptEnv without a dispatcher: a job of the queue waits until the test releases it.
+func queueEnv(t *testing.T, state string) []string {
 	t.Helper()
 	reapProcesses(t)
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "TESTSLOT_N=") || strings.HasPrefix(kv, "TESTSLOT_STALL=") ||
+		return strings.HasPrefix(kv, "SXIR_IN_TESTSLOT=") || strings.HasPrefix(kv, "SXIR_QUEUE_") ||
 			strings.HasPrefix(kv, "SXIR_MEM") || isCPUSetting(kv) || strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOMEMLIMIT=") || strings.HasPrefix(kv, "GOMAXPROCS=") ||
 			strings.HasPrefix(kv, "BENCHLOCK_") || strings.HasPrefix(kv, "SXIR_BENCHLOCK=") || strings.HasPrefix(kv, "SXIR_POWER_") ||
-			strings.HasPrefix(kv, "SXIR_BENCHLOCK_PASSES=") ||
 			strings.HasPrefix(kv, "SXIR_LIGHT_") || strings.HasPrefix(kv, "SXIR_TIME_") ||
 			strings.HasPrefix(kv, "SXIR_TRAIN=")
 	})
 	env = append(env,
-		"SXIR_AGENT_STATE="+state, "BENCHLOCK_POLL=1",
+		"SXIR_AGENT_STATE="+state, "SXIR_QUEUE_POLL=0.1",
 		"SXIR_MEM_CLASS=light", "SXIR_MEM_BUILD_DIR="+memDir(t),
-		// The jobs of the tests are light, and the tests of the slots and the queue rank them with the heavy
-		// ones: the light lanes are off unless a test turns them on (SXIR_LIGHT_LANE=1).
-		"SXIR_LIGHT_LANE=0",
-		// The memory reserve of the light jobs is off too, so that a heavy job without history reserves the whole
+		// The memory reserve of the light jobs is off, so that a heavy job without history reserves the whole
 		// budget as the tests of the queue expect; the tests of the light jobs set it.
 		"SXIR_MEM_LIGHT_RESERVE_GB=0",
 		// A fixed CPU budget: the share of the job that runs the tests (a queued go test gets a few threads)
@@ -97,6 +101,59 @@ func scriptEnv(t *testing.T, state string) []string {
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	return append(env, gitIsolated...)
+}
+
+// dispatch releases every pending job of the queue under the memory directory mem at once, and again after each refusal,
+// until the test ends: the dispatcher of the tests that check what a job does and not when it starts.
+func dispatch(t *testing.T, mem string) {
+	t.Helper()
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(50 * time.Millisecond):
+				for _, seq := range pendingJobs(mem) {
+					releaseJob(mem, seq)
+				}
+			}
+		}
+	}()
+	t.Cleanup(func() { close(stop); <-done })
+}
+
+// pendingJobs returns the numbers of the pending jobs of the queue under mem, in the order of their arrival.
+func pendingJobs(mem string) []string {
+	files, _ := filepath.Glob(filepath.Join(mem, "queue", "pending", "[0-9]*"))
+	for i, f := range files {
+		files[i] = filepath.Base(f)
+	}
+	return files
+}
+
+// releaseJob writes the release of a pending job, as release.sh does; a job that left the queue meanwhile keeps none.
+func releaseJob(mem, seq string) {
+	f := filepath.Join(mem, "queue", "release", seq)
+	if err := os.WriteFile(f, nil, 0o644); err != nil {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(mem, "queue", "pending", seq)); err != nil {
+		os.Remove(f)
+	}
+}
+
+// waitPending returns the pending jobs of the queue under mem once there are n of them.
+func waitPending(t *testing.T, mem string, n int) []string {
+	t.Helper()
+	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		if jobs := pendingJobs(mem); len(jobs) >= n {
+			return jobs
+		}
+	}
+	t.Fatalf("the queue has %d pending jobs, want %d", len(pendingJobs(mem)), n)
+	return nil
 }
 
 // memDir is the memory guard's directory of the scripts under test, shared by the tests of a run so that
@@ -733,7 +790,7 @@ func TestScriptsRequireAgentState(t *testing.T) {
 			base = append(base, kv)
 		}
 	}
-	base = append(append(base, "HOME="+home, "BENCHLOCK_POLL=1"), gitIsolated...)
+	base = append(append(base, "HOME="+home), gitIsolated...)
 	src, err := filepath.Abs(filepath.Join("..", "..", "..", ".agents", "scripts"))
 	if err != nil {
 		t.Fatal(err)
@@ -757,7 +814,7 @@ func TestScriptsRequireAgentState(t *testing.T) {
 		"benchlock.sh": {"t", "true"}, "testslot.sh": {"true"}, "run-gate.sh": {"code"},
 		"queue-status.sh": nil, "benchstop.sh": {"t"}, "lane-new.sh": {"x", "fix/x"},
 		"ready.sh": {"scope", "checks"}, "train.sh": {"stack", "x"}, "alpha-check.sh": nil,
-		"benchwindow.sh": {"open", "a reason"},
+		"benchwindow.sh": {"open", "a reason"}, "release.sh": {"1"}, "queue-watch.sh": {"1"},
 	}
 	for _, state := range []string{"", "relative/state"} {
 		env := base
@@ -1029,16 +1086,16 @@ func TestRepoEnvDropsInheritedGitVariables(t *testing.T) {
 	}
 }
 
-// An exclusive benchlock.sh job waits until no test slot is held, so one started inside a testslot.sh job
-// would wait for its own slot for good: it refuses at once with status 2 and says why. A shared job,
-// which does not wait for the test slots, runs there.
+// An exclusive benchlock.sh job starts only when no other job runs, so one started inside a testslot.sh job
+// would wait for its own job for good: it refuses at once with status 2 and says why. A shared job, which uses the
+// reservation of the job around it, runs there.
 func TestBenchlockExclusiveRefusesInsideATestSlot(t *testing.T) {
 	needTools(t)
 	scripts, err := filepath.Abs(filepath.Join("..", "..", "..", ".agents", "scripts"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := append(scriptEnv(t, t.TempDir()), "TESTSLOT_N=1")
+	env := scriptEnv(t, t.TempDir())
 	inSlot := func(class string) (string, int) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -1214,7 +1271,7 @@ func TestQueueScriptsRunAtNice(t *testing.T) {
 	} {
 		state := t.TempDir()
 		out := filepath.Join(t.TempDir(), "nice")
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "BENCHLOCK_CLASS=shared")
+		env := append(scriptEnv(t, state), "BENCHLOCK_CLASS=shared")
 		args := append(append([]string{scriptPath(t, c.script)}, c.args...), "sh", "-c", `ps -o nice= -p $$ > "$0"`, out)
 		mustRun(t, ".", env, "bash", args...)
 		b, err := os.ReadFile(out)

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,274 +26,6 @@ var scriptsDeps = []string{".agents/scripts", "hack/memguard-lib.sh", "hack/memg
 
 // The queue scripts' races and signal handling, run against temporary state directories. They
 // take minutes, so they belong to the long tier.
-
-func procStart(t *testing.T, pid int) string {
-	t.Helper()
-	out := mustRun(t, ".", os.Environ(), "ps", "-o", "lstart=", "-p", strconv.Itoa(pid))
-	return strings.TrimSpace(out)
-}
-
-// rendezvousTools puts a find and a cat first on the PATH that wait until two claimers have called them
-// with the same arguments (or for 1.5 seconds): the find that judges a mutex stale by its age, and the
-// cat that reads the pid of a slot. The scripts judge a holder dead from what they read and act on it
-// afterwards, so two claimers that are not serialized both judge the same dead holder before either
-// acts, and each then takes the slot. Claimers that are serialized wait for the full time, one at a time.
-func rendezvousTools(t *testing.T, env []string, dir string) []string {
-	t.Helper()
-	bin := t.TempDir()
-	for _, tool := range []string{"find", "cat"} {
-		real, err := exec.LookPath(tool)
-		if err != nil {
-			t.Skipf("%s is not installed", tool)
-		}
-		write(t, filepath.Join(bin, tool), `#!/bin/sh
-case "$*" in *-maxdepth*|*/pid)
-  d=`+dir+`/$(echo "$*" | tr -c 'a-z0-9' _)
-  mkdir -p "$d"; : > "$d/$$"; i=0
-  while [ "$(ls "$d" | wc -l)" -lt 2 ] && [ "$i" -lt 30 ]; do sleep 0.05; i=$((i + 1)); done ;;
-esac
-exec `+real+` "$@"
-`, 0o755)
-	}
-	return append(env, "PATH="+bin+":"+os.Getenv("PATH"))
-}
-
-// A dead mutex and dead slots left by killed holders, with many waiters: reclaiming must be one
-// step, so no more than TESTSLOT_N commands run at once.
-func TestTestslotReclaimDoesNotAdmitExtraHolders(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=2")
-	slots := filepath.Join(state, "slots")
-	write(t, filepath.Join(slots, ".mutex", "owner"), "99999 Mon Jan  1 00:00:00 2001\n", 0o644)
-	for _, i := range []string{"1", "2"} {
-		write(t, filepath.Join(slots, i, "pid"), "99998\n", 0o644)
-	}
-	run := t.TempDir()
-	work := filepath.Join(run, "work.sh")
-	write(t, work, `#!/usr/bin/env bash
-echo $$ > "$1/live.$$"
-sleep 0.4
-ls "$1" | grep -c '^live\.' >> "$1/counts"
-rm -f "$1/live.$$"
-`, 0o755)
-	var cmds []*exec.Cmd
-	for i := 0; i < 8; i++ {
-		cmd := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run)
-		cmd.Env = env
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		cmds = append(cmds, cmd)
-	}
-	for _, cmd := range cmds {
-		if err := cmd.Wait(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	counts, err := os.ReadFile(filepath.Join(run, "counts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Fields(string(counts))
-	if len(lines) != 8 {
-		t.Fatalf("%d of 8 commands ran: %q", len(lines), lines)
-	}
-	for _, l := range lines {
-		if c, _ := strconv.Atoi(l); c > 2 {
-			t.Errorf("%s commands ran at once with 2 slots: %q", l, lines)
-		}
-	}
-}
-
-// Two claimers that judge the same dead mutex and slot together must not both take the slot: the claim
-// is one step, serialized between the scripts.
-func TestTestslotClaimIsSerialized(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	for round := 0; round < 3; round++ {
-		state := t.TempDir()
-		rdv := t.TempDir()
-		env := rendezvousTools(t, append(scriptEnv(t, state), "TESTSLOT_N=1"), rdv)
-		slots := filepath.Join(state, "slots")
-		// A mutex left without an owner is judged stale by its age.
-		mutex := filepath.Join(slots, ".mutex")
-		if err := os.MkdirAll(mutex, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		past := time.Now().Add(-3 * time.Minute)
-		if err := os.Chtimes(mutex, past, past); err != nil {
-			t.Fatal(err)
-		}
-		write(t, filepath.Join(slots, "1", "pid"), "99998\n", 0o644)
-		run := t.TempDir()
-		work := filepath.Join(run, "work.sh")
-		write(t, work, `#!/usr/bin/env bash
-echo $$ > "$1/live.$$"
-sleep 1
-ls "$1" | grep -c '^live\.' >> "$1/counts"
-rm -f "$1/live.$$"
-`, 0o755)
-		var cmds []*exec.Cmd
-		for i := 0; i < 2; i++ {
-			cmd := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run)
-			cmd.Env = env
-			if err := cmd.Start(); err != nil {
-				t.Fatal(err)
-			}
-			cmds = append(cmds, cmd)
-		}
-		for _, cmd := range cmds {
-			if err := cmd.Wait(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		counts, _ := os.ReadFile(filepath.Join(run, "counts"))
-		lines := strings.Fields(string(counts))
-		if len(lines) != 2 {
-			t.Fatalf("round %d: %d of 2 commands ran: %q", round, len(lines), lines)
-		}
-		for _, l := range lines {
-			if c, _ := strconv.Atoi(l); c > 1 {
-				t.Errorf("round %d: %s commands ran at once with 1 slot: %q", round, l, lines)
-			}
-		}
-	}
-}
-
-// stagedTools puts a find and a cat first on the PATH that stage two claimers, a and b, through the
-// race that only the flock closes. Both judge the dead .mutex stale; a acts on it and takes the
-// mutex; b, delayed after its check, removes a's live mutex and takes it too, so both are inside.
-// a reads slot 1 (dead holder) and waits until b has read it as well; b then waits until a has
-// claimed slot 1 and acts on its stale read: it removes a's slot and claims it. Each wait gives up
-// after three seconds, so claimers that are serialized pass the stage one at a time.
-func stagedTools(t *testing.T, env []string, dir, role string) []string {
-	t.Helper()
-	bin := t.TempDir()
-	wait := `i=0; until COND || [ "$i" -ge 60 ]; do sleep 0.05; i=$((i + 1)); done`
-	for _, tool := range []string{"find", "cat"} {
-		real, err := exec.LookPath(tool)
-		if err != nil {
-			t.Skipf("%s is not installed", tool)
-		}
-		var body string
-		switch role + tool {
-		case "afind": // a judges the mutex only after b has judged it.
-			body = `*.mutex\ -maxdepth*) : > ` + dir + `/a.mutex; ` + strings.Replace(wait, "COND", `[ -e `+dir+`/b.mutex ]`, 1) + ` ;;`
-		case "bfind": // b judges the mutex, then acts only once a holds it.
-			body = `*.mutex\ -maxdepth*) out=$(` + real + ` "$@"); : > ` + dir + `/b.mutex; ` +
-				strings.Replace(wait, "COND", `[ -s "$1/owner" ]`, 1) + `; [ -z "$out" ] || echo "$out"; exit 0 ;;`
-		case "acat": // a reads slot 1, then acts only once b has read it too.
-			body = `*/1/pid) out=$(` + real + ` "$@"); : > ` + dir + `/a.slot; ` +
-				strings.Replace(wait, "COND", `[ -e `+dir+`/b.slot ]`, 1) + `; echo "$out"; exit 0 ;;`
-		case "bcat": // b reads slot 1, then acts only once a has claimed it.
-			body = `*/1/pid) out=$(` + real + ` "$@"); : > ` + dir + `/b.slot; ` +
-				strings.Replace(wait, "COND", `[ -s "$1" ] && [ "$(`+real+` "$1")" != 99998 ]`, 1) + `; echo "$out"; exit 0 ;;`
-		}
-		write(t, filepath.Join(bin, tool), "#!/bin/sh\ncase \"$*\" in\n"+body+"\nesac\nexec "+real+" \"$@\"\n", 0o755)
-	}
-	return append(env, "PATH="+bin+":"+os.Getenv("PATH"))
-}
-
-// Two claimers that judge the same dead mutex stale must not both get inside it and both take one
-// slot. The order is forced (see stagedTools), so a script without the flock that serializes the
-// claim runs two commands in its one slot every time.
-func TestTestslotStaleMutexRaceNeedsTheFlock(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	stage := t.TempDir()
-	slots := filepath.Join(state, "slots")
-	mutex := filepath.Join(slots, ".mutex")
-	if err := os.MkdirAll(mutex, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	past := time.Now().Add(-3 * time.Minute)
-	if err := os.Chtimes(mutex, past, past); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(slots, "1", "pid"), "99998\n", 0o644)
-	run := t.TempDir()
-	work := filepath.Join(run, "work.sh")
-	write(t, work, `#!/usr/bin/env bash
-echo $$ > "$1/live.$$"
-sleep 1
-ls "$1" | grep -c '^live\.' >> "$1/counts"
-rm -f "$1/live.$$"
-`, 0o755)
-	var cmds []*exec.Cmd
-	for _, role := range []string{"a", "b"} {
-		cmd := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run)
-		cmd.Env = stagedTools(t, append(scriptEnv(t, state), "TESTSLOT_N=1"), stage, role)
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		cmds = append(cmds, cmd)
-	}
-	for _, cmd := range cmds {
-		if err := cmd.Wait(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	counts, _ := os.ReadFile(filepath.Join(run, "counts"))
-	lines := strings.Fields(string(counts))
-	if len(lines) != 2 {
-		t.Fatalf("%d of 2 commands ran: %q", len(lines), lines)
-	}
-	for _, l := range lines {
-		if c, _ := strconv.Atoi(l); c > 1 {
-			t.Errorf("%s commands ran at once with 1 slot: %q", l, lines)
-		}
-	}
-}
-
-// blockWait is how long a claim may take before it counts as blocked: 4 seconds when the claim
-// should block, so that the test does not wait long for a claim that never comes, and 60 seconds
-// when it should go through, so that a claim slowed by a heavily loaded machine is not taken for
-// a blocked one.
-func blockWait(blocked bool) time.Duration {
-	if blocked {
-		return 4 * time.Second
-	}
-	return 60 * time.Second
-}
-
-// A live pid with another start time is a reused pid, not the holder; the same start time is.
-func TestTestslotReusedPid(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	live := os.Getpid()
-	pid := strconv.Itoa(live)
-	for _, c := range []struct {
-		name, start string
-		blocked     bool
-	}{
-		{"reused", pid + " Mon Jan  1 00:00:00 2001", false},
-		{"holder", pid + " " + procStart(t, live), true},
-	} {
-		for _, where := range []string{"slot", "mutex"} {
-			state := t.TempDir()
-			env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-			slots := filepath.Join(state, "slots")
-			if where == "slot" {
-				write(t, filepath.Join(slots, "1", "pid"), pid+"\n", 0o644)
-				write(t, filepath.Join(slots, "1.start"), c.start+"\n", 0o644)
-			} else {
-				write(t, filepath.Join(slots, ".mutex", "owner"), c.start+"\n", 0o644)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), blockWait(c.blocked))
-			cmd := exec.CommandContext(ctx, "bash", scriptPath(t, "testslot.sh"), "true")
-			cmd.Env = env
-			err := cmd.Run()
-			timedOut := ctx.Err() != nil
-			cancel()
-			if c.blocked != timedOut {
-				t.Errorf("%s %s: blocked=%v, want %v (err %v)", c.name, where, timedOut, c.blocked, err)
-			}
-		}
-	}
-}
 
 // lingering lists the processes whose command line holds the marker: the command, and copies of
 // the script, which may still be on their way to start it or only leaving.
@@ -460,53 +193,6 @@ func TestQueueScriptsWithoutPerl(t *testing.T) {
 	}
 }
 
-// A claimer killed between making a slot and writing its pid leaves a slot without a pid. It is
-// taken back once it is older than a minute, and not before: its claimer may still be writing.
-func TestTestslotReclaimsEmptySlot(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	for _, c := range []struct {
-		name    string
-		age     time.Duration
-		blocked bool
-	}{{"fresh", 0, true}, {"old", 3 * time.Minute, false}} {
-		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-		slot := filepath.Join(state, "slots", "1")
-		if err := os.MkdirAll(slot, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		past := time.Now().Add(-c.age)
-		if err := os.Chtimes(slot, past, past); err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), blockWait(c.blocked))
-		cmd := exec.CommandContext(ctx, "bash", scriptPath(t, "testslot.sh"), "true")
-		cmd.Env = env
-		err := cmd.Run()
-		timedOut := ctx.Err() != nil
-		cancel()
-		if c.blocked != timedOut {
-			t.Errorf("%s empty slot: blocked=%v, want %v (err %v)", c.name, timedOut, c.blocked, err)
-		}
-	}
-}
-
-// mainScripts copies the queue scripts of the revision before the race fixes, kept in testdata,
-// to a directory of their own, so that they run as an earlier checkout's copy runs beside these.
-func mainScripts(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	for _, name := range []string{"lib.sh", "testslot.sh", "benchlock.sh"} {
-		b, err := os.ReadFile(filepath.Join("testdata", "queue-scripts-f454c9f3e", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		write(t, filepath.Join(dir, name), string(b), 0o755)
-	}
-	return dir
-}
-
 // overlapWork is a command "work.sh RUN [NAME [SECONDS]]" that records how many copies of it run
 // at once in RUN/counts, and its start and end under NAME in RUN/events. It runs 2 seconds. With
 // WORK_RENDEZVOUS=N in its environment it first waits, for at most 60 seconds, until N copies run,
@@ -583,41 +269,6 @@ func waitConcurrency(t *testing.T, what, run string, want, most int, cmds ...*ex
 	}
 }
 
-// A live holder started by an earlier checkout's script excludes a claimer of the current one, and
-// the other way round, for the test slots and the heavy-run lock: lanes on older branches share the
-// queue with the current scripts.
-func TestQueueScriptsBesideEarlierVersion(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	old := mainScripts(t)
-	for _, name := range []string{"testslot.sh", "benchlock.sh"} {
-		for _, holderOld := range []bool{true, false} {
-			state := t.TempDir()
-			env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-			work, run := overlapWork(t)
-			args := func(dir, tag string) []string {
-				a := []string{filepath.Join(dir, name)}
-				if name == "benchlock.sh" {
-					a = append(a, tag)
-				}
-				return append(a, work, run)
-			}
-			cur := filepath.Dir(scriptPath(t, name))
-			holder, claimer := args(cur, "cur"), args(old, "old")
-			if holderOld {
-				holder, claimer = args(old, "old"), args(cur, "cur")
-			}
-			h := startQueued(t, env, run, holder...)
-			c := exec.Command("bash", claimer...)
-			c.Env = env
-			if err := c.Start(); err != nil {
-				t.Fatal(err)
-			}
-			waitOverlap(t, fmt.Sprintf("%s, earlier holder %v", name, holderOld), run, 2, h, c)
-		}
-	}
-}
-
 // benchlockClass runs the current benchlock.sh in a class on the work command.
 func benchlockClass(t *testing.T, env []string, class, tag string, args ...string) *exec.Cmd {
 	t.Helper()
@@ -667,29 +318,14 @@ func before(ev []string, a, b string) bool {
 	return ia >= 0 && ib >= 0 && ia < ib
 }
 
-// Shared jobs run K at a time, and no more: four of them with K = 2 run two by two. The jobs wait
-// for a second one to run (WORK_RENDEZVOUS), so that two admitted together overlap however loaded
-// the machine is; a queue that admitted them one at a time leaves each alone after the wait.
-func TestBenchlockSharedSlots(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=2", "WORK_RENDEZVOUS=2")
-	work, run := overlapWork(t)
-	var cmds []*exec.Cmd
-	for i := 0; i < 4; i++ {
-		cmds = append(cmds, benchlockClass(t, env, "shared", fmt.Sprintf("s%d", i), work, run))
-	}
-	waitConcurrency(t, "four shared jobs, K = 2", run, 4, 2, cmds...)
-}
-
-// An exclusive job waits for the shared holders, and a shared job waits for an exclusive holder.
+// An exclusive job starts only without shared holders, and a shared job only without an exclusive holder, however often
+// they are released.
 func TestBenchlockExclusiveAndSharedExclude(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	for _, first := range []string{"shared", "exclusive"} {
 		state := t.TempDir()
-		env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=2")
+		env := scriptEnv(t, state)
 		work, run := overlapWork(t)
 		second := map[string]string{"shared": "exclusive", "exclusive": "shared"}[first]
 		h := benchlockClass(t, env, first, "h", work, run, "h")
@@ -706,92 +342,12 @@ func TestBenchlockExclusiveAndSharedExclude(t *testing.T) {
 	}
 }
 
-// A queued exclusive job blocks the shared jobs queued after it, though slots are free (K = 3 leaves
-// one even when the exclusive job is counted as taking one), so a stream
-// of shared jobs cannot starve it. A record without class=, written by an earlier version, ranks
-// as an exclusive one.
-func TestBenchlockExclusiveIsNotStarved(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	for _, waiter := range []string{"current", "earlier"} {
-		state := t.TempDir()
-		// No passes: the shared job queued behind the exclusive one waits for it (see the pass budget tests).
-		env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=3", "SXIR_BENCHLOCK_PASSES=0")
-		work, run := overlapWork(t)
-		h := benchlockClass(t, env, "shared", "s1", work, run, "s1", "3")
-		for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-			if m, _ := filepath.Glob(filepath.Join(run, "live.*")); len(m) > 0 {
-				break
-			}
-			if time.Since(begin) > 20*time.Second {
-				t.Fatal("shared holder did not start")
-			}
-		}
-		var x *exec.Cmd
-		if waiter == "current" {
-			x = benchlockClass(t, env, "exclusive", "x", work, run, "x", "1")
-		} else {
-			x = exec.Command("bash", filepath.Join(mainScripts(t), "benchlock.sh"), "x", work, run, "x", "1")
-			x.Env = env
-			if err := x.Start(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		waitQueued(t, state, "x")
-		s2 := benchlockClass(t, env, "shared", "s2", work, run, "s2", "1")
-		for _, cmd := range []*exec.Cmd{h, x, s2} {
-			if err := cmd.Wait(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		ev := events(t, run)
-		if !before(ev, "end s1", "start x") || !before(ev, "end x", "start s2") {
-			t.Errorf("%s exclusive waiter: events %q, want s1, then x, then s2", waiter, ev)
-		}
-	}
-}
-
-// Records and holders of the earlier version and of the current shared class share one queue: an
-// earlier holder excludes a shared job, and an earlier waiter waits for the shared holders, which
-// leave benchlock/ without an owner that it could take over.
-func TestBenchlockSharedBesideEarlierVersion(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	old := filepath.Join(mainScripts(t), "benchlock.sh")
-	for _, holderOld := range []bool{true, false} {
-		state := t.TempDir()
-		env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=2")
-		work, run := overlapWork(t)
-		var h, c *exec.Cmd
-		if holderOld {
-			h = startQueued(t, env, run, old, "old", work, run)
-			c = benchlockClass(t, env, "shared", "cur", work, run)
-		} else {
-			h = benchlockClass(t, env, "shared", "cur", work, run)
-			for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-				if m, _ := filepath.Glob(filepath.Join(run, "live.*")); len(m) > 0 {
-					break
-				}
-				if time.Since(begin) > 20*time.Second {
-					t.Fatal("shared holder did not start")
-				}
-			}
-			c = exec.Command("bash", old, "old", work, run)
-			c.Env = env
-			if err := c.Start(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		waitOverlap(t, fmt.Sprintf("shared beside earlier version, earlier holder %v", holderOld), run, 2, h, c)
-	}
-}
-
-// A shared holder killed without releasing its slot is taken back, and the next job runs.
+// The reservation of a shared holder that was killed without giving it back is dropped, and the next job runs.
 func TestBenchlockReclaimsDeadSharedHolder(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=1")
+	env := scriptEnv(t, state)
 	work, run := overlapWork(t)
 	crashHolder(t, env, state, "shared", "dead")
 	for _, class := range []string{"exclusive", "shared"} {
@@ -806,12 +362,12 @@ func TestBenchlockReclaimsDeadSharedHolder(t *testing.T) {
 	}
 }
 
-// queue-status.sh names the lock's class and each record's.
+// queue-status.sh names the class of each running and pending job.
 func TestQueueStatusShowsClass(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=2")
+	env := scriptEnv(t, state)
 	work, run := overlapWork(t)
 	h := benchlockClass(t, env, "shared", "s", work, run, "s", "3")
 	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
@@ -825,34 +381,64 @@ func TestQueueStatusShowsClass(t *testing.T) {
 	x := benchlockClass(t, env, "exclusive", "x", work, run, "x", "0")
 	waitQueued(t, state, "x")
 	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
-	for _, want := range []string{"lock: shared, 1 of 2 slots: s ", " shared\tstate=running", " exclusive\tstate=queued"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
+	for _, want := range []string{`(?m)^running: 1$`, `(?m)^  \d{12} s pid \d+: light, `, `(?m)^pending: 1$`, `(?m)^  \d{12} x pid \d+: exclusive, `} {
+		if !regexp.MustCompile(want).MatchString(out) {
+			t.Errorf("queue-status.sh output does not match %q:\n%s", want, out)
 		}
 	}
 	_ = h.Wait()
 	_ = x.Wait()
 }
 
-// A stray file in benchlock/ keeps the lock from being removed: the script keeps its command's
-// exit status and reports the stray file in the stall log, which queue-status.sh shows.
+// A stray file in benchlock/ keeps the lock from being removed: the script keeps its command's exit status, and the
+// next timed job, which cannot take the lock, stays pending with a refusal that names the file.
 func TestBenchlockReleaseKeepsStatusBesideStrayFile(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	for _, class := range []string{"exclusive", "shared"} {
 		state := t.TempDir()
-		cmd := exec.Command("bash", scriptPath(t, "benchlock.sh"), "stray", "bash", "-c", `: > "$1/benchlock/stray"; exit 3`, "_", state)
-		cmd.Env = append(scriptEnv(t, state), "BENCHLOCK_CLASS="+class)
+		env := scriptEnv(t, state)
+		cmd := exec.Command("bash", scriptPath(t, "benchlock.sh"), "stray", "bash", "-c", `mkdir -p "$1/benchlock"; : > "$1/benchlock/stray"; exit 3`, "_", state)
+		cmd.Env = append(slices.Clone(env), "BENCHLOCK_CLASS="+class)
 		out, err := cmd.CombinedOutput()
 		var ee *exec.ExitError
 		if !errors.As(err, &ee) || ee.ExitCode() != 3 {
 			t.Errorf("%s: exit %v, want the command's 3; output %s", class, err, out)
 		}
-		log, _ := os.ReadFile(filepath.Join(state, "benchlock-stalls.log"))
-		if !strings.Contains(string(log), "stray: stray.") || !strings.Contains(string(log), "holds: stray") {
-			t.Errorf("%s: stall log %q does not report the stray file", class, log)
+		next := startScript(t, env, scriptPath(t, "benchlock.sh"), "next", "true")
+		waitRefusal(t, filepath.Join(state, "mem"), "benchlock/ is held (stray")
+		// The refused job gave back the reservation that it was admitted with; the dispatcher releases it over and
+		// over, so there are moments without one.
+		for begin := time.Now(); len(reservations(t, filepath.Join(state, "mem"))) != 0; time.Sleep(5 * time.Millisecond) {
+			if time.Since(begin) > 20*time.Second {
+				t.Fatalf("%s: the job that waits for the lock keeps its reservation", class)
+			}
+		}
+		if err := os.RemoveAll(filepath.Join(state, "benchlock")); err != nil {
+			t.Fatal(err)
+		}
+		if code := waitExit(t, next); code != 0 {
+			t.Errorf("%s: the timed job after the stray file was removed exited %d", class, code)
 		}
 	}
+}
+
+// waitRefusal returns once a job of the queue under mem has a refusal that contains why.
+func waitRefusal(t *testing.T, mem, why string) {
+	t.Helper()
+	var last string
+	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
+		files, _ := filepath.Glob(filepath.Join(mem, "queue", "refused", "[0-9]*"))
+		for _, f := range files {
+			if b, err := os.ReadFile(f); err == nil {
+				last = string(b)
+				if strings.Contains(last, why) {
+					return
+				}
+			}
+		}
+	}
+	t.Fatalf("no refusal contains %q; the last one read is %q", why, last)
 }
 
 // crashHolder starts a holder of the class under tag and kills it as a crash would: the wrapper
@@ -885,447 +471,95 @@ func crashHolder(t *testing.T, env []string, state, class, tag string) {
 	_ = syscall.Kill(-pgid, syscall.SIGKILL)
 }
 
-// A shared holder killed with SIGKILL while only waiters of the earlier version are queued: they
-// cannot take its slot back, so queue-status.sh must report the dead holder and its record as
-// stale and exit 1. The next current benchlock.sh takes the slot back and the queue moves.
+// A shared holder killed with SIGKILL leaves its reservation and its queue record: queue-status.sh reports both as
+// stale and exits 1. The next job is not held back by them, and the dispatcher's watch removes the record.
 func TestQueueStatusReportsDeadSharedHolder(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "BENCHLOCK_SHARED=2")
+	env := heavyEnv(t, state)
 	crashHolder(t, env, state, "shared", "dead")
-	work, run := overlapWork(t)
-	old := exec.Command("bash", filepath.Join(mainScripts(t), "benchlock.sh"), "old", work, run, "old", "0")
-	old.Env = env
-	if err := old.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = old.Process.Kill() }()
-	waitQueued(t, state, "old")
-	time.Sleep(2 * time.Second) // several polls of the earlier waiter
 	out, err := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
 	if err == nil {
 		t.Errorf("queue-status.sh exited 0 with a dead shared holder:\n%s", out)
 	}
-	for _, want := range []string{"STALE: shared holder dead ", "STALE: running record dead.", "STUCK", "queued: 1 running: 0"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
+	for _, want := range []string{`STALE: running \d{12} \(dead\): its job is gone`, `STALE: reservation of pid \d+ \(dead\): its job is gone`, `(?m)^running: 0$`} {
+		if !regexp.MustCompile(want).MatchString(out) {
+			t.Errorf("queue-status.sh output does not match %q:\n%s", want, out)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(run, "events")); err == nil {
-		t.Fatal("the earlier waiter ran while the dead holder's slot was held")
-	}
-	// A current job takes the slot back; then the earlier waiter runs.
+	// The dead holder reserved the whole budget, and so does the next job.
+	work, run := overlapWork(t)
 	cur := exec.Command("bash", scriptPath(t, "benchlock.sh"), "cur", work, run, "cur", "0")
-	cur.Env = env
+	cur.Env = append(slices.Clone(env), "BENCHLOCK_CLASS=shared")
 	if out, err := cur.CombinedOutput(); err != nil {
-		t.Fatalf("current job: %v\n%s", err, out)
+		t.Fatalf("the next job: %v\n%s", err, out)
 	}
-	if err := old.Wait(); err != nil {
-		t.Fatalf("earlier waiter: %v", err)
-	}
+	mustRun(t, ".", env, "bash", scriptPath(t, "queue-watch.sh"), "0")
 	out, err = runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
 	if err != nil || strings.Contains(out, "STALE") {
 		t.Errorf("queue-status.sh after the queue moved: %v\n%s", err, out)
 	}
 }
 
-// The backstop: a waiter of either class that sees the lock free for BENCHLOCK_STALL seconds while
-// the ranking holds it back takes the lock and logs the stall. Here a live record that never takes
-// the lock is ranked first: a process of a script named benchlock.sh that only sleeps.
-func TestBenchlockStallBackstop(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	for _, class := range []string{"shared", "exclusive"} {
-		state := t.TempDir()
-		// No passes: the late job must wait behind the queued record, which is the stall the backstop frees.
-		env := append(scriptEnv(t, state), "BENCHLOCK_STALL=3", "SXIR_BENCHLOCK_PASSES=0")
-		fake := filepath.Join(t.TempDir(), "benchlock.sh")
-		write(t, fake, "sleep \"$2\"\n", 0o755)
-		blocker := exec.Command("bash", fake, "blocker", "60")
-		if err := blocker.Start(); err != nil {
-			t.Fatal(err)
-		}
-		write(t, filepath.Join(state, "runs", fmt.Sprintf("blocker.%d", blocker.Process.Pid)),
-			fmt.Sprintf("state=queued seq=0 tag=blocker wrapper=%d cwd=/ start=2000-01-01T00:00:00 cmd=sleep 60\n", blocker.Process.Pid), 0o644)
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		cmd := exec.CommandContext(ctx, "bash", scriptPath(t, "benchlock.sh"), "late", "true")
-		cmd.Env = append(append([]string{}, env...), "BENCHLOCK_CLASS="+class)
-		out, err := cmd.CombinedOutput()
-		cancel()
-		_ = blocker.Process.Kill()
-		_ = blocker.Wait()
-		if err != nil {
-			t.Fatalf("%s waiter behind a record that never runs: %v\n%s", class, err, out)
-		}
-		log, _ := os.ReadFile(filepath.Join(state, "benchlock-stalls.log"))
-		if !strings.Contains(string(log), "stall: lock free") || !strings.Contains(string(log), class+") took it") {
-			t.Errorf("%s: stall log %q does not record the stall", class, log)
-		}
-	}
-}
-
-// A shared job that its memory reservation refuses waits for the holders, not for the queue: the lock stays
-// free because no queued job fits, and that is no stall. The holder is a fake (a live process with a
-// reservation record) that leaves too little of the budget; the job waits past BENCHLOCK_STALL, runs once the
-// holder is gone, and must log nothing to benchlock-stalls.log. Before the fix, its wait counted the free lock
-// and its admission logged a stall, which queue-status.sh reports as a queue bug.
-func TestBenchlockMemoryWaitIsNoStall(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=32", "BENCHLOCK_CLASS=shared", "BENCHLOCK_STALL=2",
-		"SXIR_MEM_RESERVE_GB=4", "SXIR_MEM_CLASS=heavy")
-	holder := exec.Command("sleep", "300")
-	if err := holder.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
-	reserve := filepath.Join(state, "mem", "reserve")
-	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)),
-		fmt.Sprintf("%d %d 2 fake heavy\n", holder.Process.Pid, int64(30)<<30), 0o644)
-	job := exec.Command("bash", scriptPath(t, "benchlock.sh"), "waits", "true")
-	job.Env = env
-	var out strings.Builder
-	job.Stdout, job.Stderr = &out, &out
-	if err := job.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = job.Process.Kill() })
-	waiter := filepath.Join(reserve, "waiters", fmt.Sprint(job.Process.Pid))
-	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-		if _, err := os.Stat(waiter); err == nil {
-			break
-		}
-		if time.Since(begin) > 30*time.Second {
-			t.Fatalf("the job never waited for memory:\n%s", out.String())
-		}
-	}
-	// Past the stall time, with polls of one second: a wait that counted the free lock would be stalled now.
-	time.Sleep(4 * time.Second)
-	_ = holder.Process.Kill()
-	_, _ = holder.Process.Wait()
-	done := make(chan error, 1)
-	go func() { done <- job.Wait() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("the job after the holder: %v\n%s", err, out.String())
-		}
-	case <-time.After(60 * time.Second):
-		t.Fatalf("the job did not run after the holder ended:\n%s", out.String())
-	}
-	if log, _ := os.ReadFile(filepath.Join(state, "benchlock-stalls.log")); len(log) > 0 {
-		t.Errorf("a wait for memory was logged as a stall: %s", log)
-	}
-}
-
-// queue-status.sh prints one line per record of runs/, however many lines the record's command spans (a
-// gate step's bash -c script), cuts the stall logs' lines, and names the CPU threads reserved out of the CPU
-// budget, with a CPU line when fewer threads are free than a job needs and one for the reserve of the light jobs.
+// queue-status.sh prints the command of a pending job on one line, however many lines it spans (a gate step's bash -c
+// script), cuts the lines of the stops, and names the memory and the CPU threads held out of the budget.
 func TestQueueStatusIsOneLinePerRecord(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "SXIR_CPU_BUDGET=6")
-	fake := filepath.Join(t.TempDir(), "benchlock.sh")
-	write(t, fake, "sleep \"$2\"\n", 0o755)
-	blocker := exec.Command("bash", fake, "step", "60")
-	if err := blocker.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = blocker.Process.Kill(); _, _ = blocker.Process.Wait() })
-	write(t, filepath.Join(state, "runs", fmt.Sprintf("step.%d", blocker.Process.Pid)),
-		fmt.Sprintf("state=queued seq=1 class=shared tag=step wrapper=%d cwd=/ start=2000-01-01T00:00:00 cmd=bash -c args=x\n"+
-			"SCRIPTLINE-two\nSCRIPTLINE-three\n", blocker.Process.Pid), 0o644)
-	write(t, filepath.Join(state, "benchlock-stalls.log"), "2000-01-01T00:00:00 stall: "+strings.Repeat("q", 1000)+"\n", 0o644)
-	reserve := filepath.Join(state, "mem", "reserve")
-	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(blocker.Process.Pid)),
-		fmt.Sprintf("%d %d 3 fake heavy\n", blocker.Process.Pid, int64(1)<<30), 0o644)
-	// A light holder: the test's own process, which lives as long as the check.
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(os.Getpid())), fmt.Sprintf("%d 0 2 fake light\n", os.Getpid()), 0o644)
+	mem := filepath.Join(state, "mem")
+	env := append(queueEnv(t, state), "SXIR_CPU_BUDGET=6")
+	startScript(t, env, scriptPath(t, "testslot.sh"), "bash", "-c", "args=x\nSCRIPTLINE-two\nSCRIPTLINE-three\n: "+strings.Repeat("c", 1000))
+	waitPending(t, mem, 1)
+	write(t, filepath.Join(mem, "events.log"), "2000-01-01T00:00:00 stop: "+strings.Repeat("q", 1000)+"\n", 0o644)
+	pid, start := liveJob(t)
+	hold(t, mem, pid, start, strconv.Itoa(gbytes), "3", "heavy")
+	light, lstart := liveJob(t)
+	hold(t, mem, light, lstart, "0", "2", "light")
 	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
-	if strings.Contains(out, "SCRIPTLINE") {
-		t.Errorf("queue-status.sh prints the lines of a record's command:\n%s", out)
+	if regexp.MustCompile(`(?m)^SCRIPTLINE`).MatchString(out) || !strings.Contains(out, "args=x SCRIPTLINE-two SCRIPTLINE-three") {
+		t.Errorf("queue-status.sh does not print the job's command on one line:\n%s", out)
 	}
-	for _, want := range []string{"tag=step wrapper=", "1.00 of 44 GB reserved, 5 of 6 CPU threads reserved", "CPU: 1 of the 6 threads free",
-		"CPU reserve: heavy jobs hold 3 of the 4 threads they may hold; the last 2 are kept for light jobs"} {
+	for _, want := range []string{"budget: 1.0 of 44 GB and 5 of 6 CPU threads held; free 43.0 GB, 1 threads", "running: 2", "pending: 1"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
 		}
 	}
 	for _, l := range strings.Split(out, "\n") {
-		if len(l) > 300 {
+		if len(l) > 310 {
 			t.Errorf("queue-status.sh prints a line of %d bytes: %.80s...", len(l), l)
 		}
 	}
 }
 
-// TestLightJobsHaveACPUReserve checks the CPU reserve of the light jobs: while heavy jobs hold the budget less the reserve (12 of 14 threads), a light
-// gate step (SXIR_CPU_AT_PLAN=1, as run-gate.sh queues it, with a plan of 4 threads) is admitted into the 2 reserved
-// threads, and a heavy job is not, although it would start on the 2 threads that are free. The heavy job arrives first and holds the barrier, which allows no pass
-// (SXIR_MEM_BARRIER_BYPASS=0): the light job passes it in the reserves of the light jobs (its memory in the memory
-// reserve, SXIR_MEM_LIGHT_RESERVE_GB), without counting a pass. The heavy holder is a fake: a live process with the
-// reservation record that memguard-lib.sh reads.
-func TestLightJobsHaveACPUReserve(t *testing.T) {
-	needTools(t)
-	state := t.TempDir()
-	env := slices.DeleteFunc(scriptEnv(t, state), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM_LIGHT_RESERVE_GB=") })
-	env = append(env, "SXIR_MEM_BUDGET_GB=32", "SXIR_MEM_BARRIER_BYPASS=0", "SXIR_MEM_RESERVE_GB=1", "SXIR_MEM_LIGHT_RESERVE_GB=4",
-		"BENCHLOCK_CLASS=shared", "BENCHLOCK_SHARED=3", "BENCHLOCK_STALL=100000")
-	holder := exec.Command("sleep", "300")
-	if err := holder.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = holder.Process.Kill(); _, _ = holder.Process.Wait() })
-	reserve := filepath.Join(state, "mem", "reserve")
-	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)),
-		fmt.Sprintf("%d %d 12 fake heavy\n", holder.Process.Pid, 1<<30), 0o644)
-	start := func(tag, class, atPlan string) (*exec.Cmd, *strings.Builder) {
-		c := exec.Command("bash", scriptPath(t, "benchlock.sh"), tag, "true")
-		c.Env = append(slices.Clone(env), "SXIR_MEM_CLASS="+class, "SXIR_CPU_AT_PLAN="+atPlan)
-		var out strings.Builder
-		c.Stdout, c.Stderr = &out, &out
-		if err := c.Start(); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = c.Process.Kill() })
-		return c, &out
-	}
-	wait := func(c *exec.Cmd, d time.Duration) (error, bool) {
-		done := make(chan error, 1)
-		go func() { done <- c.Wait() }()
-		select {
-		case err := <-done:
-			return err, true
-		case <-time.After(d):
-			return nil, false
-		}
-	}
-	heavy, heavyOut := start("heavy", "heavy", "0")
-	heavyWaiter := filepath.Join(reserve, "waiters", fmt.Sprint(heavy.Process.Pid))
-	for begin := time.Now(); ; time.Sleep(20 * time.Millisecond) {
-		if _, err := os.Stat(heavyWaiter); err == nil {
-			break
-		}
-		if time.Since(begin) > 30*time.Second {
-			t.Fatalf("the heavy job was admitted into the reserve of the light jobs or never queued:\n%s", heavyOut)
-		}
-	}
-	light, lightOut := start("light", "light", "1")
-	if err, ok := wait(light, 30*time.Second); !ok || err != nil {
-		t.Fatalf("the light job was not admitted into the reserve (done %v, err %v):\n%s", ok, err, lightOut)
-	}
-	if b, err := os.ReadFile(filepath.Join(reserve, "barrier.passes")); err == nil && strings.Fields(string(b))[1] != "0" {
-		t.Errorf("the light job in the reserve counted a pass of the barrier: %q", b)
-	}
-	if _, err := os.Stat(heavyWaiter); err != nil {
-		t.Fatalf("the heavy job stopped waiting while the heavy holder held the budget less the reserve:\n%s", heavyOut)
-	}
-	_ = holder.Process.Kill()
-	_, _ = holder.Process.Wait()
-	if err, ok := wait(heavy, 60*time.Second); !ok || err != nil {
-		t.Fatalf("the heavy job after the holder (done %v, err %v):\n%s", ok, err, heavyOut)
-	}
-}
-
-// The slot count is shared by every caller of one state directory. A caller with another TESTSLOT_N
-// would count slots that the others do not have: one with 4 beside callers with 1 sees slots 2 to 4
-// free while slot 1 is held, and once the stall backstop fires it claims one ahead of the queue and runs
-// beside the holder. Such a caller exits 2 before it queues instead. (A caller without TESTSLOT_N writes the
-// count that the CPU budget gives, TestSlotCountsFollowTheCPUBudget; the callers here set the count 1.)
-func TestTestslotSharedCount(t *testing.T) {
+// queue-status.sh lists the pending jobs in the order of their arrival, with no dispatcher named as the reason that
+// they wait.
+func TestQueueStatusListsPendingJobs(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := scriptEnv(t, state)
+	mem := filepath.Join(state, "mem")
+	env := queueEnv(t, state)
 	work, run := overlapWork(t)
-	hold := filepath.Join(run, "hold")
-	holder := startQueued(t, append(env, "WORK_HOLD="+hold, "TESTSLOT_N=1"), run, scriptPath(t, "testslot.sh"), work, run, "h", "0.1")
-	head := startScript(t, append(env, "TESTSLOT_N=1"), scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
-	waitRecords(t, state, 1)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	other := exec.CommandContext(ctx, "bash", scriptPath(t, "testslot.sh"), work, run, "x", "0.1")
-	other.Env = append(env, "TESTSLOT_N=4", "TESTSLOT_STALL=1")
-	out, err := other.CombinedOutput()
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), "differs from the slot count 1") {
-		t.Errorf("a caller with TESTSLOT_N=4 beside the count 1: %v, %q; want exit 2 naming the shared count", err, out)
-	}
-	write(t, hold, "", 0o644)
-	waitConcurrency(t, "shared count", run, 2, 1, holder, head)
-	if ev := events(t, run); !before(ev, "end h", "start w") {
-		t.Errorf("the head waiter did not follow the holder: %q", ev)
-	}
-	noStall(t, "shared count", state)
-}
-
-// A live holder in a slot past the count, which a caller of an earlier version that counted more slots
-// leaves, takes its share of the count: a claim waits for it although slot 1 is free. The stall
-// backstop does not grant a slot past the count either: the waiter is behind a live record and its
-// backstop fires after a second, and still it waits.
-func TestTestslotCountsHoldersPastTheCount(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "TESTSLOT_STALL=1")
-	frontRecord(t, state)
-	pid := os.Getpid()
-	slot := filepath.Join(state, "slots", "2")
-	write(t, filepath.Join(slot, "pid"), fmt.Sprintf("%d\n", pid), 0o644)
-	write(t, slot+".start", fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
-	work, run := overlapWork(t)
-	c := startScript(t, env, scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
-	noneStarted(t, "a holder in slot 2", run, 3*time.Second)
-	if err := os.RemoveAll(slot); err != nil {
-		t.Fatal(err)
-	}
-	waitWithin(t, "after slot 2 was freed", c, 30*time.Second)
-}
-
-// waitRecords returns once the queue of testslot.sh holds n records of waiters.
-func waitRecords(t *testing.T, state string, n int) {
-	t.Helper()
-	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(state, "slots", "queue", "0*")); len(m) >= n {
-			return
-		}
-	}
-	t.Fatalf("fewer than %d waiter records", n)
-}
-
-// waitWithin waits for the command and fails when it does not end in time.
-func waitWithin(t *testing.T, what string, cmd *exec.Cmd, d time.Duration) {
-	t.Helper()
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("%s: %v", what, err)
-		}
-	case <-time.After(d):
-		_ = cmd.Process.Kill()
-		t.Fatalf("%s: did not run within %v", what, d)
-	}
-}
-
-// Waiters of testslot.sh are admitted in the order they started: with one slot held until all
-// of them wait, six waiters started in sequence run in that order. Admission by whoever polls first
-// would reorder them.
-func TestTestslotAdmitsInArrivalOrder(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-	work, run := overlapWork(t)
-	hold := filepath.Join(run, "hold")
-	holder := startQueued(t, append(slices.Clone(env), "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "h", "0")
 	var cmds []*exec.Cmd
-	var names []string
-	for i := 0; i < 6; i++ {
-		name := fmt.Sprintf("w%d", i)
-		names = append(names, name)
-		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, name, "0.1")
-		c.Env = env
-		if err := c.Start(); err != nil {
-			t.Fatal(err)
-		}
-		cmds = append(cmds, c)
-		waitRecords(t, state, i+1)
+	var pids []int
+	for i, name := range []string{"h", "w"} {
+		c := startScript(t, env, scriptPath(t, "testslot.sh"), work, run, name, "0.1")
+		waitPending(t, mem, i+1)
+		cmds, pids = append(cmds, c), append(pids, c.Process.Pid)
 	}
-	write(t, hold, "", 0o644)
-	waitOverlap(t, "arrival order", run, 7, append([]*exec.Cmd{holder}, cmds...)...)
-	ev := events(t, run)
-	for i := 1; i < len(names); i++ {
-		if !before(ev, "start "+names[i-1], "start "+names[i]) {
-			t.Errorf("%s did not start before %s: %q", names[i-1], names[i], ev)
+	out, err := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+	want := fmt.Sprintf(`(?s)running: 0\npending: 2\n  000000000001 testslot\.%d pid .*\n  000000000002 testslot\.%d pid .*DISPATCHER ABSENT: `, pids[0], pids[1])
+	if err == nil || !regexp.MustCompile(want).MatchString(out) {
+		t.Errorf("queue-status.sh: %v, want a failure that matches %q:\n%s", err, want, out)
+	}
+	dispatch(t, mem)
+	for _, c := range cmds {
+		if code := waitExit(t, c); code != 0 {
+			t.Errorf("a released job exited %d", code)
 		}
 	}
-}
-
-// A waiter that died while queued does not block the waiters behind it: neither a record whose pid
-// is gone nor one whose pid now belongs to another process (a reused pid).
-func TestTestslotDeadWaiterAheadDoesNotBlock(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	for name, rec := range map[string]string{
-		"gone":   "99998 Thu Jan  1 00:00:00 2015\n",
-		"reused": strconv.Itoa(os.Getpid()) + " Thu Jan  1 00:00:00 2015\n",
-	} {
-		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-		queue := filepath.Join(state, "slots", "queue")
-		write(t, filepath.Join(queue, "000000000000."+strings.Fields(rec)[0]), rec, 0o644)
-		work, run := overlapWork(t)
-		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
-		c.Env = env
-		if err := c.Start(); err != nil {
-			t.Fatal(err)
-		}
-		waitWithin(t, "dead waiter "+name, c, 30*time.Second)
-		if m, _ := filepath.Glob(filepath.Join(queue, "0*")); len(m) != 0 {
-			t.Errorf("dead waiter %s: records left: %v", name, m)
-		}
-	}
-}
-
-// With the queue wedged by a live waiter that never claims (a record of this very test, which is
-// live and first), the stall backstop lets the waiter behind it take a free slot and logs it.
-func TestTestslotStallBackstop(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "TESTSLOT_STALL=3")
-	queue := filepath.Join(state, "slots", "queue")
-	pid := os.Getpid()
-	write(t, filepath.Join(queue, "000000000000."+strconv.Itoa(pid)), fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
-	work, run := overlapWork(t)
-	c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
-	c.Env = env
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	waitWithin(t, "stalled queue", c, 30*time.Second)
-	log, _ := os.ReadFile(filepath.Join(state, "testslot-stalls.log"))
-	if !strings.Contains(string(log), "stall: slot free") {
-		t.Errorf("stall not logged: %q", log)
-	}
-}
-
-// queue-status.sh lists the testslot.sh waiters in rank order.
-func TestQueueStatusListsSlotWaiters(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-	work, run := overlapWork(t)
-	hold := filepath.Join(run, "hold")
-	holder := startQueued(t, append(slices.Clone(env), "WORK_HOLD="+hold), run, scriptPath(t, "testslot.sh"), work, run, "h", "0")
-	c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, "w", "0.1")
-	c.Env = env
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	waitRecords(t, state, 1)
-	out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
-	for _, want := range []string{"test slots: 1 held", "slot waiter 0", ": waiting"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("queue-status.sh output lacks %q:\n%s", want, out)
-		}
-	}
-	write(t, hold, "", 0o644)
-	waitOverlap(t, "status", run, 2, holder, c)
 }
 
 // writeWindow writes a measurement window record into the state directory, ending at until.
@@ -1346,14 +580,14 @@ func noneStarted(t *testing.T, what, run string, d time.Duration) {
 	}
 }
 
-// An open measurement window holds back a test slot claim, which goes on once the window closes; a
+// An open measurement window holds back a released testslot.sh job, which starts once the window closes; a
 // shared benchlock.sh job waits for it alike. The until= inside the reason is free text and not read.
 func TestQueueScriptsWaitForAnOpenWindow(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	for _, name := range []string{"testslot.sh", "benchlock.sh"} {
 		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "BENCHLOCK_CLASS=shared")
+		env := append(scriptEnv(t, state), "BENCHLOCK_CLASS=shared")
 		writeWindow(t, state, time.Now().Add(time.Hour))
 		work, run := overlapWork(t)
 		args := []string{scriptPath(t, name)}
@@ -1373,12 +607,12 @@ func TestQueueScriptsWaitForAnOpenWindow(t *testing.T) {
 	}
 }
 
-// A window past its until= does not hold a claim back: the claimer moves it aside and logs that.
+// A window past its until= does not hold a job back: the first script that sees it moves it aside and logs that.
 func TestTestslotIgnoresAnExpiredWindow(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+	env := scriptEnv(t, state)
 	writeWindow(t, state, time.Now().Add(-time.Minute))
 	work, run := overlapWork(t)
 	h := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "job", "1")
@@ -1391,13 +625,13 @@ func TestTestslotIgnoresAnExpiredWindow(t *testing.T) {
 	}
 }
 
-// An exclusive benchlock.sh job starts only after the live test slot holders have finished, and it
+// An exclusive benchlock.sh job starts only after the running testslot.sh jobs have finished, and it
 // runs its command with SXIR_BENCHLOCK naming the lock's owner.
 func TestBenchlockExclusiveWaitsForTestSlots(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+	env := scriptEnv(t, state)
 	work, run := overlapWork(t)
 	slot := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "slot", "4")
 	owner := filepath.Join(run, "owner")
@@ -1445,44 +679,14 @@ func waitEvent(t *testing.T, run, event string) {
 	t.Fatalf("no event %q", event)
 }
 
-// waitRuns returns once benchlock.sh has recorded n jobs in runs/.
-func waitRuns(t *testing.T, state string, n int) {
-	t.Helper()
-	for begin := time.Now(); time.Since(begin) < 20*time.Second; time.Sleep(20 * time.Millisecond) {
-		if m, _ := filepath.Glob(filepath.Join(state, "runs", "*")); len(m) >= n {
-			return
-		}
-	}
-	t.Fatalf("fewer than %d benchlock.sh records", n)
-}
-
-// frontRecord queues a record of this test process, which is live, ahead of every waiter of
-// testslot.sh: a waiter behind it is not first and may claim only through the stall backstop.
-func frontRecord(t *testing.T, state string) {
-	t.Helper()
-	pid := os.Getpid()
-	write(t, filepath.Join(state, "slots", "queue", "000000000000."+strconv.Itoa(pid)), fmt.Sprintf("%d %s\n", pid, procStart(t, pid)), 0o644)
-}
-
-// noStall fails when a stall log of the state directory records a stall.
-func noStall(t *testing.T, what, state string) {
-	t.Helper()
-	for _, log := range []string{"testslot-stalls.log", "benchlock-stalls.log"} {
-		if b, _ := os.ReadFile(filepath.Join(state, log)); strings.Contains(string(b), "stall") {
-			t.Errorf("%s: %s logs a stall: %q", what, log, b)
-		}
-	}
-}
-
-// A test slot claim waits while an exclusive benchlock.sh job holds the lock, and while one is first
-// in the queue waiting for the test slots to drain: in both cases the claim starts only after the
-// exclusive job, which a stream of test runs would otherwise starve.
+// A testslot.sh job starts only after the exclusive job that holds the machine, and behind a pending exclusive job the
+// dispatcher alone decides which comes first: a job that would fit beside the running ones does not start on its own.
 func TestTestslotWaitsForAnExclusiveJob(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
 	t.Run("holding", func(t *testing.T) {
 		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+		env := scriptEnv(t, state)
 		work, run := overlapWork(t)
 		x := startScript(t, env, scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "3")
 		waitEvent(t, run, "start x")
@@ -1494,127 +698,41 @@ func TestTestslotWaitsForAnExclusiveJob(t *testing.T) {
 	})
 	t.Run("first", func(t *testing.T) {
 		state := t.TempDir()
-		// No passes: the claim behind the queued timed job waits for it (the pass budget is checked elsewhere).
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_BENCHLOCK_PASSES=0")
+		mem := filepath.Join(state, "mem")
+		env := queueEnv(t, state)
 		work, run := overlapWork(t)
-		s := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "s", "3")
-		x := startScript(t, env, scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "1")
-		waitRuns(t, state, 1)
-		w := startScript(t, env, scriptPath(t, "testslot.sh"), work, run, "w", "0")
-		waitOverlap(t, "a claim behind a first exclusive job", run, 3, s, x, w)
-		if ev := events(t, run); !before(ev, "start x", "start w") {
-			t.Errorf("the claim started ahead of the first exclusive job: %q", ev)
+		// start queues a job and returns it with its number.
+		start := func(args ...string) (*exec.Cmd, string) {
+			t.Helper()
+			had := pendingJobs(mem)
+			c := startScript(t, env, args...)
+			return c, waitPending(t, mem, len(had)+1)[len(had)]
+		}
+		// release releases a job, again after each refusal, until its command starts.
+		release := func(seq, event string) {
+			t.Helper()
+			for begin := time.Now(); time.Since(begin) < 30*time.Second; time.Sleep(20 * time.Millisecond) {
+				b, _ := os.ReadFile(filepath.Join(run, "events"))
+				if slices.Contains(strings.Split(string(b), "\n"), event) {
+					return
+				}
+				if slices.Contains(pendingJobs(mem), seq) {
+					releaseJob(mem, seq)
+				}
+			}
+			t.Fatalf("the released job %s never logged %q", seq, event)
+		}
+		s, seq := start(scriptPath(t, "testslot.sh"), work, run, "s", "3")
+		release(seq, "start s")
+		x, xseq := start(scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "1")
+		w, wseq := start(scriptPath(t, "testslot.sh"), work, run, "w", "0")
+		release(xseq, "start x")
+		release(wseq, "start w")
+		waitOverlap(t, "a job behind a first exclusive job", run, 3, s, x, w)
+		if ev := events(t, run); !before(ev, "end s", "start x") || !before(ev, "end x", "start w") {
+			t.Errorf("the jobs did not start in the order of their releases, the exclusive one alone: %q", ev)
 		}
 	})
-}
-
-// With small stall bounds, a waiter that an open window or a first exclusive job holds back neither
-// claims nor logs a stall: the backstop counts only time in which nothing legitimate holds it.
-func TestQueueScriptsHeldBackDoNotStall(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	t.Run("testslot window", func(t *testing.T) {
-		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "TESTSLOT_STALL=1")
-		frontRecord(t, state)
-		writeWindow(t, state, time.Now().Add(time.Hour))
-		work, run := overlapWork(t)
-		startScript(t, env, scriptPath(t, "testslot.sh"), work, run, "w", "0")
-		noneStarted(t, "a waiter under a window", run, 5*time.Second)
-		noStall(t, "a waiter under a window", state)
-	})
-	t.Run("testslot exclusive", func(t *testing.T) {
-		state := t.TempDir()
-		env := append(scriptEnv(t, state), "TESTSLOT_N=1", "TESTSLOT_STALL=1")
-		work, run := overlapWork(t)
-		// The exclusive job holds the lock until the test releases it, so the check below runs
-		// while it holds however slowly the machine goes.
-		hold := filepath.Join(run, "release")
-		x := startScript(t, append(env, "WORK_HOLD="+hold), scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "0")
-		waitEvent(t, run, "start x")
-		frontRecord(t, state)
-		w := startScript(t, env, scriptPath(t, "testslot.sh"), work, run, "w", "0")
-		time.Sleep(4 * time.Second)
-		if ev := events(t, run); slices.Contains(ev, "start w") {
-			t.Errorf("a waiter behind an exclusive holder claimed: %q", ev)
-		}
-		noStall(t, "a waiter behind an exclusive holder", state)
-		// With the record ahead gone and the lock released, the waiter claims as the first.
-		if err := os.Remove(filepath.Join(state, "slots", "queue", "000000000000."+strconv.Itoa(os.Getpid()))); err != nil {
-			t.Fatal(err)
-		}
-		write(t, hold, "", 0o644)
-		waitOverlap(t, "a waiter after the exclusive job", run, 2, x, w)
-		if ev := events(t, run); !before(ev, "end x", "start w") {
-			t.Errorf("the waiter started before the exclusive job ended: %q", ev)
-		}
-		noStall(t, "a waiter after the exclusive job", state)
-	})
-	t.Run("benchlock window", func(t *testing.T) {
-		state := t.TempDir()
-		env := append(scriptEnv(t, state), "BENCHLOCK_CLASS=shared", "BENCHLOCK_STALL=2")
-		writeWindow(t, state, time.Now().Add(time.Hour))
-		work, run := overlapWork(t)
-		y := startScript(t, env, scriptPath(t, "benchlock.sh"), "shared-job", work, run, "y", "0")
-		noneStarted(t, "a shared job under a window", run, 5*time.Second)
-		// The job runs once the window closes, without counting the window as a stall.
-		if err := os.Remove(filepath.Join(state, "window")); err != nil {
-			t.Fatal(err)
-		}
-		waitConcurrency(t, "a shared job after the window", run, 1, 1, y)
-		noStall(t, "a shared job under a window", state)
-	})
-}
-
-// Claims queued while a window is open are admitted in the order they queued once it closes: six
-// waiters queued in sequence run in that order, which admission by whoever polls first would break.
-func TestTestslotAdmitsWindowWaitersInOrder(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
-	writeWindow(t, state, time.Now().Add(time.Hour))
-	work, run := overlapWork(t)
-	var cmds []*exec.Cmd
-	var names []string
-	for i := 0; i < 6; i++ {
-		name := fmt.Sprintf("w%d", i)
-		names = append(names, name)
-		cmds = append(cmds, startScript(t, env, scriptPath(t, "testslot.sh"), work, run, name, "0.1"))
-		waitRecords(t, state, i+1)
-	}
-	time.Sleep(2 * time.Second)
-	if err := os.Remove(filepath.Join(state, "window")); err != nil {
-		t.Fatal(err)
-	}
-	waitOverlap(t, "claims queued during a window", run, 6, cmds...)
-	ev := events(t, run)
-	for i := 1; i < len(names); i++ {
-		if !before(ev, "start "+names[i-1], "start "+names[i]) {
-			t.Errorf("%s did not start before %s: %q", names[i-1], names[i], ev)
-		}
-	}
-}
-
-// A shared benchlock.sh job queued behind an exclusive job that waits for the test slots to drain
-// does not count that wait toward its stall: it neither takes the lock ahead of the exclusive job
-// nor logs a stall.
-func TestBenchlockSharedBehindDrainingExclusive(t *testing.T) {
-	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
-	needTools(t)
-	state := t.TempDir()
-	// No passes: the shared job waits for the draining exclusive job (the pass budget is checked elsewhere).
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1", "SXIR_BENCHLOCK_PASSES=0")
-	work, run := overlapWork(t)
-	s := startQueued(t, env, run, scriptPath(t, "testslot.sh"), work, run, "s", "5")
-	x := startScript(t, env, scriptPath(t, "benchlock.sh"), "timed", work, run, "x", "0.5")
-	waitRuns(t, state, 1)
-	y := startScript(t, append(env, "BENCHLOCK_CLASS=shared", "BENCHLOCK_STALL=1"), scriptPath(t, "benchlock.sh"), "shared-job", work, run, "y", "0")
-	waitConcurrency(t, "a shared job behind a draining exclusive job", run, 3, 1, s, x, y)
-	if ev := events(t, run); !before(ev, "start x", "start y") {
-		t.Errorf("the shared job started ahead of the exclusive job: %q", ev)
-	}
-	noStall(t, "a shared job behind a draining exclusive job", state)
 }
 
 // powerProbe makes the power probe of benchlock.sh (SXIR_POWER_CMD) read a file in the format of
@@ -1891,7 +1009,7 @@ printf "Now drawing from '%s'\n -InternalBattery-0 (id=1)\t70%%; charging; 1:00 
 		set("Battery Power", 70)
 		env := x.Env
 		if out, err := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh")); err == nil ||
-			!strings.Contains(out, "POWER: 1 exclusive job(s) queued or running while the machine is on battery (70%)") {
+			!strings.Contains(out, "POWER: 1 timed job(s) queued or running while the machine is on battery (70%)") {
 			t.Errorf("queue-status.sh during the lead: %v\n%s", err, out)
 		}
 		if err := x.Process.Signal(syscall.SIGTERM); err != nil {
@@ -1954,6 +1072,9 @@ printf "Now drawing from '%s'\n -InternalBattery-0 (id=1)\t70%%; charging; 1:00 
 				continue
 			}
 			length, pid, _ := strings.Cut(rest, " ")
+			if length == "0.1" {
+				continue // a poll of the queue (SXIR_QUEUE_POLL), which benchlock.sh takes before the lead
+			}
 			if leader == "" {
 				leader = pid
 			}

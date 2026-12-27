@@ -254,7 +254,7 @@ func TestMemguardHistoryKeepsTheLastRuns(t *testing.T) {
 func TestTestSlotRecordsTheThreadsOfARun(t *testing.T) {
 	needTools(t)
 	state := t.TempDir()
-	env := append(scriptEnv(t, state), "TESTSLOT_N=1")
+	env := scriptEnv(t, state)
 	c := exec.Command("bash", scriptPath(t, "testslot.sh"), "perl", "-MTime::HiRes=time", "-e",
 		`my $s = time; my $x = 0; $x++ while time < $s + 2; my @c = times; printf "own %d\n", 100 * ($c[0] + $c[1]) / (time - $s)`)
 	c.Env = env
@@ -296,7 +296,7 @@ func TestTestSlotRecordsTheThreadsOfARun(t *testing.T) {
 }
 
 // TestCPUCountIsADecimalCount checks that the scripts that size the machine (hack/memguard.sh, and lib.sh's
-// sxir_cpu_count, which queue-status.sh and the shared slots read) take SXIR_CPU_COUNT only as a decimal count of at
+// sxir_cpu_count, which queue-status.sh reads) take SXIR_CPU_COUNT only as a decimal count of at
 // least 1 without a leading zero, which shell arithmetic would read as octal, and refuse any other value rather than
 // size the machine from a fallback.
 func TestCPUCountIsADecimalCount(t *testing.T) {
@@ -313,7 +313,7 @@ func TestCPUCountIsADecimalCount(t *testing.T) {
 		for _, cmd := range [][]string{
 			{memguard, "plan", "go test ./internal/cpu", "heavy"},
 			{scriptPath(t, "queue-status.sh")},
-			{"-c", `source "$1"; sxir_shared_slots`, "_", scriptPath(t, "lib.sh")},
+			{"-c", `source "$1"; sxir_cpu_count`, "_", scriptPath(t, "lib.sh")},
 		} {
 			out, err := runIn(t, ".", env, "bash", cmd...)
 			if (err == nil) != c.ok {

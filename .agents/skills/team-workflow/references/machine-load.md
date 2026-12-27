@@ -9,40 +9,43 @@ into four classes, and every queued job and every gate run within the memory bud
 | Run | How |
 |:--|:--|
 | Docs, spec, site and skill checks (`cd site && go test -count=1 ./...`, the site build and check), `go vet`, deterministic count or charge probes that measure no time | Directly, throttled: `nice -n 15 env GOMAXPROCS=4 ...`. Never queue them. |
-| Targeted package tests while developing | Throttled through the test slots: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. A light or heavy run without a history of its command reserves the typical peak of its class and kind of command, a light one at least `SXIR_MEM_LIGHT_GB` (default 4 GiB) (see Memory reservations below), and runs beside the other jobs that fit |
+| Targeted package tests while developing | Throttled, through the queue: `SXIR_MEM_CLASS=light .agents/scripts/testslot.sh go test -run '<tests>' -short <pkgs>`. The wrapper sets `-p` and `GOMAXPROCS` from the job's CPU share, so the command names neither: a go command that names `GOMAXPROCS` or `-p` is refused before it queues. A light or heavy run without a history of its command reserves the typical peak of its class and kind of command, a light one at least `SXIR_MEM_LIGHT_GB` (default 4 GiB) (see Memory reservations below), and runs beside the other jobs that fit |
 | Whole packages of the large test suites (engine, codegen and complexity tests), the root suite, `-tags sxir_long`, `go generate ./internal/backend/... ./internal/runtime/state/sharedsrc ./bench ./internal/frontend/parser ./spec/language/... ./internal/optcatalog`, `hack/test-alpha-parsers.sh`, `hack/test-reference-tags.sh`, the engine and full gates, and any other heavy run that measures no time | Only through the queue, in its shared class: `BENCHLOCK_CLASS=shared .agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` (`run-gate.sh` and `alpha-check.sh` do this) |
 | Benchmarks, A/B runs, profiles and any other timed run | Only in a measurement window that the leader declares with the owner, through the queue, exclusive (the default): `.agents/scripts/benchlock.sh <tag> zsh -f -c 'cd <worktree> && ...'` |
 
 Heavy test runs, including the root `go test ./...`, go only through the queue. Docs and site
 checks and count probes run directly, throttled.
 
-The number of test slots is one value shared by every lane, kept in `slots/count` of the
-state directory. It follows from the CPU budget: the most heavy jobs that the CPU admission of
-their reservations can let run at once (each gets at least 2 threads of the heavy jobs' part of
-`SXIR_CPU_BUDGET`; 6 with the default budget of 14), so that the slots never hold back a job that
-its memory and CPU reservations would admit. The reservations bound the work on the machine; a
-fixed count below them only left room idle while jobs queued. A `testslot.sh` call without
-`TESTSLOT_N` writes that count to the file when it differs, except inside a reserved job, whose
-`SXIR_CPU_BUDGET` is its own share: there the count, and the defaults of the light and shared counts,
-come from the machine's default budget. `TESTSLOT_N` sets the count for a test
-of the queue; a call with a value other than the file's exits 2 before it queues, since a caller
-counting more slots than the others would claim slots they do not have. The slot waiters are served in arrival order, a landing train's first.
-Copies of the scripts from before the counts followed the budget read their counts when they start
-(the test slots of `slots/count`, whose value before a current copy first rewrote it stays in
-`slots/count.earlier`; 1 light one; one shared `benchlock.sh` holder per six CPUs, from 1 to 3; 1 light
-one) and count every holder of their lane. So that their waiters are not starved by the larger counts of the current copies, a
-current waiter marks its record (`slots/newq/`, `benchlock-new/`), and while an unmarked waiter is
-queued before a current one, the current one claims ahead of it only within those counts: the stall
-backstop of `testslot.sh` claims while the holders and itself stay below them, or while no slot is held
-at all (a slot left free that long is one the earlier waiter does not take), and `benchlock.sh` admits
-shared and light jobs with those counts, its stall backstop counting the lock free only while no holder
-that the earlier waiter counts holds it (a lock left free that long is one the earlier waiter does not
-take: it is stopped or stuck). Only the default counts of
-those copies are kept: a count set in their environment below the default (in practice
-`BENCHLOCK_SHARED`) is not protected; one above it only lets them start sooner. A waiter touches its queue
-record at every poll; a record not touched for `TESTSLOT_STALE` seconds (default 10) belongs to a
-waiter that does not poll (one started by an older copy of the script, or a stopped one) and is
-passed over without being removed, so that it does not hold every waiter behind it.
+## Scheduling
+
+The scripts keep safety only. Which job starts, and when, is decided by one agent, the dispatcher,
+by the rules of the [queue-dispatch skill](../../queue-dispatch/SKILL.md).
+
+1. A job of `testslot.sh` or `benchlock.sh` (and so every step of `run-gate.sh`, and
+   `alpha-check.sh`) plans its reservation, registers as pending
+   (`mem/queue/pending/<seq>`) and waits, holding nothing.
+2. The dispatcher releases it (`release.sh`).
+3. The job starts only when the safety rules allow it at that moment:
+   - its memory fits the budget beside the live reservations;
+   - the free CPU threads cover its minimum (2, 1 when the budget is 1, or every planned thread for a
+     job with `SXIR_CPU_AT_PLAN=1`), and it takes the free threads up to its plan;
+   - a timed run, or a rerun alone, starts only when nothing holds a reservation, and nothing starts
+     beside one;
+   - while a measurement window is open, only a timed run starts.
+
+A refused release is spent: the job records why (`mem/queue/refused/<seq>`, shown by
+`queue-status.sh`) and waits for another. The dispatcher may switch on a standing release of light
+jobs, which then start on arrival without a release of their own.
+
+With no dispatcher, pending jobs wait (a standing release left on still starts light jobs). `queue-status.sh` reports the dispatcher absent when none of
+its scripts (`queue-watch.sh`, `release.sh`) has run for 5 minutes. Tell the leader, who starts one
+(the `queue-dispatcher` agent). There is no fallback: don't bypass the queue, release jobs yourself
+or edit its records. A direct `hack/gate.sh` run queues like any job. On a machine without
+`SXIR_AGENT_STATE` (a CI runner) there is no queue, and the run starts as soon as the safety rules
+allow it.
+
+A waiting job holds nothing, so no job waits for a resource that another waiting job holds. A job
+inside a reserved job (`SXIR_MEM_RESERVED`) keeps the outer reservation and does not queue.
 
 ## Memory
 
@@ -55,15 +58,12 @@ scripts enforce the budget themselves with `hack/memguard.sh`, `hack/memguard-li
 `internal/testing/memguard` command. The figure is each process's physical footprint, which
 includes compressed memory: plain RSS misses it, and it was what grew.
 
-The settings that divide the machine are read by each job from its own environment, and each job
-admits itself by them: `SXIR_MEM_BUDGET_GB`, `SXIR_CPU_BUDGET`, `SXIR_MEM_LIGHT_RESERVE_GB`,
-`SXIR_CPU_LIGHT_RESERVE`, `SXIR_MEM_LIGHT_GB`, `SXIR_LIGHT_SLOTS`, `SXIR_MEM_BARRIER_BYPASS` and
-`BENCHLOCK_SHARED`. They
-are machine-wide: every lane must run with the same values, which the defaults give, so leave them
-unset in a lane, and change one only for every lane at once (in the environment that every agent
-starts with). A job with other values would admit itself by a different division of the same
-holders: a smaller reserve in one job lets heavy jobs into memory that the others keep for light
-jobs, and a different light slot count changes which light slots a job may take.
+The settings that divide the machine are read by each job from its own environment:
+`SXIR_MEM_BUDGET_GB`, `SXIR_CPU_BUDGET`, `SXIR_MEM_LIGHT_RESERVE_GB`,
+`SXIR_CPU_LIGHT_RESERVE` and `SXIR_MEM_LIGHT_GB`. They are machine-wide: every lane must run with the same values, which
+the defaults give, so leave them unset in a lane, and change one only for every lane at once (in the
+environment that every agent starts with). A job with other values would admit itself by a different
+division of the same holders.
 
 - One ledger for the machine. Every guarded test binary and every job writes what it measures to
   one ledger under `SXIR_MEM_DIR` (default `$SXIR_AGENT_STATE/mem`; the reservations, the reports and
@@ -112,7 +112,7 @@ jobs, and a different light slot count changes which light slots a job may take.
   other guards and watches, until the binary ends, and they stop it when it is the largest entry
   of a sum over the budget. A killed wrapper leaves no job running: the watch stops a job whose
   wrapper (the `testslot.sh` or `benchlock.sh` process, or a direct gate's) is gone, since no one
-  would wait for it and its slot or lock is free for the next job.
+  would wait for it.
 - Nothing left on disk. Each test binary gets a temporary directory of its own as `TMPDIR`
   (`$TMPDIR/sxir-mg-<pid>`): its `t.TempDir`, the private build caches of the generated-parser
   tests (`sxir-gocache-*`) and the work directories of the go commands it runs go there, and the
@@ -125,11 +125,10 @@ jobs, and a different light slot count changes which light slots a job may take.
   exception is a process that runs a set-id program (`ps`, `top`) or is another user's process:
   macOS lets only root read it, so it is not measured, and its memory can take the machine past
   the budget unseen. A process that has ended counts zero.
-- Memory reservations: a job runs when its reservation fits. Before its command runs, a job reserves
-  memory together with its queue entry: a `testslot.sh` slot or the `benchlock.sh` class lock is taken
-  with the reservation, atomically, under the reservation lock (`reserve/.lock`). Jobs run together while
-  their memory reservations sum within `SXIR_MEM_BUDGET_GB` and their CPU shares within `SXIR_CPU_BUDGET`.
-  A job waits, holding nothing, until both fit. The memory reservation is the largest peak of the command's
+- Memory reservations: a job runs when its reservation fits. At its admission a job takes its memory and
+  CPU share together, under the reservation lock (`reserve/.lock`). Jobs run together while their memory
+  reservations sum within `SXIR_MEM_BUDGET_GB` and their CPU shares within `SXIR_CPU_BUDGET`.
+  The memory reservation is the largest peak of the command's
   last 10 runs (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
   command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
   21/16 of it (a quarter, and 5% more) and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
@@ -140,11 +139,10 @@ jobs, and a different light slot count changes which light slots a job may take.
   of its kind. A light one reserves the same percentile of the light commands of its kind with the margin,
   at least `SXIR_MEM_LIGHT_GB` (default 4), and `SXIR_MEM_LIGHT_GB` while the history holds fewer than
   `SXIR_MEM_DEFAULT_SAMPLES` of them. A default that is too small costs a rerun, never the budget, and the job's peak becomes its history.
-  The last `SXIR_MEM_LIGHT_RESERVE_GB` of the budget (default `SXIR_MEM_LIGHT_GB` times `SXIR_LIGHT_SLOTS`, or `SXIR_MEM_LIGHT_GB` alone when that is unset, 4 GiB; none
-  when that is more than half the budget) are the memory reserve of the light jobs: the heavy jobs together reserve at
-  most the budget less it, even while it is idle, and a job admitted as heavy plans at most that (a heavy command
-  without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
-  budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
+  The memory reserve of the light jobs is `SXIR_MEM_LIGHT_RESERVE_GB` (default `SXIR_MEM_LIGHT_GB`,
+  so 4 GiB; none when that is more than half the budget). It bounds what one
+  heavy job plans: at most the budget less the reserve (a heavy command without history reserves that, not the
+  whole budget). Admission itself holds nothing back. A light job plans from the whole budget. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
   Only a run that tells the peak enters that window: one that completed (exit 0, not stopped). A run that
   ended early (it failed, ran past its limit, or was stopped for its reservation or the machine's budget) gives a
@@ -171,120 +169,21 @@ jobs, and a different light slot count changes which light slots a job may take.
   A gate reserves no memory of its own: `run-gate.sh` runs each gate step but `fmt` (a file scan that the gate runs
   itself, outside the queue) as a job of its own (`hack/gate.sh`
   `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
-  A worktree whose `hack/gate.sh` predates the steps as jobs still runs its gate as one job, with a note to rebase onto main.
+  A worktree whose `hack/gate.sh` does not run its steps as jobs runs its gate as one job, with a note to rebase onto main.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
   that passes it is stopped by its guard or watch with `memory reservation exceeded`; the stop does
   not enter the history (a lower bound), and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
   rerun reserves its peak as a known command does (peak × 21/16 + 256 MiB, from the larger of the history's
   peak and the bytes it passed, in place of a declared reservation), so it reserves more than it passed.
-  While that is less than the most its class may reserve shared (the budget less the memory reserve for a
-  heavy job, the whole budget for a light one), the rerun is shared and runs beside the other jobs; a shared
+  A rerun is a new pending job and needs its own release. While that is less than the most its class may reserve
+  shared (the budget less the memory reserve for a heavy job, the whole budget for a light one), the rerun is
+  shared and runs beside the other jobs; a shared
   rerun that is stopped again reruns the same way, each time with more. When it reaches that most,
   the job reruns alone (`SXIR_MEM_ALONE=1`), once. A reservation of the whole budget is never stopped as a
   reservation: passing it is a stop for the budget. The rerun starts from the caller's environment (`mg_env_restore`), so it
   plans the machine's CPU budget and wires its guard anew rather than keep the stopped run's share. This holds for `testslot.sh` and `benchlock.sh` (shared jobs), and for a direct
   `hack/gate.sh` run through `mg_run` (a gate run outside `run-gate.sh`). A command that passes the whole budget fails as before (exit 76),
   and a stop of a rerun alone is not rerun.
-- Waiting jobs leave the locks to the job whose turn it is. At each poll a waiter first looks without a lock
-  (`must_wait` in `testslot.sh`, `mg_res_held` in `hack/memguard-lib.sh`): while the barrier holds it back, its lane
-  is full or it is behind another waiter, it waits and takes no lock. The look only ever decides to wait; every
-  admission is decided under the locks, where one `ps` reads all the processes, and a job that the barrier holds
-  back still tries there once a minute. The job whose turn it is waits for the claim lock in the kernel.
-- Waiting holds nothing, and a big job is not starved. A job that does not fit waits with nothing
-  held. When a job that is first in line in its own queue (its turn is due) does not fit, in memory or in
-  threads, it joins the memory waiters at that first refusal (`reserve/waiters/`, numbered in arrival
-  order across every queue: test slots, `benchlock.sh` and direct gate runs alike). The oldest live waiter
-  holds the barrier (`reserve/barrier`, its class in `reserve/barrier.state`, the jobs that passed it in
-  `reserve/barrier.passes`), however seldom its queue polls, and no later waiter takes it. While a heavy
-  or light job holds the barrier, a later job that fits beside the reservations passes it by backfill:
-  only when it cannot delay the barrier's job past its shadow time. A holder of the current scripts has a
-  deadline (its admission plus its time limit, recorded in `reserve/times/<pid>`), and the shadow time is the earliest
-  of now and those deadlines at which the barrier's job fits, once the holders due by then have ended
-  (the reserves of the light jobs count as held for a heavy one). A job passes when its own deadline
-  comes by the shadow time, or when the barrier's job still fits at the shadow time beside it, in memory,
-  in threads and in the slots of its queue: a job may not take the slot of its lane (test slots, light
-  test slots, shared or light `benchlock.sh` holders) that the barrier's job needs then. A refused job
-  records its lane and its count in `reserve/waitslot/<pid>`; for a waiter of an earlier copy, which
-  records none, its script names the lane and the counts of those copies count (the test slots of
-  `slots/count` before a current copy first rewrote it, kept in `slots/count.earlier`; 1 light one; one
-  shared holder per six CPUs, from 1 to 3; 1 light one). Else it waits, with the shadow time in its reason. So any number of small or short jobs use the room that the
-  big job cannot use yet, and none of them moves the time by which it starts. `SXIR_MEM_BARRIER_BYPASS`,
-  when set, caps the passes per barrier (0 keeps the order strict); unset, there is no cap. No job passes the
-  barrier of a job that must run alone: a rerun alone, whose peak needs more than a shared job of its class may reserve, or a timed (exclusive) run, which must start on
-  time. The barrier's wait is bounded by its shadow time when it took the barrier, the latest deadline of
-  the holders then, plus the moment a stopped job takes to end; timed runs and a landing train's jobs,
-  which go first, aside. A deadline is the job's time limit (below: at most 8 hours unless
-  `SXIR_TIME_LIMIT` declares more), grown for a job first in line that starts with fewer threads than its
-  plan, or what a rerun has left. A holder without a deadline (one of an older copy of
-  the scripts, which records no times) leaves no shadow time while the barrier's job needs it to end: jobs
-  that fit then pass when they leave it its slot, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
-  of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
-  holds more passes than any such limit, so they let no job pass a barrier by their count (the light reserves
-  aside). One that is first to see a new barrier resets the state, and may then let up to its limit pass
-  without the shadow time, until a job of the current copy tries under the lock and restores it: the
-  barrier's job does five times a second in `testslot.sh` and a direct run, and once a poll
-  (`BENCHLOCK_POLL`, default 20 seconds) in `benchlock.sh`, while its queue lets it try. Such copies run
-  beside the current one only while a switch drains (rollout, below). A waiter that reserves, ends or dies (a zombie
-  counts as dead) leaves the order, and the next one holds the barrier; a stopped waiter (`SIGSTOP`,
-  job control) is out of the order while it stays stopped and keeps its record and its place for when
-  it runs again; a job that its reservation
-  stopped reruns and, if refused again, joins the order anew with a new arrival. A timed (exclusive) job needs the whole budget and ignores
-  the barrier without counting as a pass; it waits only for the test slots to drain, as before.
-  `queue-status.sh` lists the waiters in order.
-- A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it that
-  starts in the train's worktree (`wt/train-<name>`; elsewhere the variable changes nothing) takes a
-  place before every other waiter, in the test slots and in the memory order (arrivals 1 to 999; the
-  other jobs count from 1000), so it holds the barrier as soon as it does not fit. While it does, a heavy
-  job passes only when it takes nothing that a waiting job of a train would get by its start. The starts of
-  the waiting train jobs that came before it (all of them for a job of no train; stopped ones left out) are
-  planned in arrival order: each starts at the earliest time at which it delays none of the train jobs before
-  it, that is, it fits beside the holders and those that run then and again at each of their later starts
-  before it ends, with the threads of its plan (not the fewer that the first may start with). So a small
-  later job may start in a gap before a large earlier one, as the queue lets it. At each of those
-  starts before the job's own deadline, the job must fit beside the train jobs that run then, together, and
-  leave them their slots. `SXIR_MEM_BARRIER_BYPASS` does not cap these passes. While the start of any of them
-  is not known (it needs a holder without a deadline, or a train job before it without a limit, to end) or
-  one must run alone, nothing passes. So the room beside a train's large jobs stays in use while they wait,
-  and no train job starts later than its planned start or gets less for a pass.
-  Running jobs are not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
-  start time; a train's job there goes first only in the memory order.
-- Why this cannot deadlock. A waiting job holds nothing, its queue turn included: neither queue ranks
-  a job that its reservation refused (a timed job aside, which ignores the barrier), so the jobs
-  queued behind it in its own queue, the barrier's job among them, still try their reservation.
-  Otherwise a refused job ahead in `benchlock.sh` order would wait for the barrier while the
-  barrier's job, behind it in that order, waited for its turn. So a wait points only at running holders,
-  which run to their end without waiting for memory, at the barrier job, which waits only for holders,
-  or at queue order (windows, a first exclusive job, a slot holder that runs to its end). No job that
-  waits holds anything that another waits for, so no cycle can form. The barrier makes the order
-  fair: once a job is first in line, a later job passes it only when that keeps its shadow time, so a
-  stream of small jobs cannot starve a big one. The cost: a long job that would fit now waits when it
-  would still hold, at the shadow time, room that the big job needs. A job inside a reserved job (`SXIR_MEM_RESERVED`) keeps
-  the outer reservation.
-- Rollout and old jobs. Every job on one queue must use the same version of the queue scripts
-  (`testslot.sh`, `benchlock.sh`, `hack/memguard-lib.sh`). A job of an older version takes its slot
-  or class lock without a reservation, so its memory is not counted in the reservations: a newer
-  job can then start beside it and the two can together exceed the reservation budget. The machine-wide
-  guard (the ledger and its stops at `SXIR_MEM_BUDGET_GB`) still counts and stops the old job's memory,
-  but not before the reservations have over-committed. The shared copy `wt/slot-tools` is a symbolic link to
-  one detached worktree per version, `wt/slot-tools-<sha>`. A new version is a new worktree, and the link is
-  switched by a rename (`ln -s slot-tools-<new> slot-tools.new && mv -h slot-tools.new slot-tools`), never by a
-  checkout in place: the scripts resolve their own directory once when they start, so a job that waits or runs
-  keeps the version it started with, its rerun included. A switch that changes how the queue's files are read
-  or written still waits until `queue-status.sh` shows no job of the old version queued or running. The
-  backfill is such a change: it rewrites `slots/count` and keeps the count before in `slots/count.earlier`,
-  keeps the passes in `reserve/barrier.passes` (`reserve/barrier.state` always holds 999999), and adds
-  `reserve/times`, `reserve/waitslot`, `reserve/waittime`, `slots/newq` and `benchlock-new`. What the current
-  copy does for a job of an earlier copy (its slot by the defaults of its copy, its barrier state restored)
-  bounds the harm of one that is still queued by mistake; it does not make a mixed queue fair. An old
-  version's worktree is removed once no process runs from it. Lanes run the queue scripts from the shared copy
-  (`$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/run-gate.sh`, `testslot.sh`, `benchlock.sh`, `benchstop.sh`,
-  `benchwindow.sh`, `queue-status.sh`, `alpha-check.sh`) with their own worktree as the current directory:
-  `run-gate.sh` and `alpha-check.sh` check the worktree they run in, and `testslot.sh` and `benchlock.sh` run the
-  command in the current directory, so a switch of the link reaches every lane at its next job without a rebase.
-  The link moves the queue scripts and the `hack/memguard.sh` and `hack/memguard-lib.sh` beside them, not the
-  lane's `hack/gate.sh`: a gate runs the gate script of the worktree it checks, so its steps and their levels stay
-  the lane's own until it rebases. A lane that runs its own copy of the queue scripts instead
-  (`.agents/scripts/...` of its worktree) queues with the version of its last rebase.
 - Timed (exclusive) jobs are guarded and counted like the others, but get no `GOMEMLIMIT` (a timed
   run measures the product's own GC; a timed job nested inside a guarded binary drops the outer
   `GOMEMLIMIT`), and poll less: each binary every 250 ms with its descendants listed every 5 s,
@@ -308,11 +207,10 @@ take seconds, and the uncached run is the one that must not be stopped. The floo
 runs were all cached: 30 minutes for a light or heavy job, 2 hours for a gate step, 4 hours for a long-tier job
 (a `gate:test-long...` or `gate:test-all` step, or a command with `sxir_long`) and for a job that runs alone; `SXIR_TIME_FLOOR_S`
 overrides it. A whole gate (a direct `hack/gate.sh` run through a queue) has the floor of 4 hours, so that it
-cannot hold a reservation without bound and has a deadline for the backfill of the barrier; its steps have their
-own limits. The deadline counts from the job's admission, recorded with the deadline in
+cannot hold a reservation without bound; its steps have their own limits. The deadline counts from the job's admission, recorded with the deadline in
 `reserve/times/<pid>`; the start time in a holder record and in `ledger` is the process start (`ps` lstart),
 which includes the time the job waited in the queue, so it names the process and is not its run time.
-`queue-status.sh` shows each holder's admission and deadline. The gate summary gives each step's run
+`queue-status.sh` shows how long each holder has run and the time to its deadline. The gate summary gives each step's run
 time net of its queue waits (`ran Rs`), the figure that the limit counts. At the deadline the watch sends QUIT to
 the job's test binaries (so that each prints the stacks of the test that hung while `go test` still runs to print
 them), then TERM three seconds later, and KILL thirty seconds after that. The job exits 77 and is never rerun, with
@@ -321,8 +219,8 @@ which `events.log` gets too. A gate step that exits 77 fails the gate. The limit
 admitted, so `SXIR_TIME_LIMIT` must be set when the job is queued.
 
 Every job prints its memory peak at its end; `SXIR_MEM_REPORT=1` also prints each test binary's
-own peak as the kernel kept it, for measuring a test. `queue-status.sh` shows the reservations, the barrier and the
-ledger's entries with their footprints, and the last stops from `events.log`. A stop is a
+own peak as the kernel kept it, for measuring a test. `queue-status.sh` shows the reservations and the last stops
+from `events.log`. A stop is a
 finding: report the test and its peak instead of raising the budget.
 
 The sum can pass the budget by what the entries grow between two of their polls before the stop
@@ -355,47 +253,20 @@ whose busy phase is short beside a long idle one (a build, then a single slow te
 peak of threads: its burst takes longer but stays within the share, and the next run notes the same
 mean. At admission
 the job gets its planned maximum, or the threads that are free when that is less, and it is admitted
-only with at least 2 threads free (1 when the budget is 1), together with its memory; a job that gets
-too few threads waits, and takes the barrier like one that does not fit in memory.
+only with at least 2 threads free (1 when the budget is 1), together with its memory.
 
-The last `SXIR_CPU_LIGHT_RESERVE` threads of the budget (default 2) are the reserve of the light jobs: the heavy
-jobs together hold at most the budget less the reserve, even while the reserve is idle, so that a trivial step
-never waits hours behind heavy ones. A job is light only explicitly: a gate step named light in `hack/gate.sh`
-`run_step` (build, vet, vet-tags, the site steps, generate, and the archtest steps), a job queued with
-`SXIR_MEM_CLASS=light`, or a heavy command whose recorded history shows it small (a peak under
-`SXIR_MEM_SMALL_GB`, default 2 GiB, and runs that plan at most 2 threads; `hack/memguard.sh plan` prints the
-class it is admitted as). A light job takes threads from the whole budget and is admitted with at least 2, even
-when queued with `SXIR_CPU_AT_PLAN=1`. While a heavy job holds the barrier, whether it waits for memory or for
-threads, a light job that fits in both reserves of the light jobs beside the light holders (its memory within
-`SXIR_MEM_LIGHT_RESERVE_GB` and the budget, its threads within `SXIR_CPU_LIGHT_RESERVE`) passes it without counting a
-pass: the heavy job can never take reserved memory or a reserved thread. The pass must not keep the heavy job from
-ever starting, so it also needs the heavy job either to fit beside the memory reserve (its memory, which it records
-in `reserve/waitbytes/<pid>`, at most the budget less the reserve) or to wait for threads now (the heavy jobs' free
-threads fewer than it needs, which it records in `reserve/waitcpu/<pid>`; for an older copy that records none, fewer
-than all of the heavy jobs' threads). A heavy job of an older copy, which plans a command without history at the
-whole budget or records no memory, waits for a machine without reservations; once the heavy holders' threads are
-free, the light jobs pass it only by the backfill rule, which counts such a job as fitting once no job holds,
-so it starts when they end. A light barrier,
-and the barrier of a job that runs alone, are passed as before. Light jobs
-also wait in lanes of their own, so that they never wait in line behind heavy ones: `testslot.sh` keeps
-`SXIR_LIGHT_SLOTS` slots (default the most light jobs that the CPU budget admits, 7 by default) for them, numbered from `slots/1001` beside the heavy slots, with their
-records in `slots/light/queue/`, and `benchlock.sh` as many holders of its shared class
-(`benchlock/shared/light.<tag>.<pid>`, which do not count toward the shared slots; the records are marked in
-`benchlock-light/queue/`), each ranked only among the light jobs. A window, an exclusive job queued first and the
-reservation still hold a light job back, and an exclusive job waits for the light holders as for the test slots.
-So does an exclusive job of a copy of the scripts from before the light lanes, which counts every numbered test
-slot and waits while `benchlock/` exists; the test claims of such a copy wait for a light holder as for a heavy
-one. `SXIR_LIGHT_LANE=0` turns the lanes off (the script tests
-of the slots do). The
-reserve applies only when the heavy jobs keep at least 2 threads beside it. A job queued with
-`SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
-maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
-moment would run far longer than planned. The one exception is the job first in line once no other job takes the threads
-that free up (it is a train's, whose passes are judged against the threads of its plan, so none takes them; its passes are used up; or no heavy waiter that waits would be
-admitted with the free threads, because it does not fit in them or the backfill keeps it from passing): it starts with the free threads, at least half its plan, and says so, with its time limit
-grown by its plan over its share, since waiting for its whole plan would leave the threads idle while a long holder
-runs. A job alone in line waits for its plan: it holds nobody back. A job that runs
-alone always waits for its plan. The share is the job's `SXIR_CPU_BUDGET`. `hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
+`SXIR_CPU_LIGHT_RESERVE` (default 2, kept when that leaves at least 2) is the CPU reserve of the light
+jobs: a job admitted as heavy plans at most the budget less it. Admission itself holds no thread back. A job
+is light only explicitly: a gate step named light in `hack/gate.sh` `run_step` (build, vet, vet-tags, the
+site steps, generate, and the archtest steps), a job queued with `SXIR_MEM_CLASS=light`, or a heavy command
+whose recorded history shows it small (a peak under `SXIR_MEM_SMALL_GB`, default 2 GiB, and runs that plan
+at most 2 threads; `hack/memguard.sh plan` prints the class it is admitted as). The standing release covers
+light jobs.
+
+A job queued with `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with
+its whole planned maximum: it keeps its share for its whole run, so a long step that started on the few
+threads free at the moment would run far longer than planned. The share is the job's `SXIR_CPU_BUDGET`.
+`hack/memguard.sh` keeps `-p` times each binary's `GOMAXPROCS` within the
 share: `-p` is at most the share over `SXIR_CPU_PER_TEST` (default 4; 3 binaries at once on the M5 Max)
 besides its memory bound, and `GOMAXPROCS` is the share over `-p`, or lower when the caller set it lower.
 The scripts refuse a go command that names `GOMAXPROCS` or `GOFLAGS` (`env GOMAXPROCS=4 go test`,
@@ -453,40 +324,39 @@ own `GOMAXPROCS` matters more than how many run at once.
 
 ## The queue
 
-- `.agents/scripts/benchlock.sh <tag> <command...>` waits for the class lock and then runs
-  the command in its own process group. Its record is `runs/<tag>.<pid>`; waiters of both
-  classes are served in (`start=`, `seq=`) order. An exclusive job (the default) runs alone. A
-  shared job (`BENCHLOCK_CLASS=shared`) runs beside up to K-1 other shared jobs and never beside
-  an exclusive one; K is `BENCHLOCK_SHARED`, default the most heavy jobs that the CPU budget admits (6
-  by default). Every job
-  also reserves memory (below), so shared jobs run together while their reservations fit. A queued
-  exclusive job does not hold back every shared job behind it: a shared job may run before each queued
-  exclusive job ahead of it, at most `SXIR_BENCHLOCK_PASSES` times per exclusive job (default 2), each job
-  counting on its own. Once that count is spent, every later shared job waits behind the exclusive job, so
-  the exclusive job starts after at most that many jobs ahead of it, whatever a gate's length: a gate's steps
-  are separate jobs and count too, which is the reason a long gate cannot hold the exclusive job back
-  (`sxir_pass_take` in `lib.sh`). The rule:
-  every heavy run that measures no time is shared; only timed runs (benchmarks, A/B runs,
-  profiles) are exclusive. A
-  line in `benchlock-stalls.log` is a queue bug: report it. A job that memory or CPU threads
-  refuse does not count the free lock toward a stall: the reservations hold it back, not the queue.
+- Every job on one queue runs the same version of the queue scripts. The shared copy
+  `$SXIR_AGENT_STATE/wt/slot-tools` is a symbolic link to one detached worktree per version,
+  `wt/slot-tools-<sha>`. A new version is a new worktree, and the link is switched by a rename
+  (`ln -s slot-tools-<new> slot-tools.new && mv -h slot-tools.new slot-tools`), never by a checkout in
+  place: the scripts resolve their own directory once when they start, so a job that waits or runs keeps
+  the version it started with, its rerun included. A switch that changes how the queue's files are read or
+  written waits until no job of the old version is queued or running. An old version's worktree is removed
+  once no process runs from it. Lanes run the queue scripts from the shared copy
+  (`$SXIR_AGENT_STATE/wt/slot-tools/.agents/scripts/run-gate.sh`, `testslot.sh`, `benchlock.sh`,
+  `benchstop.sh`, `benchwindow.sh`, `queue-status.sh`, `alpha-check.sh`) with their own worktree as the
+  current directory: `run-gate.sh` and `alpha-check.sh` check the worktree they run in, and `testslot.sh`
+  and `benchlock.sh` run the command in the current directory, so a switch of the link reaches every lane at
+  its next job without a rebase. The link moves the queue scripts and the `hack/memguard.sh` and
+  `hack/memguard-lib.sh` beside them, not the lane's `hack/gate.sh`, so a gate's steps and levels stay the
+  lane's own until it rebases.
+- `.agents/scripts/benchlock.sh <tag> <command...>` waits for its release and then runs the command in its
+  own process group. Its record is `runs/<tag>.<pid>`. An exclusive job (the default) is a timed run; a
+  shared job (`BENCHLOCK_CLASS=shared`) is every heavy run that measures no time.
+- `.agents/scripts/testslot.sh <command...>` does the same for a command that measures no time.
+  `.agents/scripts/run-gate.sh LEVEL...` picks the run class of a `hack/gate.sh` level for you. A landing
+  train's jobs name the train in their record, and the dispatcher releases them first.
+- Never run an exclusive `benchlock.sh` inside a `testslot.sh` job or another reserved job: it cannot have
+  the machine alone, and it refuses at once with exit 2.
 - `.agents/scripts/benchwindow.sh open [-m MINUTES] <reason>` declares a measurement window
-  (default 120 minutes); `close` ends it and `status` shows it. While it is open, new test
-  slot claims and shared jobs wait, and the running ones finish. An exclusive job starts only
-  when no test slot is held, and while it holds the lock or is first in the queue, new test
-  claims wait too. A window past its end stops counting by itself (logged in `window.log`).
-  Never run `testslot.sh` inside a benchlock.sh job or the other way round: the job would
-  wait for itself. While an exclusive job is first or holds the lock, the stall backstop
-  cannot fire either, so an exclusive benchlock.sh run started from inside a test slot
-  would deadlock for good: it refuses at once with exit 2 instead (testslot.sh marks its
-  command with `SXIR_IN_TESTSLOT`). A `testslot.sh` copy older than the window ignores windows: claim
-  slots only through the current script of main.
+  (default 120 minutes); `close` ends it and `status` shows it. While it is open no job but a timed one
+  starts, and the running ones finish. A window past its end stops counting by itself (logged in
+  `window.log`).
 - Timed runs need mains power. An exclusive job refuses to start, with exit 75 and the
   reason, when the machine is on battery or its charge is under `BENCHLOCK_MIN_CHARGE`
   (default 50, on AC too: charging a low battery under load heats the machine). It checks
-  when it queues and again when admitted, then holds the lock for `BENCHLOCK_POWER_LEAD`
+  before it queues and again when admitted, then holds the machine for `BENCHLOCK_POWER_LEAD`
   seconds (default 300) in which the power must hold, and refuses the job at a bad reading
-  there. While the command runs it reads the power every 30 seconds
+  there. While the command runs it reads the power every `BENCHLOCK_POWER_POLL` seconds (default 30)
   (`power/<tag>.<pid>.log`, passed to the command as `SXIR_POWER_LOG`), stops the command at
   the first bad reading, and exits 75 after the command when any reading failed: its timings
   are invalid, whatever the command returned. Refusals and invalid runs go to `benchlock-power.log`. Shared jobs are not
@@ -495,45 +365,23 @@ own `GOMAXPROCS` matters more than how many run at once.
   keeps the readings. Plug the machine in before a window; never lower the floor to get a
   run through. `SXIR_POWER_CMD` replaces the probe only together with `SXIR_POWER_TEST=1`;
   both are for the script tests, never for real runs.
-- `.agents/scripts/queue-status.sh` shows the window, the queue (one line per record), the
-  reserved memory and CPU threads out of their budgets, the threads of the heavy jobs beside the
-  reserve of the light jobs, the light lanes and their waiters, and the power, and exits 1
-  when it is stuck (jobs queued, none running), a stall was logged, or an exclusive job is
-  queued or running on power that does not allow timing. Inspect at once when it does.
-- `.agents/scripts/run-gate.sh LEVEL...` picks the run class of a `hack/gate.sh` level for you.
+- `.agents/scripts/queue-status.sh` (`--json` for a program) shows the dispatcher, the standing release, the
+  window, the budget held and free, the running and pending jobs (a refusal with its reason, "moved" when the
+  worktree's HEAD is no longer the queued one), the last stops and the power. It exits 1 when the dispatcher is
+  absent while jobs wait, when a record is stale, or when a timed job is queued or running on power that does
+  not allow timing. Inspect at once when it does.
+- Urgent work (a job that blocks a landing) is a message to the leader, who passes it to the dispatcher.
+  Only the dispatcher releases jobs.
 - Use `zsh -f` for queued commands. A login shell profile can reset PATH and drop `node`.
   The TypeScript parity tests then fail with "Node is required", which is the environment,
   not the change.
 - Stop your own job with `.agents/scripts/benchstop.sh <tag>`. It signals only the recorded group. A
   `testslot.sh` job is `testslot.<pid>`, the pid that `queue-status.sh` shows for it: its wrapper is stopped,
-  running or waiting, and gives back its slot and reservation. It stops only jobs whose working directory is in
+  running or waiting, and gives back its reservation and records. It stops only jobs whose working directory is in
   the worktree you call it from, and refuses the rest (exit 3); `--any` stops another lane's job, for the
   integrator or a stuck job its owner cannot reach. A `benchlock.sh` tag may not start with `testslot.`. Never kill
   a process you did not start. Before any manual kill, confirm in the same command that the
   PID is still yours (`ps -o command= -p <pid>`), because PIDs are reused.
-- Requeue your waiting jobs when a switch of the queue scripts waits for the old version to drain
-  (rollout, above), so that it does not wait behind a long queue. Requeue only your own jobs, and only
-  while they still wait. Restarting a running job would waste its work, so let those end.
-  1. List your waiting jobs of the old version from your lane worktree. A `testslot.sh` record (in `slots/queue/`, or
-     `slots/light/queue/` for a light job) of a version before the backfill has no mark in `slots/newq/`, and a queued `benchlock.sh` record has
-     none in `benchlock-new/`:
-     ```sh
-     S=$SXIR_AGENT_STATE
-     find "$S/slots/queue" "$S/slots/light/queue" -type f ! -name '.*' 2>/dev/null |
-       while read -r f; do [ -e "$S/slots/newq/${f##*/}" ] || echo "testslot.$(cut -d' ' -f1 "$f")"; done
-     find "$S/runs" -type f ! -name '.*' 2>/dev/null |
-       while read -r f; do n=${f##*/}; grep -q '^state=queued' "$f" || continue; [ -e "$S/benchlock-new/$n" ] || echo "${n%.*}"; done
-     ```
-  2. For each job of yours on that list, stop it with `$Q/benchstop.sh <tag>`, or `testslot.<pid>` for a
-     test slot job. It refuses another lane's job (exit 3); leave those to their lanes. The step of a
-     gate (`<gate tag>.<step>`) is requeued with its gate: stop the gate's tag and run the gate again.
-  3. Once the link points at the new version, start the same command again through `$Q`. It queues
-     behind the waiters already there, so its place in line is lost.
-- Priority: landing gates and checks that unblock another lane go before measurement
-  probes and exploratory runs. The leader may move a probe's record later by editing its
-  `start=`; do not move it back. The integrator sets the `start=` of a train record ahead of
-  every non-train job; only train records are moved forward. Keep probe jobs few and
-  batched.
 - Never idle while your job waits. Continue the next independent step of your lane in a
   separate worktree, never in the worktree a queued or running job tests. If your lane has no
   independent step, tell the leader in one line.
