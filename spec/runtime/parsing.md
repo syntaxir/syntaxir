@@ -278,8 +278,10 @@ it resume after elements that the strict pass matched.
 The diagnostics of a successful recovery pass begin with the syntax error of the
 strict pass, which is never left out. The errors that the recovery pass recovered
 follow it in encounter order, without the first of them that equals the strict
-error (the same position, expected items and messages), if there is one; later
-errors that equal it are kept. The error that is dropped so is no
+error, if there is one; later errors that equal it are kept. Two errors are equal
+here when they have the same position and the same
+[`@error` messages](#syntax-errors) and, when they have no message, the same
+expected items. The expected items that a message replaces are not compared. The error that is dropped so is no
 diagnostic: it is not listed, a [diagnostic callback](streaming.md#recovered-errors)
 never receives it and a diagnostic limit does not count it. So the list is never empty, also when every
 recovery of the pass was made inside a lookahead or the `skip` of an Operators
@@ -3306,23 +3308,34 @@ measure elapsed time, memory or buffered input; the
 
 ### Reporting the Units Spent
 
-The option `runtime.WithComputeReport(out)` stores in `*out` the compute units
-that the invocation spent, when it ends: after a success, after a failure and
+The option `runtime.WithComputeReport(out)`, whose `out` is a
+`*runtime.ComputeReport`, stores in `*out` the compute units that the invocation
+spent, when it ends: after a success, after a failure and
 after an interruption by a limit or by the context. They are the units used
 that [Checks and Interruptions](#checks-and-interruptions)
-define, so an invocation that succeeded with report r is accepted by a
+define, so an invocation that succeeded with a report of r `Units` is accepted by a
 `Compute` limit of r, and one that stops at a `Compute` limit reports the
-units used when it stopped. An invocation that ends before it starts, because
+units used when it stopped. The report has three fields:
+
+| Field | Units |
+|:--|:--|
+| `Units` | The total, which the `Compute` limit counts |
+| `StrictUnits` | Those of the [strict pass](#strict-first-recovery) |
+| `RecoveryUnits` | Those of the recovery pass; zero when none ran |
+
+`StrictUnits + RecoveryUnits` is `Units`. A parse without recovery enabled and a
+[strict-only](#strict-only-parses) parse report all their units as
+`StrictUnits`. An invocation that ends before it starts, because
 an option is invalid or the input is longer than the `Input` limit, stores
-zero. Every entry point that runs a parse reports, one that streams when its
+zero in each field. Every entry point that runs a parse reports, one that streams when its
 stream ends. The work that only a Document parse does (on pending edits,
 entries and moves) is no unit of the `Compute` limit and not of the report. The
 option turns the count on for an invocation that sets no limit and no context,
 and a nil `out` is the absence of the option. A generated Go parser takes it
 only if it was generated with limit controls, as it does a context or a finite
 `Compute` limit. The `computeReport` option of a generated TypeScript parser
-is the same: an object whose `units` the parse sets to zero when it starts and
-to the units spent when it ends, taken only by a parser generated with limit
+is the same: an object whose `units`, `strictUnits` and `recoveryUnits` the parse
+sets to zero when it starts and to the units spent when it ends, taken only by a parser generated with limit
 controls, as it takes a `signal`.
 
 ### Checks and Interruptions
@@ -3642,8 +3655,9 @@ backends within the overshoot; the decision does not.
 
 A `LimitError` of kind `LimitCompute` also has `Pass`, the
 [pass](#strict-first-recovery) in which the parse stopped, strict or recovery; a
-parse without recovery enabled stops in its strict pass. `WithComputeReport`
-reports the total of both passes.
+parse without recovery enabled stops in its strict pass.
+[`WithComputeReport`](#reporting-the-units-spent) reports the units of each pass
+and their total.
 
 A `LimitError` of kind `LimitCompute` also has `Hotspot`, the rule that the
 [profile](observability.md) of the parse ranks first when the limit is exceeded:
