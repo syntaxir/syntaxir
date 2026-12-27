@@ -197,6 +197,7 @@ sxir parse -g order.sxir -s good -f sexpr -i 'a;b;a;'
 ```text
 ([("a" ";") error("1:3: bad statement") ("a" ";")])
 sxir: 1:3: bad statement
+1:3: bad statement
 ```
 
 ```bash
@@ -205,8 +206,13 @@ sxir parse -g order.sxir -s bad -f sexpr -i 'a;b;a;'
 
 ```text
 ([("a" ";") error("1:3: syntax error: expected \"a\"") ("a" ";")])
-sxir: 1:3: syntax error: expected "a"
+sxir: 1:3: bad statement
+1:3: syntax error: expected "a"
 ```
+
+The `error` value of the tree carries the label only in `good`. The first diagnostic of each run is the
+[error of the strict parse](#when-recovery-runs), where the `@error` label applies in both orders. In `good` the two
+lines read alike but are two errors: the strict parse also expected the end of the input there.
 
 ## What Happens to the Errors
 
@@ -389,12 +395,13 @@ sxir parse -g toy_greedy.sxir -f sexpr -i $'{ print 1; }\nprint ;\n'
 
 ```text
 Program{Body: [error("3:1: expected '}'") error("1:12: syntax error: expected \"let\", \"print\", \"{\"") error("2:7: syntax error: expected [0-9], [a-z]")]}
-sxir: 3:1: expected '}'
+sxir: 2:7: syntax error: expected [0-9], [a-z]
+3:1: expected '}'
 1:12: syntax error: expected "let", "print", "{"
-2:7: syntax error: expected [0-9], [a-z]
 ```
 
-The correct block on line 1 is reported as erroneous. Because of line 2, the recovery run parses the whole input again.
+The first line is the error of the strict parse, at the real mistake. After it, the correct block on line 1 is reported
+as erroneous. Because of line 2, the recovery run parses the whole input again.
 At the `}` of line 1, the `stmt` rule inside the block fails (a `}` is not a statement), and `skip` consumes the `}` as
 the "rest of a broken line". The block runs on to the end of the input without finding its closing brace, and the outer
 statement recoveries then produce the errors shown. With `toy.sxir`, whose `skip` excludes braces, the same input
