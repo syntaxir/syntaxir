@@ -192,6 +192,9 @@ type Parser struct {
 	interned  map[string]uint64
 	internSeq uint64
 	grown     *MemoEntry
+	// grownOwned reports that grown is an entry of the memo table (MemoTable.Alloc): the seed of a
+	// growth outside a context. Any other result of GrowEnd is an entry of the heap.
+	grownOwned bool
 	// ContextMemoOff evaluates again every call of a rule of a left-recursion cycle in a context
 	// and every step of a growth there, instead of reusing a result (ParseOptions.ContextMemoOff).
 	ContextMemoOff bool
@@ -693,7 +696,7 @@ func (p *Parser) GrowEnd(r *Rule, g *GrowState) (*valueimpl.Node, bool) {
 	best.Examined = uint32(p.Hw)
 	best.From = int32(p.lw)
 	best.Positional = r.Positional
-	p.grown = best
+	p.grown, p.grownOwned = best, !g.ctx && !g.inCtx
 	p.Pos = int(best.End)
 	return best.Node, best.Ok
 }
