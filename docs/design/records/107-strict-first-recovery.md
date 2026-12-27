@@ -705,6 +705,9 @@ stream and batch equal.
   so that a later call inside a lookahead and one outside it each evaluate the rule.
 - **Adoption in Documents.** The units would be exact there too, but only tokens would be shared. An edit from valid
   to invalid text would evaluate the whole text at the first invalid parse.
+- **Reading the recovery memo in the strict pass of a Document.** An edit that corrects an error would reuse the
+  pass-independent results that the recovery pass stored behind it, but the strict pass would then no longer count the
+  units of the same parse of a Document with recovery off.
 - **No reading at all.** The recovery pass would be today's recovery parse, and the strict pass would shorten nothing.
 
 ## Decisions
