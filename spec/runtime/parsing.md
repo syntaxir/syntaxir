@@ -176,12 +176,14 @@ nothing keeps all the input that it has read until it ends.
 The [recovery pass](#strict-first-recovery) reads the input again, from its
 beginning or from the last commit point of a
 [`#stream`](streaming.md#recovery-in-a-stream) start rule. A reader parse with
-recovery enabled therefore drops no input at or after that point until its strict
-pass ends: its commit sites are no points to resume from. A finite `Memory`
-counts what it retains beyond the window above from the start of the recovery
-pass, so the strict pass stops for memory where the parse with recovery off does,
-and a recovery pass that cannot hold that input stops with the memory limit. A reader parse without recovery enabled keeps
-the window above.
+recovery enabled therefore keeps the input at and after that point until its
+strict pass ends: its commit sites are no points to resume from. A finite
+`Memory` is a hard bound, and the input kept for a possible recovery pass counts
+against it. When keeping it would pass `Memory`, the parse stops keeping it and
+goes on [strict-only](#strict-only-parses): it drops input by the window above,
+and a syntax failure then returns the error of the strict pass, with no recovery
+pass. So the strict pass stops for memory only where the parse with recovery off
+does. A reader parse without recovery enabled keeps the window above.
 
 ## Results
 
@@ -224,7 +226,8 @@ The **recovery analysis** is the
 [analysis](../language/parser-expressions.md#left-recursion) of the grammar with
 its skip expressions, the calls in them included. A `#recover` is **fallible**
 unless the recovery analysis proves that the expression that it annotates, its
-body, always succeeds. A `#recover` that is not fallible never evaluates its skip,
+body, always succeeds. The recovery analysis is that of the parse's insertion
+mode, so a `#recover` can be fallible with insertion and not without it. A `#recover` that is not fallible never evaluates its skip,
 so both passes evaluate it alike, and neither analysis counts the calls of its
 skip as left calls, nor takes its nullability from the skip.
 
@@ -238,8 +241,8 @@ pass and has no recovery pass.
 
 ### Strict Pass
 
-The strict pass evaluates the grammar with every `#recover` removed, with
-insertion off.
+The strict pass evaluates the grammar with every `#recover` in place and inert,
+with insertion off.
 
 - Its rule flags, nullability, left calls, cycles and leaders are those of the
   **strict analysis**: the analysis of the grammar without the skip expressions
@@ -280,8 +283,9 @@ strict pass, which is never left out. The errors that the recovery pass recovere
 follow it in encounter order, without the first of them that equals the strict
 error, if there is one; later errors that equal it are kept. Two errors are equal
 here when they have the same position and the same
-[`@error` messages](#syntax-errors) and, when they have no message, the same
-expected items. The expected items that a message replaces are not compared. The error that is dropped so is no
+[`Messages`](#syntax-errors), and, when neither has a message, the same whole
+list of expected items. When they have messages, nothing but the position and the
+messages is compared. The error that is dropped so is no
 diagnostic: it is not listed, a [diagnostic callback](streaming.md#recovered-errors)
 never receives it and a diagnostic limit does not count it. So the list is never empty, also when every
 recovery of the pass was made inside a lookahead or the `skip` of an Operators
@@ -308,10 +312,11 @@ that fails are dropped, except those of the elements that a
 
 ### Pass-Independent Rules
 
-A rule is **pass-independent** when no `#missing` literal and no `#recover`
-whose body the recovery analysis does not prove always succeeds is reachable from
-it through calls, the calls of skips included. Both passes evaluate such a rule
-alike.
+Pass independence is decided per insertion mode. A rule is **pass-independent**
+in a parse when no [fallible](#recovery-enabled) `#recover` is reachable from it
+through calls, the calls of skips included, and, when the parse inserts, no
+`#missing` literal is. So a rule that reaches `#missing` is pass-independent in a
+parse without insertion. Both passes evaluate a pass-independent rule alike.
 
 In a whole-input parse, typed parses, recognition, prefix parsing and reader input
 included, and in a [Document](documents.md#recovery) parse, the recovery pass
@@ -3923,10 +3928,12 @@ error.
 
 The limits are those of the whole parse. `Compute` covers both passes of
 [strict-first recovery](#strict-first-recovery), and `Depth` applies to each pass.
-A zero `Compute` resolves for each pass. The strict pass is checked against the
-default of the parse without recovery, also when the parse inserts. The total of
-both passes is checked against the sum of that default and the default of the
-recovery pass. So the strict pass stops where the parse without recovery does.
+An explicit `Compute` limit applies to the sum of the units of the two passes. The
+default, which a zero `Compute` selects, applies to each pass on its own, in
+batch parses and in streams: a pass stops when its own units exceed the default
+budget of a parse of its mode. For the strict pass that is the default of the
+parse with recovery off, also when the parse inserts, so the strict pass stops
+where that parse does. The recovery pass has the default of its own mode.
 
 Here `n` is the length of the input in the position unit of the parse: bytes
 for `Bytes`, code points for `CodePoints`. `Input` has no smaller default
@@ -4158,7 +4165,10 @@ storage of its strict pass before the recovery pass starts, except the entries o
 [pass-independent rules](#pass-independent-rules) and, for a `#stream` start
 rule, what a [resume](streaming.md#recovery-in-a-stream) keeps. Its memory is the
 larger of the peak of the strict pass and the peak during the recovery pass,
-which holds those entries, the recovery memo and the working state.
+which holds those entries, the recovery memo and the working state. Input and
+state that are kept only for a possible recovery pass count against `Memory`, and
+a parse that cannot hold them goes on strict-only, as for [reader
+input](#reader-input).
 
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before

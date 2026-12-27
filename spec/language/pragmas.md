@@ -112,7 +112,7 @@ elements would otherwise be elements of that sequence: `"x" ("a" "b") #recover(s
 elements, the second a tuple or an error value.
 `Parser.Parse` returns a recovered value together with a `SyntaxErrors` error
 listing the diagnostics of the recovery pass: the syntax error of the strict pass,
-which comes first, then the recovered errors that differ from it
+which comes first, then the recovered errors, without the first one equal to it
 ([Recovery Pass](../runtime/parsing.md#recovery-pass)). If the recovery pass later fails, the parse returns
 only the syntax error of the strict pass. A no-value expression, including lookahead or a predicate,
 remains no-value after recovery, though its error is recorded. An expression whose type is [`_|_`](types.md#top-bottom-join-and-meet), which never matches, is the exception: its recovered type is the join of `_|_` and `error`, which is `error`, so a recovery of it produces an error value covering the skipped input. Besides `_|_` itself, a sequence with an element of type `_|_` has that type, whatever its other elements are, and so does a choice whose alternatives all have it, a repetition of at least one such element such as `(_|_)+`, such an expression grouped or with attributes other than recovery, a capture or an `#atomic` of it (a capture has the type `node[T]` of the type `T` of its operand, and `node[_|_]` is `_|_`; an `#atomic` matches only where its operand matches, so an `#atomic` of an expression that never matches never matches and has no value), and a call of a rule without an action or a declared type whose body has it, which is then the rule's type, also when the rule only calls itself, as `r = "a" r`: so `("a" _|_) #recover(skip="z")` is of type `error`. An expression without a value keeps no value also when its operand has type `_|_`, as `-_|_` or `!_|_` does, and `a?` and `a*` match the empty input, so they do not have type `_|_`: `(_|_)?` is `nil`, of type `*_|_`, and `(_|_)*` is the empty list, of type `[]_|_` ([Top, Bottom, Join and Meet](types.md#top-bottom-join-and-meet)), and a recovery of either keeps that value as it does for any expression with a value.
@@ -305,8 +305,8 @@ including one that inserts. Use lookahead when insertion must be restricted to a
 particular boundary.
 
 A successful recovery pass with insertions returns its tree, and as diagnostics
-the syntax error of the strict pass, then the committed diagnostics that differ
-from it, in encounter order ([Recovery Pass](../runtime/parsing.md#recovery-pass)); recognition returns
+the syntax error of the strict pass, then the committed diagnostics in encounter
+order, without the first one equal to it ([Recovery Pass](../runtime/parsing.md#recovery-pass)); recognition returns
 the same diagnostics with no tree. A failed whole-input parse returns only the syntax error of its strict
 pass. Each invocation has fresh insertion state, including concurrent and
 reentrant invocations.
