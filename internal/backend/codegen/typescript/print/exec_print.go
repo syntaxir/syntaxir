@@ -45,7 +45,8 @@ type Target struct {
 	// Packed, if not empty, is the handle type whose pairs with bool print as one value: the handle
 	// when the bool is true, undefined when it is false. No handle of the type is undefined, and the
 	// handle of a pair whose bool is false is read only to return or bind it with its bool. The bool
-	// of a pair that a Let or a Set binds reads as a test of its handle and is not declared.
+	// of a pair that a Let or a Set binds reads as a test of its handle and is not declared. So does
+	// that of an operation with a third result, whose first two are such a pair; Stmt prints its calls.
 	Packed string
 	// Failure, if not empty, is the handle type of failures whose pairs as the second of two results
 	// print as one value: the first result when the failure is null, the failure otherwise. A failure
@@ -196,6 +197,22 @@ func (p *printer) packedCall(x code.Expr) bool {
 	return ok && p.packed(p.results(c))
 }
 
+// packedHead reports whether x is a call of an operation with three results, the first two of which are
+// a packed pair of the packed handle type and bool.
+func (p *printer) packedHead(x code.Expr) bool {
+	c, ok := x.(*code.Call)
+	if !ok || c.Fn != nil || p.m.Op(c.Callee) == nil {
+		return false
+	}
+	rs := p.results(c)
+	return len(rs) == 3 && !p.failPair(rs[:2]) && p.packed(rs[:2])
+}
+
+// bindsPair reports whether binding n names to the value x binds the first two to a packed pair.
+func (p *printer) bindsPair(n int, x code.Expr) bool {
+	return n == 2 && p.packedCall(x) || n == 3 && p.packedHead(x)
+}
+
 // pairs finds the bools of the packed pairs that Lets and Sets bind and checks that nothing else
 // assigns them.
 func (p *printer) pairs() error {
@@ -211,11 +228,11 @@ func (p *printer) pairs() error {
 	code.Walk(p.f.Body, func(st code.Stmt) {
 		switch s := st.(type) {
 		case *code.Let:
-			if len(s.Names) == 2 && p.packedCall(s.Value) {
+			if p.bindsPair(len(s.Names), s.Value) {
 				bind(s.Names[0], s.Names[1])
 			}
 		case *code.Set:
-			if len(s.Dst) == 2 && len(s.Values) == 1 && p.packedCall(s.Values[0]) {
+			if len(s.Values) == 1 && p.bindsPair(len(s.Dst), s.Values[0]) {
 				if s.Dst[0].Reg || s.Dst[1].Reg {
 					err = fmt.Errorf("a packed pair is set to a register")
 					return
@@ -225,7 +242,7 @@ func (p *printer) pairs() error {
 		}
 	}, nil)
 	code.Walk(p.f.Body, func(st code.Stmt) {
-		if s, ok := st.(*code.Set); ok && !(len(s.Dst) == 2 && len(s.Values) == 1 && p.packedCall(s.Values[0])) {
+		if s, ok := st.(*code.Set); ok && !(len(s.Values) == 1 && p.bindsPair(len(s.Dst), s.Values[0])) {
 			for _, d := range s.Dst {
 				if _, ok := p.partner[d.Name]; ok && !d.Reg {
 					err = fmt.Errorf("the bool %s of a packed pair is assigned alone", d.Name)

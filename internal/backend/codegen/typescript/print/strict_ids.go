@@ -31,13 +31,14 @@ func (p *Parser) strictPrograms() map[string]*common.Program {
 // generated, that has one: the ID of the rule of the same name and value form in the table that the
 // strict pass runs, when both are pass-independent in the recovery pass that runs the table, as
 // state.LinkStrict links the rules of the engine. The IDs of the two tables differ where a value-free
-// twin is in only one of them. Only the recovery pass of a Document reads them, so any other parser has
-// none, nor has a table that no recovery pass runs.
+// twin is in only one of them. The recovery pass of a Document reads the entries of all these rules, and
+// that of a batch parse or a stream those of the adoptable ones, so a parser without Documents has the
+// IDs of these alone. A table that no recovery pass runs has none.
 func (g *Generator) strictIDs(rules []*common.Rule) map[*common.Rule]int {
 	strict := g.strictOf[g.Table]
 	inserts := g.insertionTable()
 	dependent := func(r *common.Rule) bool { return !r.PassIndependent(inserts) }
-	if !g.Document || strict == nil || !slices.ContainsFunc(rules, dependent) {
+	if strict == nil || !slices.ContainsFunc(rules, dependent) {
 		return nil
 	}
 	type form struct {
@@ -52,9 +53,30 @@ func (g *Generator) strictIDs(rules []*common.Rule) map[*common.Rule]int {
 	}
 	out := map[*common.Rule]int{}
 	for _, r := range rules {
+		if !g.Document && !r.AdoptableIn(inserts) {
+			continue
+		}
 		if id, ok := ids[form{r.Name, r.Novalue}]; ok && r.PassIndependent(inserts) {
 			out[r] = id
 		}
 	}
 	return out
+}
+
+// entryRules returns the rules of the table being generated that a pass can enter: the start rules, and
+// the rule that the parser starts from. A recognizer is entered at that rule alone.
+func (g *Generator) entryRules() []*common.Rule {
+	names := []string{g.start.Name}
+	if g.Table != "recRules" && g.Table != "insRecRules" {
+		for _, name := range g.Prog.StartRules {
+			if name != g.start.Name {
+				names = append(names, name)
+			}
+		}
+	}
+	rules := make([]*common.Rule, len(names))
+	for i, name := range names {
+		rules[i] = g.Prog.ByName[name]
+	}
+	return rules
 }

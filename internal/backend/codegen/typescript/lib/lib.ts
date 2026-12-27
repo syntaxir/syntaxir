@@ -1267,6 +1267,15 @@ export interface Rule {
   // give its calls the same outcomes, since it reaches no #recover whose expression can fail and, in a
   // table that inserts, no #missing. It is -1 for any other rule, and where no recovery pass reads it.
   strictId: number;
+  // adoptable means the recovery pass of a batch parse or a stream takes the strict memo's entry for a
+  // call of the rule that it would evaluate and store (Parser.adoptEntry), and answersDeferred that it
+  // also answers from that entry a call that it would evaluate without storing (Parser.deferredAnswer).
+  // The generator decides both; an adoptable rule has a strictId. A Document does not read them.
+  adoptable: boolean;
+  answersDeferred: boolean;
+  // adopts holds, in an entry point of a table that a recovery pass runs, the strictId of each adoptable
+  // rule of the table, whose entries the strict pass hands over (Parser.handStrictMemo); null for none.
+  adopts: readonly number[] | null;
   // ins is what a parse with missing-token insertion enabled runs for the rule, an entry point:
   // the rule of the same name in the table of the insertion program (setInsertion); null for a
   // grammar without #missing, for a rule that is no entry point and in the insertion table itself.
@@ -1370,6 +1379,9 @@ export function mkRule(
     missing: false,
     recovers: false,
     strictId: -1,
+    adoptable: false,
+    answersDeferred: false,
+    adopts: null,
     ins: null,
     strict: null,
     rec: false,
@@ -1889,8 +1901,9 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
   const strict = runPass(g, strictEntry(r, seen, null), true, 0, input, u, maxDepth, control, traceOptions, document, null, null, !only);
   const es = strict.res.error;
   if (only || strict.stopped || !(es instanceof SyntaxError)) return passResult(strict, control, document);
-  // The strict pass's storage, which no later pass reads, is no longer held, unless the recovery pass
-  // resumes from its checkpoint, which holds the strict pass's values until the parse ends. A Document
+  // The strict pass's storage is no longer held but for the entries of its memo that the recovery pass
+  // can read, which that pass counts again (Parser.handStrictMemo), unless the recovery pass resumes from
+  // its checkpoint, which holds the strict pass's values until the parse ends. A Document
   // keeps its strict memo, which the recovery pass reads.
   if (document === null && !(strict.p?.resumable() ?? false)) control?.releasePass();
   // Under the default compute limit the recovery pass has a cap of its own; an explicit limit caps
@@ -2004,7 +2017,12 @@ function runPass(g: Grammar, entry: TableEntry, strict: boolean, limit: number, 
     }
     if (from !== null) {
       p.continueUnits(from);
-      p.resumeAt(from);
+      const released = !from.resumable();
+      const at = p.resumeAt(from);
+      if ((usedFeatures & featureRecovery) !== 0 && document === null) {
+        p.handStrictMemo(from, r, Math.max(at, 0), released);
+      }
+      void [released, at];
     }
     if (strict) p.keepCheckpoints(r, recovers);
     p.expectations = traceOptions?.expectations === true;
@@ -3136,6 +3154,24 @@ export function newEntry(node: R, ok: boolean, end: number, silent: boolean, err
 }
 
 export const noExp: number[] = [];
+
+// StrictMemo holds the entries of the memo of a strict pass that its recovery pass can read
+// (Parser.handStrictMemo). The recovery pass changes none of them and stores its results in its own memo.
+class StrictMemo {
+  // slots holds the chain of the entries at each position from base on, up to the last one with an entry.
+  readonly slots: readonly (MemoEntry | null)[];
+  readonly base: number;
+  // bytes is what the memory count holds for the entries (Parser.handStrictMemo).
+  bytes = 0;
+  // index holds the hash index of each position whose chain has more than memoScan entries, made at the
+  // first read that needs it.
+  index: Map<number, Map<number, MemoEntry>> | null = null;
+
+  constructor(slots: readonly (MemoEntry | null)[], base: number) {
+    this.slots = slots;
+    this.base = base;
+  }
+}
 
 // SkipRecord is what the rest of a walk of a skip-run site or run site from a position did: where
 // it ended and with which environment (null for a site not keyed by it), its farthest failure and
@@ -4374,6 +4410,132 @@ export class Parser {
     return ix;
   }
 
+  // strictMemo holds, in the recovery pass of a batch parse or a stream, the entries of the strict pass
+  // that it can read; it is null in every other pass and where there is no such entry.
+  strictMemo: StrictMemo | null = null;
+
+  // handStrictMemo gives this parser, that of a recovery pass from the entry point r, the entries that it
+  // can read of the memo of p, the parser of its strict pass: those of the rules of r.adopts at the
+  // positions from from on. It takes them out of the chains of p, whose other entries go with p. The
+  // results kept in the contexts of growths are in no memo, so none is handed over. released says that
+  // the memory count no longer holds the storage of the strict pass (BudgetControl.releasePass): the
+  // count then takes the slots, the entries, their keys and expectations and, if an entry holds a value,
+  // the values that the strict pass built, since a value can reach others.
+  handStrictMemo(p: Parser, r: Rule, from: number, released: boolean): void {
+    if (r.adopts === null) return;
+    const read = new Set(r.adopts);
+    const count = released && this.memControl !== null;
+    const slots: (MemoEntry | null)[] = [];
+    const keys = new Set<Binding[]>();
+    let bytes = 0;
+    let values = false;
+    for (let pos = from; ; pos++) {
+      const i = pos < p.gap ? pos : pos + p.gapLen;
+      if (i >= p.slots.length) break;
+      let head: MemoEntry | null = null;
+      let last: MemoEntry | null = null;
+      for (let e = p.slots[i] || null; e !== null; e = e.next) {
+        if (!read.has(e.rule)) continue;
+        if (last === null) head = e;
+        else last.next = e;
+        last = e;
+        if (!count) continue;
+        bytes += entryBytes;
+        values = values || (e.node !== undefined && e.node !== null);
+        if (e.expected.length > 0) bytes += arrayBytes(e.expected.length);
+        if (e.env !== null && e.env.length > 0 && !keys.has(e.env)) {
+          keys.add(e.env);
+          bytes += arrayBytes(e.env.length);
+        }
+      }
+      if (last === null) continue;
+      last.next = null;
+      while (slots.length < pos - from) slots.push(null);
+      slots.push(head);
+    }
+    if (slots.length === 0) return;
+    this.strictMemo = new StrictMemo(slots, from);
+    if (!count) return;
+    this.strictMemo.bytes = bytes + arrayBytes(slots.length) + (values ? p.valuesHeld() : 0);
+    this.alloc(this.strictMemo.bytes);
+  }
+
+  // valuesHeld returns the bytes that the memory count holds for the values that the pass built.
+  valuesHeld(): number {
+    return this.values;
+  }
+
+  // strictAnswer returns the entry of the strict memo that answers the call of the adoptable rule r at
+  // pos with the level min and the key env, or null: the entry of the key, found as memoGet finds one
+  // however long the chain is, unless it was computed inside a lookahead and the call is outside every
+  // one. It changes nothing in the strict memo and counts no units.
+  strictAnswer(r: Rule, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+    const m = this.strictMemo!;
+    const rule = r.strictId;
+    const match = (x: MemoEntry): boolean => x.rule === rule && x.min === min && sameValues(x.env, env);
+    let e = pos < m.base ? null : m.slots[pos - m.base] ?? null;
+    let n = 0;
+    while (e !== null && n < memoScan && !match(e)) {
+      e = e.next;
+      n++;
+    }
+    if (e !== null && n === memoScan) {
+      e = this.memoProbe(this.strictIndexAt(m, pos), memoKeyHash(rule, min, env), match);
+    }
+    return e !== null && (!e.silent || this.silent > 0) ? e : null;
+  }
+
+  // strictIndexAt returns the hash index of the chain of m at pos, building it on first use.
+  strictIndexAt(m: StrictMemo, pos: number): Map<number, MemoEntry> {
+    m.index ??= new Map();
+    let ix = m.index.get(pos);
+    if (ix === undefined) {
+      ix = new Map();
+      let bytes = mapEntryBytes + mapBytes;
+      for (let e = m.slots[pos - m.base]!; e !== null; e = e.next) {
+        this.memoProbe(ix, memoKeyHash(e.rule, e.min, e.env), () => false);
+        ix.set(this.memoSlot, e);
+        bytes += mapEntryBytes;
+      }
+      m.index.set(pos, ix);
+      m.bytes += bytes;
+      this.alloc(bytes);
+    }
+    return ix;
+  }
+
+  // adoptEntry adopts the strict memo's entry for the call of r at pos with the level min and the key env,
+  // for which the memo of this pass has no entry and whose result the pass stores
+  // (spec/runtime/parsing.md#pass-independent-rules): if the strict memo answers the call, it stores the
+  // entry that the evaluation would store, with the lookahead state of the call, and returns it.
+  // Otherwise it returns null, and the pass evaluates the call. An evaluation inside a lookahead records
+  // no expectations. That of an adoptable rule recovers no error and reads no growing result.
+  adoptEntry(r: Rule, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+    if (!r.adoptable) return null;
+    const s = this.strictAnswer(r, pos, min, env);
+    if (s === null) return null;
+    const silent = this.silent > 0;
+    const e = newEntry(s.node, s.ok, s.end, silent, null);
+    e.far = silent ? pos : s.far;
+    e.expected = silent ? noExp : s.expected;
+    e.examined = s.examined;
+    return this.memoPut(r.id, pos, min, env, e);
+  }
+
+  // deferredAnswer answers from the strict memo the call of r at the position and the level min, whose
+  // memoization firstCall deferred, if r allows it (Rule.answersDeferred) and the strict memo has an
+  // answer: it records the expectations of the entry, moves to its end if it matched, and returns it. It
+  // stores nothing, as the evaluation of the call would. Otherwise it returns null, and the pass
+  // evaluates the call. The call has counted its units before.
+  deferredAnswer(r: Rule, min: number): MemoEntry | null {
+    if (this.strictMemo === null || !r.answersDeferred) return null;
+    const e = this.strictAnswer(r, this.pos, min, this.memoKey(r));
+    if (e === null) return null;
+    this.mergeKept(e.far, e.expected);
+    if (e.ok) this.pos = e.end;
+    return e;
+  }
+
   // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
   // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
   // follows the evaluation of a body that counted, and its walk costs what memoGet's does. The store of
@@ -4528,11 +4690,13 @@ export class Parser {
   // (call): each call counts its unit, and a call of a memoized rule the units of its key, checked
   // where the evaluation checks them. A memoized rule records its first call (firstCall). Unless that
   // defers its memoization, an entry that answers the call ends it, merging the entry's expectations,
-  // and the calls it would make are not made; otherwise the rest of the calls run in a record of their
-  // own, and the call stores the failure entry with that record's expectations, after those of the
-  // calls inside it. The failing terminal records exp. The calls are outside every left-recursion
-  // context and Document, which the guards that make them are not kept in. A rule that the parse
-  // does not memoize is given by its rec flag, all that its call's unit reads.
+  // and the calls it would make are not made. In a recovery pass a result of the strict pass ends it in
+  // the same way: the call adopts it (adoptEntry), or, if its memoization is deferred, takes it without
+  // storing it (deferredAnswer). Otherwise the rest of the calls run in a record of their own, and the
+  // call stores the failure entry with that record's expectations, after those of the calls inside it.
+  // The failing terminal records exp. The calls are outside every left-recursion context and Document,
+  // which the guards that make them are not kept in. A rule that the parse does not memoize is given by
+  // its rec flag, all that its call's unit reads.
   skipCalls(rules: (Rule | boolean)[], exp: number): void {
     this.skipCallsFrom(rules, 0, exp);
   }
@@ -4551,12 +4715,19 @@ export class Parser {
     this.callUnit(r.rec);
     this.keyUnits(r);
     if (this.firstCall(r)) {
+      // The first terminal of the call fails, so an entry that answers it is a failure.
+      if ((usedFeatures & featureRecovery) !== 0 && this.deferredAnswer(r, 0) !== null) {
+        return;
+      }
       this.skipCallsFrom(rules, i + 1, exp);
       return;
     }
     const start = this.pos;
     const env = this.keyValues(r.vars);
-    const e = this.memoGet(r.id, start, 0, env);
+    let e = this.memoGet(r.id, start, 0, env);
+    if ((usedFeatures & featureRecovery) !== 0 && e === null && this.strictMemo !== null) {
+      e = this.adoptEntry(r, start, 0, env);
+    }
     if (e !== null && (!e.silent || this.silent > 0)) {
       this.mergeKept(e.far, e.expected);
       return;
@@ -8472,6 +8643,14 @@ export class StreamParser extends Parser {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env, docOnly);
   }
 
+  // The values of a stream are those built since the last release and those of the commits whose values
+  // a memo entry or a skip record may still hold.
+  override valuesHeld(): number {
+    let n = this.values;
+    for (const v of this.retired) n += v.bytes;
+    return n;
+  }
+
   // memoSlotCount is the number of slots of the positions of the window: from the memo floor to the end
   // of the input held.
   override memoSlotCount(): number {
@@ -8524,6 +8703,11 @@ export class StreamParser extends Parser {
     }
     this.memoFloor = pos;
     this.gapLen = -pos;
+    // No later call reads the strict memo once the floor has passed its entries.
+    if ((usedFeatures & featureRecovery) !== 0 && this.strictMemo !== null && this.strictMemo.base + this.strictMemo.slots.length <= pos) {
+      if (c !== null) c.mem -= this.strictMemo.bytes;
+      this.strictMemo = null;
+    }
     if (c !== null) {
       this.releaseRetired(pos);
       this.recountMemoHeld();
@@ -9050,8 +9234,13 @@ export class Stream<E = Node | null> {
     }
     q.bodyGens = entry.bodyGens!;
     q.continueUnits(p);
+    const released = !p.resumable();
     const at = q.resumeAt(p);
     q.takeInput(p, Math.max(at, 0));
+    if ((usedFeatures & featureRecovery) !== 0) {
+      q.handStrictMemo(p, entry.rule, q.memoFloor, released);
+    }
+    void released;
     if (this.limit > 0) q.startMissing(this.limit);
     q.strictError = strictError;
     this.p = q;
@@ -9326,10 +9515,27 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       o.enter(r.name, this.pos, min);
       const enclosing = this.docExaminedBegin();
       this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? this.callUnmemoized(r, min) : this.callTracked(r, min);
+      const direct = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r);
+      const e = direct ? this.observedAnswer(r, min) : null;
+      const v = e !== null ? e.node : direct ? this.callUnmemoized(r, min) : this.callTracked(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
+    }
+
+    // observedAnswer is deferredAnswer in a call of this class. An answer from the strict memo is reported
+    // as a reuse of the memo is, with the end of the input that the call of the strict pass examined.
+    observedAnswer(r: Rule, min: number): MemoEntry | null {
+      if ((usedFeatures & featureRecovery) !== 0) {
+        const e = this.deferredAnswer(r, min);
+        if (e !== null) {
+          this.observation!.memoHit();
+          this.documentTouch(e.examined);
+        }
+        return e;
+      }
+      void [r, min];
+      return null;
     }
 
     override invokePlain(r: Rule, min: number): R {
@@ -9373,7 +9579,9 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       o.enter(r.name, this.pos, min);
       const enclosing = this.docExaminedBegin();
       this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
+      const direct = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r);
+      const e = direct ? this.observedAnswer(r, min) : null;
+      const v = e !== null ? e.node : direct ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
