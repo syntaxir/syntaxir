@@ -1028,7 +1028,7 @@ func (p *Parser) Enter() {
 
 //go:noinline
 func (p *Parser) tooDeep() {
-	panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1}})
+	panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1, Pass: p.Pass}})
 }
 
 func Min2(a, b int) int {

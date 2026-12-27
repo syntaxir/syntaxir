@@ -696,7 +696,7 @@ func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
 		prog := mustCompile(t, c.grammar)
 		for _, b := range docBackends {
 			for _, text := range c.texts {
-				var got, want uint64
+				var got, want runtime.ComputeReport
 				o := docRecovering(b, mut)
 				o.ComputeReport = &got
 				d, err := prog.NewDocumentWith("", text, o)
@@ -707,8 +707,8 @@ func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
 				f := docRecovering(b, state.Tuning{})
 				f.ComputeReport = &want
 				_, err = prog.ParseWith("", text, f)
-				if got > want {
-					diffs = append(diffs, fmt.Sprintf("%s %s %q: the first parse counted %d units (%v); from scratch %d (%v)", c.name, b, text, got, derr, want, err))
+				if got.Units > want.Units {
+					diffs = append(diffs, fmt.Sprintf("%s %s %q: the first parse counted %d units (%v); from scratch %d (%v)", c.name, b, text, got.Units, derr, want.Units, err))
 				}
 			}
 		}
@@ -813,13 +813,14 @@ func TestDocumentRecoveryDefaultBudget(t *testing.T) {
 	for k := 300; k <= 1500; k += 100 {
 		g := "rule main = line* $$\nrule line = (" + strings.Repeat("&[a-z] ", k) + "[a-z] \"\\n\") #recover(skip=[^\\n]* \"\\n\")"
 		prog := mustCompile(t, g)
-		var strict, total uint64
+		var strictReport, totalReport runtime.ComputeReport
 		so := docRecovering(Closure, state.Tuning{})
-		so.NoRecovery, so.ComputeReport = true, &strict
+		so.NoRecovery, so.ComputeReport = true, &strictReport
 		prog.ParseWith("main", text, so)
 		fo := docRecovering(Closure, state.Tuning{})
-		fo.ComputeReport = &total
+		fo.ComputeReport = &totalReport
 		want := resultJSON(prog.ParseWith("main", text, fo))
+		strict, total := strictReport.Units, totalReport.Units
 		if strict > budget || total-strict > budget || total <= budget {
 			continue
 		}

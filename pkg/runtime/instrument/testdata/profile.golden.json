@@ -2,6 +2,7 @@
   "events": [
     {
       "kind": "enter",
+      "pass": "strict",
       "rule": "s",
       "level": 0,
       "depth": 1,
@@ -17,6 +18,7 @@
     },
     {
       "kind": "skipped",
+      "pass": "strict",
       "rule": "b",
       "level": 0,
       "depth": 2,
@@ -32,6 +34,7 @@
     },
     {
       "kind": "enter",
+      "pass": "strict",
       "rule": "a",
       "level": 2,
       "depth": 2,
@@ -47,6 +50,7 @@
     },
     {
       "kind": "exit",
+      "pass": "strict",
       "rule": "a",
       "level": 2,
       "depth": 2,
@@ -62,6 +66,7 @@
     },
     {
       "kind": "enter",
+      "pass": "strict",
       "rule": "a",
       "level": 0,
       "depth": 2,
@@ -77,6 +82,7 @@
     },
     {
       "kind": "exit",
+      "pass": "strict",
       "rule": "a",
       "level": 0,
       "depth": 2,
@@ -92,6 +98,7 @@
     },
     {
       "kind": "enter",
+      "pass": "strict",
       "rule": "a",
       "level": 0,
       "depth": 2,
@@ -107,6 +114,7 @@
     },
     {
       "kind": "exit",
+      "pass": "strict",
       "rule": "a",
       "level": 0,
       "depth": 2,
@@ -122,6 +130,7 @@
     },
     {
       "kind": "exit",
+      "pass": "strict",
       "rule": "s",
       "level": 0,
       "depth": 1,
@@ -247,6 +256,136 @@
         },
         "time": 0,
         "selfTime": 0
+      }
+    ],
+    "passes": [
+      {
+        "pass": "strict",
+        "parses": 1,
+        "entered": 4,
+        "calls": 4,
+        "evals": 3,
+        "memoHits": 1,
+        "skipped": 1,
+        "reusedElements": 4,
+        "examined": 3,
+        "time": 0,
+        "rules": [
+          {
+            "rule": "a",
+            "entered": 3,
+            "calls": 3,
+            "memoHits": 1,
+            "matched": 1,
+            "failed": 2,
+            "evals": 2,
+            "reusedElements": 0,
+            "consumed": 2,
+            "skipped": 0,
+            "skipReasons": [],
+            "examined": 6,
+            "wasted": 3,
+            "longestFail": 3,
+            "longestFailAt": {
+              "pos": 0,
+              "line": 0,
+              "col": 0,
+              "level": 2
+            },
+            "repeats": 0,
+            "maxEvals": 1,
+            "maxEvalsAt": {
+              "pos": 0,
+              "line": 0,
+              "col": 0,
+              "level": 2
+            },
+            "time": 0,
+            "selfTime": 0
+          },
+          {
+            "rule": "b",
+            "entered": 0,
+            "calls": 0,
+            "memoHits": 0,
+            "matched": 0,
+            "failed": 0,
+            "evals": 0,
+            "reusedElements": 0,
+            "consumed": 0,
+            "skipped": 1,
+            "skipReasons": [
+              {
+                "reason": "first-character",
+                "count": 1
+              }
+            ],
+            "examined": 0,
+            "wasted": 0,
+            "longestFail": 0,
+            "longestFailAt": {
+              "pos": 0,
+              "line": 0,
+              "col": 0,
+              "level": 0
+            },
+            "repeats": 0,
+            "maxEvals": 0,
+            "maxEvalsAt": {
+              "pos": 0,
+              "line": 0,
+              "col": 0,
+              "level": 0
+            },
+            "time": 0,
+            "selfTime": 0
+          },
+          {
+            "rule": "s",
+            "entered": 1,
+            "calls": 1,
+            "memoHits": 0,
+            "matched": 1,
+            "failed": 0,
+            "evals": 1,
+            "reusedElements": 4,
+            "consumed": 2,
+            "skipped": 0,
+            "skipReasons": [],
+            "examined": 3,
+            "wasted": 0,
+            "longestFail": 0,
+            "longestFailAt": {
+              "pos": 0,
+              "line": 0,
+              "col": 0,
+              "level": 0
+            },
+            "repeats": 0,
+            "maxEvals": 1,
+            "maxEvalsAt": {
+              "pos": 0,
+              "line": 0,
+              "col": 0,
+              "level": 0
+            },
+            "time": 0,
+            "selfTime": 0
+          }
+        ]
+      },
+      {
+        "pass": "recovery",
+        "parses": 0,
+        "entered": 0,
+        "calls": 0,
+        "evals": 0,
+        "memoHits": 0,
+        "skipped": 0,
+        "reusedElements": 0,
+        "examined": 0,
+        "time": 0,
+        "rules": []
       }
     ]
   }

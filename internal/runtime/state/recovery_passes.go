@@ -3,6 +3,7 @@ package state
 import (
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 )
 
 // The passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery): the
@@ -191,7 +192,8 @@ func (p *Parser) dropKept(limit, used, rise uint64) bool {
 		// The mode stays, so that the top call runs the same body to its end, and its records do nothing.
 		p.ck = nil
 	}
-	p.recoveryStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used, Requested: rise}
+	p.recoveryStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used, Requested: rise,
+		Pass: LabelPass(p.tune.PassMut, instrument.PassRecovery)}
 	return true
 }
 

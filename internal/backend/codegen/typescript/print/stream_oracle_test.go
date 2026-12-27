@@ -83,7 +83,8 @@ func diagnosticJSON(e *value.SyntaxError) string {
 // program prog, in the position unit, with expectations and the options d.
 func engineStream(prog *engine.Program, in string, unit input.PositionUnit, d streamOptions) streamOutcome {
 	out := streamOutcome{Diagnostics: []string{}, Recovered: []string{}}
-	o := engine.ParseOptions{Unit: unit, Expectations: true, ComputeReport: &out.Units, MissingTokens: d.Missing}
+	var report runtime.ComputeReport
+	o := engine.ParseOptions{Unit: unit, Expectations: true, ComputeReport: &report, MissingTokens: d.Missing}
 	o.Limits.Compute, o.Limits.Input, o.Limits.Memory = d.Compute, d.Input, d.Memory
 	if d.Limit != nil {
 		o.DiagnosticLimit, o.DiagnosticLimitSet = *d.Limit, true
@@ -121,6 +122,7 @@ func engineStream(prog *engine.Program, in string, unit input.PositionUnit, d st
 			out.Recovered = append(out.Recovered, diagnosticJSON(e))
 		}
 	}
+	out.Units = report.Units
 	return out
 }
 
@@ -161,7 +163,7 @@ function chunkings(n: number): number[][] {
 // run feeds bytes split at ends, with an empty chunk after each one if empties is set and the end of
 // the input in an empty final chunk if late is set, and returns the outcome and the problems.
 function run(bytes: Uint8Array, unit: Unit, ends: number[], empties: boolean, late: boolean): { outcome: string; problems: string[] } {
-  const report = { units: 0 };
+  const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
   const diagnostics: string[] = [];
   const options: StreamOptions = { unit, expectations: true, computeReport: report, limits: { compute: opts.compute, input: opts.input, memory: opts.memory } };
   if (opts.limit !== null) options.diagnosticLimit = opts.limit;

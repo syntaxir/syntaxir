@@ -19,8 +19,10 @@ const check = (ok, what) => { if (!ok) console.log("FAIL " + what); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const untimed = (profile) => {
   const s = profile.snapshot();
-  s.time = 0;
-  for (const r of s.rules) { r.time = 0; r.selfTime = 0; }
+  for (const t of [s, ...(s.passes ?? [])]) {
+    t.time = 0;
+    for (const r of t.rules) { r.time = 0; r.selfTime = 0; }
+  }
   return s;
 };
 const input = "ab";

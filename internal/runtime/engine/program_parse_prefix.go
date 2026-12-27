@@ -51,12 +51,14 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	defer func() { p.ReleaseBatchScratch() }() // the parser of the last pass
 	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
 	ps.keepCheckpoints(p)
+	ps.startStrictPass(p, control)
 	result, err = active.runPrefixPass(p, o, start, input, control, ps.first())
 	strictErr, err := ps.fallsBack(p, err)
 	if strictErr == nil {
 		return result, err
 	}
 	strict := active
+	ps.beginRecoveryPass(control)
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return PrefixResult{}, err
 	}

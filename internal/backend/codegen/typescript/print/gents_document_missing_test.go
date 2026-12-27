@@ -65,7 +65,7 @@ for (const v of runs) {
   }
   const d = made.document;
   const parse = (what, extra) => {
-    const report = { units: 0 };
+    const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     const r = typed ? d.parseValue({ computeReport: report, ...extra }) : d.parse({ computeReport: report, ...extra });
     res.units.push(report.units);
     const text = d.bytes();
@@ -199,11 +199,11 @@ func engineDocumentInsertionUnits(t *testing.T, prog *engine.Program, v tsDocume
 	}
 	var out []uint64
 	parse := func(opts ...sxirruntime.ParseOption) {
-		var units uint64
+		var units sxirruntime.ComputeReport
 		po := o
 		engine.Apply(&po, append(opts, sxirruntime.WithComputeReport(&units)))
 		d.ParseWith(po)
-		out = append(out, units)
+		out = append(out, units.Units)
 	}
 	parse()
 	for i, e := range v.Edits {

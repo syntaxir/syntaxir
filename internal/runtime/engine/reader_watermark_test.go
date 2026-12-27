@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/instrument"
 )
@@ -104,7 +105,7 @@ func watermarkState(t testing.TB, prog *Program, in string, o ParseOptions) wate
 // units of a call are those of its evaluation whether the memo answers it or not, so only the
 // evaluations tell a memo entry that the parse lost.
 func readerDiffers(prog *Program, in string, o ParseOptions) bool {
-	var wantUnits, units uint64
+	var wantUnits, units sxirruntime.ComputeReport
 	var wantProf, prof instrument.Profile
 	o.Expectations, o.ComputeReport, o.Profiles = true, &wantUnits, []*instrument.Profile{&wantProf}
 	n, err := prog.ParseWith("main", in, o)
@@ -112,7 +113,7 @@ func readerDiffers(prog *Program, in string, o ParseOptions) bool {
 	o.ComputeReport, o.Profiles = &units, []*instrument.Profile{&prof}
 	gn, gerr := prog.parseShape(readerShapes[2], in, o)
 	w, g := wantProf.Snapshot(), prof.Snapshot()
-	return codegentest.ResultJSON(gn, gerr) != want || units != wantUnits || g.Evals != w.Evals || g.MemoHits != w.MemoHits
+	return codegentest.ResultJSON(gn, gerr) != want || units.Units != wantUnits.Units || g.Evals != w.Evals || g.MemoHits != w.MemoHits
 }
 
 // TestReaderWatermarkMutants checks that the reader parses of the watermark forms tell each mutant

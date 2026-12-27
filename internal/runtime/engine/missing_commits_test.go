@@ -102,7 +102,7 @@ func TestCommitDropsInsertionsResults(t *testing.T) {
 			kept := o
 			kept.Tune.CommitMut = state.CommitKeepInsertions
 			for _, in := range []string{"a" + long + "!", "a" + long + "?", "ab;c" + long + "!"} {
-				var u, ku uint64
+				var u, ku runtime.ComputeReport
 				o.ComputeReport, kept.ComputeReport = &u, &ku
 				got, err := streamInserting(stream, in, o)
 				want, werr := streamInserting(stream, in, kept)
@@ -111,7 +111,7 @@ func TestCommitDropsInsertionsResults(t *testing.T) {
 				}
 			}
 			for _, in := range []string{"a" + long + "!", "a" + long + "?", "a" + long + "bz", "b" + "c"} {
-				var u, ku, su uint64
+				var u, ku, su runtime.ComputeReport
 				o.ComputeReport, kept.ComputeReport = &u, &ku
 				n, err := choice.ParseReaderWith("main", &budgetStreamReader{chunks: chunks(in, 3)}, o)
 				kn, kerr := choice.ParseReaderWith("main", &budgetStreamReader{chunks: chunks(in, 3)}, kept)
@@ -119,7 +119,7 @@ func TestCommitDropsInsertionsResults(t *testing.T) {
 				so.ComputeReport = &su
 				sn, serr := choice.ParseWith("main", in, so)
 				got, want, str := codegentest.ResultJSON(n, err), codegentest.ResultJSON(kn, kerr), codegentest.ResultJSON(sn, serr)
-				if got != want || u != ku || got != str || u != su {
+				if got != want || u != ku || got != str || u.Units != su.Units {
 					t.Errorf("%v limit %d reader %q...: %d units, %.200s; kept %d units, %.200s; string %d units, %.200s", b, limit, in[:2], u, got, ku, want, su, str)
 				}
 			}

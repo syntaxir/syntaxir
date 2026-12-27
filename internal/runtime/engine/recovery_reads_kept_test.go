@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // TestRecoveryReadsKeptRules checks that the rules whose strict entries a recovery pass reads
@@ -29,7 +30,7 @@ rule letter = [a-z]`)
 					o := ParseOptions{Backend: b, Recognize: recognize, MissingTokens: missing}
 					var c *state.BudgetControl
 					if controlled {
-						o.ComputeReport = new(uint64)
+						o.ComputeReport = new(runtime.ComputeReport)
 						c = state.NewReportControl(o.Limits)
 					}
 					f := optionsFamily(o)

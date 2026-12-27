@@ -16,12 +16,21 @@ import (
 // of a parse after the parse returns, only the emptied buffers of its recorder for the next parse
 // to reuse. Snapshot reads it.
 type Profile struct {
-	totals ProfileSnapshot
-	rows   []*RuleProfile
-	index  map[string]int
+	// profileTable holds the counts of every call, and passes those of the calls of each pass
+	// apart, indexed by Pass.
+	profileTable
+	passes [PassRecovery + 1]profileTable
 	// spare holds the emptied buffers of the last closed recorder, so that the next parse
 	// reuses their capacity; they hold no data of a parse.
 	spare recorderBuffers
+}
+
+// profileTable is a set of counts of a Profile: the totals and a row per rule, in the order of their
+// first call, with the index of each row by rule name.
+type profileTable struct {
+	totals ProfileSnapshot
+	rows   []*RuleProfile
+	index  map[string]int
 }
 
 // recorderBuffers are the buffers of a ProfileRecorder, which grow with the parse.
@@ -47,7 +56,7 @@ const (
 // counts calls that began; the other counts and the times cover only the calls that completed
 // (reported their exit). Positions are in the position unit of each parse, not normalized.
 type ProfileSnapshot struct {
-	// Parses is the number of parses profiled.
+	// Parses is the number of parses profiled: the calls of the start rule in their strict passes.
 	Parses int `json:"parses"`
 	// Entered, Calls, Evals, MemoHits and Skipped total the rules' counts.
 	Entered  int `json:"entered"`
@@ -64,6 +73,18 @@ type ProfileSnapshot struct {
 	Time time.Duration `json:"time"`
 	// Rules holds the rules called or skipped, sorted by name.
 	Rules []RuleProfile `json:"rules"`
+	// Passes holds the counts above apart for each pass of the parses (Pass), indexed by Pass: the
+	// calls of the strict passes, then those of the recovery passes. The counts of the passes add up
+	// to the totals and rows above, except Repeats and MaxEvals, which each pass counts on its own,
+	// so that the totals have the larger MaxEvals of the two. The Parses of a pass counts the parses
+	// that ran it. The snapshots of the passes have no Passes of their own.
+	Passes []PassProfile `json:"passes,omitempty"`
+}
+
+// PassProfile is the part of a ProfileSnapshot that the calls of one pass made.
+type PassProfile struct {
+	Pass Pass `json:"pass"`
+	ProfileSnapshot
 }
 
 // RuleProfile is the cost of one rule.
@@ -97,7 +118,8 @@ type RuleProfile struct {
 	LongestFail   int      `json:"longestFail"`
 	LongestFailAt CallSite `json:"longestFailAt"`
 	// Repeats is the number of calls that evaluated the body at a position and binding level where
-	// an earlier call of the same parse had evaluated it already. MaxEvals is the most evaluating
+	// an earlier call of the same pass of the parse had evaluated it already: the recovery pass
+	// evaluating a rule where the strict pass did is no repeat. MaxEvals is the most evaluating
 	// calls at one position and level, first reached at MaxEvalsAt.
 	Repeats    int      `json:"repeats"`
 	MaxEvals   int      `json:"maxEvals"`
@@ -118,13 +140,24 @@ type SkipReasonCount struct {
 
 // Snapshot returns a copy of the counts, which later parses do not change.
 func (pr *Profile) Snapshot() ProfileSnapshot {
-	s := ProfileSnapshot{Rules: []RuleProfile{}}
-	if pr == nil {
-		return s
+	var t profileTable
+	var passes [PassRecovery + 1]profileTable
+	if pr != nil {
+		t, passes = pr.profileTable, pr.passes
 	}
-	s = pr.totals
-	s.Rules = make([]RuleProfile, len(pr.rows))
-	for i, r := range pr.rows {
+	s := t.snapshot()
+	s.Passes = make([]PassProfile, len(passes))
+	for i := range passes {
+		s.Passes[i] = PassProfile{Pass: Pass(i), ProfileSnapshot: passes[i].snapshot()}
+	}
+	return s
+}
+
+// snapshot returns a copy of the counts of t, without Passes.
+func (t *profileTable) snapshot() ProfileSnapshot {
+	s := t.totals
+	s.Rules = make([]RuleProfile, len(t.rows))
+	for i, r := range t.rows {
 		s.Rules[i] = *r
 		s.Rules[i].SkipReasons = slices.Clone(r.SkipReasons)
 		if s.Rules[i].SkipReasons == nil {
@@ -133,6 +166,7 @@ func (pr *Profile) Snapshot() ProfileSnapshot {
 		slices.SortFunc(s.Rules[i].SkipReasons, func(a, b SkipReasonCount) int { return cmp.Compare(a.Reason, b.Reason) })
 	}
 	slices.SortFunc(s.Rules, func(a, b RuleProfile) int { return cmp.Compare(a.Rule, b.Rule) })
+	s.Passes = nil
 	return s
 }
 
@@ -173,16 +207,22 @@ func (r *ProfileRecorder) Hotspot() string {
 }
 
 // row returns the index of the row of the rule name, adding it if needed.
-func (pr *Profile) row(name string) int {
-	if i, ok := pr.index[name]; ok {
+func (t *profileTable) row(name string) int {
+	if i, ok := t.index[name]; ok {
 		return i
 	}
-	if pr.index == nil {
-		pr.index = map[string]int{}
+	if t.index == nil {
+		t.index = map[string]int{}
 	}
-	pr.index[name] = len(pr.rows)
-	pr.rows = append(pr.rows, &RuleProfile{Rule: name})
-	return len(pr.rows) - 1
+	t.index[name] = len(t.rows)
+	t.rows = append(t.rows, &RuleProfile{Rule: name})
+	return len(t.rows) - 1
+}
+
+// pass returns the table of the counts of the pass p. A value that names no pass counts as the
+// recovery pass, the last one.
+func (pr *Profile) pass(p Pass) *profileTable {
+	return &pr.passes[min(p, PassRecovery)]
 }
 
 // ProfileRecorder adds the events of one parse to a Profile. Parsers make one per parse
@@ -195,6 +235,9 @@ type ProfileRecorder struct {
 	// holds (Discard); open counts per row the calls in progress (for Time).
 	recorderBuffers
 	parsePeak int // the most entries seen has held in this parse
+	// pass is the pass of the calls being recorded: the calls of a pass make no repeat of those of
+	// another, so seen starts empty in each pass.
+	pass Pass
 	// excluded is the time excluded from the calls so far (the trace functions), and paused the
 	// time the parse was paused for one.
 	excluded time.Duration
@@ -202,10 +245,12 @@ type ProfileRecorder struct {
 }
 
 type profileFrame struct {
-	row      int
-	start    time.Time
-	excluded time.Duration // excluded at start
-	child    time.Duration
+	// row is the row of the call in the totals of the profile and prow in those of its pass.
+	row, prow int
+	pass      Pass
+	start     time.Time
+	excluded  time.Duration // excluded at start
+	child     time.Duration
 }
 
 type profileKey struct {
@@ -234,19 +279,33 @@ func (r *ProfileRecorder) Record(e TraceEvent) {
 	}
 	now := time.Now()
 	pr := r.pr
+	if e.Kind != TraceExit && e.Pass != r.pass && len(r.stack) == 0 {
+		// A pass starts: the evaluations of the strict pass are no earlier evaluations of the
+		// recovery pass.
+		r.pass = e.Pass
+		clear(r.seen)
+	}
 	switch e.Kind {
 	case TraceEnter:
+		pt := pr.pass(e.Pass)
 		if len(r.stack) == 0 {
-			pr.totals.Parses++
+			// Each parse runs its strict pass once, and the call of the start rule appears once in
+			// each pass: the recovery pass is no parse of its own.
+			if e.Pass == PassStrict {
+				pr.totals.Parses++
+			}
+			pt.totals.Parses++
 		}
-		i := pr.row(e.Rule)
+		i, j := pr.row(e.Rule), pt.row(e.Rule)
 		for len(r.open) <= i {
 			r.open = append(r.open, 0)
 		}
 		r.open[i]++
 		pr.rows[i].Entered++
+		pt.rows[j].Entered++
 		pr.totals.Entered++
-		r.stack = append(r.stack, profileFrame{row: i, start: now, excluded: r.excluded})
+		pt.totals.Entered++
+		r.stack = append(r.stack, profileFrame{row: i, prow: j, pass: e.Pass, start: now, excluded: r.excluded})
 	case TraceExit:
 		r.exit(e, now)
 	case TraceSkipped:
@@ -257,16 +316,23 @@ func (r *ProfileRecorder) Record(e TraceEvent) {
 
 func (r *ProfileRecorder) skipped(e TraceEvent) {
 	pr := r.pr
-	row := pr.rows[pr.row(e.Rule)]
-	row.Skipped++
-	pr.totals.Skipped++
+	for _, t := range [...]*profileTable{&pr.profileTable, pr.pass(e.Pass)} {
+		row := t.rows[t.row(e.Rule)]
+		row.Skipped++
+		t.totals.Skipped++
+		row.addSkip(e.SkipReason)
+	}
+}
+
+// addSkip counts a call skipped for the reason reason.
+func (row *RuleProfile) addSkip(reason SkipReason) {
 	for i := range row.SkipReasons {
-		if row.SkipReasons[i].Reason == e.SkipReason {
+		if row.SkipReasons[i].Reason == reason {
 			row.SkipReasons[i].Count++
 			return
 		}
 	}
-	row.SkipReasons = append(row.SkipReasons, SkipReasonCount{Reason: e.SkipReason, Count: 1})
+	row.SkipReasons = append(row.SkipReasons, SkipReasonCount{Reason: reason, Count: 1})
 }
 
 // Resume tells r that the trace functions have handled the last event recorded: the time from
@@ -287,29 +353,72 @@ func (r *ProfileRecorder) exit(e TraceEvent, now time.Time) {
 	c := r.stack[len(r.stack)-1]
 	r.stack = r.stack[:len(r.stack)-1]
 	d := now.Sub(c.start) - (r.excluded - c.excluded)
-	row := pr.rows[c.row]
-	row.SelfTime += d - c.child
 	r.open[c.row]--
-	if r.open[c.row] == 0 {
+	examined := max(e.Examined-e.Pos, 0)
+	root := len(r.stack) == 0
+	if !root {
+		r.stack[len(r.stack)-1].child += d
+	}
+	// The evaluations of the call at its position and level so far in its pass, this one included.
+	var n int32
+	if !e.Memo && e.Evals > 0 {
+		if r.seen == nil {
+			r.seen = map[profileKey]int32{}
+		}
+		k := profileKey{row: int32(c.row), level: int32(e.Level), pos: e.Pos}
+		n = r.seen[k] + 1
+		r.seen[k] = n
+		if n == 1 && len(r.seen) > r.parsePeak {
+			r.parsePeak = len(r.seen)
+			r.seenPeak = max(r.seenPeak, r.parsePeak)
+		}
+	}
+	// A call of a rule within a call of the same rule counts its time once: the passes do not
+	// interleave, so the calls in progress of the rule are those of the pass of the call.
+	outer := r.open[c.row] == 0
+	pt := pr.pass(c.pass)
+	site := lazySite{e: &e}
+	pr.totals.add(pr.rows[c.row], e, c, d, examined, root, outer, n, &site)
+	pt.totals.add(pt.rows[c.prow], e, c, d, examined, root, outer, n, &site)
+}
+
+// lazySite is the call site of the exit e, which it reads from the parser on first use only.
+type lazySite struct {
+	e    *TraceEvent
+	site CallSite
+	read bool
+}
+
+func (l *lazySite) get() CallSite {
+	if !l.read {
+		l.site, l.read = callSite(*l.e), true
+	}
+	return l.site
+}
+
+// add counts in t, whose row of the rule is row, the exit e of the call c, which took the time d,
+// examined the input examined and is the n-th evaluating call at its position and level in its pass
+// (0 for one that did not evaluate), at site. root reports the call of the start rule, and outer a call that no
+// call of the same rule encloses.
+func (t *ProfileSnapshot) add(row *RuleProfile, e TraceEvent, c profileFrame, d time.Duration, examined int, root, outer bool, n int32, site *lazySite) {
+	row.SelfTime += d - c.child
+	if outer {
 		row.Time += d
 	}
-	examined := max(e.Examined-e.Pos, 0)
-	if n := len(r.stack); n > 0 {
-		r.stack[n-1].child += d
-	} else {
-		pr.totals.Time += d
-		pr.totals.Examined += examined
-		pr.totals.ReusedElements += e.ReusedElements
+	if root {
+		t.Time += d
+		t.Examined += examined
+		t.ReusedElements += e.ReusedElements
 	}
 	row.Calls++
-	pr.totals.Calls++
+	t.Calls++
 	row.Evals += e.Evals
-	pr.totals.Evals += e.Evals
+	t.Evals += e.Evals
 	row.ReusedElements += e.ReusedElements
 	row.Examined += examined
 	if e.Memo {
 		row.MemoHits++
-		pr.totals.MemoHits++
+		t.MemoHits++
 	}
 	if e.Matched {
 		row.Matched++
@@ -320,28 +429,16 @@ func (r *ProfileRecorder) exit(e TraceEvent, now time.Time) {
 			row.Wasted += examined
 			if examined > row.LongestFail {
 				row.LongestFail = examined
-				row.LongestFailAt = callSite(e)
+				row.LongestFailAt = site.get()
 			}
 		}
 	}
-	if !e.Memo && e.Evals > 0 {
-		if r.seen == nil {
-			r.seen = map[profileKey]int32{}
-		}
-		k := profileKey{row: int32(c.row), level: int32(e.Level), pos: e.Pos}
-		n := r.seen[k] + 1
-		r.seen[k] = n
-		if n == 1 && len(r.seen) > r.parsePeak {
-			r.parsePeak = len(r.seen)
-			r.seenPeak = max(r.seenPeak, r.parsePeak)
-		}
-		if n > 1 {
-			row.Repeats++
-		}
-		if int(n) > row.MaxEvals {
-			row.MaxEvals = int(n)
-			row.MaxEvalsAt = callSite(e)
-		}
+	if n > 1 {
+		row.Repeats++
+	}
+	if int(n) > row.MaxEvals {
+		row.MaxEvals = int(n)
+		row.MaxEvalsAt = site.get()
 	}
 }
 

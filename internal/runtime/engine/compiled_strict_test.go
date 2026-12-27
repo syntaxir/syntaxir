@@ -13,6 +13,7 @@ import (
 	checkpkg "syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // skipLeaders is a grammar whose strict passes have rule flags of their own: the left call of a in
@@ -307,12 +308,12 @@ func TestStrictPassMemoOfSkipCalls(t *testing.T) {
 				continue
 			}
 			units := func(n int) uint64 {
-				var u uint64
+				var u runtime.ComputeReport
 				in := strings.Repeat("q", n) + strings.Repeat("z", n)
 				if _, err := p.ParseWith("main", in, ParseOptions{Backend: b, NoRecovery: true, ComputeReport: &u}); err == nil {
 					t.Fatalf("%s %v: the strict pass accepts %q", name, b, in)
 				}
-				return u
+				return u.Units
 			}
 			if small, large := units(64), units(256); large > 6*small {
 				t.Errorf("%s %v: the strict pass counts %d units on m=64 and %d on m=256", name, b, small, large)
@@ -323,9 +324,9 @@ func TestStrictPassMemoOfSkipCalls(t *testing.T) {
 	// place and not memoized.
 	once := mustCompile(t, strings.Replace(skipSecondCall, `#recover(skip=r "y")`, `#recover(skip="y")`, 1))
 	units := func(n int) uint64 {
-		var u uint64
+		var u runtime.ComputeReport
 		once.ParseWith("main", strings.Repeat("q", n)+strings.Repeat("z", n), ParseOptions{Backend: Bytecode, NoRecovery: true, ComputeReport: &u})
-		return u
+		return u.Units
 	}
 	if small, large := units(64), units(256); large <= 6*small {
 		t.Errorf("without the call of the skip, the strict pass counts %d units on m=64 and %d on m=256", small, large)
@@ -479,12 +480,12 @@ rule item = "a" ";"`)
 			strict bool
 		}{{"a;a;a;", false}, {"a;a;a;", true}, {"a;b;a;", true}} {
 			units := func(p *Program) uint64 {
-				var u uint64
+				var u runtime.ComputeReport
 				_, err := p.ParseWith("main", c.input, ParseOptions{Backend: b, NoRecovery: c.strict, ComputeReport: &u})
 				if (err == nil) != (c.input == "a;a;a;") {
 					t.Fatalf("%v %q: %v", b, c.input, err)
 				}
-				return u
+				return u.Units
 			}
 			if got, want := units(with), units(without); got != want {
 				t.Errorf("%v %q strict-only %v: %d units with the #recover, %d without", b, c.input, c.strict, got, want)

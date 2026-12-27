@@ -82,7 +82,14 @@ func printProfile(w io.Writer, prof *instrument.ProfileSnapshot, rules []instrum
 	fmt.Fprintf(w, "result: %s\n", result)
 	fmt.Fprintf(w, "examined %d positions in %s (profiling included)\n", prof.Examined, dur(prof.Time))
 	fmt.Fprintf(w, "%d calls, %d body evaluations, %d memo hits (%.0f%% of calls)\n", prof.Calls, prof.Evals, prof.MemoHits, pct(prof.MemoHits, prof.Calls))
-	fmt.Fprintf(w, "%d reused repetition elements (completed root calls)\n\n", prof.ReusedElements)
+	fmt.Fprintf(w, "%d reused repetition elements (completed root calls)\n", prof.ReusedElements)
+	if len(prof.Passes) > int(instrument.PassRecovery) {
+		if rp := prof.Passes[instrument.PassRecovery]; rp.Entered > 0 || rp.Skipped > 0 {
+			sp := prof.Passes[instrument.PassStrict]
+			fmt.Fprintf(w, "strict pass: %d calls, %d body evaluations in %s; recovery pass: %d calls, %d body evaluations in %s\n", sp.Calls, sp.Evals, dur(sp.Time), rp.Calls, rp.Evals, dur(rp.Time))
+		}
+	}
+	fmt.Fprintln(w)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
 	fmt.Fprintln(tw, "rule\tcalls\tevals\tmemo\tmatched\tfailed\trepeats\tconsumed\twasted\ttime\tself\tself%\treused\t")
 	for _, r := range rules {

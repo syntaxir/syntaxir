@@ -180,7 +180,8 @@ func TestDocumentUnitsIndependentOfLimit(t *testing.T) {
 	for _, r := range runs {
 		t.Run(r.name, func(t *testing.T) {
 			total := func(opts ...sxirruntime.ParseOption) uint64 {
-				var last, sum uint64
+				var sum uint64
+				var last sxirruntime.ComputeReport
 				edit, parse, err := r.make(append([]sxirruntime.ParseOption{sxirruntime.WithComputeReport(&last)}, opts...)...)
 				if err != nil {
 					t.Fatal(err)
@@ -188,7 +189,7 @@ func TestDocumentUnitsIndependentOfLimit(t *testing.T) {
 				if err := parse(); err != nil {
 					t.Fatal(err)
 				}
-				sum += last
+				sum += last.Units
 				for i := range edits {
 					if i%2 == 0 {
 						err = edit(at, at, "z")
@@ -201,7 +202,7 @@ func TestDocumentUnitsIndependentOfLimit(t *testing.T) {
 					if err := parse(); err != nil {
 						t.Fatal(err)
 					}
-					sum += last
+					sum += last.Units
 				}
 				return sum
 			}

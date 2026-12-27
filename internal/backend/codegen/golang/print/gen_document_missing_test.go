@@ -167,12 +167,12 @@ func generatedDocumentInsertionMismatches(t *testing.T, goBin, lib string, cases
 			return res
 		}
 		parse := func(what string, opts ...sxirruntime.ParseOption) {
-			var units uint64
+			var units sxirruntime.ComputeReport
 			if countUnits {
 				opts = append(opts, sxirruntime.WithComputeReport(&units))
 			}
 			n, err := d.%[2]s(opts...)
-			res.Units = append(res.Units, units)
+			res.Units = append(res.Units, units.Units)
 			bn, berr := g%[1]d.%[2]s(d.Text(), append(opts, g%[1]d.WithUnit(u), sxirruntime.WithMissingTokens(v.Limit))...)
 			if got, want := show(n, err), show(bn, berr); got != want {
 				res.Diffs = append(res.Diffs, fmt.Sprintf("%%s, text %%q:\n document     %%s\n from scratch %%s", what, d.Text(), got, want))
@@ -315,11 +315,11 @@ func engineDocumentInsertionUnits(t *testing.T, prog *engine.Program, v document
 	}
 	var out []uint64
 	parse := func(opts ...sxirruntime.ParseOption) {
-		var units uint64
+		var units sxirruntime.ComputeReport
 		po := o
 		engine.Apply(&po, append(opts, sxirruntime.WithComputeReport(&units)))
 		d.ParseWith(po)
-		out = append(out, units)
+		out = append(out, units.Units)
 	}
 	parse()
 	for _, e := range v.Edits {

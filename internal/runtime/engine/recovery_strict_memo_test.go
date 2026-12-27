@@ -40,12 +40,12 @@ func TestStrictPassMemoizesRecoveryRules(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var u uint64
+		var u runtime.ComputeReport
 		in := strings.Repeat("q", m) + strings.Repeat("z", m)
 		if _, err := p.OnBackend(engine.Closure).Parse(in, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&u))); err == nil {
 			t.Fatalf("%d: the strict pass accepted q^m z^m", m)
 		}
-		return u
+		return u.Units
 	}
 	const m = 400
 	small, large := units(strictMemoGrammar, m), units(strictMemoGrammar, 4*m)

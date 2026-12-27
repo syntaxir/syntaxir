@@ -129,13 +129,13 @@ func parsed(t *testing.T, w *workload, what string, ok bool, err error) {
 // spentUnits returns the compute units of a parse.
 func spentUnits(t *testing.T, w *workload, r route, input string) uint64 {
 	t.Helper()
-	var n uint64
+	var n sxirruntime.ComputeReport
 	ok, err := r.run(input, sxirruntime.WithComputeReport(&n))
 	parsed(t, w, r.name, ok, err)
-	if n == 0 {
+	if n.Units == 0 {
 		t.Fatalf("%s %s: no units reported", w.name, r.name)
 	}
-	return n
+	return n.Units
 }
 
 // allocs returns the objects and bytes that a parse allocates.
@@ -274,7 +274,7 @@ func tsUnits(t *testing.T) []metrics.Metric {
 			"units.mjs": `import { readFileSync } from "node:fs";
 const p = await import("./parser.ts");
 const input = readFileSync(new URL("./input.txt", import.meta.url), "utf8");
-const report = { units: 0 };
+const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
 const r = p.parseWithOptions(input, { computeReport: report });
 console.log(JSON.stringify({ units: report.units, tree: r.node !== null, error: r.error === null ? "" : String(r.error.message) }));
 `,
@@ -347,9 +347,9 @@ func controlMetrics(t *testing.T) []metrics.Metric {
 			}
 		}
 		spent := func(input string) uint64 {
-			var n uint64
+			var n sxirruntime.ComputeReport
 			parse(input, sxirruntime.WithComputeReport(&n))
-			return n
+			return n.Units
 		}
 		allocated := func(input string) uint64 {
 			n, _ := leastAllocs(parseWarmRuns, func() { parse(input) })

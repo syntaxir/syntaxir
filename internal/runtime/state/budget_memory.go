@@ -100,7 +100,7 @@ func (c *BudgetControl) checkMemory() {
 		c.memSeen = used
 	}
 	if used > c.Limits.Memory {
-		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitMemory, Limit: c.Limits.Memory, Used: used}})
+		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitMemory, Limit: c.Limits.Memory, Used: used, Pass: c.Pass}})
 	}
 }
 

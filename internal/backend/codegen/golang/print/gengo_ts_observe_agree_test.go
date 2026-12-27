@@ -42,8 +42,10 @@ const inputs = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const maxDepth = MAXDEPTH;
 const untimed = (profile) => {
   const s = profile.snapshot();
-  s.time = 0;
-  for (const r of s.rules) { r.time = 0; r.selfTime = 0; }
+  for (const t of [s, ...(s.passes ?? [])]) {
+    t.time = 0;
+    for (const r of t.rules) { r.time = 0; r.selfTime = 0; }
+  }
   return s;
 };
 const message = (err) => err === null ? "<nil>" : String(err.message);

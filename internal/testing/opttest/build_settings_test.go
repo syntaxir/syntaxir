@@ -9,6 +9,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // TestBuildSettingsKeepTheEngines checks the optimizations that a build decides on the engines: those
@@ -66,14 +67,14 @@ func engineRuns(t *testing.T, c codegentest.Case, s pass.Settings) string {
 	for _, in := range c.Inputs {
 		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 			for _, recognize := range []bool{false, true} {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
-				out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units)
+				out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units.Units)
 			}
-			var units uint64
+			var units sxirruntime.ComputeReport
 			events := 0
 			n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, ComputeReport: &units, Trace: func(engine.TraceEvent) { events++ }})
-			out = fmt.Appendf(out, "\n%q %v traced: %s units=%d events=%d", in, b, codegentest.ResultJSON(n, err), units, events)
+			out = fmt.Appendf(out, "\n%q %v traced: %s units=%d events=%d", in, b, codegentest.ResultJSON(n, err), units.Units, events)
 			d, err := prog.NewDocumentWith("", in, engine.ParseOptions{Backend: b})
 			if err != nil {
 				out = fmt.Appendf(out, "\n%q %v document: %v", in, b, err)

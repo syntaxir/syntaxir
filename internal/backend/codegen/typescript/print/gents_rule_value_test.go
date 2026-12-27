@@ -429,14 +429,14 @@ func TestTranscript(t *testing.T) {
 			unit  PositionUnit
 		}{{"CodePoints", CodePoints}, {"Bytes", Bytes}} {
 			for _, name := range NAMES {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				v, err := ParseRuleValue(name, in, WithUnit(unit.unit), sxirruntime.WithComputeReport(&units)MISSING)
 				// A failed parse has no value in TypeScript, where it is null; Go returns the zero value of the type.
 				rv := reflect.ValueOf(v)
 				if err != nil && (!rv.IsValid() || rv.IsZero()) {
 					v = nil
 				}
-				line := map[string]any{"rule": name, "unit": unit.label, "input": hex.EncodeToString([]byte(in)), "value": v, "units": units, "error": nil}
+				line := map[string]any{"rule": name, "unit": unit.label, "input": hex.EncodeToString([]byte(in)), "value": v, "units": units.Units, "error": nil}
 				if err != nil {
 					line["error"] = err.Error()
 				}
@@ -471,7 +471,7 @@ for (const hex of inputs) {
   for (const [label, unit] of units) {
     for (const name of names) {
       const r = p.parseRuleValue(name, input, unit);
-      const report = { units: 0 };
+      const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
       const o = missing === 0 ? p.parseRuleValueWithOptions(name, input, { unit, computeReport: report })
         : p.parseRuleValueWithOptions(name, input, { unit, computeReport: report, missingTokens: missing });
       if (missing === 0 && (JSON.stringify(r.value, replacer) !== JSON.stringify(o.value, replacer) || message(r.error) !== message(o.error))) {

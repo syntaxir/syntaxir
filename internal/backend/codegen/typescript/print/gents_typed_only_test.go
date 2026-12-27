@@ -163,8 +163,8 @@ for (const missingTokens of limits) for (const unit of [full.CodePoints, full.By
       const vf = typed(full.parseRuleValueWithOptions(name, input, { unit, missingTokens }));
       const vo = typed(only.parseRuleValueWithOptions(name, input, { unit, missingTokens }));
       if (vf !== vo) failures.push("limit " + missingTokens + " unit " + unit + " input " + i + ": parseRuleValue " + name + " " + vf + ", typed-only " + vo);
-      const cf = { units: 0 };
-      const co = { units: 0 };
+      const cf = { units: 0, strictUnits: 0, recoveryUnits: 0 };
+      const co = { units: 0, strictUnits: 0, recoveryUnits: 0 };
       full.parseRuleValueWithOptions(name, input, { unit, missingTokens, computeReport: cf });
       only.parseRuleValueWithOptions(name, input, { unit, missingTokens, computeReport: co });
       if (cf.units !== co.units) failures.push("limit " + missingTokens + " unit " + unit + " input " + i + ": parseRuleValueWithOptions " + name + " charges " + cf.units + " units, typed-only " + co.units);

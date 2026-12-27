@@ -120,7 +120,23 @@ function errorView(e:Error|null):unknown{return e===null?null:{name:e.name,messa
 // The reference parser is generated without observability: it rejects the profile and trace options.
 function plain(o:p.ParseOptions):p.ParseOptions{const {profile,trace,traceRules,traceMaxDepth,...rest}=o;void profile;void trace;void traceRules;void traceMaxDepth;return rest}
 check(String(reference.parseWithOptions("a",{profile:new reference.Profile()}).error?.message).includes("observability"),"a parser without observability rejects the profile option");
-function counts(s:p.ProfileSnapshot):unknown{return {...s,time:0,rules:s.rules.map(r=>({...r,time:0,selfTime:0}))}}
+function counts(s:p.ProfileSnapshot):unknown{return {...s,time:0,rules:s.rules.map(r=>({...r,time:0,selfTime:0})),passes:s.passes?.map(x=>counts(x))}}
+const emptyCounts={parses:0,entered:0,calls:0,evals:0,memoHits:0,skipped:0,reusedElements:0,examined:0,time:0,rules:[]};
+// checkPasses checks the counts of the passes of s: they add up to the totals, and without a recovery
+// pass those of the strict pass are the totals.
+function checkPasses(s:p.ProfileSnapshot):void{
+ const passes=s.passes??[];
+ const {passes:_,...totals}=s;void _;
+ check(passes.length===2&&passes[0]!.pass==="strict"&&passes[1]!.pass==="recovery","the passes of a profile");
+ const sum=(f:(x:p.ProfileSnapshot)=>number)=>f(passes[0]!)+f(passes[1]!);
+ check(sum(x=>x.parses)===s.parses&&sum(x=>x.entered)===s.entered&&sum(x=>x.calls)===s.calls&&sum(x=>x.evals)===s.evals&&sum(x=>x.memoHits)===s.memoHits&&sum(x=>x.skipped)===s.skipped,"the passes add up");
+ const {pass:__,...strict}=passes[0]!;void __;
+ const {pass:___,...recovery}=passes[1]!;void ___;
+ if(recovery.parses===0){
+  check(stable(counts(strict))===stable(counts(totals)),"the strict pass has the totals");
+  check(stable(recovery)===stable(emptyCounts),"the recovery pass has no counts");
+ }
+}
 // A profile counts each pass of a parse as a parse: each enters the start rule at depth 1, and the
 // evaluations at a position and binding level count from the start of each pass, which is its own
 // parse, so the recovery pass repeats none of the strict pass's.
@@ -130,6 +146,7 @@ function checkProfile(s:p.ProfileSnapshot,events:readonly p.TraceEvent[]):void{
  const exits=events.filter(e=>e.kind==="exit"),entries=events.filter(e=>e.kind==="enter"),skips=events.filter(e=>e.kind==="skipped");
  check(s.parses===entries.filter(e=>e.depth===1).length&&s.entered===entries.length&&s.calls===exits.length&&s.evals===exits.reduce((a,e)=>a+e.evals,0)&&s.memoHits===exits.filter(e=>e.memo).length&&s.skipped===skips.length,"event totals");
  check(Number.isFinite(s.time)&&s.time>=0,"root time");
+ checkPasses(s);
  check(stable(s.rules.map(r=>r.rule))===stable(Array.from(new Set(events.map(e=>e.rule))).sort()),"sorted complete rows");
  for(const r of s.rules){
   const calls=exits.filter(e=>e.rule===r.rule),seen=new Map<string,number>();let repeats=0,max=0,at={pos:0,line:0,col:0,level:0};
@@ -153,7 +170,7 @@ const routes:Route[]=[
 ];
 TYPEDROUTE
 const source=INPUT;
-check(stable(new p.Profile().snapshot())===stable({parses:0,entered:0,calls:0,evals:0,memoHits:0,skipped:0,reusedElements:0,examined:0,time:0,rules:[]}),"empty profile");
+check(stable(new p.Profile().snapshot())===stable({...emptyCounts,passes:[{pass:"strict",...emptyCounts},{pass:"recovery",...emptyCounts}]}),"empty profile");
 for(const route of routes)for(const unit of [p.CodePoints,p.Bytes])for(const controlled of [false,true]){
  const options={unit,limits:{compute:controlled?100000:0}};
  const profile=new p.Profile();let events:p.TraceEvent[]=[];

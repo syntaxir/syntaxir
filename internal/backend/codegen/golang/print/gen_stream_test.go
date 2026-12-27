@@ -1369,10 +1369,11 @@ func TestBudgetControls(t *testing.T) {
 	// A Compute limit of half the units of the whole stream stops it after some elements and before
 	// the last, past the limit and within the overshoot of the coarse checks.
 	long := strings.Repeat(input, 1000)
-	var total uint64
-	if err := ParseStream(strings.NewReader(long), func(Node) error { return nil }, sxirruntime.WithComputeReport(&total)); err != nil {
+	var report sxirruntime.ComputeReport
+	if err := ParseStream(strings.NewReader(long), func(Node) error { return nil }, sxirruntime.WithComputeReport(&report)); err != nil {
 		t.Fatal(err)
 	}
+	total := report.Units
 	half := total / 2
 	if half <= 2*4096 {
 		t.Fatalf("a stream of %d units does not exceed half its units by the overshoot", total)

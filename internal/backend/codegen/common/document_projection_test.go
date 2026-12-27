@@ -21,6 +21,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // documentProjectionCases are grammars whose long repetition the programs project (a list read only
@@ -121,7 +122,7 @@ func requireResumedProjection(t *testing.T, g *ast.Grammar) {
 // backend b and returns what it prints for each parse, and the elements resumed in all.
 func documentProjectionEngine(t *testing.T, src string, opts check.Options, b engine.Backend, script documentStatsScript) (string, int) {
 	t.Helper()
-	var units uint64
+	var units sxirruntime.ComputeReport
 	d, err := compileBare(t, src, opts).NewDocumentWith("main", script.Text, engine.ParseOptions{Backend: b, ComputeReport: &units})
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +141,7 @@ func documentProjectionEngine(t *testing.T, src string, opts check.Options, b en
 		if n.IsValid() {
 			tree = n.String()
 		}
-		fmt.Fprintln(&out, s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, units, end, err != nil, tree)
+		fmt.Fprintln(&out, s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, units.Units, end, err != nil, tree)
 	}
 	show()
 	for _, e := range script.Edits {
@@ -211,7 +212,7 @@ func main() {
 		panic(err)
 	}
 	show := func() {
-		var units uint64
+		var units sxirruntime.ComputeReport
 		n, err := d.Parse(sxirruntime.WithComputeReport(&units))
 		end := -1
 		if n.IsValid() {
@@ -222,7 +223,7 @@ func main() {
 		if n.IsValid() {
 			tree = n.String()
 		}
-		fmt.Println(s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, units, end, err != nil, tree)
+		fmt.Println(s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, units.Units, end, err != nil, tree)
 	}
 	show()
 	for _, e := range c.Edits {
@@ -241,7 +242,7 @@ func documentProjectionTS(t *testing.T, g *ast.Grammar, script string) string {
 	return codegentest.RunTSGrammarScriptWith(t, g, `import { createDocument } from "./parser.ts";
 const c = `+script+`;
 const d = createDocument(c.Text).document;
-const show = () => { const u = { units: 0 }; const r = d.parse({ computeReport: u }); const s = d.stats(); console.log(s.evaluated, s.reused, s.memoHits, s.resumedElements, u.units, r.node === null ? -1 : r.node.end, r.error !== null, r.node === null ? "-" : r.node.toString()); };
+const show = () => { const u = { units: 0, strictUnits: 0, recoveryUnits: 0 }; const r = d.parse({ computeReport: u }); const s = d.stats(); console.log(s.evaluated, s.reused, s.memoHits, s.resumedElements, u.units, r.node === null ? -1 : r.node.end, r.error !== null, r.node === null ? "-" : r.node.toString()); };
 show();
 for (const e of c.Edits) {
   const err = d.edit(e[0], e[1], e[2]);

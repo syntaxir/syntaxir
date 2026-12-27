@@ -3,6 +3,13 @@
 /** An actual rule entry, completed call, or identifiable dispatch skip. */
 export type TraceKind = "enter" | "exit" | "skipped";
 
+/**
+ * The pass of a parse that made an event or a limit stop: "strict", the parse with recovery off, or
+ * "recovery", the pass that follows a strict pass that fails with a syntax error when the parse has
+ * recovery enabled. A parse without recovery runs its strict pass alone.
+ */
+export type Pass = "strict" | "recovery";
+
 /** Why a call was not made: "first-character" for a first-character dispatch skip, "" otherwise. */
 export type SkipReason = "" | "first-character";
 
@@ -12,6 +19,7 @@ export type SkipReason = "" | "first-character";
  */
 export interface TraceEvent {
   readonly kind: TraceKind;
+  readonly pass: Pass;
   readonly rule: string;
   readonly level: number;
   readonly depth: number;
@@ -69,6 +77,8 @@ export class Observation {
   private rules: Set<string> | null;
   private readonly maxDepth: number;
   protected readonly stack: ObservationCall[] = [];
+  /** The pass whose calls the observation delivers: the strict pass until startRecoveryPass. */
+  pass: Pass = "strict";
 
   constructor(o: ResolvedParseOptions, parser: ObservedState) {
     this.traces = o.traces;
@@ -78,6 +88,9 @@ export class Observation {
     this.rules = o.traces.length === 0 ? new Set() : o.traceRules.length === 0 ? null : new Set(o.traceRules);
     this.maxDepth = o.traceMaxDepth;
   }
+
+  // startRecoveryPass makes the events that follow those of the recovery pass.
+  startRecoveryPass(): void { this.pass = "recovery"; }
 
   // discard tells the profiles that a stream discarded the input before pos.
   discard(pos: number): void {
@@ -105,7 +118,7 @@ export class Observation {
     // Delivered objects never double as internal stack frames. A trace function may retain or
     // mutate its copy without changing later events, other functions' copies or call counts.
     const event: TraceEvent = {
-      kind, rule: call.rule, level: call.level, depth: call.depth, pos: call.pos, lookahead: call.lookahead,
+      kind, pass: this.pass, rule: call.rule, level: call.level, depth: call.depth, pos: call.pos, lookahead: call.lookahead,
       matched, end, memo: call.memo, evals: call.evals,
       reusedElements: kind === "exit" ? this.resumedNow() - call.resumed : 0, examined, skipReason,
     };
