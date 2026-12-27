@@ -385,7 +385,8 @@ API.
   depth, the context and the compute limits; it MUST NOT change the unit.
 - `ParseStats` counts the rule evaluations (`Evaluated`) and reuses (`Reused`) of the
   last parse: the reused memo results (`MemoHits`) and the elements of repetitions
-  that it resumed (`ResumedElements`). `Parse` reuses and resumes them by the rules of
+  that it resumed (`ResumedElements`), in total and, as `Strict` and `Recovery`, for each
+  pass ([Statistics](documents.md#statistics)). `Parse` reuses and resumes them by the rules of
   the engine's [Reuse Model](documents.md#reuse-model), so its `Stats` equal the
   engine's after the same grammar, text and edits. `ParseValue` keeps its own typed
   memo and repetition records, which it reuses and resumes by the same rules, so the
@@ -429,11 +430,15 @@ and, with `-types`, `parseValue(options?)`.
   callback, returns an error.
 - A parse reuses the memo results of earlier parses that the edits since left valid
   and resumes the runs of repetitions, by the rules of the Go `Document`. `stats()`
-  returns `{ evaluated, reused, memoHits, resumedElements }`, the rule evaluations,
-  the reused results, and among them the memo hits and the resumed elements of
-  repetitions of the last parse, which equal the Go `Stats` after `Parse` of the same
-  grammar, text and edits, and after `ParseValue`; `parseValue` converts the result of
-  such a parse.
+  returns a `DocumentStats`, which extends `PassStats`, `{ evaluated, reused, memoHits,
+  resumedElements }`: the rule evaluations, the reused results, and among them the memo
+  hits and the resumed elements of repetitions of the last parse. Its `strict` and
+  `recovery`, each a `PassStats`, hold those of each [pass](documents.md#recovery), and
+  the counts of the `DocumentStats` are their sums; `recovery` is zero when no recovery
+  pass ran, and a parse without [recovery enabled](parsing.md#strict-first-recovery), or
+  strict-only, has all its counts in `strict`. They equal the Go `Stats` after `Parse`
+  of the same grammar, text and edits, and after `ParseValue`; `parseValue` converts the
+  result of such a parse.
 - A returned tree can share nodes with the results of later parses, so mutating it
   can change what they contain. A reused result whose position an edit moved is
   returned in copies, which leave earlier trees unchanged.
