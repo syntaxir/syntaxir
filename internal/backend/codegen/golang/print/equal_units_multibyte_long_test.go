@@ -39,7 +39,10 @@ func TestEqualUnitsMultiByteMutants(t *testing.T) {
 		file, fn, old, new string
 		opt                map[string]int
 	}{
-		{"units.go", "MatchLiteralLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
+		// The parsers of the corpus match every literal without a value in a parse that reads its input
+		// in place untracked, so they reach the in-place charge of the match, and its general count only
+		// in the library's own tests (TestLiteralInPlaceMutantsFail).
+		{"units.go", "MatchLiteralLogical", "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)", "p.Units += uint64(len(text))", nil},
 		{"units.go", "MatchLiteralFoldLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
 		{"units.go", "ClassSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, classTables},
 		{"units.go", "ClassesSkipLogical", "p.Units += p.unitsIn(start, p.Pos)", bytesIn, nil},
