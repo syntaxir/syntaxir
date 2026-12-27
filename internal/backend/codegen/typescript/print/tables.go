@@ -8,8 +8,8 @@ import (
 )
 
 // A Parser is a TypeScript parser of a program as the TypeScript backend decided it: the program, the
-// recognizer, the insertion program and its recognizer, the start rule and the options, which
-// Validate checked.
+// recognizer, the insertion program and its recognizer, the strict program and its recognizer, the
+// start rule and the options, which Validate checked.
 type Parser struct {
 	Prog *common.Program
 	Rec  *common.Program // the recognizer, or nil
@@ -17,13 +17,19 @@ type Parser struct {
 	// run, and its recognizer, which the recognitions with it enabled run, each nil if the parser has
 	// none: only a parser of a grammar with #missing has them, a recognize-only one only InsRec.
 	Ins, InsRec *common.Program
-	Start       *common.Rule
-	Opts        common.GenOptions
+	// Strict and StrictRec are the strict program, which the strict passes of the parses with recovery
+	// enabled run, and its recognizer, which the strict passes of recognitions run, each nil if the
+	// parser has none: only a parser of a grammar whose strict pass has rule flags of its own
+	// (check.Model.StrictFlags) has them, a recognize-only one only StrictRec. Without them the strict
+	// passes run the Node table and the recognizer.
+	Strict, StrictRec *common.Program
+	Start             *common.Rule
+	Opts              common.GenOptions
 }
 
 // Tables returns the rule tables of the parser as the feature analysis reads them: the Node table,
-// the recognizer, and the tables of the insertion program and of its recognizer, which insert missing
-// tokens.
+// the recognizer, the tables of the insertion program and of its recognizer, which insert missing
+// tokens, and the tables of the strict program and of its recognizer.
 func (p *Parser) Tables() []common.RuleTable {
 	t := common.Tables(p.Prog, p.Rec)
 	if p.Ins != nil {
@@ -31,6 +37,12 @@ func (p *Parser) Tables() []common.RuleTable {
 	}
 	if p.InsRec != nil {
 		t = append(t, common.RuleTable{Prog: p.InsRec, Name: "insRecRules", Inserts: true})
+	}
+	if p.Strict != nil {
+		t = append(t, common.RuleTable{Prog: p.Strict, Name: "strictRules"})
+	}
+	if p.StrictRec != nil {
+		t = append(t, common.RuleTable{Prog: p.StrictRec, Name: "strictRecRules"})
 	}
 	return t
 }

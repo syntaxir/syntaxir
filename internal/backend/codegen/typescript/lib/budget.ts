@@ -60,6 +60,8 @@ export interface ResolvedParseOptions {
   readonly report: ComputeReport | null;
   /** The limit of missing tokens that the parse may insert (ParseOptions.missingTokens); zero disables insertion. */
   readonly missingTokens: number;
+  /** Whether the parse is strict-only (ParseOptions.withoutRecovery): the strict pass alone, with no recovery pass. */
+  readonly withoutRecovery: boolean;
 }
 
 // Signal getters are caller code. Keep their thrown identity through the
@@ -150,6 +152,17 @@ export class BudgetControl {
     if (n > this.memory) return false;
     this.mem += n;
     return true;
+  }
+
+  /**
+   * releasePass returns the memory that the count holds for the strict pass of a batch parse, before
+   * its recovery pass starts on a parser of its own: the values, the memo and the records that the
+   * strict pass built are no longer reachable. It changes no compute count: the units of the passes
+   * add up.
+   */
+  releasePass(): void {
+    this.mem = 0;
+    this.heldPeak = 0;
   }
 
   /** memoryLimited reports whether a memory limit is set. */
