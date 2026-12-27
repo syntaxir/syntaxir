@@ -38,9 +38,12 @@ type Anchor struct {
 	bs []byte
 	rs []rune
 	// memo is the link to the first of the memo entries at Pos: those that the anchor took when the
-	// memo was pruned past it, and those stored at Pos since (MemoTable.detach). Only the first anchor
-	// at a position holds them (anchorAt).
-	memo uint64
+	// memo was pruned past it, and those stored at Pos since (MemoTable.detach). first holds the first
+	// evaluations at Pos, a bit for each rule whose memoization the parse defers (Rule.Seen) that has
+	// been called there: those that the anchor took when the record of first calls was pruned past it,
+	// and those made at Pos since. Only the first anchor at a position holds them (anchorAt).
+	memo  uint64
+	first []uint64
 }
 
 // farRecord is a farthest failure position with its line and column (ok), recorded before the
@@ -115,6 +118,7 @@ const (
 	CommitDropBefore = 1 + iota
 	CommitDropKept
 	CommitDropAnchorMemo
+	CommitDropAnchorFirst
 )
 
 // PoisonUnit is the unit that Tuning.PoisonDropped writes: a byte that is never valid UTF-8, and in
@@ -297,10 +301,11 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 	}
 }
 
-// pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries at
-// the positions of anchors into the first anchor at each: it empties the slot, so a later anchor
-// there finds nothing to take. The anchors of a compiled parser never fall in position at a commit
-// point, so each prune passes the anchors below w for good, and all prunes look at each anchor once,
+// pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries and
+// the first evaluations at the positions of anchors into the first anchor at each: it empties the slot,
+// so a later anchor there finds no entry to take, and, as anchors at one position are adjacent where
+// positions do not fall, an anchor after one at its position takes no first evaluations. The anchors
+// of a compiled parser never fall in position at a commit point, so each prune passes the anchors below w for good, and all prunes look at each anchor once,
 // and once more for each that lies at w or past it. Where they fall, as invalid bytecode can make
 // them, the anchors after the first at w or past it are looked at again. It returns its steps, the
 // anchors it looked at.
@@ -317,7 +322,14 @@ func (p *Parser) pruneBelow(w int) (steps int) {
 		if passing {
 			p.pruned = i + 1
 		}
-		if a.Pos < t.base || p.tune.CommitMut == CommitDropAnchorMemo {
+		if a.Pos < t.base {
+			continue
+		}
+		// An anchor after one at its position takes no first evaluations (anchorAt reads the first).
+		if p.tune.CommitMut != CommitDropAnchorFirst && (i == 0 || p.Anchors[i-1].Pos != a.Pos) {
+			a.first = t.firstCalls.calledAt(a.Pos, a.first)
+		}
+		if p.tune.CommitMut == CommitDropAnchorMemo {
 			continue
 		}
 		at := a.Pos - t.base
@@ -326,6 +338,7 @@ func (p *Parser) pruneBelow(w int) (steps int) {
 		}
 	}
 	t.Prune(w)
+	t.firstCalls.dropBefore(w)
 	p.pruneSkipRecords(w)
 	return steps
 }
@@ -439,6 +452,51 @@ func (in *Input) lineColBelow(pos int) (int, int) {
 	}
 	in.belowFail("the line and column of %d", pos)
 	return 0, 0
+}
+
+// firstCall is seen.first: it records a call of the rule with seen index r at pos and reports whether
+// its memoization is deferred (firstCalls.first). Below the commit point of a reader parse, whose
+// position must be an anchor's, the record answers while it still holds the position, and the first
+// anchor at the position after, as for the memo (memoBelow).
+func (p *Parser) firstCall(pos, r int) bool {
+	if pos < p.CommitPoint {
+		if first, table := p.firstBelow(pos, r); !table {
+			return first
+		}
+	}
+	return p.Memo.first(pos, r)
+}
+
+// firstBelow is firstCall for a position below the commit point: it reports that the record answers
+// (table) while it still holds the position, and otherwise records the call in the first anchor at the
+// position and counts it as the record counts calls.
+func (p *Parser) firstBelow(pos, r int) (first, table bool) {
+	a := p.anchorAt(pos)
+	if a == nil {
+		p.floorFail("a first call at %d", pos)
+	}
+	if pos >= p.Memo.base {
+		return false, true
+	}
+	f := &p.Memo.firstCalls
+	if len(f.calls) != f.stride {
+		f.startCalls()
+	}
+	c := &f.calls[r]
+	if c.eager {
+		return false, false
+	}
+	c.call()
+	w, b := r>>6, uint64(1)<<(r&63)
+	if w >= len(a.first) {
+		a.first = append(a.first, make([]uint64, w+1-len(a.first))...)
+	}
+	if a.first[w]&b == 0 {
+		a.first[w] |= b
+		return true, false
+	}
+	c.repeat()
+	return false, false
 }
 
 // memoBelow is memoGet for a key below the commit point of a reader parse, whose position must be an
