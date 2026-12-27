@@ -200,37 +200,56 @@ for (const x of ["a", "b"]) {
 	}
 }
 
-// TestGeneratedTSDocumentSharesStrictEntries checks that the recovery pass of a Document parse reads
-// the strict memo's entries of pass-independent rules: the second parse of an unchanged text whose
-// strict pass fails reuses entries in both passes, and its recovery pass reuses a strict entry that
-// the recovery memo does not hold.
+// TestGeneratedTSDocumentSharesStrictEntries checks the statistics of the passes of a Document parse
+// and that the recovery pass reads the strict memo's entries of pass-independent rules: the totals
+// are the sums of the passes, the recovery pass of the first parse, whose strict pass fails, reuses
+// strict entries that the recovery memo does not hold yet, the parse after an edit reuses entries in
+// both passes, and a parse whose strict pass succeeds has no recovery pass.
 func TestGeneratedTSDocumentSharesStrictEntries(t *testing.T) {
 	t.Parallel()
 	g := mustParse("rule main = (item / r)* $$\nrule item = word \";\" #missing\nrule word = [a-z]+\nrule r = \"a\" #recover(skip=[a-z])\n")
 	const script = `import { createDocument } from "./parser.ts";
-const d = createDocument("ab;cd;b;", { missingTokens: 4 }).document;
-const show = () => { const r = d.parse(); const s = d.stats(); return (r.node === null ? "null" : "node") + " " + (r.error === null ? "ok" : r.error.name) + " " + s.memoHits; };
-console.log(show());
-d.edit(8, 8, "x");
-console.log(show());
+const d = createDocument("ab;cd;b", { missingTokens: 4 }).document;
+const keys = ["evaluated", "reused", "memoHits", "resumedElements"];
+const show = (name) => {
+  const r = d.parse();
+  const s = d.stats();
+  const sums = keys.every((k) => s[k] === s.strict[k] + s.recovery[k]);
+  console.log(name, r.node === null ? "null" : "node", r.error === null ? "ok" : r.error.name, "sums", sums,
+    "strict", s.strict.evaluated > 0, s.strict.memoHits, "recovery", s.recovery.evaluated > 0, s.recovery.memoHits);
+};
+show("first");
+d.edit(7, 7, "x");
+show("edited");
+d.edit(0, 8, "ab;");
+show("valid");
 `
 	got := codegentest.RunTSGrammarScriptWith(t, g, script, common.GenOptions{Start: "main", Document: true})
-	lines := strings.Split(strings.TrimSpace(got), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("got %q", got)
-	}
-	var hits [2]int
-	for i, l := range lines {
-		var node, err string
-		if _, e := fmt.Sscanf(l, "%s %s %d", &node, &err, &hits[i]); e != nil || node != "node" || err != "SyntaxErrors" {
-			t.Fatalf("line %d: %q", i, l)
+	var hits [3][2]int
+	for i, l := range strings.Split(strings.TrimSpace(got), "\n") {
+		var name, node, err, sums, strictRan, recoveryRan string
+		if i >= 3 {
+			t.Fatalf("got %q", got)
+		}
+		if _, e := fmt.Sscanf(l, "%s %s %s sums %s strict %s %d recovery %s %d", &name, &node, &err, &sums, &strictRan, &hits[i][0], &recoveryRan, &hits[i][1]); e != nil {
+			t.Fatalf("line %d: %q: %v", i, l, e)
+		}
+		wantErr, wantRecovery := "SyntaxErrors", "true"
+		if i == 2 {
+			wantErr, wantRecovery = "ok", "false"
+		}
+		if node != "node" || err != wantErr || sums != "true" || strictRan != "true" || recoveryRan != wantRecovery {
+			t.Errorf("line %d: %q", i, l)
 		}
 	}
-	if hits[0] == 0 {
+	if hits[0][1] == 0 {
 		t.Errorf("the recovery pass of the first parse reuses no strict entry of word")
 	}
-	if hits[1] <= hits[0] {
-		t.Errorf("the parse after the edit reuses %d entries, the first parse %d", hits[1], hits[0])
+	if hits[1][0] == 0 || hits[1][1] == 0 {
+		t.Errorf("the passes of the parse after the edit reuse %v entries", hits[1])
+	}
+	if hits[2][1] != 0 {
+		t.Errorf("a parse without a recovery pass reuses %d entries in it", hits[2][1])
 	}
 }
 
