@@ -78,6 +78,30 @@ func (prog *Program) insertionProgram() (*Program, error) {
 	return prog.ins, prog.insErr
 }
 
+// strictProgram returns the program that the strict passes of the parses with recovery enabled run
+// (spec/runtime/parsing.md#strict-first-recovery): the grammar built with the rule flags of the strict pass
+// (check.Model.StrictFlags), in which the skip of a recovery makes no left call, so that its leaders
+// are those of the grammar with every #recover replaced by its expression. It is prog itself when
+// those flags are prog's own, and for a program loaded from a compiled grammar, which has no
+// source to build it from. It is built on first use.
+func (prog *Program) strictProgram() (*Program, error) {
+	if prog.src == nil {
+		return prog, nil
+	}
+	prog.strictOnce.Do(func() {
+		src, err := prog.src.Strict()
+		switch {
+		case err != nil:
+			prog.strictErr = err
+		case src == prog.src:
+			prog.strict = prog
+		default:
+			prog.strict = New(src)
+		}
+	})
+	return prog.strict, prog.strictErr
+}
+
 // backend resolves backend b, choosing one based on the grammar when b is the default.
 func (prog *Program) backend(b Backend) Backend {
 	if b == Default {
