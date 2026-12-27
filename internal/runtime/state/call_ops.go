@@ -173,6 +173,24 @@ const (
 	storeCtx
 )
 
+// growthRead returns the index of the growth of the leader r at binding level min, from gp on,
+// whose current result a call reads, or -1. A call reads the growth of its key (GrowKey). Where a
+// call in a lookahead of the missing-token mode has none, it reads the growth that began outside
+// while that growth's current result holds no inserted token: that result is what the call would
+// read without insertion. A current result that holds one is not read, and the call grows r on its
+// own, where no site inserts.
+func (p *Parser) growthRead(gp int, r *Rule, min int) int {
+	k := growKey{rule: int32(r.ID), min: int32(min), ms: p.Missing != nil && r.Missing && p.Silent > 0}
+	i := p.gammaFind(gp, k)
+	if i < 0 && bool(k.ms) {
+		k.ms = false
+		if i = p.gammaFind(gp, k); i >= 0 && len(p.MissingSeedEvents(p.gamma[i].seed)) != 0 {
+			return -1
+		}
+	}
+	return i
+}
+
 // ctxEnter begins the memoized call of rule r, a rule of a left-recursive cycle, at binding level
 // min at the position, in a parse where leaders grow: it fills c and returns the seed of r if r is
 // a leader that grows here, recording the read of the seed.
@@ -184,7 +202,7 @@ func (p *Parser) ctxEnter(c *CtxState, r *Rule, min int) *MemoEntry {
 	}
 	if r.Leader {
 		// A leader that grows here reads its seed, whatever its variable values.
-		if i := p.gammaFind(gp, growKey{rule: int32(r.ID), min: int32(min), ms: p.Missing != nil && r.Missing && p.Silent > 0}); i >= 0 {
+		if i := p.growthRead(gp, r, min); i >= 0 {
 			p.noteSeedRead(i)
 			return p.gamma[i].seed
 		}

@@ -64,7 +64,8 @@ func TestStreamOracleInsertMissingTokensDetectsMutation(t *testing.T) {
 
 // TestTSDocumentsInsertMissingTokensDetectsMutation is the negative control of
 // TestTSDocumentsInsertMissingTokens: with a library that records the runs whose elements reached an
-// insertion site, some Document parse differs from the parse from scratch.
+// insertion site, or those whose elements reached one only in a lookahead or the skip of an Operators
+// Rule, some Document parse differs from the parse from scratch.
 func TestTSDocumentsInsertMissingTokensDetectsMutation(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
@@ -84,5 +85,17 @@ func TestTSDocumentsInsertMissingTokensDetectsMutation(t *testing.T) {
 	}
 	if patched == 0 {
 		t.Fatal("no Document of the corpus records runs")
+	}
+	const count = "    s.reached++;\n    if (this.silent > 0 || "
+	silent := func(src string) string {
+		src = every(src)
+		if !strings.Contains(src, count) {
+			t.Fatalf("the library has no %q", count)
+		}
+		return strings.Replace(src, count, "    if (this.silent === 0) s.reached++;\n    if (this.silent > 0 || ", 1)
+	}
+	cases := codegentest.IncrementalInsertionCorpus()
+	if len(tsDocumentInsertionMismatches(t, node, cases[len(cases)-2:], silent, false, false)) == 0 {
+		t.Error("runs that ignore sites in lookaheads: every Document parse matched the parse from scratch")
 	}
 }
