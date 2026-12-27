@@ -8,7 +8,7 @@ import (
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-// The driver of the passes of a batch parse (spec/runtime/parsing.md#recovery-passes). A parse with
+// The driver of the passes of a batch parse (spec/runtime/parsing.md#strict-first-recovery). A parse with
 // recovery enabled (state.RecoveryEnabled) first runs its strict pass: the strict program
 // (strictProgram), without insertion and with every #recover inert (state.Parser.Strict). If the
 // strict pass succeeds, or stops with an error other than a syntax error, its outcome is the
@@ -81,7 +81,7 @@ func (r passRun) set(p *state.Parser) { p.Strict, p.RecoveryPass = r.inert, r.re
 
 // outcome returns the error of a parse whose recovery pass ended on p with err, after a strict pass
 // that failed with strictErr, and whether the value of the recovery pass is the parse's
-// (spec/runtime/parsing.md#recovery-passes). A recovery pass that fails with a syntax error, or that
+// (spec/runtime/parsing.md#strict-first-recovery). A recovery pass that fails with a syntax error, or that
 // the missing-token limit stops, leaves the strict pass's error, without a value. Any other stop,
 // such as a compute limit or a cancellation, is the parse's as it is. A recovery pass that succeeds
 // carries the strict pass's error as its first diagnostic, before the errors it recovered, even when

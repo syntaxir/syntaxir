@@ -152,7 +152,7 @@ func (p *Parser) InsertMissing(event MissingTokenEvent) bool {
 // MissingLimitStop is the stop of a parse that needs more insertions of missing tokens than its limit,
 // at the insertion past it: the parse ends, whatever alternative the insertion is on. It is no error
 // of the public API: the driver of the passes returns the strict pass's error in its place
-// (spec/runtime/parsing.md#recovery-passes).
+// (spec/runtime/parsing.md#strict-first-recovery).
 type MissingLimitStop struct {
 	Limit, Position int
 }
