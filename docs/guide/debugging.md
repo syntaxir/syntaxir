@@ -118,7 +118,7 @@ Some things to know:
 
 `sxir trace` prints every rule call of a parse as an indented tree. When the input of a grammar with recovery is
 invalid, the parse runs [twice](recovery.md#when-recovery-runs), and the trace shows the calls of the run without
-recovery and then those of the run with it. A call whose nested calls are shown takes two
+recovery and then those of the run with it. Each event names its pass, and so do the rows of `sxir profile`. A call whose nested calls are shown takes two
 lines, its start (`rule line:col`) and its end (`rule -> result`); a call without shown nested calls takes one:
 
 ```bash
