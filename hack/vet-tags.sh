@@ -22,7 +22,13 @@ tag_sets='sxir_s4,sxir_vm_save_check'
 if [ $# -gt 0 ]; then
 	tags="$*"
 else
-	tags="$(tagged | xargs grep -h '^//go:build' | grep -o -E 'sxir_[a-z0-9_]+' | sort -u) $tag_sets"
+	tags=$(echo $(tagged | xargs grep -h '^//go:build' | grep -o -E 'sxir_[a-z0-9_]+' | sort -u))
+	# A set joins only when the tree names each of its tags.
+	for s in $tag_sets; do
+		keep=1
+		for m in ${s//,/ }; do case " $tags " in *" $m "*) ;; *) keep= ;; esac; done
+		[ -z "$keep" ] || tags="$tags $s"
+	done
 fi
 [ -n "$tags" ] || { echo "vet-tags: no build tags found" >&2; exit 1; }
 status=0

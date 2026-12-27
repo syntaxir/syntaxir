@@ -39,7 +39,8 @@ constrained() { # constrained [grep flags]: the Go files whose build constraint 
 # A tag set (tags joined by commas) runs as one entry, for files that only the tags together select: its packages
 # are those of each of its tags. sxir_s4,sxir_vm_save_check builds the S4 engine with the checker of the states its
 # frames restore, which the mutant tests of the engine need. The set goes away with the sxir_s4 tag: once the engine
-# is the default build, sxir_vm_save_check alone selects it.
+# is the default build, sxir_vm_save_check alone selects it. Without arguments a set runs when the tree names each of
+# its tags.
 tag_sets='sxir_s4,sxir_vm_save_check'
 members() { echo "$1" | tr , ' '; } # members ENTRY: the tags of a tag or tag set
 list=
@@ -51,7 +52,13 @@ if [ $# -gt 0 ]; then
 	tags="$*"
 else
 	tags=$(constrained '^//go:build .*sxir_' | xargs grep -h '^//go:build' | grep -o 'sxir_[a-z0-9_]*' | sort -u | grep -v -e '^sxir_long$' -e '^sxir_feature_witness$' -e '^sxir_settingsprobe$' -e '^sxir_release$')
-	tags="$tags $tag_sets"
+	# A set joins only when the tree names each of its tags.
+	tags=$(echo $tags)
+	for s in $tag_sets; do
+		keep=1
+		for m in $(members "$s"); do case " $tags " in *" $m "*) ;; *) keep= ;; esac; done
+		[ -z "$keep" ] || tags="$tags $s"
+	done
 fi
 [ -n "$tags" ] || { echo "test-reference-tags: no reference tags found" >&2; exit 1; }
 for t in $tags; do
