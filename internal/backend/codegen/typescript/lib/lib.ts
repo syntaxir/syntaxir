@@ -5320,9 +5320,9 @@ export class Parser {
     this.thrLong = r.storeAll;
   }
 
-  // thrReach is thr.reach: a repetition without an upper bound stopped at the position after n
-  // iterations, or with n = 1 the skip of a #recover, an operand or the application of an operator
-  // part ended there. The evaluation of the threshold rule in progress is long if n > 0 and the
+  // thrReach is thr.reach: a repetition without an upper bound stopped at the position after it
+  // consumed n units of the input, or with n = 1 the skip of a #recover, an operand or the application
+  // of an operator part ended there. The evaluation of the threshold rule in progress is long if n > 0 and the
   // position is the threshold or more past its start.
   thrReach(n: number): void {
     if (n > 0 && this.pos - this.thrStart >= thresholdUnits) this.thrLong = true;
@@ -9048,12 +9048,12 @@ export class DocumentParser extends TrackedParser {
   // of such a rule holds.
   override binding(slot: number, val: Value): Binding {
     if (typeof val !== "string") return val;
-    return new Assigned(val, ++this.memoState.assignments, this.g.interns[slot] === true ? this.intern(val) : null);
+    return new Assigned(val, ++this.memoState.assignments, this.g.interns[slot] === true ? this.internString(val) : null);
   }
 
-  // intern returns the interned string of s in the Document's memo, counting the entry that a new
-  // string adds.
-  intern(s: string): Interned {
+  // internString returns the interned string of s in the Document's memo, counting the entry that a
+  // new string adds.
+  internString(s: string): Interned {
     const m = this.memoState;
     const before = m.stringBytes;
     const x = m.intern(s);
@@ -9074,7 +9074,7 @@ export class DocumentParser extends TrackedParser {
     const byValue = r.threshold;
     for (let i = 0; i < r.vars.length; i++) {
       const b = envBinding(this.env!, r.vars[i]!, this.envDepth);
-      vals[i] = !byValue ? b : b instanceof Assigned ? b.id : typeof b === "string" ? this.intern(b) : b;
+      vals[i] = !byValue ? b : b instanceof Assigned ? b.id : typeof b === "string" ? this.internString(b) : b;
     }
     return vals;
   }
