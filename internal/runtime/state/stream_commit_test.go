@@ -216,3 +216,44 @@ func TestStreamCommitKeepsChunksMemoReferences(t *testing.T) {
 		t.Errorf("a prune that leaves no entry stored before the commit leaves pending %d, want 0", c.pending)
 	}
 }
+
+// TestStreamMemoDiscardedWithinTheNesting checks the bound of the entries that stores below the floor
+// keep: only the calls in progress at a prune began before its floor, so a stream whose repetition
+// runs inside depth nested calls keeps at most depth such entries, whatever its length, and each
+// prune gives them back.
+func TestStreamMemoDiscardedWithinTheNesting(t *testing.T) {
+	const depth, n = 4, 8192
+	p := NewControlledStreamParser(&SharedProgram{}, strings.NewReader(strings.Repeat("a", n+depth)), input.CodePoints, NewBudgetControl(nil, runtime.Limits{Compute: 1 << 40}))
+	p.Fill(n + depth)
+	discarded := func() int {
+		k := 0
+		for e := p.Memo.discarded; e != nil; e = e.Next {
+			k++
+		}
+		return k
+	}
+	most := 0
+	// The calls that enclose the repetition start at 0..depth-1; the repetition's elements store at
+	// their positions and commit after each.
+	for pos := depth; pos < n+depth; pos++ {
+		p.MemoPut(MemoKey{Rule: 1, Pos: pos}, p.Memo.Alloc())
+		p.Commit(pos + 1)
+		most = max(most, discarded())
+	}
+	floor := p.Memo.Base
+	if floor <= depth {
+		t.Fatalf("the stream never pruned past the enclosing calls: floor %d", floor)
+	}
+	// The enclosing calls end, innermost first, each storing below the floor.
+	for pos := depth - 1; pos >= 0; pos-- {
+		p.MemoPut(MemoKey{Rule: 2, Pos: pos}, p.Memo.Alloc())
+		most = max(most, discarded())
+	}
+	if most != depth {
+		t.Fatalf("the stream kept at most %d entries stored below the floor, want the %d enclosing calls", most, depth)
+	}
+	p.Memo.Prune(floor)
+	if got := discarded(); got != 0 {
+		t.Fatalf("a prune left %d entries stored below the floor", got)
+	}
+}

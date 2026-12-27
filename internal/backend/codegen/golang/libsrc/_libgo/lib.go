@@ -1364,6 +1364,11 @@ type memoTable struct {
 	indexBytes uint64
 	// memBytes counts the bytes of the slots the table has taken into use (chargedBytes).
 	memBytes uint64
+	// discarded chains, through next, the entries of the stores at positions that a stream prune
+	// has passed (discard): no key holds them, and each keeps its result for the handle its store
+	// returned until the next prune gives them back (retireDiscarded). The table of the next parse
+	// (keep) starts without them.
+	discarded *memoEntry
 }
 
 // growSlots returns the slot array slots grown to hold slot i, and the number of slots it added, by
@@ -1825,6 +1830,9 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if kept(x) {
+				if x != e {
+					t.retire(e)
+				}
 				return x
 			}
 			e.rule, e.min = int32(rule), int32(min)
@@ -1844,6 +1852,9 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && kept(x) {
+			if x != e {
+				t.retire(e)
+			}
 			return x
 		}
 		e.rule, e.min = int32(rule), int32(min)
@@ -1968,6 +1979,27 @@ func (p *Parser) keyValues(slots []int) []any {
 
 // memoChunkEntries is the number of entries of a chunk of the memo table.
 const memoChunkEntries = 256
+
+// discard keeps e under no key, for a store at a position that a stream prune has passed, and returns
+// it, so that the handle the store returns reads the result it stored (memo.store). e waits among the
+// discarded entries until the next prune, which ends its handle and gives it back to the table
+// (retireDiscarded). Only the calls in progress at a prune began before its floor, and each stores
+// once, so between two prunes the discarded entries are at most the calls nested at the first.
+func (t *memoTable) discard(e *memoEntry) *memoEntry {
+	e.next, t.discarded = t.discarded, e
+	return e
+}
+
+// retireDiscarded gives the entries of the stores below the floor back to the table (discard): a
+// prune ends their handles, as it ends those of the entries it removes.
+func (t *memoTable) retireDiscarded() {
+	for e := t.discarded; e != nil; {
+		next := e.next
+		t.retire(e)
+		e = next
+	}
+	t.discarded = nil
+}
 
 func (t *memoTable) alloc() *memoEntry {
 	if e := t.free; e != nil {
