@@ -139,8 +139,11 @@ it uses them.
   its recovery memo, all of them if need be, and recovery stays on: the memo
   is a cache, and its recovery pass evaluates the calls that the released
   entries would have answered, reading the strict memo for pass-independent
-  rules (D3). Any other parse releases the
-  retained input, the retained entries and the checkpoint, and the release lowers the count. Its
+  rules (D3). A reader parse releases the strict entries that it retains
+  (D6) in the same way, and recovery stays on: they are a cache, and its
+  recovery pass evaluates the calls that they would have answered. Any other
+  part, the input that a reader of chunks retains and the checkpoint, is
+  released as a whole, and the release lowers the count. Then the
   strict pass goes on unchanged. If that pass then fails with a syntax error,
   no recovery pass runs, and the parse ends with the error of the memory
   limit, marked as a stop of the recovery pass, with the units of the strict
@@ -186,9 +189,14 @@ it uses them.
   error, no farthest failure and no memo entry. A stream keeps the checkpoint
   of its last commit. A parse that reads its input from a reader retains,
   from the point where its recovery pass would start, the beginning of the
-  input or $c_k$, until the strict pass ends, the input and the strict
-  entries of pass-independent rules, which its commit points would otherwise
-  let it drop. Its recovery pass commits only where it inserts nothing. The commit points at which
+  input or $c_k$, until the strict pass ends, the strict entries of
+  pass-independent rules, which its commit points would otherwise let it
+  drop. A reader of chunks also retains its input from that point. A source
+  with a size retains no input for the recovery pass: the recovery pass
+  reads its input from the source again, which yields the same bytes. The
+  recovery pass commits as any reader parse does, and a commit drops the
+  insertions on the path before it ([Reader
+  Input](reader-input.md#rules-of-the-runtime), (W7)). The commit points at which
   a reader parse releases its input ([Reader Input](reader-input.md)) are no
   resume points: the recovery pass starts only where this rule says.
 - **(D7) Strict-only parses.** A strict-only parse runs the strict pass alone,
@@ -426,9 +434,9 @@ theorem that the case names, applied to $G^s$ through Lemma 1.
 Under a memory limit, the count of the strict pass is the count of the parse
 with recovery off plus what is kept for a recovery pass (D4). At an
 observation above the limit, the parse releases what is kept, which no step
-of the strict pass reads, as the cases above show: the retained input, the
-checkpoint, a copy that the strict pass never reads back, and the recovery
-memo. The count is then that of the parse with recovery
+of the strict pass reads, as the cases above show: the retained input and
+strict entries, the checkpoint, a copy that the strict pass never reads
+back, and the recovery memo. The count is then that of the parse with recovery
 off, and the parse stops exactly when that count is above the limit. A
 parse that released what it kept goes on with the same strict pass, so it
 succeeds as before.
@@ -493,12 +501,13 @@ is the recovery parse of $G$. So the entries that it reads from the strict
 pass change no outcome. No other state of the strict pass reaches it. The
 counter continues (D4), so the units are the sum. $U_r$ counts a memo hit
 for each call answered from a strict entry, so sharing changes the units and
-nothing else. (D1) picks the result. A reader parse retains its input and the
-strict entries of pass-independent rules from the point where its recovery
-pass starts until the strict pass ends (D6). So its recovery pass starts with
-the input and the strict entries that the recovery pass of the parse of the
-same input as a string reads there. It commits only where it inserts nothing
-(D6), so it drops at most what its commit points allow, and by the [Reader
+nothing else. (D1) picks the result. A reader parse retains the strict
+entries of pass-independent rules from the point where its recovery pass
+starts until the strict pass ends; a reader of chunks retains its input from
+there too, and a source with a size reads its input again (D6). So its recovery pass starts with the input and the strict
+entries that the recovery pass of the parse of the same input as a string
+reads there. It drops at most what its commit points allow, the insertions
+before them included, and by the [Reader
 Input theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
 applied to the evaluations after its start as Theorem 3 applies the
 Streaming proof, it makes the steps of that recovery pass. A parse that released its retained
@@ -645,7 +654,7 @@ policy and the strict entries that it finds, plus the length of its texts
 
 The condition on memory is needed. A stream and a batch parse keep different
 amounts for a recovery pass: a stream keeps its window and one checkpoint,
-and a batch parse holds its whole input, or retains a reader's input from its
+and a batch parse holds its whole input, or a reader of chunks retains its input from its
 resume point (D6). So under a memory limit one of them can release what it
 keeps (D4) where the other does not, and then only the other runs a recovery
 pass; the one that released ends with the memory limit of its recovery
