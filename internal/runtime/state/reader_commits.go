@@ -252,15 +252,20 @@ func (p *Parser) dropBelow(w int) {
 		p.pruneBelow(w)
 	}
 	if r := p.reread; r != nil {
-		if p.Unit == input.Bytes {
+		switch {
+		case !r.units: // the source is read again; the entries are kept (keepBelow)
+		case p.Unit == input.Bytes:
 			r.bs = append(r.bs, p.Bs[r.end-p.Base:f-p.Base]...)
-		} else {
+		default:
 			r.rs = append(r.rs, p.In[r.end-p.Base:f-p.Base]...)
 		}
 		r.end = f
 		if c := p.Control; c != nil && c.Limits.Memory != 0 {
-			if used, rise := c.memoryCheck(); used > c.Limits.Memory && p.dropReread(c.Limits.Memory, used, rise) {
-				c.memSeen = c.MemoryUsed() // keeping the units would pass the limit, which the strict pass did not
+			// Keeping them can pass a limit that the strict pass is within.
+			used, rise := c.memoryCheck()
+			for used > c.Limits.Memory && p.dropReread(c.Limits.Memory, used, rise) {
+				used = c.MemoryUsed()
+				c.memSeen = used
 			}
 		}
 	}
@@ -287,9 +292,11 @@ func (p *Parser) copyKept(a *Anchor, f int) {
 }
 
 // pruneBelow prunes the memo, the records and the slot marks below w, and moves the memo entries at
-// the positions of anchors into the first anchor at each.
+// the positions of anchors into the first anchor at each. A strict pass that keeps entries for its
+// recovery pass keeps a copy of those below w first (keepBelow).
 func (p *Parser) pruneBelow(w int) {
 	t := p.Memo
+	p.keepBelow(w)
 	for i := range p.Anchors {
 		a := &p.Anchors[i]
 		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
@@ -514,12 +521,14 @@ func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table b
 			setKey(e, k)
 			e.Next = x.Next
 			*link = e
+			p.keepEntry(k, e)
 			return e, false
 		}
 	}
 	setKey(e, k)
 	e.Next = a.memo
 	a.memo = e
+	p.keepEntry(k, e)
 	return e, false
 }
 

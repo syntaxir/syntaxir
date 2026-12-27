@@ -35,30 +35,106 @@ func RecoveryEnabled(o ParseOptions, prog *SharedProgram, start string) bool {
 	return recovers
 }
 
-// KeepForReread makes the strict pass of a reader parse keep the units that its watermark drops
-// (Input.reread), for a recovery pass that reads the input again from its start. The window of the
-// strict pass stays that of the parse with recovery off; its memory count holds the kept units
-// too, as long as they keep it within the limit.
-func (p *Parser) KeepForReread() { p.reread, p.rereadStop = &rereadUnits{}, nil }
+// KeepForReread makes the strict pass of a reader parse keep what its watermark lets go and its
+// recovery pass reads again (Input.reread): the units that it drops, when units holds (a source
+// that is not read again), and the entries of the rules among rules, the rules of the strict program
+// by ID, that are pass-independent in a recovery pass that inserts missing tokens or not, as inserts
+// says, that its memo prunes or stores below the commit point. From the start of the input to the
+// end of the strict pass, the recovery pass then finds the input and the strict entries that a parse
+// of a string finds (spec/proofs/strict-first.md, (D6)). The window of the strict pass stays that of
+// the parse with recovery off; its memory count holds what it keeps too, as long as that keeps it
+// within the limit.
+func (p *Parser) KeepForReread(units bool, rules []*Rule, inserts bool) {
+	r := &rereadUnits{units: units}
+	for _, rule := range rules {
+		if rule == nil || !rule.PassIndependent(inserts) {
+			continue
+		}
+		if r.keep == nil {
+			r.keep = make([]bool, len(rules))
+		}
+		r.keep[rule.ID] = true
+	}
+	p.reread, p.rereadStop = nil, nil
+	if units || r.keep != nil {
+		p.reread = r
+	}
+}
 
-// rereadBytes returns the bytes of the units kept for the recovery pass (KeepForReread), which
-// the memory count of the parse holds.
+// keeps reports whether the parse keeps the entries of the rule with the ID id for its recovery
+// pass.
+func (r *rereadUnits) keeps(id int32) bool {
+	return r != nil && int(id) < len(r.keep) && r.keep[id]
+}
+
+// keepEntry keeps a copy of e, an entry of the parse's memo that a prune or a store leaves below the
+// base of that memo, with the key k, when the rule of e is one that the parse keeps entries of: a
+// copy, as the entry stays in the memo or an anchor for the strict pass. A copy replaces the one
+// kept under the same key, as the store that it follows replaced the entry.
+func (p *Parser) keepEntry(k MemoKey, e *MemoEntry) {
+	r := p.reread
+	if !r.keeps(e.Rule) || e.Growing || p.tune.ShareMut == ShareCommitDrop {
+		return
+	}
+	if r.memo == nil {
+		r.memo = &MemoTable{}
+	}
+	if _, found := r.memo.Get(k); !found {
+		r.keyBytes += uint64(len(k.Env)) * anyBytes
+	}
+	r.memo.Put(k, r.memo.adopt(e))
+}
+
+// keepBelow keeps the entries of the memo below w that the parse keeps entries of (keepEntry),
+// before a prune of the memo drops them or moves them into the anchors.
+func (p *Parser) keepBelow(w int) {
+	t := p.Memo
+	if !p.reread.keepsAny() {
+		return
+	}
+	for i, head := range t.Slots[:min(max(w-t.Base, 0), len(t.Slots))] {
+		for e := head; e != nil; e = e.Next {
+			p.keepEntry(MemoKey{Rule: int(e.Rule), Pos: t.Base + i, Min: int(e.Min), Env: e.EnvKey(), MissingSilent: e.missingSilent}, e)
+		}
+	}
+}
+
+// keepsAny reports whether the parse keeps the entries of any rule.
+func (r *rereadUnits) keepsAny() bool { return r != nil && r.keep != nil }
+
+// rereadBytes returns the bytes of what the strict pass keeps for the recovery pass (KeepForReread),
+// which the memory count of the parse holds: the units, the table of the entries and their keys.
 func (p *Parser) rereadBytes() uint64 {
 	r := p.reread
 	if r == nil || p.tune.PassMut == PassRereadUncounted {
 		return 0
 	}
-	return uint64(len(r.bs)) + 4*uint64(len(r.rs))
+	n := uint64(len(r.bs)) + 4*uint64(len(r.rs)) + r.keyBytes
+	if r.memo != nil {
+		n = saturatingAdd(n, r.memo.ChargedBytes())
+	}
+	return n
 }
 
-// dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
-// passes the memory limit, the limit of the parse, with used the memory count with them and rise
-// its increase since the previous check: the strict pass goes on alone, and the recovery pass that
-// would read them again stops for memory before it starts (RereadStop). Dropping them lowers the
-// count. It reports whether it dropped them. It is safe on a nil receiver.
+// dropReread releases a part of what the parse keeps for the recovery pass (KeepForReread) when
+// keeping it passes the memory limit, the limit of the parse, with used the memory count with it and
+// rise its increase since the previous check. The kept strict entries go first: they are a cache, as
+// a Document's recovery memo is, so the parse keeps no entry from then on and its recovery pass runs
+// without them, evaluating the calls they would have answered. The kept units go next, when the parse
+// still passes the limit: the strict pass goes on alone, and the recovery pass that would read them
+// stops for memory before it starts (RereadStop). A parse that keeps no units never stops so.
+// Releasing lowers the count; a caller counts again and releases again while the count passes the
+// limit. It reports whether it released anything. It is safe on a nil receiver.
 func (p *Parser) dropReread(limit, used, rise uint64) bool {
 	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
 		return false
+	}
+	if r := p.reread; r.keep != nil && p.tune.ShareMut != ShareKeptStop {
+		r.keep, r.memo, r.keyBytes = nil, nil, 0
+		if !r.units {
+			p.reread = nil
+		}
+		return true
 	}
 	p.reread = nil
 	p.rereadStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used, Requested: rise}
@@ -77,7 +153,7 @@ func (p *Parser) RereadStop() *runtime.LimitError { return p.rereadStop }
 // of the input. The buffers of the input leave p's scratch, which can then be released
 // (ReleaseScratch) and taken by the recovery pass without them, and p keeps no input.
 func (p *Parser) TakeInput() Input {
-	if r := p.reread; r != nil {
+	if r := p.reread; r != nil && r.units {
 		in := &p.Input
 		if in.Unit == input.Bytes {
 			in.Bs = append(r.bs, in.Bs[r.end-in.Base:]...)
@@ -87,6 +163,7 @@ func (p *Parser) TakeInput() Input {
 		in.Base, in.Floor, in.BaseLine, in.BaseCol = 0, 0, 1, 1
 		in.reread, in.anchored, in.streamLines, in.TextFloor = nil, nil, nil, 0
 	}
+	p.reread = nil // the entries it kept went to the recovery pass (TakeStrictEntries)
 	in := p.Input
 	if sc := p.Scratch; sc != nil {
 		sc.runes, sc.offs, sc.bytes = nil, nil, nil
@@ -166,10 +243,22 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 		})
 		return StrictEntries{table: own, own: true}
 	}
+	// The entries of the strict pass lie in t and, below its base, in the anchors of a reader
+	// parse (Anchor.memo) or, when the strict pass kept them for the recovery pass, all in the
+	// table of the re-read (rereadUnits.memo), which holds those of the anchors too: the rules
+	// that reads reports are among those it keeps, as a StrictID names a rule of the strict
+	// program that PassIndependent reports under the same insertion mode (LinkStrict,
+	// KeepForReread).
+	kept := p.reread != nil && p.reread.memo != nil
 	base := t.Base
-	for i := range p.Anchors {
-		if a := &p.Anchors[i]; a.memo != nil && p.anchorAt(a.Pos) == a {
-			base = min(base, a.Pos)
+	switch {
+	case kept:
+		base = 0
+	default:
+		for i := range p.Anchors {
+			if a := &p.Anchors[i]; a.memo != nil && p.anchorAt(a.Pos) == a {
+				base = min(base, a.Pos)
+			}
 		}
 	}
 	shared := &MemoTable{Base: base}
@@ -177,7 +266,7 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 	values := false
 	keys := map[*any]struct{}{}
 	var keyBytes uint64
-	p.eachStrictEntry(func(pos int, e *MemoEntry) {
+	hand := func(pos int, e *MemoEntry) {
 		if e.Growing || !reads(e.Rule) {
 			dropped++
 			return
@@ -191,7 +280,13 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 				keyBytes += uint64(len(env)) * anyBytes
 			}
 		}
-	})
+	}
+	if kept {
+		p.reread.memo.EachAt(hand)
+		t.EachAt(hand)
+	} else {
+		p.eachStrictEntry(hand)
+	}
 	if p.tune.ShareMut == ShareContextKept {
 		// The mutant hands, for each call, the result kept for the first seed that the call read,
 		// in place of any entry of the table: a result kept in a context answers every context.

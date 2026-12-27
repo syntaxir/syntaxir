@@ -276,6 +276,9 @@ const (
 	// seed, which the dependency memo keeps in the contexts of their growths, as entries for every
 	// context: for each call, the result for the first seed that it read, in place of its entry.
 	ShareContextKept
+	// ShareCommitDrop keeps no strict entry that the strict pass of a reader parse prunes or stores
+	// below its commit point, so that its recovery pass finds only those above the last prune.
+	ShareCommitDrop
 	// ShareAnchorDrop drops, at a prune of the strict memo in the recovery pass of a reader parse,
 	// the entries at the positions of anchors too, so that a lookup below the commit point misses
 	// them.
@@ -284,4 +287,8 @@ const (
 	// whether the strict memo answers a call before the first call is recorded, so that a call it
 	// answers is not recorded as a call (SetStrictHitRules).
 	ShareStrictHit
+	// ShareKeptStop releases the strict entries that a reader parse keeps for its recovery pass
+	// together with its kept units when they pass the memory limit, and so stops the recovery
+	// pass for memory, in place of releasing the entries alone first (dropReread).
+	ShareKeptStop
 )
