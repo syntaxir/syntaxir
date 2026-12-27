@@ -44,6 +44,10 @@ type RuleFact struct {
 	// rule without insertion may recover; RecoversIns is the same fact for the program with
 	// insertion.
 	Recovers, RecoversIns bool
+	// Adoptable reports that a recovery pass without insertion of a batch parse or a stream may take
+	// the strict pass's result of the rule in place of an evaluation; AdoptableIns is the same fact
+	// for a pass with insertion.
+	Adoptable, AdoptableIns bool
 	// Positional reports that the rule or a rule it calls reads positions.
 	Positional bool
 	// Transient reports that ordinary parses do not memoize the rule.

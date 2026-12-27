@@ -192,6 +192,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 			twin = r.Action == nil && !isOperatorsRule && rf.Cycle == 0 && !hasStream(r.Def.Expr, control)
 		}
 		r.Transient, r.Rec, r.Vars, r.Recovers, r.RecoversIns = rf.Transient, rf.Rec, rf.Vars, rf.Recovers, rf.RecoversIns
+		r.Adoptable, r.AdoptableIns = r.Memo && rf.Adoptable, r.Memo && rf.AdoptableIns // none without a memo
 		if opts.StrictPass && rf.Leader && !r.Leader {
 			r.Transient = false // memoized as the grammar's program memoizes its leaders
 		}
@@ -330,7 +331,7 @@ func (c *Compiler) twinOf(r *Rule) *Rule {
 	if r.Twin == nil {
 		prog := c.Model
 		r.Twin = &Rule{ID: len(prog.RuleList) + len(prog.Twins), Name: r.Name, Def: r.Def, Scope: NewScope(),
-			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, RecoversIns: r.RecoversIns, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
+			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, RecoversIns: r.RecoversIns, Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
 		prog.Twins = append(prog.Twins, r.Twin)
 	}
 	return r.Twin

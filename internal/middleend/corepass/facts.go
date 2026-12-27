@@ -85,6 +85,12 @@ type Rule struct {
 	// the recovery program with insertion, by the insertion analysis; a parse from the rule with
 	// insertion may also insert when the rule is Missing.
 	Recovers, RecoversIns bool
+	// Adoptable reports that a recovery pass without insertion of a batch parse or a stream may take
+	// the strict pass's result of the rule for the evaluation that it replaces, with every later step
+	// of the pass unchanged (adoptable); AdoptableIns is the same fact for a recovery pass with
+	// insertion. The runtime still tests that the rule is linked to a rule of the strict program and
+	// that the program memoizes it. The recovery passes of a Document do not read these facts.
+	Adoptable, AdoptableIns bool
 }
 
 // Cyclic reports a rule on a left-recursion cycle.
@@ -115,6 +121,7 @@ func Compute(m *core.Module, control *cancel.Control) *Facts {
 	c.recovering()
 	c.vars()
 	c.memo()
+	c.adoptable()
 	for _, r := range m.Rules {
 		if r != nil {
 			r.Policy.Leader = c.rules[c.canon[r.ID]].Leader
@@ -889,4 +896,63 @@ func (c *computer) memo() {
 	for _, id := range c.order {
 		c.rules[id].Missing, c.rules[id].Recovers, c.rules[id].RecoversIns = missing[id], recovers[id], recoversIns[id]
 	}
+}
+
+// adoptable sets Adoptable and AdoptableIns. A rule is adoptable in a recovery pass when
+//
+//   - it is pass-independent there: it does not recover (Recovers, RecoversIns) and, with insertion,
+//     is not Missing;
+//   - the pass memoizes it;
+//   - it is quiet in the pass: its evaluation makes no call of a rule that the pass memoizes, which
+//     would store an entry or record a first call, and, in a pass without insertion, holds no
+//     repetition, which could record a walk. A pass with insertion keeps no such records;
+//   - if the recovery program has a left-recursion cycle, it is also quiet in the strict program,
+//     with no repetition. The strict result then shares no object with another value, so the
+//     comparisons of growing results see it as they see a value that the pass builds.
+//
+// The test reads the text of the rules alone: a skip that never runs counts, and so does a
+// repetition that keeps no record. It is therefore the same on every backend, as the units of a
+// recovery pass depend on it.
+func (c *computer) adoptable() {
+	memo, memoIns, memoStrict := make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules))
+	cycle, cycleIns := false, false
+	for _, id := range c.order {
+		r := &c.rules[id]
+		memo[id], memoIns[id] = r.Leader || !r.Transient, r.LeaderIns || !r.Transient
+		// The strict program memoizes the leaders of the program without insertion too, which the
+		// strict analysis may not make leaders (check.Options.StrictPass).
+		memoStrict[id] = memo[id] || r.LeaderStrict
+		cycle, cycleIns = cycle || r.Cycle != 0, cycleIns || r.CycleIns != 0
+	}
+	quiet, quietIns, quietStrict := c.quiet(memo, false), c.quiet(memoIns, true), c.quiet(memoStrict, false)
+	for _, id := range c.order {
+		r := &c.rules[id]
+		r.Adoptable = !r.Recovers && memo[id] && quiet[id] && (!cycle || quietStrict[id])
+		r.AdoptableIns = !r.RecoversIns && !r.Missing && memoIns[id] && quietIns[id] && (!cycleIns || quietStrict[id])
+	}
+}
+
+// quiet returns the rules whose bodies, with those of the rules that they reach through calls of
+// rules outside memo, hold no call of a rule of memo and, unless repeats, no repetition (*, + or
+// #repeat; an option is none).
+func (c *computer) quiet(memo []bool, repeats bool) []bool {
+	loud := make([]bool, len(c.m.Rules))
+	for _, id := range c.order {
+		loud[id] = slices.ContainsFunc(c.calls[id], func(k int) bool { return memo[k] })
+		if !repeats && !loud[id] {
+			core.Walk(c.m.Rules[id].Body, func(n core.Node) {
+				switch n.(type) {
+				case *core.Repeat, *core.Scan:
+					loud[id] = true
+				}
+			})
+		}
+	}
+	// A rule that calls a loud rule is loud: the called rule is memoized, or its body is part of
+	// the evaluation.
+	c.propagate(loud)
+	for id := range loud {
+		loud[id] = !loud[id]
+	}
+	return loud
 }
