@@ -49,7 +49,7 @@ rule first W = t:("a") #atomic => W{Text: text($t)}
 rule second W = t:("b") #atomic => W{Text: text($t)}`, "b", `check(count("first","enter")===0&&count("first","skipped")===1,"dispatch skip");`},
 		{"recovery", `type W = { Text string }
 rule main W = t:(part #recover(skip="!")) #atomic => W{Text: text($t)}
-rule part W = t:("a") #atomic => W{Text: text($t)}`, "!", `check(count("part","enter")===1,"recovery calls");`},
+rule part W = t:("a") #atomic => W{Text: text($t)}`, "!", `check(count("part","enter")===2,"recovery calls: one in each pass");`},
 		{"operators", `type W = { Text string }
 type B = { Left Expr; Right Expr }
 type Expr ~ W | B
