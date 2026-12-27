@@ -165,6 +165,23 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "len(p.KidStack)"
 	case prim.OpStreamOn:
 		return fmt.Sprintf("p.StreamsIn(%d, %v)", g.Cur.ID, g.Cur.Rec)
+	// The checkpoints of the stream body of a start rule (stream_checkpoint.go of the library).
+	case prim.OpCheckpointOn:
+		return fmt.Sprintf("p.CheckpointsIn(%d, %v)", g.Cur.ID, g.Cur.Rec)
+	case prim.OpResumeTop:
+		return fmt.Sprintf("p.ResumesIn(%d, %v)", g.Cur.ID, g.Cur.Rec)
+	case prim.OpCheckpointItem:
+		return fmt.Sprintf("p.CheckpointItem(%s)", args[0])
+	case prim.OpCheckpointSlot:
+		return fmt.Sprintf("p.CheckpointSlot(%s)", args[0])
+	case prim.OpRestoreItem:
+		return "p.RestoreItem()"
+	case prim.OpRestoreSlot:
+		return "p.RestoreSlot()"
+	case prim.OpCheckpoint:
+		return fmt.Sprintf("p.Checkpoint(%s, %s, %s, %s)", args[0], args[1], args[2], args[3])
+	case prim.OpResumeStream:
+		return fmt.Sprintf("p.ResumeStream(%s)", args[0])
 	case prim.OpSkipHit:
 		return "p.SkipHit()"
 	case prim.OpRunHot:

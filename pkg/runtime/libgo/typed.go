@@ -847,6 +847,10 @@ type TRule struct {
 	// parse with missing-token insertion enabled runs instead (SetTInsertion, forMissing); nil for a
 	// grammar without #missing and in the typed table of the insertion program itself.
 	ins *TRule
+	// top is the stream body of a typed start rule with a #stream repetition, which the top call of
+	// a pass that keeps or resumes checkpoints runs (SetTStreamBody, callTop): the stream body itself
+	// for the stream body, and nil for any other rule.
+	top *TRule
 	// strict is the typed rule of the same name in the typed table of the strict program, which the
 	// strict pass of a typed parse runs instead (SetTStrict, forStrict); nil for a grammar whose strict
 	// pass runs the rules of its program, and in the typed table of the strict program itself.
@@ -1054,9 +1058,11 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	if target, ok := ext.(budgetControlSetter); ok && o.control.memoryControl() != nil {
 		defer target.SetBudgetControl(nil)
 	}
+	p.keepCheckpoints(r.forPass(o, first), recovers)
 	v, err := p.runSource(r, input, src, o, ext, first, nil)
 	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
 		q := acquireTParser()
+		resumes := q.resumeAt(p.Parser) >= 0
 		if src != nil {
 			p.moveReaderInput(q.Parser)
 		}
@@ -1066,7 +1072,13 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 		}
 		units := p.endPassUnits()
 		p.Ext = nil // the scratch stacks lent to ext stay there for the recovery pass
-		p.releaseTParser()
+		if resumes {
+			// The values of the checkpoint are in the scratch memory of the strict pass, which the
+			// result of the recovery pass holds: it is released with the parser of the last pass.
+			defer p.releaseTParser()
+		} else {
+			p.releaseTParser()
+		}
 		p = q
 		p.startTParse(o, ext)
 		p.StrictError = strictErr
@@ -1173,11 +1185,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	if src != nil && prev == nil {
 		p.setReaderSource(src, o)
 	}
-	if r.Entry != nil {
-		v, ok = r.Entry(p)
-	} else {
-		v, ok = p.Call(r, 0)
-	}
+	v, ok = p.callTop(r)
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
 	if p.units.memo != nil {

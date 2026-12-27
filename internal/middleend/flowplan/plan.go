@@ -100,8 +100,27 @@ func Stream(p *plandata.Plan, t *plandata.TableIR, r *plandata.Rule) bool {
 	if p.Typed || !t.Opts.Node || !NodeFrameOK(r, cr) {
 		return false
 	}
-	p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.StreamBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: r.Name + "/stream", Body: cr.Body, Slots: cr.Scope, Build: cr.Want, Stream: true}})
+	addStream(p, r, cr)
 	return true
+}
+
+// StreamTyped adds to the plan p of the typed table t the body of its start rule r that the top call
+// of a typed parse that keeps or resumes checkpoints runs (plandata.StreamBody), which records and
+// replays the checkpoints and delivers nothing, and reports whether it did: the rule is lowered as a
+// framed body whose frame has the slots frameSlots, the layout that the typed runtime shares with the
+// Node table, and its action, as the typed table's, reads only captures of the frame (NodeFrameOK).
+func StreamTyped(p *plandata.Plan, t *plandata.TableIR, r *plandata.Rule, frameSlots []string) bool {
+	cr := t.M.Rules[r.ID]
+	if !p.Typed || !NodeFrameOK(r, cr) || !slices.Equal(core.SlotNames(cr.Scope), frameSlots) {
+		return false
+	}
+	addStream(p, r, cr)
+	return true
+}
+
+// addStream adds to the plan p the stream body of the rule r, whose Core rule is cr.
+func addStream(p *plandata.Plan, r *plandata.Rule, cr *core.Rule) {
+	p.Add(&plandata.FuncSpec{Key: plandata.Key{Use: plandata.StreamBody, Rule: r.ID}, Func: lowerdata.Func{Form: lowerdata.Frame, Rule: cr, Name: r.Name + "/stream", Body: cr.Body, Slots: cr.Scope, Build: cr.Want, Stream: true}})
 }
 
 // Unit returns the planned table that the lowering of the table takes (flowlower.Lowering): the

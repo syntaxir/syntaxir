@@ -38,6 +38,13 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // ReleasePass of the storage of the typed values, which drops the values of a strict pass that
 // failed. A rule table of version 84 sets RuleRecovers where a parse runs a strict pass first, so the
 // library of an earlier version would run its #recover sites recovering in every parse.
+// It also adds the checkpoints of a start rule with a #stream repetition
+// (spec/runtime/streaming.md#recovery-in-a-stream): SetStreamBody, which links a start rule of each rule
+// table to its stream body, and the methods of Parser that the stream body calls to record and resume
+// them: CheckpointsIn, ResumesIn, CheckpointItem, CheckpointSlot, RestoreItem, RestoreSlot, Checkpoint
+// and ResumeStream. The top call of a pass that keeps or resumes checkpoints runs the stream body, in a
+// batch parse too, so the library of an earlier version would restart the recovery pass of a stream
+// from the start of the input it no longer holds.
 // Version 83 adds
 // TNodeAs, through which the typed table of a generated parser hands out a string node that it makes
 // from the offsets of a match, in the storage of the published string nodes, as a node of its named
