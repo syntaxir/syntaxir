@@ -274,8 +274,9 @@ rules it calls ([Evaluations of Rules](parsing.md#evaluations-of-rules)), and
 records no run during which an iteration reached a `#missing` literal outside a
 lookahead or restored an insertion ([Reuse Model](#reuse-model)); so a result
 that a later parse reuses has neither inserted a token nor taken an attempt. A
-parse that exhausts the limit returns the syntax error of its strict pass and no
-result, and clears the memos and the runs as an [interruption](#interruption) does;
+recovery pass that stops at the limit makes the parse return the syntax error of
+its strict pass and no result. It clears the recovery memo and its runs and keeps
+the strict memo and its runs;
 `Snapshot` returns a nil snapshot, so the snapshot published before stays the
 latest. A grammar that uses `#missing` parses with strict literals when the
 limit is zero.
@@ -811,8 +812,8 @@ edit: edits that follow an outcome are not part of it.
 | A negative `WithMissingTokens` limit in `NewDocument` | Error; no document |
 | `Edit` range outside the text, or inside a character in `Bytes` | Error; text and version unchanged |
 | `EditBatch` with a foreign or stale version, unordered or overlapping edits, repeated starts or invalid ranges | The whole batch is rejected |
-| Parse option that changes unit, backend, start rule, mode or missing-token limit | Error before execution; caches and statistics kept |
-| Missing-token limit exhausted during `Parse` or `Snapshot` | The `*SyntaxError` of the strict pass, no result and a nil snapshot; execution state cleared ([Missing Tokens](#missing-tokens)) |
+| Parse option that changes unit, backend, start rule, mode, missing-token limit or strict-only selection | Error before execution; caches and statistics kept |
+| Missing-token limit exhausted during `Parse` or `Snapshot` | The `*SyntaxError` of the strict pass, no result and a nil snapshot; recovery memo cleared, strict memo kept ([Missing Tokens](#missing-tokens)) |
 | Cancellation, or a compute or memory limit, during `Parse` | Error and no result; execution state cleared |
 | Cancellation or a memory limit during `Snapshot`, or a compute limit during its parse | Nil snapshot and a fatal error |
 | Unsupported field value type while freezing | Nil snapshot and `*SnapshotCaptureError` |
