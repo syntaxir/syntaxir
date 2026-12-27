@@ -7,6 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	gobackend "syntaxir.dev/sxir/internal/backend/codegen/golang"
 	gopass "syntaxir.dev/sxir/internal/backend/codegen/golang/pass"
+	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/codepass"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
@@ -67,7 +68,7 @@ var goTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 		if err != nil {
 			return nil, err
 		}
-		return d.Cores(mods), nil
+		return d.Cores(mods, cancel.New(x.Context())), nil
 	},
 })
 
