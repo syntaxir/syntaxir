@@ -51,7 +51,8 @@ type Program struct {
 	mode   CompiledMode
 	// ins is the program that the parses with missing-token insertion enabled run when the
 	// grammar uses #missing (insertionProgram); it is built on first use. insertion reports that
-	// the program is such a program, which runs its insertion parses itself.
+	// the program is such a program, which runs its insertion parses itself, or its recognizer or
+	// metered program.
 	insOnce   sync.Once
 	ins       *Program
 	insErr    error

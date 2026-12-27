@@ -166,9 +166,9 @@ func (prog *Program) prepareControlledProgram(b Backend, c *state.BudgetControl)
 
 // meteredProgram returns the program that runs prog's static program with the metered closure
 // graph, whose loops charge the budget for each iteration: its closure families are built from the
-// Core IR of prog's, which it shares.
+// Core IR of prog's, which it shares. It inserts where prog does.
 func (prog *Program) meteredProgram() *Program {
-	metered := &Program{src: prog.src, core: prog.core}
+	metered := &Program{src: prog.src, core: prog.core, insertion: prog.insertion}
 	state.InitSharedProgram(&metered.sharedProgram, prog.Runtime())
 	if prog.core != nil {
 		prog.core.share()
