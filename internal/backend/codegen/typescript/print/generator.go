@@ -117,6 +117,7 @@ func (tsg *Generator) generate(p *Parser) error {
 		progs = append(progs, t.prog)
 	}
 	tsg.checkpoints = CheckpointStarts(p.Start.Name, progs, p.Opts.RecognizeOnly)
+	tsg.strictOf = p.strictPrograms()
 	defer func() { tsg.Prog, tsg.Table = prog, "rules" }()
 	for _, t := range p.tables() {
 		tsg.Prog, tsg.Table = t.prog, t.table
@@ -414,6 +415,9 @@ type Generator struct {
 	// keep and resume checkpoints (CheckpointStarts), whose stream bodies the tables have (topBody).
 	start       *common.Rule
 	checkpoints map[string]bool
+	// strictOf holds, by the name of each table that a recovery pass runs, the program whose table the
+	// strict pass before it runs (Parser.strictPrograms).
+	strictOf map[string]*common.Program
 	// keyUsed holds the run sites of the rule table being generated whose key constant
 	// (runKeyName) the emitted code refers to; runKeys writes only those.
 	keyUsed map[int]bool
@@ -633,6 +637,7 @@ func (g *Generator) rules() {
 	// The leaders of each cycle are numbered in order, and each knows how many its cycle has: the
 	// library numbers the growths of a cycle by both (growthNumber).
 	leaders, cycleLeaders := map[int]int{}, map[int]int{}
+	strictIDs := g.strictIDs(all)
 	for _, r := range all {
 		if g.tableRow(r) && r.Cycle != 0 && r.Leader {
 			cycleLeaders[r.Cycle]++
@@ -671,9 +676,11 @@ func (g *Generator) rules() {
 			fmt.Fprintf(init, "%s.missing = true;\n", g.ruleVar(r))
 		}
 		if r.Recovers {
-			// A parse from the rule has recovery enabled (recoveryEnabled), and the passes differ in its
-			// calls (passIndependent).
+			// A parse from the rule has recovery enabled (recoveryEnabled).
 			fmt.Fprintf(init, "%s.recovers = true;\n", g.ruleVar(r))
+		}
+		if id, ok := strictIDs[r]; ok {
+			fmt.Fprintf(init, "%s.strictId = %d;\n", g.ruleVar(r), id)
 		}
 		if r.Cycle != 0 {
 			fmt.Fprintf(init, "%s.cycle = %d;\n", g.ruleVar(r), r.Cycle)
