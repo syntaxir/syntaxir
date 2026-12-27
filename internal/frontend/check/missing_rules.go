@@ -8,7 +8,8 @@ import (
 )
 
 // markMissingRules records transitive insertion dependencies before matchers or
-// value-free twins are compiled. Unrelated rules retain completed memo reuse.
+// value-free twins are compiled. Unrelated rules retain completed memo reuse. It also records
+// whether a rule uses #recover (Model.HasRecover).
 func (m *Model) markMissingRules(control *cancel.Control) {
 	var usesMissingType func(ast.TypeExpr) bool
 	usesMissingType = func(t ast.TypeExpr) bool {
@@ -82,6 +83,9 @@ func (m *Model) markMissingRules(control *cancel.Control) {
 					if a.Name == "missing" {
 						r.Missing = true
 						m.HasMissing, m.MissingType = true, true
+					}
+					if a.Name == "recover" {
+						m.HasRecover = true
 					}
 				}
 			case *ast.Ref:

@@ -34,6 +34,10 @@ type Model struct {
 	// HasMissing reports that a rule uses #missing, so that a parse with missing-token insertion
 	// enabled can insert: the parses run the insertion program then (InsertionFlags).
 	HasMissing bool
+	// HasRecover reports that a rule uses #recover, so that the strict passes of the parses with
+	// recovery enabled, in which every #recover is inert, may have rule flags of their own
+	// (StrictFlags). Whether a parse has recovery enabled is a fact of its start rule (Rule.Recovers).
+	HasRecover bool
 	// MissingType reports that the type missing is among the types of the grammar's values: a rule
 	// uses #missing, or a type declaration or a rule's declared type names missing. The typed values
 	// of such a grammar tell a Missing from an Error; only the generators of typed values read it.
@@ -69,6 +73,11 @@ type Model struct {
 	// they differ from the flags of the rules; nil otherwise. Such parses run a program built with
 	// them.
 	InsertionFlags []RuleFlags
+	// StrictFlags are the rule flags of the strict pass of a parse with recovery enabled, in which
+	// every #recover is inert, so that left recursion through the skip of a recovery forms no cycle
+	// (RuleFact.CycleStrict), when they differ from the flags of the rules; nil otherwise. Such
+	// passes run a program built with them.
+	StrictFlags []RuleFlags
 
 	// chk checks the types of the model (Checker), made on first use under checkerOnce.
 	chk         *Checker
