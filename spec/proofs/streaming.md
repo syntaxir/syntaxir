@@ -439,9 +439,8 @@ tokens stops, within the rest of that scope.
    $\mathcal{B}$, with the same errors in the same order. The limit of
    missing tokens, one for the whole stream, stops $\mathcal{S}$ at the
    insertion where it stops $\mathcal{B}$, or stops neither. A stream that it
-   stops fails with the `MissingTokenLimitError` of the limit, as
-   $\mathcal{B}$ does, and it has delivered the values of the iterations of
-   $\rho$ that matched in $\mathcal{B}$ before that insertion.
+   stops has delivered the values of the iterations of $\rho$ that matched
+   in $\mathcal{B}$ before that insertion.
 
 *Proof.* For parts 1 to 3 the limit of missing tokens does not stop
 $\mathcal{S}$. By Lemma 5, $\mathcal{S}$ takes the steps of $\mathcal{B}_s$ to the
@@ -552,8 +551,7 @@ evaluation, and the two parses take the same attempts in the same order.
 The count of attempts is therefore the same in $\mathcal{S}$,
 $\mathcal{B}_s$ and $\mathcal{B}$ at each attempt, and no step reads it but
 the check against the limit, which is the same. So the limit stops the three
-at the same insertion, with the `MissingTokenLimitError` of the limit, or
-none of them. A stream that it stops has taken the
+at the same insertion, or none of them. A stream that it stops has taken the
 steps of $\mathcal{B}_s$ up to that insertion and delivered the iterations of
 $\rho$ that matched before it (Lemma 5); they are outer evaluations, so they
 are the iterations that matched in $\mathcal{B}$ before it, with the same

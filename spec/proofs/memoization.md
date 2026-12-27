@@ -87,7 +87,7 @@ returns to and gives back no attempt. A result that the language keeps with
 its events, the current result of a growth or an attempt of an Operators
 Rule, records them on the path again where it is taken, as
 [`#missing`](../language/pragmas.md#missing) states. A parse whose attempts
-would pass the limit aborts with a `MissingTokenLimitError`.
+would pass the limit stops there.
 
 In a parse with insertion, the state in which an evaluation runs includes the
 insertion path, the activation and the label, and its outcome includes the
@@ -590,7 +590,7 @@ Let $\mathcal{M}$ start with a table of sound entries, empty for an ordinary
 parse. Then the parses $\mathcal{M}$ and $\mathcal{R}$ return the same value,
 the same recovered errors and the same syntax error, or abort with the same
 run-time error. In a parse with insertion they make the same insertions, and
-they abort with the same `MissingTokenLimitError` or neither does.
+the limit stops both at the same insertion or neither.
 
 *Proof.* Order the evaluations of $\mathcal{M}$, of expressions and of calls,
 by their completion, so that an evaluation comes after every evaluation nested
@@ -747,8 +747,7 @@ attempt in $\mathcal{R}$
 none. So the two parses take the same attempts in the same order. The count
 of attempts is therefore the same in both at every step, and no step reads it
 but the check against the limit: either both parses pass the limit at the
-same insertion, and abort with the `MissingTokenLimitError` of that limit and
-position, or neither does. Up to that abort the induction above applies to
+same insertion, and stop there, or neither does. Up to that stop the induction above applies to
 the evaluations that completed, as it does up to a run-time error. $\square$
 
 ## Consequences

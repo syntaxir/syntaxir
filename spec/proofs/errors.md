@@ -450,8 +450,9 @@ the recovered errors.
 
 ## The Limit of Missing Tokens
 
-A parse with insertion that takes more attempts than its limit ends with a
-`MissingTokenLimitError` and no result. No step reads the count of attempts
+A parse with insertion that takes more attempts than its limit stops at the
+limit with no result of its own; the parse then returns the strict error
+([Strict-First Recovery](strict-first.md)). No step reads the count of attempts
 but that check, so a parse that the limit does not stop reports the errors of
 $\mathcal{R}$, which has no limit. Whether the limit stops a parse does not
 depend on its memo: the memoized parse takes the attempts of the parse that
