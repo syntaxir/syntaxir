@@ -18,54 +18,70 @@ rule c = "c" "d"
 
 // TestLinkStrictTwinIDs checks that a rule of the recovery program is linked to the rule of the
 // same name and Novalue in the strict program (state.Rule.StrictID), not to the rule of its own ID,
-// and that a rule that is not pass-independent is linked to none.
+// and that a rule that is not pass-independent is linked to none, on every backend and for a
+// program loaded with its strict module.
 func TestLinkStrictTwinIDs(t *testing.T) {
 	t.Parallel()
-	prog := mustCompile(t, strictLinkGrammar)
-	strict, err := prog.strictProgram()
+	compiled := mustCompile(t, strictLinkGrammar)
+	data, err := compiled.Marshal("main", CompiledParse)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strict == prog {
-		t.Fatal("the strict program is the program itself: the grammar no longer has a cycle through a skip")
+	loaded, _, err := LoadProgram(data)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
-		for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
-			if err := prog.linkStrict(strict, b, f, nil); err != nil {
-				t.Fatal(err)
+	for name, prog := range map[string]*Program{"compiled": compiled, "loaded": loaded} {
+		strict, err := prog.strictProgram()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strict == prog {
+			t.Fatalf("%s: the strict program is the program itself: the grammar no longer has a cycle through a skip", name)
+		}
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			if name == "loaded" && b == Closure {
+				continue
 			}
-			rules, err := prog.ruleSet(b, f, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			strictRules, err := strict.ruleSet(b, f, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			exact := b == Closure || !prog.HasRecover
-			moved := false
-			for _, r := range rules {
-				if r == nil {
-					continue
+			for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
+				if name == "loaded" && f == state.CallPreserving {
+					continue // a file of parse mode has no module lowered for Documents
 				}
-				if !exact || !r.PassIndependent() {
-					if r.StrictID != -1 {
-						t.Errorf("%v family %d: rule %s (novalue %v) is linked to %d, want none", b, f, r.Name, r.Novalue, r.StrictID)
+				if err := prog.linkStrict(strict, b, f, nil); err != nil {
+					t.Fatal(err)
+				}
+				rules, err := prog.ruleSet(b, f, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				strictRules, err := strict.ruleSet(b, f, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				moved := false
+				for _, r := range rules {
+					if r == nil {
+						continue
 					}
-					continue
+					if !r.PassIndependent() {
+						if r.StrictID != -1 {
+							t.Errorf("%s %v family %d: rule %s (novalue %v) is linked to %d, want none", name, b, f, r.Name, r.Novalue, r.StrictID)
+						}
+						continue
+					}
+					if r.StrictID < 0 || r.StrictID >= len(strictRules) {
+						t.Errorf("%s %v family %d: rule %s (novalue %v) is linked to %d", name, b, f, r.Name, r.Novalue, r.StrictID)
+						continue
+					}
+					s := strictRules[r.StrictID]
+					if s.Name != r.Name || s.Novalue != r.Novalue {
+						t.Errorf("%s %v family %d: rule %s (novalue %v) is linked to %s (novalue %v)", name, b, f, r.Name, r.Novalue, s.Name, s.Novalue)
+					}
+					moved = moved || r.StrictID != r.ID
 				}
-				if r.StrictID < 0 || r.StrictID >= len(strictRules) {
-					t.Errorf("%v family %d: rule %s (novalue %v) is linked to %d", b, f, r.Name, r.Novalue, r.StrictID)
-					continue
+				if !moved {
+					t.Errorf("%s %v family %d: every rule has its own ID in the strict program; the test needs a twin that moves", name, b, f)
 				}
-				s := strictRules[r.StrictID]
-				if s.Name != r.Name || s.Novalue != r.Novalue {
-					t.Errorf("%v family %d: rule %s (novalue %v) is linked to %s (novalue %v)", b, f, r.Name, r.Novalue, s.Name, s.Novalue)
-				}
-				moved = moved || r.StrictID != r.ID
-			}
-			if exact && !moved {
-				t.Errorf("%v family %d: every rule has its own ID in the strict program; the test needs a twin that moves", b, f)
 			}
 		}
 	}
