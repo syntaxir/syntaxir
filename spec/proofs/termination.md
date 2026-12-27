@@ -1,6 +1,6 @@
 # Termination
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-27
 
 This proof shows that every parse of a grammar that passes the checks
 terminates on every finite input, as

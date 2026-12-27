@@ -30,7 +30,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol79 is declared because the library implements protocol version 79. Version 79 adds to
+// Protocol81 is declared because the library implements protocol version 81. Version 81 makes
+// MissingLen a mark of the path of insertions, which RestoreMissing, ResetMissing and MissingSince take,
+// and no longer the number of insertions on it: the path also holds entries that insert nothing, each of
+// which says that a result holding an insertion was taken where its insertions were on the path already.
+// Version 79 adds to
 // ResumeStart whether the repetition is seeded, that is, whether its element may read the current
 // result of a growth that is open where the element starts, and to RunStateOf the field Seeded that
 // holds it: only the runs of such a repetition stay unrecorded when an element read a growing
@@ -139,7 +143,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol79 = 79
+const Protocol81 = 81
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

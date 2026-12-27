@@ -178,9 +178,16 @@ func MissingCases() []Case {
 		b.Do("missing.replay", code.L("e"))
 		b.Assert(code.Eq(mark, code.Int(2)), "replaying the entry inserts its tokens again")
 		b.Assert(code.Not(insert(b, 1, 2, 23)), "so that they are there")
-		// A second replay finds the tokens present: none is inserted or recorded twice.
+		// A second replay finds the tokens present: none is inserted or recorded twice, and the path
+		// grows by an entry that holds no token.
+		b.Let("n", code.C("missing.newest"))
 		b.Do("missing.replay", code.L("e"))
-		b.Assert(code.Eq(mark, code.Int(2)), "a replay of an entry whose tokens are present inserts none")
+		b.Assert(code.Eq(mark, code.Int(3)), "a replay of an entry whose tokens are present grows the path once")
+		b.Assert(code.Eq(code.C("missing.newest"), code.L("n")), "and records no new event")
+		// The entry without a token goes as a token does, and leaves the tokens installed.
+		b.Do("missing.reset", code.Int(2))
+		b.Assert(code.Eq(mark, code.Int(2)), "a reset removes the entry that holds no token")
+		b.Assert(code.Not(insert(b, 2, 3, 24)), "and no token with it")
 		// Only the second token is gone: its error returns, the first token's does not.
 		b.Do("missing.reset", code.Int(1))
 		b.Do("missing.replay", code.L("e"))

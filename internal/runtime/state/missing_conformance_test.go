@@ -56,6 +56,10 @@ func (m *missingMachine) Observe(component string) []string {
 	}
 	out := []string{}
 	for _, e := range m.p.Missing.Path {
+		if e.Err == nil {
+			out = append(out, "no token")
+			continue
+		}
 		out = append(out, fmt.Sprintf("site %d for %d at %d error %d", e.Site.ID, e.Site.Act, e.Site.Pos, e.Err.Pos))
 	}
 	return out

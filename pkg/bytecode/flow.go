@@ -358,9 +358,9 @@ const (
 	// FlowMissingScopeEnd leaves the label that FlowMissingScope entered, restoring the label Args[0]
 	// (flow.missingScopeEnd).
 	FlowMissingScopeEnd
-	// FlowMissingLen sets Dst[0] to the number of insertions on the current path (flow.missingLen).
+	// FlowMissingLen sets Dst[0] to the mark of the path of insertions (flow.missingLen).
 	FlowMissingLen
-	// FlowResetMissing drops the insertions on the current path after the first int Args[0]
+	// FlowResetMissing drops the insertions on the current path after the mark in int Args[0]
 	// (flow.resetMissing).
 	FlowResetMissing
 	// FlowTriviaGuard sets Dst[0] to whether the guard through trivia of the immediate FlowTriviaOf
