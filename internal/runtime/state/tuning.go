@@ -237,7 +237,7 @@ const (
 	ShareDependent
 	// ShareContextKept hands the recovery pass, beside the entries, the results of calls that read a
 	// seed, which the dependency memo keeps in the contexts of their growths, as entries for every
-	// context.
+	// context: for each call, the result for the first seed that it read, in place of its entry.
 	ShareContextKept
 	// ShareAnchorDrop drops, at a prune of the strict memo in the recovery pass of a reader parse,
 	// the entries at the positions of anchors too, so that a lookup below the commit point misses
