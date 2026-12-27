@@ -41,7 +41,7 @@ func TestSkipRunsNeverRecordControl(t *testing.T) {
 	for i, c := range controls {
 		p := progs[i]
 		for _, b := range Backends {
-			s, err := Measure(p, c.Input, c.ShortSizes, b, Cap)
+			s, err := c.Measure(p, c.ShortSizes, b, Cap)
 			if err != nil {
 				t.Fatalf("%s, %s: %v", c.Name, BackendName(b), err)
 			}
@@ -71,7 +71,9 @@ func TestSkipRunsLinearMemory(t *testing.T) {
 			measure := func(n int) (objects, bytes uint64) {
 				in := c.Input(n)
 				return allocs.Count(func() {
-					if _, err := p.Parse(in, engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited})); err != nil {
+					// The input of an E8 control is invalid: its parse fails with a syntax error.
+					_, err := p.Parse(in, engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}))
+					if err := c.ParseOutcome(err); err != nil {
 						t.Fatalf("%s, %s: %v", c.Name, BackendName(b), err)
 					}
 				})
