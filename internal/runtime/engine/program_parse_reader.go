@@ -260,6 +260,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	default:
 		p.ReaderCommits = false // the mutant: the strict pass holds the whole input in its window
 	}
+	ps.keepCheckpoints(p)
 	n, err = active.runBatchPass(p, o, start, control, ps.first())
 	strictErr := ps.fallsBack(p, err)
 	if strictErr == nil {
@@ -278,7 +279,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if rereads {
 		reread = &sizedReader{r: src.at, size: src.size}
 	}
-	q, err := ps.startRecoveryPass(p, strict, active, o.Backend, optionsFamily(o), control, commits, reread)
+	q, err := ps.startRecoveryPass(p, strictErr, strict, active, o.Backend, optionsFamily(o), control, commits, reread)
 	if err != nil {
 		return nil, err
 	}
