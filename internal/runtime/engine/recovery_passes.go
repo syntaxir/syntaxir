@@ -208,6 +208,13 @@ func (prog *Program) recoveryBase(o ParseOptions) (*Program, error) {
 	return prog, nil
 }
 
+// recoveryInserts reports whether the recovery pass of a parse of prog with the options o inserts
+// missing tokens: whether it runs an insertion program (recoveryBase), which it tells without
+// building one.
+func (prog *Program) recoveryInserts(o ParseOptions) bool {
+	return prog.insertion || o.MissingTokens > 0 && prog.HasMissing
+}
+
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
 // of strict that ended on p, on the backend b in the closure family f: a fresh parser over the input
 // of p, with the control of the parse, whose memory counts the strict pass no longer holds, and whose
