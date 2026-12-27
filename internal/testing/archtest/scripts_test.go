@@ -954,6 +954,8 @@ func TestGateDocsDetection(t *testing.T) {
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Code")
 	if out := plan(base); planned(out) {
 		t.Errorf("a change outside docs/, spec/, site/ and README.md plans the site steps:\n%s", out)
+	} else if !strings.Contains(out, "proof-evidence") {
+		t.Errorf("the docs level does not plan the check of the proof evidence page:\n%s", out)
 	}
 
 	write(t, filepath.Join(w, "docs", "a.md"), "# A\n", 0o644)
