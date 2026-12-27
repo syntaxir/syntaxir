@@ -390,6 +390,9 @@ func init() {
 		{Op: flowpkg.OpInserting, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowInserting, c, dst, nil)
 		}},
+		{Op: flowpkg.OpStrict, Sel: func(s *flowSel, c *code.Call, dst []int) error {
+			return s.op(bytecode.FlowStrict, c, dst, nil)
+		}},
 		{Op: flowpkg.OpInsertMissing, Sel: func(s *flowSel, c *code.Call, dst []int) error {
 			return s.op(bytecode.FlowInsertMissing, c, dst, s.insertionOf(c.Imm.(prim.Insertion)))
 		}},

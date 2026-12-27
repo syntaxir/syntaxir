@@ -3022,6 +3022,10 @@ L11:
 	goto L7
 L6:
 	x4, x5 = p.Unisolate(x3)
+	if p.Strict {
+		p.MergeExpected(x4, x5)
+		goto fail
+	}
 	x5 = p.Keep(x5)
 	p.Reset(x2)
 	p.SkipBegin(1)
@@ -6036,6 +6040,10 @@ L11:
 	goto L7
 L6:
 	x4, x5 = p.Unisolate(x3)
+	if p.Strict {
+		p.MergeExpected(x4, x5)
+		goto fail
+	}
 	x5 = p.Keep(x5)
 	p.Reset(x2)
 	p.SkipBegin(1)
@@ -9771,4 +9779,4 @@ fail:
 
 const _ = types.SXIRSchema_3d80f28183f628e3
 
-const _ = rt.Protocol83
+const _ = rt.Protocol84

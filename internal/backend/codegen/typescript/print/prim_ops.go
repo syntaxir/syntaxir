@@ -114,7 +114,7 @@ func (p *tsPrimPrinter) isRead(name string) bool {
 func tsPrimPure(c *code.Call) bool {
 	switch c.Callee {
 	case prim.OpEnv, prim.OpFrame, prim.OpRecLen, prim.OpKidsLen, prim.OpNewVals, prim.OpStr, prim.OpMarkPos,
-		prim.OpFrameVal, prim.OpInClass, prim.OpGuardFails, prim.OpResumeOn, prim.OpResumeMore, prim.OpInDocument,
+		prim.OpFrameVal, prim.OpInClass, prim.OpGuardFails, prim.OpResumeOn, prim.OpResumeMore, prim.OpInDocument, prim.OpStrict,
 		prim.OpMissingLen, prim.OpMissingActivation:
 		return true
 	}
@@ -280,6 +280,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.recovered.length"
 	case prim.OpInDocument:
 		return "p.inDocument"
+	case prim.OpStrict:
+		return "p.strict"
 	case prim.OpKidsLen:
 		return "p.kidStack.length"
 	case prim.OpStreamOn:

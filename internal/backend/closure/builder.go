@@ -1023,7 +1023,8 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 }
 
 // recoverAttr records an error when the expression fails, skips the input matched by skip, and
-// returns an Error node. If skip fails or skips no characters, it fails without recovering.
+// returns an Error node. If skip fails or skips no characters, it fails without recovering. In a
+// strict pass (Parser.Strict) it fails with the expression, as if it had no #recover.
 func recoverAttr(m, skip state.Matcher, build bool) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
@@ -1031,6 +1032,10 @@ func recoverAttr(m, skip state.Matcher, build bool) state.Matcher {
 		if ok {
 			p.MergeExpected(far, expected)
 			return v, true
+		}
+		if p.Strict {
+			p.MergeExpected(far, expected)
+			return nil, false
 		}
 		expected = p.Keep(expected) // keep them while skip runs
 		p.Reset(m0)
