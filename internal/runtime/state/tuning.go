@@ -219,6 +219,12 @@ const (
 	// DocPassStrictKeepsRecovery keeps the recovery memo of a Document during the strict pass when
 	// the memory count passes the limit, and stops for memory instead.
 	DocPassStrictKeepsRecovery
+	// DocPassStatsBeforeSetup clears the statistics of a Document parse before its setup, so that a
+	// stop there loses the last statistics.
+	DocPassStatsBeforeSetup
+	// DocPassBetweenKeeps keeps both memos of a Document when an interruption or a setup error ends
+	// the parse between its strict and its recovery pass.
+	DocPassBetweenKeeps
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
