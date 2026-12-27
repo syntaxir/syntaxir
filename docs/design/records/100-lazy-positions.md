@@ -2,7 +2,9 @@
 
 <!-- former-mechanism R210: Positions of an input in code points convert through an index whose blocks are built one at a time, in constant time each, and counted when they are built, so nothing builds ahead -->
 
-- **Status**: Accepted
+- **Status**: Accepted (2026-12-14). Amendment proposed 2026-12-28, for the owner's decision: typed match cells and
+  sequence nodes convert at the build, and typed lowering defers the values that it lowers
+  ([Decision 1](#decisions))
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -21,10 +23,12 @@ This record makes positions lazy in two ways:
 1. **A constant-time index.** The index keeps, for each block of 64 offsets, the count of characters before the block
    and a 64-bit mask of the offsets where a character starts. A conversion is two loads, a mask, a population count and
    an add. Nothing scans the input at a conversion, and no cursor or look-ahead is kept.
-2. **Offsets until publication.** A range stays in offsets while the parse holds it in its own storage: match cells,
-   sequence nodes, action contexts, marks and memo entries. It is converted once, when it is **published**: written
-   into a value or error that the caller reads, read by an action, or emitted to an observer. A range that is never
-   published is never converted.
+2. **Offsets until publication.** A range stays in offsets while the parse holds it in its own storage: action
+   contexts, marks and memo entries. It is converted once, when it is **published**: written into a value or error that
+   the caller reads, read by an action, or emitted to an observer. A range that is never published is never converted.
+   The design below states this part for typed values as the proposed amendment of [Decision 1](#decisions) has it:
+   [record 102](102-typed-lowering.md#positions) realizes it for the values that it lowers, and every other typed value
+   converts at the build ([Typed Values](#typed-values)).
 
 Nothing observable changes: positions, lines and columns, texts, errors, compute units and limit decisions stay as
 they are on every backend and setting. The index takes 12 bytes per block of 64 offsets instead of 5. `Memory` still
@@ -124,7 +128,7 @@ That figure is unmeasured: no tuned build exists yet, and step 1 measures it.
   errors with their lines, columns and expectations, compute units, limit decisions with their `LimitError` fields,
   traces and profiles, in both position units, on every backend and setting.
 - A conversion takes constant time, whatever offsets were converted before it.
-- A value's range is converted only when it is published, and once for each time it is written there.
+- A conversion is not repeated: a range is converted once for each time it is written into a value.
 - One rule for every backend. The generated Go parsers, the engines and generated TypeScript differ only in the
   encoding that offsets count.
 
@@ -313,9 +317,7 @@ and observation output today, which goes to the caller's sink; the blocks are st
 list does not name yet.
 
 **What the count depends on.** For a given artifact, input and options it is the same on every run, as Memory Limit
-requires, and with or without an observer. Under Decision 1 a Node tree converts at the build. A typed parse converts
-at publication, which comes at or after the build that the reference control `sxir_reference_eager_positions`
-converts at, so at every check the default counts at most what the reference build counts. The fast tier of record
+requires, and with or without an observer. The fast tier of record
 092 runs only when `Memory` resolves to `Unlimited`, so no count of it is ever observed, and its absence of an index
 changes no decision.
 
@@ -332,21 +334,14 @@ Documents and streams follow their own rules below.
 - **Parser state.** The position, marks, memo keys and ends, expectations' farthest failure, examined ends, records
   of skip runs and scan sites, and growths: offsets, as record 088 made them.
 - **Action contexts.** The range of an action's rule: offsets, converted on the first read, as today.
-- **Typed match cells and sequence nodes.** A `TMatch` holds its range in offsets from when it is built until it is
-  published. A `TSeq` holds its range in offsets; the parse uses it as scratch, and the result never holds it.
-  Respans keep offsets.
 - **Errors in flight.** The farthest failure and its expectations: offsets until a syntax error is made.
 
 ### Where Ranges Are Converted
 
-- **Typed publication.** A string node is published when a cell is first handed to the result
-  ([record 090](090-scratch-match-cells.md)). The copy that the result holds converts the cell's range. A respan of
-  a cell that has been published converts the new range for the copy, while the cell keeps offsets. A sequence
-  node's range is converted when it is written as the range of a published list or tuple element.
-- **Typed structs.** A struct is published when its rule builds it. Its `Span` is the rule's range, converted at
-  the build and at each respan of a value that the rule made, through the constant-time index. With the setting
-  `spanless-values` the struct has no `Span`, and the range-demand analysis converts only the ranges that an action
-  can read.
+- **Typed values.** At the build, or once at the build of the published form where typed lowering applies
+  ([Typed Values](#typed-values)). A struct's `Span` is the rule's range, converted at the build and at each respan of
+  a value that the rule made, through the constant-time index. With the setting `spanless-values` the struct has no
+  `Span`, and the range-demand analysis converts only the ranges that an action can read.
 - **Node trees.** A node is converted when it is built, as today, through the constant-time index (Decision 1).
 - **Actions.** `.Start` and `.End` of the rule's range and of a value read in an action convert what they read, once
   per context or value. `len` of a range or a node in code points is the difference of its two converted ends, so it
@@ -362,6 +357,31 @@ Documents and streams follow their own rules below.
 - **Hot thresholds.** The walks of skip runs and scan sites convert their start and their current offset to compare
   the characters they walked with `T`, through the constant-time index. These are internal reads, not publications,
   and they keep the units of record 088.
+
+### Typed Values
+
+This section holds under the amendment proposed on 2026-12-28 ([Decision 1](#decisions)). Without it, match cells and
+sequence nodes hold offsets until publication, with a reference control of their own.
+
+A typed match cell (`TMatch`) and a sequence node (`TSeq`) convert both ends when they are built, through the
+constant-time index. A cell that the result does not keep costs its two conversions.
+
+[Record 102](102-typed-lowering.md) removes those cells where it applies. Its lowered functions keep a value in
+registers and its range in offsets, and convert when they build the published form
+([Positions](102-typed-lowering.md#positions)). That is offsets until publication by construction, so cells that hold
+offsets, with a flag, a reference control and a protocol of their own, would repeat it for storage that lowering
+removes. It holds once stage 3 of that record's [Implementation Sequence](102-typed-lowering.md#implementation-sequence)
+is in the generator. Until then every typed value converts at the build.
+
+What still converts at the build after that stage:
+
+- the cells of islands, of functions that the per-function fallback leaves unlowered, and of parsers generated with
+  `typed-lowering` off. This is correct, and costs only the conversions of cells that the result does not keep;
+- **Node trees**, by Decision 1;
+- **Documents**, whose values outlive the text of the parse that built them ([Documents](#documents)).
+
+So nothing is left for a mechanism of this record. Record 102 names Node trees and Documents as what part 2 would
+still serve, and both convert at the build.
 
 ### Streams
 
@@ -395,23 +415,13 @@ A stream window drops its input below the commit point. The stream's conversion 
   has passed. The stream's own ASCII prefix follows the loaded input and builds no blocks, so it changes no count: the
   index starts at the block that holds the end of the prefix.
 - An element is published when the stream delivers it, and the delivery comes before the commit that drops its
-  input. So a typed element's cells convert at the delivery, while the index still covers them, and a Node element
-  converts at its build (Decision 1).
+  input. Its ranges are converted by then, since every value converts at the latest when its published form is built.
 
 A **reader parse** that drops its input at commit points (record 088, `reader-commits`) returns its values only at
-its end, after blocks below the watermark are freed. Its match cells and sequence nodes therefore convert when they are
-built, as Documents do. Only an ordinary parse of a string, or of a reader that keeps its whole input, keeps them in
-offsets until publication. The library chooses this when the parse starts: the parse drops input when its input is
-a reader and the artifact has commit sites, which the generator knows (it emits the commit ops only under
-`reader-commits` and only for a grammar whose analysis finds commit sites) and prints as a constant of the parser.
-A reader alone does not decide it. Each cell constructor tests the choice with one branch, which always goes the same
-way in a given parse. Its index follows the
-watermark as a stream's follows its window, and is counted the same way.
-
-Under the reference control `sxir_reference_eager_positions` every parse takes the path of a reader parse with
-commits: the cell constructors convert at the build whatever the input. The reference build therefore has no reader
-path of its own. A reader parse with commits runs the same code with and without the tag, and only string parses and
-reader parses that keep their input differ between the two builds.
+its end, after blocks below the watermark are freed. Its values convert at the build, and a lowered value that a commit
+can outlive is built before the commit (record 102, [Representation
+Selection](102-typed-lowering.md#representation-selection), rule 2). So no conversion needs input below the
+watermark. Its index follows the watermark as a stream's follows its window, and is counted the same way.
 
 ### Documents
 
@@ -440,8 +450,8 @@ that built the value, which a later edit replaces.
   of each chunk with non-ASCII text, in whole 8-byte words, whatever the parse converts. A Document parse converts through the chunks and
   builds no index of its own, so the observer rule has nothing to separate there. The chunks' blocks take about 0.19
   bytes per byte of text, against 4 bytes per 32 code points of sampled offsets today.
-- Typed Document cells keep their ranges in the position unit, since their published nodes are write-once and shared
-  by earlier results ([record 090](090-scratch-match-cells.md)).
+- Typed Document cells hold positions, since their published nodes are write-once and shared by earlier results
+  ([record 090](090-scratch-match-cells.md)).
 
 ### Backends
 
@@ -463,8 +473,8 @@ that built the value, which a later edit replaces.
   input uses the code-point or the two-mask byte index above, and a `Uint8Array` the UTF-8 index, all in the
   `Uint32Array` layout of The Index. Its nodes are objects whose `start` and `end` are own properties. They convert
   when they are built, as Go nodes do (Decision 1), and would even under another choice for Go, because a property
-  that converts on read would need a reference to the index in every node. Typed values follow the publication
-  points of generated Go. Its `Memory` count over a string follows the string's units (Memory).
+  that converts on read would need a reference to the index in every node. Typed values convert when they
+  are built. Its `Memory` count over a string follows the string's units (Memory).
 
 On every backend the conversion is free of units, the index is counted in `Memory` as above, and the results are
 those of the reference parse.
@@ -493,7 +503,7 @@ Under [record 080](080-optimization-management.md):
 | Mechanism | Class | Reason |
 |:--|:--|:--|
 | Constant-time index | Implementation design | It is the representation of record 088's index. The scanning count is another form of the same component, and it stays only as the oracle of the tests |
-| Offsets until publication for typed cells and sequence nodes | Optimization, reference control `sxir_reference_eager_positions` | Separable: converting at the build is correct and is what Documents and reader parses with commits do; under the tag every parse takes that path (Streams). The choice lives in the library that every generated Go parser calls, so no setting can select it at no cost on the default path |
+| Offsets until publication for typed values | Part of typed lowering, under the proposed amendment of [Decision 1](#decisions) | Record 102 classifies and controls it, with the setting `typed-lowering`. This record adds no control |
 | ASCII prefix (R200) | Optimization, kept only if measured | A test before two loads. It stays with its control if the timed window shows a gain, and is retired otherwise |
 | Build-ahead (R210) | Retired with the scanning index | Blocks built ahead would count storage that no conversion has needed, and the constant-time build is entered once per block (The Index). Nothing is left for its control to select |
 | Position cursor (R220) | Proposed for removal, by step 1's measurement | A constant-time conversion leaves the cursor little to save. Removed if step 1 shows no gain beyond the noise; otherwise kept with its control |
@@ -532,14 +542,12 @@ Under [record 080](080-optimization-management.md):
 - **Document chunks.** Random edits that insert and remove multi-byte and invalid text at chunk and block boundaries,
   in both units: after each edit, every chunk's blocks equal those of a chunk built from scratch, and every conversion
   matches a decoding of the whole text.
-- **Publication.** A differential test parses the corpus of `testdata/grammars` and the benchmark workloads in both
-  units. It compares every range of every value, error, trace event and `Consumed` with the build under
-  `sxir_reference_eager_positions`, and the exact unit metrics with the base. Mutants that publish a cell without
-  converting its range, convert a respanned cell's offsets twice, or skip the conversion of a sequence node's range in
-  a list must fail it on a multi-byte input.
-- **Modes.** A typed reader parse with commit sites converts its cells at the build: a mutant that keeps them in
-  offsets must fail the reader-input test of record 088, which poisons dropped input. A typed Document's cells
-  convert at the build: a mutant that defers them must fail the Document suites under random edits.
+- **Ranges.** A differential test parses the corpus of `testdata/grammars` and the benchmark workloads in both units.
+  It compares every range of every value, error, trace event and `Consumed` with those of the engines, which decode
+  their input, and the exact unit metrics with the base. The tests of typed publication, and those of a value that a
+  commit can outlive, are record 102's.
+- **Typed Documents.** Their cells convert at the build, since an edit replaces the text that their offsets would refer
+  to: a mutant that defers them must fail the Document suites under random edits.
 - **Actions.** A differential case of an action that takes `len`, `.Start` and `.End` of a node and of a range over
   multi-byte and invalid input, in both units, against the engines' decoded positions. A mutant whose `len` takes the
   offset difference in code points must fail it.
@@ -553,14 +561,12 @@ Under [record 080](080-optimization-management.md):
     sizes of the table for strings, and is zero in bytes over UTF-8.
   - At every check of a parse with a finite `Memory`, the count is the same with and without a trace and an
     observation, and the limit's decision and `Used` are the same.
-  - At every check the default counts at most what the build under `sxir_reference_eager_positions` counts.
   - A stream's count of the index stays within its window's blocks over an input many windows long, and a reader
     parse with commits likewise.
   - A Document's count of its chunks' blocks equals 12 bytes per block of its chunks with non-ASCII text, in whole
     8-byte words, after random edits, and a chunk of ASCII text has no blocks.
-  - An action that reads `text` of a frontier cell over multi-byte and invalid input leaves the count equal, at every
-    check, to the reference build's, which converts the cell at its build. Likewise for the inverse lookup and the
-    decoded text of a range with invalid bytes.
+  - The validity test of a text, the inverse lookup and the decoded text of a range with invalid bytes count the
+    blocks through the one they read, as a conversion does.
   - A stream whose grammar has a multi-byte prefix before its repetition (`head items:(item #stream)*`) converts the
     enclosing range after commits, and its count includes the prefix index for the whole stream.
   - A stream and a reader parse fed one byte at a time, and in reads that split characters and blocks, give the same
@@ -614,8 +620,8 @@ Under [record 080](080-optimization-management.md):
    not counted, the index blocks that only observation needs; the mechanism pages of R200 and R220 as step 1
    decides them.
 
-Steps 1 and 2 are the ones the measured cost needs, and neither waits on another record. Step 1 alone is expected
-to remove most of it (Expected Results), and step 2 removes the conversions of cells that the result does not keep.
+Step 1 is the one that the measured cost needs, and it waits on no other record. It is expected to remove most of that
+cost (Expected Results).
 
 ## Expected Results
 
@@ -629,9 +635,10 @@ Inferred, not measured:
   The rest of the gap is outside conversion: the index build, the validity checks of texts, and the reads of
   multi-byte characters. The measurement attributes it.
 - **`ParseValue`.** The 10–19% of samples under the position method shrink to the constant-time conversions and the
-  build, estimated at 3–5%. Step 2 adds nothing on JSON, CSV and XML, whose results keep nearly every cell, and saves
-  the conversions of 30–93% of the cells on the language grammars, which build 1.4 to 15 times the cells their
-  results keep ([record 090](090-scratch-match-cells.md)).
+  build, estimated at 3–5%. Typed lowering removes no
+  conversion on JSON, CSV and XML, whose results keep nearly every cell. On the language grammars, which build 1.4 to
+  15 times the cells that their results keep ([record 090](090-scratch-match-cells.md)), it saves the conversions of the
+  30–93% of the cells that it removes.
 - **`Recognize`.** Unchanged. It converts nothing unless it reports an error.
 - **Memory.** The `Memory` count of a parse that converts grows by 0.11 bytes per byte of input up to its highest
   counted block, in code points over UTF-8. Allocations change only by the index's size.
@@ -651,8 +658,8 @@ Each step is measured against the step before it.
   with `JSON/generated` and `CSV/generated` as the control that converts nothing. Each reference control is timed
   against the default for the decision on R200.
 - **Deterministic metrics.** `units <workload> <route>`, exact and unchanged. `memory-count` on the same workloads.
-  The number of conversions per parse, and of cells built against cells published, by a counter of the tests, so
-  that the saving of step 2 and the cost of Decision 1's options are known per workload.
+  The number of conversions per parse, by a counter of the tests, so that the cost of Decision 1's options is known
+  per workload.
 
 ## Decisions
 
@@ -685,6 +692,16 @@ most about 1.5% on the measured workloads, and each needs a mechanism of its own
 modes; C a larger handle and a retained index. Rejected: B and C for those mechanisms. The counter of conversions in
 the Measurement Plan shows, per workload, how much B or C could save. If a workload shows that conversions at the build
 stay a large share, C is the form to revisit.
+
+**Amendment proposed 2026-12-28, not decided.** Typed match cells and sequence nodes convert at the build too, and
+[record 102](102-typed-lowering.md#positions), accepted on the same day as this record, is what defers typed values: a
+value that it lowers holds offsets until its published form is built. Record 102 covers lowered values only, so this
+departs from the decision above for the others: the cells of islands, of functions that the per-function fallback
+leaves unlowered, and of parsers generated with `typed-lowering` off would convert at the build for good
+([Typed Values](#typed-values)). Until stage 3 of record 102 is in the generator, that is every typed cell. The reason
+is that cells which hold offsets need a flag, a reference control and a protocol change of their own, for storage that
+lowering removes. The cost is the two constant-time conversions of each such cell that the result does not keep. The
+alternative is the decision as it stands: those cells hold offsets until publication, by step 2 as accepted.
 
 With A, `Memory` counts the index as [Memory](#memory) defines it: the blocks built, from the start of the input
 through the highest block that a conversion of the parse itself has needed, at 12 bytes per block of 64 offsets (20
