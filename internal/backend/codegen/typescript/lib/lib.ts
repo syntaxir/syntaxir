@@ -1890,9 +1890,10 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
   const strict = runPass(g, strictEntry(r, seen, null), true, 0, input, u, maxDepth, control, traceOptions, document, null, null, !only);
   const es = strict.res.error;
   if (only || strict.stopped || !(es instanceof SyntaxError)) return passResult(strict, control, document);
-  // The strict pass's storage, which no later pass reads, is no longer held. A Document keeps its
-  // strict memo, which the recovery pass reads.
-  if (document === null) control?.releasePass();
+  // The strict pass's storage, which no later pass reads, is no longer held, unless the recovery pass
+  // resumes from its checkpoint, which holds the strict pass's values until the parse ends. A Document
+  // keeps its strict memo, which the recovery pass reads.
+  if (document === null && !(strict.p?.resumable() ?? false)) control?.releasePass();
   // Under the default compute limit the recovery pass has a cap of its own; an explicit limit caps
   // the sum of the passes.
   if (strict.p !== null) control?.addPass(strict.p.units);
@@ -5617,6 +5618,12 @@ export class Parser {
     this.ckStart = r.id;
   }
 
+  // resumable reports whether a recovery pass after this strict pass resumes from its checkpoint: an
+  // element of the #stream repetition matched (resumeAt).
+  resumable(): boolean {
+    return this.ck !== null && this.ck.count > 0;
+  }
+
   // resumeAt makes this parser, that of the recovery pass after the strict pass on p, resume the top
   // call of its start rule from the checkpoint that p recorded, if an element of the repetition matched
   // before the strict pass failed, and leaves p without it. It returns the commit point, or -1 when the
@@ -9006,7 +9013,9 @@ export class Stream<E = Node | null> {
     const control = p.control;
     p.observation?.release();
     p.observation = null;
-    control?.releasePass();
+    // A recovery pass that resumes from the checkpoint holds the strict pass's values of the path
+    // until the parse ends, so the strict pass's storage stays counted.
+    if (!p.resumable()) control?.releasePass();
     control?.addPass(p.units);
     let q: StreamParser;
     if ((usedFeatures & featureObserve) !== 0 && (o.traces.length !== 0 || o.profiles.length !== 0)) {
