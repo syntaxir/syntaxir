@@ -572,7 +572,7 @@ committed call (Commit) runs the callee in a committed frame when the caller's f
 if it is passed one, holds; it anchors the callee's start, and releases the anchors that the callee recorded when
 it returns. Any other call runs the callee in a frame that is not committed.`,
 		Requires: "only a committed call is passed a guard, the result of flow.minReached."}),
-		"the rule, the level and whether the call is committed (RuleCall)", immOf[prim.RuleCall]())
+		"the rule, the level, whether the call reads a growing result and whether it is committed (RuleCall)", immOf[prim.RuleCall]())
 	withImm(op(&code.Op{Name: OpCallOutline, Results: []code.Type{value, b}, Reads: all, Writes: all, NoReturn: true, Cost: per(QBody),
 		Contract: "Runs the node of the outlined call, which a function of its own lowers, under the current frame. Its results are the value of the node, built if Build, and whether it matched."}),
 		"the outlined call (Outline)", immOf[prim.Outline]())
