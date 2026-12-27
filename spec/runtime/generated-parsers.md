@@ -522,7 +522,8 @@ export interface ParseOptions {
   missingTokens?: number;                 // a positive limit needs a grammar with #missing
   withoutRecovery?: boolean;              // the strict pass alone
 }
-export interface ComputeReport { units: number }  // set by the parse: see parsing.md#reporting-the-units-spent
+// Set by the parse: see parsing.md#reporting-the-units-spent
+export interface ComputeReport { units: number; strictUnits: number; recoveryUnits: number }
 export interface Limits {
   compute?: number;                       // unless generated with -no-limits
   memory?: number;                        // unless generated with -no-limits
@@ -544,11 +545,6 @@ export class ParseInterruptionError extends Error {
   readonly pass: "strict" | "recovery" | ""; // "" unless a compute-limit
   readonly cause: unknown;
 }
-// With #missing in the grammar:
-export class MissingTokenLimitError extends Error {
-  readonly limit: number;
-  readonly position: number;
-}
 export type Unit = 0 | 1;
 export const CodePoints: Unit; // the default
 export const Bytes: Unit;
@@ -560,7 +556,7 @@ export function marshal(n: Node | null): string;
   `NodeJSON`, `Node`, `marshal`, `SyntaxError`, `SyntaxErrors`, `ParseResult`, `ParseOptions`, `Limits`,
   `ParseInterruptionKind`, `ParseInterruptionError`, `Unlimited`, `TraceKind`, `TraceEvent`, `TraceFunction`,
   `SkipReason`, `Profile`, `CallSite`, `SkipReasonCount`, `RuleProfile` and `ProfileSnapshot`, and, unless generated with `-no-limits`, also
-  `CancellationSignal` and `ComputeReport`; for a grammar with `#missing`, also `MissingTokenLimitError`. With `-no-limits` the exported `ParseOptions` and `Limits` are the forms without `signal`, `computeReport` and
+  `CancellationSignal` and `ComputeReport`. With `-no-limits` the exported `ParseOptions` and `Limits` are the forms without `signal`, `computeReport` and
   `limits.compute`. `TraceKind` is `"enter"`, `"exit"` or `"skipped"`. The other exports of `lib.ts`, such as
   `ProfileData`, are the contract between the library and the generated code. They are not
   public API and may change between versions.

@@ -197,7 +197,6 @@ sxir parse -g order.sxir -s good -f sexpr -i 'a;b;a;'
 ```text
 ([("a" ";") error("1:3: bad statement") ("a" ";")])
 sxir: 1:3: bad statement
-1:3: bad statement
 ```
 
 ```bash
@@ -211,8 +210,8 @@ sxir: 1:3: bad statement
 ```
 
 The `error` value of the tree carries the label only in `good`. The first diagnostic of each run is the
-[error of the strict parse](#when-recovery-runs), where the `@error` label applies in both orders. In `good` the two
-lines read alike but are two errors: the strict parse also expected the end of the input there.
+[error of the strict parse](#when-recovery-runs), where the `@error` label applies in both orders. In `good` the
+recovered error has the same position and message, so it is listed once.
 
 ## What Happens to the Errors
 
