@@ -940,8 +940,8 @@ to the memo entries a parse finds, moving or copying the values it reuses and wo
 through what the Document retains from earlier parses, is not an event; [Work of a
 Document Parse](documents.md#work-of-a-document-parse) bounds it, and [Bound of a
 Document Parse](documents.md#bound-of-a-document-parse) states the bound that the whole
-of a Document parse is to meet: a constant times the total of an ordinary parse of its
-text from scratch. The [memory limit](#memory-limit) caps the storage a parse takes into
+of a Document parse is to meet: the linear bound of a parse from scratch, whatever the
+Document retains. The [memory limit](#memory-limit) caps the storage a parse takes into
 use in bytes.
 
 ### Termination

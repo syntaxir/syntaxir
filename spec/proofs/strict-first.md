@@ -797,8 +797,9 @@ that is the evaluation that a parse from scratch makes of the same call,
 with answers in place of some evaluations below it. So the bound of
 [Document Reparse Cost](document-reparse.md#theorem-document-reparse-cost)
 holds of the strict pass under the rule, under the assumptions of that
-theorem: the rule adds none, since A1 already compares an answer with the
-evaluation that it replaces. Each
+theorem: the rule adds none, since the evaluation of the start call is one
+that the count of body evaluations of the Linear Cost theorem holds, whether
+or not an entry could answer the call. Each
 evaluation that completed before the checkpoint has the outcome of its
 counterpart in the strict pass from scratch, by the memoization theorem from
 the sound strict memo. So $k$, $c_k$, the values of iterations $1$ to $k$ and
@@ -969,7 +970,7 @@ taken with the memoized rules and the cycles of $G^k$ as written. The
   that are on no cycle of its analysis. It is needed only where (L) fails.
 - **(A3)** The units of the visits of `map`, `filter`, `foldl` and `foldr` in
   a pass are at most a constant times the bound of its cost, which is
-  assumption A3 of [Document Reparse Cost](document-reparse.md#assumptions).
+  assumption A2 of [Document Reparse Cost](document-reparse.md#assumptions).
 - **(S)** The Linear Cost theorem holds of a parse that answers calls from
   sound entries that it did not store. Its proof reads such an answer as
   case (a) of *Covered keys* in its Lemma 4, and step 1 of its
@@ -1032,7 +1033,7 @@ Lemma 3 gives the strict pass at most that cost. Where (L) fails, the strict
 program memoizes, besides the rules of that program, leaders of the recovery
 analysis that the strict analysis leaves off the leaders, and (M) gives the
 theorem for it. For the units,
-[Lemma 1 of Document Reparse Cost](document-reparse.md#lemma-1-units-of-the-parse-from-scratch)
+[Lemma 1 of Document Reparse Cost](document-reparse.md#lemma-1-units)
 goes through the rows of Compute Units for an ordinary parse from scratch
 without insertion and bounds them, under (A3), by a constant times the
 bound of the cost. It applies to the parse of $G^k$, and Lemma 3 gives the

@@ -709,8 +709,8 @@ each examination of the input.
 
 ### Bound of a Document Parse
 
-A parse of a Document after edits is to cost at most a constant factor more
-than a parse of its text from scratch, however often the Document has been
+A parse of a Document after edits is to keep the linear bound that a parse of
+its text from scratch keeps ([Cost](parsing.md#cost)), however often the Document has been
 edited and whatever it keeps from earlier parses. This section states that
 bound, a finer bound in terms of what a parse evaluates again, and the
 conditions under which they hold. The items marked (not implemented) are
@@ -752,10 +752,17 @@ Then, for a constant c:
    strict memo answers a call without the entries and records that its evaluation
    leaves, and a later call or walk then counts in full. It is to count at most c · U₀,
    which is not proved.
-2. **Work.** The work of P is at most c · (U₀ + J) (not implemented), and
-   at most c · (U₀ + D + J) in a parse whose recovery pass inserts, whose
-   errors the specification does not bound by the cost
-   ([Cost](parsing.md#cost)) (not implemented).
+2. **Work.** When the parse meets the
+   [conditions for linear cost](parsing.md#conditions-for-linear-cost), the work of P
+   is at most c · K · (L + 1) · (n + 1) (not implemented), the form of the bound of a
+   parse from scratch, with the K of [Classification](parsing.md#classification) for
+   t and the K and L of P as the
+   [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost) defines
+   them. In the class Linear it is at most c · (n + 1). The bound compares P with no
+   other parse. [Document Reparse Cost](../proofs/document-reparse.md) proves it
+   under the assumptions that it lists, for a parse without a recovery pass. That the
+   bound holds with a recovery pass is not proved. A parse whose recovery pass
+   inserts is outside the conditions, and item 3 is its bound.
 3. **Work after edits.** The work of P is at most c · (U + R + D + J)
    (not implemented). R is at most U₀ where the parse from scratch evaluates
    each iteration that P reuses, or copies it as a suffix copy of a run site,
