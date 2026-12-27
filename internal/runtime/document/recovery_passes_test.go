@@ -30,6 +30,15 @@ func docRecovering(b Backend, mut state.Tuning) ParseOptions {
 	return ParseOptions{Backend: b, MissingTokens: 8, Expectations: true, Tune: mut}
 }
 
+// needsControls skips the test in the reference build, where a parse under a limit, a context or a
+// compute report returns state.ErrNoControls.
+func needsControls(t *testing.T) {
+	t.Helper()
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build has no budget controls")
+	}
+}
+
 // docCase is a grammar with recovery and the texts that a Document of it is edited through, in order.
 type docCase struct {
 	name, grammar string
@@ -287,6 +296,7 @@ func TestDocumentMissingReuse(t *testing.T) {
 // TestDocumentRecoveryInterruption checks that an interruption in either pass drops both memos, which
 // the mutant that drops only the memo of the interrupted pass does not.
 func TestDocumentRecoveryInterruption(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 200)
@@ -338,6 +348,7 @@ func isRecovered(err error) bool {
 // a parse under a memory limit counts the recovery memo, which it releases before a memory stop, and
 // which the mutant that leaves the other memo out does not count.
 func TestDocumentRecoveryMemory(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 300)
@@ -500,6 +511,7 @@ func TestDocumentRecoveryStreamTop(t *testing.T) {
 // line, so that the strict memo already holds the lines before it and the parse of the valid text
 // adds few entries to it.
 func TestDocumentRecoveryMemoryRelease(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 300)
@@ -603,6 +615,7 @@ func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
 // specification promises the comparison of the strict pass alone; that of the recovery pass holds for
 // these texts, and TestDocumentRecoveryHiddenWalks has one where it is not promised.
 func TestDocumentRecoveryUnits(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	for _, diff := range docUnitDiffs(t, state.Tuning{}) {
 		t.Error(diff)
@@ -618,6 +631,7 @@ func TestDocumentRecoveryUnits(t *testing.T) {
 // completes too, although its strict memo grown by the parse and its recovery memo together pass the
 // limit, and keeps recovery on. The mutant that keeps the recovery memo and stops is caught.
 func TestDocumentRecoveryStrictRelease(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 300)
@@ -685,6 +699,7 @@ func TestDocumentRecoveryStrictRelease(t *testing.T) {
 // returns what the parse from scratch returns. The mutant that gives both passes one default is
 // caught.
 func TestDocumentRecoveryDefaultBudget(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	text := strings.Repeat("a\n", 599) + "1\n"
 	budget := max(uint64(1<<20), uint64(1024*len(text))) // the default of the text
@@ -779,6 +794,7 @@ func statsLosses(t *testing.T, mut state.Tuning) []string {
 // execution starts, in its setup, keeps the last statistics with the memos
 // (spec/runtime/documents.md#interruption). The mutant that clears them before the setup is caught.
 func TestDocumentRecoveryStatsBeforeExecution(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	for _, loss := range statsLosses(t, state.Tuning{}) {
 		t.Error(loss)
@@ -836,6 +852,7 @@ func betweenKeeps(t *testing.T, mut state.Tuning) []string {
 // memos, as an interruption in either pass does (spec/runtime/documents.md#recovery). The mutant
 // that keeps them is caught.
 func TestDocumentRecoveryInterruptionBetween(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	for _, k := range betweenKeeps(t, state.Tuning{}) {
 		t.Error(k)
@@ -851,6 +868,7 @@ func TestDocumentRecoveryInterruptionBetween(t *testing.T) {
 // every backend, and no first parse completes under a limit below what it holds while its recovery
 // pass runs. The mutant that leaves that storage out completes under such a limit.
 func TestDocumentRecoveryStrictStorage(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	text := strings.Repeat("ab\n", 2000) + "1\n"
@@ -911,6 +929,7 @@ func TestDocumentRecoveryStrictStorage(t *testing.T) {
 // recover, and an edit of the last line leaves the strict pass little to evaluate: the capture of the
 // whole tree, not the strict pass, reaches the limit.
 func TestDocumentRecoveryCaptureRelease(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, "rule main = (line / bad)* $$\nrule line = [a-z]+ \"\\n\"\nrule bad = \"#\" #recover(skip=[^\\n]* \"\\n\")")
 	broken := strings.Repeat("ab\n", 300) + "1\n"
@@ -1062,6 +1081,7 @@ rule body = w:[a-z] { text($w) == t }`, []string{"b=b;", "a=b;", "b=b;", "a=b;c=
 // recovery pass gathers its lines; the text after the edit is short and valid. Under the least limit at
 // which a Document with recovery off parses it and keeps its memo, one with recovery on does too.
 func TestDocumentRecoveryStackApart(t *testing.T) {
+	needsControls(t)
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	broken := "1\n" + strings.Repeat("ab\n", 5000)
