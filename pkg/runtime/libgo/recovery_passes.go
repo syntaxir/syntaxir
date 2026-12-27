@@ -8,7 +8,7 @@ import (
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 )
 
-// The passes of a parse (spec/runtime/parsing.md#recovery-passes). A parse with recovery enabled
+// The passes of a parse (spec/runtime/parsing.md#strict-first-recovery). A parse with recovery enabled
 // (recoveryEnabled) first runs its strict pass: the rules of the strict program (forStrict), without
 // insertion and with every #recover inert (Parser.Strict). If the strict pass succeeds, or stops with
 // an error other than a syntax error, its outcome is the parse's. If it fails with a syntax error, the
@@ -147,7 +147,7 @@ func (p *Parser) passError(ok bool) *sxirvalue.SyntaxError {
 
 // passOutcome returns the error of a parse whose recovery pass ended with err, after a strict pass
 // that failed with strictErr, and whether the value of the recovery pass is the parse's
-// (spec/runtime/parsing.md#recovery-passes). A recovery pass that fails with a syntax error, or that
+// (spec/runtime/parsing.md#strict-first-recovery). A recovery pass that fails with a syntax error, or that
 // the missing-token limit stops (runRecoveryPass), leaves the strict pass's error, without a value. A
 // recovery pass that succeeds carries the strict pass's error as its first diagnostic, before the
 // errors it recovered, even when it recovered none, as a #recover in a lookahead leaves none; the

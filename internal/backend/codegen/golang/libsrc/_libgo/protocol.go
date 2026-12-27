@@ -31,7 +31,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // that version, and the library refers to the new constant.
 
 // Protocol79 is declared because the library implements protocol version 79. Version 79 adds the
-// passes of a parse with recovery enabled (spec/runtime/parsing.md#recovery-passes): the field
+// passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery): the field
 // Parser.Strict, which generated code reads where a #recover is inert in a strict pass; the rule flag
 // RuleRecovers, which sets Rule.Recovers, at the end of the flags of a RuleSpec; SetStrict and
 // SetTStrict, which link the rules to those of the tables of the strict program; and the method
@@ -146,4 +146,3 @@ const Protocol79 = 79
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
-

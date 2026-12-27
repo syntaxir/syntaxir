@@ -445,18 +445,46 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 		}
 	}
 	if p.memoControlled() {
-		return p.memoGetControlled(rule, pos, min, key, docOnly)
+		return p.memoGetControlled(&p.memo, rule, pos, min, key, docOnly)
 	}
 	return p.memo.get(rule, pos, min, key)
+}
+
+// strictLookup is the lookup of the recovery pass of a Document, which reads the strict pass's memo
+// (strictMemo), after the call of the rule r found no entry to reuse in its own memo: e, the entry
+// that memoGet found there, if any, with the key of memoGet. It returns the entry of the strict memo
+// for a pass-independent rule (passIndependent), applied the edits as the next strict pass would
+// apply them (advanceEntry), and whether the call reuses it. A miss returns e, never an entry of the
+// strict memo, which the recovery pass stores nothing in (spec/runtime/documents.md#recovery).
+func (p *Parser) strictLookup(r *Rule, e *memoEntry, rule, pos, min int, key []any, docOnly bool) (*memoEntry, bool) {
+	if !p.passIndependent(r) {
+		return e, false
+	}
+	t := p.strictMemo
+	if s := p.memoGetControlled(t, rule, pos, min, key, docOnly); s != nil && (s.vgen() == p.gen || p.advanceEntry(s.withExt(&t.sides), p.edits)) {
+		return s, true
+	}
+	return e, false
+}
+
+// passIndependent reports whether the rule r of a recovery pass computes the same results in the
+// strict pass: it reaches no #recover that can fail (Rule.Recovers) and, in a parse that inserts
+// missing tokens, no #missing (Rule.Missing). The rule of the strict program at its position has the
+// same name and value form, since the tables of both programs list the rules in the same order
+// (SetStrict), so its entries are under the same rule ID.
+func (p *Parser) passIndependent(r *Rule) bool {
+	return !r.Recovers && !(r.Missing && p.Inserting())
 }
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
 // the lookup of its key (keySize). The walk compares at most memoScan entries and then probes the
 // index of the position, so it costs at most a constant plus the size of the key.
-func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
+//
+// t is the memo of the parse, or the strict memo that the recovery pass of a Document reads
+// (memoLookup).
+func (p *Parser) memoGetControlled(t *memoTable, rule, pos, min int, key []any, ident bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
-	t := &p.memo
 	i := t.slot(pos)
 	if i >= len(t.slots) {
 		return nil
@@ -465,7 +493,7 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	if ident {
 		scan = docOnlyScan
 	}
-	link := p.unlinkLagged(i, &t.slots[i], scan)
+	link := p.unlinkLagged(t, i, &t.slots[i], scan)
 	for e := t.slots[i]; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
@@ -474,7 +502,7 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	if *link == nil || ident {
 		return nil
 	}
-	p.unlinkLagged(i, link, -1)
+	p.unlinkLagged(t, i, link, -1)
 	if *link == nil {
 		return nil
 	}
@@ -498,8 +526,7 @@ func (p *Parser) lagged(e *memoEntry) bool {
 // that stored it. The index of the slot, if there is one, no longer matches the chain and is dropped. A
 // Document drops such entries where a walk meets them, so the entries of earlier texts that it retains,
 // and the work of a walk that compares them, stay bounded by that many edits.
-func (p *Parser) unlinkLagged(i int, link **memoEntry, limit int) **memoEntry {
-	t := &p.memo
+func (p *Parser) unlinkLagged(t *memoTable, i int, link **memoEntry, limit int) **memoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
 		if !p.lagged(e) {
@@ -608,7 +635,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	if ident {
 		scan = docOnlyScan
 	}
-	end := p.unlinkLagged(i, link, scan)
+	end := p.unlinkLagged(t, i, link, scan)
 	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
 		if same(x) {
 			replaced = x
@@ -619,7 +646,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	var ixSlot uint64
 	if replaced == nil && *link != nil && !ident {
 		// A long chain: the index finds the entry to replace.
-		p.unlinkLagged(i, link, -1)
+		p.unlinkLagged(t, i, link, -1)
 	}
 	if replaced == nil && *link != nil && !ident {
 		ix = indexAt(&t.index, &t.indexBytes, i, slots[i], func(e *memoEntry) *memoEntry { return e.next }, entryHash)

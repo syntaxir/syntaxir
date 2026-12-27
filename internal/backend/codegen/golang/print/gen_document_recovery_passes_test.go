@@ -1,0 +1,528 @@
+package print_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/childexec"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/compiletest"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+)
+
+// The tests of the passes of a generated Go Document with recovery enabled
+// (spec/runtime/documents.md#recovery): a parse runs the strict pass on the strict memo and, after its
+// syntax failure, the recovery pass on the recovery memo, which reads the strict memo for the
+// pass-independent rules. Every parse, of nodes and of typed values, returns what a parse from scratch
+// of its text returns, and a node parse counts the compute units of the engine's Document along the
+// same edits. The reuse of each memo, the statistics of each pass, the stops of either pass, the
+// missing-token limit and the memory limit are checked on a grammar of lines, and each check must
+// catch the mutants of the library's Documents.
+
+// docPassCase is a grammar with recovery, its start rule and the texts that a Document of it is edited
+// through, in order, each parsed twice.
+type docPassCase struct {
+	name, grammar, start string
+	texts                []string
+}
+
+// docLinesGrammar parses lines of words, each of which recovers to the end of its line. word is
+// pass-independent; line, which can recover, is not.
+const docLinesGrammar = "rule main = line* $$\nrule line = word #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+ \"\\n\""
+
+// docMissingLinesGrammar inserts the semicolon that a line lacks.
+const docMissingLinesGrammar = "rule main = line* $$\nrule line = [a-z]+ \";\" #missing \"\\n\""
+
+var (
+	docLinesValid  = strings.Repeat("ab\n", 1000)
+	docLinesBroken = docLinesValid[:1500] + "1" + docLinesValid[1501:]
+	docMissingText = strings.Repeat("ab;\n", 1000)
+)
+
+// docPassCases are the reproductions of R1, the invalid texts between valid ones of R3, and the
+// grammars of lines whose reuse is checked (docLinesChecks).
+var docPassCases = []docPassCase{
+	{"leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start\nrule s = &\"(\" \"(\" #missing s / a", "s", []string{"axw", "ax", "a", "(ax", "axw"}},
+	{"skip leaders", "rule a = s \"x\" / a \"w\" / \"a\"\n@start\nrule s = \"(\" #recover(skip=s \"z\") / a", "s", []string{"axw", "ax", "a", "axw"}},
+	{"lookahead", `rule s = !("a" #recover(skip="b")) "b" $$`, "s", []string{"b", "a", "b"}},
+	{"ordered choice", `rule main = ("x" ";" #missing / "x" "y") $$`, "main", []string{"xy", "x;", "x", "xy"}},
+	{"recover takes over", `rule main = (("a" ";") #recover(skip=[^;]* ";") / "b" "c" ";") $$`, "main", []string{"bc;", "a;", "ab;", "bc;"}},
+	{"both fail", `rule main = ("a" ";") #recover(skip="b"+) "!" $$`, "main", []string{"a;!", "bb?", "ac", "a;!"}},
+	{"inserts", `rule main = "x" ";" #missing "y" $$`, "main", []string{"xy", "x", "xz", "x;y", "xy"}},
+	{"recovers", "rule main = item* $$\nrule item = (word \";\") #recover(skip=[^;]* \";\")\nrule word = [a-z]+", "main", []string{"a;b;a;", "a;1;a;", "a;b;a;", "x", "a;1;a;"}},
+	{"lookahead recovers", `rule main = &("a" #recover(skip="b")) "b" $$`, "main", []string{"b", "ab"}},
+	{"limit", `rule main = ("x" ";" #missing)* "y" $$`, "main", []string{"x;y", "xxxxxxxxxxy", "x;y"}},
+	{"duplicates", "rule main = x x $$\nrule x = \"a\" #recover(skip=\"b\"*)", "main", []string{"aa", "", "bb", "aa"}},
+	{"twins", "rule main = &a &c (a / c) $$\nrule a = \"x\" #recover(skip=a \"y\")\nrule c = \"c\" \"d\"", "main", []string{"cd", "xy", "x", "cdd", "xyy", "cd"}},
+	// The grammars of docLinesChecks, by index: docLines and docMissing.
+	{"lines", docLinesGrammar, "main", []string{docLinesBroken, docLinesValid, docLinesValid[:1500] + "2" + docLinesValid[1501:], docLinesValid}},
+	{"missing lines", docMissingLinesGrammar, "main", []string{docMissingText + strings.Repeat("ab\n", 10), docMissingText + strings.Repeat("ab;\n", 10)}},
+}
+
+const (
+	docLines   = 12
+	docMissing = 13
+)
+
+// docPassParse is what the generated program reports of a parse: whether it differs from a parse from
+// scratch, its compute units, the statistics of its passes and the live entries of each memo after it.
+type docPassParse struct {
+	Diff                     string `json:",omitempty"`
+	Units                    uint64
+	Stats                    sxirruntime.ParseStats
+	StrictLive, RecoveryLive int
+}
+
+// docPassReport is what the generated program reports of a case in one mode: the parses, and for the
+// grammars of lines the outcomes of their particular checks.
+type docPassReport struct {
+	Parses []docPassParse
+	// Interrupted holds the live entries of both memos after a parse that a compute limit stops in its
+	// recovery pass (docLines).
+	Interrupted *int `json:",omitempty"`
+	// Released reports that some memory limit below what the Document retains releases the recovery
+	// memo alone: the strict pass reuses its root and the recovery pass evaluates (docLines).
+	Released *bool `json:",omitempty"`
+	// MemoryStops counts the memory limits, over a scan, that stop the recovery pass after an edit
+	// inside a recovered line (docLines).
+	MemoryStops *int `json:",omitempty"`
+}
+
+// docPassModes are the modes of the Documents: node parses, node parses of a strict-only Document,
+// and typed parses.
+var docPassModes = []string{"node", "strict", "typed"}
+
+// generatedDocumentPassReports generates the parser of each case, with Documents and types, against
+// the library in lib, and returns the reports of the cases in docPassModes, by case and mode.
+func generatedDocumentPassReports(t *testing.T, goBin, lib string) [][]docPassReport {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, content string) {
+		path := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoModAt("docpasses", lib))
+	var imports, runs strings.Builder
+	type edit struct {
+		Start, End int
+		Text       string
+	}
+	var edits [][]edit
+	for i, c := range docPassCases {
+		g, err := compiletest.Parse(c.grammar)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		pkg := fmt.Sprintf("g%d", i)
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: c.start, Document: true, Types: true, Observability: true})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		write(pkg+"/parser.go", string(code))
+		fmt.Fprintf(&imports, "\t%s \"docpasses/%s\"\n", pkg, pkg)
+		var es []edit
+		text := c.texts[0]
+		for _, next := range c.texts[1:] {
+			start, end, repl := codegentest.MinimalEdit(text, next, false)
+			es = append(es, edit{start, end, repl})
+			text = next
+		}
+		edits = append(edits, es)
+		fmt.Fprintf(&runs, `	func(mode string, first string, edits []edit) (rep report) {
+		opts := []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(8), sxirruntime.WithExpectations()}
+		if mode == "strict" {
+			opts = append(opts, %[1]s.WithoutRecovery())
+		}
+		newDoc := func(text string) *%[1]s.Document {
+			d, err := %[1]s.NewDocument(text, opts...)
+			if err != nil {
+				panic(err)
+			}
+			return d
+		}
+		parse := func(d *%[1]s.Document, more ...sxirruntime.ParseOption) (string, error) {
+			o := append(append([]sxirruntime.ParseOption(nil), opts...), more...)
+			if mode == "typed" {
+				v, err := d.ParseValue(o...)
+				return show(v, err), err
+			}
+			n, err := d.Parse(o...)
+			return show(n, err), err
+		}
+		scratch := func(text string) string {
+			if mode == "typed" {
+				return show(%[1]s.ParseValue(text, opts...))
+			}
+			return show(%[1]s.Parse(text, opts...))
+		}
+		d := newDoc(first)
+		check := func() {
+			var units uint64
+			got, _ := parse(d, sxirruntime.WithComputeReport(&units))
+			p := parseReport{Units: units, Stats: d.Stats()}
+			if want := scratch(d.Text()); got != want {
+				p.Diff = fmt.Sprintf("text %%q: document %%s; from scratch %%s", d.Text(), got, want)
+			}
+			cs := d.CacheStats()
+			p.StrictLive, p.RecoveryLive = cs.Strict.LiveMemoEntries, cs.Recovery.LiveMemoEntries
+			rep.Parses = append(rep.Parses, p)
+		}
+		check()
+		check()
+		for _, e := range edits {
+			if err := d.Edit(e.Start, e.End, e.Text); err != nil {
+				panic(err)
+			}
+			check()
+			check()
+		}
+		if %[2]d == %[3]d && mode != "strict" {
+			linesChecks(&rep, newDoc, func(d *%[1]s.Document, more ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats) {
+				_, err := parse(d, more...)
+				return err, d.Stats(), d.CacheStats()
+			}, scratch)
+		}
+		return rep
+	},
+`, pkg, i, docLines)
+	}
+	write("main.go", `package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+`+imports.String()+`)
+
+type edit struct {
+	Start, End int
+	Text       string
+}
+
+type parseReport struct {
+	Diff                     string `+"`json:\",omitempty\"`"+`
+	Units                    uint64
+	Stats                    sxirruntime.ParseStats
+	StrictLive, RecoveryLive int
+}
+
+type report struct {
+	Parses      []parseReport
+	Interrupted *int  `+"`json:\",omitempty\"`"+`
+	Released    *bool `+"`json:\",omitempty\"`"+`
+	MemoryStops *int  `+"`json:\",omitempty\"`"+`
+}
+
+func show(n any, err error) string {
+	data, _ := json.Marshal(n)
+	return fmt.Sprintf("%s %v", data, err)
+}
+
+func isLimit(err error, kind sxirruntime.LimitKind) bool {
+	var e *sxirruntime.LimitError
+	return errors.As(err, &e) && e.Kind == kind
+}
+
+func isRecovered(err error) bool {
+	var errs sxirvalue.SyntaxErrors
+	return errors.As(err, &errs)
+}
+
+const linesValid, linesAt = `+fmt.Sprintf("%q, %d", strings.Repeat("ab\n", 300), 450)+`
+
+// linesChecks runs the checks of the grammar of lines on Documents that newDoc makes: an interruption
+// of the recovery pass, the release of the recovery memo under a memory limit, and a scan of memory
+// limits over the recovery pass after an edit inside a recovered line.
+func linesChecks[D any](rep *report, newDoc func(string) D, parse func(D, ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats), scratch func(string) string) {
+	broken := linesValid[:linesAt] + "1" + linesValid[linesAt+1:]
+	edit := func(d D, text string) {
+		if err := any(d).(interface{ Edit(int, int, string) error }).Edit(linesAt, linesAt+1, text); err != nil {
+			panic(err)
+		}
+	}
+	// A compute limit of 1 stops the recovery pass after an edit inside a recovered line: the strict
+	// pass reuses its root result.
+	d := newDoc(broken)
+	if err, _, _ := parse(d); !isRecovered(err) {
+		panic(fmt.Sprint("first parse: ", err))
+	}
+	edit(d, "2")
+	err, _, cs := parse(d, sxirruntime.WithLimits(sxirruntime.Limits{Compute: 1}))
+	if !isLimit(err, sxirruntime.LimitCompute) {
+		panic(fmt.Sprint("interrupted parse: ", err))
+	}
+	live := cs.LiveMemoEntries
+	rep.Interrupted = &live
+	// Some memory limit below the estimate of what the Document retains releases the recovery memo
+	// alone.
+	released := false
+	d = newDoc(broken)
+	parse(d)
+	_, _, cs = parse(d)
+	for limit := cs.EstimatedBytes; limit > cs.EstimatedBytes/8 && !released; limit -= cs.EstimatedBytes / 64 {
+		d := newDoc(broken)
+		parse(d)
+		err, s, _ := parse(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit}))
+		if isLimit(err, sxirruntime.LimitMemory) {
+			continue
+		}
+		released = s.Strict.Evaluated == 0 && s.Recovery.Evaluated > 0 && s.Recovery.MemoHits > 0
+	}
+	rep.Released = &released
+	// The recovery pass after an edit inside a recovered line counts both memos under a memory limit.
+	stops := 0
+	for limit := cs.EstimatedBytes / 4; limit < 4*cs.EstimatedBytes; limit += cs.EstimatedBytes / 32 {
+		d := newDoc(broken)
+		parse(d)
+		edit(d, "2")
+		if err, _, _ := parse(d, sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit})); isLimit(err, sxirruntime.LimitMemory) {
+			stops++
+		}
+	}
+	rep.MemoryStops = &stops
+}
+
+var runs = []func(string, string, []edit) report{
+`+runs.String()+`}
+
+func main() {
+	var in struct {
+		Firsts []string
+		Edits  [][]edit
+		Modes  []string
+	}
+	data, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	if err := json.Unmarshal(data, &in); err != nil {
+		panic(err)
+	}
+	for i, run := range runs {
+		for _, m := range in.Modes {
+			b, _ := json.Marshal(run(m, in.Firsts[i], in.Edits[i]))
+			fmt.Println(string(b))
+		}
+	}
+}
+`)
+	var firsts []string
+	for _, c := range docPassCases {
+		firsts = append(firsts, c.texts[0])
+	}
+	data, _ := json.Marshal(map[string]any{"Firsts": firsts, "Edits": edits, "Modes": docPassModes})
+	write("inputs.json", string(data))
+	cmd := childexec.Command(goBin, "run", ".", "inputs.json")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(lines) != len(docPassCases)*len(docPassModes) {
+		t.Fatalf("got %d reports, want %d\n%s", len(lines), len(docPassCases)*len(docPassModes), out)
+	}
+	reports := make([][]docPassReport, len(docPassCases))
+	for k, line := range lines {
+		var r docPassReport
+		if err := json.Unmarshal([]byte(line), &r); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+		reports[k/len(docPassModes)] = append(reports[k/len(docPassModes)], r)
+	}
+	return reports
+}
+
+// engineDocumentPassUnits returns the compute units of the parses of an engine Document of c, parse
+// for parse as the generated program runs them.
+func engineDocumentPassUnits(t *testing.T, c docPassCase) []uint64 {
+	t.Helper()
+	prog := enginetest.CompileBare(t, c.grammar)
+	opts := []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(8), sxirruntime.WithExpectations()}
+	var o engine.ParseOptions
+	engine.Apply(&o, opts)
+	d, err := prog.NewDocumentWith(c.start, c.texts[0], o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []uint64
+	parse := func() {
+		var units uint64
+		po := o
+		engine.Apply(&po, []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&units)})
+		d.ParseWith(po)
+		out = append(out, units)
+	}
+	parse()
+	parse()
+	text := c.texts[0]
+	for _, next := range c.texts[1:] {
+		start, end, repl := codegentest.MinimalEdit(text, next, false)
+		if err := d.Edit(start, end, repl); err != nil {
+			t.Fatal(err)
+		}
+		text = next
+		parse()
+		parse()
+	}
+	return out
+}
+
+// docPassFindings returns the findings of the reports: the parses that differ from a parse from
+// scratch, the node units that differ from the engine Document's (want, by case), and the checks of
+// the statistics and memos that fail.
+func docPassFindings(reports [][]docPassReport, want [][]uint64) []string {
+	var out []string
+	for i, c := range docPassCases {
+		for m, mode := range docPassModes {
+			r := reports[i][m]
+			fail := func(format string, args ...any) {
+				out = append(out, fmt.Sprintf("%s %s: ", c.name, mode)+fmt.Sprintf(format, args...))
+			}
+			var units []uint64
+			for k, p := range r.Parses {
+				units = append(units, p.Units)
+				if p.Diff != "" {
+					fail("parse %d: %s", k, p.Diff)
+				}
+				s := p.Stats
+				if s.Evaluated != s.Strict.Evaluated+s.Recovery.Evaluated || s.Reused != s.Strict.Reused+s.Recovery.Reused || s.MemoHits != s.Strict.MemoHits+s.Recovery.MemoHits || s.ResumedElements != s.Strict.ResumedElements+s.Recovery.ResumedElements {
+					fail("parse %d: the totals are not the sums of the passes: %+v", k, s)
+				}
+				if mode == "strict" && (s.Recovery != sxirruntime.PassStats{} || p.RecoveryLive != 0) {
+					fail("parse %d: a strict-only Document ran a recovery pass or kept a recovery memo: %+v", k, p)
+				}
+				// The second parse of each text reuses the root result of the strict pass, and that of
+				// the recovery pass unless the missing-token limit stopped the recovery pass.
+				if k%2 == 1 && (s.Strict.Evaluated != 0 || s.Strict.Reused == 0) {
+					fail("parse %d without an edit: the strict pass evaluated %+v", k, s.Strict)
+				}
+				if k%2 == 1 && c.name != "limit" && i != docMissing && s.Recovery.Evaluated != 0 {
+					fail("parse %d without an edit: the recovery pass evaluated %+v", k, s.Recovery)
+				}
+			}
+			if mode == "node" && fmt.Sprint(units) != fmt.Sprint(want[i]) {
+				fail("compute units\n generated %v\n engine    %v", units, want[i])
+			}
+			if mode == "strict" {
+				continue
+			}
+			switch i {
+			case docLines:
+				p := r.Parses
+				if p[0].Stats.Recovery.Evaluated == 0 || p[0].Stats.Recovery.MemoHits < 1000 {
+					fail("the first invalid parse did not read word from the strict memo: %+v", p[0].Stats)
+				}
+				// Valid, invalid and valid again: each parse after an edit is local.
+				for _, k := range []int{2, 4, 6} {
+					if s := p[k].Stats; s.Strict.Evaluated > 20 || s.Recovery.Evaluated > 20 || (k != 4) && s.Recovery != (sxirruntime.PassStats{}) {
+						fail("parse %d after an edit is not local: %+v", k, s)
+					}
+				}
+				if p[0].StrictLive == 0 || p[0].RecoveryLive == 0 {
+					fail("the memos after the first invalid parse: %+v", p[0])
+				}
+				if r.Interrupted == nil || *r.Interrupted != 0 {
+					fail("a parse interrupted in its recovery pass kept memo entries: %v", r.Interrupted)
+				}
+				if r.Released == nil || !*r.Released {
+					fail("no memory limit released the recovery memo alone")
+				}
+			case docMissing:
+				// The missing-token limit stops the recovery pass of the first text, which drops the
+				// recovery memo alone: the edit to valid text reuses the strict memo.
+				p := r.Parses
+				if p[0].StrictLive == 0 || p[0].RecoveryLive != 0 {
+					fail("the memos after the limit stop: %+v", p[0])
+				}
+				if p[2].Stats.Strict.Evaluated > 200 {
+					fail("the parse after the limit stop did not reuse the strict memo: %+v", p[2].Stats)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// docPassMutants are the mutants of the library's Documents that the checks must catch: the recovery
+// pass of a node parse runs on the strict memo, an edit applies to the strict memo only, the recovery
+// pass of a node or a typed parse does not read the strict memo, the statistics of both passes are
+// those of the last, the missing-token limit drops both memos of a node or a typed parse, an
+// interruption keeps the recovery memo, and a Document over its memory limit releases both memos.
+var docPassMutants = []struct{ name, file, old, new string }{
+	{"one memo", "document.go", "\t\tmemo, runs, runGen = &r.memo, &r.runs, &r.runGen\n", ""},
+	{"edit strict only", "document.go", "\t\t\tr.memo.splice(d.edits)\n", ""},
+	{"node share none", "document.go", "\t\tp.strictMemo = &d.memo\n", ""},
+	{"typed share none", "typed_document.go", "\t\tp.strictTyped, _ = d.typedMemo.(*typedDocumentState)\n", ""},
+	{"stats last", "document.go", "\t\td.passStats[pass] = d.stats\n", "\t\td.passStats[0] = d.stats\n"},
+	{"node limit drops both", "document.go", "\t\t\t\t\td.dropRecoveryNodeMemo()\n", "\t\t\t\t\td.dropMemo()\n"},
+	{"typed limit drops both", "typed_document.go", "\t\t\td.recovery.typedMemo = nil\n\t\t\tp.stopped = false\n", "\t\t\td.typedMemo, d.recovery.typedMemo = nil, nil\n\t\t\tp.stopped = false\n"},
+	{"interruption keeps recovery", "document.go", "\t\tr.memo, r.runs, r.runGen = memoTable{}, nil, 0\n\t}\n\td.dropUnusedEdits()\n", "\t}\n\td.dropUnusedEdits()\n"},
+	{"release both", "document.go", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.dropRecoveryMemo()\n", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.resetHistory()\n"},
+}
+
+// TestGeneratedDocumentRecoveryPasses checks the passes of generated Go Documents with recovery
+// enabled against parses from scratch and the engine's Document, in node and typed parses and in a
+// strict-only Document; with each mutant of the library's Documents, some check must fail. A recovery
+// pass that leaves the strict memo out of its memory count must stop under fewer memory limits.
+func TestGeneratedDocumentRecoveryPasses(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goBin); err != nil {
+		t.Skip("go command not found")
+	}
+	var want [][]uint64
+	for _, c := range docPassCases {
+		want = append(want, engineDocumentPassUnits(t, c))
+	}
+	reports := generatedDocumentPassReports(t, goBin, codegentest.LibCopy())
+	for _, f := range docPassFindings(reports, want) {
+		t.Error(f)
+	}
+	mutate := func(file, old, new string) string {
+		return codegentest.LibCopyWith(t, func(name, src string) string {
+			if name != file {
+				return src
+			}
+			if !strings.Contains(src, old) {
+				t.Fatalf("%s does not contain %q", name, old)
+			}
+			return strings.Replace(src, old, new, 1)
+		}, nil)
+	}
+	for _, mut := range docPassMutants {
+		if len(docPassFindings(generatedDocumentPassReports(t, goBin, mutate(mut.file, mut.old, mut.new)), want)) == 0 {
+			t.Errorf("mutant %q not caught", mut.name)
+		}
+	}
+	own := generatedDocumentPassReports(t, goBin, mutate("budget_memory.go", "\t\tif p.strictMemo != nil {\n", "\t\tif false {\n"))
+	for m, mode := range docPassModes {
+		if mode != "node" {
+			continue
+		}
+		got, mutant := reports[docLines][m].MemoryStops, own[docLines][m].MemoryStops
+		if got == nil || mutant == nil || *mutant >= *got {
+			t.Errorf("the mutant that leaves the strict memo out of the memory count is not caught: stops %v, mutant %v", got, mutant)
+		}
+	}
+}
