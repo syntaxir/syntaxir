@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -718,6 +719,96 @@ rule s = ("a" / "b") #recover(skip=[^;}]+)`, "main")
 		}
 		if !slices.Equal(se.Expected, []string{"end of input", `"a"`, `"b"`}) {
 			t.Errorf("expected %q, want the items of the strict pass alone", se.Expected)
+		}
+	}
+}
+
+// TestRecoveryPassesMemoryPerPass checks that the memory of a parse that runs both passes is the
+// larger of their peaks, not their sum (state.BudgetControl.ReleasePass): the strict pass of the
+// input fails at its end, after it has built the values of the whole input, and the recovery pass
+// builds them again, so the least memory limit at which the parse recovers is within half of the
+// least at which the strict-only parse returns its syntax error. A recovery pass that counted the
+// storage of the strict pass as well would need about twice as much.
+func TestRecoveryPassesMemoryPerPass(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource("rule main = (item #recover(skip=[^;]* \";\"))* $$\nrule item = w \";\"\nrule w = [a-z]+", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Repeat("abc;", 5000) + "1;"
+	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+		t.Run(b.String(), func(t *testing.T) {
+			q := p.OnBackend(b)
+			least := func(opts ...engine.ParseOption) uint64 {
+				lo, hi := uint64(1), uint64(1<<32)
+				for lo < hi {
+					mid := lo + (hi-lo)/2
+					_, err := q.Parse(input, append(opts, engine.WithLimits(runtime.Limits{Memory: mid}))...)
+					var le *runtime.LimitError
+					if errors.As(err, &le) && le.Kind == runtime.LimitMemory {
+						lo = mid + 1
+					} else {
+						hi = mid
+					}
+				}
+				return hi
+			}
+			strict, both := least(engine.WithoutRecovery()), least()
+			if both >= strict+strict/2 {
+				t.Errorf("least memory: strict-only %d, both passes %d, want within half of the strict-only", strict, both)
+			}
+			if _, err := q.Parse(input, engine.WithLimits(runtime.Limits{Memory: both})); !isSyntaxErrors(err) {
+				t.Errorf("at memory %d: %v, want the recovered parse", both, err)
+			}
+		})
+	}
+}
+
+// TestRecoveryPassesDefaultBudgetGrows checks the default compute limit of a recovery pass whose
+// default grows while it runs, as that of a reader of unknown length grows with the input that the
+// parse demands (state.BudgetControl.Demand), and that of a lazily counted io.ReaderAt in code
+// points grows from its bound to the default of its count (resolveLazy): the default of the input
+// that the recovery pass reaches is added to what the strict pass spent (PassBase), as for an
+// input of known length. The strict pass fails early and cheaply, within its default and below the
+// bound of the lazy count, and the recovery pass reads on to the end, so both passes together spend
+// more than the default of the whole input, which a recovery pass whose grown default left out what
+// the strict pass spent would stop at.
+func TestRecoveryPassesDefaultBudgetGrows(t *testing.T) {
+	t.Parallel()
+	// Each character runs a lookahead of 1,000 literals, which reads ahead up to the "!".
+	p, err := compileTestSource(`rule main = c* end c* $$
+rule c = !(`+strings.Repeat(`"a" `, 1000)+`"b") [a-z]
+rule end = "." #recover(skip="!")`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = p.OnBackend(engine.Closure)
+	const failAt = 3000
+	in := strings.Repeat("a", failAt) + "!" + strings.Repeat("a", 10000)
+	var strict, total uint64
+	if _, err := p.Parse(in, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
+		t.Fatal("the strict parse", err)
+	}
+	if _, err := p.Parse(in, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
+		t.Fatal("no recovery", err)
+	}
+	n := uint64(len(in))
+	whole := limits.DefaultBudget(n)
+	if bound, _ := state.LazyBound(n); strict >= limits.DefaultBudget(bound) || strict >= limits.DefaultBudget(failAt+1) || total <= whole || total > strict+whole {
+		t.Fatalf("units: strict %d, total %d, the default of the input %d", strict, total, whole)
+	}
+	for _, e := range []struct {
+		name  string
+		parse func() error
+	}{
+		{"reader", func() error { _, err := p.ParseReader(&smallReads{s: in}); return err }},
+		{"reader at in code points", func() error {
+			_, err := p.ParseReaderAt(strings.NewReader(in), int64(len(in)), engine.WithUnit(input.CodePoints))
+			return err
+		}},
+	} {
+		if err := e.parse(); !isSyntaxErrors(err) {
+			t.Errorf("%s: %v, want the recovered parse", e.name, err)
 		}
 	}
 }
