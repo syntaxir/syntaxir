@@ -140,8 +140,8 @@ type Parser struct {
 	ck      *StreamCheckpoint
 	ckMode  checkpointMode
 	Missing *MissingTokenState // invocation-local opt-in insertion accounting
-	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
-	// need no pointer chase or call on strict parses.
+	// MissingLen is the number of insertions on the path (MissingTokenState.length), or 0 without
+	// missing. It lives here so that mark and reset need no pointer chase or call on strict parses.
 	MissingLen int
 	// missingNewest is the id of the newest insertion event of the path, 0 for an empty path or
 	// without missing: the carry of an Operators Rule compares it at every iteration of the loop.

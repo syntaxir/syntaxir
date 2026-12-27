@@ -12,7 +12,9 @@ import (
 // activation of its rule that began at a position, and at a position, with the error it recovered,
 // and the tokens that a memo entry's call inserted. A token is inserted at most once at a site for an
 // activation and a position, until missing.reset removes it; the start of the innermost activation
-// of an Operators Rule is what missing.activation returns.
+// of an Operators Rule is what missing.activation returns. A commit (missing.commit) drops the tokens
+// before its position: they stay on the path for the marks, which count them, but are no longer
+// observed, copied or kept installed, and no later operation inserts or records a token before it.
 
 // Names of the operations that conformance cases use to insert a token and to record the tokens that
 // a call inserted. They are not operations of the parser VM: the grammar's code makes them.
@@ -29,16 +31,42 @@ type missingToken struct {
 	// event is the identity of the recording of the token on the path (missing.newest), given when it is
 	// installed: a token recorded again is a new event.
 	event int64
+	// dropped reports that a commit dropped the token (missing.commit).
+	dropped bool
 }
 
 // missingState is the state of the missing-token mode.
 type missingState struct {
+	// path is the tokens on the path, those that a commit dropped included, which the marks count.
 	path      []missingToken
 	installed map[[3]int64]bool
 	// events counts the events recorded on the path, the identity of the last one.
 	events int64
 	// activation is the start of the innermost activation of an Operators Rule (missing.activation).
 	activation int64
+	// floor is the position of the last commit, before which no token is inserted or recorded.
+	floor int64
+}
+
+// kept returns the tokens of tokens that no commit dropped.
+func kept(tokens []missingToken) []missingToken {
+	out := []missingToken{}
+	for _, t := range tokens {
+		if !t.dropped {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// above reports whether every token of tokens is at or after the floor.
+func (s *missingState) above(tokens []missingToken) bool {
+	for _, t := range tokens {
+		if t.pos < s.floor {
+			return false
+		}
+	}
+	return true
 }
 
 // key is the identity of the token t: its site, activation and position.
@@ -51,12 +79,16 @@ func (m *Model) allowsMissing(o *code.Op, args []any) (allowed, ok bool) {
 	case "missing.reset":
 		mark := args[0].(int64)
 		return mark >= 0 && mark <= int64(len(m.missing.path)), true
+	case "missing.commit":
+		return args[0].(int64) >= 0, true
 	case "missing.replay":
-		return m.cfg.Missing && !args[0].(*Entry).pruned, true
+		e := args[0].(*Entry)
+		return m.cfg.Missing && !e.pruned && m.missing.above(e.seed), true
 	case "missing.replayResult":
-		return m.cfg.Missing && ctxRes(args[0]) != nil, true
+		r := ctxRes(args[0])
+		return m.cfg.Missing && r != nil && m.missing.above(r.seed), true
 	case MissingInsertOp:
-		return m.cfg.Missing, true
+		return m.cfg.Missing && args[2].(int64) >= m.missing.floor, true
 	case MissingSeedOp:
 		mark := args[1].(int64)
 		return m.cfg.Missing && !args[0].(*Entry).pruned && mark >= 0 && mark <= int64(len(m.missing.path)), true
@@ -83,12 +115,16 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		}
 		return nil, true
 	case "missing.newest":
-		if len(s.path) == 0 {
+		k := kept(s.path)
+		if len(k) == 0 {
 			return []any{int64(0)}, true
 		}
-		return []any{s.path[len(s.path)-1].event}, true
+		return []any{k[len(k)-1].event}, true
 	case "missing.reset":
 		m.resetMissing(args[0].(int64))
+		return nil, true
+	case "missing.commit":
+		m.commitMissing(args[0].(int64))
 		return nil, true
 	case "missing.replay":
 		e := args[0].(*Entry)
@@ -102,7 +138,7 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 		return []any{m.insertMissing(missingToken{site: args[0].(int64), act: args[1].(int64), pos: args[2].(int64), err: args[3].(*Err)})}, true
 	case MissingSeedOp:
 		e := args[0].(*Entry)
-		e.seed = slices.Clone(s.path[args[1].(int64):])
+		e.seed = kept(s.path[args[1].(int64):])
 		return nil, true
 	}
 	return nil, false
@@ -126,10 +162,26 @@ func (m *Model) resetMissing(mark int64) {
 	if !m.cfg.Missing {
 		return
 	}
-	for _, t := range s.path[mark:] {
+	for _, t := range kept(s.path[mark:]) {
 		delete(s.installed, t.key())
 	}
 	s.path = s.path[:mark]
+}
+
+// commitMissing drops the tokens before pos, in the missing-token mode: their sites are no longer
+// installed, while the marks still count them.
+func (m *Model) commitMissing(pos int64) {
+	s := &m.missing
+	if !m.cfg.Missing {
+		return
+	}
+	s.floor = max(s.floor, pos)
+	for i := range s.path {
+		if t := &s.path[i]; !t.dropped && t.pos < pos {
+			t.dropped = true
+			delete(s.installed, t.key())
+		}
+	}
 }
 
 func (s *missingState) install(t missingToken) {
@@ -160,7 +212,7 @@ func (m *Model) observeMissing() []string {
 		return nil
 	}
 	out := []string{}
-	for _, t := range m.missing.path {
+	for _, t := range kept(m.missing.path) {
 		out = append(out, fmt.Sprintf("site %d for %d at %d error %d", t.site, t.act, t.pos, t.err.ID))
 	}
 	return out
@@ -241,14 +293,26 @@ func (m *Model) tokensQuantity(o *code.Op, args []any) int64 {
 		if !m.cfg.Missing {
 			return 0
 		}
-		return int64(len(m.missing.path)) - args[0].(int64)
+		return int64(len(kept(m.missing.path[args[0].(int64):])))
+	case "missing.commit":
+		// The tokens that the commit drops.
+		if !m.cfg.Missing {
+			return 0
+		}
+		n := int64(0)
+		for _, t := range m.missing.path {
+			if !t.dropped && t.pos < args[0].(int64) {
+				n++
+			}
+		}
+		return n
 	case "missing.replay":
 		return int64(len(args[0].(*Entry).seed))
 	case "missing.replayResult":
 		return int64(len(ctxRes(args[0]).seed))
 	case "opr.attemptMissing":
 		// The tokens inserted after the mark, which the match copies.
-		return int64(len(m.missing.path)) - args[6].(int64)
+		return int64(len(kept(m.missing.path[args[6].(int64):])))
 	case "opr.replay":
 		return int64(len(args[0].(*OprAttempt).missing))
 	case "rule.invokePlain":
