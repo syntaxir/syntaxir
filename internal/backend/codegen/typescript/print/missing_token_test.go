@@ -88,8 +88,8 @@ func streamedInsertionCase(src string) string {
 // TestStreamOracleInsertMissingTokens checks that a TypeScript stream with a missing-token limit
 // inserts what the engine's stream parse does, on the incremental insertion corpus, in every chunking
 // and in both units: the same elements delivered, the same error and the same compute units. It runs
-// the limits 0 and 2, and the second observable too, and the streams of StreamDropInsertionCorpus at
-// 64; the long tier runs every limit, observable and not.
+// the limits 0 and 2, and the second observable too, and the streams of StreamDropInsertionCorpus and
+// StreamFailAfterDropsCorpus at 64; the long tier runs every limit, observable and not.
 func TestStreamOracleInsertMissingTokens(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -114,6 +114,22 @@ func TestStreamOracleInsertMissingTokens(t *testing.T) {
 			t.Parallel()
 			for _, d := range runs {
 				for _, m := range streamOracleMismatches(t, streamedInsertionCase(c.Src), c.Inputs, d, nil) {
+					t.Error(m)
+				}
+			}
+		})
+	}
+	// The streams whose start rule ends after the drops, going back before them where it fails, run in
+	// the default tier at the limit that the drops need.
+	for _, c := range codegentest.StreamFailAfterDropsCorpus() {
+		runs := runs
+		if !codegentest.Long() {
+			runs = []streamOptions{{Missing: 64}}
+		}
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			for _, d := range runs {
+				for _, m := range streamOracleMismatches(t, c.Grammar("main", "element"), c.Inputs, d, nil) {
 					t.Error(m)
 				}
 			}
