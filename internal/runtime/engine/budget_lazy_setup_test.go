@@ -33,8 +33,10 @@ func TestBudgetLazyClosureAdmission(t *testing.T) {
 					return err
 				}
 			}
-			// An inactive call disables the default budget explicitly.
-			for _, o := range []ParseOptions{{Limits: runtime.Limits{Compute: runtime.Unlimited}}, {Context: context.Background(), Limits: runtime.Limits{Compute: runtime.Unlimited}}, {Backend: Bytecode, Limits: runtime.Limits{Compute: 10000}}} {
+			// An inactive call disables the default budgets explicitly, the compute and the memory
+			// limit: Unlimited compute alone keeps the default memory limit, which the controls count.
+			off := runtime.Limits{Compute: runtime.Unlimited, Memory: runtime.Unlimited}
+			for _, o := range []ParseOptions{{Limits: off}, {Context: context.Background(), Limits: off}, {Backend: Bytecode, Limits: runtime.Limits{Compute: 10000}}} {
 				if err := call(o); err != nil {
 					t.Fatal(err)
 				}
@@ -185,7 +187,7 @@ func TestBudgetLazyClosureIncompleteInitialization(t *testing.T) {
 	if n.IsValid() || err == nil || !strings.Contains(err.Error(), "initialization did not complete") {
 		t.Fatalf("n=%v error=%v", n, err)
 	}
-	if n, err := prog.ParseWith("main", "a", ParseOptions{Limits: runtime.Limits{Compute: runtime.Unlimited}}); !n.IsValid() || err != nil {
+	if n, err := prog.ParseWith("main", "a", ParseOptions{Limits: runtime.Limits{Compute: runtime.Unlimited, Memory: runtime.Unlimited}}); !n.IsValid() || err != nil {
 		t.Fatal("plain graph affected", err)
 	}
 }
