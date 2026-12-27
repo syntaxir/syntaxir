@@ -574,6 +574,14 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	}
 	o = prepareUnits(o, uint64(d.units()))
 	d.releaseOverLimit(o)
+	// Once a pass can begin, a parse that stops on a panic keeps none of the memos: one that stops
+	// in a pass, or later, in the copy of its diagnostics or in the conversion.
+	completed := false
+	defer func() {
+		if !completed {
+			d.dropMemo()
+		}
+	}()
 	d.passStats = [2]documentStats{}
 	// last is the parser of the pass that decides the parse, whose counter reports the units of both.
 	var last *Parser
@@ -608,6 +616,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	defer done()
 	res = convert(n, c, err)
 	c.Check()
+	completed = true
 	return res, err
 }
 
