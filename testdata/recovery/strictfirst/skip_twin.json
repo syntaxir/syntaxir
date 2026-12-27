@@ -1,0 +1,42 @@
+{
+  "start": "main",
+  "missingTokens": 0,
+  "cases": [
+    {
+      "name": "one",
+      "input": "a=b;",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "two",
+      "input": "a=b;c=d;",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "missing value",
+      "input": "a=;c=d;",
+      "outcome": "recovered",
+      "errors": [
+        "1:3: syntax error: expected [a-z]"
+      ]
+    },
+    {
+      "name": "missing equals",
+      "input": "a b;c=d;",
+      "outcome": "recovered",
+      "errors": [
+        "1:2: syntax error: expected \"=\", [a-z]"
+      ]
+    },
+    {
+      "name": "no statement",
+      "input": "=",
+      "outcome": "rejected",
+      "errors": [
+        "1:1: syntax error: expected end of input, [a-z]"
+      ]
+    }
+  ]
+}

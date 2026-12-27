@@ -1,0 +1,44 @@
+{
+  "start": "s",
+  "missingTokens": 0,
+  "cases": [
+    {
+      "name": "valid items",
+      "input": "xa;;b;",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "broken item",
+      "input": "q;xa;",
+      "outcome": "recovered",
+      "errors": [
+        "1:1: syntax error: expected end of input, \";\", \"b\", \"x\"",
+        "1:1: syntax error: expected \";\", \"b\", \"x\", \"y\""
+      ]
+    },
+    {
+      "name": "broken t",
+      "input": "zya;",
+      "outcome": "recovered",
+      "errors": [
+        "1:1: syntax error: expected end of input, \";\", \"b\", \"x\"",
+        "1:1: syntax error: expected \";\", \"b\", \"x\", \"y\""
+      ]
+    },
+    {
+      "name": "no semicolon",
+      "input": "xa",
+      "outcome": "rejected",
+      "errors": [
+        "1:3: syntax error: expected \";\""
+      ]
+    }
+  ]
+}

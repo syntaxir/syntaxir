@@ -1,0 +1,36 @@
+{
+  "start": "main",
+  "missingTokens": 8,
+  "cases": [
+    {
+      "name": "valid",
+      "input": "let a;let b;",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "last semicolon",
+      "input": "let a;let b",
+      "outcome": "recovered",
+      "errors": [
+        "1:12: a semicolon"
+      ]
+    },
+    {
+      "name": "only semicolon",
+      "input": "let a",
+      "outcome": "recovered",
+      "errors": [
+        "1:6: a semicolon"
+      ]
+    },
+    {
+      "name": "not a statement",
+      "input": "foo;",
+      "outcome": "rejected",
+      "errors": [
+        "1:1: syntax error: expected end of input, \"let \""
+      ]
+    }
+  ]
+}

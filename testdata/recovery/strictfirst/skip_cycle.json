@@ -1,0 +1,49 @@
+{
+  "start": "s",
+  "missingTokens": 0,
+  "cases": [
+    {
+      "name": "leader a",
+      "input": "axw",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "seed",
+      "input": "ax",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "plain a",
+      "input": "a",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "skip to z",
+      "input": "axz",
+      "outcome": "recovered",
+      "errors": [
+        "1:3: syntax error: expected end of input, \"w\", \"x\"",
+        "1:1: syntax error: expected \"(\""
+      ]
+    },
+    {
+      "name": "open and more",
+      "input": "(axz",
+      "outcome": "rejected",
+      "errors": [
+        "1:2: syntax error: expected end of input"
+      ]
+    },
+    {
+      "name": "unrecoverable",
+      "input": "q",
+      "outcome": "rejected",
+      "errors": [
+        "1:1: syntax error: expected \"(\", \"a\""
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "start": "main",
+  "missingTokens": 8,
+  "cases": [
+    {
+      "name": "valid",
+      "input": "a;a;bc;",
+      "outcome": "accepted",
+      "errors": []
+    },
+    {
+      "name": "insertion after two",
+      "input": "a;a;a",
+      "outcome": "recovered",
+      "resumes": true,
+      "errors": []
+    },
+    {
+      "name": "recover after two",
+      "input": "a;a;bx;a;",
+      "outcome": "recovered",
+      "resumes": true,
+      "errors": []
+    },
+    {
+      "name": "first element",
+      "input": "bx;a;",
+      "outcome": "recovered",
+      "errors": [
+        "1:2: syntax error: expected \"c\""
+      ]
+    },
+    {
+      "name": "unrecoverable after one",
+      "input": "a;q",
+      "outcome": "rejected",
+      "resumes": true,
+      "errors": []
+    }
+  ]
+}

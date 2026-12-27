@@ -1,0 +1,7 @@
+// A rule that is left-recursive only through a skip. The skip of the #recover in s calls s at its
+// start, so the analysis with skip calls makes s a leader beside a. The strict pass has no skip
+// calls, so a is its only leader, and axw parses as in the grammar without the pragma.
+
+rule a = s "x" / a "w" / "a"
+@start
+rule s = "(" #recover(skip=s "z") / a

@@ -1,0 +1,8 @@
+// A rule whose value-free twin exists only in the recovery program. The skip of the #recover calls
+// word, whose value it does not use, so the call evaluates the twin of word; every other call reads
+// the value of word. The strict program has no skip, so no call of the twin.
+
+@start
+rule main = stmt* $$
+rule stmt = (word "=" word ";") #recover(skip=word [^;]* ";")
+rule word = [a-z]+
