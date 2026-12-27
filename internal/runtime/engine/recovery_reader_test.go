@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"io"
 	"strings"
@@ -211,4 +212,70 @@ func TestRecoveryPassesReaderAtChanges(t *testing.T) {
 			})
 		}
 	}
+}
+
+// lateErrorReader yields first and then rest with err, and arms ctx when it returns err, after
+// checking that the strict pass has ended (strictEnded), so that the read is one of the recovery
+// pass.
+type lateErrorReader struct {
+	first, rest string
+	err         error
+	reads       int
+	strictEnded *bool
+	ctx         *armedContext
+	t           *testing.T
+}
+
+func (r *lateErrorReader) Read(b []byte) (int, error) {
+	r.reads++
+	switch r.reads {
+	case 1:
+		return copy(b, r.first), nil
+	case 2:
+		if !*r.strictEnded {
+			r.t.Error("the strict pass read the input that fails")
+		}
+		r.ctx.armed = true
+		return copy(b, r.rest), r.err
+	}
+	return 0, r.err
+}
+
+// armedContext ends at the second look at it after it is armed: the reader's own check after the
+// read that armed it sees it live, and the next check sees it ended.
+type armedContext struct {
+	context.Context
+	armed bool
+	looks int
+}
+
+func (c *armedContext) Err() error {
+	if c.armed {
+		if c.looks++; c.looks >= 2 {
+			return context.Canceled
+		}
+	}
+	return nil
+}
+
+// TestRecoveryPassesReaderErrorBeforeCancellation checks that the recovery pass of a reader parse
+// keeps the rule that a reader's own error wins over a context that ends after the read: the strict
+// pass fails before the input ends, the recovery pass reads on, a read returns data with an error,
+// and the context ends before the next unit is read. The parse returns the reader's error, as a
+// single pass that reads that input does, and not the context's.
+func TestRecoveryPassesReaderErrorBeforeCancellation(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, "rule main = xs:stmt* $$\nrule stmt = name \";\" #missing \"\\n\"?\nrule name = [a-z] [0-9]")
+	errRead := errors.New("read failed")
+	readerVariants(t, func(t *testing.T, o ParseOptions) {
+		strictEnded := false
+		ctx := &armedContext{Context: context.Background()}
+		r := &lateErrorReader{first: "a1\n", rest: "b2;\n", err: errRead, strictEnded: &strictEnded, ctx: ctx, t: t}
+		o.MissingTokens = 8
+		o.Context = ctx
+		o.Tune.PassEnd = func(*state.Parser, error) { strictEnded = true }
+		if _, err := prog.ParseReaderWith("main", r, o); !errors.Is(err, errRead) || r.reads < 2 {
+			t.Errorf("%v after %d reads, want the reader's error", err, r.reads)
+		}
+	})
 }
