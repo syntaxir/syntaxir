@@ -160,10 +160,18 @@ rule letters = d:[a-z]+ => text($d)
 rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
 rule letters = d:[a-z]+ => text($d)
 `, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"}},
+	// A rule with an action is a threshold rule, whose entry answers its later calls, so the walks of
+	// scanvals and scanvalsu take no record. A rule that is covered by the records of its scan site
+	// walks at each call: the fourth walk and the later ones take the values that the third recorded.
 	{name: "scanvalsl", src: `@start
-rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters ";" => $w)
-rule letters = d:[a-z]+ => $d
+rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
+rule letters = [a-z]+
 `, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"}},
+	{name: "scanvalst", src: `@start
+rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
+rule letters = [a-z]+
+`, opts: common.GenOptions{Types: true, TypedOnly: true}, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"},
+		entries: []string{"_, err = ParseValue(in, opts...)"}},
 	{name: "ordinary", src: `@start
 rule main = (stmt ";")* $$
 rule stmt = -([a-z] [0-9] [a-z]) "!" / (c:[a-zA-Z0-9_+*/%.] "#" => text($c)) / -kw "(" / -kw "[" / !kw id
