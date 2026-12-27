@@ -332,23 +332,83 @@ them. From them it computes a table from the next character, or the end of input
 
 - every line whose first characters include the character;
 - every line that can match nothing, or whose first terminal is not reached through the first items of sequences,
-  captures, discards and `#atomic` alone, with no call and no `#cut` on the way;
+  captures, discards, `#atomic` and the alternatives of choices alone, with no call and no `#cut` on the way;
+  (Amended 2026-12-22: the way first passed no choice. A line such as `"<=" / "<"` or `[+\-] / "or"` is a choice
+  of terminals, and most operator lines of real grammars are; a choice all of whose alternatives have first
+  terminals fails at each of them in turn where the next character begins none, so it is left out as one terminal
+  is, and it records their expectations in the order of the alternatives. A choice with one alternative that has no
+  first terminal is always tried.)
 - every line whose first terminal is a literal under `#missing`, since a parse that inserts missing tokens can
   match it where the next character is not its own.
 
-The second group is always tried. A character outside the table's range, such as a non-ASCII code point, maps to the
-lines that can begin with any such character, together with the second group.
+The second group is always tried. The table decides on an ASCII character and on the end of the input only: at any
+other character, and at a byte that is no character, every line of the list is tried. (Amended 2026-12-22: a
+character outside the table's range first mapped to the lines that can begin with such a character. A terminal
+that fails at an ASCII character or at the end of the input examines exactly the one unit at the position on every
+backend and in both position units, which the read of the table examines too, so the examined input and the input
+that a reader or a stream has demanded are the same with the table and without it. At another character they
+depend on the terminal and on the unit: a literal compares its first byte, a class decodes the whole character,
+and a broken encoding ends where it breaks. A table that decided there would have to reproduce each of these, for
+the operators of text that is seldom an operator's.)
+
+A row of the table is one 64-bit word, a bit for each line of the list, so a list of more than 64 lines has no table
+and its longest match tries every line. (Amended 2026-12-22. One word keeps the read of the row and the test of a
+line a load and a mask in every backend; no grammar of the corpus has a list of half that length. Rows of more words
+would change no event, so the limit can be lifted without a change of the specification. A loaded module that gives
+a longer list a table is refused.)
 
 The longest match then runs the lines of the table's entry, in declaration order, and skips the rest. A skipped line
 would fail at its first terminal: it would consume nothing, count no unit, pass no cut and record only the
 expectations of that terminal at the position. The skip records those expectations, in declaration order among the
 lines that run, where recording them can change the reported ones. In a parse that does not record expectations, it
-moves the farthest position to the position as the failure would. The test of the next character is no event.
+moves the farthest position to the position as the failure would. The test of the next character is no event. The
+check of the compute limit that the match makes before each line stays before a skipped line, so a parse that the
+limit ends, ends at the same line.
+
+The read of the row demands the character at the position ([Checks and
+Interruptions](../../../spec/runtime/parsing.md#checks-and-interruptions), check 5): a reader's error, the `Input`
+limit, the wait of a stream and the rise of a stream's default compute limit happen there. The match therefore
+reads the row at the first line that some row of the table leaves out, after the lines before it ran and after the
+check of that line. A line that every row holds may begin with a call, which counts a unit and can reach the
+compute limit before anything demands the character; a row read before it would end such a parse with the reader's
+error in place of the limit's. The first line that a row can leave out begins with a terminal on every way into it,
+and the first demand of that terminal is the one unit that the read demands, whether the line then matches or
+fails. So the demands are those of the match that tries every line, in the same order among the units, the calls
+and the checks, with one exception in the resumable TypeScript parsers.
+
+A stream of a TypeScript parser that suspends before a literal waits for the length of the whole literal, not for
+its first unit. Where the table passes over a line that begins with a literal of several units, the stream waits
+for the one unit of the read alone, so it can deliver an element, or end, after an earlier feed than without the
+table: with the lines `"<="` and `"-"` and the elements `e:expr ";"`, the chunk `1;` completes an element with the
+table, and without it the stream first waits for a second unit at the `;`. It never does so after a later feed,
+since the literal's demand includes the unit of the read. The elements, the error, the units and the decisions of
+the limits are the same; the specification of [the generated
+parsers](../../../spec/runtime/generated-parsers.md) promises those and not the feed that delivers an element. The
+exception is accepted: a longer wait in the table's place would delay an element for input that no line needs.
+
+Which line reads is known when the table is built: a function printed for one rule has the read in its place and
+tests nothing for it, and a list whose first line begins with a terminal reads the row at the start of the match.
+The loop over the table of a rule tests whether a line has first terminals, and a step of the split form reads the
+row again when it needs it, at the same position, where a repeated demand changes nothing.
+
+The alternative is to read the character at the start of the match without demanding it, and to try every line when
+the character is not loaded. It is refused:
+
+- What is loaded depends on the chunks of the reader and on what was read ahead, so the lines that a parse tries
+  would depend on them, and each read would have to compare the position with the demands made so far, not with the
+  loaded input, for the skip to demand what the evaluation demands.
+- The end of the input is known only by demanding the position after the last character, so the row of the end could
+  never be taken without a demand.
+- A reader of small chunks, and a stream that is fed as its input arrives, would seldom find the character loaded
+  after an operand, and would try every line there.
+- Every backend would need both paths and a test at every match to choose one.
 
 The common case of one candidate needs no backtracking between candidates. A list whose lines are all single
 literals, such as `"<" / "<=" / "<<"` spread over several levels, can match them in one pass over a table of their
 characters. The units of each literal that matches are counted and the expectations of each that fails are recorded,
-as the evaluation of the lines would count and record them.
+as the evaluation of the lines would count and record them. (Amended 2026-12-22: the implementation has no such
+pass. A line that the row holds is evaluated as it is without the table; a list of literals that share a first
+character still tries each of them there.)
 
 This is the skip by the next character that [Evaluations of
 Rules](../../../spec/runtime/parsing.md#evaluations-of-rules) admits for the alternatives of a choice, applied to the

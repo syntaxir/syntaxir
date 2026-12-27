@@ -249,6 +249,7 @@ func engineTarget() *print.Target {
 		exec.Ctx: "CtxState", exec.Res: "*MemoEntry", exec.Grow: "GrowState", exec.CallState: "*CallState",
 		exec.Frame: "*Frame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
+		exec.Dispatch: "*OperatorsRuleTable", exec.Row: "uint64",
 		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
@@ -365,6 +366,20 @@ func engineTarget() *print.Target {
 			return a[0] + ".OperatorsRule.Led"
 		case "opr.prefix":
 			return a[0] + ".OperatorsRule.Prefix"
+		case "opr.ledTable":
+			return a[0] + ".OperatorsRule.LedTable"
+		case "opr.prefixTable":
+			return a[0] + ".OperatorsRule.PrefixTable"
+		case "opr.dispatches":
+			return a[0] + " != nil"
+		case "opr.row":
+			return "p.OperatorsRuleRow(" + a[0] + ")"
+		case "opr.runs":
+			return rowBit(a[0], a[1])
+		case "opr.firsts":
+			return "len(" + a[0] + ".Skip)"
+		case "opr.first":
+			return a[0] + ".Skip[" + a[1] + "]"
 		case "opr.count":
 			return "len(" + a[0] + ")"
 		case "opr.at":

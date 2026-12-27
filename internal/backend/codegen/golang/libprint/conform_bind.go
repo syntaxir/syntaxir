@@ -49,6 +49,7 @@ var docBindingOps = []string{"doc.examinedBegin", "doc.examinedEnd", "doc.enter"
 var oprBindingDescriptorOps = []string{
 	"opr.led", "opr.prefix", "opr.count", "opr.at", "opr.operands", "opr.operand", "opr.line", "opr.level",
 	"opr.infix", "opr.postfix", "opr.right", "opr.nonAssoc", "opr.scope", "opr.freshFrame", "opr.hasSkip",
+	"opr.ledTable", "opr.prefixTable", "opr.dispatches", "opr.row", "opr.runs", "opr.firsts", "opr.first",
 	"opr.attempt", "opr.found", "opr.op", "opr.end", "opr.cut", "opr.env", "opr.errs",
 	"opr.setCutFailed", "opr.cutFailed", "opr.setNudBound", "opr.nudBound", "opr.setAfterEmpty", "opr.afterEmpty",
 	"opr.canTake", "opr.take", "opr.keep", "opr.carry", "opr.setCarry", "opr.clearCarry", "opr.recordFailure", "opr.failed", "opr.backtrack",

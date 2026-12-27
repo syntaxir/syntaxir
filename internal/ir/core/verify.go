@@ -371,6 +371,9 @@ func (v *verifier) node(n Node, scope []Slot) error {
 				return fmt.Errorf("operator %d is span-valued but builds its value or has captures", o.ID)
 			}
 		}
+		if err := checkOpTables(n); err != nil {
+			return err
+		}
 		for _, l := range n.Lines() {
 			if l.OpUnused && (!l.Span || l.Action == nil) {
 				return fmt.Errorf("a line that is not span-valued or has no action leaves its operator unused")

@@ -78,7 +78,7 @@ func countedChecks(src string) string {
 // countedLibChecks is countedChecks as the edit of the library's Operators Rule interpreter: each of its
 // checks of the compute units.
 var countedLibChecks = mutanttest.Edit{File: "pkg/runtime/libgo/operators_exec.go", Old: staticCheck,
-	New: "if p.Units++; p.Units > p.UnitsCheck {", Count: 8}
+	New: "if p.Units++; p.Units > p.UnitsCheck {", Count: 12}
 
 // TestStaticOperatorsMutants is the negative control of the comparisons of the Operators Rules printed
 // per rule (go-static-operators) with the engine and with the table interpreter: each mutant of the
@@ -126,12 +126,22 @@ func TestStaticOperatorsMutants(t *testing.T) {
 				if len(blocks) < 2 {
 					return fn
 				}
+				// The read of the dispatch row stays before every block that tests it: the mutant
+				// changes the order of the operators and no row.
+				out := slices.Clone(fn[:blocks[0][0]])
 				var texts [][]string
 				for _, b := range blocks {
-					texts = append(texts, slices.Clone(fn[b[0]:b[1]+1]))
+					var text []string
+					for _, l := range fn[b[0] : b[1]+1] {
+						if strings.HasPrefix(l, "\t\trow = ") {
+							out = append(out, l)
+							continue
+						}
+						text = append(text, l)
+					}
+					texts = append(texts, text)
 				}
 				slices.Reverse(texts)
-				out := slices.Clone(fn[:blocks[0][0]])
 				for k, b := range blocks {
 					out = append(out, texts[k]...)
 					next := len(fn)

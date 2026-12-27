@@ -16,7 +16,7 @@ import (
 // drive it as the iterative VM does.
 type oprForm struct {
 	name    string
-	longest func(p *Parser, l []*OperatorsRuleOp) OperatorsRuleAttempt
+	longest func(p *Parser, l []*OperatorsRuleOp, t *OperatorsRuleTable) OperatorsRuleAttempt
 	trivia  func(p *Parser, r *Rule)
 	expr    func(p *Parser, r *Rule, min int) bool
 }
@@ -34,9 +34,9 @@ var oprForms = []oprForm{
 	}},
 }
 
-func splitLongest(p *Parser, l []*OperatorsRuleOp) OperatorsRuleAttempt {
+func splitLongest(p *Parser, l []*OperatorsRuleOp, t *OperatorsRuleTable) OperatorsRuleAttempt {
 	var st LongestState
-	p.LongestBegin(&st, l)
+	p.LongestBegin(&st, l, t)
 	line, more := p.LongestNext(&st)
 	for more {
 		v, ok := line.M(p)
@@ -58,7 +58,7 @@ func splitNud(p *Parser, r *Rule) (*valueimpl.Node, bool) {
 	var st NudState
 	splitTrivia(p, r)
 	p.NudBegin(&st)
-	st.A = splitLongest(p, r.OperatorsRule.Prefix)
+	st.A = splitLongest(p, r.OperatorsRule.Prefix, r.OperatorsRule.PrefixTable)
 	level, ok := p.NudPrefix(r, &st)
 	if !ok {
 		return nil, false
@@ -94,7 +94,7 @@ func splitExpr(p *Parser, r *Rule, min int) (*valueimpl.Node, bool) {
 		took := p.ExprLoop(&st)
 		if !took {
 			splitTrivia(p, r)
-			st.A = splitLongest(p, r.OperatorsRule.Led)
+			st.A = splitLongest(p, r.OperatorsRule.Led, r.OperatorsRule.LedTable)
 		}
 		done, ok, rmin := p.ExprLed(r, &st, took)
 		if done {
@@ -298,7 +298,7 @@ func TestOperatorsLongestLineState(t *testing.T) {
 					return nil, ok
 				}
 			}
-			a := form.longest(p, []*OperatorsRuleOp{oprOp(ast.Infix, "", 1, line(false)), oprOp(ast.Infix, "", 1, line(true)), oprOp(ast.Infix, "", 1, line(false))})
+			a := form.longest(p, []*OperatorsRuleOp{oprOp(ast.Infix, "", 1, line(false)), oprOp(ast.Infix, "", 1, line(true)), oprOp(ast.Infix, "", 1, line(false))}, nil)
 			if lines != 3 || a.Op == nil || !a.Cut {
 				t.Fatalf("lines=%d attempt=%+v", lines, a)
 			}
@@ -317,7 +317,7 @@ func TestOperatorsLongestLineState(t *testing.T) {
 			a := form.longest(p, []*OperatorsRuleOp{oprOp(ast.Infix, "", 1, func(p *Parser) (*valueimpl.Node, bool) {
 				p.Cut = true
 				return nil, true
-			})})
+			})}, nil)
 			if a.Op == nil || p.cutFailed || p.Cut {
 				t.Fatalf("attempt=%+v cutFailed=%t, cut=%t after the match", a, p.cutFailed, p.Cut)
 			}
@@ -325,7 +325,7 @@ func TestOperatorsLongestLineState(t *testing.T) {
 		t.Run(form.name+"/no operators report no failure", func(t *testing.T) {
 			p := oprParser()
 			p.cutFailed = true
-			if form.longest(p, nil); p.cutFailed {
+			if form.longest(p, nil, nil); p.cutFailed {
 				t.Fatal("the failure of an earlier match survives")
 			}
 		})
@@ -352,7 +352,7 @@ func TestOperatorsAttemptKeepsItsState(t *testing.T) {
 				p.Pos = 2
 				p.PushRecovered(errs[0])
 				return nil, true
-			})})
+			})}, nil)
 			if a.Env != env || a.Errs.Len() != 1 || len(a.missing) != 1 {
 				t.Fatalf("attempt %+v", a)
 			}

@@ -223,10 +223,10 @@ func TestGraphOperatorsRuleSnapshots(t *testing.T){
   p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p};var bestNode sxirrt.OperatorsRuleAttempt;var bestTyped sxirrt.TOperatorsRuleAttempt
   err:=graphFatal(func(){if typed{
    op:=&sxirrt.TOperatorsRuleOp{Kind:"prefix",Line:&sxirrt.TOperatorsRuleLine{Scope:names,M:func(p *sxirrt.TParser)(any,bool){for i,v:=range values{p.Frame.Vals[i]=v};p.Pos=1;return values[0],true}}}
-   bestTyped=tp.X_longest([]*sxirrt.TOperatorsRuleOp{op})
+   bestTyped=tp.X_longest([]*sxirrt.TOperatorsRuleOp{op},nil)
   }else{
    op:=&sxirrt.OperatorsRuleOp{Kind:"prefix",Line:&sxirrt.OperatorsRuleLine{Scope:names,M:func(p *sxirrt.Parser)(*sxirrt.StoredNode,bool){for i,v:=range nodes{p.Frame.Vals[i]=v};p.Pos=1;return nodes[0],true}}}
-   bestNode=p.X_longest([]*sxirrt.OperatorsRuleOp{op})
+   bestNode=p.X_longest([]*sxirrt.OperatorsRuleOp{op},nil)
   }})
   if err!=nil || p.Pos!=0 || p.Frame!=nil || tp.Frame!=nil{t.Fatal("OperatorsRule selection changed state",err)}
   if typed{if bestTyped.Op==nil || bestTyped.End!=1 || !reflect.DeepEqual(bestTyped.Frame.Vals,values){t.Fatal("typed OperatorsRule snapshot changed")}}else{if bestNode.Op==nil || bestNode.End!=1 || !reflect.DeepEqual(bestNode.Frame.Vals,nodes){t.Fatal("Node OperatorsRule snapshot changed")}}

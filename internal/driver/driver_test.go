@@ -158,7 +158,7 @@ func TestDriverCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The observer sees the steps that ran: elaborate, and the passes whose flags are on.
-	want := []string{corepass.PassGuards, corepass.PassTriviaGuards}
+	want := []string{corepass.PassGuards, corepass.PassTriviaGuards, corepass.PassOperatorDispatch}
 	if !slices.Equal(hooked, append([]string{Elaborate}, want...)) {
 		t.Errorf("the observer saw %v, want elaborate and the passes %v", hooked, want)
 	}
@@ -180,8 +180,8 @@ func TestDriverCore(t *testing.T) {
 	if _, err := runCoreTable(t, testRun{d: &debugger{PrintAfter: []string{"all"}, Output: &dump}}, "rules", empty); err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(dump.String(), " [rules] --\n"); n != 4 {
-		t.Errorf("all printed %d sections, want elaborate, guards, scans and trivia-guards:\n%s", n, dump.String())
+	if n := strings.Count(dump.String(), " [rules] --\n"); n != 5 {
+		t.Errorf("all printed %d sections, want elaborate, guards, scans, trivia-guards and operator-dispatch:\n%s", n, dump.String())
 	}
 }
 
@@ -195,7 +195,7 @@ func TestDriverElaborateComputesTheAttributes(t *testing.T) {
 		return m, nil
 	}
 	var elaborated error
-	off, err := pass.Settings{}.Without(corepass.PassGuards, corepass.PassScans, corepass.PassTriviaGuards)
+	off, err := pass.Settings{}.Without(corepass.PassGuards, corepass.PassScans, corepass.PassTriviaGuards, corepass.PassOperatorDispatch)
 	if err != nil {
 		t.Fatal(err)
 	}

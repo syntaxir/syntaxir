@@ -28,6 +28,9 @@ const (
 	PassGuards       = "guards"
 	PassScans        = "scans"
 	PassTriviaGuards = "trivia-guards"
+	// PassOperatorDispatch selects the operators of a longest match by the next character (design
+	// record 087, mechanism C).
+	PassOperatorDispatch = "operator-dispatch"
 )
 
 // CounterGuarded is the counter of guards: the alternatives that it gave a guard.
@@ -86,8 +89,29 @@ var TriviaGuardsPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
 	},
 })
 
-// Passes are the Core passes in the order they run: choice guards, scans and guards through trivia.
-var Passes = []*pipe.Pass[*core.Module, *core.Module]{GuardsPass, ScansPass, TriviaGuardsPass}
+// CounterDispatched is the counter of operator-dispatch: the operators that a row of a dispatch table
+// leaves out.
+const CounterDispatched = "dispatched"
+
+// OperatorDispatchPass gives each list of operators of an Operators Rule its dispatch table
+// (core.OpTable): the operators that the longest match runs for each next character. It runs after
+// the passes that change the lines, whose first terminals the table is computed from.
+var OperatorDispatchPass = pipe.New(pipe.Def[*core.Module, *core.Module]{
+	Decl: pipe.Decl{
+		Name:       PassOperatorDispatch,
+		Obligation: "An operator that a row leaves out fails at its first terminals where the next character is the row's, and records the expectations that the table holds for it.",
+		Counters:   []string{CounterDispatched},
+	},
+	In: IR, Out: IR,
+	Run: func(c *pipe.Ctx[*core.Module], m *core.Module) (*core.Module, pass.PreservedSet, error) {
+		c.Count(CounterDispatched, setOpTables(m))
+		return m, pass.PreserveNone(), nil
+	},
+})
+
+// Passes are the Core passes in the order they run: choice guards, scans, guards through trivia and
+// the dispatch tables of operators.
+var Passes = []*pipe.Pass[*core.Module, *core.Module]{GuardsPass, ScansPass, TriviaGuardsPass, OperatorDispatchPass}
 
 // Pipeline is the pipeline of the Core passes.
 func Pipeline() pipe.Pipeline[*core.Module, *core.Module] { return pipe.Seq(IR, Passes...) }

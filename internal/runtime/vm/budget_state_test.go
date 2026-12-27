@@ -50,7 +50,7 @@ func TestBudgetStateOperatorsRuleFrameSnapshotAndRestoration(t *testing.T) {
 					best = ivmMachineOf(p).attempt
 				} else {
 					op.Line.M = func(p *state.Parser) (*valueimpl.Node, bool) { setup(p.Frame); return retained, true }
-					best = p.Longest([]*state.OperatorsRuleOp{op})
+					best = p.Longest([]*state.OperatorsRuleOp{op}, nil)
 				}
 			})
 			if err != nil || best.Op != op || best.Frame.Vals[0] != retained {

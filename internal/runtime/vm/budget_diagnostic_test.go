@@ -142,7 +142,7 @@ func TestBudgetDiagnosticRecoveredLists(t *testing.T) {
 							pushRecords()
 							return retained, true
 						}
-						run = func() { best = p.Longest([]*state.OperatorsRuleOp{op}) }
+						run = func() { best = p.Longest([]*state.OperatorsRuleOp{op}, nil) }
 					} else {
 						p.Pos = 1
 						pushRecords()

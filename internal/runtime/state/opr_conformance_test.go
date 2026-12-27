@@ -74,7 +74,8 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 	m := &oprMachine{engineMachine: em, lists: map[listKey]*listBox{}}
 	// The value of a span-valued operator is the text of its match. The scripts examine no input, so the
 	// machine reads it from an input longer than every position that a case reaches.
-	m.p.In = []rune(strings.Repeat("x", 1<<16))
+	// Only the rows of the dispatch tables depend on its characters (opr.row).
+	m.p.In, m.p.Eof = []rune(ref.OprInputText(cfg)), true
 	if m.p.Prog != nil {
 		panic("engine binding: the machine has a program")
 	}
@@ -130,12 +131,22 @@ func newOprMachineControlled(cfg ref.Config, controlled bool) conform.Impl {
 		var l []*OperatorsRuleOp
 		for _, o := range os {
 			id++
-			l = append(l, &OperatorsRuleOp{Id: id, Kind: o.Kind, Assoc: o.Assoc, Level: int(o.Level), Line: line(o.Line)})
+			op := &OperatorsRuleOp{Id: id, Kind: o.Kind, Assoc: o.Assoc, Level: int(o.Level), Line: line(o.Line)}
+			for _, e := range o.Firsts {
+				op.Skip = append(op.Skip, ExpID(e))
+			}
+			l = append(l, op)
 		}
 		return l
 	}
+	table := func(t *ref.OprTable) *OperatorsRuleTable {
+		if t == nil {
+			return nil
+		}
+		return &OperatorsRuleTable{Rows: t.Rows}
+	}
 	for i, r := range cfg.Oprs {
-		or := &OperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led)}
+		or := &OperatorsRule{Prefix: ops(r.Prefix), Led: ops(r.Led), PrefixTable: table(r.PrefixTable), LedTable: table(r.LedTable)}
 		for _, s := range r.Operands {
 			or.Operands = append(or.Operands, line(s))
 		}

@@ -275,7 +275,7 @@ func TestOperatorsLoopMutantsFail(t *testing.T) {
 			{{"LongestStep", "\t\tp.cutFailed = st.CutFailed\n", ""}},
 			{{"LongestStep", "\tp.Cut = false\n", ""}},
 			{{"LongestStep", "\tp.Frame = f\n", ""}},
-			{{"LongestStep", "\tst.I = st.I + 1\n", "\tst.I = st.I + 2\n"}},
+			{{"LongestStep", "\tst.I = st.I + 1\n\tfor {\n", "\tst.I = st.I + 2\n\tfor {\n"}},
 		}},
 		// The carry (spec/runtime/parsing.md, Expressions That Repeat Cost), in the recursive and the
 		// split forms: an activation clears it and gives the caller's back, a failed right operand
@@ -737,7 +737,8 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	})
 }
 
-// A funcEdit replaces the only copy of old in the function fn of the printed file.
+// A funcEdit replaces the only copy of old in the function fn of the printed file, or in Longest the only copy
+// in each of its two loops (longestLoops), so that the mutant has its fault whichever loop runs.
 type funcEdit struct{ fn, old, new string }
 
 // applyFuncEdits returns the text with the edits made.
@@ -750,13 +751,44 @@ func applyFuncEdits(t *testing.T, text string, edits []funcEdit) string {
 			t.Fatalf("no function %s", e.fn)
 		}
 		length := strings.Index(text[start:], "\n}\n") + 1
-		body := text[start : start+length]
-		if n := strings.Count(body, e.old); n != 1 {
-			t.Fatalf("%s has %d copies of %q, not one", e.fn, n, e.old)
+		parts, indents := []string{text[start : start+length]}, []string{""}
+		if e.fn == "Longest" {
+			parts, indents = longestLoops(t, parts[0])
 		}
-		text = text[:start] + strings.Replace(body, e.old, e.new, 1) + text[start+length:]
+		for i, part := range parts {
+			// The lines of a loop that is nested deeper have more tabs. The first line of old needs none, since
+			// it matches from the middle of a line.
+			old, repl := indentLines(e.old, indents[i]), indentLines(e.new, indents[i])
+			if n := strings.Count(part, old); n != 1 {
+				t.Fatalf("%s has %d copies of %q, not one", e.fn, n, old)
+			}
+			parts[i] = strings.Replace(part, old, repl, 1)
+		}
+		text = text[:start] + strings.Join(parts, "") + text[start+length:]
 	}
 	return text
+}
+
+// longestLoops splits the body of Longest before its second loop over the candidates, and returns the parts with
+// the tabs that the lines of each have more than those of the second. The first loop, for a list with a
+// dispatch table, matches a candidate as the second does, inside two more blocks.
+func longestLoops(t *testing.T, body string) (parts, indents []string) {
+	t.Helper()
+	const loop = "\tfor i = 0; i < len(l); i++ {\n"
+	at := strings.Index(body, "\n"+loop) + 1
+	if at == 0 || strings.Count(body, loop) != 2 || strings.Index(body, loop) >= at {
+		t.Fatalf("Longest has not two loops over its candidates, the second outside a block")
+	}
+	return []string{body[:at], body[at:]}, []string{"\t\t", ""}
+}
+
+// indentLines returns text with tabs before each line that starts in it.
+func indentLines(text, tabs string) string {
+	end := ""
+	if strings.HasSuffix(text, "\n") {
+		text, end = text[:len(text)-1], "\n"
+	}
+	return strings.ReplaceAll(text, "\n", "\n"+tabs) + end
 }
 
 // mutantName names a mutant after its first edit.

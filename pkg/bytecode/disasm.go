@@ -90,6 +90,9 @@ func (m *Module) Disassemble() string {
 			if o.Line.OpUnused {
 				b.WriteString(" op-unused")
 			}
+			if d := o.Dispatch; d != nil {
+				fmt.Fprintf(&b, " dispatch=%016x%016x skip=%v", d.ASCII[1], d.ASCII[0], d.Skip)
+			}
 			b.WriteString("\n")
 		}
 	}

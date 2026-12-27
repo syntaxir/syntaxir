@@ -73,7 +73,7 @@ func (p *Parser) operatorsRuleExpr(r *Rule, min int) (*valueimpl.Node, bool) {
 		a, took := p.TakeCarry(newest)
 		if !took {
 			p.skipTrivia(r)
-			a = p.Longest(led)
+			a = p.Longest(led, r.OperatorsRule.LedTable)
 			p.KeepCarry(m0, a, newest)
 		}
 		if a.Op == nil {
@@ -158,7 +158,7 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	p.skipTrivia(r)
 	m0 := p.Mark()
 	start := m0.Pos
-	a := p.Longest(r.OperatorsRule.Prefix)
+	a := p.Longest(r.OperatorsRule.Prefix, r.OperatorsRule.PrefixTable)
 	if a.Op != nil {
 		p.Pos = a.End
 		p.Env = a.Env
@@ -202,18 +202,74 @@ func (p *Parser) operatorsRuleNud(r *Rule) (*valueimpl.Node, bool) {
 	return nil, false
 }
 
-// Longest tries every operator of l from the position and returns the longest match, the first
+// Longest tries the operators of l from the position and returns the longest match, the first
 // declared among equals, or the null attempt; it records in the parser whether a candidate failed after a
 // cut (opr.cutFailed). The parse is left at the
-// position, with the captures of each candidate in its frame.
+// position, with the captures of each candidate in its frame. With a dispatch table t, of l, it runs the operators
+// that the row of the next character holds and passes over the others, which fail there at their first
+// terminals, recording the expectations that they record (opr.firsts). It reads the row at the first
+// operator that a row can leave out, after the operators before it ran, where that operator demands the
+// character: the match makes what the match of every operator makes, in the same order.
 //
 // Printed from Exec IR function longest of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) Longest(l []*OperatorsRuleOp) OperatorsRuleAttempt {
+func (p *Parser) Longest(l []*OperatorsRuleOp, t *OperatorsRuleTable) OperatorsRuleAttempt {
 	var best OperatorsRuleAttempt
 	var cutFailed bool
+	var k int
+	var row uint64
 	var i int
+	var read bool
 	m0 := p.Mark()
 	start := m0.Pos
+	if t != nil {
+		for i = 0; i < len(l); i++ {
+			p.CheckUnits()
+			op := l[i]
+			runs := true
+			if len(op.Skip) > 0 {
+				if !read {
+					row = p.OperatorsRuleRow(t)
+					read = true
+				}
+				runs = row>>uint(i)&1 != 0
+			}
+			if runs {
+				prevFrame := p.Frame
+				prevCut := p.Cut
+				f := p.OpenFrame(len(op.Line.Scope.Names), op.Line.Scope.Fresh)
+				p.Frame = f
+				p.Cut = false
+				v, ok := op.Line.M(p)
+				cut := p.Cut
+				p.Frame = prevFrame
+				p.Cut = prevCut
+				matched := ok && !(p.Pos == start && (op.Kind != program.OpInfix))
+				if matched && ((best.Op == nil) || p.Pos > best.End) {
+					if (len(p.Recovered) - m0.Recovered) > 0 {
+						p.SpendN(uint64(len(p.Recovered) - m0.Recovered))
+						p.CheckUnits()
+					}
+					best = OperatorsRuleAttempt{Op: op, Frame: f, V: v, Start: start, End: p.Pos, Env: p.Env, Cut: cut, Errs: p.RecSince(m0.Recovered), missing: p.MissingEvents(m0.missing)}
+				}
+				if !matched && cut {
+					cutFailed = true
+				}
+				if len(f.Vals) == 0 {
+					p.Reset(m0)
+				} else {
+					p.Saved = append(p.Saved[:0], f.Vals...)
+					p.Reset(m0)
+					copy(f.Vals, p.Saved)
+				}
+			} else {
+				for k = 0; k < len(op.Skip); k++ {
+					p.Expect(p.Pos, op.Skip[k])
+				}
+			}
+		}
+		p.cutFailed = cutFailed
+		return best
+	}
 	for i = 0; i < len(l); i++ {
 		p.CheckUnits()
 		op := l[i]
@@ -314,12 +370,13 @@ func (p *Parser) TriviaEnd(m Mark, ok bool) {
 }
 
 // LongestBegin begins the longest match of the
-// operators l at the position, in the empty record st.
+// operators l, whose dispatch table is t, at the position, in the empty record st.
 //
 // Printed from Exec IR function longestBegin of internal/ir/code/exec/compose, specialized for units, missing.
-func (p *Parser) LongestBegin(st *LongestState, l []*OperatorsRuleOp) {
+func (p *Parser) LongestBegin(st *LongestState, l []*OperatorsRuleOp, t *OperatorsRuleTable) {
 	st.L = l
 	st.M0 = p.Mark()
+	st.T = t
 }
 
 // LongestNext returns the first line of the match st,
@@ -327,11 +384,31 @@ func (p *Parser) LongestBegin(st *LongestState, l []*OperatorsRuleOp) {
 //
 // Printed from Exec IR function longestNext of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) LongestNext(st *LongestState) (*OperatorsRuleLine, bool) {
-	if st.I == len(st.L) {
-		p.cutFailed = st.CutFailed
-		return nil, false
+	var k int
+	var row uint64
+	var read bool
+	for {
+		if st.I == len(st.L) {
+			p.cutFailed = st.CutFailed
+			return nil, false
+		}
+		p.CheckUnits()
+		cand := st.L[st.I]
+		if len(cand.Skip) == 0 {
+			break
+		}
+		if !read {
+			row = p.OperatorsRuleRow(st.T)
+			read = true
+		}
+		if row>>uint(st.I)&1 != 0 {
+			break
+		}
+		for k = 0; k < len(cand.Skip); k++ {
+			p.Expect(p.Pos, cand.Skip[k])
+		}
+		st.I = st.I + 1
 	}
-	p.CheckUnits()
 	nextOp := st.L[st.I]
 	prevFrame := p.Frame
 	prevCut := p.Cut
@@ -352,6 +429,9 @@ func (p *Parser) LongestNext(st *LongestState) (*OperatorsRuleLine, bool) {
 //
 // Printed from Exec IR function longestStep of internal/ir/code/exec/compose, specialized for units, missing.
 func (p *Parser) LongestStep(st *LongestState, v *valueimpl.Node, ok bool) (*OperatorsRuleLine, bool) {
+	var k int
+	var row uint64
+	var read bool
 	op := st.L[st.I]
 	cut := p.Cut
 	p.Frame = st.PrevFrame
@@ -375,11 +455,28 @@ func (p *Parser) LongestStep(st *LongestState, v *valueimpl.Node, ok bool) (*Ope
 		copy(st.F.Vals, p.Saved)
 	}
 	st.I = st.I + 1
-	if st.I == len(st.L) {
-		p.cutFailed = st.CutFailed
-		return nil, false
+	for {
+		if st.I == len(st.L) {
+			p.cutFailed = st.CutFailed
+			return nil, false
+		}
+		p.CheckUnits()
+		cand := st.L[st.I]
+		if len(cand.Skip) == 0 {
+			break
+		}
+		if !read {
+			row = p.OperatorsRuleRow(st.T)
+			read = true
+		}
+		if row>>uint(st.I)&1 != 0 {
+			break
+		}
+		for k = 0; k < len(cand.Skip); k++ {
+			p.Expect(p.Pos, cand.Skip[k])
+		}
+		st.I = st.I + 1
 	}
-	p.CheckUnits()
 	nextOp := st.L[st.I]
 	prevFrame := p.Frame
 	prevCut := p.Cut
