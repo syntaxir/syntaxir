@@ -4,14 +4,17 @@ package document_test
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/document"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The tests of what the recovery pass of a Document takes from the strict memo, and of what the
@@ -311,5 +314,86 @@ rule w = [a-z]+`)
 			t.Errorf("%s: the units of the recovery pass at 1000, 2000 and 4000 characters are %v; want linear growth", b, units)
 		}
 		t.Logf("%s: units of the recovery pass %v", b, units)
+	}
+}
+
+// growthGrammar has two leaders at one position, s and r: each step of s grows r again, whose steps hold
+// the value of big or that of alias, which is the same node. s and r reach a #recover, so the recovery
+// pass evaluates them, and reads big and alias from the strict memo.
+const growthGrammar = `rule main = head s $$
+rule head = ("a"* ":") #recover(skip=[^:]* ":")
+rule s = r "!" / s "q" u? / alias
+rule r = r ("q" / "r") / s "t" / s / big
+rule u = "!" #recover(skip="?")
+rule alias = big
+rule big = item+
+rule item = [a-z] ","`
+
+// ownTree returns a tree equal to n that shares no node with it.
+func ownTree(n *valueimpl.Node) *valueimpl.Node {
+	if n == nil {
+		return nil
+	}
+	stored, dist := valueimpl.Follow(n, 0)
+	d := *nodes.D(stored)
+	if elems := d.MaterializeElems(valueimpl.ShiftHeap); len(elems) > 0 {
+		elems = slices.Clone(elems)
+		for i, e := range elems {
+			elems[i] = ownTree(e)
+		}
+		d = d.WithElems(elems)
+	}
+	if dist == 0 {
+		return nodes.Ptr(d)
+	}
+	return valueimpl.ShiftHeap(nodes.Ptr(d), dist)
+}
+
+// TestDocumentRecoveryReadsShareGrownResults checks that every read of a strict entry under a pending
+// shift gives one value for the comparison of growing results, though the value has more than 64 nodes:
+// the recovery pass counts the same units and evaluations as that of a Document of the same text whose
+// edit moved nothing. The control gives each read a value of its own, and the growths of r then cost
+// more.
+func TestDocumentRecoveryReadsShareGrownResults(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, growthGrammar)
+	tail := ":" + strings.Repeat("b,", 100) + strings.Repeat("q", 8)
+	for _, b := range docBackends {
+		// parse returns the counts of the recovery pass after the edit of a in the text to "1".
+		parse := func(text string, end int, tune state.Tuning) (uint64, runtime.PassStats) {
+			c := newRecoveryPair(t, prog, text, docRecovering(b, tune), 0)
+			c.parse(t)
+			if c.onUnits.recovery != 0 {
+				t.Fatalf("%s: %q is not valid", b, text)
+			}
+			shared := map[*valueimpl.Node]int{}
+			c.on.Memo().EachAt(func(pos int, e *state.MemoEntry) {
+				if pos == strings.Index(text, ":")+1 && e.Node != nil {
+					shared[e.Node]++
+				}
+			})
+			if n := slices.Max(append(slices.Collect(maps.Values(shared)), 0)); n < 2 {
+				t.Fatalf("%s: no two strict entries share a node", b)
+			}
+			c.edit(t, 1, end, "1")
+			c.parse(t)
+			if c.on.Text() != "a1a"+tail {
+				t.Fatalf("%s: the text is %q", b, c.on.Text())
+			}
+			return c.onUnits.recovery, c.on.Stats().Recovery
+		}
+		reads := 0
+		units, stats := parse("aa"+tail, 1, state.Tuning{StrictRead: func(*state.MemoEntry) { reads++ }})
+		if reads < 2 {
+			t.Fatalf("%s: the recovery pass read %d shifted entries", b, reads)
+		}
+		if still, stillStats := parse("aaa"+tail, 2, state.Tuning{}); units != still || stats != stillStats {
+			t.Errorf("%s: the recovery pass counted %d units and %+v; without a shift %d and %+v", b, units, stats, still, stillStats)
+		}
+		own, ownStats := parse("aa"+tail, 1, state.Tuning{StrictRead: func(e *state.MemoEntry) { e.Node = ownTree(e.Node) }})
+		if own <= units {
+			t.Errorf("%s: a value of its own for each read counted %d units, and the shared value %d; want more", b, own, units)
+		}
+		t.Logf("%s: %d units, %+v; with a value of its own for each read %d units, %+v", b, units, stats, own, ownStats)
 	}
 }
