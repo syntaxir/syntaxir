@@ -239,6 +239,12 @@ const (
 	// DocPassStampsApart numbers the assignments of the recovery pass of a Document in its own memo,
 	// so that their stamps repeat those of the strict pass's assignments.
 	DocPassStampsApart
+	// DocPassStrictStamps lets a recovery pass's read of the strict memo of a Document stamp the entry
+	// that it finds as seen, and nothing else of DocPassStrictReadWrites.
+	DocPassStrictStamps
+	// DocPassStrictAdvances lets a recovery pass's read of the strict memo of a Document apply the
+	// pending edits to the entry that it finds in place, and nothing else of DocPassStrictReadWrites.
+	DocPassStrictAdvances
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
