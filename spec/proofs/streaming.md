@@ -1,6 +1,6 @@
 # Streaming
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows how a [stream parse](../runtime/streaming.md) relates to the
 ordinary parse of the same input. A stream hands each element of its `#stream`
@@ -38,6 +38,19 @@ unit, an input $t$ and a recording mode. Three parses are compared:
 - the parse $\mathcal{B}_s$, which is $\mathcal{B}$ with the store policy of a
   stream: every evaluation of a memoized rule but that of the call of $S$ at
   depth 1 stores its result, and nothing is discarded.
+
+When the parses keep the [threshold entries](memoization.md#consequences) that
+the linear-cost proof assumes, $\mathcal{S}$ and $\mathcal{B}$ store the result
+of an evaluation of a threshold rule when it charges at least a fixed number of
+units. The units of a text are counted in $\mathcal{S}$ and not in
+$\mathcal{B}$ (U), so the two can differ in which evaluations are long.
+$\mathcal{B}_s$ takes the decision of a stream here too: it stores the result of
+an evaluation of a threshold rule exactly when the units of the evaluation, with
+the length of the result of each text that it takes, reach that number. The
+decision reads only the steps of the evaluation. Threshold entries are memo
+entries in all that follows: a stream drops them with the others (P), and a call
+looks its key up at its own position. A rule with `#stream` in its body is a
+threshold rule at every call but the top call, which stores nothing (A).
 
 The outermost call of $\mathcal{B}$ is that of $S$ at depth 1, and its action
 and conversion would be the last steps of the parse. So $\mathcal{B}$ takes
@@ -390,7 +403,9 @@ farthest failure with its expected items, and the values that it can see.
   text of $\mathcal{B}_s$ (Lemma 4).
 - **Memo, slots and records.** Both parses store under the same policy, and
   the discards change no lookup (Lemma 2). So both look up and find the same
-  entries.
+  entries. This holds of threshold entries as well: by the induction an
+  evaluation of a threshold rule takes the same steps and the same texts in
+  both parses, so it is long in both or in neither.
 - **Farthest failure and expected items.** A commit drops none of them (P).
 - **Recovered errors.** Within the scope, a commit forgets none (P).
 - **Insertions.** In a parse with insertion, both parses count the same
