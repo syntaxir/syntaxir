@@ -53,6 +53,9 @@ type Program struct {
 	// Bytecode is the module of a program loaded from a compiled grammar, nil for a program that
 	// the compiler built.
 	Bytecode *bytecode.Module
+	// InsertionBytecode is the insertion module of a program loaded from a compiled grammar with
+	// one, whose marks give the facts of recovery of the parses that insert (RecoveryFacts).
+	InsertionBytecode *bytecode.Module
 	// StructZero returns the zero descriptors of the fields of the struct type name, or nil.
 	StructZero func(name string) *StructZero
 }
@@ -259,20 +262,30 @@ func (p *Program) StartRule(name string) (*Rule, error) {
 // one (CheckStart): whether it or a rule it calls contains #missing (Rule.Missing), and whether it or
 // a rule it calls has a #recover that can recover without insertion (Rule.Recovers) and with it
 // (Rule.RecoversIns). A program loaded from a compiled grammar lists no rules, and reads them from
-// the marks of the rule in its module, which are those of both modes.
+// the marks of the rule in its module, and the last from those in its insertion module
+// (InsertionBytecode), which are of the parses that insert.
 func (p *Program) RecoveryFacts(name string) (missing, recovers, recoversIns bool) {
 	name = p.ResolveStart(name)
 	if r := p.ByName[name]; r != nil {
 		return r.Missing, r.Recovers, r.RecoversIns
 	}
-	if m := p.Bytecode; m != nil {
+	mark := func(m *bytecode.Module) (missing, recovers bool) {
 		for _, i := range m.Starts {
 			if r := &m.Rules[i]; m.Strings[r.Name] == name {
-				return r.Missing, r.Recovers, r.Recovers
+				return r.Missing, r.Recovers
 			}
 		}
+		return false, false
 	}
-	return false, false, false
+	if p.Bytecode == nil {
+		return false, false, false
+	}
+	missing, recovers = mark(p.Bytecode)
+	recoversIns = recovers
+	if p.InsertionBytecode != nil {
+		_, recoversIns = mark(p.InsertionBytecode)
+	}
+	return missing, recovers, recoversIns
 }
 
 // definesRule reports whether the grammar defines the rule name, without preparing a backend.
@@ -291,8 +304,13 @@ func (p *Program) definesRule(name string) bool {
 
 // PassIndependent reports whether the rule is pass-independent in a recovery pass that inserts
 // missing tokens or not, as inserts says: neither the rule nor a rule it calls, through the calls of
-// skips too, has a #recover whose expression can fail (Recovers), nor, when the pass inserts, a
-// #missing literal (Missing). The strict pass and such a recovery pass give its calls the same
-// outcomes (spec/proofs/strict-first.md, Lemma 2), so the recovery pass may reuse the strict pass's
-// entries of the rule (state.Rule.StrictID).
-func (r *Rule) PassIndependent(inserts bool) bool { return !r.Recovers && !(inserts && r.Missing) }
+// skips too, has a #recover whose expression can fail in that pass (Recovers, or RecoversIns when
+// it inserts), nor, when the pass inserts, a #missing literal (Missing). The strict pass and such a
+// recovery pass give its calls the same outcomes (spec/proofs/strict-first.md, Lemma 2), so the
+// recovery pass may reuse the strict pass's entries of the rule (state.Rule.StrictID).
+func (r *Rule) PassIndependent(inserts bool) bool {
+	if inserts {
+		return !r.RecoversIns && !r.Missing
+	}
+	return !r.Recovers
+}
