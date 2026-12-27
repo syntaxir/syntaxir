@@ -1089,7 +1089,10 @@ which every backend keeps.
   ([`#missing`](../language/pragmas.md#missing)), and a call there of an
   inserting leader reads the current result of a growth that began outside only
   while that result holds no inserted token, as such a call does in a parse
-  without insertion. While the result holds one, the call does not read it: it
+  without insertion. A result holds an inserted token when the match that made
+  it, apart from what backtracking dropped, inserted one or took a result that
+  holds one, also a token that was on the path already. While the result holds
+  one, the call does not read it: it
   grows the leader there on its own, without insertion, and the calls within
   that growth read it. Each call decides by the current result at the time of
   the call: a step that puts the first insertion into the result changes what

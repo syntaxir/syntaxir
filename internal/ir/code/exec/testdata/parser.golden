@@ -685,7 +685,7 @@ op rule.memo(r Rule) bool
   component rules
   cost <= 0
   contract:
-    // Reports whether the rule is memoized. A parse in the missing-token mode memoizes no rule that can insert a missing token.
+    // Reports whether the rule is memoized. A parse in the missing-token mode memoizes no inserting rule.
 
 op rule.leader(r Rule) bool
   component rules
@@ -703,13 +703,13 @@ op rule.docMemo(r Rule) bool
   component rules
   cost <= 0
   contract:
-    // Reports whether a Document parse memoizes the rule. A Document parse in the missing-token mode memoizes no rule that can insert a missing token other than a leader, whose growth keeps its seed in the memo.
+    // Reports whether a Document parse memoizes the rule. A Document parse in the missing-token mode memoizes no inserting rule other than a leader, whose growth keeps its seed in the memo.
 
 op rule.docOnlyMemo(r Rule) bool
   component rules
   cost <= 0
   contract:
-    // Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for a rule that can insert a missing token in a parse in the missing-token mode.
+    // Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for an inserting rule in a parse in the missing-token mode.
 
 op rule.positional(r Rule) bool
   component rules
@@ -2375,7 +2375,7 @@ op missing.recompute(r Rule) bool
   cost <= 0
   contract:
     // Reports whether a result of the rule is evaluated again instead of being reused from the memo:
-    // the parse runs in the missing-token mode and the rule or a rule it calls can insert a missing token.
+    // the parse runs in the missing-token mode and the rule is inserting (spec/proofs/memoization.md#setting).
 
 op missing.mark() int
   component recovered
@@ -2413,7 +2413,7 @@ op missing.newest() int
   contract:
     // Returns the identity of the newest insertion event of the path, 0 when the path is empty. Each
     // recording of a token on the path is an event of its own, also when an attempt, a reused result or a seed
-    // records it again, so two equal identities mark the same path.
+    // records it again, so two equal identities mark the same tokens on the path.
 
 op missing.reset(mark int)
   component recovered
@@ -2434,7 +2434,10 @@ op missing.replay(e Entry)
   cost <= 0 + 1*tokens + 1*errs
   contract:
     // Records again the tokens that the call of entry e inserted and the errors it recovered, as
-    // rec.add does for the errors outside the missing-token mode.
+    // rec.add does for the errors outside the missing-token mode. When the call inserted a token and none of its
+    // tokens is recorded anew, each being present already, it records on the path an entry that holds no token, so
+    // that the path grows: missing.newest is unchanged, missing.reset removes the entry as it removes a token, a
+    // copy of the entries after a mark keeps it, and it costs nothing.
   requires:
     // The parse runs in the missing-token mode.
 

@@ -13,6 +13,10 @@ import (
 // activation that the site belongs to, and the position Pos. A site inserts at most once for an
 // activation and position on the current path (spec/language/pragmas.md#missing).
 type MissingTokenSite struct{ ID, Act, Pos int }
+
+// An event without an error records no insertion: it marks, on the path, that a result holding an
+// insertion was taken where all its insertions were on the path already, so that the events a match
+// leaves on the path are empty exactly when its result holds no insertion (repeatMissing).
 type MissingTokenEvent struct {
 	Site MissingTokenSite
 	Err  *value.SyntaxError
@@ -127,10 +131,30 @@ func (p *Parser) ResetMissing(mark int) {
 	}
 	s := p.Missing
 	for _, event := range s.Path[mark:] {
-		delete(s.installed, event.Site)
+		if event.Err != nil {
+			delete(s.installed, event.Site)
+		}
 	}
 	clear(s.Path[mark:])
 	s.Path = s.Path[:mark]
+	p.pathChanged()
+}
+
+// insertionCount returns the number of events that record an insertion.
+func insertionCount(events []MissingTokenEvent) int {
+	n := 0
+	for i := range events {
+		if events[i].Err != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// repeatMissing puts on the path an event that records no insertion. It keeps the id of the newest
+// insertion, since the insertions on the path are as before.
+func (p *Parser) repeatMissing() {
+	p.Missing.Path = append(p.Missing.Path, MissingTokenEvent{id: p.missingNewest})
 	p.pathChanged()
 }
 
@@ -142,7 +166,7 @@ func (p *Parser) MissingEvents(mark int) []MissingTokenEvent {
 		return nil
 	}
 	events := p.Missing.Path[mark:]
-	p.countUnits(len(events))
+	p.countUnits(insertionCount(events))
 	return append([]MissingTokenEvent(nil), events...)
 }
 
@@ -210,18 +234,27 @@ func (p *Parser) ReplayMissing(events []MissingTokenEvent, errs RecEntry) {
 // Either way, it counts one compute unit for each insertion of events, and, when it
 // records the errors one by one, one for each of errs (spec/runtime/parsing.md#compute-units).
 func (p *Parser) restoreMissing(events []MissingTokenEvent, errs RecEntry, charge bool) {
-	p.countUnits(len(events))
-	p.Missing.Reached += len(events)
+	n := insertionCount(events)
+	p.countUnits(n)
+	p.Missing.Reached += n
 	var duplicate map[*value.SyntaxError]bool
+	appended := false
 	for _, event := range events {
+		if event.Err == nil {
+			continue
+		}
 		if p.Missing.installed[event.Site] {
 			if duplicate == nil {
 				duplicate = make(map[*value.SyntaxError]bool)
 			}
 			duplicate[event.Err] = true
 		} else {
-			p.installMissing(event, charge)
+			appended = p.installMissing(event, charge) || appended
 		}
+	}
+	if len(events) != 0 && !appended {
+		// The result taken holds an insertion, and nothing on the path says so yet.
+		p.repeatMissing()
 	}
 	if duplicate == nil {
 		p.RecAdd(errs)

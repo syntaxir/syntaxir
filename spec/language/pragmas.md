@@ -301,12 +301,18 @@ insertion ([Growths of Left
 Recursion](../runtime/parsing.md#growths-of-left-recursion)).
 
 So an input that parses without insertion need not parse the same way, or at
-all, with it. There are two ways.
+all, with it. Among the ways in which it can differ:
 
-- Ordered choice takes an alternative that inserts. With
+- A choice, an option or a repetition takes an alternative that inserts. With
   `rule main = ("x" ";" #missing / "x" "y") $$`, the input `xy` parses without
   insertion. With it the first alternative inserts `;` and succeeds, so the
-  second is not tried and the parse fails before `y`.
+  second is not tried and the parse fails before `y`. With
+  `rule main = ("x" ";" #missing)? "x" "y" $$`, or with `*` in place of `?`,
+  the same input parses without insertion and is a syntax error with it.
+- The limit stops the parse. With `rule main = ("x" ";" #missing "z" / "x")* $$`
+  twenty `x` parse without insertion. With a limit of 16 the parse aborts with a
+  `MissingTokenLimitError`, although every insertion that it made was
+  abandoned.
 - Insertion can add leaders. The analysis of
   [Left Recursion](parser-expressions.md#left-recursion) with insertion counts a
   literal that may be inserted as one that may consume no input, so it can make
