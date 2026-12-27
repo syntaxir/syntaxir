@@ -63,6 +63,35 @@ cycles that keep a success from being proved, so the pruning of the analysis
 removes no fewer calls. So a rule that is on no cycle in the recovery analysis is on none in
 the strict analysis.
 
+**The strict grammar with its call sites.** $G^k$ is $G$ with the skip `s`
+of every `#recover` replaced by the sequence `_|_ s`. Its skips fail before
+they evaluate anything, as those of $G^s$ do, so a parse of $G^k$ without
+insertion makes the evaluations of the parse of $G^s$ on the same program. The checks accept it
+as they accept $G$: the skip `_|_ s` has the captures of `s`, cannot match
+without consuming input and adds no left call. A call in `s` is no
+left call in $G^k$, since `_|_` is not nullable ((LC) of the Termination
+proof), so the analysis of $G^k$ without insertion is the strict analysis.
+The calls of `s` are still written in $G^k$, so every rule calls the rules
+and is called from the places that it has in $G$. The cost view replaces
+`_|_ s` by `_|_` (N4 of [Cost View](../runtime/parsing.md#cost-view)), so
+the view of $G^k$ is the view of $G^s$, taken with the memoized rules and
+the cycles of $G^k$ as written.
+
+**The strict program.** The strict pass runs the **strict program**: $G$
+with the leaders, members, cycles and twins of the strict analysis, and with
+the transient rules of the analysis of $G$ without insertion, the calls in
+skips counted ([Rule Facts](../core-ir/attributes.md#rule-facts)). So the
+strict pass memoizes a rule exactly when an ordinary parse of $G$ without
+insertion memoizes it. The ordinary program of $G^k$ without insertion has
+the leaders, cycles and twins of the strict program. It memoizes each rule
+that $G$ memoizes, apart from a leader of the recovery analysis that is no
+leader of the strict analysis and that calls no rule or is called from one
+place. The strict program memoizes those rules too. The program of $G^s$ on
+its own can memoize fewer rules still: a rule that calls a rule and is called
+from two places of $G$, one of them in a skip, is called from one place of
+$G^s$. Below, the parse of $G^k$ without insertion is taken on the strict
+program, and *Cost* shows why the strict program memoizes as $G$ does.
+
 **Rules of the specification.** The proof cites the following rules, named as
 it uses them.
 
@@ -89,8 +118,8 @@ it uses them.
   the recovery pass fails with a syntax error or stops at the limit of missing
   tokens, the parse returns $E_s$. If it ends with any other fatal stop, the
   parse ends with that error.
-- **(D2) The strict pass.** The strict pass evaluates $G$ on the program of
-  the strict analysis, with no insertion and with every `#recover` inert. An
+- **(D2) The strict pass.** The strict pass evaluates $G$ on the strict
+  program, with no insertion and with every `#recover` inert. An
   inert `#recover` whose expression matches has the outcome of a `#recover`
   whose expression matches. An inert `#recover` whose expression fails fails
   with the outcome of its expression: it evaluates no skip, records no error
@@ -191,9 +220,16 @@ it uses them.
   from the point where its recovery pass would start, the beginning of the
   input or $c_k$, until the strict pass ends, the strict entries of
   pass-independent rules, which its commit points would otherwise let it
-  drop. A reader of chunks also retains its input from that point. A source
+  drop. A reader of chunks also retains its input from that point. When
+  the point is $c_k$, the checkpoint also holds the anchors that the strict
+  pass holds there ([Reader Input](reader-input.md#rules-of-the-runtime),
+  (W3)), those of the start frame and of the expressions of the start rule
+  open at $c_k$, with what they keep: their positions, lines and columns, the
+  units that the anchor of a choice keeps, and the strict entries of
+  pass-independent rules at their starts. A source
   with a size retains no input for the recovery pass: the recovery pass
-  reads its input from the source again, which yields the same bytes. The
+  reads its input from the source again. The theorems below take a source
+  that yields the same bytes at an offset each time it is read there. The
   recovery pass commits as any reader parse does, and a commit drops the
   insertions on the path before it ([Reader
   Input](reader-input.md#rules-of-the-runtime), (W7)). The commit points at which
@@ -223,8 +259,8 @@ it uses them.
 
 ## Lemma 1 (the Strict Pass Is a Parse Without Recovery)
 
-The strict pass of $G$ makes the evaluations of the parse of $G^s$ without
-insertion, in the same order and in the same states. Each evaluation has the
+The strict pass of $G$ makes the evaluations of the parse of $G^k$ without
+insertion on the strict program, in the same order and in the same states. Each evaluation has the
 same outcome, with the same value, end, farthest failure and expected items,
 the same examined range and no recovered error. The units of the two parses
 differ only at the `#recover` expressions that fail. So every theorem that
@@ -232,38 +268,52 @@ the proofs show of the parses of a grammar that passes the checks, without
 insertion, holds of the strict pass, apart from the statements on units. The
 statements on units hold with the units of (D4).
 
-*Proof.* The strict pass runs the program of the strict analysis, which is
-that of $G^s$ without insertion (D2). So the two parses grow the same leaders,
+*Proof.* The strict pass runs the strict program (D2), and so does the parse
+of $G^k$ ([Setting](#setting)). So the two parses grow the same leaders,
 answer the same calls of open growths and skip the same alternatives. Take the
 evaluations of the strict pass in the order in which they complete. Each has
-the outcome and examined range of the corresponding evaluation of $G^s$, given
+the outcome and examined range of the corresponding evaluation of $G^k$, given
 that every evaluation that completed before it does.
 
 - A `#recover` whose expression matches has the outcome of its expression,
   shaped as a recovery that matched, in both parses (D2).
 - A `#recover` whose expression fails fails with the outcome of its
-  expression in the strict pass (D2). In $G^s$ it evaluates the skip `_|_`,
-  which fails at the start position and records no farthest failure. So the
+  expression in the strict pass (D2). In $G^k$ it evaluates the skip
+  `_|_ s`, whose `_|_` fails at the start position, records no farthest
+  failure and leaves `s` unevaluated. So the
   `#recover` fails with the record of its expression, and the error of step 2
   goes with the failure. The cut and the `@error` labels around the
   `#recover` see one failure of the same expression in both parses.
-- Every other expression is the same in $G$ and $G^s$. It combines the
+- Every other expression is the same in $G$ and $G^k$. It combines the
   outcomes of its parts by the same rules
   ([Rule Expressions](../language/parser-expressions.md)).
 
 No `#recover` of either parse recovers, so no evaluation has a recovered
 error. The two parses differ only in the units of a `#recover` that fails:
-the units of (D4) in the strict pass, and in $G^s$ those of the skip and of
+the units of (D4) in the strict pass, and in $G^k$ those of the skip and of
 the error of step 2. $\square$
 
-$G^s$ is a grammar of the language. So the theorems apply to the strict pass
-as they are stated, with no new case: [Memoization](memoization.md), with
+$G^k$ is a grammar of the language that passes the checks, and the strict
+program differs from its ordinary program only in rules that it memoizes
+besides. So the theorems apply to the strict pass as they are stated, with
+no new case: [Memoization](memoization.md), with
 records and carries, [Left-Recursion Growth](left-recursion.md),
 [Termination](termination.md), [Errors](errors.md),
 [Documents](documents.md), [Streaming](streaming.md) without insertion,
-[Type Soundness](type-soundness.md) (a value of $G^s$ has the type that $G$
+[Type Soundness](type-soundness.md) (a value of $G^k$ has the type that $G$
 declares, since the type of a `#recover` admits the type of its expression)
 and [Typed Direct Route](typed-direct.md).
+
+**Which rules are memoized.** The memoized parse of the [memoization
+proof](memoization.md#setting) may store the outcome of a call or not, so
+the parse of $G^k$ on its ordinary program and the parse of $G^s$ on its own
+program have the outcomes of the strict pass. Two things depend on the rules
+that a parse memoizes. One is the units. The other is the nesting limit: a
+call answered from the memo opens no frame, so a parse that memoizes fewer
+rules evaluates calls again below frames that the strict pass does not open
+there, and the nesting limit can stop one of them and not the other. So a
+depth stop is a fact of the strict program, and the parse of $G^s$ on its own
+program is no reference for it.
 
 **Without the strict analysis.** If the strict pass used the recovery analysis
 without insertion, a skip that never runs could add leaders. Take
@@ -275,7 +325,7 @@ skip. The pass then evaluates as the grammar with
 failing first alternative. That grammar grows two nested leaders and fails at
 1:3. The grammar
 without the `#recover` parses `axw` as `(("a" "x") "w")`. The strict analysis
-excludes the skip, so the strict pass parses `axw` as $G^s$ does, and $G^s$
+excludes the skip, so the strict pass parses `axw` as $G^k$ does, and $G^k$
 parses it as the grammar without the `#recover` does.
 
 ## Lemma 2 (Pass-Independent Entries)
@@ -380,7 +430,7 @@ pass and matches in the recovery pass.
 Let the strict pass succeed. Then the parse with recovery enabled returns, in
 its mode, the strict pass's outcome: its value, its `PrefixResult` or the
 success of a recognition, no `SyntaxErrors`, no insertion, and the strict
-pass's units. That is the outcome of the parse of $G^s$ without insertion,
+pass's units. That is the outcome of the parse of $G^k$ without insertion,
 with the units of (D4). In a given mode, whether the strict pass succeeds
 does not depend on the backend, memoization, the reader that supplies the
 input or Document reuse. A prefix parse can succeed where the parse of the
@@ -389,11 +439,11 @@ parse with recovery off stops.
 
 *Proof.* By (D1) the recovery pass does not run, and by (D4) the driver
 counts nothing, so the parse has the strict pass's outcome and units. By
-Lemma 1 the strict pass returns what the parse of $G^s$ without insertion
+Lemma 1 the strict pass returns what the parse of $G^k$ without insertion
 returns, with no recovered error and, since it inserts nothing, no insertion.
 
 Whether the strict pass succeeds is the same in every case below, by the
-theorem that the case names, applied to $G^s$ through Lemma 1.
+theorem that the case names, applied to $G^k$ through Lemma 1.
 
 - **Batch Node, typed values and recognition.** The
   [memoization theorem](memoization.md#theorem-memoization-never-changes-the-result)
@@ -407,15 +457,19 @@ theorem that the case names, applied to $G^s$ through Lemma 1.
 - **Prefix parses.** A prefix parse is the same evaluation without the test of
   the end of the input (D5), so the same theorems apply to it in its mode.
 - **Reader input.** The strict pass of a reader parse is a reader parse of
-  $G^s$ without insertion that drops at most what its commit points let it
+  $G^k$ without insertion that drops at most what its commit points let it
   drop: it retains more (D6). By the [Reader Input
   theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
   part 2, it makes the steps of the reader parse that keeps all its input,
-  and by part 1 those of the parse of the same input as a string. The
-  theorem holds of every parse that drops at most what the commit points
+  which is the reader parse with recovery off, so whether it succeeds does not
+  depend on what the reader parse drops. Under the condition of part 1, a
+  compute limit that the options give or a source with a size, it also makes
+  the steps of the parse of the same input as a string; under the default
+  budget of a reader of chunks the budget can stop it where the string parse
+  goes on. The theorem holds of every parse that drops at most what the commit points
   allow, so retaining the input and the entries, or releasing them (D4),
   changes no step.
-- **Streams.** The strict pass of a stream parse runs on $G^s$ without
+- **Streams.** The strict pass of a stream parse runs on $G^k$ without
   insertion. By the [Streaming
   theorem](streaming.md#theorem-stream-parses-follow-batch-parses) it succeeds
   exactly when the strict batch pass succeeds, and it delivers the values of
@@ -474,7 +528,13 @@ with a syntax error or stops at the limit of missing tokens, the parse
 returns $E_s$ with the units $U_s + U_r$. If the parse released its retained
 input or its checkpoint under a memory limit (D4), no recovery pass runs, and the
 parse ends with the error of the memory limit, marked as a stop of the
-recovery pass, with the units $U_s$. So every parse of an input that the
+recovery pass, with the units $U_s$. A reader parse that released strict
+entries that it retained (D4) returns the same outcome, but its recovery pass
+evaluates calls that the string parse answers from those entries, so its
+steps and $U_r$ differ from those of the string parse and depend on the
+memory limit, as the units of a Document that released entries of its
+recovery memo do (Theorem 4). A reader parse takes a source with a size that
+yields the same bytes at an offset each time it is read there. So every parse of an input that the
 strict pass rejects reports $E_s$, unless a fatal stop ends it. $E_s$
 depends only on $G$, the start rule, whether the parse is a prefix parse,
 the position unit, $t$ and the recording mode: not on the options of
@@ -504,22 +564,32 @@ for each call answered from a strict entry, so sharing changes the units and
 nothing else. (D1) picks the result. A reader parse retains the strict
 entries of pass-independent rules from the point where its recovery pass
 starts until the strict pass ends; a reader of chunks retains its input from
-there too, and a source with a size reads its input again (D6). So its recovery pass starts with the input and the strict
+there too, and a source with a size reads its input again, the same bytes by
+the hypothesis (D6). So its recovery pass starts with the input and the strict
 entries that the recovery pass of the parse of the same input as a string
-reads there. It drops at most what its commit points allow, the insertions
+reads there, unless it released strict entries under a memory limit (D4).
+Then it starts with fewer of them, which are still sound, so it is the
+memoized parse $\mathcal{M}$ of the recovery analysis from a smaller table,
+with the same result by the memoization theorem; it evaluates the calls that
+the released entries would have answered, so its steps and $U_r$ are not
+those of the string parse. When it resumes at $c_k$, the open expressions of
+the start rule began below $c_k$, and the checkpoint restores their anchors
+with what they keep (D6), so a later alternative of a choice among them reads
+the input and the strict entries that it reads in the batch recovery pass. It drops at most what its commit points allow, the insertions
 before them included, and by the [Reader
 Input theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
 applied to the evaluations after its start as Theorem 3 applies the
-Streaming proof, it makes the steps of that recovery pass. A parse that released its retained
-input (D4) cannot run its recovery pass, so its failure ends with the memory limit
+Streaming proof, it makes the steps of that recovery pass, or, when it
+released strict entries, of that pass with those calls evaluated. A parse that released its retained
+input or its checkpoint (D4) cannot run its recovery pass, so its failure ends with the memory limit
 of the recovery pass and the units of its strict pass (D4).
 
 $E_s$ is the syntax error of the strict pass, so by Lemma 1 it is that of the
-parse of $G^s$ without insertion. By the [Errors
+parse of $G^k$ without insertion. By the [Errors
 theorem](errors.md#theorem-errors-do-not-depend-on-how-a-parse-is-run) that
-error is a function of $G^s$, the start rule, the mode, the position unit,
+error is a function of $G^k$, the start rule, the mode, the position unit,
 $t$ and the recording mode; the mode enters only through whether the end of
-the input is tested. $G^s$ is a function of $G$. The options of recovery do not
+the input is tested. $G^k$ is a function of $G$. The options of recovery do not
 enter: the strict pass inserts nothing whatever the limit of missing tokens
 (D2), and a strict-only parse runs the same pass (D7). So a failed parse
 reports $E_s$ whether recovery is enabled or not. When both passes fail, the
@@ -560,7 +630,7 @@ delivered one, and ends with $E_s$, the error of $\mathcal{B}$, which lists no
 diagnostic. Every element that it delivers before the strict pass fails is an
 element of the strict pass.
 
-*Proof.* **The strict pass.** Both strict passes are parses of $G^s$ without
+*Proof.* **The strict pass.** Both strict passes are parses of $G^k$ without
 insertion (Lemma 1). By the [Streaming
 theorem](streaming.md#theorem-stream-parses-follow-batch-parses), parts 1 and
 2, the strict pass of $\mathcal{S}$ delivers the values of the iterations of
@@ -700,8 +770,9 @@ and only adds the units of the evaluation, each inner call answered as usual;
 that is the evaluation that a parse from scratch makes of the same call,
 with answers in place of some evaluations below it. So the bound of
 [Document Reparse Cost](document-reparse.md#theorem-document-reparse-cost)
-holds of the strict pass under the rule, under its assumption A1, which
-compares an answer with the evaluation that it replaces, and needs no other. Each
+holds of the strict pass under the rule, under the assumptions of that
+theorem: the rule adds none, since A1 already compares an answer with the
+evaluation that it replaces. Each
 evaluation that completed before the checkpoint has the outcome of its
 counterpart in the strict pass from scratch, by the memoization theorem from
 the sound strict memo. So $k$, $c_k$, the values of iterations $1$ to $k$ and
@@ -743,7 +814,7 @@ nothing. It returns that pass's outcome, and Theorems 1 and 2 give its
 relation to the parse with recovery enabled. Theorem 1 covers every mode,
 since its argument does not use the success of the pass: the Streaming theorem
 applies to a stream that fails, and the Documents theorem to a parse that
-fails. When $G$ has no `#recover`, $G^s = G$, and the strict analysis is the
+fails. When $G$ has no `#recover`, $G^k = G^s = G$, and the strict analysis is the
 analysis of $G$ without insertion. When $G$ has no `#missing` either, no
 parse of $G$ inserts. So the strict pass is the ordinary parse. Under limits, a strict-only parse
 keeps nothing for a recovery pass (D7), so its memory count is that of the
@@ -765,7 +836,7 @@ recovery off. An interrupted parse returns
 no partial value and leaves no state that a later parse could read. A stream
 keeps what it delivered.
 
-*Proof.* **Termination.** The strict pass is a parse of $G^s$ (Lemma 1), and
+*Proof.* **Termination.** The strict pass is a parse of $G^k$ (Lemma 1), and
 the recovery pass from the beginning is a parse of $G$. Both terminate by the
 [Termination proof](termination.md). A recovery pass from a checkpoint is the
 evaluation of the rest of the open expressions of the start rule in a state
