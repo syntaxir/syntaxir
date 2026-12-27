@@ -1,6 +1,6 @@
 # Errors
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the errors of a parse are a function of the grammar, the
 start rule, the position unit, the input, whether the parse records
@@ -152,7 +152,9 @@ farthest failure and expectations. A parse with insertion keeps no records of
 run sites, skip runs or scan sites
 ([Skip Runs](../runtime/parsing.md#skip-runs),
 [Scan Sites](../runtime/parsing.md#scan-sites)), so with insertion this case
-is empty. It treats each
+is empty. A parse that keeps the [threshold entries](memoization.md#consequences) that
+the linear-cost proof assumes is a parse of that theorem too (*Threshold
+entries* there), so the lemma holds of it. It treats each
 round of an Operators Rule that takes a carry as the round that evaluates its
 settled outcome, and each level that takes a recorded failure as the level that
 parses the right operand again, by the [Operator Carries
@@ -310,6 +312,21 @@ same outcome (Lemma 4 of Run Sites), so the later walks of the site are not
 changed either. So the skip leaves the outcome of its choice, and by
 induction on the order of completion every outcome, as the evaluation of the
 alternative would. $\square$
+
+*Threshold entries.* In a parse that keeps the [threshold
+entries](memoization.md#consequences) of the linear-cost proof, the skip of
+Lemma 4 leaves, by the same rule, the entry that the evaluation would store. The
+outcomes do not rest on it: an entry that is stored or left out only changes
+which calls the parse evaluates, and the memoization theorem holds for every
+choice of the results that are stored. The way of Lemma 5 calls no threshold
+rule: each rule on it but the last calls a rule, and the last is a scan rule,
+whose only scanning source is a scan site with no minimum, so it is a
+[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost) and keeps no
+threshold entry. So no entry is missing after the skip. Lemma 6 below reads the
+memo as the specification fixes it. Whether an evaluation is long is a function
+of the units that it charges, which are the same on every backend, so the
+threshold entries are the same on every backend as well, and its proof holds
+with them.
 
 In the grammar
 

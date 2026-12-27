@@ -1,6 +1,6 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2026-12-27
+Arata Furukawa · Last revised 2026-12-28
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
@@ -54,7 +54,7 @@ Each assumption names the place where it is stated or argued, and what the repos
     though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
-  - *The hypotheses (H2) to (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
+  - *The hypotheses (H2) to (H5)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
   - *The scan cost of the written grammar.* The theorem bounds the cost of the grammar as written
     apart from its scan cost $S^R_G$, and bounds that only as far as it is bounded over the

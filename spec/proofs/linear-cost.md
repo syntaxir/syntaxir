@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-24
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -12,7 +12,7 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. The proof is complete under the
-hypotheses (H2) to (H6) that [Open Steps](#open-steps) lists; none of
+hypotheses (H2) to (H5) that [Open Steps](#open-steps) lists; none of
 them is known to fail ([Open Cases](#open-cases)).
 
 A parse can keep records of the walks of its repetitions, and the proof
@@ -540,10 +540,24 @@ that entries answer are those that *Counterparts in the reference parse*
 reads, and an evaluation that an entry replaces is the evaluation that the
 reference parse makes. Since no implementation keeps these entries, the
 theorem covers the parses of no implementation for the sources of the
-threshold rules. The [Memoization](memoization.md),
-[Errors](errors.md) and [Streaming](streaming.md) theorems are stated for
-the memo that the specification defines and do not cover threshold entries;
-step 9 of [Open Steps](#open-steps) lists that.
+threshold rules.
+
+*Proof of (R1′).* A parse with threshold entries is a memoized parse of the
+[Memoization](memoization.md#consequences) proof (*Threshold entries* there):
+the entries satisfy its conditions on storing and on answering, and which
+outcomes a parse stores is otherwise free. So every threshold entry is sound,
+and by [Lemma 3](memoization.md#lemma-3-answering-from-a-sound-entry) of that
+proof a call that it answers leaves the outcome of the evaluation that it
+replaces, or in a lookahead one that agrees with it, as (I1) states: the match
+or failure, the end, the value, the recovered errors and, outside a lookahead,
+the farthest failure and the expected items, which a call inside a lookahead
+records in neither case. The examined range is that of the evaluation by the
+same paragraph. In a Document, an entry carried over an edit is sound by [Lemma 2](documents.md#lemma-2-carried-entries) of the Documents
+proof. $\square$
+
+The theorems of [Memoization](memoization.md), [Errors](errors.md) and
+[Streaming](streaming.md) hold with these entries, as those proofs
+state.
 
 Fix a constant $c_R \ge 1$ that depends only on the grammar and the backend.
 A candidate site $\sigma$ is a **recorded site** of a parse when its
@@ -18175,7 +18189,7 @@ parse's own; in the class Linear both are constants. When no variable holds a st
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The proof below is complete under the hypotheses (H2) to (H6) of
+The proof below is complete under the hypotheses (H2) to (H5) of
 [Open Steps](#open-steps), none of which is known to fail.
 
 The theorem covers every parse whose records are exact and that keeps the
@@ -18976,7 +18990,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) to (H6), of which (H2) is in eleven
+lemmas under the hypotheses (H2) to (H5), of which (H2) is in eleven
 parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -19248,10 +19262,6 @@ hypothesis.
   at each position and not over the positions. The bound on the parse of
   the cost view does not need this hypothesis: part (S) of step 1 gives
   it, under (H2j) in a grammar with a left-recursion cycle.
-- (H6) *Threshold entries* (step 9). The theorems of
-  [Memoization](memoization.md), [Errors](errors.md) and
-  [Streaming](streaming.md) hold of a parse that keeps the threshold
-  entries of the [Setting](#setting), so that (R1′) holds of it.
 
 The statement of the theorem names the parses that it covers: those whose
 records are exact, (R1), that keep the records of the scan-only rules,
@@ -19260,7 +19270,7 @@ theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
 quantities that depend on the history of the Document, and no bound of
-them by the input is claimed. Steps 3, 5 and 7 are proved. The steps
+them by the input is claimed. Steps 3, 5, 7 and 9 are proved. The steps
 also record a second route to the count of Lemma 4, through the links
 between the activations and the heads of the classes: the first three
 parts of step 1 belong to it, and so do the claims that the fifth and
@@ -19307,7 +19317,7 @@ proof of the claims on the Operators Rules, step 2 lists what
 Lemma 5 proves of the continuations of growing units, step 5 states how
 Lemma 11 bounds the values of variables, step 7 states how Lemma 18 covers
 the elements of reshaped captures, step 8 lists what the records leave, and
-step 9 lists what the other theorems do not show of the threshold entries.
+step 9 states that the other theorems hold with the threshold entries.
 
 Step 1 concerns only the *Sources without records* of Lemma 17, among them
 the candidate sites that are no recorded sites of the parse: for the
@@ -20474,10 +20484,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
 9. **Threshold entries in the other theorems.** The threshold entries of the
    [Setting](#setting) answer calls of rules that the specification does
    not memoize. The theorems of [Memoization](memoization.md),
-   [Errors](errors.md) and [Streaming](streaming.md) are stated for the
-   memo that the specification defines; that they hold with threshold
-   entries, and so (R1′), is not shown here. Step 1 uses (R1′) only through
-   *Counterparts in the reference parse*. The argument after Lemma 12 that
+   [Errors](errors.md) and [Streaming](streaming.md) hold with them, and so
+   does (R1′), as the Setting shows. Step 1 uses (R1′) only through
+   *Counterparts in the reference parse*. What the theorem does not take from
+   these entries is not covered: the argument after Lemma 12 that
    the counted units of a Document parse are at most those of a parse from
    scratch reads the memo of [Documents](../runtime/documents.md) as it
-   stands and is not repeated with threshold entries either.
+   stands and is not repeated with threshold entries.
