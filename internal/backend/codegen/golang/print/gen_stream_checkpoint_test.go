@@ -36,18 +36,22 @@ var checkpointInputs = []string{"axb", "axq", "axcz;", "cz;b"}
 
 // checkpointResult is what a generated parser returned for an input: the Node value of the batch
 // Parse (Batch) and its error, the elements of ParseStream (Stream, with a stream parser) and its
-// error, and the elements of the typed batch ParseValue (Typed) and of ParseStreamValue (TypedStream,
-// with a stream parser), with their errors.
+// error, and the elements of the typed batch ParseValue (Typed, with TypedNone when it returns no
+// value) and of ParseStreamValue (TypedStream, with a stream parser), with their errors.
 type checkpointResult struct {
 	Batch          json.RawMessage
 	BatchErr       string
 	Stream         []json.RawMessage `json:",omitempty"`
 	StreamErr      string            `json:",omitempty"`
 	Typed          []json.RawMessage
+	TypedNone      bool
 	TypedErr       string
 	TypedErrs      int
 	TypedStream    []json.RawMessage `json:",omitempty"`
 	TypedStreamErr string            `json:",omitempty"`
+	// StreamItems holds, for the engine, the text and the span of each element of its stream
+	// parse, in the form of a typed Item, which the typed elements of ParseStreamValue must equal.
+	StreamItems []json.RawMessage `json:"-"`
 }
 
 // TestGeneratedCheckpointsMatchEngine checks that the recovery pass of a generated parser resumes the
@@ -55,10 +59,18 @@ type checkpointResult struct {
 // in every parse of the rule: the batch Parse equals the engine's, ParseStream delivers the engine's
 // elements, and the typed ParseValue has the elements of ParseStreamValue, with the error of the
 // batch Parse, for a parser generated with ParseStream and for one without it, whose batch parses
-// resume as well. "axcz;" has the typed elements "ax" and "cz;", with one error. With a library
-// whose recovery pass restarts from the beginning of the input, each kind of parse must differ.
+// resume as well. ParseStreamValue delivers the elements of the engine's stream parse. A typed
+// ParseValue returns a value exactly when ParseStreamValue ends without an error that nothing
+// recovers, as a batch parse that fails returns none of the elements that a stream delivers before
+// its error; where it fails it returns no value, and only the errors compare. "axcz;" has the typed elements "ax" and "cz;", with
+// one error. With a library whose recovery pass restarts from the beginning of the input, each kind
+// of parse must differ.
 func TestGeneratedCheckpointsMatchEngine(t *testing.T) {
 	t.Parallel()
+	codegentest.EachMode(t, testGeneratedCheckpointsMatchEngine)
+}
+
+func testGeneratedCheckpointsMatchEngine(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
@@ -130,12 +142,27 @@ func checkpointMismatches(got map[string]checkpointResult, want map[string]check
 		s, b := got[checkpointKey(true, in)], got[checkpointKey(false, in)]
 		add("batch", in, "Parse", []any{s.Batch, s.BatchErr}, []any{w.Batch, w.BatchErr})
 		add("stream", in, "ParseStream", []any{s.Stream, s.StreamErr}, []any{w.Stream, w.StreamErr})
-		add("typed", in, "ParseValue against ParseStreamValue", []any{s.Typed, s.TypedErr}, []any{s.TypedStream, s.BatchErr})
-		add("typed stream", in, "ParseStreamValue error", s.TypedStreamErr, w.StreamErr)
+		add("typed", in, "ParseValue against ParseStreamValue", []any{s.Typed, s.TypedErr}, []any{typedWant(s, s.TypedStream), s.BatchErr})
+		add("typed stream", in, "ParseStreamValue", []any{s.TypedStream, s.TypedStreamErr}, []any{w.StreamItems, w.StreamErr})
+		for _, r := range []struct {
+			kind string
+			r    checkpointResult
+		}{{"typed", s}, {"typed without ParseStream", b}} {
+			add(r.kind, in, "ParseValue returns no value", r.r.TypedNone, w.Batch == nil || string(w.Batch) == "null")
+		}
 		add("batch without ParseStream", in, "Parse", []any{b.Batch, b.BatchErr}, []any{w.Batch, w.BatchErr})
-		add("typed without ParseStream", in, "ParseValue against ParseStreamValue", []any{b.Typed, b.TypedErr}, []any{s.TypedStream, w.BatchErr})
+		add("typed without ParseStream", in, "ParseValue against ParseStreamValue", []any{b.Typed, b.TypedErr}, []any{typedWant(b, s.TypedStream), w.BatchErr})
 	}
 	return out
+}
+
+// typedWant returns the elements that the typed ParseValue of r must have: those of ParseStreamValue,
+// stream, or none when it returns no value, which the caller checks it must (checkpointMismatches).
+func typedWant(r checkpointResult, stream []json.RawMessage) []json.RawMessage {
+	if r.TypedNone {
+		return nil
+	}
+	return stream
 }
 
 // engineCheckpointResults returns the engine's batch parse and stream parse of each input.
@@ -151,6 +178,14 @@ func engineCheckpointResults(t *testing.T) map[string]checkpointResult {
 		r.BatchErr = checkpointErr(err)
 		err = prog.ParseStreamWith("main", strings.NewReader(in), func(n value.Node) error {
 			r.Stream = append(r.Stream, marshalNode(t, n))
+			item, err := json.Marshal(struct {
+				Value      string
+				Start, End int
+			}{n.Text(), n.Start(), n.End()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.StreamItems = append(r.StreamItems, item)
 			return nil
 		}, o)
 		r.StreamErr = checkpointErr(err)
@@ -223,6 +258,7 @@ type result struct {
 	Stream         []json.RawMessage `+"`json:\",omitempty\"`"+`
 	StreamErr      string            `+"`json:\",omitempty\"`"+`
 	Typed          []json.RawMessage
+	TypedNone      bool
 	TypedErr       string
 	TypedErrs      int
 	TypedStream    []json.RawMessage `+"`json:\",omitempty\"`"+`
@@ -265,6 +301,7 @@ func main() {
 		err = s.ParseStream(strings.NewReader(in), func(n value.Node) error { r.Stream = append(r.Stream, js(n)); return nil }, opts...)
 		r.StreamErr = errString(err)
 		v, err := s.ParseValue(in, opts...)
+		r.TypedNone = v == nil
 		if v != nil {
 			for _, x := range v.Items {
 				r.Typed = append(r.Typed, js(x))
@@ -279,6 +316,7 @@ func main() {
 		n, err = b.Parse(in, opts...)
 		r.Batch, r.BatchErr = js(n), errString(err)
 		w, err := b.ParseValue(in, opts...)
+		r.TypedNone = w == nil
 		if w != nil {
 			for _, x := range w.Items {
 				r.Typed = append(r.Typed, js(x))
@@ -322,6 +360,7 @@ type checkpointMemory struct {
 // each parse stops at the limit.
 func TestGeneratedCheckpointMemoryCounted(t *testing.T) {
 	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds generated code")
 	}
