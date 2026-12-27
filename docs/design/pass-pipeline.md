@@ -416,8 +416,9 @@ table, over the rule's static table (its lines, its operators in declaration ord
 them for the parser's features: Typed in a typed table, Missing when the parser has the insertion program, and Units
 when it has limit controls. `within go-library { specialize! }` makes the copies, which do not enter the memo of
 `specialize` (they are the parser's own), and `print-go` prints each rule's copies through the Go library's target,
-calling them from the rule's body. With the setting `go-static-operators` off the library has no request and every
-body calls the library's table interpreter.
+calling them from the rule's body. The split `go-tables` decides the setting `go-static-operators` once for the parser,
+before the planning, and `go-operators` reads that decision: with it off the library has no request and every body
+calls the library's table interpreter.
 
 The Go library, the parse state of the engine and their conformance bindings are checked-in files that no grammar
 determines either; `go generate` in the library printer's package writes them through the Go library's route:
@@ -566,7 +567,7 @@ overrides of individual flags.
 - `-print-pipeline` prints, before the build, the pipeline that the driver assembled for it in the text form of
   [Textual Pipelines](#textual-pipelines): headers with every option of the build, then the steps in order in the blocks
   that run them, the required ones marked with `!` and the patterns of a pass, such as those of `canonicalize`, listed
-  after it, as those of a split are after the split's name (`each go-tables[typed-direct-rules]`). It prints the first run; the fallback of planning, which gives a second run the reach of the printed code,
+  after it, as those of a split are after the split's name (`each go-tables[typed-direct-rules,go-static-operators]`). It prints the first run; the fallback of planning, which gives a second run the reach of the printed code,
   is repeated by a build from the text.
 - `-stats` prints, after the build, a `-- stats --` block: one line for each pass instance that ran, required steps
   included, in the order in which each first ran, with its counters summed over the units. The manager keeps three
@@ -628,7 +629,8 @@ shares, each feature that the library of a parser leaves out and the pruning of 
 setting of a parser once, each literal that `inline-literals` compares in place and each class that `class-tables`
 matches by its table. A split decides its parts by the settings in the same way: `go-tables` asks
 `typed-direct-rules` once for each typed rule that an entry point of the Go parser enters, before the tables are
-built, since the answer decides whether the typed table exists. A split reads the settings, and the pipeline text sets
+built, since the answer decides whether the typed table exists, and then `go-static-operators` once for the parser,
+since the planning and `go-operators` read one answer. A split reads the settings, and the pipeline text sets
 no parameter of a split. A skipped decision prints that site as the setting off would, so a limit of 0 builds the parser
 of every setting off and a limit past the last decision the parser of the settings.
 Required passes always run, so the output stays a valid parser whatever N is. Each decision is reported with its number,

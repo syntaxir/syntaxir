@@ -50,13 +50,13 @@ var LibraryLens = pipe.RegisterLens(execdata.TablesIR, execdata.TablesIR, librar
 // Operators is the step go-operators: it sets the library of the tables to the functions of each
 // Operators Rule of each table that the plan holds the lines of, with one request for each function in
 // the file of its table, for the features of the parser: Typed in a typed table, Missing if the parser
-// has the insertion program, and Units unless it has no limit controls. With StaticOperators off the
-// library has no request.
+// has the insertion program, and Units unless it has no limit controls. Where the decision of the
+// parser runs no Operators Rule through functions of its own (Decision.StaticOperators), the library
+// has no request.
 var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 	Decl: pipe.Decl{Name: "go-operators", Required: true,
 		Obligation: "The library of the tables holds the functions of the Operators Rules of the Go parser that print-go prints.",
-		Features:   []pipe.FeatureID{codegen.TargetFeature.ID()},
-		Params:     []string{StaticOperators}, Patterns: []string{StaticOperators}},
+		Features:   []pipe.FeatureID{codegen.TargetFeature.ID()}},
 	In: execdata.TablesIR, Out: execdata.TablesIR,
 	Run: func(c *pipe.Ctx[*execdata.Tables], t *execdata.Tables) (*execdata.Tables, pass.PreservedSet, error) {
 		target, ok := pipe.Feature(c, codegen.TargetFeature).(*Target)
@@ -69,7 +69,7 @@ var Operators = pipe.New(pipe.Def[*execdata.Tables, *execdata.Tables]{
 		}
 		var rules []compose.StaticOperators
 		var files []string
-		if c.Value(StaticOperators) != 0 && c.Allow(StaticOperators, nil) {
+		if d.StaticOperators {
 			for i, label := range t.Names {
 				for _, s := range staticOperators(label, typedTable(d.tableOf(label)), t.Tables[i]) {
 					rules = append(rules, s)
