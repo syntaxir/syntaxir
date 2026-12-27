@@ -154,6 +154,110 @@ func TestNestedUnclosedInsertion(t *testing.T) {
 	}
 }
 
+// TestLookaheadSeesNoInsertionOfGrowth checks on every backend that a lookahead and the skip of an
+// Operators Rule never see an insertion of a growth: a call of a growing inserting leader, made inside
+// one of them, does not read a current result that holds an inserted token and grows the leader again
+// without insertion (spec/runtime/parsing.md#growths-of-left-recursion). On "a(!" the
+// growth of e holds "a(" with an inserted ")" when the lookahead calls e, which finds "a" alone there,
+// so e ends before "!" and the parse fails there, at position 2; the skip of w calls e in the same
+// way on "a(!x". Each control makes the same call outside a lookahead and a skip, and parses the input
+// with one insertion.
+func TestLookaheadSeesNoInsertionOfGrowth(t *testing.T) {
+	t.Parallel()
+	const grow = "rule main = e $$\nrule e = e \"(\" \")\" #missing / "
+	for _, c := range []struct {
+		name, src, in string
+		inserts       int // -1: the parse fails with a syntax error at position 2
+	}{
+		{"under a lookahead", grow + "&(e \"!\") e \"!\" / \"a\"", "a(!", -1},
+		{"without the lookahead", grow + "e \"!\" / \"a\"", "a(!", 1},
+		{"in the skip of an Operators Rule", grow + "w / \"a\"\nrule w = #operators {\n    skip e \"!\"\n    operand \"x\"\n}", "a(!x", -1},
+		{"without the skip", grow + "w / \"a\"\nrule w = e \"!\" \"x\"", "a(!x", 1},
+	} {
+		prog := mustCompile(t, c.src)
+		for _, b := range append([]Backend{Closure}, vmBackends...) {
+			n, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Expectations: true, MissingTokens: 8})
+			var recovered value.SyntaxErrors
+			var failure *value.SyntaxError
+			switch {
+			case c.inserts < 0:
+				if n.IsValid() || !errors.As(err, &failure) || failure.Pos != 2 {
+					t.Errorf("%s %v: input %q: valid %v, %v; want a syntax error at position 2", c.name, b, c.in, n.IsValid(), err)
+				}
+			case !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != c.inserts:
+				t.Errorf("%s %v: input %q: %v; want %d insertions", c.name, b, c.in, err, c.inserts)
+			}
+		}
+	}
+}
+
+// TestLookaheadReadsGrowthWithoutInsertion checks on every backend that a lookahead and the skip of
+// an Operators Rule read the current result of a growing inserting leader that holds no inserted
+// token, as they do without insertion (spec/runtime/parsing.md#growths-of-left-recursion). The one
+// literal of the grammars that inserts, ")", follows "(", which no parse without insertion consumes
+// without ")": so for every input over the alphabet of a grammar, up to a length, a parse with
+// insertion returns what a parse without it returns where that one succeeds. A step of a growth may
+// put the first insertion into the current result after an earlier step's lookahead read it: on "a!("
+// the third step inserts ")", and the lookahead of the fourth step grows the leader again without
+// insertion, so "a!(!" fails.
+func TestLookaheadReadsGrowthWithoutInsertion(t *testing.T) {
+	t.Parallel()
+	const grow = "rule main = e $$\nrule e = e \"(\" \")\" #missing / "
+	for _, c := range []struct {
+		name, src, alphabet string
+		accepted            []string // parsed alike with and without insertion
+		inserted            string   // parsed with one insertion
+		rejected            string
+	}{
+		{"a lookahead", grow + "&(e \"!\") e \"!\" / \"a\"", "a()!",
+			[]string{"a!", "a!!", "a()!", "a!()"}, "a!(", "a!(!"},
+		{"the skip of an Operators Rule", grow + "w / \"a\"\nrule w = #operators {\n    skip e \"!\"\n    operand \"x\"\n}", "a()!x",
+			[]string{"a!x", "a()!x", "x"}, "a!x(", "a!x(!x"},
+	} {
+		prog := mustCompile(t, c.src)
+		var inputs []string
+		for level, n := []string{""}, 0; n <= 7; n++ {
+			inputs = append(inputs, level...)
+			var next []string
+			for _, s := range level {
+				for _, r := range c.alphabet {
+					next = append(next, s+string(r))
+				}
+			}
+			level = next
+		}
+		for _, b := range append([]Backend{Closure}, vmBackends...) {
+			parse := func(in string, limit int) (value.Node, error) {
+				return prog.ParseWith("main", in, ParseOptions{Backend: b, Expectations: true, MissingTokens: limit})
+			}
+			succeeded := map[string]bool{}
+			for _, in := range inputs {
+				n, err := parse(in, 0)
+				if err != nil {
+					continue
+				}
+				succeeded[in] = true
+				want := codegentest.ResultJSON(n, err)
+				if got := codegentest.ResultJSON(parse(in, 64)); got != want {
+					t.Errorf("%s %v: input %q\n with insertion %s\n without %s", c.name, b, in, got, want)
+				}
+			}
+			for _, in := range c.accepted {
+				if !succeeded[in] {
+					t.Errorf("%s %v: input %q does not parse without insertion", c.name, b, in)
+				}
+			}
+			var recovered value.SyntaxErrors
+			if n, err := parse(c.inserted, 8); !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != 1 {
+				t.Errorf("%s %v: input %q: %v; want one insertion", c.name, b, c.inserted, err)
+			}
+			if n, err := parse(c.rejected, 8); n.IsValid() {
+				t.Errorf("%s %v: input %q parsed (%v)", c.name, b, c.rejected, err)
+			}
+		}
+	}
+}
+
 // TestInsertionOncePerActivation is the negative control of TestNestedUnclosedInsertion: within one
 // activation a site still inserts at most once at a position, and two activations of a rule that begin
 // at the same position are one activation for the identity, on every backend. So a growth over an inserted

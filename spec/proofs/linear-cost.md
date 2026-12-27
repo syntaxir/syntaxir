@@ -1334,12 +1334,12 @@ evaluated as in a parse from scratch, which memoizes none of them, and
 the calls, as for every rule that is not memoized; where the Document's memo
 answers such a call, it saves an evaluation that the count already holds. A
 parse with missing-token insertion, which
-is outside the classes, leaves unmemoized every rule other than a leader that
-contains `#missing`, directly or through the rules it calls. A first evaluation
+is outside the classes, leaves unmemoized every inserting rule
+([Memoization](memoization.md#setting)) other than a leader. A first evaluation
 may leave no result, a result computed inside a lookahead or a `skip` answers
-only the calls inside them, and one computed outside them answers every call,
-so at most one evaluation in each of the two states stores a result, which
-gives the three evaluations.
+only the calls inside them, and one computed outside them answers every call, so
+at most one evaluation in each of the two states stores a result, which gives
+the three evaluations.
 
 **Transient calls of a Document.** The claims of the lemmas below on
 activations, owners and own regions read a Document parse as if it evaluated
@@ -14491,12 +14491,14 @@ level, and the pairs are the leaders alone. So the cases at another binding
 level do not arise: the left call above that starts a growth of its own, and
 in *Later steps that abandon their reads of the seed* a left call of another
 leader at another binding level and a growth of the leader at one. In a parse
-with insertion, the engine also tells apart
-the growth of a leader that contains `#missing` called inside a lookahead,
-where insertion is disabled, which has a seed of its own; so a pair occurs
-there at most twice among the growths that enclose one another, and the
-nesting stays finite. The runtimes of generated Go and TypeScript tell growths
-apart by the leader and the level alone. $\square$
+with insertion, every backend also tells apart
+the growth of an inserting leader ([Memoization](memoization.md#setting)) that a
+call inside a lookahead or the `skip` of an Operators Rule, where insertion is
+disabled, starts while the current result of the growth outside holds an
+inserted token: that growth has a seed of its own ([Growths of Left
+Recursion](../runtime/parsing.md#growths-of-left-recursion)). So a pair occurs
+there at most twice among the growths that enclose one another, and the nesting
+stays finite. $\square$
 
 A **read** of the growing result of a leader $R$ at $p$ is a call of $R$ at
 $p$ while $R$ grows there, made in a step of $R$ or in a step of a growth that

@@ -29,9 +29,11 @@ type MissingTokenState struct {
 	installed       map[MissingTokenSite]bool
 	Seeds           map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
 	label           ExpID                              // outermost enclosing @error, or zero
-	// Reached counts the arrivals at an insertion site outside a lookahead and the insertions
-	// replayed: what the parse did depends on the insertions while it changes, so a Document
-	// keeps no run of the repetition elements in which it changed (runClean).
+	// Reached counts the arrivals at an insertion site, a #missing literal that did not match, and
+	// the insertions replayed. An arrival in a lookahead or the skip of an Operators Rule counts too,
+	// although nothing is inserted there: the same call may read a growth that inserted at that site
+	// where the repetition runs again inside the growth. A Document keeps no run of the repetition
+	// elements in which it changed (runClean).
 	Reached int
 	// seedBytes counts the events of the seeds recorded, for the memory limit.
 	seedBytes uint64
@@ -272,6 +274,20 @@ func (p *Parser) LeaveMissingScope(prev ExpID) {
 	}
 }
 
+// RunIgnoresSilentSites counts no arrival at an insertion site in a lookahead or the skip of an
+// Operators Rule, so that a Document records a run whose elements reached one there (Tuning.RunMut).
+const RunIgnoresSilentSites = 3
+
+// arriveMissing counts the arrival at an insertion site whose literal did not match
+// (MissingTokenState.Reached), and reports whether the site may insert there: outside a lookahead and
+// the skip of an Operators Rule. It must run in the missing-token mode.
+func (p *Parser) arriveMissing() bool {
+	if p.Silent == 0 || p.tune.RunMut != RunIgnoresSilentSites {
+		p.Missing.Reached++
+	}
+	return p.Silent == 0
+}
+
 // InsertMissingAt inserts the literal of the #missing site at the position, where it did not
 // match with the expectations exp, for the activation of its rule that began at act
 // (flow.insertMissing). In a parse that inserts missing tokens, outside a lookahead, where the site
@@ -279,12 +295,12 @@ func (p *Parser) LeaveMissingScope(prev ExpID) {
 // builds the syntax error of the insertion with exp, or with the label that EnterMissingScope
 // entered, which counts and checks a compute unit; takes an attempt, which ends the parse with a
 // MissingTokenLimitError where none remains; puts the insertion on the path; records the error as
-// a recovered error; and returns it and true. Otherwise it returns false and changes nothing.
+// a recovered error; and returns it and true. Otherwise it returns false and inserts nothing; in the
+// missing-token mode it counts the arrival either way (arriveMissing).
 func (p *Parser) InsertMissingAt(site, act int, exp []ExpID) (*value.SyntaxError, bool) {
-	if p.Missing == nil || p.Silent > 0 {
+	if p.Missing == nil || !p.arriveMissing() {
 		return nil, false
 	}
-	p.Missing.Reached++
 	key := MissingTokenSite{site, act, p.Pos}
 	if p.Missing.installed[key] {
 		return nil, false
@@ -309,8 +325,15 @@ func (p *Parser) MissingNode(start int, expected string, e *value.SyntaxError) *
 // inserts for is the one that MissingActivationScope began around the body of its rule.
 func MissingLiteral(literal Matcher, site int, expected string, build bool) Matcher {
 	return func(p *Parser) (*valueimpl.Node, bool) {
-		if p.Missing == nil || p.Silent > 0 {
+		if p.Missing == nil {
 			return literal(p)
+		}
+		if p.Silent > 0 {
+			v, ok := literal(p)
+			if !ok {
+				p.arriveMissing()
+			}
+			return v, ok
 		}
 		m0 := p.Mark()
 		v, ok, far, exp := Tracked(p, literal)
