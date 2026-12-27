@@ -216,6 +216,9 @@ const (
 	// DocPassReleaseBoth drops both memos of a Document whose caches pass its memory limit, where
 	// releasing the recovery memo would bring them within it.
 	DocPassReleaseBoth
+	// DocPassStrictKeepsRecovery keeps the recovery memo of a Document during the strict pass when
+	// the memory count passes the limit, and stops for memory instead.
+	DocPassStrictKeepsRecovery
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
