@@ -1678,7 +1678,11 @@ keeps **threshold entries**, as follows.
 The start rule of a stream, where it is a threshold rule, keeps no entry of
 its top call: that call is made once, and its `#stream` repetition delivers
 its elements. A stream drops the threshold entries and the bits of the
-starts before the input that it commits, with the rest of its memo.
+starts before the input that it commits, with the rest of its memo. A
+[reader parse](#reader-input) that drops input below a commit point keeps the
+entries and the bits of the starts of its anchors, where a later alternative
+of a choice may still call a threshold rule, so that such a call is at a marked
+start exactly when it is in the parse that keeps all its input.
 A parse of a Document memoizes every threshold rule at every call, as it
 memoizes the other transient rules, and keeps no threshold entry and no start
 table. A parse that inserts missing tokens keeps none either, as it keeps no

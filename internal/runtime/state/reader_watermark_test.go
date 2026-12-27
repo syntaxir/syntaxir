@@ -66,6 +66,43 @@ func TestReaderAnchorKeepsMemo(t *testing.T) {
 	}
 }
 
+// TestReaderAnchorKeepsMark checks that the start-table bit at an anchor's position outlives the commit
+// point that drops it from the table, whether the threshold entry was stored before the commit point or
+// after it, that an anchor at a start without an entry is not marked, and that a lookup and a store at a
+// position that no anchor keeps end the parse with the error of invalid bytecode. With the mutant that
+// drops the bits at the anchors' positions (CommitDropAnchorMark), neither start is marked.
+func TestReaderAnchorKeepsMark(t *testing.T) {
+	for _, unit := range []input.PositionUnit{input.Bytes, input.CodePoints} {
+		for _, mut := range []int{0, CommitDropAnchorMark} {
+			p := readerWatermarkParser(4096, unit, mut)
+			for _, pos := range []int{10, 20, 30} {
+				p.Pos = pos
+				p.Anchor(pos, 4)
+			}
+			p.thrMark(10)
+			p.Pos = 3000 // past half of the window, so that it is dropped
+			p.MarkCommitPoint()
+			if p.starts.marked(10) {
+				t.Fatalf("%s mutant %d: the table still holds position 10 after a commit point at 3000", unit, mut)
+			}
+			p.thrMark(20)
+			for _, c := range []struct {
+				pos  int
+				want bool
+			}{{10, mut == 0}, {20, mut == 0}, {30, false}} {
+				if got := p.thrMarked(c.pos); got != c.want {
+					t.Errorf("%s mutant %d: position %d marked %t, want %t", unit, mut, c.pos, got, c.want)
+				}
+			}
+			for name, f := range map[string]func(){"lookup": func() { p.thrMarked(11) }, "store": func() { p.thrMark(11) }} {
+				if err := floorPanic(f); err == nil || !strings.Contains(err.Error(), "invalid bytecode") {
+					t.Errorf("%s mutant %d: a %s at 11, which no anchor keeps: %v, want the error of invalid bytecode", unit, mut, name, err)
+				}
+			}
+		}
+	}
+}
+
 // TestReaderAnchorStoresMemo checks that a call at an anchor's position below the commit point stores
 // its memo entry in the anchor, which answers the next call there, and that a store at a position
 // that no anchor keeps ends the parse with the error of invalid bytecode.

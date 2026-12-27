@@ -114,7 +114,7 @@ func (t *MemoTable) place(p *Parser, pos, i int) int {
 	if !t.byEntry && len(t.Slots) != 0 {
 		return t.slot(i)
 	}
-	if p != nil && p.starts.marked(pos) {
+	if p != nil && p.thrMarked(pos) {
 		if s := p.tune.Stats; s != nil && !t.byEntry {
 			s.MemoByEntry.Add(1)
 		}
