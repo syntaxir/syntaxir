@@ -75,17 +75,19 @@ repetitions, cuts and `#recover` keep the other paths open by design.
 ### Recovery Enabled
 
 The parse of a rule `s` (the start rule, or the rule of a prefix parse) has **recovery enabled** when its strict and
-recovery programs can differ on `s`. That holds when `s` reaches a **fallible `#recover`**, one whose annotated
-expression can fail, or when it reaches a `#missing`
-literal and the parse has a positive missing-token limit, and the parse is not strict-only. Here `s` reaches what its
+recovery programs can differ on `s`. That holds when `s` reaches a **fallible `#recover`**, one that is not sure (below),
+or when it reaches a `#missing` literal and the parse has a positive missing-token limit, and the parse is not strict-only. Here `s` reaches what its
 body holds and what the rules it calls hold, transitively, calls in a `skip` included. A parse without recovery
 enabled runs exactly as today: it is its own strict pass and has nothing to fall back to. Sites that `s` cannot reach
 do not enable recovery, since a recovery pass could recover nothing there and would only double the cost of an
 invalid input.
 
-A `#recover` whose annotated expression cannot fail, by the failure analysis that the compiler already runs, never
-evaluates its skip. Both passes therefore evaluate it alike. Neither program's analyses count calls in its skip as
-left calls, nor through it in nullability, so the two programs agree on it. Only fallible `#recover`s count below.
+A `#recover` is **sure** when the recovery analysis proves that its annotated expression always succeeds. That is
+the analysis with skip calls, the one the recovery pass uses. A sure `#recover` never evaluates its skip, so both
+passes evaluate it alike. A sure `#recover` adds the left calls, nullability and first terminals of its body and
+not those of its skip, so the two programs agree on it. Sureness comes from the recovery analysis, not from the
+strict one. A cycle of left calls that only skips create can make a body fail in the recovery pass alone, where the
+strict analysis would prove it sure. Only fallible `#recover`s count below.
 
 The compiler records, for each rule, whether it reaches a fallible `#recover` and whether it reaches a `#missing`. The
 program, the bytecode module and the generated code carry these two bits, and every runtime decides recovery enabled
@@ -130,7 +132,7 @@ The compute counter continues from the strict pass. Its outcomes:
 
 | Recovery pass | Parse |
 |:--|:--|
-| Success | Its value, with `SyntaxErrors`: the strict pass's error, then the recovered errors in encounter order. The strict error is left out only when a recovered error equals it (same position, expected items and messages), so the list is never empty |
+| Success | Its value, with `SyntaxErrors`: the strict pass's error, then the recovered errors in encounter order. The strict error always leads. A later recovered error equal to it (same position, expected items and messages) is dropped, so the strict error is never listed twice. The rule needs no error that comes later, so it works the same in streams and in batch parses |
 | Syntax failure | The strict pass's syntax error. The recovery pass builds no final error of its own and charges none |
 | `MissingTokenLimitError` | The strict pass's syntax error: the limit bounds recovery, not the parse |
 | Compute or memory limit, cancellation, input error, depth limit, action or predicate run-time error | That error |
@@ -231,6 +233,9 @@ entry point, so a stream still delivers the elements of the batch parse of its i
   unreachable and released, as a stream releases them at a commit.
 - **Memory.** A batch parse of such a rule also holds the strict element values and the checkpoint through the
   recovery pass. A stream holds only the checkpoint beyond today's window.
+- **Diagnostics.** A stream reports the strict error, to its diagnostic callback and in its retained errors, before
+  the first element of the recovery pass is delivered. It then drops each later recovered error equal to the
+  strict error, as a batch parse does.
 - **Limits.** The missing-token limit holds for the recovery pass of the whole stream. The compute limit holds for
   both passes, with the default per pass as above.
 
@@ -307,8 +312,18 @@ A trace, a profile and the report of a stop name the pass that each event belong
 - `TraceEvent` gains `Pass`, `strict` or `recovery`. The start rule's call appears once per pass, and
   `TraceEvent.Recovered()` reads the recovered errors of the recovery pass.
 - A profile splits its rows by pass beside its totals.
-- `WithComputeReport` keeps reporting the total units, the value of the compute contract, in its `*uint64`. A
-  `LimitError` of a compute stop gains `Pass` beside `Hotspot`, so the stop names the pass it occurred in.
+- **The compute report.** It shows the cost of each pass. `WithComputeReport` takes a `*ComputeReport`, a struct in
+  `pkg/runtime` named after the option and its field `ParseOptions.ComputeReport`, as `ParseStats` and `CacheStats`
+  are named after what they report. It has three fields:
+  - `Units`, the total that the compute limit counts;
+  - `StrictUnits`, the units of the strict pass;
+  - `RecoveryUnits`, the units of the recovery pass.
+
+  `StrictUnits + RecoveryUnits = Units`. A parse without recovery enabled, and a strict-only parse, report all
+  their units as `StrictUnits`. A parse rejected before it starts reports zeros. The TypeScript `ComputeReport`,
+  which already has `units`, gains `strictUnits` and `recoveryUnits`. Replacing the `*uint64` of the Go option
+  breaks callers of the API, which is allowed before the first release.
+- A `LimitError` of a compute stop gains `Pass` beside `Hotspot`, so the stop names the pass it occurred in.
 - `sxir trace`, `profile` and `debug` and the playground show the pass.
 
 ### Backends
@@ -414,7 +429,7 @@ Each unit lands with its tests. The shared tests are:
 | T. Generated TypeScript | The driver, tables, bits and `withoutRecovery` | E | R1 to R3 in the TypeScript conformance suite |
 | D. Documents | The two memos, shared answers, `Stats`, `Snapshot`, memory release, and the option rule | E, V | The edit fuzzer with insertion and `#recover`: a reparse equals the parse from scratch. Reuse of `#missing` rules on valid text. The transition cost on the statement grammar. A memory stop on valid text only where recovery off stops |
 | M. Streams and reader input | Checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs, generated Go and TypeScript | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. A reader parse equals the string parse |
-| B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, and `sxir trace`, `profile` and `debug` | E | Traces of both passes on every backend. A compute stop names its pass |
+| B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, the `ComputeReport` struct of `WithComputeReport` in `pkg/runtime`, the engine, every generated Go parser and the bytecode VMs, the TypeScript `ComputeReport` fields, the callers of the report in the tree (benchmarks, tests, `cmd/sxir`), and `sxir trace`, `profile` and `debug` | E | Traces of both passes on every backend. A compute stop names its pass. On every backend, the report's split sums to its total and equals the units of each pass, and a parse without recovery reports all its units as strict |
 | O. Tool surfaces | `-missing-tokens` and `-no-recovery` on `parse`, `debug`, `trace`, `profile`, `test`, `editfuzz` and `lsp`. The playground's `missingTokens` and `noRecovery` fields and controls (`cmd/playground`, `site/`, with the playground build pin) | E, B | CLI and playground round trips in the three modes. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected |
 | P. Proofs | The obligations above | S | Proof review |
 | C. Corpus and measurement | Recovering grammars in `testdata/grammars/` with `#missing` and `#recover` and their suites. The R3 goldens, pinned before E lands. The alpha-parsers check. Measurements of valid inputs with recovery enabled, of invalid inputs, and of the Document transition | Goldens: none. The rest: every unit | The corpus suites and the alpha-parsers check |
@@ -471,6 +486,8 @@ The owner approved the whole-parse fallback on 2026-12-27 and decided:
 7. **Insertion on the tools:** `-missing-tokens N` and `-no-recovery` on every command that parses, and
    `missingTokens` and `noRecovery` in the playground.
 8. **The pass in observation:** `TraceEvent` and the profiles name the pass, and so does the report of a compute stop.
+   The compute report shows the cost of each pass, so `WithComputeReport` takes a struct with the total and the split
+   per pass in place of a `*uint64`. Rejected: keeping the bare total.
 
 These choices follow from the requirements and the decisions above, as the ideal form:
 
@@ -479,8 +496,9 @@ These choices follow from the requirements and the decisions above, as the ideal
   the strict pass would not be the parse with recovery off. "Recovery enabled" follows: the two programs differ on
   the rule of the parse. Bytecode modules state it in a flag, since a heuristic over the code could diverge from the
   compiler.
-- **Only a fallible `#recover` makes a rule pass-dependent.** A `#recover` whose body cannot fail evaluates the same
-  in both passes. Counting it would turn off recovery-free parses and shared answers for no difference in outcome.
+- **Only a fallible `#recover` makes a rule pass-dependent.** A sure `#recover`, whose body the recovery analysis
+  proves always succeeds, evaluates the same in both passes. Counting it would turn off recovery-free parses and
+  shared answers for no difference in outcome.
 - **Shared answers in batch parses and Documents.** The shared-answers lemma shows that an entry of a
   pass-independent rule is the recovery pass's own answer, so reading it changes no outcome and only removes
   repeated work. In a Document it turns a valid-to-invalid edit from a parse of the whole text into one evaluation
@@ -499,5 +517,5 @@ These choices follow from the requirements and the decisions above, as the ideal
   grammar, and code that pins it keeps that guarantee when the grammar gains recovery.
 - **A reader parse retains its input for the reread.** A resume at a reader's commit sites would make a reader parse
   differ from the string parse of the same input.
-- **`WithComputeReport` stays the total**, since it reports the compute contract in a `*uint64` that has no room for
-  a field. The pass of a stop is named in `LimitError.Pass` instead.
+- **`LimitError.Pass` beside the per-pass report**, since a stop names where the budget ran out, which the totals of
+  the report alone do not show.
