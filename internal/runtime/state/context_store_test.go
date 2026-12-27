@@ -112,28 +112,67 @@ func TestContextStoreBoundsControls(t *testing.T) {
 	}
 }
 
-// missingChain is the shape of TestContextStoreMissingInsertion: a chain whose rules insert nothing,
-// in a grammar where main inserts a missing ";" after it.
+// missingChain is a shape of TestContextStoreMissingInsertion: a chain whose rules insert nothing,
+// in a grammar where main inserts a missing ";" after it. The chain is pass-independent, so the
+// recovery pass that the insertion runs takes the result of L1 from the strict pass.
 var missingChain = codegentest.DependencyMemoShape{Name: "missing-token insertion", Rules: codegentest.ContextChain(2, 1, true), Input: codegentest.ContextChainInput}
+
+// missingChainRecovering is missingChain with an alternative of B that reaches a #recover and that
+// the input never reaches: the chain is pass-dependent, so the recovery pass evaluates it again,
+// with its own memo, and keeps the results of B in contexts itself.
+var missingChainRecovering = codegentest.DependencyMemoShape{
+	Name:  "missing-token insertion, pass-dependent chain",
+	Rules: strings.Replace(missingChain.Rules, "G\nrule G", "G / (\"w\" #recover(skip=\"w\"))\nrule G", 1),
+	Input: codegentest.ContextChainInput,
+}
 
 // TestContextStoreMissingInsertion checks that a parse with missing-token insertion keeps the
 // results of rules that insert nothing in contexts: their evaluations at one position do not grow
 // with the input, as without insertion.
 func TestContextStoreMissingInsertion(t *testing.T) {
 	t.Parallel()
-	prog := enginetest.MustCompile(t, "@start\nrule main = "+missingChain.Rules, check.Options{SourceInfo: true})
-	if msg, ok := contextStoreBounded(t, prog, missingChain, engine.ParseOptions{Backend: engine.Closure, MissingTokens: 1}, false); !ok {
-		t.Error(msg)
+	for _, s := range []codegentest.DependencyMemoShape{missingChain, missingChainRecovering} {
+		prog := enginetest.MustCompile(t, "@start\nrule main = "+s.Rules, check.Options{SourceInfo: true})
+		if msg, ok := contextStoreBounded(t, prog, s, engine.ParseOptions{Backend: engine.Closure, MissingTokens: 1}, false); !ok {
+			t.Error(msg)
+		}
 	}
 }
 
 // TestContextStoreMissingInsertionControl checks that TestContextStoreMissingInsertion detects a
-// parse with insertion that keeps no result in a context.
+// parse with insertion that keeps no result in a context, on the pass-dependent chain, whose
+// recovery pass evaluates B.
 func TestContextStoreMissingInsertionControl(t *testing.T) {
-	prog := enginetest.MustCompile(t, "@start\nrule main = "+missingChain.Rules, check.Options{SourceInfo: true})
-	if msg, ok := contextStoreBounded(t, prog, missingChain, engine.ParseOptions{Backend: engine.Closure, MissingTokens: 1, Tune: state.Tuning{MemoMut: state.CtxStrictMissing}}, false); ok {
+	s := missingChainRecovering
+	if !strings.Contains(s.Rules, "#recover") {
+		t.Fatal("the pass-dependent chain has no #recover")
+	}
+	prog := enginetest.MustCompile(t, "@start\nrule main = "+s.Rules, check.Options{SourceInfo: true})
+	o := engine.ParseOptions{Backend: engine.Closure, MissingTokens: 1}
+	strict := o
+	strict.NoRecovery = true
+	var both, alone instrument.Profile
+	input := s.Input(codegentest.ContextStoreSizes[0])
+	o.Profiles, strict.Profiles = []*instrument.Profile{&both}, []*instrument.Profile{&alone}
+	prog.ParseWith("", input, o)
+	prog.ParseWith("", input, strict)
+	if b, a := ruleEvals(both, "B"), ruleEvals(alone, "B"); b <= a {
+		t.Fatalf("B is evaluated %d times with the recovery pass and %d in the strict pass alone; want the recovery pass to evaluate it", b, a)
+	}
+	o.Tune.MemoMut = state.CtxStrictMissing
+	if msg, ok := contextStoreBounded(t, prog, s, o, false); ok {
 		t.Errorf("CtxStrictMissing not detected: %s", msg)
 	}
+}
+
+// ruleEvals returns the evaluations of the rule named rule in the profile pr.
+func ruleEvals(pr instrument.Profile, rule string) int {
+	for _, r := range pr.Snapshot().Rules {
+		if r.Rule == rule {
+			return r.Evals
+		}
+	}
+	return 0
 }
 
 // TestContextStoreMissingRandom checks that keeping results in contexts in parses with
