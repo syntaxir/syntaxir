@@ -24,8 +24,9 @@ import (
 //     returns its syntax error, the parse with recovery enabled drops the kept input, which lowers
 //     its memory count, so its strict pass runs to that error, and the recovery pass, which would
 //     read the dropped input again, stops for memory before it starts: the parse returns a memory
-//     stop of a count past the limit after one pass; the mutant that keeps the input outside the
-//     count runs the recovery pass;
+//     stop of a count past the limit after one pass, whose Requested is the increase in the count
+//     since the previous check, which found it within the limit; the mutant that keeps the input
+//     outside the count runs the recovery pass;
 //   - without a limit, the recovery pass reads the kept input and the parse gives what the string
 //     parse gives.
 //
@@ -91,6 +92,10 @@ func TestRecoveryPassesReaderMemory(t *testing.T) {
 				var le *runtime.LimitError
 				if got, err := parse(o, limit, invalid); !errors.As(err, &le) || le.Kind != runtime.LimitMemory || le.Limit != limit || le.Used <= limit || passes != 1 {
 					t.Errorf("invalid input, recovery enabled, limit %d: %s in %d passes, want a memory stop after one", limit, got, passes)
+				} else if le.Requested == 0 || le.Requested > le.Used || le.Used-le.Requested > limit {
+					// The previous check found the count within the limit, or it would have dropped
+					// the kept input then.
+					t.Errorf("memory stop at limit %d: used %d, requested %d, want the increase since a check within the limit", limit, le.Used, le.Requested)
 				}
 				mut.Tune.PassMut = state.PassRereadUncounted
 				if got, err := parse(mut, limit, invalid); memoryStop(err) && passes == 1 {
