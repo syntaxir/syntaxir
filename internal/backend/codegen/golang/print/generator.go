@@ -92,6 +92,14 @@ type Hooks struct {
 	// test of the Flow operations wraps each call in a probe of its own; tables are the tables of the
 	// module, which the immediates of the calls index.
 	PrimTarget func(t *Target, tables *prim.Tables, pre *string) *Target
+	// ShareRow replaces the decision of row sharing (Params.RowSharing) of the row row of the table
+	// table of the insertion or the strict program, given whether the row is equal to the program's
+	// row at its position, so that a test shares a row that is not equal.
+	ShareRow func(table string, row int, equal bool) bool
+	// ShareRowsPositionless leaves the position of a rule row out of the comparison of row sharing, so
+	// that the code of a rule's row is shared with that of the same rule at another position, whose ID
+	// differs: a mutant that a test must catch.
+	ShareRowsPositionless bool
 }
 
 // A Parser is a Go parser of a program as the Go backend decided it before its tables were built:
@@ -145,6 +153,9 @@ type Params struct {
 	// the point where the units pass the budget of a lower bound; off, the parser declares that it
 	// counts them before the parse (grammar.EagerInputCount).
 	LazyInputCount bool
+	// RowSharing makes each row of a table of the insertion or the strict program whose code is that
+	// of the program's row at its position that row, without printing its code again (shareRows).
+	RowSharing bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
 	Control *cancel.Control
@@ -466,6 +477,18 @@ func ParseRule(name, input string, opts ...ParseOption) (Node, error) {
 	whole, err := format.Source([]byte("package " + opts.Package + "\n" + out.String()))
 	if err != nil {
 		return nil, nil, fmt.Errorf("generated code does not compile: %w\n%s", err, out.String())
+	}
+	if params.RowSharing {
+		decide := func(table string, row int, equal bool) bool {
+			return equal && genGo.Params.Decide(RowSharing, sharedRow{table, row})
+		}
+		if h.ShareRow != nil {
+			decide = h.ShareRow
+		}
+		unit := func(name string) bool { return genGo.Params.Decide(RowSharing, sharedUnit(name)) }
+		if whole, err = shareRows(whole, decide, unit, h.ShareRowsPositionless); err != nil {
+			return nil, nil, err
+		}
 	}
 	body := shakeVars(strings.TrimPrefix(string(whole), "package "+opts.Package+"\n"))
 	var tp *typesPackage

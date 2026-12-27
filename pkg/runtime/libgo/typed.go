@@ -795,13 +795,17 @@ func NewTRules(rules []*Rule) []*TRule {
 
 // TraceTRules returns the traced copies of the typed rules, one for one, as TraceRules does for rules:
 // the generated code sets their Body, OperatorsRule and Entry. A copy shares the analysis results
-// of its rule (Rule).
+// of its rule (Rule). A typed rule has one traced copy, as a rule has (TraceRules).
 //
 // TraceTRules is for generated parsers; not a stable API.
 func TraceTRules(trules []*TRule) []*TRule {
 	table := make([]TRule, len(trules))
 	traced := make([]*TRule, len(trules))
 	for i, r := range trules {
+		if t, ok := tracedCopies.Load(r); ok {
+			traced[i] = t.(*TRule)
+			continue
+		}
 		t := &table[i]
 		*t = *r
 		t.Body, t.OperatorsRule, t.Entry = nil, nil, nil
