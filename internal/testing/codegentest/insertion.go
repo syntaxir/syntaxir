@@ -151,6 +151,8 @@ rule atom Tok = x:"(" #missing => $x`,
 @start
 rule main []M = xs:(x:("," #missing) => M{E: $x.(missing).expected, M: $x.(missing).message, S: $x.Start, N: $x.End})* "a" $$ => $xs.Value`,
 			Inputs: []string{"a", "b"}},
+		{Name: "a rule that only insertion makes a leader", Src: "rule main = u #recover(skip=\"!\") $$\nrule u = \"(\" #missing u \"k\" / \"\"",
+			Inputs: []string{"", "(k", "((kk", "k", "kk", "(", "!"}},
 	}
 }
 

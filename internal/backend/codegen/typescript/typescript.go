@@ -157,8 +157,9 @@ func (t *Target) Sources() ([]common.TableSource, []string, error) {
 // and the tables as the units that the planning plans, each leaving out the rules that the plan does
 // not reach. A parser with a Document enters every rule of the Node table and of the insertion table
 // through its slot (plandata.CoreTable.Slots), since a Document parse memoizes plain rules too. The
-// expectation table is numbered as the rules are printed, so no unit is numbered.
-func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
+// expectation table is numbered as the rules are printed, so no unit is numbered. It polls control,
+// which may be nil.
+func (t *Target) Cores(mods []*core.Module, control *cancel.Control) (*plandata.Cores, error) {
 	labels, progs, err := t.tables()
 	if err != nil {
 		return nil, err
@@ -196,7 +197,7 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		if inserts {
 			cfg.Guards = lowerdata.GuardsNone
 		}
-		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true, IR: flowplan.TableOf(mods[i], cfg)}
+		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true, IR: flowplan.TableOf(mods[i], cfg, control)}
 		for j, r := range all {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 			ct.Rules = append(ct.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})
@@ -214,7 +215,7 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 			cfg.Suspend = true
 			cfg.Document, cfg.Resume = false, false
 			s := u
-			s.Label, s.IR = print.StreamTable, flowplan.TableOf(mods[i], cfg)
+			s.Label, s.IR = print.StreamTable, flowplan.TableOf(mods[i], cfg, control)
 			if table == "insRules" {
 				s.Label = print.InsStreamTable
 			}

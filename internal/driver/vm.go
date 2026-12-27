@@ -6,6 +6,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen"
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/vmlower"
+	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/driver/result"
 	"syntaxir.dev/sxir/internal/frontend"
 	"syntaxir.dev/sxir/internal/frontend/check"
@@ -139,7 +140,7 @@ var vmTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 		if len(mods) != 1 {
 			return nil, fmt.Errorf("the VM builds one table, not %d", len(mods))
 		}
-		return t.cores(mods[0]), nil
+		return t.cores(mods[0], cancel.New(x.Context())), nil
 	},
 })
 
@@ -147,13 +148,13 @@ var vmTables = pipe.RegisterSplit(programIR, tableIR, corepass.IR, plandata.Core
 // for the VM: the Node table, whose calls all enter the slots of their rules, which memoize every rule
 // for Documents; its start rules as the entry points; and the table as the one unit, with every rule,
 // since one module serves every start rule, and the stream body of each rule that has a #stream
-// repetition, since any such rule may start a stream parse.
-func (t *vmTarget) cores(m *core.Module) *plandata.Cores {
+// repetition, since any such rule may start a stream parse. It polls control, which may be nil.
+func (t *vmTarget) cores(m *core.Module, control *cancel.Control) *plandata.Cores {
 	prog := t.prog
 	rules := append(append([]*check.Rule(nil), prog.RuleList...), prog.Twins...)
 	c := &plandata.Cores{}
 	ct := plandata.CoreTable{Name: vmTable, M: m, Slots: true}
-	u := plandata.Unit{Label: vmTable, Table: vmTable, IR: flowplan.TableOf(m, t.tableConfig()), Rules: planRules(rules)}
+	u := plandata.Unit{Label: vmTable, Table: vmTable, IR: flowplan.TableOf(m, t.tableConfig(), control), Rules: planRules(rules)}
 	for i, r := range rules {
 		_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 		ct.Rules = append(ct.Rules, plandata.CallRule{Leader: r.Leader, Operators: operatorsRule})
