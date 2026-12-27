@@ -1,6 +1,8 @@
 package archtest
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,11 +10,12 @@ import (
 	"testing"
 )
 
-// TestGateStepsKeyTheirHistoryByStep runs hack/gate.sh twice at the full level in a scratch repository, the way
-// run-gate.sh runs a gate, with affected-package lists that differ (GATE_AFFECTED_CMD): the wrapper of the steps
-// records the reservation key it is given (SXIR_MEM_KEY), and both gates give the test-long step the same key,
-// "gate:test-long", and each step of a package of GATE_HEAVY a key of its own name, so that each gate reserves the
-// peak the step reached in the gates before it.
+// TestGateStepsKeyTheirHistoryByStep runs hack/gate.sh at the full level in a scratch repository, the way run-gate.sh
+// runs a gate, with affected-package lists (GATE_AFFECTED_CMD) that differ and then repeat: the wrapper of the steps
+// records the reservation key it is given (SXIR_MEM_KEY). Each step of a package of GATE_HEAVY has a key of its own
+// name, and the test-long step, which runs the other affected packages, the key of its name and its packages,
+// "gate:test-long@<digest>": the same packages give the same key, whatever their order, and other packages another,
+// so that each gate reserves the peak the step reached over the same packages in the gates before it.
 func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 	needTools(t)
 	w := t.TempDir()
@@ -35,7 +38,14 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
 	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
 	var keys []string
-	for i, pkgs := range []string{"syntaxir.dev/sxir/internal/runtime/vm", "syntaxir.dev/sxir/pkg/runtime/libgo\nsyntaxir.dev/sxir/internal/runtime/engine\nsyntaxir.dev/sxir/internal/runtime/vm"} {
+	const vm, value = "syntaxir.dev/sxir/internal/runtime/vm", "syntaxir.dev/sxir/pkg/runtime/value"
+	sets := []string{
+		vm,
+		"syntaxir.dev/sxir/pkg/runtime/libgo\nsyntaxir.dev/sxir/internal/runtime/engine\n" + vm,
+		vm + "\n" + value,
+		value + "\n" + vm,
+	}
+	for i, pkgs := range sets {
 		affected := filepath.Join(state, "affected"+string(rune('0'+i))+".sh")
 		write(t, affected, "#!/bin/sh\nprintf '%s\\n' '"+pkgs+"'\n", 0o755)
 		if err := os.Remove(log); err != nil && !os.IsNotExist(err) {
@@ -53,13 +63,21 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 		}
 		keys = append(keys, strings.TrimSpace(string(rec)))
 	}
-	// The first gate affects no package of GATE_HEAVY, so only test-long runs; the second affects two, which run in
-	// steps of their own beside test-long, each keyed by its own name, and test-long keeps its key for the package
-	// left to it.
+	// The first gate affects no package of GATE_HEAVY, so only test-long runs; the second affects two more, which run
+	// in steps of their own beside it, each keyed by its own name, while test-long runs the same package as in the
+	// first. The third and the fourth run one other set of packages, listed in two orders.
 	libgo, engine := heavyStep("test-long", "pkg/runtime/libgo"), heavyStep("test-long", "internal/runtime/engine")
+	rest := func(pkgs ...string) string {
+		return "gate:test-long@" + gateDigest(t, pkgs...) + " t-gate.test-long"
+	}
 	want := []string{
-		"gate:test-long t-gate.test-long",
-		strings.Join(slices.Sorted(slices.Values([]string{"gate:test-long t-gate.test-long", "gate:" + libgo + " t-gate." + libgo, "gate:" + engine + " t-gate." + engine})), "\n"),
+		rest(vm),
+		strings.Join(slices.Sorted(slices.Values([]string{rest(vm), "gate:" + libgo + " t-gate." + libgo, "gate:" + engine + " t-gate." + engine})), "\n"),
+		rest(vm, value),
+		rest(vm, value),
+	}
+	if want[0] == want[2] {
+		t.Fatalf("two sets of packages have one key %q", want[0])
 	}
 	for i, k := range keys {
 		got := strings.Join(slices.Sorted(slices.Values(strings.Split(k, "\n"))), "\n")
@@ -67,6 +85,15 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 			t.Errorf("gate %d: the steps ran with the keys and tags\n%s\nwant\n%s", i, got, want[i])
 		}
 	}
+}
+
+// gateDigest is the digest that hack/gate.sh keys a step of the packages by: the first 12 hexadecimal digits of the
+// SHA-1 of the packages, sorted, one to a line.
+func gateDigest(t *testing.T, pkgs ...string) string {
+	t.Helper()
+	s := slices.Sorted(slices.Values(pkgs))
+	sum := sha1.Sum([]byte(strings.Join(s, "\n") + "\n"))
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // TestMemKeyNamesTheJobOnly checks SXIR_MEM_KEY: mg_key gives it, folded to one line, in place of the command, and a
