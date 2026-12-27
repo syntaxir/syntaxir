@@ -52,11 +52,22 @@ func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 // pass-independent rule outside a growing left recursion, a valid entry under the key of the call
 // that CallBegin reuses. The engine's call then skips the deferral of FirstCall, whose first calls
 // would otherwise never reach the strict memo, and the call is a memo hit; a miss defers as before.
+// A hit records the call as FirstCall does, so that the calls of the rule that the strict memo
+// answers count in the choice of when to stop deferring as those that the memo of the parse answers.
 // CallBegin looks the entry up again (MemoLookup), which finds it the same way.
 func (p *Parser) StrictHit(r *Rule, min int) bool {
 	if p.StrictMemo == nil || r.StrictID < 0 || !p.DeferMemo || r.Cycle != 0 && len(p.gamma) != 0 {
 		return false
 	}
+	if !p.strictHit(r, min) {
+		return false
+	}
+	p.FirstCall(r)
+	return true
+}
+
+// strictHit is the lookup of StrictHit.
+func (p *Parser) strictHit(r *Rule, min int) bool {
 	k := MemoKey{Rule: r.StrictID, Pos: p.Pos, Min: min, DocOnly: p.docOnlyMemo(r)}
 	if p.tune.PassMut == PassStrictOwnID {
 		k.Rule = r.ID
