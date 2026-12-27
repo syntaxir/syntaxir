@@ -402,7 +402,7 @@ func (d *Document) snapshotWith(o state.ParseOptions, legacy **valueimpl.Node) (
 		}
 		returnedError := copySnapshotError(p, err)
 		p.Control.Check()
-		candidate := &Snapshot{version: d.Version(), unit: d.Unit(), text: out.String(), graph: graph, parseError: err, stats: p.ReportedStats()}
+		candidate := &Snapshot{version: d.Version(), unit: d.Unit(), text: out.String(), graph: graph, parseError: err, stats: d.stats}
 		nextOutput := input.OutputMayHaveChanged
 		if d.changes != nil && d.changes.previous != nil {
 			nextOutput = input.OutputChanged

@@ -67,6 +67,9 @@ type Tuning struct {
 	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
 	// driver of the passes (the other Pass constants), for the tests of the passes.
 	PassMut int
+	// DocPassMut, when not 0, breaks the two memos of a Document with recovery enabled (the DocPass
+	// constants), for the tests of the Document's passes.
+	DocPassMut int
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -147,4 +150,28 @@ const (
 	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
 	// the recovery program instead of its ID in the strict program (Rule.StrictID).
 	PassStrictOwnID
+)
+
+// The settings of Tuning.DocPassMut.
+const (
+	// DocPassShareNone runs the recovery pass of a Document without reading the strict memo.
+	DocPassShareNone = iota + 1
+	// DocPassOneMemo runs both passes of a Document on the strict memo.
+	DocPassOneMemo
+	// DocPassEditStrictOnly applies an edit of a Document to the strict memo only.
+	DocPassEditStrictOnly
+	// DocPassAbortKeepsOther drops only the memo of the pass that an interruption stops.
+	DocPassAbortKeepsOther
+	// DocPassStatsLast reports the counts of the last pass of a parse as the parse's.
+	DocPassStatsLast
+	// DocPassMemoryOwnOnly leaves the memo of the other pass out of the memory of a pass.
+	DocPassMemoryOwnOnly
+	// DocPassLimitDropsBoth drops both memos when the missing-token limit stops the recovery pass.
+	DocPassLimitDropsBoth
+	// DocPassStreamTopHit answers the top call of a start rule with #stream from the strict memo in
+	// the strict pass of a Document also when the entry is a failure.
+	DocPassStreamTopHit
+	// DocPassReleaseBoth drops both memos of a Document whose caches pass its memory limit, where
+	// releasing the recovery memo would bring them within it.
+	DocPassReleaseBoth
 )

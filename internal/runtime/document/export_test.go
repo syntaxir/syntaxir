@@ -28,26 +28,47 @@ func SetMaxEdits(n int) (restore func()) {
 	return func() { maxEdits = old }
 }
 
-func (d *Document) Memo() *state.MemoTable                  { return d.memo }
+// The memo and records of the strict pass, which is the one pass of a Document without recovery
+// enabled.
+func (d *Document) Memo() *state.MemoTable                  { return d.strict.memo }
 func (d *Document) PendingEdits() int                       { return len(d.edits) }
 func (d *Document) RetainedBytes() uint64                   { return d.retainedBytes() }
-func (d *Document) Runs() map[state.RunKey]*state.RunRecord { return d.runs }
+func (d *Document) Runs() map[state.RunKey]*state.RunRecord { return d.strict.runs }
 func (d *Document) SetRuns(r map[state.RunKey]*state.RunRecord) {
-	d.runs = r
+	d.strict.runs = r
 }
-func (d *Document) RunGen() uint32                           { return d.runGen }
+func (d *Document) RunGen() uint32 { return d.strict.runGen }
+
+// HasRecoveryMemo reports whether the Document keeps a recovery memo.
+func (d *Document) HasRecoveryMemo() bool { return d.recovery != nil }
+
+// RecoveryMemo returns the recovery memo, or nil.
+func (d *Document) RecoveryMemo() *state.MemoTable {
+	if d.recovery == nil {
+		return nil
+	}
+	return d.recovery.memo
+}
+
+// RecoveryRuns returns the run records of the recovery memo, or nil.
+func (d *Document) RecoveryRuns() map[state.RunKey]*state.RunRecord {
+	if d.recovery == nil {
+		return nil
+	}
+	return d.recovery.runs
+}
 func (d *Document) Kids() []*valueimpl.Node                  { return d.kids }
 func (d *Document) SetKids(k []*valueimpl.Node)              { d.kids = k }
-func (d *Document) Machine() state.BackendState              { return d.machine }
-func (d *Document) SetMachine(m state.BackendState)          { d.machine = m }
+func (d *Document) Machine() state.BackendState              { return d.strict.machine }
+func (d *Document) SetMachine(m state.BackendState)          { d.strict.machine = m }
 func (d *Document) Input() *state.Input                      { return &d.in }
-func (d *Document) Resumed() int                             { return d.resumed }
+func (d *Document) Resumed() int                             { return d.strict.resumed }
 func (d *Document) Edits() []state.DocEdit                   { return d.edits }
 func (d *Document) SetEdits(e []state.DocEdit)               { d.edits = e }
 func (d *Document) SetSequence(n uint64)                     { d.sequence = n }
 func (d *Document) SetDefaultTrace(f func(state.TraceEvent)) { d.defaults.Trace = f }
 func (d *Document) Start() string                            { return d.start }
-func (d *Document) Runner() Runner                           { return d.runner }
+func (d *Document) Runner() Runner                           { return d.strict.runner }
 func (d *Document) HasPreviousSnapshot() bool                { return d.previousSnapshot.Value() != nil }
 func (d *Document) ChangeBaseline() *Snapshot                { return d.changes.previous }
 func (d *Document) ParseWithCapture(o state.ParseOptions, capture func(*state.Parser, value.Node, error) error) (value.Node, error) {

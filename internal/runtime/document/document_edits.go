@@ -130,9 +130,8 @@ func (d *Document) EditBatch(base DocumentVersion, edits ...input.TextEdit) erro
 	// Publication follows all ordinary failure points. No Parse is performed;
 	// old result Nodes remain untouched until a later ordinary Parse.
 	d.in = in
-	d.memo = state.NewMemoTable()
-	d.edits, d.runs, d.kids, d.machine = nil, nil, nil, nil
-	d.runGen, d.resumed = 0, 0
+	d.resetPasses()
+	d.edits = nil
 	d.sequence++
 	d.recordEdit(base, edits)
 	return nil
