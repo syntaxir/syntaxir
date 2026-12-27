@@ -4,6 +4,7 @@ package engine
 
 import (
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -144,6 +145,59 @@ func TestRecoveryPassesReaderAtRereads(t *testing.T) {
 					t.Errorf("mutant keeping the input, limit %d: %v, want a memory stop", hi, err)
 				}
 				checkReaderMatchesString(t, prog, invalid, o)
+			})
+		}
+	}
+}
+
+// changingSource is an io.ReaderAt whose content changes when changed is set: it becomes short,
+// or, when fail is not nil, fails every read with fail.
+type changingSource struct {
+	full, short string
+	fail        error
+	changed     bool
+}
+
+func (s *changingSource) ReadAt(b []byte, off int64) (int, error) {
+	if !s.changed {
+		return strings.NewReader(s.full).ReadAt(b, off)
+	}
+	if s.fail != nil {
+		return 0, s.fail
+	}
+	return strings.NewReader(s.short).ReadAt(b, off)
+}
+
+// TestRecoveryPassesReaderAtChanges checks that a parse of an io.ReaderAt whose source changes
+// after its strict pass returns the error of reading it again in the recovery pass: a source that
+// became shorter than the size of the parse fails as a short source, wrapping io.ErrUnexpectedEOF,
+// and a source that fails a read fails with the reader's own error.
+func TestRecoveryPassesReaderAtChanges(t *testing.T) {
+	t.Parallel()
+	prog, _ := compileReaderCommits(t, "rule main = xs:stmt* $$\nrule stmt = name \";\" #missing \"\\n\"?\nrule name = [a-z] [0-9]", 1)
+	invalid := strings.Repeat("a1;\n", 400) + "a1\nb2" + strings.Repeat("a1;\n", 4) + "!"
+	errRead := errors.New("the source is gone")
+	for _, c := range []struct {
+		name string
+		src  changingSource
+		want error
+	}{
+		{"shorter", changingSource{full: invalid, short: invalid[:len(invalid)/2]}, io.ErrUnexpectedEOF},
+		{"read error", changingSource{full: invalid, fail: errRead}, errRead},
+	} {
+		for _, b := range []Backend{Bytecode, BytecodeIterative} {
+			t.Run(c.name+"/"+b.String(), func(t *testing.T) {
+				src := c.src
+				passes := 0
+				o := ParseOptions{Backend: b, MissingTokens: 8, Expectations: true}
+				o.Tune.PassEnd = func(*state.Parser, error) {
+					passes++
+					src.changed = true
+				}
+				n, err := prog.ParseReaderAtWith("main", &src, int64(len(invalid)), o)
+				if !errors.Is(err, c.want) || passes != 2 || n.IsValid() {
+					t.Errorf("%v in %d passes (node %v), want %v after the recovery pass", err, passes, n.IsValid(), c.want)
+				}
 			})
 		}
 	}
