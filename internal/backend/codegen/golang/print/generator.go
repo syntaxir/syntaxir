@@ -604,7 +604,7 @@ type Generator struct {
 	// keeps checkpoints (plandata.StreamBody).
 	start      *common.Rule
 	streamBody bool
-	streamErr   error
+	streamErr  error
 	// plainCalled holds the plain rules that a generated call refers to by their wrapper
 	// (ruleCall). wrappers are the methods of the plain rules, which dropUnusedWrappers keeps only
 	// for the rules in plainCalled.

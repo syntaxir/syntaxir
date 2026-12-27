@@ -223,10 +223,10 @@ func (c *BudgetControl) releasePass() {
 // before the recovery pass allocates its own.
 type passReleaser interface{ ReleasePass() }
 
-// moveReaderInput moves the input of p, the parser of a reader parse whose strict pass has ended, to
-// q, the parser of its recovery pass, which reads it from its start: the window keeps all that the
-// reader yielded (streamInput.whole), so the reader is not read again, and the reads that follow
-// observe the counter of q.
+// moveReaderInput moves the input of p, the parser of a reader or stream parse whose strict pass has
+// ended, to q, the parser of its recovery pass, which reads it from its start: the window keeps all
+// that the reader yielded (streamInput.whole), so the reader is not read again, and the reads that
+// follow observe the counter of q.
 func (p *Parser) moveReaderInput(q *Parser) {
 	s := p.Stream
 	p.Stream = nil
