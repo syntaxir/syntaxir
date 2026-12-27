@@ -182,10 +182,11 @@ it: an implementation may reuse it for a later entry.`})
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QPruned}, {Coef: 3, Quantity: QCovered}}},
 		Contract: `Removes the entries stored at positions before pos and raises the floor of the memo to pos.
 Below the floor the memo keeps nothing: a lookup there finds no entry, and a store there returns its
-entry without keeping it. The removed entries are no longer valid; entries at or after pos are
-unchanged.`,
-		Requires: `pos is at least the floor (memo.floor). The handles of the removed entries are not used
-after the prune: an implementation may reuse them for later entries.`})
+entry, which reads the result stored, without keeping it. The removed entries and the entries that
+stores below the floor returned are no longer valid; entries at or after pos are unchanged.`,
+		Requires: `pos is at least the floor (memo.floor). The handles of the removed entries and of the
+entries that stores below the floor returned are not used after the prune: an implementation may
+reuse them for later entries.`})
 	m.AddOp(&code.Op{Name: "memo.floor", Component: Memo, Results: []code.Type{code.TInt}, Reads: []string{Memo},
 		Features: []string{Stream},
 		Contract: `Returns the floor of the memo: 0 at the start of a parse, then the position of the last

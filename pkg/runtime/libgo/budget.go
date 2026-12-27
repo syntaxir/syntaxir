@@ -549,14 +549,16 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 }
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
-// (joinStored), and returns the entry it keeps.
+// (joinStored), and returns the entry it keeps. The entry it does not keep goes back to the table
+// (memoTable.retire); a store at a position that a stream prune has passed keeps none and returns an
+// entry that no key holds (memoTable.discard).
 func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
 	if p.Stream != nil {
 		if p.countsMemory() {
 			p.Control.noteStored(pos)
 		}
 		if pos -= p.Stream.memoBase; pos < 0 {
-			return e
+			return p.memo.discard(e)
 		}
 	}
 	if p.memoControlled() {
@@ -637,6 +639,9 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
+		if replaced != e {
+			t.retire(e)
+		}
 		return replaced
 	}
 	// Commit the completed key/slot array and link together, with no further

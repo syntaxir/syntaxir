@@ -60,7 +60,7 @@ func TestMemoPutReleasesReplacedEntry(t *testing.T) {
 				var old *memoEntry
 				for i := 0; i < chain.keys; i++ {
 					e := table.alloc()
-					e.node, e.ok, e.end = new(valueimpl.Node), true, pos+1
+					e.node, e.ok, e.end = new(valueimpl.Node), true, int32(pos+1)
 					table.putAny(p, rule, pos, 0, envOf(i), e)
 					if i == chain.key {
 						old = e
@@ -87,6 +87,124 @@ func TestMemoPutReleasesReplacedEntry(t *testing.T) {
 					t.Fatalf("storing the stored entry again retired it")
 				}
 			})
+		}
+	}
+}
+
+// TestMemoPutRetiresTheEntryItDoesNotKeep checks that a store whose join keeps the entry stored under
+// the key, as that of a silent result over one evaluated outside a lookahead does (joinStored), gives
+// the new entry back to the free list, with and without budget controls, as the engine's table does.
+// A stream that made such a store on every element held one more charged entry per element.
+func TestMemoPutRetiresTheEntryItDoesNotKeep(t *testing.T) {
+	const pos, rule = 3, 1
+	for _, budgeted := range []bool{false, true} {
+		p := &Parser{}
+		if budgeted {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+		table := &p.memo
+		x := table.alloc()
+		x.node, x.ok, x.end = new(valueimpl.Node), true, pos+1
+		if got := p.memoPut(rule, pos, 0, nil, false, x); got != x {
+			t.Fatalf("budgeted=%v: the first store kept %p, not the stored entry", budgeted, got)
+		}
+		e := table.alloc()
+		e.node, e.ok, e.end, e.silent = new(valueimpl.Node), true, pos+1, true
+		if got := p.memoPut(rule, pos, 0, nil, false, e); got != x {
+			t.Fatalf("budgeted=%v: the silent store kept %p, not the entry stored before", budgeted, got)
+		}
+		if table.free != e || e.node != nil {
+			t.Fatalf("budgeted=%v: the entry the store did not keep is not back on the free list", budgeted)
+		}
+	}
+}
+
+// TestMemoPutBelowTheStreamFloorKeepsTheEntryUntilThePrune checks that a store at a position that a
+// stream prune has passed keeps no entry: it returns its own entry, which no key holds and which reads
+// the result it stored, so that two such stores return two entries, and the next prune gives them
+// back to the free list (spec/exec-ir/operations.md, memo.prune).
+func TestMemoPutBelowTheStreamFloorKeepsTheEntryUntilThePrune(t *testing.T) {
+	for _, budgeted := range []bool{false, true} {
+		p := &Parser{Stream: &streamInput{memoBase: 10}}
+		if budgeted {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+		table := &p.memo
+		e := table.alloc()
+		e.node, e.ok, e.end = new(valueimpl.Node), true, 12
+		if got := p.memoPut(1, 5, 0, nil, false, e); got != e {
+			t.Fatalf("budgeted=%v: a store below the floor returned %p, not its entry %p", budgeted, got, e)
+		}
+		f := table.alloc()
+		f.node, f.ok, f.end = new(valueimpl.Node), true, 14
+		if got := p.memoPut(2, 3, 0, nil, false, f); got != f {
+			t.Fatalf("budgeted=%v: the second store below the floor returned %p, not its entry %p", budgeted, got, f)
+		}
+		if !e.ok || e.end != 12 || e.node == nil || f.end != 14 {
+			t.Fatalf("budgeted=%v: the entries stored below the floor read ends %d and %d, want 12 and 14", budgeted, e.end, f.end)
+		}
+		if table.free != nil {
+			t.Fatalf("budgeted=%v: an entry stored below the floor went back to the table before the prune", budgeted)
+		}
+		p.pruneStreamMemo(10)
+		if table.discarded != nil || e.node != nil || f.node != nil || e.ok || f.ok {
+			t.Fatalf("budgeted=%v: the prune did not give the entries stored below the floor back", budgeted)
+		}
+		if a, b := table.alloc(), table.alloc(); (a != e || b != f) && (a != f || b != e) {
+			t.Fatalf("budgeted=%v: the table allocated %p and %p, not the entries it took back", budgeted, a, b)
+		}
+	}
+}
+
+// TestStreamMemoDiscardedWithinTheNesting checks the bound of the entries that stores below the
+// stream floor keep: only the calls in progress at a prune began before its floor, so a stream whose
+// repetition runs inside depth nested calls keeps at most depth such entries, whatever its length,
+// and each prune gives them back, as the engine's table does (state.MemoTable.Prune).
+func TestStreamMemoDiscardedWithinTheNesting(t *testing.T) {
+	const depth, n = 4, 8192
+	for _, budgeted := range []bool{false, true} {
+		p := &Parser{Stream: &streamInput{}}
+		if budgeted {
+			p.setControl(newBudgetControl(sxirruntime.Limits{Memory: 1 << 40}))
+		}
+		table := &p.memo
+		discarded := func() int {
+			k := 0
+			for e := table.discarded; e != nil; e = e.next {
+				k++
+			}
+			return k
+		}
+		store := func(rule, pos int) {
+			e := table.alloc()
+			e.node, e.ok, e.end = new(valueimpl.Node), true, int32(pos+1)
+			p.memoPut(rule, pos, 0, nil, false, e)
+		}
+		most := 0
+		// The calls that enclose the repetition start at 0..depth-1; the repetition's elements store
+		// at their positions and the stream prunes after each.
+		for pos := depth; pos < n+depth; pos++ {
+			store(1, pos)
+			p.pruneStreamMemo(pos + 1)
+			if got := discarded(); got != 0 {
+				t.Fatalf("budgeted=%v: the prune to %d left %d entries stored below the floor", budgeted, pos+1, got)
+			}
+		}
+		floor := p.Stream.memoBase
+		if floor <= depth {
+			t.Fatalf("budgeted=%v: the stream never pruned past the enclosing calls: floor %d", budgeted, floor)
+		}
+		// The enclosing calls end, innermost first, each storing below the floor.
+		for pos := depth - 1; pos >= 0; pos-- {
+			store(2, pos)
+			most = max(most, discarded())
+		}
+		if most != depth {
+			t.Fatalf("budgeted=%v: the stream kept at most %d entries stored below the floor, want the %d enclosing calls", budgeted, most, depth)
+		}
+		p.pruneStreamMemo(floor)
+		if got := discarded(); got != 0 {
+			t.Fatalf("budgeted=%v: a prune left %d entries stored below the floor", budgeted, got)
 		}
 	}
 }
