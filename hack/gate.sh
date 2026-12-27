@@ -175,7 +175,8 @@ export GATE_HEAVY='syntaxir.dev/sxir/internal/backend/codegen/golang/print synta
 #   shard K N   shard K of N of internal/backend/codegen/golang/print, the longest package: the top-level tests (Test,
 #               Fuzz and Example functions, from go test -list), every N-th one from the K-th in sorted order; N 1 is
 #               the package unsharded;
-#   rest        every other affected package, with OWN, the packages that have steps of their own, left out.
+#   rest        every other affected package, with OWN, the packages that have steps of their own, left out; the
+#               gate leaves the step out when the affected packages are known and all of them have steps of their own.
 # The gate plans the pkg and shard parts only for affected packages (failing closed: when the affected packages
 # cannot be computed, every one of them is planned), so these parts run their package without asking again. The rest
 # part computes the affected packages when it runs and fails closed: when they cannot be computed it runs every
@@ -340,6 +341,12 @@ test_steps() {
 	affected_load
 	if [ "$aff_state" = ok ]; then
 		rest=$(printf '%s\n' "$aff_raw" | grep -v '^#' | grep -Fvx -f <(printf '%s\n' ${own:-none}) | tr '\n' ' ' || true)
+		# Every affected package has a step of its own (a change to the queue scripts affects archtest alone): the step
+		# would queue for a reservation only to test nothing.
+		if [ -z "${rest// /}" ]; then
+			skipstep "$name" "every affected package has a step of its own"
+			return 0
+		fi
 	fi
 	step "$name" "$what of the affected packages without a step of their own" "$(affected_cmd "$args" rest "${own# }")" beside "SXIR_MEM_PROCS=$rest_procs" "$rest"
 }
