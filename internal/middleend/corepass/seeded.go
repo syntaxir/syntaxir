@@ -16,7 +16,8 @@ var SeededDirectOnly bool
 // L that it reaches by left calls. So L and R are on one left-recursion cycle, and the element makes a
 // left call of a rule of that cycle. The converse need not hold: a seeded repetition may never read
 // such a growth. A repetition is seeded if this holds of the left calls of a parse with token
-// insertion or of those of a parse without it.
+// insertion or of those of a parse without it. The left calls of a strict pass are among the latter,
+// so a cycle of a strict pass adds no seeded repetition.
 func (f *Facts) SeededRepeats() map[*core.Repeat]bool {
 	c, seeded := f.c, map[*core.Repeat]bool{}
 	for _, id := range c.order {
@@ -25,12 +26,12 @@ func (f *Facts) SeededRepeats() map[*core.Repeat]bool {
 			if cycle == 0 || ins && !c.inserts {
 				continue
 			}
-			c.atStart(c.m.Rules[id].Body, ins, func(n core.Node) {
+			c.atStart(c.m.Rules[id].Body, analysisOf(ins), func(n core.Node) {
 				rep, ok := n.(*core.Repeat)
 				if !ok || seeded[rep] {
 					return
 				}
-				for _, k := range c.leftCalls(rep.Body, nil, ins) {
+				for _, k := range c.leftCalls(rep.Body, nil, analysisOf(ins)) {
 					if c.cycle(k, ins) == cycle && (!SeededDirectOnly || c.rules[k].Leader) {
 						seeded[rep] = true
 						return
