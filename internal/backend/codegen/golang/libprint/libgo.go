@@ -688,6 +688,14 @@ func goTarget(s goSpec) *print.Target {
 			return "p.ctxPush(&" + a[0] + ")"
 		case "ctx.pop":
 			return "p.ctxPop(&" + a[0] + ")"
+		case "ctx.readsBegin":
+			return a[0] + ".outerReads, p.readSeed = p.readSeed, false"
+		case "memo.keepRead":
+			return a[0] + ".setReadSeed(p.readSeed)"
+		case "ctx.readsEnd":
+			return "p.readSeed = p.readSeed || " + a[0] + ".outerReads"
+		case "ctx.replayRead":
+			return "p.replayRead(&" + a[0] + ".memoSide)"
 		case "ctx.storeMemo":
 			return "storeMemo"
 		case "ctx.storeCtx":

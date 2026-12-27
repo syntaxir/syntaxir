@@ -223,7 +223,18 @@ func recordOf[V any](r *RunStateOf[V], gen uint32) *runRecordOf[V] {
 // seedRead counts a read of the seed of a growth, or a reuse of a result that depends on seeds, of
 // the growths from gamma[i] on: a run in which one happens is not recorded (runClean). The engine
 // also logs i for a test; the library needs only the count.
-func (p *Parser) seedRead(int) { p.seedReads++ }
+func (p *Parser) seedRead(int) {
+	p.seedReads++
+	p.readSeed = true
+}
+
+// replayRead counts the reuse of the memo entry of m as a read of a seed if its evaluation read one.
+// The growth of that seed ended within the evaluation, so the reuse reads the seed of none in progress.
+func (p *Parser) replayRead(m *memoSide) {
+	if m.readSeed() {
+		p.seedRead(len(p.gamma))
+	}
+}
 
 // runBytes returns the bytes of the run records runs, as a parse under a memory limit counts them.
 func runBytes[V any](runs map[runKey]*runRecordOf[V]) uint64 {

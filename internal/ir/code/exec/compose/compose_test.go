@@ -98,6 +98,11 @@ type ctxModel struct {
 	ops        []string
 	kept       []*result
 	present    map[*ref.Entry]bool
+	// reads is the note of the evaluation in progress (ctx.readsBegin), outerReads those of the
+	// evaluations around it, and entryReads the notes kept with the entries.
+	reads      bool
+	outerReads []bool
+	entryReads map[*ref.Entry]bool
 }
 
 // result is a result that the context of a call keeps, or the last result of a growth.
@@ -143,7 +148,7 @@ func resultOf(x any) *result {
 
 func newMachine() *machine {
 	return &machine{Model: ref.New(ref.Config{Rules: 4, MaxDepth: 100}), exps: map[*ref.Entry]record{},
-		ctx: ctxModel{store: 1, present: map[*ref.Entry]bool{}}, examined: map[*ref.Entry]int64{}}
+		ctx: ctxModel{store: 1, present: map[*ref.Entry]bool{}, entryReads: map[*ref.Entry]bool{}}, examined: map[*ref.Entry]int64{}}
 }
 
 func (m *machine) UseRegisters(regs map[string]any) { m.regs = regs }
@@ -458,6 +463,20 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{int64(2)}
 	case "memo.setPresent":
 		m.ctx.present[entryOf(args[0])] = true
+		return nil
+	case "ctx.readsBegin":
+		m.ctx.outerReads, m.ctx.reads = append(m.ctx.outerReads, m.ctx.reads), false
+		return nil
+	case "memo.keepRead":
+		m.ctx.entryReads[entryOf(args[0])] = m.ctx.reads
+		return nil
+	case "ctx.readsEnd":
+		n := len(m.ctx.outerReads) - 1
+		m.ctx.reads = m.ctx.reads || m.ctx.outerReads[n]
+		m.ctx.outerReads = m.ctx.outerReads[:n]
+		return nil
+	case "ctx.replayRead":
+		m.ctx.reads = m.ctx.reads || m.ctx.entryReads[entryOf(args[0])]
 		return nil
 	case "ctx.keep":
 		errs, _ := args[9].([]string)

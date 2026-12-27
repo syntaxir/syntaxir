@@ -160,6 +160,7 @@ func testGeneratedDocumentLeftRecursionMemberReparse(t *testing.T) {
 	}
 	cases := append(codegentest.LeftRecursionMemberCases(), codegentest.LeftRecursionMemberSeedCases()...)
 	cases = append(cases, codegentest.LeftRecursionMemberDocumentCases()...)
+	cases = append(cases, codegentest.LeftRecursionRunCases()...)
 	diffs, compared := runMemberDocuments(t, cases, codegentest.LibCopy())
 	for i, c := range cases {
 		for _, d := range diffs[i] {
@@ -245,6 +246,37 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 			}
 			if !found {
 				t.Errorf("%s: no difference (%s) with the results kept", c.Name, typed)
+			}
+		}
+	}
+}
+
+// TestGeneratedDocumentLeftRecursionRunControl is the negative control of the cases of
+// LeftRecursionRunCases in TestGeneratedDocumentLeftRecursionMemberReparse: with a library whose reuse
+// of a memo entry does not count the seeds that its evaluation read, each differs from a parse from
+// scratch, untyped and typed.
+func TestGeneratedDocumentLeftRecursionRunControl(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	codegentest.PinOrdinary(t)
+	const anchor = "\tif m.readSeed() {\n"
+	rt := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name != "document_runs.go" {
+			return src
+		}
+		if strings.Count(src, anchor) != 1 {
+			t.Fatalf("runtime anchor changed: %q", anchor)
+		}
+		return strings.Replace(src, anchor, "\tif false {\n", 1)
+	}, nil)
+	cases := codegentest.LeftRecursionRunCases()
+	diffs, _ := runMemberDocuments(t, cases, rt)
+	for i, c := range cases {
+		for _, typed := range []string{"typed=false", "typed=true"} {
+			if !strings.Contains(strings.Join(diffs[i], "\n"), typed) {
+				t.Errorf("%s: no difference (%s) with the reads of the entries forgotten", c.Name, typed)
 			}
 		}
 	}

@@ -190,6 +190,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 			p.lw = Min2(p.lw, start+-1)
 		}
 		p.Stats.Reused++
+		p.replayRead(e)
 		p.MergeExpected(int(e.Far), e.Exps())
 		if e.shift() != 0 {
 			p.shiftResult(e)
@@ -230,6 +231,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	if c.framed {
 		p.pushFrame(p.Pos, c.gp)
 	}
+	c.outerReads, p.readSeed = p.readSeed, false
 	oldExamined, oldLow := p.Hw, p.lw
 	p.Hw, p.lw = start, start
 	m := p.Isolate(start)
@@ -285,6 +287,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			entry.Far = int32(far)
 			entry.SetExps(p.Memo, kept)
 			entry.Examined, entry.From, entry.Positional = uint32(p.Hw), int32(p.lw), false
+			entry.setReadSeed(p.readSeed)
 			if r.Positional {
 				entry.Positional = true
 			}
@@ -310,6 +313,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	if c.framed {
 		p.mergeDeps(c.ds)
 	}
+	p.readSeed = p.readSeed || c.outerReads
 	p.MergeExpected(far, inner)
 	p.Hw = max(oldExamined, p.Hw)
 	p.lw = Min2(oldLow, p.lw)

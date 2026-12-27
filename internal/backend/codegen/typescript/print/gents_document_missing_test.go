@@ -45,8 +45,8 @@ type tsDocumentInsertionRun struct {
 // prints one JSON line for each: the differences of its parses from the parses from scratch of the
 // same text with the same limit, and the compute units of each parse. Given "typed", the parses are
 // those of parseValue. Each parse of a Document is compared after a first parse, after each edit, again
-// without an edit, observed and after the observed parse; a parse that changes the limit must be
-// rejected.
+// without an edit, observed and after the observed parse; a parse that changes a positive limit must
+// be rejected.
 const tsDocumentInsertionScript = `import { readFileSync } from "node:fs";
 const runs = JSON.parse(readFileSync("runs.json", "utf8"));
 const typed = process.argv[2] === "typed";
@@ -58,11 +58,7 @@ for (const v of runs) {
   const res = { diffs: [], units: [] };
   const show = (r) => (typed ? JSON.stringify(r.value, replacer) : m.marshal(r.node)) + " " + (r.error === null ? "null" : r.error.message);
   const made = m.createDocument(bytesOf(v.first), { unit, missingTokens: v.limit });
-  if (made.error !== null) {
-    res.diffs.push("createDocument: " + made.error.message);
-    console.log(JSON.stringify(res));
-    continue;
-  }
+  if (made.error !== null) throw made.error;
   const d = made.document;
   const parse = (what, extra) => {
     const report = { units: 0 };
@@ -74,8 +70,10 @@ for (const v of runs) {
     if (show(r) !== show(fresh)) res.diffs.push(what + ", text " + JSON.stringify(Buffer.from(text).toString("latin1")) + ":\n document     " + show(r) + "\n from scratch " + show(fresh));
   };
   parse("first parse", {});
-  const changed = typed ? d.parseValue({ missingTokens: v.limit + 1 }) : d.parse({ missingTokens: v.limit + 1 });
-  if (changed.error === null || !changed.error.message.includes("missing-token limit")) res.diffs.push("a parse with the limit " + (v.limit + 1) + " was not rejected: " + show(changed));
+  if (v.limit !== 0) {
+    const changed = typed ? d.parseValue({ missingTokens: v.limit + 1 }) : d.parse({ missingTokens: v.limit + 1 });
+    if (changed.error === null || !changed.error.message.includes("missing-token limit")) res.diffs.push("a parse with the limit " + (v.limit + 1) + " was not rejected: " + show(changed));
+  }
   for (const e of v.edits) {
     const err = d.edit(e.start, e.end, bytesOf(e.text));
     if (err !== null) {
@@ -93,6 +91,7 @@ for (const v of runs) {
 
 // tsDocumentInsertionMismatches generates a TypeScript parser with a Document for each case, with the
 // library that patch changes, runs the Document comparisons of every case at documentInsertionLimits,
+// or at the limit 0 for a grammar without #missing,
 // and describes each parse that differs from the parse from scratch, and each change of the limit that
 // is not rejected. With units, it also describes each run whose parses count other compute units than
 // the engine's Document along the same edits. With typed, the parsers are generated with types and the
@@ -124,8 +123,12 @@ func tsDocumentInsertionMismatches(t *testing.T, node string, cases []codegentes
 		if units {
 			prog = compileBare(t, c.Src, check.Options{})
 		}
+		limits := documentInsertionLimits
+		if !strings.Contains(c.Src, "#missing") {
+			limits = []int{0} // a parser without #missing takes no other limit
+		}
 		for _, bytes := range []bool{false, true} {
-			for _, limit := range documentInsertionLimits {
+			for _, limit := range limits {
 				v := tsDocumentInsertionRun{Case: i, First: base64.StdEncoding.EncodeToString([]byte(c.Inputs[0])), Bytes: bytes, Limit: limit}
 				text := c.Inputs[0]
 				var edits []string
