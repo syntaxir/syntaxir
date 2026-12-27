@@ -3,6 +3,9 @@
 - **Status**: Accepted
 - **Author**: @ornew
 - **Date**: 2026-12-13
+- **Amended by**: [107](107-strict-first-recovery.md), for parses with recovery enabled: the fast tier serves their
+  strict pass and strict-only parses, a failing `#recover` body and a syntax failure of a strict pass are no
+  bail-outs, and the Non-Goal on missing-token insertion narrows to the recovery pass
 
 ## Summary
 

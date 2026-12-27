@@ -7,8 +7,9 @@ rejects a version it does not know.
 ## Scope and Terminology
 
 A **fixture suite** is a JSON object that names a grammar and lists cases: an input and the expected outcome of
-parsing it. An **outcome** is `accepted` (the whole input matched without recovery), `recovered` (the whole input
-matched after `#recover`) or `rejected` (the parse failed). A **golden** is an expected value recorded in the suite
+parsing it. An **outcome** is `accepted` (the whole input matched, with no syntax errors), `recovered` (the whole input
+matched only with [recovery](parsing.md#strict-first-recovery), and the parse returns the tree with syntax errors) or
+`rejected` (the parse failed). A **golden** is an expected value recorded in the suite
 (a node, a span or the locations of syntax errors). An **edit sequence** is the log of one run of the edit fuzzer: the
 initial text, then edit, undo, redo and checkpoint operations.
 

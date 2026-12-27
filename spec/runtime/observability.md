@@ -88,12 +88,15 @@ The engine reports the calls that its backend makes, as defined in
 A trace or a profile sees each pass of [strict-first
 recovery](parsing.md#strict-first-recovery) as a pass of its own: the calls of the
 strict pass, and then, when that pass fails and recovery is enabled, the calls of
-the recovery pass.
+the recovery pass. The call of the start rule appears once in each pass, and each
+event names its pass. A parse without recovery enabled reports its events in the
+strict pass.
 
 A `TraceEvent` has the following fields.
 
 | Field | Meaning |
 |:--|:--|
+| `Pass` | The pass of the call: strict or recovery |
 | `Kind` | `TraceEnter`, reported when a rule is called before the memo is consulted, or `TraceExit`, reported when the call returns |
 | `Rule` | The name of the rule that is called |
 | `Level` | The minimum binding level of the call: the number of levels looser than the one a [level-restricted call](../language/operators-rule.md#level-restricted-calls) `level(e, name)` names, which applies the operators of the named level and of the tighter ones, or 0 for a call without a level. A call restricted to the loosest level applies every level, as a call without a level does, so it is the same call, with `Level` 0, and shares its memo entries and growths |
@@ -209,11 +212,12 @@ cost of measuring them and are comparable with each other only.
 
 `Profile.Snapshot()` returns a `ProfileSnapshot`, an owned copy of the counts
 with the rules sorted by name and each rule's skip reasons sorted by reason. It
-has the totals `Parses`, `Entered`, `Calls`, `Evals`, `MemoHits`, `Skipped`,
+has the totals, over both passes of a parse, `Parses`, `Entered`, `Calls`, `Evals`, `MemoHits`, `Skipped`,
 `ReusedElements` (completed root calls only, counted once), `Examined` (over
 completed root calls, the input from each call's position to its `Examined`),
 `Time` (the time of the completed root calls) and `Rules`, a list of
-`RuleProfile`. `ProfileSnapshot.Hints()` returns a list of lines of text that point at costly
+`RuleProfile`. Beside those totals and rows, a snapshot gives the rows of each
+[pass](parsing.md#strict-first-recovery) apart. `ProfileSnapshot.Hints()` returns a list of lines of text that point at costly
 rules, most important first; they are heuristics. `Profile.Hotspot()` returns the
 name of the rule with the greatest `MaxEvals` among the rules that evaluated
 twice or more at one position and level, ties going to the greater `Repeats` and
@@ -299,7 +303,8 @@ Every exit event MUST report in `Examined` the call's exact examined end, as
 Trace callbacks receive a copied event synchronously. Generated events carry no
 parser state: their `LineCol` returns 0, 0, `Text` returns the empty string, and
 `Failure` and `Recovered` return nil. In JSON an event has the keys `kind` (the
-string `"enter"`, `"exit"` or `"skipped"`), `rule`, `level`, `depth`, `pos`,
+string `"enter"`, `"exit"` or `"skipped"`), `pass` (`"strict"` or
+`"recovery"`), `rule`, `level`, `depth`, `pos`,
 `lookahead`, `matched`, `end`, `memo`, `evals`, `reusedElements`, `examined`
 and `skipReason`. Callback panics propagate with their original value after
 cleanup. Trace state is local to one invocation.

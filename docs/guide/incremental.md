@@ -56,6 +56,10 @@ runs the grammar from the start rule as usual, but each rule call that finds a v
 running. A long repetition is not even run element by element: it **resumes** its run from the last parse (see
 [What is reused, and why](incremental-reuse.md#what-is-reused-and-why)). The result is always the same as parsing the new text from scratch. For an application-level check, compare the tree, positions and syntax errors after representative edits with a fresh parse.
 
+A grammar with `#recover` or `#missing` is parsed [without recovery first](recovery.md#when-recovery-runs), and a
+Document keeps a memo table for each of the two runs. Edits apply to both, so a text that stays invalid reuses both,
+and an edit back to a valid text reuses the first.
+
 Intermediate calls in an indirect left recursion can depend on an unfinished
 seed whose eventual input range is not part of the call's own range. These
 results, and calls that depend on them, are recomputed after any edit. A completed head retains

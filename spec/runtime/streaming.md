@@ -143,32 +143,55 @@ A `Parser` supports any number of concurrent stream parses; each has its own sta
 
 ### Recovery in a Stream
 
-A stream parse with [recovery enabled](parsing.md#strict-first-recovery) cannot
-go back before an element that it has delivered. Its strict pass delivers
-elements as they match, so it determines every element that it delivers. A
-**commit point** is the end of the last delivered element, or the start of the
-input while none is delivered. When the strict pass fails, the recovery pass
-**resumes at the last commit point**: it continues the evaluation of the start
-rule from the iteration of the streaming repetition that starts there, with
-recovery on, from the start rule's frame, variables and recovered state as they
-were at that commit. The elements that the recovery pass delivers follow those of
-the strict pass. When no element was delivered, the recovery pass starts at the
-beginning of the input.
+A stream cannot go back before an element that it has delivered. So the
+[recovery pass](parsing.md#strict-first-recovery) of a start rule with a
+streaming repetition **resumes at the last commit point**. The rule is the same
+in every parse of such a start rule, whatever the entry point (a stream, a
+whole-input or typed parse, recognition, a prefix or reader parse, or a
+[Document](documents.md#recovery) parse), so a stream delivers the elements of
+the batch parse of its input. It holds of the start rule at call depth 1; a rule
+with `#stream` called below that has an ordinary repetition.
 
-The stream keeps a **checkpoint** of that state at each commit, which replaces the
-one before, and the input from the commit point on, which the strict pass reads
-there. A strict-only stream keeps no checkpoint.
+A **commit point** is the end of each element of the repetition that the strict
+pass matched: in a stream, the point where the element is delivered. At each
+commit point the strict pass replaces its **checkpoint** with the state at that
+point:
 
-A batch parse whose start rule has a `#stream` repetition follows the same rule,
-so a stream delivers the elements of the batch parse of its input. When the strict
-pass of such a parse fails after it matched elements of the repetition, the
-recovery pass resumes at the start of the first element that did not match, and
-the elements before it keep the values that the strict pass gave them. In every
-other batch parse, the recovery pass starts at the beginning of the input.
+- the position, with its line and column;
+- the captures and variables of the start rule;
+- the scope of its cuts and the `@error` label in effect at the repetition;
+- the number of iterations;
+- an insertion state with no insertion on the path and no attempts, and an empty
+  list of recovered errors.
+
+A checkpoint holds no farthest failure and no memo entry. Its size is bounded by
+the frame of the start rule, and it counts no compute units, so the strict pass
+counts what the parse with recovery off counts.
+
+When the strict pass fails after it matched an element, the recovery pass
+continues the start rule from the checkpoint, with recovery on:
+
+- If the repetition can take another element, with the next iteration.
+- If the repetition ended at the checkpoint, at the maximum of `#repeat(n,m)` or
+  after an empty element, with the part of the rule after the repetition.
+
+The elements before the checkpoint keep the values that the strict pass gave
+them, and their typed values in a typed parse; the recovery pass appends to the
+same list. A stream has delivered them already. When the strict pass matched no
+element, the recovery pass starts at the beginning of the input.
+
+The diagnostics of the parse begin with the syntax error of the strict pass, as
+for every [recovery pass](parsing.md#recovery-pass). A stream delivers that error
+with the first element of its recovery pass, before the element; when the
+recovery pass delivers no element, at the end of the stream, before its result.
+When the recovery pass fails, the stream ends with the syntax error of the strict
+pass, and the elements delivered before stay delivered.
 
 The compute units of both passes add up, as for a batch parse
-([Compute Units](parsing.md#compute-units)), and the recovery pass counts from the
-commit point that it resumes at. The default budget of a stream bounds their sum.
+([Compute Units](parsing.md#compute-units)). The default budget of a stream
+bounds their sum. A stream parse shares no memo entry between its passes. A
+[strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does
+not resume.
 
 ### Missing Tokens
 
@@ -181,8 +204,8 @@ element. A delivered element of the recovery pass fixes the insertions before it
 end, which no backtracking reaches. A commit of that pass keeps the count of
 attempted insertions and the insertions on the path at or after the commit point,
 so a rule that begins at the commit point inserts there as in the batch parse. A
-parse that exhausts the limit returns a `*MissingTokenLimitError`, and the
-elements delivered before stay delivered.
+parse that exhausts the limit ends with the syntax error of its strict pass, and
+the elements delivered before stay delivered.
 
 ## Validation and Errors
 
@@ -227,7 +250,9 @@ parsing stops with that error and the element is not delivered. Recoveries in a
 successful suffix are reported before the terminal result. A recovery made
 before the streaming repetition is made by a recovery pass that starts at the
 beginning of the input, and is reported with those of the first element,
-or with those of the suffix when no element is delivered.
+or with those of the suffix when no element is delivered. The callback receives
+the [syntax error of the strict pass](#recovery-in-a-stream) before the first
+recovery of the recovery pass that it receives.
 
 `WithDiagnosticLimit(n)` retains only the latest `n` committed recoveries, in
 order of occurrence. A positive limit bounds the retained tail, while the callback
