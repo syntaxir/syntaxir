@@ -73,15 +73,28 @@ func (m *Model) Flags() []RuleFlags {
 // which the compilation sets as it sets the rules' own from the facts without insertion, or nil if
 // they equal the rules' own.
 func insertionFlags(prog *Model, facts *RuleFacts, opts Options, control *cancel.Control) []RuleFlags {
+	return variantFlags(prog, facts, opts, control, func(rf *RuleFact) (bool, bool, int) { return rf.LeaderIns, rf.MemberIns, rf.CycleIns })
+}
+
+// strictFlags returns the rule flags of prog under the facts of the strict pass of a parse with
+// recovery enabled (RuleFact.CycleStrict), or nil if they equal the rules' own.
+func strictFlags(prog *Model, facts *RuleFacts, opts Options, control *cancel.Control) []RuleFlags {
+	return variantFlags(prog, facts, opts, control, func(rf *RuleFact) (bool, bool, int) { return rf.LeaderStrict, rf.MemberStrict, rf.CycleStrict })
+}
+
+// variantFlags returns the rule flags of prog under the leaders, members and cycles that cycle
+// reads of each rule's facts, set as the compilation sets the rules' own, or nil if they equal the
+// rules' own.
+func variantFlags(prog *Model, facts *RuleFacts, opts Options, control *cancel.Control, cycle func(*RuleFact) (leader, member bool, id int)) []RuleFlags {
 	out := make([]RuleFlags, len(prog.RuleList))
 	differ := false
 	for i, r := range prog.RuleList {
 		control.Poll()
-		rf := &facts.Rules[i]
-		f := RuleFlags{Leader: rf.LeaderIns, Member: rf.MemberIns, Cycle: rf.CycleIns, Positional: r.Positional}
+		leader, member, id := cycle(&facts.Rules[i])
+		f := RuleFlags{Leader: leader, Member: member, Cycle: id, Positional: r.Positional}
 		f.Memo = !opts.DisableMemo && !f.Leader
 		_, isOperatorsRule := r.Def.Expr.(*ast.OperatorsRule)
-		f.Twin = r.Action == nil && !isOperatorsRule && rf.CycleIns == 0 && !hasStream(r.Def.Expr, control)
+		f.Twin = r.Action == nil && !isOperatorsRule && id == 0 && !hasStream(r.Def.Expr, control)
 		out[i] = f
 		differ = differ || f != (RuleFlags{Memo: r.Memo, Leader: r.Leader, Member: r.Member, Positional: r.Positional, Cycle: r.Cycle, Twin: r.TwinOK})
 	}
@@ -175,11 +188,14 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 			_, isOperatorsRule := r.Def.Expr.(*ast.OperatorsRule)
 			twin = r.Action == nil && !isOperatorsRule && rf.Cycle == 0 && !hasStream(r.Def.Expr, control)
 		}
-		r.Transient, r.Rec, r.Vars = rf.Transient, rf.Rec, rf.Vars
+		r.Transient, r.Rec, r.Vars, r.Recovers = rf.Transient, rf.Rec, rf.Vars, rf.Recovers
 		r.TwinOK = twin
 	}
 	if flags == nil && prog.HasMissing {
 		prog.InsertionFlags = insertionFlags(prog, facts, opts, control)
+	}
+	if flags == nil && prog.HasRecover {
+		prog.StrictFlags = strictFlags(prog, facts, opts, control)
 	}
 	if flags == nil && !opts.LeftRecursionBindings {
 		// A grammar must be valid whether or not insertion is enabled, so the bindings are checked
@@ -306,7 +322,7 @@ func (c *Compiler) twinOf(r *Rule) *Rule {
 	if r.Twin == nil {
 		prog := c.Model
 		r.Twin = &Rule{ID: len(prog.RuleList) + len(prog.Twins), Name: r.Name, Def: r.Def, Scope: NewScope(),
-			Memo: r.Memo, Missing: r.Missing, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
+			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
 		prog.Twins = append(prog.Twins, r.Twin)
 	}
 	return r.Twin

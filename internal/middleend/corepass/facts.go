@@ -56,6 +56,15 @@ type Rule struct {
 	CycleIns     int
 	LeaderIns    bool
 	MemberIns    bool
+	// LeftCallsStrict, CycleStrict, LeaderStrict, MemberStrict and SucceedsStrict are LeftCalls,
+	// Cycle, Leader, Member and Succeeds for the strict pass of a parse with recovery enabled, which
+	// inserts no token and in which every #recover is inert: the skip of a recovery makes no left
+	// call. They are the facts of the grammar with every #recover replaced by its expression.
+	LeftCallsStrict []int
+	CycleStrict     int
+	LeaderStrict    bool
+	MemberStrict    bool
+	SucceedsStrict  bool
 	// Positional reports that the rule's actions or predicates, or those of a rule it calls, read
 	// positions.
 	Positional bool
@@ -69,6 +78,10 @@ type Rule struct {
 	Memo, Transient bool
 	// Missing reports that the rule or a rule it calls has a #missing insertion.
 	Missing bool
+	// Recovers reports that the rule or a rule it calls has a #recover whose expression is not
+	// proven to succeed (Succeeds), anywhere in its body, lookaheads included: a parse from the rule
+	// may recover, so its strict pass differs from its recovery pass.
+	Recovers bool
 }
 
 // Cyclic reports a rule on a left-recursion cycle.
@@ -92,8 +105,9 @@ func Compute(m *core.Module, control *cancel.Control) *Facts {
 	}
 	c.nullableEnd()
 	c.canMatch()
-	c.leftRecursion(true)
-	c.leftRecursion(false)
+	c.leftRecursion(insertionAnalysis)
+	c.leftRecursion(strictAnalysis)
+	c.leftRecursion(plainAnalysis)
 	c.positional()
 	c.recovering()
 	c.vars()
@@ -112,6 +126,27 @@ func Compute(m *core.Module, control *cancel.Control) *Facts {
 	return &Facts{Rules: c.rules, c: c}
 }
 
+// analysis is the parse that the left-recursion facts are computed for.
+type analysis uint8
+
+const (
+	// plainAnalysis is a parse without token insertion, in which #recover recovers.
+	plainAnalysis analysis = iota
+	// insertionAnalysis is a parse with token insertion enabled.
+	insertionAnalysis
+	// strictAnalysis is the strict pass of a parse with recovery enabled: no token insertion, and
+	// every #recover inert.
+	strictAnalysis
+)
+
+// analysisOf returns the insertion analysis if ins holds and the plain one otherwise.
+func analysisOf(ins bool) analysis {
+	if ins {
+		return insertionAnalysis
+	}
+	return plainAnalysis
+}
+
 type computer struct {
 	m       *core.Module
 	control *cancel.Control
@@ -127,6 +162,12 @@ type computer struct {
 	// those in a parse with it (Rule.Succeeds and Rule.SucceedsIns). Without a Missing node the two
 	// are one slice.
 	sure, sureIns []bool
+	// sureStrict holds those proven in the strict analysis (Rule.SucceedsStrict); without a Recover
+	// node it is sure.
+	sureStrict []bool
+	// recovers reports that the module has a Recover node, so that the left calls of the strict
+	// analysis may differ from those without token insertion.
+	recovers bool
 	// inserts reports that the module has a Missing node, so that the left calls with token
 	// insertion enabled may differ from those without.
 	inserts bool
@@ -154,23 +195,31 @@ func newComputer(m *core.Module, control *cancel.Control) *computer {
 			if k, ok := c.callee(n); ok {
 				c.calls[r.ID] = append(c.calls[r.ID], k)
 			}
-			if _, ok := n.(*core.Missing); ok {
+			switch n.(type) {
+			case *core.Missing:
 				c.inserts = true
+			case *core.Recover:
+				c.recovers = true
 			}
 		})
 	}
-	c.sureIns = c.sure
+	c.sureIns, c.sureStrict = c.sure, c.sure
 	if c.inserts {
 		c.sureIns = make([]bool, len(m.Rules))
+	}
+	if c.recovers {
+		c.sureStrict = make([]bool, len(m.Rules))
 	}
 	return c
 }
 
-// proven returns the rules proven never to fail in a parse with token insertion enabled if ins,
-// and without it otherwise.
-func (c *computer) proven(ins bool) []bool {
-	if ins {
+// proven returns the rules proven never to fail in a parse of the analysis a.
+func (c *computer) proven(a analysis) []bool {
+	switch a {
+	case insertionAnalysis:
 		return c.sureIns
+	case strictAnalysis:
+		return c.sureStrict
 	}
 	return c.sure
 }
@@ -250,21 +299,23 @@ func (c *computer) components(edges [][]int) [][]int {
 }
 
 // leftRecursion computes the left calls, the rules that always succeed, the left-recursion cycles
-// and their leaders. Left calls depend on which rules always succeed, and only a rule off every
-// cycle is proven to; so the cycles and the proofs are refined together until the left calls no
-// longer change. Each round only removes left calls, so the refinement ends. With ins it computes
-// the facts of a parse with token insertion enabled (LeftCallsIns, CycleIns, LeaderIns, MemberIns,
-// SucceedsIns), with proofs of success of their own; without, those of a parse without token
-// insertion. Without a Missing node the two are equal, and the run without copies its facts.
-func (c *computer) leftRecursion(ins bool) {
-	if ins && !c.inserts {
-		return // leftRecursion(false) copies its facts
+// and their leaders of the analysis a. Left calls depend on which rules always succeed, and only a
+// rule off every cycle is proven to; so the cycles and the proofs are refined together until the
+// left calls no longer change. Each round only removes left calls, so the refinement ends. The
+// insertion analysis computes the facts of a parse with token insertion enabled (LeftCallsIns,
+// CycleIns, LeaderIns, MemberIns, SucceedsIns), the strict analysis those of a strict pass
+// (LeftCallsStrict and the others), each with proofs of success of its own, and the plain analysis
+// those of a parse without token insertion. Without a Missing node the insertion facts equal the
+// plain ones, and without a Recover node the strict facts do; the plain run then copies them.
+func (c *computer) leftRecursion(a analysis) {
+	if a == insertionAnalysis && !c.inserts || a == strictAnalysis && !c.recovers {
+		return // leftRecursion(plainAnalysis) copies its facts
 	}
-	sure := c.proven(ins)
+	sure := c.proven(a)
 	clear(sure) // the analysis starts with no rule proven to succeed
 	left := make([][]int, len(c.m.Rules))
 	for _, id := range c.order {
-		left[id] = c.leftCalls(c.m.Rules[id].Body, nil, ins)
+		left[id] = c.leftCalls(c.m.Rules[id].Body, nil, a)
 	}
 	cyclic := make([]bool, len(c.m.Rules))
 	var comps [][]int
@@ -279,11 +330,11 @@ func (c *computer) leftRecursion(ins bool) {
 				}
 			}
 		}
-		c.succeeding(cyclic, ins)
+		c.succeeding(cyclic, a)
 		changed := false
 		next := make([][]int, len(c.m.Rules))
 		for _, id := range c.order {
-			next[id] = c.leftCalls(c.m.Rules[id].Body, nil, ins)
+			next[id] = c.leftCalls(c.m.Rules[id].Body, nil, a)
 			changed = changed || !slices.Equal(left[id], next[id])
 		}
 		if !changed {
@@ -314,9 +365,14 @@ func (c *computer) leftRecursion(ins bool) {
 	}
 	for _, id := range c.order {
 		r := &c.rules[id]
-		if ins {
+		switch a {
+		case insertionAnalysis:
 			r.LeftCallsIns, r.CycleIns, r.LeaderIns, r.MemberIns = left[id], cycle[id], leaders[id], cyclic[id] && !leaders[id]
 			r.SucceedsIns = sure[id]
+			continue
+		case strictAnalysis:
+			r.LeftCallsStrict, r.CycleStrict, r.LeaderStrict, r.MemberStrict = left[id], cycle[id], leaders[id], cyclic[id] && !leaders[id]
+			r.SucceedsStrict = sure[id]
 			continue
 		}
 		r.LeftCalls, r.Cycle, r.Leader, r.Member = left[id], cycle[id], leaders[id], cyclic[id] && !leaders[id]
@@ -324,6 +380,10 @@ func (c *computer) leftRecursion(ins bool) {
 		if !c.inserts {
 			r.LeftCallsIns, r.CycleIns, r.LeaderIns, r.MemberIns = r.LeftCalls, r.Cycle, r.Leader, r.Member
 			r.SucceedsIns = r.Succeeds
+		}
+		if !c.recovers {
+			r.LeftCallsStrict, r.CycleStrict, r.LeaderStrict, r.MemberStrict = r.LeftCalls, r.Cycle, r.Leader, r.Member
+			r.SucceedsStrict = r.Succeeds
 		}
 	}
 }
@@ -362,30 +422,30 @@ func (c *computer) declaredFirstOnCycle(scc []int, edges [][]int, in, leaders []
 	return -1
 }
 
-// succeeding sets the rules proven to succeed with token insertion enabled if ins (proven) to the
-// rules off the cyclic ones whose bodies always succeed, the least fixed point.
-func (c *computer) succeeding(cyclic []bool, ins bool) {
-	sure := c.proven(ins)
+// succeeding sets the rules proven to succeed in the analysis a (proven) to the rules off the cyclic ones whose bodies always succeed, the least fixed point.
+func (c *computer) succeeding(cyclic []bool, a analysis) {
+	sure := c.proven(a)
 	clear(sure)
 	for changed := true; changed; {
 		c.control.Poll()
 		changed = false
 		for _, id := range c.order {
-			if !cyclic[id] && !sure[id] && c.alwaysSucceeds(c.m.Rules[id].Body, ins) {
+			if !cyclic[id] && !sure[id] && c.alwaysSucceeds(c.m.Rules[id].Body, a) {
 				sure[id], changed = true, true
 			}
 		}
 	}
 }
 
-// leftCalls appends to acc the rules that n may call before it consumes input, with token
-// insertion enabled if ins. A sequence goes on past an item only if the item is nullable (NullableIns
-// if ins); a choice, past an alternative only if it can fail; a
-// recovery's skip runs only if its body can fail; a repetition of at most zero iterations calls
+// leftCalls appends to acc the rules that n may call before it consumes input in the analysis a. A
+// sequence goes on past an item only if the item is nullable (NullableIns in the insertion
+// analysis); a choice, past an alternative only if it can fail; a
+// recovery's skip runs only if its body can fail, and never in the strict analysis, where a
+// recovery is inert; a repetition of at most zero iterations calls
 // nothing. An Operators Rule may call its skip line, its operands up to one that always succeeds and
-// its prefix operators, and, when some operand is nullable (NullableIns if ins), its infix and postfix
+// its prefix operators, and, when some operand is nullable (NullableIns in the insertion analysis), its infix and postfix
 // operators: an operand that matched empty leaves them to be tried where the rule started.
-func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
+func (c *computer) leftCalls(n core.Node, acc []int, a analysis) []int {
 	c.control.Poll()
 	switch n := n.(type) {
 	case *core.Call, *core.Nest:
@@ -393,57 +453,58 @@ func (c *computer) leftCalls(n core.Node, acc []int, ins bool) []int {
 		return append(acc, k)
 	case *core.Seq:
 		for _, it := range n.Items {
-			acc = c.leftCalls(it, acc, ins)
-			if !c.nullable(it, ins) {
+			acc = c.leftCalls(it, acc, a)
+			if !c.nullable(it, a == insertionAnalysis) {
 				break
 			}
 		}
 	case *core.Choice:
 		for _, alt := range n.Alts {
-			acc = c.leftCalls(alt.Body, acc, ins)
-			if c.alwaysSucceeds(alt.Body, ins) {
+			acc = c.leftCalls(alt.Body, acc, a)
+			if c.alwaysSucceeds(alt.Body, a) {
 				break
 			}
 		}
 	case *core.Repeat:
 		if n.Max != 0 {
-			acc = c.leftCalls(n.Body, acc, ins)
+			acc = c.leftCalls(n.Body, acc, a)
 		}
 	case *core.Recover:
-		acc = c.leftCalls(n.Body, acc, ins)
-		if !c.alwaysSucceeds(n.Body, ins) {
-			acc = c.leftCalls(n.Skip, acc, ins)
+		acc = c.leftCalls(n.Body, acc, a)
+		if a != strictAnalysis && !c.alwaysSucceeds(n.Body, a) {
+			acc = c.leftCalls(n.Skip, acc, a)
 		}
 	case *core.OperatorsRule:
 		if n.Skip != nil {
-			acc = c.leftCalls(n.Skip.Body, acc, ins)
+			acc = c.leftCalls(n.Skip.Body, acc, a)
 		}
 		for _, l := range n.Operands {
-			acc = c.leftCalls(l.Body, acc, ins)
-			if c.alwaysSucceeds(l.Body, ins) {
+			acc = c.leftCalls(l.Body, acc, a)
+			if c.alwaysSucceeds(l.Body, a) {
 				break
 			}
 		}
 		// The same nullability is read from the stored attributes in leftBindings (errors.go); the
 		// corpus test TestOperatorLineAttributesAgreeWithFacts pins that they agree on every line.
-		nullOperand := slices.ContainsFunc(n.Operands, func(l *core.OpLine) bool { return c.nullable(l.Body, ins) })
+		nullOperand := slices.ContainsFunc(n.Operands, func(l *core.OpLine) bool { return c.nullable(l.Body, a == insertionAnalysis) })
 		for _, op := range n.Ops {
 			if op.Kind == "prefix" || nullOperand {
-				acc = c.leftCalls(op.Line.Body, acc, ins)
+				acc = c.leftCalls(op.Line.Body, acc, a)
 			}
 		}
 	case *core.Opt, *core.Look, *core.Text, *core.Drop, *core.Capture, *core.Label, *core.Stream, *core.Terminal:
 		for _, x := range core.Children(n) {
-			acc = c.leftCalls(x, acc, ins)
+			acc = c.leftCalls(x, acc, a)
 		}
 	}
 	return acc
 }
 
-// alwaysSucceeds reports a proof that n cannot fail, at any position, in a parse with token
-// insertion enabled if ins and without it otherwise, with the rules that proven(ins) holds. Errors
+// alwaysSucceeds reports a proof that n cannot fail, at any position, in a parse of the analysis a,
+// with the rules that proven(a) holds. A recovery succeeds by its skip in no analysis that the proof
+// relies on, so the proof holds in the strict analysis too. Errors
 // that end the parse are not failures.
-func (c *computer) alwaysSucceeds(n core.Node, ins bool) bool {
+func (c *computer) alwaysSucceeds(n core.Node, a analysis) bool {
 	c.control.Poll()
 	switch n := n.(type) {
 	case *core.Lit:
@@ -454,17 +515,17 @@ func (c *computer) alwaysSucceeds(n core.Node, ins bool) bool {
 		// A call that names a level (Call.Level) is sure exactly when the rule's operand is: the
 		// operators only extend an operand that has already succeeded, and a prefix operator needs
 		// its token, so the rule's fact holds at every level.
-		return c.proven(ins)[c.canon[n.Rule]]
+		return c.proven(a)[c.canon[n.Rule]]
 	case *core.Seq:
 		for _, it := range n.Items {
-			if !c.alwaysSucceeds(it, ins) {
+			if !c.alwaysSucceeds(it, a) {
 				return false
 			}
 		}
 		return true
 	case *core.Choice:
 		for _, alt := range n.Alts {
-			if c.alwaysSucceeds(alt.Body, ins) {
+			if c.alwaysSucceeds(alt.Body, a) {
 				return true
 			}
 			if c.looseCut(alt.Body) {
@@ -472,36 +533,36 @@ func (c *computer) alwaysSucceeds(n core.Node, ins bool) bool {
 			}
 		}
 	case *core.Opt:
-		return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body, ins)
+		return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body, a)
 	case *core.Repeat:
 		if n.Max == 0 {
 			return n.Min == 0
 		}
 		if n.Min == 0 {
-			return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body, ins)
+			return !c.looseCut(n.Body) || c.alwaysSucceeds(n.Body, a)
 		}
 		// A repetition ends at its first empty iteration, so a body that always succeeds proves
 		// no minimum above one.
-		return n.Min == 1 && c.alwaysSucceeds(n.Body, ins)
+		return n.Min == 1 && c.alwaysSucceeds(n.Body, a)
 	case *core.Look:
 		if n.Neg {
-			return c.alwaysFails(n.Body, ins)
+			return c.alwaysFails(n.Body, a)
 		}
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Capture:
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Text:
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Drop:
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Label:
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Recover:
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Stream:
-		return c.alwaysSucceeds(n.Repeat, ins)
+		return c.alwaysSucceeds(n.Repeat, a)
 	case *core.Terminal:
-		return c.alwaysSucceeds(n.Body, ins)
+		return c.alwaysSucceeds(n.Body, a)
 	case *core.Scan:
 		// A scan is a repetition of a node that consumes a character (Repeat above).
 		return n.Min == 0
@@ -512,46 +573,45 @@ func (c *computer) alwaysSucceeds(n core.Node, ins bool) bool {
 // succeedsEveryMode reports a proof that n cannot fail at any position in a parse with token
 // insertion enabled and in one without it: the proof that a fact holding for both parses needs.
 func (c *computer) succeedsEveryMode(n core.Node) bool {
-	return c.alwaysSucceeds(n, false) && (!c.inserts || c.alwaysSucceeds(n, true))
+	return c.alwaysSucceeds(n, plainAnalysis) && (!c.inserts || c.alwaysSucceeds(n, insertionAnalysis))
 }
 
-// alwaysFails reports a proof that n cannot succeed, in a parse with token insertion enabled if ins
-// and without it otherwise (alwaysSucceeds).
-func (c *computer) alwaysFails(n core.Node, ins bool) bool {
+// alwaysFails reports a proof that n cannot succeed, in a parse of the analysis a (alwaysSucceeds).
+func (c *computer) alwaysFails(n core.Node, a analysis) bool {
 	c.control.Poll()
 	switch n := n.(type) {
 	case *core.FailNode:
 		return true
 	case *core.Look:
 		if n.Neg {
-			return c.alwaysSucceeds(n.Body, ins)
+			return c.alwaysSucceeds(n.Body, a)
 		}
-		return c.alwaysFails(n.Body, ins)
+		return c.alwaysFails(n.Body, a)
 	case *core.Seq:
 		for _, it := range n.Items {
-			if c.alwaysFails(it, ins) {
+			if c.alwaysFails(it, a) {
 				return true
 			}
 		}
 	case *core.Choice:
 		for _, alt := range n.Alts {
-			if !c.alwaysFails(alt.Body, ins) {
+			if !c.alwaysFails(alt.Body, a) {
 				return false
 			}
 		}
 		return true
 	case *core.Capture:
-		return c.alwaysFails(n.Body, ins)
+		return c.alwaysFails(n.Body, a)
 	case *core.Text:
-		return c.alwaysFails(n.Body, ins)
+		return c.alwaysFails(n.Body, a)
 	case *core.Drop:
-		return c.alwaysFails(n.Body, ins)
+		return c.alwaysFails(n.Body, a)
 	case *core.Label:
-		return c.alwaysFails(n.Body, ins)
+		return c.alwaysFails(n.Body, a)
 	case *core.Stream:
-		return c.alwaysFails(n.Repeat, ins)
+		return c.alwaysFails(n.Repeat, a)
 	case *core.Terminal:
-		return c.alwaysFails(n.Body, ins)
+		return c.alwaysFails(n.Body, a)
 	}
 	return false
 }
@@ -726,7 +786,8 @@ func (c *computer) vars() {
 // memoized. Ordinary parses do not memoize a transient rule: one that calls no rule, or that is
 // called at fewer than two places, unless it is a start rule on a cycle of rules that are each
 // called at one place, which a parse can enter without a call. A rule is Missing when it or a
-// rule it calls has a #missing insertion.
+// rule it calls has a #missing insertion, and Recovers when it or a rule it calls has a #recover
+// whose expression can fail.
 func (c *computer) memo() {
 	refs := make([]int, len(c.m.Rules))
 	caller := make([]int, len(c.m.Rules))
@@ -751,19 +812,25 @@ func (c *computer) memo() {
 		}
 		return false
 	}
-	missing := make([]bool, len(c.m.Rules))
+	missing, recovers := make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules))
 	for _, id := range c.order {
 		r := &c.rules[id]
 		r.Memo = !r.Leader
 		r.Transient = len(c.calls[id]) == 0 || refs[id] < 2 && !(start[id] && selfCalled(id))
 		core.Walk(c.m.Rules[id].Body, func(n core.Node) {
-			if _, ok := n.(*core.Missing); ok {
+			switch n := n.(type) {
+			case *core.Missing:
 				missing[id] = true
+			case *core.Recover:
+				if !c.alwaysSucceeds(n.Body, plainAnalysis) {
+					recovers[id] = true
+				}
 			}
 		})
 	}
 	c.propagate(missing)
+	c.propagate(recovers)
 	for _, id := range c.order {
-		c.rules[id].Missing = missing[id]
+		c.rules[id].Missing, c.rules[id].Recovers = missing[id], recovers[id]
 	}
 }

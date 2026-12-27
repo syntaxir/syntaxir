@@ -26,6 +26,7 @@ type Rule struct {
 	OpNodeType string
 	Memo       bool
 	Missing    bool // this rule or a callee contains #missing
+	Recovers   bool // this rule or a callee has a #recover that can recover (RuleFact.Recovers)
 	Leader     bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader: its
 	// results may read the growing seed of a leader at their own position.
