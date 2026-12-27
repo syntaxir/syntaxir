@@ -122,6 +122,9 @@ five parses:
 | JSON, 256 KiB | 4,845,790 → 1,846,462 | 1,894,304 → 1,808,320 | 216 → 213 | 1,807,176 → 1,807,176 |
 | XML, 256 KiB | 9,733,405 → 5,662,349 | 2,158,032 → 2,101,072 | 193 → 191 | 2,098,552 → 2,098,552 |
 
+These figures are of string input. On reader input (`ParseValueReader` and `ParseValueReaderAt`) `Memory` and the
+retained heap can rise, see [Correctness and Tradeoffs](#correctness-and-tradeoffs).
+
 Against record 228, the least `Memory` falls from 2,480,728 to 1,251,608 on CSV, the figure of the hand edit that set
 the acceptance of the stage, from 3,113,982 to 1,846,462 on JSON and from 6,523,549 to 5,662,349 on XML, with the same
 retained heap. The bytes and allocations were counted by another program than record 228's, which counts one more
@@ -163,7 +166,16 @@ the grammar, decided over the lowered module, so it does not depend on the input
 
 `Memory` counts the nodes made at the store in the typed result storage, as it counts structs.
 
+On reader input the acceptance of the design record, no rise of `Memory` or of the retained heap, is not met. The parser
+copies the texts of such an input, and short texts share a snapshot of up to 1024 bytes while they lie in it. Off, texts
+are taken at the matches, in the order of the input. On, they are taken at the stores, so a text that begins before the
+last snapshot, such as the key of a JSON member whose value was parsed since, copies up to 1024 bytes again, which its
+node keeps alive. A captured literal, a constant off, is copied from the input as well. This follows from the code and
+has not been measured; `TestTypedLoweringCaptureCosts` parses strings only. Values, errors and units do not change.
+
 ## Decision and Limits
 
-An experiment, off in every profile. The setting is decided for a profile when a window has timed it. The large
+An experiment, off in every profile. The third stage of the design record is not accepted until reader input takes no
+more `Memory` and retained heap with the setting on than off. The setting is decided for a profile after that, when a
+window has timed it. The large
 grammars of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record 228.
