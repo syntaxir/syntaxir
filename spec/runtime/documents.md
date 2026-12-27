@@ -136,15 +136,17 @@ the same.
 
 | Operation | Behavior |
 |:--|:--|
-| `doc.Stats()` | `ParseStats` of the last parse. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
-| `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, read by the owner of the document |
+| `doc.Stats()` | `ParseStats` of the last parse, for each [pass](#recovery) and in total. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
+| `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, for each [memo](#recovery), read by the owner of the document |
 | `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier keep the positions of their revisions |
 
 `CacheStats` has the fields `LiveMemoEntries` (memo entries linked for reuse),
 `RetiredMemoEntries` (retired entries retained for reuse), `RepetitionElements`
 (elements in resumable repetition runs) and `EstimatedBytes` (approximate
 cache-owned backing storage). All four are zero immediately after
-`ResetHistory`. `EstimatedBytes` excludes the text, caller-held result trees,
+`ResetHistory`. `CacheStats` gives these counts for the strict memo and for the
+recovery memo apart; those of a memo that the Document does not keep are zero.
+`EstimatedBytes` excludes the text, caller-held result trees,
 shared strings, shared expectation, error and environment payloads, map buckets
 and allocator overhead; it is neither process heap use nor a limit.
 
@@ -236,8 +238,9 @@ first parse of a Document counts at most the total of that parse, pass by pass.
 - The strict pass reads and stores only the strict memo, which follows the reuse
   rules of a parse without insertion. So a Document with insertion reuses, on a
   valid text, the results of rules that reach `#missing`.
-- The recovery pass stores only in the recovery memo. It also answers the calls
-  of [pass-independent rules](parsing.md#pass-independent-rules) from the strict
+- The recovery pass reads the recovery memo, and it reads the strict memo's
+  entries of [pass-independent rules](parsing.md#pass-independent-rules) to answer
+  their calls. It stores results only in the recovery memo and none in the strict
   memo. The recovery memo keeps no result that depends on insertions
   ([Missing Tokens](#missing-tokens)).
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
@@ -246,9 +249,6 @@ first parse of a Document counts at most the total of that parse, pass by pass.
 - The memory of a Document is the sum of its two memos. Under a finite `Memory`,
   the Document releases entries of the recovery memo before it reports a memory
   stop, so it stops on a valid text only where a Document without recovery does.
-
-`Stats` counts the work of both passes, and gives the counts of the strict pass
-and of the recovery pass beside the totals.
 
 A Document with a [`#stream`](streaming.md#recovery-in-a-stream) start rule
 resumes its recovery pass as a batch parse does.
