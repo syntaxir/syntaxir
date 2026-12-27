@@ -120,7 +120,7 @@ func TestCompiledSchemaBackendAgreement(t *testing.T) {
 // edited, with section after the payload, where the format has nothing more, for the tests of data
 // after it. prog's grammar has no #missing, so the payload ends with the absent insertion part.
 func marshalWithTrailing(prog *Program, start string, section []byte) []byte {
-	data := encodeCompiled(start, CompiledParse, prog.Module(), nil)
+	data := encodeCompiled(start, CompiledParse, prog.Module(), nil, nil)
 	payload := append(data[:len(data)-4:len(data)-4], section...)
 	return binary.LittleEndian.AppendUint32(payload, crc32.ChecksumIEEE(payload))
 }
