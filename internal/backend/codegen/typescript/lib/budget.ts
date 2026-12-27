@@ -117,7 +117,7 @@ export class BudgetControl {
   // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
   private pending: boolean;
   // passDefault is whether the compute limit is the default, which caps each pass of a parse on its
-  // own (spec/runtime/parsing.md#recovery-passes): the limit is base, the units that the passes
+  // own (spec/runtime/parsing.md#default-limits): the limit is base, the units that the passes
   // before the current one counted, plus the default of the current pass, and raise and settle keep
   // that base. An explicit limit caps the sum of the passes, and its base stays 0.
   private readonly passDefault: boolean;

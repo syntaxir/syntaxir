@@ -3,6 +3,7 @@ package print
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -338,4 +339,50 @@ func (g *Generator) genParser() string {
 		return "Parser"
 	}
 	return "StreamParser"
+}
+
+// CheckpointStarts returns the names of the rules from which a parse keeps the checkpoints of a
+// #stream repetition at each commit point of its strict pass and resumes its recovery pass from the
+// last one (spec/runtime/streaming.md#recovery-in-a-stream): the rules that the parser parses from,
+// the start rule start and, unless the parser is recognize-only, every start rule, which parseRule
+// and parseRuleValue name, that have a #stream repetition at the top level and whose parse may run
+// a recovery pass, since in one of the programs progs the rule or a rule it calls has a #recover or
+// a #missing site.
+func CheckpointStarts(start string, progs []*common.Program, recognizeOnly bool) map[string]bool {
+	var out map[string]bool
+	add := func(name string) {
+		for _, pr := range progs {
+			if r := pr.ByName[name]; r != nil && r.Stream && (r.Recovers || r.Missing) {
+				if out == nil {
+					out = map[string]bool{}
+				}
+				out[name] = true
+				return
+			}
+		}
+	}
+	add(start)
+	if !recognizeOnly {
+		for _, pr := range progs {
+			for _, name := range pr.StartRules {
+				add(name)
+			}
+		}
+	}
+	return out
+}
+
+// TopBodies returns the rules of prog, the program of the table table, whose stream body the table
+// has, which the top call of a pass that keeps or resumes checkpoints runs: the rules of starts
+// (CheckpointStarts) that a parse enters the table at, the start rule start, and the other start
+// rules, which starts holds only for a parser with parseRule, in a Node table. They are in the order
+// of the rules.
+func TopBodies(table string, prog *common.Program, start string, starts map[string]bool) []*common.Rule {
+	var out []*common.Rule
+	for _, r := range prog.RuleList {
+		if starts[r.Name] && (r.Name == start || NodeTable(table) && slices.Contains(prog.StartRules, r.Name)) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
