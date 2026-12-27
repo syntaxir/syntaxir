@@ -79,8 +79,8 @@ type Rule struct {
 	// Missing reports that the rule or a rule it calls has a #missing insertion.
 	Missing bool
 	// Recovers reports that the rule or a rule it calls has a #recover whose expression is not
-	// proven to succeed (Succeeds), anywhere in its body, lookaheads included: a parse from the rule
-	// may recover, so its strict pass differs from its recovery pass.
+	// proven to succeed in the recovery passes (recoverCanFail), anywhere in its body, lookaheads
+	// included: a parse from the rule may recover, so its strict pass differs from its recovery pass.
 	Recovers bool
 }
 
@@ -583,6 +583,15 @@ func (c *computer) alwaysSucceeds(n core.Node, a analysis) bool {
 	return false
 }
 
+// recoverCanFail reports that the expression of the recovery n is not proven to succeed in the
+// recovery passes, with insertion or without: by the analyses that count the calls of skips as left
+// calls, since a skip can close a left-recursion cycle that only the recovery pass grows, on which
+// the expression can read a failing seed. The strict analysis, in which the skip makes no call, may
+// prove more.
+func (c *computer) recoverCanFail(n *core.Recover) bool {
+	return !c.succeedsEveryMode(n.Body)
+}
+
 // succeedsEveryMode reports a proof that n cannot fail at any position in a parse with token
 // insertion enabled and in one without it: the proof that a fact holding for both parses needs.
 func (c *computer) succeedsEveryMode(n core.Node) bool {
@@ -835,7 +844,7 @@ func (c *computer) memo() {
 			case *core.Missing:
 				missing[id] = true
 			case *core.Recover:
-				if !c.alwaysSucceeds(n.Body, plainAnalysis) {
+				if c.recoverCanFail(n) {
 					recovers[id] = true
 				}
 			}
