@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
 // The passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery) in the
@@ -334,5 +335,187 @@ for (const e of r.error.errors) console.log(e.pos, JSON.stringify(e.expected), J
 	got = codegentest.RunTSGrammarScriptWith(t, labelled, labelledScript, common.GenOptions{Start: "main", Expectations: true})
 	if want := "strict 1 [\"\\\"[\\\"\"] [\"want ]\"]\n1 [\"\\\"[\\\"\"] [\"want ]\"]\n"; got != want {
 		t.Errorf("labelled: got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestGeneratedTSRecoveryPassesDefaultBudget checks that the default compute limit caps each pass on
+// its own: a parse whose passes each stay within the default of one pass, and together exceed it,
+// recovers, and a library that keeps the default of one pass for both stops it; a parse whose strict
+// pass spends little and whose recovery pass exceeds its own default stops in the recovery pass, and
+// a library that gives the recovery pass what the strict pass left of its default recovers it. Both
+// hold for a parse and a recognition.
+func TestGeneratedTSRecoveryPassesDefaultBudget(t *testing.T) {
+	t.Parallel()
+	mutants := map[string][2]string{
+		"one default for both passes": {"if (strict.p !== null) control?.addPass(strict.p.units);", ""},
+		"cumulative defaults":         {"    this.base = units;\n    this.limit = units + one;", "    this.base = this.limit;\n    this.limit += one;"},
+	}
+	bundle := func(mutant string) func(*ast.Grammar, common.GenOptions) ([]byte, error) {
+		return func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
+			code, err := codegentest.GenerateTSBundle(g, o)
+			if err != nil || mutant == "" {
+				return code, err
+			}
+			m := mutants[mutant]
+			if strings.Count(string(code), m[0]) != 1 {
+				return nil, fmt.Errorf("the library has no single %q", m[0])
+			}
+			return []byte(strings.Replace(string(code), m[0], m[1], 1)), nil
+		}
+	}
+	// outcomes prints, for each input, the units of the strict-only parse and of the parse, both
+	// without a limit, the default of a pass, and the outcomes of a parse and a recognition under the
+	// default limit: "recovered", "compute" for a compute stop, or the error.
+	const outcomes = `import * as p from "./parser.ts";
+const outcome = (e: Error | null): string => e instanceof p.SyntaxErrors ? "recovered" : e instanceof p.ParseInterruptionError && e.kind === "compute-limit" ? "compute" : String(e);
+for (const input of INPUTS) {
+  const strict = { units: 0 }, total = { units: 0 };
+  p.parseWithOptions(input, { withoutRecovery: true, limits: { compute: p.Unlimited }, computeReport: strict });
+  const all = p.parseWithOptions(input, { limits: { compute: p.Unlimited }, computeReport: total });
+  const one = Math.max(1 << 20, 1024 * input.length);
+  console.log(strict.units, total.units, one, outcome(all.error), outcome(p.parse(input).error), outcome(p.recognizeWithOptions(input, {})));
+}
+`
+	type row struct {
+		strict, total, one          uint64
+		unlimited, parse, recognize string
+	}
+	run := func(src string, inputs []string, mutant string) []row {
+		quoted := make([]string, len(inputs))
+		for i, in := range inputs {
+			quoted[i] = fmt.Sprintf("%q", in)
+		}
+		script := strings.Replace(outcomes, "INPUTS", "["+strings.Join(quoted, ", ")+"]", 1)
+		out := codegentest.RunTSGrammarScriptBundle(t, mustParse(src), script, common.GenOptions{Start: "main", Recognize: true}, bundle(mutant))
+		var rows []row
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			var r row
+			if _, err := fmt.Sscan(line, &r.strict, &r.total, &r.one, &r.unlimited, &r.parse, &r.recognize); err != nil {
+				t.Fatalf("%q: %v", line, err)
+			}
+			rows = append(rows, r)
+		}
+		return rows
+	}
+	// Each character runs a lookahead of many literals, so a pass costs about as many units per
+	// character as the default allows.
+	even := "rule main = c* end\nrule c = !(" + strings.Repeat(`"a" `, 700) + "\"b\") [a-z]\nrule end = \".\" #recover(skip=\"!\")\n"
+	evenInput := []string{strings.Repeat("a", 2000) + "!"}
+	// The strict pass fails at the first character; the recovery pass skips it and runs, at every
+	// character after it, a lookahead that reads up to 2000 characters, more than the default of a
+	// character.
+	heavy := "rule main = first c* $$\nrule first = \"x\" #recover(skip=\"!\")\nrule c = !(" + strings.Repeat(`"a" `, 2000) + "\"b\") [a-z]\n"
+	heavyInput := []string{"!" + strings.Repeat("a", 10000)}
+
+	r := run(even, evenInput, "")[0]
+	if r.unlimited != "recovered" || r.strict > r.one || r.total-r.strict > r.one || r.total <= r.one {
+		t.Fatalf("units of the passes within a default each: %+v", r)
+	}
+	if r.parse != "recovered" || r.recognize != "recovered" {
+		t.Errorf("passes within a default each: %+v", r)
+	}
+	if m := run(even, evenInput, "one default for both passes")[0]; m.parse != "compute" || m.recognize != "compute" {
+		t.Errorf("one default for both passes: mutant not caught: %+v", m)
+	}
+
+	r = run(heavy, heavyInput, "")[0]
+	if recovery := r.total - r.strict; r.unlimited != "recovered" || r.strict > r.one/100 || recovery <= r.one || recovery >= 2*r.one-r.strict {
+		t.Fatalf("units of a recovery pass past its default: %+v", r)
+	}
+	if r.parse != "compute" || r.recognize != "compute" {
+		t.Errorf("a recovery pass past its default: %+v", r)
+	}
+	if m := run(heavy, heavyInput, "cumulative defaults")[0]; m.parse != "recovered" || m.recognize != "recovered" {
+		t.Errorf("cumulative defaults: mutant not caught: %+v", m)
+	}
+}
+
+// TestGeneratedTSDocumentRecoveryMemoRules checks how a Document keeps its two memos when a parse
+// does not keep both. A recovery pass that stops at the missing-token limit clears the recovery memo
+// and keeps the strict memo, so that the next parse of the same text reuses the strict pass's
+// entries. Under a memory limit the recovery memo is a cache that the strict pass releases before
+// it stops: a Document that recovered before parses valid text under every limit under which a
+// Document with recovery off, with the same history, does. Each rule has a mutant that the checks
+// catch.
+func TestGeneratedTSDocumentRecoveryMemoRules(t *testing.T) {
+	t.Parallel()
+	g := mustParse("rule main = (item / r)* $$\nrule item = word \";\" #missing \".\" #missing\nrule word = [a-z]+\nrule r = \"a\" #recover(skip=[a-z])\n")
+	// The first text needs two insertions, over the limit of one; the second recovers by skips, which
+	// fills the recovery memo, and the edit after it makes the text valid.
+	const script = `import * as p from "./parser.ts";
+const d = p.createDocument("ab", { missingTokens: 1 }).document;
+const first = d.parse();
+const again = d.parse();
+const s = d.stats();
+console.log("limit", first.error instanceof p.SyntaxError, again.error instanceof p.SyntaxError, s.strict.evaluated, s.strict.reused > 0, s.recovery.evaluated > 0);
+const history = (withoutRecovery: boolean) => {
+  const x = p.createDocument("ab;.cd;.xy", { withoutRecovery }).document;
+  x.parse();
+  x.edit(8, 10, "");
+  return x;
+};
+const fits = (withoutRecovery: boolean, memory: number) => history(withoutRecovery).parse({ limits: { memory } }).error === null;
+const h = (history(false) as any).memo.recovery.retainedBytes();
+let lo = 0, hi = 1 << 24;
+while (lo + 1 < hi) { const m = Math.floor((lo + hi) / 2); if (fits(true, m)) hi = m; else lo = m; }
+// From the least limit of recovery off on, through the limits under which the recovery memo fits at
+// the start of the parse but not with the parse's own storage, the Document with recovery parses.
+let all = true;
+for (let m = hi; m <= hi + h; m++) if (!fits(false, m)) all = false;
+const a = history(false), b = history(true);
+a.parse({ limits: { memory: hi } });
+b.parse({ limits: { memory: hi } });
+const same = a.stats().strict.reused === b.stats().strict.reused && b.stats().strict.reused > 0;
+console.log("memory", h > 0, all, same, fits(true, hi - 1));
+`
+	mutants := map[string][2]string{
+		"the stop clears both memos": {"    if (!kept) document?.clear();\n", "    document?.clear();\n"},
+		"the recovery memo stays":    {"      control.releasable = () => {", "      if (false) control.releasable = () => {"},
+		"both memos dropped":         {"if (!control.retain(() => this.strictBytes())) {", "if (!control.retain(() => this.retainedBytes())) {"},
+	}
+	run := func(mutant string) string {
+		bundle := func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
+			code, err := codegentest.GenerateTSBundle(g, o)
+			if err != nil || mutant == "" {
+				return code, err
+			}
+			m := mutants[mutant]
+			if strings.Count(string(code), m[0]) != 1 {
+				return nil, fmt.Errorf("the library has no single %q", m[0])
+			}
+			return []byte(strings.Replace(string(code), m[0], m[1], 1)), nil
+		}
+		return strings.TrimSpace(codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Document: true}, bundle))
+	}
+	got := run("")
+	lines := strings.Split(got, "\n")
+	if len(lines) != 2 {
+		t.Fatalf("got %q", got)
+	}
+	type stop struct {
+		strictErr, againErr string
+		evaluated           int
+		reused, recovered   string
+	}
+	scan := func(line string) stop {
+		var s stop
+		if _, err := fmt.Sscanf(line, "limit %s %s %d %s %s", &s.strictErr, &s.againErr, &s.evaluated, &s.reused, &s.recovered); err != nil {
+			t.Fatalf("%q: %v", line, err)
+		}
+		return s
+	}
+	if s := scan(lines[0]); s.strictErr != "true" || s.againErr != "true" || s.reused != "true" || s.recovered != "true" {
+		t.Errorf("a stop at the missing-token limit: %q, want the strict errors, a strict pass that reuses entries and a recovery pass", lines[0])
+	}
+	if lines[1] != "memory true true true false" {
+		t.Errorf("the recovery memo under a memory limit: %q, want the recovery memo held, a parse from the least limit of recovery off on, the reuse of recovery off at it, and no parse below it", lines[1])
+	}
+	if m := strings.Split(run("the stop clears both memos"), "\n")[0]; scan(m).reused != "false" {
+		t.Errorf("the stop clears both memos: mutant not caught: %q", m)
+	}
+	for _, name := range []string{"the recovery memo stays", "both memos dropped"} {
+		if m := strings.Split(run(name), "\n")[1]; m == lines[1] {
+			t.Errorf("%s: mutant not caught: %q", name, m)
+		}
 	}
 }
