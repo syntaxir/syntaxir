@@ -269,10 +269,10 @@ first parse of a Document counts at most the total of that parse, pass by pass.
 
 A Document with a [`#stream`](streaming.md#recovery-in-a-stream) start rule
 resumes its recovery pass as a batch parse does. Its strict pass answers the call
-of the start rule at call depth 1 from the strict memo when that entry is a
-success, and evaluates the call, which leaves a
-[checkpoint](streaming.md#recovery-in-a-stream), only when the entry is a failure
-or there is none.
+of the start rule at call depth 1 from the strict memo only when that entry is a
+success that reaches the end that the parse needs, the end of the input for a
+whole-input parse. Otherwise it evaluates the call, so that the
+[checkpoint](streaming.md#recovery-in-a-stream) exists.
 
 A [strict-only](parsing.md#strict-only-parses) Document and a Document without
 recovery enabled keep only the strict memo. `WithoutRecovery` and the
