@@ -308,13 +308,19 @@ var tracedCopies sync.Map
 // TraceRules returns the traced copies of rules, one for one: a copy of each rule, recorded as its
 // traced copy (forParse), whose Body and OperatorsRule the generated code sets to forms that report
 // their calls to the observation and track the examined input. A copy starts without them, so that a
-// form the generated code leaves out fails instead of running untraced.
+// form the generated code leaves out fails instead of running untraced. A rule has one traced copy:
+// a rule that is also the row of another table (a shared row of a table of the insertion or the
+// strict program) keeps the copy that it has.
 //
 // TraceRules is for generated parsers; not a stable API.
 func TraceRules(rules []*Rule) []*Rule {
 	table := make([]Rule, len(rules))
 	traced := make([]*Rule, len(rules))
 	for i, r := range rules {
+		if t, ok := tracedCopies.Load(r); ok {
+			traced[i] = t.(*Rule)
+			continue
+		}
 		traced[i] = r.trace(&table[i])
 	}
 	return traced
@@ -323,7 +329,12 @@ func TraceRules(rules []*Rule) []*Rule {
 // TraceRule returns the traced copy of the rule r, as TraceRules does for a table.
 //
 // TraceRule is for generated parsers; not a stable API.
-func TraceRule(r *Rule) *Rule { return r.trace(new(Rule)) }
+func TraceRule(r *Rule) *Rule {
+	if t, ok := tracedCopies.Load(r); ok {
+		return t.(*Rule)
+	}
+	return r.trace(new(Rule))
+}
 
 // trace makes t the traced copy of r.
 func (r *Rule) trace(t *Rule) *Rule {
