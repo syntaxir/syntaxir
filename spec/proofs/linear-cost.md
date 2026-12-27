@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-24
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -6414,46 +6414,110 @@ one that started at the same place inside $c'$. An evaluation of a key reads
 none. $z^\circ$ ends before $c'$ starts, so before $\mathcal{R}(Z)$ starts,
 and the heads in the reference parse give the claim. $\square$
 
-The claim applies to some of the activations of $\mathcal{R}$ that a path
+**The growth that an entering path starts.** Let $E_X$ be a body evaluation
+in $\mathcal{R}$ at $p$ of a rule $X$ of a left-recursion cycle $C$, let its
+alternative $A$ fail at $p$, and let a path of a later alternative enter the
+growth again from $A$, so that condition 2 leaves it out, and let the call
+$\rho$ of a leader $R$ that it reaches start a growth $G$ at $p$. Then:
+
+1. $R$ is the only leader of $C$, $X$ is not $R$, and no growth of a rule
+   of $C$ is in progress at $p$ when $E_X$ starts or when $\rho$ is made.
+2. Inside a step of $G$ no growth of a rule of $C$ starts at $p$: a call of
+   $R$ at $p$ there reads the growing result of $G$, which in the first step
+   fails.
+3. Let $E_X$ make a call of $R$ at $p$, itself or inside a call, before it
+   evaluates $A$. Then no fresh activation whose owner call is a call lies in
+   $G$ (*Fresh roots* in Lemma 4), and an evaluation of a key in the parse
+   that holds an activation whose counterpart lies in $G$ is not the head of
+   its class, outside cases (a) and (b) of the covered keys.
+4. Let $E_X$ make no such call. Then every evaluation of $A$ in a body
+   evaluation of $X$ at $p$ in a step of $G$ starts with the values of the
+   variables and of the captures that $A$ reads with which $A$ starts in
+   $E_X$.
+
+*Proof.* 1\. The path is one of a later alternative of $A$ and reaches
+$\rho$ directly or through left calls of rules of $C$ ([Conditions for
+Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)), so $\rho$
+is made at $p$ inside $E_X$. A growth is told apart by its leader, its
+position and its binding level, and a growth of a rule of $C$ is at no
+binding level (*Calls in a context of growths*). So a growth of $R$ in
+progress at $p$ would answer $\rho$ with its growing result, and $\rho$
+would start none. Let $X$ be a leader. A call of a leader grows it, so $E_X$
+is a step of a growth of $X$ at $p$, in progress while $E_X$ runs, and $X$ is
+not $R$. When $C$ has more than one leader, only a left call of the leader
+whose alternative $A$ is enters the growth again: a path of an alternative
+of a rule that is no leader is compared from the left call of every leader
+on, and $X$ is a leader and is $R$, which was excluded. So $C$ has one
+leader, $R$, and $X$, which is not $R$, is none. A growth of a rule of $C$
+is then one of $R$, and none is in progress at $p$ when $\rho$ is made, nor
+when $E_X$ starts, since a growth in progress at the start of $E_X$ holds
+$E_X$ and is in progress until $E_X$ ends.
+
+2\. A growth of a rule of $C$ is one of $R$ by 1, and $G$ answers a call of
+$R$ at $p$ made inside one of its steps.
+
+3\. Let $\rho_0$ be the first such call. No growth of $R$ is in progress at
+$p$ when it is made, by 1, so it starts a growth $G_0$ of $R$ at $p$, which
+ends before $A$ starts, since $\rho_0$ does not hold $A$, and so before $G$
+starts. Every rule on the way from $X$ to $\rho_0$, and from $X$ to $\rho$,
+is called at $p$ and reaches $R$ at $p$, so it is a rule of $C$, and the
+calls on the way are left calls. No binding of a variable that $R$ reads runs
+in a body of $C$ before a call into the cycle that runs before the input is
+consumed ([Left
+Recursion](../language/parser-expressions.md#left-recursion)), a binding in a
+called rule is not visible to its caller, and the bindings of a unit that
+fails are undone ([Variables](../language/predicates.md#variables)). So
+$\rho_0$ and $\rho$ are both made with the values that the variables have at
+the start of $E_X$: the two growths have one key, and neither call reads a
+growth open at its start. 4 of *Fresh roots* gives the first statement. The
+two calls take the same steps up to the variants of their calls
+(*Counterparts*), the parse memoizes a leader at every call, and $\rho_0$
+ends before $\rho$ starts, so *Earlier calls in the reference parse* gives
+the second.
+
+4\. $E_X$ evaluates the part of its body before $A$ at $p$ and in it makes no
+call of $R$ at $p$, at any depth. Let $X'$ be a body evaluation of $X$ at $p$
+in a step of $G$. Every variable that the body of $X$ reads is read by a rule
+of $C$, so by the argument of 3 the variables have, at the start of $X'$, the
+values that they have at the start of $E_X$: no binding of one runs in $E_X$
+before $\rho$, on the way to $\rho$, or in the bodies that the step of $G$
+evaluates on the way to $X'$, and the bindings that $A$ made are undone. The
+binding level of a body evaluation acts only on the operators that an
+Operators Rule applies ([Level-Restricted
+Calls](../language/operators-rule.md#level-restricted-calls)), and the body
+of $X$ is no Operators Rule (condition 3). $X'$ and $E_X$ then take the same
+steps up to $A$, by induction along them: two evaluations of one expression
+at one position with the same values differ first at a call that one of them
+answers with a growing result and the other does not, or with another one. A
+growth that such a call reads and that was not started inside the part itself
+is one at $p$, of a cycle of the rule of the call ([Lemma 2 of the
+memoization proof](memoization.md#lemma-2-reading-an-open-growth)). If it is
+of $C$, the call is one of $R$ at $p$, by 1 and 2, and $E_X$ makes none at
+that place. If it is of another cycle, it holds $X'$ or $E_X$ in a step at
+$p$, so its leader reaches $X$ at $p$, and $X$ reaches that leader through the
+call: $X$ would be on that cycle. So neither reads one, the captures that the
+part makes are the same in both, and every evaluation of $A$ starts with the
+values of the first. $\square$
+
+The claim *Earlier calls* applies to the activations of $\mathcal{R}$ that a path
 that enters the growth again leads to inside the alternative that the path
 evaluates again. Let $A$ be the alternative at $p$ that the path leaves out
 of condition 2 and $X$ the body evaluation that holds it. When a growth of
 the cycle is in progress at $p$, the call of the leader that the path
 reaches reads its growing result and evaluates no body again; this remark
 treats only the other case, where that call starts a growth $G$ at $p$ in
-$\mathcal{R}$, which stores no result. Let $A'$ be the evaluation of $A$ in
+$\mathcal{R}$, which stores no result, and the claim above holds. When $X$
+makes a call of the leader at $p$ before $A$, 3 of that claim shows that no
+activation in $G$ is fresh or held by a head. Let it make none, let $A'$ be the evaluation of $A$ in
 a step of $G$, inside the evaluation $X'$ of the rule of $X$ that the step
-reaches at $p$ through left calls, and let $\beta'$ lie in $A'$. Let the part
-of the body of that rule that the evaluation of $A$ follows make no left call
-of the cycle. The rule is on the cycle, since the step reaches it at $p$
-through left calls, so its body is no Operators Rule (condition 3). Then $A'$
-reads at each
-place the values of the variables and captures that $A$ reads there. Every
-variable that $A$ reads is read by a rule of the cycle, so no binding of it
-runs, in a body of the cycle, before a call into the cycle that runs before
-the input is consumed ([Left
-Recursion](../language/parser-expressions.md#left-recursion)): not in the
-part of $X$ before $A$, nor in the later alternative before its call of the
-leader, nor in the bodies that the step of $G$ evaluates on the way to $X'$,
-and the bindings that $A$ made are undone when it fails
-([Variables](../language/predicates.md#variables)). So $A$ and $A'$ start with
-the values with which the call that starts $G$ is made, the values that the
-steps of $G$ start with. A capture that $A$ reads is made by $A$ or by the
-part of $X$ before it. When that part can consume input, no predicate or
-binding in $A$ reads such a capture, by the
-[condition](../runtime/parsing.md#conditions-for-linear-cost). Otherwise it
-runs at $p$ in $X$ and in $X'$ alike, as the
-argument below for $A$ shows of a part that makes no left call of the cycle.
-And the binding level of a body evaluation acts only on the operators that an
-Operators Rule applies, the calls inside the body carrying their own
-([Level-Restricted
-Calls](../language/operators-rule.md#level-restricted-calls)). Without these
-hypotheses $A'$ can branch otherwise than $A$: a capture before $A$ can hold
-a growing result, as `c` does in `r = &(c:L) ({len($c) > 1} s "!" / L)` with
-`L = r "x" / "a"`, a case that is not shown. An Operators Rule called at
-another binding level in $X'$ than in $X$ does not arise: by condition 3 the
-rule of $X$ is no Operators Rule, and every growth of its cycle is at no
-binding level (*Calls in a context of growths*). By the
+reaches at $p$ through left calls, and let $\beta'$ lie in $A'$.
+Then $A'$ reads at each place the values of the variables and captures that
+$A$ reads there, by 4 of the claim above. The part of the body before $A$ can
+make a left call: in `r = &(c:L) ({len($c) > 1} s "!" / L)` with
+`L = r "x" / "a"`, the capture `c` holds what the leader `L` matches, which
+grows with the steps, but the lookahead then makes a call of `L` at $p$ in
+$X$ as well, and the growth that the path starts repeats the one that this
+call starts. By the
 [condition](../runtime/parsing.md#conditions-for-linear-cost), $A$ makes no
 left call of the cycle of $G$ and evaluates its scanning sources only inside
 calls that are memoized at the call and read no variable. A call inside $A'$
@@ -6462,11 +6526,9 @@ cycle, which $A'$ reaches through left calls, and so a left call of the
 cycle; so $A'$ reads no growing result of the cycle. The growths open at the
 start of $A'$ are those open at the start of $A$, which enclose $X$, and so
 $G$ and $A'$, in the same step, with the same growing results, and growths
-at $p$ that started after $A$ failed: $G$, the growths of other leaders of
-the cycle that the path starts before $G$, and those that started inside
-the step of $G$ before $A'$ and enclose it, whose leaders are reached from a
+at $p$ that started after $A$ failed and enclose $A'$, whose leaders are reached from a
 rule of the cycle by left calls and reach the rule of $A$ by left calls, so
-are of the cycle too. $A'$ reads none of the latter. So $A$ and $A'$ read
+are of the cycle, and are $G$ alone. $A'$ does not read it. So $A$ and $A'$ read
 the same growing results and values at the same places and take the same
 steps up to the variants of their calls, as in the proof of *Reference
 links*. $\beta'$ lies in a call $c'$ of $A'$ at which the parse memoizes the
@@ -6482,8 +6544,8 @@ the call $z^\circ$ of its proof. An activation of $\mathcal{R}$ is **of an
 entered alternative** when it is such a $\beta'$: it lies in an evaluation
 $A'$, in a step of a growth $G$ that a path that enters the growth again
 starts, of the alternative $A$ that the path leaves out of condition 2, and
-the part of the body of the rule of $A$ before $A$ makes no left call of the
-cycle. This does not reach an activation that
+the body evaluation that holds $A$ makes no call of the leader at $p$ before
+it. This does not reach an activation that
 the path leads to elsewhere in the steps of $G$, in a part of the bodies of
 the cycle before a left call or after a read of the growing result, nor the
 activations that a dropped step at the position of its growth leads to:
@@ -7969,8 +8031,7 @@ that one. So $O_1$ reads
 none, it starts before $x_1$ ends and so before $O$ starts, and $\beta$ is
 not fresh. $\square$
 
-Take a path that enters the growth again, under the hypothesis of the
-remark after *Earlier calls in the reference parse*, and an activation
+Take a path that enters the growth again and an activation
 $\beta'$ of $\sigma$ at $q$ that it leads to. The innermost evaluation $N$
 that holds $\beta'$ and the activation before it, which lies in the
 abandoned unit $w$ that $N$ holds, is no growth: this is no further
@@ -7985,41 +8046,40 @@ call, then what follows the call. What follows the call, through every
 call of a rule whose body it ends, contains no scanning source by the
 [condition](../runtime/parsing.md#conditions-for-linear-cost), so $\beta'$
 does not lie there. When $\beta'$ is an activation of an entered
-alternative, it is not fresh, by 1. So a fresh $\beta'$ lies in one of
-three places in the bodies of the cycle that the path or a step of the
-growth $G$ that the call starts evaluates:
+alternative, it is not fresh, by 1. When it lies in the growth $G$ that the
+call starts and the body evaluation that holds $A$ makes a call of the leader
+at $p$ before $A$, it is not fresh either, by 3 of *The growth that an
+entering path starts*, and without such a call every evaluation of $A$ in a
+step of $G$ is one of an entered alternative. So a fresh $\beta'$ lies in one
+of two places in the bodies of the cycle that the path or a step of $G$
+evaluates:
 
 - (i) a part at $p$ outside an entered alternative: the parts before a
   left call of the cycle, and the alternatives that make no left call,
   such as the seed `"x"` of `E = E "+" "x" / "x"`;
-- (ii) an evaluation of $A$ in a step of $G$ whose part of the body before
-  it makes a left call of the cycle, which is no entered alternative, so 1
-  does not reach it;
-- (iii) a step tail, after a read of a growing result of the cycle in a
+- (ii) a step tail, after a read of a growing result of the cycle in a
   step of $G$, which starts at the end of the seed and not at $p$.
 
 2 applies to (i) only: a part of a step of $G$ at $p$ that calls no rule of
 the cycle at $p$ holds the owner call of a fresh activation only in the
 first step of $G$ that evaluates it with the values of its variables, under
-the hypothesis of 2 on the growths of other cycles. An evaluation of (ii)
-follows a left call of the cycle and a step tail of (iii) a read, so each
-starts where the result of that call ends, which can change from step to
-step; the steps need not evaluate them at one place, and 2 is not taken
-for them. This does not bound the
+the hypothesis of 2 on the growths of other cycles. A step tail of (ii)
+follows a read, so it starts where the result of that call ends, which can
+change from step to step; the steps need not evaluate it at one place, and 2
+is not taken for it. This does not bound the
 classes whose first evaluation is such an owner call over the positions
 $p$ at or before $q$, which stays open for the first step of $G$ and for
 what follows a read. For the parts at the position of a growth of the
 third case of *Dropped steps*, 2 gives the same: of the steps of one
 growth that evaluate such a part alike, only the first holds the owner
 call of a fresh activation in it. For those parts, for the parts of the
-second case of *Repeats inside a growth* and for the parts of (i) and
-(ii) that a step after the first evaluates and that follow no read, the
-next claim gives the count over the positions, under its hypotheses.
+second case of *Repeats inside a growth* and for the parts of (i) that a
+step after the first evaluates and that follow no read, the next claim gives
+the count over the positions, under its hypotheses.
 *The first step after an entered alternative*, after it, shows that the
 activation to which the path leads is no fresh root when the first step
 of $G$ evaluates the alternative again, and *No scanning source after a
-call of the cycle* that a step tail of (iii) evaluates no scanning source
-and that an evaluation of (ii) that holds an activation follows no read.
+call of the cycle* that a step tail of (ii) evaluates no scanning source.
 
 **Fresh roots at the position of a growth.** This claim is on $\mathcal{R}$
 and places the fresh roots that a step of a growth after the first holds
@@ -8501,11 +8561,11 @@ the claim places as well, under its hypotheses, the fresh roots of the
 third case of *Dropped steps*, which lie in the dropped step at $p$ on a
 path that reads no growing result that succeeds, and, of the fresh
 activations to which a path that enters the growth again leads (case 5),
-those of the parts (i) and (ii) above that a step after the first of the
-growth that the call starts evaluates and that follow no read. It does
+those of the parts (i) above that a step after the first of the growth
+that the call starts evaluates and that follow no read. It does
 not place those that the first step of that growth holds, which the next
-claim treats. None follows a read, in a step tail (iii) or in an
-evaluation of (ii), by *No scanning source after a call of the cycle*.
+claim treats. None follows a read, in a step tail (ii), by *No scanning
+source after a call of the cycle*.
 
 In a cycle with more than one leader a step of $g$ can start a growth of
 another leader at $p$, or read across, and $g$ can itself lie in a step
@@ -8546,52 +8606,46 @@ follows that 3 uses. 4 follows as before.
 $\mathcal{R}$ and treats the activation to which a path that enters the
 growth again leads (case 5) when the call of the leader starts a growth.
 Let $E_X$ be a body evaluation at $p$ of a rule $X$ of a left-recursion
-cycle, let its alternative $A$ hold a successful activation of $\sigma$ at
+cycle $C$, let its alternative $A$ hold a successful activation of $\sigma$ at
 $q$ and fail, and let a path of a later alternative that enters the growth
 again lead from $A$ to a call of the leader $R$ that starts a growth $G$
-at $p$, under the hypothesis of the remark after *Earlier calls in the reference
-parse*. Let the first step of $G$ evaluate $A$ in a body evaluation of
-$X$ at $p$, and let $A'$ be the first such evaluation. In a cycle with
-more than one leader the step can start growths of other leaders of the
-cycle at $p$; let $A'$ lie in no step after the first of such a growth,
-outside 4, which treats that case.
-By that remark $A'$
+at $p$. $\sigma$ is no bounded scan. By *The growth that an entering path
+starts*, $R$ is the only leader
+of $C$ and $G$ is the only growth of $C$ at $p$ in which anything below lies.
+Let $E_X$ make no call of $R$ at $p$ before $A$; when it makes one, 3 of that
+claim shows that no activation in $G$ is fresh.
+Let the first step of $G$ evaluate $A$ in a body evaluation of
+$X$ at $p$, and let $A'$ be the first such evaluation. By the remark after
+*Earlier calls in the reference parse* $A'$
 takes the steps of $A$ up to the variants of its calls, so it holds a
-successful activation $\beta_1$ of $\sigma$ at $q$. Let $\gamma$ be the
+successful activation of $\sigma$ at $q$; let $\beta_1$ be the first. Let
+$\gamma$ be the
 first successful activation of $\sigma$ at $q$ in the first step. The
 path examines no input before the call that starts $G$, so $\gamma$ is
 the activation to which the path leads from $A$ when nothing that
 $E_X$ evaluates between $A$ and that call holds one.
 
+When $\sigma$ is the operators of an Operators Rule, the activations of this
+claim are those that are not the activation of the prefix try of the head of
+the top level of a body evaluation that starts at $q$. Those left out are at
+most one for each body evaluation of the rule, the nested ones among them
+(*Nested activations of the operators*), and are counted by the body
+evaluations, as in *Sources in a grammar without a left-recursion cycle*; and
+whether an activation is one of them depends only on its place in the body
+evaluation of the rule and on the start of that evaluation, so two
+evaluations that take the same steps from one position hold the others at the
+same places.
+
 1. $\gamma$ lies in $A'$ or ends before $A'$ starts.
-2. Let $\gamma$ end before $A'$ starts, in no step after the first of a
-   growth of the cycle at $p$ that the step nests. Then an evaluation that
-   holds $\gamma$ and starts at $p$ is abandoned before $A'$ starts. Let the
-   outermost such evaluation, and each unit that the descent of the proof
-   meets, be an alternative, the expression of an option or of a
-   lookahead, an iteration or a base, and not a dropped step or a part of
-   a round or a head of an Operators Rule; let none of them decide its
-   continuation (case 6 of the cases above), and let no path that enters
-   a growth again lead from one of them to $A'$. Then $\gamma$ lies in an
-   evaluation $\hat{c}$ of a call, and $A'$ holds an evaluation of that
-   call at the same position that takes the steps of $\hat{c}$ up to the
-   variants of the calls.
-3. So, under the hypotheses of 2 or when $\gamma$ lies in $A'$, and when
-   the parse memoizes the rule of $\sigma$, $\gamma$ is not fresh.
-4. Let $A'$, the first evaluation as above, lie in a step $\tau$ after
-   the first of a growth $H$ of
-   another leader of the cycle that the first step of $G$ nests at $p$,
-   let *Fresh roots at the position of a growth* hold of $H$ as its
-   remark for a cycle with more than one leader states it, and let the
-   path that enters the growth again meet the three conditions of *No
-   scanning source after a call of the cycle*. Then $A'$ lies in $\tau$
-   outside the growths that $\tau$ nests, it follows no read of the
-   seed of $\tau$ and is not mated, and it lies in a continuation of a
-   turn $W$ of $\tau$. So one of these holds:
-   $q \le p + c_w$; $\beta_1$ lies in a call or a repetition that the
-   continuation passes alike with $W$, which $W$ evaluated at $p$ before
-   its read; or $\beta_1$ lies in what follows a read that the
-   continuation shares with $W$.
+2. Let $\gamma$ end before $A'$ starts, and let it not lie in a step after
+   the first of a growth of another cycle at $p$ that the step starts, in
+   that step following no read of its seed. Let the parse memoize the rule
+   of $\sigma$, or let that rule call a rule. Then $\gamma$ lies in an
+   evaluation $\hat{c}$ of a call at which the parse memoizes the rule, and
+   $A'$ holds an evaluation of a call that takes the steps of $\hat{c}$ up
+   to the variants of the calls.
+3. So $\gamma$ is not fresh, unless it lies in a step that 2 leaves out,
+   where *Fresh roots at the position of a growth* places it.
 
 *Proof.* 1\. $A'$ holds $\beta_1$, so $\gamma$ is $\beta_1$ or starts
 before it. Suppose that $\gamma$ neither lies in $A'$ nor ends before $A'$
@@ -8604,110 +8658,152 @@ cycle and is evaluated at the position where the cycle grows, before a
 left call of the cycle and outside a call of a rule off the cycle, which
 condition 3 excludes, as in the proof of the restarts.
 
-2\. The following is shown by induction on the number of evaluations
-between $w$ and $\gamma$. Let $w$ be an evaluation in the first step of a
-unit that starts at $p$, is abandoned, and holds a successful activation
-$\gamma$ of $\sigma$ at $q$ and none before it, and let the step evaluate
-from $p$, after $w$, a continuation $\kappa$ of $w$ whose evaluation holds
-$A'$, with no evaluation before $p$ in between. Then, under the hypotheses
-of 2 on $w$ and on the units below, the conclusion of 2 holds of $\gamma$.
+2\. *The evaluations around $A'$.* As in 1, every body evaluation from the
+step down to $A'$ is one of a rule of $C$ at $p$. So none is of an Operators
+Rule (condition 3), and none of the evaluations on that path is a growth: a
+growth on it would be one of a leader of $C$ at $p$ inside the step, and
+there is none.
 
-$w$ holds a successful activation and is abandoned, so condition 2 checks
-it (*Failure after a source*; the expression of a lookahead is checked in
-every case), and it is committing for $\kappa$ by case 1, 3 or 4 of the
-cases above, with the shared calls of case 2, since it does not decide
-$\kappa$ and no path that enters a growth again leads from it to $A'$. Every
-path of $w$ and of $\kappa$ that examines the input begins with the calls
-that the two share, each of which has the same result in both, and the
-evaluation of $\kappa$ examines the input, in $A'$. Suppose that $\gamma$
-lies in no evaluation inside $w$ of a shared call. A call is shared only
-when both evaluate it before anything else that examines the input, so
-$\gamma$ comes after the shared calls in $w$, and $q \ge t$, where $t$ is
-the position where they end. $\beta_1$ lies in no evaluation that $\kappa$
-makes of a shared call: that evaluation takes the steps of the one inside
-$w$ (the proof of *Reference links*), which would hold a successful
-activation of $\sigma$ at $q$ before $\gamma$. So $\kappa$ reaches $\beta_1$
-at $q \ge t$ after the shared calls, and the proof of *Direct activations*
-applies with $\gamma$ in $w$ and $\beta_1$ in $\kappa$: the character at $t$
-is a first character of both after the shared calls, against case 1; a
-scanning source remains in $w$ after them, $\sigma$ or a call that holds
-$\gamma$ (the proof of *Repeats*), against case 3; and in case 4, with a
-word of $w$ that $\gamma$ follows, $\kappa$ would not reach $q$. So $\gamma$
-lies in the evaluation $c$ inside $w$ of a shared call.
+*The unit around an activation.* Let $\delta$ be a successful activation of
+$\sigma$ at $q$ in the step that ends before $A'$ starts, and let 2 not leave
+it out. Let $N$ be the innermost evaluation that holds $\delta$ and
+$\beta_1$. $\delta$ does not lie in $A'$, so $N$ holds $A'$, and it is on the
+path above: it is no growth and no evaluation of an Operators Rule
+expression, so the two form no unchecked pair, and neither is nested. So
+*Restarts* applies to $\delta$ and $\beta_1$ and gives the first abandoned
+evaluation $w$ below $N$ on the path to $\delta$, a dropped step or a unit
+that is committing for its continuations. $w$ starts at $p$: the child $c_1$
+of $N$ that holds $\delta$ starts at or after $p$, and the child that holds
+$A'$ starts at $p$. When $c_1$ is $w$, $N$ goes on from the start of $c_1$
+and at no position before it, so $c_1$ starts at $p$. Otherwise
+$c_1$ is not abandoned and $N$
+goes on from its end, so $c_1$ starts and ends at $p$, and since no evaluation
+above $w$ up to $c_1$ is abandoned, $c_1$ ends at or after the start of $w$ or,
+when $w$ is a dropped step, the end of its seed, which are then $p$ too.
 
-Let $c''$ be the last evaluation of that call that $\kappa$ makes before
-$\beta_1$ starts; it takes the steps of $c$, so it holds an activation
-$\gamma''$ at the place of $\gamma$, the first of $\sigma$ at $q$ in it.
-$c''$ does not hold $A'$: $c$ would then hold, at the same place, an
-evaluation of $A$ in a body evaluation of $X$ at $p$ that starts before
-$A'$, which is the first. If $c''$ lies in $A'$, the conclusion holds
-with $\hat{c} = c$. Otherwise $c''$ ends before $A'$ starts. It ends at $p$:
-if it ended later, an evaluation that holds it would be abandoned before
-$A'$ starts, and the path of $\kappa$ into $A'$, which examines the input,
-would begin with the shared calls once more, after $c''$. So $c''$ consumes
-nothing, while $\gamma''$ consumes input at or after $p$. If no evaluation
-from $c''$ down to $\gamma''$ were abandoned, $c''$ would consume that
-input. Let $w_2$ be the outermost abandoned evaluation among them: its
-parent goes on after it, so it is a unit, under the hypotheses of 2, and the
-evaluations above it up to $c''$ are not abandoned, so they go on from its
-start to the end of $c''$, and it starts at $p$. After it the step
-evaluates, from $p$ and at no position before $p$, the rest of the body of
-$c''$ and what follows that call, up to $A'$: continuations of $w_2$, which
-go on at the end of a rule body through every call of the rule, and the
-evaluation of the last of them holds $A'$. $\gamma''$ is the first
-successful activation of $\sigma$ at $q$ in $w_2$, and fewer evaluations lie
-between $w_2$ and $\gamma''$ than between $w$ and $\gamma$. By the induction
-$\gamma''$ lies in an evaluation $\hat{c}''$ of a call, of which $A'$ holds
-an evaluation that takes its steps; the evaluation $\hat{c}$ at the place of
-$\hat{c}''$ in $c$ holds $\gamma$ and takes the same steps.
+Let $w$ be a dropped step. Its growth starts at $p$, inside the step of $G$,
+so it is of another cycle, and its seed is empty and ends at $p$. $\delta$
+follows a read of the seed in $w$, since 2 leaves it out otherwise, so one of
+the first two cases of *Dropped steps* holds. In the first, the step tail
+that holds $\delta$ is a unit that starts at $p$, committing for what the
+parser evaluates from $p$ after the growth. In the second, $w$ holds a further
+abandoned evaluation around $\delta$, which starts, or whose seed ends, at a
+position from $p$ to the end of the seed, so at $p$, and is a unit or a
+dropped step to which this paragraph applies again; the path to $\delta$
+ends, so this gives a unit. So in every case $\delta$ lies in a unit, or a
+step tail that *Dropped steps* takes as one, that starts at $p$ and is
+committing for its continuations. Write $w$ for it from here on. From its end
+until $A'$ starts, the step evaluates continuations of $w$ from $p$ and
+returns to no position before $p$. Let $\kappa$ be the one that it evaluates
+last from $p$, whose evaluation holds $A'$, and $Q$ the path of $\kappa$ that
+the evaluation passes on its way to $\beta_1$. The evaluations that it passes on $Q$
+before $\beta_1$ are not abandoned before $\beta_1$ starts, and those that end before
+$A'$ starts end at $p$.
 
-It remains to find the first unit. Let $M$ be the innermost evaluation
-that holds $\gamma$ and $A'$, and $c_1$ its child that holds $\gamma$,
-which ends before the child that holds $A'$ starts. That child starts at
-$p$. If no evaluation from $c_1$ down to $\gamma$ were abandoned, $c_1$
-would consume the input that $\gamma$ consumes and end after $p$, and $M$
-would go on from its end, so that its child that holds $A'$ would start
-after $p$. So one is abandoned; let $w$ be the outermost.
-As for $w_2$, it starts at $p$, and from its end until $A'$ starts the
-step evaluates continuations of $w$ from $p$, at no position before $p$;
-$\kappa$ is the last of them, whose evaluation holds $A'$. $\gamma$ is the
-first successful activation of $\sigma$ at $q$ in the step, so in $w$.
+*No path that enters a growth again leads from $w$ to $\beta_1$.* Suppose
+that condition 2 leaves $Q$ out for $w$, an alternative of a rule of a cycle
+$C_w$, as a path that enters a growth again. Then $Q$ reaches, at $p$, a
+call $\rho_w$ of a leader of $C_w$, through bodies of rules of $C_w$ alone.
+$\rho_w$ does not lie in $A'$: $X$ would be a rule of $C_w$, which is then
+$C$, and $A$ makes no left call of $C$. Let $\rho_w$ hold $A'$. Then its rule is
+called at $p$ in the step and reaches $X$ at $p$, so it is a rule of $C$ and
+is $R$; but a call of $R$ at $p$ in the step reads the growing result of $G$
+and holds nothing. So $\rho_w$ ends before $A'$ starts, it succeeds, since
+$Q$ goes on after it, and it lies in no unit that is abandoned before
+$\beta_1$ starts. If $C_w$ is $C$, $\rho_w$ is a call of $R$ at $p$, which
+fails in the first step. Otherwise 2 of *No scanning source after a call of
+the cycle* below, applied to $C_w$ and to the alternative $w$, gives that the innermost
+evaluation that holds $\rho_w$ and $\beta_1$ is a growth or an evaluation of
+an Operators Rule. It holds $A'$, as $N$ does, and is neither. So condition 2
+compares $w$ with $Q$, and $w$ is committing for $\kappa$ by case 1, 3, 4 or 6
+of the cases above, with the shared calls of case 2.
 
-The growths of other leaders that the step nests at $p$ change none of
-this. A growth among the evaluations from $M$ down to $\gamma$ or to $A'$
-holds it in its first step, by the hypotheses, so $M$ is no growth, whose
-children are its steps, with $\gamma$ in one and $A'$ in a later one. A
-growth whose first step holds $\gamma$ and is not abandoned has a result
-that ends no earlier than the match of that step, so it ends after the
-input that $\gamma$ consumes, as an evaluation that is no growth does;
-and a first
-step that fails fails the call that starts its growth, so an abandoned
-evaluation whose parent goes on is no first step, and the units $w$ and
-$w_2$ are the units of 2. When $w$ lies in the first step of a growth
-that ends before $A'$ starts, the later steps of that growth run between
-$w$ and $A'$. They start after $\gamma$ does and belong to no
-continuation; $\kappa$ is still what follows $w$ through the end of the
-body of the leader and the call that starts the growth, and its
-evaluation holds $A'$. A call that $w$ and $\kappa$ share is memoized at
-the call or calls no rule, so it is no left call of the cycle, and a call
-at $p$ inside the step that is no left call reaches no rule of the cycle
-before it consumes input, since every rule on the way would be on the
-cycle: it reads no growth of the cycle at $p$, and
-its two evaluations have the same result, though one lies in a growth
-that has ended before the other starts. For the comparison of $w$ with
-$\kappa$, a unit that reaches a call of another leader before it consumes
-input is checked on the path through that call, by items (a) to (d) of the
-proof of *Reads across leaders* in Lemma 5. And 1 of *Fresh roots
-inside a growth* rests on the remark alone, which counts the growths of
-other leaders among those open at the start of $A'$.
+*The call around the first activation of a unit.* Let $\delta$ be the first
+successful activation of $\sigma$ at $q$ in $w$. Call the calls that $w$ and
+$\kappa$ share, or in case 6 those that the comparison passes alike, on the
+path $P$ of $w$ to $\delta$ and on $Q$, the **joint** calls, $c_1, c_2,
+\ldots$ in $w$ and $c'_1, c'_2, \ldots$ in $\kappa$, in order. Three facts
+hold of them.
 
-3\. Let $\gamma$ be fresh with the owner call $O$, an evaluation that a
-call of the rule of $\sigma$ makes, that reads no growth open at its start
-and in which $\gamma$ is direct (1 of *Fresh roots in one evaluation*).
+- The evaluation of $c'_m$ that $\kappa$ makes on $Q$ starts where that of
+  $c_m$ in $w$ does and takes its steps up to the variants of its calls,
+  when both are evaluated. In case 6 this is (i) of the proof of *Reference
+  links of a decided continuation*, and otherwise it is shown in the proof of
+  *Reference links*, for the tail of a step with an empty seed through *Steps
+  with an empty seed*.
+- When $\delta$ lies in the evaluation of no $c_m$, $w$ evaluates every
+  joint call before $\delta$; when $\beta_1$ lies in the evaluation of no
+  $c'_m$, $\kappa$ evaluates every joint call on $Q$ before $\beta_1$. In case
+  6 this is (ii) there. Otherwise every path of $w$ and of $\kappa$ that
+  examines the input begins with the shared calls, and $P$ and $Q$ examine
+  it, in $\delta$ and in $\beta_1$.
+- $\delta$ lies in the evaluation of some $c_m$ or $\beta_1$ in that of some
+  $c'_m$, by *Repeats*, whose hypotheses hold: $\beta_1$ is direct in a body
+  evaluation that lies inside $A'$, since $A$ evaluates its scanning sources
+  only inside calls, and $\delta$ lies outside $A'$.
+
+Suppose that $\delta$ lies in no $c_m$. Then $\beta_1$ lies in some $c'_m$,
+$w$ evaluates $c_m$ before $\delta$, and $c_m$ holds a successful activation
+of $\sigma$ at $q$ at the place of $\beta_1$, before $\delta$, which is the
+first in $w$. So $\delta$ lies in some $c_k$. If $\beta_1$ lay in $c'_m$ with
+$m < k$, $c_m$ would hold one before $\delta$ in the same way. So
+$\beta_1$ lies in $c'_k$ or $\kappa$ passes $c'_k$ on $Q$ before
+$\beta_1$. Let $c''$ be that evaluation of $c'_k$. It takes the steps of
+$c_k$.
+
+*The descent.* The following is shown by induction on the number of the
+evaluations between $w$ and $\delta$: when $\delta$ is the first successful
+activation of $\sigma$ at $q$ in $w$, the conclusion of 2 holds of $\delta$.
+Take $c_k$ and $c''$ as above. $c''$ does not hold $A'$: $c_k$ would then
+hold, at the same place, an evaluation of $A$ in a body evaluation of $X$ at
+$p$ that starts before $A'$, which is the first. So $c''$, which holds
+$\beta_1$ or ends before it starts, lies in $A'$ or ends before $A'$ starts.
+In the first case let $\hat{c}$ be the
+innermost evaluation inside $c_k$, or $c_k$ itself, that holds $\delta$ and is
+made by a call at which the parse memoizes the rule. There is one: a shared call is of a rule
+that is memoized at both calls or calls no rule, and a call that the
+comparison passes alike and that holds an activation is, or holds around it,
+a call of one of these two kinds (the proof of the second statement of
+*Reference links of a decided continuation*, which uses of the activation
+only that it lies in the call). In a call of a rule that calls no rule
+$\delta$ is direct, so that rule is the rule of $\sigma$, which then is
+memoized at its calls by the hypothesis of 2. The evaluation at the place of
+$\hat{c}$ in $c''$ lies in $A'$ and takes the steps of $\hat{c}$.
+
+Otherwise $c''$ ends before $A'$ starts, and $\kappa$ passes it on $Q$. Let
+$\delta''$ be the activation in $c''$ at the place of $\delta$, the first
+successful one of $\sigma$ at $q$ in $c''$. It is not left out by 2: the
+growths at $p$ of another cycle that hold it in a step after the first start
+inside $c''$, or enclose $c''$. One that starts inside $c''$ holds, at its
+place in $c_k$, $\delta$ in such a step, following a read exactly when
+$\delta''$ does. One that encloses $c''$ and starts inside the step of $G$
+does not hold $A'$, as shown above, so $Q$ passes it and it ends at $p$. It
+holds $c''$ in its first step: a later step that it keeps ends after its seed,
+so after $p$, and so would the growth; and a step that it drops is abandoned,
+so $Q$ does not pass $c''$ in one. So the paragraph on the unit around an activation applies
+to $\delta''$. The evaluations from $N$ down to $c''$ are on $Q$ and not
+abandoned, so the unit $w''$ that it gives lies inside $c''$. $\delta''$ is
+the first in $w''$, and fewer evaluations lie between $w''$ and $\delta''$
+than between $w$ and $\delta$, since $c_k$ lies between the latter two and
+$w''$ inside $c''$, which takes the steps of $c_k$. By the induction
+$\delta''$ lies in an evaluation $\hat{c}''$ of a call at which the parse
+memoizes the rule, and $A'$ holds an evaluation that takes its steps.
+$\hat{c}''$ lies in $w''$ by its choice, and so in $c''$; the
+evaluation $\hat{c}$ at its place in $c_k$, inside $w$, holds $\delta$ and
+takes the same steps.
+
+$\gamma$ is the first successful activation of $\sigma$ at $q$ in the step,
+so the first in the unit $w$ around it, and the descent gives 2.
+
+3\. Let $\gamma$ be fresh with the owner call $O$, the innermost evaluation
+around $\gamma$ that a call of a rule that the parse memoizes makes; it reads
+no growth open at its start (*Fresh roots*). A source whose rule calls no
+rule and is not memoized at its calls has no fresh root of (H2).
 When $\gamma$ lies in $A'$, it is an activation of an entered alternative,
-which is not fresh (1 of *Fresh roots inside a growth*). Otherwise $O$ is
-$\hat{c}$ or lies inside it, since $\hat{c}$ is an evaluation of a call
-that holds $\gamma$. The evaluation of that call in $A'$ takes the steps
+which is not fresh (1 of *Fresh roots inside a growth*). Otherwise 2 gives
+$\hat{c}$, which is made by a call of a rule that the parse memoizes and
+holds $\gamma$, so $O$ is
+$\hat{c}$ or lies inside it. The evaluation of that call in $A'$ takes the steps
 of $\hat{c}$, and the evaluation at its place in $A$ takes them too, by
 the remark; so $A$ holds, at the place of $O$, an evaluation $O_A$ that a
 call with a key of the class of $O$ makes and that takes the steps of
@@ -8717,51 +8813,14 @@ growth, and that growth would be open at the start of $O$: one that
 starts inside $O$ starts at a place where one starts inside $O_A$, and
 the read in $O_A$ would be of that one. So
 $O_A$ reads none, and it starts before $G$ does, so before $O$: $\gamma$
-is not fresh.
+is not fresh. $\square$
 
-4\. $A$ is an alternative of the rule $X$, so an evaluation of it starts
-where the body evaluation that holds it does, and $A'$ starts at $p$. The
-first step of $H$ evaluates no read of the growing result of $H$ inside a
-growth that it nests, by the hypothesis on $H$, so 2 of *Reads across
-leaders* holds of $H$: every outward call of $\tau$ is made in the first
-step of $H$ at the same place of the bodies, after evaluations that answer
-alike, and the growth that it starts takes the same steps in both. Suppose
-that $A'$ lies in a growth that $\tau$ nests, or holds an outward call of
-$\tau$. Then the first step of $H$ holds that growth, or makes that call,
-at the same place: inside an evaluation of $A$ in a body evaluation of $X$
-at $p$, before $A'$ starts, and $A'$ is not the first.
-So $A'$ lies in $\tau$ outside the growths that $\tau$ nests and starts
-none of them, and $\beta_1$ lies in no growth of a rule of the cycle at
-$p$ that starts inside $\tau$. By 3 of *No scanning source after a call of
-the cycle*, every read made before $\beta_1$ starts lies in a unit that is
-abandoned before $\beta_1$ starts. A unit that holds a read made before
-$A'$ starts and is in progress when $A'$ starts contains $A'$, and so
-$\beta_1$, and is not abandoned before $\beta_1$ starts; so $A'$ follows
-no read. If $A'$ were mated, the first step of $H$ would evaluate $A$ at
-the same place from $p$, in a body evaluation of $X$ at $p$, before $A'$
-starts. So $A'$ is not mated, and by 2 of *Fresh roots at the
-position of a growth* it lies in what $\tau$ evaluates as a continuation
-of a turn $W$. $\beta_1$ lies in it, examines the input at $q$ and is a
-successful
-activation of a scanning source, so 3 of that claim leaves the three
-cases: a continuation that $W$ does not decide, or that follows a growing
-unit that is an alternative of the body of the leader, examines no input
-after $p + c_w$ outside the calls and the read that it shares with $W$;
-and one that $W$ decides holds a successful activation only in the calls
-and repetitions that it passes alike with $W$. $\square$
-
-So a path that enters the growth again leads to no fresh root of a source
-whose rule the parse memoizes when the first step of the growth that its
-call starts evaluates the alternative again, apart from the units that 2
-leaves aside. Left open for case 5 are the units that decide their
-continuation and, in a cycle with more than one leader, an activation or
-an alternative evaluated again that lies in a step after the first of a
-growth that the first step nests. Such an activation is one in a later
-step of the nested growth, which *Fresh roots at the position of a
-growth* places for that growth under its hypotheses; such an alternative
-follows a turn of that step, and 4 places its activation within $c_w$ of
-the position or in what the continuation shares with the turn, but does
-not show that $\gamma$ is not fresh. A first step that does not reach
+So a path that enters the growth again leads to no fresh root when the first
+step of the growth that its call starts evaluates the alternative again,
+whatever the units around the activation are, and case 5 leaves nothing open
+there: an activation in a later step of a growth of another cycle that the
+first step nests is one of the later steps that *Fresh roots at the position
+of a growth* places. A first step that does not reach
 the alternative is bounded only because condition 2 compares the paths
 that it evaluates with the alternative, as this grammar shows:
 
@@ -8987,8 +9046,8 @@ or anywhere in $\rho$ when $\rho$ calls the leader.
    \ldots, a_j$ consumes nothing and holds no successful activation of a
    scanning source.
 3. Under 2, let $\rho$ call the rule of $A$, and let $A''$ be the evaluation
-   of $A$ that its body makes next. Let the part of the body of that rule
-   before $A$ make no left call of the cycle. Then
+   of $A$ that its body makes next, and let $A''$ start with the values of
+   the variables and the captures that $A$ reads with which $A$ starts. Then
    $A''$ fails in one of $a_1, \ldots, a_j$ and holds no successful
    activation of $\sigma$, or it evaluates them without consuming input and
    then $A_j$ from $t$, which takes the steps that $A_j$ took in $A$ up to
@@ -9377,9 +9436,9 @@ inside $S$ and holds $y$, against the hypothesis. $\square$
 So a path that enters the growth again and is left out of the comparison
 leads to no activation after a read. In a growth $G$ whose steps start no
 growth of a rule of its cycle at its position, every evaluation of a
-scanning source in a step follows no read, by 3: the step tails, (iii) of
+scanning source in a step follows no read, by 3: the step tails, (ii) of
 the remark before *Fresh roots at the position of a growth*, hold none, and
-an evaluation of $A$ of (ii) follows no read wherever it holds an
+an evaluation of $A$ follows no read wherever it holds an
 activation. In a first step the reads fail. So the activation to which the
 path leads lies in the first step of $G$, where *The first step after an
 entered alternative* and *A first step that does not reach the alternative*
@@ -19777,7 +19836,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) and (H4) to (H6), of which (H2) is in nine
+lemmas under the hypotheses (H2) to (H6), of which (H2) and (H3) are in
 parts. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -19786,8 +19845,8 @@ each of them and what is not; a part that they record as proved is no
 hypothesis.
 
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts (H2a) to (H2e) and (H2h) to (H2k) below, and
-  its frame is proved. Let $\mathcal{R}$ be the reference parse of the
+  hypothesis is in the parts below, and its frame is proved. Let
+  $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
   no bounded scan, of a rule that calls a rule or is memoized at its
@@ -19845,42 +19904,10 @@ hypothesis.
   4 has such a step and a cost that is not linear, and fails condition
   2 through another alternative; no grammar that meets the conditions is
   known in which the bound fails.
-- (H2b) *A unit that decides on the way to an entered alternative*
-  (step 1). Let an alternative $A$ of a rule $X$ of a left-recursion
-  cycle fail at $p$ after a successful activation of $\sigma$ at $q$,
-  let a path of a later alternative enter the growth again and start a
-  growth $G$ of the leader at $p$, let the first step of $G$ evaluate
-  $A$ again in a body evaluation of $X$ at $p$, and let $\gamma$ be the
-  first successful activation of $\sigma$ at $q$ in that step. Then
-  $\gamma$ is no fresh root, unless it lies in a step after the first
-  of a growth that the first step of $G$ nests, where *Fresh roots at
-  the position of a growth* places it. *The first step after an entered
-  alternative* proves it, for a source whose rule the parse memoizes,
-  when $\gamma$ lies in the second evaluation of
-  $A$, and when $\gamma$ ends before it under these conditions on the
-  units that are abandoned around $\gamma$ before that evaluation
-  starts: each is an alternative, the expression of an option or of a
-  lookahead, an iteration or a base, none is a dropped step or a part of
-  a round or a head of an Operators Rule, none decides its continuation,
-  and no path that enters a growth again leads from one of them to the
-  second evaluation of $A$. The hypothesis is the same conclusion
-  without those conditions. No example is known.
-- (H2c) *An entered alternative after a left call* (step 1). The
-  conclusion of (H2b), when the part of the body of $X$ before $A$ makes
-  a left call of the cycle. The remark after *Earlier calls in the reference
-  parse*, on which the proof of (H2b) rests, takes the contrary as its
-  hypothesis. No example is known.
-- (H2d) *An entered alternative in a later step of a nested growth*
-  (step 1). The conclusion of (H2b), in a cycle with more than one
-  leader, when the first step of $G$ first evaluates $A$ again inside a
-  step after the first of a growth of another leader that it nests at
-  $p$. Statement 4 of *The first step after an entered alternative*
-  shows that the activation in that evaluation of $A$ then starts at
-  most $c_w$ after $p$, or in what a continuation shares with the unit
-  that failed before it. No example is known.
 - (H2e) *An ended path in a cycle with more than one leader* (step 1;
   cases 2 and 3 of [Open Cases](#open-cases)). Let
-  the first step of the growth $G$ of (H2b) reach $A$ again, or
+  the first step of the growth $G$ of *The first step after an entered
+  alternative* reach $A$ again, or
   a leader whose body it is already in, on a path that has examined only
   what can match nothing, and let $\gamma$ start after that place. Then
   $\gamma$ is no fresh root, unless it is of the second kind of *A path that the
@@ -20130,8 +20157,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    those of the parse, and Lemma 5 must count those that are counterparts of
    activations of the parse; this is not shown, apart from those of an
    entered alternative (the remark after *Earlier calls in the reference
-   parse*, under its hypothesis: no left call of the cycle before the
-   alternative in its rule),
+   parse*) and those of a growth that repeats an earlier one of its key (3 of
+   *The growth that an entering path starts*),
    which *Links to heads* and *Activations held by heads* place, as those
    with a reference link, outside the heads, outside cases (a) and (b) of
    the covered keys on the path to the call $z^\circ$ of that claim; those
@@ -20153,9 +20180,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    activation that such a path leads to is no
    fresh root when the first step of the growth that it starts evaluates
    the alternative again (*The first step after an entered
-   alternative*); the units that decide their continuation stay open,
-   and, in a cycle with more than one leader, the steps after the first
-   of the growths that the first step nests.
+   alternative*), and such a path starts a growth only in a cycle with one
+   leader (*The growth that an entering path starts*).
    For a first step that does not reach the alternative, *A first step
    that does not reach the alternative* shows that the pair is an
    ordinary one, since condition 2 compares the paths of the bodies of
