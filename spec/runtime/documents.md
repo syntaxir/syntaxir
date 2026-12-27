@@ -240,8 +240,9 @@ first parse of a Document counts at most the total of that parse, pass by pass.
   valid text, the results of rules that reach `#missing`.
 - The recovery pass reads the recovery memo, and it reads the strict memo's
   entries of [pass-independent rules](parsing.md#pass-independent-rules) to answer
-  their calls. It stores results only in the recovery memo and none in the strict
-  memo. The recovery memo keeps no result that depends on insertions
+  their calls, after its own memo. It stores the results that it computes only in
+  the recovery memo, those of pass-independent rules included, and none in the
+  strict memo. The recovery memo keeps no result that depends on insertions
   ([Missing Tokens](#missing-tokens)).
 - An edit applies to both memos by the same rule ([Reuse Model](#reuse-model)).
 - A parse that an [interruption](#interruption) ends, in either pass, clears
