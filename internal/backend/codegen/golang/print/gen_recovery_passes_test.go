@@ -13,12 +13,14 @@ import (
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -217,8 +219,11 @@ import (
 	"strings"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 `+imports.String()+`)
+
+var _ = sxirinput.Bytes // named by the options of some modes
 
 type smallReads struct{ s string }
 
@@ -383,19 +388,62 @@ rule n = "(" n ")" / ("a" ";") #recover(skip="b")`, "main", []string{"((((b))))"
 	}
 }
 
+// defaultLimitCases are grammars whose passes run under the default compute limit, in both position
+// units. Each pass of the first stays within the default of one pass, and both together exceed it, so
+// the parse recovers. The strict pass of the second spends little, and its recovery pass exceeds its
+// own default by less than what the strict pass left of its own, so the parse stops. The strict pass
+// of the third fails early, and its recovery pass reads on to the end, so its default grows in a
+// reader, and with the count of the input in code points.
+func defaultLimitCases(t *testing.T) []passCase {
+	t.Helper()
+	points := recoveringMode
+	points.name = "recovering in code points"
+	points.src += ", sxirruntime.WithUnit(sxirinput.CodePoints)"
+	points.opts = append(append([]sxirruntime.ParseOption(nil), points.opts...), sxirruntime.WithUnit(input.CodePoints))
+	modes := []passMode{recoveringMode, points}
+	look := func(n int) string { return "!(" + strings.Repeat(`"a" `, n) + `"b") [a-z]` }
+	both := passCase{"default of each pass", "rule main = c* end\nrule c = " + look(900) + "\nrule end = \".\" #recover(skip=\"!\")", "main",
+		[]string{strings.Repeat("a", 2000) + "!"}, modes}
+	one := passCase{"past the default of a pass", "rule main = first c* $$\nrule first = \"x\" #recover(skip=\"!\")\nrule c = " + look(1120), "main",
+		[]string{"!" + strings.Repeat("a", 10000)}, modes}
+	grows := passCase{"grown default", "rule main = c* end c* $$\nrule c = " + look(1000) + "\nrule end = \".\" #recover(skip=\"!\")", "main",
+		[]string{strings.Repeat("a", 3000) + "!" + strings.Repeat("a", 10000)}, modes}
+	for _, c := range []passCase{both, one, grows} {
+		prog := enginetest.CompileBare(t, c.grammar)
+		var strict, total uint64
+		count := func(units *uint64, opts ...sxirruntime.ParseOption) {
+			o := engine.ParseOptions{}
+			engine.Apply(&o, append(opts, sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}), sxirruntime.WithComputeReport(units)))
+			prog.ParseWith(c.start, c.inputs[0], o)
+		}
+		count(&strict, sxirruntime.WithoutRecovery())
+		count(&total)
+		budget := limits.DefaultBudget(uint64(len(c.inputs[0])))
+		if stops := total-strict > budget; strict > budget || total <= budget || stops != (c.name == one.name) {
+			t.Fatalf("%s: units: strict %d, total %d, the default of a pass %d", c.name, strict, total, budget)
+		}
+	}
+	return []passCase{both, one, grows}
+}
+
 // passMutants are the mutants of the library's driver that the comparisons must catch, by file:
 // the strict pass recovers, the strict pass runs the rules of the insertion program, a valid input
 // runs the recovery pass alone, the recovery pass's units restart, a failed recovery pass counts a
-// unit for its error, the recovery pass's error replaces the strict one, a recovered parse drops the
-// strict error, a node or a typed recovery pass keeps the first recovered error equal to the strict
-// one, every equal error is dropped, and equality compares the expected items that @error messages
-// hide.
+// unit for its error, one default compute limit caps both passes, the recovery pass has what the strict
+// pass left of its default besides its own, a grown default leaves out the strict pass's units, the
+// recovery pass's error replaces the strict one, a recovered parse drops the
+// strict error, a node or a typed
+// recovery pass keeps the first recovered error equal to the strict one, every equal error is
+// dropped, and equality compares the expected items that @error messages hide.
 var passMutants = []struct{ name, file, old, new string }{
 	{"strict pass recovers", "recovery_passes.go", "\tp.Strict = k == passStrict\n", "\tp.Strict = false\n"},
 	{"strict pass inserts", "recovery_passes.go", "\tif k == passStrict {\n\t\tif r.strict != nil {\n\t\t\treturn r.strict\n\t\t}\n\t\treturn r\n\t}\n\treturn r.forMissing(o)\n}\n\n// forPass returns the typed rule",
 		"\tif k == passStrict {\n\t\treturn r.forMissing(o)\n\t}\n\treturn r.forMissing(o)\n}\n\n// forPass returns the typed rule"},
 	{"recovery pass alone", "recovery_passes.go", "\tcase recoveryEnabled(r, o):\n\t\treturn passStrict, true\n", "\tcase recoveryEnabled(r, o):\n\t\treturn passOnly, false\n"},
 	{"units restart", "recovery_passes.go", "\tq.Units, q.units = c.units, c.state\n", "\tq.Units, q.units = 0, c.state\n"},
+	{"one default for both passes", "recovery_passes.go", "\tq.units.addPass(c.units)\n", ""},
+	{"cumulative default", "units.go", "\tu.passBase = spent\n\tu.limit = min(saturatingAdd(spent, one), math.MaxUint64-1)\n", "\tu.passBase = u.limit\n\tu.limit += one\n"},
+	{"grown default without the strict pass", "units.go", "\treturn min(saturatingAdd(u.passBase, defaultBudget(n)), math.MaxUint64-1)\n", "\treturn defaultBudget(n)\n"},
 	{"recovery error counted", "units.go", "\tif failed && !p.recovery {\n", "\tif failed {\n"},
 	{"recovery error", "recovery_passes.go", "\treturn strictErr, false\n}", "\treturn err, false\n}"},
 	{"no strict diagnostic", "recovery_passes.go", "\t\treturn append(sxirvalue.SyntaxErrors{strictErr}, e...), true\n", "\t\treturn e, true\n"},
@@ -419,11 +467,12 @@ func TestGeneratedRecoveryPasses(t *testing.T) {
 	if _, err := os.Stat(goBin); err != nil {
 		t.Skip("go command not found")
 	}
-	cases := append(passCases(t), stopsCases(t)...)
+	defaults := defaultLimitCases(t)
+	cases := append(append(passCases(t), stopsCases(t)...), defaults...)
 	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), cases) {
 		t.Error(m)
 	}
-	small := append(passCases(t)[:12], stopsCases(t)...)
+	small := append(append(passCases(t)[:12], stopsCases(t)...), defaults...)
 	for _, mut := range passMutants {
 		lib := codegentest.LibCopyWith(t, func(name, src string) string {
 			if name != mut.file {
