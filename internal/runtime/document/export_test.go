@@ -57,8 +57,8 @@ func (d *Document) RecoveryRuns() map[state.RunKey]*state.RunRecord {
 	}
 	return d.recovery.runs
 }
-func (d *Document) Kids() []*valueimpl.Node                  { return d.kids }
-func (d *Document) SetKids(k []*valueimpl.Node)              { d.kids = k }
+func (d *Document) Kids() []*valueimpl.Node                  { return d.strict.kids }
+func (d *Document) SetKids(k []*valueimpl.Node)              { d.strict.kids = k }
 func (d *Document) Machine() state.BackendState              { return d.strict.machine }
 func (d *Document) SetMachine(m state.BackendState)          { d.strict.machine = m }
 func (d *Document) Input() *state.Input                      { return &d.in }

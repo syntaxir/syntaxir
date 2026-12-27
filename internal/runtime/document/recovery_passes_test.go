@@ -1054,3 +1054,43 @@ rule body = w:[a-z] { text($w) == t }`, []string{"b=b;", "a=b;", "b=b;", "a=b;c=
 		t.Error("the mutant that numbers the assignments of each pass apart is not caught")
 	}
 }
+
+// TestDocumentRecoveryStackApart checks that a strict pass does not count the stack of repetition
+// values that a recovery pass grew. The first text is long and fails on its first line, so only the
+// recovery pass gathers its lines; the text after the edit is short and valid. Under the least limit at
+// which a Document with recovery off parses it and keeps its memo, one with recovery on does too.
+func TestDocumentRecoveryStackApart(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	broken := "1\n" + strings.Repeat("ab\n", 5000)
+	parse := func(noRecovery bool, limit uint64) (kept bool, err error) {
+		o := docRecovering(Closure, state.Tuning{})
+		o.NoRecovery = noRecovery
+		d, err := prog.NewDocumentWith("main", broken, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Parse(); err == nil {
+			t.Fatal("the invalid text parsed")
+		}
+		if err := d.Edit(0, len(broken), "ab\n"); err != nil {
+			t.Fatal(err)
+		}
+		memo := d.Memo()
+		o.Limits.Memory = limit
+		_, err = d.ParseWith(o)
+		return d.Memo() == memo, err
+	}
+	lo, hi := uint64(1), uint64(1<<30)
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if kept, err := parse(true, mid); err == nil && kept {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	if kept, err := parse(false, lo); err != nil || !kept {
+		t.Errorf("under the limit %d of the Document with recovery off: error %v, strict memo kept %v", lo, err, kept)
+	}
+}
