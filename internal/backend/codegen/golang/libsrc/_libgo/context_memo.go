@@ -254,12 +254,11 @@ func (p *Parser) ctxEnter(c *ctxCallState, r *Rule, min int) *ctxResult {
 			return p.seedAt(i)
 		}
 	}
-	if p.insertsRule(r) {
-		// Its results depend on the insertions before them: none is kept in the context.
-		return nil
-	}
 	c.ctx = true
 	c.present = p.present(gp)
+	// The results of a rule that inserts depend on the insertions before them: the context keeps none, so the
+	// call records no dependencies, and without them the memo cannot tell whether the result read a seed.
+	c.framed = !p.insertsRule(r)
 	return nil
 }
 
@@ -273,7 +272,7 @@ func (c *ctxCallState) memoAllows(present uint32) bool {
 // ctxLookup returns the result kept in the context c for a call of rule at level min with the
 // variable values env, or nil.
 func (p *Parser) ctxLookup(c *ctxCallState, rule, min int, env []any) *ctxResult {
-	if !c.ctx {
+	if !c.framed {
 		return nil
 	}
 	s := p.ctxFind(p.Pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(rule), min: int32(min), present: c.present}, env)
@@ -285,36 +284,40 @@ func (p *Parser) ctxLookup(c *ctxCallState, rule, min int, env []any) *ctxResult
 	return s.e
 }
 
-// ctxPush starts recording the dependencies of a call in the context c.
+// ctxPush starts recording the dependencies of a call in the context c, if the call records them.
 func (p *Parser) ctxPush(c *ctxCallState) {
-	if c.ctx {
+	if c.framed {
 		p.pushFrame(p.Pos, c.gp)
-		c.framed = true
 	}
 }
 
 // The ways a memoized call stores its result (ctxPop).
 const (
-	storeMemo = iota // in the memo, with the present set of the call
-	storeCtx         // in the table of the context (ctxKeep)
+	storeNowhere = iota // not at all: the context keeps no result of the call
+	storeMemo           // in the memo, with the present set of the call
+	storeCtx            // in the table of the context (ctxKeep)
 )
 
 // ctxPop ends the dependencies of a call in the context c and returns how the call stores its
 // result: in the table of the context if it read a seed or made an observation or its present set
-// has no word of bits (presentWide), and otherwise in the memo. The dependencies stay readable for ctxKeep until ctxDone.
+// has no word of bits (presentWide), nowhere if the call records no dependencies, and otherwise in
+// the memo, as a call outside every context does. The dependencies stay readable for ctxKeep until
+// ctxDone.
 func (p *Parser) ctxPop(c *ctxCallState) int {
-	switch {
-	case c.framed:
-		_, p.popped = p.popFrame()
-		if c.present&presentWide != 0 {
+	if !c.ctx {
+		return storeMemo
+	}
+	if !c.framed {
+		return storeNowhere
+	}
+	_, p.popped = p.popFrame()
+	if c.present&presentWide != 0 {
+		return storeCtx
+	}
+	for _, d := range p.popped {
+		if d.kind != depShadow {
 			return storeCtx
 		}
-		for _, d := range p.popped {
-			if d.kind != depShadow {
-				return storeCtx
-			}
-		}
-		return storeMemo
 	}
 	return storeMemo
 }

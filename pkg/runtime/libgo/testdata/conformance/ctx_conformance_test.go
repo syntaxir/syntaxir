@@ -125,9 +125,7 @@ func (m *ctxMachine) Call(o *code.Op, args []any) []any {
 	}
 	switch o.Name {
 	case "ctx.pop", "ctx.storeMemo", "ctx.storeCtx":
-		// The library numbers the ways to store a result from storeMemo, as no call of it stores
-		// nowhere; the model's values number nowhere too.
-		res[0] = map[int64]int64{storeMemo: ref.CtxStoreMemo, storeCtx: ref.CtxStoreCtx}[res[0].(int64)]
+		res[0] = map[int64]int64{storeNowhere: ref.CtxStoreNowhere, storeMemo: ref.CtxStoreMemo, storeCtx: ref.CtxStoreCtx}[res[0].(int64)]
 	}
 	return res[:len(o.Results)]
 }
