@@ -3999,10 +3999,11 @@ The limits are those of the whole parse. `Compute` covers both passes of
 [strict-first recovery](#strict-first-recovery), and `Depth` applies to each pass.
 An explicit `Compute` limit applies to the sum of the units of the two passes. The
 default, which a zero `Compute` selects, applies to each pass on its own, in
-batch parses and in streams: a pass stops when its own units exceed the default
-budget of a parse of its mode. For the strict pass that is the default of the
-parse with recovery off, also when the parse inserts, so the strict pass stops
-where that parse does. The recovery pass has the default of its own mode.
+batch parses, in [Documents](documents.md#recovery) and in streams: a pass stops
+when its own units exceed the default budget of a parse of its mode. For the
+strict pass that is the default of the parse with recovery off, also when the
+parse inserts, so the strict pass stops where that parse does. The recovery
+pass has the default of its own mode.
 
 Here `n` is the length of the input in the position unit of the parse: bytes
 for `Bytes`, code points for `CodePoints`. `Input` has no smaller default
