@@ -660,7 +660,6 @@ mg_res_judge() {
     { read -r sp sn < "$d/barrier.passes"; } 2>/dev/null || true
     case ${sn:-} in '' | *[!0-9]*) sn=0 ;; esac
     [ "${sp:-}" != "$bpid" ] || bypassed=$sn
-    [ -z "$mg_res_oldest_train" ] || bypassed=$mg_train_passes
   fi
   free=$((mg_cpu_total - cpus))
   # The CPU reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE threads, default 2): the heavy jobs together hold at
@@ -676,8 +675,8 @@ mg_res_judge() {
   # A job planned with SXIR_CPU_AT_PLAN=1 is admitted only with every thread of its plan (mg_cpu_max, at most the
   # budget): it keeps its share for its whole run, so it waits for the threads rather than starting with fewer.
   # A light job is short and is admitted with the minimum, so that the reserve admits it.
-  # The job that holds the barrier is not held to its plan once no other job takes the threads that free up: when
-  # no job may pass the barrier (it is a train's, or SXIR_MEM_BARRIER_BYPASS passes are used up), or when no heavy waiter fits in the
+  # The job that holds the barrier is not held to its plan once no other job takes the threads that free up, or when
+  # it is a train's, which goes first: when it is a train's, when SXIR_MEM_BARRIER_BYPASS passes are used up, or when no heavy waiter fits in the
   # heavy jobs' free threads and memory, or that fits is refused by the backfill rule, while some do wait
   # (mg_res_none_fits), so that no job the rule admits will take the threads. Waiting for
   # all of its plan would leave the threads idle until enough holders end, and a long holder (another step of its own
@@ -735,13 +734,14 @@ mg_res_judge() {
   # time beside this job too. Each job admitted so keeps the shadow time where it was, so the barrier's job starts by
   # it however many pass. With no shadow time (the barrier's job needs a holder without a deadline to end), the job
   # passes unless it would take the barrier's job's slot (below): the wait of the barrier's job is then bounded by that holder's end and the longest deadline that was set
-  # before it, past which the shadow time is known. A light job in the reserve passes without the rule (above); an
-  # exclusive job ignores the barrier. reserve/barrier.passes counts the passes, and SXIR_MEM_BARRIER_BYPASS, when
-  # set, is the most there may be. The queue slots count too (mg_res_slot_room): a job that passes may not take the slot
+  # before it, past which the shadow time is known. A landing train's job goes first: it is passed only by this rule
+  # with a shadow time known, which cannot delay it, and with none no job passes it. A light job in the reserve passes
+  # without the rule (above); an exclusive job ignores the barrier. reserve/barrier.passes counts the passes, and
+  # SXIR_MEM_BARRIER_BYPASS, when set, is the most there may be, except past a train's job, which the passes cannot delay. The queue slots count too (mg_res_slot_room): a job that passes may not take the slot
   # that the barrier's job needs in the same lane at its shadow time.
   if [ "$other" = 1 ] && [ "$inrsv" = 0 ] && [ "$mg_plan_class" != exclusive ] && [ "$fits" = 1 ] \
-    && [ -z "$mg_res_oldest_train" ] && { [ "$bclass" = heavy ] || [ "$bclass" = light ]; } \
-    && { [ -z "$limit" ] || [ "$bypassed" -lt "$limit" ]; }; then
+    && { [ "$bclass" = heavy ] || [ "$bclass" = light ]; } \
+    && { [ -n "$mg_res_oldest_train" ] || [ -z "$limit" ] || [ "$bypassed" -lt "$limit" ]; }; then
     { read -r hb < "$d/waitbytes/$bpid"; } 2>/dev/null || true
     { read -r hn < "$d/waitcpu/$bpid"; } 2>/dev/null || true
     # A waiter of an older copy that records neither waits as the most its class may reserve.
@@ -756,6 +756,9 @@ mg_res_judge() {
         && ! mg_res_head_fits "$hb" "$hn" "$bclass" "$mg_res_bytes" "$want" "$addl" "$mg_shadow"; then
         backfill=0
       fi
+    elif [ -n "$mg_res_oldest_train" ]; then
+      # A train's job goes first: without a shadow time no bound on its wait is known, and no job passes it.
+      backfill=0
     fi
     [ "$backfill" = 0 ] || mg_res_slot_room "$bpid" "$bclass" || backfill=0 mg_res_slot_short=1
   else
@@ -792,7 +795,8 @@ mg_res_judge() {
 # it; exclusive: a timed run, which must start on time). The barrier's wait is bounded: it waits at most until its
 # shadow time when the job first took the barrier, which is the latest deadline of the holders then, and the moment a
 # stopped job takes to end, and for the exclusive runs, which ignore it, and the jobs of a landing train, which go
-# first. A deadline is the time limit of the plan (hack/memguard.sh plan tlim: at most 8 hours unless SXIR_TIME_LIMIT
+# first. A train's job is passed by the same rule, and only with a shadow time known; SXIR_MEM_BARRIER_BYPASS does not
+# bound those passes, which cannot delay it. A deadline is the time limit of the plan (hack/memguard.sh plan tlim: at most 8 hours unless SXIR_TIME_LIMIT
 # declares a longer one), grown for a job first in line that starts with fewer threads than its plan, or the time a
 # rerun has left; the watch of a job stops it at its deadline. A holder without a
 # deadline (one of an earlier copy of the scripts) leaves no shadow time while the barrier's job needs it to end, and
@@ -805,9 +809,12 @@ mg_res_judge() {
 # A landing train goes first: a job of a train (mg_train: .agents/scripts/train.sh sets SXIR_TRAIN for its gate) takes its arrival from 1 to mg_train_last, after the live waiters of other trains, and every other job takes
 # one above that. So a refused train job holds the barrier from its first refusal, ahead of the jobs that waited
 # before it, which keep their order behind it; the jobs of one train, and the trains, are served in turn. It takes
-# nothing from a holder. No job passes a train's barrier, except a light job within the reserves of the light jobs,
-# which a heavy train job cannot use, and an exclusive one; and a train's job that fits passes the barrier of a job
-# of no train without counting.
+# nothing from a holder. A job passes a train's barrier only when that cannot delay the train's job: by the backfill
+# rule (mg_res_judge) while its shadow time is known, whatever SXIR_MEM_BARRIER_BYPASS, or as a light job within the
+# reserves of the light jobs, which a heavy train job cannot use; and an exclusive one ignores it. While a holder
+# without a deadline leaves the train's job no shadow time, no other job passes it. A train's job that fits passes
+# the barrier of a job of no train without counting. So the room beside a train's large job stays in use while it
+# waits for its holders, and the train starts no later than it would with none passing.
 #
 # Earlier copies of this file count the passes of a barrier in reserve/barrier.state and let a fixed number pass. The
 # queue's files change meaning here (reserve/barrier.state, slots/count, and the records of reserve/times, waitslot and
@@ -851,15 +858,15 @@ mg_res_try() {
   mg_res_order
   mg_res_judge
   if [ "$held" = 1 ]; then
-    if [ -n "$mg_res_oldest_train" ]; then
-      mg_res_why="a landing train's job is first in line, and no job passes it"
-    elif [ "$fits" = 0 ]; then
+    if [ "$fits" = 0 ]; then
       mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one), and this job does not fit beside the reservations either"
+    elif [ -n "$mg_res_oldest_train" ] && [ -z "$mg_shadow" ]; then
+      mg_res_why="a landing train's job is first in line and waits for a holder without a deadline, and no job passes it until its shadow time is known"
     elif [ "$bclass" = alone ] || [ "$bclass" = exclusive ]; then
       mg_res_why="a job that must run alone ($bclass) is first in line, and no job passes it"
     elif [ "$bclass" != heavy ] && [ "$bclass" != light ]; then
       mg_res_why="a job that waits for memory or threads is first in line (its reservation comes before this one)"
-    elif [ -n "$limit" ] && [ "$bypassed" -ge "$limit" ]; then
+    elif [ -z "$mg_res_oldest_train" ] && [ -n "$limit" ] && [ "$bypassed" -ge "$limit" ]; then
       mg_res_why="a job that waits for memory or threads is first in line, and $bypassed jobs passed it already, the most that may (SXIR_MEM_BARRIER_BYPASS)"
     elif [ "$mg_res_slot_short" = 1 ] && [ -z "$mg_shadow" ]; then
       mg_res_why="a job that waits for memory or threads is first in line and needs one of the $mg_hslot_n slots of the $mg_slot_lane lane, which this job and the $mg_slot_busy holders with a deadline would leave it none of once the holders without one end"

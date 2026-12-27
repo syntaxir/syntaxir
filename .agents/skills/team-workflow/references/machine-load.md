@@ -221,7 +221,10 @@ jobs, and a different light slot count changes which light slots a job may take.
 - A landing train goes first. `train.sh` sets `SXIR_TRAIN` for its gate, and a job with it that
   starts in the train's worktree (`wt/train-<name>`; elsewhere the variable changes nothing) takes a
   place before every other waiter, in the test slots and in the memory order (arrivals 1 to 999; the
-  other jobs count from 1000), so it holds the barrier as soon as it does not fit, and no heavy job passes it.
+  other jobs count from 1000), so it holds the barrier as soon as it does not fit. A heavy job passes it
+  only by the backfill rule above while its shadow time is known, with no cap from `SXIR_MEM_BARRIER_BYPASS`,
+  since such a pass cannot delay it; while a holder without a deadline leaves it no shadow time, none does. So
+  the room beside a train's large job stays in use while it waits, and the train starts no later.
   Running jobs are not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
   start time; a train's job there goes first only in the memory order.
 - Why this cannot deadlock. A waiting job holds nothing, its queue turn included: neither queue ranks
@@ -367,7 +370,7 @@ reserve applies only when the heavy jobs keep at least 2 threads beside it. A jo
 `SXIR_CPU_AT_PLAN=1`, as each step of a gate under `run-gate.sh` is, is admitted only with its whole planned
 maximum: it keeps its share for its whole run, so a long step that started on the few threads free at the
 moment would run far longer than planned. The one exception is the job first in line once no other job takes the threads
-that free up (no job may pass it, as its passes are used up or it is a train's, or no heavy waiter that waits would be
+that free up (no job may pass it, as its passes are used up, or it is a train's, which goes first, or no heavy waiter that waits would be
 admitted with the free threads, because it does not fit in them or the backfill keeps it from passing): it starts with the free threads, at least half its plan, and says so, with its time limit
 grown by its plan over its share, since waiting for its whole plan would leave the threads idle while a long holder
 runs. A job alone in line waits for its plan: it holds nobody back. A job that runs
