@@ -877,6 +877,16 @@ func (rs *runner) dropParts(u any) {
 }
 
 func (rs *runner) call(d *passDesc, cs *ctxState, in any) (out any, p pass.PreservedSet, err error) {
+	err = rs.recovering(func() (err error) {
+		out, p, err = d.run(cs, in)
+		return err
+	})
+	return out, p, err
+}
+
+// recovering calls f, a function of a pass or a split, and returns its error, or the error that
+// Run.Recover makes of its panic.
+func (rs *runner) recovering(f func() error) (err error) {
 	defer func() {
 		if x := recover(); x != nil {
 			if rs.r.Recover == nil {
@@ -885,7 +895,7 @@ func (rs *runner) call(d *passDesc, cs *ctxState, in any) (out any, p pass.Prese
 			err = rs.r.Recover(x)
 		}
 	}()
-	return d.run(cs, in)
+	return f()
 }
 
 func (rs *runner) after(ev Event, before string, r *Result, printed string) {
@@ -999,8 +1009,12 @@ func hasRequired(n node) bool {
 
 func (rs *runner) each(x *eachNode, in any, e *env, sc *scope) any {
 	sx := SplitCtx{split: x.split, features: e.features, s: &splitState{rs: rs, label: e.label, instance: rs.instances[x]}}
-	parts, labels, err := x.split.parts(sx, in)
-	if err != nil {
+	var parts []any
+	var labels []string
+	if err := rs.recovering(func() (err error) {
+		parts, labels, err = x.split.parts(sx, in)
+		return err
+	}); err != nil {
 		sc.fail(&StepError{Step: "each " + x.split.name, Label: e.label, Err: err})
 		sc.broken = true
 		return nil
@@ -1027,8 +1041,11 @@ func (rs *runner) each(x *eachNode, in any, e *env, sc *scope) any {
 		sc.broken = true
 		return nil
 	}
-	out, err := x.split.join(sx, in, outs)
-	if err != nil {
+	var out any
+	if err := rs.recovering(func() (err error) {
+		out, err = x.split.join(sx, in, outs)
+		return err
+	}); err != nil {
 		sc.fail(&StepError{Step: "each " + x.split.name, Label: e.label, Err: err})
 		sc.broken = true
 	}
