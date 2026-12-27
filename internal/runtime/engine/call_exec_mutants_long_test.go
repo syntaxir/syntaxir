@@ -557,6 +557,11 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"a rule that is entered once counts its depth", []printedEdit{{depth, "p.Depth == 1"}}, after, here},
 		{"a recursive rule streams outside its first entry", []printedEdit{{"p.Depth == 1)", "p.Depth == 0)"}}, start, here},
 	})
+	runPrintedMutants(t, "internal/runtime/state/missing_token.go", []printedMutant{
+		{"the start rule cannot fail after the insertions were dropped",
+			[]printedEdit{{"\ti := mark - s.dropped\n\tif i < 0 {\n", "\ti := mark - s.dropped\n\tif i < 0 && mark < 0 {\n"}},
+			"^TestStreamFailsAfterDroppedInsertions$", here},
+	})
 	runPrintedMutants(t, "internal/runtime/state/skip_records.go", []printedMutant{
 		{"dropped records stay counted", []printedEdit{{"\t\t\ts.expBytes -= r.countedBytes()\n", "\t\t\t_ = r\n"}}, held, here},
 		{"an overwritten record stays counted", []printedEdit{{"\t\tif ok {\n\t\t\ts.expBytes -= old.countedBytes()\n\t\t}\n", ""}}, "^TestSkipRecordOverwriteCountsTheNewRecord$", inCore},
