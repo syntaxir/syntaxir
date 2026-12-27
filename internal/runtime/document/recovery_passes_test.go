@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -921,4 +922,79 @@ func TestDocumentRecoveryCaptureRelease(t *testing.T) {
 	if _, err := snapshot(false, state.DocPassCaptureKeepsRecovery, lo); !isLimit(err, runtime.LimitMemory) {
 		t.Errorf("the mutant that keeps the recovery memo after the strict pass is not caught: %v", err)
 	}
+}
+
+// strictMemoState lists the entries of the strict memo of d with what a later strict pass depends
+// on: the position, the result, the examined range, the edits the entry accounts for and the
+// parse that last found it.
+func strictMemoState(d interface{ Memo() *state.MemoTable }) []string {
+	var out []string
+	d.Memo().EachAt(func(pos int, e *state.MemoEntry) {
+		out = append(out, fmt.Sprintf("%d rule %d ok %v end %d from %d examined %d vgen %d seen %d", pos, e.Rule, e.Ok, e.End, e.From, e.Examined, e.Vgen(), e.Seen()))
+	})
+	slices.Sort(out)
+	return out
+}
+
+// TestDocumentRecoveryStrictReadOnly checks that the recovery pass of a Document reads the strict
+// memo without changing it: after each parse, the strict memo holds the entries, the lags and the
+// seen marks that the memo of a Document with recovery off holds after the same edits and parses,
+// and the strict pass counts what that Document counts. The first parse is of valid text, so the
+// recovery memo is empty when an edit on the last line makes the text invalid, and the recovery
+// pass reads the strict entries of word on every line, each with the edit pending, which the strict
+// pass does not look up. The mutant whose reads stamp those entries and apply the edit to them in
+// place, so that a later strict pass finds what it would not find with recovery off, is caught.
+func TestDocumentRecoveryStrictReadOnly(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 100)
+	edits := []string{"1", "2", "a", "1"}
+	for _, b := range docBackends {
+		for _, mut := range []int{0, state.DocPassStrictReadWrites} {
+			on, err := prog.NewDocumentWith("main", valid, docRecovering(b, state.Tuning{DocPassMut: mut}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			offOpts := docRecovering(b, state.Tuning{})
+			offOpts.NoRecovery = true
+			off, err := prog.NewDocumentWith("main", valid, offOpts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			differs := ""
+			for i := 0; i <= len(edits) && differs == ""; i++ {
+				if i > 0 {
+					if err := on.Edit(297, 298, edits[i-1]); err != nil {
+						t.Fatal(err)
+					}
+					if err := off.Edit(297, 298, edits[i-1]); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if got, want := resultJSON(on.Parse()), resultJSON(prog.ParseWith("main", on.Text(), docRecovering(b, state.Tuning{}))); got != want {
+					t.Fatalf("%s mutant %d parse %d: got %s; from scratch %s", b, mut, i, got, want)
+				}
+				off.Parse()
+				s, o := on.Stats().Strict, off.Stats()
+				if s.Evaluated != o.Evaluated || s.Reused != o.Reused || s.MemoHits != o.MemoHits || s.ResumedElements != o.ResumedElements {
+					differs = fmt.Sprintf("parse %d: the strict pass counted %+v; with recovery off %+v", i, s, o)
+				} else if got, want := strictMemoState(on), strictMemoState(off); !slices.Equal(got, want) {
+					differs = fmt.Sprintf("parse %d: the strict memo holds %d entries %v; with recovery off %d %v", i, len(got), firstDiff(got, want), len(want), firstDiff(want, got))
+				}
+			}
+			if (differs != "") != (mut != 0) {
+				t.Errorf("%s mutant %d: the strict memo differs from that of a Document with recovery off: %q", b, mut, differs)
+			}
+		}
+	}
+}
+
+// firstDiff returns the first element of a that b does not hold at the same index, or "" if none.
+func firstDiff(a, b []string) string {
+	for i, x := range a {
+		if i >= len(b) || b[i] != x {
+			return x
+		}
+	}
+	return ""
 }

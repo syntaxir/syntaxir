@@ -352,7 +352,7 @@ func (p *Parser) strictGet(k MemoKey) (*MemoEntry, bool) {
 			p.floorFail("a strict memo lookup at %d", k.Pos)
 		}
 		if k.Pos >= t.Base {
-			return p.memoGetIn(t, k)
+			return p.memoGetIn(t, k, true)
 		}
 		for e := a.strict; e != nil; e = e.Next {
 			if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.EnvKey(), k.Env) {
@@ -361,7 +361,7 @@ func (p *Parser) strictGet(k MemoKey) (*MemoEntry, bool) {
 		}
 		return nil, false
 	}
-	return p.memoGetIn(t, k)
+	return p.memoGetIn(t, k, true)
 }
 
 // poison overwrites the units of the window below f with PoisonUnit.

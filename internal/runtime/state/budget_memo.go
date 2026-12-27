@@ -151,11 +151,18 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 			return e, found
 		}
 	}
-	return p.memoGetIn(p.Memo, k)
+	return p.memoGetIn(p.Memo, k, false)
 }
 
-// memoGetIn is MemoGet in the table t, at a position that no commit point has passed.
-func (p *Parser) memoGetIn(t *MemoTable, k MemoKey) (*MemoEntry, bool) {
+// memoGetIn is MemoGet in the table t, at a position that no commit point has passed. A read of
+// the strict memo by a recovery pass (strict) changes no entry: it stamps none as seen. In a
+// Document (MemoAll) it also compares at most memoScan entries that do not lag and then misses,
+// using and building no index (spec/runtime/documents.md#recovery). Like any lookup it may unlink
+// the lagging entries that it passes, which no lookup finds.
+func (p *Parser) memoGetIn(t *MemoTable, k MemoKey, strict bool) (*MemoEntry, bool) {
+	if strict && p.tune.DocPassMut == DocPassStrictReadWrites {
+		strict = false
+	}
 	if !p.walksMemo() {
 		return t.Get(k)
 	}
@@ -174,11 +181,13 @@ func (p *Parser) memoGetIn(t *MemoTable, k MemoKey) (*MemoEntry, bool) {
 	link := p.unlinkLaggedIn(t, k.Pos, &t.Slots[i], scan)
 	for e := t.Slots[i]; e != nil && e != *link; e = e.Next {
 		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && p.keyMatches(e.EnvKey(), k.Env, ident) {
-			e.setSeen(t, p.Gen)
+			if !strict {
+				e.setSeen(t, p.Gen)
+			}
 			return e, true
 		}
 	}
-	if *link == nil || ident {
+	if *link == nil || ident || strict && p.MemoAll {
 		return nil, false
 	}
 	p.unlinkLaggedIn(t, k.Pos, link, -1)
@@ -190,7 +199,7 @@ func (p *Parser) memoGetIn(t *MemoTable, k MemoKey) (*MemoEntry, bool) {
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env)
 	})
-	if x != nil {
+	if x != nil && !strict {
 		x.setSeen(t, p.Gen)
 	}
 	return x, x != nil
