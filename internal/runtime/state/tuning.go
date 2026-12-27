@@ -157,9 +157,6 @@ const (
 	// PassRecoveryLimitError returns the missing-token limit error of a recovery pass that the limit
 	// stops, instead of the strict pass's error.
 	PassRecoveryLimitError
-	// PassRecoveryDuplicateStrict keeps the first recovered error equal to the strict pass's error
-	// after it.
-	PassRecoveryDuplicateStrict
 	// PassRecoveryOneBudget keeps the default compute limit of the strict pass alone for both passes.
 	PassRecoveryOneBudget
 	// PassRecoveryCumulativeBudget gives the recovery pass, under the default compute limit, what
@@ -178,9 +175,6 @@ const (
 	// recovery pass, as that of a reader of chunks does, instead of the recovery pass reading the
 	// source again.
 	PassReaderAtKept
-	// PassRecoveryDropAllEqual leaves out every recovered error equal to the strict pass's error
-	// after it, not the first alone.
-	PassRecoveryDropAllEqual
 	// PassRecoveryErrorBuilt builds and charges the final error of a recovery pass that fails.
 	PassRecoveryErrorBuilt
 	// PassRecoveryNoStrictDiagnostic leaves the strict pass's error out of the diagnostics of a
