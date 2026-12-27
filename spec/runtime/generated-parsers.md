@@ -542,7 +542,7 @@ export class ParseInterruptionError extends Error {
   readonly used: number;
   readonly requested: number;
   readonly hotspot: string; // "" unless a compute-limit with a profile
-  readonly pass: "strict" | "recovery" | ""; // "" unless a compute-limit
+  readonly pass: "strict" | "recovery" | ""; // "" unless a compute-limit or memory-limit
   readonly cause: unknown;
 }
 export type Unit = 0 | 1;
