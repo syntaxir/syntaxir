@@ -4083,9 +4083,9 @@ export class Parser {
   // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
   // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
   // follows the evaluation of a body that counted, and its walk costs what memoGet's does.
-  // memoSlotCount returns the number of slots that the first store makes: one for each position of the
-  // input.
-  memoSlotCount(): number {
+  // memoSlotCount returns the number of slots that the first store, at pos, makes: one for each position
+  // of the input.
+  memoSlotCount(_pos: number): number {
     return this.n + 1;
   }
 
@@ -4147,7 +4147,7 @@ export class Parser {
     if (this.slots.length === 0) {
       // One slot per position, allocated at once: writes far beyond the end of an array would
       // make it a slow dictionary. Filling them counts no units: the memo is no event of the parse.
-      const slots: (MemoEntry | null)[] = new Array(this.memoSlotCount()).fill(null);
+      const slots: (MemoEntry | null)[] = new Array(this.memoSlotCount(pos)).fill(null);
       if (this.memControl !== null) {
         this.alloc(arrayBytes(slots.length));
       }
@@ -7750,6 +7750,18 @@ export class StreamParser extends Parser {
   // convert converts each delivered element to the value that the feed returns, under the control of
   // the parse (createStreamValue), and is null for a stream of Nodes.
   convert: ((n: Node | null, control: BudgetControl | null) => unknown) | null = null;
+  // The memory count holds the input by its window [windowBase, windowEnd()), not by the chunks fed
+  // (spec/runtime/parsing.md, Memory Limit). furthest is the end of the furthest input that the parse
+  // demanded (demanded, and peek for the bytes of a character). windowBase is the base that the
+  // discards of the commits give the window: they move it once half of the window can go, whatever the
+  // buffer holds past the window, while base moves once half of the buffer can go, so that a large
+  // chunk is not copied at each commit.
+  furthest = 0;
+  windowBase = 0;
+  // lineFloor is the last commit point whose input was let go (streamDiscard): the count holds the line
+  // starts found after it. The starts that nlStarts still holds before it depend on the chunks, as base
+  // does.
+  lineFloor = 0;
   // maxInput is the resolved input limit (resolveInput); adaptive says that the compute limit is the default of a
   // stream, which rises with the furthest position that the parse demands (demanded).
   maxInput = 0;
@@ -7783,6 +7795,7 @@ export class StreamParser extends Parser {
   constructor(g: Grammar, unit: Unit, stride: number, maxDepth: number, control: BudgetControl | null, start: number) {
     super(g, new Uint8Array(0), unit, stride, maxDepth, control);
     this.streamStartRule = start;
+    if (control !== null) control.window = () => this.windowBytes();
   }
 
   // --- The input ---
@@ -7829,14 +7842,28 @@ export class StreamParser extends Parser {
     this.pending = i === b.length ? new Uint8Array(0) : b.slice(i);
   }
 
+  // windowEnd returns the end of the window: the input fed so far up to the furthest position that the
+  // parse demanded, and never before windowBase. The units of a chunk past it are not counted, like the
+  // input of a batch parse that the caller holds.
+  windowEnd(): number {
+    return Math.max(Math.min(this.furthest, this.n), this.windowBase);
+  }
+
+  // windowBytes returns the bytes of the window, by the size of the elements of the buffer, and of the
+  // line starts found after lineFloor, by their number.
+  windowBytes(): number {
+    let lines = this.nlStarts.length;
+    while (lines > 0 && this.nlStarts[this.nlStarts.length - lines]! <= this.lineFloor) lines--;
+    return (this.windowEnd() - this.windowBase) * (this.unit === Bytes ? 1 : 4) + 8 * lines;
+  }
+
   // room returns buf, or a larger copy of its first have units, with room for k more. The memory
-  // count holds the buffer in use: a larger copy replaces the bytes of buf.
+  // count holds the window of the input (windowBytes), not the buffer.
   room(buf: Uint8Array | Int32Array, have: number, k: number): Uint8Array | Int32Array {
     if (have + k <= buf.length) return buf;
     const size = Math.max(have + k, 2 * buf.length, 64);
     const grown = buf instanceof Uint8Array ? new Uint8Array(size) : new Int32Array(size);
     grown.set(buf.subarray(0, have));
-    this.alloc(typedBytes(grown.byteLength) - (buf.byteLength === 0 ? 0 : typedBytes(buf.byteLength)));
     return grown;
   }
 
@@ -7845,7 +7872,7 @@ export class StreamParser extends Parser {
   // units one by one up to the first that differs. Under the default compute limit of a stream the
   // limit rises to that of d after a check of the units counted before the demand; past a finite input
   // limit, with the unit at d - 1 fed, the parse fails, after the check at the end of a parse, whose
-  // limits win. The demand suspended the parse until the input
+  // limits win and which counts the window up to the limit, where the demands before this one end. The demand suspended the parse until the input
   // held the unit or ended (demandUnits, demandChar), so the input holds d units unless it ended.
   demanded(d: number): void {
     const c = this.control;
@@ -7854,9 +7881,11 @@ export class StreamParser extends Parser {
       if (c.raise(defaultBudget(d))) this.unitsCheck = c.unitsCheck();
     }
     if (this.maxInput > 0 && d > this.maxInput && this.n > this.maxInput) {
+      if (this.maxInput > this.furthest) this.furthest = this.maxInput;
       this.endUnits(false);
       throw new Fatal(new ParseInterruptionError("input-limit", this.maxInput, 0, Math.min(d, this.n)));
     }
+    if (d > this.furthest) this.furthest = d;
   }
 
   // demandUnits returns the number of the k units past the position that a read needs, those of a
@@ -7917,6 +7946,8 @@ export class StreamParser extends Parser {
       }
       const r = decodeRune(this.bs, i, this.n - this.base);
       this.psize = decodedSize;
+      // Decoding the character demanded the bytes that it examined, however many of them a chunk brought.
+      this.furthest = Math.max(this.furthest, this.base + decodedEnd(this.bs, i, this.n - this.base, decodedSize));
       return r;
     }
     this.psize = 1;
@@ -8065,10 +8096,11 @@ export class StreamParser extends Parser {
     return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env);
   }
 
-  // memoSlotCount is the number of slots of the positions of the window: from the memo floor to the end
-  // of the input held.
-  override memoSlotCount(): number {
-    return this.n + 1 + this.gapLen;
+  // memoSlotCount is the number of slots of the positions from the memo floor to the end of the window
+  // (windowEnd), or to pos if that is later: not to the end of the input fed, so that the count of the
+  // slots does not depend on the chunks.
+  override memoSlotCount(pos: number): number {
+    return Math.max(this.windowEnd(), pos) + 1 + this.gapLen;
   }
 
   // memoPut stores e as Parser.memoPut does, at a position from the floor on; below it, it stores nothing.
@@ -8295,9 +8327,13 @@ export class StreamParser extends Parser {
     this.delivered.push(this.convert === null ? v : this.convert(v, this.control));
   }
 
-  // streamDiscard is stream.discard: it discards the input before keep, once at least half of the
-  // buffer can go, keeping the line and column of the new base.
+  // streamDiscard is stream.discard: it discards the input before keep from the window, once at least
+  // half of the window can go, and from the buffer, once at least half of the buffer can go, keeping the
+  // line and column of the new base.
   streamDiscard(keep: number): void {
+    this.lineFloor = Math.max(this.lineFloor, keep);
+    const w = keep - this.windowBase;
+    if (w > 0 && 2 * w >= this.windowEnd() - this.windowBase) this.windowBase = keep;
     const k = keep - this.base;
     const have = this.n - this.base;
     if (k <= 0 || 2 * k < have) return;
@@ -8544,12 +8580,9 @@ export class Stream<E = Node | null> {
     const outer = era;
     era = p.era;
     try {
-      // A feed observes the signal and the memory count before the parse resumes, as the Go stream
-      // does before each read of its reader.
-      if (control !== null) {
-        control.observeNow(p.units);
-        p.unitsCheck = control.unitsCheck();
-      }
+      // A feed observes the signal before the parse resumes, as the Go stream does before each read of
+      // its reader.
+      control?.observeSignal();
       if (this.gen === null) this.gen = this.body();
       const step = this.gen.next();
       if (!step.done) {
