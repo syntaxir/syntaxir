@@ -100,11 +100,49 @@ func TestHullTakesGatheredElements(t *testing.T) {
 			t.Errorf("%s with the elements of another value: err = %v, want it rejected", core.ActionExprString(x), err)
 		}
 		kids.Value = saved
-		l.Func.Body.Stmts = append(l.Func.Body.Stmts, &code.Set{Dst: []code.Place{{Name: kids.Names[0]}}, Values: []code.Expr{saved}})
+		stmts := l.Func.Body.Stmts
+		l.Func.Body.Stmts = append(slices.Clone(stmts), &code.Set{Dst: []code.Place{{Name: kids.Names[0]}}, Values: []code.Expr{saved}})
 		if err := checkHullKids(l.Func); err == nil || !strings.Contains(err.Error(), "action.elemsAbove") {
 			t.Errorf("%s with the elements reassigned: err = %v, want it rejected", core.ActionExprString(x), err)
 		}
+		// A second reader of the gathered elements: two values would take over one slice.
+		l.Func.Body.Stmts = append(slices.Clone(stmts), &code.Let{Names: []string{"again"}, Value: code.L(kids.Names[0])})
+		if err := checkHullKids(l.Func); err == nil || !strings.Contains(err.Error(), "2 times") {
+			t.Errorf("%s with the elements read twice: err = %v, want it rejected", core.ActionExprString(x), err)
+		}
+		// val.seq called directly, not through hull.
+		l.Func.Body.Stmts = append(slices.Clone(stmts), &code.Let{Names: []string{"direct"}, Value: code.C(action.OpValSeq, code.L(CtxParam), code.BoolC(false), code.L(kids.Names[0]))})
+		if err := checkHullKids(l.Func); err == nil || !strings.Contains(err.Error(), "other than through hull") {
+			t.Errorf("%s with a direct %s: err = %v, want it rejected", core.ActionExprString(x), action.OpValSeq, err)
+		}
+		l.Func.Body.Stmts = stmts
+		// The elements gathered inline, in the argument of hull.
+		h := hullCall(t, l.Func)
+		arg := h.Args[len(h.Args)-1]
+		h.Args[len(h.Args)-1] = saved
+		if err := checkHullKids(l.Func); err == nil || !strings.Contains(err.Error(), "inline") {
+			t.Errorf("%s with the elements gathered inline: err = %v, want it rejected as inline", core.ActionExprString(x), err)
+		}
+		h.Args[len(h.Args)-1] = arg
+		if err := checkHullKids(l.Func); err != nil {
+			t.Fatalf("%s restored: %v", core.ActionExprString(x), err)
+		}
 	}
+}
+
+// hullCall returns the one call of hull in f.
+func hullCall(t *testing.T, f *code.Func) *code.Call {
+	t.Helper()
+	var h *code.Call
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == "hull" {
+			h = c
+		}
+	})
+	if h == nil {
+		t.Fatalf("%s calls no hull", f.Name)
+	}
+	return h
 }
 
 // hullKidsLet returns the let of the local that the one call of hull in f takes its elements from.
@@ -127,4 +165,19 @@ func hullKidsLet(t *testing.T, f *code.Func) *code.Let {
 		t.Fatalf("%s calls no hull with a local", f.Name)
 	}
 	return kids
+}
+
+// TestLowerChecksHull lowers action expressions that make a list and a tuple: each lowers, which, with the
+// check of lowerFunc (checkHullKids), holds that their values take over the elements gathered for them.
+// TestHullCheckMutants fails it with a lowering that gathers them inline.
+func TestLowerChecksHull(t *testing.T) {
+	one := &core.Const{Value: 1}
+	for _, x := range []core.ActionExpr{
+		&core.Builtin{Func: "list", Args: []core.ActionExpr{one, one}},
+		&core.Tuple{Elems: []core.ActionExpr{one, one}},
+	} {
+		if _, err := Lower(x, Options{}); err != nil {
+			t.Fatalf("%s: %v", core.ActionExprString(x), err)
+		}
+	}
 }
