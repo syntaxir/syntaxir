@@ -139,11 +139,12 @@ func (a *frameScratch) bytes() uint64 {
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
-// text, a stream's window, its conversion marks and the tables of line starts by their length, the
-// position index, the working stacks and the walks in progress at the most that each has held at once
-// (stackPeaks), the context tables and skip-run records by the counts they keep, the open walks of the run
-// sites by their number, and, in a Document parse, the run records it made and, in the reference control
-// of relative positions, the map of the copies of reused values.
+// text, a stream's window up to the furthest offset demanded (streamInput.window) and its read buffer
+// at its size, its conversion marks and the tables of line starts by their length, the position
+// index, the working stacks and the walks in progress at the most that each has held at once
+// (stackPeaks), the context tables and skip-run records by the counts they keep, the open walks of the
+// run sites by their number, and, in a Document parse, the run records it made and, in the reference
+// control of relative positions, the map of the copies of reused values.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(len(p.lines))*intBytes
 	if d := p.Document; d != nil {
@@ -152,7 +153,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.offsLen)*4
 	}
 	if s := p.Stream; s != nil {
-		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(len(s.lines))*8
+		n += uint64(s.window()-s.base) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(len(s.lines))*8
 		n += uint64(len(s.nlStarts))*intBytes + uint64(len(s.tail.errors))*ptrBytes + s.tail.bytes
 	}
 	if p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {
