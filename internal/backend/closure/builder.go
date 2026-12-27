@@ -327,8 +327,9 @@ type firstGuard struct {
 	desc   state.ExpID
 	depth  int
 	// calls are the calls that the evaluation of the alternative makes before it fails at its first
-	// terminal, outermost first, and exact whether they are known (ir.GuardCalls): a skip under
-	// limit controls makes their effects (state.Parser.SkipGuarded).
+	// terminal, outermost first, and exact whether they are known (ir.GuardCalls): a skip leaves the
+	// memo as their evaluation would, and under limit controls counts their units
+	// (state.Parser.SkipGuarded).
 	calls []*state.Rule
 	exact bool
 }

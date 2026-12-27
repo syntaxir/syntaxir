@@ -31,11 +31,14 @@ character of a literal, or the test of a class) that one method tests, so the re
 of the next character that the guards of a choice share stays in the frame of the
 choice: a guard held as a function value makes that read escape, one allocation
 for each evaluation of a guarded choice. A guard examines the next character without advancing, so
-it counts no compute unit. A skip must leave the compute units as the
-evaluation would, so under limit controls an alternative whose evaluation calls
-rules before its first terminal is skipped only where the skip can count those
-calls: the closure backend counts them for unmemoized rules, and the Flow
-bodies of the VMs keep only the guards whose skip makes no call. Alternatives
+it counts no compute unit. A skip must leave the memo as the evaluation would,
+with or without limit controls, since a call that the memo answers does not
+nest, and under limit controls the compute units too, so an alternative whose
+evaluation calls rules before its first terminal is skipped only where the skip
+can make the effects of those calls: the generated parsers store the failures
+of the memoized calls and count the units under limit controls, the closure
+backend skips only over unmemoized rules and counts them, and the Flow bodies
+of the VMs keep only the guards whose skip makes no call. Alternatives
 that pass still execute in their original order.
 
 A case-insensitive literal (`"x"i`, or a literal under `#ignorecase`) is guarded by

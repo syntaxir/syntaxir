@@ -336,11 +336,10 @@ func observationMismatches(t *testing.T, cases []codegentest.Case, start string,
 	reports := detailReports(t, lines)
 	var out []string
 	events, checked := 0, 0
-	// The engine parses in the form of the generated parsers. Without limit controls a guard skips an
-	// alternative whatever calls the skip leaves out. Under them the skip of a memoized call leaves the
-	// memo entries that its evaluation does (Parser.SkipCall of the library), and the engine evaluates an
-	// alternative whose skip would leave out a memoized call (state.Parser.SkipGuarded), so the memo hits
-	// of the two agree only when both parse with limit controls or both without.
+	// The engine parses in the form of the generated parsers. With or without limit controls the skip of a
+	// memoized call in a generated parser leaves the memo entries that its evaluation does (Parser.SkipCall
+	// of the library), and the engine evaluates an alternative whose skip would leave out a memoized call
+	// (state.Parser.SkipGuarded), so the memo hits of the two agree.
 	limits := sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: sxirruntime.Unlimited}
 	if codegentest.FixtureBudgetControls(t) {
 		limits.Compute = 1 << 40
