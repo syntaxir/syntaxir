@@ -546,3 +546,62 @@ func historyFirstPeak(t *testing.T, mem, key string) int {
 	}
 	return n
 }
+
+// TestMemguardHistoryWindowTakesCompleteRuns checks which runs enter the window of peaks (mg_finish and
+// mg_history_note): a run that completed (exit 0, not stopped) and a run that its reservation stopped enter it with
+// their peaks; a run that ended early otherwise (it failed, ran past its time limit, or was stopped for the machine's
+// budget) is a lower bound of the peak, which enters only above the window's largest, so that it never ages a peak
+// out.
+func TestMemguardHistoryWindowTakesCompleteRuns(t *testing.T) {
+	needTools(t)
+	const gib = 1 << 30
+	const key = "go test ./internal/z"
+	window := fmt.Sprintf("%d %s\nclass heavy\npeak %d %d\n", 8*gib, key, 8*gib, 2*gib)
+	cases := []struct {
+		name, why, ev string
+		rc, peak      int
+		want          string // the peak line after the run
+	}{
+		{"a complete run", "", "", 0, gib, fmt.Sprintf("peak %d %d %d", 8*gib, 2*gib, gib)},
+		{"a failed run below the largest", "", "", 1, gib, fmt.Sprintf("peak %d %d", 8*gib, 2*gib)},
+		{"a failed run above the largest", "", "", 1, 9 * gib, fmt.Sprintf("peak %d %d %d", 8*gib, 2*gib, 9*gib)},
+		{"a run past its time limit", "time limit exceeded after 10m0s", "", 1, gib, fmt.Sprintf("peak %d %d", 8*gib, 2*gib)},
+		{"a run stopped for the machine's budget", "", "x job=probe print.test@x: memory budget exceeded: 40 GB > 32 GB", 1, gib,
+			fmt.Sprintf("peak %d %d", 8*gib, 2*gib)},
+		{"a run its reservation stopped", "memory reservation exceeded: 3 GB > 2 GB reserved for the job", "", 1, 3 * gib,
+			fmt.Sprintf("peak %d %d %d", 8*gib, 2*gib, 3*gib)},
+		{"a binary its reservation stopped", "", "x job=probe print.test@x: memory reservation exceeded: 3 GB > 2 GB reserved", 1, 3 * gib,
+			fmt.Sprintf("peak %d %d %d", 8*gib, 2*gib, 3*gib)},
+	}
+	script := `set -u
+source "$1"
+mg_job=probe mg_key=$P_KEY mg_plan_class=heavy mg_res_bytes=1 mg_watch= mg_time_report= mg_report=$SXIR_MEM_DIR/reports/probe
+mg_time_lim=600 mg_time_ran=0 mg_time_start=$(date +%s) mg_attempts=1
+mkdir -p "$SXIR_MEM_DIR/reports"
+printf '%s\n' "$P_PEAK" > "$mg_report.peak"
+[ -z "$P_WHY" ] || printf '%s\n' "$P_WHY" > "$mg_report"
+[ -z "$P_EV" ] || printf '%s\n' "$P_EV" >> "$SXIR_MEM_DIR/events.log"
+mg_c0=0 mg_t0=$(mg_now)
+mg_finish "$P_RC" 2>/dev/null
+echo done`
+	for _, c := range cases {
+		mem := t.TempDir()
+		write(t, filepath.Join(mem, "reserve", "history", historyName(key)), window, 0o644)
+		env := append(slices.DeleteFunc(inheritedEnv(), func(kv string) bool { return strings.HasPrefix(kv, "SXIR_MEM") }),
+			"SXIR_MEM_DIR="+mem, "SXIR_MEM_BUDGET_GB=32", "P_KEY="+key, "P_WHY="+c.why, "P_EV="+c.ev,
+			"P_RC="+strconv.Itoa(c.rc), "P_PEAK="+strconv.Itoa(c.peak))
+		out, err := runIn(t, ".", env, "bash", "-c", script, "bash", filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+		if err != nil || !strings.Contains(out, "done") {
+			t.Fatalf("%s: mg_finish: %v: %s", c.name, err, out)
+		}
+		var got string
+		for l := range strings.Lines(historyText(t, mem, key)) {
+			if strings.HasPrefix(l, "peak ") {
+				got = strings.TrimSpace(l)
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: the window is %q, want %q", c.name, got, c.want)
+		}
+	}
+}
