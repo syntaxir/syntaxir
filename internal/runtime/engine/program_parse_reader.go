@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -248,6 +249,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	default:
 		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
 	}
+	ps.startStrictPass(p, control)
 	commits := p.ReaderCommits
 	if ps.recovers && commits && ps.mut != state.PassRereadCounted {
 		// The recovery pass reads the input from its start, so the strict pass keeps what it
@@ -263,8 +265,10 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	}
 	if stop := p.RereadStop(); stop != nil {
 		// The memory limit left no room for the input that the recovery pass would read again,
-		// so that pass stops for memory before it starts.
-		return nil, stop
+		// so that pass stops for memory before it starts: the stop is the recovery pass's.
+		le := *stop
+		le.Pass = ps.label(instrument.PassRecovery)
+		return nil, &le
 	}
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return nil, err

@@ -121,7 +121,7 @@ func newBudgetControl(limits sxirruntime.Limits) *BudgetControl {
 // parseControl returns the control of a parse with the resolved limits, the compute report out and
 // the context ctx, or nil when the parse has no limit control: no compute or memory limit, no report
 // and no context that can be cancelled.
-func parseControl(limits sxirruntime.Limits, out *uint64, ctx context.Context) *BudgetControl {
+func parseControl(limits sxirruntime.Limits, out *sxirruntime.ComputeReport, ctx context.Context) *BudgetControl {
 	if c := newBudgetControl(limits); c != nil {
 		return c
 	}

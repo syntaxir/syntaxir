@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -43,7 +44,7 @@ func TestStreamTextCutAtCommit(t *testing.T) {
 			var first string
 			for _, b := range append([]Backend{Closure}, vmBackends...) {
 				for _, size := range codegentest.StreamTextCommitChunks {
-					var units uint64
+					var units sxirruntime.ComputeReport
 					n := 0
 					o := ParseOptions{Backend: b, Unit: unit, Expectations: true}
 					if state.BudgetControlsEnabled { // the reference build counts no units and refuses a report
@@ -53,7 +54,7 @@ func TestStreamTextCutAtCommit(t *testing.T) {
 						n++
 						return nil
 					}, o)
-					got := fmt.Sprintf("%d elements, units %d, error %v", n, units, err)
+					got := fmt.Sprintf("%d elements, units %d, error %v", n, units.Units, err)
 					if first == "" {
 						first = got
 						if fails := k >= len(codegentest.StreamTextCommitInputs)-codegentest.StreamTextCommitFails; fails != (err != nil) {
@@ -98,13 +99,13 @@ rule item = [a-zé]+ ";"
 	}
 	units := func(prog *Program, in string, b Backend, unit input.PositionUnit, size int) uint64 {
 		t.Helper()
-		var n uint64
+		var n sxirruntime.ComputeReport
 		err := prog.ParseStreamWith("main", &streamChunkReader{s: in, size: size}, func(value.Node) error { return nil },
 			ParseOptions{Backend: b, Unit: unit, ComputeReport: &n})
 		if err != nil {
 			t.Fatalf("%q (%v, %v, chunks of %d): %v", in, unit, b, size, err)
 		}
-		return n
+		return n.Units
 	}
 	for _, in := range []string{"hé>a;!", "hé>ab;é;!", "hé>?"} {
 		for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {

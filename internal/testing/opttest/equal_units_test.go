@@ -35,9 +35,9 @@ func TestEqualUnitsEngines(t *testing.T) {
 			for _, recognize := range []bool{false, true} {
 				var want string
 				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-					var units uint64
+					var units sxirruntime.ComputeReport
 					n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
-					got := fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units)
+					got := fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units.Units)
 					if b == engine.Closure {
 						want = got
 					} else if got != want {
@@ -109,10 +109,10 @@ func TestTriviaGuardsAtTheNestingLimit(t *testing.T) {
 				for _, in := range codegentest.NestingLimitInputs(limit) {
 					for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 						for _, recognize := range []bool{false, true} {
-							var units uint64
+							var units sxirruntime.ComputeReport
 							n, err := prog.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize,
 								Limits: sxirruntime.Limits{Depth: uint64(limit)}, ComputeReport: &units})
-							out = fmt.Appendf(out, "\n%d %q %v recognize=%t: %s units=%d", limit, in, b, recognize, codegentest.ResultJSON(n, err), units)
+							out = fmt.Appendf(out, "\n%d %q %v recognize=%t: %s units=%d", limit, in, b, recognize, codegentest.ResultJSON(n, err), units.Units)
 						}
 					}
 				}
@@ -174,9 +174,9 @@ func TestTriviaGuardsInLoadedModules(t *testing.T) {
 				}
 				for _, in := range c.Inputs {
 					for _, b := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
-						var units uint64
+						var units sxirruntime.ComputeReport
 						n, err := loaded.ParseWith("", in, engine.ParseOptions{Backend: b, Expectations: true, Recognize: recognize, ComputeReport: &units})
-						out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units)
+						out = fmt.Appendf(out, "\n%q %v recognize=%t: %s units=%d", in, b, recognize, codegentest.ResultJSON(n, err), units.Units)
 					}
 				}
 			}

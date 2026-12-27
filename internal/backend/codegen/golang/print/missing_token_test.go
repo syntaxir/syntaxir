@@ -134,14 +134,14 @@ func main() {
 					fmt.Printf("ParseRuleValue(%q, %q) at limit %d:\n got  %s\n want %s\n", c.name, in, limit, c.got, c.want)
 				}
 			}
-			var got, want uint64
+			var got, want sxirruntime.ComputeReport
 			pmain.ParseRuleValue("main", in, o, sxirruntime.WithComputeReport(&got))
 			pmain.ParseValue(in, o, sxirruntime.WithComputeReport(&want))
-			var gotA, wantA uint64
+			var gotA, wantA sxirruntime.ComputeReport
 			pmain.ParseRuleValue("a", in, o, sxirruntime.WithComputeReport(&gotA))
 			pa.ParseValue(in, o, sxirruntime.WithComputeReport(&wantA))
-			if got != want || gotA != wantA {
-				fmt.Printf("compute units of ParseRuleValue and ParseValue of %q at limit %d: main %d and %d, a %d and %d\n", in, limit, got, want, gotA, wantA)
+			if got.Units != want.Units || gotA.Units != wantA.Units {
+				fmt.Printf("compute units of ParseRuleValue and ParseValue of %q at limit %d: main %d and %d, a %d and %d\n", in, limit, got.Units, want.Units, gotA.Units, wantA.Units)
 			}
 		}
 	}

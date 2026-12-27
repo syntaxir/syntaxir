@@ -29,6 +29,19 @@ type ParseStats struct {
 	ResumedElements int // repetition elements reused
 }
 
+// ComputeReport receives the compute units that a parse spent (WithComputeReport). Units is the
+// total that the Compute limit counts. StrictUnits and RecoveryUnits split it by pass
+// (spec/runtime/parsing.md#strict-first-recovery): the units of the strict pass, the parse with
+// recovery off, and those of the recovery pass, which a parse with recovery enabled runs only after
+// a strict pass that failed with a syntax error, so StrictUnits + RecoveryUnits = Units. A parse
+// without recovery enabled, and a strict-only parse (WithoutRecovery), run their strict pass alone
+// and report all their units as StrictUnits. A parse rejected before it starts reports zeros.
+type ComputeReport struct {
+	Units         uint64
+	StrictUnits   uint64
+	RecoveryUnits uint64
+}
+
 // SnapshotCaptureError reports a field value of a type that a snapshot cannot capture. It
 // retains the type and the parse error, never the value.
 type SnapshotCaptureError struct {

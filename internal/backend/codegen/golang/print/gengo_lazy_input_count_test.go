@@ -74,34 +74,34 @@ func TestLazyInputCountParity(t *testing.T) {
 	counted, exceeded := false, false
 	for n := 300; n <= 4000; n += 100 {
 		input := strings.Repeat("é", n)
-		var lu, eu uint64
+		var lu, eu sxirruntime.ComputeReport
 		_, lerr := lazy.Parse(input, sxirruntime.WithComputeReport(&lu))
 		_, eerr := eager.Parse(input, sxirruntime.WithComputeReport(&eu))
-		if fmt.Sprint(lerr) != fmt.Sprint(eerr) || lu != eu {
-			t.Fatalf("%d characters: lazy %v (%d units), eager %v (%d units)", n, lerr, lu, eerr, eu)
+		if fmt.Sprint(lerr) != fmt.Sprint(eerr) || lu.Units != eu.Units {
+			t.Fatalf("%d characters: lazy %v (%d units), eager %v (%d units)", n, lerr, lu.Units, eerr, eu.Units)
 		}
 		// A source with a size decides as the string does, counting its code points over the source
 		// when the units pass the budget of the bound.
-		for name, parse := range map[string]func(*uint64) error{
-			"lazy": func(u *uint64) error {
+		for name, parse := range map[string]func(*sxirruntime.ComputeReport) error{
+			"lazy": func(u *sxirruntime.ComputeReport) error {
 				_, err := lazy.ParseReaderAt(strings.NewReader(input), int64(len(input)), sxirruntime.WithComputeReport(u))
 				return err
 			},
-			"eager": func(u *uint64) error {
+			"eager": func(u *sxirruntime.ComputeReport) error {
 				_, err := eager.ParseReaderAt(strings.NewReader(input), int64(len(input)), sxirruntime.WithComputeReport(u))
 				return err
 			},
 		} {
-			var ru uint64
+			var ru sxirruntime.ComputeReport
 			rerr := parse(&ru)
 			if fmt.Sprint(rerr) != fmt.Sprint(lerr) || ru != lu {
-				t.Fatalf("%d characters: %s ParseReaderAt %v (%d units), Parse %v (%d units)", n, name, rerr, ru, lerr, lu)
+				t.Fatalf("%d characters: %s ParseReaderAt %v (%d units), Parse %v (%d units)", n, name, rerr, ru.Units, lerr, lu.Units)
 			}
 		}
 		// The budget of the lower bound of the length, a quarter of the bytes.
 		bound := max(uint64(1)<<20, uint64((len(input)+3)/4)*1024)
-		t.Logf("%d characters: %v, %d units, bound budget %d", n, lerr, lu, bound)
-		counted = counted || lerr == nil && lu > bound
+		t.Logf("%d characters: %v, %d units, bound budget %d", n, lerr, lu.Units, bound)
+		counted = counted || lerr == nil && lu.Units > bound
 		exceeded = exceeded || errors.Is(lerr, sxirruntime.ErrLimit)
 	}
 	if !counted || !exceeded {

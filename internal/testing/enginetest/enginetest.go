@@ -22,6 +22,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/schema"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -134,7 +135,7 @@ func CompileMessage(t testing.TB, src string, opts ...check.Options) string {
 func Reference(t *testing.T, src string, opts check.Options) codegentest.ReferenceParse {
 	t.Helper()
 	prog := CompileBare(t, src, opts)
-	return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
+	return func(input string, bytes, recognize bool, missing int, units *sxirruntime.ComputeReport) (value.Node, error) {
 		unit := sxirinput.CodePoints
 		if bytes {
 			unit = sxirinput.Bytes
@@ -168,7 +169,7 @@ func ReferenceTraced(t *testing.T, src string, opts check.Options) (codegentest.
 func ReferenceStream(t *testing.T, src string, opts check.Options) codegentest.ReferenceStreamParse {
 	t.Helper()
 	prog := CompileBare(t, src, opts)
-	return func(input string, bytes bool, units *uint64) error {
+	return func(input string, bytes bool, units *sxirruntime.ComputeReport) error {
 		unit := sxirinput.CodePoints
 		if bytes {
 			unit = sxirinput.Bytes

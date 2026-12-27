@@ -66,9 +66,9 @@ func reportCases() []reportCase {
 }
 
 func spent(f func(string, ...sxirruntime.ParseOption) error, in string, o ...sxirruntime.ParseOption) (uint64, error) {
-	var n uint64
+	var n sxirruntime.ComputeReport
 	err := f(in, append([]sxirruntime.ParseOption{sxirruntime.WithComputeReport(&n)}, o...)...)
-	return n, err
+	return n.Units, err
 }
 
 // reportFuncs are the entry points of one grammar: the generated parser and each backend of the
@@ -142,15 +142,15 @@ func TestComputeReportChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var n uint64
+	var n sxirruntime.ComputeReport
 	got, err := gjson.ParseValue(in, sxirruntime.WithComputeReport(&n), sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))
-	if err != nil || n == 0 || !sameJSON(t, got, want) {
-		t.Fatalf("ParseValue with the report: units %d, err %v", n, err)
+	if err != nil || n.Units == 0 || !sameJSON(t, got, want) {
+		t.Fatalf("ParseValue with the report: units %d, err %v", n.Units, err)
 	}
 	// Spent units are reset for the next parse, and a parse that never starts reports zero.
-	n = 7
-	if _, err := gjson.Parse(in, sxirruntime.WithComputeReport(&n), sxirruntime.WithLimits(sxirruntime.Limits{Input: 3})); !errors.Is(err, sxirruntime.ErrLimit) || n != 0 {
-		t.Fatalf("input over the limit: units %d, err %v", n, err)
+	n.Units = 7
+	if _, err := gjson.Parse(in, sxirruntime.WithComputeReport(&n), sxirruntime.WithLimits(sxirruntime.Limits{Input: 3})); !errors.Is(err, sxirruntime.ErrLimit) || n.Units != 0 {
+		t.Fatalf("input over the limit: units %d, err %v", n.Units, err)
 	}
 	// A parser without limit controls cannot count.
 	if _, err := gjsonplain.Parse(in, sxirruntime.WithComputeReport(&n)); err == nil || !strings.Contains(err.Error(), "without limit controls") {
@@ -163,7 +163,7 @@ func TestComputeReportChangesNothing(t *testing.T) {
 func TestComputeReportStreamAndDocument(t *testing.T) {
 	skipWithoutEngineControls(t)
 	csvIn := inputs.CSVInput(40)
-	var gs, es uint64
+	var gs, es sxirruntime.ComputeReport
 	err := gcsvstream.ParseStream(strings.NewReader(csvIn), func(value.Node) error { return nil }, sxirruntime.WithComputeReport(&gs))
 	if err != nil {
 		t.Fatal(err)
@@ -173,12 +173,12 @@ func TestComputeReportStreamAndDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A stream counts the same logical units on every backend.
-	if gs == 0 || gs != es {
-		t.Errorf("stream: generated parser %d units, engine %d", gs, es)
+	if gs.Units == 0 || gs.Units != es.Units {
+		t.Errorf("stream: generated parser %d units, engine %d", gs.Units, es.Units)
 	}
 	mini := load(t, "../examples/minilang/minilang.sxir")
 	text := inputs.MinilangInput(5, 0)
-	var gd, ed uint64
+	var gd, ed sxirruntime.ComputeReport
 	gdoc, err := gminilangdoc.NewDocument(text)
 	if err != nil {
 		t.Fatal(err)
@@ -195,8 +195,8 @@ func TestComputeReportStreamAndDocument(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A Document parse counts the same logical units on every backend, a reusing one too.
-		if gd == 0 || gd != ed {
-			t.Errorf("Document parse %d: generated parser %d units, engine %d", i, gd, ed)
+		if gd.Units == 0 || gd.Units != ed.Units {
+			t.Errorf("Document parse %d: generated parser %d units, engine %d", i, gd.Units, ed.Units)
 		}
 	}
 }
@@ -216,11 +216,11 @@ func TestComputeReportDocumentBuildAgreesWithEngine(t *testing.T) {
 	}
 	mini := load(t, "../examples/minilang/minilang.sxir")
 	for _, text := range []string{inputs.MinilangInput(5, 0), inputs.MinilangInput(5, 0) + " fn ( {"} {
-		var gp, ep uint64
+		var gp, ep sxirruntime.ComputeReport
 		_, gerr := gminilangdoc.Parse(text, sxirruntime.WithComputeReport(&gp))
 		_, eerr := mini.Parse(text, engine.Use(sxirruntime.WithComputeReport(&ep)))
-		if (gerr == nil) != (eerr == nil) || gp == 0 || gp != ep {
-			t.Errorf("plain parse: generated parser %d units (%v), engine %d (%v)", gp, gerr, ep, eerr)
+		if (gerr == nil) != (eerr == nil) || gp.Units == 0 || gp.Units != ep.Units {
+			t.Errorf("plain parse: generated parser %d units (%v), engine %d (%v)", gp.Units, gerr, ep.Units, eerr)
 		}
 		gdoc, err := gminilangdoc.NewDocument(text)
 		if err != nil {
@@ -230,13 +230,13 @@ func TestComputeReportDocumentBuildAgreesWithEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var gd, ed uint64
+		var gd, ed sxirruntime.ComputeReport
 		_, gerr = gdoc.Parse(sxirruntime.WithComputeReport(&gd))
 		_, eerr = edoc.Parse(engine.Use(sxirruntime.WithComputeReport(&ed)))
-		if (gerr == nil) != (eerr == nil) || gd == 0 || gd != ed {
-			t.Errorf("Document parse: generated parser %d units (%v), engine %d (%v)", gd, gerr, ed, eerr)
+		if (gerr == nil) != (eerr == nil) || gd.Units == 0 || gd.Units != ed.Units {
+			t.Errorf("Document parse: generated parser %d units (%v), engine %d (%v)", gd.Units, gerr, ed.Units, eerr)
 		}
-		t.Logf("valid %v: plain %d units, Document %d", gerr == nil, gp, gd)
+		t.Logf("valid %v: plain %d units, Document %d", gerr == nil, gp.Units, gd.Units)
 	}
 }
 
@@ -259,21 +259,21 @@ func TestComputeLimitStreamAgreesWithEngine(t *testing.T) {
 		"whole":    func() io.Reader { return strings.NewReader(csvIn) },
 		"one byte": func() io.Reader { return iotest.OneByteReader(strings.NewReader(csvIn)) },
 	}
-	var total uint64
-	if err := streams["engine"](strings.NewReader(csvIn), sxirruntime.WithComputeReport(&total)); err != nil || total == 0 {
-		t.Fatalf("engine: %d units, %v", total, err)
+	var total sxirruntime.ComputeReport
+	if err := streams["engine"](strings.NewReader(csvIn), sxirruntime.WithComputeReport(&total)); err != nil || total.Units == 0 {
+		t.Fatalf("engine: %d units, %v", total.Units, err)
 	}
 	for name, run := range streams {
 		for rn, reader := range readers {
 			label := name + "/" + rn
-			if err := run(reader(), sxirruntime.WithLimits(sxirruntime.Limits{Compute: total})); err != nil {
-				t.Errorf("%s: rejected at the total %d: %v", label, total, err)
+			if err := run(reader(), sxirruntime.WithLimits(sxirruntime.Limits{Compute: total.Units})); err != nil {
+				t.Errorf("%s: rejected at the total %d: %v", label, total.Units, err)
 			}
-			for _, limit := range []uint64{total - 1, total / 2, 1} {
+			for _, limit := range []uint64{total.Units - 1, total.Units / 2, 1} {
 				err := run(reader(), sxirruntime.WithLimits(sxirruntime.Limits{Compute: limit}))
 				var le *sxirruntime.LimitError
-				if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute || le.Used <= limit || le.Used > total || le.Requested != 0 {
-					t.Errorf("%s: limit %d of %d: %v", label, limit, total, err)
+				if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute || le.Used <= limit || le.Used > total.Units || le.Requested != 0 {
+					t.Errorf("%s: limit %d of %d: %v", label, limit, total.Units, err)
 				}
 			}
 		}
@@ -287,19 +287,19 @@ func TestComputeReportSurvivesContext(t *testing.T) {
 	in := inputs.JSONInput(1 << 10)
 	for _, c := range reportCases()[:1] {
 		for name, f := range c.funcs(t) {
-			for order, mk := range map[string]func(*uint64) []sxirruntime.ParseOption{
-				"context after report": func(n *uint64) []sxirruntime.ParseOption {
+			for order, mk := range map[string]func(*sxirruntime.ComputeReport) []sxirruntime.ParseOption{
+				"context after report": func(n *sxirruntime.ComputeReport) []sxirruntime.ParseOption {
 					return []sxirruntime.ParseOption{sxirruntime.WithComputeReport(n), sxirruntime.WithContext(context.Background())}
 				},
-				"context before report": func(n *uint64) []sxirruntime.ParseOption {
+				"context before report": func(n *sxirruntime.ComputeReport) []sxirruntime.ParseOption {
 					return []sxirruntime.ParseOption{sxirruntime.WithContext(context.Background()), sxirruntime.WithComputeReport(n)}
 				},
 			} {
-				var n uint64
+				var n sxirruntime.ComputeReport
 				if err := f(in, mk(&n)...); err != nil {
 					t.Fatalf("%s/%s: %v", name, order, err)
 				}
-				if n == 0 {
+				if n.Units == 0 {
 					t.Errorf("%s/%s: the report was dropped", name, order)
 				}
 			}
@@ -378,26 +378,26 @@ func TestComputeReportDocumentManyEdits(t *testing.T) {
 	}
 	units := map[string]uint64{}
 	for _, name := range []string{"generated", "engine"} {
-		var n uint64
+		var n sxirruntime.ComputeReport
 		if err := reparse(name, sxirruntime.WithComputeReport(&n)); err != nil {
 			t.Fatal(name, err)
 		}
-		if n < 2 {
-			t.Fatalf("%s: %d units reported", name, n)
+		if n.Units < 2 {
+			t.Fatalf("%s: %d units reported", name, n.Units)
 		}
-		units[name] = n
-		t.Logf("%s: %d units after 300 edits", name, n)
-		if err := reparse(name, sxirruntime.WithLimits(sxirruntime.Limits{Compute: n})); err != nil {
-			t.Errorf("%s: a reparse is rejected at its report %d: %v", name, n, err)
+		units[name] = n.Units
+		t.Logf("%s: %d units after 300 edits", name, n.Units)
+		if err := reparse(name, sxirruntime.WithLimits(sxirruntime.Limits{Compute: n.Units})); err != nil {
+			t.Errorf("%s: a reparse is rejected at its report %d: %v", name, n.Units, err)
 		}
-		var m uint64
+		var m sxirruntime.ComputeReport
 		err := reparse(name, sxirruntime.WithComputeReport(&m), sxirruntime.WithLimits(sxirruntime.Limits{Compute: 1}))
 		var le *sxirruntime.LimitError
 		if !errors.As(err, &le) || le.Kind != sxirruntime.LimitCompute {
 			t.Fatalf("%s: not stopped by a Compute limit of 1: %v", name, err)
 		}
-		if m != le.Used {
-			t.Errorf("%s: reported %d units, the error says %d", name, m, le.Used)
+		if m.Units != le.Used {
+			t.Errorf("%s: reported %d units, the error says %d", name, m.Units, le.Used)
 		}
 	}
 	if units["generated"] != units["engine"] {
@@ -421,7 +421,7 @@ func TestComputeReportIterateAndSnapshot(t *testing.T) {
 		},
 	}
 	for name, mk := range iterators {
-		var all, early uint64
+		var all, early sxirruntime.ComputeReport
 		it, err := mk(sxirruntime.WithComputeReport(&all))
 		if err != nil {
 			t.Fatal(name, err)
@@ -435,7 +435,7 @@ func TestComputeReportIterateAndSnapshot(t *testing.T) {
 				break
 			}
 		}
-		if all == 0 {
+		if all.Units == 0 {
 			t.Errorf("%s: a drained iteration reported no units", name)
 		}
 		it, err = mk(sxirruntime.WithComputeReport(&early))
@@ -446,22 +446,22 @@ func TestComputeReportIterateAndSnapshot(t *testing.T) {
 			t.Fatal(name, ok, err)
 		}
 		it.Close()
-		if early == 0 || early > all {
-			t.Errorf("%s: an iteration stopped after one element reported %d units, a full one %d", name, early, all)
+		if early.Units == 0 || early.Units > all.Units {
+			t.Errorf("%s: an iteration stopped after one element reported %d units, a full one %d", name, early.Units, all.Units)
 		}
-		t.Logf("%s: iteration %d units, stopped early %d", name, all, early)
+		t.Logf("%s: iteration %d units, stopped early %d", name, all.Units, early.Units)
 	}
 	mini := load(t, "../examples/minilang/minilang.sxir")
 	doc, err := mini.NewDocument(inputs.MinilangInput(5, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var n uint64
+	var n sxirruntime.ComputeReport
 	if _, err := doc.Snapshot(engine.Use(sxirruntime.WithComputeReport(&n))); err != nil {
 		t.Fatal(err)
 	}
-	if n == 0 {
+	if n.Units == 0 {
 		t.Error("a Snapshot reported no units")
 	}
-	t.Logf("snapshot: %d units", n)
+	t.Logf("snapshot: %d units", n.Units)
 }

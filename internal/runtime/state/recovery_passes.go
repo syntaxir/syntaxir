@@ -57,20 +57,24 @@ func (p *Parser) rereadBytes() uint64 {
 // dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
 // passes the memory limit, the limit of the parse, with used the memory count with them: the
 // strict pass goes on alone, and the recovery pass that would read them again stops for memory
-// before it starts (RereadStop). Dropping them lowers the count. It reports whether it dropped
-// them. It is safe on a nil receiver.
+// before it starts (RereadStop). The stop has the limit, the count with the units and, as its
+// request, the bytes of the units: the charge that takes the count over the limit, since the
+// count without them is within it when the stop is returned. Dropping them lowers the count. It
+// reports whether it dropped them. It is safe on a nil receiver.
 func (p *Parser) dropReread(limit, used uint64) bool {
 	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
 		return false
 	}
+	kept := p.rereadBytes()
 	p.reread = nil
-	p.rereadStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used}
+	p.rereadStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used, Requested: kept}
 	return true
 }
 
 // RereadStop returns, for a parse that dropped the units that it kept for its recovery pass, the
 // memory stop of that pass, which a strict pass that fails with a syntax error returns in place of
-// its error; it returns nil for any other parse.
+// its error, labeled with the recovery pass (LimitError.Pass) by the driver of the passes; it
+// returns nil for any other parse.
 func (p *Parser) RereadStop() *runtime.LimitError { return p.rereadStop }
 
 // MoveInput moves the input of p, a parser whose strict pass has ended, to q, the parser of the

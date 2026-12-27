@@ -127,7 +127,7 @@ func (d *Document) ResolveParseOptions(opts []sxirruntime.ParseOption) (parseOpt
 		return o, fmt.Errorf("document parse cannot change the missing-token limit")
 	}
 	if o.computeOut != nil {
-		*o.computeOut = 0
+		*o.computeOut = sxirruntime.ComputeReport{}
 	}
 	return o, nil
 }

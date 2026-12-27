@@ -8,6 +8,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // TestTwinCallsCountTheirUnits pins the units of the grammars whose memoized rule n is called at one
@@ -40,12 +41,12 @@ func TestTwinCallsCountTheirUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				if _, err := prog.ParseWith("", "12 ", engine.ParseOptions{Backend: b, ComputeReport: &units}); err != nil {
 					t.Fatalf("%v: %v", b, err)
 				}
-				if units != c.units {
-					t.Errorf("%v: %d units, want %d", b, units, c.units)
+				if units.Units != c.units {
+					t.Errorf("%v: %d units, want %d", b, units.Units, c.units)
 				}
 			}
 		})
@@ -60,11 +61,11 @@ func TestTwinCallsCountTheirUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var units uint64
+	var units sxirruntime.ComputeReport
 	if _, err := plain.ParseWith("", "12 ", engine.ParseOptions{ComputeReport: &units}); err != nil {
 		t.Fatal(err)
 	}
-	if units != 19 {
-		t.Errorf("without projections: %d units, want 19", units)
+	if units.Units != 19 {
+		t.Errorf("without projections: %d units, want 19", units.Units)
 	}
 }

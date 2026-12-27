@@ -26,23 +26,24 @@ import (
 // units of both passes and, when both fail, the strict error (R3). Each check runs under the
 // mutants of the driver (state.Tuning.PassMut), which it must catch.
 
-// passOutcome is what a parse returns: its value, its error and its compute units.
+// passOutcome is what a parse returns: its value, its error and its compute units, in total and by
+// pass.
 type passOutcome struct {
 	node, err string
 	syntax    bool // the error is a *value.SyntaxError
 	recovered bool // the error is a value.SyntaxErrors, beside the value
 	limit     bool // the error is the stop at the missing-token limit, which only the reference returns
-	units     uint64
+	units     runtime.ComputeReport
 }
 
 func (o passOutcome) String() string {
-	return fmt.Sprintf("node %s, error %q, units %d", o.node, o.err, o.units)
+	return fmt.Sprintf("node %s, error %q, units %d (strict %d, recovery %d)", o.node, o.err, o.units.Units, o.units.StrictUnits, o.units.RecoveryUnits)
 }
 
 // sameResult reports whether o and w return the same value and error.
 func (o passOutcome) sameResult(w passOutcome) bool { return o.node == w.node && o.err == w.err }
 
-func outcomeOf(n value.Node, err error, units uint64) passOutcome {
+func outcomeOf(n value.Node, err error, units runtime.ComputeReport) passOutcome {
 	data, jerr := json.Marshal(n)
 	if jerr != nil {
 		panic(jerr)
@@ -70,33 +71,33 @@ type passEntry struct {
 	run  func(p *engine.Parser, input string, opts ...engine.ParseOption) passOutcome
 }
 
-func withUnits(units *uint64, opts []engine.ParseOption) []engine.ParseOption {
+func withUnits(units *runtime.ComputeReport, opts []engine.ParseOption) []engine.ParseOption {
 	return append(append([]engine.ParseOption(nil), opts...), engine.Use(runtime.WithComputeReport(units)))
 }
 
 var passEntries = []passEntry{
 	{"parse", func(p *engine.Parser, input string, opts ...engine.ParseOption) passOutcome {
-		var u uint64
+		var u runtime.ComputeReport
 		n, err := p.Parse(input, withUnits(&u, opts)...)
 		return outcomeOf(n, err, u)
 	}},
 	{"recognize", func(p *engine.Parser, input string, opts ...engine.ParseOption) passOutcome {
-		var u uint64
+		var u runtime.ComputeReport
 		err := p.Recognize(input, withUnits(&u, opts)...)
 		return outcomeOf(value.Node{}, err, u)
 	}},
 	{"reader", func(p *engine.Parser, input string, opts ...engine.ParseOption) passOutcome {
-		var u uint64
+		var u runtime.ComputeReport
 		n, err := p.ParseReader(&smallReads{s: input}, withUnits(&u, opts)...)
 		return outcomeOf(n, err, u)
 	}},
 	{"reader at", func(p *engine.Parser, input string, opts ...engine.ParseOption) passOutcome {
-		var u uint64
+		var u runtime.ComputeReport
 		n, err := p.ParseReaderAt(strings.NewReader(input), int64(len(input)), withUnits(&u, opts)...)
 		return outcomeOf(n, err, u)
 	}},
 	{"prefix", func(p *engine.Parser, input string, opts ...engine.ParseOption) passOutcome {
-		var u uint64
+		var u runtime.ComputeReport
 		r, err := p.ParsePrefix(p.Start(), input, withUnits(&u, opts)...)
 		o := outcomeOf(r.Node, err, u)
 		o.node += fmt.Sprintf(" consumed %d/%d", r.Consumed, r.ConsumedBytes)
@@ -156,7 +157,7 @@ func strictValidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, ch
 // strict parse rejects from what the passes define, under the setting mut of the driver: the value
 // and the errors of the recovering parse that the passes replace (PassRecoveryOnly), or the strict
 // error when that fails with a syntax error, and the units of the strict parse plus those of the
-// recovering parse. It reports in checked how many inputs the strict parse rejected, and in both
+// recovering parse, which the report splits by pass. It reports in checked how many inputs the strict parse rejected, and in both
 // how many of them the recovering parse rejected too.
 func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checked, both int) {
 	t.Helper()
@@ -176,13 +177,17 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 			checked++
 			today := e.run(alone, input, recovering...)
 			want := today
-			want.units = strict.units + today.units
+			// The strict pass counts what the strict parse counts, and the recovery pass what the
+			// recovering parse counts, which runs as one pass of its own and reports it as strict.
+			want.units = runtime.ComputeReport{Units: strict.units.Units + today.units.Units, StrictUnits: strict.units.Units, RecoveryUnits: today.units.Units}
 			switch {
 			case today.syntax || today.limit:
 				both++
 				want = passOutcome{node: strict.node, err: strict.err, syntax: true, units: want.units}
 				if today.syntax {
-					want.units-- // the failed recovery pass builds no final error, an event of one unit
+					// The failed recovery pass builds no final error, an event of one unit.
+					want.units.Units--
+					want.units.RecoveryUnits--
 				}
 			case today.recovered:
 				// The strict error leads, and the first recovered error equal to it is left out after it.
@@ -378,7 +383,7 @@ func TestRecoveryPassesInvalid(t *testing.T) {
 		t.Error("no input fails both passes")
 	}
 	t.Logf("%d invalid parses, %d failing both passes", total, totalBoth)
-	for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt, state.PassRecoveryDuplicateStrict} {
+	for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt, state.PassRecoveryDuplicateStrict, state.PassSwapped, state.PassReportAllStrict} {
 		caught := false
 		for _, c := range r3Cases {
 			if diffs, _, _ := invalidDiffs(t, c, mut); len(diffs) > 0 {
@@ -415,30 +420,30 @@ func TestRecoveryPassesStops(t *testing.T) {
 	}
 	p = p.OnBackend(engine.Closure)
 	const input = "a;b;a;a;"
-	var total, strict uint64
+	var total, strict runtime.ComputeReport
 	if _, err := p.Parse(input, engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
 		t.Fatal("no recovery", err)
 	}
 	if _, err := p.Parse(input, engine.WithoutRecovery(), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
 		t.Fatal("the strict parse", err)
 	}
-	if strict == 0 || total <= strict {
-		t.Fatalf("units: strict %d, total %d", strict, total)
+	if strict.Units == 0 || total.Units <= strict.Units {
+		t.Fatalf("units: strict %d, total %d", strict.Units, total.Units)
 	}
-	for _, limit := range []uint64{strict - 1, strict + 1, total - 1} {
-		var used uint64
+	for _, limit := range []uint64{strict.Units - 1, strict.Units + 1, total.Units - 1} {
+		var used runtime.ComputeReport
 		_, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: limit}), engine.Use(runtime.WithComputeReport(&used)))
 		var le *runtime.LimitError
-		if !errors.As(err, &le) || le.Kind != runtime.LimitCompute || used <= limit {
-			t.Errorf("limit %d (strict %d, total %d): %v, used %d", limit, strict, total, err, used)
+		if !errors.As(err, &le) || le.Kind != runtime.LimitCompute || used.Units <= limit {
+			t.Errorf("limit %d (strict %d, total %d): %v, used %d", limit, strict.Units, total.Units, err, used.Units)
 		}
 		n, _ := starts(t, p, input, engine.WithLimits(runtime.Limits{Compute: limit}))
-		if want := 1 + btoi(limit >= strict); n != want {
+		if want := 1 + btoi(limit >= strict.Units); n != want {
 			t.Errorf("limit %d: %d passes, want %d", limit, n, want)
 		}
 	}
-	if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: total})); !isSyntaxErrors(err) {
-		t.Errorf("limit %d: %v", total, err)
+	if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: total.Units})); !isSyntaxErrors(err) {
+		t.Errorf("limit %d: %v", total.Units, err)
 	}
 	// Observation: a valid input runs one pass, an invalid one two, and WithoutRecovery one.
 	for _, c := range []struct {
@@ -550,7 +555,7 @@ rule end = "." #recover(skip="!")`, "main")
 	}
 	p = p.OnBackend(engine.Closure)
 	input := strings.Repeat("a", 2000) + "!"
-	var strict, total uint64
+	var strict, total runtime.ComputeReport
 	if _, err := p.Parse(input, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
 		t.Fatal("the strict parse", err)
 	}
@@ -558,14 +563,15 @@ rule end = "." #recover(skip="!")`, "main")
 		t.Fatal("no recovery", err)
 	}
 	one := limits.DefaultBudget(uint64(len(input)))
-	if strict > one || total-strict > one || total <= one {
-		t.Fatalf("units: strict %d, total %d, the default of a pass %d", strict, total, one)
+	// The report splits the units by pass, each within the default of its pass.
+	if total.StrictUnits != strict.Units || total.StrictUnits+total.RecoveryUnits != total.Units || total.StrictUnits > one || total.RecoveryUnits > one || total.Units <= one {
+		t.Fatalf("units: strict parse %d, report %+v, the default of a pass %d", strict.Units, total, one)
 	}
 	for _, e := range passEntries {
 		if got := e.run(p, input); !got.recovered {
 			t.Errorf("%s: %v", e.name, got)
 		}
-		if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") {
+		if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") || !strings.Contains(got.err, "in the recovery pass") {
 			t.Errorf("%s: mutant not caught: %v", e.name, got)
 		}
 	}
@@ -588,11 +594,11 @@ rule c = !(`+strings.Repeat(`"a" `, 2000)+`"b") [a-z]`, "main")
 	if _, err := heavy.Parse(skipped, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
 		t.Fatal("no recovery", err)
 	}
-	if recovery := total - strict; strict > one/100 || recovery <= one || recovery >= 2*one-strict {
-		t.Fatalf("units: strict %d, recovery pass %d, the default of a pass %d", strict, recovery, one)
+	if total.StrictUnits != strict.Units || total.StrictUnits+total.RecoveryUnits != total.Units || strict.Units > one/100 || total.RecoveryUnits <= one || total.RecoveryUnits >= 2*one-strict.Units {
+		t.Fatalf("units: strict parse %d, report %+v, the default of a pass %d", strict.Units, total, one)
 	}
 	for _, e := range passEntries {
-		if got := e.run(heavy, skipped); !strings.Contains(got.err, "compute") {
+		if got := e.run(heavy, skipped); !strings.Contains(got.err, "compute") || !strings.Contains(got.err, "in the recovery pass") {
 			t.Errorf("%s: the recovery pass past its default: %v", e.name, got)
 		}
 		if got := e.run(heavy.WithTuning(state.Tuning{PassMut: state.PassRecoveryCumulativeBudget}), skipped); !got.recovered {

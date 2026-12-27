@@ -301,3 +301,60 @@ Calls that recorded what was expected at 1:3 (innermost first):
 		t.Errorf("got %v\n%s\nwant\n%s", err, out, want)
 	}
 }
+
+// The trace and the profile of a parse with recovery enabled show the calls of each pass: the
+// trace prints the calls of the recovery pass after a line that names it, and names the pass of
+// each event in JSON; the profile counts each pass apart; explain reads the calls of the pass whose
+// errors it explains.
+func TestDebugRecoveryPasses(t *testing.T) {
+	g := writeFile(t, "recover.sxir", `@start
+rule main = "a" end $$
+rule end = "." #recover(skip="!")`)
+	out, err := runCLI(t, "", "trace", "-g", g, "-i", "a!", "-show-depth", "1")
+	if err == nil {
+		t.Error("expected the recovered syntax error")
+	}
+	want := `main 1:1 -> failed
+recovery pass:
+main 1:1 -> matched 1:1-1:3 "a!"
+`
+	if out != want {
+		t.Errorf("trace: got\n%s\nwant\n%s", out, want)
+	}
+	out, _ = runCLI(t, "", "trace", "-g", g, "-i", "a!", "-f", "json", "-show-depth", "1")
+	var passes []string
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		var e map[string]any
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatal(err)
+		}
+		passes = append(passes, e["pass"].(string))
+	}
+	if strings.Join(passes, " ") != "strict strict recovery recovery" {
+		t.Errorf("JSON trace passes %v:\n%s", passes, out)
+	}
+	out, _ = runCLI(t, "", "profile", "-g", g, "-i", "a!")
+	if !strings.Contains(out, "strict pass: 2 calls") || !strings.Contains(out, "; recovery pass: ") {
+		t.Errorf("profile:\n%s", out)
+	}
+	out, _ = runCLI(t, "", "profile", "-g", g, "-i", "a!", "-f", "json")
+	var prof struct {
+		Parses int `json:"parses"`
+		Passes []struct {
+			Pass   string `json:"pass"`
+			Parses int    `json:"parses"`
+		} `json:"passes"`
+	}
+	if err := json.Unmarshal([]byte(out), &prof); err != nil || prof.Parses != 1 || len(prof.Passes) != 2 || prof.Passes[1].Pass != "recovery" || prof.Passes[1].Parses != 1 {
+		t.Errorf("JSON profile %v:\n%s", err, out)
+	}
+	out, _ = runCLI(t, "", "profile", "-g", g, "-i", "a.")
+	if strings.Contains(out, "recovery pass") {
+		t.Errorf("a parse without a recovery pass:\n%s", out)
+	}
+	// The recovered error is explained by the calls of the recovery pass alone.
+	out, _ = runCLI(t, "", "explain", "-g", g, "-i", "a!")
+	if strings.Count(out, "end 1:2") != 1 || !strings.Contains(out, "end 1:2: expected \".\" (recovered by #recover)") {
+		t.Errorf("explain:\n%s", out)
+	}
+}

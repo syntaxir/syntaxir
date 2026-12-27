@@ -211,9 +211,9 @@ func exactInputs(doc string, small []string) []string {
 }
 
 func countUnits(f unitsParse, in string, unit sxirinput.PositionUnit, opts ...sxirruntime.ParseOption) (uint64, error) {
-	var n uint64
+	var n sxirruntime.ComputeReport
 	err := f(in, append([]sxirruntime.ParseOption{sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&n)}, opts...)...)
-	return n, err
+	return n.Units, err
 }
 
 // memoReport returns the state of the memo that the parse of in by f leaves (rt.SetMemoReport).

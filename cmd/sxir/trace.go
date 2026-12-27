@@ -10,6 +10,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 )
 
 // traceCmd prints the rule calls of a parse as an indented call tree, or as JSON lines.
@@ -41,13 +42,16 @@ func traceCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 }
 
 // tracePrinter prints trace events. In text, a call that shows no nested calls takes one line;
-// otherwise its start and its end take a line each, around the nested calls.
+// otherwise its start and its end take a line each, around the nested calls. The calls of the
+// recovery pass of a parse with recovery enabled follow a line that says so.
 type tracePrinter struct {
 	w         *bufio.Writer
 	json      bool
 	showDepth int
 	rules     []string
 	failures  bool
+	// pass is the pass of the last event.
+	pass instrument.Pass
 	// root is the depth of the call of one of rules being shown (0 if none is in progress, or
 	// if rules is empty).
 	root int
@@ -81,6 +85,14 @@ func (t *tracePrinter) depth(e engine.TraceEvent) int {
 }
 
 func (t *tracePrinter) event(e engine.TraceEvent) {
+	if e.Pass != t.pass && t.err == nil {
+		// The pass starts with the call of the start rule, so no call of the last pass is open.
+		t.pass, t.root = e.Pass, 0
+		if !t.json {
+			t.flush()
+			fmt.Fprintf(t.w, "%s pass:\n", e.Pass)
+		}
+	}
 	d := t.depth(e)
 	if d == 0 || t.err != nil {
 		return
@@ -156,6 +168,7 @@ func (t *tracePrinter) result(e engine.TraceEvent) string {
 // traceJSON is a trace event in JSON.
 type traceJSON struct {
 	Event          string       `json:"event"`
+	Pass           string       `json:"pass"`
 	Rule           string       `json:"rule"`
 	Level          int          `json:"level,omitempty"`
 	Depth          int          `json:"depth"`
@@ -183,7 +196,7 @@ type failureJSON struct {
 }
 
 func (t *tracePrinter) printJSON(e engine.TraceEvent) {
-	j := traceJSON{Event: e.Kind.String(), Rule: e.Rule, Level: e.Level, Depth: e.Depth, Pos: e.Pos, Lookahead: e.Lookahead}
+	j := traceJSON{Event: e.Kind.String(), Pass: e.Pass.String(), Rule: e.Rule, Level: e.Level, Depth: e.Depth, Pos: e.Pos, Lookahead: e.Lookahead}
 	j.Line, j.Col = e.LineCol(e.Pos)
 	if e.Kind == engine.TraceExit {
 		j.Matched, j.End, j.Evals, j.Examined = &e.Matched, &e.End, &e.Evals, &e.Examined

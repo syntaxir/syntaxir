@@ -22,6 +22,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -587,8 +588,8 @@ type parseOptions struct {
 	// them until the units pass it (lazyInputUnits).
 	eagerCount bool
 	lazyCount  lazyCount
-	// computeOut receives the units that the parse spent (WithComputeReport).
-	computeOut *uint64
+	// computeOut receives the units that the parse spent, in total and by pass (WithComputeReport).
+	computeOut *sxirruntime.ComputeReport
 	// observe selects the observation of the parse (trace.go).
 	observe observeOptions
 	// streaming is set by the stream entry points, which alone accept the
@@ -664,7 +665,7 @@ func resolveEntryOptions(g *grammar, opts []sxirruntime.ParseOption, streaming b
 		}
 	}
 	if o.computeOut != nil {
-		*o.computeOut = 0 // a parse that is rejected before it starts spent nothing
+		*o.computeOut = sxirruntime.ComputeReport{} // a parse that is rejected before it starts spent nothing
 	}
 	return o, nil
 }
@@ -1011,6 +1012,10 @@ type Parser struct {
 	g                 *grammar // the grammar of the rules being parsed (setGrammar)
 	// Observation observes the parse; it is nil unless the parse options select it.
 	Observation *observation
+	// pass is the pass that the parser runs (spec/runtime/parsing.md#strict-first-recovery), which
+	// its trace events, a compute stop and the compute report name: the strict pass, until
+	// startRecoveryPass starts the recovery pass of a parse with recovery enabled.
+	pass sxirinstrument.Pass
 	// SourceInfo is g.SourceInfo, read where values are made.
 	sourceInfo bool
 	// track reports that the parse tracks the examined end of each rule call (docExamined): a
@@ -3200,7 +3205,7 @@ func (p *Parser) evaluating() {
 
 // TooDeep fails the parse for exceeding the nesting limit.
 func (p *Parser) TooDeep() {
-	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1}})
+	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitDepth, Limit: uint64(p.MaxDepth), Used: uint64(p.MaxDepth), Requested: 1, Pass: p.pass}})
 }
 
 // Enter counts one more nested entry of a recursive rule and fails the parse beyond the nesting

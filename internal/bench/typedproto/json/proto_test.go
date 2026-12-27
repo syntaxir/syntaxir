@@ -45,9 +45,9 @@ type parseFunc func(string, ...sxirruntime.ParseOption) (types.Value, error)
 // run parses in with f and the options opts, and returns the value, the error and the compute units
 // that the parse reports.
 func run(f parseFunc, in string, opts ...sxirruntime.ParseOption) (types.Value, error, uint64) {
-	var units uint64
+	var units sxirruntime.ComputeReport
 	v, err := f(in, append(opts, sxirruntime.WithComputeReport(&units))...)
-	return v, err, units
+	return v, err, units.Units
 }
 
 // sameError reports whether two errors of a parse agree: both nil, or equal messages and, for limit

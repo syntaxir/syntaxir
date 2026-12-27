@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -201,6 +202,24 @@ func (prog *Program) recoveryProgram(start string, o ParseOptions, f state.Famil
 	return active, err
 }
 
+// label returns the pass that the observation of the parse names for the pass p: p itself, unless a
+// test swaps the passes (state.PassSwapped).
+func (ps passes) label(p instrument.Pass) instrument.Pass {
+	if ps.mut == state.PassSwapped {
+		return instrument.PassRecovery - p
+	}
+	return p
+}
+
+// startStrictPass labels p, the parser of the first pass, and the control of the parse with the
+// strict pass (label).
+func (ps passes) startStrictPass(p *state.Parser, control *state.BudgetControl) {
+	p.Pass = ps.label(instrument.PassStrict)
+	if control != nil {
+		control.Pass = p.Pass
+	}
+}
+
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
 // that ended on p: a fresh parser over the input of p, with the control of the parse, whose memory
 // counts the strict pass no longer holds, and whose default compute limit, if it has one, caps the
@@ -211,12 +230,31 @@ func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *st
 	p.MoveInput(q)
 	p.ReleaseBatchScratch()
 	q.ReaderCommits = commits
+	q.Pass = ps.label(instrument.PassRecovery)
 	control.ReleasePass()
 	if ps.mut != state.PassRecoveryOneBudget {
 		control.AddPass(ps.mut == state.PassRecoveryCumulativeBudget)
 	}
+	control.StartRecoveryPass(q.Pass)
 	if ps.mut == state.PassRecoveryUnits && control != nil {
 		control.Used = 0
 	}
 	return q
+}
+
+// reportCompute stores in the report of o, if it has one, the compute units that c has counted, in
+// total and by pass (state.BudgetControl.Report): zeros for a nil control, which a parse that is
+// rejected before it starts has.
+func reportCompute(o ParseOptions, c *state.BudgetControl) {
+	r := o.ComputeReport
+	if r == nil {
+		return
+	}
+	c.Report(r)
+	switch o.Tune.PassMut {
+	case state.PassSwapped:
+		r.StrictUnits, r.RecoveryUnits = r.RecoveryUnits, r.StrictUnits
+	case state.PassReportAllStrict:
+		r.StrictUnits, r.RecoveryUnits = r.Units, 0
+	}
 }

@@ -159,12 +159,15 @@ import (
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
-func show(v any, err error, units uint64) string {
+// report is the compute report of a parse.
+type report = sxirruntime.ComputeReport
+
+func show(v any, err error, units report) string {
 	b, jerr := json.Marshal(v)
-	return fmt.Sprint(string(b), " ", err, " ", units, " ", jerr)
+	return fmt.Sprint(string(b), " ", err, " ", units.Units, " ", jerr)
 }
 
-func options(b bool, u *uint64) []sxirruntime.ParseOption {
+func options(b bool, u *report) []sxirruntime.ParseOption {
 	unit := off.CodePoints
 	if b {
 		unit = off.Bytes
@@ -177,7 +180,7 @@ func clip(s string) string { return s[:min(len(s), 300)] }
 func TestEqual(t *testing.T) {
 	for _, in := range INPUTS {
 		for _, b := range []bool{false, true} {
-			var u1, u2 uint64
+			var u1, u2 report
 			v1, e1 := off.ParseValue(string(in), options(b, &u1)...)
 			v2, e2 := on.ParseValue(string(in), options(b, &u2)...)
 			if x, y := show(v1, e1, u1), show(v2, e2, u2); x != y {
@@ -202,7 +205,7 @@ func TestStreamEqual(t *testing.T) {
 	elements := 0
 	for _, in := range INPUTS {
 		for _, b := range []bool{false, true} {
-			var u1, u2 uint64
+			var u1, u2 report
 			var v1 []off.StreamValue
 			var v2 []on.StreamValue
 			e1 := off.ParseStreamValue(bytes.NewReader(in), func(v off.StreamValue) error { v1 = append(v1, v); return nil }, options(b, &u1)...)

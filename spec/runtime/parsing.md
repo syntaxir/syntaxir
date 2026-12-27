@@ -3126,23 +3126,27 @@ measure elapsed time, memory or buffered input; the
 
 ### Reporting the Units Spent
 
-The option `runtime.WithComputeReport(out)` stores in `*out` the compute units
-that the invocation spent, when it ends: after a success, after a failure and
-after an interruption by a limit or by the context. They are the units used
-that [Checks and Interruptions](#checks-and-interruptions)
-define, so an invocation that succeeded with report r is accepted by a
+The option `runtime.WithComputeReport(out)` stores in `*out`, a
+`runtime.ComputeReport`, the compute units that the invocation spent, when it
+ends: after a success, after a failure and after an interruption by a limit or
+by the context. `Units` are the units used that
+[Checks and Interruptions](#checks-and-interruptions)
+define, so an invocation that succeeded with `Units` r is accepted by a
 `Compute` limit of r, and one that stops at a `Compute` limit reports the
-units used when it stopped. An invocation that ends before it starts, because
-an option is invalid or the input is longer than the `Input` limit, stores
-zero. Every entry point that runs a parse reports, one that streams when its
+units used when it stopped. `StrictUnits` and `RecoveryUnits` split `Units`
+between the strict pass and the recovery pass of a parse with recovery enabled:
+the units counted until the recovery pass starts are the strict pass's. An
+invocation that runs no recovery pass reports all its units as `StrictUnits`.
+An invocation that ends before it starts, because an option is invalid or the
+input is longer than the `Input` limit, stores zeros. Every entry point that runs a parse reports, one that streams when its
 stream ends. The work that only a Document parse does (on pending edits,
 entries and moves) is no unit of the `Compute` limit and not of the report. The
 option turns the count on for an invocation that sets no limit and no context,
 and a nil `out` is the absence of the option. A generated Go parser takes it
 only if it was generated with limit controls, as it does a context or a finite
 `Compute` limit. The `computeReport` option of a generated TypeScript parser
-is the same: an object whose `units` the parse sets to zero when it starts and
-to the units spent when it ends, taken only by a parser generated with limit
+is the same: an object whose `units`, `strictUnits` and `recoveryUnits` the
+parse sets to zero when it starts and to the units spent when it ends, taken only by a parser generated with limit
 controls, as it takes a `signal`.
 
 ### Checks and Interruptions

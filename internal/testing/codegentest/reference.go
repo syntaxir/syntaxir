@@ -14,14 +14,15 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // ReferenceParse parses input with a program compiled for Reference: with positions in bytes if
 // bytes is set, otherwise in code points, as a recognition (no tree) if recognize is set, and with
 // the limit of missing tokens missing (WithMissingTokens). It returns the tree and the error, and
-// stores the compute units of the parse in *units when units is not nil.
-type ReferenceParse func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error)
+// stores the compute units of the parse in *units when units is not nil (WithComputeReport).
+type ReferenceParse func(input string, bytes, recognize bool, missing int, units *sxirruntime.ComputeReport) (value.Node, error)
 
 // Reference compiles src with opts for the comparisons of generated parsers with the engine and
 // returns the parse function of its rule main. The test package sets it, as it sets Compile: this
@@ -31,7 +32,7 @@ var Reference func(t *testing.T, src string, opts check.Options) ReferenceParse
 // ReferenceStreamParse parses input as a stream (ParseStream) with a program compiled for
 // ReferenceStream, with positions in bytes if bytes is set and otherwise in code points, delivering its
 // elements to no callback, and stores the compute units of the parse in *units. It returns the error.
-type ReferenceStreamParse func(input string, bytes bool, units *uint64) error
+type ReferenceStreamParse func(input string, bytes bool, units *sxirruntime.ComputeReport) error
 
 // ReferenceStream is Reference for the stream parses that GeneratedParsersUnitsMismatches compares:
 // it compiles src with opts and returns the stream parse of its rule main.
@@ -362,16 +363,16 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 		fmt.Fprintf(&recognizers, "\tfunc(s string, b bool) error { u := g%d.CodePoints; if b { u = g%d.Bytes }; return g%d.Recognize(s, g%[3]d.WithUnit(u)%[4]s) },\n", i, i, i, missingOpt)
 		if units && !opts.Types {
 			// The units of the node parse alone, which the engine's line repeats.
-			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[4]s); var r uint64; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[4]s); return fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n, n, r) },\n", i, i, i, missingOpt)
+			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n sxirruntime.ComputeReport; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[4]s); var r sxirruntime.ComputeReport; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[4]s); return fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n.Units, n.Units, r.Units) },\n", i, i, i, missingOpt)
 		} else if units {
 			// The units of the node parse and of the typed parse of the input, and of its stream parse,
 			// read one byte at a time, for a stream grammar.
 			stream := ""
 			if streams[i] {
 				anyStream = true
-				stream = fmt.Sprintf("var st uint64; g%d.ParseStream(iotest.OneByteReader(strings.NewReader(s)), nil, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&st)); out += fmt.Sprintf(\" stream: %%d\", st); ", i)
+				stream = fmt.Sprintf("var st sxirruntime.ComputeReport; g%d.ParseStream(iotest.OneByteReader(strings.NewReader(s)), nil, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&st)); out += fmt.Sprintf(\" stream: %%d\", st.Units); ", i)
 			}
-			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n, v uint64; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[5]s); g%[3]d.ParseValue(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&v)%[5]s); var r uint64; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[5]s); out := fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n, v, r); %[4]sreturn out },\n", i, i, i, stream, missingOpt)
+			fmt.Fprintf(&counters, "\tfunc(s string, b bool) string { u := g%d.CodePoints; if b { u = g%d.Bytes }; var n, v sxirruntime.ComputeReport; g%d.Parse(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&n)%[5]s); g%[3]d.ParseValue(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&v)%[5]s); var r sxirruntime.ComputeReport; g%[3]d.Recognize(s, g%[3]d.WithUnit(u), sxirruntime.WithComputeReport(&r)%[5]s); out := fmt.Sprintf(\" units: %%d/%%d recognize units: %%d\", n.Units, v.Units, r.Units); %[4]sreturn out },\n", i, i, i, stream, missingOpt)
 		} else {
 			counters.WriteString("\tfunc(string, bool) string { return \"\" },\n")
 		}
@@ -389,26 +390,26 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 		}
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {
-				var used uint64
-				report := (*uint64)(nil)
+				var used sxirruntime.ComputeReport
+				report := (*sxirruntime.ComputeReport)(nil)
 				if units {
 					report = &used
 				}
 				n, err := prog(in, bytes, false, missing, report)
 				out := ResultJSON(n, err) + " views: " + strconv.Quote(NodeViews(n))
-				var recognized uint64
+				var recognized sxirruntime.ComputeReport
 				if units {
 					report = &recognized
 				}
 				_, err = prog(in, bytes, true, missing, report)
 				out += " recognize: " + strconv.Quote(fmt.Sprint(err))
 				if units {
-					out += fmt.Sprintf(" units: %d/%d recognize units: %d", used, used, recognized)
+					out += fmt.Sprintf(" units: %d/%d recognize units: %d", used.Units, used.Units, recognized.Units)
 				}
 				if refStream != nil {
-					var st uint64
+					var st sxirruntime.ComputeReport
 					_ = refStream(in, bytes, &st)
-					out += fmt.Sprintf(" stream: %d", st)
+					out += fmt.Sprintf(" stream: %d", st.Units)
 				}
 				want = append(want, out)
 			}

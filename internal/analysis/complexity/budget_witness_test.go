@@ -39,13 +39,13 @@ func budgetWitness(t *testing.T, src, in string) (budget *complexity.Budget, wor
 	}
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode} {
 		for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
-			var n uint64
+			var n sxirruntime.ComputeReport
 			p.Parse(in, engine.WithBackend(b), engine.Use(sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&n),
 				sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited})))
-			if n == 0 {
+			if n.Units == 0 {
 				t.Fatalf("backend %v, unit %v: no units counted", b, unit)
 			}
-			worst = max(worst, n)
+			worst = max(worst, n.Units)
 		}
 	}
 	return c.Budget, worst
@@ -145,7 +145,7 @@ func TestBudgetMeasuredConstructs(t *testing.T) {
 						if stream && c.name != "stream" {
 							continue
 						}
-						var units uint64
+						var units sxirruntime.ComputeReport
 						opts := []engine.ParseOption{engine.WithBackend(b), engine.Use(sxirruntime.WithComputeReport(&units),
 							sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))}
 						var err error
@@ -157,14 +157,14 @@ func TestBudgetMeasuredConstructs(t *testing.T) {
 						if in == c.in && err != nil && c.name != "recovery" {
 							t.Errorf("backend %v, stream %v: %v", b, stream, err)
 						}
-						if units == 0 {
+						if units.Units == 0 {
 							t.Fatalf("backend %v, stream %v: no units counted", b, stream)
 						}
-						if limit := bound(cl.Budget, len(in)); units > limit {
+						if limit := bound(cl.Budget, len(in)); units.Units > limit {
 							t.Errorf("backend %v, stream %v: %d units over the budget %d*%d+%d = %d",
-								b, stream, units, cl.Budget.PerUnit, len(in), cl.Budget.Fixed, limit)
+								b, stream, units.Units, cl.Budget.PerUnit, len(in), cl.Budget.Fixed, limit)
 						}
-						worst = max(worst, float64(units)/float64(bound(cl.Budget, len(in))))
+						worst = max(worst, float64(units.Units)/float64(bound(cl.Budget, len(in))))
 					}
 				}
 			}

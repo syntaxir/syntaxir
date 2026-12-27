@@ -17,6 +17,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -48,14 +49,14 @@ func parseChargedTuned(t *testing.T, prog *Program, input string, b Backend, tun
 // recording of expectations and the test-only settings), returning the tree as a node.
 func parseChargedOpts(t *testing.T, prog *Program, input string, o ParseOptions) (value.Node, string, uint64) {
 	t.Helper()
-	var used uint64 // nothing is charged where budget controls are compiled out
+	var used sxirruntime.ComputeReport // nothing is charged where budget controls are compiled out
 	o.ComputeReport = &used
 	n, err := prog.ParseWith("", input, o)
 	msg := "<nil>"
 	if err != nil {
 		msg = err.Error()
 	}
-	return n, msg, used
+	return n, msg, used.Units
 }
 
 // jsonFlowPrograms returns the JSON grammar compiled as usual, and the same grammar compiled to a

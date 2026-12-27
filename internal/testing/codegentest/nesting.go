@@ -43,7 +43,7 @@ func GeneratedNestingRuns(t *testing.T, goBin, src string, variants []common.Gen
 		}
 		write(o.Package+"/parser.go", string(code))
 		fmt.Fprintf(&imports, "\t%s \"codegentest/%[1]s\"\n", o.Package)
-		fmt.Fprintf(&parsers, "\tfunc(s string, l uint64, recognize bool) (any, error, uint64) { var n uint64; opts := []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Depth: l}), sxirruntime.WithComputeReport(&n)}; if recognize { return nil, %[1]s.Recognize(s, opts...), n }; v, err := %[1]s.Parse(s, opts...); return v, err, n },\n", o.Package)
+		fmt.Fprintf(&parsers, "\tfunc(s string, l uint64, recognize bool) (any, error, uint64) { var n sxirruntime.ComputeReport; opts := []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Depth: l}), sxirruntime.WithComputeReport(&n)}; if recognize { return nil, %[1]s.Recognize(s, opts...), n.Units }; v, err := %[1]s.Parse(s, opts...); return v, err, n.Units },\n", o.Package)
 	}
 	type run struct {
 		Limit  int
@@ -149,7 +149,7 @@ for (let k = 0; k < %d; k++) {
   for (const r of runs) {
     for (const s of r.inputs) {
       for (const recognize of [false, true]) {
-        const used = { units: 0 };
+        const used = { units: 0, strictUnits: 0, recoveryUnits: 0 };
         const opts = { unit: m.CodePoints, computeReport: used, limits: { depth: r.limit } };
         let node = null, err = null;
         try {

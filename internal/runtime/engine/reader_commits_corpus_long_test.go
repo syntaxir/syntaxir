@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -45,14 +46,14 @@ func TestReaderCommitsCorpus(t *testing.T) {
 				for _, b := range []Backend{Bytecode, BytecodeIterative} {
 					for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
 						o := ParseOptions{Backend: b, Unit: u}
-						var want, got uint64
+						var want, got sxirruntime.ComputeReport
 						o.ComputeReport = &want
 						n, err := prog.ParseWith("", in, o)
 						ws := codegentest.ResultJSON(n, err)
 						o.ComputeReport, o.Tune.PoisonDropped = &got, true
 						n, err = prog.ParseReaderWith("", &budgetStreamReader{chunks: chunks(in, 7)}, o)
-						if gs := codegentest.ResultJSON(n, err); gs != ws || got != want {
-							t.Errorf("%s/%s, input of %d bytes: the reader parse differs from the string parse (%d and %d units)\n string %.300s\n reader %.300s", b, u, len(in), want, got, ws, gs)
+						if gs := codegentest.ResultJSON(n, err); gs != ws || got.Units != want.Units {
+							t.Errorf("%s/%s, input of %d bytes: the reader parse differs from the string parse (%d and %d units)\n string %.300s\n reader %.300s", b, u, len(in), want.Units, got.Units, ws, gs)
 						}
 						fused, ferr := scanCommitTrace(t, prog, in, ParseOptions{Backend: b, Unit: u})
 						composed, cerr := scanCommitTrace(t, plain, in, ParseOptions{Backend: b, Unit: u})

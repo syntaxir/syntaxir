@@ -455,6 +455,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	p := state.NewControlledStreamParser(&active.sharedProgram, r, o.Unit, control)
 	p.SetTuning(o.Tune)
 	p.Strict = strict
+	ps.startStrictPass(p, control)
 	if !strict && o.MissingTokens > 0 && active.HasMissing {
 		// One limit for the whole stream. The insertions before a committed element stay on the
 		// path, as no backtracking reaches them, so the stream inserts what the batch parse does.
@@ -536,17 +537,4 @@ func admitMissing(o ParseOptions) error {
 		return fmt.Errorf("missing token limit must be nonnegative")
 	}
 	return nil
-}
-
-// reportCompute stores in the report of o, if it has one, the compute units that c has spent: zero
-// for a nil control, which a parse that is rejected before it starts has.
-func reportCompute(o ParseOptions, c *state.BudgetControl) {
-	if o.ComputeReport == nil {
-		return
-	}
-	if c == nil {
-		*o.ComputeReport = 0
-		return
-	}
-	*o.ComputeReport = c.Used - c.Doc // what a Compute limit counts, as LimitError.Used does
 }

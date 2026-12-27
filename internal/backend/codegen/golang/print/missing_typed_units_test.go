@@ -101,9 +101,10 @@ func TestGeneratedTypedStreamInsertionUnits(t *testing.T) {
 			}
 			return strings.NewReader(s)
 		}
-		g%[3]d.ParseStream(r(), nil, g%[3]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(&node))
-		g%[3]d.ParseStreamValue(r(), nil, g%[3]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(&typed))
-		it, err := g%[3]d.IterateValue(r(), g%[3]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(&iter))
+		var nr, tr, ir sxirruntime.ComputeReport
+		g%[3]d.ParseStream(r(), nil, g%[3]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(&nr))
+		g%[3]d.ParseStreamValue(r(), nil, g%[3]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(&tr))
+		it, err := g%[3]d.IterateValue(r(), g%[3]d.WithUnit(u), sxirruntime.WithMissingTokens(limit), sxirruntime.WithComputeReport(&ir))
 		if err == nil {
 			for {
 				if _, ok, _ := it.Next(); !ok {
@@ -112,7 +113,7 @@ func TestGeneratedTypedStreamInsertionUnits(t *testing.T) {
 			}
 			it.Close()
 		}
-		return
+		return nr.Units, tr.Units, ir.Units
 	}},
 `, c.Name, in.String(), i)
 	}

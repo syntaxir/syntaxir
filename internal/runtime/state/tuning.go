@@ -172,4 +172,10 @@ const (
 	PassRecoveryNoStrictDiagnostic
 	// PassRecoveryUnits drops the units of the strict pass when the recovery pass starts.
 	PassRecoveryUnits
+	// PassSwapped swaps the passes that the observation names: the events of the strict pass and
+	// a limit stop in it name the recovery pass, those of the recovery pass the strict pass, and
+	// the compute report swaps the units of the two passes.
+	PassSwapped
+	// PassReportAllStrict reports the units of the recovery pass as units of the strict pass.
+	PassReportAllStrict
 )

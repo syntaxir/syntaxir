@@ -8,11 +8,16 @@ export interface CancellationSignal {
 
 /**
  * Receives the compute units that a parse spent, when the parse ends: after a result, a failure or an
- * interruption alike. The parse sets units to zero when it starts. It needs a parser generated with
- * limit controls, and counts the units whatever the compute limit is.
+ * interruption alike. The parse sets the counts to zero when it starts. It needs a parser generated
+ * with limit controls, and counts the units whatever the compute limit is.
  */
 export interface ComputeReport {
+  /** The units of the whole parse: strictUnits plus recoveryUnits. */
   units: number;
+  /** The units of the strict pass; all the units of a parse without a recovery pass. */
+  strictUnits: number;
+  /** The units of the recovery pass, which a parse runs when its strict pass fails with a syntax error. */
+  recoveryUnits: number;
 }
 
 export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit";
@@ -25,15 +30,19 @@ export class ParseInterruptionError extends Error {
   readonly requested: number;
   /** For a compute-limit, the rule that the profile of the parse ranks first (most repeated evaluations at one position and level), or "" without a profile or a repeated evaluation. */
   readonly hotspot: string;
+  /** The pass that the interruption stopped; a stop of the recovery pass says so in the message. */
+  readonly pass: Pass;
 
-  constructor(kind: ParseInterruptionKind, limit = 0, used = 0, requested = 0, cause: unknown = undefined, hotspot = "") {
-    super(kind === "canceled" ? "parse canceled" : kind === "input-limit" ? `input-limit exceeded: limit ${limit}, length ${requested}` : kind === "depth-limit" ? `nesting too deep: more than ${limit} nested recursive rule calls` : kind === "memory-limit" ? `memory-limit exceeded: limit ${limit}, used ${used}` : `${kind} exceeded: limit ${limit}, used ${used}, requested ${requested}${kind === "compute-limit" && hotspot !== "" ? `, hotspot rule ${hotspot}` : ""}`);
+  constructor(kind: ParseInterruptionKind, limit = 0, used = 0, requested = 0, cause: unknown = undefined, hotspot = "", pass: Pass = "strict") {
+    super((kind === "canceled" ? "parse canceled" : kind === "input-limit" ? `input-limit exceeded: limit ${limit}, length ${requested}` : kind === "depth-limit" ? `nesting too deep: more than ${limit} nested recursive rule calls` : kind === "memory-limit" ? `memory-limit exceeded: limit ${limit}, used ${used}` : `${kind} exceeded: limit ${limit}, used ${used}, requested ${requested}${kind === "compute-limit" && hotspot !== "" ? `, hotspot rule ${hotspot}` : ""}`) +
+      (pass === "recovery" ? ", in the recovery pass" : ""));
     this.name = "ParseInterruptionError";
     this.kind = kind;
     this.limit = limit;
     this.used = used;
     this.requested = requested;
     this.hotspot = hotspot;
+    this.pass = pass;
     Object.defineProperty(this, "cause", { value: cause, configurable: true });
   }
 }
@@ -103,6 +112,10 @@ export class BudgetControl {
    * null until a parser takes the control, and an invocation without one reports zero.
    */
   counted: (() => number) | null = null;
+  /** The pass that the parse runs, which the interruptions of the control name. */
+  pass: Pass = "strict";
+  // strictUnits is, once the recovery pass starts, the units that the strict pass counted.
+  private strictUnits = 0;
   private heldPeak = 0;
 
   // pending is whether the limit is the floor of the default limit, which settle raises to that of the length of the input.
@@ -118,6 +131,23 @@ export class BudgetControl {
 
   release(): void { this.signal = null; }
 
+  /**
+   * startRecoveryPass starts the recovery pass of the parse, after a strict pass that counted strict
+   * units: the units counted from now on are those of the recovery pass in the report.
+   */
+  startRecoveryPass(strict: number): void {
+    this.pass = "recovery";
+    this.strictUnits = strict;
+  }
+
+  /** report writes the units counted now, units in all, to out, split by pass. */
+  report(out: ComputeReport, units: number): void {
+    const strict = this.pass === "recovery" ? Math.min(this.strictUnits, units) : units;
+    out.units = units;
+    out.strictUnits = strict;
+    out.recoveryUnits = units - strict;
+  }
+
   // check observes the signal first, then the memory count. Memory is counted where storage is taken
   // into use and checked here, not reserved before an allocation, so the count can pass the limit by
   // what the parse allocates between two observations.
@@ -130,11 +160,11 @@ export class BudgetControl {
         aborted = signal.aborted;
         if (aborted) reason = signal.reason;
       } catch (x) { throw new SignalPanic(x); }
-      if (aborted) throw new Fatal(new ParseInterruptionError("canceled", 0, 0, 0, reason));
+      if (aborted) throw new Fatal(new ParseInterruptionError("canceled", 0, 0, 0, reason, "", this.pass));
     }
     if (this.memory !== 0) {
       const used = this.memoryUsed();
-      if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0));
+      if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0, undefined, "", this.pass));
     }
   }
 
@@ -207,7 +237,7 @@ export class BudgetControl {
   // exceeded ends the parse if the count units exceeds the compute limit.
   private exceeded(units: number): void {
     if (this.limit !== 0 && units > this.limit) {
-      throw new Fatal(new ParseInterruptionError("compute-limit", this.limit, units, 0, undefined, this.profile === null ? "" : hotspotOf(this.profile)));
+      throw new Fatal(new ParseInterruptionError("compute-limit", this.limit, units, 0, undefined, this.profile === null ? "" : hotspotOf(this.profile), this.pass));
     }
   }
 
@@ -285,6 +315,10 @@ export function withBudgetControl<T>(o: ResolvedParseOptions, body: (control: Bu
     // Teardown must neither count nor consult caller getters.
     control?.release();
     o.signal = null;
-    if (o.report !== null) o.report.units = control?.counted?.() ?? 0;
+    if (o.report !== null) {
+      const units = control?.counted?.() ?? 0;
+      if (control !== null) control.report(o.report, units);
+      else o.report.units = o.report.strictUnits = o.report.recoveryUnits = 0;
+    }
   }
 }

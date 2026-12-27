@@ -7,6 +7,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -37,7 +38,7 @@ func TestOperatorsCarryUnits(t *testing.T) {
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 				at := fmt.Sprintf("%s with %v in %v", codegentest.CarryCaseString(c), b, unit)
-				var used uint64
+				var used sxirruntime.ComputeReport
 				before := state.CarryShadowRepeated()
 				n, err := prog.ParseWith("", c.Input, ParseOptions{Backend: b, Unit: unit, ComputeReport: &used})
 				repeated := state.CarryShadowRepeated() - before
@@ -55,8 +56,8 @@ func TestOperatorsCarryUnits(t *testing.T) {
 				} else if got != first {
 					t.Errorf("%s: %s, but %s on %v", at, codegentest.Clip(got, 200), codegentest.Clip(first, 200), Closure)
 				}
-				if used != c.Units {
-					t.Errorf("%s: %d units, want %d", at, used, c.Units)
+				if used.Units != c.Units {
+					t.Errorf("%s: %d units, want %d", at, used.Units, c.Units)
 				}
 				if state.CarryShadow && repeated != c.Repeated {
 					t.Errorf("%s: the reference build evaluated %d units again in place of carries, want %d", at, repeated, c.Repeated)
@@ -84,7 +85,7 @@ func TestOperatorsCarryDocumentUnits(t *testing.T) {
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
 				at := fmt.Sprintf("%s with %v in %v", codegentest.CarryCaseString(c), b, unit)
-				var used uint64
+				var used sxirruntime.ComputeReport
 				doc, err := prog.NewDocumentWith("", c.Input, ParseOptions{Backend: b, Unit: unit, ComputeReport: &used})
 				if err != nil {
 					t.Fatalf("%s: %v", at, err)
@@ -94,8 +95,8 @@ func TestOperatorsCarryDocumentUnits(t *testing.T) {
 				if fmt.Sprint(n, err) != fmt.Sprint(want, werr) {
 					t.Errorf("%s: the Document parse gave %v, %v, an ordinary parse %v, %v", at, n, err, want, werr)
 				}
-				if used != c.Units {
-					t.Errorf("%s: the Document parse counted %d units, want the %d of an ordinary parse", at, used, c.Units)
+				if used.Units != c.Units {
+					t.Errorf("%s: the Document parse counted %d units, want the %d of an ordinary parse", at, used.Units, c.Units)
 				}
 			}
 		}

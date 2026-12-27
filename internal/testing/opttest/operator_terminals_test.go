@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // TestOperatorTerminalsEngines checks the engines on the Operators Rules of the differential corpus of
@@ -43,10 +44,10 @@ func TestOperatorTerminalsEngines(t *testing.T) {
 						var want string
 						for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 							o := mode
-							var units uint64
+							var units sxirruntime.ComputeReport
 							o.Backend, o.Expectations, o.ComputeReport = b, true, &units
 							n, err := prog.ParseWith("", in, o)
-							got := fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units)
+							got := fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units.Units)
 							if b == engine.Closure {
 								want = got
 								out = fmt.Appendf(out, "\n%q recognize=%t missing=%d: %s", in, mode.Recognize, mode.MissingTokens, got)

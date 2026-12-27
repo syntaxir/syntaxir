@@ -50,6 +50,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	p := state.AcquirePooledParser(&active.sharedProgram)
 	defer func() { p.ReleaseBatchScratch() }() // the parser of the last pass
 	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
+	ps.startStrictPass(p, control)
 	result, err = active.runPrefixPass(p, o, start, input, control, ps.first())
 	strictErr := ps.fallsBack(p, err)
 	if strictErr == nil {

@@ -47,13 +47,13 @@ func budgetCheck(t *testing.T, name, src string, b *complexity.Budget, ins []str
 			}
 			limit := b.PerUnit*n + b.Fixed
 			for _, be := range []engine.Backend{engine.Closure, engine.Bytecode} {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				p.Parse(in, engine.WithBackend(be), engine.Use(sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&units),
 					sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited})))
-				worst = max(worst, float64(units)/float64(limit))
-				if units > limit && report {
+				worst = max(worst, float64(units.Units)/float64(limit))
+				if units.Units > limit && report {
 					t.Errorf("%s: %d units over the budget %d*n+%d = %d on %d position units (%v, backend %v)\ngrammar:\n%s\ninput %.80q",
-						name, units, b.PerUnit, b.Fixed, limit, n, unit, be, src, in)
+						name, units.Units, b.PerUnit, b.Fixed, limit, n, unit, be, src, in)
 				}
 			}
 		}

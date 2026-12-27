@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -46,7 +47,9 @@ func explainCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	default:
 		return perr
 	}
-	x := &explainer{at: map[int]*explained{}}
+	// Recovered errors are those of the last pass that the parse ran, and the error of a parse that
+	// did not recover is that of its strict pass, so only the calls of that pass explain them.
+	x := &explainer{at: map[int]*explained{}, recovered: recovered}
 	for _, e := range errs {
 		ex := x.at[e.Pos]
 		if ex == nil {
@@ -76,8 +79,12 @@ func explainCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 }
 
 type explainer struct {
-	stack []explainFrame
-	at    map[int]*explained // per error position
+	// recovered reports that the errors are recovered ones, which the calls of the last pass explain;
+	// otherwise the calls of the strict pass explain them. pass is the pass of the calls read so far.
+	recovered bool
+	pass      instrument.Pass
+	stack     []explainFrame
+	at        map[int]*explained // per error position
 	// placed holds the recovered errors already attributed to a call.
 	placed map[*value.SyntaxError]bool
 }
@@ -110,6 +117,16 @@ type explainedCall struct {
 }
 
 func (x *explainer) event(e engine.TraceEvent) {
+	if e.Pass != x.pass {
+		if !x.recovered {
+			return
+		}
+		// The recovery pass follows the strict pass, whose calls it replaces.
+		x.pass, x.stack, x.placed = e.Pass, nil, nil
+		for _, ex := range x.at {
+			ex.calls = nil
+		}
+	}
 	if e.Kind == engine.TraceEnter {
 		x.stack = append(x.stack, explainFrame{rule: e.Rule, pos: e.Pos})
 		return

@@ -8,6 +8,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -38,7 +39,7 @@ func TestPrefixInsertionMatchesParse(t *testing.T) {
 				for _, limit := range insertionLimits {
 					for _, recognize := range []bool{false, true} {
 						for _, in := range c.Inputs {
-							var parseUnits, prefixUnits uint64
+							var parseUnits, prefixUnits sxirruntime.ComputeReport
 							o := ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: limit, Recognize: recognize}
 							// The reference build counts no units and refuses a report, so there
 							// both units stay 0 and the results are compared alone.
@@ -61,8 +62,8 @@ func TestPrefixInsertionMatchesParse(t *testing.T) {
 							if got, want := codegentest.ResultJSON(r.Node, err), codegentest.ResultJSON(n, perr); got != want {
 								t.Errorf("%s:\n prefix %s\n parse  %s", where, got, want)
 							}
-							if prefixUnits != parseUnits {
-								t.Errorf("%s: prefix units %d, parse units %d", where, prefixUnits, parseUnits)
+							if prefixUnits.Units != parseUnits.Units {
+								t.Errorf("%s: prefix units %d, parse units %d", where, prefixUnits.Units, parseUnits.Units)
 							}
 							if stopped := stop != nil; stopped != parseStopped {
 								t.Errorf("%s: the prefix parse stops at the limit %v, the parse %v", where, stopped, parseStopped)

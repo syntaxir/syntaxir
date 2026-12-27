@@ -19,6 +19,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -54,7 +55,7 @@ func TestGeneratedSourceParserMatchesEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return func(input string, bytes, recognize bool, missing int, units *uint64) (value.Node, error) {
+		return func(input string, bytes, recognize bool, missing int, units *sxirruntime.ComputeReport) (value.Node, error) {
 			unit := sxirinput.CodePoints
 			if bytes {
 				unit = sxirinput.Bytes

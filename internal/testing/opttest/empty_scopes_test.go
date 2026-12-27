@@ -11,6 +11,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // emptyScopes has scopes without captures that open frames on every match: the lines of an Operators
@@ -53,12 +54,12 @@ func TestEmptyScopesFrames(t *testing.T) {
 		var results [2]string
 		for i, on := range []bool{true, false} {
 			p := progs[on]
-			var units uint64
+			var units sxirruntime.ComputeReport
 			n, err := p.ParseWith("", in, engine.ParseOptions{Backend: b, ComputeReport: &units})
 			if err != nil {
 				t.Fatalf("%v on=%t: %v", b, on, err)
 			}
-			results[i] = fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units)
+			results[i] = fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units.Units)
 			if _, err := p.ParseWith("", in, engine.ParseOptions{Backend: b, Trace: func(e engine.TraceEvent) {
 				if e.Kind == engine.TraceEnter {
 					held[i] = max(held[i], state.TraceParser(e).FramesTaken())

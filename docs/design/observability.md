@@ -15,6 +15,43 @@ enter, exit and skipped events, the rule filter and the depth limit, and the per
 Examined and Wasted). The engine and the generated parsers implement it with the same types and the same meaning, and
 the command-line tools `explain`, `trace` and `profile` are built on it.
 
+## Passes
+
+A parse with recovery enabled runs a strict pass and, when that fails with a syntax error, a recovery pass
+([strict-first recovery](../../spec/runtime/parsing.md)). Observation names the pass of what it reports, with
+`instrument.Pass` (`PassStrict`, `PassRecovery`; `"strict"` and `"recovery"` in JSON and in TypeScript):
+
+- **Trace events.** `TraceEvent.Pass` is the pass of the call. The events of the strict pass come first, then those of
+  the recovery pass, and each pass starts with its own call of the start rule. A parse without recovery enabled, or
+  one whose strict pass succeeds, has strict events only.
+- **Profiles.** A `Profile` keeps its totals and rows and, beside them, the same counts for each pass, which
+  `ProfileSnapshot.Passes` returns in the order of the passes. The counts of the passes add up to the totals, except
+  `Repeats` and `MaxEvals`: an evaluation in the recovery pass at a position where the strict pass evaluated the same
+  rule is no repeat, as the recorder forgets the evaluations of a pass when the next one starts. `Parses` counts the
+  parses once, by the start rule of their strict passes; the `Parses` of a pass counts the parses that ran it.
+- **Limit stops.** `LimitError.Pass` is the pass that a limit stopped, for every kind of limit, and the message of a
+  stop in the recovery pass ends with `, in the recovery pass`. A stop before the parse starts, such as an input over
+  the `Input` limit, names the strict pass. The memory stop of a reader parse that gave up the input it kept for its
+  recovery pass, which stops that pass before it starts, names the recovery pass. Its `Limit` is `Memory`, its `Used`
+  the count with the kept input when the parse released it, and its `Requested` the bytes of that input, the charge
+  that took the count over `Memory`.
+- **The compute report.** `WithComputeReport` takes a `*runtime.ComputeReport` (`ParseOptions.ComputeReport` in the
+  engine) with `Units`, the total that the compute limit counts, and its split, `StrictUnits` and `RecoveryUnits`.
+  The units counted until the recovery pass starts are the strict pass's. A parse that runs no recovery pass reports
+  all its units as `StrictUnits`, and a parse rejected before it starts reports zeros. The TypeScript `ComputeReport`
+  has `units`, `strictUnits` and `recoveryUnits`.
+
+The driver of the passes sets the labels. In the engine, which runs the passes for the closure and both bytecode
+backends, the parser of each pass and the `state.BudgetControl` of the parse carry the pass: the parser's for its
+events, the depth limit and the input limit, the control's for the compute and memory limits and the split of the
+report, which the control takes when the recovery pass starts (`StartRecoveryPass`). The libraries of the generated
+parsers keep the pass the same way: `Parser.startRecoveryPass` in the Go library and in the TypeScript library, which
+the driver of the passes calls, labels the events and stops that follow and splits the report at the count it holds.
+A parser whose driver calls neither reports a strict pass alone. The command-line tools show the passes: `sxir trace`
+prints the calls of the recovery pass after a line `recovery pass:` and the pass of each JSON event, `sxir profile`
+prints the calls of each pass when a recovery pass ran and the passes in JSON, and `sxir explain` reads the calls of
+the pass whose errors it explains.
+
 ## Shared Across Backends
 
 - **The same meaning.** Observation never changes what the parser accepts or returns. A trace or a profile describes the

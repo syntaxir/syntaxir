@@ -37,14 +37,14 @@ func TestLogicalHandCounts(t *testing.T) {
 		{`[1,2]`, 40, "28 calls + 5 input + 7 action"},
 	} {
 		for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
-			var a, b uint64
+			var a, b sxirruntime.ComputeReport
 			_, err1 := gjsonlogical.Parse(c.in, sxirruntime.WithUnit(u), sxirruntime.WithComputeReport(&a))
 			_, err2 := gjsonlogical.ParseValue(c.in, sxirruntime.WithUnit(u), sxirruntime.WithComputeReport(&b))
 			if (err1 == nil) != (c.why != "10 calls + 1 error") || (err2 == nil) != (err1 == nil) {
 				t.Fatal(c.in, err1, err2)
 			}
-			if a != c.want || b != c.want {
-				t.Errorf("%s (%v): Parse %d, ParseValue %d units, want %d (%s)", c.in, u, a, b, c.want, c.why)
+			if a.Units != c.want || b.Units != c.want {
+				t.Errorf("%s (%v): Parse %d, ParseValue %d units, want %d (%s)", c.in, u, a.Units, b.Units, c.want, c.why)
 			}
 		}
 	}
@@ -67,12 +67,12 @@ func TestLogicalHandCountsActions(t *testing.T) {
 		{"nums", "[1,0,2]", 27, "4 calls + 7 input + 16 action"},
 	} {
 		for _, u := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
-			var n uint64
+			var n sxirruntime.ComputeReport
 			if _, err := ghand.ParseRule(c.rule, c.in, sxirruntime.WithUnit(u), sxirruntime.WithComputeReport(&n)); err != nil {
 				t.Fatal(c.rule, err)
 			}
-			if n != c.want {
-				t.Errorf("%s %q (%v): %d units, want %d (%s)", c.rule, c.in, u, n, c.want, c.why)
+			if n.Units != c.want {
+				t.Errorf("%s %q (%v): %d units, want %d (%s)", c.rule, c.in, u, n.Units, c.want, c.why)
 			}
 		}
 	}

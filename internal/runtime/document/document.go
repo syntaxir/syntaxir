@@ -117,7 +117,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		return nil, err
 	}
 	if o.ComputeReport != nil {
-		*o.ComputeReport = 0
+		*o.ComputeReport = runtime.ComputeReport{} // a parse rejected before it starts reports zeros
 	}
 	var p *state.Parser
 	executionStarted := false
@@ -162,7 +162,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		return nil, state.ErrNoControls
 	}
 	if o.ComputeReport != nil {
-		defer func() { *o.ComputeReport = c.Used - c.Doc }()
+		defer c.Report(o.ComputeReport)
 	}
 	c.Check()
 	if lim.Memory != 0 && d.retainedBytes() > lim.Memory {
