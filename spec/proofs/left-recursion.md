@@ -1,6 +1,6 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-12-27
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
@@ -228,10 +228,10 @@ pieces. Counting the removed calls and a last call that reads a seed, $m \le (N'
 With insertion the walk is one of the graph of the analysis with insertion
 (A1). A call at $\lambda = 1$ of an inserting leader whose growth is open only
 with $\lambda = 0$ either reads that growth, when its current result holds no
-event, and is then the last call, or opens the growth of another key. The calls
-of a chain are nested and $\lambda$ never returns to $0$ along them, so that key
-does not occur before it in the chain, and the count of at most one call for
-each of the $N'$ keys stands. $\square$
+insertion, and is then the last call, or opens the growth of another key. The
+calls of a chain are nested and $\lambda$ never returns to $0$ along them, so
+that key does not occur before it in the chain, and the count of at most one
+call for each of the $N'$ keys stands. $\square$
 
 ## Lemma 2 (Steps of a Growth)
 
@@ -444,15 +444,14 @@ farther than the current result, which is how (G1) ends it.
 
 **Lookaheads under insertion.** The rule of **Keys** for a call at $\lambda =
 1$ makes no difference of its own between the parses with and without
-insertion. Let a call inside a lookahead or a `skip` read a growth whose
-current result $r$ holds no insertion. In a parse with insertion no growth of
-the
-leader and level opened at $\lambda = 1$ is then open, or the call would read
-that one, and the call is answered with the value, the end and the recovered
-errors of $r$ and appends nothing to the path. That is what the call is given
-from the same current result in a parse without insertion (G1). This is a
-statement about one read, of a leader that grows in both parses. It does not
-say that the two parses make the same growths: the analysis with insertion
+insertion. Let a call at $\lambda = 1$ read a growth opened at $\lambda = 0$,
+whose current result $r$ then holds no insertion. In a parse with insertion no
+growth of the leader and level opened at $\lambda = 1$ is open, or the call
+would read that one, and the call is answered with the value, the end and the
+recovered errors of $r$ and appends nothing to the path. That is what the call
+is given from the same current result in a parse without insertion (G1). This
+is a statement about one read, of a leader that grows in both parses. It does
+not say that the two parses make the same growths: the analysis with insertion
 keeps the leaders of the analysis without it and can add more (G3), and ordered
 choice takes an alternative that inserts.
 
