@@ -2,6 +2,7 @@ package print_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -48,6 +49,22 @@ var recoveryOptions = []struct {
 	strict  bool
 }{{0, false}, {8, false}, {0, true}, {8, true}}
 
+// recoveryCasesFor returns the cases of cases that a run with the limit of missing tokens missing
+// compares: with a positive limit only the grammars that use #missing, since only their parsers take
+// one.
+func recoveryCasesFor(cases []codegentest.Case, missing int) []codegentest.Case {
+	if missing == 0 {
+		return cases
+	}
+	var out []codegentest.Case
+	for _, c := range cases {
+		if strings.Contains(c.Src, "#missing") {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // TestGeneratedTSRecoveryPasses checks R1 and R3 for the generated TypeScript parsers: on the
 // reproductions (the recovery corpus is TestGeneratedTSRecoveryPassesCorpus), with and without a limit of missing tokens, and strict-only,
 // every parse returns the engine's result, recognition and compute units.
@@ -58,7 +75,7 @@ func TestGeneratedTSRecoveryPasses(t *testing.T) {
 	}
 	node := tooltest.RequireNode(t)
 	for _, o := range recoveryOptions {
-		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, common.GenOptions{Expectations: true}, o.missing, o.strict, nil) {
+		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryCasesFor(recoveryPassCases, o.missing), common.GenOptions{Expectations: true}, o.missing, o.strict, nil) {
 			t.Errorf("limit %d, strict-only %v: %s", o.missing, o.strict, m)
 		}
 	}
@@ -73,7 +90,7 @@ func TestGeneratedTSRecoveryPassesOrdinary(t *testing.T) {
 	}
 	node := tooltest.RequireNode(t)
 	for _, o := range recoveryOptions {
-		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, common.GenOptions{Expectations: true, NoLimitControls: true}, o.missing, o.strict, nil) {
+		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryCasesFor(recoveryPassCases, o.missing), common.GenOptions{Expectations: true, NoLimitControls: true}, o.missing, o.strict, nil) {
 			t.Errorf("limit %d, strict-only %v: %s", o.missing, o.strict, m)
 		}
 	}
@@ -90,7 +107,7 @@ func TestGeneratedTSRecoveryPassesDocument(t *testing.T) {
 	}
 	node := tooltest.RequireNode(t)
 	for _, o := range recoveryOptions {
-		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, common.GenOptions{Expectations: true, Document: true}, o.missing, o.strict, nil) {
+		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryCasesFor(recoveryPassCases, o.missing), common.GenOptions{Expectations: true, Document: true}, o.missing, o.strict, nil) {
 			t.Errorf("limit %d, strict-only %v: %s", o.missing, o.strict, m)
 		}
 	}
@@ -122,14 +139,33 @@ var recoveryMutants = []struct {
 }
 
 // TestGeneratedTSRecoveryPassesMutants checks that the comparisons of the passes catch each of
-// recoveryMutants.
+// recoveryMutants: a mutant is caught when its parsers differ from the engine on a result where the
+// parsers of the library as it is do not, so a difference that the library has itself catches no
+// mutant.
 func TestGeneratedTSRecoveryPassesMutants(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs generated code")
 	}
 	node := tooltest.RequireNode(t)
+	type setup struct {
+		missing          int
+		strict, document bool
+	}
+	baseline := map[setup]map[string]bool{}
 	for _, m := range recoveryMutants {
+		k := setup{m.missing, m.strict, m.document}
+		if baseline[k] != nil {
+			continue
+		}
+		baseline[k] = map[string]bool{}
+		opts := common.GenOptions{Expectations: true, Document: m.document}
+		for _, x := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryCasesFor(recoveryPassCases, m.missing), opts, m.missing, m.strict, nil) {
+			baseline[k][x] = true
+		}
+	}
+	for _, m := range recoveryMutants {
+		known := baseline[setup{m.missing, m.strict, m.document}]
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 			var applied atomic.Int32
@@ -140,11 +176,11 @@ func TestGeneratedTSRecoveryPassesMutants(t *testing.T) {
 				return strings.Replace(code, m.from, m.to, 1)
 			}
 			opts := common.GenOptions{Expectations: true, Document: m.document}
-			mism := codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, opts, m.missing, m.strict, mutate)
+			mism := codegentest.TSParsersRecoveryMismatches(t, node, recoveryCasesFor(recoveryPassCases, m.missing), opts, m.missing, m.strict, mutate)
 			if applied.Load() == 0 {
 				t.Fatalf("no generated parser has %q", m.from)
 			}
-			if len(mism) == 0 {
+			if !slices.ContainsFunc(mism, func(x string) bool { return !known[x] }) {
 				t.Errorf("the comparison does not catch the mutant")
 			}
 		})
