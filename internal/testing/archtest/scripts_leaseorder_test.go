@@ -361,3 +361,58 @@ func TestARefusedSharedJobDoesNotHoldTheTurnOfTheBarrier(t *testing.T) {
 		t.Errorf("the barrier's part does not run before the part that it refused: %v", ev)
 	}
 }
+
+// TestQueueStatusTellsATrainsBarrierByItsArrival checks how queue-status.sh names the barrier that a current copy of
+// memguard-lib.sh writes: reserve/barrier.state holds mg_train_passes passes for every barrier, for the older copies,
+// so a barrier is a landing train's only when its job's arrival is a train's (up to mg_train_last), and the passes of
+// any other barrier are those of reserve/barrier.passes; with no such file it was written by an earlier copy.
+func TestQueueStatusTellsATrainsBarrierByItsArrival(t *testing.T) {
+	needTools(t)
+	lib := scriptPath(t, "lib.sh")
+	for _, c := range []struct {
+		name    string
+		arrival int
+		passes  string // reserve/barrier.passes, none when empty
+		want    string
+		train   bool // the waiter's line names a train
+	}{
+		{name: "lane", arrival: 7973, passes: "1", want: "heavy, passed by 1 jobs that could not delay it past its shadow time"},
+		{name: "lane without passes", arrival: 7973, want: "heavy, written by an earlier copy of the scripts: no job passes it until a current one looks"},
+		{name: "train", arrival: 3, passes: "0", want: "heavy, a landing train: no job passes it", train: true},
+		{name: "last train arrival", arrival: 999, passes: "0", want: "heavy, a landing train: no job passes it", train: true},
+		{name: "first lane arrival", arrival: 1000, passes: "0", want: "heavy, passed by 0 jobs"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			state := t.TempDir()
+			env := scriptEnv(t, state)
+			reserve := filepath.Join(state, "mem", "reserve")
+			if err := os.MkdirAll(filepath.Join(reserve, "waiters"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			job := exec.Command("sleep", "300")
+			if err := job.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = job.Process.Kill(); _ = job.Wait() })
+			pid := fmt.Sprint(job.Process.Pid)
+			start := strings.TrimSpace(mustRun(t, ".", env, "bash", "-c", `source "$1"; sxir_lstart "$2"`, "_", lib, pid))
+			write(t, filepath.Join(reserve, "waiters", pid), fmt.Sprintf("%s %d heavy %s\n", pid, c.arrival, start), 0o644)
+			write(t, filepath.Join(reserve, "barrier"), pid+" "+start+"\n", 0o644)
+			write(t, filepath.Join(reserve, "barrier.state"), pid+" heavy 999999\n", 0o644)
+			if c.passes != "" {
+				write(t, filepath.Join(reserve, "barrier.passes"), pid+" "+c.passes+"\n", 0o644)
+			}
+			out, _ := runIn(t, ".", env, "bash", scriptPath(t, "queue-status.sh"))
+			if !strings.Contains(out, "  barrier: pid "+pid+", the first job in line for room (live), "+c.want) {
+				t.Errorf("queue-status.sh does not name the barrier %q:\n%s", c.want, out)
+			}
+			waiter := fmt.Sprintf("  memory waiter: arrival %d, pid %s ", c.arrival, pid)
+			if c.train {
+				waiter = fmt.Sprintf("  memory waiter: arrival %d (a landing train), pid %s ", c.arrival, pid)
+			}
+			if !strings.Contains(out, waiter) {
+				t.Errorf("queue-status.sh does not show the waiter as %q:\n%s", waiter, out)
+			}
+		})
+	}
+}

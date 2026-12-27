@@ -25,6 +25,11 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# The arrivals of the landing trains' jobs are 1 to mg_train_last of hack/memguard-lib.sh. A train is told by the
+# arrival of its job alone: the passes in reserve/barrier.state are mg_train_passes for every barrier that a current
+# copy of memguard-lib.sh writes, so that older copies let no job pass it.
+train_last=$(sed -n 's/^mg_train_last=\([0-9][0-9]*\)$/\1/p' "$(dirname "${BASH_SOURCE[0]}")/../../hack/memguard-lib.sh")
+[ -n "$train_last" ] || die "cannot read mg_train_last from hack/memguard-lib.sh"
 D=$sxir_state
 echo "state: $D"
 if sxir_window_live; then
@@ -161,7 +166,7 @@ if [ -s "$M/reserve/barrier" ]; then
   cap=; [ -z "${SXIR_MEM_BARRIER_BYPASS:-}" ] || cap=" of at most $SXIR_MEM_BARRIER_BYPASS (this shell's SXIR_MEM_BARRIER_BYPASS)"
   case $sc in
     heavy | light) if [ "${sp:-}" != "${bp:-}" ]; then pass="no state: no job passes it"
-      elif [ -n "${wa:-}" ] && [ "$wa" -le 999 ]; then pass="$sc, a landing train: no job passes it"
+      elif [ -n "${wa:-}" ] && [ "$wa" -le "$train_last" ]; then pass="$sc, a landing train: no job passes it"
       elif [ -n "${pn:-}" ]; then pass="$sc, passed by $pn jobs$cap that could not delay it past its shadow time"
       else pass="$sc, written by an earlier copy of the scripts: no job passes it until a current one looks"; fi ;;
     *) [ "${sp:-}" = "${bp:-}" ] && pass="$sc: no job passes it" || pass="no state: no job passes it" ;;
@@ -174,8 +179,7 @@ for f in "$M"/reserve/waiters/[0-9]*; do
   read -r wp wa wc ws < "$f" || true
   printf '%s %s %s %s\n' "${wa:-0}" "${wp:-}" "${wc:-}" "$(res_state "${wp:-}" "${ws:-}")"
 done | sort -n | while read -r wa wp wc wst; do
-  # An arrival up to mg_train_last (hack/memguard-lib.sh) is a landing train's job.
-  train=; [ "$wa" -gt 999 ] || train=" (a landing train)"
+  train=; [ "$wa" -gt "$train_last" ] || train=" (a landing train)"
   echo "  memory waiter: arrival $wa$train, pid $wp ($(ps -o command= -p "$wp" 2>/dev/null | cut -c1-60 || true)), $wc ($wst)"
 done
 for f in "$M"/bins/[0-9]*; do
