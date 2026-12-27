@@ -80,7 +80,7 @@ start, in the missing-token mode; does nothing outside it.`})
 		Reads: []string{Rec}, Features: miss,
 		Contract: `Returns the identity of the newest insertion event of the path, 0 when the path is empty. Each
 recording of a token on the path is an event of its own, also when an attempt, a reused result or a seed
-records it again, so two equal identities mark the same path.`})
+records it again, so two equal identities mark the same tokens on the path.`})
 	m.AddOp(&code.Op{Name: "missing.reset", NoReturn: true, Component: Rec, Params: []code.Param{code.P("mark", code.TInt)},
 		Writes: []string{Rec}, Features: miss, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}}},
 		Contract: `Removes the tokens inserted after mark, in the missing-token mode; does nothing outside it.`,
@@ -89,7 +89,10 @@ records it again, so two equal identities mark the same path.`})
 		Writes: []string{Rec}, Features: miss, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QTokens}, {Coef: 1, Quantity: QErrs}}},
 		Contract: `Records again the tokens that the call of entry e inserted and the errors it recovered, as
-rec.add does for the errors outside the missing-token mode.`,
+rec.add does for the errors outside the missing-token mode. When the call inserted a token and none of its
+tokens is recorded anew, each being present already, it records on the path an entry that holds no token, so
+that the path grows: missing.newest is unchanged, missing.reset removes the entry as it removes a token, a
+copy of the entries after a mark keeps it, and it costs nothing.`,
 		Requires: `The parse runs in the missing-token mode.`})
 	m.AddOp(&code.Op{Name: "missing.replayResult", Component: Rec, Params: []code.Param{code.P("s", code.THandle(Res))},
 		Writes: []string{Rec}, Features: miss, NoReturn: true,

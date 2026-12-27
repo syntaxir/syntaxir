@@ -664,9 +664,9 @@ returns false and changes nothing.`}),
 	op(&code.Op{Name: OpMissingActivation, Results: []code.Type{i}, Reads: []string{State},
 		Contract: "Returns the start of the innermost activation of an Operators Rule, the activation that a #missing site of a line of the rule inserts for, 0 in a parse that does not insert missing tokens. It counts no event and charges nothing."})
 	op(&code.Op{Name: OpMissingLen, Results: []code.Type{i}, Laws: []string{pure},
-		Contract: "Returns the number of insertions on the current path, 0 in a parse that does not insert missing tokens."})
+		Contract: "Returns the mark of the current path of insertions for flow.resetMissing, 0 for an empty path and in a parse that does not insert missing tokens. It grows with each insertion, and where a result that holds one is taken and none is recorded anew."})
 	op(&code.Op{Name: OpResetMissing, Params: []code.Param{P("n", i)}, Writes: []string{State},
-		Contract: "Drops the insertions on the current path after the first n, so that their sites may insert at their positions again; the attempts they took stay taken. It counts no event: the insertions it drops were counted where they were made or restored."})
+		Contract: "Drops the insertions on the current path after the mark n, so that their sites may insert at their positions again; the attempts they took stay taken. It counts no event: the insertions it drops were counted where they were made or restored."})
 	withImm(op(&code.Op{Name: OpInputDemand, Reads: pos, Writes: []string{State}, NoReturn: true,
 		Contract: `Demands the input of a read past the position, in one of two forms: the literal (the bytes that the literal
 needs, in the position units) or one complete character at the position (one code point in code points; in bytes
