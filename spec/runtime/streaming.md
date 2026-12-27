@@ -209,16 +209,15 @@ point as it drops any other result. A finite `Memory` is a hard bound, and what 
 for a possible recovery pass counts against it: the checkpoint and, for a reader,
 the strict entries that it keeps for the recovery pass and, from a source without
 a size, the input that the pass would read again. The entries are a cache, which
-the parse releases first, and recovery stays on without them. When keeping the
-checkpoint or the input would push the count past `Memory`, the parse releases it,
-which lowers the
-[memory count](parsing.md#memory-limit), and goes on strict-only. A success is
-not affected. A syntax failure then ends the stream with a `LimitError` of kind
-`LimitMemory` whose `Pass` is recovery, not with the error of the strict pass
-(the fields are those of the [memory limit](parsing.md#memory-limit)). So
-the strict pass stops for memory only where the parse with recovery off does. A
-[strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does
-not resume.
+the parse releases first, and recovery stays on without them. When the count is still
+past `Memory`, the parse releases the checkpoint and the input together, which lowers
+the [memory count](parsing.md#memory-limit), and goes on strict-only. A success is not
+affected. A syntax failure then ends the stream with a `LimitError` of kind
+`LimitMemory` whose `Pass` is recovery, not with the error of the strict pass (the
+fields are those of the [memory limit](parsing.md#memory-limit)). So the strict pass
+stops for memory only where the parse with recovery off does. A
+[strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does not
+resume.
 
 ### Missing Tokens
 

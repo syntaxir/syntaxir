@@ -3884,29 +3884,49 @@ most `Memory` succeeds.
 
 A whole-input parse that runs both [passes](#strict-first-recovery) releases the
 storage of its strict pass before the recovery pass starts, except the entries of
-[adoptable rules](#pass-independent-rules) and, for a `#stream` start
-rule, what a [resume](streaming.md#recovery-in-a-stream) keeps. Its memory is the
+[adoptable rules](#pass-independent-rules) with the values that they hold and, for a
+`#stream` start rule, what a [resume](streaming.md#recovery-in-a-stream) keeps: the
+checkpoint and the values of the elements before it. The values count once, whether the
+checkpoint, an entry or both hold them. The storage of values is counted as a whole
+where a value keeps the whole of it, and not at all when neither the checkpoint nor a
+kept entry holds a value, as in a recognition. The memory of the parse is the
 larger of the peak of the strict pass and the peak during the recovery pass,
-which holds those entries, the recovery memo and the working state.
+which holds what was kept, until the parse ends, with the recovery memo and the working
+state. The recovery pass releases nothing to stay within `Memory`: a count above it
+there fails the parse with a `LimitError` whose `Requested` is zero and whose `Pass` is
+recovery.
 
 The input, the memo entries and the checkpoint that a parse keeps only for a
-possible recovery pass count against `Memory`. The memo entries are a cache: the
-parse releases them first, which lowers the count, and recovery stays on without
-them. When keeping the input or the checkpoint would push the count past
-`Memory`, the parse releases it, which lowers the count, and goes on
-strict-only: a success is not affected, and a syntax failure returns a
-`LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`, its `Used` the
-count at the point where the parse releases the input or the checkpoint, what it
-kept included, its `Requested` the increase in counted memory since the previous
-check, at the check that found `Used` above `Memory`, and its `Pass` recovery. A
+possible recovery pass count against `Memory` while the strict pass runs, whether or
+not the input turns out to be valid. The checkpoint counts from the commit that takes
+it, at the size of its record and of the lists that it holds, and a new checkpoint takes
+the place of the old one in the count. The values of the elements before it are values
+of the strict pass, which counts them already, with recovery off too. The checkpoint
+adds none.
+
+A check that finds the count above `Memory` in the strict pass releases what is kept
+only for the recovery pass, in this order, and counts again after each step:
+
+1. The memo entries. They are a cache, so recovery stays on without them.
+2. If the count is still above `Memory`, the input and the checkpoint together, since
+   the recovery pass needs both. The parse goes on [strict-only](#strict-only-parses)
+   and keeps no input, entry or checkpoint for a recovery pass from then on.
+
+Only the count after the releases can stop the strict pass. A
+success is not affected by a release. After the second step a syntax failure returns a
+`LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`. Its `Used` is the
+count just before the second step, with the input and the checkpoint and without the
+entries that the first step released. Its `Requested` is what the count that the check
+found, before any release, is above the count that the previous check left, or above the
+count at the start of the parse when there was none. Its `Pass` is recovery. A
 reader parse that keeps input for a possible recovery pass, a parse of a source
 without a size with recovery enabled, also checks the count at each commit,
-where it keeps the input that its window drops, and releases that input there
-when keeping it would push the count past `Memory`. That check only releases: it
+where it keeps the input that its window drops, and releases there in the same order
+when the count is above `Memory`. That check only releases: it
 reports nothing and stops nothing, even when the count is still above `Memory`
 after the release, and it leaves the interval between observations as it is. So
 the strict pass meets every observation where the parse with recovery off meets
-it, with the same count once the input is released, and stops for memory exactly
+it, with the same count once all of this is released, and stops for memory exactly
 where that parse stops. The check at a commit and each observation of the memory
 count are the checks from which `Requested` measures the increase.
 
