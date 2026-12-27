@@ -174,6 +174,10 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	cur := &d.strict                          // the pass that p runs
 	executionStarted, counted := false, false // counted: the counts of p are in d.stats
 	limited := false                          // the missing-token limit stopped the recovery pass
+	// between is set from the end of a strict pass that the recovery pass follows to the start of
+	// its execution: an interruption or a setup error there ends a parse whose execution started,
+	// which clears both memos (spec/runtime/documents.md#recovery).
+	between := false
 	defer func() {
 		x := recover()
 		if p != nil {
@@ -187,6 +191,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 			// Setup has not changed Document-owned state. Detach only the
 			// temporary parser if admission or the pre-run check failed.
 			d.detach(p)
+		}
+		if between && (x != nil || err != nil) {
+			d.invalidateParseState()
 		}
 		if x != nil {
 			if f, ok := x.(state.Fatal); ok {
@@ -240,7 +247,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 			c.SetRetained(d.retainedBesides(&d.strict, false, o.Tune.DocPassMut))
 		})
 	}
-	d.stats = runtime.ParseStats{} // the counts of this parse's passes (countPass)
+	if o.Tune.DocPassMut == state.DocPassStatsBeforeSetup {
+		d.stats = runtime.ParseStats{}
+	}
 	active, setupErr := d.strict.runner.PrepareRun(d.back, c)
 	if setupErr != nil {
 		return nil, setupErr
@@ -251,6 +260,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	strict := o.NoRecovery || d.recovery != nil
 	strictActive := active
 	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
+	// Execution starts: a stop before it, in the setup above, keeps the last statistics, and from
+	// here they are the counts of this parse's passes (countPass).
+	d.stats = runtime.ParseStats{}
 	executionStarted = true
 	n, err = active.Run(p, d.back, d.start)
 	c.SetRelease(nil) // the recovery pass releases none of its entries
@@ -263,6 +275,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		d.finishParse(&d.strict, p, true, false)
 		d.detach(p)
 		p, executionStarted = nil, false
+		between = o.Tune.DocPassMut != state.DocPassBetweenKeeps
 		rec := d.recovery
 		c.Check()
 		if active, setupErr = rec.runner.PrepareRun(d.back, c); setupErr != nil {
@@ -285,7 +298,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		}
 		cur = pm
 		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
-		executionStarted = true
+		executionStarted, between = true, false
 		n, err = active.Run(p, d.back, d.start)
 		_, limited = err.(*state.MissingLimitStop)
 		limited = limited && p.Aborted
