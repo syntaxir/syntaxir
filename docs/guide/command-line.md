@@ -349,9 +349,9 @@ sxir schema diff -all-rules -f json before.json pairs.sxir
 ## `explain`, `trace` and `profile`
 
 ```text
-sxir explain -g <grammar> [-s <rule>] [-i <input>] [-n <calls>]
-sxir trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>] [-failures] [-f text|json]
-sxir profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>] [-f text|json]
+sxir explain -g <grammar> [-s <rule>] [-i <input>] [-n <calls>] [-missing-tokens <n>] [-no-recovery]
+sxir trace -g <grammar> [-s <rule>] [-i <input>] [-show-depth <n>] [-rule <name>] [-failures] [-f text|json] [-missing-tokens <n>] [-no-recovery]
+sxir profile -g <grammar> [-s <rule>] [-i <input>] [-sort <column>] [-n <rows>] [-f text|json] [-missing-tokens <n>] [-no-recovery]
 ```
 
 Debugging tools; all three also take `-unit`, `-backend`, `-optimize`, `-opt`, `-no-opt`, `-max-compute`, `-max-memory`, `-max-input` and `-max-depth` (as in `parse`), and all read the input from standard input without `-i`. The `-show-depth` of `trace` selects the calls it shows; `-max-depth` is the depth limit of the parse.
