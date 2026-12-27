@@ -70,7 +70,8 @@ func runSitesMatchPlainRepetitions(t *testing.T, tune state.Tuning) {
 // TestRunSitesOfLoadedPrograms checks that a program loaded from a compiled grammar keys the
 // records of its run sites as the compiled program does: parses and Document parses of the grammars
 // of codegentest.RunValueGrammars, many of whose sites are keyed by the environment, give the results of plain
-// repetitions on the bytecode backends, which run loaded programs.
+// repetitions, in parses and in Documents of the plain program, on the bytecode backends, which run
+// loaded programs.
 func TestRunSitesOfLoadedPrograms(t *testing.T) { statetest.AtHotSpans(t, runSitesOfLoadedPrograms) }
 
 func runSitesOfLoadedPrograms(t *testing.T, tune state.Tuning) {
@@ -94,12 +95,17 @@ func runSitesOfLoadedPrograms(t *testing.T, tune state.Tuning) {
 					wn, werr := plain.ParseWith("main", in, o)
 					want := skipDump(t, wn, werr)
 					if mode == engine.CompiledDocument {
-						d, err := loaded.NewDocumentWith("main", in, o)
-						if err != nil {
-							t.Fatalf("%s: %v", g.Name, err)
+						// A Document runs its own passes, so the Document of the plain program is the
+						// reference.
+						document := func(p *engine.Program) string {
+							d, err := p.NewDocumentWith("main", in, o)
+							if err != nil {
+								t.Fatalf("%s: %v", g.Name, err)
+							}
+							n, err := d.Parse()
+							return skipDump(t, n, err)
 						}
-						n, err := d.Parse()
-						if got := skipDump(t, n, err); got != want {
+						if got, want := document(loaded), document(plain); got != want {
 							t.Fatalf("%s, %s, document of a loaded program: input %q\n got  %s\n want %s", g.Name, b, in, got, want)
 						}
 						continue

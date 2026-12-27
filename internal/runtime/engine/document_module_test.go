@@ -101,7 +101,7 @@ func TestCompiledDocumentModeNeedsDocumentModule(t *testing.T) {
 		{"the insertion module of the ordinary parses", withMissing.DocumentModule(), ins.Module()},
 		{"both modules of the ordinary parses", withMissing.Module(), ins.Module()},
 	} {
-		if _, _, err := LoadProgram(encodeCompiled("main", CompiledDocument, bad.m, bad.part)); err == nil || !strings.Contains(err.Error(), "not lowered for Documents") {
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledDocument, bad.m, bad.part, nil)); err == nil || !strings.Contains(err.Error(), "not lowered for Documents") {
 			t.Errorf("a document-mode file with %s: loaded (%v)", bad.name, err)
 		}
 	}
@@ -115,7 +115,7 @@ func TestCompiledDocumentModeNeedsDocumentModule(t *testing.T) {
 		{"a parse-mode file with the module of the ordinary parses", CompiledParse, p.Module(), nil},
 		{"a recognize-mode file with the module of Documents", CompiledRecognize, p.DocumentModule(), nil},
 	} {
-		if _, _, err := LoadProgram(encodeCompiled("main", good.mode, good.m, good.part)); err != nil {
+		if _, _, err := LoadProgram(encodeCompiled("main", good.mode, good.m, good.part, nil)); err != nil {
 			t.Errorf("%s: %v", good.name, err)
 		}
 	}

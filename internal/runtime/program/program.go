@@ -31,11 +31,6 @@ type Program struct {
 	// HasMissing reports that a rule of the grammar uses #missing: a parse with missing-token
 	// insertion enabled runs the insertion program.
 	HasMissing bool
-	// HasRecover reports that a rule of the grammar has a #recover whose expression can fail
-	// (Rule.Recovers). A parse reads the fact of its start rule; a program loaded from a compiled
-	// grammar lists no rules, and its parses read this fact of the whole module
-	// (state.RecoveryEnabled).
-	HasRecover bool
 	// RecordsSourceInfo reports that nodes record source information.
 	RecordsSourceInfo bool
 	// MakesDefaultValue reports that value actions and declared rule types were dropped.
@@ -256,6 +251,25 @@ func (p *Program) StartRule(name string) (*Rule, error) {
 		return nil, err
 	}
 	return p.ByName[p.ResolveStart(name)], nil
+}
+
+// RecoveryFacts returns the facts of recovery of the start rule that name selects, which must be
+// one (CheckStart): whether it or a rule it calls contains #missing (Rule.Missing), and whether it or
+// a rule it calls has a #recover that can recover (Rule.Recovers). A program loaded from a compiled
+// grammar lists no rules, and reads them from the marks of the rule in its module.
+func (p *Program) RecoveryFacts(name string) (missing, recovers bool) {
+	name = p.ResolveStart(name)
+	if r := p.ByName[name]; r != nil {
+		return r.Missing, r.Recovers
+	}
+	if m := p.Bytecode; m != nil {
+		for _, i := range m.Starts {
+			if r := &m.Rules[i]; m.Strings[r.Name] == name {
+				return r.Missing, r.Recovers
+			}
+		}
+	}
+	return false, false
 }
 
 // definesRule reports whether the grammar defines the rule name, without preparing a backend.
