@@ -9432,7 +9432,11 @@ export class DocumentParser extends TrackedParser {
   // docLookup returns the entry of the call of r at pos with the level min and the key env that a
   // lookup of the Document parse finds (memo.lookup), with the pending edits applied to it
   // (memoAdvance), or null: the entry of the memo of the pass, or, in a recovery pass, where that memo
-  // has no valid entry and r is pass-independent, the strict memo's (strictGet).
+  // has no valid entry and r is pass-independent, a copy of the strict memo's (strictGet) with the
+  // pending edits applied to the copy. The read leaves the strict entry as the strict pass left it:
+  // its positions, ranges, value shift and the edits it accounts for, from which its lag counts, so
+  // the units of a later strict pass do not depend on whether recovery passes ran
+  // (spec/runtime/documents.md). The copy is not stored; a later read copies again.
   docLookup(r: Rule, pos: number, min: number, env: Binding[] | null, docOnly: boolean): MemoEntry | null {
     const log = this.memoState.edits;
     const top = this.evalTop;
@@ -9441,15 +9445,19 @@ export class DocumentParser extends TrackedParser {
     if (top) return e !== null && (e.vgen === log.length || this.memoAdvance(e, log)) && e.ok && e.end === this.n ? e : null;
     if (e !== null && (e.vgen === log.length || this.memoAdvance(e, log))) return e;
     if (this.strictSlots === null || !passIndependent(r)) return null;
-    const s = this.strictGet(r.id, pos, min, env, docOnly);
-    return s !== null && (s.vgen === log.length || this.memoAdvance(s, log)) ? s : null;
+    const s = this.strictGet(r.id, pos, min, env);
+    if (s === null) return null;
+    const c: MemoEntry = { ...s, next: null };
+    return c.vgen === log.length || this.memoAdvance(c, log) ? c : null;
   }
 
-  // strictGet is memoGet in the strict memo (strictSlots), which it reads as a lookup of the strict
-  // pass would, dropping the entries that lag behind and building the index of a long chain, and
-  // in which it stores nothing: the recovery pass stores its results in its own memo. The printed
-  // lookup applies the pending edits to the entry it finds (memoAdvance).
-  strictGet(rule: number, pos: number, min: number, env: Binding[] | null, docOnly: boolean): MemoEntry | null {
+  // strictGet is the read of the strict memo (strictSlots) by the recovery pass: it compares at most
+  // the first memoScan entries of the chain that do not lag behind, unlinking the lagging ones that it
+  // passes, as any lookup may, and then misses, without the hash index of the chain, whether the strict
+  // pass built one or not, so that what it finds is the same on every backend (spec/runtime/documents.md).
+  // It stores nothing: the recovery pass stores its results in its own memo, and docLookup applies the
+  // pending edits to a copy of the entry it finds.
+  strictGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     const m = this.strictSlots!;
     const slots = this.slots, gap = this.gap, gapLen = this.gapLen, entries = this.memoEntries, index = this.memoIndex;
     this.slots = m.slots;
@@ -9458,7 +9466,7 @@ export class DocumentParser extends TrackedParser {
     this.memoEntries = m.entries;
     this.memoIndex = this.strictIndex;
     try {
-      return this.memoGet(rule, pos, min, env, docOnly);
+      return this.memoGet(rule, pos, min, env, true);
     } finally {
       m.entries = this.memoEntries;
       this.strictIndex = this.memoIndex;
