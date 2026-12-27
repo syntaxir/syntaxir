@@ -96,7 +96,7 @@ func (c *BudgetControl) checkMemory() {
 
 // MemoryUsed returns the memory count of the parse, in bytes.
 func (c *BudgetControl) MemoryUsed() uint64 {
-	used := c.counted()
+	used := limits.SaturatingAdd(c.counted(), c.shared)
 	if p := c.memP; p != nil {
 		used = limits.SaturatingAdd(used, p.MemUsed+p.MemKept)
 		used = limits.SaturatingAdd(used, uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes)

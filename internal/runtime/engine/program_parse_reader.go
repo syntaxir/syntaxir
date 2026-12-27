@@ -270,6 +270,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		// so that pass stops for memory before it starts.
 		return nil, stop
 	}
+	strict := active
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return nil, err
 	}
@@ -277,7 +278,11 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if rereads {
 		reread = &sizedReader{r: src.at, size: src.size}
 	}
-	p = ps.startRecoveryPass(p, active, control, commits, reread)
+	q, err := ps.startRecoveryPass(p, strict, active, o.Backend, optionsFamily(o), control, commits, reread)
+	if err != nil {
+		return nil, err
+	}
+	p = q
 	n, err = active.runBatchPass(p, o, start, control, recoveryPass)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {
