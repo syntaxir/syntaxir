@@ -68,8 +68,10 @@ func validateRecovery(m *Module, g *callGraph) error {
 // validateAdoptable checks the Adoptable marks of the rules of m against the graph g of its calls: a
 // marked rule is memoized, is not marked Recovers, and reaches no call of a memoized rule through
 // calls of rules that are not memoized. The code does not tell every repetition of the grammar from
-// a form without a loop, so the clauses on repetitions are not checked.
+// a form without a loop, so the clauses on repetitions are not checked. A rule marked
+// AnswersDeferred is Adoptable, and is a value-free twin if a rule of m is on a left-recursion cycle.
 func validateAdoptable(m *Module, g *callGraph) error {
+	cycle := slices.ContainsFunc(m.Rules, func(r RuleInfo) bool { return r.Cycle != 0 })
 	memoized := func(r *RuleInfo) bool { return r.Leader || r.Memo && !r.Transient }
 	// seen holds the rules without memoization that a marked rule reaches, whose calls are checked
 	// once for all marked rules.
@@ -77,6 +79,9 @@ func validateAdoptable(m *Module, g *callGraph) error {
 	var work []int32
 	for i := range m.Rules {
 		r := &m.Rules[i]
+		if r.AnswersDeferred && (!r.Adoptable || cycle && !r.ValueFreeTwin) {
+			return fmt.Errorf("rule %s is marked answers-deferred but is not adoptable or has a value in a grammar with left recursion", m.Strings[r.Name])
+		}
 		if !r.Adoptable {
 			continue
 		}

@@ -152,7 +152,7 @@ rule gap = "," #missing`)
 		for i := range bad.Rules {
 			if bad.Strings[bad.Rules[i].Name] == name {
 				bad.Rules[i].Recovers = !bad.Rules[i].Recovers
-				bad.Rules[i].Adoptable = false // a rule that recovers is not adoptable
+				bad.Rules[i].Adoptable, bad.Rules[i].AnswersDeferred = false, false // a rule that recovers is not adoptable
 			}
 		}
 		return &bad
@@ -380,7 +380,7 @@ rule empty = ""`)
 	bad := *m
 	bad.Rules = append([]bytecode.RuleInfo(nil), m.Rules...)
 	for i := range bad.Rules {
-		bad.Rules[i].Recovers, bad.Rules[i].Adoptable = true, false
+		bad.Rules[i].Recovers, bad.Rules[i].Adoptable, bad.Rules[i].AnswersDeferred = true, false, false
 	}
 	marked, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, nil, nil))
 	if err != nil {
@@ -554,6 +554,52 @@ func TestStrictModuleMemoization(t *testing.T) {
 		_, _, err = LoadProgram(encodeCompiled("main", CompiledParse, m, nil, &bad))
 		if err == nil || !off && !strings.Contains(err.Error(), "strict module does not match") {
 			t.Errorf("memoization off %v: the strict a memoized %v loaded (%v)", off, off, err)
+		}
+	}
+}
+
+// TestModuleAnswersDeferredMarks checks that a loader refuses an AnswersDeferred mark on a rule that is
+// not adoptable, and one on a rule with a value in a module with a left-recursion cycle, where the
+// value-free twin of the same rule keeps the mark.
+func TestModuleAnswersDeferredMarks(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		what, grammar, rule string
+		adoptable           bool // the rule has the Adoptable mark
+	}{
+		{"not adoptable", `rule main = item* $$
+rule item = (k "." / k ";") #recover(skip=[^;]* ";")
+rule k = l [0-9]
+rule l = [a-z]`, "l", false},
+		{"a value with a cycle", `rule main = item* $$
+rule item = (&(k ".") k "." / k ";") #recover(skip=[^;]* ";")
+rule k = l [0-9]
+rule l = [a-z]
+rule e = e "+" k / k`, "k", true},
+	} {
+		m := mustCompile(t, c.grammar).Module()
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, m, nil, nil)); err != nil {
+			t.Fatalf("%s: the compiled module: %v", c.what, err)
+		}
+		bad := *m
+		bad.Rules = slices.Clone(m.Rules)
+		found := false
+		for i := range bad.Rules {
+			r := &bad.Rules[i]
+			if bad.Strings[r.Name] != c.rule || r.ValueFreeTwin {
+				continue
+			}
+			found = true
+			if r.Adoptable != c.adoptable || r.AnswersDeferred {
+				t.Fatalf("%s: rule %s is marked adoptable %v and answers-deferred %v", c.what, c.rule, r.Adoptable, r.AnswersDeferred)
+			}
+			r.AnswersDeferred = true
+		}
+		if !found {
+			t.Fatalf("%s: no rule %s with a value", c.what, c.rule)
+		}
+		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, nil, nil)); err == nil || !strings.Contains(err.Error(), "answers-deferred") {
+			t.Errorf("%s: loaded with the mark on %s (%v)", c.what, c.rule, err)
 		}
 	}
 }
