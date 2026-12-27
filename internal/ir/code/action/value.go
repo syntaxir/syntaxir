@@ -81,6 +81,10 @@ func opCode(list []string, sym string) int {
 	panic("exec: no operator " + sym)
 }
 
+// OpValSeq is the operation that makes a tuple or a list value of elements it takes over, which a lowered
+// action expression calls only through the composition hull.
+const OpValSeq = "val.seq"
+
 // Codes of the unary operators.
 const (
 	OpNeg = iota
@@ -527,7 +531,7 @@ that a failure gives is the start of the range of the rule.`})
 until it sets it again.`})
 	addMade(m, act, n)
 	addGathered(m, act, items)
-	pure(&code.Op{Name: "val.seq", Params: []code.Param{code.P("c", act), code.P("tuple", code.TBool), code.P("kids", items)},
+	pure(&code.Op{Name: OpValSeq, Params: []code.Param{code.P("c", act), code.P("tuple", code.TBool), code.P("kids", items)},
 		Results: []code.Type{code.THandle(Obj)}, Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Returns a new tuple value if tuple and a new list value otherwise, made in c, whose elements are kids, which it
 takes over, and whose range is empty. A target that bounds the work charges for the value it makes.`})
