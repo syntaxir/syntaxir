@@ -44,7 +44,8 @@ const retained = (d: p.Document): number => (d as unknown as { memo: { retainedB
 // kept recounts what a Document keeps by the size model of the library, walking its slots and runs:
 // an array of n elements is 48 + 8n bytes (32 when empty), as the list of the chunks of slots and the
 // slots of each chunk that has some are, an object of k fields 24 + 8k, 3 for a chunk, a memo
-// entry 120, and each record of a run and each of its elements an object, the elements in an array.
+// entry 120, and each record of a run an entry of a map, 28, and an object, as each of its elements is,
+// the elements in an array.
 type Memo = { slots: { list: { s: ({ next: unknown } | null)[] | null }[] }; edits: unknown[]; runs: Map<number, Map<number, { elems: unknown[] }>> | null };
 const arrayBytes = (n: number): number => n === 0 ? 32 : 48 + 8 * n;
 const objectBytes = (k: number): number => 24 + 8 * k;
@@ -59,7 +60,11 @@ const kept = (d: p.Document): number => {
     }
   }
   for (const t of m.runs?.values() ?? []) {
-    for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
+    n += 28 * t.size;
+    for (const r of t.values()) {
+      n += objectBytes(Object.keys(r).length) + arrayBytes(r.elems.length);
+      for (const el of r.elems) n += objectBytes(Object.keys(el as object).length);
+    }
   }
   return n + (m.edits.length === 0 ? 0 : arrayBytes(m.edits.length) + m.edits.length * objectBytes(3));
 };

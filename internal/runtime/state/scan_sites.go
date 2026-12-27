@@ -99,6 +99,9 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.N
 		// The lists of the walks that take the record share the elements, which are final when made: no
 		// element of a repetition is marked (core.Attrs.Own).
 		rec.vals = valSuffix[*valueimpl.Node]{buf: &valBuf[*valueimpl.Node]{a: kids}}
+		// The record holds the elements, which a stream's commit may let go of: it is a holder, as a
+		// memo entry is, so a prune keeps them counted while it remains.
+		p.noteStored(start)
 	}
 	s.put(start, nil, rec)
 }

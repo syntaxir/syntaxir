@@ -4162,6 +4162,14 @@ most 256 + K + B compute units apart, plus the units of a sized event that
 the later one follows. A parse whose final count is at
 most `Memory` succeeds.
 
+A `Document` parse counts the run records it makes: each element of a run where
+the run evaluates it, and each record where the parse stores it, with its entry
+where its repetition and position had none. The elements that a record takes
+over from an earlier run were counted with the record that it replaces, and the
+slots of its list with the list node. So what the count holds at the start of a
+parse and what the parse adds come to at least what the Document retains of run
+records after it.
+
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
 the parse, as `ResetHistory` does, and parses from scratch. Retained caches

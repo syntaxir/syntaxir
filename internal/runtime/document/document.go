@@ -48,6 +48,8 @@ type Document struct {
 	machine  state.BackendState // the backend state of the last parse, cleared and kept for the next one
 	// resumed is the number of repetition elements the last Parse resumed (for tests).
 	resumed int
+	// runCharged is what the last Parse counted for its run records under a memory limit (for tests).
+	runCharged uint64
 	// Candidate-only weak reference: dropped snapshots must remain collectible.
 	previousSnapshot weak.Pointer[snapshotGraph]
 	// previousRoot is the root of the last published snapshot graph (0 before one): the logical
@@ -278,7 +280,7 @@ func (d *Document) finishParse(p *state.Parser) {
 	} else {
 		state.KeepSeedResults(d.memo, p)
 		d.memo.EndParse()
-		d.runs, d.resumed = p.Runs, p.Resumed
+		d.runs, d.resumed, d.runCharged = p.Runs, p.Resumed, p.RunsCharged()
 		d.runGen = p.Gen
 	}
 }

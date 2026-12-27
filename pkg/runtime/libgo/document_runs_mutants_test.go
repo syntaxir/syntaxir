@@ -26,6 +26,9 @@ var runMutants = []goMutant{
 	{"the memory count counts the values that the record keeps", "document_runs.go", "ResumeList", "r.rec.setValues(vals)\n", "p.chargeNodes(len(vals))\n\t\t\tr.rec.setValues(vals)\n"},
 	{"a long run keeps its values outside the form that a run searches", "document_runs.go", "setValues", "rec.spans.list = newRunList(vals)", "rec.vals = vals"},
 	{"every search makes the list of the values", "document_runs.go", "taken", "return rec.spans\n", "return &runSpans{parts: rec.spans.parts, list: newRunList(rec.spans.list.AppendTo(nil, new(Parser).placeAt))}\n"},
+	{"the memory count leaves the elements of a run out", "document_runs.go", "runAdd", "p.runBytes += runElemBytes", "p.runBytes += 0"},
+	{"the memory count leaves a stored record out", "document_runs.go", "chargeRun", "n := runRecordBytes", "n := uint64(0)"},
+	{"the memory count leaves the map entry of a new record out", "document_runs.go", "chargeRun", "n += runEntryBytes", "n += 0"},
 	{"the summary of a span is that of another of its length", "document_runs.go", "spanSummary", "o.sumN != n || o.sumAt != i", "o.sumN != n"},
 }
 
@@ -42,7 +45,7 @@ func TestDocumentRunMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
-	tests := checkedLibTests(t, "Test(RunListCountsAsFlatList|RunSpanSummary|Document(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep|RunWorkBetweenObservations|RecordTakenOverOnce|CanceledTakeOverKeepsNoRecord))")
+	tests := checkedLibTests(t, "Test(RunListCountsAsFlatList|RunSpanSummary|RunRecordsCharged|DocumentRunsChargedCoverRetained|Document(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep|RunWorkBetweenObservations|RecordTakenOverOnce|CanceledTakeOverKeepsNoRecord))")
 	for _, m := range runMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()

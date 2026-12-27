@@ -1162,6 +1162,10 @@ type Parser struct {
 	// are the finished runs kept for the next runs that start.
 	runs, lastRuns map[runKey]*runRecord
 	freeRuns       []*RunState
+	// runBytes counts, under a memory limit, the bytes of the run records this parse stores and of the
+	// elements its runs evaluate (runAdd, chargeRun); the records of earlier parses are in the Document's
+	// retained bytes.
+	runBytes uint64
 	// seedReads counts the reads of growing seeds and the reuses of results that depend on them, in a
 	// Document parse: a run of a seeded repetition in which one happens is not recorded (runReadSeed).
 	seedReads int
@@ -1220,6 +1224,8 @@ type documentState struct {
 	// kids is the stack of repetition values of the last Node parse, empty, kept for the next one, as
 	// a parse from scratch would grow it again.
 	kids []*valueimpl.Node
+	// runCharged is what the last parse counted for its run records under a memory limit (for tests).
+	runCharged uint64
 }
 
 // documentStats counts the rule evaluations of a Document parse and its reuses: memo hits and the

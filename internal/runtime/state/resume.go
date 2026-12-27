@@ -114,11 +114,14 @@ func (r *RunRecord) listLen() int {
 	return len(r.Vals)
 }
 
-// Bytes returns the bytes of the record r as a Document counts what it retains: the record, its
-// elements and the slots of its list, whatever of them it shares with other records.
+// Bytes returns the bytes of the record r as a Document counts what it retains: the record, its entry in
+// the map of runs, its elements and the slots of its list, whatever of them it shares with other records.
 func (r *RunRecord) Bytes() uint64 {
-	return uint64(unsafe.Sizeof(RunRecord{})) + uint64(r.Len())*uint64(unsafe.Sizeof(RunElem{})) + uint64(r.listLen())*ptrBytes
+	return runRecordBytes + runEntryBytes + uint64(r.Len())*runElemBytes + r.ListBytes()
 }
+
+// ListBytes returns the bytes of the slots of the list of the record r, a part of Bytes.
+func (r *RunRecord) ListBytes() uint64 { return uint64(r.listLen()) * ptrBytes }
 
 // RunParts is the elements of a recorded run: a persistent tree of parts, each of which summarizes
 // its elements (valueimpl.Parts), so that a resumed run shares the parts it keeps and searches the
@@ -352,6 +355,9 @@ func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far
 	if after {
 		to = &r.Post
 	}
+	if p.countsMemory() {
+		p.runBytes += runElemBytes
+	}
 	if len(to.Last) == valueimpl.PartsFull {
 		to.Cut()
 	}
@@ -382,6 +388,31 @@ func (r *RunState) MayTake() bool { return r.old != nil }
 // reuses reports whether the run r took elements of the old run.
 func (r *RunState) reuses() bool { return r.K > 0 || r.T > 0 }
 
+// chargeRun counts, for the memory limit, the record that the run stores at key: the record, and its entry in
+// the map when the key has none. Its elements are counted where the run evaluated them (runAdd), and those
+// that it takes over from an old record were counted with that record, which the new one replaces: an old
+// record is taken at the key at which the run stores its own (runTakeHere), or is removed from the runs of
+// the parse before (runTakeLast). So no record stays beside one that took its elements, and what is counted
+// at the start and what the parse adds come to at least what the Document retains after it (RunRecord.Bytes). The
+// slots of the list of a record are counted where its list node is counted.
+func (p *Parser) chargeRun(key RunKey) {
+	n := runRecordBytes
+	if p.Runs[key] == nil {
+		n += runEntryBytes
+	}
+	p.runBytes += n
+}
+
+// RunsCharged returns what a parse under a memory limit has counted for its run records (runAdd, chargeRun).
+func (p *Parser) RunsCharged() uint64 { return p.runBytes }
+
+// The bytes that a record of a run takes: the record, its entry in a map of runs, and an element.
+const (
+	runRecordBytes = uint64(unsafe.Sizeof(RunRecord{}))
+	runEntryBytes  = uint64(unsafe.Sizeof(RunKey{})) + ptrBytes
+	runElemBytes   = uint64(unsafe.Sizeof(RunElem{}))
+)
+
 // runRecord is run.record: the record is the old elements before K, which it shares with the old
 // run, then Mid, the old elements after the edit that the run took, and Post. The old elements after
 // the edit that the run took it shares with the old run too, as one span under the shift of the edit
@@ -389,6 +420,9 @@ func (r *RunState) reuses() bool { return r.K > 0 || r.T > 0 }
 // is the list of the run (runListOf), which shares the spans of the old list. The record of a run that
 // reused none has its evaluated elements alone, and RunList gives it their values.
 func (p *Parser) runRecord(r *RunState) {
+	if p.countsMemory() {
+		p.chargeRun(r.Key)
+	}
 	rec := &RunRecord{gen: p.Gen}
 	if r.reuses() {
 		rec.Spans = p.runSplice(r)

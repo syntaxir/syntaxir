@@ -110,8 +110,9 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 // and the table of line starts by their lengths, a stream's read buffer, the working stacks and the
 // walks in progress at the most that each has held at once (stackPeaks; the capture-frame stack and
 // the action registers among them), the context tables and skip-run records by the counts they keep,
-// and the state of missing-token insertion, and the maps of moved nodes and shifts of a Document
-// parse.
+// the state of missing-token insertion, and, in a Document parse, the run records it made and, in the
+// reference control of relative positions, the map of the copies of reused values. The shifts that
+// place reused values are nodes, which the node chunks count.
 func (p *Parser) heldBytes() uint64 {
 	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(len(p.Lines))*intBytes
 	if p.Reader != nil {
@@ -158,7 +159,7 @@ func (p *Parser) heldBytes() uint64 {
 	if p.Backend != nil {
 		n += p.Backend.StackBytes()
 	}
-	return n
+	return n + p.runBytes + p.copies.bytes()
 }
 
 // chargeValueBytes charges n bytes of a value that only the controlled path builds, for the input

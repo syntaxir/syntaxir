@@ -2281,13 +2281,13 @@ export class DocumentMemo {
   // retainedBytes returns the bytes that the memory limit counts for what the memo keeps for the next
   // parse (spec/runtime/documents.md), by the size model of the sites that make them (Parser.memoStore,
   // DocumentParser.runAdd and runRecord): its slots, its entries, the
-  // records of the runs and their elements, and the log of the edits. It walks the runs, so a parse
+  // records of the runs with their map entries and their elements, and the log of the edits. It walks the runs, so a parse
   // reads it only under a memory limit (BudgetControl.retain).
   retainedBytes(): number {
     let n = this.slots.bytes() + this.entries * entryBytes;
     if (this.runs !== null) {
       for (const t of this.runs.values()) {
-        for (const r of t.values()) n += objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
+        for (const r of t.values()) n += mapEntryBytes + objectBytes(2) + arrayBytes(r.elems.length) + r.elems.length * objectBytes(7);
       }
     }
     return n + (this.edits.length === 0 ? 0 : arrayBytes(this.edits.length) + this.edits.length * objectBytes(3));
@@ -10153,8 +10153,8 @@ export class DocumentParser extends TrackedParser {
       }
     }
     const elems = r.j < 0 ? r.old.slice(0, r.k).concat(r.mid) : r.old.slice(0, r.k).concat(r.mid, r.old.slice(r.j, r.j + r.t), r.post);
-    this.alloc(objectBytes(2) + arrayBytes(elems.length));
     let t = this.runs.get(r.site);
+    this.alloc(objectBytes(2) + arrayBytes(elems.length) + (t?.has(r.start) ? 0 : mapEntryBytes));
     if (t === undefined) {
       t = new Map();
       this.runs.set(r.site, t);

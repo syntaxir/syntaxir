@@ -36,6 +36,7 @@ func (d *Document) SetRuns(r map[state.RunKey]*state.RunRecord) {
 	d.runs = r
 }
 func (d *Document) RunGen() uint32                           { return d.runGen }
+func (d *Document) RunCharged() uint64                       { return d.runCharged }
 func (d *Document) Kids() []*valueimpl.Node                  { return d.kids }
 func (d *Document) SetKids(k []*valueimpl.Node)              { d.kids = k }
 func (d *Document) Machine() state.BackendState              { return d.machine }
