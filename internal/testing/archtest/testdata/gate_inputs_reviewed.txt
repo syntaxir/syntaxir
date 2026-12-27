@@ -50,6 +50,7 @@ internal/runtime/engine/flow_fused_test.go TestFusedFlowInstructionsChargeAsComp
 internal/runtime/engine/hooks_parallel_test.go TestRuntimeHasNoPackageSettings: os.ReadDir(dir) => -
 internal/runtime/engine/storage_counts_long_test.go TestStorageCountsCorpus: "./" => -
 internal/runtime/state/run_sites_corpus_long_test.go TestRunSitesCorpusMatchWithoutRecords: filepath.Glob(filepath.Join(filepath.Dir(g), "*.txt")) => -
+internal/runtime/vm/s4_load_test.go s4CorpusGrammars: filepath.Glob(pat) => -
 internal/testing/codegentest/compiled_schema.go CorpusWithParsers: filepath.Glob(path(t, "../../../testdata/grammars/*/*.sxir")) => -
 internal/testing/codegentest/compiled_schema.go CorpusWithParsersSkipped: filepath.Glob(path(t, "../../../testdata/grammars/*/*.sxir")) => -
 internal/testing/codegentest/fixtures.go writeLibCopy: os.ReadDir(src) => -
