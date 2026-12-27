@@ -282,23 +282,7 @@ keeps all the input that it has read until it ends.
 
 Dropping changes the memory that the parse holds, which the [memory
 limit](#memory-limit) counts, so it may admit a parse that the reader parse
-which keeps its input exceeds. For that count the input of a reader parse is
-its **window** `[base, min(d, loaded))`, where `base` is the first position
-whose input the parse still holds, `d` the end of the furthest input that it
-has demanded, in `Bytes` and wherever a runtime holds the input as UTF-8 the
-bytes that decoding a character examined included, and `loaded` the end of
-the input read so far. Input that the reader supplied beyond `d` is not
-counted. Because `base` enters the count, when the input is discarded is part
-of the decision of the memory limit and no choice of the runtime: a commit
-point `c` discards the input before `keep`, the unit before `c`, and makes
-`keep` the new `base` exactly when `k = keep - base` is positive and
-`2k ≥ min(d, loaded) - base`, that is, once at least half of the window can
-go. The count adds the stack of held anchors, as it counts the other working
-stacks, with the units of input that each anchor keeps below `base`; the memo
-entries that an anchor keeps count as the memo entries they are. `d`, the
-commit points, the anchors and so `base` depend on the grammar and the input
-only, so the decision of the memory limit is the same however the reader
-splits the input.
+which keeps its input exceeds.
 
 Dropped input is visible only to observation: a trace source
 ([Observability](observability.md)) answers the text of a range that begins
