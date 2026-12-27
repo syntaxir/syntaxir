@@ -23,7 +23,7 @@ func requireInsertions(t *testing.T, prog *engine.Program, input string, o engin
 	n, err := prog.ParseWith("main", input, o)
 	var recovered value.SyntaxErrors
 	if !errors.As(err, &recovered) || len(recovered) != count {
-		t.Fatalf("input %q: node=%v, recoveries=%#v, error=%v; want %d insertions", input, n, recovered, err, count)
+		t.Fatalf("input %q: node=%v, recoveries=%#v, error=%v; want %d errors", input, n, recovered, err, count)
 	}
 	if o.Recognize {
 		if n.IsValid() {
@@ -129,9 +129,20 @@ rule token = ";" #missing`)
 	if _, ok := nodes.D(nodes.Stored(n)).FieldValue("x"); ok {
 		t.Fatal("abandoned capture survived")
 	}
-	cut := enginetest.MustCompile(t, `rule main = (";" #missing #cut "x" / "y") $$`)
-	if n, err := cut.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n.IsValid() || err == nil {
-		t.Fatal("insertion changed cut scope", n, err)
+	// The strict pass accepts "y" through the second alternative when nothing follows it, so the
+	// grammar ends with an insertion that makes the strict pass fail and the recovery pass run
+	// (spec/runtime/parsing.md, "Recovery Passes"). Without the cut, the recovery pass takes "y".
+	for _, c := range []struct {
+		src string
+		ok  bool
+	}{
+		{`rule main = (";" #missing #cut "x" / "y") "!" #missing $$`, false},
+		{`rule main = (";" #missing "x" / "y") "!" #missing $$`, true},
+	} {
+		cut := enginetest.MustCompile(t, c.src)
+		if n, err := cut.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 2}); n.IsValid() != c.ok {
+			t.Fatal("insertion changed cut scope", c.src, n, err)
+		}
 	}
 	chain := enginetest.MustCompile(t, `rule main = ";" #missing ")" #missing $$`)
 	_, errs := requireInsertions(t, chain, "", engine.ParseOptions{Expectations: true, MissingTokens: 2}, 2)
@@ -162,11 +173,19 @@ rule token = ";" #missing`,
 		prog := enginetest.MustCompile(t, source)
 		requireInsertions(t, prog, "", engine.ParseOptions{Expectations: true, MissingTokens: 8}, 1)
 	}
-	for _, expression := range []string{`(";" #missing)*`, `(";" #missing)+`, `((";" #missing)*)*`} {
-		prog := enginetest.MustCompile(t, `rule main = `+expression+` $$`)
-		n, _ := requireInsertions(t, prog, "", engine.ParseOptions{Expectations: true, MissingTokens: 4}, 1)
-		if len(statetest.MissingNodes(t, n)) != 1 {
-			t.Fatal("zero-progress repetition did not stop once")
+	// The strict pass accepts the empty input of a repetition that may match nothing, so each
+	// repetition is followed by an insertion that makes it fail. The recovery pass inserts one ";" in
+	// the repetition and the "!". The errors lead with the strict pass's error, which hides the
+	// first insertion error equal to it (spec/runtime/parsing.md, "Recovery Passes"): for "+" the
+	// strict pass expects only ";".
+	for _, c := range []struct {
+		expression string
+		errors     int
+	}{{`(";" #missing)*`, 3}, {`(";" #missing)+`, 2}, {`((";" #missing)*)*`, 3}} {
+		prog := enginetest.MustCompile(t, `rule main = `+c.expression+` "!" #missing $$`)
+		n, _ := requireInsertions(t, prog, "", engine.ParseOptions{Expectations: true, MissingTokens: 4}, c.errors)
+		if len(statetest.MissingNodes(t, n)) != 2 {
+			t.Fatal("zero-progress repetition did not stop once", c.expression)
 		}
 	}
 	minimum := enginetest.MustCompile(t, `rule main = (";" #missing) #repeat(2) $$`)
@@ -231,7 +250,8 @@ rule e = #operators {
     operand "a"
     level { infix left "+" #missing }
 }`)
-	n, _ := requireInsertions(t, infix, "aa", engine.ParseOptions{Expectations: true, MissingTokens: 64}, 1)
+	// The strict pass's error, which also expects the end of input, leads the insertion's.
+	n, _ := requireInsertions(t, infix, "aa", engine.ParseOptions{Expectations: true, MissingTokens: 64}, 2)
 	if len(statetest.MissingNodes(t, n)) != 1 {
 		t.Fatal("discarded operator candidate leaked")
 	}
@@ -243,12 +263,24 @@ rule e = #operators {
 	if n, err := postfix.ParseWith("main", "a", engine.ParseOptions{Expectations: true, MissingTokens: 8}); err != nil || len(statetest.MissingNodes(t, n)) != 0 {
 		t.Fatal("empty postfix was applied", n, err)
 	}
+	// The strict pass accepts the empty input with the empty operand, and inserts nothing.
 	nullable := enginetest.MustCompile(t, `rule main = e $$
 rule e = #operators {
     operand ""
     level { infix left "+" #missing }
 }`)
-	requireInsertions(t, nullable, "", engine.ParseOptions{Expectations: true, MissingTokens: 8}, 1)
+	if n, err := nullable.ParseWith("main", "", engine.ParseOptions{Expectations: true, MissingTokens: 8}); err != nil || len(statetest.MissingNodes(t, n)) != 0 {
+		t.Fatal("a valid input inserted", n, err)
+	}
+	// After a strict failure, the empty operand takes one inserted operator, then the "!".
+	nullable = enginetest.MustCompile(t, `rule main = e "!" #missing $$
+rule e = #operators {
+    operand ""
+    level { infix left "+" #missing }
+}`)
+	if n, _ := requireInsertions(t, nullable, "", engine.ParseOptions{Expectations: true, MissingTokens: 8}, 3); len(statetest.MissingNodes(t, n)) != 2 {
+		t.Fatal("nullable operand inserted more than once", n)
+	}
 }
 
 func TestMissingTokensLabelsAndConsumingRecovery(t *testing.T) {
@@ -265,10 +297,12 @@ func TestMissingTokensLabelsAndConsumingRecovery(t *testing.T) {
 			t.Fatal("outer label or recovery composition", n, errs)
 		}
 	}
+	// The strict pass's error, under the label, leads; the recovered error after it keeps its own
+	// expected items (spec/runtime/parsing.md, "Recovery Passes").
 	ordinary := enginetest.MustCompile(t, `rule main = (";" #recover(skip="!")) @error("outer") $$`)
 	_, err := ordinary.ParseWith("main", "!", engine.ParseOptions{Expectations: true, MissingTokens: 4})
 	var errs value.SyntaxErrors
-	if !errors.As(err, &errs) || errs[0].Message() == "outer" {
+	if !errors.As(err, &errs) || len(errs) != 2 || errs[0].Message() != "outer" || errs[1].Message() == "outer" {
 		t.Fatal("ordinary consuming recovery label changed", err)
 	}
 }

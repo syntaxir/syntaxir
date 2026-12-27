@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,9 +54,18 @@ func TestExpectationsOffKeepsResultsAndPositions(t *testing.T) {
 				}
 				var onList, offList value.SyntaxErrors
 				if errors.As(onErr, &onList) && errors.As(offErr, &offList) {
-					// Recovered errors: the tree, and the position of each error, are the same.
+					// Recovered errors: the tree, and the position of each error, are the same. The
+					// strict pass's error leads both lists and hides the first recovered error equal
+					// to it (spec/runtime/parsing.md, "Recovery Passes"). Without expectations every
+					// error at its position is equal to it, so the list with expectations may keep one
+					// more: the first recovered error at that position, whose expected items differ.
+					if len(onList) == len(offList)+1 {
+						if i := slices.IndexFunc(onList[1:], func(e *value.SyntaxError) bool { return e.Pos == onList[0].Pos }); i >= 0 {
+							onList = slices.Delete(slices.Clone(onList), i+1, i+2)
+						}
+					}
 					if a, w := dumpNode(off), dumpNode(on); a != w || len(onList) != len(offList) {
-						t.Errorf("%s %q %v: recovered tree differs\n off %s\n on  %s", c.name, in, b, a, w)
+						t.Errorf("%s %q %v: recovered tree differs\n off %s\n on  %s\n errors off %v\n errors on %v", c.name, in, b, a, w, offList, onList)
 					}
 					for i := range min(len(onList), len(offList)) {
 						if onList[i].Pos != offList[i].Pos || len(offList[i].Expected) != 0 || len(offList[i].Messages) != 0 {

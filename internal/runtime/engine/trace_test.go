@@ -330,13 +330,25 @@ rule word = [a-z]+ #atomic`,
 			err: "1:1: syntax error",
 		},
 		{
-			// A recovered error is reported by the call that recovered, which matches.
+			// A recovered error is reported by the call that recovered, which matches. The strict
+			// pass, where #recover is inert, fails first, and the start rule's call appears once per
+			// pass (spec/runtime/parsing.md, "Recovery Passes").
 			name: "recover",
 			src: `rule main = stmt* $$
 rule stmt = (word ";") #recover(skip=[^;]+ ";")
 rule word = [a-z]+ #atomic`,
 			input: "a;1;",
 			want: []string{
+				`> main@0`,
+				` > stmt@0`,
+				`  > word@0`,
+				`  < word@0 ok 1 "a" examined=2 ! 1 syntax error: expected [a-z]`,
+				` < stmt@0 ok 2 "a;" examined=2 ! 1 syntax error: expected [a-z]`,
+				` > stmt@2`,
+				`  > word@2`,
+				`  < word@2 fail examined=3 ! 2 syntax error: expected [a-z]`,
+				` < stmt@2 fail examined=3 ! 2 syntax error: expected [a-z]`,
+				`< main@0 fail examined=3 ! 2 syntax error: expected end of input, [a-z]`,
 				`> main@0`,
 				` > stmt@0`,
 				`  > word@0`,

@@ -36,7 +36,11 @@ func TestBudgetDiagnosticBatchFailureAndTraceAccessor(t *testing.T) {
 	t.Parallel()
 	source := diagnosticAlternatives()
 	prog := enginetest.MustCompile(t, source)
-	accessorProg := enginetest.MustCompile(t, strings.Replace(source, "rule main = bad $$\n", `rule main = (bad #recover(skip=.* #atomic) "!" / fallback) $$`+"\n", 1)+"\nrule fallback = .* #atomic\n")
+	// The fallback of the accessor variant does not accept "x", so its strict pass, where #recover
+	// is inert, fails and its recovery pass runs (spec/runtime/parsing.md, "Recovery Passes"). The
+	// fixture observes the pass that recovers, the only pass of prog: it skips the events of a strict
+	// pass (state.Parser.Strict).
+	accessorProg := enginetest.MustCompile(t, strings.Replace(source, "rule main = bad $$\n", `rule main = (bad #recover(skip=.* #atomic) "!" / fallback) $$`+"\n", 1)+"\nrule fallback = \"y\"\n")
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			for _, recognize := range []bool{false, true} {
@@ -56,6 +60,9 @@ func TestBudgetDiagnosticBatchFailureAndTraceAccessor(t *testing.T) {
 						var at uint64
 						n, err := active.ParseWith("main", "x", engine.ParseOptions{Expectations: true, Backend: b, Unit: u, Recognize: recognize, Limits: runtime.Limits{Compute: 1 << 50}, Trace: func(e engine.TraceEvent) {
 							observed = state.TraceParser(e)
+							if state.TraceParser(e).Strict {
+								return
+							}
 							if e.Kind == engine.TraceEnter && e.Rule == "fallback" {
 								fallback++
 							}
@@ -93,7 +100,9 @@ func TestBudgetDiagnosticBatchFailureAndTraceAccessor(t *testing.T) {
 						}
 						n, err = active.ParseWith("main", "x", engine.ParseOptions{Expectations: true, Backend: b, Unit: u, Recognize: recognize})
 						if accessor {
-							if err != nil || (recognize && n.IsValid()) || (!recognize && !n.IsValid()) {
+							// Both passes fail: the parse returns the strict pass's error.
+							var syntax *value.SyntaxError
+							if n.IsValid() || !errors.As(err, &syntax) || syntax.Pos != 0 {
 								t.Fatalf("accessor fresh retry differs: %v", err)
 							}
 						} else {
@@ -112,9 +121,13 @@ func TestBudgetDiagnosticBatchFailureAndTraceAccessor(t *testing.T) {
 func TestBudgetDiagnosticRecoveryFatalAndRetainedOutputs(t *testing.T) {
 	t.Parallel()
 	message := strings.Repeat("recovery_message_λ", 100)
-	// Stop before the trailing exclamation mark, including during the retry.
+	// Stop before the trailing exclamation mark, including during the retry. The fallback accepts
+	// neither input, so the strict pass, where #recover is inert, fails and the recovery pass runs
+	// (spec/runtime/parsing.md, "Recovery Passes"). The fixture observes the recovery pass only:
+	// it arms at the exit of bad and counts the fallback outside the strict pass
+	// (state.Parser.Strict).
 	src := `rule main = (bad #recover(skip=(!"!" .)+) "!" / fallback) $$
-rule fallback = .* #atomic
+rule fallback = "y"
 rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 	prog := enginetest.MustCompile(t, src)
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
@@ -130,6 +143,9 @@ rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 				var observed *state.Parser
 				n, err := prog.ParseWith("main", "x", engine.ParseOptions{Expectations: true, Backend: b, Unit: u, Recognize: recognize, Limits: runtime.Limits{Compute: 1 << 50}, Trace: func(e engine.TraceEvent) {
 					observed = state.TraceParser(e)
+					if state.TraceParser(e).Strict {
+						return
+					}
 					if e.Kind == engine.TraceEnter && e.Rule == "fallback" {
 						fallback++
 					}
@@ -149,8 +165,10 @@ rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 					t.Fatalf("recovery interruption fixture/cleanup differs: armed=%t node=%t error=%v fallback=%d", armed, n.IsValid(), err, fallback)
 				}
 				if recognize {
-					// Recognition builds no Error node and does no recovery-message copy.
-					if err != nil || fallback != 1 {
+					// Recognition builds no Error node and does no recovery-message copy. It goes on
+					// to the fallback, which fails, so the parse returns the strict pass's error.
+					var syntax *value.SyntaxError
+					if !errors.As(err, &syntax) || fallback != 1 {
 						t.Fatalf("recognition unnecessarily formats message: %v fallback=%d", err, fallback)
 					}
 				} else if !errors.Is(err, runtime.ErrLimit) || fallback != 0 {
@@ -160,6 +178,9 @@ rule bad = "a" @error(message=` + strconv.Quote(message) + `)`
 					armed, fallback = false, 0
 					n, err = prog.ParseWith("main", "x", engine.ParseOptions{Expectations: true, Backend: b, Unit: u, Limits: runtime.Limits{Compute: 1 << 50}, Trace: func(e engine.TraceEvent) {
 						observed = state.TraceParser(e)
+						if state.TraceParser(e).Strict {
+							return
+						}
 						if e.Kind == engine.TraceEnter && e.Rule == "fallback" {
 							fallback++
 						}

@@ -46,8 +46,12 @@ func TestMissingTokensInsertionOnlyLeftRecursion(t *testing.T) {
 			}
 			for xs := 1; xs <= 4; xs++ {
 				input := "y" + strings.Repeat("x", xs)
-				// The insertions are all at the start, where their diagnostics are one syntax error.
-				n, _ := requireInsertions(t, prog, input, o, 1)
+				// The strict pass's error, after "y", leads; the insertions are all at the start, where
+				// their diagnostics are one syntax error (spec/runtime/parsing.md, "Recovery Passes").
+				n, errs := requireInsertions(t, prog, input, o, 2)
+				if errs[0].Pos != 1 || errs[1].Pos != 0 {
+					t.Fatalf("controlled %v: %q: errors %v", controlled, input, errs)
+				}
 				if !recognize && len(statetest.MissingNodes(t, n)) != xs {
 					t.Fatalf("controlled %v: %q: missing nodes %d", controlled, input, len(statetest.MissingNodes(t, n)))
 				}
