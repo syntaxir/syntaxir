@@ -372,20 +372,22 @@ func TestQueueScriptsReservationStopReruns(t *testing.T) {
 
 // A job that passes the budget is stopped by the watch, and one whose test binary memguard stopped
 // fails: both exit 76 with the reason as the last line of their output, and the stop is in
-// events.log.
+// events.log. In the second case the binary's guard and the watch would both stop the hog, so the job
+// waits for the watch's first sample, which its ledger entry shows, before it starts the binary, and the
+// watch is given no second one.
 func TestQueueScriptsMemoryStop(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, scriptsDeps...)
 	needTools(t)
-	hog := `perl -e '$x = "a" x 400_000_000; sleep 20'`
+	// The hog sleeps until it is stopped.
+	hog := `perl -e '$x = "a" x 400_000_000; sleep 600'`
 	for _, c := range []struct{ name, script, cmd, reason string }{
 		{"watch", "benchlock.sh", hog, "stopped by the memory watch"},
 		{"watch", "testslot.sh", hog, "stopped by the memory watch"},
 		// The job runs the hog as go test -exec runs a test binary, through memguard's -exec link,
 		// which GOFLAGS holds as "-exec=LINK -p=N", and fails as go test fails then. It starts the hog once the
-		// watch has taken its first sample (its job entry in the ledger, bins/<pid>), so that the binary's guard,
-		// which samples every SXIR_MEM_POLL_MS, sees the hog before the watch samples again: the watch counts the
-		// binary in the job's whole footprint too, and a first sample that came after the hog had grown would
-		// stop the job itself.
+		// watch has taken its only sample (its job entry in the ledger, bins/<pid>), so that the binary's guard,
+		// which samples every SXIR_MEM_POLL_MS, stops the hog: the watch counts the binary in the job's whole
+		// footprint too, and a sample that came after the hog had grown would stop the job itself.
 		{"exec", "benchlock.sh", `for i in $(seq 200); do grep -qs '^kind=job ' "$SXIR_MEM_DIR"/bins/[0-9]* && break; sleep 0.05; done
 grep -qs '^kind=job ' "$SXIR_MEM_DIR"/bins/[0-9]* || { echo "the watch wrote no job entry"; exit 3; }
 link=${GOFLAGS##*-exec=}; link=${link%% *}; "$link" ` + hog + `; exit 1`, "memguard stopped a test binary"},
@@ -399,8 +401,8 @@ link=${GOFLAGS##*-exec=}; link=${link%% *}; "$link" ` + hog + `; exit 1`, "memgu
 			args = append(args, "m")
 		}
 		if c.name == "exec" {
-			// The watch samples at the start, before the hog, and then after the binary's guard has stopped it.
-			env = append(env, "SXIR_MEM_WATCH_MS=5000")
+			// Longer than the test's deadline: the watch samples once, at its start, before the hog.
+			env = append(env, "SXIR_MEM_WATCH_MS=86400000")
 		}
 		args = append(args, "bash", "-c", c.cmd)
 		out, err := runIn(t, ".", env, "bash", args...)
