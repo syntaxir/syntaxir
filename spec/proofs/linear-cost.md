@@ -12,8 +12,8 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. The proof is complete under the
-hypotheses (H2) to (H6) that [Open Steps](#open-steps) lists; none of
-them is known to fail ([Open Cases](#open-cases)).
+hypotheses (H2), (H3), (H5) and (H6) that [Open Steps](#open-steps) lists;
+none of them is known to fail ([Open Cases](#open-cases)).
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -31,8 +31,10 @@ its bound is in terms of the body evaluations of
 the memoized rules, which it reads from Lemmas 3 and 5, and of the
 successful activations of the sources without records.
 
-The theorem covers every parse whose records are exact and that keeps the
-records of the scan-only rules, (R4) of the [Setting](#setting), and the
+The theorem covers every parse whose records are exact and add a constant
+number of steps to each walk and iteration, (R3′) of the
+[Setting](#setting), and that keeps the
+records of the scan-only rules, (R4) there, and the
 threshold entries of the threshold rules, which give (R4′) there, whatever
 its recorded sites are. The threshold entries are rules that this proof
 assumes and that no implementation keeps, so for the sources of the
@@ -593,6 +595,42 @@ every variable of the key of a recorded site has finite values,
 $K_R$ is at most the product of the sizes of their value sets, the constant
 of Lemma 8.
 
+The theorem asks of the other sites that keep records only what (R3) says
+of one walk:
+
+- (R3′) the bound of (R3) on the steps of one walk outside its iterations,
+  with the same $c_R$, the same counting and the same two exceptions, holds
+  of every unresumed walk of a candidate site that keeps records in the
+  parse, whether or not the site is a recorded site, and of every walk of a
+  [skip-run site](../runtime/parsing.md#skip-runs) in a skip that is not
+  reused.
+
+(R3′) says nothing of the number of the walks or of the iterations that they
+evaluate, so it makes no site a recorded site. It is a requirement on the
+implementation and no consequence of (R1): a store that passed every record
+of the site would keep exact records and cost more. Every implementation
+meets it:
+
+- *Scan sites.* A walk looks for one record, that of its start, once it has
+  matched $T$ characters at a hot site, and makes at most one
+  ([Scan Sites](../runtime/parsing.md#scan-sites)), and
+  [Lemma 5](run-sites.md#lemma-5-cost-of-scan-records) of the Run Sites
+  proof bounds by two the steps that this adds to the walk. The key of a
+  record is a position. The elements that a walk takes with a record of its
+  start are shared.
+- *Run sites and skip-run sites.* A walk looks up at most one slot before
+  each iteration that it evaluates and one more where it ends, it notes its
+  end once, and it marks and records only positions that it visited, each
+  at most once in either way: the positions where it evaluated an iteration
+  and the one where it ended ([Skip Runs](../runtime/parsing.md#skip-runs),
+  [Run Sites](../runtime/parsing.md#run-sites)). A record holds a number of
+  variables and of expectations that the grammar bounds, beside the elements
+  and the recovered errors that (R3) leaves out, and the values of the key
+  are hashed and compared as (R3) counts them.
+
+A repetition of a single character in a rule that calls a rule keeps no
+record in any implementation, so (R3′) asks nothing of it.
+
 **The $K$ of a parse.** The $K$ of
 [Classification](../runtime/parsing.md#classification) is counted among the
 calls of a parse of the same text from scratch that memoizes nothing, which
@@ -681,8 +719,8 @@ walks such a site is covered, with the site among the sources without
 records: its successful iterations are in $A_u$ of Lemma 17, and their bound
 rests on the count of Lemma 4 and on the parts of it that step 1 of
 [Open Steps](#open-steps) leaves open. Where such a site keeps records, as a
-scan site does in every implementation, the bound rests on the seventh part
-of step 8 as well.
+scan site does in every implementation, part 3 of Lemma 17 bounds the steps
+that its walks make outside their iterations, from (R3′).
 
 ## Lemma 1 (Local Cost)
 
@@ -921,10 +959,16 @@ $\Phi = K_R \hat{n} + B + A_u + 1$. Then, for a constant $c_{17}$:
 2. the steps that the recorded walks make outside the iterations that they
    evaluate, apart from their suffix copies, number at most
    $c_{17} (L + 1) \Phi$, counting a hash or a comparison of a value of a key
-   at most $L + 1$ steps as (R3) does.
+   at most $L + 1$ steps as (R3) does;
+3. the steps that the unresumed walks of the candidate sites that keep
+   records and are no recorded sites of the parse, and the walks of the
+   skip-run sites in skips that are not reused, make outside the iterations
+   that they evaluate, apart from their suffix copies and counted as in 2,
+   number at most $c_{17} (L + 1) \Phi$.
 
 The lemma uses none of conditions 1 to 5, and of the records it uses (R2)
-and (R3) for the recorded sites alone. $A_u$ counts the successful
+and (R3) for the recorded sites, in 1 and 2, and (R3′) for the others, in 3
+alone. $A_u$ counts the successful
 iterations of every candidate site that is no recorded site of the parse,
 whether the site keeps records or not. $A_u$ leaves out the growths and
 the copying operations, as *Activations that do not succeed* in Lemma 4
@@ -1036,6 +1080,18 @@ on $A_r$, and summing $W_\sigma \le N(\sigma)$ gives the bound on the walks,
 which is 1. By (R3) the steps of 2 are at most $c_R (L + 1)$ for each
 recorded walk and $c_R (L + 1)$ for each iteration that one evaluates, which
 with 1 gives 2.
+
+*The other sites that keep records.* Let $\sigma$ be a site of 3. It lies
+outside the reused skips, so it is a place, and each of its walks is an
+evaluation of that place: they number at most
+$N(\sigma) \le c_\sigma' \Phi$, where $c_\sigma'$ is the constant $c_x$ of
+the induction for the place $\sigma$. $\sigma$ is no recorded site, so the
+iterations of its walks that succeed are counted in $A_u$, and a walk
+evaluates at most one that does not, its last. So the walks evaluate at
+most $A_u + N(\sigma) \le (1 + c_\sigma') \Phi$ iterations. By (R3′) they
+make at most $c_R (L + 1)$ steps for each walk and $c_R (L + 1)$ for each
+iteration that they evaluate, at most $c_R (L + 1)(1 + 2 c_\sigma') \Phi$ in
+all, and the grammar has finitely many sites. This gives 3.
 $\square$
 
 The lemma takes the place, for the recorded walks, of the count of Lemma 4:
@@ -1051,7 +1107,8 @@ do not succeed* in Lemma 4 derives from $B$ and from all the successful
 activations, $A_u + A_r$ here. $A_u$ counts only activations that succeed so
 that this order is possible: first $B$ and $A_u$, then $A_r$, then the
 activations that do not succeed and the evaluations of the rules that are
-not memoized. The proof keeps this order:
+not memoized. Part 3 comes with $A_r$: its bound reads $B$ and $A_u$ alone.
+The proof keeps this order:
 
 - $B$ is bounded by Lemmas 3 and 5. The next claim reads the bounds that
   they state and finds none that takes such a count.
@@ -1368,8 +1425,8 @@ Lemma 17 counts, and the bounded scans that Lemma 13 counts, number at
 most a constant times $K\hat{n}$, and the scanned cost of all body evaluations,
 apart from the copying operations, which Lemma 6 bounds, from the suffix
 copies of the walks that take records, and from the steps that the walks of
-a candidate site that keeps records and is no recorded site of the parse
-make outside their iterations (step 8 of [Open Steps](#open-steps)), is at
+a site that keeps records and is no recorded site of the parse
+make outside their iterations, which part 3 of Lemma 17 bounds, is at
 most a constant times the number of
 activations, those of recorded walks and of bounded scans included, plus the
 number of recorded walks.
@@ -12687,8 +12744,7 @@ the enclosing evaluation, which only the decisions to reuse read.
    those counterparts hold there, so a bound on what $x$ examines that the
    proofs derive from the paths of 2, with the calls that the memo answers
    taken as cheap, holds of $x$. The lookups and records of a walk add to its cost what (R3) bounds
-   for a recorded site, and for the other sites that keep records what the
-   seventh part of step 8 of [Open Steps](#open-steps) leaves open, as
+   for a recorded site and (R3′) for the other sites that keep records, as
    everywhere in this proof.
 4. *The memo.* Where the proofs let the memo answer a shared call the
    second time, the two calls have one key, and their outcomes are those of
@@ -18160,8 +18216,9 @@ backend charges for each unit of the cost at most $u_b$ units.
 
 When every rule that the start rule reaches satisfies conditions 1 to 5, every
 parse from the start rule whose records are exact, (R1) of the
-[Setting](#setting), that keeps the records of the scan-only rules, (R4), and
-that keeps the threshold entries of the Setting, exact by (R1′), which give
+[Setting](#setting), and add at most a constant number of steps to a walk
+and to each of its iterations, (R3′), that keeps the records of the
+scan-only rules, (R4), and that keeps the threshold entries of the Setting, exact by (R1′), which give
 (R4′), has a cost of at most
 $c \cdot K \cdot (L + 1) \cdot (n + 1)$
 for a constant $c$, where $K$ is here the greater of the $K$ of
@@ -18175,12 +18232,12 @@ parse's own; in the class Linear both are constants. When no variable holds a st
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The proof below is complete under the hypotheses (H2) to (H6) of
-[Open Steps](#open-steps), none of which is known to fail.
+The proof below is complete under the hypotheses (H2), (H3), (H5) and (H6)
+of [Open Steps](#open-steps), none of which is known to fail.
 
-The theorem covers every parse whose records are exact and that keeps the
-records of the scan-only rules, which the [Setting](#setting) shows of the
-parses of every implementation that inserts no missing token, and the
+The theorem covers every parse whose records are exact and meet (R3′) and
+that keeps the records of the scan-only rules, which the
+[Setting](#setting) shows of the parses of every implementation that inserts no missing token, and the
 threshold entries, which no implementation keeps: for the sources of the
 threshold rules it covers the parses of no implementation. Its
 recorded sites decide which lemma counts a repetition: Lemma 17 counts the
@@ -18195,8 +18252,7 @@ outside the reused skips and the `#stream` repetitions, in any
 implementation, is not shown to be recorded, so for a
 parse that walks one the bound rests on the count of Lemma 4 for
 that repetition, with the parts that step 1 of [Open Steps](#open-steps)
-leaves open, and on the seventh part of step 8 where the repetition keeps
-records.
+leaves open.
 
 The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps). For the sources
@@ -18205,7 +18261,7 @@ from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
 entries give; the proof assumes those rules of the language as stated
 there, which the specification does not state and no implementation keeps.
 What step 8 lists of the parses that keep records comes under the
-hypotheses (H2) and (H4) of that section. So
+hypothesis (H2) of that section. So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these too.
 
@@ -18216,7 +18272,8 @@ Lemma 3 outside the growth steps and the contexts of growths, and by Lemma 5
 for the growth steps and the evaluations in a context of growths. By Lemmas 4
 and 13 the successful activations other than the iterations of recorded
 walks are at most a constant times $K \hat{n}$, and by Lemma 17 so are the iterations of the recorded
-walks and the recorded walks, and the steps that they make outside their
+walks and the recorded walks, and the steps that they and the walks of the
+other sites that keep records make outside their
 iterations other than their suffix copies are at most a constant times
 $K (L + 1) \hat{n}$. The suffix copies of the walks of sites outside the scan-only rules are at
 most a constant times the iterations of the walks of $\mathcal{P}$ (*Suffix
@@ -18976,8 +19033,8 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) to (H6), of which (H2) is in eleven
-parts and (H3) in three. Each is a statement about the
+lemmas under the hypotheses (H2), (H3), (H5) and (H6), of which (H2) is in
+eleven parts and (H3) in three. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -19236,11 +19293,6 @@ hypothesis.
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
   what its claims share with the count of Lemma 4: the parts of step 4
   that rest on step 1, under the parts of (H2).
-- (H4) *Steps of the walks that keep records* (step 8, seventh part). In
-  every parse that the theorem covers, the steps that the walks of a
-  repetition which keeps records and is no recorded site of the parse
-  make outside their iterations, their lookups and their stores, number
-  at most a constant times $K(L + 1)\hat{n}$.
 - (H5) *The scan cost of the grammar as written.* The cost $S^R_G$ of
   the evaluations of the scan-only rules, with their records, in the
   parse of the grammar as written is at most a constant times
@@ -19254,8 +19306,8 @@ hypothesis.
   entries of the [Setting](#setting), so that (R1′) holds of it.
 
 The statement of the theorem names the parses that it covers: those whose
-records are exact, (R1), that keep the records of the scan-only rules,
-(R4), and that keep the threshold entries. These are premises of the
+records are exact, (R1), and cost a walk what (R3′) allows, that keep the
+records of the scan-only rules, (R4), and that keep the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
@@ -20134,7 +20186,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    without records, which step 1 counts under (H2). The second and the
    fourth part are shown. The fifth part reads the claims of the second
    route to the count of Lemma 4 for a parse that keeps records, on
-   which the theorem does not rest. The seventh part is (H4), with (H2)
+   which the theorem does not rest. The seventh part is shown for the
+   steps outside the iterations, by part 3 of Lemma 17, and is under (H2)
    for the iterations. The eighth part is (H2i), with (H2) through
    *Descent in the reference parse* and *Families in every parse* for a
    parse that resumes runs. First,
@@ -20368,10 +20421,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    as a scan site in every implementation: its iterations are iterations of a
    walk of a site that keeps records, which *Replayed activations*, and so
    *Activations held by heads*, leaves out as it leaves out the activations
-   of the sixth part, and the steps that its walks make outside their
-   iterations, the lookups and the stores, which (R3) would bound, are
-   counted by no claim; its suffix copies are counted as in the second
-   part. Eighth, the parses that resume
+   of the sixth part, and step 1 counts them. The steps that its walks make
+   outside their iterations, the lookups and the stores, are bounded by
+   part 3 of Lemma 17, from (R3′) and the number of the walks; its suffix
+   copies are counted as in the second part. Eighth, the parses that resume
    runs of a [Document](../runtime/documents.md). A walk that a Document
    resumes reuses recorded iterations, each an activation that makes no
    call, so the parse evaluates nothing inside them. *Counterparts in the
