@@ -1,0 +1,17 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"x!","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"recovered","node":"{\"node\":{\"type\":\"Doc\",\"start\":0,\"end\":2,\"fields\":{\"N\":8,\"Text\":{\"start\":0,\"end\":2,\"value\":\"x!\"}}}}","errors":[{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null}],"units":4}}
+{"input":"x","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}
+{"strict":{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null}],"units":2}}
+{"input":"xx!","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}
+{"input_base64":"Yf9i","strict":{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null}],"units":2}}
+{"input_base64":"YWLigg==","strict":{"Pos":2,"Line":1,"Col":3,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":2,"Line":1,"Col":3,"Expected":null,"Messages":null}],"units":4}}
+{"input_base64":"eP8h","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}
+{"input_base64":"eCHigg==","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":2,"Line":1,"Col":3,"Expected":null,"Messages":null}],"units":5}}
+{"input_base64":"eP8/","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}
+{"input_base64":"eD/igg==","strict":{"Pos":2,"Line":1,"Col":3,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":2,"Line":1,"Col":3,"Expected":null,"Messages":null}],"units":5}}
+{"input_base64":"/3g=","strict":{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null}],"units":2}}
+{"input_base64":"eOKC","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}
+{"input_base64":"/w==","strict":{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null}],"units":2}}
+{"input_base64":"4oI=","strict":{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":0,"Line":1,"Col":1,"Expected":null,"Messages":null}],"units":2}}
+{"input_base64":"eP94IQ==","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}
+{"input_base64":"eHgh4oI=","strict":{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null},"recovery":{"class":"failed","errors":[{"Pos":1,"Line":1,"Col":2,"Expected":null,"Messages":null}],"units":4}}

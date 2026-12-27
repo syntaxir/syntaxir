@@ -46,7 +46,7 @@ func TestStrictValid(t *testing.T) {
 	}
 	total := 0
 	for _, g := range gs {
-		if _, recs, err := readRecords(g.GoldenPath("testdata")); err == nil {
+		if _, recs, err := readLines[recoverystrict.Record](g.GoldenPath("testdata")); err == nil {
 			total += rejected(recs)
 		}
 	}
@@ -59,7 +59,7 @@ func TestStrictValid(t *testing.T) {
 				t.Parallel()
 			}
 			path := g.GoldenPath("testdata")
-			header, recs, err := readRecords(path)
+			header, recs, err := readLines[recoverystrict.Record](path)
 			if err != nil {
 				t.Fatalf("%v: run hack/recovery-strict-goldens.sh", err)
 			}
@@ -181,8 +181,8 @@ func TestKept(t *testing.T) {
 	}
 }
 
-// readRecords returns the header and the records of the goldens at path.
-func readRecords(path string) (h recoverystrict.Header, recs []recoverystrict.Record, err error) {
+// readLines returns the header and the records of the goldens at path.
+func readLines[R any](path string) (h recoverystrict.Header, recs []R, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return h, nil, err
@@ -196,7 +196,7 @@ func readRecords(path string) (h recoverystrict.Header, recs []recoverystrict.Re
 		}
 	}
 	for sc.Scan() {
-		var r recoverystrict.Record
+		var r R
 		if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
 			return h, nil, err
 		}

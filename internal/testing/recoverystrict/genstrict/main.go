@@ -1,10 +1,12 @@
-// Command genstrict writes the goldens of the strict-valid differential (package recoverystrict):
-// for each grammar of the differential at the repository root -root, its inputs with their results
-// by G^k, into the directory -out, with the revision -rev of the engine in the header. Run it through
+// Command genstrict writes the goldens of the differentials of package recoverystrict: for each of
+// their grammars at the repository root -root, its inputs with their results by G^k into the
+// directory -out, and those that G^k rejects with their recovered results into its subdirectory
+// recovered, with the revision -rev of the engine in the headers. Run it through
 // hack/recovery-strict-goldens.sh, which runs it on the revision whose engine is the oracle.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -31,15 +33,31 @@ func run(root, out, rev string) error {
 	if err != nil {
 		return err
 	}
+	var failed []error // one per grammar, so that a run names every grammar that fails
 	for _, g := range gs {
-		recs, err := g.Oracle(root)
-		if err != nil {
-			return err
+		if err := write(g, root, out, rev); err != nil {
+			failed = append(failed, fmt.Errorf("%s: %w", g.Name, err))
 		}
-		if err := recoverystrict.WriteRecords(g.GoldenPath(out), recoverystrict.Header{Engine: rev}, recs); err != nil {
-			return err
-		}
-		fmt.Printf("%s: %d inputs\n", g.Name, len(recs))
 	}
+	return errors.Join(failed...)
+}
+
+// write writes the goldens of the grammar g.
+func write(g recoverystrict.Grammar, root, out, rev string) error {
+	recs, err := g.Oracle(root)
+	if err != nil {
+		return err
+	}
+	if err := recoverystrict.WriteRecords(g.GoldenPath(out), recoverystrict.Header{Engine: rev}, recs); err != nil {
+		return err
+	}
+	recovered, err := g.RecoveredOracle(root)
+	if err != nil {
+		return err
+	}
+	if err := recoverystrict.WriteRecords(g.RecoveredPath(out), recoverystrict.Header{Engine: rev}, recovered); err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d inputs, %d rejected\n", g.Name, len(recs), len(recovered))
 	return nil
 }

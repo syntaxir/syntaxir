@@ -17,7 +17,11 @@
 // results from a revision of the engine before strict-first recovery, by running the generator
 // genstrict in a worktree of that revision, and then the units of this checkout's parse with
 // recovery off (go test -run TestStrictValid -update-units). This file and genstrict use only what
-// that revision has too, so that the generator builds there.
+// that revision has too, so that the generator builds there; so does recovered.go.
+//
+// The recovered differential (TestRecovered, goldens in testdata/recovered/) is for the inputs that
+// G^k rejects: it pins the value, the recovered errors and the units that the same engine gave for
+// the grammar as written, and compares the parse with recovery enabled with them.
 package recoverystrict
 
 import (
@@ -44,10 +48,11 @@ import (
 // A Grammar is a recovering grammar of the differential, in the file at Path from the root of the
 // repository, or with the source Src if Path is empty, parsed from the rule Start, or from its
 // default start rule if Start is empty. Its candidate inputs are those of its test fixtures
-// (Inputs) and Samples inputs generated from G^k.
+// (Inputs) and Samples inputs generated from G^k. Rejected, if it is not nil, gives more inputs for
+// the recovered differential.
 type Grammar struct {
 	Name, Path, Src, Start string
-	Inputs                 func(root string) ([]string, error)
+	Inputs, Rejected       func(root string) ([]string, error)
 	Samples                int
 }
 
@@ -99,8 +104,8 @@ func split(s string) (string, []byte) {
 // missingGrammars.
 func Grammars(root string) ([]Grammar, error) {
 	gs := []Grammar{
-		{Name: "recovery-json", Path: "testdata/recovery/json.sxir", Inputs: corpusBases("testdata/recovery/json.txt"), Samples: 40},
-		{Name: "recovery-cel", Path: "testdata/recovery/cel.sxir", Inputs: corpusBases("testdata/recovery/cel.txt"), Samples: 40},
+		{Name: "recovery-json", Path: "testdata/recovery/json.sxir", Inputs: corpusBases("testdata/recovery/json.txt"), Rejected: corpusMutants("testdata/recovery/json.txt"), Samples: 40},
+		{Name: "recovery-cel", Path: "testdata/recovery/cel.sxir", Inputs: corpusBases("testdata/recovery/cel.txt"), Rejected: corpusMutants("testdata/recovery/cel.txt"), Samples: 40},
 		{Name: "minilang", Path: "examples/minilang/minilang.sxir", Inputs: textFiles("examples/minilang/testdata/*.txt"), Samples: 40},
 		{Name: "budget-recover", Path: "bench/grammars/budget_recover.sxir", Inputs: none, Samples: 40},
 	}
@@ -293,19 +298,25 @@ func Strict(tree *ast.Grammar) {
 
 // Parse parses input with p and the options opts, and returns the result and the units spent.
 func Parse(p *engine.Parser, input string, opts ...engine.ParseOption) (string, uint64, error) {
-	var units uint64
-	n, err := p.Parse(input, append(opts, engine.Use(runtime.WithComputeReport(&units)))...)
-	return resultText(input, n, err), units, err
+	n, units, err := ParseNode(p, input, opts...)
+	return ResultText(input, n, err), units, err
 }
 
-// resultText renders the result n and err of a parse of input: as codegentest.ResultJSON does, or,
+// ResultText renders the result n and err of a parse of input: as codegentest.ResultJSON does, or,
 // if input is invalid UTF-8, whose bytes JSON replaces, as codegentest.NodeViews and the text of
 // the error.
-func resultText(input string, n value.Node, err error) string {
+func ResultText(input string, n value.Node, err error) string {
 	if utf8.ValidString(input) {
 		return codegentest.ResultJSON(n, err)
 	}
 	return fmt.Sprintf("%s err=%v", codegentest.NodeViews(n), err)
+}
+
+// ParseNode parses input with p and the options opts, and returns its node and the units spent.
+func ParseNode(p *engine.Parser, input string, opts ...engine.ParseOption) (value.Node, uint64, error) {
+	var units uint64
+	n, err := p.Parse(input, append(opts[:len(opts):len(opts)], engine.Use(runtime.WithComputeReport(&units)))...)
+	return n, units, err
 }
 
 // Oracle returns the golden records of the grammar: the candidate inputs, in order and without
@@ -374,7 +385,7 @@ func Kept(err error) bool {
 func (g Grammar) GoldenPath(dir string) string { return filepath.Join(dir, g.Name+".jsonl") }
 
 // WriteRecords writes the header and the records to path, one JSON object per line.
-func WriteRecords(path string, h Header, recs []Record) error {
+func WriteRecords[R Record | RecoveredRecord](path string, h Header, recs []R) error {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
