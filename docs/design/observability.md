@@ -17,6 +17,9 @@ the command-line tools `explain`, `trace` and `profile` are built on it.
 
 ## Shared Across Backends
 
+- **Two passes.** A parse that recovers runs a strict pass and, when that fails, a recovery pass
+  ([Strict-First Recovery](../../spec/runtime/parsing.md#strict-first-recovery)). Both are observed, and a trace
+  event, a profile row and a stop by the compute limit name their pass. The compute report gives the units of each.
 - **The same meaning.** Observation never changes what the parser accepts or returns. A trace or a profile describes the
   parse that happened; it does not select another parse.
 - **The cost when it is off.** A parser that is not observed pays a single predictable check per observation point.
