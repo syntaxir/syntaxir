@@ -218,6 +218,12 @@ peak memory of a batch parse is the larger of two amounts:
   classified as the grammar without insertion. The recovery pass of an insertion parse keeps the general default.
 - **Linearity.** The bound of a parse is the bound of its strict pass plus that of its recovery pass, at most two
   evaluations of the input.
+- **Units under memory pressure.** When a parse releases cached entries under `Memory`, kept strict entries of a
+  reader parse or a Document's recovery memo, the recovery pass evaluates the released calls again. Its units can
+  then exceed those of the same parse without the release, while its result is unchanged. The equivalence of
+  results holds in every case. The strict pass reads none of these caches, so the units of a valid input do not
+  change. The claims about the units of the recovery pass, and of an invalid input, hold for parses that release
+  nothing under `Memory`, as the equality of a stream with the batch parse does.
 - **Missing-token limit.** The strict pass attempts no insertion. The recovery pass has the whole limit, and a stop
   at it returns the strict error, so `MissingTokenLimitError` leaves the public API.
 
