@@ -26,25 +26,51 @@ func ValidateStreamDiagnostics(o ParseOptions, stream bool) error {
 // StreamDiagnosticTail is populated only at irreversible stream boundaries.
 // The ring avoids shifting a large tail for each committed recovery.
 type StreamDiagnosticTail struct {
-	Limit           int
+	Limit int
+	// strict is the strict pass's error once the stream has reported it (AddStrict). It counts as one
+	// of the Limit errors and is never dropped, so that the parse reports it first.
+	strict *value.SyntaxError
+	// Errors is the ring of the latest other errors, at most room of them.
 	Errors          value.SyntaxErrors
 	head            int
 	Total           uint64
 	Dropped         uint64
 	truncated       bool
 	countsSaturated bool
-	// bytes counts the errors in Errors (syntaxErrorSize), for the memory limit.
+	// bytes counts the retained errors (syntaxErrorSize), for the memory limit.
 	bytes uint64
 }
 
-func (t *StreamDiagnosticTail) Add(e *value.SyntaxError) {
+// AddStrict adds the error e of the strict pass, the first diagnostic of the recovery pass of a stream,
+// before any other error. The tail retains it whatever follows.
+func (t *StreamDiagnosticTail) AddStrict(e *value.SyntaxError) {
+	t.strict = e
 	t.bytes += syntaxErrorSize(e)
+	t.count()
+}
+
+// room returns the number of errors that the ring holds: Limit, less the strict pass's error.
+func (t *StreamDiagnosticTail) room() int {
+	if t.strict != nil {
+		return t.Limit - 1
+	}
+	return t.Limit
+}
+
+// count counts an error of the stream in Total.
+func (t *StreamDiagnosticTail) count() {
 	if t.Total == math.MaxUint64 {
 		t.countsSaturated = true
 	} else {
 		t.Total++
 	}
-	if len(t.Errors) < t.Limit {
+}
+
+func (t *StreamDiagnosticTail) Add(e *value.SyntaxError) {
+	t.count()
+	room := t.room()
+	if len(t.Errors) < room {
+		t.bytes += syntaxErrorSize(e)
 		t.Errors = append(t.Errors, e)
 		return
 	}
@@ -54,40 +80,55 @@ func (t *StreamDiagnosticTail) Add(e *value.SyntaxError) {
 	} else {
 		t.Dropped++
 	}
-	t.bytes -= syntaxErrorSize(t.Errors[t.head])
+	if room == 0 {
+		return // the strict pass's error takes the only place
+	}
+	t.bytes += syntaxErrorSize(e) - syntaxErrorSize(t.Errors[t.head])
 	t.Errors[t.head] = e
 	t.head++
-	if t.head == t.Limit {
+	if t.head == room {
 		t.head = 0
 	}
 }
 
 func (t *StreamDiagnosticTail) Result(p *Parser) error {
 	p.Control.Check()
-	if len(t.Errors) == 0 {
+	if t.strict == nil && len(t.Errors) == 0 {
 		return nil
 	}
-	if t.head == 0 {
-		if !t.truncated {
-			return t.Errors
+	ordered := t.Errors
+	if t.strict != nil || t.head != 0 {
+		ordered = make(value.SyntaxErrors, 0, len(t.Errors)+1)
+		if t.strict != nil {
+			ordered = append(ordered, t.strict)
 		}
-		return &value.TruncatedSyntaxErrors{Errors: t.Errors, Total: t.Total, Dropped: t.Dropped, CountsSaturated: t.countsSaturated}
+		ordered = t.appendLast(p, ordered, len(t.Errors))
+		p.Control.Check()
 	}
-	ordered := make(value.SyntaxErrors, 0, len(t.Errors))
-	ordered = t.appendLast(p, ordered, len(t.Errors))
-	p.Control.Check()
+	if !t.truncated {
+		return ordered
+	}
 	return &value.TruncatedSyntaxErrors{Errors: ordered, Total: t.Total, Dropped: t.Dropped, CountsSaturated: t.countsSaturated}
 }
 
 // Preview includes recoveries from the successful suffix, which TraceExit
-// observes before ParseStreamWith collects them for the terminal result.
+// observes before ParseStreamWith collects them for the terminal result: it
+// returns the errors that this result will retain, first the strict pass's
+// error, also when the stream has yet to report it (Parser.SeedRecovered).
 func (t *StreamDiagnosticTail) Preview(p *Parser, suffix []*value.SyntaxError) []*value.SyntaxError {
-	n := min(t.Limit, len(t.Errors)+len(suffix))
-	if n == 0 {
+	strict, room := t.strict, t.room()
+	if strict == nil && p.seed != nil {
+		strict, room = p.seed, t.Limit-1
+	}
+	n := min(room, len(t.Errors)+len(suffix))
+	if strict == nil && n == 0 {
 		return nil
 	}
 	p.Control.Check()
-	out := make([]*value.SyntaxError, 0, n)
+	out := make([]*value.SyntaxError, 0, n+1)
+	if strict != nil {
+		out = append(out, strict)
+	}
 	if len(suffix) >= n {
 		return append(out, suffix[len(suffix)-n:]...)
 	}
