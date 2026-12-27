@@ -638,6 +638,7 @@ func (g *Generator) rules() {
 	// library numbers the growths of a cycle by both (growthNumber).
 	leaders, cycleLeaders := map[int]int{}, map[int]int{}
 	strictIDs := g.strictIDs(all)
+	var adopts []int // Rule.adopts of the table's entry points
 	for _, r := range all {
 		if g.tableRow(r) && r.Cycle != 0 && r.Leader {
 			cycleLeaders[r.Cycle]++
@@ -681,6 +682,13 @@ func (g *Generator) rules() {
 		}
 		if id, ok := strictIDs[r]; ok {
 			fmt.Fprintf(init, "%s.strictId = %d;\n", g.ruleVar(r), id)
+			if r.AdoptableIn(g.insertionTable()) {
+				fmt.Fprintf(init, "%s.adoptable = true;\n", g.ruleVar(r))
+				adopts = append(adopts, id)
+			}
+			if r.AnswersDeferredIn(g.insertionTable()) {
+				fmt.Fprintf(init, "%s.answersDeferred = true;\n", g.ruleVar(r))
+			}
 		}
 		if r.Cycle != 0 {
 			fmt.Fprintf(init, "%s.cycle = %d;\n", g.ruleVar(r), r.Cycle)
@@ -701,6 +709,11 @@ func (g *Generator) rules() {
 		}
 		if r.OpNodeType != "" {
 			fmt.Fprintf(init, "%s.opNodeType = %s;\n", g.ruleVar(r), TsString(r.OpNodeType))
+		}
+	}
+	if len(adopts) > 0 {
+		for _, r := range g.entryRules() {
+			fmt.Fprintf(init, "%s.adopts = %s;\n", g.ruleVar(r), tsIntList(adopts))
 		}
 	}
 	if g.Table == "rules" && !g.recognizeOnly {

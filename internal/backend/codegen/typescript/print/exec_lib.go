@@ -1026,9 +1026,8 @@ var tsTarget = &Target{
 		case "rule.docOnlyMemo":
 			return "false" // TypeScript memoizes the same rules in every parse: none is memoized by a Document alone
 		case "rule.answersDeferred":
-			return "false" // no TypeScript parse reads the memo of a strict pass
-		case "rule.deferredAnswer":
-			return "[null, false, false]" // never run: rule.answersDeferred is false
+			// A condition of its own (narrowLib): a parser without recovery has no strict memo.
+			return fmt.Sprintf("(usedFeatures & featureRecovery) !== 0 && this.strictMemo !== null && %s.answersDeferred", a[0])
 		case "rule.plain":
 			return a[0] + ".scope.length === 0"
 		case "rule.invoke":
@@ -1230,6 +1229,11 @@ var tsTarget = &Target{
 			return fmt.Sprintf("%s\nfor (const x of %s) {\n  this.saved.push(x);\n}", tsTruncate("this.saved", "0"), a[0]), true
 		case "frame.restore":
 			return fmt.Sprintf("for (let t = 0; t < %s.length; t++) {\n  %[1]s[t] = this.saved[t]!;\n}", a[0]), true
+		case "rule.deferredAnswer":
+			// The value and the success are one value (Target.Packed): the node of an entry that failed is
+			// undefined.
+			return fmt.Sprintf("const answer = this.deferredAnswer(%s, %s);\n%s = answer !== null;\n%s = answer !== null ? answer.node : undefined;",
+				a[0], a[1], lhs(dst[2]), lhs(dst[0])), true
 		case "opr.take":
 			// The carry that takeCarry takes holds the match; the compositions always read whether it
 			// took one.
@@ -1239,7 +1243,20 @@ var tsTarget = &Target{
 			}
 			return fmt.Sprintf("%s = this.takeCarry(%s);\n%s = %s ? this.carry!.a : null;", lhs(took), a[0], lhs(dst[0]), took), true
 		case "memo.lookup":
-			s := fmt.Sprintf("%s = this.memoGet(%s, %s);", lhs(dst[0]), key(), a[4])
+			// Where the memo has no entry of the key, the recovery pass of a parser with recovery adopts
+			// the entry of the strict memo that answers the call, if the rule is adoptable (adoptEntry).
+			// A lookup under an ID that no rule gives is the operation alone (OperationMethods), whose
+			// parse has no strict memo.
+			e := lhs(dst[0])
+			rule, adopts := strings.CutSuffix(a[0], ".id")
+			if rest, ok := strings.CutPrefix(e, "const "); ok && adopts {
+				e = "let " + rest // the adopted entry takes its place
+			}
+			s := fmt.Sprintf("%s = this.memoGet(%s, %s);", e, key(), a[4])
+			if adopts {
+				s += fmt.Sprintf("\nif ((usedFeatures & featureRecovery) !== 0 && %[1]s === null && this.strictMemo !== null) {\n  %[1]s = this.adoptEntry(%[2]s, %[3]s);\n}",
+					dst[0], rule, strings.Join(a[1:4], ", "))
+			}
 			if dst[1] != "_" {
 				s += fmt.Sprintf("\n%s = %s !== null;", lhs(dst[1]), dst[0])
 			}
