@@ -637,7 +637,11 @@ Stage F2 implements the growth loop in the Go printer, with these choices of for
 
 - **Unverified.**
   - Stages F3 and F4 and TypeScript are not implemented.
-  - The growth corpus has no base alternative that takes a threshold entry of record 097.
+  - The growth corpus has a base alternative that begins with a threshold rule of record 097, evaluated to ends short of
+    the threshold, at it and past it. Until that record is implemented, both tiers evaluate the rule again, and the case
+    compares those evaluations only. Once both are implemented, the exact tier takes the entry, so the fast tier needs
+    the lookup and the store of threshold entries, or an entry point that reaches a threshold rule must keep the exact
+    tier only.
   - The reference evaluator checks the outcome of the growths only. `Recognize` builds no value, so the comparison of
     values belongs to stage F3.
   - The mutants of the end of a growth change its result and its store. A mutant that goes on after a step that does
