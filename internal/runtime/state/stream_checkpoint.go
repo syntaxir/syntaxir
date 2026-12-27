@@ -107,7 +107,8 @@ func (p *Parser) BeginResume(ck *StreamCheckpoint) {
 // recovery pass that resumes (BeginResume) continues the call of its strict pass from the
 // checkpoint instead. The resume charges no unit of a call: it continues the evaluation of the
 // call that the strict pass made and charged, so it neither enters the memo nor stores in it,
-// which no later call of the start rule at the start of the input could read either.
+// which no later call of the start rule at the start of the input could read either. A traced parse
+// reports the call as it reports any other.
 func (p *Parser) CallTop(r *Rule) (*valueimpl.Node, bool) {
 	switch {
 	case p.ckMode == checkpointNone:
@@ -123,6 +124,17 @@ func (p *Parser) CallTop(r *Rule) (*valueimpl.Node, bool) {
 	// The checkpoint's position is the commit point of the pass: it reads no entry of the strict
 	// memo before it (MemoLookup).
 	p.CommitPoint = max(p.CommitPoint, p.ck.pos)
+	if p.Tr != nil {
+		p.TraceEnter(r, 0)
+		v, ok := p.resumeTop(r)
+		p.TraceExit(v, ok)
+		return v, ok
+	}
+	return p.resumeTop(r)
+}
+
+// resumeTop evaluates the start rule r for a top call that resumes (CallTop).
+func (p *Parser) resumeTop(r *Rule) (*valueimpl.Node, bool) {
 	if len(r.Scope.Names) == 0 {
 		return p.InvokePlain(r, 0)
 	}
