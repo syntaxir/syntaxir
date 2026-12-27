@@ -532,9 +532,11 @@ rule item = "a" ";" #missing`, "main")
 	}
 }
 
-// TestRecoveryPassesDefaultBudget checks that the default compute limit resolves per pass: a parse
-// whose passes each stay within the default of one pass, and together exceed it, completes, and a
-// driver that keeps the default of one pass for both stops it.
+// TestRecoveryPassesDefaultBudget checks that the default compute limit caps each pass on its own: a
+// parse whose passes each stay within the default of one pass, and together exceed it, completes,
+// and a driver that keeps the default of one pass for both stops it; a parse whose strict pass spends
+// little and whose recovery pass exceeds its own default stops in the recovery pass, and a driver
+// that gives the recovery pass what the strict pass left of its default completes it.
 func TestRecoveryPassesDefaultBudget(t *testing.T) {
 	t.Parallel()
 	// Each character runs a lookahead of many literals, so a pass costs about 700 units per
@@ -565,6 +567,37 @@ rule end = "." #recover(skip="!")`, "main")
 		}
 		if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") {
 			t.Errorf("%s: mutant not caught: %v", e.name, got)
+		}
+	}
+
+	// The strict pass fails at the first character; the recovery pass skips it and runs, at every
+	// character after it, a lookahead that reads up to 1120 characters, a little more than the
+	// default of a character: the pass exceeds its default by less than the default of the strict
+	// pass of every entry, which is the floor when a reader stops after its first characters.
+	heavy, err := compileTestSource(`rule main = first c* $$
+rule first = "x" #recover(skip="!")
+rule c = !(`+strings.Repeat(`"a" `, 1120)+`"b") [a-z]`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	heavy = heavy.OnBackend(engine.Closure)
+	skipped := "!" + strings.Repeat("a", 10000)
+	one = limits.DefaultBudget(uint64(len(skipped)))
+	if _, err := heavy.Parse(skipped, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
+		t.Fatal("the strict parse", err)
+	}
+	if _, err := heavy.Parse(skipped, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
+		t.Fatal("no recovery", err)
+	}
+	if recovery := total - strict; strict > one/100 || recovery <= one || recovery >= one+limits.DefaultBudgetFloor-strict {
+		t.Fatalf("units: strict %d, recovery pass %d, the default of a pass %d", strict, recovery, one)
+	}
+	for _, e := range passEntries {
+		if got := e.run(heavy, skipped); !strings.Contains(got.err, "compute") {
+			t.Errorf("%s: the recovery pass past its default: %v", e.name, got)
+		}
+		if got := e.run(heavy.WithTuning(state.Tuning{PassMut: state.PassRecoveryCumulativeBudget}), skipped); !got.recovered {
+			t.Errorf("%s: cumulative mutant not caught: %v", e.name, got)
 		}
 	}
 }

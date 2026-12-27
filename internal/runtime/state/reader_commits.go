@@ -254,8 +254,10 @@ func (p *Parser) dropBelow(w int) {
 			r.rs = append(r.rs, p.In[r.end-p.Base:f-p.Base]...)
 		}
 		r.end = f
-		if c := p.Control; c != nil && c.Limits.Memory != 0 && c.MemoryUsed() > c.Limits.Memory {
-			p.dropReread() // keeping the units would pass the limit, which the strict pass did not
+		if c := p.Control; c != nil && c.Limits.Memory != 0 {
+			if used := c.MemoryUsed(); used > c.Limits.Memory {
+				p.dropReread(c.Limits.Memory, used) // keeping the units would pass the limit, which the strict pass did not
+			}
 		}
 	}
 	if p.tune.PoisonDropped {
