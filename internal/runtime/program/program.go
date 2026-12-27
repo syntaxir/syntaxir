@@ -96,7 +96,11 @@ type Rule struct {
 	// has recovery enabled; RecoversIns is the same fact by the analysis of the recovery program with
 	// insertion (state.RecoveryEnabled).
 	Recovers, RecoversIns bool
-	Leader                bool
+	// Adoptable reports that a recovery pass without insertion of a batch parse or a stream may take
+	// the strict pass's result of the rule in place of an evaluation, with every later step of the
+	// pass unchanged; AdoptableIns is the same fact for a pass with insertion (AdoptableIn).
+	Adoptable, AdoptableIns bool
+	Leader                  bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader.
 	Member bool
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
@@ -313,4 +317,15 @@ func (r *Rule) PassIndependent(inserts bool) bool {
 		return !r.RecoversIns && !r.Missing
 	}
 	return !r.Recovers
+}
+
+// AdoptableIn reports whether the rule is adoptable in a recovery pass of a batch parse or a stream
+// that inserts missing tokens or not, as inserts says: it is pass-independent there, the pass
+// memoizes it, and its evaluation leaves nothing behind but its own entry. A Document does not read
+// it: its recovery passes answer the calls of every pass-independent rule from the strict memo.
+func (r *Rule) AdoptableIn(inserts bool) bool {
+	if inserts {
+		return r.AdoptableIns
+	}
+	return r.Adoptable
 }

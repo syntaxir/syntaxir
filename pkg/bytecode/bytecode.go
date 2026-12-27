@@ -163,6 +163,13 @@ type RuleInfo struct {
 	// parses that the module is for: an insertion module marks the rules by the analysis with
 	// insertion, which may prove less, as insertion can close left-recursion cycles of its own.
 	Recovers bool
+	// Adoptable reports that a recovery pass of a batch parse or a stream may take the strict pass's
+	// result of the rule in place of an evaluation: the rule is pass-independent and memoized, and
+	// its evaluation makes no call of a memoized rule and, in a module without insertion, holds no
+	// repetition, so that it leaves nothing behind but its own entry. In a grammar with left
+	// recursion the same holds in the strict program too. Like Recovers, it is the fact of the
+	// parses that the module is for.
+	Adoptable bool
 	// Plain reports that the calls of the rule take the plain route: they leave out the call
 	// protocol and run the body unmemoized, as the call protocol runs a rule that is never memoized
 	// outside Documents and has no captures. Only such a rule may be plain: not a leader, not

@@ -72,6 +72,7 @@ of a Flow body, which holds the full implementation-int range.
 | Splice | The rule makes no node of its own (a hidden rule without an action). Its body returns the tuple node of its elements, if the body builds one, else its one element or nil; the value of the rule is that result as it is, without the captures of the body, and its callers take its elements with `SPREAD`. |
 | Missing | The rule or a rule it calls contains `#missing`. While missing tokens are inserted, such a rule is not memoized and its memo keys carry the insertion state ([`#missing`](../language/pragmas.md#missing)) |
 | Recovers | The rule or a rule it calls, through the calls of skips too, has a fallible `#recover`: one whose expression the recovery analysis does not prove always succeeds, inside a lookahead too. A parse from such a start rule has recovery enabled and runs its strict pass first ([Strict-First Recovery](../runtime/parsing.md#strict-first-recovery)). [Pass independence](../runtime/parsing.md#pass-independent-rules) follows from this mark and Missing: the module carries no mark of its own for it |
+| Adoptable | A recovery pass of a batch parse or a stream may take the strict pass's result of the rule in place of an evaluation ([Recovery Passes](#recovery-passes)). Only a rule that is pass-independent in the parses of the module and memoized, and that reaches no call of a memoized rule through calls of rules that are not, may be marked |
 | Plain | The calls of the rule take the plain route ([Rule calls](#rule-calls)): only a rule that is not a leader, is not memoized unless it is transient, and has an empty scope may be plain. A rule that may be plain and is not marked runs every call as `CALL` describes, with the same results and units |
 | Fresh frame | Each call of the rule evaluates its body in a frame of its own although its scope is empty ([Body Evaluation](#body-evaluation)). Only a rule that is not plain and has an empty scope may have it |
 | Step | The rule is a step rule of a direct left recursion ([Rule calls](#rule-calls)): it is called only from the body of its leader, and its body begins with the left call of the leader, which the immediate of that `CALL` marks left. Only a rule that is not a leader, is not memoized unless it is transient, and is not plain may be a step rule. A rule that is not marked runs every call as `CALL` describes, with the same results and units |
@@ -150,6 +151,17 @@ and whether a rule is
 [pass-independent](../runtime/parsing.md#pass-independent-rules): a rule without
 `Recovers` is, unless the parse inserts and the rule is marked `Missing`. A module
 does not store pass independence.
+
+A rule may carry the bit `Adoptable`: a recovery pass of a batch parse or a stream
+may take the strict pass's result of the rule in place of an evaluation. The bit is
+set, by the analysis of the module, on a rule that is pass-independent in the parses
+of the module, is memoized and is **quiet**: its body, with the bodies of the rules
+it reaches through calls of rules that are not memoized, calls no memoized rule and,
+in a module without insertion, holds no repetition (`*`, `+` or `#repeat`; an option
+is none). If the grammar has a left-recursion cycle in the parses of the module, the
+rule is also quiet in the strict program, with no repetition. The text of the grammar
+decides, so a skip that never runs counts. The recovery passes of an incremental parse
+do not read the bit.
 
 ## Rule Calls
 

@@ -555,3 +555,37 @@ func TestStrictModuleMemoization(t *testing.T) {
 		}
 	}
 }
+
+// TestModuleAdoptableMarks checks the Adoptable marks of a module and of its insertion module.
+func TestModuleAdoptableMarks(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `rule main = item* gap? $$
+rule item = (kw "1" / kw "2" / name "3" / name "4" / outer "5" / outer "6") #recover(skip=[^;]* ";")
+rule kw = "if" !idc
+rule idc = [a-z]
+rule name = w "_"?
+rule w = [a-z]+
+rule outer = "(" kw ")"
+rule gap = "," #missing`)
+	ins, err := prog.insertionProgram()
+	if err != nil {
+		t.Fatal(err)
+	}
+	marked := func(m *bytecode.Module) []string {
+		var names []string
+		for _, r := range m.Rules {
+			if name := m.Strings[r.Name]; r.Adoptable && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+		slices.Sort(names)
+		return names
+	}
+	m := prog.Module()
+	if got, want := marked(m), []string{"kw"}; !slices.Equal(got, want) {
+		t.Errorf("adoptable rules %v, want %v", got, want)
+	}
+	if got, want := marked(ins.Module()), []string{"kw", "name"}; !slices.Equal(got, want) {
+		t.Errorf("adoptable rules with insertion %v, want %v", got, want)
+	}
+}
