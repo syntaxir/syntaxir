@@ -232,6 +232,10 @@ const (
 	// DocPassCaptureKeepsRecovery keeps the recovery memo of a Document after the strict pass of a
 	// parse that it decides, so that the capture of a snapshot stops for memory instead.
 	DocPassCaptureKeepsRecovery
+	// DocPassStrictReadWrites lets a recovery pass's read of the strict memo of a Document change the
+	// entry that it reads: stamp it as seen, apply the pending edits to it in place and read the index
+	// of the position.
+	DocPassStrictReadWrites
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
