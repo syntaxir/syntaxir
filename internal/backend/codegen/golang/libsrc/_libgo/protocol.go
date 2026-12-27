@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol83 is declared because the library implements protocol version 83. Version 83 adds
+// Protocol84 is declared because the library implements protocol version 84. Version 84 adds the
+// field Parser.Strict, flow.strict: whether the parse is the strict pass of a parse with recovery
+// enabled, in which every #recover is inert. Generated code of version 84 reads it at each #recover
+// whose recovery the analysis does not prove sure, so it does not build against the library of an
+// earlier version.
+// Version 83 adds
 // TNodeAs, through which the typed table of a generated parser hands out a string node that it makes
 // from the offsets of a match, in the storage of the published string nodes, as a node of its named
 // type, and the split memo door of the typed library: CallMemoBegin and CallMemoEnd, which are
@@ -151,7 +156,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol83 = 83
+const Protocol84 = 84
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56

@@ -181,6 +181,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "(p.Document != nil)" // parenthesized: a guard negates it
 	case prim.OpUntrackedInPlace:
 		return "p.UntrackedInPlace"
+	case prim.OpStrict:
+		return "p.Strict"
 	case prim.OpResumeStart:
 		x := c.Imm.(prim.Resume)
 		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Seeded)
