@@ -427,6 +427,40 @@ func TestReserveBackfillAssumesTheDeadlineOfAnUndatedHolder(t *testing.T) {
 	}
 }
 
+// TestReserveBackfillAssumedDeadlineFreesItsSlot checks that the slot rule counts a holder that records no deadline
+// as holding its queue slot until the deadline assumed for it, as the shadow time counts its memory: a job of the
+// same lane that would hold a slot past the shadow time passes when the undated holder's slot is free by then.
+func TestReserveBackfillAssumedDeadlineFreesItsSlot(t *testing.T) {
+	mem := t.TempDir()
+	hp, hs := slotHolder(t, mem, 1)
+	holdAdmitted(t, mem, hp, hs, strconv.Itoa(20*gbytes), "2", "heavy", time.Now().Add(-time.Hour))
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	write(t, filepath.Join(mem, "reserve", "waitslot", head), "ts-heavy 2 "+hstart+"\n", 0o644)
+	if got := admit(t, mem, withSlot(job(1, 36000), mem, "ts-heavy", "2")); got != "admitted cpu=4" {
+		t.Errorf("a job of the head's lane beside an undated holder whose slot is free at the shadow time: got %q", got)
+	}
+}
+
+// TestReserveBackfillKeepsAJobWithoutALimitUndated checks a holder of this copy whose times record no limit (the
+// deadline 0): no deadline bounds it, and none is assumed for it, so the head that needs it to end has no shadow time.
+func TestReserveBackfillKeepsAJobWithoutALimitUndated(t *testing.T) {
+	mem := t.TempDir()
+	pid, start := liveJob(t)
+	holdAdmitted(t, mem, pid, start, strconv.Itoa(20*gbytes), "2", "heavy", time.Now())
+	if err := os.MkdirAll(filepath.Join(mem, "reserve", "times"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(mem, "reserve", "times", pid), fmt.Sprintf("%d 0 %s\n", time.Now().Unix(), start), 0o644)
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	if got := admit(t, mem, job(4, 36000)); got != "admitted cpu=4" {
+		t.Errorf("a long job beside a holder without a limit: got %q", got)
+	}
+}
+
 // TestReserveBackfillGuardsAHeadThatFitsNow checks that a job first in line that fits now (it has not looked since
 // the room freed) keeps its room: a later job passes only when both fit.
 func TestReserveBackfillGuardsAHeadThatFitsNow(t *testing.T) {
@@ -449,7 +483,8 @@ func TestReserveBackfillGuardsAHeadThatFitsNow(t *testing.T) {
 // than any limit), however much room is free, so it never admits a job that the shadow time holds back; a reset of the
 // state by the earlier copy, which sees a new barrier first, is undone at the next look of the current one; the
 // earlier copy counts the holders of the current one, whose times it does not read, and removes none of them; and a
-// holder of the earlier copy, which records no deadline, counts in the current one with none.
+// holder of the earlier copy, which records no deadline, counts in the current one with the deadline assumed for it,
+// its admission plus the longest limit of a plan, and with none once that has passed.
 func TestReserveBackfillBesideTheEarlierCopy(t *testing.T) {
 	mem, _, head, _ := backfillLedger(t)
 	if got := admit(t, mem, job(4, 600)); got != "admitted cpu=4" {
@@ -487,7 +522,8 @@ func TestReserveBackfillBesideTheEarlierCopy(t *testing.T) {
 		t.Errorf("the earlier copy's job after the state was restored: got %q", got)
 	}
 
-	// A holder of the earlier copy has no deadline: the head that needs it to end has no shadow time.
+	// A holder of the earlier copy records no deadline: the head that needs it to end has the assumed one as its
+	// shadow time, and none once the holder outlives it.
 	fresh := t.TempDir()
 	first := job(20, 600)
 	first.earlier = true
@@ -501,8 +537,24 @@ func TestReserveBackfillBesideTheEarlierCopy(t *testing.T) {
 	h, hstart := liveJob(t)
 	barrierOf(t, fresh, h, hstart, "heavy")
 	waitsFor(t, fresh, h, 30*gbytes, 2)
+	if got := admit(t, fresh, job(4, 36000)); !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "its shadow time") {
+		t.Errorf("a job past the assumed deadline of a holder of the earlier copy: got %q", got)
+	}
+	if got := admit(t, fresh, job(4, 600)); got != "admitted cpu=4" {
+		t.Errorf("a job that ends by the assumed deadline of a holder of the earlier copy: got %q", got)
+	}
+	adopt(t, fresh)
+	records, _ := filepath.Glob(filepath.Join(fresh, "reserve", "holders", "*"))
+	at := time.Now().Add(-9 * time.Hour)
+	for _, f := range records {
+		if _, err := os.Stat(filepath.Join(fresh, "reserve", "times", filepath.Base(f))); err != nil {
+			if err := os.Chtimes(f, at, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	if got := admit(t, fresh, job(4, 28800)); got != "admitted cpu=4" {
-		t.Errorf("a long job beside a holder of the earlier copy: got %q", got)
+		t.Errorf("a long job beside a holder of the earlier copy past its assumed deadline: got %q", got)
 	}
 }
 

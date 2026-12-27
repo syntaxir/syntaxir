@@ -37,7 +37,7 @@ func TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory(t *testin
 	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+	fakeHolder(t, reserve, holder.Process.Pid)
 
 	start := func(tag string, extra ...string) *exec.Cmd {
 		c := exec.Command("bash", scriptPath(t, "testslot.sh"), work, run, tag)
@@ -87,7 +87,7 @@ func TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory(t *testin
 // beside the holder pass it, end to end through testslot.sh: the first four run to their end while it waits,
 // the fifth waits behind it, queue-status.sh shows the passes, and when the holder is gone the heavy job runs
 // before the fifth. The holder is a fake, as in TestHeavySlotJobHoldsTheRoomAgainstALightJobWhileItWaitsForMemory.
-// The fake has no deadline, so the heavy job has no shadow time, and the light jobs share its lane (the light lane
+// The fake has no deadline known (fakeHolder), so the heavy job has no shadow time, and the light jobs share its lane (the light lane
 // is off): with one test slot, the slot rule would hold every light job back, since each would take the only slot
 // that the heavy job needs (TestReserveBackfillKeepsTheHeadsSlotWithoutAShadowTime). Two slots leave it one, so that only the
 // count of passes decides.
@@ -109,7 +109,7 @@ func TestLightJobsPassAWaitingHeavyJobAtMostTheBypassLimit(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+	fakeHolder(t, reserve, holder.Process.Pid)
 
 	start := func(tag string, extra ...string) *exec.Cmd {
 		args := []string{scriptPath(t, "testslot.sh"), work, run, tag}
@@ -207,7 +207,7 @@ func TestASharedJobThatArrivedFirstRunsBeforeALaterTestSlotJob(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+	fakeHolder(t, reserve, holder.Process.Pid)
 	started := func(c *exec.Cmd) *exec.Cmd {
 		if err := c.Start(); err != nil {
 			t.Fatal(err)
@@ -313,7 +313,7 @@ func TestARefusedSharedJobDoesNotHoldTheTurnOfTheBarrier(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(reserve, "holders"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(reserve, "holders", fmt.Sprint(holder.Process.Pid)), fmt.Sprintf("%d 4294967296 2 fake shared\n", holder.Process.Pid), 0o644)
+	fakeHolder(t, reserve, holder.Process.Pid)
 	part := func(tag, gb string) *exec.Cmd {
 		c := exec.Command("bash", scriptPath(t, "benchlock.sh"), tag, work, run, tag)
 		c.Env = append(slices.Clone(env), "SXIR_MEM_RESERVE_GB="+gb)
@@ -359,5 +359,18 @@ func TestARefusedSharedJobDoesNotHoldTheTurnOfTheBarrier(t *testing.T) {
 	ev := jobEvents(t, run)
 	if i, j := slices.Index(ev, "end g.test-long-print"), slices.Index(ev, "start g.test-long"); i < 0 || j < 0 || i > j {
 		t.Errorf("the barrier's part does not run before the part that it refused: %v", ev)
+	}
+}
+
+// fakeHolder writes the reservation of 4 GiB and 2 threads of the live process pid, as an earlier copy of
+// memguard-lib.sh does: no times, so no deadline of its own. The record is dated past the longest time limit of a
+// plan, so that the deadline assumed for it (mg_res_assumed_end) has passed and it has none known.
+func fakeHolder(t *testing.T, reserve string, pid int) {
+	t.Helper()
+	f := filepath.Join(reserve, "holders", fmt.Sprint(pid))
+	write(t, f, fmt.Sprintf("%d 4294967296 2 fake shared\n", pid), 0o644)
+	at := time.Now().Add(-9 * time.Hour)
+	if err := os.Chtimes(f, at, at); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -557,8 +557,8 @@ mg_res_snap() {
 # and the light ones'). With locked (after mg_res_snap) it removes the records of the dead, and the times of holders that
 # have no record (reserve/times/<pid> of a holder that an older copy removed); a look takes a pid that exists for the
 # holder. It also lists the holders for the shadow time of the barrier (mg_res_shadow): mg_hold_end, the deadline of
-# each (reserve/times/<pid>, written at its admission; when it has none, or the record is not its own, the deadline
-# assumed for it, mg_res_assumed_end, and empty when that has passed too), with mg_hold_bytes, mg_hold_cpus and
+# each (reserve/times/<pid>, written at its admission, empty for a job without a limit; when it has no record of its
+# own, the deadline assumed for it, mg_res_assumed_end, and empty when that has passed too), with mg_hold_bytes, mg_hold_cpus and
 # mg_hold_light, and mg_pid_end, the deadline of each by its pid ("none" for none).
 # The start in a holder record (and in the ledger) is the process
 # start (ps lstart), which tells the process from a later one with its pid; it includes the time the job waited in the
@@ -582,9 +582,13 @@ mg_res_usage() {
     [ "$cl" != light ] || lcpus=$((lcpus + c)) lused=$((lused + r))
     ta= te= ts=
     { read -r ta te ts < "$d/times/$p"; } 2>/dev/null || true
-    case $te in '' | 0 | *[!0-9]*) te= ;; esac
-    [ "$ts" = "$st" ] || te=
-    [ -n "$te" ] || mg_res_assumed_end "$f" "$p" "$st $r"
+    # A record of its own with the deadline 0 is a job of this file without a limit, which no deadline bounds.
+    if [ -n "$ts" ] && [ "$ts" = "$st" ]; then
+      case $te in '' | 0 | *[!0-9]*) te= ;; esac
+    else
+      te=
+      mg_res_assumed_end "$f" "$p" "$st $r"
+    fi
     mg_hold_end[i]=$te mg_hold_bytes[i]=$r mg_hold_cpus[i]=$c mg_hold_light[i]=0 mg_pid_end[p]=${te:-none}
     [ "$cl" != light ] || mg_hold_light[i]=1
     i=$((i + 1))
@@ -602,8 +606,9 @@ mg_res_usage() {
 # deadline that it is assumed to have: its admission, the time its holder RECORD was written (once, at its admission or
 # its rerun's, by every copy of this file), plus the longest time limit of a plan (mg_time_ceil). A holder of an
 # earlier copy, which records no times, has a deadline that its own watch keeps, the limit of its plan from its
-# admission, so that it ends by then; only a limit that the job declares longer (SXIR_TIME_LIMIT) or that grows
-# for a share below its plan (mg_res_try) may outlast the assumption. Such a holder, alive past its assumed deadline,
+# admission, so that it ends by then; only a limit that the job declares longer (SXIR_TIME_LIMIT), a floor raised
+# past the ceiling (SXIR_TIME_FLOOR_S), a limit that grows for a share below its plan (mg_res_try), and a copy older
+# than the time limits, whose jobs have none, may outlast the assumption. Such a holder, alive past its assumed deadline,
 # has none again (te empty), so that the barrier's job waits for its end as for an unknown one. Without it, the
 # barrier's job that needs such a holder to end would have no shadow time, and the jobs that pass it as they fit
 # could keep it waiting for as long as they keep coming. The admission is read once for the holder's reservation (its
@@ -962,7 +967,7 @@ mg_res_judge() {
 # declares a longer one), grown for a job first in line that starts with fewer threads than its plan, or the time a
 # rerun has left; the watch of a job stops it at its deadline. A holder that records no deadline (one of an earlier
 # copy of the scripts) counts as ending by its admission plus the longest limit of a plan (mg_res_assumed_end), which
-# its own watch keeps unless its job declared a longer limit. One that outlives that leaves no shadow time while the
+# its own watch keeps in most cases (mg_res_assumed_end lists the others). One that outlives that leaves no shadow time while the
 # barrier's job needs it to end, and jobs then pass as they fit and leave it its queue slot: the wait is bounded by
 # that holder's end and the longest deadline of the jobs that passed before it. A later waiter never takes the barrier from it, and the next barrier starts at zero passes. A waiter
 # that reserves, ends or dies leaves the order. An exclusive job (a timed run) does not wait

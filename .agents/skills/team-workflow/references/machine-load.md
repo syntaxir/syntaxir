@@ -216,7 +216,9 @@ jobs, and a different light slot count changes which light slots a job may take.
   `SXIR_TIME_LIMIT` declares more), grown for a job first in line that starts with fewer threads than its
   plan, or what a rerun has left. A holder that records no deadline (one of an older copy of the scripts,
   which records no times) counts as ending by its admission (when its holder record was written) plus the
-  8 hours, a deadline its own watch keeps unless its job declared a longer limit. Only one that outlives that
+  8 hours. Its own watch keeps that deadline, except for a job that declared a longer limit or raised the
+  floor past it, a limit grown for a share below its plan, and a copy older than the time limits, which has
+  none. Only one that outlives that
   leaves no shadow time while the barrier's job needs it to end: jobs that fit then pass when they leave it
   its slot, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
   of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
