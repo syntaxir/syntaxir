@@ -85,13 +85,26 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
-	used := c.MemoryUsed()
-	if used > c.Limits.Memory && c.memP.dropReread(c.Limits.Memory, used) {
+	used, rise := c.memoryCheck()
+	if used > c.Limits.Memory && c.memP.dropReread(c.Limits.Memory, used, rise) {
 		used = c.MemoryUsed()
+		c.memSeen = used
 	}
 	if used > c.Limits.Memory {
 		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitMemory, Limit: c.Limits.Memory, Used: used}})
 	}
+}
+
+// memoryCheck returns the memory count at a check and its increase since the previous check, which
+// it then records: the increase is the Requested of the memory stop of a parse that releases what
+// it kept for its recovery pass (spec/runtime/parsing.md#memory-limit).
+func (c *BudgetControl) memoryCheck() (used, rise uint64) {
+	used = c.MemoryUsed()
+	if used > c.memSeen {
+		rise = used - c.memSeen
+	}
+	c.memSeen = used
+	return used, rise
 }
 
 // MemoryUsed returns the memory count of the parse, in bytes.

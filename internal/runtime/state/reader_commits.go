@@ -259,8 +259,8 @@ func (p *Parser) dropBelow(w int) {
 		}
 		r.end = f
 		if c := p.Control; c != nil && c.Limits.Memory != 0 {
-			if used := c.MemoryUsed(); used > c.Limits.Memory {
-				p.dropReread(c.Limits.Memory, used) // keeping the units would pass the limit, which the strict pass did not
+			if used, rise := c.memoryCheck(); used > c.Limits.Memory && p.dropReread(c.Limits.Memory, used, rise) {
+				c.memSeen = c.MemoryUsed() // keeping the units would pass the limit, which the strict pass did not
 			}
 		}
 	}

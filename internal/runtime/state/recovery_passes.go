@@ -52,16 +52,16 @@ func (p *Parser) rereadBytes() uint64 {
 }
 
 // dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
-// passes the memory limit, the limit of the parse, with used the memory count with them: the
-// strict pass goes on alone, and the recovery pass that would read them again stops for memory
+// passes the memory limit, the limit of the parse, with used the memory count with them and rise
+// its increase since the previous check: the strict pass goes on alone, and the recovery pass that would read them again stops for memory
 // before it starts (RereadStop). Dropping them lowers the count. It reports whether it dropped
 // them. It is safe on a nil receiver.
-func (p *Parser) dropReread(limit, used uint64) bool {
+func (p *Parser) dropReread(limit, used, rise uint64) bool {
 	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
 		return false
 	}
 	p.reread = nil
-	p.rereadStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used}
+	p.rereadStop = &runtime.LimitError{Kind: runtime.LimitMemory, Limit: limit, Used: used, Requested: rise}
 	return true
 }
 
