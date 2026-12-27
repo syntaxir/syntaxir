@@ -13,8 +13,10 @@ import (
 const emptyInfixRule = `rule e = #operators { operand "x"; operand ""; %s }`
 
 // emptyInfixCases are the grammars of TestOperatorsEmptyInfixTerminates, with the results that
-// some inputs must give on every backend. The last grammar parses an expression after the right
-// operand of an empty operator: that expression is no right operand, so it applies the operator.
+// some inputs must give on every backend. In the grammar with "+" the right operand of "+" applies
+// the empty operator, which binds more tightly and so is not applied again to the whole expression.
+// The last grammar parses an expression after the right operand of an empty operator: that
+// expression is no right operand, so it applies the operator.
 var emptyInfixCases = []struct {
 	levels string
 	start  string
@@ -31,6 +33,9 @@ var emptyInfixCases = []struct {
 		"xx": `(lhs:"x"@e op:"" rhs:"x"@e)@e`,
 	}},
 	{levels: `level { infix right "" }; level { infix right "" }`},
+	{levels: `level { infix left "+" }; level { infix left "" }`, want: map[string]string{
+		"x+x": `(lhs:"x"@e op:"+" rhs:(lhs:"x"@e op:"" rhs:""@e)@e)@e`,
+	}},
 	{levels: `level { infix right "" }`, start: `rule s = e "," e` + "\n", want: map[string]string{
 		"x,": `((lhs:"x"@e op:"" rhs:""@e)@e "," (lhs:""@e op:"" rhs:""@e)@e)@s`,
 	}},
@@ -58,7 +63,7 @@ func TestOperatorsEmptyInfixTerminates(t *testing.T) {
 	for _, c := range emptyInfixCases {
 		src := "@start\n" + c.start + strings.Replace(emptyInfixRule, "%s", c.levels, 1)
 		prog := mustCompile(t, src)
-		for _, in := range []string{"x", "", "xx", "xxx", "x,", ","} {
+		for _, in := range []string{"x", "", "xx", "xxx", "x+x", "x,", ","} {
 			first := ""
 			for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 				done := make(chan string, 1)
