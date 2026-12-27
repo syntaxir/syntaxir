@@ -91,7 +91,7 @@ func (p *primPrinter) exprType(e code.Expr) code.Type {
 		case tval.OpStr:
 			return code.TStatic(p.exprType(e.Args[0]).Handle)
 		case tval.OpOffsets:
-			return code.TStr(string(e.Imm.(tval.Type)))
+			return code.TStr(e.Imm.(tval.Offsets).Type)
 		case tval.OpEval:
 			if name := e.Imm.(tval.Eval).Type; !m.Static(name).IsList() {
 				return code.TStatic(name)
@@ -271,6 +271,20 @@ func (t *TypedGen) strNode(name string) string {
 	return strHelper("tstr", name)
 }
 
+// strOffsets returns the value of the string node type of x that the input between the offsets start and end makes, as
+// a register holds it (tval.offsets): toff_name, or tlit_name for the match of a literal.
+func (t *TypedGen) strOffsets(x tval.Offsets, start, end string) string {
+	t.strNode(x.Type)
+	if !x.Literal {
+		return fmt.Sprintf("%s(p, %s, %s)", strHelper("toff", x.Type), start, end)
+	}
+	if t.listsDeclared && !t.strLits[x.Type] {
+		panic("internal error: a typed table printed after the typed values holds offsets of literals of " + x.Type + ", for which they declare no function")
+	}
+	t.strLits[x.Type] = true
+	return fmt.Sprintf("%s(p, %s, %s, %q)", strHelper("tlit", x.Type), start, end, x.Text)
+}
+
 // strBox returns the value of the runtime of the offsets o of a value of the string node type name (tbox_name).
 func (t *TypedGen) strBox(name, o string) string {
 	t.strNode(name)
@@ -349,30 +363,45 @@ func (t *TypedGen) joinHold(reg, name, o string) string {
 // strNames returns the string node types of strs, sorted.
 func (t *TypedGen) strNames() []string { return slices.Sorted(maps.Keys(t.strs)) }
 
-// strDecls writes the type of the offsets and, for each string node type of strs, the function that makes its
-// node from offsets and the one that makes the match cell of the runtime that holds them.
+// strDecls writes the type of the offsets and, for each string node type of strs, the functions that make a
+// register of it (strOffsets), the function that makes its node from offsets and the one that makes the match
+// cell of the runtime that holds them.
+//
+// Offsets stand for a text only where a text is a slice of the input. The text of a reader's input is a copy that
+// Memory counts, and the copies of short texts share a snapshot only while the texts are taken in the order of the
+// input (streamText in the library). A store takes them later, after the rest of its rule, so on reader input the
+// register takes the match cell at the match, as the parser without static types does, with the constant of a
+// literal: the same copies in the same order. The cell is made in a function that never inlines, so that the
+// functions that test for reader input do, and string input pays the test alone.
 //
 // The runtime holds one match cell per memoized match, which it publishes once, so every value that holds the
 // cell shares its node. A node is made at the place that stores the value (tval.str), which a parse may
 // evaluate more than once for one memoized match, so the memo entry holds a match cell as the runtime's entry
 // does, and the offsets that it hands out are that cell: a place that stores them publishes the cell, and the
 // cell of the runtime that holds them (tbox_name) is that cell, which publication makes the node of when the
-// result takes it. Offsets that no memo entry handed out have no cell, as the match cell of a call that the
-// runtime does not memoize is its own: a place makes the node of them, and the runtime a cell.
+// result takes it. Offsets of string input that no memo entry handed out have no cell, as the match cell of a call
+// that the runtime does not memoize is its own: a place makes the node of them, and the runtime a cell.
 func (t *TypedGen) strDecls(b *strings.Builder) {
 	if len(t.strs) == 0 {
 		return
 	}
-	fmt.Fprintf(b, "// %[1]s holds a value of a string node type as the offsets of its match, or as the match cell that the\n// memo entry of a rule handed out, which stands for the offsets.\ntype %[1]s struct {\n\tstart, end int\n\tc          *%[2]s.TMatch\n}\n\n", strType, libAlias)
+	fmt.Fprintf(b, "// %[1]s holds a value of a string node type as the offsets of its match, or as the match cell that stands\n// for them: the one that the memo entry of a rule handed out, or on reader input the one made at the match.\ntype %[1]s struct {\n\tstart, end int\n\tc          *%[2]s.TMatch\n}\n\n", strType, libAlias)
 	for _, name := range t.strNames() {
 		// The node comes from the storage of the published string nodes, as publication's copy of a match
 		// cell does (TMatchAs).
-		fmt.Fprintf(b, "// %[4]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// memo entry's cell, or a new node if they have none.\nfunc %[4]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.strRef(name), strHelper("tstr", name))
+		fmt.Fprintf(b, "// %[4]s returns the %[1]s node of the input between the offsets of o: the published node of their\n// match cell, or a new node if they have none.\nfunc %[4]s(p *TParser, o %[2]s) *%[3]s {\n\tif o.c != nil {\n\t\treturn TMatchAs[%[3]s](p.Ext, o.c)\n\t}\n\tv := p.Ext.(*tslabs).TAllocMatch()\n\tv.Value = p.Text(o.start, o.end)\n\tv.Span = Span{Start: p.At(o.start), End: p.At(o.end)}\n\treturn TNodeAs[%[3]s](v)\n}\n\n", name, strType, t.strRef(name), strHelper("tstr", name))
 		typ := ""
 		if c := t.cellType("m", name); c != "" {
 			typ = "\t" + c + "\n"
 		}
-		fmt.Fprintf(b, "// %[4]s returns the match cell of the runtime of the %[1]s value of the offsets o: the cell of their memo\n// entry, or a new cell if they have none.\nfunc %[4]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[5]s(o.start, o.end, p.Text(o.start, o.end), false)\n%[3]s\treturn m\n}\n\n", name, strType, typ, strHelper("tbox", name), t.G.offsetsCellMethod())
+		fmt.Fprintf(b, "// %[4]s returns the match cell of the runtime of the %[1]s value of the offsets o: their match cell, or a\n// new cell if they have none.\nfunc %[4]s(p *TParser, o %[2]s) any {\n\tif o.c != nil {\n\t\treturn o.c\n\t}\n\tm := p.%[5]s(o.start, o.end, p.Text(o.start, o.end), false)\n%[3]s\treturn m\n}\n\n", name, strType, typ, strHelper("tbox", name), t.G.offsetsCellMethod())
+		off, read, cell := strHelper("toff", name), strHelper("tread", name), strHelper("tcell", name)
+		fmt.Fprintf(b, "// %[1]s returns the %[2]s value of the input between the offsets start and end: the offsets, or on reader\n// input the match cell.\nfunc %[1]s(p *TParser, start, end int) %[3]s {\n\tif p.Stream != nil {\n\t\treturn %[4]s(p, start, end)\n\t}\n\treturn %[3]s{start: start, end: end}\n}\n\n", off, name, strType, read)
+		fmt.Fprintf(b, "func %s(p *TParser, start, end int) %s {\n\treturn %s(p, start, end, p.Text(start, end))\n}\n\n", read, strType, cell)
+		fmt.Fprintf(b, "// %[1]s returns the %[2]s value of the match of text between the offsets start and end, as its match cell.\n//\n//go:noinline\nfunc %[1]s(p *TParser, start, end int, text string) %[3]s {\n\tm := p.%[4]s(start, end, text, false)\n%[5]s\treturn %[3]s{c: m}\n}\n\n", cell, name, strType, t.G.offsetsCellMethod(), typ)
+		if t.strLits[name] {
+			fmt.Fprintf(b, "// %[1]s is %[2]s for the match of a literal, whose text is its constant.\nfunc %[1]s(p *TParser, start, end int, text string) %[3]s {\n\tif p.Stream != nil {\n\t\treturn %[4]s(p, start, end, text)\n\t}\n\treturn %[3]s{start: start, end: end}\n}\n\n", strHelper("tlit", name), off, strType, cell)
+		}
 	}
 	for _, reg := range slices.Sorted(maps.Keys(t.joins)) {
 		t.joinDecls(b, reg, t.joins[reg])
@@ -383,12 +412,12 @@ func (t *TypedGen) strDecls(b *strings.Builder) {
 }
 
 // joinDecls writes the register type reg of the held join j and its helpers. A register holds the offsets of the
-// match of a string node, of which no node is made yet, with the match cell that a memo entry handed out for them
-// if one did, as tstr does, and a nil pointer of the node's type as its value v, which marks them and their node
-// type: a value of a string node type is never a nil pointer otherwise. Any other value of the join is v. Each
-// helper tells the two apart by the type of v, so the register is no larger than the offsets and the value. A memo
-// hit sets the cell and not the offsets, so every reader of a register takes the text and the range of the cell if
-// there is one.
+// match of a string node, of which no node is made yet, or the match cell that stands for them, as tstr does, and
+// a nil pointer of the node's type as its value v, which marks them and their node type: a value of a string node
+// type is never a nil pointer otherwise. Any other value of the join is v. Each helper tells the two apart by the
+// type of v, so the register is no larger than the offsets and the value. A memo hit and a match in reader input
+// set the cell and not the offsets, so whatever reads a register takes the text and the range of the cell if there
+// is one.
 func (t *TypedGen) joinDecls(b *strings.Builder, reg string, j *heldJoin) {
 	cases := func(f func(name string) string) string {
 		var c strings.Builder

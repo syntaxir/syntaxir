@@ -59,14 +59,19 @@ long tier, a string node whose range starts at its end, one made of no text, a m
 and a held join that makes the node of other offsets must be caught. `TestHeldJoins` checks which joins each grammar
 holds, and that every function that names no held join is the same, byte for byte, as with no join held: JSON and CSV
 hold none and print the parser of the stage before held joins, and XML holds two joins of its document type
-declarations. The verifier rejects offsets in a join that is not held. `TestTypedLoweringCaptureCosts` checks two costs of
-captures, each with a mutant that must be caught: a capture in an alternative that fails after it leaves no match cell,
-since items that take the second of two alternatives that capture alike need the least Memory of items that take the
-first; and a rule of a named string node type that gives on a capture allocates no more than the parser off, where a
-cell made of offsets would not be fresh and the rule would copy it. A third candidate, a capture of a literal with U+FFFD
-whose mutant reads the text through `Input.Text`, was dropped: on an input with an invalid byte its least Memory equals
-that of the parser off (12141 bytes both), and the mutant's text equals the literal's in code points. The reason for
-the Memory result is not traced. The value check of such captures on invalid UTF-8, among the grammars of
+declarations. The verifier rejects offsets in a join that is not held. `TestTypedLoweringReader` compares the values,
+errors and units of the grammars of this stage on reader input with those on string input, in both units, for four
+shapes of the reads and a source with a size. `TestTypedLoweringCaptureCosts` checks costs of captures, with mutants
+that must be caught. On reader input, read whole, byte by byte and from a source with a size, it requires that the least
+Memory be at most that of the parser off, for items nested 100 and 1000 deep, items side by side, JSON objects, texts
+longer than the snapshot, a captured literal, held joins, memo hits, lists of captures and an Operators Rule, in code
+points and once in bytes. On string input, a capture in an alternative that fails after it leaves no match cell, since
+items that take the second of two alternatives that capture alike need the least Memory of items that take the first;
+and a rule of a named string node type that gives on a capture allocates no more than the parser off, where a cell made
+of offsets would not be fresh and the rule would copy it. A third candidate, a capture of a literal with U+FFFD whose
+mutant reads the text through `Input.Text`, was dropped: on an input with an invalid byte its least Memory equals that
+of the parser off (12141 bytes both), and the mutant's text equals the literal's in code points. The reason for the
+Memory result is not traced. The value check of such captures on invalid UTF-8, among the grammars of
 `TestTypedLoweringValues`, stays.
 
 ## Results
@@ -122,8 +127,9 @@ five parses:
 | JSON, 256 KiB | 4,845,790 → 1,846,462 | 1,894,304 → 1,808,320 | 216 → 213 | 1,807,176 → 1,807,176 |
 | XML, 256 KiB | 9,733,405 → 5,662,349 | 2,158,032 → 2,101,072 | 193 → 191 | 2,098,552 → 2,098,552 |
 
-These figures are of string input. On reader input (`ParseValueReader` and `ParseValueReaderAt`) `Memory` and the
-retained heap can rise, see [Correctness and Tradeoffs](#correctness-and-tradeoffs).
+These figures are of string input, and were taken before the test of the input that each match now makes
+([Correctness and Tradeoffs](#correctness-and-tradeoffs)). Neither the cost of that test nor the figures of reader
+input (`ParseValueReader` and `ParseValueReaderAt`) have been counted.
 
 Against record 228, the least `Memory` falls from 2,480,728 to 1,251,608 on CSV, the figure of the hand edit that set
 the acceptance of the stage, from 3,113,982 to 1,846,462 on JSON and from 6,523,549 to 5,662,349 on XML, with the same
@@ -166,16 +172,17 @@ the grammar, decided over the lowered module, so it does not depend on the input
 
 `Memory` counts the nodes made at the store in the typed result storage, as it counts structs.
 
-On reader input the acceptance of the design record, no rise of `Memory` or of the retained heap, is not met. The parser
-copies the texts of such an input, and short texts share a snapshot of up to 1024 bytes while they lie in it. Off, texts
-are taken at the matches, in the order of the input. On, they are taken at the stores, so a text that begins before the
-last snapshot, such as the key of a JSON member whose value was parsed since, copies up to 1024 bytes again, which its
-node keeps alive. A captured literal, a constant off, is copied from the input as well. This follows from the code and
-has not been measured; `TestTypedLoweringCaptureCosts` parses strings only. Values, errors and units do not change.
+On reader input (`ParseValueReader` and `ParseValueReaderAt`) the match makes the match cell, and the register holds it
+in place of the offsets, as it holds the cell of a memo entry. The parser copies the texts of such an input, and short
+texts share a snapshot of up to 1024 bytes while they lie in it. A text taken at the store, after the rest of its rule,
+can begin before the snapshot, as the key of a JSON member does whose value was parsed since, and would copy up to 1024
+bytes again, which its node keeps alive. Taken at the match, the texts are the copies of the parser off in the same
+order, and the cell of a captured literal holds its constant. Reader input so keeps the match cells that string input
+saves. Every match tests which input it has.
 
 ## Decision and Limits
 
-An experiment, off in every profile. The third stage of the design record is not accepted until reader input takes no
-more `Memory` and retained heap with the setting on than off. The setting is decided for a profile after that, when a
-window has timed it. The large
-grammars of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record 228.
+An experiment, off in every profile. The third stage of the design record is not accepted until the figures of its
+witnesses on reader input show no rise of `Memory` or of the retained heap, and CSV, counted again, stays within its
+margin. The setting is decided for a profile after that, when a window has timed it. The large grammars of the corpus
+keep many values in the dynamic form, for the reasons under Applicability and in record 228.

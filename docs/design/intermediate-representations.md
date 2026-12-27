@@ -235,10 +235,11 @@ the parts of a list that do not follow each other, and a function that leaves el
 the range that it returns.
 
 A value of a string node type may stay as the **offsets** of its match, a register `str<T>`, until an operation that
-stores it makes the node with `tval.str`. A join that holds a string node type may be **held**, a mark that the module
-declares on the join: its registers hold either a value of a struct member, which `tval.hold` puts in, or the offsets of
-a string node, which `tval.up` puts in, and `tval.str` gives the value of the join. The verifier rejects offsets in a
-join that is not held, and the mark on a type that is not a join holding a string node type.
+stores it makes the node with `tval.str`. On reader input the register holds a match cell in their place. A join that
+holds a string node type may be **held**, a mark that the module declares on the join: its registers hold either a value
+of a struct member, which `tval.hold` puts in, or the offsets of a string node, which `tval.up` puts in, and `tval.str`
+gives the value of the join. The verifier rejects offsets in a join that is not held, and the mark on a type that is not
+a join holding a string node type.
 
 The properties that passes ask of an operation are derived from its declaration, not declared beside it, so they cannot
 disagree with it. An operation is **pure**, that is, a call of it can be removed, when it writes nothing, cannot end the

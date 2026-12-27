@@ -49,6 +49,8 @@ from. Where a function may drop a value of the join on such a way, as where a la
 expression at the same position, the join is **held**: its register is a type of its own with two `int32` offsets, the
 match cell of a memo entry and the value, and the node is made where the value is read. The lowering decides the held
 joins statically, over the lowered module, and a parser that holds none prints every function as it would without them.
+On reader input, whose texts are copies, the match makes the match cell instead, and the registers hold it in place of
+the offsets, so the texts are copied once and in the order of the input.
 
 The generated parser holds the stacks, and the pooled parser keeps them as it keeps its kid stack: cleared, within the
 same bound, and not at all under a finite `Memory` limit. `Memory` counts their capacity.
@@ -60,7 +62,7 @@ returns the value of the line, and each operator is applied by the typed functio
 capture frames, the line values and the application of the library. The loop carries the position where the left
 operand starts beside it, so an application that makes a struct reads the range of no operand. The start is read from
 the value only where a line or an operator passes on a value made elsewhere: from the struct, from the match cell that
-a memo entry handed out, or from the offsets of a match without a cell.
+stands for the offsets, or from the offsets of a match without a cell.
 
 An action that reads nothing but captures and constants needs no evaluation context: the rule opens none, and the
 constructor takes the parser and the two offsets of the rule. The finish of a context only sets the range of a struct

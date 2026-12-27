@@ -265,6 +265,9 @@ rule b W = [0-9]+ #atomic`, Inputs: []string{".", "a,12,a,!", "a,", "b,.", "12."
 // setting off.
 var capturedMatch = regexp.MustCompile(`NewMatchOrdinary\(x\d+, p\.Pos, `)
 
+// keptOffsets matches a capture that keeps the offsets of its match, that of a literal with its text.
+var keptOffsets = regexp.MustCompile(` = (?:toff0\(p, x\d+, p\.Pos\)|tlit0\(p, x\d+, p\.Pos, ")`)
+
 // omittedLists is the case whose structs leave a list field out while the elements of another are gathered.
 const omittedLists = "static omitted lists"
 
@@ -488,7 +491,7 @@ func TestTypedLoweringShape(t *testing.T) {
 			}
 		}
 		if c.Name == inlineCaptures.Name {
-			if got := strings.Count(on, " = tstr{start: x"); got != 8 {
+			if got := len(keptOffsets.FindAllString(on, -1)); got != 8 {
 				t.Errorf("%s: %d captures keep the offsets of their matches, want 8", c.Name, got)
 			}
 			if capturedMatch.MatchString(on) || !capturedMatch.MatchString(off) {
@@ -515,6 +518,10 @@ func TestTypedLoweringShape(t *testing.T) {
 	}
 }
 
+// readerCells matches the test for reader input in the functions that make a register of a string node type, without
+// which a register holds the offsets on reader input as well, and a store takes the text.
+const readerCells = `\tif p\.Stream != nil \{\n\t\treturn (?:tread|tcell)\w+\(p, start, end(?:, text)?\)\n\t\}\n`
+
 // captureCostChecks are the costs that the captures of plain string nodes keep with typed-lowering on, each a grammar
 // with a consumer that compares the parser on (ON) with the parser off (OFF) and a mutant of the parser on that the
 // consumer must catch. A consumer checks SAME: true for the parser on, false for the mutant.
@@ -523,6 +530,103 @@ var captureCostChecks = []struct {
 	// mutant matches what the mutant changes in the parser on, and new is its replacement.
 	mutant, new string
 }{
+	{
+		// The texts of reader input are copies, of which short ones share a snapshot of up to 1024 bytes where they
+		// are taken in the order of the input. The key of an item, matched by a rule or captured in place, is stored
+		// after the items below it, so a parser that takes it at the store copies a snapshot for each key. The inputs
+		// are items 100 and 1000 deep, items side by side, and texts longer than the snapshot. The mutant keeps the
+		// offsets on reader input as well.
+		name: "reader", grammar: `type W = node[string]
+type P = { K W; N node[string]; V node[string]; Ps []P }
+type Out = { Ps []P }
+@start
+rule main Out = ps:(p:item ",")* $$ => Out{Ps: map($ps, (e) => e.$p)}
+rule item P = k:key "." n:([a-z]+ #atomic) "=" v:([0-9]+ #atomic) "{" ps:(p:item ",")* "}" => P{K: $k, N: $n, V: $v, Ps: map($ps, (e) => e.$p)}
+rule key W = ([a-z]+) #atomic`,
+		consumer: `func TestCost(t *testing.T) {
+	deep := func(n int) string {
+		return strings.Repeat("ab.cd=12{", n) + "}" + strings.Repeat(",}", n-1) + ","
+	}
+	long := strings.Repeat("abcdefgh", 300)
+	atMost(t, deep(100), deep(1000), strings.Repeat("ab.cd=12{},", 2000), strings.Repeat(long+"."+long+"=12{ab.cd=3{},},", 20))
+}`,
+		mutant: readerCells, new: "",
+	},
+	{
+		// The witness JSON, whose member stores its key after its value: objects nested 100 and 1000 deep, and one of
+		// many members. The mutant is that of "reader".
+		name: "reader-json", grammar: mustRead("../../../../../testdata/grammars/json/json.sxir"),
+		consumer: `func TestCost(t *testing.T) {
+	deep := func(n int) string { return strings.Repeat("{\"k\":", n) + "1" + strings.Repeat("}", n) }
+	atMost(t, deep(100), deep(1000), "{\"k\":\"v\"" + strings.Repeat(",\"key\":\"value\"", 2000) + "}")
+}`,
+		mutant: readerCells, new: "",
+	},
+	{
+		// The match cell of a captured literal holds the constant of the literal, which is no copy of the input. The
+		// mutant takes the text of the literal, longer than the snapshot, from the input.
+		name: "reader-literal", grammar: `type P = { K node[string]; V node[string] }
+type Out = { Ps []P }
+@start
+rule main Out = ps:(p:item ";")* $$ => Out{Ps: map($ps, (e) => e.$p)}
+rule item P = k:"` + strings.Repeat("abcdefgh", 200) + `" "=" v:([0-9]+ #atomic) => P{K: $k, V: $v}`,
+		consumer: `func TestCost(t *testing.T) {
+	atMost(t, strings.Repeat("` + strings.Repeat("abcdefgh", 200) + `=12;", 500))
+}`,
+		mutant: `= tlit0\(p, (x\d+), p\.Pos, "\w+"\)`, new: "= toff0(p, ${1}, p.Pos)",
+	},
+	{
+		// The key of an item is a register of a held join, stored after the items below it: a string node, or a
+		// struct, which has its node at once. The mutant is that of "reader".
+		name: "reader-held-join", grammar: `type F = node[string]
+type A = { X F }
+type V ~ A | F
+type P = { K V; Ps []P }
+type Out = { Ps []P }
+@start
+rule main Out = ps:(p:item ",")* $$ => Out{Ps: map($ps, (e) => e.$p)}
+rule item P = k:val "{" ps:(p:item ",")* "}" => P{K: $k, Ps: map($ps, (e) => e.$p)}
+rule val V = a / word
+rule a A = "(" x:word ")" => A{X: $x}
+rule word F = ([a-z]+) #atomic`,
+		consumer: `func TestCost(t *testing.T) {
+	// deep nests 2n items, whose keys are a and b in turn.
+	deep := func(a, b string, n int) string {
+		return strings.Repeat(a+"{"+b+"{", n) + "}" + strings.Repeat(",}", 2*n-1) + ","
+	}
+	atMost(t, deep("ab", "cd", 50), deep("ab", "cd", 500), deep("ab", "(cd)", 50))
+}`,
+		mutant: readerCells, new: "",
+	},
+	{
+		// The left operand of a right-associative operator waits in a register of the Operators Rule for the
+		// operands nested to its right, whose nodes are made first. The mutant is that of "reader".
+		name: "reader-operators", grammar: `type W = node[string]
+type Bin = { L E; R E }
+type E ~ W | Bin
+type Out = { A E }
+@start
+rule main Out = a:chain $$ => Out{A: $a}
+rule chain E = #operators {
+    operand word
+    level { infix right ">" => Bin{L: $lhs, R: $rhs} }
+}
+rule word W = ([a-z]+) #atomic`,
+		consumer: `func TestCost(t *testing.T) {
+	atMost(t, strings.Repeat("ab>", 100)+"cd", strings.Repeat("ab>", 500)+"cd")
+}`,
+		mutant: readerCells, new: "",
+	},
+	{
+		// The elements of a list take their nodes where they are gathered, before the captures of the same rule that
+		// precede them. A value longer than the snapshot lies between the key and the elements, so a key that is
+		// taken at the store is outside the snapshot of the elements. The mutant is that of "reader".
+		name: "reader-list", grammar: inlineCaptures.Src,
+		consumer: `func TestCost(t *testing.T) {
+	atMost(t, strings.Repeat("ab="+strings.Repeat("1234567890", 120)+"c,;", 100)+"yz")
+}`,
+		mutant: readerCells, new: "",
+	},
 	{
 		// Two alternatives capture the same and differ only in the character after the capture: items that take
 		// the second need the least Memory of items that take the first, so that the capture of the failed
@@ -540,7 +644,7 @@ rule colon P = k:([a-z]+ #atomic) ":" v:([0-9]+ #atomic) => P{K: $k, V: $v}`,
 		t.Errorf("least Memory %d with failed captures, %d without, want equal: %v", second, first, SAME)
 	}
 }`,
-		mutant: `(?m)^(\t+)(\w+ = tstr\{start: (x\d+), end: p\.Pos\})$`, new: "${1}${2}\n${1}_ = p.NewMatch(${3}, p.Pos, p.Text(${3}, p.Pos), true)",
+		mutant: `(?m)^(\t+)(\w+ = toff0\(p, (x\d+), p\.Pos\))$`, new: "${1}${2}\n${1}_ = p.NewMatch(${3}, p.Pos, p.Text(${3}, p.Pos), true)",
 	},
 	{
 		// A rule of a named string node type whose body gives on the value of a capture: the runtime takes the
@@ -565,6 +669,31 @@ rule b W = [0-9]+ #atomic`,
 	},
 }
 
+// readerMemoryCases are the other places that hold offsets, with long inputs that the parsers accept: registers of a
+// held join and lists of it, memo hits of a string rule, lists of captures and captured literals, and the operands of
+// an Operators Rule that take memo hits. On reader input each needs no more least Memory than with the parser off.
+// They have no mutant: these grammars store their texts in the order of the input, where a text that is taken at the
+// store shares the snapshot as well. The checks "reader-held-join", "reader-list" and "reader-operators" prove with a
+// mutant that held joins, lists of captures and operands make their cells at the match. A memo hit has no such
+// check, since it cannot be late: the entry holds the match cell, which is made where the entry is stored, at the end
+// of the rule, so every hit hands out a cell that holds its text.
+var readerMemoryCases = []codegentest.Case{
+	{Name: "held-joins", Src: nodeJoins.Src, Inputs: []string{strings.Repeat("ab;(cd);", 1000) + "ef", strings.Repeat("é;(😁);", 1000) + "é"}},
+	{Name: "memo-hits", Src: memoHitNodes.Src, Inputs: []string{"<" + strings.Repeat("ab", 1200) + ">",
+		"<" + strings.Repeat("ab", 1200) + ">:<" + strings.Repeat("cd", 1200) + ">", "<ab>:<" + strings.Repeat("cd", 1200) + ">"}},
+	{Name: "list-captures", Src: inlineCaptures.Src, Inputs: []string{strings.Repeat("ab=12c,d,e,;cd:0;", 1000) + "yz"}},
+	{Name: "operators", Src: operatorsStringHits.Src, Inputs: []string{"#" + strings.Repeat("<ab>+", 1000) + "<cd>"}},
+}
+
+// mustRead returns the text of the file path.
+func mustRead(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
 // captureCostHelpers are the helpers of the consumers of captureCostChecks.
 const captureCostHelpers = `
 func least(t *testing.T, parse func(string, ...sxirruntime.ParseOption) error, in string) uint64 {
@@ -583,11 +712,48 @@ func least(t *testing.T, parse func(string, ...sxirruntime.ParseOption) error, i
 	}
 	return hi
 }
+
+// atMost checks that no input needs more least Memory from a reader with the parser on than with the parser off,
+// for readers of the whole input, in both units, of single bytes and of a source with a size, or for the mutant that
+// one does.
+func atMost(t *testing.T, inputs ...string) {
+	t.Helper()
+	type reads = func(string, ...sxirruntime.ParseOption) error
+	holds := true
+	for i, in := range inputs {
+		for _, r := range []struct {
+			name    string
+			on, off reads
+		}{
+			{"whole", func(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValueReader(strings.NewReader(s), o...); return err },
+				func(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValueReader(strings.NewReader(s), o...); return err }},
+			{"whole, in the unit bytes", func(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValueReader(strings.NewReader(s), append(o, WithUnit(Bytes))...); return err },
+				func(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValueReader(strings.NewReader(s), append(o, off.WithUnit(off.Bytes))...); return err }},
+			{"single bytes", func(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValueReader(iotest.OneByteReader(strings.NewReader(s)), o...); return err },
+				func(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValueReader(iotest.OneByteReader(strings.NewReader(s)), o...); return err }},
+			{"a source with a size", func(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValueReaderAt(strings.NewReader(s), int64(len(s)), o...); return err },
+				func(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValueReaderAt(strings.NewReader(s), int64(len(s)), o...); return err }},
+		} {
+			on, off := least(t, r.on, in), least(t, r.off, in)
+			t.Logf("input %d of %d bytes read as %s: least Memory %d on, %d off", i, len(in), r.name, on, off)
+			if on > off {
+				holds = false
+				if SAME {
+					t.Errorf("input %d of %d bytes read as %s: least Memory %d on, %d off, want at most", i, len(in), r.name, on, off)
+				}
+			}
+		}
+	}
+	if !SAME && holds {
+		t.Error("no input needs more least Memory than with the parser off, want one that does")
+	}
+}
 `
 
 // TestTypedLoweringCaptureCosts checks the costs of captureCostChecks: that a capture keeps the offsets of its match,
-// so that one in an alternative that fails after it makes no match cell, and that the captures that keep the dynamic
-// form keep the Memory and the allocations of the parser off. Each mutant must be caught.
+// so that one in an alternative that fails after it makes no match cell, that string nodes need no more Memory on
+// reader input than with the parser off (also those of readerMemoryCases), and that the captures that keep the
+// dynamic form keep the Memory and the allocations of the parser off. Each mutant of captureCostChecks must be caught.
 func TestTypedLoweringCaptureCosts(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -595,12 +761,13 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 		t.Skip("builds generated typed parsers")
 	}
 	files := map[string]string{"go.mod": codegentest.GoMod("capcosts")}
-	for _, c := range captureCostChecks {
-		g, err := parseTest(c.grammar)
+	gen := func(grammar string) (on, off string) {
+		t.Helper()
+		g, err := parseTest(grammar)
 		if err != nil {
 			t.Fatal(err)
 		}
-		gen := func(opt map[string]int) string {
+		one := func(opt map[string]int) string {
 			t.Helper()
 			out, err := codegentest.Generate(t, g, common.GenOptions{Package: "capcosts", Module: "capcosts", Start: "main", Lib: common.LibImport, Types: true, Opt: opt})
 			if err != nil {
@@ -608,22 +775,30 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 			}
 			return string(codegentest.MergeGenerated(out))
 		}
-		on, off := gen(typedLoweringOn), gen(nil)
+		return one(typedLoweringOn), one(nil)
+	}
+	// add adds the package pkg of the check name: the parser code, with the consumer of it and the parser off.
+	add := func(name, pkg, code, consumer string, same bool) {
+		files[name+"/"+pkg+"/parser.go"] = code
+		test := "package capcosts\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\t\"testing/iotest\"\n\n\toff \"capcosts/" + name + "/off\"\n\tsxirruntime \"syntaxir.dev/sxir/pkg/runtime\"\n)\n\n" +
+			"var _ = strings.Repeat\n\nfunc ON(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValue(s, o...); return err }\n\n" +
+			"func OFF(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValue(s, o...); return err }\n" + captureCostHelpers + "\n" + consumer + "\n"
+		files[name+"/"+pkg+"/cost_test.go"] = strings.ReplaceAll(test, "SAME", fmt.Sprint(same))
+	}
+	for _, c := range captureCostChecks {
+		on, off := gen(c.grammar)
 		mutant := regexp.MustCompile(c.mutant).ReplaceAllString(on, c.new)
 		if mutant == on {
 			t.Fatalf("%s: the mutant changes nothing", c.name)
 		}
 		files[c.name+"/off/parser.go"] = off
-		for pkg, p := range map[string]struct {
-			code string
-			same bool
-		}{"on": {on, true}, "mutant": {mutant, false}} {
-			files[c.name+"/"+pkg+"/parser.go"] = p.code
-			test := "package capcosts\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\n\toff \"capcosts/" + c.name + "/off\"\n\tsxirruntime \"syntaxir.dev/sxir/pkg/runtime\"\n)\n\n" +
-				"var _ = strings.Repeat\n\nfunc ON(s string, o ...sxirruntime.ParseOption) error { _, err := ParseValue(s, o...); return err }\n\n" +
-				"func OFF(s string, o ...sxirruntime.ParseOption) error { _, err := off.ParseValue(s, o...); return err }\n" + captureCostHelpers + "\n" + c.consumer + "\n"
-			files[c.name+"/"+pkg+"/cost_test.go"] = strings.ReplaceAll(test, "SAME", fmt.Sprint(p.same))
-		}
+		add(c.name, "on", on, c.consumer, true)
+		add(c.name, "mutant", mutant, c.consumer, false)
+	}
+	for _, c := range readerMemoryCases {
+		on, off := gen(c.Src)
+		files[c.Name+"/off/parser.go"] = off
+		add(c.Name, "on", on, fmt.Sprintf("func TestCost(t *testing.T) { atMost(t, %#v...) }", c.Inputs), true)
 	}
 	dir := t.TempDir()
 	for name, text := range files {
@@ -640,6 +815,19 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
+}
+
+// TestTypedLoweringReader checks ParseValueReader and ParseValueReaderAt with typed-lowering on: the values, errors and
+// units of every case of typedLoweringCases equal those of ParseValue of the same input, in both units, for four shapes
+// of the reads and a source with a size.
+func TestTypedLoweringReader(t *testing.T) {
+	t.Parallel()
+	codegentest.EachMode(t, func(t *testing.T) {
+		goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+		for _, m := range codegentest.GeneratedReaderMismatchesOpt(t, goBin, typedLoweringCases, typedLoweringOn) {
+			t.Error(m)
+		}
+	})
 }
 
 // TestTypedLoweringLimitBoundary checks that typed-lowering keeps every event where it was: for each input of

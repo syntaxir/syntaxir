@@ -425,7 +425,8 @@ func (g *Generator) staticValues(r *common.Rule, co *core.OperatorsRule) *Static
 			fmt.Fprintf(&b, "\tcase %s:\n", g.staticType(m, n))
 			if v.held && m.Static(n).String {
 				// A nil pointer marks the offsets of a match of which no node is made (joinDecls). A memo hit
-				// hands out the cell alone, which holds the range in positions: the offsets are not set there.
+				// and a match in reader input give the cell alone, which holds the range in positions: the offsets are
+				// not set there.
 				b.WriteString("\t\tif x == nil {\n\t\t\tif v.c != nil {\n\t\t\t\tstart, _ := v.c.TSpan()\n\t\t\t\treturn start\n\t\t\t}\n\t\t\treturn int(p.At(int(v.start)))\n\t\t}\n")
 			}
 			b.WriteString("\t\treturn int(x.Span.Start)\n")

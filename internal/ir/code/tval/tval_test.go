@@ -161,21 +161,26 @@ func TestExecTyping(t *testing.T) {
 		{"rule call of an undeclared type", call("C", func(*code.Builder) {}), `undeclared static type "C"`},
 		{"rule call of a value, boxed", call("", func(b *code.Builder) { b.Let("w", code.C(OpBox, code.L("v"))) }), "not of a static type"},
 		{"offsets, made a node and boxed", func(b *code.Builder) {
-			b.Let("o", code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1)))
+			b.Let("o", code.CI(OpOffsets, Offsets{Type: "S"}, code.Int(0), code.Int(1)))
 			b.Let("n", code.C(OpStr, code.L("o")))
 			b.Let("w", code.C(OpBox, code.L("o")))
 			b.Let("u", code.CI(OpUp, Type("K"), code.L("n")))
 		}, ""},
 		{"node boxed", func(b *code.Builder) {
-			b.Let("n", code.C(OpStr, code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1))))
+			b.Let("n", code.C(OpStr, code.CI(OpOffsets, Offsets{Type: "S"}, code.Int(0), code.Int(1))))
 			b.Let("u", code.C(OpBox, code.L("n")))
 		}, "S may hold a published string node"},
 		{"join of a node boxed", func(b *code.Builder) {
-			b.Let("n", code.CI(OpUp, Type("K"), code.C(OpStr, code.CI(OpOffsets, Type("S"), code.Int(0), code.Int(1)))))
+			b.Let("n", code.CI(OpUp, Type("K"), code.C(OpStr, code.CI(OpOffsets, Offsets{Type: "S"}, code.Int(0), code.Int(1)))))
 			b.Let("u", code.C(OpBox, code.L("n")))
 		}, "K may hold a published string node"},
-		{"offsets of a struct type", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("A"), code.Int(0), code.Int(1))) }, "A is not a string node type"},
-		{"offsets of an int", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Type("S"), code.BoolC(true), code.Int(1))) }, "bool"},
+		{"offsets of a literal", func(b *code.Builder) {
+			b.Let("n", code.C(OpStr, code.CI(OpOffsets, Offsets{Type: "S", Literal: true, Text: "a"}, code.Int(0), code.Int(1))))
+		}, ""},
+		{"offsets of a struct type", func(b *code.Builder) { b.Let("o", code.CI(OpOffsets, Offsets{Type: "A"}, code.Int(0), code.Int(1))) }, "A is not a string node type"},
+		{"offsets of an int", func(b *code.Builder) {
+			b.Let("o", code.CI(OpOffsets, Offsets{Type: "S"}, code.BoolC(true), code.Int(1)))
+		}, "bool"},
 		{"node of a static value", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("a"))) }, "not one held in the offsets form"},
 		{"rule call of a string node type", call("S", func(b *code.Builder) { b.Let("n", code.C(OpStr, code.L("v"))) }), ""},
 		{"rule call of a string node type, read as a node", call("S", func(b *code.Builder) { b.Let("n", code.CI(OpUp, Type("J"), code.L("v"))) }), "the join J does not hold S"},
