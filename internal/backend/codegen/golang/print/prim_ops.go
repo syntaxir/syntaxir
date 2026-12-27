@@ -366,7 +366,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		}
 		return "any(" + args[0] + ")"
 	case tval.OpOffsets:
-		return strType + "{start: " + args[0] + ", end: " + args[1] + "}"
+		return g.typedGen.strOffsets(c.Imm.(tval.Offsets), args[0], args[1])
 	case tval.OpStr:
 		m := g.table.Module.Module()
 		t := p.exprType(c.Args[0])

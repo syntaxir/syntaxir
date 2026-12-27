@@ -805,9 +805,9 @@ func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
 			if len(s.Dst) == 1 && !s.Dst[0].Reg && w.types[s.Dst[0].Name] != "" && isNull(s.Values[0]) {
 				continue // every read is after an assignment of a value
 			}
-			if x := capturedMatch(s); x != nil && w.types[s.Dst[0].Name] == core.PlainString {
+			if o := capturedMatch(s); o != nil && w.types[s.Dst[0].Name] == core.PlainString {
 				// The capture keeps the offsets of its match, of which a store makes the node.
-				s.Values[0] = code.CI(tval.OpOffsets, tval.Type(core.PlainString), x, code.R(prim.Pos))
+				s.Values[0] = o
 				w.l.captures++
 				break
 			}
