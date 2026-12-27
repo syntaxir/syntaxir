@@ -136,7 +136,8 @@ recovers, with the module's start rules and memoizing what the module memoizes
 (a rule that is a leader only in the module is memoized in the strict module
 exactly when the grammar was compiled with memoization), the marks of recovery
 cover the tests for a strict pass in the code of each module, those of the strict
-module agree with those of the module, and no bytes trail the parts), and that the file is in the canonical encoding: an
+module agree with those of the module, the marks of the rules whose strict results
+a recovery pass may take hold on the calls of each module, and no bytes trail the parts), and that the file is in the canonical encoding: an
 integer longer than its shortest encoding, a string table with a string twice,
 or any other byte the compiler would not write for what the file decodes to
 fails with `invalid compiled grammar`. Canonical is relative to the decoded
