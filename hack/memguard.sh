@@ -130,8 +130,9 @@ case $build in *[[:space:]\']*) die "the build directory '$build' must not hold 
 mkdir -p "$dir" "$build" || die "cannot create $dir and $build"
 
 # reset-history KEY... forgets the reservation history of each KEY (the key that plan reads: a command as
-# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>"), so that its next job plans as a command
-# without history, and its history starts again from that job's peak. A history plans the largest peak of the command's last 10 runs, so a change that lowers a command's peak (a
+# hack/memguard-lib.sh mg_key keys it, or a gate step's "gate:<step>" or "gate:<step>@<digest>", hack/gate.sh
+# run_step), so that its next job plans as a command without history, and its history starts again from that job's
+# peak. A history plans the largest peak of the command's last 10 runs, so a change that lowers a command's peak (a
 # landing that makes a test package hold less memory) reaches its reservation at once only through this, and
 # otherwise after 10 runs. It removes the history under the reservation lock, which a job takes to write its peak,
 # and prints the peak it forgot, or that there was none. Reservations still follow the history: a job whose new peak

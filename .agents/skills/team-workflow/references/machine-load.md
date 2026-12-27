@@ -157,7 +157,11 @@ jobs, and a different light slot count changes which light slots a job may take.
   history is forgotten:
   `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and
   prints the peak it forgot. The key is the command as `mg_key` keys it, or `gate:<step>` for a gate step
-  (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The next
+  (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The step of
+  the affected packages without a step of their own (`test`, `test-long`) runs other packages in each gate, so
+  its key is `gate:<step>@<digest>`, the digest of its sorted packages (`@all` when they could not be
+  computed): the peak of one set of packages plans only a run of that set, and the window ages out peaks of
+  the same work only. The next
   run of the command then plans as one without history (the default above), and its peak starts the
   history again; a peak above that default costs one rerun. The integrator runs it after landing such a
   change, for the keys of the steps whose peak it lowers.
