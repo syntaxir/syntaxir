@@ -895,11 +895,14 @@ func (b *builder) recover(r *core.Recover) core.Node {
 		b.count(N6)
 		return b.dropped(body, r)
 	}
-	if body == r.Body {
+	if body == r.Body && !b.opts.Strict {
 		return r
 	}
 	c := *r
 	c.Body = body
+	if b.opts.Strict {
+		c.Skip = &core.FailNode{}
+	}
 	return b.built(&c, r)
 }
 
