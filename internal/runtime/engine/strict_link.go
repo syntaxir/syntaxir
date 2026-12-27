@@ -19,7 +19,8 @@ type strictLinks struct {
 // family f to the ID of the same rule in strict, the program of the strict pass before it
 // (state.LinkStrict), so that the pass reads the strict memo under the strict program's IDs
 // (state.Parser.MemoLookup). It links each rule set once; a recovery pass calls it before it sets
-// the parser's StrictMemo. The Missing and Recovers facts of the rules are exact on every backend: a
+// the parser's StrictMemo. The pass inserts exactly when prog is an insertion program, which decides
+// which rules are pass-independent (program.Rule.PassIndependent). The Missing and Recovers facts of the rules are exact on every backend: a
 // VM program takes them from the marks of its module (bytecode.RuleInfo), which a loader checks.
 func (prog *Program) linkStrict(strict *Program, b Backend, f state.Family, c *state.BudgetControl) error {
 	b = prog.backend(b)
@@ -40,7 +41,7 @@ func (prog *Program) linkStrict(strict *Program, b Backend, f state.Family, c *s
 	if err != nil {
 		return err
 	}
-	state.LinkStrict(rules, strictRules)
+	state.LinkStrict(rules, strictRules, prog.insertion)
 	prog.links.linked[i][f] = true
 	return nil
 }
