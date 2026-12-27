@@ -131,6 +131,54 @@ func TestRecoverySharingMemory(t *testing.T) {
 	}
 }
 
+// TestRecoverySharingMemoryAgrees checks that every backend hands the same entries to a recovery pass
+// that inserts missing tokens, and counts the same memory for them, in a parse and in a recognition.
+// The strict pass stores entries of the rules item, stmt and call too, which reach the #missing
+// literal, so that a backend that links the rules of such a pass as those of one that does not insert
+// hands more.
+func TestRecoverySharingMemoryAgrees(t *testing.T) {
+	t.Parallel()
+	compiled, err := compileTestSource(`
+rule prog = (item "!" / item)* $$
+rule item = stmt / stmt "?"
+rule stmt = call "," / call
+rule call = name "(" name ")" #missing ";" / name "=" name ";"
+rule name = letter digit
+rule letter = [a-z]
+rule digit = [0-9]
+`, "prog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := engine.Use(runtime.WithLimits(runtime.Limits{Memory: 1 << 30}))
+	const input = "a1=b1;c2(d2);e3=f3;g4(h4;i5=j5;"
+	for _, e := range passEntries {
+		if e.name != "parse" && e.name != "recognize" {
+			continue
+		}
+		// handed returns the number of entries that the backend b hands and the bytes that they count.
+		handed := func(b engine.Backend) (int, uint64) {
+			var on, off state.HandoffStats
+			p := compiled.OnBackend(b)
+			for _, tune := range []state.Tuning{{Handoff: &on}, {Handoff: &off, ShareMut: state.ShareOff}} {
+				if out := e.run(p.WithTuning(tune), input, append(recovering, limits)...); !out.recovered {
+					t.Fatalf("%v, %s: %v, want the recovered parse", b, e.name, out)
+				}
+			}
+			return on.Handed, on.Recovery - off.Recovery
+		}
+		entries, bytes := handed(engine.Closure)
+		if entries == 0 || bytes == 0 {
+			t.Errorf("%s: the closure backend hands %d entries of %d bytes, want some", e.name, entries, bytes)
+		}
+		for _, b := range sharingBackends[1:] {
+			if n, m := handed(b); n != entries || m != bytes {
+				t.Errorf("%v, %s: %d entries of %d bytes handed, on the closure backend %d of %d", b, e.name, n, m, entries, bytes)
+			}
+		}
+	}
+}
+
 // sharingMutants are grammars on which a broken hand-off changes an outcome: an entry of a rule that
 // reaches a #recover answers the recovery pass with the strict failure, and a result that read a
 // seed answers a call in another context.
