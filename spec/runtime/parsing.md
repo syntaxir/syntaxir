@@ -4354,7 +4354,7 @@ where that parse stops. The check at a commit and each observation of the memory
 count are the checks from which `Requested` measures the increase.
 
 A parse that releases cached entries under `Memory`, the kept entries of a reader
-parse or entries of a Document's recovery memo, evaluates the released calls
+parse or a Document's recovery memo, evaluates the released calls
 again in its recovery pass, unless it can answer them from the strict memo. It can
 then count more [compute units](#compute-units) than the same parse without the
 release. Its result is the same unless it reaches an explicit `Compute` limit:
@@ -4365,7 +4365,9 @@ change.
 
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
-the parse, as `ResetHistory` does, and parses from scratch. Retained caches
+the parse, as `ResetHistory` does, and parses from scratch. With recovery enabled it
+drops the recovery memo first, and the strict memo only if that alone still exceeds
+`Memory`, as a Document with recovery off does. Retained caches
 within `Memory` are kept, so a parse that reuses them can fail where a parse
 from scratch would fit; the interruption clears them, and the next parse starts
 without them. The count depends on the backend, so a drop or such an
