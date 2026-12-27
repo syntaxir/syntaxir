@@ -1205,13 +1205,14 @@ So the strict program memoizes as $G$ does, and the class that bounds a
 strict pass is the class of $G^k$ with the strict program: the conditions
 read on $G^k$, with the leaders and cycles of the strict analysis and the
 memoized rules of $G$. Under (L) it is Linear whenever $G$ is, so the class
-of $G$ serves both passes, and
+of $G$ serves both passes.
 [Classification](../runtime/parsing.md#classification) classifies the
-grammar with recovery alone and gives the start rule its budget. Where (L)
-fails, it classifies the strict program on its own as well: a start rule
-with recovery is Linear only when both programs are, each constant of its
-budget is the larger of those of the two programs, and it has no budget if
-either has none.
+grammar with recovery alone and gives the start rule its budget, except
+where a left call in a skip lies on a cycle of rules that the start rule
+reaches. There it classifies the strict program on its own as well: a start
+rule with recovery is Linear only when both programs are, each constant of
+its budget is the larger of those of the two programs, and it has no budget
+if either has none.
 
 ### Lemma 5 (Shared Answers)
 
@@ -1495,12 +1496,15 @@ many times could repeat the work of its evaluation each time.
 The default budget of a pass is not derived from these bounds. Where a
 default is derived from a class, it is the budget that
 [Classification](../runtime/parsing.md#classification) gives the start
-rule, and it applies to the strict pass whether the parse inserts or not.
-Under (L) that is the budget of $G$; that it is at least the budget of
-$G^k$ with the strict program is not shown, as the remark after Lemma 4
-says. Where (L) fails, each of its constants is the larger of those of the
-two programs, so it is at least the budget of the program of each pass. A
-recovery pass that inserts has no class and keeps the general default.
+rule, which that section reports and does not apply. It then holds for the
+strict pass, whether the parse inserts or not, and for a recovery pass that
+does not insert. Where the grammar with recovery alone is classified, it is
+the budget of $G$; that it is at least the budget of $G^k$ with the strict
+program is not shown, as the remark after Lemma 4 says. Where the strict
+program is classified as well, each of its constants is the larger of those
+of the two programs, so it is at least the budget of the program of each
+pass. A recovery pass that inserts has no class and keeps the general
+default.
 
 ### Theorem 10 (Memory)
 
