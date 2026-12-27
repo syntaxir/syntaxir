@@ -43,6 +43,9 @@ var docCases = []docCase{
 	{"both fail", `rule main = ("a" ";") #recover(skip="b"+) "!" $$`, []string{"a;!", "bb?", "ac", "a;!"}},
 	{"inserts", `rule main = "x" ";" #missing "y" $$`, []string{"xy", "x", "xz", "x;y", "xy"}},
 	{"recovers", "rule main = item* $$\nrule item = (word \";\") #recover(skip=[^;]* \";\")\nrule word = [a-z]+", []string{"a;b;a;", "a;b;a;", "a;1;a;", "a;1;a;", "a;b;a;", "x", "a;1;a;"}},
+	// An invalid text before which an edit inserts and then deletes text, so that the recovery pass
+	// looks its own results up at the positions that the edits moved them to.
+	{"recovers shifted", "rule main = item* $$\nrule item = (word \";\") #recover(skip=[^;]* \";\")\nrule word = [a-z]+", []string{"ab;1;cd;", "zz;ab;1;cd;", "zz;ab;1;cd;1;", "ab;1;cd;1;", "ab;1;cd;"}},
 	{"lookahead recovers", `rule main = &("a" #recover(skip="b")) "b" $$`, []string{"b", "b", "ab"}},
 	{"limit", `rule main = ("x" ";" #missing)* "y" $$`, []string{"x;y", "xxxxxxxxxxy", "x;y"}},
 	{"twins", strictLinkDocGrammar, []string{"cd", "xy", "x", "cdd", "xyy", "cd"}},
@@ -59,9 +62,10 @@ rule c = "c" "d"
 
 // docDiffs returns the parses of the Documents of c, one per backend, whose results differ from a
 // parse from scratch of their text with the same options, and each parse also without an edit: the
-// Document is created on the first text, then edited to each next one, which replaces the whole text,
-// and parsed twice after each edit.
-func docDiffs(t *testing.T, c docCase, mut state.Tuning) []string {
+// Document is created on the first text, then edited to each next one, and parsed twice after each
+// edit. Each edit replaces the whole text, or, when local is set, only the runes between the prefix
+// and the suffix that the two texts share, so that the entries outside the edit move with it.
+func docDiffs(t *testing.T, c docCase, mut state.Tuning, local bool) []string {
 	t.Helper()
 	prog := mustCompile(t, c.grammar)
 	var diffs []string
@@ -74,7 +78,17 @@ func docDiffs(t *testing.T, c docCase, mut state.Tuning) []string {
 		}
 		for i, text := range c.texts {
 			if i > 0 {
-				if err := d.Edit(0, len([]rune(d.Text())), text); err != nil {
+				from, to := []rune(d.Text()), []rune(text)
+				start, end := 0, len(from)
+				if local {
+					for start < len(from) && start < len(to) && from[start] == to[start] {
+						start++
+					}
+					for end > start && len(to)-(len(from)-end) > start && from[end-1] == to[len(to)-(len(from)-end)-1] {
+						end--
+					}
+				}
+				if err := d.Edit(start, end, string(to[start:len(to)-(len(from)-end)])); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -97,14 +111,16 @@ func docDiffs(t *testing.T, c docCase, mut state.Tuning) []string {
 func TestDocumentRecoveryPasses(t *testing.T) {
 	t.Parallel()
 	for _, c := range docCases {
-		for _, diff := range docDiffs(t, c, state.Tuning{}) {
-			t.Error(diff)
+		for _, local := range []bool{false, true} {
+			for _, diff := range docDiffs(t, c, state.Tuning{}, local) {
+				t.Errorf("local edits %v: %s", local, diff)
+			}
 		}
 	}
 	for _, mut := range []state.Tuning{{DocPassMut: state.DocPassOneMemo}, {DocPassMut: state.DocPassEditStrictOnly}, {PassMut: state.PassStrictOwnID}, {PassMut: state.PassStrictRecovers}} {
 		caught := false
 		for _, c := range docCases {
-			if len(docDiffs(t, c, mut)) > 0 {
+			if len(docDiffs(t, c, mut, false)) > 0 || len(docDiffs(t, c, mut, true)) > 0 {
 				caught = true
 				break
 			}
@@ -122,12 +138,13 @@ const linesGrammar = "rule main = line* $$\nrule line = word #recover(skip=[^\\n
 // TestDocumentRecoveryMemos checks the reuse on each memo: a parse without an edit reuses the root
 // result of each pass, the recovery pass of a first invalid parse reads the results of word from the
 // strict memo, and an edit from valid to invalid text and back is local: the strict pass reuses its
-// memo and the recovery pass, after its first run, its own.
+// memo and the recovery pass, after its first run, its own. The error is on the last line, since the
+// strict pass stops at it and so stores nothing for the lines after it.
 func TestDocumentRecoveryMemos(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 1000)
-	broken := valid[:1500] + "1" + valid[1501:]
+	broken := valid[:2997] + "1" + valid[2998:]
 	for _, b := range docBackends {
 		t.Run(b.String(), func(t *testing.T) {
 			for _, mut := range []int{0, state.DocPassShareNone} {
@@ -153,8 +170,8 @@ func TestDocumentRecoveryMemos(t *testing.T) {
 				if first.Recovery.Evaluated == 0 {
 					t.Fatalf("no recovery pass: %+v", first)
 				}
-				if shared := first.Recovery.MemoHits >= 1000; shared != (mut == 0) {
-					t.Fatalf("mutant %d: the recovery pass reused %d results; a recovery pass reading the strict memo reuses word on each line", mut, first.Recovery.MemoHits)
+				if shared := first.Recovery.MemoHits >= 999; shared != (mut == 0) {
+					t.Fatalf("mutant %d: the recovery pass reused %d results; a recovery pass reading the strict memo reuses word on each of the 999 lines before the error, where the strict pass stopped", mut, first.Recovery.MemoHits)
 				}
 				if mut != 0 {
 					continue
@@ -162,19 +179,19 @@ func TestDocumentRecoveryMemos(t *testing.T) {
 				if s := check("invalid parse without an edit"); s.Strict.Evaluated != 0 || s.Recovery.Evaluated != 0 || s.Strict.Reused != 1 || s.Recovery.Reused != 1 {
 					t.Fatalf("a parse without an edit did not reuse the root result of each pass: %+v", s)
 				}
-				if err := d.Edit(1500, 1501, "a"); err != nil {
+				if err := d.Edit(2997, 2998, "a"); err != nil {
 					t.Fatal(err)
 				}
 				if s := check("valid again"); s.Strict.Evaluated > 20 || s.Recovery != (runtime.PassStats{}) {
 					t.Fatalf("the parse of the valid text again is not local: %+v", s)
 				}
-				if err := d.Edit(1500, 1501, "2"); err != nil {
+				if err := d.Edit(2997, 2998, "2"); err != nil {
 					t.Fatal(err)
 				}
 				if s := check("invalid again"); s.Strict.Evaluated > 20 || s.Recovery.Evaluated > 20 {
 					t.Fatalf("the parse of an invalid text again is not local: %+v", s)
 				}
-				if err := d.Edit(1500, 1501, "a"); err != nil {
+				if err := d.Edit(2997, 2998, "a"); err != nil {
 					t.Fatal(err)
 				}
 				if s := check("valid at last"); s.Strict.Evaluated > 20 || s.Recovery != (runtime.PassStats{}) {
@@ -433,13 +450,16 @@ func TestDocumentRecoveryStreamTop(t *testing.T) {
 }
 
 // TestDocumentRecoveryMemoryRelease checks that a Document whose caches pass its memory limit
-// releases its recovery memo first: it keeps its strict memo and recovery on, and its recovery pass
-// reads the strict memo. The mutant that drops both memos is caught.
+// releases its recovery memo first: after an edit that makes the text valid, a parse under a limit
+// just below what the Document retains keeps its strict memo and recovery on, and a later recovery
+// pass reads the strict memo. The mutant that drops both memos is caught. The error is on the last
+// line, so that the strict memo already holds the lines before it and the parse of the valid text
+// adds few entries to it.
 func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 300)
-	broken := valid[:450] + "1" + valid[451:]
+	broken := valid[:897] + "1" + valid[898:]
 	for _, mut := range []int{0, state.DocPassReleaseBoth} {
 		opts := docRecovering(Closure, state.Tuning{DocPassMut: mut})
 		d, err := prog.NewDocumentWith("main", broken, opts)
@@ -449,26 +469,30 @@ func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 		if _, err := d.Parse(); !isRecovered(err) {
 			t.Fatal(err)
 		}
+		if err := d.Edit(897, 898, "a"); err != nil {
+			t.Fatal(err)
+		}
 		strict := d.Memo()
 		o := opts
 		o.Limits.Memory = d.RetainedBytes() - 1
-		n, err := d.ParseWith(o)
-		if kept := d.Memo() == strict && d.CacheStats().Strict.LiveMemoEntries > 0; kept != (mut == 0) {
-			t.Fatalf("mutant %d: strict memo kept %v, cache %+v", mut, kept, d.CacheStats())
+		if _, err := d.ParseWith(o); err != nil && (mut == 0 || !isLimit(err, runtime.LimitMemory)) {
+			t.Fatalf("mutant %d: the valid text under the limit: %v", mut, err)
+		}
+		cs := d.CacheStats()
+		if kept := d.Memo() == strict && cs.Strict.LiveMemoEntries > 0 && cs.Recovery.LiveMemoEntries == 0; kept != (mut == 0) {
+			t.Fatalf("mutant %d: strict memo kept and recovery memo released %v, cache %+v", mut, kept, cs)
 		}
 		if !d.HasRecoveryMemo() {
 			t.Fatal("releasing the recovery memo turned recovery off")
 		}
-		if !isLimit(err, runtime.LimitMemory) {
-			if got, want := resultJSON(n, err), resultJSON(prog.ParseWith("main", broken, docRecovering(Closure, state.Tuning{}))); got != want {
-				t.Fatalf("mutant %d: under the limit got %s; from scratch %s", mut, got, want)
-			}
-			if mut == 0 && d.Stats().Recovery.MemoHits == 0 {
-				t.Fatalf("the recovery pass after the release read nothing from the strict memo: %+v", d.Stats())
-			}
+		if err := d.Edit(897, 898, "1"); err != nil {
+			t.Fatal(err)
 		}
 		if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", broken, docRecovering(Closure, state.Tuning{}))); got != want {
 			t.Fatalf("mutant %d: after the release got %s; from scratch %s", mut, got, want)
+		}
+		if mut == 0 && d.Stats().Recovery.MemoHits == 0 {
+			t.Fatalf("the recovery pass after the release read nothing from the strict memo: %+v", d.Stats())
 		}
 	}
 }
