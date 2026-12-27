@@ -64,19 +64,25 @@ func (d *Document) retainedBytes() uint64 {
 
 // retainedBesides returns what a pass on the memo pm counts as retained under a memory limit
 // (state.BudgetControl.SetRetained): the history, and the memo table and backend stacks of the
-// other memo, which the parser of the pass does not count itself, unless the pass reads that memo
-// (readsStrict, state.Parser.StrictMemo), which the parser counts. Its own memo table, the child
-// stack and its backend's stacks the parser counts (state.BudgetControl.MemoryUsed).
+// other memo, which the parser of the pass does not count itself. A pass that reads the strict memo
+// (readsStrict, state.Parser.StrictMemo) has its table counted by the parser, and counts here only
+// the backend stacks kept beside it. Its own memo table, the child stack and its backend's stacks
+// the parser counts (state.BudgetControl.MemoryUsed).
 func (d *Document) retainedBesides(pm *pass, readsStrict bool, mut int) uint64 {
 	n := d.historyBytes()
 	if mut == state.DocPassMemoryOwnOnly {
 		return n
 	}
 	for _, other := range d.passes() {
-		if other == pm || readsStrict && other == &d.strict {
-			continue
+		switch {
+		case other == pm:
+		case readsStrict && other == &d.strict:
+			if other.machine != nil && mut != state.DocPassStrictUncounted {
+				n += other.machine.StackBytes()
+			}
+		default:
+			n += other.heldBytes()
 		}
-		n += other.heldBytes()
 	}
 	return n
 }
