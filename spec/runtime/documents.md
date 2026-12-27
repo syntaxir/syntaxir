@@ -136,16 +136,28 @@ the same.
 
 | Operation | Behavior |
 |:--|:--|
-| `doc.Stats()` | `ParseStats` of the last parse, for each [pass](#recovery) and in total. `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
+| `doc.Stats()` | `ParseStats` of the last parse, in total and for each [pass](#recovery). `Evaluated` counts the rule bodies that the parse ran, not those whose evaluation it skipped, `MemoHits` and `ResumedElements` count the two kinds of reuse, and `Reused` is their sum |
 | `doc.CacheStats()` | Point-in-time counts of the retained reuse cache, for each [memo](#recovery), read by the owner of the document |
 | `doc.ResetHistory()` | Drops memo, repetition and reusable parser history and keeps the text, the version, the construction options and the last statistics. The next parse starts fresh. No threshold applies; the caller chooses when to reset. Nodes returned earlier keep the positions of their revisions |
+
+`ParseStats` has the fields `Evaluated`, `Reused`, `MemoHits` and
+`ResumedElements`, and `Strict` and `Recovery`, each a `PassStats` with those
+four counts for one pass. Each count of `ParseStats` is the sum of the counts of
+the two passes. `Recovery` is zero when no recovery pass ran. A parse of a
+Document without [recovery enabled](parsing.md#strict-first-recovery), or
+[strict-only](parsing.md#strict-only-parses), has all its counts in `Strict`.
 
 `CacheStats` has the fields `LiveMemoEntries` (memo entries linked for reuse),
 `RetiredMemoEntries` (retired entries retained for reuse), `RepetitionElements`
 (elements in resumable repetition runs) and `EstimatedBytes` (approximate
-cache-owned backing storage). All four are zero immediately after
-`ResetHistory`. `CacheStats` gives these counts for the strict memo and for the
-recovery memo apart; those of a memo that the Document does not keep are zero.
+cache-owned backing storage), as totals over the memos, and `Strict` and
+`Recovery`, each a `MemoCacheStats` with those four counts for the strict memo or
+the recovery memo and the records and buffers kept beside it. The three entry and
+element counts are the sums of those of the two memos. `EstimatedBytes` also
+counts what the memos share, the edit log among it, so it can exceed the sum of
+the two. A Document without recovery enabled, or strict-only, has its one memo in
+`Strict` and a zero `Recovery`. All counts are zero immediately after
+`ResetHistory`.
 `EstimatedBytes` excludes the text, caller-held result trees,
 shared strings, shared expectation, error and environment payloads, map buckets
 and allocator overhead; it is neither process heap use nor a limit.
