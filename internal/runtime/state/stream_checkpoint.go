@@ -120,6 +120,9 @@ func (p *Parser) CallTop(r *Rule) (*valueimpl.Node, bool) {
 	if p.ckMode == checkpointRecord {
 		return p.Call(r, 0)
 	}
+	// The checkpoint's position is the commit point of the pass: it reads no entry of the strict
+	// memo before it (MemoLookup).
+	p.CommitPoint = max(p.CommitPoint, p.ck.pos)
 	if len(r.Scope.Names) == 0 {
 		return p.InvokePlain(r, 0)
 	}

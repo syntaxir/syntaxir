@@ -297,6 +297,34 @@ rule item = "b" #missing ";"`, "b"},
 		}
 	}
 }
+
+// TestStreamRecoverySharesStrictMemo checks that the recovery pass of a stream reads the entries
+// that the strict pass stored for a pass-independent rule at or after the commit point: it returns
+// what a pass with a memo of its own returns (state.PassStreamFreshMemo) and counts fewer units.
+func TestStreamRecoverySharesStrictMemo(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(`@start rule main = xs:item* #stream $$
+rule item = w:word ";" / w:word #missing "!"
+rule word = [a-z]+`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const input = "ab;cdefghij"
+	for _, b := range streamBackends {
+		q := p.OnBackend(b)
+		fresh := q.WithTuning(state.Tuning{PassMut: state.PassStreamFreshMemo})
+		var shared, own uint64
+		got := streamed(q, input, withUnits(&shared, recovering)...)
+		want := streamed(fresh, input, withUnits(&own, recovering)...)
+		if !got.equal(want) || got.err == "" {
+			t.Errorf("%v: %v, with a memo of its own %v", b, got, want)
+		}
+		if shared >= own {
+			t.Errorf("%v: %d units, with a memo of its own %d", b, shared, own)
+		}
+	}
+}
+
 // TestStreamRecoveryRecursiveStartDiagnostics checks the diagnostics of the recovery pass of a stream
 // whose start rule a nested call reaches, so that its top call is memoized and takes a mark of the
 // recovered errors: the commits settle the errors before them, and the strict pass's error, which
