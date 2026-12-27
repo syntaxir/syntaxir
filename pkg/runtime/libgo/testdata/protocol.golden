@@ -84,7 +84,6 @@ func RunParseSourceConverted[T any](*Rule, ReaderSource, parseOptions, func(*syn
 func RunParseSourceResolved(*Rule, ReaderSource, parseOptions) (syntaxir.dev/sxir/pkg/runtime/value.Node, error)
 func RunParseStream(*Rule, io.Reader, func(syntaxir.dev/sxir/pkg/runtime/value.Node) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
 func RunParseStreamWithBudget(*Rule, io.Reader, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl) error, []syntaxir.dev/sxir/pkg/runtime.ParseOption) error
-func SameSyntaxError(*syntaxir.dev/sxir/pkg/runtime/value.SyntaxError, *syntaxir.dev/sxir/pkg/runtime/value.SyntaxError) bool
 func SetInsertion([]*Rule, []*Rule)
 func SetMemoReport(*string)
 func SetNodeElems(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
