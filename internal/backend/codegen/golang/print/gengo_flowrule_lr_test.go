@@ -41,7 +41,7 @@ func testGeneratedTypedLRBodies(t *testing.T) {
 			t.Fatalf("%s: no unfinished typed LR body", c.Name)
 		}
 		for _, r := range mustCompile(t, c.Src).RuleList {
-			if r.Leader && strings.Contains(string(code), "// "+r.Name+", invoked as by invoke (body inlined)") {
+			if r.Leader && strings.Contains(string(code), "// "+r.Name+", called as by invokePlain (body inlined)") {
 				t.Fatalf("%s: leader %s must keep the growth wrapper", c.Name, r.Name)
 			}
 		}

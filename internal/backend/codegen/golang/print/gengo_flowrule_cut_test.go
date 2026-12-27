@@ -32,8 +32,7 @@ func testGeneratedTypedDirectCuts(t *testing.T) {
 		if !strings.Contains(string(code), "TParse(trules") {
 			t.Fatalf("%s: typed library must be exercised", c.Name)
 		}
-		if !strings.Contains(string(code), "// main, invoked as by invoke (body inlined)") &&
-			!strings.Contains(string(code), "// main, called as by invokePlain (body inlined)") {
+		if !strings.Contains(string(code), "// main, called as by invokePlain (body inlined)") {
 			t.Fatalf("%s: main must use the direct typed route", c.Name)
 		}
 		if c.Name == "typed/direct_cut_callee" && !strings.Contains(string(code), "// part, called as by invokePlain (body inlined)") {
@@ -43,12 +42,7 @@ func testGeneratedTypedDirectCuts(t *testing.T) {
 			if !codegentest.DirectCuts(r.Def.Expr) {
 				continue
 			}
-			inlined := false
-			for _, route := range []string{"invoked as by invoke", "called as by invokePlain"} {
-				marker := "// " + r.Name + ", " + route + " (body inlined)"
-				inlined = inlined || strings.Contains(string(code), marker)
-			}
-			if !inlined {
+			if !strings.Contains(string(code), "// "+r.Name+", called as by invokePlain (body inlined)") {
 				t.Fatalf("%s: cut-bearing %s must use the direct typed route", c.Name, r.Name)
 			}
 		}

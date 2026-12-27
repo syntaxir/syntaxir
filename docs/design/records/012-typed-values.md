@@ -85,7 +85,7 @@ errors and memoization decisions are literally shared. The generator writes the 
   saved-capture backing slices, since their lengths may have shrunk after retaining overwritten values. This releases
   discarded captures from pooled scratch while preserving returned terminals/structs; it does not rely on a later pool GC.
 - **Flat rules** (the rule shapes of the Go generator package). Eligible rule bodies are inlined into the
-  method that calls the rule (`s<id>`, `v<id>` or `i<id>`), each expression
+  method that calls the rule (`s<id>`, `u<id>`, or `v<id>` if the rule is memoized), each expression
   jumping to a label when it fails, with captures in Go variables instead of a
   frame. Where the general code resets to a mark, which undoes the trail, a
   direct rule restores the position, recovered-error count, variable

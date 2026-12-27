@@ -101,25 +101,24 @@ func (g *Generator) resultType(d *flatRule) string {
 	return g.valType()
 }
 
-// flatMethod writes the method name that calls the flat rule r: as invokePlain does if plain
-// (restoring the position and the recovered errors when it fails), otherwise as invoke does. With
+// flatMethod writes the method name that calls the flat rule r as invokePlain does, restoring the
+// position and the recovered errors when it fails, also where the memo runs it (typedCall). With
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
 // the call protocol.
-func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
+func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name string, call bool) {
 	observeBody := g.Observability && g.typed() && (!g.Plain(r) || g.directTypedDocument)
 	if g.Observability && !observeBody {
 		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}
 	m := &g.Methods
-	fmt.Fprintf(m, "// %s, %s (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, comment, name, g.recv(), g.resultType(d))
+	fmt.Fprintf(m, "// %s, called as by invokePlain (body inlined)\nfunc %s(p *%s) (%s, bool) {\n", r.Name, name, g.recv(), g.resultType(d))
 	if call {
 		m.WriteString(g.callUnit("\tp", r))
 	}
 	if observeBody {
 		m.WriteString("p.Observation.Evaluated()\n")
 	}
-	restore := plain && d.fail
-	start, rec := d.start || restore, restore && g.recovers()
+	start, rec := d.start || d.fail, d.fail && g.recovers()
 	var vs []dvar
 	if start {
 		vs = append(vs, dvar{"start", "int"})
@@ -159,7 +158,7 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		m.WriteString("fail" + ":\n" + leaveRec(r))
 		if rec {
 			m.WriteString("\tp.Restore(start, rec)\n")
-		} else if restore {
+		} else {
 			m.WriteString("\tp.Pos = start\n")
 		}
 		if d.binds {

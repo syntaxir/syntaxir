@@ -1025,7 +1025,7 @@ func (g *Generator) rules() {
 		} else if g.Plain(r) {
 			start := g.Methods.Len()
 			if d := flats[r]; d != nil {
-				g.flatMethod(r, d, g.ruleFunc(g.plainPrefix(), r.ID), "called as by invokePlain", true, true)
+				g.flatMethod(r, d, g.ruleFunc(g.plainPrefix(), r.ID), true)
 			} else {
 				g.plainCall(r, bodies[r])
 			}
@@ -1174,12 +1174,12 @@ func (g *Generator) boxedCall(r *common.Rule, name string) string {
 
 // typedCall writes the methods that call the rule r in the typed library: s<id> for a rule never
 // memoized and without captures (what invokePlain does), and otherwise u<id> (what call does, the
-// memo kept by callMemo) and i<id> (what invoke does). Each calls the body's method and the action
-// directly and finishes the value as the rule's kind requires (what finish does), so a call goes
-// through no rule table entry or function value.
+// memo kept by callMemo) and v<id> or i<id> (what invokePlain and invoke do). Each calls the body's
+// method and the action directly and finishes the value as the rule's kind requires (what finish
+// does), so a call goes through no rule table entry or function value.
 //
-// For a flat rule (d, see rule_shapes.go), the method that runs the body (s<id>, v<id> or i<id>)
-// has it inlined, with the action.
+// For a flat rule (d, see rule_shapes.go), the method that runs the body has it inlined, with the
+// action: s<id>, u<id> if nothing memoizes the rule, or v<id>.
 func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *flatRule) {
 	if _, operatorsRule := r.Def.Expr.(*ast.OperatorsRule); operatorsRule || r.Leader {
 		return // the general call
@@ -1195,10 +1195,6 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 			entry = g.boxedCall(r, entry)
 		}
 		fmt.Fprintf(&g.Init, "\t%s[%d].Entry = %s\n", g.tableVar(), r.ID, entry)
-	}
-	ncaps := len(s.Names)
-	if d != nil {
-		ncaps = len(r.Scope.Names)
 	}
 	finish := func(frame string) {
 		body := ""
@@ -1227,7 +1223,7 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	// counts the unit of the call, which a call site that calls it directly counts through it.
 	plain := func(name string, call bool) {
 		if d != nil {
-			g.flatMethod(r, d, name, "called as by invokePlain", true, call)
+			g.flatMethod(r, d, name, call)
 			return
 		}
 		if g.Observability && g.Plain(r) && !g.directTypedDocument {
@@ -1264,14 +1260,24 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if g.Observability {
 		name = g.traceCallWrapper(r, name, g.resultType(d), false)
 	}
+	// The call charges its unit and, for a rule that a parse from scratch memoizes, the values of
+	// its key, whether or not its memoization is deferred (budget.chargeKey). Only parses in the
+	// missing-token mode run the typed table of the insertion program, and they memoize no rule that
+	// can insert a missing token (rule.memo).
+	memo := r.Memo && !r.Transient && !(g.inserts() && r.Missing)
+	if d != nil && !memo && !g.directTypedDocument {
+		// The call of a flat rule that nothing memoizes is the body itself, which returns to the start
+		// on failure: nothing else runs the body.
+		g.flatMethod(r, d, name, true)
+		return
+	}
 	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (%s, bool) {\n", r.Name, name, g.resultType(d))
-	// The invocation of a flat rule without captures is its plain method: the two bodies differ
-	// only in the rollback to the start on failure, which the callers of the invocation repeat
-	// harmlessly, so one body serves both. A Document records the exact end of the input the body
-	// examined, which does not depend on the position a failed invocation leaves.
-	merged := d != nil && ncaps == 0
+	// The invocation of a flat rule is its plain method: the two bodies differ only in the rollback
+	// to the start on failure, which the callers of the invocation repeat harmlessly, so one body
+	// serves both. A Document records the exact end of the input the body examined, which does not
+	// depend on the position a failed invocation leaves.
 	iname := g.ruleFunc("i", r.ID)
-	if merged {
+	if d != nil {
 		iname = g.ruleFunc("v", r.ID)
 	}
 	// The calls below name the row of the typed table (trules or insTrules), also in the traced pass:
@@ -1281,11 +1287,6 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	if g.directTypedDocument {
 		fmt.Fprintf(m, " if p.TypedDocument != nil { return p.DocumentCall(%s[%d], 0, %s) }\n", g.Table, r.ID, iname)
 	}
-	// The call charges its unit and, for a rule that a parse from scratch memoizes, the values of
-	// its key, whether or not its memoization is deferred (budget.chargeKey). Only parses in the
-	// missing-token mode run the typed table of the insertion program, and they memoize no rule that
-	// can insert a missing token (rule.memo).
-	memo := r.Memo && !r.Transient && !(g.inserts() && r.Missing)
 	m.WriteString(g.callUnit("\tp", r))
 	if memo && g.Logical && len(r.Vars) > 0 {
 		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
@@ -1298,19 +1299,15 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	} else if memo {
 		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
 	}
-	if ncaps == 0 {
+	if d != nil || len(s.Names) == 0 {
 		fmt.Fprintf(m, "\treturn %s(p)\n}\n\n", g.ruleFunc("v", r.ID))
 		plain(g.ruleFunc("v", r.ID), false)
 	} else {
 		fmt.Fprintf(m, "\t%s := %s\n\tv, ok := %s(p)\n\tif !ok {\n\t\t%s\n\t}\n\treturn v, ok\n}\n\n", g.saveRec(""), g.saveRecValues(""), g.ruleFunc("i", r.ID), g.restoreRec("start", "rec"))
 	}
 	// i<id>: the invocation (also used by the memo).
-	if merged {
-		return // v<id>
-	}
 	if d != nil {
-		g.flatMethod(r, d, g.ruleFunc("i", r.ID), "invoked as by invoke", false, false)
-		return
+		return // v<id>
 	}
 	fmt.Fprintf(m, "// %s, invoked as by invoke\nfunc %s(p *TParser) (any, bool) {\n", r.Name, g.ruleFunc("i", r.ID))
 	open := fmt.Sprintf("p.NewFrame(%d)", len(s.Names))

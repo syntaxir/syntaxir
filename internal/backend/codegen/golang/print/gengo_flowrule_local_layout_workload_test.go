@@ -28,7 +28,7 @@ func testGeneratedTypedLocalLayoutWorkloads(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			testGeneratedTypedBodyWorkload(t, typedLocalLayoutWorkloadTypes+c.src,
 				typedLocalLayoutWorkloadFixture, filepath.Join(dir, c.name),
-				"// body, invoked as by invoke (body inlined)\nfunc i",
+				"// body, called as by invokePlain (body inlined)\nfunc u",
 				common.GenOptions{})
 		})
 	}
