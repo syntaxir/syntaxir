@@ -269,11 +269,13 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	if strictErr := d.fallsBack(p, err); strictErr != nil {
 		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs
 		// from fresh state on the recovery memo, reading the strict memo for the pass-independent
-		// rules (state.Parser.MemoLookup). The memory that the strict pass held, apart from what
-		// the Document retains, is no longer reachable.
+		// rules (state.Parser.MemoLookup). The memory that the strict pass held stays counted
+		// where the strict memo keeps it reachable, its values and their keys; the rest, its
+		// working storage, is no longer reachable.
 		p.CloseTrace()
 		d.finishParse(&d.strict, p, true, false)
 		d.detach(p)
+		sp := p
 		p, executionStarted = nil, false
 		between = o.Tune.DocPassMut != state.DocPassBetweenKeeps
 		rec := d.recovery
@@ -283,6 +285,16 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		}
 		if setupErr = active.LinkStrict(strictActive, d.back, c); setupErr != nil {
 			return nil, setupErr
+		}
+		hand := o.Tune.Handoff
+		if c == nil {
+			hand = nil
+		}
+		if hand != nil {
+			*hand = state.HandoffStats{Strict: c.MemoryUsed()}
+		}
+		if o.Tune.DocPassMut != state.DocPassStrictUncounted {
+			c.HoldPassStorage(sp)
 		}
 		c.ReleasePass()
 		if o.Tune.PassMut != state.PassRecoveryOneBudget {
@@ -298,6 +310,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		}
 		cur = pm
 		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
+		if hand != nil {
+			hand.Recovery = c.MemoryUsed()
+		}
 		executionStarted, between = true, false
 		n, err = active.Run(p, d.back, d.start)
 		_, limited = err.(*state.MissingLimitStop)
