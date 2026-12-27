@@ -192,6 +192,10 @@ export class Node {
     if (this.kids !== null) return this.kids.length;
     return chunkLen(this.chunk);
   }
+  /** @internal childAt returns the child i < childCount, read from the chunk without materializing the children. */
+  childAt(i: number): Node | null {
+    return this.kids !== null ? this.kids[i]! : chunkElem(this.chunk!, i);
+  }
   /** @internal The elements, or null until a list node materializes them from its chunk. */
   kids: readonly (Node | null)[] | null;
   /** @internal The chunked list of a list node of a skip walk, or null. */
@@ -338,6 +342,47 @@ function typedNode(typ: string, start: number, end: number, text: string, childr
   return n;
 }
 
+// shareChunk makes the node n, made with no children, share the chunked list of v when v holds its children in
+// one: the list is immutable, so the copy reads it as v does, and neither materializes it
+// (spec/runtime/parsing.md#run-sites).
+function shareChunk(n: Node, v: Node): void {
+  if (v.kids === null) {
+    n.kids = null;
+    n.chunk = v.chunk;
+  }
+}
+
+// Items is the elements of a list or a tuple as the actions read them (the Seq handle of the action IR): an
+// array, or the chunked list of a list node of a skip walk whose children are not materialized. The actions
+// read an element in O(height) and the length in constant time, and never materialize the list
+// (spec/runtime/parsing.md#run-sites).
+export type Items = readonly (Node | null)[] | Chunked;
+
+function isItemsArray(x: Items): x is readonly (Node | null)[] {
+  return Array.isArray(x);
+}
+
+// nodeItems returns the elements of the node n as Items, without materializing them.
+export function nodeItems(n: Node): Items {
+  return n.kids !== null ? n.kids : n.chunk === null ? noNodes : n.chunk;
+}
+
+// itemsLen returns the number of elements of x.
+export function itemsLen(x: Items): number {
+  return isItemsArray(x) ? x.length : x.root.size;
+}
+
+// itemAt returns the element i < itemsLen(x) of x.
+export function itemAt(x: Items, i: number): Node | null {
+  return isItemsArray(x) ? x[i]! : chunkElem(x, i);
+}
+
+// itemsArray returns the elements of x as an array: x itself, or a new array of the elements of the chunked
+// list, which takes time proportional to them; its callers do work proportional to them.
+export function itemsArray(x: Items): readonly (Node | null)[] {
+  return isItemsArray(x) ? x : chunkChildren(x);
+}
+
 // isTyped reports whether n is a node of a named node type.
 function isTyped(n: Node): boolean {
   return n.base >= 0;
@@ -360,7 +405,9 @@ export function retypeNode(v: Node, typ: string): Node {
     return v;
   }
   // The node keeps what it holds now: the rule that made a fresh node may still change it.
-  const n = typedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.layout, v.vals === noVals ? noVals : v.vals.slice(), v.terminal, nodeShape(v));
+  const kids = v.kids === null ? noNodes : v.fresh ? v.kids.slice() : v.kids;
+  const n = typedNode(typ, v.start, v.end, v.text, kids, v.layout, v.vals === noVals ? noVals : v.vals.slice(), v.terminal, nodeShape(v));
+  shareChunk(n, v);
   n.labeled = v.labeled;
   return n;
 }
@@ -1288,7 +1335,7 @@ export const singleTuple = 2; // the node of the tuple of the elements
 // shaperOne returns the one element of the result v.
 export function shaperOne(s: Shaper, v: Node | null): Node | null {
   if ((s & shaperElems) !== 0) {
-    return v === null || v.children.length === 0 ? null : v.children[0]!;
+    return v === null || v.childCount === 0 ? null : v.childAt(0);
   }
   return v;
 }
@@ -2849,6 +2896,20 @@ function chunkLen(c: Chunked | null): number {
   return c === null ? 0 : c.root.size;
 }
 
+/** chunkElem returns the element i < chunkLen(c) of c, in O(height) steps. */
+function chunkElem(c: Chunked, i: number): Node | null {
+  let n = c.root;
+  while (n.kids !== null) {
+    let j = 0;
+    while (i >= n.kids[j]!.size) {
+      i -= n.kids[j]!.size;
+      j++;
+    }
+    n = n.kids[j]!;
+  }
+  return n.elems![i]!;
+}
+
 /** Forest is the carry of one side of a split: items of height f, or at f = -1 the elements of one leaf. */
 interface Forest {
   f: number;
@@ -3970,7 +4031,8 @@ export class Parser {
       // The copy has its own values and records, if it has fields; without fields it shares noVals, or has
       // an empty array of values when ts-shared-empty-fields is off.
       const fields = n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.childCount) : 0) + fields);
+      // A fresh node's array of children is copied; a chunked list is shared (shareChunk).
+      this.allocValue(nodeBytes + (v.fresh && v.kids !== null ? arrayBytes(v.kids.length) : 0) + fields);
     }
   }
 
@@ -5175,10 +5237,17 @@ export class Parser {
 
   // seqNode makes the list or the tuple value of the kids that an action builds. A list of more elements than the
   // longest list fails with the length-limit error, as a list that a rule builds does (checkListLen); the elements
-  // that concat pushes are the kids, so their count is the length.
-  seqNode(tuple: boolean, kids: readonly (Node | null)[]): Node {
-    if (!tuple) this.checkListLen(kids.length);
-    return new Node(tuple ? typeTupleValue : typeListValue, "", 0, 0, "", kids, noFields, false, false);
+  // that concat pushes are the kids, so their count is the length. A list shares the chunked list of kids that
+  // seq.items read from a list node; a tuple holds its elements in an array.
+  seqNode(tuple: boolean, kids: Items): Node {
+    if (!tuple) this.checkListLen(itemsLen(kids));
+    if (!tuple && !isItemsArray(kids)) {
+      const n = new Node(typeListValue, "", 0, 0, "", noNodes, noFields, false, false);
+      n.kids = null;
+      n.chunk = kids;
+      return n;
+    }
+    return new Node(tuple ? typeTupleValue : typeListValue, "", 0, 0, "", itemsArray(kids), noFields, false, false);
   }
 
   // skipPut stores the record r of the position pos, for walks that start in env, in the slots of
@@ -6811,11 +6880,11 @@ export class Parser {
     if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || a.type !== b.type || a.rule !== b.rule || a.start !== b.start || a.end !== b.end ||
       a.text !== b.text || a.terminal !== b.terminal || a.labeled !== b.labeled || a.box !== null || b.box !== null ||
       a.base !== b.base ||
-      a.children.length !== b.children.length || a.vals.length !== b.vals.length) {
+      a.childCount !== b.childCount || a.vals.length !== b.vals.length) {
       return false;
     }
-    for (let i = 0; i < a.children.length; i++) {
-      if (!this.nodesEqual(a.children[i] ?? null, b.children[i] ?? null, budget)) {
+    for (let i = 0; i < a.childCount; i++) {
+      if (!this.nodesEqual(a.childAt(i), b.childAt(i), budget)) {
         return false;
       }
     }
@@ -6988,7 +7057,9 @@ export class Parser {
     if ((s & shaperElems) !== 0) {
       if ((s & shaperShared) !== 0 && v !== null) {
         this.allocValue(nodeBytes);
-        return new Node("tuple", "", v.start, v.end, "", v.children, noFields, true, false);
+        const t = new Node("tuple", "", v.start, v.end, "", v.kids ?? noNodes, noFields, true, false);
+        shareChunk(t, v);
+        return t;
       }
       return v as Node;
     }
@@ -7033,7 +7104,9 @@ export class Parser {
       return n.text;
     }
     this.allocValue(nodeBytes);
-    return new Node(nodeShape(n) === shapeList ? typeListValue : typeTupleValue, "", n.start, n.end, "", n.children, noFields, false, false);
+    const v = new Node(nodeShape(n) === shapeList ? typeListValue : typeTupleValue, "", n.start, n.end, "", n.kids ?? noNodes, noFields, false, false);
+    shareChunk(v, n);
+    return v;
   }
 
   // --- Terminals ---
@@ -7263,14 +7336,14 @@ export class Parser {
 
   // actionItems returns the elements of an argument of the built-in function fn that takes a list, and the failure.
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionItems(fn: string, v: Value): [readonly (Node | null)[], Value] {
+  actionItems(fn: string, v: Value): [Items, Value] {
     throw new Error("the printed method replaces this one");
   }
 
   // actionItemAt returns the element that map, filter, foldl or foldr passes to its function at step i; the loop
   // counts the visit.
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionItemAt(items: readonly (Node | null)[], i: number, right: boolean): Value {
+  actionItemAt(items: Items, i: number, right: boolean): Value {
     throw new Error("the printed method replaces this one");
   }
 
@@ -7312,21 +7385,21 @@ export class Parser {
 
   // actionHull makes the tuple value, if tuple, or the list value of the elements kids, with the range that covers them. Its
   // text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionHull(c: Actx, tuple: boolean, kids: readonly (Node | null)[]): Node {
+  actionHull(c: Actx, tuple: boolean, kids: Items): Node {
     throw new Error("the printed method replaces this one");
   }
 
   // actionHullLogical is actionHull that counts one unit for each element of the list or tuple it
   // builds.
-  actionHullLogical(c: Actx, tuple: boolean, kids: readonly (Node | null)[]): Node {
-    this.unitsSized(kids.length);
+  actionHullLogical(c: Actx, tuple: boolean, kids: Items): Node {
+    this.unitsSized(itemsLen(kids));
     return this.actionHull(c, tuple, kids);
   }
 
   // actionEnter starts the step of a map or filter body for the element i of items: the build range of c
   // becomes the element's range if it has one, and the method returns the build range it replaces, which
   // the step restores at its end. Its text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionEnter(c: Actx, items: readonly (Node | null)[], i: number): [number, number] {
+  actionEnter(c: Actx, items: Items, i: number): [number, number] {
     throw new Error("the printed method replaces this one");
   }
 
@@ -7343,13 +7416,13 @@ export class Parser {
 
   // elemsConform returns whether every element of items is of the element type of the list type t. Its text is
   // printed from Exec IR (internal/ir/code/exec/compose).
-  elemsConform(t: FieldType, items: readonly (Node | null)[]): boolean {
+  elemsConform(t: FieldType, items: Items): boolean {
     throw new Error("the printed method replaces this one");
   }
 
   // tupleConform returns whether the elements items of a tuple are of the element types of the tuple type t. Its
   // text is printed from Exec IR (internal/ir/code/exec/compose).
-  tupleConform(t: FieldType, items: readonly (Node | null)[]): boolean {
+  tupleConform(t: FieldType, items: Items): boolean {
     throw new Error("the printed method replaces this one");
   }
 
@@ -9504,14 +9577,14 @@ export class Actx {
     setField(n, name, v);
   }
 
-  newList(items: readonly (Node | null)[]): Node {
-    return this.listNode(items.slice());
+  newList(items: Items): Node {
+    return this.listNode(isItemsArray(items) ? items.slice() : chunkChildren(items));
   }
 
   // newListLogical is newList for the list that map makes of a projection: it counts the elements that
   // map visits and those of the list it builds.
-  newListLogical(items: readonly (Node | null)[]): Node {
-    this.p.unitsSized(2 * items.length);
+  newListLogical(items: Items): Node {
+    this.p.unitsSized(2 * itemsLen(items));
     return this.newList(items);
   }
 
@@ -9600,9 +9673,12 @@ export class Actx {
 
   // pushAll pushes items on the parser's kidStack in order (the primitive act.pushAll). It counts no
   // units: the action counts the elements it builds.
-  pushAll(items: readonly (Node | null)[]): void {
-    for (const it of items) {
-      this.p.kidStack.push(it);
+  pushAll(items: Items): void {
+    const stack = this.p.kidStack;
+    if (isItemsArray(items)) {
+      for (const it of items) stack.push(it);
+    } else {
+      chunkEach(items.root, it => stack.push(it));
     }
   }
 
@@ -9616,7 +9692,7 @@ export function typeName(v: unknown): string {
     if (isTyped(v)) {
       return v.type;
     }
-    return v.type === typeBox ? typeName(v.box) : valueTypeName(nodeShape(v), v.type, v.children.length);
+    return v.type === typeBox ? typeName(v.box) : valueTypeName(nodeShape(v), v.type, v.childCount);
   }
   switch (typeof v) {
     case "number":
@@ -9769,12 +9845,12 @@ export function intIndex(x: Value, n: number): [number, boolean] {
 }
 
 // seqItems is the operation seq.items.
-export function seqItems(x: Value): [readonly (Node | null)[], boolean] {
+export function seqItems(x: Value): [Items, boolean] {
   if (x === null) {
     return [noNodes, true];
   }
   if (x instanceof Node) {
-    return [x.children, true];
+    return [nodeItems(x), true];
   }
   return [noNodes, false];
 }

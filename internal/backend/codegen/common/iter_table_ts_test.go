@@ -134,7 +134,7 @@ func TestPrintedIterMutantsTypeScript(t *testing.T) {
 	mutants := []struct{ name, sig, old, new string }{
 		{"foldr passes the elements from the first", "actionItemAt(items:", "if (right) {", "if (false) {"},
 		{"the folds pass the elements in each other's order", "actionItemAt(items:", "if (right) {", "if (!right) {"},
-		{"an iteration passes a box", "actionItemAt(items:", "return unboxValue(items[i]!);", "return items[i]!;"},
+		{"an iteration passes a box", "actionItemAt(items:", "return unboxValue(itemAt(items, i));", "return itemAt(items, i);"},
 		{"filter takes a result that is not a bool", "actionFilterKeep(v: Value)", "if (valKind(v) !== 3) {", "if (valKind(v) === 0) {"},
 		{"filter drops what it keeps", "actionFilterKeep(v: Value)", "return (v as boolean);", "return !(v as boolean);"},
 	}

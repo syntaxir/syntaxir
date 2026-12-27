@@ -736,7 +736,7 @@ var tsTarget = &Target{
 			exec.Ctx: "CtxCall", exec.Res: "CtxResult | null", exec.Grow: "GrowState", exec.Run: "RunState",
 			exec.Frame: "Frame", exec.Scope: "Env | null", exec.Operators: "OperatorsRuleOp[]", exec.Operator: "OperatorsRuleOp",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
-			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
+			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "Items",
 			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
 			action.NodeType: "string", action.FType: "FieldType",
 		}[name]
@@ -792,9 +792,9 @@ var tsTarget = &Target{
 		case "seq.items":
 			return "seqItems(" + a[0] + ")"
 		case "seq.len":
-			return a[0] + ".length"
+			return "itemsLen(" + a[0] + ")"
 		case "seq.at":
-			return "unboxValue(" + a[0] + "[" + a[1] + "]!)"
+			return "unboxValue(itemAt(" + a[0] + ", " + a[1] + "))"
 		case "val.name", "val.fromInt":
 			return a[0]
 		case "node.elem":
@@ -849,7 +849,7 @@ var tsTarget = &Target{
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
 		case "node.children":
-			return a[0] + ".children"
+			return "nodeItems(" + a[0] + ")"
 		case "seq.step":
 			// A step over the elements that a value of an action holds or that a cast checks is no
 			// event: the action counts the elements it builds (units.items, units.since).
@@ -1180,13 +1180,13 @@ var tsTarget = &Target{
 		case "seq.span":
 			var lines []string
 			if dst[0] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(%s[%s]);", lhs(dst[0]), a[0], a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(itemAt(%s, %s));", lhs(dst[0]), a[0], a[1], a[2]))
 			}
 			if dst[1] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(%s[%s]);", lhs(dst[1]), a[0], a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(itemAt(%s, %s));", lhs(dst[1]), a[0], a[1], a[2]))
 			}
 			if dst[2] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s[%s] !== null;", lhs(dst[2]), a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = itemAt(%s, %s) !== null;", lhs(dst[2]), a[1], a[2]))
 			}
 			return strings.Join(lines, "\n"), true
 		case "act.span":

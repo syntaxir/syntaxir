@@ -166,12 +166,12 @@ func (g *Generator) plainActionTarget(s *check.Scope, locals map[string]string) 
 			case "action.kids":
 				return "c.p.kidStack.length"
 			case "seq.len":
-				return a[0] + ".length"
+				return "itemsLen(" + a[0] + ")"
 			case "val.unbox":
 				// A parameter may hold a box, which stands for its value.
 				return "unboxValue(" + a[0] + ")"
 			case action.OpActionKeep:
-				return fmt.Sprintf("c.p.kidStack.push(%s[%s]!)", a[0], a[1])
+				return fmt.Sprintf("c.p.kidStack.push(itemAt(%s, %s))", a[0], a[1])
 			case action.OpActionCopyList:
 				if g.Logical {
 					return "c.newListLogical(" + a[0] + ")"

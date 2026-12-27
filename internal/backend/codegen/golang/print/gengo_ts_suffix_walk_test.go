@@ -23,9 +23,10 @@ import (
 // (chunk internals of the split and join) never materialize a list. The count is taken before the
 // result is read, so it counts the parse's work only.
 
-// tsMaterializeMain parses each input of inputs.json as a fresh Document and reports, per input, its
-// error, the children that the parse materialized, and the reuses of the parse (DocumentStats.reused):
-// a keyed run's records are reused by the walks before them, which the suffix check requires.
+// tsMaterializeMain parses each input of inputs.json as a fresh Document (or, with the argument plain, with
+// parse) and reports, per input, its error, the children that the parse materialized, and the reuses of the
+// parse (DocumentStats.reused, 0 for plain): a keyed run's records are reused by the walks before them,
+// which the suffix check requires.
 const tsMaterializeMain = `import { readFileSync } from "node:fs";
 
 const m = await import("./g0.ts");
@@ -43,7 +44,15 @@ Object.defineProperty(m.Node.prototype, "children", {
   },
 });
 
+const plain = process.argv[3] === "plain";
 for (const x of inputs) {
+  if (plain) {
+    materialized = 0;
+    const r = m.parse(x);
+    const mat = materialized;
+    console.log(JSON.stringify({ err: r.error !== null ? String(r.error.message) : "", materialized: mat, reused: 0 }));
+    continue;
+  }
   const made = m.createDocument(x);
   if (made.document === null) {
     console.log(JSON.stringify({ err: made.error === null ? "no document" : String(made.error.message), materialized: 0, reused: 0 }));
@@ -86,6 +95,12 @@ var materializeAtWalkEndTS = mutanttest.Edit{
 // the caller set it), parses the inputs and returns the report of each.
 func runTSMaterialize(t *testing.T, node, grammar string, inputs []string) []tsMaterialize {
 	t.Helper()
+	return runTSMaterializeIn(t, node, grammar, inputs, "document")
+}
+
+// runTSMaterializeIn is runTSMaterialize in the mode of tsMaterializeMain: "document" or "plain".
+func runTSMaterializeIn(t *testing.T, node, grammar string, inputs []string, mode string) []tsMaterialize {
+	t.Helper()
 	g, err := parseTest(grammar)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +126,7 @@ func runTSMaterialize(t *testing.T, node, grammar string, inputs []string) []tsM
 		t.Fatal(err)
 	}
 	write("inputs.json", data)
-	cmd := childexec.Command(node, "--stack-size=65500", "main.mjs", "inputs.json")
+	cmd := childexec.Command(node, "--stack-size=65500", "main.mjs", "inputs.json", mode)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {

@@ -563,7 +563,8 @@ export function marshal(n: Node | null): string;
   string, a boolean or `null`. `children` is a read-only property: its first read
   materializes the elements of a list node once and keeps them, so a list that nothing
   reads is never materialized. The lists of a parse share their chunks, and sharing them
-  copies no node.
+  copies no node. The parse itself never reads `children` of such a list: its actions read
+  the length and the elements from the chunks.
 - `SyntaxError` has `pos`, `line`, `col`, `expected`, `messages` and `reason()`, and
   its `message` is the text of the engine's error; `SyntaxErrors` has `errors`.
 - The `SyntaxError` values of `SyntaxErrors`, the errors that `#recover` recovered from, carry
