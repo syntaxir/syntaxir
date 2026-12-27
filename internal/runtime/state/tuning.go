@@ -67,6 +67,13 @@ type Tuning struct {
 	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
 	// driver of the passes (the other Pass constants), for the tests of the passes.
 	PassMut int
+	// ShareMut, when not 0, turns off the entries that the strict pass of a batch parse hands to its
+	// recovery pass (ShareOff, the reference with a fresh memo) or breaks the hand-off (the other Share
+	// constants), for the tests of the hand-off (Parser.HandStrictEntries).
+	ShareMut int
+	// Handoff, when not nil, receives what the hand-off of a batch parse did (HandoffStats), for
+	// the tests of its memory. Nothing in a parse reads it.
+	Handoff *HandoffStats
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -147,4 +154,27 @@ const (
 	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
 	// the recovery program instead of its ID in the strict program (Rule.StrictID).
 	PassStrictOwnID
+)
+
+// HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
+// parse did (Parser.HandStrictEntries, Tuning.Handoff).
+type HandoffStats struct {
+	// Handed and Dropped count the entries handed to the recovery pass and those released.
+	Handed, Dropped int
+	// Strict is the memory count when the strict pass ended, and Recovery the count when the
+	// recovery pass starts, with the handed entries; both are 0 without a memory limit.
+	Strict, Recovery uint64
+}
+
+// The settings of Tuning.ShareMut.
+const (
+	// ShareOff hands no entry to the recovery pass, which starts with an empty memo.
+	ShareOff = iota + 1
+	// ShareDependent hands the recovery pass the entries of every rule, pass-dependent ones
+	// included, as entries of its own memo.
+	ShareDependent
+	// ShareContextKept hands the recovery pass, beside the entries, the results of calls that read a
+	// seed, which the dependency memo keeps in the contexts of their growths, as entries for every
+	// context.
+	ShareContextKept
 )

@@ -245,7 +245,7 @@ func (p *Parser) ctxPop(c *CtxState) int {
 func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *MemoEntry) {
 	p.ctxStore(pos, c.gp, ctxHeadKey{kind: ctxCall, id: int32(r.ID), min: int32(min), ms: kv.Missing, present: c.present},
 		c.sd, &ctxSlot{e: e, env: kv.Env})
-	if p.tune.MemoMut == CtxKeepSeedResults {
+	if p.tune.MemoMut == CtxKeepSeedResults || p.tune.ShareMut == ShareContextKept {
 		p.keptSeedResults = append(p.keptSeedResults, keptSeedResult{MemoKey{Rule: r.ID, Pos: pos, Min: min, Env: kv.Env, MissingSilent: kv.Missing}, e})
 	}
 }
