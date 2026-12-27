@@ -85,6 +85,11 @@ type parseRequest struct {
 	Unit      string `json:"unit"`      // codepoints (default) or bytes
 	Backend   string `json:"backend"`   // closure, bytecode, bytecode-iterative, or empty for bytecode
 	Recognize bool   `json:"recognize"` // check the input without building a tree
+	// MissingTokens is the number of missing #missing literals that the parse may insert in an
+	// invalid input, as sxir parse -missing-tokens does; 0 inserts nothing.
+	MissingTokens int `json:"missingTokens,omitempty"`
+	// NoRecovery parses with recovery off, as sxir parse -no-recovery does, whatever MissingTokens says.
+	NoRecovery bool `json:"noRecovery,omitempty"`
 	// SourceInfo adds the rule of each node and the names of captures to the tree, as
 	// sxir parse -source-info does.
 	SourceInfo bool `json:"sourceInfo,omitempty"`
@@ -168,6 +173,9 @@ type versionResult struct {
 	Module   string `json:"module"`
 	Revision string `json:"revision,omitempty"`
 	Modified bool   `json:"modified,omitempty"`
+	// RecoveryOptions reports that parse takes missingTokens and noRecovery. The page offers them only
+	// with a binary that says so, since an older one ignores them.
+	RecoveryOptions bool `json:"recoveryOptions"`
 }
 
 // handle runs the method with the JSON request req and returns the JSON response. A panic is turned
@@ -393,6 +401,10 @@ func parseOptions(req parseRequest) ([]engine.ParseOption, error) {
 	opts = append(opts, engine.WithBackend(backend))
 	if req.Recognize {
 		opts = append(opts, engine.WithRecognize())
+	}
+	opts = append(opts, engine.WithMissingTokens(req.MissingTokens))
+	if req.NoRecovery {
+		opts = append(opts, engine.WithoutRecovery())
 	}
 	// The iterative backend keeps rule calls on its own stack, so only the others need maxDepth.
 	if d := req.MaxDepth; d > 0 {
@@ -687,7 +699,7 @@ func generate(req generateRequest) generateResult {
 }
 
 func version() versionResult {
-	v := versionResult{Go: runtime.Version(), Module: "(devel)"}
+	v := versionResult{Go: runtime.Version(), Module: "(devel)", RecoveryOptions: true}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return v

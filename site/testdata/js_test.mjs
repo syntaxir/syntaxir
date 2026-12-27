@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { fatalError, friendlyError } from "../static/assets/sxir-client.js";
-import { describeResult } from "../static/playground/status.js";
+import { describeResult, shownErrors } from "../static/playground/status.js";
 
 const base = { start: "main", micros: 10 };
 
@@ -73,4 +73,29 @@ test("a successful parse", () => {
   const { status, empty } = describeResult({ ...base, matched: true, json: "{}", nodes: 1, micros: 1500 }, {});
   assert.equal(status.text, "✓ Matched · 1 node · start main · 1.50 ms");
   assert.equal(empty, "");
+});
+
+test("a mistake that both passes report is one error", () => {
+  const strict = { pos: 9, line: 1, col: 10, expected: ['";"', "[0-9]"] };
+  const again = { pos: 9, line: 1, col: 10, expected: ['";"'] };
+  const res = { ...base, matched: true, recovered: true, errors: [strict, again] };
+  assert.deepEqual(shownErrors(res), [{ ...strict, both: true }]);
+  assert.match(describeResult(res, {}).status.text, /Recovered from 1 error ·/);
+});
+
+test("two different errors at one place stay two", () => {
+  const strict = { pos: 9, line: 1, col: 10, expected: ['";"'] };
+  for (const other of [{ ...strict, expected: ['")"'] }, { ...strict, messages: ["unclosed call"] }]) {
+    const res = { ...base, matched: true, recovered: true, errors: [strict, other] };
+    assert.deepEqual(shownErrors(res), [strict, other]);
+    assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
+  }
+});
+
+test("a strict error elsewhere stays beside the recovered one", () => {
+  const strict = { pos: 30, line: 3, col: 1, expected: ['";"', "[0-9]"] };
+  const recovered = { pos: 9, line: 1, col: 10, expected: ['";"'] };
+  const res = { ...base, matched: true, recovered: true, errors: [strict, recovered] };
+  assert.deepEqual(shownErrors(res), [strict, recovered]);
+  assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
 });

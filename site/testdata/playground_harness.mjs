@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import * as highlighting from "../static/assets/highlight.js";
 import { decodeState, encodeState } from "../static/assets/state.js";
-import { describeResult, fmtTime } from "../static/playground/status.js";
+import { describeResult, fmtTime, shownErrors } from "../static/playground/status.js";
 import { TreeView } from "../static/playground/tree.js";
 
 export class Element {
@@ -32,7 +32,7 @@ export class Element {
 }
 
 export async function playground({ state, app, decode = decodeState, encode = encodeState,
-  waitForInit = true, fetchExamples, compiler = "go", tinygoWasm = "" } = {}) {
+  waitForInit = true, fetchExamples, compiler = "go", tinygoWasm = "", recoveryOptions = true } = {}) {
   const elements = new Map();
   let document;
   const el = (id) => {
@@ -64,7 +64,7 @@ export async function playground({ state, app, decode = decodeState, encode = en
   el("pg-share").textContent = "Share";
   class SXIRClient {
     constructor(base, options) { clients.push({ base, options }); }
-    async start() { return { module: "controlled", go: "controlled" }; }
+    async start() { return { module: "controlled", go: "controlled", recoveryOptions }; }
     async call(method, req) {
       calls.push({ method, req: structuredClone(req) });
       if (method === "generate") return { code: "package parser", diagnostics: [] };
@@ -75,7 +75,7 @@ export async function playground({ state, app, decode = decodeState, encode = en
     }
   }
   const context = vm.createContext({
-    ...highlighting, decodeState: decode, encodeState: encode, describeResult, fmtTime, TreeView,
+    ...highlighting, decodeState: decode, encodeState: encode, describeResult, fmtTime, shownErrors, TreeView,
     SXIRClient, siteRoot: () => "/", document, location, URL,
     console: { ...console, warn: (...args) => warnings.push(args) },
     navigator: { clipboard: { writeText: async (text) => copies.push(text) } },
