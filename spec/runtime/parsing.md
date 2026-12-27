@@ -4246,13 +4246,23 @@ which holds those entries, the recovery memo and the working state.
 The input, the memo entries and the checkpoint that a parse keeps only for a
 possible recovery pass count against `Memory`. The memo entries are a cache: the
 parse releases them first, which lowers the count, and recovery stays on without
-them. When keeping the input or the checkpoint would push the count past `Memory`,
-the parse releases it, which lowers the count, and goes on strict-only: a success
-is not affected, and a syntax failure returns a `LimitError` of kind
-`LimitMemory`. Its `Limit` is `Memory`, its `Used` the count at the point where
-the parse releases the input or the checkpoint, what it kept included, its
-`Requested` the increase in counted memory since the previous check, at the
-check that found `Used` above `Memory`, and its `Pass` recovery.
+them. When keeping the input or the checkpoint would push the count past
+`Memory`, the parse releases it, which lowers the count, and goes on
+strict-only: a success is not affected, and a syntax failure returns a
+`LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`, its `Used` the
+count at the point where the parse releases the input or the checkpoint, what it
+kept included, its `Requested` the increase in counted memory since the previous
+check, at the check that found `Used` above `Memory`, and its `Pass` recovery. A
+reader parse that keeps input for a possible recovery pass, a parse of a source
+without a size with recovery enabled, also checks the count at each commit,
+where it keeps the input that its window drops, and releases that input there
+when keeping it would push the count past `Memory`. That check only releases: it
+reports nothing and stops nothing, even when the count is still above `Memory`
+after the release, and it leaves the interval between observations as it is. So
+the strict pass meets every observation where the parse with recovery off meets
+it, with the same count once the input is released, and stops for memory exactly
+where that parse stops. The check at a commit and each observation of the memory
+count are the checks from which `Requested` measures the increase.
 
 A parse that releases cached entries under `Memory`, the kept entries of a reader
 parse or entries of a Document's recovery memo, evaluates the released calls
