@@ -198,9 +198,10 @@ func (p *Parser) hashMemoKey(rule, min int32, silent bool, env []any) uint64 {
 // MemoPut stores e for k, unless the join with the entry stored there keeps that entry (joinStored),
 // and returns the entry it keeps. An entry of the table that it does not keep, e or the one it
 // replaced, goes back to the table (Retire), except an entry that a reader parse replaces in an
-// anchor below its commit point (memoPutBelow). The store charges nothing: it follows the evaluation
-// of a body that counted, and its walk of the chain at the position costs what MemoGet's walk does.
-// Growing the table charges nothing either.
+// anchor below its commit point (memoPutBelow). A store at a position the table no longer holds
+// keeps none and returns an entry that no key holds (MemoTable.discard). The store charges nothing:
+// it follows the evaluation of a body that counted, and its walk of the chain at the position costs
+// what MemoGet's walk does. Growing the table charges nothing either.
 func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	if k.Pos < p.CommitPoint {
 		if x, table := p.memoPutBelow(k, e); !table {
@@ -218,7 +219,7 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	t := p.Memo
 	i := k.Pos - t.Base
 	if i < 0 {
-		return e
+		return t.discard(e)
 	}
 	i = t.slot(i)
 	slots := t.Slots

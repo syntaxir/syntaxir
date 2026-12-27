@@ -124,6 +124,37 @@ func Cases() []Case {
 		b.Assert(f, "the memo stores at its floor again")
 	})
 
+	// A store before the floor keeps nothing, but its caller reads the result it stored from the
+	// entry the store returns: a call that encloses the streaming repetition stores after a prune
+	// passed its position.
+	add("memo_store_below_floor", ref.Config{}, func(b *code.Builder) {
+		store(b, "kept", key(2, 4, 1, 1), true, 7)
+		b.Do("memo.prune", code.Int(3))
+		b.Do("memo.prune", code.Int(7))
+		b.Do("memo.prune", code.Int(7))
+		b.Do("memo.prune", code.Int(10))
+		e := store(b, "below", key(1, 1, 0, 2), false, 3)
+		_, f := lookup(b, "other", "of", key(1, 4, 1, 3))
+		b.Assert(code.Not(f), "a store before the floor keeps nothing")
+		b.Assert(code.And(code.Not(code.C("memo.ok", e)), code.Eq(code.C("memo.end", e), code.Int(3))),
+			"the entry a store before the floor returns reads the result stored")
+		b.Assert(code.C("memo.silent", e), "and whether it was silent")
+	})
+
+	// Each store before the floor returns an entry of its own, which reads its result until the next
+	// prune: the calls that enclose the streaming repetition store one after another as they end.
+	add("memo_stores_below_floor", ref.Config{}, func(b *code.Builder) {
+		b.Do("memo.prune", code.Int(10))
+		inner := store(b, "inner", key(1, 5, 0, 1), true, 12)
+		outer := store(b, "outer", key(2, 2, 0, 1), true, 14)
+		b.Assert(code.And(code.C("memo.ok", inner), code.Eq(code.C("memo.end", inner), code.Int(12))),
+			"the older of two entries stored before the floor reads its own result")
+		b.Assert(code.Eq(code.C("memo.end", outer), code.Int(14)), "and the later one its own")
+		b.Do("memo.prune", code.Int(14))
+		e := store(b, "fresh", key(1, 14, 0, 1), true, 15)
+		b.Assert(code.Eq(code.C("memo.end", e), code.Int(15)), "an entry stored after the next prune is new")
+	})
+
 	add("memo_splice", ref.Config{}, func(b *code.Builder) {
 		// Entries of rule 1 at 0, 2, 3, 4, 5 and 6, which examined the input up to 3, 4, 5, 7, 8 and 9,
 		// the one at 6 from the unit before it.
