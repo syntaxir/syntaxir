@@ -364,6 +364,13 @@ var flowOtherTargets = map[string]string{
 	flow.OpScanHot:    "no Go table is lowered with commit points yet",
 	flow.OpAnchor:     "no Go table is lowered with commit points yet",
 	flow.OpUnanchor:   "no Go table is lowered with commit points yet",
+	// The checkpoints of a stream resume a recovery pass after a strict one, which no generated Go
+	// parser runs yet.
+	flow.OpCheckpointOn:   "no generated Go parser resumes a recovery pass yet",
+	flow.OpResumeTop:      "no generated Go parser resumes a recovery pass yet",
+	flow.OpCheckpointItem: "no generated Go parser resumes a recovery pass yet",
+	flow.OpCheckpointSlot: "no generated Go parser resumes a recovery pass yet",
+	flow.OpRestoreItem:    "no generated Go parser resumes a recovery pass yet",
 }
 
 // flowProbe wraps the calls of primitive operations in probes and records what each one calls.

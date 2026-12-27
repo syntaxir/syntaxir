@@ -132,6 +132,10 @@ type Options struct {
 	// a lowering for Documents: the generators set it for a parser with Documents. A lowering that records the examined
 	// input only for observed parses (Traced) sets Document without it, since those parses keep no runs.
 	Resume bool
+	// Checkpoints lowers the checkpoints of a #stream start rule in its stream body
+	// (flow.checkpointOn and the rest): set for the bytecode VMs only, until the generated libraries
+	// run them.
+	Checkpoints bool
 	// Traced lowers the traced copy of a rule that an observed parse runs (flow.Attrs.Traced): every read of the
 	// input records how far the parse examined, and the Flow verifier rejects a read in place in the function.
 	Traced bool

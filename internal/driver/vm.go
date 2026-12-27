@@ -88,7 +88,7 @@ const vmTable = "rules"
 // guards through trivia (flow.triviaSkips) are taken at run time only by the parses that observe and
 // memoize no call: their skip makes calls, which every other parse of the table makes where they
 // happen.
-var vmTableConfig = plandata.TableConfig{Values: true, Logical: true, Guards: lowerdata.GuardsEvent, Document: true, Resume: true}
+var vmTableConfig = plandata.TableConfig{Values: true, Logical: true, Guards: lowerdata.GuardsEvent, Document: true, Resume: true, Checkpoints: true}
 
 // tableConfig is the table of the VM target: vmTableConfig, except for the insertion program and its
 // recognizer, which only parses inserting missing tokens run. They lower the #missing sites with

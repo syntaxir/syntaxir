@@ -45,12 +45,13 @@ type xins struct {
 
 // The operations of decoded instructions beyond those of bytecode.FlowOp: the polymorphic
 // operations of each bank, the writes of the null value, and the trap of an instruction no path
-// reaches. A decoded body has no FlowConst, FlowMove, FlowEq, FlowNe, FlowLt or FlowLe.
+// reaches. A decoded body has no FlowConst, FlowMove, FlowEq, FlowNe, FlowLt or FlowLe. They begin
+// after the last operation of bytecode.FlowOp (opBase).
 const (
-	opConstW bytecode.FlowOp = 0x80 + iota // a word constant k into r[0]
-	opNop                                  // nothing: a write of a discarded destination
-	opTrap                                 // an instruction that no path reaches
-	opMoveW                                // r[1] into r[0], in the bank of the operation
+	opConstW bytecode.FlowOp = opBase + iota // a word constant k into r[0]
+	opNop                                    // nothing: a write of a discarded destination
+	opTrap                                   // an instruction that no path reaches
+	opMoveW                                  // r[1] into r[0], in the bank of the operation
 	opMoveN
 	opMoveV
 	opMoveT
@@ -81,6 +82,13 @@ const (
 	// opArgs holds in r the slots of the registers of the instruction before it that do not fit in its
 	// own r, in the same order. It is never run: the instruction it extends steps over it.
 	opArgs
+)
+
+// opBase is the first operation of the decoded instructions beyond those of bytecode.FlowOp, which
+// end with FlowResumeStream: the constant below fails to compile when they reach it.
+const (
+	opBase                 = 0xA0
+	_      bytecode.FlowOp = opBase - bytecode.FlowResumeStream - 1
 )
 
 // decodeFlow decodes the Flow body f, which must be well typed (bytecode.Flow.Types), as a loaded
@@ -295,7 +303,8 @@ func (vm *Program) decodeImm(x *xins, in *bytecode.FlowInstr, args []bytecode.Fl
 		bytecode.FlowStr, bytecode.FlowSetCapture, bytecode.FlowNewFrame, bytecode.FlowFrameVal,
 		bytecode.FlowAttachFrame, bytecode.FlowRunHot, bytecode.FlowRunWalked, bytecode.FlowScanReach,
 		bytecode.FlowScanEnd, bytecode.FlowScanReachAt, bytecode.FlowScanEndAt, bytecode.FlowScanKids,
-		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue, bytecode.FlowScanHot:
+		bytecode.FlowPred, bytecode.FlowStreamOn, bytecode.FlowTextValue, bytecode.FlowScanHot,
+		bytecode.FlowCheckpointOn, bytecode.FlowResumeTop:
 		x.k = in.Imm.(int)
 	case bytecode.FlowTriviaGuard, bytecode.FlowTriviaGuardJump:
 		x.k = len(vm.trivia)

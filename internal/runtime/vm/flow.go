@@ -698,6 +698,25 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			}
 		case bytecode.FlowEmitStream:
 			p.EmitStream(*at(n, r[0]), p.Pos)
+		case bytecode.FlowCheckpointOn:
+			rule := vm.rules[in.k]
+			*at(w, r[0]) = b2i(p.CheckpointsIn(rule.ID, rule.Rec))
+		case bytecode.FlowResumeTop:
+			rule := vm.rules[in.k]
+			*at(w, r[0]) = b2i(p.ResumesIn(rule.ID, rule.Rec))
+		case bytecode.FlowCheckpointItem:
+			p.CheckpointItem(*at(n, r[0]))
+		case bytecode.FlowCheckpointSlot:
+			p.CheckpointSlot(*at(n, r[0]))
+		case bytecode.FlowRestoreItem:
+			*at(n, r[0]) = p.RestoreItem()
+		case bytecode.FlowRestoreSlot:
+			*at(n, r[0]) = p.RestoreSlot()
+		case bytecode.FlowCheckpoint:
+			p.Checkpoint(*at(w, r[0]), *at(w, r[1]) != 0, *at(n, r[2]), *at(w, r[3]) != 0)
+		case bytecode.FlowResumeStream:
+			count, ended := p.ResumeStream(*at(w, r[2]))
+			*at(w, r[0]), *at(w, r[1]) = count, b2i(ended)
 		case bytecode.FlowResumeOn:
 			*at(w, r[0]) = b2i(p.Runs != nil && p.Silent == 0)
 		case bytecode.FlowResumeStart:

@@ -487,12 +487,20 @@ func NewStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit) 
 }
 
 func NewControlledStreamParser(prog *SharedProgram, r io.Reader, unit input.PositionUnit, control *BudgetControl) *Parser {
-	p := &Parser{Prog: prog, Input: Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
+	p := NewStreamParserOf(prog, control)
+	p.Input = Input{Unit: unit, Control: control, BaseLine: 1, BaseCol: 1, Stream: true}
 	if BudgetControlsEnabled && control != nil {
 		p.observer = &StreamReaderObserver{Reader: r, Result: &p.readerResult, Control: control}
 		r = p.observer
 	}
 	p.Reader = bufio.NewReader(r)
+	return p
+}
+
+// NewStreamParserOf returns a parser of a stream of prog under control without input: the parser of
+// the recovery pass of a stream, which takes the input of its strict pass (Parser.TakeInput).
+func NewStreamParserOf(prog *SharedProgram, control *BudgetControl) *Parser {
+	p := &Parser{Prog: prog, Memo: NewMemoTable(), MaxDepth: DefaultMaxDepth}
 	if StreamPrefixIsolation {
 		p.NodeChunks = -NodeChunk / 8 // Small prefixes use private exact-size storage.
 	}

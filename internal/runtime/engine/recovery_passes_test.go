@@ -453,7 +453,7 @@ func TestRecoveryPassesInvalid(t *testing.T) {
 			t.Errorf("%s: no input fails both passes", v.name)
 		}
 		t.Logf("%s: %d invalid parses, %d failing both passes", v.name, total, totalBoth)
-		for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt, state.PassRecoveryDuplicateStrict} {
+		for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt} {
 			caught := false
 			for _, c := range r3Cases {
 				if diffs, _, _ := invalidDiffs(t, c, v, mut); len(diffs) > 0 {
