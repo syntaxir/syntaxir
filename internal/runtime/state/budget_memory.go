@@ -99,6 +99,10 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 		if p.Memo != nil {
 			used = limits.SaturatingAdd(used, p.Memo.ChargedBytes())
 		}
+		if p.StrictMemo != nil {
+			// The strict pass's memo, which the recovery pass reads and so still holds.
+			used = limits.SaturatingAdd(used, p.StrictMemo.ChargedBytes())
+		}
 		used = limits.SaturatingAdd(used, p.heldBytes())
 	}
 	return used

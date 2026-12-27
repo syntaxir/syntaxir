@@ -56,6 +56,14 @@ type Program struct {
 	ins       *Program
 	insErr    error
 	insertion bool
+	// strict is the program that the strict passes of the parses with recovery enabled run
+	// (strictProgram); it is built on first use.
+	strictOnce sync.Once
+	strict     *Program
+	strictErr  error
+	// links records the rule sets whose StrictID a recovery pass of the program has set
+	// (linkStrict).
+	links strictLinks
 }
 
 // closureFamily holds the rules of a closure family once a parse needs them. The build runs under

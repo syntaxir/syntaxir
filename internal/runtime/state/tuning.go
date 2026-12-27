@@ -63,6 +63,9 @@ type Tuning struct {
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
 	// missed changes the result.
 	PoisonDropped bool
+	// PassMut, when not 0, breaks how a recovery pass reads the strict memo (the Pass constants), for
+	// the tests of the passes.
+	PassMut int
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -116,3 +119,10 @@ func (p *Parser) Tuning() *Tuning { return &p.tune }
 // SetTuning sets the settings of the parse. The engine sets them from ParseOptions.Tune, which only
 // tests set, and the tests of this package set them on their own parsers.
 func (p *Parser) SetTuning(t Tuning) { p.tune = t }
+
+// The settings of Tuning.PassMut.
+const (
+	// PassStrictOwnID looks up the strict entries of a pass-independent rule under the rule's ID in
+	// the recovery program instead of its ID in the strict program (Rule.StrictID).
+	PassStrictOwnID = iota + 1
+)
