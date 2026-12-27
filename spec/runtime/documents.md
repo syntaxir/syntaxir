@@ -230,8 +230,9 @@ as a parse of its text from scratch with that limit does: each `Parse` and
 No result that depends on insertions reaches a later parse. A parse with
 insertion memoizes no rule that contains `#missing`, directly or through the
 rules it calls ([Evaluations of Rules](parsing.md#evaluations-of-rules)), and
-records no run during which an iteration reached a `#missing` literal outside a
-lookahead or restored an insertion ([Reuse Model](#reuse-model)); so a result
+records no run during which an iteration reached, outside a lookahead, a
+`#missing` literal that did not match or restored an insertion
+([Reuse Model](#reuse-model)); so a result
 that a later parse reuses has neither inserted a token nor taken an attempt. A
 parse that exhausts the limit returns a `*MissingTokenLimitError` and no result,
 and clears the memo and the runs as an [interruption](#interruption) does;
@@ -411,8 +412,9 @@ at least 16 iterations.
   that did, even of a growth that started and ended within the run, nor
   reused a result that read one; a run during which such a read or reuse
   happened is not recorded. In a parse with missing-token insertion, no
-  iteration reached a `#missing` literal outside a lookahead or restored an
-  insertion ([Missing Tokens](#missing-tokens)).
+  iteration reached, outside a lookahead, a `#missing` literal that did not
+  match its text, or restored an insertion ([Missing
+  Tokens](#missing-tokens)); this holds also of what backtracking undid.
 - *Resuming.* A repetition resumes a record only outside a lookahead and a
   `skip`, in one of two ways. **Whole**: the record of the same repetition at
   the same position, stored earlier in the same parse, or by an earlier parse
