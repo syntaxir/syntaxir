@@ -99,6 +99,10 @@ func (c *BudgetControl) memoryUsed() uint64 {
 	if p := c.memP; p != nil {
 		used = saturatingAdd(used, saturatingAdd(p.memUsed, p.memKept))
 		used = saturatingAdd(used, p.memo.chargedBytes())
+		if p.strictMemo != nil {
+			// The recovery pass of a Document reads the strict memo, whose lookups may index it.
+			used = saturatingAdd(used, p.strictMemo.chargedBytes())
+		}
 		used = saturatingAdd(used, p.captureScratch.bytes())
 		used = saturatingAdd(used, p.heldBytes())
 	}
@@ -177,7 +181,7 @@ func (p *Parser) heldBytes() uint64 {
 
 // heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
+	n := p.nodes.bytes() + p.vals.bytes() + p.frames.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes + p.strictIndexBytes
 	n += p.matches.bytes() + p.matchesV.bytes()
 	n += uint64(cap(p.KidStack)+cap(p.Saved)) * anyBytes
 	n += uint64(cap(p.Created)) * uint64(unsafe.Sizeof(TVal(nil)))

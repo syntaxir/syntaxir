@@ -23,7 +23,7 @@ import (
 )
 
 // The tests of the passes of a generated Go parse with recovery enabled
-// (spec/runtime/parsing.md#recovery-passes), against the Closure, whose passes the engine's tests check
+// (spec/runtime/parsing.md#strict-first-recovery), against the Closure, whose passes the engine's tests check
 // against their definition: a valid input returns the strict parse (R1, R2), and an invalid one the
 // recovery pass with the strict error first, or the strict error when both fail, with the units of both
 // passes (R3). Every entry point of a generated parser runs with recovery enabled and with

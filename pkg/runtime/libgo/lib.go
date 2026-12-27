@@ -1085,7 +1085,7 @@ type Parser struct {
 	// find there, and that has no U+FFFD (which an invalid byte decodes to), does not match, and its
 	// miss is only its expectation. setTracking and setSource keep it.
 	UntrackedInPlace bool
-	// Strict is flow.strict: the parse is a strict pass (spec/runtime/parsing.md#recovery-passes), in
+	// Strict is flow.strict: the parse is a strict pass (spec/runtime/parsing.md#strict-first-recovery), in
 	// which every #recover is inert. The driver of the passes sets it for the strict pass of a parse
 	// with recovery enabled and for a parse with recovery off (startPass).
 	Strict bool
@@ -1174,6 +1174,9 @@ type Parser struct {
 	// Carry is the carry of the running activation of an Operators Rule (OperatorsRuleCarry).
 	Carry OperatorsRuleCarry
 	memo  memoTable
+	// strictMemo is the memo of the strict pass that the recovery pass of a Document reads for the
+	// pass-independent rules (memoLookup); nil in every other parse.
+	strictMemo *memoTable
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent   int
@@ -1272,8 +1275,12 @@ type Parser struct {
 // documentState owns reusable memo entries. The regular Parse path never sets
 // parser.Document.
 type documentState struct {
-	root *Rule
-	unit sxirinput.PositionUnit
+	// root is the start rule. recovers reports that the parses have recovery enabled
+	// (recoveryEnabled), and strictOnly that they run the strict pass alone (WithoutRecovery): both
+	// are fixed at construction.
+	root                 *Rule
+	recovers, strictOnly bool
+	unit                 sxirinput.PositionUnit
 	// The text (document_text.go): chunks, which give token text and convert positions, of length
 	// units in the position unit; and the whole text, which a parse reads (source): the text as given
 	// in text until the first edit, which copies it into buf, and then buf, which the edits change in
@@ -1293,16 +1300,24 @@ type documentState struct {
 	ascii   int
 	// expectations is the recording mode of the Document, fixed at its construction.
 	expectations bool
-	memo         memoTable
+	// memo, with runs, runGen and typedMemo, is the strict memo: the memo of the strict pass of a parse
+	// with recovery enabled, and the one memo of any other parse. recovery holds the recovery memo, for
+	// the recovery passes of a Document with recovery enabled, and is nil otherwise
+	// (spec/runtime/documents.md#recovery).
+	memo     memoTable
+	recovery *documentRecovery
 	// assignments counts the assignments of string variables that the parses of the Document made,
 	// which stamp them (Parser.binding): over the life of the Document, so that no two assignments
 	// whose bindings the memo's keys hold share a stamp.
 	assignments uint64
-	stats       documentStats
+	// stats counts the pass that runs, and passStats holds the counts of the strict pass and of the
+	// recovery pass of the last parse (countPass).
+	stats     documentStats
+	passStats [2]documentStats
 	// typedMemo is the memo of typed parses (typedDocumentState), if the Document has one; the
 	// interface keeps the typed library out of parsers without it.
 	typedMemo interface{ splice(log []documentEdit) }
-	// edits is the log of the edits since both memos were last empty: an edit applies itself at once
+	// edits is the log of the edits since the memos were last empty: an edit applies itself at once
 	// only to the entries at its positions, and a lookup applies it to an entry it finds
 	// (advanceEntry, advanceTEntry).
 	edits []documentEdit
@@ -1321,6 +1336,17 @@ type documentStats struct {
 	Evaluated int
 	Reused    int
 	Resumed   int
+}
+
+// documentRecovery is the recovery memo of a Document with recovery enabled, with the records kept
+// beside it, as documentState keeps them for the strict memo: the memo of the recovery passes of its
+// Node parses and the runs they recorded after runGen edits, and the memo of the recovery passes of its
+// typed parses (typedDocumentState).
+type documentRecovery struct {
+	memo      memoTable
+	runs      map[runKey]*runRecord
+	runGen    uint32
+	typedMemo interface{ splice(log []documentEdit) }
 }
 
 // setGrammar prepares p to parse with the rules of g.

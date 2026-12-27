@@ -78,6 +78,9 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 		found = false
 	}
+	if !found && p.strictMemo != nil {
+		e, found = p.strictLookup(r, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r) {
 		p.MergeExpected(int(e.far), e.exps())
 		if !e.ok {
@@ -447,6 +450,9 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
 	}
+	if !found && p.strictTyped != nil {
+		e, found = p.strictLookup(r.Rule, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
 		if p.track {
@@ -574,6 +580,9 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 	found := e != nil
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
+	}
+	if !found && p.strictTyped != nil {
+		e, found = p.strictLookup(r.Rule, e, r.Id, start, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
@@ -1027,6 +1036,9 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memo.sides), p.edits) {
 		found = false
 	}
+	if !found && p.strictMemo != nil {
+		e, found = p.strictLookup(r, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)))
+	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && (!(p.Document != nil) || p.documentMove(e)) && !p.insertsRule(r) {
 		p.Observation.memoHit()
 		if p.track {
@@ -1259,6 +1271,9 @@ func (p *TParser) DocumentCall(r *TRule, min int, inv func(*TParser) (any, bool)
 	found := e != nil
 	if found && e.vgen() != p.gen && !p.advanceEntry(e.withExt(&p.memoSides), p.edits) {
 		found = false
+	}
+	if !found && p.strictTyped != nil {
+		e, found = p.strictLookup(r.Rule, e, r.Id, start, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)))
 	}
 	if found && c.memoAllows(e.presentSet()) && (!e.silent || p.Silent > 0) && p.typedMove(e) && !p.insertsRule(r.Rule) {
 		p.Observation.memoHit()
