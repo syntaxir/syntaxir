@@ -160,8 +160,9 @@ func (d *Document) parseStored(o state.ParseOptions) (*valueimpl.Node, error) {
 //
 // With recovery enabled the parse runs the strict pass on the strict memo and, only when that pass
 // fails with a syntax error, the recovery pass on the recovery memo, under the same control, whose
-// units continue from the strict pass (spec/runtime/documents.md#recovery). capture sees the parser
-// and the outcome of the pass that decides the parse.
+// units continue from the strict pass: an explicit compute limit caps their sum, and the default
+// caps each pass on its own (spec/runtime/documents.md#recovery). capture sees the parser and the
+// outcome of the pass that decides the parse.
 func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Parser, *valueimpl.Node, error) error) (n *valueimpl.Node, err error) {
 	if err := d.checkOptions(o); err != nil {
 		return nil, err
@@ -212,6 +213,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	}
 	if !state.BudgetControlsEnabled && c != nil {
 		return nil, state.ErrNoControls
+	}
+	if c != nil && o.Limits.Compute == 0 && lim.Compute != 0 {
+		c.PassDefault = true // each pass has a default of its own (AddPass), as in a batch parse
 	}
 	if o.ComputeReport != nil {
 		defer func() { *o.ComputeReport = c.Used - c.Doc }()
@@ -268,6 +272,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 			return nil, setupErr
 		}
 		c.ReleasePass()
+		if o.Tune.PassMut != state.PassRecoveryOneBudget {
+			c.AddPass(o.Tune.PassMut == state.PassRecoveryCumulativeBudget)
+		}
 		share := d.strict.memo
 		if o.Tune.DocPassMut == state.DocPassShareNone {
 			share = nil

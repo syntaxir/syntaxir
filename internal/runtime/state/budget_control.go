@@ -40,6 +40,9 @@ type BudgetControl struct {
 	// clear.
 	PassDefault bool
 	PassBase    uint64
+	// PassDoc is the part of Doc that the passes before the current one reserved: the Document units
+	// in PassBase, which raised the limit without leaving the current pass less room (AddPass).
+	PassDoc uint64
 
 	// Doc is the part of Used that only a Document parse reserves: its work on pending edits, entries,
 	// reused values and runs is not an event, so it is no part of the count against any Compute
@@ -303,19 +306,21 @@ func (c *BudgetControl) passesBudget(b uint64) uint64 {
 
 // AddPass starts the compute limit of a further pass, the recovery pass, which reads the same input:
 // an explicit limit caps the sum of the passes and stays as it is, and under the default the new
-// pass has a cap of its own, the default of the input past the units spent so far. With cumulative,
-// the mutant of the tests, the new pass has instead what the earlier passes left of their defaults
-// as well. It is safe on a nil receiver.
+// pass has a cap of its own, the default of the input past the units spent so far. The Document
+// units of the earlier passes (Doc) raised their limit by what they reserved, so they are no part
+// of the default of a pass. With cumulative, the mutant of the tests, the new pass has instead what
+// the earlier passes left of their defaults as well. It is safe on a nil receiver.
 func (c *BudgetControl) AddPass(cumulative bool) {
 	if c == nil || !c.PassDefault {
 		return
 	}
-	one := c.Limits.Compute - c.PassBase
+	one := c.Limits.Compute - c.PassBase - (c.Doc - c.PassDoc)
 	if cumulative {
 		c.PassBase = c.Limits.Compute
 	} else {
 		c.PassBase = c.Used
 	}
+	c.PassDoc = c.Doc
 	c.Limits.Compute = c.passesBudget(one)
 }
 

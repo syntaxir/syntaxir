@@ -609,3 +609,45 @@ func TestDocumentRecoveryStrictRelease(t *testing.T) {
 		t.Fatalf("after the release got %s; from scratch %s", got, want)
 	}
 }
+
+// TestDocumentRecoveryDefaultBudget checks that the default compute limit caps each pass of a Document
+// with recovery enabled on its own, as it does in a batch parse: on an invalid text whose strict and
+// recovery passes each spend less than the default and together more, the first parse of a Document
+// returns what the parse from scratch returns. The mutant that gives both passes one default is
+// caught.
+func TestDocumentRecoveryDefaultBudget(t *testing.T) {
+	t.Parallel()
+	text := strings.Repeat("a\n", 599) + "1\n"
+	budget := max(uint64(1<<20), uint64(1024*len(text))) // the default of the text
+	for k := 300; k <= 1500; k += 100 {
+		g := "rule main = line* $$\nrule line = (" + strings.Repeat("&[a-z] ", k) + "[a-z] \"\\n\") #recover(skip=[^\\n]* \"\\n\")"
+		prog := mustCompile(t, g)
+		var strict, total uint64
+		so := docRecovering(Closure, state.Tuning{})
+		so.NoRecovery, so.ComputeReport = true, &strict
+		prog.ParseWith("main", text, so)
+		fo := docRecovering(Closure, state.Tuning{})
+		fo.ComputeReport = &total
+		want := resultJSON(prog.ParseWith("main", text, fo))
+		if strict > budget || total-strict > budget || total <= budget {
+			continue
+		}
+		t.Logf("%d lookaheads: strict pass %d units, both %d, default %d", k, strict, total, budget)
+		for _, mut := range []int{0, state.PassRecoveryOneBudget} {
+			d, err := prog.NewDocumentWith("main", text, docRecovering(Closure, state.Tuning{PassMut: mut}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			n, err := d.Parse()
+			if mut == 0 {
+				if got := resultJSON(n, err); got != want {
+					t.Errorf("got %s; from scratch %s", got, want)
+				}
+			} else if !isLimit(err, runtime.LimitCompute) {
+				t.Errorf("the mutant that gives both passes one default is not caught: %v", err)
+			}
+		}
+		return
+	}
+	t.Fatal("no grammar has passes that each fit the default and together pass it")
+}
