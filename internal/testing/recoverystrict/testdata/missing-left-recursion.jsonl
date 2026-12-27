@@ -1,0 +1,31 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"a","result":"{\"node\":{\"start\":0,\"end\":1,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"}]}}","kunits":10,"units":10}
+{"input":"(a)","result":"{\"node\":{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":3,\"value\":[{\"start\":0,\"end\":1,\"value\":\"(\"},{\"start\":1,\"end\":2,\"value\":\"a\"},{\"start\":2,\"end\":3,\"value\":\")\"}]}]}}","kunits":22,"units":22}
+{"input":"a+(a+a)","result":"{\"node\":{\"start\":0,\"end\":7,\"value\":[{\"start\":0,\"end\":7,\"value\":[{\"start\":0,\"end\":1,\"value\":\"a\"},{\"start\":1,\"end\":2,\"value\":\"+\"},{\"start\":2,\"end\":7,\"value\":[{\"start\":2,\"end\":3,\"value\":\"(\"},{\"start\":3,\"end\":6,\"value\":[{\"start\":3,\"end\":4,\"value\":\"a\"},{\"start\":4,\"end\":5,\"value\":\"+\"},{\"start\":5,\"end\":6,\"value\":\"a\"}]},{\"start\":6,\"end\":7,\"value\":\")\"}]}]}]}}","kunits":30,"units":30}
+{"input":"(a","result":"{\"err\":\"1:3: syntax error\",\"node\":null}","rejected":true,"kunits":16,"units":16}
+{"input":"((a","result":"{\"err\":\"1:4: syntax error\",\"node\":null}","rejected":true,"kunits":21,"units":21}
+{"input":"(a+a","result":"{\"err\":\"1:5: syntax error\",\"node\":null}","rejected":true,"kunits":21,"units":21}
+{"input":"(a+(a","result":"{\"err\":\"1:6: syntax error\",\"node\":null}","rejected":true,"kunits":28,"units":28}
+{"input":"a+","result":"{\"err\":\"1:3: syntax error\",\"node\":null}","rejected":true,"kunits":13,"units":13}
+{"input":"(","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":11,"units":11}
+{"input":"((((((((((a","result":"{\"err\":\"1:12: syntax error\",\"node\":null}","rejected":true,"kunits":61,"units":61}
+{"input_base64":"/2E=","result":"nil err=1:1: syntax error","rejected":true,"kunits":6,"units":6}
+{"input_base64":"YeKC","result":"nil err=1:2: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KP9hKQ==","result":"nil err=1:2: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KGEp4oI=","result":"nil err=1:4: syntax error","rejected":true,"kunits":23,"units":23}
+{"input_base64":"YSso/2ErYSk=","result":"nil err=1:4: syntax error","rejected":true,"kunits":18,"units":18}
+{"input_base64":"YSsoYSthKeKC","result":"nil err=1:8: syntax error","rejected":true,"kunits":31,"units":31}
+{"input_base64":"KP9h","result":"nil err=1:2: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KGHigg==","result":"nil err=1:3: syntax error","rejected":true,"kunits":16,"units":16}
+{"input_base64":"KP8oYQ==","result":"nil err=1:2: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KChh4oI=","result":"nil err=1:4: syntax error","rejected":true,"kunits":21,"units":21}
+{"input_base64":"KGH/K2E=","result":"nil err=1:3: syntax error","rejected":true,"kunits":16,"units":16}
+{"input_base64":"KGErYeKC","result":"nil err=1:5: syntax error","rejected":true,"kunits":21,"units":21}
+{"input_base64":"KGH/Kyhh","result":"nil err=1:3: syntax error","rejected":true,"kunits":16,"units":16}
+{"input_base64":"KGErKGHigg==","result":"nil err=1:6: syntax error","rejected":true,"kunits":28,"units":28}
+{"input_base64":"Yf8r","result":"nil err=1:2: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"YSvigg==","result":"nil err=1:3: syntax error","rejected":true,"kunits":13,"units":13}
+{"input_base64":"/yg=","result":"nil err=1:1: syntax error","rejected":true,"kunits":6,"units":6}
+{"input_base64":"KOKC","result":"nil err=1:2: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KCgoKCj/KCgoKChh","result":"nil err=1:6: syntax error","rejected":true,"kunits":31,"units":31}
+{"input_base64":"KCgoKCgoKCgoKGHigg==","result":"nil err=1:12: syntax error","rejected":true,"kunits":61,"units":61}

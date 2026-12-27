@@ -1,0 +1,50 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"abc;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":4,\"fields\":{\"Text\":\"abc;\"}}]}","kunits":12,"units":12}
+{"input":"1;","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":5,"units":5}
+{"input":"abc;1;def;2;","result":"{\"err\":\"1:5: syntax error\",\"node\":null}","rejected":true,"kunits":11,"units":11}
+{"input":"(abc;)","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":6,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":5,\"fields\":{\"Text\":\"abc;\"}}}}]}","kunits":16,"units":16}
+{"input":"(1;","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":7,"units":7}
+{"input":";","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":5,"units":5}
+{"result":"{\"node\":[]}","kunits":4,"units":4}
+{"input":"1","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":5,"units":5}
+{"input":"(y;)","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":4,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":3,\"fields\":{\"Text\":\"y;\"}}}}]}","kunits":14,"units":14}
+{"input":"ggi;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":4,\"fields\":{\"Text\":\"ggi;\"}}]}","kunits":12,"units":12}
+{"input":"(ut;)i;(n;)","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":5,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":4,\"fields\":{\"Text\":\"ut;\"}}}},{\"type\":\"Atom\",\"start\":5,\"end\":7,\"fields\":{\"Text\":\"i;\"}},{\"type\":\"Group\",\"start\":7,\"end\":11,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":8,\"end\":10,\"fields\":{\"Text\":\"n;\"}}}}]}","kunits":31,"units":31}
+{"input":"(j;)(ha;)vj;","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":4,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":3,\"fields\":{\"Text\":\"j;\"}}}},{\"type\":\"Group\",\"start\":4,\"end\":9,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":5,\"end\":8,\"fields\":{\"Text\":\"ha;\"}}}},{\"type\":\"Atom\",\"start\":9,\"end\":12,\"fields\":{\"Text\":\"vj;\"}}]}","kunits":32,"units":32}
+{"input":"f;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":2,\"fields\":{\"Text\":\"f;\"}}]}","kunits":10,"units":10}
+{"input":"uqhb;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":5,\"fields\":{\"Text\":\"uqhb;\"}}]}","kunits":13,"units":13}
+{"input":"dmc;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":4,\"fields\":{\"Text\":\"dmc;\"}}]}","kunits":12,"units":12}
+{"input":"m;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":2,\"fields\":{\"Text\":\"m;\"}}]}","kunits":10,"units":10}
+{"input":"(gn;)r;","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":5,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":4,\"fields\":{\"Text\":\"gn;\"}}}},{\"type\":\"Atom\",\"start\":5,\"end\":7,\"fields\":{\"Text\":\"r;\"}}]}","kunits":21,"units":21}
+{"input":"i;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":2,\"fields\":{\"Text\":\"i;\"}}]}","kunits":10,"units":10}
+{"input":"d;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":2,\"fields\":{\"Text\":\"d;\"}}]}","kunits":10,"units":10}
+{"input":"cefa;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":5,\"fields\":{\"Text\":\"cefa;\"}}]}","kunits":13,"units":13}
+{"input":"(bi;)","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":5,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":4,\"fields\":{\"Text\":\"bi;\"}}}}]}","kunits":15,"units":15}
+{"input":"k;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":2,\"fields\":{\"Text\":\"k;\"}}]}","kunits":10,"units":10}
+{"input":"(cn;)(gzb;)(e;)","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":5,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":4,\"fields\":{\"Text\":\"cn;\"}}}},{\"type\":\"Group\",\"start\":5,\"end\":11,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":6,\"end\":10,\"fields\":{\"Text\":\"gzb;\"}}}},{\"type\":\"Group\",\"start\":11,\"end\":15,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":12,\"end\":14,\"fields\":{\"Text\":\"e;\"}}}}]}","kunits":37,"units":37}
+{"input":"xeo;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":4,\"fields\":{\"Text\":\"xeo;\"}}]}","kunits":12,"units":12}
+{"input":"jnkf;s;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":5,\"fields\":{\"Text\":\"jnkf;\"}},{\"type\":\"Atom\",\"start\":5,\"end\":7,\"fields\":{\"Text\":\"s;\"}}]}","kunits":19,"units":19}
+{"input":"(dq;)(gw;)","result":"{\"node\":[{\"type\":\"Group\",\"start\":0,\"end\":5,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":1,\"end\":4,\"fields\":{\"Text\":\"dq;\"}}}},{\"type\":\"Group\",\"start\":5,\"end\":10,\"fields\":{\"Item\":{\"type\":\"Atom\",\"start\":6,\"end\":9,\"fields\":{\"Text\":\"gw;\"}}}}]}","kunits":26,"units":26}
+{"input":"p;","result":"{\"node\":[{\"type\":\"Atom\",\"start\":0,\"end\":2,\"fields\":{\"Text\":\"p;\"}}]}","kunits":10,"units":10}
+{"input_base64":"YWL/Yzs=","result":"nil err=1:3: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"YWJjO+KC","result":"nil err=1:5: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"Mf87","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"MTvigg==","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"YWJjOzE7/2RlZjsyOw==","result":"nil err=1:5: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"YWJjOzE7ZGVmOzI74oI=","result":"nil err=1:5: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KGFi/2M7KQ==","result":"nil err=1:4: syntax error","rejected":true,"kunits":9,"units":9}
+{"input_base64":"KGFiYzsp4oI=","result":"nil err=1:7: syntax error","rejected":true,"kunits":15,"units":15}
+{"input_base64":"KP8xOw==","result":"nil err=1:2: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"KDE74oI=","result":"nil err=1:2: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"/zs=","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"O+KC","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"/w==","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"4oI=","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"/zE=","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"MeKC","result":"nil err=1:1: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"KHn/Oyk=","result":"nil err=1:3: syntax error","rejected":true,"kunits":8,"units":8}
+{"input_base64":"KHk7KeKC","result":"nil err=1:5: syntax error","rejected":true,"kunits":13,"units":13}
+{"input_base64":"Z2f/aTs=","result":"nil err=1:3: syntax error","rejected":true,"kunits":7,"units":7}
+{"input_base64":"Z2dpO+KC","result":"nil err=1:5: syntax error","rejected":true,"kunits":11,"units":11}
+{"input_base64":"KHV0Oyn/aTsobjsp","result":"nil err=1:6: syntax error","rejected":true,"kunits":14,"units":14}
+{"input_base64":"KHV0OylpOyhuOynigg==","result":"nil err=1:12: syntax error","rejected":true,"kunits":26,"units":26}

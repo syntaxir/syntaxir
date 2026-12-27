@@ -1,0 +1,22 @@
+{"engine":"5c8e9e172b6a74799a9f177f169bf9d267e9f919"}
+{"input":"é!","result":"{\"node\":{\"type\":\"Doc\",\"start\":0,\"end\":2,\"fields\":{\"N\":1,\"Text\":{\"start\":0,\"end\":1,\"value\":\"é\"}}}}","kunits":4,"units":4}
+{"input":"é?","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":4,"units":4}
+{"input":"é","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":4,"units":4}
+{"input":"éx","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":4,"units":4}
+{"input":"?","result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":3,"units":3}
+{"result":"{\"err\":\"1:1: syntax error\",\"node\":null}","rejected":true,"kunits":3,"units":3}
+{"input":"é??","result":"{\"err\":\"1:2: syntax error\",\"node\":null}","rejected":true,"kunits":4,"units":4}
+{"input_base64":"w/+pIQ==","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"w6kh4oI=","result":"nil err=1:3: syntax error","rejected":true,"kunits":5,"units":5}
+{"input_base64":"w/+pPw==","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"w6k/4oI=","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"w/+p","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"w6nigg==","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"w/+peA==","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"w6l44oI=","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"/z8=","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"P+KC","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"/w==","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"4oI=","result":"nil err=1:1: syntax error","rejected":true,"kunits":3,"units":3}
+{"input_base64":"w6n/Pz8=","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
+{"input_base64":"w6k/P+KC","result":"nil err=1:2: syntax error","rejected":true,"kunits":4,"units":4}
