@@ -4165,7 +4165,12 @@ the trigger is part of the decision. A copy that a stream makes of its window
 to serve the texts of nodes from it ends at `min(start + 1024, min(d,
 loaded))`; a text longer than 1024 units, or one that starts fewer than 64
 units before the end of the window, is copied alone. `d`, the commit points
-and so `base` depend on the input and the grammar only.
+and so `base` depend on the input and the grammar only. Of a window's line
+starts, those are counted that the parse has found and not dropped with the
+input before `base`: it looks for them up to a position when it needs the line
+of that position, and up to the new `base` when it discards input, never up to
+`loaded`. A table whose size could follow the reads is counted by its elements,
+not by its capacity.
 
 A reader parse with commit points also counts its held
 [anchors](#anchors): their stack by the most anchors that it has held at
