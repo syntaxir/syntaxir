@@ -1181,6 +1181,9 @@ type Parser struct {
 	// pass-independent rules (strictLookup), or the table of the entries that the strict pass of a
 	// batch parse handed to its recovery pass (handStrictEntries); nil in every other parse.
 	strictMemo *memoTable
+	// strictBase is the position of the first slot of strictMemo: the floor of the memo of the strict
+	// pass of a stream when it handed its entries over (memoFloor), and 0 otherwise.
+	strictBase int
 
 	// Silent is positive inside lookaheads, where expectations are not recorded.
 	Silent   int

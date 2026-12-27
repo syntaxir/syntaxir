@@ -210,8 +210,11 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	// The recovery pass runs on a parser of its own over the input that the stream holds, from the
 	// last commit point that the strict pass checkpointed, or from the start of the input if no
 	// element was committed. The input before the commit point is gone, and so are the memo entries
-	// there; the recovery pass stores its results in a memo of its own.
+	// there; the recovery pass stores its results in a memo of its own, and reads the entries of the
+	// pass-independent rules that the strict pass kept, at or after its last prune
+	// (handStrictEntries).
 	q := &Parser{MaxDepth: o.maxDepth}
+	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
 	at := q.resumeAt(p)
 	p.moveReaderInput(q)
 	o.control.releasePass()

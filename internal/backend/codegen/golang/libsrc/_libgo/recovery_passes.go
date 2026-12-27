@@ -207,9 +207,11 @@ func strictReads(rec *Rule, o parseOptions) []bool {
 // reads reports whether read, the result of strictReads, holds the rule of ID rule.
 func reads(read []bool, rule int32) bool { return int(rule) < len(read) && read[rule] }
 
-// handStrictEntries gives q, the parser of the recovery pass of a batch parse that runs the rule rec
-// with the options o after the strict pass that ended on p, the entries of p's memo that the recovery
-// pass may read (strictMemo, strictLookup): those of the rules that strictReads reports. They are
+// handStrictEntries gives q, the parser of the recovery pass of a batch or stream parse that runs the
+// rule rec with the options o after the strict pass that ended on p, the entries of p's memo that the
+// recovery pass may read (strictMemo, strictLookup): those of the rules that strictReads reports, at
+// or after the floor of p's memo (memoFloor), which the recovery pass of a stream never reads below:
+// it resumes at the last commit point, past the floor. They are
 // copied into a table of their own, which q reads and never stores in, with records and sets of
 // expectations of their own, so that the storage of p's memo, of its other entries and of its
 // first-call records goes with p's scratch (release). The dependency memo keeps the results that read
@@ -221,13 +223,14 @@ func reads(read []bool, rule int32) bool { return int(rule) < len(read) && read[
 // pass's values when an entry holds one, in the control's shared count (chargeHanded).
 func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
 	read := strictReads(rec, o)
-	if read == nil || !p.batchMemo() {
+	base, ok := p.memoFloor()
+	if read == nil || !ok {
 		return
 	}
 	t := &memoTable{}
 	var held handedBytes
 	values := false
-	for pos, e := range p.memo.slots { // a batch parse's memo has no gap: its slots are its positions
+	for i, e := range p.memo.slots { // the slot i holds the entries at base+i
 		for ; e != nil; e = e.next {
 			if !reads(read, e.rule) {
 				continue
@@ -235,25 +238,26 @@ func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
 			n := t.alloc()
 			n.node = e.node
 			held.adopt(&n.memoSide, &e.memoSide, &t.sides)
-			t.put(int(e.rule), pos, int(e.min), e.key(), n, nil, p.memoPositions())
+			t.put(int(e.rule), i, int(e.min), e.key(), n, nil, p.memoPositions())
 			values = values || e.node != nil
 		}
 	}
 	if held.entries == 0 {
 		return
 	}
-	q.strictMemo = t
+	q.strictMemo, q.strictBase = t, base
 	p.chargeHanded(held.bytes, values)
 }
 
-// handStrictEntries is Parser.handStrictEntries for a typed batch parse: it gives q the typed
+// handStrictEntries is Parser.handStrictEntries for a typed batch parse, the only typed parse that
+// hands entries over: it gives q the typed
 // entries of p's memo that the recovery pass may read, copied into chains of their own
 // (strictTyped), and reports whether one holds a value, which may be in the arenas of p: the
 // parse then keeps p until it ends (keepStrictPass). The control's shared count holds the chains
 // and their records besides what Parser.handStrictEntries counts.
 func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (values bool) {
 	read := strictReads(rec, o)
-	if read == nil || p.TypedDocument != nil || !p.batchMemo() {
+	if base, ok := p.memoFloor(); read == nil || p.TypedDocument != nil || !ok || base != 0 {
 		return false
 	}
 	count := 0
@@ -292,11 +296,18 @@ func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (valu
 	return values
 }
 
-// batchMemo reports whether the memo of p is that of a batch parse, of a string or of the whole input
-// of a reader, whose slots are the positions of the input: not that of a Document, whose slots have a
-// gap, or of a stream, whose slots start at its last prune.
-func (p *Parser) batchMemo() bool {
-	return p.Document == nil && (p.Stream == nil || p.Stream.whole && p.Stream.memoBase == 0)
+// memoFloor returns the position of the first slot of the memo of p, whose slot i holds the entries
+// at that position plus i: 0 for a batch parse, of a string or of the whole input of a reader, and the
+// position of the last prune for a stream (streamInput.memoBase). ok is false for a Document, whose
+// slots have a gap.
+func (p *Parser) memoFloor() (base int, ok bool) {
+	if p.Document != nil {
+		return 0, false
+	}
+	if p.Stream != nil {
+		return p.Stream.memoBase, true
+	}
+	return 0, true
 }
 
 // handedBytes counts the entries that a strict pass hands to its recovery pass and the bytes that

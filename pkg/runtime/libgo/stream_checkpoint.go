@@ -142,9 +142,11 @@ func (p *Parser) strictKept(ck *streamCheckpoint) uint64 {
 }
 
 // strictValueBytes returns the storage of the values of the strict pass on p, which a value that the
-// recovery pass reads may keep: the chunks that the pass took and the values that c counted itself.
+// recovery pass reads may keep: the chunks that the pass took and the values that c counted itself,
+// with what the commits of a stream let go of that a memo entry may still reference
+// (memoryCounts.pending).
 func (p *Parser) strictValueBytes(c *BudgetControl) uint64 {
-	return saturatingAdd(p.memUsed+p.memKept, c.values)
+	return saturatingAdd(p.memUsed+p.memKept, saturatingAdd(c.values, c.pending))
 }
 
 // keptBytes returns the memory that the checkpoint of the parse keeps of its strict pass

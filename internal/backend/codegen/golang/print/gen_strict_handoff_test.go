@@ -10,10 +10,10 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
-// The tests of the entries that the strict pass of a generated Go batch parse hands to its recovery
-// pass (spec/runtime/parsing.md#strict-first-recovery): the recovery pass reads the strict memo's
-// entries of the pass-independent rules, as the engine's does, and their memory stays counted, with
-// the storage of the strict pass's values counted once when a checkpoint keeps it as well.
+// The tests of the entries that the strict pass of a generated Go batch or stream parse hands to its
+// recovery pass (spec/runtime/parsing.md#strict-first-recovery): the recovery pass reads the strict
+// memo's entries of the pass-independent rules, as the engine's does, and their memory stays counted,
+// with the storage of the strict pass's values counted once when a checkpoint keeps it as well.
 
 // handoffGrammar has a statement rule that recovers, whose alternatives both call lhs, a
 // pass-independent rule that the parse memoizes: the strict pass stores its entries at every
@@ -84,6 +84,53 @@ func TestGeneratedStrictHandoff(t *testing.T) {
 	}
 	for _, mut := range handoffMutants {
 		if len(generatedPassMismatches(t, goBin, libWith(t, mut.name, mut.replace), handoffCases())) == 0 {
+			t.Errorf("mutant %q not caught", mut.name)
+		}
+	}
+}
+
+// handoffStreamCase is the stream comparison of the hand-off: the statements of handoffGrammar,
+// which the stream repeats, before an error that #recover skips, before one that nothing recovers,
+// and without an error. The recovery pass resumes at the last commit point, before the statement in
+// error, whose lhs the strict pass stored, past the floor of its memo, which a stream prunes once a
+// window of 1024 units was committed: 200 statements take it past 0.
+func handoffStreamCase() codegentest.Case {
+	calls := strings.Repeat("a.b.c();", 200)
+	return codegentest.Case{Name: "statements", Src: `rule main = (lhs "=" name ";" / lhs "(" ")" ";") #recover(skip=[^;]* ";")
+rule lhs = name ("." name)*
+rule name = [a-z]+
+`, Inputs: []string{calls + "a.b = ;" + calls, calls + "a.b = c", calls}}
+}
+
+// TestGeneratedStreamStrictHandoff checks that the recovery pass of a generated stream parse reads
+// the entries that its strict pass kept at or after the floor of its memo as the engine's does: the
+// elements, the error and the units equal the engine's, in both units, at several missing-token
+// limits, observed and not. With a library whose stream starts its recovery pass with a fresh memo,
+// or reads the strict memo from the start of the input rather than from its floor, some parse must
+// differ.
+func TestGeneratedStreamStrictHandoff(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goBin); err != nil {
+		t.Skip("go command not found")
+	}
+	cases := []codegentest.Case{handoffStreamCase()}
+	for _, m := range generatedStreamInsertionMismatches(t, goBin, codegentest.LibCopy(), cases) {
+		t.Error(m)
+	}
+	mutants := []struct {
+		name    string
+		replace map[string][2]string
+	}{
+		{"stream fresh memo", map[string][2]string{"stream.go": {"\tp.handStrictEntries(q, r.forPass(o, passRecovery), o)\n", "\n"}}},
+		{"stream floor ignored", map[string][2]string{"budget.go": {"\tif pos -= p.strictBase; pos < 0 {\n", "\tif pos < 0 {\n"}}},
+	}
+	for _, mut := range mutants {
+		if len(generatedStreamInsertionMismatches(t, goBin, libWith(t, mut.name, mut.replace), cases)) == 0 {
 			t.Errorf("mutant %q not caught", mut.name)
 		}
 	}

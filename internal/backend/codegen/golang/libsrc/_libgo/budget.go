@@ -469,6 +469,9 @@ func (p *Parser) strictLookup(r *Rule, e *memoEntry, rule, pos, min int, key []a
 	if !p.passIndependent(r) {
 		return e, false
 	}
+	if pos -= p.strictBase; pos < 0 {
+		return e, false // below the floor of a stream's strict memo
+	}
 	t := p.strictMemo
 	if s := p.memoGetControlled(t, rule, pos, min, key, docOnly); s != nil && (s.vgen() == p.gen || p.advanceEntry(s.withExt(&t.sides), p.edits)) {
 		return s, true
