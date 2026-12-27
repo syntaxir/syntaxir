@@ -68,7 +68,8 @@ esac
 // affected packages (test-long), so that each is a job with a reservation and a CPU share of its own and no go
 // command runs two of them. Each step of one package asks its wrapper for a single binary (SXIR_MEM_PROCS=1), and
 // every step asks to be admitted only with the threads of its plan (SXIR_CPU_AT_PLAN=1). A package of GATE_HEAVY that
-// is not affected has its step listed as skipped. When the affected packages cannot be computed, every step fails
+// is not affected has its step listed as skipped, and so is test-long when every affected package has a step of its
+// own. When the affected packages cannot be computed, every step fails
 // closed: every package of GATE_HEAVY runs in its step, and test-long runs every other package of the module, listed
 // under the run's build tags. A shard whose test list fails runs the whole package. A failed shard, package step or
 // test-long fails the gate.
@@ -101,6 +102,7 @@ exec "$@"
 	const engine, other, print = "syntaxir.dev/sxir/internal/runtime/engine", "syntaxir.dev/sxir/internal/runtime/state", "syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	write(t, filepath.Join(state, "all.sh"), "#!/bin/sh\nprintf '%s\\n' "+engine+" "+other+" "+print+"\n", 0o755)
 	write(t, filepath.Join(state, "engine.sh"), "#!/bin/sh\nprintf '%s\\n' "+engine+" "+other+"\n", 0o755)
+	write(t, filepath.Join(state, "engine-only.sh"), "#!/bin/sh\nprintf '%s\\n' "+engine+"\n", 0o755)
 	env := scriptEnv(t, state)
 	mustRun(t, w, env, "git", "init", "-q", "-b", "main")
 	mustRun(t, w, env, "git", "add", ".")
@@ -192,6 +194,14 @@ exec "$@"
 		}
 	}
 	check("print not affected", r.golog, engineStep+": "+args+" "+engine, "test-long: "+args+" "+other)
+
+	// When every affected package has a step of its own, test-long is left out: it would queue only to test nothing.
+	r = gate(filepath.Join(state, "engine-only.sh"))
+	if s := "test-long\tskipped (every affected package has a step of its own)"; !strings.Contains(r.summary, s) {
+		t.Errorf("test-long is not left out when every affected package has a step of its own:\n%s", r.summary)
+	}
+	check("only engine affected", r.golog, engineStep+": "+args+" "+engine)
+	check("only engine affected: the jobs' planning", r.wrap, engineStep+" procs=1 at-plan=1")
 
 	// One shard (GATE_SHARDS=1) is print unsharded in one step.
 	r = gate(filepath.Join(state, "all.sh"), "GATE_SHARDS=1")
