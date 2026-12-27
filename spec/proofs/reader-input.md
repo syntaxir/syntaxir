@@ -1,6 +1,6 @@
 # Reader Input
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-28
 
 A parse that reads its input from a reader may drop the input below a
 **commit point**, the end of an iteration of a repetition that the compiler
@@ -18,8 +18,9 @@ makes the steps of the parse of its input as a string, and returns what that
 parse returns, however the reader splits the input.
 
 **Status.** Proved from the rules of the specification that it cites and the
-Termination proof, for parses that no limit, cancellation or read error stops,
-with or without the insertion of `#missing` tokens. Lemmas 1 to 5 were checked
+Termination proof, for parses that no compute, input or memory limit, no
+cancellation and no read error stops, with or without the insertion of
+`#missing` tokens. Lemmas 1 to 5 were checked
 against the analysis of the reference compiler and the reader parses of the
 reference engine; [Conformance](#conformance) lists what the check found.
 Lemmas 6 and 7 and the theorem await an independent review.
@@ -37,20 +38,31 @@ input $t$. Three parses are compared:
   below lets it drop.
 
 All three run the same program under the same settings and options. A **step**
-of a parse is one evaluation step of that program: it examines input, looks up
-or stores a memo entry, a first evaluation, a record or a slot, records a
-failure, builds a value, takes a text, or records or releases an anchor. The
+of a parse is one evaluation step of that program: it examines input, enters a
+call, looks up or stores a memo entry, a first evaluation, a record or a slot,
+records a failure, attempts an insertion, builds a value, takes a text, or
+records or releases an anchor. The
 operations of commit points are steps of all three parses. In $\mathcal{P}$
 no frame is committed, so they do nothing; in $\mathcal{K}$ they mark the
 commit points and record the anchors, and nothing is dropped.
 
-**Scope.** The proof covers parses that run to their end: no limit stops them
-(nesting, compute, input, memory or missing tokens), no cancellation stops
-them and the reader returns no error but the end of its input. *What the Proof
-Does Not Show* says what holds of the limits. The parses insert
-[`#missing`](../language/pragmas.md#missing) tokens or not: the three parses
-have the same limit of missing tokens, and
-[Insertion](#insertion) says what each lemma uses of a parse that inserts.
+**Scope.** The proof covers parses that run to their end and parses that the
+[nesting limit](../runtime/parsing.md#limits) or the limit of missing tokens
+stops. No compute, input or memory limit and no cancellation stops them, and
+the reader returns no error but the end of its input. *What the Proof Does Not
+Show* says what holds of those limits. The parses insert
+[`#missing`](../language/pragmas.md#missing) tokens or not, and
+[Insertion](#insertion) says what each lemma uses of a parse that inserts. The
+three parses have the same nesting limit and the same limit of missing tokens.
+
+A parse that one of these two limits stops ends at the step that exceeds it,
+with the error of the limit, and takes no step after it. The lemmas below are
+statements about the steps that a parse takes and the evaluations that it
+ends, and their proofs use only steps taken before. So they hold of such a
+parse up to its last step. Where a proof says that an evaluation succeeds,
+fails or reaches a terminal, the parse may stop at a limit inside that
+evaluation instead, and then no later step exists of which the lemma could be
+false.
 
 The analysed object is the program that the backends run: the Core IR module
 of the parse after the Core passes, with the value-free twins of rules, the
@@ -643,7 +655,9 @@ Within the scope of the Setting:
 2. **Outcome.** $\mathcal{R}$ ends as $\mathcal{P}$ ends: with the same value,
    whose nodes have the same ranges and texts, and the same recovered errors
    in the same order, or with the same syntax error (position, line, column,
-   expected items and messages), or with the same run-time error.
+   expected items and messages), or with the same run-time error, that of the
+   nesting limit included, or with the same error of the limit of missing
+   tokens.
 3. **Units.** The compute units of $\mathcal{R}$ are those of $\mathcal{P}$.
 4. **Reads.** The steps, the outcome and the units of 1 to 3 do not depend on
    how the reader splits $t$, nor on which part of what (W) allows
@@ -657,7 +671,9 @@ input is answered by the units of $t$ in both (D). The operations of commit
 points read and write only the marks of committed frames, the commit point of
 the parse and the anchors, which no other step reads in a parse that drops
 nothing: $\mathcal{K}$ answers every lookup from the tables that $\mathcal{P}$
-has, and converts every position from the whole of $t$. So every other step
+has, and converts every position from the whole of $t$. They do not change
+the nesting depth, which counts the open entries of rules, or the count of
+attempted insertions. So every other step
 finds the same state in both and has the same result. The operations count no
 unit (U). So $\mathcal{K}$ takes the steps of $\mathcal{P}$, ends as it ends
 and counts its units, whatever the reads.
@@ -713,6 +729,14 @@ items, in $\mathcal{K}$, by the lemmas applied to $c_n$:
   the farthest at a held anchor (Lemma 6). The position of a run-time error of an
   action is the start of the frame that runs it, a standing anchor or a
   position of at least $c_n$ (Lemma 6).
+- **Calls and insertions.** The entry of a call compares the nesting depth
+  with its limit, and an attempt at an insertion compares the count of
+  attempts with its limit. The depth is a function of the open evaluations and
+  the count is part of the state of insertion. Neither is dropped (W), so both
+  are covered, and a step that exceeds a limit in $\mathcal{K}$ exceeds it in
+  $\mathcal{R}$. Both parses then end at this step with the same error, which
+  names the limit and, for missing tokens, the position of the attempt as a
+  number, and converts no position to a line and a column.
 - **Values and ranges.** A node built at this step starts at a position of at
   least $c_n$ or at a standing anchor, which keeps the position (Lemma 6; A).
   The values built before are not dropped (W).
@@ -794,7 +818,8 @@ with the facts of the mode that inserts, which the Setting already names:
 
 In the theorem, the state of insertion is covered state at every step, so
 $\mathcal{R}$ attempts and makes the insertions of $\mathcal{K}$, and
-$\mathcal{K}$ those of $\mathcal{P}$, in the same order. A memo entry at a
+$\mathcal{K}$ those of $\mathcal{P}$, in the same order, up to the attempt
+that exceeds the limit if there is one. A memo entry at a
 standing anchor answers in $\mathcal{R}$ the calls that it answers in
 $\mathcal{K}$, with the insertions that it records again
 ([Memoization](memoization.md)), since the entry and the path are the same in
@@ -835,12 +860,12 @@ commit point and are instances of $\mathcal{K}$.
 ## What the Proof Does Not Show
 
 It does not cover push streams.
-It does not cover a parse that a limit, a cancellation or a read error stops.
-Of the limits it shows only what the theorem gives: a reader parse counts the
-units of the string parse and attempts its insertions, so a compute limit of
-one value stops both at the same event and a limit of missing tokens at the
-same attempt, and the specification says where the defaults of a reader of
-chunks differ ([Reader Input](../runtime/parsing.md#reader-input)). The
+It does not cover a parse that a compute, input or memory limit, a cancellation
+or a read error stops. Of these limits it shows only what the theorem gives: a
+reader parse counts the units of the string parse, so a compute limit of one
+value stops both at the same event, and the specification says where the
+defaults of a reader of chunks differ
+([Reader Input](../runtime/parsing.md#reader-input)). The
 memory limit counts what the parse holds, so its decision in a parse that
 drops is not that of the string parse, and the proof bounds neither the
 window nor what the anchors hold.
