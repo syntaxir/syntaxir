@@ -198,9 +198,12 @@ func TestGeneratedTSDocumentStrictReadOneValue(t *testing.T) {
 }
 
 // movesEachRead is the mutant of a Document parser whose passes move the value of an entry again at each
-// read, in place of keeping the copies of the nodes that they moved (DocumentParser.movedValue).
+// read, in place of keeping the copies of the nodes that they moved (DocumentParser.movedValue), and
+// that takes no two copies for one value.
 func movesEachRead(src string) string {
-	return strings.Replace(src, "      this.moved.set(shift, moved);\n", "", 1)
+	src = strings.Replace(src, "      const done = at.get(id);\n", "      const done = todo.length === 0 ? undefined : at.get(id);\n", 1)
+	src = strings.Replace(src, "this.moved.get(at.distance + shift)?.get(at.id)", "undefined as Node | undefined", 1)
+	return strings.Replace(src, "return x !== undefined && y !== undefined && ", "return false && ", 1)
 }
 
 // strictMissingGrammar is a grammar whose item reaches #missing, but no #recover: it is
