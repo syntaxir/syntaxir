@@ -553,6 +553,61 @@ func TestDocumentRecoveryMemoryRelease(t *testing.T) {
 	}
 }
 
+// TestDocumentRecoveryMemoryReleaseOrder checks which memos a Document drops when its caches pass the
+// memory limit before a parse (spec/runtime/parsing.md#memory-limit): the recovery memo first, and
+// the strict memo only when it alone still passes the limit, as a Document without recovery drops
+// its one memo. After an edit that makes the text valid, under the limit that the caches without the
+// recovery memo just fit and under one byte less, the parse has the outcome and the strict pass
+// the counts of the parse without recovery, which reuses its memo under the first limit alone. The
+// mutant that drops both memos at once is caught.
+func TestDocumentRecoveryMemoryReleaseOrder(t *testing.T) {
+	needsControls(t)
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 300)
+	broken := valid[:897] + "1" + valid[898:]
+	for _, b := range docBackends {
+		// parse returns the outcome and the strict counts of the parse of the valid text, after a
+		// parse of the invalid one, under the limit limit(retained), and the bytes retained before it.
+		parse := func(noRecovery bool, mut int, limit func(retained uint64) uint64) (outcome string, strict runtime.PassStats, retained uint64) {
+			o := docRecovering(b, state.Tuning{DocPassMut: mut})
+			o.NoRecovery = noRecovery
+			d, err := prog.NewDocumentWith("main", broken, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); err == nil {
+				t.Fatal("the invalid text parsed")
+			}
+			if err := d.Edit(897, 898, "a"); err != nil {
+				t.Fatal(err)
+			}
+			retained = d.RetainedBytes()
+			o.Limits.Memory = limit(retained)
+			outcome = resultJSON(d.ParseWith(o))
+			return outcome, d.Stats().Strict, retained
+		}
+		var evaluated [2]int
+		for less := range uint64(2) {
+			want, counts, alone := parse(true, 0, func(retained uint64) uint64 { return retained - less })
+			evaluated[less] = counts.Evaluated
+			for _, mut := range []int{0, state.DocPassReleaseBoth} {
+				got, strict, both := parse(false, mut, func(uint64) uint64 { return alone - less })
+				if both <= alone {
+					t.Fatalf("%s: the caches of both memos hold %d bytes, those of the strict memo %d", b, both, alone)
+				}
+				// Under the smaller limit the mutant drops what the rule drops.
+				if same := got == want && strict == counts; same != (mut == 0 || less == 1) {
+					t.Errorf("%s mutant %d, %d bytes less than the strict caches: got %s, strict pass %+v; without recovery %s, %+v", b, mut, less, got, strict, want, counts)
+				}
+			}
+		}
+		if evaluated[0] >= evaluated[1] {
+			t.Errorf("%s: without recovery the parse evaluated %d calls with its memo and %d after the drop; want fewer with it", b, evaluated[0], evaluated[1])
+		}
+	}
+}
+
 // TestDocumentRecoveryStreamTopShort checks that the strict pass of a Document with recovery enabled
 // evaluates the top call of a start rule with #stream whose stored success ends before the end of the
 // input, which the parse then expects, rather than reusing it, which the mutant does.
