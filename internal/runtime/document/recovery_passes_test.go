@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/document"
 	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
@@ -293,8 +294,9 @@ func isRecovered(err error) bool {
 }
 
 // TestDocumentRecoveryMemory checks the memory of a Document with recovery enabled: the memos are
-// counted apart in CacheStats, the bytes it retains are the sum of both memos, and a parse under a
-// memory limit counts the memo of the other pass, which the mutant that leaves it out does not.
+// counted apart in CacheStats, the bytes it retains are the sum of both memos, and the strict pass of
+// a parse under a memory limit counts the recovery memo, which it releases before a memory stop, and
+// which the mutant that leaves the other memo out does not count.
 func TestDocumentRecoveryMemory(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
@@ -314,27 +316,29 @@ func TestDocumentRecoveryMemory(t *testing.T) {
 	if r := d.RetainedBytes(); r < d.Memo().ChargedBytes()+d.RecoveryMemo().ChargedBytes() {
 		t.Fatalf("retained %d < strict %d + recovery %d", r, d.Memo().ChargedBytes(), d.RecoveryMemo().ChargedBytes())
 	}
-	// Under a memory limit, the recovery pass after an edit inside the recovered line counts both
-	// memos: some limit stops it, but lets the mutant through.
-	outcome := func(mut int, limit uint64) error {
+	// Under a memory limit, the strict pass after an edit that makes the text valid counts the
+	// recovery memo too, and releases it rather than stop: some limit makes it release that memo,
+	// which the mutant that leaves the memo out never counts, and so keeps.
+	outcome := func(mut int, limit uint64) (error, int) {
 		d, err := prog.NewDocumentWith("main", broken, docRecovering(Closure, state.Tuning{DocPassMut: mut}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		d.Parse()
-		if err := d.Edit(450, 451, "2"); err != nil {
+		if err := d.Edit(450, 451, "a"); err != nil {
 			t.Fatal(err)
 		}
 		o := docRecovering(Closure, state.Tuning{DocPassMut: mut})
 		o.Limits.Memory = limit
 		_, err = d.ParseWith(o)
-		return err
+		return err, d.CacheStats().Recovery.LiveMemoEntries
 	}
 	base := d.RetainedBytes()
 	caught := false
-	for limit := base; limit < 4*base && !caught; limit += base / 64 {
-		got, mutant := outcome(0, limit), outcome(state.DocPassMemoryOwnOnly, limit)
-		caught = isLimit(got, runtime.LimitMemory) && isRecovered(mutant)
+	for limit := base; limit < 4*base && !caught; limit += base / 256 {
+		got, released := outcome(0, limit)
+		mutant, kept := outcome(state.DocPassMemoryOwnOnly, limit)
+		caught = got == nil && released == 0 && mutant == nil && kept > 0
 	}
 	if !caught {
 		t.Error("the mutant that leaves the other memo out of the memory of a pass is not caught")
@@ -563,5 +567,72 @@ func TestDocumentRecoveryUnits(t *testing.T) {
 	}
 	if len(docUnitDiffs(t, state.Tuning{PassMut: state.PassRecoveryErrorBuilt})) == 0 {
 		t.Error("the mutant that builds the error of a failed recovery pass is not caught")
+	}
+}
+
+// TestDocumentRecoveryStrictRelease checks that the strict pass of a Document with recovery enabled
+// releases the recovery memo before it reports a memory stop: on a valid text that a strict-only
+// Document parses under a memory limit, below which it stops, a Document with recovery enabled
+// completes too, although its strict memo grown by the parse and its recovery memo together pass the
+// limit, and keeps recovery on. The mutant that keeps the recovery memo and stops is caught.
+func TestDocumentRecoveryStrictRelease(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, linesGrammar)
+	valid := strings.Repeat("ab\n", 300)
+	broken := valid[:450] + "1" + valid[451:]
+	// doc returns a Document parsed on the invalid text, so that both memos hold entries, then edited
+	// to a valid text twice as long, and its options.
+	doc := func(noRecovery bool, mut int) (*document.Document, ParseOptions) {
+		o := docRecovering(Closure, state.Tuning{DocPassMut: mut})
+		o.NoRecovery = noRecovery
+		d, err := prog.NewDocumentWith("main", broken, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Parse(); err == nil {
+			t.Fatal("the invalid text parsed")
+		}
+		if err := d.Edit(450, 451, "a"); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Edit(900, 900, valid); err != nil {
+			t.Fatal(err)
+		}
+		return d, o
+	}
+	parse := func(noRecovery bool, mut int, limit uint64) (*document.Document, error) {
+		d, o := doc(noRecovery, mut)
+		o.Limits.Memory = limit
+		_, err := d.ParseWith(o)
+		return d, err
+	}
+	// The least limit under which the strict-only Document completes.
+	lo, hi := uint64(1), uint64(1<<30)
+	for lo < hi {
+		if mid := lo + (hi-lo)/2; func() bool { _, err := parse(true, 0, mid); return err == nil }() {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	if d, _ := doc(false, 0); d.RetainedBytes() > lo {
+		t.Fatalf("the caches, %d bytes, pass the limit %d before the parse; the test needs them within it", d.RetainedBytes(), lo)
+	}
+	d, err := parse(false, 0, lo)
+	if err != nil {
+		t.Fatalf("under the limit %d of the strict-only Document: %v", lo, err)
+	}
+	if !d.HasRecoveryMemo() || d.CacheStats().Recovery.LiveMemoEntries != 0 || d.CacheStats().Strict.LiveMemoEntries == 0 {
+		t.Fatalf("after the release: recovery memo %v, cache %+v", d.HasRecoveryMemo(), d.CacheStats())
+	}
+	if _, err := parse(false, state.DocPassStrictKeepsRecovery, lo); !isLimit(err, runtime.LimitMemory) {
+		t.Errorf("the mutant that keeps the recovery memo in the strict pass is not caught: %v", err)
+	}
+	// Recovery stays on: an invalid text after the release recovers as a parse from scratch does.
+	if err := d.Edit(450, 451, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", d.Text(), docRecovering(Closure, state.Tuning{}))); got != want {
+		t.Fatalf("after the release got %s; from scratch %s", got, want)
 	}
 }
