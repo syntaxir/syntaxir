@@ -537,6 +537,8 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
+func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
+
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -666,17 +668,17 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh39, 0, 0, 1, 0},
-	{"stmts", &sh47, rt.RuleMemo | rt.RuleRec, 1, 2, 0},
-	{"block", &sh48, rt.RuleMemo | rt.RuleRec, 2, 1, 0},
-	{"stmt", &sh47, rt.RuleRec, 0, 3, 0},
+	{"main", &sh39, rt.RuleRecovers, 0, 1, 0},
+	{"stmts", &sh47, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 1, 2, 0},
+	{"block", &sh48, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 2, 1, 0},
+	{"stmt", &sh47, rt.RuleRec | rt.RuleRecovers, 0, 3, 0},
 	{"let", &sh49, 0, 0, 4, 0},
 	{"assign", &sh50, 0, 0, 5, 0},
-	{"if", &sh51, rt.RuleMemo | rt.RuleRec, 3, 6, 0},
-	{"else", &sh48, rt.RuleRec, 0, 7, 0},
-	{"while", &sh48, rt.RuleRec, 0, 8, 0},
+	{"if", &sh51, rt.RuleMemo | rt.RuleRec | rt.RuleRecovers, 3, 6, 0},
+	{"else", &sh48, rt.RuleRec | rt.RuleRecovers, 0, 7, 0},
+	{"while", &sh48, rt.RuleRec | rt.RuleRecovers, 0, 8, 0},
 	{"return", &sh48, 0, 0, 9, 0},
-	{"func", &sh52, rt.RuleRec, 0, 10, 0},
+	{"func", &sh52, rt.RuleRec | rt.RuleRecovers, 0, 10, 0},
 	{"params", &sh39, 0, 0, 11, 0},
 	{"exprStmt", &sh53, 0, 0, 7, 0},
 	{"expr", &sh47, rt.RuleMemo | rt.RuleRec, 4, 12, 0},
@@ -798,17 +800,17 @@ var scope107 = []string{}
 var scope113 = []string{}
 
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh39, rt.RuleNovalue, 0, 0, 0},
-	{"stmts", &sh47, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 1, 0, 0},
-	{"block", &sh48, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 2, 0, 0},
-	{"stmt", &sh47, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"main", &sh39, rt.RuleNovalue | rt.RuleRecovers, 0, 0, 0},
+	{"stmts", &sh47, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 1, 0, 0},
+	{"block", &sh48, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 2, 0, 0},
+	{"stmt", &sh47, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
 	{"let", &sh49, rt.RuleNovalue, 0, 0, 0},
 	{"assign", &sh50, rt.RuleNovalue, 0, 0, 0},
-	{"if", &sh51, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 3, 0, 0},
-	{"else", &sh48, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
-	{"while", &sh48, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"if", &sh51, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 3, 0, 0},
+	{"else", &sh48, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
+	{"while", &sh48, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
 	{"return", &sh48, rt.RuleNovalue, 0, 0, 0},
-	{"func", &sh52, rt.RuleNovalue | rt.RuleRec, 0, 0, 0},
+	{"func", &sh52, rt.RuleNovalue | rt.RuleRec | rt.RuleRecovers, 0, 0, 0},
 	{"params", &sh39, rt.RuleNovalue, 0, 0, 0},
 	{"exprStmt", &sh53, rt.RuleNovalue, 0, 0, 0},
 	{"expr", &sh47, rt.RuleMemo | rt.RuleNovalue | rt.RuleRec, 4, 0, 0},

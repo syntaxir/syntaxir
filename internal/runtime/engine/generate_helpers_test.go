@@ -35,6 +35,12 @@ func compileForGenerator(_ context.Context, g *ast.Grammar, opts checkpkg.Option
 			if p, err = prog.insertionProgram(); err == nil {
 				p, err = p.Recognizer()
 			}
+		case driver.Strict:
+			p, err = prog.strictProgram()
+		case driver.StrictRecognizer:
+			if p, err = prog.strictProgram(); err == nil {
+				p, err = p.Recognizer()
+			}
 		default:
 			return nil, fmt.Errorf("no %s program is derived", role)
 		}
