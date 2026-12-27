@@ -350,7 +350,7 @@ func (d *Document) SnapshotWith(o state.ParseOptions) (*Snapshot, error) {
 // parse, which a snapshot records as it records the error of an action.
 func interruptsSnapshot(err error) bool {
 	var le *runtime.LimitError
-	var me *runtime.MissingTokenLimitError
+	var me *state.MissingLimitStop
 	return errors.As(err, &le) && le.Kind != runtime.LimitDepth || errors.As(err, &me)
 }
 

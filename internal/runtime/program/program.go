@@ -93,10 +93,12 @@ type Rule struct {
 	Memo       bool
 	// Missing reports that this rule or a callee contains #missing.
 	Missing bool
-	// Recovers reports that this rule or a callee has a #recover whose expression can fail, so
-	// that a parse from it may recover and has recovery enabled.
-	Recovers bool
-	Leader   bool
+	// Recovers reports that this rule or a callee has a #recover whose expression can fail by the
+	// analysis of the recovery program without insertion, so that a parse from it without insertion
+	// has recovery enabled; RecoversIns is the same fact by the analysis of the recovery program with
+	// insertion (state.RecoveryEnabled).
+	Recovers, RecoversIns bool
+	Leader                bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader.
 	Member bool
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other

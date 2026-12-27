@@ -88,6 +88,9 @@ func (active *Program) runPrefixPass(p *state.Parser, o ParseOptions, start, inp
 	if !p.Aborted {
 		control.Check()
 	}
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
+	}
 	if o.Recognize {
 		result.Node = value.Node{}
 	}

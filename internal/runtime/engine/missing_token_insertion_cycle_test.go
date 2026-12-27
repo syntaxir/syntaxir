@@ -10,7 +10,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/statetest"
-	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -87,9 +86,9 @@ func TestMissingTokensInsertionOnlyLeftRecursionLimits(t *testing.T) {
 		want := render(prog.ParseWith("main", input, ParseOptions{Expectations: true, MissingTokens: 1000}))
 		capped := false
 		for limit := 1; limit <= 50; limit++ {
-			n, err := prog.ParseWith("main", input, ParseOptions{Expectations: true, MissingTokens: limit})
-			var exceeded *runtime.MissingTokenLimitError
-			if errors.As(err, &exceeded) {
+			var exceeded *state.MissingLimitStop
+			n, err := prog.ParseWith("main", input, withLimitStop(ParseOptions{Expectations: true, MissingTokens: limit}, &exceeded))
+			if exceeded != nil {
 				if capped {
 					t.Fatalf("%q: limit %d exceeded after a smaller limit sufficed", input, limit)
 				}

@@ -102,36 +102,29 @@ type parseBudgetStats struct {
 	eager               string
 }
 
-// parseSpend parses as ParseWith does and returns what the parse did, with the result (as
-// resultJSON).
+// parseSpend parses with ParseWith and returns what the parse did, over its passes, with the result
+// (as resultJSON).
 func parseSpend(prog *Program, start, input string, o ParseOptions) (parseBudgetStats, string) {
-	target := prog
-	if o.Recognize {
-		rp, err := prog.Recognizer()
-		if err != nil {
-			return parseBudgetStats{}, codegentest.ResultJSON(value.Node{}, err)
+	var w parseBudgetStats
+	var eager []string
+	o.Tune.PassEnd = func(p *state.Parser, _ error) {
+		s := p.Stats
+		w.Evaluated += s.Evaluated
+		w.Reused += s.Reused
+		w.MemoHits += s.MemoHits
+		w.ResumedElements += s.ResumedElements
+		for _, e := range p.Memo.Slots {
+			for ; e != nil; e = e.Next {
+				w.entries++
+			}
 		}
-		target = rp
+		pairs, _, e := p.Memo.FirstCallRecord()
+		w.firstCalls += pairs
+		eager = append(eager, fmt.Sprint(e))
 	}
-	p := state.NewParser(&target.sharedProgram, input, o.Unit, !o.Recognize)
-	p.Expectations = o.Expectations
-	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // the options of these tests are valid
-	p.DeferMemo = true
-	p.SetTrace(o.Trace, nil)
-	n, err := target.Run(p, o.Backend, start)
-	if o.Recognize {
-		n = nil
-	}
-	w := parseBudgetStats{ParseStats: p.Stats}
-	for _, e := range p.Memo.Slots {
-		for ; e != nil; e = e.Next {
-			w.entries++
-		}
-	}
-	pairs, _, eager := p.Memo.FirstCallRecord()
-	w.firstCalls += pairs
-	w.eager = fmt.Sprint(eager)
-	return w, codegentest.ResultJSON(value.NodeOf(n), err)
+	n, err := prog.ParseWith(start, input, o)
+	w.eager = strings.Join(eager, " ")
+	return w, codegentest.ResultJSON(n, err)
 }
 
 // checkEvents checks that the events of a parse nest and that exits agree with their enters.

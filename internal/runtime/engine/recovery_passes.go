@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
-	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -84,12 +83,12 @@ func (r passRun) set(p *state.Parser) { p.Strict, p.RecoveryPass = r.inert, r.re
 // the missing-token limit stops, leaves the strict pass's error, without a value. Any other stop,
 // such as a compute limit or a cancellation, is the parse's as it is. A recovery pass that succeeds
 // carries the strict pass's error as its first diagnostic, before the errors it recovered, even when
-// it recovered none, as a #recover in a lookahead leaves none. A recovered error equal to it
-// (sameSyntaxError) is left out after it, so that the list is what a stream, which delivers the
+// it recovered none, as a #recover in a lookahead leaves none. The first recovered error equal to
+// it (sameSyntaxError) is left out after it, so that the list is what a stream, which delivers the
 // strict error before any element of the recovery pass, delivers.
 func (ps passes) outcome(p *state.Parser, strictErr *value.SyntaxError, err error) (error, bool) {
 	if p.Aborted {
-		if _, limit := err.(*runtime.MissingTokenLimitError); limit && ps.mut != state.PassRecoveryLimitError {
+		if _, limit := err.(*state.MissingLimitStop); limit && ps.mut != state.PassRecoveryLimitError {
 			return strictErr, false
 		}
 		return err, false
@@ -105,10 +104,14 @@ func (ps passes) outcome(p *state.Parser, strictErr *value.SyntaxError, err erro
 			return e, true
 		}
 		errs := append(make(value.SyntaxErrors, 0, len(e)+1), strictErr)
-		for _, r := range e {
-			if ps.mut == state.PassRecoveryDuplicateStrict || !sameSyntaxError(r, strictErr) {
-				errs = append(errs, r)
-			}
+		equal := func(r *value.SyntaxError) bool { return sameSyntaxError(r, strictErr) }
+		switch i := slices.IndexFunc(e, equal); {
+		case ps.mut == state.PassRecoveryDropAllEqual:
+			errs = append(errs, slices.DeleteFunc(slices.Clone(e), equal)...)
+		case i >= 0 && ps.mut != state.PassRecoveryDuplicateStrict:
+			errs = append(append(errs, e[:i]...), e[i+1:]...)
+		default:
+			errs = append(errs, e...)
 		}
 		return errs, true
 	case *value.SyntaxError:
@@ -139,10 +142,17 @@ func (ps passes) firstOptions(o ParseOptions) ParseOptions {
 	return o
 }
 
-// sameSyntaxError reports whether a and b are the same error: the same position, expected items and
-// messages.
+// sameSyntaxError reports whether a and b report the same error: the same position and the same
+// reported content (value.SyntaxError.Message), which is the messages of @error when either has
+// any, whatever expected items they hide, and the expected items otherwise.
 func sameSyntaxError(a, b *value.SyntaxError) bool {
-	return a.Pos == b.Pos && slices.Equal(a.Expected, b.Expected) && slices.Equal(a.Messages, b.Messages)
+	if a.Pos != b.Pos {
+		return false
+	}
+	if len(a.Messages) > 0 || len(b.Messages) > 0 {
+		return slices.Equal(a.Messages, b.Messages)
+	}
+	return slices.Equal(a.Expected, b.Expected)
 }
 
 // fallsBack returns the syntax error of a pass that ended on p with err when the pass is a strict

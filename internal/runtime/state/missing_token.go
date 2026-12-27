@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"unsafe"
 
-	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -150,13 +149,25 @@ func (p *Parser) InsertMissing(event MissingTokenEvent) bool {
 	return p.installMissing(event, true)
 }
 
+// MissingLimitStop is the stop of a parse that needs more insertions of missing tokens than its limit,
+// at the insertion past it: the parse ends, whatever alternative the insertion is on. It is no error
+// of the public API: the driver of the passes returns the strict pass's error in its place
+// (spec/runtime/parsing.md#recovery-passes).
+type MissingLimitStop struct {
+	Limit, Position int
+}
+
+func (e *MissingLimitStop) Error() string {
+	return fmt.Sprintf("missing token insertion limit %d exceeded at position %d", e.Limit, e.Position)
+}
+
 func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	s := p.Missing
 	if s == nil || s.installed[event.Site] {
 		return false
 	}
 	if charge && s.Attempts >= s.Limit {
-		panic(Fatal{&runtime.MissingTokenLimitError{Limit: s.Limit, Position: event.Site.Pos}})
+		panic(Fatal{&MissingLimitStop{Limit: s.Limit, Position: event.Site.Pos}})
 	}
 	if charge {
 		s.Attempts++
@@ -278,7 +289,7 @@ func (p *Parser) LeaveMissingScope(prev ExpID) {
 // has not inserted for the activation at the position on the current path, it
 // builds the syntax error of the insertion with exp, or with the label that EnterMissingScope
 // entered, which counts and checks a compute unit; takes an attempt, which ends the parse with a
-// MissingTokenLimitError where none remains; puts the insertion on the path; records the error as
+// MissingLimitStop where none remains; puts the insertion on the path; records the error as
 // a recovered error; and returns it and true. Otherwise it returns false and changes nothing.
 func (p *Parser) InsertMissingAt(site, act int, exp []ExpID) (*value.SyntaxError, bool) {
 	if p.Missing == nil || p.Silent > 0 {

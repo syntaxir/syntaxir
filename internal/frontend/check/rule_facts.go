@@ -40,8 +40,10 @@ type RuleFact struct {
 	CycleStrict                int
 	LeaderStrict, MemberStrict bool
 	// Recovers reports that the rule or a rule it calls has a #recover whose expression is not proven
-	// to succeed, so that a parse from the rule may recover.
-	Recovers bool
+	// to succeed by the analysis of the recovery program without insertion, so that a parse from the
+	// rule without insertion may recover; RecoversIns is the same fact for the program with
+	// insertion.
+	Recovers, RecoversIns bool
 	// Positional reports that the rule or a rule it calls reads positions.
 	Positional bool
 	// Transient reports that ordinary parses do not memoize the rule.

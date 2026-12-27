@@ -31,7 +31,7 @@ type passOutcome struct {
 	node, err string
 	syntax    bool // the error is a *value.SyntaxError
 	recovered bool // the error is a value.SyntaxErrors, beside the value
-	limit     bool // the error is a *runtime.MissingTokenLimitError
+	limit     bool // the error is the stop at the missing-token limit, which only the reference returns
 	units     uint64
 }
 
@@ -51,7 +51,7 @@ func outcomeOf(n value.Node, err error, units uint64) passOutcome {
 	if err != nil {
 		o.err = err.Error()
 		var se *value.SyntaxError
-		var limit *runtime.MissingTokenLimitError
+		var limit *state.MissingLimitStop
 		o.recovered = isSyntaxErrors(err)
 		o.syntax = errors.As(err, &se) && !o.recovered
 		o.limit = errors.As(err, &limit)
@@ -185,8 +185,11 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 					want.units-- // the failed recovery pass builds no final error, an event of one unit
 				}
 			case today.recovered:
-				// The strict error leads, and a recovered error equal to it is left out after it.
-				lines := slices.DeleteFunc(strings.Split(today.err, "\n"), func(l string) bool { return l == strict.err })
+				// The strict error leads, and the first recovered error equal to it is left out after it.
+				lines := strings.Split(today.err, "\n")
+				if i := slices.Index(lines, strict.err); i >= 0 {
+					lines = slices.Delete(lines, i, i+1)
+				}
 				want.err = strings.Join(append([]string{strict.err}, lines...), "\n")
 			case today.err == "":
 				want.err, want.recovered = strict.err, true
@@ -350,6 +353,7 @@ var r3Cases = []recoveryCase{
 	{"lookahead recovers", `rule main = &("a" #recover(skip="b")) "b" $$`, "main", []string{"b"}},
 	{"recovers the strict error", `rule main = ("a" ";") #recover(skip="b"+) $$`, "main", []string{"bb"}},
 	{"limit", `rule main = ("x" ";" #missing)* "y" $$`, "main", []string{"xxxxxxxxxxy"}},
+	{"equal insertions", "@start rule main = l $$\nrule l = \"[\" l? \"]\" #missing", "main", []string{"[[", "[[]", "[[["}},
 }
 
 // TestRecoveryPassesInvalid checks R3: on the invalid inputs, the parse with recovery enabled returns
@@ -561,6 +565,53 @@ rule end = "." #recover(skip="!")`, "main")
 		}
 		if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") {
 			t.Errorf("%s: mutant not caught: %v", e.name, got)
+		}
+	}
+}
+
+// TestRecoveryEnabledPerProgram checks that whether a parse has recovery enabled is decided by the
+// analysis of the recovery program it runs. The expression of the #recover calls u, which only
+// insertion puts on a left-recursion cycle, so it can fail only in the insertion program: a parse
+// without insertion has recovery disabled and runs one pass, and one with insertion runs two.
+func TestRecoveryEnabledPerProgram(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(`@start rule main = u #recover(skip="!") $$
+rule u = "(" #missing u "k" / ""`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = p.OnBackend(engine.Closure)
+	for _, c := range []struct {
+		mut, limit, want int
+	}{{0, 0, 1}, {0, 8, 2}, {state.PassRecoveryBitsJoined, 0, 2}} {
+		n, err := starts(t, p.WithTuning(state.Tuning{PassMut: c.mut}), "!", engine.WithMissingTokens(c.limit))
+		if err == nil {
+			t.Fatalf("mutant %d, limit %d: the invalid input parses", c.mut, c.limit)
+		}
+		if n != c.want {
+			t.Errorf("mutant %d, limit %d: %d passes, want %d", c.mut, c.limit, n, c.want)
+		}
+	}
+}
+
+// TestStrictErrorListsNoSkip checks that the strict error lists none of the items that only a skip
+// expects: the strict pass runs no skip, and a recovery pass that fails returns the strict error.
+func TestStrictErrorListsNoSkip(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(`@start rule main = (s ";")* $$
+rule s = ("a" / "b") #recover(skip=[^;}]+)`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = p.OnBackend(engine.Closure)
+	for _, opts := range [][]engine.ParseOption{nil, {engine.WithMissingTokens(8)}, {engine.Use(runtime.WithoutRecovery())}} {
+		_, err := p.Parse("a;}", append(opts, engine.WithExpectations())...)
+		var se *value.SyntaxError
+		if !errors.As(err, &se) || se.Pos != 2 {
+			t.Fatalf("%v: want the syntax error at 2", err)
+		}
+		if !slices.Equal(se.Expected, []string{"end of input", `"a"`, `"b"`}) {
+			t.Errorf("expected %q, want the items of the strict pass alone", se.Expected)
 		}
 	}
 }

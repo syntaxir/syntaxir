@@ -249,9 +249,12 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
 	}
 	commits := p.ReaderCommits
-	if ps.recovers {
-		// The recovery pass reads the input from its start, so the strict pass drops none of it.
-		p.ReaderCommits = false
+	if ps.recovers && commits && ps.mut != state.PassRereadCounted {
+		// The recovery pass reads the input from its start, so the strict pass keeps what it
+		// drops, outside its memory count.
+		p.KeepForReread()
+	} else if ps.recovers {
+		p.ReaderCommits = false // the mutant: the strict pass holds the whole input in its window
 	}
 	n, err = active.runBatchPass(p, o, start, control, ps.first())
 	strictErr := ps.fallsBack(p, err)
@@ -293,6 +296,9 @@ func (active *Program) runBatchPass(p *state.Parser, o ParseOptions, start strin
 	n, err = active.Run(p, o.Backend, start)
 	if !p.Aborted {
 		control.Check()
+	}
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
 	}
 	if o.Recognize {
 		n = nil

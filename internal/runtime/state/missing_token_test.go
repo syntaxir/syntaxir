@@ -113,9 +113,11 @@ rule token = ";" #missing`)
 			t.Fatal("abandoned insertion leaked")
 		}
 		o.MissingTokens = 1
+		var limit *state.MissingLimitStop
+		o.Tune.PassEnd = limitStop(&limit)
 		n, err := prog.ParseWith("main", "y", o)
-		var limit *runtime.MissingTokenLimitError
-		if n.IsValid() || !errors.As(err, &limit) || limit.Limit != 1 || limit.Position != 0 {
+		o.Tune.PassEnd = nil
+		if n.IsValid() || limit == nil || limit.Limit != 1 || limit.Position != 0 {
 			t.Fatal("rollback refunded budget or reused a completed insertion", n, err)
 		}
 		if _, err := prog.ParseWith("main", ";y", engine.ParseOptions{Expectations: true}); err != nil {
@@ -291,7 +293,7 @@ func TestMissingTokensLedgerSeedBudget(t *testing.T) {
 	p.ResetMissing(0)
 	defer func() {
 		f, ok := recover().(state.Fatal)
-		var limit *runtime.MissingTokenLimitError
+		var limit *state.MissingLimitStop
 		if !ok || !errors.As(f.Err, &limit) || limit.Position != 3 {
 			t.Fatal("seed replay did not exhaust budget")
 		}
@@ -316,13 +318,9 @@ rule inner = ";" #missing`)
 	}
 	// The budget must still be spent when completed nested rule results would
 	// otherwise be reused after an alternative restores the same source position.
-	if n, err := dependent.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 1}); n.IsValid() {
-		t.Fatal(n, err)
-	} else {
-		var limit *runtime.MissingTokenLimitError
-		if !errors.As(err, &limit) {
-			t.Fatal(err)
-		}
+	var limit *state.MissingLimitStop
+	if n, err := dependent.ParseWith("main", "y", engine.ParseOptions{Expectations: true, MissingTokens: 1, Tune: state.Tuning{PassEnd: limitStop(&limit)}}); n.IsValid() || limit == nil {
+		t.Fatal(n, err, limit)
 	}
 	// Explicitly inserting a value does not change how a successful plain
 	// parse runs its unrelated action, while recognition may skip that action.
@@ -414,5 +412,15 @@ func TestMissingTypeChecked(t *testing.T) {
 	recovered := enginetest.MustCompile(t, "rule main = \"a\" m:inner \"b\" $$ => $m.(_).(missing)\nrule inner = \"c\" #recover(skip=[x-y]*)")
 	if _, err := recovered.ParseWith("main", "axyb", o); err == nil || !strings.Contains(err.Error(), "cannot cast error to missing") {
 		t.Fatalf("recovered: %v", err)
+	}
+}
+
+// limitStop returns a state.Tuning.PassEnd that stores in *stop the stop of a pass at the limit of
+// missing tokens, whose error the strict error replaces in what the parse returns.
+func limitStop(stop **state.MissingLimitStop) func(*state.Parser, error) {
+	return func(_ *state.Parser, err error) {
+		if s, ok := err.(*state.MissingLimitStop); ok {
+			*stop = s
+		}
 	}
 }

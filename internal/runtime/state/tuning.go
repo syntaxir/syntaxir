@@ -67,6 +67,12 @@ type Tuning struct {
 	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
 	// driver of the passes (the other Pass constants), for the tests of the passes.
 	PassMut int
+	// PassEnd, when not nil, receives the parser of each pass of a whole-input parse and the error
+	// that the pass ended with when the pass ends, before the parser is moved to the next pass or
+	// released, so that the tests that check the state of a parse, or a stop inside a pass that the
+	// driver replaces with the strict error (MissingLimitStop), read it from the parse that the
+	// entry points run.
+	PassEnd func(p *Parser, err error)
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -139,10 +145,20 @@ const (
 	// PassRecoveryLimitError returns the missing-token limit error of a recovery pass that the limit
 	// stops, instead of the strict pass's error.
 	PassRecoveryLimitError
-	// PassRecoveryDuplicateStrict keeps a recovered error equal to the strict pass's error after it.
+	// PassRecoveryDuplicateStrict keeps the first recovered error equal to the strict pass's error
+	// after it.
 	PassRecoveryDuplicateStrict
 	// PassRecoveryOneBudget keeps the default compute limit of the strict pass alone for both passes.
 	PassRecoveryOneBudget
+	// PassRecoveryBitsJoined enables recovery in a parse without insertion when a #recover can fail
+	// by the analysis of either recovery program, not that of the program the parse runs.
+	PassRecoveryBitsJoined
+	// PassRereadCounted keeps the whole input of a reader parse in the window of its strict pass,
+	// counted in the memory of the strict pass, instead of keeping what the watermark drops aside.
+	PassRereadCounted
+	// PassRecoveryDropAllEqual leaves out every recovered error equal to the strict pass's error
+	// after it, not the first alone.
+	PassRecoveryDropAllEqual
 	// PassRecoveryErrorBuilt builds and charges the final error of a recovery pass that fails.
 	PassRecoveryErrorBuilt
 	// PassRecoveryNoStrictDiagnostic leaves the strict pass's error out of the diagnostics of a

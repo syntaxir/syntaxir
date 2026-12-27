@@ -8,7 +8,6 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
-	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -46,7 +45,11 @@ func TestPrefixInsertionMatchesParse(t *testing.T) {
 							if state.BudgetControlsEnabled {
 								o.ComputeReport = &parseUnits
 							}
+							var stop *state.MissingLimitStop
+							o = withLimitStop(o, &stop)
 							n, perr := prog.ParseWith("main", in, o)
+							parseStopped := stop != nil
+							stop = nil
 							if state.BudgetControlsEnabled {
 								o.ComputeReport = &prefixUnits
 							}
@@ -61,8 +64,9 @@ func TestPrefixInsertionMatchesParse(t *testing.T) {
 							if prefixUnits != parseUnits {
 								t.Errorf("%s: prefix units %d, parse units %d", where, prefixUnits, parseUnits)
 							}
-							var limitErr *runtime.MissingTokenLimitError
-							if errors.As(perr, &limitErr) {
+							if stopped := stop != nil; stopped != parseStopped {
+								t.Errorf("%s: the prefix parse stops at the limit %v, the parse %v", where, stopped, parseStopped)
+							} else if stopped {
 								exhausted++
 							}
 							matched := perr == nil || isSyntaxErrors(perr)

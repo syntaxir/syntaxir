@@ -176,6 +176,19 @@ type Input struct {
 	// streamLines indexes the lines of a stream buffer for lineCol; it is made by the first error
 	// of a stream parse, and is nil for every other input.
 	streamLines *streamLines
+	// reread, when not nil, holds the units below the floor of the strict pass of a reader parse
+	// with recovery enabled, from the start of the input, for the recovery pass, which reads the
+	// input again from its start (KeepForReread). They are no part of the window, so the strict pass
+	// counts the memory that the parse with recovery off counts.
+	reread *rereadUnits
+}
+
+// rereadUnits are the units [0, end) of a reader parse that its strict pass let go below its floor
+// (Input.reread), copied as its watermark passes them, before they are dropped or poisoned.
+type rereadUnits struct {
+	bs  []byte
+	rs  []rune
+	end int
 }
 
 // streamLines holds the positions after each newline in [Base, scanned) of a stream buffer, in

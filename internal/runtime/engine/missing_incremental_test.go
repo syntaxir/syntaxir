@@ -11,7 +11,6 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/nodes"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
-	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -134,7 +133,7 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 		if err := d.Edit(3, 3, "aa"); err != nil {
 			t.Fatal(err)
 		}
-		var limit *runtime.MissingTokenLimitError
+		var limit *state.MissingLimitStop // a Document parse runs no strict pass
 		if s, err := d.SnapshotWith(o); s != nil || !errors.As(err, &limit) {
 			t.Fatalf("%v: past the limit: snapshot %v, error %v", b, s, err)
 		}
@@ -149,6 +148,17 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 			t.Errorf("%v: after the failed parse:\n document     %s\n from scratch %s", b, got, want)
 		}
 	}
+}
+
+// withLimitStop returns o, which then stores in *stop the stop of a pass of the parse at the limit of
+// missing tokens, whose error the strict error replaces.
+func withLimitStop(o ParseOptions, stop **state.MissingLimitStop) ParseOptions {
+	o.Tune.PassEnd = func(_ *state.Parser, err error) {
+		if s, ok := err.(*state.MissingLimitStop); ok {
+			*stop = s
+		}
+	}
+	return o
 }
 
 func isSyntaxErrors(err error) bool {
