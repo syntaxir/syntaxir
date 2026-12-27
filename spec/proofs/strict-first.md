@@ -83,8 +83,9 @@ it uses them.
   the whole limit of missing tokens and no recovered errors. In a batch parse
   and in a Document parse it may also answer a call from an entry of the
   strict pass's memo when the rule of the
-  call is **pass-independent**: no `#recover` node and no `#missing` literal
-  is reachable from the rule through calls, the calls of skips included. An
+  call is **pass-independent**: no `#missing` literal and no `#recover`
+  whose body the recovery analysis does not prove always succeeds is
+  reachable from the rule through calls, the calls of skips included. An
   answer from such an entry counts the units of a memo hit. No result that
   (D) of the [memoization proof](memoization.md#setting) keeps in a context
   passes from one pass to the other. In a batch parse the storage of the
@@ -196,40 +197,68 @@ parses it as the grammar without the `#recover` does.
 Let $A$ be a pass-independent rule (D3). An entry of a call of $A$ that is
 sound for the strict pass is sound for the recovery pass on the same text.
 
-*Proof.* Let $H$ be the set of rules reachable from $A$ through calls. No rule
-of $H$ has a `#recover` or a `#missing` literal, so no rule of $H$ has a skip,
-and $G$ and $G^s$ have the same bodies for the rules of $H$.
+*Proof.* Let $H$ be the set of rules reachable from $A$ through calls, the
+calls of skips included. No rule of $H$ has a `#missing` literal. Every
+`#recover` in $H$ has a body that the recovery analysis proves always
+succeeds, a **sure** `#recover`. $G$ and $G^s$ differ on the rules of $H$ only
+in the skips of the sure `#recover` nodes.
 
-*The same facts.* A cycle of left calls through a rule of $H$ has only rules
-reachable from that rule, so it lies in $H$. The left calls of a rule of $H$
-depend on its body and on the facts of the rules that it calls, all in $H$.
-Insertion changes only the facts of `#missing` literals, and the strict
-analysis leaves out only the calls of skips. Neither occurs in $H$. So the
-two analyses give the rules of $H$ the same left calls, cycles, nullability
-and other facts. Leaders are chosen one at a time, the first declared rule on
-a cycle that passes through no leader
-([Left Recursion](../language/parser-expressions.md#left-recursion)). A cycle
-lies wholly inside $H$ or wholly outside it, so the choices outside $H$
-change no choice inside it. The leaders in $H$ are therefore the same in both
-analyses, and their growths are the same.
+*The same facts.* The facts of a rule depend only on its body and on the
+facts of the rules that it calls, which are in $H$
+([Rule Facts](../core-ir/attributes.md#rule-facts)). A sure `#recover` adds
+the left calls, nullability and first terminals of its body, and not those of
+its skip, since its body always succeeds ((LC) of the [Termination
+proof](termination.md#definitions-from-the-specification)). In $G^s$ the skip
+is `_|_`, which adds nothing either. Insertion changes only the facts of
+`#missing` literals, which $H$ does not have. The analysis removes calls that
+it proves unreachable and refines its proofs until the graph of calls is
+stable ([Left Recursion](../language/parser-expressions.md#left-recursion)).
+Removing a call only adds proofs. Restricted to $H$, the graph of $G^s$
+starts with no more calls than that of $G$, so at each round it keeps no more
+calls than the graph of $G$ does. Conversely, it keeps every call of the
+final graph of $G$, by induction on the rounds: while it holds that graph, it
+proves no more than that graph does, which is stable, so it removes none of
+its calls. The final graph of $G$ holds no call of a skip in $H$, since every
+`#recover` in $H$ is sure in it. So the two analyses end with the same graph
+on $H$ and give its rules the same left calls, nullability, sure successes
+and failures and first terminals: the facts that decide an outcome. A fact
+that counts every call, such as whether a rule is on a cycle of the call graph
+with the calls of skips, can differ. It decides which calls count against
+the nesting limit and where a parse checks its limits. Each pass keeps its
+own value of it, and it does not enter the outcome that Lemma 1 of the
+memoization proof gives a key.
+
+*The same leaders.* A cycle of left calls through a rule of $H$ has only rules
+reachable from that rule, so it lies in $H$, and its component of the graph
+of left calls is the same in both analyses. Leaders are chosen per component,
+by declaration order alone ((CY) of the Termination proof). So the leaders in
+$H$ are the same in both analyses, and their growths are the same.
 
 *The same outcomes.* By [Lemma 1 of the memoization
 proof](memoization.md#lemma-1-context), the outcome of a call of key $\kappa$
 that reads no growth open at its start is $F(\kappa, \lambda)$, a function of
-the key, the lookahead state, the grammar of the rules that it reaches and the
-input. The rules that a call of $A$ reaches are those of $H$, with the same
-bodies, facts and leaders in both passes. No rule of $H$ is inserting, so in a
+the key, the lookahead state, the rules that it reaches and the input. A call
+of $A$ reaches the rules of $H$ with the same facts and leaders in both
+passes. A sure `#recover` matches through its body in every evaluation, by
+[Lemma 3 of the Termination proof](termination.md#lemma-3-sure-success-and-failure),
+and a `#recover` whose expression matches has the same outcome in both passes
+(D2). It never evaluates its skip, so the difference between $G$ and $G^s$ is
+never reached, and it recovers no error. No rule of $H$ is inserting, so in a
 recovery pass with insertion the evaluation reads no part of the insertion
 state and appends no event ([Rules That Do Not
-Insert](memoization.md#rules-that-do-not-insert)). It recovers no error, since
-no rule of $H$ has a `#recover`. So $F(\kappa, \lambda)$ and the examined range
-that Lemma 1 gives for $\kappa$ are the same in the strict pass and in the
-recovery pass. The present set of an entry of a rule on a cycle is a set of
-leaders of that cycle, which are the same in both. Soundness ([Sound
-Entries](memoization.md#sound-entries)) is a statement about
+Insert](memoization.md#rules-that-do-not-insert)). So $F(\kappa, \lambda)$ and
+the examined range that Lemma 1 gives for $\kappa$ are the same in the strict
+pass and in the recovery pass. The present set of an entry of a rule on a
+cycle is a set of leaders of that cycle, which are the same in both. Soundness
+([Sound Entries](memoization.md#sound-entries)) is a statement about
 $F(\kappa, \lambda)$ and that range, so it carries over. The rule of the entry
 is not inserting, as (N) of that proof asks of an entry in a parse with
 insertion. $\square$
+
+The proof needs the recovery analysis to prove that the body always succeeds.
+A proof in the strict analysis alone is not enough: the skip's calls can add a
+cycle in the recovery analysis, and on that cycle the body can read a failing
+seed and fail.
 
 Without pass-independence an entry does not carry over. With
 `rule r = "a" #recover(skip=[a-z])`, a call of `r` on `b` fails in the strict
