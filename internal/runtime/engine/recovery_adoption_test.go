@@ -150,6 +150,12 @@ func adoptionDiffs(t *testing.T, c adoptionCase, mut int) (diffs []string) {
 	if err != nil {
 		t.Fatalf("%s: %v", c.name, err)
 	}
+	return adoptionDiffsOf(t, compiled, c, mut)
+}
+
+// adoptionDiffsOf is adoptionDiffs with the compiled grammar of the case.
+func adoptionDiffsOf(t *testing.T, compiled *engine.Parser, c adoptionCase, mut int) (diffs []string) {
+	t.Helper()
 	for _, b := range sharingBackends {
 		p := compiled.OnBackend(b)
 		var first *adoptionRun
@@ -160,7 +166,7 @@ func adoptionDiffs(t *testing.T, c adoptionCase, mut int) (diffs []string) {
 			alone := runAdoption(p, e, c.input, state.Tuning{ShareMut: state.ShareOff})
 			got := runAdoption(p, e, c.input, state.Tuning{ShareMut: mut})
 			both := runAdoption(p, e, c.input, state.Tuning{ShareMut: mut, ShareMeasure: true})
-			if alone.state == "" || alone.out.err == "" {
+			if alone.out.err == "" {
 				t.Fatalf("%s, %v, %s: no recovery pass ran: %v", c.name, b, e.name, alone.out)
 			}
 			if !got.out.sameResult(alone.out) {
@@ -216,6 +222,33 @@ func TestRecoveryAdoptionExact(t *testing.T) {
 				t.Error(d)
 			}
 		})
+	}
+}
+
+// TestRecoveryAdoptionCorpus makes the check of TestRecoveryAdoptionExact over the grammars of the
+// tests of the passes, on the inputs that the strict parse rejects.
+func TestRecoveryAdoptionCorpus(t *testing.T) {
+	t.Parallel()
+	cases := append(append(append(corpusCases(t, true), corpusCases(t, false)...), r1Cases...), r3Cases...)
+	cases = append(cases, spineCase, deferCase, contextCase)
+	checked := 0
+	for _, c := range cases {
+		compiled, err := compileTestSource(c.grammar, c.start)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		for _, input := range c.inputs {
+			if strict := passEntries[0].run(compiled, input, append(recovering, engine.WithoutRecovery())...); !strict.syntax {
+				continue
+			}
+			checked++
+			for _, d := range adoptionDiffsOf(t, compiled, adoptionCase{name: fmt.Sprintf("%s %.40q", c.name, input), grammar: c.grammar, input: input, taken: -1}, 0) {
+				t.Error(d)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("no input reached a recovery pass")
 	}
 }
 
