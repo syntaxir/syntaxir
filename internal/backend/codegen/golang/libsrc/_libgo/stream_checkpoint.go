@@ -1,0 +1,346 @@
+package libgo
+
+import (
+	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
+
+// The checkpoints of a start rule with a #stream repetition (spec/runtime/streaming.md#recovery-in-a-stream).
+// A parse with recovery enabled whose start rule has a streaming repetition rho keeps, in its strict
+// pass, a checkpoint of the state of the start rule's top call at the last commit point: the end of
+// the last element of rho that matched. When the strict pass fails with a syntax error after such a
+// commit, the recovery pass resumes the top call from the checkpoint instead of starting at the
+// beginning of the input, in a stream parse, where the input before the commit point is gone, and in
+// every batch parse of the rule alike, so that a stream delivers the elements of the batch parse.
+//
+// The top call of a pass that keeps or resumes checkpoints runs the stream body of the rule (Rule.top,
+// TRule.top), the body that delivers the elements in a stream and that records and replays the
+// checkpoint; a batch parse delivers nothing, and the body gathers the elements as the rule's own body
+// does. The stream body of a typed rule only records and replays: a typed stream parse converts the
+// elements of the Node stream body. The checkpoint holds Node values in a Node parse and typed values
+// in a typed one. The resume
+// re-enters the start rule's body at its original start and walks the path from the body to rho: a
+// sequence on the path replays the items before the item on the path, with their recorded values,
+// ends and captures, so the positions and the captures of the path are those of the strict pass. rho
+// then takes the iteration count, the variables and, in a batch parse, the values of the elements
+// before the commit point, moves to the commit point, and continues with the next iteration, or with
+// the rest of the start rule when it ended at the commit point. Recording and replaying charge no
+// units, and a pass that keeps no checkpoints records none.
+
+// checkpointMode is what the top call of the start rule does with the checkpoint (checkpoints.mode).
+type checkpointMode uint8
+
+const (
+	// checkpointNone: the parse keeps no checkpoint.
+	checkpointNone checkpointMode = iota
+	// checkpointRecord: the strict pass records the checkpoint at each commit point.
+	checkpointRecord
+	// checkpointResume: the recovery pass resumes the top call from the checkpoint; it returns to
+	// checkpointNone when rho has taken the state of the commit point (ResumeStream).
+	checkpointResume
+)
+
+// checkpoints is the state of the checkpoints of a parse: the checkpoint ck of the top call of the
+// rule of Id start, and what that call does with it.
+type checkpoints struct {
+	ck    *streamCheckpoint
+	mode  checkpointMode
+	start int
+}
+
+// streamCheckpoint is the checkpoint of the top call of a start rule with a #stream repetition at its
+// last commit point.
+type streamCheckpoint struct {
+	// items holds the value and the end of each item before the item on the path of each sequence
+	// on the path, in the order in which the strict pass matched them; slots holds the values of
+	// the captures that those items made, in the same order. next and nextSlot are the next ones a
+	// resume replays.
+	items          []checkpointItem
+	slots          []any
+	next, nextSlot int
+	// pos is the commit point, count the number of elements of rho that matched before it, and
+	// empty reports that the last of them matched the empty string, which ends the repetition.
+	pos, count int
+	empty      bool
+	// env is the environment of the variables at the commit point.
+	env *Env
+	// elems holds, in a batch parse, the values of the elements before the commit point, which the
+	// list of rho holds again when the recovery pass resumes. A stream delivered them.
+	elems []any
+}
+
+// checkpointItem is an item that a sequence on the path matched before the item on the path.
+type checkpointItem struct {
+	v   any
+	end int
+}
+
+// SetStreamBody makes the top call of r, in a pass that keeps or resumes checkpoints, run body, the
+// copy of r that the stream parses of r run, whose own top call runs itself.
+//
+// SetStreamBody is for generated parsers; not a stable API.
+func SetStreamBody(r, body *Rule) { r.top, body.top = body, body }
+
+// forTop returns the rule that the top call of a parse from r runs on p: its stream body when the
+// pass keeps or resumes checkpoints, and r otherwise.
+func (r *Rule) forTop(p *Parser) *Rule {
+	if p.ckpt.mode != checkpointNone && r.top != nil {
+		return r.top.forParse(p)
+	}
+	return r.forParse(p)
+}
+
+// keepCheckpoints makes the strict pass on p of a parse from r record the checkpoint of the top call
+// of r at each commit point, if a recovery pass follows it when it fails with a syntax error
+// (recovers) and r has a streaming repetition (Rule.top). A strict-only parse keeps none.
+func (p *Parser) keepCheckpoints(r *Rule, recovers bool) {
+	if !recovers || r.top == nil {
+		return
+	}
+	p.ckpt = checkpoints{ck: &streamCheckpoint{}, mode: checkpointRecord, start: r.Id}
+}
+
+// resumeAt makes q, the parser of the recovery pass after the strict pass on p, resume the top call
+// of its start rule from the checkpoint that p recorded, if an element of the streaming repetition
+// matched before the strict pass failed, and leaves p without it. It returns the commit point, or -1
+// when the recovery pass starts at the beginning of the input.
+func (q *Parser) resumeAt(p *Parser) int {
+	c := p.ckpt
+	p.ckpt = checkpoints{}
+	if c.ck == nil || c.ck.count == 0 {
+		return -1
+	}
+	c.ck.next, c.ck.nextSlot = 0, 0
+	c.mode = checkpointResume
+	q.ckpt = c
+	return c.ck.pos
+}
+
+// callTop makes the top call of the rule r of a pass at the position: the call of r.forTop. A
+// recovery pass that resumes continues the call of its strict pass from the checkpoint instead,
+// which charges no unit of a call: it continues the evaluation of the call that the strict pass
+// made and charged, so it neither enters the memo nor stores in it, which no later call of the
+// start rule at the start of the input could read either.
+func (p *Parser) callTop(r *Rule) (*valueimpl.Node, bool) {
+	r = r.forTop(p)
+	if p.ckpt.mode != checkpointResume {
+		return p.Call(r, 0)
+	}
+	if len(r.Scope) == 0 && !r.FreshFrame {
+		return p.invokePlainBody(r, 0)
+	}
+	start, rec, mm := p.Pos, len(p.Recovered), p.MissingLen()
+	v, ok := p.invoke(r, 0)
+	if !ok {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+		p.ResetMissing(mm)
+	}
+	return v, ok
+}
+
+// topCall reports whether the call of the rule of Id id, recursive if rec, is the top call of the
+// start rule of the checkpoints.
+func (p *Parser) topCall(id int, rec bool) bool {
+	return p.ckpt.start == id && (!rec || p.Depth == 1)
+}
+
+// CheckpointsIn reports whether the call of the rule of Id id, recursive if rec, records the
+// checkpoint: it is the top call of the start rule of a strict pass that keeps checkpoints.
+//
+// CheckpointsIn is for generated parsers; not a stable API.
+func (p *Parser) CheckpointsIn(id int, rec bool) bool {
+	return p.ckpt.mode == checkpointRecord && p.topCall(id, rec)
+}
+
+// ResumesIn reports whether the call of the rule of Id id, recursive if rec, resumes from the
+// checkpoint: it is the top call of the start rule of a recovery pass that resumes, before its
+// streaming repetition has taken the state of the commit point.
+//
+// ResumesIn is for generated parsers; not a stable API.
+func (p *Parser) ResumesIn(id int, rec bool) bool {
+	return p.ckpt.mode == checkpointResume && p.topCall(id, rec)
+}
+
+// CheckpointItem records v, the value of an item that a sequence on the path matched before the
+// item on the path, and its end, the position.
+//
+// CheckpointItem is for generated parsers; not a stable API.
+func (p *Parser) CheckpointItem(v *valueimpl.Node) {
+	p.ckpt.ck.items = append(p.ckpt.ck.items, checkpointItem{v: v, end: p.Pos})
+}
+
+// CheckpointSlot records v, the value of a capture that the item recorded last made.
+//
+// CheckpointSlot is for generated parsers; not a stable API.
+func (p *Parser) CheckpointSlot(v *valueimpl.Node) { p.ckpt.ck.slots = append(p.ckpt.ck.slots, v) }
+
+// RestoreItem returns the value of the next item that the resume replays and moves to its end.
+//
+// RestoreItem is for generated parsers; not a stable API.
+func (p *Parser) RestoreItem() *valueimpl.Node {
+	v, _ := p.restoreItem().(*valueimpl.Node)
+	return v
+}
+
+// restoreItem returns the value of the next item that the resume replays and moves to its end.
+func (p *Parser) restoreItem() any {
+	ck := p.ckpt.ck
+	it := ck.items[ck.next]
+	ck.next++
+	p.Pos = it.end
+	return it.v
+}
+
+// RestoreSlot returns the value of the next capture that the resume replays.
+//
+// RestoreSlot is for generated parsers; not a stable API.
+func (p *Parser) RestoreSlot() *valueimpl.Node {
+	v, _ := p.restoreSlot().(*valueimpl.Node)
+	return v
+}
+
+// restoreSlot returns the value of the next capture that the resume replays.
+func (p *Parser) restoreSlot() any {
+	ck := p.ckpt.ck
+	v := ck.slots[ck.nextSlot]
+	ck.nextSlot++
+	return v
+}
+
+// Checkpoint records the checkpoint of the commit point at the position, the end of the count-th
+// element v of the streaming repetition, which matched the empty string if empty. A parse that
+// builds the value of the repetition (keep) and does not deliver its elements keeps v, for the list
+// of the repetition that the recovery pass continues.
+//
+// Checkpoint is for generated parsers; not a stable API.
+func (p *Parser) Checkpoint(count int, empty bool, v *valueimpl.Node, keep bool) {
+	p.checkpoint(count, empty, keep && (p.Stream == nil || p.Stream.Emit == nil), v)
+}
+
+// checkpoint records the checkpoint of the commit point at the position after count elements, the
+// last of which matched the empty string if empty, and keeps v, the last element, if keep.
+func (p *Parser) checkpoint(count int, empty, keep bool, v any) {
+	ck := p.ckpt.ck
+	ck.pos, ck.count, ck.empty, ck.env = p.Pos, count, empty, p.Env
+	if keep {
+		ck.elems = append(ck.elems, v)
+	}
+}
+
+// ResumeStream makes the streaming repetition take the state of the commit point of the checkpoint:
+// the position and the variables, and pushes on the stack of gathered values the elements before it
+// that the strict pass kept (Checkpoint). It returns the number of elements before the commit point,
+// and whether the repetition ended there, at max elements (-1 for no bound) or after an empty
+// element. The resume ends here: the rest of the call runs as in any recovery pass.
+//
+// ResumeStream is for generated parsers; not a stable API.
+func (p *Parser) ResumeStream(max int) (count int, ended bool) {
+	for _, v := range p.ckpt.ck.elems {
+		p.KidStack = append(p.KidStack, v.(*valueimpl.Node))
+	}
+	return p.resumeStream(max)
+}
+
+// resumeStream makes the streaming repetition take the position and the variables of the commit
+// point, ends the resume, and returns ResumeStream's results.
+func (p *Parser) resumeStream(max int) (count int, ended bool) {
+	ck := p.ckpt.ck
+	p.Pos, p.Env = ck.pos, ck.env
+	p.ckpt.mode = checkpointNone
+	return ck.count, ck.empty || max >= 0 && ck.count >= max
+}
+
+// SetTStreamBody makes the top call of the typed rule r, in a pass that keeps or resumes
+// checkpoints, run body, the copy of r whose body records and replays them, whose own top call runs
+// itself.
+//
+// SetTStreamBody is for generated parsers; not a stable API.
+func SetTStreamBody(r, body *TRule) { r.top, body.top = body, body }
+
+// TraceTRule returns the traced copy of the typed rule r, as TraceTRules does for a table.
+//
+// TraceTRule is for generated parsers; not a stable API.
+func TraceTRule(r *TRule) *TRule {
+	t := new(TRule)
+	*t = *r
+	t.Body, t.OperatorsRule, t.Entry = nil, nil, nil
+	tracedCopies.Store(r, t)
+	tracedCopies.Store(t, t)
+	return t
+}
+
+// keepCheckpoints is Parser.keepCheckpoints for the typed rule r.
+func (p *TParser) keepCheckpoints(r *TRule, recovers bool) {
+	if !recovers || r.top == nil {
+		return
+	}
+	p.ckpt = checkpoints{ck: &streamCheckpoint{}, mode: checkpointRecord, start: r.Id}
+}
+
+// callTop is Parser.callTop for the typed rule r, which a typed entry point runs through its Entry
+// outside the passes that keep or resume checkpoints.
+func (p *TParser) callTop(r *TRule) (any, bool) {
+	if p.ckpt.mode != checkpointNone && r.top != nil {
+		r = r.top.forParse(p.Parser)
+	} else if r.Entry != nil {
+		return r.Entry(p)
+	}
+	if p.ckpt.mode != checkpointResume {
+		return p.Call(r, 0)
+	}
+	start, rec, mm := p.Pos, len(p.Recovered), p.MissingLen()
+	v, ok := p.invoke(r, 0)
+	if !ok {
+		p.Pos = start
+		p.Recovered = p.Recovered[:rec]
+		p.ResetMissing(mm)
+	}
+	return v, ok
+}
+
+// CheckpointItem is Parser.CheckpointItem for a typed value.
+//
+// CheckpointItem is for generated parsers; not a stable API.
+func (p *TParser) CheckpointItem(v any) {
+	p.ckpt.ck.items = append(p.ckpt.ck.items, checkpointItem{v: v, end: p.Pos})
+}
+
+// CheckpointSlot is Parser.CheckpointSlot for a typed value.
+//
+// CheckpointSlot is for generated parsers; not a stable API.
+func (p *TParser) CheckpointSlot(v any) { p.ckpt.ck.slots = append(p.ckpt.ck.slots, v) }
+
+// RestoreItem is Parser.RestoreItem for a typed value.
+//
+// RestoreItem is for generated parsers; not a stable API.
+func (p *TParser) RestoreItem() any { return p.restoreItem() }
+
+// RestoreSlot is Parser.RestoreSlot for a typed value.
+//
+// RestoreSlot is for generated parsers; not a stable API.
+func (p *TParser) RestoreSlot() any { return p.restoreSlot() }
+
+// Checkpoint is Parser.Checkpoint for a typed value. A typed parse delivers no element, so it keeps
+// v whenever it builds the value of the repetition (keep).
+//
+// Checkpoint is for generated parsers; not a stable API.
+func (p *TParser) Checkpoint(count int, empty bool, v any, keep bool) {
+	p.checkpoint(count, empty, keep, v)
+}
+
+// ResumeStream is Parser.ResumeStream for the stack of gathered typed values.
+//
+// ResumeStream is for generated parsers; not a stable API.
+func (p *TParser) ResumeStream(max int) (count int, ended bool) {
+	p.KidStack = append(p.KidStack, p.ckpt.ck.elems...)
+	return p.resumeStream(max)
+}
+
+// seedRecovered makes e, the error of the strict pass, the first error that the recovery pass on p
+// records: its first diagnostic in a stream, delivered with the first element of the recovery pass,
+// or at its end when it delivers none (spec/runtime/streaming.md#recovery-in-a-stream). No
+// backtracking reaches before it.
+func (p *Parser) seedRecovered(e *sxirvalue.SyntaxError) {
+	p.Recovered = append(p.Recovered, recEntry{err: e})
+}
