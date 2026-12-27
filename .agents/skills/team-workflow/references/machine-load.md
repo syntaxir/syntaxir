@@ -129,8 +129,8 @@ jobs, and a different light slot count changes which light slots a job may take.
   memory together with its queue entry: a `testslot.sh` slot or the `benchlock.sh` class lock is taken
   with the reservation, atomically, under the reservation lock (`reserve/.lock`). Jobs run together while
   their memory reservations sum within `SXIR_MEM_BUDGET_GB` and their CPU shares within `SXIR_CPU_BUDGET`.
-  A job waits, holding nothing, until both fit. The memory reservation is the peak that the command
-  reached before (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
+  A job waits, holding nothing, until both fit. The memory reservation is the largest peak of the command's
+  last 10 runs (its history under `reserve/history/`, keyed by `mg_key` in `hack/memguard-lib.sh`: the
   command as typed, with the worktree paths written as `WT` and the output options' values dropped), plus
   21/16 of it (a quarter, and 5% more) and 256 MiB, at most the budget. A heavy command without history reserves the typical peak
   of its kind with the same margin, at least `SXIR_MEM_DEFAULT_FLOOR_GB` (default 4): the
@@ -146,8 +146,10 @@ jobs, and a different light slot count changes which light slots a job may take.
   without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
   budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
-  The history otherwise only grows, so a change that makes a command's peak lower (a landing that makes a
-  test package hold less memory) reaches its reservation only when its history is forgotten:
+  A run that its reservation stopped counts the peak it reached, so its rerun reserves more; a peak of long
+  ago (an old regression, a branch that has gone) ages out after 10 later runs. A change that makes a command's
+  peak lower (a landing that makes a test package hold less memory) reaches its reservation at once only when its
+  history is forgotten:
   `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and
   prints the peak it forgot. The key is the command as `mg_key` keys it, or `gate:<step>` for a gate step
   (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The next
