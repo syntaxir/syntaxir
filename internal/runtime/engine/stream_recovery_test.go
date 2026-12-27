@@ -47,7 +47,13 @@ func skipStreamRemarkIn(t *testing.T, src string, m *bytecode.Module) {
 				break
 			}
 		}
-		past := step + 1
+		// The test that ends a repetition resumed at its maximum or after an empty element
+		// (flow.resumeStream) may come between the STEP and the marks.
+		marks := step + 1
+		for marks < len(f.Code) && f.Code[marks].Op != bytecode.FlowMark && f.Code[marks].Op != bytecode.FlowMove {
+			marks++
+		}
+		past := marks
 		for past < len(f.Code) && (f.Code[past].Op == bytecode.FlowMark || f.Code[past].Op == bytecode.FlowMove) {
 			past++
 		}
@@ -58,7 +64,7 @@ func skipStreamRemarkIn(t *testing.T, src string, m *bytecode.Module) {
 				back++
 			}
 		}
-		if step < 0 || past == step+1 || back == 0 {
+		if step < 0 || past == marks || back == 0 {
 			t.Fatalf("%s: stream body shape changed (step %d, past %d, %d loop backs):\n%s", src, step, past, back, m.Disassemble())
 		}
 	}

@@ -21,11 +21,11 @@ import (
 // units are those of the parse that keeps them (state.CommitKeepInsertions).
 
 // insertingStream is a stream each of whose elements inserts the missing ";".
-const insertingStream = "rule main = xs:item* #stream \"!\"\nrule item = [a-z] #missing \";\""
+const insertingStream = "rule main = xs:item* #stream \"!\"\nrule item = [a-z] \";\" #missing"
 
 // insertingChoice commits in its first alternative, which inserts in each item, and backtracks below
 // the commit points to its later alternative when the first fails at the end.
-const insertingChoice = "rule main = \"a\" xs:item* \"!\" / \"b\" item\nrule item = [a-z] #missing \";\""
+const insertingChoice = "rule main = \"a\" xs:item* \"!\" / \"b\" item\nrule item = [a-z] \";\" #missing"
 
 var commitBackends = []Backend{Closure, Bytecode, BytecodeIterative}
 
