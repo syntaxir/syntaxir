@@ -752,7 +752,7 @@ call after.`
 and otherwise the call without observation.`
 
 	// The stream compositions: delivery and commitment.
-	streamCommit := m.AddFunc("streamCommit", []Param{P("pos", TInt)}, nil, []string{exec.Stream}, func(b *Builder) {
+	streamCommit := m.AddFunc("streamCommit", []Param{P("pos", TInt)}, nil, []string{exec.Stream, exec.Missing}, func(b *Builder) {
 		pos := L("pos")
 		// The preceding unit is kept for detecting line starts.
 		b.Do("stream.discard", Bin("-", pos, Int(1)))
@@ -764,13 +764,15 @@ and otherwise the call without observation.`
 		b.If(Bin(">=", Bin("-", pos, C("memo.floor")), Int(streamPruneWindow)), func(b *Builder) {
 			b.Do("stream.dropRecords", pos)
 			b.Do("memo.prune", pos)
+			// The insertions before pos go with their records; the attempts stay counted.
+			b.If(F(exec.Missing), func(b *Builder) { b.Do("missing.commit", pos) })
 		})
 		b.If(C("stream.tail"), func(b *Builder) { b.Do("stream.settleErrors") })
 	})
 	streamCommit.Doc = `streamCommit makes it final that the parse never backtracks before pos: the input before pos - 1
 is discarded (the preceding unit stays for detecting line starts), no text of a node can begin before pos any
-more, the memory the committed elements held is released, and the memo and the records before pos are pruned once at least a window of
-input was committed since the last pruning.`
+more, the memory the committed elements held is released, and the memo, the records and the insertions of the missing-token mode
+before pos are pruned once at least a window of input was committed since the last pruning.`
 	streamEmit := m.AddFunc("streamEmit", []Param{P("v", value), P("end", TInt)}, nil, []string{exec.Stream, exec.Units}, func(b *Builder) {
 		// A parse that counts compute units checks them before each delivery: the recovered errors and
 		// the element, which the report and the delivery hand over with no event between them, and the
