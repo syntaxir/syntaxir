@@ -150,8 +150,8 @@ it uses them.
   starts. The recovery pass starts at the beginning of the input, except as
   (D6) states.
 - **(D4) Units and checks.** An inert `#recover` counts the units of its
-  expression and the constant of its own node, whether its expression
-  matches or fails, on every backend.
+  expression and no unit of its own, whether its expression matches or
+  fails, on every backend; its node adds the constant of work of a node.
   The driver counts no event of its own. The compute counter of the recovery
   pass continues from that of the strict pass, and a limit that the options
   give holds for the sum. The default budget, which a zero `Compute`
@@ -262,11 +262,10 @@ it uses them.
 The strict pass of $G$ makes the evaluations of the parse of $G^k$ without
 insertion on the strict program, in the same order and in the same states. Each evaluation has the
 same outcome, with the same value, end, farthest failure and expected items,
-the same examined range and no recovered error. The units of the two parses
-differ only at the `#recover` expressions that fail. So every theorem that
-the proofs show of the parses of a grammar that passes the checks, without
-insertion, holds of the strict pass, apart from the statements on units. The
-statements on units hold with the units of (D4).
+the same examined range and no recovered error, and the two parses count the
+same units. So every theorem that the proofs show of the parses of a grammar
+that passes the checks, without insertion, holds of the strict pass, its
+statements on units included.
 
 *Proof.* The strict pass runs the strict program (D2), and so does the parse
 of $G^k$ ([Setting](#setting)). So the two parses grow the same leaders,
@@ -289,9 +288,15 @@ that every evaluation that completed before it does.
   ([Rule Expressions](../language/parser-expressions.md)).
 
 No `#recover` of either parse recovers, so no evaluation has a recovered
-error. The two parses differ only in the units of a `#recover` that fails:
-the units of (D4) in the strict pass, and in $G^k$ those of the skip and of
-the error of step 2. $\square$
+error. A `#recover` that fails counts the units of its expression in the
+strict pass (D4). In $G^k$ it counts those and what its skip and step 2 of
+[`#recover`](../language/pragmas.md#recover) count. The skip fails at `_|_`,
+which advances over no input and calls no rule, so it counts no unit. A
+syntax error counts a unit when it is built by a recovery, and a `#recover`
+whose skip fails recovers nothing, so it builds no error
+([Compute Units](../runtime/parsing.md#compute-units)). So the units are the
+same; the two parses differ only in work that counts no unit, a constant for
+each `#recover` that fails. $\square$
 
 $G^k$ is a grammar of the language that passes the checks, and the strict
 program differs from its ordinary program only in rules that it memoizes
