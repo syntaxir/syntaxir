@@ -164,6 +164,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(w.valCap())*ptrBytes
 	}
 	n += p.scanBytes()
+	n += p.keptBytes() // what a checkpoint keeps of the strict pass
 	for _, s := range p.skipTables {
 		if s != nil {
 			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(cap(s.marks))*8 + s.expBytes
