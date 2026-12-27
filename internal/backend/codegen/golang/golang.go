@@ -404,18 +404,22 @@ func (d *Decision) module(mods []*core.Module, table string) *core.Module {
 // recognizer tables with every rule.
 func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 	c := &plandata.Cores{}
+	// The Node tables of the insertion and the strict program of a parser without Node rules
+	// (print.NoNodeRules) are entered by no entry point: their rows only carry the facts that the
+	// typed tables of those programs share, as the Node table's rows do.
+	nodes := print.NoNodeRules(d.Opts)
 	for _, name := range d.Prog.StartRules {
 		c.Roots = append(c.Roots, plandata.Entry{Table: "rules", ID: d.Prog.ByName[name].ID})
 		if d.Rec != nil {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "recRules", ID: d.Rec.ByName[name].ID})
 		}
-		if d.Ins != nil {
+		if d.Ins != nil && !nodes {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "insRules", ID: d.Ins.ByName[name].ID})
 		}
 		if d.InsRec != nil {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "insRecRules", ID: d.InsRec.ByName[name].ID})
 		}
-		if d.Strict != nil {
+		if d.Strict != nil && !nodes {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "strictRules", ID: d.Strict.ByName[name].ID})
 		}
 		if d.StrictRec != nil {
@@ -469,7 +473,6 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 	if d.strictTyped() {
 		add("strictTrules", d.Strict)
 	}
-	nodes := print.NoNodeRules(d.Opts)
 	for i, s := range d.specs {
 		all := append(append([]*common.Rule(nil), s.prog.RuleList...), s.prog.Twins...)
 		u := plandata.Unit{Label: s.name, Table: s.table, IR: d.tableIR(s, mods[i]), Rules: make([]*plandata.Rule, len(all)),
