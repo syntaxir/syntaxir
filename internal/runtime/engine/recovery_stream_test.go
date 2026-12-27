@@ -30,16 +30,21 @@ rule item = "a" #missing ";" / "a" "x" / "b" #missing ";" / "c" #recover(skip=[^
 // captures and a label of the path to it, bounded by #repeat, with an element that can be empty, and
 // with no capture.
 var streamCases = []recoveryCase{
-	{"top", `@start rule main = xs:item* #stream $$` + streamItems, "main",
+	{"top", `@start
+rule main = xs:item* #stream $$` + streamItems, "main",
 		[]string{"", "ax", "axb", "axa;b", "b", "cz;b", "axq", "axcz;", "axaxb", "axbax", "q"}},
-	{"path", `@start rule main = h:"h" "(" w:(xs:item* #stream) ")" $$` + streamItems, "main",
+	{"path", `@start
+rule main = h:"h" "(" w:(xs:item* #stream) ")" $$` + streamItems, "main",
 		[]string{"h()", "h(ax)", "h(axb)", "h(axq", "h(axb", "hq", "h(b)"}},
-	{"bounded", `@start rule main = xs:item#repeat(,2) #stream "z" $$` + streamItems, "main",
+	{"bounded", `@start
+rule main = xs:item#repeat(,2) #stream "z" $$` + streamItems, "main",
 		[]string{"z", "axz", "axaxz", "axbz", "axaxb", "axaxaxz", "bz"}},
-	{"empty element", `@start rule main = xs:item* #stream "z" $$
+	{"empty element", `@start
+rule main = xs:item* #stream "z" $$
 rule item = "a" #missing ";" / "a" "x" / "b"?`, "main",
 		[]string{"z", "axz", "axbz", "axaz", "axq", "ax"}},
-	{"uncaptured", `@start rule main = item* #stream $$` + streamItems, "main",
+	{"uncaptured", `@start
+rule main = item* #stream $$` + streamItems, "main",
 		[]string{"axb", "ax", "q"}},
 }
 
@@ -274,9 +279,11 @@ func TestStreamRecoveryUnits(t *testing.T) {
 func TestStreamRecoveryDropsStrictDuplicate(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ grammar, input string }{
-		{`@start rule main = xs:item* #stream $$
+		{`@start
+rule main = xs:item* #stream $$
 rule item = ("b" ";") #recover(skip=[^;]* ";")`, "bz;"},
-		{`@start rule main = xs:item* #stream $$
+		{`@start
+rule main = xs:item* #stream $$
 rule item = "b" #missing ";"`, "b"},
 	} {
 		p, err := compileTestSource(tc.grammar, "main")
@@ -303,7 +310,8 @@ rule item = "b" #missing ";"`, "b"},
 // what a pass with a memo of its own returns (state.PassStreamFreshMemo) and counts fewer units.
 func TestStreamRecoverySharesStrictMemo(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`@start rule main = xs:item* #stream $$
+	p, err := compileTestSource(`@start
+rule main = xs:item* #stream $$
 rule item = w:word ";" / w:word #missing "!"
 rule word = [a-z]+`, "main")
 	if err != nil {
@@ -332,7 +340,8 @@ rule word = [a-z]+`, "main")
 // the duplicate (state.PassRecoveryDuplicates) is caught.
 func TestStreamRecoveryDuplicateNotCounted(t *testing.T) {
 	t.Parallel()
-	p, err := compileTestSource(`@start rule main = xs:item* #stream $$
+	p, err := compileTestSource(`@start
+rule main = xs:item* #stream $$
 rule item = ("b" ";") #recover(skip=[^;]* ";")`, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -369,7 +378,8 @@ rule item = ("b" ";") #recover(skip=[^;]* ";")`, "main")
 // resumed parse equals a recovery pass from the beginning of the input, which this input allows.
 func TestStreamRecoveryResumesOpenStarts(t *testing.T) {
 	t.Parallel()
-	const grammar = `@start rule main = h:"h" "\n" "(" w:((xs:item* #stream) @error("bad list")) ")" $$
+	const grammar = `@start
+rule main = h:"h" "\n" "(" w:((xs:item* #stream) @error("bad list")) ")" $$
 rule item = [ab] #missing ";" "\n"`
 	const input = "h\n(a;\nb\nb\n)"
 	want := streamOutcome{err: "3:2: bad list; 4:2: bad list"}
