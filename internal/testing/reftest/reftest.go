@@ -38,23 +38,30 @@ import (
 // A Witness is a case that a reference control names (pass.ReferenceControl.Witnesses): a grammar with
 // inputs, parsed and recognized from scratch, a stream, whose inputs are read in chunks of several
 // sizes, a reader parse, whose inputs are read from a source with a size and a reader of chunks, or
-// a Document session, whose edits and parses run on a Document.
+// a Document session, whose edits and parses run on a Document. A case of the corpus with every
+// literal called is generated with inline-literals at 0, as the size profile generates it, and also
+// without the limit controls, so that its generated parsers match every literal through the library.
 type Witness struct {
-	Name     string
-	Case     codegentest.Case
-	Stream   bool
-	Reader   bool
-	Document *codegentest.DocumentSession
+	Name          string
+	Case          codegentest.Case
+	Stream        bool
+	Reader        bool
+	CalledLiteral bool
+	Document      *codegentest.DocumentSession
 }
 
 // streamPrefix, readerPrefix and documentPrefix begin the names of the witnesses that are streams,
-// reader parses and Document sessions; the other witnesses are the cases of the backend-claims corpus
-// (opttest.Corpus).
+// reader parses and Document sessions, and calledPrefix that of a case of the backend-claims corpus
+// (opttest.Corpus) with every literal called; the other witnesses are the cases of that corpus.
 const (
 	streamPrefix   = "stream "
 	readerPrefix   = "reader "
 	documentPrefix = "document "
+	calledPrefix   = "called literals "
 )
+
+// calledLiterals are the settings of the generated parsers of a witness with every literal called.
+var calledLiterals = map[string]int{"inline-literals": 0}
 
 // readers are the reader witnesses: records whose first costs more than the default budget of its
 // input up to its end, so that the budget of a lower bound of the code points of the whole input
@@ -112,12 +119,13 @@ func Lookup(name string) (Witness, bool) {
 		}
 		return Witness{Name: name, Document: &codegentest.DocumentSessions[i]}, true
 	}
+	s, called := strings.CutPrefix(name, calledPrefix)
 	corpus := opttest.Corpus()
-	i := slices.IndexFunc(corpus, func(c codegentest.Case) bool { return c.Name == name })
+	i := slices.IndexFunc(corpus, func(c codegentest.Case) bool { return c.Name == s })
 	if i < 0 {
 		return Witness{}, false
 	}
-	return Witness{Name: name, Case: corpus[i]}, true
+	return Witness{Name: name, Case: corpus[i], CalledLiteral: called}, true
 }
 
 // Control returns the reference control of the tag.
@@ -518,9 +526,29 @@ func goProgram(t *testing.T, ws []Witness) string {
 		if err != nil {
 			t.Fatalf("%s: %v", w.Name, err)
 		}
-		codegentest.GeneratePackageIn(t, dir, "reftest", fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, Recognize: true, Stream: w.Stream})
-		codegentest.GeneratePackageIn(t, dir, "reftest", fmt.Sprintf("r%d", i), g, common.GenOptions{Start: "main", RecognizeOnly: true})
+		var settings map[string]int
+		if w.CalledLiteral {
+			settings = calledLiterals
+		}
+		codegentest.GeneratePackageIn(t, dir, "reftest", fmt.Sprintf("g%d", i), g, common.GenOptions{Start: "main", Types: true, Recognize: true, Stream: w.Stream, Opt: settings})
+		codegentest.GeneratePackageIn(t, dir, "reftest", fmt.Sprintf("r%d", i), g, common.GenOptions{Start: "main", RecognizeOnly: true, Opt: settings})
 		fmt.Fprintf(&imports, "\tg%d \"reftest/g%[1]d\"\n\tr%[1]d \"reftest/r%[1]d\"\n", i)
+		ordinary := ""
+		if w.CalledLiteral {
+			codegentest.GeneratePackageIn(t, dir, "reftest", fmt.Sprintf("n%d", i), g, common.GenOptions{Start: "main", Types: true, Recognize: true, NoLimitControls: true, Opt: settings})
+			fmt.Fprintf(&imports, "\tn%d \"reftest/n%[1]d\"\n", i)
+			ordinary = fmt.Sprintf(`
+		nu := n%d.CodePoints
+		if b {
+			nu = n%[1]d.Bytes
+		}
+		on, err := n%[1]d.Parse(s, n%[1]d.WithUnit(nu))
+		fmt.Printf("%%s | parse without limit controls | %%s\n", at, result(on, err))
+		ov, err := n%[1]d.ParseValue(s, n%[1]d.WithUnit(nu))
+		fmt.Printf("%%s | value without limit controls | %%T %%s\n", at, ov, result(ov, err))
+		err = n%[1]d.Recognize(s, n%[1]d.WithUnit(nu))
+		fmt.Printf("%%s | recognize without limit controls | %%v\n", at, err)`, i)
+		}
 		stream := ""
 		if w.Stream {
 			stream = fmt.Sprintf(`
@@ -544,9 +572,9 @@ func goProgram(t *testing.T, ws []Witness) string {
 		err = g%[1]d.Recognize(s, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&recognized))
 		fmt.Printf("%%s | recognize | %%v units %%d\n", at, err, recognized)
 		err = r%[1]d.Recognize(s, r%[1]d.WithUnit(ru), sxirruntime.WithComputeReport(&only))
-		fmt.Printf("%%s | recognize only | %%v units %%d\n", at, err, only)%s
+		fmt.Printf("%%s | recognize only | %%v units %%d\n", at, err, only)%s%s
 	},
-`, i, stream)
+`, i, stream, ordinary)
 		inputs = append(inputs, w.Case.Inputs)
 	}
 	var names strings.Builder
