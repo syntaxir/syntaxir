@@ -213,7 +213,7 @@ func TestReaderFloor(t *testing.T) {
 			loaded := saveAndLoad(t, prog)
 			m := loaded.Module()
 			c.patch(t, m)
-			crafted, _, err := LoadProgram(encodeCompiled("", CompiledParse, m, nil))
+			crafted, _, err := LoadProgram(encodeCompiled("", CompiledParse, m, nil, nil))
 			if err != nil {
 				t.Fatalf("the crafted module does not load: %v\n%s", err, m.Disassemble())
 			}

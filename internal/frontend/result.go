@@ -1,8 +1,6 @@
 package frontend
 
 import (
-	"slices"
-
 	"syntaxir.dev/sxir/internal/cancel"
 	"syntaxir.dev/sxir/internal/frontend/astinspect"
 	"syntaxir.dev/sxir/internal/frontend/check"
@@ -157,7 +155,6 @@ func (r *Result) newRuntime() *program.Program {
 		StartRules:        p.StartRules,
 		DefaultStartRule:  p.DefaultStartRule,
 		HasMissing:        p.HasMissing,
-		HasRecover:        slices.ContainsFunc(p.RuleList, func(r *check.Rule) bool { return r.Recovers }),
 		RecordsSourceInfo: p.RecordsSourceInfo,
 		MakesDefaultValue: p.MakesDefaultValue,
 		Types:             map[string]*program.Type{},
