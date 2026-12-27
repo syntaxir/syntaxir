@@ -229,6 +229,9 @@ const (
 	// DocPassStrictUncounted leaves out of the memory of the recovery pass of a Document the storage
 	// of the strict pass's values and the kept backend stacks of the strict pass.
 	DocPassStrictUncounted
+	// DocPassCaptureKeepsRecovery keeps the recovery memo of a Document after the strict pass of a
+	// parse that it decides, so that the capture of a snapshot stops for memory instead.
+	DocPassCaptureKeepsRecovery
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
