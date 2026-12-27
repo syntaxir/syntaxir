@@ -664,8 +664,8 @@ rule gap = "," #missing`)
 }
 
 // TestAdoptableMarksAgree checks that the rules of the closure engine, of a bytecode VM on the
-// program and of one on the loaded compiled grammar carry the same Adoptable facts, by name and
-// value-free twin, in the program and in its insertion program. The module of a program is lowered
+// program and of one on the loaded compiled grammar carry the same Adoptable and AnswersDeferred facts, by name
+// and value-free twin, in the program and in its insertion program. The module of a program is lowered
 // without its strict program, so the grammars include one with a left-recursion cycle, whose rule
 // name repeats and is quiet in the pass with insertion but not in the strict program, and one whose
 // cycle closes through a skip.
@@ -711,7 +711,7 @@ rule gap = "," #missing`, []string{"kw"}, []string{"kw"}},
 				name    string
 				novalue bool
 			}
-			facts := func(p *Program, b Backend, inserts bool) (map[rule]bool, []string) {
+			facts := func(p *Program, b Backend, inserts bool) (map[rule][2]bool, []string) {
 				if inserts {
 					ins, err := p.insertionProgram()
 					if err != nil {
@@ -723,12 +723,15 @@ rule gap = "," #missing`, []string{"kw"}, []string{"kw"}},
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, names := map[rule]bool{}, []string(nil)
+				got, names := map[rule][2]bool{}, []string(nil)
 				for _, r := range rules {
 					if r == nil {
 						continue
 					}
-					got[rule{r.Name, r.Novalue}] = r.AdoptableIn(inserts)
+					got[rule{r.Name, r.Novalue}] = [2]bool{r.AdoptableIn(inserts), r.AnswersDeferredIn(inserts)}
+					if want := r.AdoptableIn(inserts) && (r.Novalue || name == "no cycle"); r.AnswersDeferredIn(inserts) != want {
+						t.Errorf("inserting %v: a deferred call of %s (novalue %v) is answered: %v, want %v", inserts, r.Name, r.Novalue, !want, want)
+					}
 					if r.AdoptableIn(inserts) && !r.Novalue {
 						names = append(names, r.Name)
 					}
