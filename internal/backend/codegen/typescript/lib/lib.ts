@@ -1864,7 +1864,8 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
   if (rec.stop !== null && rec.stop.err instanceof InsertionLimit) return passResult(strict, null, document);
   if (rec.stopped) return passResult(rec, control, document);
   const e = rec.res.error;
-  if (e instanceof SyntaxError) return passResult(strict, control, document);
+  // A recovery pass that fails with a syntax error has the strict pass's error, and no value (result).
+  if (e instanceof SyntaxError) return passResult(rec, control, document);
   const errors = [es, ...withoutFirstEqual(e instanceof SyntaxErrors ? e.errors : [], es)];
   return passResult({ res: { node: rec.res.node, error: new SyntaxErrors(errors) }, stopped: false, stop: null, p: rec.p }, control, document);
 }
