@@ -34,6 +34,13 @@ import (
 // The captures that predicates read are offsets in locals, and the predicates of the in-place
 // fragment are printed in place over them (design record 098, stage F1; fast_tier_values.go).
 //
+// The growth of an eligible left-recursion leader (fastsubset.Analysis.Leaders; design record 098,
+// stage F2) is a loop in the leader's call function: grown holds the end of the current result, or -1
+// for the failure that the first step reads, and each step evaluates the leader's body with it
+// (fastGrowth). The body passes it on to the step rules that it calls, and a left call reads it
+// (leftCall). The growth has no other context, so every other call goes through the memo doors as
+// outside every growth, and the leader stores its last result.
+//
 // A grammar whose recognizer reaches a construct outside the fast tier's subset from its start rule
 // has no fast tier, and the generator says which construct (Generator.FastTierOff): first a
 // construct that the entry point's eligibility rules out (fastsubset.Analysis.Entry), then one that
@@ -70,18 +77,30 @@ import (
 //   - scanThreshold off ends such a walk as a long one from 17 elements, not 16.
 //   - hitCount off counts the elements of such a walk that a record completed by those it
 //     matched itself, not by the record's count.
+//
+// Those of the growth of a leader (design record 098, stage F2):
+//   - growUnit off counts no unit at a step of a growth.
+//   - growPoll off does not check the counter at a step of a growth.
+//   - leftUnit off counts no unit at a left call.
+//   - leftPoll off does not check the counter at a left call.
+//   - growBase off evaluates the calls in the leader's body other than those of step rules in the
+//     first step only: a later step takes the outcome and the units of the first in their place.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
 	"restoreMark": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
+	"growUnit": true, "growPoll": true, "leftUnit": true, "leftPoll": true, "growBase": true,
 }
 
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
 // (fastValues, fastRewrite), with the calls of matchLit that fail where hasLit failed before them
 // (markFailing) and the predicates printed in place.
 type fastFn struct {
+	// leader reports an eligible left-recursion leader, and step a step rule of one.
+	leader, step bool
+
 	l       *execdata.Lowered
 	failing map[*code.Call]bool
 	preds   map[*code.Call]*fastPred
@@ -92,6 +111,10 @@ type fastFn struct {
 // its body.
 func fastRuleFunc(id int) string { return "fast" + strconv.Itoa(id) }
 func fastBodyFunc(id int) string { return "fastBody" + strconv.Itoa(id) }
+
+// fastGrown is the parameter of the body of an eligible leader, and of the functions of its step rules,
+// that holds the end of the current result of the growth in progress, or -1 while it is a failure.
+const fastGrown = "grown"
 
 // fastHostMoves are the host calls of the fast tier after which the position is read back: those
 // that move it (a reuse of a run or a scan).
@@ -139,7 +162,11 @@ type fastPrinter struct {
 	preds   map[*code.Call]*fastPred
 	// lens holds how len of each slot that the predicates read is computed.
 	lens map[fastSlot]fastsubset.LenKind
-	tmp  int
+	// leader reports the function of an eligible leader, and steps holds the step rules of the eligible
+	// leaders of the module, by ID.
+	leader bool
+	steps  map[int]int
+	tmp    int
 }
 
 // fastTier prints the fast tier of the recognizer table, whose rules g.rules has printed, and
@@ -188,10 +215,13 @@ func (g *Generator) fastTier() {
 		})
 	}
 	sort.Ints(order)
+	if !fastLowerings["growBase"] {
+		g.Methods.WriteString(fastFirstCall)
+	}
 	for _, id := range order {
 		r := g.RuleOf(id)
 		g.Cur = r
-		g.fastRule(r, funcs[id])
+		g.fastRule(r, funcs[id], sub)
 	}
 	g.fastStart = fastRuleFunc(start.ID)
 }
@@ -203,14 +233,22 @@ func (g *Generator) fastFunc(r *common.Rule, sub *fastsubset.Analysis) (*fastFn,
 	if _, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 		return nil, "an Operators Rule"
 	}
-	if r.Leader {
+	shape, leader := sub.Leaders[r.ID]
+	if r.Leader && !leader {
 		return nil, "left recursion"
+	}
+	// grows is the leader whose growing result the left calls of the function read, and lefts the
+	// number of its step alternatives that the function holds the left call of.
+	grows, lefts := r.ID, shape.Inline
+	leads, step := sub.Steps[r.ID]
+	if step {
+		grows, lefts = leads, 1
 	}
 	spec, ok := g.plan.Func(plandata.Key{Use: plandata.RuleBody, Rule: r.ID})
 	if !ok || spec.Form != lowerdata.Flat && spec.Form != lowerdata.Frame {
 		return nil, "a body with outlined parts"
 	}
-	c := &fastFn{l: g.planned(spec.Key).Clone()}
+	c := &fastFn{l: g.planned(spec.Key).Clone(), leader: leader, step: step}
 	preds, lens, why := g.fastValues(c.l.Func, sub)
 	if why != "" {
 		return nil, why
@@ -230,8 +268,13 @@ func (g *Generator) fastFunc(r *common.Rule, sub *fastsubset.Analysis) (*fastFn,
 		switch c.Callee {
 		case prim.OpCallRule:
 			x := c.Imm.(prim.RuleCall)
-			if x.Level != 0 || x.Left {
-				why = "a call at a binding level or a left call"
+			switch {
+			case x.Level != 0:
+				why = "a call at a binding level"
+			case x.Growing && (leader || step) && g.RuleOf(x.Rule).ID == grows:
+				lefts--
+			case x.Growing || x.Left:
+				why = "a left call outside the growth of an eligible leader"
 			}
 		case prim.OpAtEnd:
 			if k := c.Imm.(prim.Anchor); k != prim.EndInput && k != prim.BeginInput {
@@ -239,6 +282,10 @@ func (g *Generator) fastFunc(r *common.Rule, sub *fastsubset.Analysis) (*fastFn,
 			}
 		}
 	})
+	if why == "" && lefts > 0 {
+		// A left call that the lowering does not name would grow the leader again at its position.
+		why = "a left call that the lowering does not name"
+	}
 	if why != "" {
 		return nil, why
 	}
@@ -255,10 +302,12 @@ func (g *Generator) fastFunc(r *common.Rule, sub *fastsubset.Analysis) (*fastFn,
 // fastRewrite rewrites the copy f of a lowered function for the fast tier's printer: the calls of
 // rules and literals assign the position (their results are the end and the outcome), and a host
 // call in the condition of an If is made by a Let before it, so that the position is stored before
-// it and read back after.
+// it and read back after. A left call that reads a growing result, which the printer answers with
+// statements (fastPrinter.leftCall), is a statement of its own before an If that tests its outcome.
 func fastRewrite(f *code.Func, failing map[*code.Call]bool) string {
 	var why string
 	n := 0
+	lefts := 0 // the left calls that are statements of their own
 	var block func(b *code.Block)
 	block = func(b *code.Block) {
 		if b == nil {
@@ -277,6 +326,11 @@ func fastRewrite(f *code.Func, failing map[*code.Call]bool) string {
 			case *code.If:
 				if s.Init != nil {
 					posResult(s.Init, failing)
+					if growingSet(s.Init) {
+						lefts++
+						out = append(out, s.Init)
+						s.Init = nil
+					}
 				}
 				c, _ := s.Cond.(*code.Call)
 				neg := false
@@ -300,6 +354,9 @@ func fastRewrite(f *code.Func, failing map[*code.Call]bool) string {
 				block(s.Else)
 			case *code.Set:
 				posResult(s, failing)
+				if growingSet(s) {
+					lefts++
+				}
 			case *code.Return:
 				// A framed function returns its outcome; the fast tier returns its end with it.
 				if len(s.Values) == 2 {
@@ -315,7 +372,26 @@ func fastRewrite(f *code.Func, failing map[*code.Call]bool) string {
 		b.Stmts = out
 	}
 	block(f.Body)
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if growingCall(e) {
+			lefts--
+		}
+	})
+	if why == "" && lefts != 0 {
+		why = "a left call inside an expression"
+	}
 	return why
+}
+
+// growingCall reports whether e is a left call that reads a growing result (prim.RuleCall.Growing).
+func growingCall(e code.Expr) bool {
+	c, ok := e.(*code.Call)
+	return ok && c.Callee == prim.OpCallRule && c.Imm.(prim.RuleCall).Growing
+}
+
+// growingSet reports whether s assigns the results of a left call that reads a growing result.
+func growingSet(s *code.Set) bool {
+	return len(s.Values) == 1 && len(s.Dst) == 2 && growingCall(s.Values[0])
 }
 
 // posResult makes a Set of the result of a rule call or a literal match assign the position with
@@ -366,15 +442,26 @@ func readsLocal(b *code.Block, name string) bool {
 // fastRule prints the fast tier's functions of rule r from the rewritten lowered function l: the
 // body, fastBodyK, and the call, fastK, which makes the call's events (one unit, checked on a cycle
 // of calls, for a plain rule; the memo doors otherwise), the entry against the nesting limit for a
-// rule on a cycle, and the restore of the position on failure.
-func (g *Generator) fastRule(r *common.Rule, fn *fastFn) {
+// rule on a cycle, and the restore of the position on failure. The body of an eligible leader and the
+// functions of a step rule also take the end of the leader's current result (fastGrown), and the call of
+// a leader grows it (fastGrowth).
+func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysis) {
 	l := fn.l
-	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens}
+	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
+		leader: fn.leader, steps: sub.Steps}
 	a := prim.AttrsOf(l.Func)
 	res := Body(l.Module, l.Func, fp.target(), l.Vars)
 	st := res.Stores
 	m := &g.Methods
-	fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, fastBodyFunc(r.ID))
+	params, args := "", ""
+	if fn.leader || fn.step {
+		params, args = ", "+fastGrown+" int", ", "+fastGrown
+	}
+	bodyParams := params
+	if fn.leader && !fastLowerings["growBase"] {
+		bodyParams += ", first *fastFirst"
+	}
+	fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastBodyFunc(r.ID), bodyParams)
 	var vs []dvar
 	dead, quiet := map[string]bool{}, map[string]bool{}
 	var unread []string
@@ -429,25 +516,24 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn) {
 	m.WriteString("}\n\n")
 
 	// The call.
-	fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, fastRuleFunc(r.ID))
 	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
-	plain := g.Plain(r) || !fastLowerings["door"]
+	if fn.leader {
+		g.fastGrowth(r, row)
+		return
+	}
+	fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, fastRuleFunc(r.ID), params)
+	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
+	// where the rule has captures.
+	plain := g.Plain(r) || fn.step || !fastLowerings["door"]
 	if plain {
-		unit := g.callUnit("\tp", r)
-		if !fastLowerings["units"] {
-			unit = strings.Replace(unit, "p.Units++\n", "", 1)
-		}
-		if !fastLowerings["poll"] {
-			unit = strings.Replace(unit, "if \tp.Units > \tp.UnitsCheck {\n\tp.PollUnits()\n}\n", "", 1)
-		}
-		m.WriteString(unit)
+		m.WriteString(g.fastUnit(r, "units", "poll"))
 	} else {
 		fmt.Fprintf(m, "\tp.Pos = pos\n\tdoor := p.FastDoor(%s)\n\tswitch door {\n\tcase FastMatched:\n\t\treturn p.Pos, true\n\tcase FastFailed:\n\t\treturn pos, false\n\t}\n", row)
 	}
 	if fastLowerings["nesting"] {
 		m.WriteString(enterRec(r))
 	}
-	fmt.Fprintf(m, "\tend, ok := %s(p, pos)\n", fastBodyFunc(r.ID))
+	fmt.Fprintf(m, "\tend, ok := %s(p, pos%s)\n", fastBodyFunc(r.ID), args)
 	if fastLowerings["nesting"] {
 		m.WriteString(leaveRec(r))
 	}
@@ -463,6 +549,82 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn) {
 	}
 	m.WriteString("\tif !ok {\n\t\treturn pos, false\n\t}\n\treturn end, true\n}\n\n")
 }
+
+// fastUnit returns the statements that count the unit of a call of r, checked if r is on a cycle of
+// calls, or with r nil that of a step of a growth, checked, as the exact tier's (callUnit): without the
+// count or the check where the lowering units or poll of fastLowerings is off.
+func (g *Generator) fastUnit(r *common.Rule, units, poll string) string {
+	s := g.callUnit("p", r)
+	if !fastLowerings[units] {
+		s = strings.Replace(s, "p.Units++\n", "", 1)
+	}
+	if !fastLowerings[poll] {
+		s = strings.Replace(s, "if p.Units > p.UnitsCheck {\np.PollUnits()\n}\n", "", 1)
+	}
+	return s
+}
+
+// fastGrowth prints the call of the eligible leader r, whose row in the rule table is row: the memo
+// door of its entry and, where the memo does not answer the call, the growth of r at the position. Each
+// step counts one unit, checked, and evaluates the body with the end of the current result, entered
+// against the nesting limit as the exact tier's evaluation of the body is. The growth stops at the first
+// step that fails or does not end past the current result, which is then the result of the call and
+// is stored, a failure with the start as its end, as the exact tier's growth ends and stores it.
+func (g *Generator) fastGrowth(r *common.Rule, row string) {
+	m := &g.Methods
+	fmt.Fprintf(m, "// %s, a left-recursion leader, called in the fast tier: its growth (design record 098).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, fastRuleFunc(r.ID))
+	door := fastLowerings["door"]
+	if door {
+		fmt.Fprintf(m, "\tp.Pos = pos\n\tswitch p.FastDoor(%s) {\n\tcase FastMatched:\n\t\treturn p.Pos, true\n\tcase FastFailed:\n\t\treturn pos, false\n\t}\n", row)
+	} else {
+		m.WriteString(g.fastUnit(r, "units", "poll"))
+	}
+	first := ""
+	if !fastLowerings["growBase"] {
+		m.WriteString("\tvar first fastFirst\n")
+		first = ", &first"
+	}
+	fmt.Fprintf(m, "\t%s := -1\n\tfor {\n", fastGrown)
+	m.WriteString(g.fastUnit(nil, "growUnit", "growPoll"))
+	if fastLowerings["nesting"] {
+		m.WriteString(enterRec(r))
+	}
+	fmt.Fprintf(m, "\t\tend, ok := %s(p, pos, %s%s)\n", fastBodyFunc(r.ID), fastGrown, first)
+	if fastLowerings["nesting"] {
+		m.WriteString(leaveRec(r))
+	}
+	fmt.Fprintf(m, "\t\tif !ok || end <= %[1]s {\n\t\t\tbreak\n\t\t}\n\t\t%[1]s = end\n\t}\n", fastGrown)
+	result := func(end, ok string) string {
+		s := ""
+		if door {
+			s = fmt.Sprintf("\t\tp.Pos = %s\n\t\tp.FastStore(%s, pos, %s)\n", end, row, ok)
+		}
+		return s + fmt.Sprintf("\t\treturn %s, %s\n", end, ok)
+	}
+	fmt.Fprintf(m, "\tif %s < 0 {\n%s\t}\n%s}\n\n", fastGrown, result("pos", "false"), result(fastGrown, "true"))
+}
+
+// fastFirstCall declares the calls of a leader's body without the lowering growBase of fastLowerings: a
+// call evaluated in the first step of a growth keeps its outcome and its units, which every later step
+// takes in place of the evaluation.
+const fastFirstCall = `type fastFirst struct {
+	end   int
+	ok    bool
+	units uint64
+}
+
+func (f *fastFirst) call(p *Parser, pos, grown int, rule func(*Parser, int) (int, bool)) (int, bool) {
+	if grown < 0 {
+		units := p.Units
+		f.end, f.ok = rule(p, pos)
+		f.units = p.Units - units
+	} else {
+		p.Units += f.units
+	}
+	return f.end, f.ok
+}
+
+`
 
 // markFailing records the calls of matchLit in the Else of an If on hasLit of the same literal that
 // fail where hasLit fails (fastPrinter.failing).
@@ -528,6 +690,8 @@ func (fp *fastPrinter) target() *Target {
 				ascii = ""
 			}
 			return fmt.Sprintf("if pos < len(src)"+ascii+" {\n%[1]s, %[2]s, %[3]s = rune(src[pos]), 1, true\n} else {\n%[1]s, %[2]s, %[3]s = p.FastPeek(pos)\n}", dst[0], dst[1], dst[2]), true
+		case growingCall(c):
+			return fp.leftCall(c, dst), true
 		case c.Callee == prim.OpSkipValue:
 			// The element of the iteration, which the fast tier does not build (fast_tier_values.go).
 			return "p.SkipValue(nil)", true
@@ -599,12 +763,27 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 		}
 		return fmt.Sprintf("!p.FastHasChar(pos, %d, %t) && %s", guard.Rune, guard.Fold, depthLimit(guard.Depth))
 	case prim.OpCallRule:
-		x := c.Imm.(prim.RuleCall)
-		return fastRuleFunc(g.RuleOf(x.Rule).ID) + "(p, pos)"
+		id := g.RuleOf(c.Imm.(prim.RuleCall).Rule).ID
+		if _, ok := fp.steps[id]; ok {
+			return fastRuleFunc(id) + "(p, pos, " + fastGrown + ")" // only the leader's body calls it
+		}
+		if fp.leader && !fastLowerings["growBase"] {
+			return "first.call(p, pos, " + fastGrown + ", " + fastRuleFunc(id) + ")"
+		}
+		return fastRuleFunc(id) + "(p, pos)"
 	case prim.OpPred:
 		return fp.predExpr(fp.preds[c])
 	}
 	return fp.exact.op(c, args)
+}
+
+// leftCall returns the statements of the left call c of an eligible leader, which assign its end and its
+// outcome to dst: it counts the unit of the call, checked, as the exact tier's (the leader reads no
+// variable, so its key counts nothing), and is answered by the current result of the growth in progress.
+func (fp *fastPrinter) leftCall(c *code.Call, dst []string) string {
+	r := fp.g.RuleOf(c.Imm.(prim.RuleCall).Rule)
+	return fp.g.fastUnit(r, "leftUnit", "leftPoll") +
+		fmt.Sprintf("if %[1]s >= 0 {\n%[2]s, %[3]s = %[1]s, true\n} else {\n%[3]s = false\n}", fastGrown, dst[0], dst[1])
 }
 
 // negate returns the negation of the call c of an operation of the fast tier.

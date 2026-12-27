@@ -460,11 +460,13 @@ the rule is called at the position again, or its memoization is no longer deferr
 	// fastDoor and fastStore are call for the fast tier of a generated parser (design record 092),
 	// around a body that the generated code evaluates itself: the events of enter, the deferral of
 	// firstCall, the lookup and the store of the memo, from the same operations as call, without the
-	// bookkeeping that only the exact tier keeps. The fast tier's subset has no left recursion,
+	// bookkeeping that only the exact tier keeps. The fast tier's subset has no growth in a context,
 	// Documents, observation, missing tokens, values, expectations or recovered errors (a recovery
 	// bails out), so the dependency contexts, the isolation of expectations, the records of recovered
 	// errors and the expectations of entries of call are empty in it, and its entries answer only its
-	// own calls: a bail-out drops its parser.
+	// own calls: a bail-out drops its parser. The generated code grows a left-recursion leader itself,
+	// between the two (design record 098): the left calls, which are the only calls that would read the
+	// growth, do not come here, and the end of a failed growth is its start.
 	fastDoor := m.AddFunc("fastDoor", []Param{P("r", rule)}, []Type{TInt}, []string{exec.Budget, exec.Units}, func(b *Builder) {
 		enter(b)
 		b.Let("start", R(exec.Pos))
