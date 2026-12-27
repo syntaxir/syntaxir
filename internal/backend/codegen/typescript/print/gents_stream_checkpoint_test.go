@@ -327,3 +327,75 @@ func TestGeneratedTSDocumentCheckpoints(t *testing.T) {
 		}
 	}
 }
+
+// tsCheckpointMemoryScript prints the least memory limit under which a batch parse and a stream of an
+// input that resumes after 200 elements succeed, by bisection.
+const tsCheckpointMemoryScript = `
+import { parseWithOptions, createStream } from "./parser.ts";
+
+const input = "ax".repeat(200) + "b";
+const batch = (memory: number) => parseWithOptions(input, { missingTokens: 8, limits: { memory } }).node !== null;
+function stream(memory: number): boolean {
+  const { stream: s, error } = createStream({ missingTokens: 8, limits: { memory } });
+  if (s === null) throw error;
+  return s.feed(new TextEncoder().encode(input), true).state === "done";
+}
+function least(ok: (memory: number) => boolean): number {
+  let lo = 1, hi = 1 << 26;
+  while (lo < hi) {
+    const m = Math.floor((lo + hi) / 2);
+    if (ok(m)) hi = m;
+    else lo = m + 1;
+  }
+  return lo;
+}
+console.log(least(batch), least(stream));
+`
+
+// tsCheckpointLeast returns the least memory limits of tsCheckpointMemoryScript for the batch parse and
+// the stream of the generated parser of checkpointGrammar, changed by mutate if not nil.
+func tsCheckpointLeast(t *testing.T, mutate func(string) string) (batch, stream int) {
+	t.Helper()
+	g, err := parseTest(checkpointGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := codegentest.RunTSGrammarScriptBundle(t, g, tsCheckpointMemoryScript, common.GenOptions{Start: "main"}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
+		b, err := codegentest.GenerateTSStreamBundle(g, opts)
+		if err != nil || mutate == nil {
+			return b, err
+		}
+		mutated := mutate(string(b))
+		if mutated == string(b) {
+			return nil, fmt.Errorf("the mutation changes nothing")
+		}
+		return []byte(mutated), nil
+	})
+	if _, err := fmt.Sscan(out, &batch, &stream); err != nil {
+		t.Fatalf("%v: %q", err, out)
+	}
+	return batch, stream
+}
+
+// TestGeneratedTSCheckpointMemory checks that a recovery pass that resumes from the checkpoint of its
+// strict pass keeps the strict pass's storage counted under a memory limit, in a batch parse and in a
+// stream: the checkpoint holds the strict pass's values until the parse ends. The mutants that release
+// the strict pass's storage before such a recovery pass succeed under a lower limit.
+func TestGeneratedTSCheckpointMemory(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	batch, stream := tsCheckpointLeast(t, nil)
+	release := func(from, to string) func(string) string {
+		return func(src string) string { return strings.Replace(src, from, to, 1) }
+	}
+	mb, _ := tsCheckpointLeast(t, release("  if (document === null && !(strict.p?.resumable() ?? false)) control?.releasePass();\n", "  if (document === null) control?.releasePass();\n"))
+	if mb >= batch {
+		t.Errorf("a batch parse that releases the strict storage needs %d bytes, the parse %d", mb, batch)
+	}
+	_, ms := tsCheckpointLeast(t, release("    if (!p.resumable()) control?.releasePass();\n", "    control?.releasePass();\n"))
+	if ms >= stream {
+		t.Errorf("a stream that releases the strict storage needs %d bytes, the stream %d", ms, stream)
+	}
+}
