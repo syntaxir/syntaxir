@@ -1,9 +1,13 @@
 package libgo_test
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/testing/childexec"
@@ -64,7 +68,10 @@ var hotInline = []string{
 	"(*TParser).ClassFast",
 }
 
-func TestHotPathHooksInline(t *testing.T) {
+// inlineDecisions builds the library and the stored node of valueimpl and returns the compiler's
+// inlining decisions.
+func inlineDecisions(t *testing.T) []byte {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("runs the compiler")
 	}
@@ -75,6 +82,11 @@ func TestHotPathHooksInline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
+	return out
+}
+
+func TestHotPathHooksInline(t *testing.T) {
+	out := inlineDecisions(t)
 	can := map[string]bool{}
 	for _, m := range regexp.MustCompile(`can inline (\S+) with cost`).FindAllSubmatch(out, -1) {
 		can[string(m[1])] = true
@@ -82,6 +94,43 @@ func TestHotPathHooksInline(t *testing.T) {
 	for _, name := range hotInline {
 		if !can[name] {
 			t.Errorf("%s can no longer be inlined", name)
+		}
+	}
+}
+
+// TestLiteralPrefixInlines checks that the literal matches that a parser calls for the literals it
+// does not print in place inline the in-place prefix test, whose first-byte comparison is what makes
+// their in-place path cheap.
+func TestLiteralPrefixInlines(t *testing.T) {
+	out := inlineDecisions(t)
+	calls := map[string][]int{} // file name, lines of inlined calls of the prefix test
+	for _, m := range regexp.MustCompile(`(?m)^\S*?([^/\s]+\.go):(\d+):\d+: inlining call to \(\*Parser\)\.hasLiteralPrefix$`).FindAllSubmatch(out, -1) {
+		line, _ := strconv.Atoi(string(m[2]))
+		calls[string(m[1])] = append(calls[string(m[1])], line)
+	}
+	dir := filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo")
+	for _, c := range []struct{ file, fn string }{{"lib.go", "MatchLiteral"}, {"units.go", "MatchLiteralLogical"}} {
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, filepath.Join(dir, c.file), nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decl *ast.FuncDecl
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv != nil && fd.Name.Name == c.fn {
+				decl = fd
+			}
+		}
+		if decl == nil {
+			t.Fatalf("%s declares no method %s", c.file, c.fn)
+		}
+		from, to := fset.Position(decl.Pos()).Line, fset.Position(decl.End()).Line
+		inlined := false
+		for _, line := range calls[c.file] {
+			inlined = inlined || from <= line && line <= to
+		}
+		if !inlined {
+			t.Errorf("%s no longer inlines (*Parser).hasLiteralPrefix", c.fn)
 		}
 	}
 }
