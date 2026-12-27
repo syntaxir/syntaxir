@@ -266,6 +266,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	d.stats = runtime.ParseStats{}
 	executionStarted = true
 	n, err = active.Run(p, d.back, d.start)
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
+	}
 	if o.Tune.DocPassMut == state.DocPassCaptureKeepsRecovery {
 		c.SetRelease(nil)
 	}
@@ -322,6 +325,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		}
 		executionStarted, between = true, false
 		n, err = active.Run(p, d.back, d.start)
+		if f := o.Tune.PassEnd; f != nil {
+			f(p, err)
+		}
 		_, limited = err.(*state.MissingLimitStop)
 		limited = limited && p.Aborted
 		var keep bool

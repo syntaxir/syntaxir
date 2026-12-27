@@ -67,11 +67,11 @@ type Tuning struct {
 	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
 	// driver of the passes (the other Pass constants), for the tests of the passes.
 	PassMut int
-	// PassEnd, when not nil, receives the parser of each pass of a whole-input parse and the error
-	// that the pass ended with when the pass ends, before the parser is moved to the next pass or
-	// released, so that the tests that check the state of a parse, or a stop inside a pass that the
-	// driver replaces with the strict error (MissingLimitStop), read it from the parse that the
-	// entry points run.
+	// PassEnd, when not nil, receives the parser of each pass of a whole-input parse or a Document
+	// parse and the error that the pass ended with when the pass ends, before the parser is moved to
+	// the next pass or released, so that the tests that check the state of a parse, or a stop inside
+	// a pass that the driver replaces with the strict error (MissingLimitStop), read it from the
+	// parse that the entry points run.
 	PassEnd func(p *Parser, err error)
 	// DocPassMut, when not 0, breaks the two memos of a Document with recovery enabled (the DocPass
 	// constants), for the tests of the Document's passes.
