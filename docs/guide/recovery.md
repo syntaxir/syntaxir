@@ -67,7 +67,7 @@ rule ws = (&[ \t\r\n] .)*
 
 Recovery, meaning both `#recover` and `#missing`, acts only on an input that is invalid without it. A parse first runs
 the grammar with recovery off, the **strict parse**. If the input matches, that is the result: the same tree, no errors
-and the same compute units as a parse that has no recovery at all. Only when the strict parse finds a syntax error
+and the same compute units as the same parse with recovery off. Only when the strict parse finds a syntax error
 does the parse run again with recovery on, and report what it recovered. The second run starts at the beginning of the
 input, except that a start rule with a `#stream` repetition resumes after the elements that already matched, in a
 stream and in every other parse alike (see [Streaming](streaming.md)).
