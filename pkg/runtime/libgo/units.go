@@ -184,7 +184,9 @@ func (p *Parser) endUnits(failed bool) {
 	if !p.units.on {
 		return
 	}
-	if failed {
+	if failed && !p.recovery {
+		// The syntax error of a failed parse is an event of one unit. A recovery pass that fails builds
+		// none: the parse leaves the strict pass's error (passError).
 		p.Units++
 	}
 	p.observeUnits()
