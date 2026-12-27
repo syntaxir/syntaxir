@@ -171,6 +171,9 @@ const (
 	// DocPassStreamTopHit answers the top call of a start rule with #stream from the strict memo in
 	// the strict pass of a Document also when the entry is a failure.
 	DocPassStreamTopHit
+	// DocPassStreamTopShort reuses a success of the top call of a start rule with #stream that ends
+	// before the end of the input in the strict pass of a Document.
+	DocPassStreamTopShort
 	// DocPassReleaseBoth drops both memos of a Document whose caches pass its memory limit, where
 	// releasing the recovery memo would bring them within it.
 	DocPassReleaseBoth
