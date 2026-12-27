@@ -1117,19 +1117,21 @@ which every backend keeps.
   growths apart (see [Left Recursion](../language/parser-expressions.md#left-recursion)).
   In a parse that inserts missing tokens, no token is inserted inside a
   lookahead or the `skip` of an Operators Rule
-  ([`#missing`](../language/pragmas.md#missing)), and a call there of an
-  inserting leader reads the current result of a growth that began outside only
-  while that result holds no inserted token, as such a call does in a parse
-  without insertion. A result holds an inserted token when the match that made
-  it, apart from what backtracking dropped, inserted one or took a result that
-  holds one, also a token that was on the path already. While the result holds
-  one, the call does not read it: it
-  grows the leader there on its own, without insertion, and the calls within
-  that growth read it. Each call decides by the current result at the time of
-  the call: a step that puts the first insertion into the result changes what
-  later calls do, not what earlier calls read. The rule is about which result a
-  call reads; the analysis with insertion can make more rules leaders than the
-  analysis without it ([Left
+  ([`#missing`](../language/pragmas.md#missing)). A call there of an inserting
+  leader reads the growth of its leader and level at its position that began
+  inside one, if one is open. Otherwise it reads the one that began outside, if
+  one is open and its current result holds no inserted token, as such a call
+  does in a parse without insertion; a growth whose first step has not ended
+  holds none. A call outside reads only a growth that began outside. A result
+  holds an inserted token when the match that made it, apart from what
+  backtracking dropped, inserted one or took a result that holds one, also a
+  token that was on the path already. While the result of the growth outside
+  holds one, a call inside that finds no growth of its own kind grows the leader
+  there on its own, without insertion. Each call decides by the current result
+  at the time of the call: a step that puts the first insertion into the result
+  changes what later calls do, not what earlier calls read. The rule is about
+  which result a call reads; the analysis with insertion can make more rules
+  leaders than the analysis without it ([Left
   Recursion](../language/parser-expressions.md#left-recursion)).
 - **A leader grows at every call.** A leader is memoized in every case (see
   [Evaluations of Rules](#evaluations-of-rules)), whatever the number of
