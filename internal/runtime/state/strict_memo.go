@@ -14,7 +14,8 @@ package state
 // under k in the memo of the parse, with the Document edits it does not account for yet applied
 // (AdvanceEntry), or, when there is none or it is no longer valid and r is pass-independent
 // (Rule.StrictID), the entry stored in the strict memo (StrictMemo) under k with the ID of the rule
-// in the strict program, with the edits applied the same way; an entry that is no longer valid
+// in the strict program (strictGet, which below the commit point of a reader parse reads the
+// anchor of the position), with the edits applied the same way; an entry that is no longer valid
 // is a miss. A lookup in the strict memo stores no result there. It does what any
 // lookup of the table does to it, deterministically: it drops the entries that lag behind, stamps
 // the entry it finds as seen, builds the index of the position and applies the pending edits to
@@ -24,14 +25,14 @@ func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 	if found && p.advanced(p.Memo, e) {
 		return e, true
 	}
-	if p.StrictMemo == nil || r.StrictID < 0 || k.Pos < p.CommitPoint {
+	if p.StrictMemo == nil || r.StrictID < 0 {
 		return e, false
 	}
 	k.Rule = r.StrictID
 	if p.tune.PassMut == PassStrictOwnID {
 		k.Rule = r.ID
 	}
-	if s, found := p.memoGetIn(p.StrictMemo, k); found && p.advanced(p.StrictMemo, s) {
+	if s, found := p.strictGet(k); found && p.advanced(p.StrictMemo, s) {
 		return s, true
 	}
 	return e, false // a miss never hands out an entry of the strict memo
@@ -44,7 +45,7 @@ func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 // would otherwise never reach the strict memo, and the call is a memo hit; a miss defers as before.
 // CallBegin looks the entry up again (MemoLookup), which finds it the same way.
 func (p *Parser) StrictHit(r *Rule, min int) bool {
-	if p.StrictMemo == nil || r.StrictID < 0 || !p.DeferMemo || p.Pos < p.CommitPoint || r.Cycle != 0 && len(p.gamma) != 0 {
+	if p.StrictMemo == nil || r.StrictID < 0 || !p.DeferMemo || r.Cycle != 0 && len(p.gamma) != 0 {
 		return false
 	}
 	k := MemoKey{Rule: r.StrictID, Pos: p.Pos, Min: min, DocOnly: p.docOnlyMemo(r)}
@@ -54,7 +55,7 @@ func (p *Parser) StrictHit(r *Rule, min int) bool {
 	if len(r.Vars) > 0 {
 		k.Env = p.memoEnv(r)
 	}
-	e, found := p.memoGetIn(p.StrictMemo, k)
+	e, found := p.strictGet(k)
 	return found && p.advanced(p.StrictMemo, e) && (!e.silent || p.Silent > 0)
 }
 
