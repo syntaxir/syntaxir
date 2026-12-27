@@ -444,7 +444,7 @@ recovered errors:
    an error value (delivered like any other element) and parsing continues. The elements before the first bad one are
    those of the [parse without recovery](recovery.md#when-recovery-runs); from there on the stream resumes with
    recovery, and it never parses an element again that it already handed out. At the end, `ParseStream` returns the
-   recorded errors as `value.SyntaxErrors`, even though every element was delivered. Treat that as "success with
+   error of the parse without recovery and the recorded errors as `value.SyntaxErrors`, even though every element was delivered. Treat that as "success with
    diagnostics" and use `errors.As(err, &recovered)` to tell it from a fatal `*SyntaxError`. By default all recovered
    errors are kept until the end, so a very large input with an error on every line holds one `SyntaxError` per line.
    See [Recovering from Errors](recovery.md).

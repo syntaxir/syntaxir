@@ -171,9 +171,11 @@ const (
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
   `Document.ParseValue`), with the results, diagnostics and compute units of the engine. A Document takes the limit at
   construction ([Missing Tokens](documents.md#missing-tokens)), and a stream has one limit
-  ([Missing Tokens](streaming.md#missing-tokens)). A parser of a grammar with `#recover` or `#missing`
+  ([Missing Tokens](streaming.md#missing-tokens)). Every parser
   also exports `WithoutRecovery`, which makes every parse, the Document and stream parses and the typed
-  parses included, [strict-only](parsing.md#strict-only-parses); a Document takes it at construction. A parser is
+  parses included, [strict-only](parsing.md#strict-only-parses); a Document takes it at construction, and it
+  takes precedence over `WithMissingTokens` in any order, an exception to the rule that options apply in
+  order. A parser is
   generated with limit controls unless it opts out (`-no-limits`, `NoLimitControls`), and one generated
   with them also exports `WithContext`. A parser generated with limit controls has the controlled form
   only, and a parse that sets no limit runs it with the [default budget](parsing.md#default-limits):
@@ -194,7 +196,8 @@ const (
   [default](parsing.md#default-limits) and `Unlimited` disables it.
   An exhausted limit matches `ErrLimit`, and `errors.As` retrieves a
   `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`
-  and `Requested`, and for `LimitCompute` also `Hotspot`, which names the rule that the
+  and `Requested`, and for `LimitCompute` also `Pass`, the
+  [pass](parsing.md#strict-first-recovery) that stopped, and `Hotspot`, which names the rule that the
   [profile of the parse](parsing.md#cancellation-and-compute-limits) ranks first. A finite `Memory` bounds the storage of the parse as the
   [memory limit](parsing.md#memory-limit) defines; the typed values of `-types` count too. An input longer than `Input` fails with `LimitInput` before any
   matching, in every entry point, and a generated stream fails when the parser reaches a
@@ -538,6 +541,7 @@ export class ParseInterruptionError extends Error {
   readonly used: number;
   readonly requested: number;
   readonly hotspot: string; // "" unless a compute-limit with a profile
+  readonly pass: "strict" | "recovery" | ""; // "" unless a compute-limit
   readonly cause: unknown;
 }
 // With #missing in the grammar:
@@ -591,8 +595,8 @@ export function marshal(n: Node | null): string;
   limit inserts missing tokens for [`#missing`](../language/pragmas.md#missing) in `parse`, `parseRule`,
   `recognize`, the streams and the parses of a Document, and with `-types` in their typed counterparts,
   with the results, diagnostics and compute units of the engine. A parse that exhausts the limit returns
-  `node` (or `value`) as `null` and `error` as a `MissingTokenLimitError` with `limit` and `position`,
-  whose message is that of the engine's error. A negative or fractional limit, and a positive limit for
+  `node` (or `value`) as `null` and `error` as the syntax error of its
+  [strict pass](parsing.md#strict-first-recovery), as the engine does. A negative or fractional limit, and a positive limit for
   a grammar without `#missing`, return a configuration error in the result before matching. A Document
   takes the limit at construction, and a parse option that changes it is an error
   ([Missing Tokens](documents.md#missing-tokens)); a stream has one limit
@@ -707,8 +711,8 @@ error of the JavaScript stack. The parse results, errors and logical units are t
 | Predicates, variables, lookahead, cut | Supported | Supported |
 | Actions, types, built-in functions | Supported | Supported |
 | `@error`, `#recover`, `SyntaxErrors` | Supported | Supported |
-| `#missing` | `WithMissingTokens` in whole-input `Parse`, `ParseRule` and `Recognize`, stream parses and Documents, Node and typed | `missingTokens` in the same parses, Node and typed; `MissingTokenLimitError` |
-| Strict-only parses | `WithoutRecovery` in a parser of a grammar with `#recover` or `#missing` | `withoutRecovery` |
+| `#missing` | `WithMissingTokens` in whole-input `Parse`, `ParseRule` and `Recognize`, stream parses and Documents, Node and typed | `missingTokens` in the same parses, Node and typed |
+| Strict-only parses | `WithoutRecovery` | `withoutRecovery` |
 | Position units | `WithUnit` | `unit` |
 | Another start rule | `ParseRule` | `parseRule` |
 | Recognition | `Recognize` with `-recognize` | `recognize` with `-recognize` |

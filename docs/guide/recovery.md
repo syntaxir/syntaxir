@@ -69,17 +69,21 @@ Recovery, meaning both `#recover` and `#missing`, acts only on an input that is 
 the grammar with recovery off, the **strict parse**. If the input matches, that is the result: the same tree, no errors
 and the same compute units as a parse that has no recovery at all. Only when the strict parse finds a syntax error
 does the parse run again with recovery on, and report what it recovered. The second run starts at the beginning of the
-input, except that a `#stream` parse resumes after the elements it already handed out (see
-[Streaming](streaming.md)).
+input, except that a start rule with a `#stream` repetition resumes after the elements that already matched, in a
+stream and in every other parse alike (see [Streaming](streaming.md)).
 
 - A valid input never takes an inserted token or a recovery, so adding `#recover` or `#missing` to a grammar does not
   change what valid inputs mean.
-- If both runs fail, the error is the strict parse's: the first place where the input stops matching.
+- The errors of a recovered result start with the strict parse's error, followed by what was recovered. The strict
+  error is listed once when a recovered error is the same. So a parse with a nil error is a parse of a valid input,
+  also when every recovery was made inside a lookahead, which keeps no error of its own.
+- If both runs fail, or recovery needs more tokens than `WithMissingTokens` allows, the error is the strict parse's:
+  the first place where the input stops matching.
 - An invalid input costs the strict parse up to its failure and the recovery run. Both count against one compute limit
   ([Cancellation and Limits](cancellation-and-limits.md)).
 
 To ask only whether an input is valid, turn recovery off: `runtime.WithoutRecovery()` in Go, `withoutRecovery: true`
-in the options of a generated TypeScript parser and `--no-recovery` for `sxir parse`. The parse is then the strict
+in the options of a generated TypeScript parser and `-no-recovery` for the `sxir` commands that parse. The parse is then the strict
 parse alone, whatever `WithMissingTokens` says, and an invalid input fails with the strict error instead of returning a
 tree with errors.
 
@@ -417,8 +421,8 @@ semicolon was read;
 `map(filter(list($x), (i) => i.Value == nil), (i) => i.(missing).message)` gives
 the message of an inserted token and nothing for a string node.
 
-The limit counts abandoned attempts too. Exhaustion returns
-`*runtime.MissingTokenLimitError` with no tree. The closure backend, both
+The limit counts abandoned attempts too. Exhaustion ends the recovery run, and the parse returns the strict parse's
+`*value.SyntaxError` with no tree. The closure backend, both
 bytecode VMs, compiled grammars and generated Go parsers, typed values included,
 insert alike, and so do generated TypeScript parsers with `missingTokens`; in generated typed
 Go values an inserted token is a `*Missing`, and in typed TypeScript values a `Missing`. A `Document` takes the limit at
