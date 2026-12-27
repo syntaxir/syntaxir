@@ -35,7 +35,7 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 	mustRun(t, w, env, "git", "commit", "-q", "-m", "Seed")
 	base := strings.TrimSpace(mustRun(t, w, env, "git", "rev-parse", "HEAD"))
 	var keys []string
-	for i, pkgs := range []string{"syntaxir.dev/sxir/internal/runtime/vm", "syntaxir.dev/sxir/pkg/runtime/libgo\nsyntaxir.dev/sxir/internal/runtime/engine"} {
+	for i, pkgs := range []string{"syntaxir.dev/sxir/internal/runtime/vm", "syntaxir.dev/sxir/pkg/runtime/libgo\nsyntaxir.dev/sxir/internal/runtime/engine\nsyntaxir.dev/sxir/internal/runtime/vm"} {
 		affected := filepath.Join(state, "affected"+string(rune('0'+i))+".sh")
 		write(t, affected, "#!/bin/sh\nprintf '%s\\n' '"+pkgs+"'\n", 0o755)
 		if err := os.Remove(log); err != nil && !os.IsNotExist(err) {
@@ -54,7 +54,8 @@ func TestGateStepsKeyTheirHistoryByStep(t *testing.T) {
 		keys = append(keys, strings.TrimSpace(string(rec)))
 	}
 	// The first gate affects no package of GATE_HEAVY, so only test-long runs; the second affects two, which run in
-	// steps of their own beside it, each keyed by its own name.
+	// steps of their own beside test-long, each keyed by its own name, and test-long keeps its key for the package
+	// left to it.
 	libgo, engine := heavyStep("test-long", "pkg/runtime/libgo"), heavyStep("test-long", "internal/runtime/engine")
 	want := []string{
 		"gate:test-long t-gate.test-long",
