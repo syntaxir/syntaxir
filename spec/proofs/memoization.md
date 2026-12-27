@@ -386,22 +386,19 @@ newest event of the path, is not part of these parses (Scope).
 
 Let $A$ be a rule that is not inserting. Its body has no `#missing` literal,
 and each rule that it calls is not inserting, so by induction the calls that
-the evaluation makes read and change nothing of the insertion state, and
-their values hold no `missing`. A current result that the body takes is that
-of a leader that it calls, which is not inserting: it is the failing seed or
-the outcome of a step of that leader, which completed before and by induction
+the evaluation makes read and change nothing of the insertion state, and their
+values hold no `missing`. A current result that the body takes is that of a
+leader that it calls, which is not inserting: it is the failing seed or the
+outcome of a step of that leader, which completed before and by induction
 appended no event and whose result holds no insertion, and taking it, or ending
-the
-growth with it, records none and takes no attempt. An attempt that the body
+the growth with it, records none and takes no attempt. An attempt that the body
 applies, when the body is an Operators Rule, was evaluated within that body
-from its lines, so in the same way it holds no insertion. An entry, and a result
-that (D)
-keeps, holds the outcome of a call or step of a rule that is not inserting (N),
-which appended no event and holds no insertion. So the evaluation appends no
-event and removes
-none, takes no attempt, and what it sets of the activation and the label it
-restores, unread. A value of the type `missing` is made only by an insertion, so its
-value holds none. $\square$
+from its lines, so in the same way it holds no insertion. An entry, and a
+result that (D) keeps, holds the outcome of a call or step of a rule that is
+not inserting (N), which appended no event and holds no insertion. So the
+evaluation appends no event and removes none, takes no attempt, and what it
+sets of the activation and the label it restores, unread. A value of the type
+`missing` is made only by an insertion, so its value holds none. $\square$
 
 So in a parse with insertion the lemmas below, which are about the calls that
 the memo may answer, are about calls of rules that are not inserting, and the
