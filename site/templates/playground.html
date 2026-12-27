@@ -28,6 +28,12 @@
           <select id="pg-compiler"><option value="go">Go</option><option id="pg-compiler-tinygo" value="tinygo">TinyGo</option></select>
         </label>
         <label class="check"><input type="checkbox" id="pg-recognize"> Recognize only</label>
+        <label class="field" title="Insert up to this many missing #missing literals in an invalid input (sxir parse -missing-tokens)"><span>Missing tokens</span>
+          <input type="text" inputmode="numeric" id="pg-missing-tokens" value="0" aria-describedby="pg-missing-tokens-error">
+        </label>
+        <label class="check" title="Parse with recovery off: #recover and #missing do nothing (sxir parse -no-recovery)"><input type="checkbox" id="pg-no-recovery"> No recovery</label>
+        <span class="pg-field-error" id="pg-missing-tokens-error" role="alert"></span>
+        <span class="pg-field-error" id="pg-recovery-unsupported" role="status"></span>
         <label class="check" title="Show the rule of each node and the names of captures (sxir parse -source-info)"><input type="checkbox" id="pg-source-info"> Source info</label>
         <label class="check" title="Drop value actions and declared rule types, and show the default node tree (sxir parse -default-value)"><input type="checkbox" id="pg-default-value"> Default value</label>
       </div>

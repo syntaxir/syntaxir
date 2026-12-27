@@ -4,7 +4,7 @@
 import { SXIRClient, siteRoot } from "../assets/sxir-client.js";
 import { escapeHTML, highlight, highlightJSON, tokenize } from "../assets/highlight.js";
 import { decodeState, encodeState } from "../assets/state.js";
-import { describeResult, fmtTime } from "./status.js";
+import { describeResult, fmtTime, shownErrors } from "./status.js";
 import { TreeView } from "./tree.js";
 
 const $ = (id) => document.getElementById(id);
@@ -235,6 +235,22 @@ const startSelect = $("pg-start");
 const unitSelect = $("pg-unit");
 const backendSelect = $("pg-backend");
 const recognizeBox = $("pg-recognize");
+const missingTokensInput = $("pg-missing-tokens");
+const noRecoveryBox = $("pg-no-recovery");
+// The missing-token limit of the field: a non-negative integer, 0 for an empty field, and null for any
+// other text, which the page refuses instead of parsing with another number.
+const missingTokens = () => {
+  const text = missingTokensInput.value.trim();
+  const n = Number(text);
+  return /^\d*$/.test(text) && Number.isSafeInteger(n) ? n : null;
+};
+// checkMissingTokens shows or clears the message of the field and reports whether its value is valid.
+function checkMissingTokens() {
+  const valid = missingTokens() !== null;
+  missingTokensInput.setAttribute("aria-invalid", String(!valid));
+  $("pg-missing-tokens-error").textContent = valid ? "" : "Missing tokens must be a whole number, 0 or more.";
+  return valid;
+}
 const sourceInfoBox = $("pg-source-info");
 const defaultValueBox = $("pg-default-value");
 const exampleSelect = $("pg-example");
@@ -270,7 +286,7 @@ function updateInputMarks() {
   const text = inputEditor.value;
   const fresh = positions && lastInput === text;
   if (fresh && last) {
-    for (const e of last.errors ?? []) marks.push(errorMark(text, positions.toU16(e.pos), last.recovered ? "m-warn" : "m-error"));
+    for (const e of shownErrors(last)) marks.push(errorMark(text, positions.toU16(e.pos), last.recovered ? "m-warn" : "m-error"));
     for (const n of [selectedNode, hoverNode]) {
       if (n) marks.push({ from: positions.toU16(n.start), to: positions.toU16(n.end), cls: n === hoverNode ? "m-hover" : "m-select" });
     }
@@ -359,6 +375,11 @@ function scheduleParse(delay = 150) {
 
 async function parse() {
   const n = ++seq;
+  if (!checkMissingTokens()) {
+    $("pg-output-root").classList.add("stale");
+    setStatus("error", "✗ Not parsed: Missing tokens must be a whole number, 0 or more.");
+    return;
+  }
   const grammar = grammarEditor.value;
   const input = inputEditor.value;
   const req = {
@@ -368,6 +389,8 @@ async function parse() {
     unit: unitSelect.value,
     backend: backendSelect.value,
     recognize: recognizeBox.checked,
+    missingTokens: missingTokens(),
+    noRecovery: noRecoveryBox.checked,
     sourceInfo: sourceInfoBox.checked,
     defaultValue: defaultValueBox.checked,
   };
@@ -434,7 +457,7 @@ function apply(res, req) {
   pagedText("pg-sexpr", res.sexpr || "", "sexpr");
   updateInputMarks();
   setStatus(status.kind, escapeHTML(status.text));
-  const errs = res.errors ?? [];
+  const errs = shownErrors(res);
   showErrors([
     ...(res.error ? [{ where: "parse", message: res.error }] : []),
     ...errs.map((e) => ({
@@ -675,9 +698,13 @@ function setCompareSummary(kind, lines) {
   });
 }
 function comparisonRequest() {
-  return { grammar: grammarEditor.value, input: inputEditor.value, start: requestedStart, unit: unitSelect.value, recognize: recognizeBox.checked, sourceInfo: sourceInfoBox.checked, defaultValue: defaultValueBox.checked };
+  return { grammar: grammarEditor.value, input: inputEditor.value, start: requestedStart, unit: unitSelect.value, recognize: recognizeBox.checked, missingTokens: missingTokens(), noRecovery: noRecoveryBox.checked, sourceInfo: sourceInfoBox.checked, defaultValue: defaultValueBox.checked };
 }
 $("pg-compare-run").addEventListener("click", async () => {
+  if (!checkMissingTokens()) {
+    setCompareSummary("error", ["Not compared: Missing tokens must be a whole number, 0 or more."]);
+    return;
+  }
   const n = ++compareSeq;
   const req = comparisonRequest();
   comparisonKey = JSON.stringify(req);
@@ -803,6 +830,8 @@ function saveState() {
 }
 
 async function writeHash() {
+  // A link cannot hold a refused value, and leaving it out would turn it into 0.
+  if (!checkMissingTokens()) return null;
   const version = stateVersion;
   const previousHash = stateHash;
   if (location.hash !== previousHash) return null;
@@ -811,6 +840,8 @@ async function writeHash() {
   if (unitSelect.value !== "codepoints") s.u = unitSelect.value;
   if (backendSelect.value) s.b = backendSelect.value;
   if (recognizeBox.checked) s.r = 1;
+  if (missingTokens()) s.mt = missingTokens();
+  if (noRecoveryBox.checked) s.nr = 1;
   if (sourceInfoBox.checked) s.si = 1;
   if (defaultValueBox.checked) s.dv = 1;
   if (activeTab !== "tree") s.t = activeTab;
@@ -857,11 +888,15 @@ function applyState(s) {
   const unit = s.u === "bytes" ? "bytes" : "codepoints";
   const backend = ["closure", "bytecode", "bytecode-iterative"].includes(s.b) ? s.b : "";
   const recognize = !!s.r;
+  // The field shows the value of the link as it is, so that an invalid one is refused there.
+  const missing = String(s.mt ?? 0);
+  const noRecovery = !!s.nr;
   const sourceInfo = !!s.si;
   const defaultValue = !!s.dv;
   const changed = grammar !== grammarEditor.value || input !== inputEditor.value ||
     start !== requestedStart || unit !== unitSelect.value ||
     backend !== backendSelect.value || recognize !== recognizeBox.checked ||
+    missing !== missingTokensInput.value || noRecovery !== noRecoveryBox.checked ||
     sourceInfo !== sourceInfoBox.checked || defaultValue !== defaultValueBox.checked;
   // Presentation-only navigation must preserve the editors' selection/scroll.
   if (grammar !== grammarEditor.value) grammarEditor.value = grammar;
@@ -870,9 +905,12 @@ function applyState(s) {
   unitSelect.value = unit;
   backendSelect.value = backend;
   recognizeBox.checked = recognize;
+  missingTokensInput.value = missing;
+  checkMissingTokens();
+  noRecoveryBox.checked = noRecovery;
   sourceInfoBox.checked = sourceInfo;
   defaultValueBox.checked = defaultValue;
-  if (s.u || s.b || s.r || s.si || s.dv) document.querySelector(".pg-options").open = true;
+  if (s.u || s.b || s.r || s.mt || s.nr || s.si || s.dv) document.querySelector(".pg-options").open = true;
   const gen = s.gen || {};
   $("gen-language").value = gen.language === "typescript" ? "typescript" : "go";
   $("gen-package").value = typeof gen.package === "string" ? gen.package : "parser";
@@ -908,7 +946,7 @@ inputEditor.ta.addEventListener("input", () => {
   scheduleParse();
   saveState();
 });
-for (const el of [unitSelect, backendSelect, recognizeBox, sourceInfoBox, defaultValueBox]) el.addEventListener("change", () => {
+for (const el of [unitSelect, backendSelect, recognizeBox, missingTokensInput, noRecoveryBox, sourceInfoBox, defaultValueBox]) el.addEventListener("change", () => {
   changeState();
   scheduleParse(0);
   saveState();
@@ -991,6 +1029,12 @@ async function init() {
   inputEditor.render();
   try {
     const v = await client.start();
+    // An older binary ignores the recovery settings, so the page does not offer them with it.
+    if (!v.recoveryOptions) {
+      missingTokensInput.disabled = noRecoveryBox.disabled = true;
+      $("pg-recovery-unsupported").textContent = "This build of the parser predates Missing tokens and No recovery, so they have no effect here.";
+      document.querySelector(".pg-options").open = true;
+    }
     const rev = v.revision && !v.module.includes(v.revision.slice(0, 12)) ? ` · revision <code>${escapeHTML(v.revision.slice(0, 12))}${v.modified ? "+" : ""}</code>` : "";
     $("pg-version").innerHTML = `SyntaxIR ${escapeHTML(v.module)} running as WebAssembly, built with ${escapeHTML(v.go)}${rev}. Everything runs in your browser.`;
   } catch (err) {

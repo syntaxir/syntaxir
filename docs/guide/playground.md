@@ -19,12 +19,12 @@ a result panel. Every edit re-parses after a short pause; the grammar is compile
 |:--|:--|
 | **Example** | Loads one of the grammars of [`examples/`](../../examples/README.md) or [`parsers/`](https://github.com/syntaxir/alpha-parsers/blob/main/README.md) with a sample input: the calculator (Operators Rule and left-recursive), JSON, CSV, XML (and an XML error), the indentation outline, and minilang (and a minilang input that `#recover` recovers from) |
 | **Start** | The start rule (`sxir parse -s`), one of the rules marked `@start`. The default is the grammar's default start rule. A selected rule that is not a start rule, as in a shared link or after an edit of the grammar, stays selected and is reported as an error |
-| **Options** | The position unit (code points or bytes, `-unit`), the backend (`-backend`) and recognition mode (`Recognize`, which builds no tree), **Default value** (`-default-value`: drops value actions and declared rule types, so the tree is the default node tree; predicates still run), and **Source info** (`-source-info`: the rule of each node and the names of its captures, which `sxir parse` leaves out by default). Like `sxir parse -recognize`, recognition reports the same syntax errors as a full parse; where the command prints `ok` only for an input without errors, the playground also shows an input that `#recover` recovered from as a match, with its errors |
+| **Options** | The position unit (code points or bytes, `-unit`), the backend (`-backend`) and recognition mode (`Recognize`, which builds no tree), **Missing tokens** (`-missing-tokens`: how many missing [`#missing`](recovery.md#inserting-a-missing-literal) literals the parse may insert in an invalid input; 0, the default, inserts none; the field refuses anything but a whole number, 0 or more), **No recovery** (`-no-recovery`: `#recover` and `#missing` do nothing, whatever **Missing tokens** says) (both are disabled, with a notice, when the site runs a parser binary that predates them), **Default value** (`-default-value`: drops value actions and declared rule types, so the tree is the default node tree; predicates still run), and **Source info** (`-source-info`: the rule of each node and the names of its captures, which `sxir parse` leaves out by default). Like `sxir parse -recognize`, recognition reports the same syntax errors as a full parse; where the command prints `ok` only for an input without errors, the playground also shows an input that `#recover` recovered from as a match, with its errors |
 | **WASM compiler** | Go is the default. Sites built in dual mode also offer TinyGo. The selection stays in the shared URL's `compiler` query parameter; a TinyGo link on a Go-only site shows an unavailable message |
 | **Format** | Formats the grammar like `sxir fmt`, keeping comments. The change can be undone |
 | **Share** | Copies a link that holds the grammar, the input and the options (see [shared links](#shared-links)) |
 | Status line | Whether the input matched (with or without a value, or after recovering from errors), the number of nodes, the start rule and the parse time |
-| Errors | Grammar errors with their positions, the syntax error that stopped the parse, or the errors `#recover` recovered from. Click one to jump to it. The editors also mark the position and the line number |
+| Errors | Grammar errors with their positions, the syntax error that stopped the parse, or, for an input that the parse recovered from, the syntax error of the parse without recovery followed by the other errors it recovered from. A mistake that both report is listed once. Click one to jump to it. The editors also mark the position and the line number |
 
 The result panel has six tabs:
 
@@ -111,7 +111,7 @@ page or Node:
 | Method | Request | Response |
 |:--|:--|:--|
 | `compile` | `{grammar}` | `{ok, package, rules: [{name, type, line, col}], types: [{name, kind, spec, line, col}], start, diagnostics: [{line, col, message}]}` |
-| `parse` | `{grammar, input, start, unit, backend, recognize, sourceInfo, defaultValue, maxDepth, runs}` | `{compile, start, matched, json, sexpr, nodes, depth, errors: [{pos, line, col, expected, messages, message}], recovered, error, micros, runs}` |
+| `parse` | `{grammar, input, start, unit, backend, recognize, missingTokens, noRecovery, sourceInfo, defaultValue, maxDepth, runs}` | `{compile, start, matched, json, sexpr, nodes, depth, errors: [{pos, line, col, expected, messages, message}], recovered, error, micros, runs}` |
 | `format` | `{grammar}` | `{formatted, diagnostics}` |
 | `generate` | `{grammar, language, package, start, types, recognize}` | `{code, files: [{path, content}], diagnostics}` |
 | `version` | | `{go, module, revision, modified}` |
@@ -119,7 +119,7 @@ page or Node:
 `matched` is true when the parse succeeded, including a start rule that matches without producing a value (then
 `json` is empty) and a parse that recovered from errors (then `recovered` is true and `errors` lists them); a syntax
 error that stops the parse, or another error such as a runtime error in an action, makes it false. `json` and `sexpr` are exactly what `sxir parse` prints with `-f json` and `-f sexpr` (with `-source-info` when `sourceInfo` is true, without the final newline), and
-`message` is the description of an error as the command prints it after `line:col:`. `maxDepth` overrides the [nesting limit](#nesting-limits) (for any backend); `nodes` and `depth` are the number of
+`message` is the description of an error as the command prints it after `line:col:`. `missingTokens` and `noRecovery` are the `-missing-tokens` and `-no-recovery` of the command; a negative `missingTokens` is an `error`. `maxDepth` overrides the [nesting limit](#nesting-limits) (for any backend); `nodes` and `depth` are the number of
 nodes of the tree and how deeply they nest. `runs` (default 1, at most 100) parses the input that many times; `micros`
 is then the median time of those parses and `runs` is the number of parses it is measured over. An empty `start` selects the grammar's default start rule; a `start` that is not a start rule is reported as the
 error `rule X is not a start rule; parsing can begin only at a rule marked @start`, or `rule X is not defined` if

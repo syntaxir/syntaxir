@@ -27,6 +27,10 @@
   max-width: 260px;
 }
 .pg .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-muted); }
+#pg-missing-tokens { width: 6em; }
+#pg-missing-tokens[aria-invalid="true"] { border-color: var(--error); }
+.pg-field-error { color: var(--error); }
+.pg-field-error:empty { display: none; }
 .pg .spacer { flex: 1; }
 .pg-options { position: relative; font-size: 13px; }
 .pg-options summary { cursor: pointer; color: var(--ink-muted); padding: 4px 0; user-select: none; }
