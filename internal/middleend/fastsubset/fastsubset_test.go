@@ -51,9 +51,9 @@ func constructs(v fastsubset.Verdict) []string {
 }
 
 // TestFastTierCases checks the verdict of the analysis on the entry point of each case of the fast
-// tier's stage F1: eligible, or exact-only by exactly the constructs that the case names.
+// tier's stages F1 and F2: eligible, or exact-only by exactly the constructs that the case names.
 func TestFastTierCases(t *testing.T) {
-	for _, c := range codegentest.FastTierCases() {
+	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
 		m := recognizer(t, c.Src)
 		v := fastsubset.Analyze(m).Entry(m.Starts[0])
 		want := slices.Clone(c.Exact)
@@ -165,7 +165,51 @@ rule unused = "c" #cut "d"
 	}
 }
 
-// TestCorpus records which entry points of the corpus grammars get the fast tier in stage F1, and
+// TestLeaders checks the eligible leaders of a module with their step rules, the reason of the
+// blocker of each other leader, and that the entry of a parse at a step rule is exact-only while the
+// other entry points of the module keep their verdict.
+func TestLeaders(t *testing.T) {
+	for _, c := range []struct {
+		name, src string
+		leaders   []string // the eligible leaders, each with its step rules
+		why       string   // a part of the reason of the one blocker of main, if any
+	}{
+		{"calculator", codegentest.CalcLR, []string{"expr add", "term mul"}, ""},
+		{"step rules", "@start\nrule main = a $$\nrule a = b / a \"z\" / \"y\"\nrule b = a \"x\"\n", []string{"a b"}, ""},
+		{"nullable", "@start\nrule main = a $$\nrule a = a \"x\" / \"y\"?\n", nil, "does not have the shape"},
+		{"step rule that is a start rule", "@start(default)\nrule main = a $$\nrule a = b / \"y\"\n@start\nrule b = a \"x\"\n", nil, "the step rule b of the leader is a start rule"},
+	} {
+		m := recognizer(t, c.src)
+		a := fastsubset.Analyze(m)
+		var leaders []string
+		for id, g := range a.Leaders {
+			s := m.Rules[id].Name
+			for _, b := range g.Steps {
+				s += " " + m.Rules[b].Name
+				if a.Steps[b] != id {
+					t.Errorf("%s: the leader of the step rule %s is %d, want %d", c.name, m.Rules[b].Name, a.Steps[b], id)
+				}
+				if got := constructs(a.Entry(b)); !slices.Contains(got, string(fastsubset.LeftRecursion)) {
+					t.Errorf("%s: the entry at the step rule %s is exact-only by %v", c.name, m.Rules[b].Name, got)
+				}
+			}
+			leaders = append(leaders, s)
+		}
+		slices.Sort(leaders)
+		if !slices.Equal(leaders, c.leaders) {
+			t.Errorf("%s: eligible leaders %q, want %q", c.name, leaders, c.leaders)
+		}
+		v := a.Entry(m.Starts[0])
+		switch {
+		case c.why == "" && !v.Eligible():
+			t.Errorf("%s: exact-only by %v", c.name, v.Blockers)
+		case c.why != "" && (len(v.Blockers) != 1 || v.Blockers[0].Construct != fastsubset.LeftRecursion || !strings.Contains(v.Blockers[0].Detail, c.why)):
+			t.Errorf("%s: blockers %v, want one of left recursion for %q", c.name, v.Blockers, c.why)
+		}
+	}
+}
+
+// TestCorpus records which entry points of the corpus grammars get the fast tier in stage F2, and
 // the constructs that keep the others exact-only. XML and CSV get it.
 func TestCorpus(t *testing.T) {
 	want := map[string]string{
