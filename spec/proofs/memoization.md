@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-15
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -786,3 +786,41 @@ memoizing a rule that is called from one place, leaves the result unchanged. The
 [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 states as a condition of its bound: of the evaluations of a memoized rule at a
 position outside every context of growths, only the first leaves no result.
+
+**Threshold entries.** The [linear-cost proof](linear-cost.md#setting) assumes
+a parse that also keeps **threshold entries**: a parse without insertion stores
+the result of an evaluation of a threshold rule, a rule that calls no rule,
+when the evaluation is long, and looks the key up at every call of the rule. In
+an ordinary parse and in a stream the rule is one that the specification does
+not memoize; in a Document the same holds of the value-less lexical threshold
+rules. Such a parse is an instance of $\mathcal{M}$:
+
+- (S) holds. A read of an open growth inside a call is the answer to a call of
+  its leader, and a threshold rule calls no rule and is on no left-recursion
+  cycle, so no evaluation of it reads a growth.
+- (L) holds, since the key of a threshold entry has the lookahead state, and an
+  entry answers only calls in its state.
+- (C) and (D) ask nothing, since the rule is on no cycle and no result of it
+  reads a growth, and (N) holds, since a parse with insertion keeps no
+  threshold entry.
+- The key of the entry has the rule or its value-free twin, the position, the
+  level restriction and the values of the variables that the rule reads, so it
+  is the key $\kappa$ of the call, a twin being a rule of its own.
+
+Which evaluations are long only chooses which outcomes to store, which the
+conditions leave free: whether an evaluation is long is known when it ends, it
+is a function of the steps that the evaluation took, and no step inside an
+evaluation reads it. So the theorem holds of a parse that keeps threshold
+entries, with a table that holds them beside the other entries.
+
+An answer from a threshold entry also leaves the examined range of the
+evaluation that it replaces, not only a range that contains it. The evaluation
+that stored the entry made no call, so no entry answered a part of it, and a
+walk of a site inside it that took a record has the examined range of the walk
+evaluated in full ([Scope](#setting)). In a Document, an iteration that a run
+reuses makes no call either, so the range recorded with it is that of its
+evaluation, and an edit that keeps the iteration or the entry moves the range as
+it moves the evaluation, by [Lemma 1 of the Documents
+proof](documents.md#lemma-1-locality). So the range is that of the evaluation
+of the same key in $\mathcal{R}$, which is the same in both lookahead states by
+Lemma 1.
