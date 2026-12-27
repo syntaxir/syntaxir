@@ -161,7 +161,7 @@ type RuleInfo struct {
 	// rule may recover, so its strict pass, in which every #recover is inert, can differ from its
 	// recovery pass, and a parse from it as a start rule has recovery enabled. It is the fact of the
 	// parses that the module is for: an insertion module marks the rules by the analysis with
-	// insertion, which may prove more expressions to succeed.
+	// insertion, which may prove less, as insertion can close left-recursion cycles of its own.
 	Recovers bool
 	// Plain reports that the calls of the rule take the plain route: they leave out the call
 	// protocol and run the body unmemoized, as the call protocol runs a rule that is never memoized
