@@ -518,6 +518,33 @@ func (p *TParser) ClassesSkipLogical(steps []ClassStep) bool {
 	return ok
 }
 
+// ClassesMatchLogical is ClassesMatch that counts each character it consumes before it makes the cell of
+// the character, so that a parse that ends for its memory at a cell has counted what it consumed.
+//
+// The ClassesMatch...Logical functions are for generated parsers; not a stable API.
+func (p *TParser) ClassesMatchLogical(steps []ClassStep, kids []any) ([]any, bool) {
+	for i := range steps {
+		start := p.Pos
+		if !p.ClassFastLogical(steps[i].C) && !p.ClassSkipLogical(steps[i].C, steps[i].ID) {
+			return kids, false
+		}
+		kids = append(kids, p.NewMatchText(start))
+	}
+	return kids, true
+}
+
+// ClassesMatchLogicalV is ClassesMatchLogical for a parser whose values have no ranges.
+func (p *TParser) ClassesMatchLogicalV(steps []ClassStep, kids []any) ([]any, bool) {
+	for i := range steps {
+		start := p.Pos
+		if !p.ClassFastLogical(steps[i].C) && !p.ClassSkipLogical(steps[i].C, steps[i].ID) {
+			return kids, false
+		}
+		kids = append(kids, p.NewMatchTextV(start))
+	}
+	return kids, true
+}
+
 // SkipTerminalLogical is SkipTerminal that counts the input that each of its terminals advances over,
 // again after the program backtracks.
 //

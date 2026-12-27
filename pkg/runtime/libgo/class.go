@@ -90,3 +90,30 @@ func (p *TParser) ClassesSkip(steps []ClassStep) bool {
 	}
 	return true
 }
+
+// ClassesMatch is ClassesSkip that appends a fresh match cell of each character that matched to kids, each
+// made before the next class is read, and returns the list with them.
+//
+// The ClassesMatch functions are for generated parsers; not a stable API.
+func (p *TParser) ClassesMatch(steps []ClassStep, kids []any) ([]any, bool) {
+	for i := range steps {
+		start := p.Pos
+		if !p.ClassFast(steps[i].C) && !p.classSkip(steps[i].C, steps[i].ID) {
+			return kids, false
+		}
+		kids = append(kids, p.NewMatchOrdinaryText(start))
+	}
+	return kids, true
+}
+
+// ClassesMatchV is ClassesMatch for a parser whose values have no ranges.
+func (p *TParser) ClassesMatchV(steps []ClassStep, kids []any) ([]any, bool) {
+	for i := range steps {
+		start := p.Pos
+		if !p.ClassFast(steps[i].C) && !p.classSkip(steps[i].C, steps[i].ID) {
+			return kids, false
+		}
+		kids = append(kids, p.NewMatchOrdinaryTextV(start))
+	}
+	return kids, true
+}

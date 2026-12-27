@@ -168,6 +168,13 @@ rule id = [a-z_]+ #atomic
 `, noLimits: true, opts: common.GenOptions{Types: true, TypedOnly: true, Recognize: true, Opt: map[string]int{"class-tables": 2}},
 		inputs:  []string{"abort(;ab;a1b!;x#;do[;", "call(;", "a1;", ""},
 		entries: []string{"_, err = ParseValue(in, ordinary...)", "err = Recognize(in, ordinary...)"}},
+	// Runs of classes whose sequence builds a tuple (flow.matchClasses), which fail at each of their
+	// classes, with characters of two bytes, after a guard and alone.
+	{name: "valueruns", src: `@start
+rule main = (item ";")* $$
+rule item = [sS] [eE] [tT] / "x" [0-9] [é-ü] [a-z] / [0-9] [0-9]
+`, opts: common.GenOptions{Types: true, TypedOnly: true}, inputs: []string{"set;SEt;x1éa;12;", "sex;", "x1a", "x1éA;", "s", "1", ""},
+		entries: []string{"_, err = ParseValue(in, opts...)", "_, err = ParseValue(in, ordinary...)"}},
 	{name: "bind", src: `var k int
 @start
 rule main = {k := 0} ({k := 1} "w")? !({k := 2} "q") item* end $$
@@ -394,7 +401,7 @@ var flowArgOps = []string{flow.OpRestore, flow.OpDropKids, flow.OpKids, flow.OpI
 	flow.OpExpect, flow.OpSetFrame, flow.OpSetEnv, flow.OpSetCapture, flow.OpFrameVal,
 	flow.OpScanReach, flow.OpScanKids, flow.OpCtxFinish, flow.OpFreshNode,
 	flow.OpDropCreated, flow.OpUnfresh, flow.OpShapeSingle, flow.OpShapeCapture, flow.OpScopeValue, flow.OpAttachCaptures,
-	flow.OpAttachFrame, flow.OpClearVals, flow.OpDropTrail, flow.OpFreeFrame, flow.OpEmitStream}
+	flow.OpAttachFrame, flow.OpClearVals, flow.OpDropTrail, flow.OpFreeFrame, flow.OpEmitStream, flow.OpMatchClasses}
 
 func (pr *flowProbe) add(c *code.Call, tab *prim.Tables) int {
 	pr.mu.Lock()
@@ -1013,7 +1020,7 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	}
 	n := flowFactUnits(e)
 	switch o.Name {
-	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses:
+	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses, flow.OpMatchClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
 	case flow.OpMakeError, flow.OpCallRule:
@@ -1418,6 +1425,27 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		// On failure the position is at the class that did not match.
 		if e.PosAfter != end {
 			fail("ended at %d, want %d", e.PosAfter, end)
+		}
+	},
+	flow.OpMatchClasses: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		run := c.Imm.(prim.ClassRun)
+		matched, end := 0, e.Pos
+		for matched < len(run) && in.MatchClass(end, classOf(c.tab, run[matched])) {
+			_, size, _ := in.At(end)
+			matched, end = matched+1, end+size
+		}
+		want := matched == len(run)
+		if got, known := resBool(e, 1); known && got != want {
+			fail("matched %v, the input %v", got, want)
+		}
+		if e.PosAfter != end {
+			fail("ended at %d, want %d", e.PosAfter, end)
+		}
+		// The list has the values of the classes that matched also on failure.
+		before, ok1 := listLen(e.Args[0])
+		after, ok2 := listLen(firstResult(e))
+		if ok1 && ok2 && after != before+matched {
+			fail("made a list of %d from one of %d and %d matches", after, before, matched)
 		}
 	},
 	flow.OpSkipTerminal: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {

@@ -13,7 +13,7 @@ func init() {
 			Tradeoff:  "Saves a second read and test of that character",
 			Mechanism: "M010", Record: 136, Backends: pass.GeneratedGo,
 			Witnesses: []string{"outlined keywords"}},
-		pass.Flag{Name: PassClassRuns, Kind: pass.KindFlowPass, Default: 1, Doc: "consecutive classes of a value-free sequence run as one (lean typed Go)",
+		pass.Flag{Name: PassClassRuns, Kind: pass.KindFlowPass, Default: 1, Doc: "consecutive classes of a sequence run as one (lean typed Go)",
 			Tradeoff:  "One run against one test and call per class",
 			Mechanism: "M150", Record: 136, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"class runs"}},

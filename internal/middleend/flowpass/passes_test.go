@@ -63,6 +63,12 @@ func forms(t *testing.T) (*core.Module, *core.Rule) {
 // ruleWith returns the rule whose body is body, after the Core passes, and its module.
 func ruleWith(t *testing.T, body core.Node) (*core.Module, *core.Rule) {
 	t.Helper()
+	return ruleOf(t, body, false)
+}
+
+// ruleOf is ruleWith for a rule whose value the parser wants if want.
+func ruleOf(t *testing.T, body core.Node, want bool) (*core.Module, *core.Rule) {
+	t.Helper()
 	m := &core.Module{Exps: []string{"any character", "beginning of input", "end of input", "beginning of line", "end of line"}}
 	core.Walk(body, func(n core.Node) {
 		switch n := n.(type) {
@@ -75,7 +81,7 @@ func ruleWith(t *testing.T, body core.Node) (*core.Module, *core.Rule) {
 			m.Classes = append(m.Classes, n.Class)
 		}
 	})
-	r := &core.Rule{ID: 0, Name: "r", Body: body, Policy: core.Policy{Seen: -1}}
+	r := &core.Rule{ID: 0, Name: "r", Body: body, Want: want, Policy: core.Policy{Seen: -1}}
 	m.Rules = []*core.Rule{r}
 	core.CallGraph(m)
 	core.Analyze(m)
@@ -344,6 +350,39 @@ func TestClassRunsGuarded(t *testing.T) {
 	}, nil)
 	if !slices.Equal(runs, []string{"2", "2"}) || !guardedAdvance(l.m) {
 		t.Errorf("runs %v, guarded %v, want two runs of two and a guarded class:\n%s", runs, guardedAdvance(l.m), l.text)
+	}
+}
+
+// TestClassRunsValues checks the runs of a sequence that builds a tuple: consecutive classes match as one
+// that appends their values, a class alone keeps its form and its append, and the run takes the place of
+// the reads, the cells and the appends of its classes.
+func TestClassRunsValues(t *testing.T) {
+	items := []core.Node{class('a', 'c'), class('0', '9'), lit("-"), class('x', 'z'), lit("+"), class('a', 'c'), class('0', '9'), class('x', 'z')}
+	for _, n := range items {
+		*n.Attrs() = core.Attrs{Want: true, Shape: core.Shape{Mode: core.SinglePass, K: 1}}
+	}
+	body := seq(items...)
+	*body.Attrs() = core.Attrs{Want: true, Shape: core.Shape{Mode: core.SingleTuple, K: len(items), Elems: true}}
+	m, r := ruleOf(t, body, true)
+	opts := lowerdata.Options{}
+	count := func(l lowered, op string) int { return strings.Count(l.text, op+"(") }
+	off := lowerRule(t, m, r, opts, &testEnv{Target: Target{}})
+	on := lowerRule(t, m, r, opts, &testEnv{Target: Target{ClassRuns: true}})
+	if got := count(off, flow.OpMatchClasses); got != 0 {
+		t.Fatalf("%d runs without the pass:\n%s", got, off.text)
+	}
+	if got := count(on, flow.OpMatchClasses); got != 2 {
+		t.Errorf("%d runs, want 2:\n%s", got, on.text)
+	}
+	for _, op := range []string{flow.OpPeek, flow.OpAppend, flow.OpNewMatch} {
+		if was, is := count(off, op), count(on, op); was-is != 5 {
+			t.Errorf("%s: %d with the pass and %d without, want the 5 of the runs gone:\n%s", op, is, was, on.text)
+		}
+	}
+	// class-tables replaces the class alone, and keeps the append of its value.
+	tabled := lowerRule(t, m, r, opts, &testEnv{Target: Target{ClassRuns: true, ClassTables: true}})
+	if got, want := count(tabled, flow.OpAppend), count(on, flow.OpAppend); got != want || count(tabled, flow.OpMatchClass) != 1 {
+		t.Errorf("%d appends, want %d, and one class table:\n%s", got, want, tabled.text)
 	}
 }
 

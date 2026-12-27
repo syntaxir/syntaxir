@@ -84,6 +84,7 @@ const (
 	OpAtEnd             = "runtime.atEnd"
 	OpSkipTerminal      = "runtime.skipTerminal"
 	OpSkipClasses       = "runtime.skipClasses"
+	OpMatchClasses      = "runtime.matchClasses"
 	OpCallRule          = "runtime.callRule"
 	OpCallOutline       = "runtime.callOutline"
 	OpIsolate           = "runtime.isolate"
@@ -204,6 +205,7 @@ var imms = map[string]reflect.Type{
 	OpAtEnd:             reflect.TypeFor[Anchor](),
 	OpSkipTerminal:      reflect.TypeFor[TerminalProgram](),
 	OpSkipClasses:       reflect.TypeFor[ClassRun](),
+	OpMatchClasses:      reflect.TypeFor[ClassRun](),
 	OpCallRule:          reflect.TypeFor[RuleCall](),
 	OpCallOutline:       reflect.TypeFor[Outline](),
 	OpIsolate:           nil,

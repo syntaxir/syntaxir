@@ -25,7 +25,7 @@ type Forms struct {
 	Classes []*Form
 	// Regions are the forms of the terminal regions (corepass.TerminalRegions) of a local function.
 	Regions []*Form
-	// Seqs are the value-free sequences with at least two classes among their items.
+	// Seqs are the sequences, value-free or building a tuple, with at least two classes among their items.
 	Seqs []*SeqForm
 	// Choices are the choices with an alternative that begins with a class.
 	Choices []*ChoiceForm
@@ -51,7 +51,8 @@ type FormKind uint8
 const (
 	// FormClass is a class: peek(ch, size, ok); if !ok || !inClass(ch) { expect; fail }; then, when it
 	// builds its value, start = pos; advance(size); and value = match(start, text(start)), or else
-	// advance(size).
+	// advance(size). The class of an item of a sequence that builds a tuple (SeqForm.Kids) also appends its
+	// value to the children: kids = append(kids, value).
 	FormClass FormKind = iota
 	// FormRegion is a terminal region: a value-free expression of literals and classes with a choice,
 	// which skipTerminal can match as one program.
@@ -108,13 +109,17 @@ func (s *Form) FailJump() code.Stmt {
 	return &code.Exit{Label: s.Fail}
 }
 
-// SeqForm is a value-free sequence (core.Seq) with at least two classes among its items.
+// SeqForm is a sequence (core.Seq) with at least two classes among its items: a value-free one, or one
+// that builds the tuple of its items.
 type SeqForm struct {
 	// ID is the ID of the Core sequence (Form.ID).
 	ID int32
 	// Items holds the form of each item that is a class, in the order of the items, and nil for
 	// the others.
 	Items []*Form
+	// Kids is the variable of the children that a sequence that builds a tuple gathers, to which each form
+	// of Items appends its value, or "" if the sequence is value-free.
+	Kids  string
 	Outer []*Form
 }
 
@@ -220,7 +225,7 @@ func (f *Forms) clone(c *code.Cloner) *Forms {
 	out.Classes = k.formList(f.Classes)
 	out.Regions = k.formList(f.Regions)
 	for _, s := range f.Seqs {
-		out.Seqs = append(out.Seqs, &SeqForm{ID: s.ID, Items: k.formList(s.Items), Outer: k.formList(s.Outer)})
+		out.Seqs = append(out.Seqs, &SeqForm{ID: s.ID, Items: k.formList(s.Items), Kids: s.Kids, Outer: k.formList(s.Outer)})
 	}
 	for _, ch := range f.Choices {
 		out.Choices = append(out.Choices, k.choice(ch))

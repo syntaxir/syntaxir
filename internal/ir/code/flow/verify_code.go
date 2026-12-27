@@ -60,7 +60,7 @@ func init() { code.RegisterStageCheck[code.Flow](verifyFuncs) }
 // Names of the operations that the invariants of VerifyModule name.
 var (
 	// opsTyped are the operations of the typed runtime: a Node function has none.
-	opsTyped = map[string]string{OpNewMatch: "match", OpNewNode: "node", OpErrorValue: "error value", OpMissingValue: "missing value",
+	opsTyped = map[string]string{OpNewMatch: "match", OpMatchClasses: "class run that builds matches", OpNewNode: "node", OpErrorValue: "error value", OpMissingValue: "missing value",
 		OpFreshNode: "fresh node", OpConvertResult: "result conversion", OpUseCtx: "action context",
 		OpCtxFinish: "action context", OpEval: "action context",
 		// The Node runtime attaches the captures of a frame (attachFrame); the values of local
@@ -70,7 +70,7 @@ var (
 	opsNode = map[string]string{OpNewTerminalNode: "terminal", OpTextValue: "text value", OpNewBranchNode: "branch", OpNewErrorNode: "error node", OpNewMissingNode: "missing node"}
 	// opsInPlace read the input in place: a traced function has none.
 	opsInPlace = map[string]string{OpHasLit: "an in-place literal read", OpUntrackedInPlace: "an in-place literal miss", OpMatchClass: "a class table read",
-		OpSkipTerminal: "a terminal program", OpSkipClasses: "a class run"}
+		OpSkipTerminal: "a terminal program", OpSkipClasses: "a class run", OpMatchClasses: "a class run"}
 )
 
 func verifyFunc(fn *code.Func) error {

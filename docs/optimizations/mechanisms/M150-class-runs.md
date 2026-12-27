@@ -16,9 +16,12 @@ repetition.
 
 ## Mechanism and Invariants
 
-The `class-runs` pass replaces every run of two or more consecutive classes in a value-free
-sequence by one run that consumes one character of each class in turn. The run consumes the
-same input and records the same expectations as the classes it replaces. It leaves alone the
+The `class-runs` pass replaces every run of two or more consecutive classes in a sequence by
+one run that consumes one character of each class in turn. The run consumes the same input and
+records the same expectations as the classes it replaces. In a sequence that builds a tuple
+the run also makes the match value of each class and appends it to the children, each before
+it reads the next class, so the values, their number and the memory that a parse holds when it
+fails or ends are those of the classes one by one. It leaves alone the
 first class of an alternative whose guard has already read the character (see
 [M010](M010-first-character-dispatch.md)), and the inside of a terminal program.
 

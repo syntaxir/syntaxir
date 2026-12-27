@@ -141,6 +141,9 @@ func TestVerifyModule(t *testing.T) {
 			body: []code.Stmt{code.Assign("ok", &code.Unary{Op: "!", X: call(OpSkipTerminal, prim.TerminalProgram{})})}}, "a terminal program in a traced function"},
 		{"class run in a traced function", fn{attrs: func(a *Attrs) { a.Traced = true }, vars: []code.Param{ok},
 			body: []code.Stmt{code.Assign("ok", call(OpSkipClasses, prim.ClassRun{0}))}}, "a class run in a traced function"},
+		{"class run that builds matches in a traced function", fn{attrs: func(a *Attrs) { a.Traced = true }, vars: []code.Param{ok, code.P("x1", prim.CodeType(prim.TypeVals))},
+			body: []code.Stmt{&code.Set{Dst: []code.Place{{Name: "x1"}, {Name: "ok"}},
+				Values: []code.Expr{&code.Call{Callee: OpMatchClasses, Imm: prim.ClassRun{0}, Args: []code.Expr{code.L("x1")}}}}}}, "a class run in a traced function"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			err := VerifyModule(build(c.f))

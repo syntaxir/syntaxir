@@ -23,7 +23,7 @@ import (
 //
 // The operations that record expectations are flow.expect (a message, or an expectation that is
 // not fixed), flow.mergeRenamed, flow.matchLit (the empty literal records the quoted empty text),
-// flow.matchClass, flow.skipClasses and flow.skipTerminal, whose terminal program records its
+// flow.matchClass, flow.skipClasses, flow.matchClasses and flow.skipTerminal, whose terminal program records its
 // expectations in the order of its Exps (prim.TerminalProgram).
 func Expectations(tables ...*plandata.Table[code.Exec]) []string {
 	srcs := make([]funcSource, len(tables))
@@ -169,7 +169,7 @@ func number(srcs []funcSource) []string {
 					}
 				case flow.OpMatchClass:
 					add(t.Exp(t.Class(e.Imm.(prim.ClassID)).Exp))
-				case flow.OpSkipClasses:
+				case flow.OpSkipClasses, flow.OpMatchClasses:
 					for _, c := range e.Imm.(prim.ClassRun) {
 						add(t.Exp(t.Class(c).Exp))
 					}

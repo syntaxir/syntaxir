@@ -233,6 +233,12 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 			return fmt.Sprintf("p.%s(%s)", insertText(name), args[0])
 		}
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
+	case prim.OpMatchClasses:
+		name := g.pickLogical("ClassesMatch")
+		if g.cellsV(g.Cur) {
+			name += "V"
+		}
+		return fmt.Sprintf("p.%s(%s, %s)", name, p.classRun(c.Imm.(prim.ClassRun)), args[0])
 	case prim.OpNewTerminalNode:
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
 		return fmt.Sprintf("p.%s(p.At(%s), p.At(p.Pos), %s)", g.helper("NewTerminal"), args[0], args[1])
@@ -454,12 +460,7 @@ func (p *primPrinter) negate(c *code.Call, args []string) string {
 		}
 		return fmt.Sprintf("!p.%s(%s)", g.pickLogical("SkipTerminal"), table)
 	case prim.OpSkipClasses:
-		run := c.Imm.(prim.ClassRun)
-		items := make([]ast.Expr, len(run))
-		for i, cl := range run {
-			items[i] = grammarClass(p.class(cl))
-		}
-		return fmt.Sprintf("!p.%s(%s)", g.pickLogical("ClassesSkip"), g.classSteps(items))
+		return fmt.Sprintf("!p.%s(%s)", g.pickLogical("ClassesSkip"), p.classRun(c.Imm.(prim.ClassRun)))
 	case prim.OpPred:
 		x := c.Imm.(prim.Predicate)
 		if x.Frame {
@@ -589,6 +590,15 @@ func (p *primPrinter) guardIf(s *code.If, args func(*code.Call) []string) (strin
 		return fmt.Sprintf("p.GuardRunes(%s, %s, %d, %d, %d, %s)", more, ch, runes[0], b, depth, p.exp(x.Exp)), 1, true
 	}
 	return fmt.Sprintf("p.RejectRunes(%s, %s, %d, %d, %t, %s)", more, ch, runes[0], b, cls.Negated, p.exp(x.Exp)), 1, true
+}
+
+// classRun returns the name of the package variable that lists the steps of the class run (classSteps).
+func (p *primPrinter) classRun(run prim.ClassRun) string {
+	items := make([]ast.Expr, len(run))
+	for i, cl := range run {
+		items[i] = grammarClass(p.class(cl))
+	}
+	return p.g.classSteps(items)
 }
 
 // matchTextHelpers are the names of the library's NewMatch forms that have a form of their own for the

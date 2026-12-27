@@ -39,7 +39,7 @@ type flowKey struct {
 type flowDecisions struct {
 	// terminals are the terminal regions matched as one program, by their root's expression.
 	terminals map[flowKey]bool
-	// runs are the class runs of each value-free sequence, as "position:length" in its items.
+	// runs are the class runs of each sequence, as "position:length" in its items.
 	runs map[flowKey]string
 	// guarded are the alternatives, by their expression (coreGenCase.altOrigin), whose first class
 	// consumes the character of the guard.

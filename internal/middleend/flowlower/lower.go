@@ -1057,21 +1057,28 @@ func (l *lowerer) seq(n *core.Seq, s *scope, build bool, fail string) code.Expr 
 	}
 	// The value is the tuple node of the elements, flattened through nested sequences.
 	var seq *flow.SeqForm
-	if !build && !n.Attrs().Want {
-		seq = &flow.SeqForm{ID: int32(n.Attrs().ID), Items: make([]*flow.Form, len(n.Items)), Outer: l.outer()}
+	if build || !n.Attrs().Want {
+		seq = &flow.SeqForm{ID: int32(n.Attrs().ID), Items: make([]*flow.Form, len(n.Items)), Kids: kids, Outer: l.outer()}
 	}
 	classes := 0
 	for i, it := range n.Items {
 		before := len(l.forms.Classes)
 		v := l.node(it, s, build, fail)
-		if _, ok := it.(*core.ClassNode); ok && seq != nil && len(l.forms.Classes) == before+1 {
-			seq.Items[i] = l.forms.Classes[before]
+		sh := it.Attrs().Shape
+		if _, ok := it.(*core.ClassNode); ok && seq != nil && len(l.forms.Classes) == before+1 && (!build || !sh.Elems && sh.K == 1) {
+			form := l.forms.Classes[before]
+			seq.Items[i] = form
 			classes++
+			if build {
+				// The form holds the append of its value, so that class-runs replaces both.
+				form.Block.Stmts = append(form.Block.Stmts, code.Assign(kids, call(flow.OpAppend, prim.Spread(false), use(kids), v)))
+			}
+			continue
 		}
 		if !build {
 			continue
 		}
-		switch sh := it.Attrs().Shape; {
+		switch {
 		case sh.Elems:
 			l.emit(code.Assign(kids, call(flow.OpAppend, prim.Spread(true), use(kids), v)))
 		case sh.K == 1:

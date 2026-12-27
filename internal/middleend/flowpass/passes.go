@@ -87,7 +87,7 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 		Decl: pipe.Decl{
 			Name:       PassClassRuns,
 			After:      []string{PassGuardedClasses},
-			Obligation: "skipClasses consumes the same input and records the same expectations as the consecutive classes it replaces; a class that consumes a guard's character is not one of them.",
+			Obligation: "skipClasses and matchClasses consume the same input and record the same expectations as the consecutive classes they replace, and matchClasses appends the same values in the same order; a class that consumes a guard's character is not one of them.",
 			Features:   []pipe.FeatureID{TargetFeature.ID()},
 		},
 		In: code.FlowStage, Out: code.FlowStage,
@@ -181,8 +181,12 @@ func run(name string, f func(fn *code.Func, a *flow.Attrs, c *pipe.Ctx[Unit])) f
 	}
 }
 
+// sharedOK is the variable that the lowering shares between the reads of a function for whether each
+// matched. Every class form sets it, so a pass that replaces one may set it too.
+const sharedOK = "ok"
+
 // failIf returns the statement that leaves the form on failure when cond holds.
-func failIf(form *flow.Form, cond code.Expr) code.Stmt {
+func failIf(form *flow.Form, cond code.Expr) *code.If {
 	return &code.If{Cond: cond, Then: &code.Block{Stmts: []code.Stmt{form.FailJump()}}}
 }
 
@@ -237,7 +241,8 @@ func guardedClasses(fn *code.Func, a *flow.Attrs, control *cancel.Control) {
 	}
 }
 
-// classRuns matches the consecutive classes of a value-free sequence as one.
+// classRuns matches the consecutive classes of a sequence as one: skipClasses in a value-free sequence,
+// and matchClasses, which also appends the value of each class to the children, in one that builds a tuple.
 func classRuns(fn *code.Func, a *flow.Attrs, control *cancel.Control) {
 	for _, s := range a.Forms.Seqs {
 		control.Poll()
@@ -259,7 +264,14 @@ func classRuns(fn *code.Func, a *flow.Attrs, control *cancel.Control) {
 				cl.By = PassClassRuns
 			}
 			first := s.Items[i]
-			first.Block.Stmts = []code.Stmt{failIf(first, code.Not(&code.Call{Callee: flow.OpSkipClasses, Imm: run}))}
+			if s.Kids == "" {
+				first.Block.Stmts = []code.Stmt{failIf(first, code.Not(&code.Call{Callee: flow.OpSkipClasses, Imm: run}))}
+			} else {
+				match := failIf(first, code.Not(code.L(sharedOK)))
+				match.Init = &code.Set{Dst: []code.Place{{Name: s.Kids}, {Name: sharedOK}},
+					Values: []code.Expr{&code.Call{Callee: flow.OpMatchClasses, Imm: run, Args: []code.Expr{code.L(s.Kids)}}}}
+				first.Block.Stmts = []code.Stmt{match}
+			}
 			i += n - 1
 		}
 	}
@@ -278,8 +290,9 @@ func classTables(fn *code.Func, a *flow.Attrs, t *prim.Tables, min int, allow fu
 		match := failIf(cl, code.Not(&code.Call{Callee: flow.OpMatchClass, Imm: cl.Class}))
 		st := cl.Block.Stmts
 		if cl.Build {
-			// peek, test, start = pos, advance, value: the start is taken before the match.
-			cl.Block.Stmts = []code.Stmt{st[2], match, st[4]}
+			// peek, test, start = pos, advance, value and, in a sequence, its append: the start is taken
+			// before the match.
+			cl.Block.Stmts = append([]code.Stmt{st[2], match}, st[4:]...)
 		} else {
 			cl.Block.Stmts = []code.Stmt{match}
 		}

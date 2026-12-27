@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"reflect"
 	"testing"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
@@ -96,6 +97,76 @@ func TestClassSkip(t *testing.T) {
 		p = parser(unit, "aqz", 0)
 		if p.ClassesSkip(steps) || p.Pos != 1 || len(p.exp) != 1 || p.exp[0] != 2 || p.farthest != 1 {
 			t.Fatalf("unit %v: ClassesSkip(aqz) = pos %d, expectations %v at %d; want the second step at 1", unit, p.Pos, p.exp, p.farthest)
+		}
+	}
+}
+
+// TestClassesMatch compares the forms of ClassesMatch with the reads, cells and appends that a generated
+// parser prints for the classes one by one: the position, the expectation, the units and the cells, on a
+// match and on a miss at each step, over inputs of one and more bytes a character.
+func TestClassesMatch(t *testing.T) {
+	word := &Class{Wide: []rune{0xe0, 0xff}}
+	for _, r := range "abcxyz" {
+		word.ASCII[r>>6] |= 1 << (uint(r) & 63)
+	}
+	steps := []ClassStep{{word, 1}, {word, 2}, {word, 3}}
+	type result struct {
+		ok            bool
+		pos, farthest int
+		exp           []ExpID
+		units         uint64
+		kids          []any
+	}
+	forms := []struct {
+		name string
+		run  func(p *TParser, kids []any) ([]any, bool)
+		cell func(p *TParser, start int) any
+		// counts reports that the form counts the input it advances over.
+		counts bool
+	}{
+		{"ClassesMatch", func(p *TParser, kids []any) ([]any, bool) { return p.ClassesMatch(steps, kids) },
+			func(p *TParser, start int) any { return p.NewMatchOrdinary(start, p.Pos, p.Text(start, p.Pos), true) }, false},
+		{"ClassesMatchV", func(p *TParser, kids []any) ([]any, bool) { return p.ClassesMatchV(steps, kids) },
+			func(p *TParser, start int) any { return p.NewMatchOrdinaryV(start, p.Pos, p.Text(start, p.Pos), true) }, false},
+		{"ClassesMatchLogical", func(p *TParser, kids []any) ([]any, bool) { return p.ClassesMatchLogical(steps, kids) },
+			func(p *TParser, start int) any { return p.NewMatch(start, p.Pos, p.Text(start, p.Pos), true) }, true},
+		{"ClassesMatchLogicalV", func(p *TParser, kids []any) ([]any, bool) { return p.ClassesMatchLogicalV(steps, kids) },
+			func(p *TParser, start int) any { return p.NewMatchV(start, p.Pos, p.Text(start, p.Pos), true) }, true},
+	}
+	for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
+		for _, in := range []string{"abc", "aéz", "éüà", "aé", "a", "", "?bc", "a?c", "éü?", "a\xffc", "abcd"} {
+			parser := func() *TParser {
+				p := &TParser{Parser: &Parser{unit: unit, Expectations: true}}
+				p.setSource(in, unit)
+				return p
+			}
+			for _, f := range forms {
+				first := "first"
+				got := parser()
+				kids, ok := f.run(got, []any{first})
+				g := result{ok, got.Pos, got.farthest, got.exp, got.Units, kids}
+
+				want := parser()
+				w := result{ok: true, kids: []any{first}}
+				for _, s := range steps {
+					start := want.Pos
+					ch, size, more := want.PeekOrdinary()
+					if !more || !s.C.Has(ch) {
+						want.Expect(want.Pos, s.ID)
+						w.ok = false
+						break
+					}
+					want.Pos += size
+					if f.counts {
+						want.Units += want.unitsIn(start, want.Pos)
+					}
+					w.kids = append(w.kids, f.cell(want, start))
+				}
+				w.pos, w.farthest, w.exp, w.units = want.Pos, want.farthest, want.exp, want.Units
+				if !reflect.DeepEqual(g, w) {
+					t.Errorf("unit %v, %q: %s = %+v, want %+v", unit, in, f.name, g, w)
+				}
+			}
 		}
 	}
 }

@@ -268,7 +268,7 @@ type coreDecisionCounts struct {
 //   - the terminal regions that the Flow passes match as one program (c.flow);
 //   - the guard of every alternative of a choice, and whether the Flow passes let its first class
 //     consume the guard's character;
-//   - the class runs that the Flow passes make in every value-free sequence;
+//   - the class runs that the Flow passes make in every sequence;
 //   - the scans;
 //   - the scopes of repetition elements and Operators Rule lines.
 func coreDecisionLines(c *coreGenCase, n *coreDecisionCounts) (lines, problems []string) {

@@ -35,7 +35,7 @@ type Class struct {
 // Range is an inclusive range of code points.
 type Range struct{ Lo, Hi rune }
 
-// ClassRun is the immediate of skipClasses: the classes it matches in turn.
+// ClassRun is the immediate of skipClasses and matchClasses: the classes that they match in turn.
 type ClassRun []ClassID
 
 // Demand is the immediate of inputDemand: the input that a read needs past the position. The Lit form

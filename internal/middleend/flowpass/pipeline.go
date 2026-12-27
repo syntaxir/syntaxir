@@ -47,8 +47,8 @@ type Target struct {
 	// Terminals: skipTerminal, a terminal region matched as one program, in a local function of
 	// typed rules printed in the ordinary form.
 	Terminals bool
-	// ClassRuns: skipClasses, consecutive classes matched as one, in a function of typed rules printed
-	// in the ordinary form.
+	// ClassRuns: skipClasses and matchClasses, consecutive classes matched as one, in a function of typed
+	// rules printed in the ordinary form.
 	ClassRuns bool
 	// ClassTables: matchClass, a class matched through its membership table, in a function of typed
 	// rules printed in the ordinary form.

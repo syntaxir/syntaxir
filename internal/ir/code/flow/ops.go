@@ -176,6 +176,7 @@ const (
 	OpAtEnd             = "flow.atEnd"
 	OpSkipTerminal      = "flow.skipTerminal"
 	OpSkipClasses       = "flow.skipClasses"
+	OpMatchClasses      = "flow.matchClasses"
 	OpCallRule          = "flow.callRule"
 	OpCallOutline       = "flow.callOutline"
 	OpIsolate           = "flow.isolate"
@@ -561,6 +562,11 @@ On failure the position is past the classes that matched, at the one that did no
 there; the code that fails returns to its mark. It counts the position units of each character it advances
 over, those before a class that fails included (spec/runtime/parsing.md#compute-units).`}),
 		"the class run (prim.ClassRun)", immOf[prim.ClassRun]())
+	withImm(op(&code.Op{Name: OpMatchClasses, Params: []code.Param{P("vals", vals)}, Results: []code.Type{vals, b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true, Cost: per(QClasses),
+		Contract: `Matches the classes of the run in turn as flow.skipClasses does, and returns the list vals with the match
+value of each class that matched appended, in order, and whether all matched: the values that flow.newMatch makes
+of the character of each class and its text, each made before the next class is read.`}),
+		"the class run (prim.ClassRun)", immOf[prim.ClassRun]())
 	withImm(op(&code.Op{Name: OpCallRule, Params: []code.Param{P("guard", b)}, Variadic: true, Results: []code.Type{value, b}, Reads: all, Writes: all, NoReturn: true,
 		Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QBody}, {Coef: 1, Quantity: QCall}}},
 		Contract: `Calls the rule from the Operators Rule level through the composition call
@@ -715,7 +721,7 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 // demand before it can cover, so it demands each character itself and is not one of them.
 var readsInput = map[string]bool{
 	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true,
-	OpSkipTerminal: true, OpSkipClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
+	OpSkipTerminal: true, OpSkipClasses: true, OpMatchClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
 }
 
 // Attrs are the attributes of a function of grammar code at the Flow stage, which code.Func.Attrs
