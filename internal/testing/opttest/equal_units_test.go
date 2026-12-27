@@ -2,6 +2,7 @@ package opttest
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,6 +75,52 @@ func TestEqualUnitsSettingsKeepTheEngines(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestStreamUnitsOfTheStoreAllControl checks that the grammar "threshold rule, stream elements" of the
+// equal-units corpus tells the units of a stream parse under threshold-store-all from the default ones,
+// on every engine that streams, and that the engines agree in each mode: a comparison of the control's
+// generated parsers with the default engine would fail on it.
+func TestStreamUnitsOfTheStoreAllControl(t *testing.T) {
+	t.Parallel()
+	const name = "threshold rule, stream elements"
+	cases := codegentest.EqualUnitsCases()
+	i := slices.IndexFunc(cases, func(c codegentest.Case) bool { return c.Name == name })
+	if i < 0 {
+		t.Fatalf("no case %q", name)
+	}
+	g, err := compiletest.Parse(cases[i].Src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := pass.Settings{}.With(elaborate.ThresholdStoreAll, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The three calls of w at the start of the element: evaluated each time by default, and answered
+	// from the entry of the first in the control.
+	const in = "aa;"
+	var runs [2]uint64
+	for k, s := range []pass.Settings{{}, all} {
+		prog, err := entry.Compile(g, entry.Options{Settings: s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for j, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+			var units uint64
+			if err := prog.ParseStreamWith("main", strings.NewReader(in), nil, engine.ParseOptions{Backend: b, ComputeReport: &units}); err != nil {
+				t.Fatalf("%v: %v", b, err)
+			}
+			if j == 0 {
+				runs[k] = units
+			} else if units != runs[k] {
+				t.Errorf("mode %d: %v counts %d units, the closure engine %d", k, b, units, runs[k])
+			}
+		}
+	}
+	if runs[1] >= runs[0] {
+		t.Errorf("the control counts %d stream units and the default mode %d, want fewer in the control", runs[1], runs[0])
 	}
 }
 
