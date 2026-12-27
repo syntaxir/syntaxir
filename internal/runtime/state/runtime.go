@@ -86,6 +86,10 @@ type Parser struct {
 	Trail     []Undo // capture writes to undo on backtracking
 	Cut       bool   // whether a cut has been passed in the current alternative
 	Memo      *MemoTable
+	// StrictMemo, when not nil, is the memo of the strict pass that a recovery pass follows: the
+	// recovery pass answers a call of a pass-independent rule from it when its own memo has no
+	// entry for the call, and stores nothing in it (MemoLookup, strict_memo.go).
+	StrictMemo *MemoTable
 
 	// While silent is positive (inside a lookahead), expectations are not recorded.
 	Silent   int
@@ -420,6 +424,13 @@ func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 // the backend built for it.
 type Rule struct {
 	staticRule
+	// StrictID is the ID of the same rule (the same Name and Novalue) in the strict program whose
+	// memo a recovery pass on this rule's program reads (Parser.StrictMemo), or -1 when the rule is
+	// not pass-independent (program.Rule.PassIndependent) or has no counterpart there. The IDs of
+	// the two programs differ where one has a value-free twin that the other lacks. The engine sets
+	// it on every rule of a program before a recovery pass of that program reads a strict memo
+	// (LinkStrict), and nothing reads it otherwise.
+	StrictID int
 	// Kinds are the node kinds the rule makes (valueimpl.NewRuleKinds).
 	Kinds valueimpl.RuleKinds
 	// Body matches the body of the rule at the current position and returns its node; min is the

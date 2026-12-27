@@ -1,0 +1,110 @@
+package engine
+
+import (
+	"testing"
+
+	"syntaxir.dev/sxir/internal/runtime/state"
+)
+
+// strictLinkGrammar has a rule, a, that is left-recursive only through the skip of its #recover, so
+// that it gets a value-free twin for its call in a lookahead in the strict program, where the skip
+// makes no left call, and none in the recovery program, where a is a leader. The twin of c, a
+// pass-independent rule called in a lookahead after a, therefore has another ID in each program.
+const strictLinkGrammar = `
+rule main = &a &c (a / c) $$
+rule a = "x" #recover(skip=a "y")
+rule c = "c" "d"
+`
+
+// TestLinkStrictTwinIDs checks that a rule of the recovery program is linked to the rule of the
+// same name and Novalue in the strict program (state.Rule.StrictID), not to the rule of its own ID,
+// and that a rule that is not pass-independent is linked to none.
+func TestLinkStrictTwinIDs(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, strictLinkGrammar)
+	strict, err := prog.strictProgram()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strict == prog {
+		t.Fatal("the strict program is the program itself: the grammar no longer has a cycle through a skip")
+	}
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
+			if err := prog.linkStrict(strict, b, f, nil); err != nil {
+				t.Fatal(err)
+			}
+			rules, err := prog.ruleSet(b, f, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			strictRules, err := strict.ruleSet(b, f, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			exact := b == Closure || !prog.HasRecover
+			moved := false
+			for _, r := range rules {
+				if r == nil {
+					continue
+				}
+				if !exact || !r.PassIndependent() {
+					if r.StrictID != -1 {
+						t.Errorf("%v family %d: rule %s (novalue %v) is linked to %d, want none", b, f, r.Name, r.Novalue, r.StrictID)
+					}
+					continue
+				}
+				if r.StrictID < 0 || r.StrictID >= len(strictRules) {
+					t.Errorf("%v family %d: rule %s (novalue %v) is linked to %d", b, f, r.Name, r.Novalue, r.StrictID)
+					continue
+				}
+				s := strictRules[r.StrictID]
+				if s.Name != r.Name || s.Novalue != r.Novalue {
+					t.Errorf("%v family %d: rule %s (novalue %v) is linked to %s (novalue %v)", b, f, r.Name, r.Novalue, s.Name, s.Novalue)
+				}
+				moved = moved || r.StrictID != r.ID
+			}
+			if exact && !moved {
+				t.Errorf("%v family %d: every rule has its own ID in the strict program; the test needs a twin that moves", b, f)
+			}
+		}
+	}
+}
+
+// TestStrictMemoFirstCalls checks that a recovery pass of a parse that defers memoization reuses the
+// entries of the strict memo on the first calls of a rule at a position (state.Parser.StrictHit):
+// the strict pass stores w where it calls it twice, in the first alternative of an item and again in
+// the second, and the recovery pass reuses both calls there, the first, which it would otherwise
+// defer, included. The rule w calls a rule, so that it is not transient and its calls are memoized,
+// and both calls use its value, so that neither evaluates its value-free twin (spec/parsing.md).
+func TestStrictMemoFirstCalls(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, "rule main = item* $$\nrule item = (w \",\" / w \";\") #recover(skip=[^;]* \";\")\nrule w = l+\nrule l = [a-z]")
+	const input = "ab;cd;1;ef;"
+	strict, err := prog.strictProgram()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := func(active *Program, isStrict bool, strictMemo *state.MemoTable) *state.Parser {
+		t.Helper()
+		p := state.NewParser(&active.sharedProgram, input, 0, true)
+		p.DeferMemo = true
+		p.Strict = isStrict
+		p.StrictMemo = strictMemo
+		active.Run(p, Closure, "main")
+		return p
+	}
+	first := pass(strict, true, nil)
+	if first.Memo.Len() == 0 {
+		t.Fatal("the strict pass memoized nothing, so the recovery pass has no entry to reuse")
+	}
+	if err := prog.linkStrict(strict, Closure, state.FamilyOf(first), nil); err != nil {
+		t.Fatal(err)
+	}
+	alone := pass(prog, false, nil).Stats.Reused
+	shared := pass(prog, false, first.Memo).Stats.Reused
+	// The strict pass reaches the items before the error: two of them, each with two calls of w.
+	if shared < alone+4 {
+		t.Errorf("the recovery pass reused %d results with the strict memo and %d without; want 4 more, both calls of w in each valid item", shared, alone)
+	}
+}
