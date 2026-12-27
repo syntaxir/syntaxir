@@ -30,7 +30,7 @@ func TableBuild(prog elaborate.Program, c plandata.TableConfig) func(*cancel.Con
 func TableOf(m *core.Module, c plandata.TableConfig, control *cancel.Control) *plandata.TableIR {
 	inserts := c.Inserts && flowlower.Inserts(m)
 	opts := lowerdata.Options{Logical: c.Logical, Guards: c.Guards, Recovers: flowlower.Recovers(m), Inserts: inserts, Sure: SureRecoveries(m, inserts, control), Observe: c.Observe, Node: true,
-		Document: c.Document, Resume: c.Resume, Traced: c.Traced, Suspend: c.Suspend, Deep: c.Deep}
+		Document: c.Document, Resume: c.Resume, Checkpoints: c.Checkpoints, Traced: c.Traced, Suspend: c.Suspend, Deep: c.Deep}
 	return &plandata.TableIR{M: m, Values: c.Values, Opts: opts}
 }
 

@@ -130,6 +130,14 @@ const (
 	OpSkipValue         = "flow.skipValue"
 	OpScanEnd           = "flow.scanEnd"
 	OpEmitStream        = "flow.emitStream"
+	OpCheckpointOn      = "flow.checkpointOn"
+	OpResumeTop         = "flow.resumeTop"
+	OpCheckpointItem    = "flow.checkpointItem"
+	OpCheckpointSlot    = "flow.checkpointSlot"
+	OpRestoreItem       = "flow.restoreItem"
+	OpRestoreSlot       = "flow.restoreSlot"
+	OpCheckpoint        = "flow.checkpoint"
+	OpResumeStream      = "flow.resumeStream"
 	OpAppend            = "flow.append"
 	OpSetWhere          = "flow.setWhere"
 	OpDropCreated       = "flow.dropCreated"
@@ -380,6 +388,30 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
 	op(&code.Op{Name: OpEmitStream, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QStream),
 		Contract: "Delivers the committed element x (nil for a value-free repetition) to the callback of a stream parse, which has consumed the input up to the position."})
+	// The checkpoints of a start rule with a #stream repetition
+	// (spec/runtime/streaming.md#recovery-in-a-stream). Recording and replaying charge nothing.
+	op(&code.Op{Name: OpCheckpointOn, Results: []code.Type{b}, Laws: []string{pure},
+		Contract: "Reports that the invocation records the checkpoint of each commit point of its #stream repetition: the strict pass of a parse with recovery enabled, at the top call of its start rule."})
+	op(&code.Op{Name: OpResumeTop, Results: []code.Type{b}, Reads: []string{State},
+		Contract: "Reports that the invocation resumes from the checkpoint of the strict pass: the recovery pass that follows it, at the top call of its start rule, before its #stream repetition has taken the state of the commit point."})
+	op(&code.Op{Name: OpCheckpointItem, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State},
+		Contract: "Records in the checkpoint x, the value of an item that a sequence on the path to the #stream repetition matched before the item on the path, and its end, the position.",
+		Requires: "flow.checkpointOn holds."})
+	op(&code.Op{Name: OpCheckpointSlot, Params: []code.Param{P("x", value)}, Writes: []string{State},
+		Contract: "Records in the checkpoint x, the value of a capture that the item recorded last made.",
+		Requires: "flow.checkpointOn holds."})
+	op(&code.Op{Name: OpRestoreItem, Results: []code.Type{value}, Writes: []string{State, prim.Pos},
+		Contract: "Returns the value of the next item that the resume replays, and moves the position to its end.",
+		Requires: "flow.resumeTop holds."})
+	op(&code.Op{Name: OpRestoreSlot, Results: []code.Type{value}, Writes: []string{State},
+		Contract: "Returns the value of the next capture that the resume replays.",
+		Requires: "flow.resumeTop holds."})
+	op(&code.Op{Name: OpCheckpoint, Params: []code.Param{P("count", i), P("empty", b), P("x", value), P("keep", b)}, Reads: pos, Writes: []string{State},
+		Contract: "Records the checkpoint of the commit point at the position, the end of the count-th element of the #stream repetition, x, which matched the empty string if empty. A parse that does not deliver the elements keeps x when keep holds, for the list of the repetition.",
+		Requires: "flow.checkpointOn holds."})
+	op(&code.Op{Name: OpResumeStream, Params: []code.Param{P("max", i)}, Results: []code.Type{i, b}, Writes: []string{State, prim.Pos},
+		Contract: "Makes the #stream repetition take the state of the commit point of the checkpoint: the position and the variable environment, and pushes on the stack of gathered values the elements before it that the strict pass kept. Returns the number of those elements, and whether the repetition ended at the commit point: at max elements (negative for no bound) or after an empty element.",
+		Requires: "flow.resumeTop holds."})
 	withImm(op(&code.Op{Name: OpAppend, Params: []code.Param{P("vals", vals), P("x", value)}, Results: []code.Type{vals},
 		Contract: "Returns the list vals with x appended; with Spread, the children of the tuple node x."}),
 		"whether the children are appended (Spread)", immOf[prim.Spread]())

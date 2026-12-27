@@ -70,9 +70,17 @@ func (p *Parser) streamSettleErrors() {
 
 // ReportRecovered runs only at an irreversible stream boundary. Earlier
 // recoveries in a speculative branch may have been removed by backtracking.
+// The first report of the recovery pass of a stream delivers the strict pass's error first
+// (SeedRecovered).
 func (p *Parser) ReportRecovered() error {
 	if p.Diagnostic == nil && p.DiagnosticTail.Limit == 0 {
 		return nil
+	}
+	if e := p.seed; e != nil {
+		p.seed = nil
+		if err := p.reportError(e); err != nil {
+			return err
+		}
 	}
 	return p.deliverRecovered()
 }

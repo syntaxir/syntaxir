@@ -330,6 +330,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		if hand != nil {
 			hand.Recovery = c.MemoryUsed()
 		}
+		// The recovered errors leave out the first one equal to the strict error, which the outcome
+		// puts first (state.Parser.StrictError), as in a batch parse.
+		p.StrictError = strictErr
 		executionStarted, between = true, false
 		n, err = active.Run(p, d.back, d.start)
 		if f := o.Tune.PassEnd; f != nil {

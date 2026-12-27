@@ -232,6 +232,10 @@ func (v *flowVerifier) call(c *code.Call) {
 		if !a.Node || !a.Frame {
 			v.fail("%s outside a framed Node function", c.Callee)
 		}
+	case OpCheckpointOn, OpResumeTop, OpCheckpointItem, OpCheckpointSlot, OpRestoreItem, OpRestoreSlot, OpCheckpoint, OpResumeStream:
+		if !a.Frame {
+			v.fail("%s outside a framed function", c.Callee)
+		}
 	case OpDropTrail, OpFreeFrame:
 		if a.Node {
 			v.fail("%s in a Node function", c.Callee)
