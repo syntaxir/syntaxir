@@ -205,8 +205,8 @@ The rules are:
   call does what the pass that reads no strict entry does.
 - **Deferred calls.** The recovery pass of an ordinary parse counts its calls and defers its first results as a pass
   that reads no strict entry does. A deferred call of an adoptable rule returns the result of a strict entry that
-  answers it, and stores nothing, when the recovery analysis has no left-recursion cycle anywhere or the result of the call
-  holds no value: the call is of a twin, or the parse is a recognition and the rule builds no value there. Both are
+  answers it, and stores nothing, when the recovery analysis has no left-recursion cycle anywhere or the result of the
+  call holds no value: the call is of a twin, or the parse is a recognition and the rule builds no value there. Both are
   known at compile time. Every other deferred call evaluates its body. A stream defers nothing.
 - **Skipped alternatives.** A skip by the next character does at each call on its way what the evaluation would do. At
   a call that would adopt, it counts the call, stores the adopted entry and ends there with the expectations of the
@@ -222,8 +222,11 @@ pass-independent rule reaches, so its quiet rules would be only those that call 
 that makes a valid text invalid would evaluate the whole text.
 
 In a Document, a skip by the next character that ends at a call that a strict entry answers stores nothing for that
-call. All reads of one strict entry in one pass give one value, the same stored value at the same distance: the
-comparison of growing results takes them as one value, so a backend that copies values keeps its copy for the pass.
+call. One stored value read at one distance is one value in a pass, whichever entry it is read from: the comparison of
+growing results takes two reads of it as one value. One value for each entry would not be enough, since the entries of
+`p` and `q` hold the same value with `p = q`. A backend that copies values keeps a table from the stored value and the
+distance to the copy until the pass ends. The table and the copies count toward `Memory` on that backend, as its
+representation does, and count no unit, so the units stay equal on every backend.
 
 **Both.**
 
@@ -266,12 +269,13 @@ same position, with the same minimum and the same variable values:
 
 An adoption, a deferred answer and an answer without a store count the units of a call that the memo answers.
 
-- **A batch parse and a stream.** The recovery pass counts what the same pass that reads no strict entry counts, less
-  exactly the units of the evaluations that the strict memo replaces, and it leaves the same memo and records. In a
-  batch parse the pass that reads no strict entry is today's recovery parse. The statement holds where no limit
-  (`Compute`, `Memory`, nesting), cancellation or reader error ends either pass, and nothing is released under
-  `Memory`.
-- **A Document.** The recovery pass counts the events that it performs. It is bounded, not compared: it can count
+- **A batch parse and a stream.** By an argument that is not yet a proof, the recovery pass counts what the same pass
+  that reads no strict entry counts, less exactly the units of the evaluations that the strict memo replaces, and it
+  leaves the same memo and records. In a batch parse the pass that reads no strict entry is today's recovery parse. The
+  statement holds where no limit (`Compute`, `Memory`, nesting), cancellation or reader error ends either pass, and
+  nothing is released under `Memory`.
+- **A Document.** The recovery pass counts the events that it performs. It is to keep the linear bound, which is not
+  proved, and it has no comparison: it can count
   more than a pass that reads no strict entry, and more than the recovery pass of a parse of its text from scratch,
   because an answer hides the entries and records that the evaluation would have left. The pass stores the result of
   each memoized rule that it evaluates, which is what the bound of a Document parse rests on.
@@ -354,8 +358,8 @@ entry point, so a stream still delivers the elements of the batch parse of its i
   typed values included, as on the stream path today.
 - **Memo.** A stream adopts the strict entries of adoptable rules as a batch parse does, at or after the commit
   point. It stores every result, so it has no deferred call, and a commit drops an adopted entry as it drops any entry
-  of the recovery memo. The strict entries of every other rule are released when the recovery pass starts. Entries before the commit point are unreachable and released, as a stream releases them at
-  a commit.
+  of the recovery memo. The strict entries of every other rule are released when the recovery pass starts. Entries
+  before the commit point are unreachable and released, as a stream releases them at a commit.
 - **Memory.** A batch parse of such a rule also holds the strict element values and the checkpoint through the
   recovery pass. A stream holds only the checkpoint beyond today's window. The checkpoint counts against `Memory`
   from the commit that takes it, as [Memory Stops](#memory-stops) states.
@@ -432,7 +436,8 @@ A Document keeps two memos with their run records: the **strict memo** and the *
   for a batch parse, the result itself does not tell the stop from a failed recovery pass.
 - **Results.** Each parse that completes returns what a parse of its text from scratch returns.
 - **Units.** The strict pass of a first parse counts at most the strict pass of a parse of its text from scratch. The
-  recovery pass has no such comparison, in a first parse or a later one. It keeps the bound of a Document parse.
+  recovery pass has no such comparison, in a first parse or a later one. It is to keep the bound of a Document parse,
+  which is not proved.
 - **From valid to invalid text.** An edit that makes a valid text invalid costs:
   - the strict reparse, within today's reparse bound;
   - one evaluation of each pass-dependent call of the recovery pass that the recovery memo does not answer;
@@ -538,15 +543,15 @@ The two passes form one driver around the existing evaluation, at each entry poi
    tracks the farthest failure. Without recorded expectations that is the whole strict error: a position, no
    expected items and no messages. It completes the failed evaluation with its exact units, and hands the exact
    tier its memo entries of adoptable rules as match extents only: outcome, end and farthest failure, never
-   a value. The exact tier then runs only the recovery pass. A recovery-pass call that adopts or is answered from a handed-over entry takes
-   that entry's match extent and counts the units of one memo hit. Wherever the call needs a value, in `Parse` and
-   `ParseValue` included, the exact tier builds it by an evaluation guided by the extent, which counts no units. So
-   the units are equal across the tiers, and a syntax-invalid input
-   costs two evaluations, as on every other backend.
+   a value. The exact tier then runs only the recovery pass. A recovery-pass call that adopts or is answered from a
+   handed-over entry takes that entry's match extent and counts the units of one memo hit. Wherever the call needs a
+   value, in `Parse` and `ParseValue` included, the exact tier builds it by an evaluation guided by the extent, which
+   counts no units. So the units are equal across the tiers, and a syntax-invalid input costs two evaluations, as on
+   every other backend.
    - **The handed-over set.** With recovery enabled, the fast tier hands over exactly the entries of adoptable
      rules that the exact tier's strict pass stores. Equal units depend on it: a missing entry makes the recovery pass
-     evaluate a call that the exact tier answers from the strict memo. This constrains 092: a memo elision, such as the one
-     092 plans for later stages, may not drop any of these entries.
+     evaluate a call that the exact tier answers from the strict memo. This constrains 092: a memo elision, such as the
+     one 092 plans for later stages, may not drop any of these entries.
    - **Safety argument.** This replaces 092's argument that the fast tier never reports a syntax error, so a defect
      can only produce a wrong success. The fast tier now reports the strict error and units of a failure, and the
      obligation is that they equal the exact tier's. The fast-tier differential tests check that, as they check
@@ -573,7 +578,7 @@ evaluations plus one abandoned prefix, as 092 already allows for a single pass.
 | [Cost View](../../../spec/proofs/cost-view.md) | The cost view of the strict grammar is that of the grammar with recovery, less the skips |
 | [Interruptions](../../../spec/proofs/interruptions.md) | An explicit limit stops the parse when the total of both passes exceeds it. The default stops each pass when its own units exceed it. The check at the end of the strict pass |
 | [Errors](../../../spec/proofs/errors.md) | The error of a failed parse is the strict pass's, except for the stops that the Goals list. A recovered result leads with it |
-| [Documents](../../../spec/proofs/documents.md), [Document Reparse Cost](../../../spec/proofs/document-reparse.md) | Two memos and the answers from the strict memo. The strict pass of every Document is within today's reparse bound, insertion enabled or not. The recovery pass is within the bound of a parse that starts from a memo of sound entries. An edit from valid to invalid text adds one evaluation of each call of the recovery pass that neither memo answers |
+| [Documents](../../../spec/proofs/documents.md), [Document Reparse Cost](../../../spec/proofs/document-reparse.md) | Two memos and the answers from the strict memo. The strict pass of every Document is within today's reparse bound, insertion enabled or not. That the recovery pass is within the bound of a parse that starts from a memo of sound entries is argued, not proved. An edit from valid to invalid text adds one evaluation of each call of the recovery pass that neither memo answers |
 | [Streaming](../../../spec/proofs/streaming.md), [Reader Input](../../../spec/proofs/reader-input.md) | A stream equals the batch parse under the commit-point rule, and the memory theorem retains one checkpoint. A reader parse with recovery enabled keeps its input from the resume point when its source has no size, rereads it when the source has one, and keeps the strict entries of adoptable rules; all of it counts against `Memory`. When the checkpoint or the retained input would pass `Memory`, the parse releases it, its count returns, and the strict pass continues within the bound of the parse with recovery off; a later syntax failure is a memory stop of the recovery pass. A stream and a batch parse keep different amounts, so one can release where the other does not: the equality of a stream with the batch parse holds when neither releases under `Memory` |
 | [Typed Direct Route](../../../spec/proofs/typed-direct.md) | The typed values of a failed strict pass are dropped, except the elements before the checkpoint of a `#stream` start rule |
 
@@ -587,8 +592,8 @@ evaluations plus one abandoned prefix, as 092 already allows for a single pass.
 - **Cost.** Valid inputs are faster with recovery enabled: no insertion attempts and no recovery bookkeeping, and
   the generated Go fast tier serves them. Documents with insertion reuse `#missing` rules on valid text.
 - **Invalid inputs.** They return today's value and recovered errors, now led by the strict error. They take a
-  failed strict pass in addition, shortened by the answers from the strict memo. An input that today's recovery parse accepted
-  with no error, through recoveries inside lookaheads only, now returns the strict error with its value.
+  failed strict pass in addition, shortened by the answers from the strict memo. An input that today's recovery parse
+  accepted with no error, through recoveries inside lookaheads only, now returns the strict error with its value.
 - **The error of a failed parse moves.**
   - Its position is the farthest failure of the strict pass. Today it is where the recovery parse finally failed,
     usually later in the input.
@@ -722,10 +727,10 @@ The owner approved the whole-parse fallback on 2026-12-27 and decided:
 11. **Reading the strict memo** (2026-12-28): a batch parse and a stream adopt strict entries of quiet rules, so that
    the recovery pass counts exactly what the pass that reads no strict entry counts, less the evaluations that the
    strict memo replaces. A Document answers every pass-independent call from the strict entries that it finds, so an
-   edit from valid to invalid text stays cheap, and its recovery pass has a bound and no comparison. In every pass a
-   read of the strict memo changes nothing in it ([Reading the Strict Memo](#reading-the-strict-memo)). Rejected:
-   adoption in Documents too, and answering every pass-independent call in batch parses and streams
-   ([Wider Reading of the Strict Memo](#wider-reading-of-the-strict-memo)).
+   edit from valid to invalid text stays cheap, and its recovery pass is to keep a linear bound, not proved, and has no
+   comparison. In every pass a read of the strict memo changes nothing in it ([Reading the Strict
+   Memo](#reading-the-strict-memo)). Rejected: adoption in Documents too, and answering every pass-independent call in
+   batch parses and streams ([Wider Reading of the Strict Memo](#wider-reading-of-the-strict-memo)).
 
 These choices follow from the requirements and the decisions above, as the ideal form:
 
