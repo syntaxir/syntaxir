@@ -26,8 +26,9 @@ sxir lsp     # speaks LSP on standard input and output; editors start it for you
 `go install` puts `sxir` in `$(go env GOPATH)/bin` (or `$GOBIN`). Editors start the command by name, so that
 directory must be on the `PATH` the editor sees, or the editor must be given the full path.
 
-`sxir lsp` takes no options. It ignores the arguments that clients add, such as `--stdio` and `--clientProcessId=N`:
-standard input and output are the only transport.
+`sxir lsp` takes only `-missing-tokens <n>` and `-no-recovery`, which select how the parses that it runs recover
+([Command Line](command-line.md#parse)). It ignores the arguments that clients add, such as `--stdio` and
+`--clientProcessId=N`: standard input and output are the only transport.
 
 ## What the Server Does
 
