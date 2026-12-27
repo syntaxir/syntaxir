@@ -373,3 +373,33 @@ func TestParseRuns(t *testing.T) {
 		}
 	}
 }
+
+// The parse request chooses the mode of recovery, as the -missing-tokens and -no-recovery flags do.
+func TestRecoveryOptions(t *testing.T) {
+	const missing = "@start\nrule main = \"name\" \";\" #missing $$\n"
+	const recovering = "@start\nrule main = stmt* $$\nrule stmt = (\"a\" \";\") #recover(skip=[^;]* \";\")\n"
+	for _, tc := range []struct {
+		name      string
+		req       parseRequest
+		recovered bool
+	}{
+		{"strict by default", parseRequest{Grammar: missing, Input: "name"}, false},
+		{"insertion", parseRequest{Grammar: missing, Input: "name", MissingTokens: 1}, true},
+		{"no recovery over insertion", parseRequest{Grammar: missing, Input: "name", MissingTokens: 1, NoRecovery: true}, false},
+		{"recover", parseRequest{Grammar: recovering, Input: "a;b;a;"}, true},
+		{"no recovery over recover", parseRequest{Grammar: recovering, Input: "a;b;a;", NoRecovery: true}, false},
+	} {
+		for _, recognize := range []bool{false, true} {
+			tc.req.Recognize = recognize
+			res := call[parseResult](t, "parse", tc.req)
+			if res.Matched != tc.recovered || res.Recovered != tc.recovered || len(res.Errors) == 0 || res.Error != "" {
+				t.Errorf("%s, recognize %t: matched %t, recovered %t, errors %v, error %q; want recovered %t",
+					tc.name, recognize, res.Matched, res.Recovered, res.Errors, res.Error, tc.recovered)
+			}
+		}
+	}
+	res := call[parseResult](t, "parse", parseRequest{Grammar: missing, Input: "name", MissingTokens: -1})
+	if res.Matched || res.Error == "" {
+		t.Errorf("a negative limit: %+v", res)
+	}
+}

@@ -85,6 +85,11 @@ type parseRequest struct {
 	Unit      string `json:"unit"`      // codepoints (default) or bytes
 	Backend   string `json:"backend"`   // closure, bytecode, bytecode-iterative, or empty for the default
 	Recognize bool   `json:"recognize"` // check the input without building a tree
+	// MissingTokens is the number of missing #missing literals that the parse may insert in an
+	// invalid input, as sxir parse -missing-tokens does; 0 inserts nothing.
+	MissingTokens int `json:"missingTokens,omitempty"`
+	// NoRecovery parses with recovery off, as sxir parse -no-recovery does, whatever MissingTokens says.
+	NoRecovery bool `json:"noRecovery,omitempty"`
 	// SourceInfo adds the rule of each node and the names of captures to the tree, as
 	// sxir parse -source-info does.
 	SourceInfo bool `json:"sourceInfo,omitempty"`
@@ -401,6 +406,10 @@ func runParse(req parseRequest) parseResult {
 	}
 	if req.Recognize {
 		opts = append(opts, engine.WithRecognize())
+	}
+	opts = append(opts, engine.WithMissingTokens(req.MissingTokens))
+	if req.NoRecovery {
+		opts = append(opts, engine.WithoutRecovery())
 	}
 	// The iterative backend keeps rule calls on its own stack, so only the others need maxDepth.
 	if d := req.MaxDepth; d > 0 {

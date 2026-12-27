@@ -12,21 +12,24 @@ for (const [name, field, value, request] of [
   ["iterative backend", "b", "bytecode-iterative", "backend"],
   ["byte positions", "u", "bytes", "unit"],
   ["recognition", "r", 1, "recognize"],
+  ["missing tokens", "mt", 2, "missingTokens"],
+  ["no recovery", "nr", 1, "noRecovery"],
   ["start rule", "s", "alt", "start"],
   ["missing start rule", "s", "missing", "start"],
 ]) test(`incoming shared link changes only ${name}`, async () => {
   const h = await playground({ state: base, app });
   await h.hash({ ...base, [field]: value });
   assert.equal(parseCalls(h).length, 2, "one new parse for changed options");
-  assert.equal(parseCalls(h).at(-1).req[request], request === "recognize" ? true : value);
-  const control = { b: "pg-backend", u: "pg-unit", r: "pg-recognize", s: "pg-start" }[field];
-  assert.equal(field === "r" ? h.el(control).checked : h.el(control).value, field === "r" ? true : value);
+  const box = field === "r" || field === "nr";
+  assert.equal(parseCalls(h).at(-1).req[request], box ? true : value);
+  const control = { b: "pg-backend", u: "pg-unit", r: "pg-recognize", mt: "pg-missing-tokens", nr: "pg-no-recovery", s: "pg-start" }[field];
+  assert.equal(box ? h.el(control).checked : h.el(control).value, box ? true : field === "mt" ? String(value) : value);
   if (field === "s") assert.match(h.el("pg-status").innerHTML, new RegExp(`start ${value}`));
   if (field === "r") assert.match(h.el("pg-status").innerHTML, /The input matches/);
   // Removing the option from the next link restores the default and reparses.
   await h.hash(base);
   assert.equal(parseCalls(h).length, 3);
-  assert.equal(parseCalls(h).at(-1).req[request], { backend: "", unit: "codepoints", recognize: false, start: "" }[request]);
+  assert.equal(parseCalls(h).at(-1).req[request], { backend: "", unit: "codepoints", recognize: false, missingTokens: 0, noRecovery: false, start: "" }[request]);
 });
 
 for (const tab of ["json", "sexpr", "grammar", "go"]) test(`tab-only link selects ${tab} without a parse`, async () => {

@@ -235,6 +235,10 @@ const startSelect = $("pg-start");
 const unitSelect = $("pg-unit");
 const backendSelect = $("pg-backend");
 const recognizeBox = $("pg-recognize");
+const missingTokensInput = $("pg-missing-tokens");
+const noRecoveryBox = $("pg-no-recovery");
+// The missing-token limit of the input: a non-negative integer, 0 for an empty or invalid value.
+const missingTokens = () => Math.max(0, Math.trunc(Number(missingTokensInput.value)) || 0);
 const sourceInfoBox = $("pg-source-info");
 const defaultValueBox = $("pg-default-value");
 const exampleSelect = $("pg-example");
@@ -368,6 +372,8 @@ async function parse() {
     unit: unitSelect.value,
     backend: backendSelect.value,
     recognize: recognizeBox.checked,
+    missingTokens: missingTokens(),
+    noRecovery: noRecoveryBox.checked,
     sourceInfo: sourceInfoBox.checked,
     defaultValue: defaultValueBox.checked,
   };
@@ -675,7 +681,7 @@ function setCompareSummary(kind, lines) {
   });
 }
 function comparisonRequest() {
-  return { grammar: grammarEditor.value, input: inputEditor.value, start: requestedStart, unit: unitSelect.value, recognize: recognizeBox.checked, sourceInfo: sourceInfoBox.checked, defaultValue: defaultValueBox.checked };
+  return { grammar: grammarEditor.value, input: inputEditor.value, start: requestedStart, unit: unitSelect.value, recognize: recognizeBox.checked, missingTokens: missingTokens(), noRecovery: noRecoveryBox.checked, sourceInfo: sourceInfoBox.checked, defaultValue: defaultValueBox.checked };
 }
 $("pg-compare-run").addEventListener("click", async () => {
   const n = ++compareSeq;
@@ -811,6 +817,8 @@ async function writeHash() {
   if (unitSelect.value !== "codepoints") s.u = unitSelect.value;
   if (backendSelect.value) s.b = backendSelect.value;
   if (recognizeBox.checked) s.r = 1;
+  if (missingTokens()) s.mt = missingTokens();
+  if (noRecoveryBox.checked) s.nr = 1;
   if (sourceInfoBox.checked) s.si = 1;
   if (defaultValueBox.checked) s.dv = 1;
   if (activeTab !== "tree") s.t = activeTab;
@@ -857,11 +865,14 @@ function applyState(s) {
   const unit = s.u === "bytes" ? "bytes" : "codepoints";
   const backend = ["closure", "bytecode", "bytecode-iterative"].includes(s.b) ? s.b : "";
   const recognize = !!s.r;
+  const missing = Number.isSafeInteger(s.mt) && s.mt > 0 ? s.mt : 0;
+  const noRecovery = !!s.nr;
   const sourceInfo = !!s.si;
   const defaultValue = !!s.dv;
   const changed = grammar !== grammarEditor.value || input !== inputEditor.value ||
     start !== requestedStart || unit !== unitSelect.value ||
     backend !== backendSelect.value || recognize !== recognizeBox.checked ||
+    missing !== missingTokens() || noRecovery !== noRecoveryBox.checked ||
     sourceInfo !== sourceInfoBox.checked || defaultValue !== defaultValueBox.checked;
   // Presentation-only navigation must preserve the editors' selection/scroll.
   if (grammar !== grammarEditor.value) grammarEditor.value = grammar;
@@ -870,9 +881,11 @@ function applyState(s) {
   unitSelect.value = unit;
   backendSelect.value = backend;
   recognizeBox.checked = recognize;
+  missingTokensInput.value = String(missing);
+  noRecoveryBox.checked = noRecovery;
   sourceInfoBox.checked = sourceInfo;
   defaultValueBox.checked = defaultValue;
-  if (s.u || s.b || s.r || s.si || s.dv) document.querySelector(".pg-options").open = true;
+  if (s.u || s.b || s.r || s.mt || s.nr || s.si || s.dv) document.querySelector(".pg-options").open = true;
   const gen = s.gen || {};
   $("gen-language").value = gen.language === "typescript" ? "typescript" : "go";
   $("gen-package").value = typeof gen.package === "string" ? gen.package : "parser";
@@ -908,7 +921,7 @@ inputEditor.ta.addEventListener("input", () => {
   scheduleParse();
   saveState();
 });
-for (const el of [unitSelect, backendSelect, recognizeBox, sourceInfoBox, defaultValueBox]) el.addEventListener("change", () => {
+for (const el of [unitSelect, backendSelect, recognizeBox, missingTokensInput, noRecoveryBox, sourceInfoBox, defaultValueBox]) el.addEventListener("change", () => {
   changeState();
   scheduleParse(0);
   saveState();
