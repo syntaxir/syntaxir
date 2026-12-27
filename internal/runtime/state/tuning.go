@@ -198,6 +198,8 @@ const (
 	// PassRestartStream starts the recovery pass at the beginning of the input although the strict
 	// pass kept a checkpoint.
 	PassRestartStream
+	// PassStreamFreshMemo gives the recovery pass of a stream no access to the strict pass's memo.
+	PassStreamFreshMemo
 )
 
 // The settings of Tuning.DocPassMut.
