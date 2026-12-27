@@ -82,6 +82,7 @@ A backend cell is `✓` where the mechanism acts on every parser of the backend,
 | [G370](mechanisms/G370-pooled-frames-reset-by-use.md) | Pooled VM Frames Reset by Use | Pooled frames of the Flow bodies of the iterative VM | — | — | ✓ | — | — | — | — | `sxir_reference_vm_frame_reset` (reference) |
 | [G550](mechanisms/G550-operators-rules-printed-per-rule.md) | Operators Rules Printed per Rule | Operators Rules of generated Go parsers | — | — | — | ✓ | ✓ | ✓ | — | `go-static-operators` |
 | [G560](mechanisms/G560-in-place-literal-misses.md) | In-Place Literal Misses | Literals compared in place by generated Go parsers, without U+FFFD | — | — | — | Partial | Partial | Partial | — | `literal-misses` |
+| [G610](mechanisms/G610-shared-rows-of-derived-tables.md) | Shared Rows of Derived Tables | Rows of the insertion and strict tables of generated Go parsers that equal the program's rows | — | — | — | Partial | Partial | Partial | — | `row-sharing` |
 | [M010](mechanisms/M010-first-character-dispatch.md) | First-Character Dispatch | Choices whose alternatives have known first characters | Partial | Partial | Partial | Partial | Partial | Partial | Partial | `dispatch`, `guards`, `trivia-guards`, `guarded-classes` |
 | [M020](mechanisms/M020-character-class-tests.md) | Character-Class Tests | Character classes in the engines | ✓ | ✓ | ✓ | — | — | — | — | `class-forms`, `sxir_reference_class_masks` (reference) |
 | [M030](mechanisms/M030-literal-matching.md) | Literal Matching | Literals over loaded input in the engine | ✓ | ✓ | ✓ | — | — | — | — | `sxir_reference_literals` (reference) |
@@ -152,6 +153,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](logs/175-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |
 | `method-sharing` | G010 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go, TypeScript | [136](logs/136-measured-effect-of-the-generation-flags.md) |
+| `row-sharing` | G610 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [237](logs/237-shared-rows-of-derived-tables.md) |
 | `spanless-values` | A300 | printer | opt-in | typed Go | [177](logs/177-spanless-typed-values.md) |
 | `ts-carry-fields` | G470 | printer | experiment | TypeScript | [208](logs/208-carry-fields-of-typescript-parsers.md) |
 | `ts-deep-calls` | G350 | printer | adopted (speed, memory, size) | TypeScript | [192](logs/192-heap-stack-typescript-rule-calls.md) |
