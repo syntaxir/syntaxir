@@ -48,7 +48,7 @@ func TestMemoryReleaseRequested(t *testing.T) {
 			for _, held := range c.held[:last] {
 				p.MemUsed = held
 				ctl.Check()
-				if p.RereadStop() != nil {
+				if p.RecoveryStop() != nil {
 					t.Fatalf("the check at %d bytes dropped what the recovery pass needs", held)
 				}
 			}
@@ -63,7 +63,7 @@ func TestMemoryReleaseRequested(t *testing.T) {
 			if released != 1 {
 				t.Errorf("the entries were released %d times; want once", released)
 			}
-			if got := p.RereadStop(); got == nil || got.Limit != limit || got.Used != start+c.held[last] || got.Requested != c.requested {
+			if got := p.RecoveryStop(); got == nil || got.Limit != limit || got.Used != start+c.held[last] || got.Requested != c.requested {
 				t.Errorf("the stop of the recovery pass is %+v; want %d used and %d requested", got, start+c.held[last], c.requested)
 			}
 		})

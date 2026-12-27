@@ -1,6 +1,9 @@
 package state
 
 import (
+	"slices"
+	"unsafe"
+
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -59,10 +62,37 @@ type StreamCheckpoint struct {
 	elems []*valueimpl.Node
 }
 
-// checkpointItem is an item that a sequence on the path matched before the item on the path.
+// checkpointItem is an item that a sequence on the path matched before the item on the path: its value
+// and its end, with the line and column of the end in a reader parse, whose recovery pass does not
+// read the input there again (resumeCommits).
 type checkpointItem struct {
-	v   *valueimpl.Node
-	end int
+	v         *valueimpl.Node
+	end       int
+	line, col int
+}
+
+// checkpointBytes returns the bytes of the checkpoint of p, which count against the memory limit
+// (spec/runtime/parsing.md#memory-limit) from the commit point that takes it, 0 before: the record,
+// its lists by their capacity, and the variables at the commit point as heldBytes counts those in
+// use. The values that it refers to are not among them: the strict pass counts them where it takes
+// their storage, and TakeCheckpoint keeps them counted for the recovery pass.
+func (p *Parser) checkpointBytes() uint64 {
+	ck := p.ck
+	if ck == nil || ck.count == 0 || p.tune.PassMut == PassUncountedCheckpoint {
+		return 0
+	}
+	n := uint64(unsafe.Sizeof(*ck)) + uint64(cap(ck.items))*uint64(unsafe.Sizeof(checkpointItem{}))
+	n += uint64(cap(ck.slots)+cap(ck.elems)) * ptrBytes
+	if ck.env != p.initEnv {
+		n += uint64(p.envLevels+1) * envNodeBytes
+	}
+	return n
+}
+
+// holdsValues reports whether the checkpoint refers to a value of the strict pass.
+func (ck *StreamCheckpoint) holdsValues() bool {
+	return len(ck.elems) > 0 || slices.ContainsFunc(ck.slots, func(v *valueimpl.Node) bool { return v != nil }) ||
+		slices.ContainsFunc(ck.items, func(it checkpointItem) bool { return it.v != nil })
 }
 
 // Count returns the number of elements of the streaming repetition before the commit point of the
@@ -85,12 +115,23 @@ func (p *Parser) KeepCheckpoints() {
 }
 
 // TakeCheckpoint returns the checkpoint that the strict pass on p recorded, or nil when no element
-// of the streaming repetition matched, and leaves p without one.
-func (p *Parser) TakeCheckpoint() *StreamCheckpoint {
+// of the streaming repetition matched, and leaves p without one. The storage of the values that the
+// checkpoint refers to stays counted under c, the control of the parse, until the parse ends: a value
+// keeps its chunk, so that is the storage of the strict pass's values, of which a stream that delivers
+// its elements has only what it keeps from before its repetition. A nil c counts nothing, for a parse
+// without a control and one that counts that storage itself.
+func (p *Parser) TakeCheckpoint(c *BudgetControl) *StreamCheckpoint {
 	ck := p.ck
 	p.ck, p.ckMode = nil, checkpointNone
 	if ck == nil || ck.count == 0 {
 		return nil
+	}
+	if c != nil && c.memP == p && p.tune.PassMut != PassUncountedCheckpoint && ck.holdsValues() {
+		n := p.strictValueBytes(c)
+		if StreamPrefixIsolation && p.Emit != nil {
+			n = p.MemKept
+		}
+		p.shareValues(c, n)
 	}
 	return ck
 }
@@ -166,13 +207,26 @@ func (p *Parser) TopBody(id int, rec bool) bool {
 }
 
 // CheckpointItem records v, the value of an item that a sequence on the path matched before the
-// item on the path, and its end, the position.
+// item on the path, and its end, the position. Like CheckpointSlot and Checkpoint, it does nothing in
+// a pass that has dropped its checkpoint (dropKept), which a top call that began to record does not
+// notice.
 func (p *Parser) CheckpointItem(v *valueimpl.Node) {
-	p.ck.items = append(p.ck.items, checkpointItem{v: v, end: p.Pos})
+	if p.ck == nil {
+		return
+	}
+	it := checkpointItem{v: v, end: p.Pos}
+	if p.anchored != nil {
+		it.line, it.col = p.lineCol(p.Pos)
+	}
+	p.ck.items = append(p.ck.items, it)
 }
 
 // CheckpointSlot records v, the value of a capture that the item recorded last made.
-func (p *Parser) CheckpointSlot(v *valueimpl.Node) { p.ck.slots = append(p.ck.slots, v) }
+func (p *Parser) CheckpointSlot(v *valueimpl.Node) {
+	if p.ck != nil {
+		p.ck.slots = append(p.ck.slots, v)
+	}
+}
 
 // RestoreItem returns the value of the next item that the resume replays and moves to its end.
 func (p *Parser) RestoreItem() *valueimpl.Node {
@@ -194,12 +248,19 @@ func (p *Parser) RestoreSlot() *valueimpl.Node {
 // Checkpoint records the checkpoint of the commit point at the position, the end of the count-th
 // element v of the streaming repetition, which matched the empty string if empty. A parse that
 // builds the value of the repetition (keep) and does not deliver its elements keeps v, for the list
-// of the repetition that the recovery pass continues.
+// of the repetition that the recovery pass continues. A reader parse that keeps input for its recovery
+// pass keeps it from the unit before the commit point, which a line-start anchor reads.
 func (p *Parser) Checkpoint(count int, empty bool, v *valueimpl.Node, keep bool) {
 	ck := p.ck
+	if ck == nil {
+		return
+	}
 	ck.pos, ck.count, ck.empty, ck.env = p.Pos, count, empty, p.Env
 	if keep && p.Emit == nil {
 		ck.elems = append(ck.elems, v)
+	}
+	if p.reread != nil {
+		p.keepRereadFrom(p.Pos - 1)
 	}
 }
 

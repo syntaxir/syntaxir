@@ -180,29 +180,30 @@ type Input struct {
 	// of a stream parse, and is nil for every other input.
 	streamLines *streamLines
 	// reread, when not nil, holds what the strict pass of a reader parse with recovery enabled lets
-	// go below its floor and its recovery pass, which reads the input again from its start, needs
-	// (KeepForReread): the units from the start of the input, unless the source is read again, and
-	// the strict entries of adoptable rules. They count against the memory limit. Where
-	// keeping them would pass it, the parse releases the entries, without which the recovery pass
-	// still runs, and then, if it must, the units, and runs its strict pass alone (dropReread,
-	// RereadStop).
+	// go below its floor and its recovery pass needs (KeepForReread): the units from where that pass
+	// reads the input again, unless the source is read again, and the strict entries of adoptable
+	// rules. They count against the memory limit. Where keeping them would pass it, the parse
+	// releases the entries, without which the recovery pass still runs, and then, if it must, the
+	// units, and runs its strict pass alone (dropKept, recoveryStop).
 	reread *rereadUnits
-	// rereadStop is the memory stop of the recovery pass of a parse that dropped what it kept for
-	// it.
-	rereadStop *runtime.LimitError
+	// recoveryStop is the memory stop of the recovery pass of a parse that dropped what its strict
+	// pass kept for it.
+	recoveryStop *runtime.LimitError
 }
 
 // rereadUnits is what the strict pass of a reader parse keeps below its floor for its recovery pass
-// (Input.reread): the units [0, end), copied as its watermark passes them, before they are dropped
-// or poisoned, when units holds, and the entries of the rules that keep reports, which a prune of
-// the memo or a store below the commit point would otherwise leave to the anchors or drop.
+// (Input.reread): the units [start, end), copied as its watermark passes them, before they are dropped
+// or poisoned, when units holds, none when start is at or after end, and the entries of the rules that
+// keep reports, which a prune of the memo or a store below the commit point would otherwise leave to
+// the anchors or drop. line and col are the line and column of start.
 type rereadUnits struct {
-	bs    []byte
-	rs    []rune
-	end   int
-	units bool
-	// keep reports, by rule ID of the strict program, the adoptable rules, whose entries a recovery
-	// pass can read (program.Rule.AdoptableIn); nil keeps no entry.
+	bs         []byte
+	rs         []rune
+	start, end int
+	line, col  int
+	units      bool
+	// keep reports, by rule ID of the strict program, the adoptable rules whose entries a recovery
+	// pass can read; nil keeps no entry.
 	keep []bool
 	// memo holds the kept entries below the base of the parse's memo, under their keys, and
 	// keyBytes the bytes of the keys that they alone hold.
