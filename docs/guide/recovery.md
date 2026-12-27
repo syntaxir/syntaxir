@@ -74,8 +74,8 @@ stream and in every other parse alike (see [Streaming](streaming.md)).
 
 - A valid input never takes an inserted token or a recovery, so adding `#recover` or `#missing` to a grammar does not
   change what valid inputs mean.
-- The errors of a recovered result start with the strict parse's error, followed by what was recovered. The strict
-  error is listed once when a recovered error is the same. So a parse with a nil error is a parse of a valid input,
+- The errors of a recovered result always start with the strict parse's error, followed by what was recovered; a
+  recovered error that is the same as the first is not listed again. So a parse with a nil error is a parse of a valid input,
   also when every recovery was made inside a lookahead, which keeps no error of its own.
 - If both runs fail, or recovery needs more tokens than `WithMissingTokens` allows, the error is the strict parse's:
   the first place where the input stops matching.
