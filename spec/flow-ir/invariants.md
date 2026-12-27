@@ -31,6 +31,12 @@ violation it finds in a function, naming the function. Every function that lower
 - DropTrail and FreeFrame appear only in a typed function.
 - The site of a SkipBegin is positive.
 
+## Insertion
+
+In a function that may insert missing tokens, one that calls Inserting, every class of an alternative tests the
+character that it consumes: the function enters an alternative although its guard fails, so a class cannot rely on the
+guard of its alternative.
+
 ## Tables
 
 Every immediate that names an expectation or a class names an entry of the module's [tables](functions.md#tables), and

@@ -78,7 +78,8 @@ type Form struct {
 	Fail string
 	Loop bool
 	// Guard is, for a class that begins a guarded alternative (core.Alt.GuardedClass), the choice
-	// whose guard peeked the class's character.
+	// whose guard peeked the class's character and accepted it. It is nil in a function that inserts
+	// missing tokens (OpInserting), which enters the alternative although the guard fails.
 	Guard *ChoiceForm
 	// Outer are the forms around this one, outermost first.
 	Outer []*Form

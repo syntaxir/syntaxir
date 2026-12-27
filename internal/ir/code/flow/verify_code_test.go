@@ -137,6 +137,9 @@ func TestVerifyModule(t *testing.T) {
 		// may have, is an error in it.
 		{"guarded in-place literal read in a traced function", fn{attrs: func(a *Attrs) { a.Document, a.Traced = true, true }, vars: []code.Param{ok},
 			body: guarded()}, "an in-place literal read in a traced function"},
+		{"class of a guarded alternative in a function that inserts", fn{attrs: func(a *Attrs) {
+			a.Forms = &Forms{Classes: []*Form{{Kind: FormClass, Guard: &ChoiceForm{}}}}
+		}, body: []code.Stmt{exitIfNot(call(OpInserting, nil))}}, "a class of a guarded alternative in a function that inserts missing tokens"},
 		{"terminal program in a traced function", fn{attrs: func(a *Attrs) { a.Traced = true }, vars: []code.Param{ok},
 			body: []code.Stmt{code.Assign("ok", &code.Unary{Op: "!", X: call(OpSkipTerminal, prim.TerminalProgram{})})}}, "a terminal program in a traced function"},
 		{"class run in a traced function", fn{attrs: func(a *Attrs) { a.Traced = true }, vars: []code.Param{ok},

@@ -313,6 +313,22 @@ func TestPassesFunction(t *testing.T) {
 	}
 }
 
+// TestGuardedClassesInsertion checks that the class of a guarded alternative tests its character itself in a
+// function that inserts missing tokens, which enters the alternative although the guard fails.
+func TestGuardedClassesInsertion(t *testing.T) {
+	env := testEnv{Target: Target{GuardedClasses: true}}
+	if l := lower(t, lowerdata.Options{}, &env); !guardedAdvance(l.m) {
+		t.Fatalf("without insertion, no class consumes the character of its guard:\n%s", l.text)
+	}
+	l := lower(t, lowerdata.Options{Inserts: true}, &env)
+	if !strings.Contains(l.text, string(flow.OpInserting)) {
+		t.Fatalf("the function keeps no guard that insertion passes over:\n%s", l.text)
+	}
+	if guardedAdvance(l.m) {
+		t.Errorf("a class consumes the character of a guard that insertion passes over:\n%s", l.text)
+	}
+}
+
 // TestLiteralMissesReplacement checks the literals whose miss literal-misses records directly: those
 // without U+FFFD, which an invalid byte of the input decodes to and an in-place comparison does not find;
 // a literal with it keeps matchLit as the only alternative of its comparison.

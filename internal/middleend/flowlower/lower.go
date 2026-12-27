@@ -1154,7 +1154,9 @@ func (l *lowerer) choice(n *core.Choice, s *scope, build bool, fail string) code
 				l.demandChar()
 				l.emit(p)
 			}
-			if a.GuardedClass {
+			// A parse that inserts missing tokens evaluates the alternative whatever the next character
+			// is, so there the class tests the character itself.
+			if a.GuardedClass && !l.opts.Inserts {
 				guarded = leadingClass(a.Body)
 			}
 			skip := l.label()

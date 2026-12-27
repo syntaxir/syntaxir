@@ -34,6 +34,8 @@ import (
 //   - the operations of the runs that a Document parse resumes are in functions lowered for
 //     Documents only, and a run starts at a positive site;
 //   - flow.inDocument is in functions lowered for Documents only;
+//   - in a function that may insert missing tokens (OpInserting), no class form is the class of a
+//     guarded alternative (Form.Guard), whose guard need not have accepted the class's character;
 //   - the module's attributes are its tables (prim.Tables) or none, and each immediate that indexes
 //     them indexes an entry (prim.VerifyTables).
 func VerifyModule(m *code.Module) error {
@@ -103,6 +105,9 @@ func verifyFunc(fn *code.Func) error {
 		}
 	}
 	v := &flowVerifier{a: a, labels: map[string]bool{}}
+	if a.Forms != nil {
+		v.guarded = slices.ContainsFunc(a.Forms.Classes, func(f *Form) bool { return f.Guard != nil })
+	}
 	v.label(fn.Body.Label)
 	v.block(fn.Body)
 	if v.err == nil {
@@ -120,7 +125,9 @@ type flowVerifier struct {
 	loops []*code.Loop // the enclosing loops, innermost last
 	// labels holds the labels of the blocks and loops seen so far.
 	labels map[string]bool
-	err    error
+	// guarded reports that a class form of the function relies on the guard of its alternative (Form.Guard).
+	guarded bool
+	err     error
 }
 
 func (v *flowVerifier) fail(format string, args ...any) {
@@ -216,6 +223,10 @@ func (v *flowVerifier) call(c *code.Call) {
 	case OpInDocument:
 		if !a.Document {
 			v.fail("%s outside a function lowered for Documents", c.Callee)
+		}
+	case OpInserting:
+		if v.guarded {
+			v.fail("a class of a guarded alternative in a function that inserts missing tokens")
 		}
 	case OpCommit:
 		v.guard(c)
