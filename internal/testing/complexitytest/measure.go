@@ -197,6 +197,27 @@ type Series struct {
 	Costs []Cost
 }
 
+// Measure measures the control on the parser p at sizes with backend b (the package function
+// Measure): leniently if the control is Invalid, and then only if the parse of every input fails
+// with a syntax error, so that the input keeps its recovery pass.
+func (c Control) Measure(p *engine.Parser, sizes []int, b engine.Backend, cap uint64) (Series, error) {
+	if !c.Invalid {
+		return Measure(p, c.Input, sizes, b, cap)
+	}
+	s := Series{Sizes: sizes}
+	for _, n := range sizes {
+		cost, err := StepsLenient(p, c.Input(n), b, cap)
+		if err == nil && cost.ParseErr == nil && !cost.Capped {
+			err = errors.New("complexitytest: the input of an invalid control parses")
+		}
+		if err != nil {
+			return s, fmt.Errorf("size %d: %w", n, err)
+		}
+		s.Costs = append(s.Costs, cost)
+	}
+	return s, nil
+}
+
 // Measure builds the input of every size with build, checks that it parses, and measures the
 // cost with the untraced Steps. The sizes are n, 2n and 4n for the three-point series of the
 // suite; any number of doubling sizes is accepted.
