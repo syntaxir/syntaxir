@@ -12,8 +12,9 @@
 #           beside either when docs/, spec/, site/ or README.md changed, and docs alone when nothing else applies. It
 #           prints the levels and the reason, and chooses docs and engine when the changes or the affected packages
 #           cannot be computed.
-#   docs    go vet ./..., the tests of the site module, and a site build with its link check (without the WebAssembly
-#           binary, which the playground checks cover).
+#   docs    go vet ./..., the check that every test that docs/design/proof-evidence.md names is declared, the tests of
+#           the site module, and a site build with its link check (without the WebAssembly binary, which the
+#           playground checks cover).
 #   code    go build ./..., go vet ./..., go vet under each sxir_* build tag of the packages whose files the
 #           tag selects or removes (hack/vet-tags.sh), and
 #           go test of the packages that changed since REV and of every package that depends on them
@@ -296,6 +297,8 @@ fi
 
 if want docs; then
 	step vet 'go vet ./...' 'go vet ./...'
+	# The package of the check is no package that a documentation change affects, so the level names its test.
+	step proof-evidence 'go test ./internal/testing/archtest, only the test names of the proof evidence page' 'go test -count=1 -run "^TestProofEvidenceNames" ./internal/testing/archtest'
 	if docs_changed; then
 		step site-test 'cd site && go test ./...' 'cd site && go test -count=1 ./...'
 		step site-build 'site/build.sh -wasm=false (builds into a temporary directory, checks links)' 'out=$(cd -P "$(mktemp -d "${TMPDIR:-/tmp}/gate-site.XXXXXX")" && pwd) && trap "rm -rf \"$out\"" EXIT && site/build.sh -out "$out/dist" -wasm=false'
@@ -569,7 +572,7 @@ run_step() {
 	# The light steps, by name: short steps, which the dispatcher's standing release of light jobs covers
 	# (hack/memguard-lib.sh mg_q_released). Every other step is heavy unless its recorded history shows it small
 	# (hack/memguard.sh plan).
-	case $n in build | vet | vet-tags | site-test | site-build | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
+	case $n in build | vet | vet-tags | proof-evidence | site-test | site-build | generate | test.internal.testing.archtest | test-long.internal.testing.archtest) mc=light ;; esac
 	# shellcheck disable=SC2206 # ENV is words NAME=VALUE without blanks (step)
 	[ -z "${3:-}" ] || e=($3)
 	case $wrap in
