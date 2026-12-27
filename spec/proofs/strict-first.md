@@ -74,8 +74,10 @@ it uses them.
   a syntax error $E_s$, the recovery pass runs. If the recovery pass succeeds,
   the parse returns its value and its diagnostics: $E_s$ first, then the
   recovered errors of the recovery pass in their order, without the first of
-  them that is equal to $E_s$ (the same position, expected items and
-  messages), if there is one. Later errors equal to $E_s$ are kept. The
+  them that is equal to $E_s$, if there is one. Two errors are equal when
+  they have the same position and the same messages of `@error` labels and,
+  when they carry no message, the same expected items; the expected items
+  that a label hides are not compared. Later errors equal to $E_s$ are kept. The
   dropped error is no diagnostic: a diagnostic callback does not receive it and a
   diagnostic limit does not count it. A stream delivers
   $E_s$ with the first element that the recovery pass delivers, before it,
@@ -296,10 +298,23 @@ the strict memo was stored by a strict pass and is sound for it. When both
 memos hold an entry of $\kappa$, both are sound for the recovery pass, so
 the order of the lookup changes no outcome. $\square$
 
-The proof needs the recovery analysis to prove that the body always succeeds.
-A proof in the strict analysis alone is not enough: the skip's calls can add a
-cycle in the recovery analysis, and on that cycle the body can read a failing
-seed and fail.
+The proof reads the proof of success in the recovery analysis. For one
+`#recover` on its own, a proof in the strict analysis is not enough: the skip
+of another, fallible `#recover` can add a cycle in the recovery analysis, and
+on that cycle the body can read a failing seed and fail. For a rule, the two
+analyses give the same answer: whenever the strict analysis proves the body of
+every `#recover` reachable from the rule always succeeds, the recovery
+analysis proves it too, so the strict and the recovery definition of
+pass-independence give every rule the same bit. *Argument, in outline.* A
+cycle of the recovery analysis that the strict analysis lacks uses the call of
+a skip. Every `#recover` that the rule reaches is sure in the strict analysis,
+so a cycle that would block the proof of one of their bodies passes through
+the callee of that body and, by a skip call, through the rule of a sure
+`#recover`. From that rule its body's call leads to the sure callee, and the
+part of the cycle from that callee back to the rule uses no skip call, so the
+two close a cycle of the strict analysis through the callee. That cycle
+would block the strict proof too, which contradicts it. Lemma 2 does not use
+this result.
 
 Without pass-independence an entry does not carry over. With
 `rule r = "a" #recover(skip=[a-z])`, a call of `r` on `b` fails in the strict
