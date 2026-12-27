@@ -356,6 +356,10 @@ type Label struct {
 type Recover struct {
 	base
 	Body, Skip Node
+	// Sure reports that the facts of the module (corepass.Compute) prove that Body always succeeds,
+	// so that the recovery never runs: the lowering leaves out the skip and the error, and the
+	// rule's Recovers fact does not count the recovery.
+	Sure bool
 }
 
 // Missing is #missing: matches the literal or, while missing-token insertion is active, inserts

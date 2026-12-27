@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -90,8 +91,8 @@ func TestCompiledStrictPart(t *testing.T) {
 // TestModuleRecoveryMarks checks the marks of recovery of a compiled module: the rules that reach a
 // fallible #recover are marked recovers, those that do not are pass-independent in a parse without
 // insertion, and in one with insertion when they do not reach #missing either,
-// a loaded program reads the marks of its start rule, and a loader refuses marks that are not closed
-// under calls.
+// a loaded program reads the marks of its start rule, and a loader refuses marks that differ from
+// the code (bytecode.Validate) or between the modules of the file.
 func TestModuleRecoveryMarks(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `@start(default)
@@ -131,23 +132,48 @@ rule gap = "," #missing`)
 			t.Errorf("start %q: recovers %v, want %v", start, got, want)
 		}
 	}
-	// Clearing the mark of a rule that calls a rule marked recovers is refused; clearing that of the
-	// rule that holds the recovery is not, as the marks are not checked against the code.
+	// A forged mark is refused: one cleared on the rule that holds the recovery, on a rule that calls
+	// it, or set on a rule that reaches no test for a strict pass, in the module or in its insertion
+	// module.
 	ins, err := prog.insertionProgram()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, refused := range map[string]bool{"main": true, "item": false} {
-		bad := *m
-		bad.Rules = append([]bytecode.RuleInfo(nil), m.Rules...)
+	forge := func(mod *bytecode.Module, name string) *bytecode.Module {
+		bad := *mod
+		bad.Rules = append([]bytecode.RuleInfo(nil), mod.Rules...)
 		for i := range bad.Rules {
 			if bad.Strings[bad.Rules[i].Name] == name {
-				bad.Rules[i].Recovers = false
+				bad.Rules[i].Recovers = !bad.Rules[i].Recovers
 			}
 		}
-		_, _, err := LoadProgram(encodeCompiled("", CompiledParse, &bad, ins.Module(), nil))
-		if refused && (err == nil || !strings.Contains(err.Error(), "not marked recovers")) || !refused && err != nil {
-			t.Errorf("%s unmarked: loaded (%v)", name, err)
+		return &bad
+	}
+	for _, name := range []string{"main", "item", "word"} {
+		if _, _, err := LoadProgram(encodeCompiled("", CompiledParse, forge(m, name), ins.Module(), nil)); err == nil || !strings.Contains(err.Error(), "recovers") {
+			t.Errorf("%s forged in the module: loaded (%v)", name, err)
+		}
+		if _, _, err := LoadProgram(encodeCompiled("", CompiledParse, m, forge(ins.Module(), name), nil)); err == nil {
+			t.Errorf("%s forged in the insertion module: loaded", name)
+		}
+	}
+	// The modules of a file agree on the marks of their rules (sameRecoveryMarks), which the
+	// loader checks besides each module's marks against its code.
+	if !sameRecoveryMarks(m, ins.Module()) {
+		t.Error("the module and its insertion module disagree on the marks")
+	}
+	for _, name := range []string{"item", "gap"} {
+		bad := forge(ins.Module(), name)
+		if name == "gap" {
+			for i := range bad.Rules {
+				if bad.Strings[bad.Rules[i].Name] == "gap" {
+					bad.Rules[i].Recovers = false
+					bad.Rules[i].Missing = !bad.Rules[i].Missing
+				}
+			}
+		}
+		if sameRecoveryMarks(m, bad) {
+			t.Errorf("a forged mark of %s in the insertion module agrees with the module", name)
 		}
 	}
 }
@@ -233,5 +259,41 @@ func TestStrictPassMemoOfSkipCalls(t *testing.T) {
 	}
 	if _, _, err := LoadProgram(encodeCompiled("s", CompiledParse, lead.Module(), nil, &bad)); err == nil || !strings.Contains(err.Error(), "does not match") {
 		t.Errorf("a strict module that does not memoize s: loaded (%v)", err)
+	}
+}
+
+// TestSureRecoveryHasNoStrictTest checks that a #recover whose expression the facts prove always
+// succeeds is lowered without a test for a strict pass, so that its rule, which the facts do not
+// mark recovers, has code that agrees with the mark and loads, and that a mark set on it is refused.
+func TestSureRecoveryHasNoStrictTest(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, `rule main = empty #recover(skip=main)
+rule empty = ""`)
+	m := prog.Module()
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		if r.Recovers {
+			t.Errorf("rule %s is marked recovers", m.Strings[r.Name])
+		}
+		for _, f := range []*bytecode.Flow{m.Flows[i], m.Streams[i]} {
+			if f != nil && slices.ContainsFunc(f.Code, func(in bytecode.FlowInstr) bool { return in.Op == bytecode.FlowStrict }) {
+				t.Errorf("rule %s tests for a strict pass", m.Strings[r.Name])
+			}
+		}
+	}
+	data, err := prog.Marshal("main", CompiledParse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadProgram(data); err != nil {
+		t.Fatal(err)
+	}
+	bad := *m
+	bad.Rules = append([]bytecode.RuleInfo(nil), m.Rules...)
+	for i := range bad.Rules {
+		bad.Rules[i].Recovers = true
+	}
+	if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, nil, nil)); err == nil || !strings.Contains(err.Error(), "reaches no test") {
+		t.Errorf("forged marks: loaded (%v)", err)
 	}
 }

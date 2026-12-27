@@ -812,6 +812,17 @@ func (c *computer) memo() {
 		}
 		return false
 	}
+	// Every recovery of the module, in the rules that share the facts of another too, records whether
+	// its expression is proven to succeed, which the lowering reads (core.Recover.Sure).
+	for _, r := range c.m.Rules {
+		if r != nil {
+			core.Walk(r.Body, func(n core.Node) {
+				if n, ok := n.(*core.Recover); ok {
+					n.Sure = c.alwaysSucceeds(n.Body, plainAnalysis)
+				}
+			})
+		}
+	}
 	missing, recovers := make([]bool, len(c.m.Rules)), make([]bool, len(c.m.Rules))
 	for _, id := range c.order {
 		r := &c.rules[id]
@@ -822,7 +833,7 @@ func (c *computer) memo() {
 			case *core.Missing:
 				missing[id] = true
 			case *core.Recover:
-				if !c.alwaysSucceeds(n.Body, plainAnalysis) {
+				if !n.Sure {
 					recovers[id] = true
 				}
 			}

@@ -2194,7 +2194,9 @@ func slotOf(slots []core.Slot, name string) int {
 // recover lowers #recover in a framed function. The expectations recorded inside are isolated;
 // when the body fails, the parser state goes back to the mark, the skip expression consumes at
 // least one character, and the error is recorded and is the value. In a strict pass (flow.strict)
-// a body that fails fails the recovery, with the expectations it recorded.
+// a body that fails fails the recovery, with the expectations it recorded. A recovery whose body the
+// facts prove always succeeds (core.Recover.Sure) is lowered as that inert recovery alone, so that
+// the code of a rule tests for a strict pass exactly where its Recovers fact counts a recovery.
 func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) code.Expr {
 	l.emit(&code.Comment{Text: "Recovery inlined under the runtime-owned frame."})
 	m := l.mark(s, n, true)
@@ -2213,7 +2215,18 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 	}
 	l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
 	l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
-	if l.used[f] {
+	switch {
+	case l.used[f] && n.Sure:
+		// The facts prove that the body always succeeds, so the recovery never runs: a failure of
+		// the body's code, which no parse reaches, fails as an inert recovery does, without a test
+		// for a strict pass.
+		l.exit(done)
+		l.close(bf)
+		l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
+		l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
+		l.exit(fail)
+		l.close(bd)
+	case l.used[f]:
 		l.exit(done)
 		l.close(bf)
 		l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
@@ -2238,7 +2251,7 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		l.emit(do(flow.OpMergeExpected, nil, use(far), use(exps)))
 		l.exit(fail)
 		l.close(bd)
-	} else {
+	default:
 		l.close(bf)
 		l.close(bd)
 	}

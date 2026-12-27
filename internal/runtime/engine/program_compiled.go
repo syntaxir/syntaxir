@@ -296,7 +296,7 @@ func LoadProgram(data []byte) (*Program, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		if moduleInserts(ins) != moduleInserts(m) || !sameStarts(m, ins) {
+		if moduleInserts(ins) != moduleInserts(m) || !sameStarts(m, ins) || !sameRecoveryMarks(m, ins) {
 			return nil, "", errors.New("invalid compiled grammar: the insertion module does not match the module of the grammar")
 		}
 		p.insertion, p.HasMissing = true, true
@@ -314,7 +314,7 @@ func LoadProgram(data []byte) (*Program, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		if moduleInserts(strict) != moduleInserts(m) || !sameStarts(m, strict) || !strictMemoCovers(m, strict) {
+		if moduleInserts(strict) != moduleInserts(m) || !sameStarts(m, strict) || !sameRecoveryMarks(m, strict) || !strictMemoCovers(m, strict) {
 			return nil, "", errors.New("invalid compiled grammar: the strict module does not match the module of the grammar")
 		}
 		p.HasMissing = prog.HasMissing
@@ -358,6 +358,29 @@ func moduleInserts(m *bytecode.Module) bool {
 		}
 	}
 	return false
+}
+
+// sameRecoveryMarks reports whether every rule of the validated module part that the validated module
+// m has too, by name and by being a value-free twin, carries the same marks of recovery (Missing
+// and Recovers): a parse decides whether recovery is enabled and which rules are pass-independent
+// from the marks of whichever module its pass runs, so the modules of a file must agree on them.
+func sameRecoveryMarks(m, part *bytecode.Module) bool {
+	type key struct {
+		name string
+		twin bool
+	}
+	marks := make(map[key][2]bool, len(m.Rules))
+	for i := range m.Rules {
+		r := &m.Rules[i]
+		marks[key{m.Strings[r.Name], r.ValueFreeTwin}] = [2]bool{r.Missing, r.Recovers}
+	}
+	for i := range part.Rules {
+		r := &part.Rules[i]
+		if mk, ok := marks[key{part.Strings[r.Name], r.ValueFreeTwin}]; ok && mk != [2]bool{r.Missing, r.Recovers} {
+			return false
+		}
+	}
+	return true
 }
 
 // strictMemoCovers reports whether the validated strict module strict memoizes every call that the
