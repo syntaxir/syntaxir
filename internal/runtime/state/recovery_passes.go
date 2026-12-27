@@ -217,8 +217,9 @@ func (c *BudgetControl) HoldPassStorage(p *Parser) {
 // the recovery pass reads and never stores in, so that the storage of every other entry, and of the
 // first-call records, goes with p's scratch, which can then be released before the recovery pass
 // takes a scratch. The results that the dependency memo keeps in contexts are never in the table:
-// they are dropped when their growth ends, and a seed that grows is no result of a call. A table
-// without entries is not taken.
+// they are dropped when their growth ends, and a seed that grows is no result of a call. A pass that
+// resumes from the checkpoint of p reads no entry before its commit point (CallTop), so those are not
+// taken. A table without entries is not taken either.
 //
 // The entries of a reader parse that commits include those that the anchors took when the memo was
 // pruned past them (Anchor.memo), which are results at the anchors' positions like any other.
@@ -260,13 +261,16 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 			}
 		}
 	}
+	if p.ck.Count() > 0 {
+		base = max(base, p.ck.pos)
+	}
 	shared := &MemoTable{Base: base}
 	dropped := 0
 	values := false
 	keys := map[*any]struct{}{}
 	var keyBytes uint64
 	hand := func(pos int, e *MemoEntry) {
-		if e.Growing || !reads(e.Rule) {
+		if e.Growing || pos < base || !reads(e.Rule) {
 			dropped++
 			return
 		}

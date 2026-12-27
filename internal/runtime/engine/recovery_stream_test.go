@@ -307,6 +307,104 @@ rule item = "b" ";" #missing`, "b"},
 	}
 }
 
+// TestStreamRecoverySharesStrictMemo checks that the recovery pass of a stream reads the entries
+// that the strict pass stored for an adoptable rule at or after the commit point: it returns
+// what a pass with a memo of its own returns (state.PassStreamFreshMemo) and counts fewer units.
+func TestStreamRecoverySharesStrictMemo(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(`@start
+rule main = xs:item* #stream $$
+rule item = w:word ";" / w:word "!" #missing
+rule word = l l
+rule l = [a-z]`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const input = "ab;cd"
+	for _, b := range streamBackends {
+		q := p.OnBackend(b)
+		fresh := q.WithTuning(state.Tuning{PassMut: state.PassStreamFreshMemo})
+		var shared, own uint64
+		got := streamed(q, input, withUnits(&shared, recovering)...)
+		want := streamed(fresh, input, withUnits(&own, recovering)...)
+		if !got.equal(want) || got.err == "" {
+			t.Errorf("%v: %v, with a memo of its own %v", b, got, want)
+		}
+		if shared >= own {
+			t.Errorf("%v: %d units, with a memo of its own %d", b, shared, own)
+		}
+	}
+}
+
+// strictEntries returns the positions of the first and the last entry of the strict memo that the
+// parser of the trace event e reads, and whether it reads any.
+func strictEntries(e engine.TraceEvent) (first, last int, ok bool) {
+	t := state.TraceParser(e).StrictMemo
+	if t == nil {
+		return 0, 0, false
+	}
+	t.EachAt(func(pos int, _ *state.MemoEntry) {
+		if !ok {
+			first, last, ok = pos, pos, true
+		}
+		first, last = min(first, pos), max(last, pos)
+	})
+	return first, last, ok
+}
+
+// TestStreamRecoveryDropsStrictMemo checks that the recovery pass of a stream takes no entry of the
+// strict memo before the commit point that it resumes at, and that its commits drop the strict
+// entries with its own: after a commit it holds none 1024 units or more before the commit point
+// (spec/runtime/streaming.md#memory).
+func TestStreamRecoveryDropsStrictMemo(t *testing.T) {
+	t.Parallel()
+	prog := enginetest.MustCompile(t, `rule main = xs:item* #stream $$
+rule item = long "!" / word ";" #missing " "
+rule long = (word "," / word " ")+
+rule word = l l l l l l l l
+rule l = [a-z]`)
+	const words = 600
+	for _, b := range streamBackends {
+		// The strict pass commits the first element and stores word at every word after it, in long,
+		// which calls it twice there and which no "!" ends; the recovery pass ends each word with an
+		// inserted ";".
+		input := "abcdefgh; " + strings.Repeat("abcdefgh ", words)
+		commit, resumed, spread, elements := 0, false, 0, 0
+		o := engine.ParseOptions{Backend: b, MissingTokens: words + 1, Trace: func(e engine.TraceEvent) {
+			if e.Rule != "item" {
+				return // the check visits every entry
+			}
+			first, last, ok := strictEntries(e)
+			if !ok {
+				return
+			}
+			if !resumed {
+				resumed = true
+				if first < 10 {
+					t.Errorf("%v: the recovery pass takes a strict entry at %d, before the commit point 10", b, first)
+				}
+			}
+			spread = max(spread, last-first)
+			if first <= commit-1024 {
+				t.Errorf("%v: a strict entry at %d after the commit point %d", b, first, commit)
+			}
+		}}
+		err := prog.ParseStreamWith("main", strings.NewReader(input), func(value.Node) error {
+			// The element delivered ends at the commit point: the first after 10 units, each other 9.
+			commit = 10 + 9*elements
+			elements++
+			return nil
+		}, o)
+		var errs value.SyntaxErrors
+		if !errors.As(err, &errs) || elements != words+1 {
+			t.Fatalf("%v: %d elements, error %v", b, elements, err)
+		}
+		if !resumed || spread < 2048 {
+			t.Errorf("%v: the recovery pass reads strict entries over %d units, too few for the test", b, spread)
+		}
+	}
+}
+
 // TestStreamRecoveryRecursiveStartDiagnostics checks the diagnostics of the recovery pass of a stream
 // whose start rule a nested call reaches, so that its top call is memoized and takes a mark of the
 // recovered errors: the commits settle the errors before them, and the strict pass's error, which

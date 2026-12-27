@@ -499,6 +499,11 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	if err != nil {
 		return err
 	}
+	if ps.mut == state.PassStreamFreshMemo {
+		reads = nil
+	}
+	// The recovery pass reads the entries of the adoptable rules that the strict pass stored at or
+	// after the commit point (state.Parser.MemoLookup); it stores its own results in a memo of its own.
 	q, err := ps.recoveryParser(p, active, o.Backend, optionsFamily(o), strictErr, control, reads, nil, true)
 	if err != nil {
 		return err
