@@ -82,8 +82,19 @@ func TestRecycleScratchStacks(t *testing.T) {
 	}
 	c := &BudgetControl{}
 	c.limits.Memory = 1
-	if c.attachTypedMemory(p, &fakeStacks{}); p.stacks != nil {
-		t.Error("a parse with a Memory limit takes the stacks of an earlier parse")
+	c.attachTypedMemory(p, ext)
+	if p.stacks == nil {
+		t.Error("a parse with a Memory limit drops the stacks of an earlier parse")
+	}
+	// The count of the stack that the next parse takes starts at nothing, whatever storage it keeps.
+	next := &fakeStacks{}
+	next.LendStacks(p.stacks)
+	if n := next.MemoryBytes(); n != 0 || cap(next.s.vals) < 100 {
+		t.Errorf("a lent stack of capacity %d counts %d bytes before its use", cap(next.s.vals), n)
+	}
+	next.s.Push(new(int))
+	if n := next.MemoryBytes(); n != ptrBytes {
+		t.Errorf("a lent stack with one element counts %d bytes", n)
 	}
 	big := &fakeStacks{s: Stack[*int]{vals: make([]*int, scratchKeepBytes/ptrBytes+1)}}
 	p.Ext = big

@@ -129,8 +129,8 @@ func TestPrepareTextInput(t *testing.T) {
 			t.Errorf("unit %d, max %d: %+v, want length %d", tc.unit, tc.max, le, tc.want)
 		}
 	}
-	// Input makes no control of its own: with the budget unlimited the batch check is the whole of it.
-	o := prepareText(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited, Input: 100}}, text)
+	// Input makes no control of its own: with compute and memory unlimited the batch check is the whole of it.
+	o := prepareText(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: sxirruntime.Unlimited, Input: 100}}, text)
 	if o.control != nil {
 		t.Fatal("a finite Input made a control")
 	}
@@ -219,10 +219,16 @@ func TestLazyInputCount(t *testing.T) {
 			}
 		}
 	}
-	// An explicit compute limit and a parser without controls need no count.
+	// Explicit limits and a parser without controls need no count. An explicit compute limit alone keeps
+	// it, for the default memory limit, but stops the parse without it.
 	s := strings.Repeat("é", 2000)
-	if o := prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints, limits: sxirruntime.Limits{Compute: 5}}, s); o.lazyCount.pending() {
-		t.Fatal("an explicit compute limit left a count pending")
+	if o := prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints, limits: sxirruntime.Limits{Compute: 5, Memory: sxirruntime.Unlimited}}, s); o.lazyCount.pending() {
+		t.Fatal("explicit limits left a count pending")
+	}
+	p := &Parser{}
+	p.startUnits(prepareText(parseOptions{controls: true, unit: sxirinput.CodePoints, limits: sxirruntime.Limits{Compute: 5}}, s))
+	if le := limitPanic(t, func() { p.Units = 6; p.PollUnits() }); le == nil || le.Kind != sxirruntime.LimitCompute || le.Limit != 5 || !p.units.lazy.pending() {
+		t.Fatalf("an explicit compute limit of 5 under the default memory limit: %v (count pending %t)", le, p.units.lazy.pending())
 	}
 	if o := prepareText(parseOptions{unit: sxirinput.CodePoints}, s); o.lazyCount.pending() || o.unitsLimit != 0 {
 		t.Fatal("a parser without controls got a budget")

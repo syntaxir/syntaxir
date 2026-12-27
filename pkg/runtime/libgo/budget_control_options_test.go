@@ -38,7 +38,7 @@ func TestUnitsObserveContextWithoutLimits(t *testing.T) {
 		t.Fatal("a compute limit made no control, or one that counts memory")
 	}
 	ctx := &pollCounter{Context: context.Background(), done: make(chan struct{}), cancelAt: 3}
-	o := prepareOptions(parseOptions{controls: true, context: ctx, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}}, 0, false)
+	o := prepareOptions(parseOptions{controls: true, context: ctx, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited, Memory: sxirruntime.Unlimited}}, 0, false)
 	if o.control == nil || o.control.memoryControl() != nil {
 		t.Fatal("a cancelable context made no control, or one that counts memory")
 	}

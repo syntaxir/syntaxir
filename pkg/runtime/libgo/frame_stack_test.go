@@ -20,7 +20,7 @@ func TestFrameStackRewind(t *testing.T) {
 		f.Vals[4] = nodeOfData(new(valueimpl.NewString(nil, 0, 0, "inner", 0)))
 		taken = append(taken, f)
 	}
-	held := p.captureScratch.bytes()
+	held := p.stackBytes()
 	p.RewindFrames(m)
 	if p.FrameTop() != m || D(outer.Vals[1]).Text() != "outer" {
 		t.Fatal("rewind changed a frame taken before the mark")
@@ -37,8 +37,12 @@ func TestFrameStackRewind(t *testing.T) {
 			}
 		}
 	}
-	if got := p.captureScratch.bytes(); got != held || got == 0 {
-		t.Fatalf("memory count %d after the rewind, want the capacity %d", got, held)
+	// The storage in use falls with the rewind, and the count of the stacks keeps the most it observed.
+	if got := p.captureScratch.bytes(); got == 0 || got >= held {
+		t.Fatalf("%d bytes in use after the rewind, want fewer than the %d before it", got, held)
+	}
+	if got := p.stackBytes(); got != held {
+		t.Fatalf("memory count %d after the rewind, want the peak %d", got, held)
 	}
 	again := p.NewFrame(5)
 	if again != taken[0] || &again.Vals[0] != &p.captureScratch.slots[0][2] {
