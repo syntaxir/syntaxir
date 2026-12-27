@@ -55,10 +55,15 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	if strictErr == nil {
 		return result, err
 	}
+	strict := active
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return PrefixResult{}, err
 	}
-	p = ps.startRecoveryPass(p, active, control, false, nil)
+	q, err := ps.startRecoveryPass(p, strict, active, o.Backend, optionsFamily(o), control, false, nil)
+	if err != nil {
+		return PrefixResult{}, err
+	}
+	p = q
 	result, err = active.runPrefixPass(p, o, start, input, control, recoveryPass)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {

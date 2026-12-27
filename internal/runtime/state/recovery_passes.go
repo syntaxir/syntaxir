@@ -108,3 +108,93 @@ func (c *BudgetControl) ReleasePass() {
 	c.memoryCounts = memoryCounts{retained: c.retained}
 	c.memP = nil
 }
+
+// HandStrictEntries gives q, the parser of the recovery pass that follows the strict pass that
+// ended on p, the entries of p's memo that the recovery pass may read (q.StrictMemo): those of the
+// rules for which reads reports true, which are the rules that some rule of the recovery pass reads
+// the strict memo for (Rule.StrictID). Those are pass-independent rules, whose entries are sound for
+// the recovery pass (spec/proofs/strict-first.md, Lemma 2). The entries are copied into a table of
+// their own, which q reads and never stores in, so that the storage of every other entry, and of
+// the first-call records, goes with p's scratch. The results that the dependency memo keeps in
+// contexts are never in the table: they are dropped when their growth ends, and a seed that grows
+// is no result of a call. A table without entries is not handed over.
+//
+// The memory of the handed entries stays counted under c: the table by its own count, which
+// MemoryUsed reads through q, and the keys of the entries and the storage of the strict pass's
+// values, which entries with values keep reachable, in c.shared. The values are counted by the
+// chunks that the strict pass took, as a stream counts what its memo entries may keep after a commit
+// (memoryCounts.pending): a value keeps its chunk. A table whose entries hold no value, as in a
+// recognition, keeps none of them. It is safe on a nil c.
+func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule int32) bool) {
+	t := p.Memo
+	if t == nil || reads == nil || p.tune.ShareMut == ShareOff {
+		return
+	}
+	if p.tune.ShareMut == ShareDependent {
+		t.EachAt(func(pos int, e *MemoEntry) {
+			if !e.Growing {
+				q.Memo.Put(MemoKey{Rule: int(e.Rule), Pos: pos, Min: int(e.Min), Env: e.EnvKey(), MissingSilent: e.missingSilent}, q.Memo.adopt(e))
+			}
+		})
+		return
+	}
+	shared := &MemoTable{Base: t.Base}
+	dropped := 0
+	values := false
+	keys := map[*any]struct{}{}
+	var keyBytes uint64
+	t.EachAt(func(pos int, e *MemoEntry) {
+		if e.Growing || !reads(e.Rule) {
+			dropped++
+			return
+		}
+		env := e.EnvKey()
+		shared.Put(MemoKey{Rule: int(e.Rule), Pos: pos, Min: int(e.Min), Env: env, MissingSilent: e.missingSilent}, shared.adopt(e))
+		values = values || e.Node != nil
+		if len(env) > 0 {
+			if _, met := keys[&env[0]]; !met {
+				keys[&env[0]] = struct{}{}
+				keyBytes += uint64(len(env)) * anyBytes
+			}
+		}
+	})
+	if p.tune.ShareMut == ShareContextKept {
+		for _, k := range p.keptSeedResults {
+			if reads(int32(k.key.Rule)) {
+				e := shared.adopt(k.e)
+				e.setPresent(shared, ^uint32(0))
+				shared.Put(k.key, e)
+			}
+		}
+	}
+	if st := p.tune.Handoff; st != nil {
+		st.Handed, st.Dropped = shared.Len(), dropped
+	}
+	if shared.Len() == 0 {
+		return
+	}
+	q.StrictMemo = shared
+	if c == nil || c.memP != p {
+		return
+	}
+	carried := keyBytes
+	if values {
+		carried = saturatingAdd(carried, p.MemUsed+p.MemKept+uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes+c.values)
+	}
+	c.shared = carried
+}
+
+// adopt returns an entry of t with the result of e, an entry of another table, with records of
+// its own from t: its value, outcome, positions, expectations, present set and recovered errors.
+// Its key is set by the store (Put).
+func (t *MemoTable) adopt(e *MemoEntry) *MemoEntry {
+	v := *e
+	v.Next, v.x, v.exp, v.present, v.form = nil, nil, 0, 0, 0
+	n := t.Alloc()
+	n.reset(v)
+	n.setVgen(t, e.Vgen())
+	n.SetExps(t, e.Exps())
+	n.setPresent(t, e.Present())
+	n.SetRecs(t, e.Recs())
+	return n
+}
