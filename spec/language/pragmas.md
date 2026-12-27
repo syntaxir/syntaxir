@@ -111,7 +111,9 @@ expression or the error value, also when the expression is a sequence or a call 
 elements would otherwise be elements of that sequence: `"x" ("a" "b") #recover(skip="z")` has two
 elements, the second a tuple or an error value.
 `Parser.Parse` returns a recovered value together with a `SyntaxErrors` error
-listing the diagnostics. If the recovery pass later fails, the parse returns
+listing the diagnostics of the recovery pass: the syntax error of the strict pass,
+then the recovered errors
+([Recovery Pass](../runtime/parsing.md#recovery-pass)). If the recovery pass later fails, the parse returns
 only the syntax error of the strict pass. A no-value expression, including lookahead or a predicate,
 remains no-value after recovery, though its error is recorded. An expression whose type is [`_|_`](types.md#top-bottom-join-and-meet), which never matches, is the exception: its recovered type is the join of `_|_` and `error`, which is `error`, so a recovery of it produces an error value covering the skipped input. Besides `_|_` itself, a sequence with an element of type `_|_` has that type, whatever its other elements are, and so does a choice whose alternatives all have it, a repetition of at least one such element such as `(_|_)+`, such an expression grouped or with attributes other than recovery, a capture or an `#atomic` of it (a capture has the type `node[T]` of the type `T` of its operand, and `node[_|_]` is `_|_`; an `#atomic` matches only where its operand matches, so an `#atomic` of an expression that never matches never matches and has no value), and a call of a rule without an action or a declared type whose body has it, which is then the rule's type, also when the rule only calls itself, as `r = "a" r`: so `("a" _|_) #recover(skip="z")` is of type `error`. An expression without a value keeps no value also when its operand has type `_|_`, as `-_|_` or `!_|_` does, and `a?` and `a*` match the empty input, so they do not have type `_|_`: `(_|_)?` is `nil`, of type `*_|_`, and `(_|_)*` is the empty list, of type `[]_|_` ([Top, Bottom, Join and Meet](types.md#top-bottom-join-and-meet)), and a recovery of either keeps that value as it does for any expression with a value.
 
@@ -155,7 +157,10 @@ and command-line results are defined in
 
 `#stream` annotates a repetition at the top level of the start rule used by a
 stream parse. Each matched element is handed to the caller as soon as it
-matches.
+matches. In a parse of such a start rule with
+[recovery](../runtime/parsing.md#strict-first-recovery), of any entry point, the
+recovery pass resumes after the elements that the strict pass matched
+([Recovery in a Stream](../runtime/streaming.md#recovery-in-a-stream)).
 
 ```sxir
 // Receive a log one record at a time.
@@ -221,7 +226,9 @@ match fails, in the [recovery pass](../runtime/parsing.md#strict-first-recovery)
 which runs only on an input that the strict parse rejects. The strict pass and a
 [strict-only](../runtime/parsing.md#strict-only-parses) parse insert nothing.
 Omission or zero disables insertion. A negative effective limit
-is a configuration error; parse options resolve once in order, last value wins.
+is a configuration error; parse options resolve once in order, last value wins,
+except that [`WithoutRecovery`](../runtime/parsing.md#strict-only-parses) takes
+precedence over `WithMissingTokens` wherever it stands.
 
 ```sxir
 @start
@@ -279,10 +286,10 @@ its evaluation holds ([Expressions That Repeat
 Cost](../runtime/parsing.md#expressions-that-repeat-cost)) evaluates nothing
 for it, so it attempts no insertion and charges nothing to the budget; it takes
 the carry only on a path with the same newest insertion as where the carry was
-computed. Budget exhaustion is a fatal
-`MissingTokenLimitError` with `Limit` and `Position`; it returns no tree and is
-never ordinary syntax failure. The limit bounds budget, not the final missing-node
-count, so abandoned alternatives can exhaust it.
+computed. Exhaustion of the budget
+stops the recovery pass, and the parse returns the syntax error of the strict
+pass and no tree: the limit bounds recovery, not the parse. It bounds budget, not
+the final missing-node count, so abandoned alternatives can exhaust it.
 
 With insertion enabled, a literal that can be inserted consumes no input, so a
 rule may be left-recursive only through an insertion; such a rule is grown only
@@ -297,9 +304,10 @@ choice in the recovery pass still selects its first successful alternative,
 including one that inserts. Use lookahead when insertion must be restricted to a
 particular boundary.
 
-A successful recovery pass with insertions returns its tree and committed
-diagnostics in encounter order; recognition returns the same diagnostics with no
-tree. A failed whole-input parse returns only the syntax error of its strict
+A successful recovery pass with insertions returns its tree, and as diagnostics
+the syntax error of the strict pass, then the committed diagnostics in encounter
+order ([Recovery Pass](../runtime/parsing.md#recovery-pass)); recognition returns
+the same diagnostics with no tree. A failed whole-input parse returns only the syntax error of its strict
 pass. Each invocation has fresh insertion state, including concurrent and
 reentrant invocations.
 
