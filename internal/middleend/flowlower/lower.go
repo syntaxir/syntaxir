@@ -2262,7 +2262,7 @@ func slotOf(slots []core.Slot, name string) int {
 // least one character, and the error is recorded and is the value. In a strict pass (flow.strict)
 // a body that fails fails the recovery, with the expectations it recorded. A recovery whose body the
 // facts prove always succeeds (lowerdata.Options.Sure) is lowered as that inert recovery alone, so that
-// the code of a rule tests for a strict pass exactly where its Recovers fact counts a recovery.
+// the code of a rule tests for a strict pass only where its Recovers fact counts a recovery.
 func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) code.Expr {
 	l.emit(&code.Comment{Text: "Recovery inlined under the runtime-owned frame."})
 	m := l.mark(s, n, true)

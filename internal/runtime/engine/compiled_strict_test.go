@@ -2,6 +2,9 @@ package engine
 
 import (
 	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -134,9 +137,10 @@ rule gap = "," #missing`)
 			t.Errorf("start %q: recovers %v, want %v", start, got, want)
 		}
 	}
-	// A forged mark is refused: one cleared on the rule that holds the recovery, on a rule that calls
-	// it, or set on a rule that reaches no test for a strict pass, in the module or in its insertion
-	// module.
+	// A mark cleared on the rule that holds the recovery or on a rule that calls it is refused, in the
+	// module and in its insertion module, and so is one set on a rule that an unmarked rule calls. One
+	// set on a rule that reaches no test for a strict pass and that only marked rules call loads,
+	// since a rule may be marked for a recovery that the lowering writes no code for.
 	ins, err := prog.insertionProgram()
 	if err != nil {
 		t.Fatal(err)
@@ -151,12 +155,14 @@ rule gap = "," #missing`)
 		}
 		return &bad
 	}
-	for _, name := range []string{"main", "item", "word"} {
-		if _, _, err := LoadProgram(encodeCompiled("", CompiledParse, forge(m, name), ins.Module(), nil)); err == nil || !strings.Contains(err.Error(), "recovers") {
-			t.Errorf("%s forged in the module: loaded (%v)", name, err)
-		}
-		if _, _, err := LoadProgram(encodeCompiled("", CompiledParse, m, forge(ins.Module(), name), nil)); err == nil {
-			t.Errorf("%s forged in the insertion module: loaded", name)
+	for name, loads := range map[string]bool{"main": false, "item": false, "word": false, "sure": true} {
+		for what, data := range map[string][]byte{
+			"module":           encodeCompiled("", CompiledParse, forge(m, name), ins.Module(), nil),
+			"insertion module": encodeCompiled("", CompiledParse, m, forge(ins.Module(), name), nil),
+		} {
+			if _, _, err := LoadProgram(data); (err == nil) != loads || err != nil && !strings.Contains(err.Error(), "not marked recovers") {
+				t.Errorf("%s forged in the %s: %v, want it to load: %v", name, what, err, loads)
+			}
 		}
 	}
 	// The modules of a file agree on the marks of their rules (sameRecoveryMarks), which the
@@ -344,7 +350,8 @@ func TestStrictPassMemoOfSkipCalls(t *testing.T) {
 
 // TestSureRecoveryHasNoStrictTest checks that a #recover whose expression the facts prove always
 // succeeds is lowered without a test for a strict pass, so that its rule, which the facts do not
-// mark recovers, has code that agrees with the mark and loads, and that a mark set on it is refused.
+// mark recovers, has code that agrees with the mark and loads, and that marks set on it load too and
+// change no result: the parse then runs a recovery pass, in which nothing recovers.
 func TestSureRecoveryHasNoStrictTest(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, `rule main = empty #recover(skip=main)
@@ -373,8 +380,84 @@ rule empty = ""`)
 	for i := range bad.Rules {
 		bad.Rules[i].Recovers = true
 	}
-	if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, nil, nil)); err == nil || !strings.Contains(err.Error(), "reaches no test") {
-		t.Errorf("forged marks: loaded (%v)", err)
+	marked, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, nil, nil))
+	if err != nil {
+		t.Fatalf("marks set on rules that never recover: %v", err)
+	}
+	for _, input := range []string{"", "x"} {
+		_, want := prog.ParseWith("main", input, ParseOptions{Backend: Bytecode})
+		if _, err := marked.ParseWith("main", input, ParseOptions{Backend: Bytecode}); fmt.Sprint(err) != fmt.Sprint(want) {
+			t.Errorf("%q: %v with the marks set, %v without", input, err, want)
+		}
+	}
+}
+
+// TestLoadRecoveryWithoutCode checks that a compiled grammar loads when a rule is marked recovers for
+// a #recover that the lowering writes no code for: one that only the skip of a #recover that never
+// fails calls, and one in an alternative after one that cannot fail. The loaded program parses as the
+// compiled one.
+func TestLoadRecoveryWithoutCode(t *testing.T) {
+	t.Parallel()
+	for _, src := range []string{
+		"rule main = empty #recover(skip=item) $$\nrule empty = \"\"\nrule item = \"x\" #recover(skip=\"y\")",
+		"rule main = (\"\" / \"x\" #recover(skip=\"y\")) $$",
+		"rule main = (\"\" / \"x\" #recover(skip=\"y\")) \";\" #missing $$",
+	} {
+		prog := mustCompile(t, src)
+		if _, recovers, _ := prog.sharedProgram.RecoveryFacts("main"); !recovers {
+			t.Errorf("%q: main is not marked recovers", src)
+		}
+		for _, mode := range []CompiledMode{CompiledParse, CompiledRecognize, CompiledDocument} {
+			data, err := prog.Marshal("main", mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			loaded, _, err := LoadProgram(data)
+			if err != nil {
+				t.Errorf("%q, %s mode: %v", src, mode, err)
+				continue
+			}
+			if mode != CompiledParse {
+				continue
+			}
+			for _, input := range []string{"", ";", "x", "y"} {
+				for _, n := range []int{0, 8} {
+					_, want := prog.ParseWith("main", input, ParseOptions{Backend: Bytecode, MissingTokens: n})
+					if _, err := loaded.ParseWith("main", input, ParseOptions{Backend: Bytecode, MissingTokens: n}); fmt.Sprint(err) != fmt.Sprint(want) {
+						t.Errorf("%q, input %q, missing-token limit %d: loaded %v, compiled %v", src, input, n, err, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestLoadTestdataGrammars checks that the compiled files of the grammars of testdata/grammars load
+// in every mode.
+func TestLoadTestdataGrammars(t *testing.T) {
+	t.Parallel()
+	paths, err := filepath.Glob("../../../testdata/grammars/*/*.sxir")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no grammars: %v", err)
+	}
+	for _, path := range paths {
+		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
+			t.Parallel()
+			src, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			prog := mustCompile(t, string(src))
+			for _, mode := range []CompiledMode{CompiledParse, CompiledRecognize, CompiledDocument} {
+				data, err := prog.Marshal("", mode)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, _, err := LoadProgram(data); err != nil {
+					t.Errorf("%s mode: %v", mode, err)
+				}
+			}
+		})
 	}
 }
 
