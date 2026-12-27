@@ -284,8 +284,8 @@ or with those of the suffix when no element is delivered. The callback receives
 the [syntax error of the strict pass](#recovery-in-a-stream) before the first
 recovery of the recovery pass that it receives.
 
-`WithDiagnosticLimit(n)` retains only the latest `n` committed recoveries, in
-order of occurrence. The syntax error of the strict pass, once the stream
+`WithDiagnosticLimit(n)` retains only the latest `n` diagnostics, the committed
+recoveries and the syntax error of the strict pass, in order of occurrence. The syntax error of the strict pass, once the stream
 reports it, is one of the diagnostics that the limit bounds: it counts in
 `Total` and is always retained, first in the list, so a positive limit keeps it
 and the latest `n - 1` of the others, and it never falls out of the tail. A positive limit bounds the retained tail, while the callback
@@ -293,8 +293,8 @@ still receives every committed recovery for as long as it returns nil. If errors
 were dropped, the terminal error is `*TruncatedSyntaxErrors` with the fields
 `Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes the
 retained errors as `SyntaxErrors`. `Errors` is the retained tail, `Total` the
-number of committed recoveries of the stream, and `Dropped` the number of them
-that the tail does not hold. Counts saturate and do not wrap; when
+number of diagnostics of the stream, and `Dropped` the number of them that the
+tail does not hold. Counts saturate and do not wrap; when
 `CountsSaturated` is true, `Total` and `Dropped` are lower bounds. If the total
 does not exceed the limit, the terminal error is an ordinary `SyntaxErrors`. A
 limit of zero keeps the unbounded behavior. Neither diagnostic option changes

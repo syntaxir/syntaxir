@@ -132,8 +132,8 @@ rule of the module, the modules of a document-mode file are marked as lowered fo
 Documents, the file holds an insertion module exactly when a rule uses
 `#missing`, and that module inserts and has the module's start rules, a strict
 module only for a module with a rule marked recovers, with the module's start
-rules, the marks of recovery agree with the code and between the modules, and no bytes
-trail the parts), and that the file is in the canonical encoding: an
+rules, the marks of recovery agree with the code of each module, and those of the strict
+module with those of the module, and no bytes trail the parts), and that the file is in the canonical encoding: an
 integer longer than its shortest encoding, a string table with a string twice,
 or any other byte the compiler would not write for what the file decodes to
 fails with `invalid compiled grammar`. Canonical is relative to the decoded
