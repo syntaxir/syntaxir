@@ -77,7 +77,7 @@ type promiseRandom struct {
 
 // TestExportPromise writes promise.json into the directory SXIR_PROMISE_OUT for the performance
 // board, measuring the exact compute units of every complexity control at its full sizes on every
-// backend (complexitytest.ExactSteps, not the bisection of the tests, which stops within 0.4%), and
+// backend (Control.ExactSteps, not the bisection of the tests, which stops within 0.4%), and
 // the slope gate on SXIR_PROMISE_GRAMMARS random grammars (default 5000, those of the long tier). A
 // control that misses its order or a false class found is published as measured, not failed here:
 // the tests of complexitytest hold them.
@@ -119,7 +119,7 @@ func TestExportPromise(t *testing.T) {
 		for _, b := range complexitytest.Backends {
 			s := complexitytest.Series{Sizes: c.Sizes}
 			for _, n := range c.Sizes {
-				cost, err := complexitytest.ExactSteps(p, c.Input(n), b, complexitytest.Cap)
+				cost, err := c.ExactSteps(p, c.Input(n), b, complexitytest.Cap)
 				if err != nil {
 					t.Fatalf("%s on %s at %d: %v", c.Name, complexitytest.BackendName(b), n, err)
 				}
