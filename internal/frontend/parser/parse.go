@@ -15,9 +15,11 @@ import (
 // sourceLimits are the limits of the source parser. The lexer rejects a source that nests deeper
 // than maxLevels; the parser keeps its default bound on nested recursive rule calls, which is far
 // above what maxLevels allows, so that its recursion stays bounded on a source that the lexer
-// rejects. Compute is unlimited: the recovery of the grammar is linear, and a caller stops a long
-// parse with its context.
-var sourceLimits = sxirparser.WithLimits(sxirparser.Limits{Compute: sxirparser.Unlimited})
+// rejects. Compute and Memory are unlimited: the recovery of the grammar is linear, so its compute and
+// the storage it holds grow with the source, and a caller stops a long parse with its context. A source
+// that ends in many errors holds more bytes per unit than the default memory limit grants, and its
+// diagnostics must not depend on that.
+var sourceLimits = sxirparser.WithLimits(sxirparser.Limits{Compute: sxirparser.Unlimited, Memory: sxirparser.Unlimited})
 
 // Parse parses the SyntaxIR source code src.
 //
