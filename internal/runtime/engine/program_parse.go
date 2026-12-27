@@ -79,7 +79,7 @@ func (prog *Program) insertionProgram() (*Program, error) {
 }
 
 // strictProgram returns the program that the strict passes of the parses with recovery enabled run
-// (spec/runtime/parsing.md#recovery-passes): the grammar built with the rule flags of the strict pass
+// (spec/runtime/parsing.md#strict-first-recovery): the grammar built with the rule flags of the strict pass
 // (check.Model.StrictFlags), in which the skip of a recovery makes no left call, so that its leaders
 // are those of the grammar with every #recover replaced by its expression. It is prog itself when
 // those flags are prog's own. A program loaded from a compiled grammar has it from the strict part
