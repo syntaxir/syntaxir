@@ -178,9 +178,12 @@ type Input struct {
 	streamLines *streamLines
 	// reread, when not nil, holds the units below the floor of the strict pass of a reader parse
 	// with recovery enabled, from the start of the input, for the recovery pass, which reads the
-	// input again from its start (KeepForReread). They are no part of the window, so the strict pass
-	// counts the memory that the parse with recovery off counts.
+	// input again from its start (KeepForReread). They count against the memory limit; where
+	// keeping them would pass it, the parse drops them and runs its strict pass alone
+	// (dropReread, RereadDropped).
 	reread *rereadUnits
+	// rereadDropped records that the parse dropped the units kept for its recovery pass.
+	rereadDropped bool
 }
 
 // rereadUnits are the units [0, end) of a reader parse that its strict pass let go below its floor
