@@ -17,25 +17,22 @@ import (
 // analysis of the recovery program that the parse runs. Without insertion (a zero MissingTokens
 // limit) that is the program without insertion (program.Rule.Recovers); with a positive limit it is
 // the insertion program (program.Rule.RecoversIns), and a #missing that the rule reaches enables
-// recovery too (program.Rule.Missing).
-// A program loaded from a compiled grammar lists no rules; there it holds for the whole module,
-// with a #recover that can recover (program.Program.HasRecover) or a #missing anywhere. A parse with
-// recovery enabled runs a strict pass first and the recovery pass only after a failed strict pass.
-// Any other parse is its own pass.
+// recovery too (program.Rule.Missing). A program loaded from a compiled grammar reads these facts
+// from the marks of its modules (program.Program.RecoveryFacts). A parse with recovery enabled runs
+// a strict pass first and the recovery pass only after a failed strict pass. Any other parse is its
+// own pass.
 func RecoveryEnabled(o ParseOptions, prog *SharedProgram, start string) bool {
 	if o.NoRecovery {
 		return false
 	}
-	if r := prog.ByName[start]; r != nil {
-		if o.MissingTokens > 0 {
-			return r.RecoversIns || r.Missing
-		}
-		if o.Tune.PassMut == PassRecoveryBitsJoined {
-			return r.Recovers || r.RecoversIns
-		}
-		return r.Recovers
+	missing, recovers, recoversIns := prog.RecoveryFacts(start)
+	if o.MissingTokens > 0 {
+		return recoversIns || missing
 	}
-	return prog.HasRecover || o.MissingTokens > 0 && prog.HasMissing
+	if o.Tune.PassMut == PassRecoveryBitsJoined {
+		return recovers || recoversIns
+	}
+	return recovers
 }
 
 // KeepForReread makes the strict pass of a reader parse keep the units that its watermark drops

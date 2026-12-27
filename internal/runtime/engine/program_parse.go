@@ -84,14 +84,15 @@ func (prog *Program) insertionProgram() (*Program, error) {
 // are those of the grammar with every #recover replaced by its expression. Its memoization is
 // prog's: which rules are transient follows from the call sites of the grammar, skips included
 // (check.RuleFact.Transient), so it memoizes every rule that prog memoizes, and a rule that only a
-// skip calls a second time is still memoized in the strict pass. It is prog itself when
-// those flags are prog's own, and for a program loaded from a compiled grammar, which has no
-// source to build it from. It is built on first use.
+// skip calls a second time is still memoized in the strict pass. It is prog itself when those flags
+// are prog's own. A program loaded from a compiled grammar has it from the strict part of its file
+// (LoadProgram), or is its own when the file has none. It is built on first use.
 func (prog *Program) strictProgram() (*Program, error) {
-	if prog.src == nil {
-		return prog, nil
-	}
 	prog.strictOnce.Do(func() {
+		if prog.src == nil {
+			prog.strict = prog
+			return
+		}
 		src, err := prog.src.Strict()
 		switch {
 		case err != nil:
