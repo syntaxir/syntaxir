@@ -16,7 +16,7 @@ func streamSteps(t *testing.T, p *engine.Parser, input string, b engine.Backend)
 	t.Helper()
 	finishes := func(budget uint64) bool {
 		err := p.ParseStream(strings.NewReader(input), func(value.Node) error { return nil },
-			engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: budget}))
+			engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: budget, Memory: runtime.Unlimited}))
 		var le *runtime.LimitError
 		if errors.As(err, &le) && le.Kind == runtime.LimitCompute {
 			return false

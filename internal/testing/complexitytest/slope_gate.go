@@ -190,10 +190,10 @@ func (g *slopeGrammar) source() string {
 	return b.String()
 }
 
-// spent returns the cost of a parse, its Compute. It reports a parse that used up slopeCap as
-// capped.
+// spent returns the cost of a parse without a memory limit, its Compute. It reports a parse that used
+// up slopeCap as capped.
 func spent(p *engine.Parser, input string, b engine.Backend) (cost uint64, capped bool) {
-	_, err := p.Parse(input, engine.WithBackend(b), engine.WithLimits(sxirruntime.Limits{Compute: slopeCap}),
+	_, err := p.Parse(input, engine.WithBackend(b), engine.WithLimits(sxirruntime.Limits{Compute: slopeCap, Memory: sxirruntime.Unlimited}),
 		engine.WithTrace(func(e engine.TraceEvent) {
 			if c := state.TraceParser(e).Control; c != nil {
 				cost = c.Used

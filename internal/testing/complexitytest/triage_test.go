@@ -277,7 +277,7 @@ type cost struct {
 }
 
 func parses(s string, budget uint64) (bool, error) {
-	_, err := p.Parse(s, p.WithLimits(p.Limits{Compute: budget}))
+	_, err := p.Parse(s, p.WithLimits(p.Limits{Compute: budget, Memory: p.Unlimited}))
 	var le *p.LimitError
 	if errors.As(err, &le) && le.Kind == p.LimitCompute {
 		return false, nil

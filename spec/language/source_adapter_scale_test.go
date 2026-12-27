@@ -67,7 +67,8 @@ var scaleSources = []struct {
 // of the machine.
 //
 // A parse has completed when it ends without an error or with syntax errors, which is how the sources
-// of these tests end. Any other error (an option error, a depth limit, a cancellation) would make a
+// of these tests end. The run disables the default memory limit, which a source may pass before its
+// compute limit. Any other error (an option error, a depth limit, a cancellation) would make a
 // parse that did no work look complete at every limit and the ratio of two sizes 1, so the test stops
 // on it.
 func computeCost(t *testing.T, run func(limit uint64) error) uint64 {
@@ -118,7 +119,7 @@ func scalesLinearly(t *testing.T, small int, cost func(n int) uint64) (ratio flo
 func sourceCost(t *testing.T, src string) uint64 {
 	t.Helper()
 	return computeCost(t, func(limit uint64) error {
-		_, err := sxirparser.ParseValue(src, sxirparser.WithExpectations(), sxirparser.WithLimits(sxirparser.Limits{Compute: limit}))
+		_, err := sxirparser.ParseValue(src, sxirparser.WithExpectations(), sxirparser.WithLimits(sxirparser.Limits{Compute: limit, Memory: sxirparser.Unlimited}))
 		return err
 	})
 }
@@ -178,7 +179,7 @@ func TestSourceAPIAllocationsScaleLinearly(t *testing.T) {
 func classRetryCost(t *testing.T, src string) uint64 {
 	t.Helper()
 	return computeCost(t, func(limit uint64) error {
-		_, err := classretry.Parse(src, classretry.WithLimits(sxirruntime.Limits{Compute: limit}))
+		_, err := classretry.Parse(src, classretry.WithLimits(sxirruntime.Limits{Compute: limit, Memory: sxirruntime.Unlimited}))
 		return err
 	})
 }

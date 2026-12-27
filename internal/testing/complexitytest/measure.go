@@ -59,13 +59,15 @@ type Cost struct {
 	ParseErr error
 }
 
-// parseFunc parses an input under a compute limit of budget units.
+// parseFunc parses an input under a compute limit of budget units and no memory limit: the default
+// memory limit would stop a parse whose storage grows faster than its input before it spends the
+// compute that is measured.
 type parseFunc func(budget uint64) error
 
 // ordinary is the ordinary parse of input on b.
 func ordinary(p *engine.Parser, input string, b engine.Backend) parseFunc {
 	return func(budget uint64) error {
-		_, err := p.Parse(input, engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: budget}))
+		_, err := p.Parse(input, engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: budget, Memory: runtime.Unlimited}))
 		return err
 	}
 }
@@ -78,7 +80,7 @@ func document(p *engine.Parser, input string, b engine.Backend) parseFunc {
 		if err != nil {
 			return err
 		}
-		_, err = d.Parse(engine.WithLimits(runtime.Limits{Compute: budget}))
+		_, err = d.Parse(engine.WithLimits(runtime.Limits{Compute: budget, Memory: runtime.Unlimited}))
 		return err
 	}
 }
@@ -172,7 +174,7 @@ func steps(parse parseFunc, cap, tolDiv uint64) (Cost, error) {
 func StepsTraced(p *engine.Parser, input string, b engine.Backend, cap uint64) (Cost, error) {
 	var used uint64
 	seen := false
-	_, err := p.Parse(input, engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: cap}),
+	_, err := p.Parse(input, engine.WithBackend(b), engine.WithLimits(runtime.Limits{Compute: cap, Memory: runtime.Unlimited}),
 		engine.WithTrace(func(e engine.TraceEvent) {
 			if c := state.TraceParser(e).Control; c != nil {
 				used, seen = c.Used, true
