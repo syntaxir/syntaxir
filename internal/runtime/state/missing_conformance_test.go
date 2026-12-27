@@ -76,6 +76,9 @@ func (m *missingMachine) Call(o *code.Op, args []any) (res []any) {
 	case "missing.reset":
 		p.confMissingReset(int(args[0].(int64)))
 		return nil
+	case "missing.commit":
+		p.confMissingCommit(int(args[0].(int64)))
+		return nil
 	case "missing.activation":
 		return []any{int64(p.MissingActivation())}
 	case "missing.setActivation":
@@ -128,8 +131,8 @@ func missingConformanceFailures(s conform.Suite, seeds, n int) (fails []error, r
 }
 
 // missingFree are the operations of the mode that count no compute unit: removing the tokens of a
-// failure is no event (spec/runtime/parsing.md#compute-units).
-var missingFree = []string{"missing.reset"}
+// failure or dropping those before a commit is no event (spec/runtime/parsing.md#compute-units).
+var missingFree = []string{"missing.reset", "missing.commit"}
 
 // missingExact are the operations of the mode that count exactly their cost: recording again the
 // tokens of a reused result counts one unit for each, and one for each error that it records one by

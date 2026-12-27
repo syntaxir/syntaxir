@@ -18,16 +18,24 @@ type MissingTokenEvent struct {
 	// id identifies the recording of the event on the path (NewestMissing): installMissing gives each
 	// recording a new one, also of an event that an attempt, a seed or a reused result records again.
 	id int
+	// index is the number of insertions on the path before the event, those that a commit dropped
+	// included: the mark (MissingLen) at which it was recorded.
+	index int
 }
 
 // MissingTokenState belongs to one invocation. The path rolls back; attempts do
 // not. Completed results depending on this state must never be memo-reused.
 type MissingTokenState struct {
 	Limit, Attempts int
-	Path            []MissingTokenEvent
-	installed       map[MissingTokenSite]bool
-	Seeds           map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
-	label           ExpID                              // outermost enclosing @error, or zero
+	// Path holds the insertions on the path that no commit dropped, in the order of the path
+	// (CommitMissing). length is the number of insertions on the path, the dropped ones
+	// included, which marks count (MissingLen): an event's index orders it on the path, so a reset
+	// to a mark drops the events at or after it, whichever commits dropped before.
+	Path      []MissingTokenEvent
+	length    int
+	installed map[MissingTokenSite]bool
+	Seeds     map[*MemoEntry][]MissingTokenEvent // no slice added to every ordinary memo entry
+	label     ExpID                              // outermost enclosing @error, or zero
 	// Reached counts the arrivals at an insertion site outside a lookahead and the insertions
 	// replayed: what the parse did depends on the insertions while it changes, so a Document
 	// keeps no run of the repetition elements in which it changed (runClean).
@@ -91,9 +99,12 @@ func (p *Parser) checkMissingCopies() {
 	if p.Missing == nil {
 		return
 	}
-	n, newest := 0, 0
+	n, newest := p.Missing.length, 0
 	if path := p.Missing.Path; len(path) > 0 {
-		n, newest = len(path), path[len(path)-1].id
+		newest = path[len(path)-1].id
+		if path[len(path)-1].index >= n {
+			panic(fmt.Sprintf("missing-token path of %d events, of which the newest has index %d", n, path[len(path)-1].index))
+		}
 	}
 	if p.MissingLen != n || p.missingNewest != newest {
 		panic(fmt.Sprintf("missing-token path of %d events, newest %d, but the parser keeps %d and %d", n, newest, p.MissingLen, p.missingNewest))
@@ -104,7 +115,7 @@ func (p *Parser) checkMissingCopies() {
 // the parser keeps for marks and for the carry of an Operators Rule.
 func (p *Parser) pathChanged() {
 	path := p.Missing.Path
-	p.MissingLen, p.missingNewest = len(path), 0
+	p.MissingLen, p.missingNewest = p.Missing.length, 0
 	if len(path) > 0 {
 		p.missingNewest = path[len(path)-1].id
 	}
@@ -120,16 +131,65 @@ func (p *Parser) missingMark() int {
 	return p.MissingLen
 }
 
+// ResetMissing drops the insertions on the path after the first mark, so that their sites may
+// insert at their positions again (flow.resetMissing). A commit may have dropped some of them
+// already, which a reset never brings back.
 func (p *Parser) ResetMissing(mark int) {
 	if p.Missing == nil {
 		return
 	}
 	s := p.Missing
-	for _, event := range s.Path[mark:] {
+	i := s.since(mark)
+	for _, event := range s.Path[i:] {
 		delete(s.installed, event.Site)
 	}
-	clear(s.Path[mark:])
-	s.Path = s.Path[:mark]
+	clear(s.Path[i:])
+	s.Path = s.Path[:i]
+	s.length = min(s.length, mark)
+	p.pathChanged()
+}
+
+// since returns the index in Path of the first event at or after the mark.
+func (s *MissingTokenState) since(mark int) int {
+	i := len(s.Path)
+	for i > 0 && s.Path[i-1].index >= mark {
+		i--
+	}
+	return i
+}
+
+// CommitMissing drops, at a commit at pos of a stream or reader parse (missing.commit), the insertions on the
+// path before pos with their records of a site that inserted for an activation at a position
+// (spec/runtime/parsing.md#reader-input): no evaluation reads below pos again, so no site asks for
+// those records. A reader parse keeps those at the position of an anchor, where an evaluation may
+// still start again. The attempts stay counted, and the inserted values and the recovered errors
+// stay in the result. The marks stay valid (MissingTokenState.length).
+func (p *Parser) CommitMissing(pos int) {
+	s := p.Missing
+	if s == nil || p.tune.CommitMut == CommitKeepInsertions {
+		return
+	}
+	var anchors map[int]bool
+	if p.anchored != nil {
+		for i := range p.Anchors {
+			if a := p.Anchors[i].Pos; a < pos {
+				if anchors == nil {
+					anchors = map[int]bool{}
+				}
+				anchors[a] = true
+			}
+		}
+	}
+	kept := s.Path[:0]
+	for _, event := range s.Path {
+		if at := event.Site.Pos; at >= pos || anchors[at] {
+			kept = append(kept, event)
+		} else {
+			delete(s.installed, event.Site)
+		}
+	}
+	clear(s.Path[len(kept):])
+	s.Path = kept
 	p.pathChanged()
 }
 
@@ -140,7 +200,7 @@ func (p *Parser) MissingEvents(mark int) []MissingTokenEvent {
 	if p.Missing == nil {
 		return nil
 	}
-	events := p.Missing.Path[mark:]
+	events := p.Missing.Path[p.Missing.since(mark):]
 	p.countUnits(len(events))
 	return append([]MissingTokenEvent(nil), events...)
 }
@@ -177,7 +237,8 @@ func (p *Parser) installMissing(event MissingTokenEvent, charge bool) bool {
 	}
 	s.installed[event.Site] = true
 	s.events++
-	event.id = s.events
+	event.id, event.index = s.events, s.length
+	s.length++
 	s.Path = append(s.Path, event)
 	p.pathChanged()
 	return true

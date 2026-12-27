@@ -105,7 +105,7 @@ var tsSpecs = []struct {
 	{fn: "elemsConform", name: "elemsConform"},
 	{fn: "tupleConform", name: "tupleConform"},
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "streamEmit", target: tsStreamClass},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit", target: tsStreamClass},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "streamCommit", target: tsStreamClass},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "streamsIn", target: tsStreamClass},
 }
 
@@ -1410,6 +1410,8 @@ var tsStreamTarget = func() *Target {
 			return "this.streamRelease()"
 		case "stream.dropRecords":
 			return "this.streamDropRecords(" + a[0] + ")"
+		case "missing.commit":
+			return "this.commitMissing(" + a[0] + ")"
 		case "stream.tail":
 			return "this.streamTail()"
 		case "stream.settleErrors":

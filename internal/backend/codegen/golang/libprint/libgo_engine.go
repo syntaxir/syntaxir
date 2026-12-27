@@ -80,7 +80,7 @@ var engineOperatorSplit = []string{"triviaBegin", "triviaEnd", "longestBegin", "
 // body, so the compositions need no split form.
 var engineStreamSpecs = []goSpec{
 	{fn: "streamEmit", on: []string{exec.Stream}, name: "EmitStream"},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "Commit"},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "Commit"},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "StreamsIn"},
 }
 
@@ -312,6 +312,8 @@ func engineTarget() *print.Target {
 			return "p.streamRelease()"
 		case "stream.dropRecords":
 			return "p.streamDropRecords(" + a[0] + ")"
+		case "missing.commit":
+			return "p.CommitMissing(" + a[0] + ")"
 		case "stream.tail":
 			return "p.DiagnosticTail.Limit > 0"
 		case "stream.settleErrors":
