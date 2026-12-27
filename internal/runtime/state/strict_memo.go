@@ -1,0 +1,92 @@
+package state
+
+// The entries that a recovery pass shares with the strict pass before it
+// (spec/proofs/strict-first.md, (D3) and (D8)). A rule is pass-independent (program.Rule.PassIndependent)
+// when it reaches, through calls, the calls of skips included, no #missing literal and no #recover
+// whose expression can fail: the two passes give its calls the same outcomes and examined ranges
+// (Lemma 2 of that proof), so an entry that the strict pass stored for it answers the recovery pass
+// too. The recovery pass reads such entries from the strict pass's memo (Parser.StrictMemo) and
+// stores every result it computes in its own memo, so the strict memo holds the results of strict
+// passes only. Results kept in a context (CallBegin's context lookups) never enter a table, so none
+// passes from one pass to the other.
+
+// MemoLookup looks up the entry of the call of rule r with the key k (memo.lookup): the entry stored
+// under k in the memo of the parse, with the Document edits it does not account for yet applied
+// (AdvanceEntry), or, when there is none or it is no longer valid and r is pass-independent
+// (Rule.StrictID), the entry stored in the strict memo (StrictMemo) under k with the ID of the rule
+// in the strict program, with the edits applied the same way; an entry that is no longer valid
+// is a miss. A lookup in the strict memo stores no result there. It does what any
+// lookup of the table does to it, deterministically: it drops the entries that lag behind, stamps
+// the entry it finds as seen, builds the index of the position and applies the pending edits to
+// the entry, as the next strict pass would.
+func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
+	e, found := p.MemoGet(k)
+	if found && p.advanced(p.Memo, e) {
+		return e, true
+	}
+	if p.StrictMemo == nil || r.StrictID < 0 || k.Pos < p.CommitPoint {
+		return e, false
+	}
+	k.Rule = r.StrictID
+	if p.tune.PassMut == PassStrictOwnID {
+		k.Rule = r.ID
+	}
+	if s, found := p.memoGetIn(p.StrictMemo, k); found && p.advanced(p.StrictMemo, s) {
+		return s, true
+	}
+	return e, false // a miss never hands out an entry of the strict memo
+}
+
+// StrictHit reports whether the call of rule r at binding level min at the position finds a result
+// in the strict memo (rule.strictHit): in a recovery pass that defers memoization (DeferMemo), for a
+// pass-independent rule outside a growing left recursion, a valid entry under the key of the call
+// that CallBegin reuses. The engine's call then skips the deferral of FirstCall, whose first calls
+// would otherwise never reach the strict memo, and the call is a memo hit; a miss defers as before.
+// CallBegin looks the entry up again (MemoLookup), which finds it the same way.
+func (p *Parser) StrictHit(r *Rule, min int) bool {
+	if p.StrictMemo == nil || r.StrictID < 0 || !p.DeferMemo || p.Pos < p.CommitPoint || r.Cycle != 0 && len(p.gamma) != 0 {
+		return false
+	}
+	k := MemoKey{Rule: r.StrictID, Pos: p.Pos, Min: min, DocOnly: p.docOnlyMemo(r)}
+	if p.tune.PassMut == PassStrictOwnID {
+		k.Rule = r.ID
+	}
+	if len(r.Vars) > 0 {
+		k.Env = p.memoEnv(r)
+	}
+	e, found := p.memoGetIn(p.StrictMemo, k)
+	return found && p.advanced(p.StrictMemo, e) && (!e.silent || p.Silent > 0)
+}
+
+// advanced applies to the entry e of the table t the Document edits that it does not account for
+// yet and reports whether it is still valid.
+func (p *Parser) advanced(t *MemoTable, e *MemoEntry) bool {
+	return e.Vgen() == p.Gen || p.AdvanceEntry(e.withExt(t), p.Edits[:p.Gen])
+}
+
+// LinkStrict sets the StrictID of each rule of rules, the rules of a program by ID, to the ID of
+// the rule of strict, the rules of its strict program by ID, with the same name and Novalue, when
+// both are pass-independent, and to -1 otherwise. exact reports that the Missing and Recovers facts
+// of rules are exact; when they are not, as in a VM program whose module does not carry Recovers,
+// every StrictID is -1 and the recovery pass reads no strict entry.
+func LinkStrict(rules, strict []*Rule, exact bool) {
+	type key struct {
+		name    string
+		novalue bool
+	}
+	ids := map[key]int{}
+	for _, s := range strict {
+		if s != nil && s.PassIndependent() {
+			ids[key{s.Name, s.Novalue}] = s.ID
+		}
+	}
+	for _, r := range rules {
+		if r == nil {
+			continue
+		}
+		r.StrictID = -1
+		if id, ok := ids[key{r.Name, r.Novalue}]; ok && exact && r.PassIndependent() {
+			r.StrictID = id
+		}
+	}
+}

@@ -31,7 +31,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.ChargeKey(r)
 	}
 	start := p.Pos
-	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
+	direct = !p.memoized(r) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r)
 	if direct {
 		if len(r.Scope.Names) == 0 {
 			v, ok = p.InvokePlain(r, min)
@@ -108,7 +108,7 @@ func (p *Parser) callDoc(r *Rule, min int) (*valueimpl.Node, bool) {
 	}
 	start := p.Pos
 	fm = p.FreeBegin(p.docOnlyMemo(r))
-	direct = !p.memoized(r) && !r.Leader || p.FirstCall(r)
+	direct = !p.memoized(r) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r)
 	p.FreeEnd(fm)
 	if direct {
 		if len(r.Scope.Names) == 0 {
@@ -180,10 +180,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 		}
 		return seed.Node, true, true
 	}
-	e, found := p.MemoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
-	if found && e.Vgen() != p.Gen && !p.AdvanceEntry(e.withExt(p.Memo), p.Edits[:p.Gen]) {
-		found = false
-	}
+	e, found := p.MemoLookup(r, MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)})
 	if found && (!c.ctx || p.ctxAllows(&c, e)) && (!e.silent || p.Silent > 0) && !(p.Missing != nil && r.Missing) {
 		p.touch(int(e.Examined))
 		if int(e.From) < start {
