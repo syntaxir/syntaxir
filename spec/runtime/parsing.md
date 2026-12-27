@@ -3829,7 +3829,10 @@ is not affected, and a syntax failure returns a `LimitError` of kind
 `LimitMemory`. Its `Limit` is `Memory`, its `Used` the count at the point where
 the parse releases the input or the checkpoint, what it kept included, its
 `Requested` the increase in counted memory since the previous check, at the
-check that found `Used` above `Memory`, and its `Pass` recovery.
+check that found `Used` above `Memory`, and its `Pass` recovery. A reader parse
+checks the count at each commit, where it keeps the input that its window drops,
+as well as at the observations of the memory count: each of these checks is a
+previous check for the next.
 
 A parse that releases cached entries under `Memory`, the kept entries of a reader
 parse or entries of a Document's recovery memo, evaluates the released calls
