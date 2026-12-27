@@ -1558,26 +1558,40 @@ func shaperLit(prog *common.Program, e ast.Expr) string {
 }
 
 // plainCall writes the method r<id>, which does what invokePlain does for the rule r (a rule never
-// memoized and without captures) with a direct call of its body.
+// memoized and without captures) with a direct call of its body. A body that leaves the state of its
+// caller as it is (core.KeepsCallState) is called without saving and restoring that state.
 func (g *Generator) plainCall(r *common.Rule, body string) {
 	name := g.ruleFunc(g.plainPrefix(), r.ID)
 	if g.Observability {
 		name = g.tracePlainWrapper(r, name, g.valType())
 	}
+	saves := !callStateByBody || !core.KeepsCallState(g.Core().Rules[r.ID].Body)
 	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
-	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
-	// A node body takes its frames from the parse's capture-frame stack and gives them back when the
-	// call ends, as invokePlain does; the typed parser's frames are its own (FreeFrame).
-	g.Methods.WriteString(g.pick("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n", "\tprevEnv, prevCut := p.Env, p.Cut\n") + "\tp.Cut = false\n" + enterRec(r))
+	if saves {
+		// The body takes its frames from the parse's capture-frame stack and gives them back when the
+		// call ends, as invokePlain does.
+		g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
+		g.Methods.WriteString("\tprevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()\n\tp.Cut = false\n")
+	} else {
+		g.Methods.WriteString("\t" + g.saveRec("") + " := " + g.saveRecValues("") + "\n")
+	}
+	g.Methods.WriteString(enterRec(r))
 	fmt.Fprintf(&g.Methods, "\tv, ok := %s(p, 0)\n", body)
-	g.Methods.WriteString(leaveRec(r) + "\tp.Cut = prevCut\n" + g.pick("\tp.Trail = p.Trail[:trail]\n", "\tp.DropTrail(trail)\n") + "\tif ok {\n")
+	g.Methods.WriteString(leaveRec(r))
+	if saves {
+		g.Methods.WriteString("\tp.Cut = prevCut\n\tp.Trail = p.Trail[:trail]\n")
+	}
+	g.Methods.WriteString("\tif ok {\n")
 	if r.Novalue {
 		g.Methods.WriteString("\t\tv = nil\n")
 	} else {
 		fmt.Fprintf(&g.Methods, "\t\tv = p.Finish(%s[%d], %s, v, start)\n", g.tableVar(), r.ID, g.frameVar())
 	}
 	g.Methods.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n")
-	g.Methods.WriteString("\tp.Env = prevEnv\n" + g.pick("\tp.RewindFrames(frames)\n", "") + "\treturn v, ok\n}\n\n")
+	if saves {
+		g.Methods.WriteString("\tp.Env = prevEnv\n\tp.RewindFrames(frames)\n")
+	}
+	g.Methods.WriteString("\treturn v, ok\n}\n\n")
 }
 
 // enterRec returns the statement that counts the entry of the rule r against the nesting limit: only
