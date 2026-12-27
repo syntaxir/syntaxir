@@ -30,7 +30,15 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol84 is declared because the library implements protocol version 84. Version 84 makes
+// Protocol86 is declared because the library implements protocol version 86. Version 86 adds the
+// interface of the fast tier of a generated parser (design record 092): StartFast, which takes and
+// starts the host parser of a batch parse for the fast tier or reports that the exact tier must run
+// it; FinishFast, which runs the fast tier's start function on the host and ends the parse or
+// reports a bail-out; FastBail; the memo doors FastDoor and FastStore with their outcomes
+// FastEvaluate, FastStore, FastMatched and FastFailed; and the terminal helpers FastPeek,
+// FastLiteral and FastHasChar. Generated code of version 86 with a fast tier calls them, so it does
+// not build against the library of an earlier version.
+// Version 84 makes
 // MissingLen a mark of the path of insertions, which RestoreMissing, ResetMissing and MissingSince take,
 // and no longer the number of insertions on it: the path also holds entries that insert nothing, each of
 // which says that a result holding an insertion was taken where its insertions were on the path already.
@@ -154,7 +162,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol84 = 84
+const Protocol86 = 86
 
 // The node representation of protocol version 56, which value/impl must serve.
 const _ = valueimpl.Protocol56
