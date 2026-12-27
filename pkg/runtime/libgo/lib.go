@@ -1061,7 +1061,7 @@ type Parser struct {
 	// 1 + (size-1)&WideMask units wide in the position unit (width), without a branch.
 	WideMask int
 	// posFast is the end of the ASCII prefix that the parse's conversions have found in code points
-	// (posIndex.ascii), and math.MaxInt where offsets are positions: every offset up to it is its own
+	// (posIndex.ascii), and math.MaxInt where offsets are positions: every offset below it is its own
 	// position, which the conversion takes inline (At).
 	posFast int
 	idx     posIndex
@@ -2625,7 +2625,7 @@ func (p *Parser) useDocumentInput(d *documentState) {
 // conversion of the parse: an offset of the ASCII prefix is its own position, and any other converts
 // in constant time through the index, the chunks of a Document or the window of a stream.
 func (p *Parser) position(off int) int {
-	if off <= p.posFast {
+	if off < p.posFast {
 		return off
 	}
 	return p.positionSlow(off)
@@ -2634,7 +2634,7 @@ func (p *Parser) position(off int) int {
 // At returns the position of the offset off as the field of a node holds it: position, which inlines
 // into its caller for an offset of the ASCII prefix.
 func (p *Parser) At(off int) int32 {
-	if off <= p.posFast {
+	if off < p.posFast {
 		return int32(off)
 	}
 	return p.atSlow(off)
@@ -2657,7 +2657,7 @@ func (p *Parser) positionSlow(off int) int {
 		return p.streamPosition(off)
 	case off > len(p.Src):
 		// An examined end past the input counts the end of the input as the unit at its position.
-		return p.positionSlow(len(p.Src)) + off - len(p.Src)
+		return p.position(len(p.Src)) + off - len(p.Src)
 	case d != nil:
 		return d.positionOf(off)
 	}
@@ -2673,7 +2673,7 @@ func (p *Parser) positionSlow(off int) int {
 // observedPosition is position for an observer, such as a trace: it converts through the index
 // without raising its counted bound, so that observing a parse does not change its memory count.
 func (p *Parser) observedPosition(off int) int {
-	if off <= p.posFast {
+	if off < p.posFast {
 		return off
 	}
 	if p.Stream != nil || p.Document != nil {
@@ -2688,7 +2688,7 @@ func (p *Parser) observedPosition(off int) int {
 // offsetOf returns the offset of the position pos, the inverse of position: a position past the end
 // of the input is as far past the end of its offsets.
 func (p *Parser) offsetOf(pos int) int {
-	if pos <= p.posFast {
+	if pos < p.posFast {
 		return pos
 	}
 	if p.Stream != nil {
