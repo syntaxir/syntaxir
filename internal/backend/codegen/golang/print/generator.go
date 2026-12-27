@@ -1191,15 +1191,46 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 			g.boxed = map[string]bool{}
 		}
 		g.boxed[boxed] = true
-		v := "v"
-		if g.joinStr(d) {
-			v = joinHelper("Box", d.static) + "(p, v)"
-		} else if d.str != "" {
-			v = g.typedGen.strBox(d.str, "v")
-		}
+		v := g.boxOf(d)
 		fmt.Fprintf(&g.Methods, "// %s, with its value as the library holds it.\nfunc %s(p *TParser) (any, bool) {\n\tv, ok := %s(p)\n\tif !ok {\n\t\treturn nil, false\n\t}\n\treturn %s, true\n}\n\n", r.Name, boxed, name, v)
 	}
 	return boxed
+}
+
+// boxOf returns the value v of the flat rule d, which has a static type, as the library holds it.
+func (g *Generator) boxOf(d *flatRule) string {
+	switch {
+	case g.joinStr(d):
+		return joinHelper("Box", d.static) + "(p, v)"
+	case d.str != "":
+		return g.typedGen.strBox(d.str, "v")
+	}
+	return "v"
+}
+
+// memoForm is how the memo holds the value of a lowered rule (splitDoor): hit is the value v of an entry as
+// the rule returns it, stored is the value v of the rule as an entry stores it, and cell, if not empty, is the
+// statement that runs before v is stored.
+type memoForm struct{ hit, stored, cell string }
+
+// memoForm returns the form of the values of the rule d, which is nil or has no static type for a rule that
+// returns the values of the library.
+func (g *Generator) memoForm(d *flatRule) memoForm {
+	switch {
+	case d == nil || d.static == "":
+		return memoForm{hit: "v", stored: "v"}
+	case g.joinStr(d):
+		g.typedGen.joins[d.static].memo = true
+		return memoForm{hit: joinHelper("Hit", d.static) + "(v)", stored: joinHelper("Memo", d.static) + "(p, &v)"}
+	case d.str != "":
+		typ := ""
+		if c := g.typedGen.cellType("v.c", d.str); c != "" {
+			typ = "\t\t\t" + c + "\n"
+		}
+		return memoForm{hit: strType + "{c: v.(*" + libAlias + ".TMatch)}", stored: "v.c",
+			cell: fmt.Sprintf("\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n%s\t\t}\n", g.offsetsCellMethod(), typ)}
+	}
+	return memoForm{hit: "v.(" + d.static + ")", stored: "v"}
 }
 
 // splitDoor writes the memo door of the lowered rule r, whose body the method name runs: the split door of the
@@ -1213,25 +1244,12 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 // to its path.
 func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
 	m := &g.Methods
-	zero, hit, stored := "nil", "v.("+g.resultType(d)+")", "v"
-	switch {
-	case g.joinStr(d):
-		g.typedGen.joins[d.static].memo = true
-		zero, hit, stored = d.static+"{}", joinHelper("Hit", d.static)+"(v)", joinHelper("Memo", d.static)+"(p, &v)"
-	case d.str != "":
-		zero, hit, stored = strType+"{}", strType+"{c: v.(*"+libAlias+".TMatch)}", "v.c"
-	}
+	zero, form := d.failed(), g.memoForm(d)
 	fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tvar st TCallState\n", g.nodeRows(), r.ID)
-	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn %s, true\n\t\t}\n", g.Table, r.ID, zero, hit)
+	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn %s, true\n\t\t}\n", g.Table, r.ID, zero, form.hit)
 	fmt.Fprintf(m, "\t\tv, ok := %s(p)\n\t\tif !ok {\n\t\t\tp.CallMemoEnd(%s[%d], &st, nil, false)\n\t\t\treturn %s, false\n\t\t}\n", name, g.Table, r.ID, zero)
-	if d.str != "" && !g.joinStr(d) {
-		typ := ""
-		if c := g.typedGen.cellType("v.c", d.str); c != "" {
-			typ = "\t\t\t" + c + "\n"
-		}
-		fmt.Fprintf(m, "\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n%s\t\t}\n", g.offsetsCellMethod(), typ)
-	}
-	fmt.Fprintf(m, "\t\tp.CallMemoEnd(%s[%d], &st, %s, true)\n\t\treturn v, true\n\t}\n", g.Table, r.ID, stored)
+	m.WriteString(form.cell)
+	fmt.Fprintf(m, "\t\tp.CallMemoEnd(%s[%d], &st, %s, true)\n\t\treturn v, true\n\t}\n", g.Table, r.ID, form.stored)
 }
 
 // joinStr reports whether the flat rule d returns a value of a join that holds string node types, in the
