@@ -1,5 +1,7 @@
 package libgo
 
+import "math"
+
 // Class is a character class for generated parsers; not a stable API. ASCII is the bitset of the
 // characters below 128 that the class matches, Wide the inclusive [lo, hi] pairs of the members at
 // or above 128, and Neg inverts the membership of the characters at or above 128 (the bitset
@@ -70,6 +72,67 @@ func (p *TParser) classSkip(c *Class, id ExpID) bool {
 	}
 	p.Pos += size
 	return true
+}
+
+// ClassAhead reports whether the next character is an ASCII character of c, read in place. It is small
+// enough for the compiler to inline into the generated parser, which calls ClassRun or SiteRun where
+// it holds.
+//
+// ClassAhead is for generated parsers; not a stable API.
+func (p *Parser) ClassAhead(c *Class) bool {
+	r := uint32(128)
+	if i := uint(p.Pos); i < uint(len(p.Src)) {
+		r = uint32(p.Src[i])
+	}
+	return r < 128 && c.ASCII[r>>6]>>(r&63)&1 != 0
+}
+
+// ClassRun advances over the ASCII characters of c at the position, as the iterations of a scan loop
+// that counts a unit for each character do, and returns their number. An iteration checks the
+// counter first (UnitsCheck), so the run ends before the iteration that would call PollUnits, which
+// the loop itself then makes.
+//
+// ClassRun is for generated parsers; not a stable API.
+func (p *Parser) ClassRun(c *Class) int { return p.classRun(c, math.MaxInt) }
+
+// SiteRun is ClassRun for a walk of a scan site that has matched count characters: a walk below the
+// hot span stops at it, where the loop looks for the record of the walk (ScanReach).
+//
+// SiteRun is for generated parsers; not a stable API.
+func (p *Parser) SiteRun(c *Class, count int) int {
+	if count < scanHotSpan {
+		return p.classRun(c, scanHotSpan-count)
+	}
+	return p.classRun(c, math.MaxInt)
+}
+
+// classRun is ClassRun over at most limit characters.
+func (p *Parser) classRun(c *Class, limit int) int {
+	if p.Units >= p.UnitsCheck || p.Pos >= len(p.Src) {
+		return 0
+	}
+	run := p.Src[p.Pos:]
+	if room := p.UnitsCheck - p.Units; uint64(limit) > room {
+		limit = int(room)
+	}
+	if limit < len(run) {
+		run = run[:limit]
+	}
+	low, high := c.ASCII[0], c.ASCII[1]
+	n := 0
+	for ; n < len(run); n++ {
+		b := run[n]
+		set := low
+		if b >= 64 {
+			set = high
+		}
+		if b >= 128 || set>>(b&63)&1 == 0 {
+			break
+		}
+	}
+	p.Pos += n
+	p.Units += uint64(n)
+	return n
 }
 
 // ClassStep is one character class of a sequence, with the expectation to record when it fails.

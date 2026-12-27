@@ -84,6 +84,10 @@ type Target struct {
 	// its body (scan_stretch.go). It is called once for each scan loop, and a call may be a site of a
 	// setting; the stretch reads the bytes in place and leaves the other characters to the body.
 	Scan func() bool
+	// ScanClass, if not nil, returns the name of the library's table of the class that the call in tests,
+	// for the stretch of a scan loop that counts logical units, or reports false for a loop without a
+	// stretch. It is called once for each such loop, and a call may be a site of a setting.
+	ScanClass func(in *code.Call) (string, bool)
 }
 
 // Func returns the Go declaration of the function f of the verified module m, formatted.
@@ -609,6 +613,10 @@ func (p *execPrinter) loop(s *code.Loop) {
 	if x, ok := scanLoop(s); ok && p.t.Scan != nil && p.t.Scan() {
 		p.stretch(x)
 		p.dead = false
+	} else if x, ok := countedLoop(s); ok && p.t.ScanClass != nil {
+		if class, ok := p.t.ScanClass(x.class); ok {
+			p.countedStretch(x, class)
+		}
 	}
 	p.body(s.Body)
 	p.always("}\n")

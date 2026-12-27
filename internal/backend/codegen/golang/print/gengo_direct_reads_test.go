@@ -130,6 +130,33 @@ func TestDirectReadsScanStretchParity(t *testing.T) {
 	codegentest.GeneratedTypesCorpus(t, directReadsGoBin(), directReadsCases, common.GenOptions{}, 0)
 }
 
+// directReadsRuns are the calls of the stretch of a scan loop that counts logical units: at a scan
+// site, whose walk stops at the hot span, and elsewhere.
+var directReadsRuns = []string{"p.SiteRun(&", "p.ClassRun(&"}
+
+// TestDirectReadsCountedStretchPrinted checks that the scan loops of a parser with limit controls take
+// their stretch from the library, as sites of the direct-reads setting: a loop at a scan site stops at
+// the hot span, a loop that is no site does not, and with the setting off neither calls it.
+func TestDirectReadsCountedStretchPrinted(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	on, _ := generateDirectReads(t, nil, common.GenOptions{})
+	off, _ := generateDirectReads(t, nil, common.GenOptions{NoOpt: []string{print.DirectReads}})
+	for _, c := range []struct {
+		name, code string
+		want       [2]bool
+	}{
+		{"the setting on", on, [2]bool{true, false}},
+		{"the setting off", off, [2]bool{false, false}},
+	} {
+		for i, call := range directReadsRuns {
+			if got := strings.Contains(c.code, call); got != c.want[i] {
+				t.Errorf("%s: the parser calls %s: %v, want %v", c.name, call, got, c.want[i])
+			}
+		}
+	}
+}
+
 // TestDirectReadsDisabledParity checks the same inputs for a parser printed with the direct-reads
 // setting off, whose scan loop reads each character with the library's read and prints no stretch.
 func TestDirectReadsDisabledParity(t *testing.T) {

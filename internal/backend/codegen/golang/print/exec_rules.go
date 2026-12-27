@@ -150,11 +150,18 @@ func (p *primPrinter) execTarget() *Target {
 func (p *primPrinter) target() *Target {
 	return &Target{
 		Control: p.g.params.Control,
-		// A logical parse charges and polls each character, so its scan loops keep their reads. The
-		// stretch of a scan loop is a read in place, one site of DirectReads: off, the loop reads
-		// each character with the library's read.
+		// The stretch of a scan loop is a read in place, one site of DirectReads: off, the loop reads
+		// each character with the library's read. A loop that counts logical units checks the counter
+		// first, which scanLoop does not take: its stretch is that of ScanClass. A loop of a logical
+		// parse that Scan takes counts nothing, as the test of a guard through trivia.
 		Scan: func() bool {
-			return p.g.Ordinary && !p.g.Traced && !p.g.Logical && p.g.directRead()
+			return p.g.Ordinary && !p.g.Traced && p.g.directRead()
+		},
+		ScanClass: func(in *code.Call) (string, bool) {
+			if !p.g.Ordinary || p.g.Traced || !p.g.directRead() {
+				return "", false
+			}
+			return p.g.classTable(grammarClass(p.class(in.Imm.(prim.ClassID)))), true
 		},
 		Reg: func(name string) string {
 			return map[string]string{prim.Pos: "p.Pos", prim.Cut: "p.Cut"}[name]
