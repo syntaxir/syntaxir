@@ -219,20 +219,25 @@ nothing keeps all the input that it has read until it ends.
 The [recovery pass](#strict-first-recovery) reads the input again, from its
 beginning or from the last commit point of a
 [`#stream`](streaming.md#recovery-in-a-stream) start rule. A reader parse with
-recovery enabled therefore keeps, until its strict pass ends, the input at and
-after that point and the strict memo entries of
-[pass-independent rules](#pass-independent-rules) there: its commit sites are no
-points to resume from. A source with a size (`ParseReaderAt`) keeps no input for
-the recovery pass, which reads it again from the source; it keeps the entries. A
-finite `Memory` is a hard bound, and what is kept for a possible recovery pass,
-input and entries, counts against it. When keeping it would pass `Memory`, the
-parse releases it, which lowers the [memory count](#memory-limit), and goes on
+recovery enabled therefore keeps, until its strict pass ends, what the recovery
+pass needs from that point: its commit sites are no points to resume from. It
+keeps the strict memo entries of
+[pass-independent rules](#pass-independent-rules) there, and, when its source has
+no size, the input. A source with a size (`ParseReaderAt`) keeps no input, since
+the recovery pass reads it again from the source.
+
+A finite `Memory` is a hard bound, and what is kept only for a possible recovery
+pass counts against it. The kept entries are a cache: under `Memory` the parse
+releases them before the retained input, and recovery stays on without them. When
+keeping the input would pass `Memory`, the parse releases it, which lowers the
+[memory count](#memory-limit), and goes on
 [strict-only](#strict-only-parses), dropping input and entries by the window
-above. A success
-is not affected. A syntax failure then returns a `LimitError` of kind
-`LimitMemory` whose `Pass` is recovery, since the recovery pass cannot run, and
-not the syntax error of the strict pass. So the strict pass stops for memory only
-where the parse with recovery off does. A reader parse without recovery enabled keeps the window above.
+above. A success is not affected. A syntax failure then returns a `LimitError` of
+kind `LimitMemory` whose `Pass` is recovery, since the recovery pass cannot run,
+and not the syntax error of the strict pass. A source with a size keeps no input,
+so it never comes to this stop. So the strict pass stops for memory only where the
+parse with recovery off does. A reader parse without recovery enabled keeps the
+window above.
 
 ## Results
 
@@ -4233,13 +4238,25 @@ larger of the peak of the strict pass and the peak during the recovery pass,
 which holds those entries, the recovery memo and the working state.
 
 The input, the memo entries and the checkpoint that a parse keeps only for a
-possible recovery pass count against `Memory`. When keeping them would push the count past
-`Memory`, the parse releases them, which lowers the count, and goes on
-strict-only: a success is not affected, and a syntax failure returns a
-`LimitError` of kind `LimitMemory`. Its `Limit` is `Memory`, its `Used` the count
-at the point where the parse releases them, what it kept included, its
+possible recovery pass count against `Memory`. The memo entries are a cache: the
+parse releases them first, which lowers the count, and recovery stays on without
+them. When keeping the input or the checkpoint would push the count past `Memory`,
+the parse releases it, which lowers the count, and goes on strict-only: a success
+is not affected, and a syntax failure returns a `LimitError` of kind
+`LimitMemory`. Its `Limit` is `Memory`, its `Used` the count at the point where
+the parse releases the input or the checkpoint, what it kept included, its
 `Requested` the amount whose charge would have passed `Memory`, and its `Pass`
 recovery.
+
+A parse that releases cached entries under `Memory`, the kept entries of a reader
+parse or entries of a Document's recovery memo, evaluates the released calls
+again in its recovery pass, unless it can answer them from the strict memo. It can
+then count more [compute units](#compute-units) than the same parse without the
+release. Its result is the same unless it reaches an explicit `Compute` limit:
+it can then return a compute `LimitError` where a parse without memory pressure
+would not. The default budget of the recovery pass does not stop it for this. The
+strict pass reads none of these caches, so the units of a valid input do not
+change.
 
 A `Document` parse counts the caches the Document retains from earlier parses
 from its start. If they alone exceed `Memory`, the Document drops them before
