@@ -227,9 +227,9 @@ func invalidDiffs(t *testing.T, c recoveryCase, v passVariant, mut int) (diffs [
 	for _, input := range c.inputs {
 		for _, e := range passEntries {
 			p := ps[e.name]
-			// The recovery pass starts with an empty memo here, so that its units are those of the
-			// recovering parse; the entries that the strict pass hands to it change its units and
-			// nothing else (recovery_sharing_test.go).
+			// The recovery pass starts with an empty memo here, on the closure backend too, so that
+			// its units are those of the recovering parse; the entries that the strict pass hands to
+			// it change its units and nothing else (recovery_sharing_test.go).
 			tuned := p.WithTuning(state.Tuning{PassMut: mut, ShareMut: state.ShareOff})
 			alone := p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOnly})
 			strict := e.run(p, input, append(recovering, engine.WithoutRecovery())...)
@@ -261,7 +261,7 @@ func invalidDiffs(t *testing.T, c recoveryCase, v passVariant, mut int) (diffs [
 			if !got.sameResult(want) || got.units != want.units {
 				diffs = append(diffs, fmt.Sprintf("%s %s %s %q: got %v, want %v (strict %v, recovering %v)", v.name, c.name, e.name, input, got, want, strict, today))
 			}
-			if closure := e.run(ref, input, recovering...); mut == 0 && got != closure {
+			if closure := e.run(ref.WithTuning(state.Tuning{ShareMut: state.ShareOff}), input, recovering...); mut == 0 && got != closure {
 				diffs = append(diffs, fmt.Sprintf("%s %s %s %q: got %v, on the closure backend %v", v.name, c.name, e.name, input, got, closure))
 			}
 		}
