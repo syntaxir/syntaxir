@@ -2,14 +2,14 @@
 
 Arata Furukawa · Last revised 2026-12-28
 
-This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
-after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the
-[Corollary of Documents](documents.md#corollary-work-of-a-document-parse), which bounds the work of
-a Document parse by a constant times the units of the parse from scratch, under four assumptions.
-The second is the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), which bounds the cost
-of a parse from scratch. The theorem is conditional. Item 1 of the
-[bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is one
-of its assumptions, and this proof does not show it.
+This proof bounds the work of a parse of a [Document](../runtime/documents.md) after edits by the
+form of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost). It composes two results on
+that parse itself: [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units), which bounds
+its work by its units, the iterations that it reuses, its published errors, its copied text and
+three terms, and the Linear Cost theorem, which holds of a Document parse as of any other. It
+compares the parse with no other parse: item 1 of the
+[bound of a Document parse](../runtime/documents.md#bound-of-a-document-parse), $U \le U_0$, is
+neither used nor shown. The theorem is conditional on the assumptions below.
 
 ## Setting
 
@@ -21,65 +21,72 @@ Document has no missing-token insertion, and $P$ runs with no change notificatio
 for parses without them, so both restrictions are part of the setting.
 
 Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the quantities of the
-bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
-units of an ordinary parse of $t$ from scratch with the grammar, the start rule, the position unit,
-the expectation mode and the missing-token limit of the Document, with no limit, as the bound
-defines it.
+bound, and $D_P$ for the number of recovered errors that $P$ publishes, with their expected items.
 
-Let $K_s$ be the $K$ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for the parse
-from scratch: the greatest of the $K$ of [Classification](../runtime/parsing.md#classification), of
-the $K_R$ of the [Setting](linear-cost.md#setting) of that proof and of $K_T$, the largest number of
+$P$ runs one pass that reads and stores one memo: a parse of a Document without recovery enabled,
+or the strict pass of one with it. [Strict-First
+Recovery](strict-first.md) treats the recovery pass, which reads two memos.
+
+Let $K$ be the $K$ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $P$: the
+greatest of the $K$ of [Classification](../runtime/parsing.md#classification) for the text $t$, which
+is a property of the grammar and the text, of the $K_R$ of $P$ and of $K_T$, the largest number of
 combinations of the values of the variables that one rule that calls no rule reads, among the calls
-of the reference parse at one position. Let $L_s$ be the parameter $L$ of the parse from scratch.
-These are the only parameters the theorem uses.
+of the reference parse of $t$ at one position. Let $L$ be the parameter $L$ of $P$, as the
+[Setting](linear-cost.md#setting) of the Linear Cost proof defines it. In the class Linear all are
+constants. Write $\beta = K (L + 1) \hat{n}$.
 
 ## Assumptions
 
 Each assumption names the place where it is stated or argued, and what the repository shows of it.
 
-- **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
-  and no lemma of the repository's proofs shows it.
-- **A2, the premises of Linear Cost (assumed, with premises that no implementation meets).** Every
+- **A1, the premises of Linear Cost (assumed, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
-  [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
-  every other premise under which that theorem gives its bound:
+  [Linear Cost theorem](linear-cost.md#theorem-linear-cost), read on the grammar of the pass, and $P$
+  meets every other premise under which that theorem gives its bound:
   - *Exact records, their steps and the records of the scan-only rules and the covered rules*, (R1),
-    (R3′), (R4) and (R4′) for the covered rules of the
-    [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows them of the parses of the
-    engine without missing-token insertion, so of the parse from scratch.
-  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules. No implementation keeps them,
-    so the engine's parse from scratch does not meet this premise for a grammar with a scanning
-    source in a threshold rule. For such a grammar A2 assumes what the theorem takes from the
-    entries, (R4′) itself, of the parse from scratch as the engine makes it. That is enough,
-    though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
-    for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
-    from one, so (R1′) holds of it with nothing to show.
-    The parse from scratch here is one that builds the tree of $t$, so the bound of a recognition does
-    not give the assumption: for
-    a [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`, the records are shown
-    to give (R4′) only where its value is not used, and a parse from scratch that builds the value can break
-    (R4′): it does where calls of the rule meet at one start without a constant bound and the recorded lists
-    there have no constant bound either, since each call copies the rest of the list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
-    says nothing of it. Whether conditions 1 to 5 exclude every such grammar is open
-    ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
+    (R3′), (R4) and (R4′) for the covered rules of the [Setting](linear-cost.md#setting) of Linear
+    Cost. That Setting shows them of the parses of the engine without missing-token insertion, those
+    of a Document included, whatever their lookups find.
+  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules. No
+    implementation keeps them, and the engine's Document does not give (R4′) in their place: a lookup
+    of a rule that only a Document memoizes stops after 32 entries that do not lag, so $P$ can evaluate
+    a threshold rule again. For a grammar with a scanning source in a threshold rule that is not
+    scan-only, A1 assumes what the theorem takes from the entries, (R4′) itself, of $P$ as the engine
+    makes it. That Setting gives a grammar for which this is false of the engine's Document. The
+    conditions refuse that grammar, no grammar that they accept is known for which it is false, and
+    none is shown not to exist.
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
+- **A2, every lookup finds its entry (not met by the engine as it is built).** (R5) of the
+  [Setting](linear-cost.md#setting) of Linear Cost: a lookup of a Document finds the entry of its key,
+  however many entries stand at the position; and, for a threshold rule that reads a string variable,
+  the key holds the value of the variable, as the rules of threshold entries in that Setting have it.
+  The units of $P$ do not need it beyond A1. Lemma 2 needs
+  it for the iterations that $P$ reuses, which count no unit. Without it the bound of Lemma 2 fails
+  under A1: for `e = "(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules `zi = ""`, on
+  `(` $n$ times, $2n$ blanks and one more character, the entries of the rules `zi` stand in front of
+  that of `w`, so each of the $n$ levels evaluates `w` again and takes its recorded run of $n$
+  iterations whole. $R$ is then about $n^2$, while $K$ and $L$ are constants.
+
+  The engine does not meet the second part either. It keys such a rule by the assignment that bound the
+  value, so an evaluation under another assignment of an equal string misses the entry and can take one
+  recorded run whole again. (R4′) leaves reused iterations out, so A1 does not cover them. The only
+  grammar given in that Setting with this cost, `e = "(" e? ({v := "a"} w ")")?` with
+  `w = ("  ")* {v == "a"}`, is refused by condition 2; that the conditions refuse every such grammar is
+  argued there and not proved.
 - **A3, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
-  $X_{\text{slots}}$ are each at most a constant times $U + R$. The
-  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
-  of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
-  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
-  three is bounded by what the Document retains, and none is shown bounded by the units of the
-  parse:
+  $X_{\text{slots}}$ of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) are each at most a
+  constant times $\beta$. Each of the three is bounded by what the Document retains, and none is
+  shown bounded by $\beta$:
   - $X_{\text{chain}}$: by the part *Long chains* of
     [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals of lagging
     entries are at most the retained size $W_r$ of that lemma, since each entry is removed once,
     after the counted call that stored it; the probes past the first 32 entries of a chain are at
-    most a constant times $A (L_s + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
+    most a constant times $A (L + 1)(Q + 1)$, where $A$ counts the calls, body evaluations and
     activations of the parse and $Q$ is the length of the longest chain past 32; and the indexes
-    are at most $W_r$ plus a constant times $L_s + 1$ for each entry that the parse stores. $W_r$
+    are at most $W_r$ plus a constant times $L + 1$ for each entry that the parse stores. $W_r$
     and $Q$ grow with the entries that earlier texts left at a position. These parts of Lemma 12 count
-    the calls and the stores, not the reused iterations, so they do not rest on its assumption (R5).
+    the calls and the stores, not the reused iterations, so they do not rest on (R5).
   - $X_{\text{search}}$: by the operations of runs in
     [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), the search and
     the check after it pass each recorded iteration of the previous parse at most twice in a parse,
@@ -92,43 +99,40 @@ Each assumption names the place where it is stated or argued, and what the repos
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
   bound of these three terms in one parse is known.
-- **A4, reused iterations (refuted, under A2 too, for the engine as it is built).**
-  $R \le c \cdot U_0$. It is an assumption on the grammar and the texts, not a property of every parse.
-  Under A2 it fails for `e = "(" e? (w ")")? ("" z0 ... z39)` with `w = ("  ")*` and forty rules
-  `zi = ""`, on `(` $n$ times, $2n$ blanks and one more character. A lookup of a rule that only a
-  Document memoizes stops after 32 entries that do not lag, so each of the $n$ levels evaluates `w`
-  again and takes its recorded run of $n$ iterations whole
-  ([Setting](linear-cost.md#setting) of Linear Cost): $R$ is about $n^2$, while `w` is a scan-only rule,
-  whose records keep $U_0$ at a constant times $n$. With the assumption (R5) there, these reuses are
-  bounded, and the bound is open under A2 for the reuses across an edit. Without A2 it fails for
-  another reason: the
-  [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
-  $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
-  refute the theorem, which assumes A2. Under A2 and (R5) the bound is open: an iteration that the parse
-  from scratch takes from the record of a run site before the first iteration of its walk counts
-  no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
-  $P$ can reuse such iterations from overlapping records of the previous parse, one for each
-  position where the repetition starts. A proof under A2 needs a bound on the overlap of the
-  recorded runs that $P$ resumes, which the conditions for linear cost do not state.
-- **A5, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
-  by [Lemma 7 of Documents](documents.md#lemma-7-published-errors) for a parse without missing-token
-  insertion, which the setting requires.
 
-## Lemma 1 (Units of the Parse From Scratch)
+The published errors need no assumption of their own. Lemma 2 bounds them.
 
-Under A2, $U_0 \le c \cdot K_s (L_s + 1) \hat{n}$ for a constant $c$.
+## Lemma 1 (Units)
 
-*Proof.* The parse from scratch is no stream and inserts no missing token, and by A2 it meets the
-premises of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost). So
-[Lemma 19 of Linear Cost](linear-cost.md#lemma-19-units-of-a-parse) bounds its units, with the $K_s$
-and the $L_s$ of that parse. That lemma goes through the rows of the
-[Compute Units](../runtime/parsing.md#compute-units) table, the visits of lists by the operations of
-actions and the entries of recovered errors among them. Where A2 assumes (R4′) in place
-of the threshold entries, the lemma holds as the theorem does, since it takes from the entries only
-what the theorem takes. $\square$
+Under A1, $U \le c \cdot \beta$ for a constant $c$.
 
-The lemma bounds the units $U$ of $P$ itself in the same form, where $P$ meets its premises, with the
-parameters of $P$. That is no bound of $U$ by $U_0$, so it does not show A1.
+*Proof.* $P$ is no stream and inserts no missing token, and by A1 it meets the premises of the
+[Linear Cost theorem](linear-cost.md#theorem-linear-cost). So
+[Lemma 19 of Linear Cost](linear-cost.md#lemma-19-units-of-a-parse), which holds of a parse of a
+Document after any sequence of edits, bounds its units, with the $K$ and the $L$ of $P$. That lemma
+goes through the rows of the [Compute Units](../runtime/parsing.md#compute-units) table, the visits of
+lists by the operations of actions and the entries of recovered errors among them. Where A1 assumes
+(R4′) in place of the threshold entries, the lemma holds as the theorem does, since it takes from the
+entries only what the theorem takes. $\square$
+
+## Lemma 2 (Reused Iterations and Published Errors)
+
+Under A1 and A2, $R \le c \cdot K \hat{n}$, and $D_P \le c \cdot \hat{n}$, for a constant $c$. The
+bound of $D_P$ does not need A2.
+
+*Proof.* An iteration of a repetition that $P$ reuses from a recorded run is an activation of $P$
+([Setting](linear-cost.md#setting) of Linear Cost). In a rule that calls no rule, 2 and 3 of *Resumed
+repetitions in a rule that calls no rule* there bound the iterations that are reused across an edit
+and those that whole reuses take, the second given A2. In the other rules they are
+among the activations that the proof of the Linear Cost theorem bounds. Each bound is a constant times
+$K \hat{n}$.
+
+If $P$ ends in an error or is interrupted, $D_P \le c$ by
+[Lemma 7 of Documents](documents.md#lemma-7-published-errors). Otherwise its recovered errors,
+counted as often as they occur, number at most a constant times one plus the length of the input
+that the start call matches, by [Lemma 16 of Linear
+Cost](linear-cost.md#lemma-16-errors-of-an-outcome) as the proof of that lemma uses it, and each
+lists at most the expected items of the grammar. $\square$
 
 ## Counterexample (Reused Iterations)
 
@@ -173,59 +177,41 @@ $\square$
 So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the work of $P$, which
 takes one step for each reused iteration. The grammar is not in the Linear Cost class: its
 classification is polynomial of degree 2, since the second alternative of `y` starts again inside
-the input that `e*` examined, in the repetition `y*`. It shows that A4 needs a hypothesis of its
-own, not that the theorem fails.
+the input that `e*` examined, in the repetition `y*`. So Lemma 2 needs A1, and outside the
+conditions for linear cost no constant times $U_0$ bounds the work of a Document parse. The bound of
+such a parse is item 3, which keeps $R$.
 
 ## Theorem (Document Reparse Cost)
 
-Let $P$ be a Document parse as in the setting, and assume A1 to A5. Then, for a constant $c$ that
+Let $P$ be a Document parse as in the setting, and assume A1 to A3. Then, for a constant $c$ that
 depends only on the grammar and the backend,
 
-$$W \le c \cdot K_s \cdot (L_s + 1) \cdot \hat{n},$$
+$$W \le c \cdot K \cdot (L + 1) \cdot \hat{n},$$
 
 the form that the Linear Cost theorem gives for a parse from scratch of the text of $P$.
 
-*Proof.* The argument has three steps.
+*Proof.* [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) gives
+$W \le c_1 (U + R + D_P + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$. Lemma 1
+gives $U \le c_2 \beta$. Lemma 2 bounds $R$ and $D_P$ by $c_3 \beta$, since $K \ge 1$ and
+$L \ge 0$. By the definition of the bound, $J \le c_4 \hat{n} \le c_4 \beta$. A3 bounds the three
+terms. The sum is at most a constant times $\beta$. $\square$
 
-1. **Work of $P$ in units of the parse from scratch.** By A1, A3, A4 and A5, the
-   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
-   bound: $W \le c_1 \cdot (U_0 + J)$.
-
-2. **Units of the parse from scratch.** By Lemma 1, which applies under every
-   premise of A2 and not under conditions 1 to 5 and (R1) alone,
-   $U_0 \le c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
-
-3. **Copies.** By the definition of the bound, $J \le c_3 \cdot n \le c_3 \cdot \hat{n}$.
-
-Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_2 K_s (L_s + 1) \hat{n} + c_3 \hat{n})$,
-which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
-$L_s \ge 0$. $\square$
-
-The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
-Documents proves from A1, A3, A4 and A5, is combined with the Linear Cost bound of the base
-$U_0$, which Lemma 1 derives from A2. The chapter proves none of the assumptions; its
-counterexample shows that A4 does not hold without A2, and the grammar under A4 that it does not
-follow from A2 for the engine as it is built.
+The proof establishes none of the assumptions. The bound of the units alone, Lemma 1, rests on A1. The
+bound of the work needs A2 and A3 as well, and the engine as it is built does not meet A2.
 
 ## What the Proof Does Not Show
 
-- **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
-  units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
-  Document parse, which [Open Parts of Documents](documents.md#open-parts) describes.
-- **(R4′) without threshold entries.** It is not shown that conditions 1 to 5 exclude every
-  grammar for which (R4′) fails in the parse from scratch that the engine makes today, without
-  threshold entries. The grammars concerned are those in which that parse evaluates, at one start and
-  without a constant bound on the number of times, a threshold rule that is not scan-only: a
-  [list rule](run-sites.md#lemma-9-rules-covered-by-records) whose value is used, or a rule that reads
-  or binds a variable, has an action, a predicate, a `#recover` or a `#stream`, is an Operators Rule,
-  repeats something that keeps no records, or captures a run site with a minimum above 0. Two are
-  known, `main = (e / .)* $$` and `e = "(" e? (r ")")?` with `r = ("a" / "-")+` and with
-  `r = &(x:"q" (!"*/" .)+) "q"`; the classifier refuses both, the first with degree 2 and the second
-  with degree 3. None is known that the
-  conditions admit. A grammar without such a rule is not concerned, as those of JSON, CSV, XML,
-  TypeScript and CEL in the corpus; those of Go, Python, YAML, CUE and DuckDB there have some. The
-  question no longer matters for a parse from scratch that keeps the threshold entries that
-  the [Setting](linear-cost.md#setting) of Linear Cost assumes, since they give (R4′).
+- **A comparison.** The theorem does not say that $P$ counts at most what a parse of its text from
+  scratch counts, nor how the two bounds' values compare on one text. [Open Parts of
+  Documents](documents.md#open-parts) treats item 1.
+- **(R4′) without threshold entries.** It is not shown that conditions 1 to 5 exclude every grammar for
+  which (R4′) fails in a Document parse of the engine as it is built, whose lookups can miss an entry
+  and which keeps no threshold entries. The grammars concerned have a threshold rule that is not
+  scan-only: a [list rule](run-sites.md#lemma-9-rules-covered-by-records) whose value is used, or a
+  rule that reads or binds a variable, has an action, a predicate, a `#recover` or a `#stream`, is an
+  Operators Rule, repeats something that keeps no records, or captures a run site with a minimum above
+  0. A grammar without such a rule is not concerned, as those of JSON, CSV, XML, TypeScript and CEL in
+  the corpus; those of Go, Python, YAML, CUE and DuckDB there have some.
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
@@ -237,7 +223,4 @@ follow from A2 for the engine as it is built.
   built for release, for a parse whose actions make no such read.
 - **The implementation.** The specification marks items 2 and 3 of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
-  measures the units of work of a Document parse, its pending edits included,
-  against those of a parse from scratch: at most 4.3 times on the test grammar. That measurement does
-  not isolate item 1, the ratio $U / U_0$ of the units that $P$ counts, so it neither shows nor
-  refutes A1.
+  bounds the whole units of a Document parse, with those of its pending edits.

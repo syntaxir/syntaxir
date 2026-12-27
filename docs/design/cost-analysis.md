@@ -77,10 +77,11 @@ grammar. The proof gives the form of the bound; the constants themselves are che
 - *Streams*: a text costs its length there, so the total length of the texts is added to both bounds.
 - *Documents*: after any sequence of edits, the compute units of a parse have the same bound. A Document also does work
   that no unit counts, such as applying edits to stored results, searching the results that earlier parses left and
-  moving values. The proof bounds that work, for the engine, only in terms of what the Document retains. That a parse
-  after edits costs at most a constant factor more than a fresh parse is a
+  moving values. The proof bounds that work, for the engine, only in terms of what the Document retains. That this
+  work keeps the linear bound of a parse from scratch, whatever the Document retains, is a
   [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
-  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions that are still open.
+  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from
+  assumptions, one of which the engine as it is built does not meet.
 - *Missing-token insertion*: such a parse keeps fewer results and records, and is outside the promises.
 
 ## Units, Continuations and Scanning Sources
