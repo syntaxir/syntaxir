@@ -1041,6 +1041,9 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
 		q := acquireTParser()
 		resumes := q.resumeAt(p.Parser) >= 0
+		if resumes {
+			q.keepStrictPass(p)
+		}
 		if src != nil {
 			p.moveReaderInput(q.Parser)
 		}
