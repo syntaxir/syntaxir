@@ -163,8 +163,11 @@ it uses them.
   requires one thing more, which Lemma 6, the theorem on memory and the
   corollary on memory under a diagnostic limit take: a
   commit drops the insertions on the path before the commit point. Lemma 2
-  shows that no later step reads them. The implementations do not drop them
-  yet ([What the Proof Does Not Show](#what-the-proof-does-not-show));
+  shows that no later step reads them. The [streaming
+  specification](../runtime/streaming.md#missing-tokens) states what a commit
+  keeps and not that it drops the rest, and no backend drops them: the stream
+  commit of every backend keeps every insertion on the path
+  ([What the Proof Does Not Show](#what-the-proof-does-not-show));
   Lemmas 1 to 5 and the other theorems do not use the drop. The label of an
   `@error` and the activation are state of open evaluations, which a commit
   leaves as they are.
@@ -1023,8 +1026,10 @@ during it is outside the scope, as one during the parse is.
 - **Insertions that a commit should drop.** Lemma 6, the theorem on memory
   and the corollary on memory under a diagnostic limit require that a commit
   drop the insertions on the path before the commit
-  point (I). The implementations do not drop them yet: they keep every
-  insertion of a stream on its path to the end, so what they hold grows with
+  point (I). The streaming specification does not state the drop, and no
+  backend makes it: the stream commit of the engine, the VMs and the
+  generated Go and TypeScript parsers keeps every insertion of a stream on its
+  path to the end, so what they hold grows with
   the number of insertions, up to the limit of missing tokens, against
   [Memory](../runtime/streaming.md#memory). Until they do, the three statements
   hold of their streams with insertion only apart from the insertions on the
