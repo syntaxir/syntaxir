@@ -184,15 +184,19 @@ The diagnostics of the parse begin with the syntax error of the strict pass, as
 for every [recovery pass](parsing.md#recovery-pass). A stream delivers that error
 with the first element of its recovery pass, before the element; when the
 recovery pass delivers no element, at the end of the stream, before its result.
-A recovered error that equals it is no diagnostic: it is not listed, the
-diagnostic callback never receives it and a
+The first recovered error that equals it, if there is one, is no diagnostic: it
+is not listed, the diagnostic callback never receives it and a
 [diagnostic limit](#recovered-errors) does not count it.
 When the recovery pass fails, the stream ends with the syntax error of the strict
 pass, and the elements delivered before stay delivered.
 
 The compute units of both passes add up, as for a batch parse
 ([Compute Units](parsing.md#compute-units)). The default budget of a stream
-bounds their sum. A stream parse shares no memo entry between its passes. A
+bounds their sum. The recovery pass reads the strict pass's memo entries of
+[pass-independent rules](parsing.md#pass-independent-rules) that start at or
+after the commit point. A finite `Memory` counts the checkpoint from the start of
+the recovery pass, so the strict pass stops for memory where the parse with
+recovery off does. A
 [strict-only](parsing.md#strict-only-parses) stream keeps no checkpoint and does
 not resume.
 
