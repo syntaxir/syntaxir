@@ -15,6 +15,9 @@ Contents:
 6. [From Go](#from-go)
 7. [Costs and limits](#costs-and-limits)
 
+The three commands parse as `sxir parse` does, so `-missing-tokens <n>` and `-no-recovery` choose how an invalid input
+of a grammar with [recovery](recovery.md) is parsed.
+
 The examples use the `sxir` command; build it with `go build -o sxir ./cmd/sxir`. Every command below was run as shown,
 and its output is copied from the terminal (standard output and standard error together). Times in profiles will
 differ on your machine.

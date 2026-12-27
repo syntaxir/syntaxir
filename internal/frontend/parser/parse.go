@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/parser/sourceast"
 	"syntaxir.dev/sxir/internal/frontend/parser/sxirparser"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // sourceLimits are the limits of the source parser. The lexer rejects a source that nests deeper
@@ -56,14 +57,16 @@ func ParsePartial(src string) (*ast.Grammar, ErrorList) {
 }
 
 // ParsePartialContext is ParsePartial with cancellation during parsing.
-// Cancelled calls return no grammar or diagnostics.
-func ParsePartialContext(ctx context.Context, src string) (*ast.Grammar, ErrorList, error) {
+// Cancelled calls return no grammar or diagnostics. The options opts are
+// added to those of the source parser.
+func ParsePartialContext(ctx context.Context, src string, opts ...runtime.ParseOption) (*ast.Grammar, ErrorList, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
 	lx := lexSource(src)
 	text, _ := lx.withoutInvalidCharacters()
-	f, err := sxirparser.ParseValue(text, sxirparser.WithExpectations(), sourceLimits, sxirparser.WithContext(ctx))
+	opts = append([]runtime.ParseOption{sxirparser.WithExpectations(), sourceLimits, sxirparser.WithContext(ctx)}, opts...)
+	f, err := sxirparser.ParseValue(text, opts...)
 	var errs []SourceError
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {

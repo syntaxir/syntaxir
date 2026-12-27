@@ -60,7 +60,7 @@ differs from its expectation. It cannot be combined with `-equivalence`.
 
 ### Edit Sequences
 
-A saved sequence is a JSON object with exactly these members.
+A saved sequence is a JSON object with exactly these members, of which `missing_tokens` and `no_recovery` MAY be absent.
 
 | Member | Meaning |
 |:--|:--|
@@ -70,6 +70,8 @@ A saved sequence is a JSON object with exactly these members.
 | `start` | The start rule; required and nonempty |
 | `backend` | `closure`, `bytecode` or `bytecode-iterative` |
 | `unit` | `codepoints` or `bytes` |
+| `missing_tokens` | The [missing-token limit](../language/pragmas.md#missing) of the Documents and the fresh parses, a non-negative integer; absent for 0 |
+| `no_recovery` | `true` to parse with recovery off; absent for `false` |
 | `seed` | The seed of the run that made the sequence, an unsigned integer |
 | `text_encoding` | The string `base64` |
 | `initial_base64` | The initial text as base64 bytes, so invalid UTF-8 survives |

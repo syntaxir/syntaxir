@@ -22,6 +22,8 @@ func testCmd(args []string, stdout io.Writer) error {
 	optFlags := registerOptimizeFlags(fs)
 	var lim limitFlags
 	lim.register(fs)
+	var recovery recoveryFlags
+	recovery.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -59,7 +61,8 @@ func testCmd(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	options := fixture.RunOptions{Backends: backends, Limits: lim.limits(), Settings: compile.Settings}
+	options := fixture.RunOptions{Backends: backends, Limits: lim.limits(), Settings: compile.Settings,
+		MissingTokens: int(recovery.missingTokens), NoRecovery: recovery.noRecovery}
 	if isFlagSet(fs, "equivalence") {
 		options.Equivalence = equivalence
 	}

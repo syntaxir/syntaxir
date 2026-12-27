@@ -21,6 +21,7 @@ import (
 	"slices"
 
 	"syntaxir.dev/sxir/internal/lsp/protocol"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // Server is a language server for one client connection.
@@ -33,7 +34,10 @@ type Server struct {
 	// version is reported to the client as the server's version.
 	version string
 	// client holds what the client supports, from its initialize request.
-	client         clientCapabilities
+	client clientCapabilities
+	// recovery is how the documents are parsed, and parse holds its parse options.
+	recovery       Recovery
+	parse          []runtime.ParseOption
 	queue          *analysisQueue
 	actor          *responsiveActor
 	requestContext context.Context
@@ -103,7 +107,9 @@ type document struct {
 	uri     string
 	version int
 	text    string
-	an      *analysis // analysis of text, nil until needed
+	// parse are the options that the analyses of the document parse with.
+	parse []runtime.ParseOption
+	an    *analysis // analysis of text, nil until needed
 	// good is the last analysis that did not fail.
 	good       *analysis
 	generation uint64
@@ -114,7 +120,7 @@ type document struct {
 // something is wrong and the other features keep working on the text as it was.
 func (d *document) analysis() *analysis {
 	if d.an == nil {
-		an, err := analyzeSafely(d.text)
+		an, err := analyzeSafely(d.text, d.parse...)
 		if err != nil {
 			an = failedAnalysis(d.text, d.good, err)
 		} else {
@@ -131,9 +137,10 @@ var ErrExitWithoutShutdown = errors.New("exit notification before shutdown")
 // Serve runs a server that reads messages from r and writes messages to w until the client sends
 // the exit notification. It returns nil if the client shut the server down first, as the protocol
 // requires, ErrExitWithoutShutdown if it did not, and an error if the input ends or cannot be read
-// as messages. version is reported to the client as the server's version.
-func Serve(r io.Reader, w io.Writer, version string) error {
-	s := &Server{in: bufio.NewReader(r), out: protocol.NewConn(w), docs: map[string]*document{}, version: version}
+// as messages. version is reported to the client as the server's version, and recovery is how the server
+// parses the documents unless the client configures it.
+func Serve(r io.Reader, w io.Writer, version string, recovery Recovery) error {
+	s := &Server{in: bufio.NewReader(r), out: protocol.NewConn(w), docs: map[string]*document{}, version: version, recovery: recovery, parse: recovery.parseOptions()}
 	return s.run()
 }
 
@@ -221,7 +228,7 @@ func (s *Server) notification(msg *protocol.Incoming) {
 	case "textDocument/didOpen":
 		var p protocol.DidOpenParams
 		if json.Unmarshal(msg.Params, &p) == nil {
-			s.docs[p.TextDocument.URI] = &document{uri: p.TextDocument.URI, version: p.TextDocument.Version, text: p.TextDocument.Text}
+			s.docs[p.TextDocument.URI] = &document{uri: p.TextDocument.URI, version: p.TextDocument.Version, text: p.TextDocument.Text, parse: s.parse}
 			s.publish(s.docs[p.TextDocument.URI])
 		}
 	case "textDocument/didChange":
@@ -315,11 +322,17 @@ func init() {
 
 func (s *Server) initialize(params json.RawMessage) (any, *protocol.RPCError) {
 	var p struct {
-		Capabilities clientCapabilities `json:"capabilities"`
+		Capabilities          clientCapabilities `json:"capabilities"`
+		InitializationOptions json.RawMessage    `json:"initializationOptions"`
 	}
 	if err := decode(params, &p); err != nil {
 		return nil, err
 	}
+	recovery, err := s.recovery.configure(p.InitializationOptions)
+	if err != nil {
+		return nil, err
+	}
+	s.recovery, s.parse = recovery, recovery.parseOptions()
 	s.client = p.Capabilities
 	s.state = stateInitialized
 	// LSP allows announcing prepareRename only to clients that support it.

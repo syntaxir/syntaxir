@@ -34,6 +34,10 @@ type Options struct {
 	// Limits bound the Documents and the fresh parses; see Sequence.Limits. The zero value selects
 	// the defaults.
 	Limits runtime.Limits
+	// MissingTokens and NoRecovery are the recovery options of the Documents and the fresh parses; see
+	// Sequence.MissingTokens and Sequence.NoRecovery.
+	MissingTokens int
+	NoRecovery    bool
 	// Seed selects the generated sequences. The same seed, options and package version generate the same
 	// sequences with the same Go release, but a saved Sequence, not a seed, is the reproducer.
 	Seed uint64
@@ -114,6 +118,9 @@ func Fuzz(src []byte, opts Options) (Checks, error) {
 	if _, err := unitName(opts.Unit); err != nil {
 		return total, err
 	}
+	if opts.MissingTokens < 0 {
+		return total, fmt.Errorf("the missing-token limit must not be negative, got %d", opts.MissingTokens)
+	}
 	p, err := compile(src, opts.Start)
 	if err != nil {
 		return total, err
@@ -130,7 +137,7 @@ func Fuzz(src []byte, opts Options) (Checks, error) {
 	rng := rand.New(rand.NewPCG(opts.Seed, 0x9e3779b97f4a7c15))
 	for range opts.Sequences {
 		seq := &Sequence{GrammarSHA256: GrammarHash(src), Start: p.Start(), Backend: opts.Backend, Unit: opts.Unit, Limits: opts.Limits,
-			Seed: opts.Seed, Initial: initial(rng, texts)}
+			MissingTokens: opts.MissingTokens, NoRecovery: opts.NoRecovery, Seed: opts.Seed, Initial: initial(rng, texts)}
 		c, err := run(p, seq, &generator{rng: rng, texts: texts}, opts.Operations)
 		total.Compared += c.Compared
 		total.Skipped += c.Skipped

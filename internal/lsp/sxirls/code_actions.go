@@ -421,7 +421,7 @@ func (d *document) suppressionEdit(ctx context.Context, diagnostic Diagnostic, c
 		eol = "\r"
 	}
 	edit := protocol.TextEdit{Range: protocol.Range{Start: protocol.Position{Line: line}, End: protocol.Position{Line: line}}, NewText: "// lint:ignore " + diagnostic.Code + eol}
-	candidate, failure := analyzeContextSafely(ctx, d.text[:start]+edit.NewText+d.text[start:])
+	candidate, failure := analyzeContextSafely(ctx, d.text[:start]+edit.NewText+d.text[start:], d.parse...)
 	if failure != nil || candidate.prog == nil || len(candidate.syntaxErrs) > 0 {
 		return protocol.TextEdit{}, false
 	}
