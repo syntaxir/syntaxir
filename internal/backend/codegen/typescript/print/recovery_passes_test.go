@@ -195,7 +195,7 @@ for (const x of ["a", "b"]) {
   console.log(x, r.node === null ? "null" : "node", r.error === null ? "ok" : r.error.message);
 }
 `
-	if got, want := codegentest.RunTSGrammarScript(t, plain, plainScript), "a node ok\nb null 1:1: syntax error\n"; got != want {
+	if got, want := codegentest.RunTSGrammarScript(t, plain, plainScript), "a node ok\nb null 1:1: syntax error: expected \"a\"\n"; got != want {
 		t.Errorf("grammar without recovery: got\n%s\nwant\n%s", got, want)
 	}
 }
@@ -264,7 +264,6 @@ func TestGeneratedTSRecoveredErrorsDrop(t *testing.T) {
 const show = (r) => (r.node === null ? "null" : "node") + " " + (r.error === null ? "ok" : r.error.name + ": " + r.error.message.replace(/\n/g, " | "));
 for (const x of ["[[", "[", "[[]", "[]"]) console.log(JSON.stringify(x), show(parseWithOptions(x, { missingTokens: 8, expectations: true })));
 console.log("limit", show(parseWithOptions("[[", { missingTokens: 1, expectations: true })));
-console.log("no expectations", show(parseWithOptions("[[", { missingTokens: 8 })));
 `
 	got := codegentest.RunTSGrammarScriptWith(t, g, script, common.GenOptions{Start: "main", Expectations: true})
 	// With expectations, the strict error of "[[" and "[" expects more than the insertions do, so
@@ -275,10 +274,17 @@ console.log("no expectations", show(parseWithOptions("[[", { missingTokens: 8 })
 "[[]" node SyntaxErrors: 1:4: syntax error: expected "]"
 "[]" node ok
 limit null SyntaxError: 1:3: syntax error: expected "[", "]"
-no expectations node SyntaxErrors: 1:3: syntax error | 1:3: syntax error
 `
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	// A parser that records no expectations reports none.
+	const bare = `import { parseWithOptions } from "./parser.ts";
+const r = parseWithOptions("[[", { missingTokens: 8 });
+console.log(r.error.errors.map((e) => e.message).join(" | "));
+`
+	if got, want := codegentest.RunTSGrammarScriptRaw(t, g, bare, common.GenOptions{Start: "main"}), "1:3: syntax error | 1:3: syntax error\n"; got != want {
+		t.Errorf("without expectations: got %q, want %q", got, want)
 	}
 	// Under an @error label the label is what is reported: the strict error of "[" expects "[" and
 	// the insertion error "]", both hidden by the label, so the insertion error is dropped.
