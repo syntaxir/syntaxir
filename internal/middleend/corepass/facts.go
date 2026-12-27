@@ -91,6 +91,12 @@ type Rule struct {
 	// insertion. The runtime still tests that the rule is linked to a rule of the strict program and
 	// that the program memoizes it. The recovery passes of a Document do not read these facts.
 	Adoptable, AdoptableIns bool
+	// AnswersDeferred reports that such a pass may also take the strict pass's result, with a value,
+	// for a call that it evaluates without storing the result: the rule is Adoptable and the grammar
+	// has no left-recursion cycle in the pass (Cycle), whose comparisons of growing results could tell
+	// one value taken twice from two values built. AnswersDeferredIns is the same fact for a pass
+	// with insertion (AdoptableIns, CycleIns). A call that holds no value needs only Adoptable.
+	AnswersDeferred, AnswersDeferredIns bool
 }
 
 // Cyclic reports a rule on a left-recursion cycle.
@@ -898,7 +904,7 @@ func (c *computer) memo() {
 	}
 }
 
-// adoptable sets Adoptable and AdoptableIns. A rule is adoptable in a recovery pass when
+// adoptable sets Adoptable, AnswersDeferred and their forms with insertion. A rule is adoptable in a recovery pass when
 //
 //   - it is pass-independent there: it does not recover (Recovers, RecoversIns) and, with insertion,
 //     is not Missing;
@@ -929,6 +935,7 @@ func (c *computer) adoptable() {
 		r := &c.rules[id]
 		r.Adoptable = !r.Recovers && memo[id] && quiet[id] && (!cycle || quietStrict[id])
 		r.AdoptableIns = !r.RecoversIns && !r.Missing && memoIns[id] && quietIns[id] && (!cycleIns || quietStrict[id])
+		r.AnswersDeferred, r.AnswersDeferredIns = r.Adoptable && !cycle, r.AdoptableIns && !cycleIns
 	}
 }
 

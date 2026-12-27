@@ -193,6 +193,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 		}
 		r.Transient, r.Rec, r.Vars, r.Recovers, r.RecoversIns = rf.Transient, rf.Rec, rf.Vars, rf.Recovers, rf.RecoversIns
 		r.Adoptable, r.AdoptableIns = r.Memo && rf.Adoptable, r.Memo && rf.AdoptableIns // none without a memo
+		r.AnswersDeferred, r.AnswersDeferredIns = r.Memo && rf.AnswersDeferred, r.Memo && rf.AnswersDeferredIns
 		if opts.StrictPass && rf.Leader && !r.Leader {
 			r.Transient = false // memoized as the grammar's program memoizes its leaders
 		}
@@ -220,6 +221,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 			control.Poll()
 			if !needed[r.Name] {
 				r.Novalue, r.Action, r.TwinOK = true, nil, false
+				r.AnswersDeferred, r.AnswersDeferredIns = r.Adoptable, r.AdoptableIns // no value to compare
 				r.PredCaps = predicateCaptures(r.Def.Expr, control)
 			}
 		}
@@ -331,7 +333,7 @@ func (c *Compiler) twinOf(r *Rule) *Rule {
 	if r.Twin == nil {
 		prog := c.Model
 		r.Twin = &Rule{ID: len(prog.RuleList) + len(prog.Twins), Name: r.Name, Def: r.Def, Scope: NewScope(),
-			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, RecoversIns: r.RecoversIns, Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
+			Memo: r.Memo, Missing: r.Missing, Recovers: r.Recovers, RecoversIns: r.RecoversIns, Adoptable: r.Adoptable, AdoptableIns: r.AdoptableIns, AnswersDeferred: r.Adoptable, AnswersDeferredIns: r.AdoptableIns, Transient: r.Transient, Rec: r.Rec, Vars: r.Vars, Positional: r.Positional, Novalue: true}
 		prog.Twins = append(prog.Twins, r.Twin)
 	}
 	return r.Twin
