@@ -40,11 +40,26 @@ Each assumption names the place where it is stated or argued, and what the repos
 
 - **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
   and no lemma of the repository's proofs shows it.
-- **A2, the Linear Cost hypotheses (outlined).** Every rule that the start rule reaches satisfies
-  conditions 1 to 5 of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse
-  from scratch of $t$ has exact records, as (R1) of the setting requires. The theorem rests on
-  [Lemmas 4 and 5](linear-cost.md#lemma-4-scanned-cost), which the Linear Cost proof outlines and
-  does not complete.
+- **A2, the Linear Cost hypotheses (outlined, with premises that no implementation meets).** Every
+  rule that the start rule reaches satisfies conditions 1 to 5 of the
+  [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
+  every other premise under which that theorem gives its bound:
+  - *Exact records and the records of the scan-only rules*, (R1) and (R4) of the
+    [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows both of the parses of the
+    engine without missing-token insertion, so of the parse from scratch.
+  - *The threshold entries*, exact by (R1′), which give (R4′) there. No implementation keeps them,
+    so the engine's parse from scratch does not meet this premise for a grammar with a scanning
+    source in a threshold rule. For such a grammar A2 assumes what the theorem takes from the
+    entries, (R4′) itself, of the parse from scratch as the engine makes it.
+  - *The hypotheses (H2) to (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
+    of the theorem is complete.
+  - *The scan cost of the written grammar.* The theorem bounds the cost of the grammar as written
+    apart from its scan cost $S^R_G$, and bounds that only as far as it is bounded over the
+    positions, which the [Cost View](cost-view.md) proof does not show. A2 assumes that bound, at
+    most a constant times $K_s (L_s + 1) \hat{n}$.
+
+  The theorem rests on [Lemmas 4 and 5](linear-cost.md#lemma-4-scanned-cost), which the Linear Cost
+  proof outlines and does not complete.
 - **A3, the visits of lists (narrow, assumed).** One row of
   [Compute Units](../runtime/parsing.md#compute-units) has no term of the cost that bounds it: the
   visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
@@ -96,7 +111,8 @@ Each assumption names the place where it is stated or argued, and what the repos
 Under A2 and A3, $U_0 \le c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$. The recovered-entry
 units satisfy $E_s \le c \cdot C_s$ by
 [Lemma 14 of Linear Cost](linear-cost.md#lemma-14-shared-recovered-errors). The cost $C_s$ is at most
-$c \cdot K_s (L_s + 1)(n + 1)$ by the Linear Cost theorem, so $U_0 \le c' \cdot K_s (L_s + 1) \hat{n}$.
+$c \cdot K_s (L_s + 1)(n + 1)$ by the Linear Cost theorem, whose premises are those of A2 and which
+applies only under all of them, so $U_0 \le c' \cdot K_s (L_s + 1) \hat{n}$.
 
 *Proof.* The parse from scratch is neither a Document nor a stream, and it has no missing-token
 insertion. Go through the rows of the [Compute Units](../runtime/parsing.md#compute-units) table, in
@@ -203,7 +219,8 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
    [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
    bound: $W \le c_1 \cdot (U_0 + J)$.
 
-2. **Units of the parse from scratch.** By A2 and the Linear Cost theorem, $C_s \le
+2. **Units of the parse from scratch.** By the Linear Cost theorem, which applies under every premise of A2 and not
+   under conditions 1 to 5 and (R1) alone, $C_s \le
    c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
    $U_0 \le c_4 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
 
