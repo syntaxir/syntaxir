@@ -163,7 +163,9 @@ const RunIgnoresInsertions = 2
 // reachedInsertionIn reports whether an element of the run r reached an insertion site or replayed
 // an insertion. Such an element depends on the insertions before it and takes the attempts of the
 // limit, both of which a later parse has anew, even where it recovered no error: its insertion
-// backtracked, or the site had inserted at the position already.
+// backtracked, or the site had inserted at the position already. An element that reached a site in a
+// lookahead or the skip of an Operators Rule depends on them too: it may have grown a leader without
+// insertion, and inside a growth of that leader the call reads the growth instead.
 func (p *Parser) reachedInsertionIn(r *RunState) bool {
 	return p.Missing != nil && p.Missing.Reached != r.reached0 && p.tune.RunMut != RunIgnoresInsertions
 }

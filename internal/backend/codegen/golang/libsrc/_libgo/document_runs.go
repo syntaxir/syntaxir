@@ -199,7 +199,9 @@ func (r *RunStateOf[V]) add(after bool, start, end, from, examined, far int, exp
 // reusing a result that depends on one, and reached no insertion site. An element that reached one
 // depends on the insertions before it and takes the attempts of the limit, both of which a later
 // parse has anew, even where it recovered no error: its insertion backtracked, or the site had
-// inserted at the position already.
+// inserted at the position already. One that reached a site in a lookahead or the skip of an Operators
+// Rule depends on them too: it may have grown a leader without insertion, and inside a growth of that
+// leader the call reads the growth instead.
 func (p *Parser) runClean(r *RunState) bool { return runCleanOf(p, r) }
 
 func runCleanOf[V any](p *Parser, r *RunStateOf[V]) bool {

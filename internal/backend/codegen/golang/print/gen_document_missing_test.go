@@ -32,7 +32,8 @@ var documentInsertionLimits = []int{1, 2, 64}
 // options change the limit is rejected. Each parse also counts the compute units of the engine's
 // Document along the same edits. The Documents resume the runs of their
 // repetitions, so that the parses after an edit resume them. With a library that records the runs
-// whose elements reached an insertion site, some parse must differ.
+// whose elements reached an insertion site, or those whose elements reached one only in a lookahead or
+// the skip of an Operators Rule, some parse must differ.
 func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -77,6 +78,17 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 	}, nil)
 	if len(generatedDocumentInsertionMismatches(t, goBin, ignoring, cases, false, false)) == 0 {
 		t.Error("runs that ignore insertions: every generated Document parse matched the parse from scratch")
+	}
+	// The mutant counts no arrival at a site in a lookahead or a skip.
+	const count = "\tp.missing.reached++\n\tif p.Silent > 0 ||"
+	silent := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name == "missing.go" {
+			return patch(name, src, count, "\tif p.Silent == 0 {\n\t\tp.missing.reached++\n\t}\n\tif p.Silent > 0 ||")
+		}
+		return everyRun(name, src)
+	}, nil)
+	if len(generatedDocumentInsertionMismatches(t, goBin, silent, cases[len(cases)-2:], false, false)) == 0 {
+		t.Error("runs that ignore sites in lookaheads: every generated Document parse matched the parse from scratch")
 	}
 }
 

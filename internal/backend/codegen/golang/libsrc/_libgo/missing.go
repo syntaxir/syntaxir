@@ -42,9 +42,11 @@ func (t *missingToken) key() missingSite { return missingSite{t.site, t.act, t.p
 // missingState is the state of a parse in the missing-token mode.
 type missingState struct {
 	limit, attempts int
-	// reached counts the arrivals at an insertion site outside a lookahead and the insertions
-	// replayed: what the parse did depends on the insertions while it changes, so a Document keeps no
-	// run of the repetition elements in which it changed (runClean).
+	// reached counts the arrivals at an insertion site, a #missing literal that did not match, and the
+	// insertions replayed. An arrival in a lookahead or the skip of an Operators Rule counts too,
+	// although nothing is inserted there: the same call may read a growth that inserted at that site
+	// where the repetition runs again inside the growth. A Document keeps no run of the repetition
+	// elements in which it changed (runClean).
 	reached int
 	// path is the insertions on the current path, in order; installed holds their sites.
 	path      []missingToken
@@ -205,7 +207,8 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 // the message of the @error label that MissingScope entered in place of exps, in a parse that records
 // expectations), takes an attempt of the limit, which ends the parse with a MissingTokenLimitError where
 // none remains, puts the insertion on the path, records the error as recovered and returns it and true.
-// Otherwise it returns false and changes nothing.
+// Otherwise it returns false and inserts nothing; in the missing-token mode it counts the arrival either
+// way (missingState.reached).
 //
 // InsertMissing is for generated parsers; not a stable API.
 func (p *Parser) InsertMissing(site, act int, exps []ExpID) (*sxirvalue.SyntaxError, bool) {
@@ -222,11 +225,11 @@ func (p *Parser) InsertMissingLogical(site, act int, exps []ExpID) (*sxirvalue.S
 
 // insertMissing is InsertMissing, which counts the error it builds if logical is set.
 func (p *Parser) insertMissing(site, act int, exps []ExpID, logical bool) (*sxirvalue.SyntaxError, bool) {
-	if !p.Inserting() || p.Silent > 0 {
+	if !p.Inserting() {
 		return nil, false
 	}
 	p.missing.reached++
-	if p.missing.installed[missingSite{site, act, p.Pos}] {
+	if p.Silent > 0 || p.missing.installed[missingSite{site, act, p.Pos}] {
 		return nil, false
 	}
 	if logical {

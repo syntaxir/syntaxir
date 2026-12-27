@@ -1132,9 +1132,11 @@ function missingSiteKey(site: number, act: number, pos: number): string {
 export interface MissingState {
   readonly limit: number;
   attempts: number;
-  // reached counts the arrivals at an insertion site outside a lookahead and the insertions replayed:
-  // what the parse did depends on the insertions while it changes, so a Document keeps no run of the
-  // repetition elements in which it changed (DocumentParser.runClean).
+  // reached counts the arrivals at an insertion site, a #missing literal that did not match, and the
+  // insertions replayed. An arrival in a lookahead or the skip of an Operators Rule counts too, although
+  // nothing is inserted there: the same call may read a growth that inserted at that site where the
+  // repetition runs again inside the growth. A Document keeps no run of the repetition elements in
+  // which it changed (DocumentParser.runClean).
   reached: number;
   // path is the insertions on the current path, in order; installed holds the keys of their sites
   // (missingSiteKey).
@@ -5390,14 +5392,15 @@ export class Parser {
   // place of exps, in a parse that records expectations), counting it as an event of one compute unit
   // if logical is set, takes an attempt of the limit, which ends the parse with a
   // MissingTokenLimitError where none remains, puts the insertion on the path, records the error as
-  // recovered and returns it. Otherwise it returns null and changes nothing.
+  // recovered and returns it. Otherwise it returns null and inserts nothing; in the missing-token mode it
+  // counts the arrival either way (MissingState.reached).
   insertMissing(site: number, act: number, exps: number[], logical: boolean): SyntaxError | null {
     const s = this.missing;
-    if (s === null || this.silent > 0) {
+    if (s === null) {
       return null;
     }
     s.reached++;
-    if (s.installed.has(missingSiteKey(site, act, this.pos))) {
+    if (this.silent > 0 || s.installed.has(missingSiteKey(site, act, this.pos))) {
       return null;
     }
     if (logical) {
@@ -5538,6 +5541,24 @@ export class Parser {
     return -1;
   }
 
+  // growthRead returns the index of the growth of the leader r at level min, from gp on, whose
+  // current result a call reads, or -1. A call reads the growth of its key. Where a call in a lookahead
+  // of the missing-token mode has none, it reads the growth that began outside while that growth's
+  // current result holds no inserted token: that result is what the call would read without
+  // insertion. A current result that holds one is not read, and the call grows r on its own, where no
+  // site inserts.
+  growthRead(gp: number, r: Rule, min: number): number {
+    const ms = this.missingSilent(r);
+    let i = this.gammaFind(gp, r.id, min, ms);
+    if (i < 0 && ms) {
+      i = this.gammaFind(gp, r.id, min, false);
+      if (i >= 0 && (this.gamma[i]!.seed.ins?.length ?? 0) !== 0) {
+        return -1;
+      }
+    }
+    return i;
+  }
+
   // presentOf returns the present set of the context gamma[gp:]: the bits of its growths, or, if a
   // growth has no bit, the negated number that intern gives its words of bits (presentWide), which
   // no set of bits equals. A memo entry holds bits, so a result in such a context goes to the table
@@ -5593,7 +5614,7 @@ export class Parser {
       return null;
     }
     if (r.leader) {
-      const i = this.gammaFind(gp, r.id, min, this.missingSilent(r));
+      const i = this.growthRead(gp, r, min);
       if (i >= 0) {
         this.noteSeedRead(i);
         return this.gamma[i]!.seed;
@@ -8982,7 +9003,9 @@ export class DocumentParser extends TrackedParser {
   // reusing a result that depends on one, and reached no insertion site. An element that reached one
   // depends on the insertions before it and takes the attempts of the limit, both of which a later
   // parse has anew, even where it recovered no error: its insertion backtracked, or the site had
-  // inserted at the position already.
+  // inserted at the position already. One that reached a site in a lookahead or the skip of an
+  // Operators Rule depends on them too: it may have grown a leader without insertion, and inside a
+  // growth of that leader the call reads the growth instead.
   runClean(r: RunState): boolean {
     return this.recovered.length === r.rec0 && this.seedReads === r.seedReads0 && this.missingReached() === r.reached0;
   }
