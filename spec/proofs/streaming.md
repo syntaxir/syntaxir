@@ -169,13 +169,15 @@ it uses them.
   its rule and the position where it began, and backtracking removes the
   insertions made after the point that it returns to and refunds no attempt
   ([`#missing`](../language/pragmas.md#missing)). A commit keeps the count and
-  the insertions on the path at or after the commit point
-  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). The proof
-  requires one thing more, which Lemma 6, the theorem on memory and the
-  corollary on memory under a diagnostic limit take: a
-  commit drops the insertions on the path before the commit point. Lemma 2
-  shows that no later step reads them. The implementations do not drop them
-  yet ([What the Proof Does Not Show](#what-the-proof-does-not-show));
+  the insertions on the path at or after the commit point, and drops those
+  before it: the records by which a site inserts at most once for an
+  activation at a position, not the inserted values or the recovered errors
+  ([Missing Tokens](../runtime/streaming.md#missing-tokens)). Lemma 6, the
+  theorem on memory and the corollary on memory under a diagnostic limit take
+  the drop, and Lemma 2 shows that no later step reads what it drops. No
+  backend drops them yet: the stream commit of every backend keeps every
+  insertion on the path
+  ([What the Proof Does Not Show](#what-the-proof-does-not-show));
   Lemmas 1 to 5 and the other theorems do not use the drop. The label of an
   `@error` and the activation are state of open evaluations, which a commit
   leaves as they are.
@@ -452,9 +454,8 @@ tokens stops, within the rest of that scope.
    $\mathcal{B}$, with the same errors in the same order. The limit of
    missing tokens, one for the whole stream, stops $\mathcal{S}$ at the
    insertion where it stops $\mathcal{B}$, or stops neither. A stream that it
-   stops fails with the `MissingTokenLimitError` of the limit, as
-   $\mathcal{B}$ does, and it has delivered the values of the iterations of
-   $\rho$ that matched in $\mathcal{B}$ before that insertion.
+   stops has delivered the values of the iterations of $\rho$ that matched
+   in $\mathcal{B}$ before that insertion.
 
 *Proof.* For parts 1 to 3 the limit of missing tokens does not stop
 $\mathcal{S}$. By Lemma 5, $\mathcal{S}$ takes the steps of $\mathcal{B}_s$ to the
@@ -565,8 +566,7 @@ evaluation, and the two parses take the same attempts in the same order.
 The count of attempts is therefore the same in $\mathcal{S}$,
 $\mathcal{B}_s$ and $\mathcal{B}$ at each attempt, and no step reads it but
 the check against the limit, which is the same. So the limit stops the three
-at the same insertion, with the `MissingTokenLimitError` of the limit, or
-none of them. A stream that it stops has taken the
+at the same insertion, or none of them. A stream that it stops has taken the
 steps of $\mathcal{B}_s$ up to that insertion and delivered the iterations of
 $\rho$ that matched before it (Lemma 5); they are outer evaluations, so they
 are the iterations that matched in $\mathcal{B}$ before it, with the same
@@ -1040,8 +1040,10 @@ during it is outside the scope, as one during the parse is.
 - **Insertions that a commit should drop.** Lemma 6, the theorem on memory
   and the corollary on memory under a diagnostic limit require that a commit
   drop the insertions on the path before the commit
-  point (I). The implementations do not drop them yet: they keep every
-  insertion of a stream on its path to the end, so what they hold grows with
+  point (I), as the streaming specification states. No backend makes the
+  drop yet: the stream commit of the engine, the VMs and the
+  generated Go and TypeScript parsers keeps every insertion of a stream on its
+  path to the end, so what they hold grows with
   the number of insertions, up to the limit of missing tokens, against
   [Memory](../runtime/streaming.md#memory). Until they do, the three statements
   hold of their streams with insertion only apart from the insertions on the
