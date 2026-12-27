@@ -30,19 +30,22 @@ func validateRec(m *Module) error {
 }
 
 // validateRecovery checks the marks of recovery of the rules of m against their code and the graph
-// g of its calls: a rule is marked Recovers exactly when its Flow bodies, or those of a rule that it
-// reaches through calls, the calls of skips included, test for a strict pass (FlowStrict). The
-// lowering tests for one exactly at a #recover whose expression the facts do not prove always
-// succeeds, so the marks that decide whether a parse has recovery enabled and which rules are
-// pass-independent are those of the code.
+// g of its calls: a rule is marked Recovers when a Flow body of its own tests for a strict pass
+// (FlowStrict) or calls a rule that is marked, the calls of skips included. So no parse that its marks
+// give recovery disabled, and no rule that they make pass-independent, reaches such a test. The
+// converse is not checked: the mark is a fact of the grammar, which counts every fallible #recover of
+// the rules that a rule calls, and the lowering writes no code for some of them, such as those of an
+// alternative after one that cannot fail.
 func validateRecovery(m *Module, g *callGraph) error {
-	n := len(m.Rules)
-	reach := make([]bool, n)
-	callers := make([][]int32, n)
-	var work []int32
 	for i := range m.Rules {
+		r := &m.Rules[i]
+		if r.Recovers {
+			continue
+		}
 		for _, k := range g.succ(int32(i)) {
-			callers[k] = append(callers[k], int32(i))
+			if m.Rules[k].Recovers {
+				return fmt.Errorf("rule %s calls rule %s, which is marked recovers, but is not marked recovers", m.Strings[r.Name], m.Strings[m.Rules[k].Name])
+			}
 		}
 		strict := false
 		bodies := func(f *Flow) {
@@ -52,30 +55,11 @@ func validateRecovery(m *Module, g *callGraph) error {
 		}
 		bodies(m.Flows[i])
 		bodies(m.Streams[i])
-		if o := m.Rules[i].OperatorsRule; o >= 0 && o < len(m.OperatorsRules) {
+		if o := r.OperatorsRule; o >= 0 && o < len(m.OperatorsRules) {
 			flowLines(&m.OperatorsRules[o], bodies)
 		}
 		if strict {
-			reach[i] = true
-			work = append(work, int32(i))
-		}
-	}
-	for len(work) > 0 {
-		v := work[len(work)-1]
-		work = work[:len(work)-1]
-		for _, c := range callers[v] {
-			if !reach[c] {
-				reach[c] = true
-				work = append(work, c)
-			}
-		}
-	}
-	for i := range m.Rules {
-		switch r := &m.Rules[i]; {
-		case reach[i] && !r.Recovers:
-			return fmt.Errorf("rule %s reaches a test for a strict pass but is not marked recovers", m.Strings[r.Name])
-		case !reach[i] && r.Recovers:
-			return fmt.Errorf("rule %s is marked recovers but reaches no test for a strict pass", m.Strings[r.Name])
+			return fmt.Errorf("rule %s tests for a strict pass but is not marked recovers", m.Strings[r.Name])
 		}
 	}
 	return nil
