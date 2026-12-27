@@ -250,12 +250,17 @@ first parse of a Document counts at most the total of that parse, pass by pass.
 - The memory of a Document is the sum of its two memos. Under a finite `Memory`,
   the Document releases entries of the recovery memo before it reports a memory
   stop, so it stops on a valid text only where a Document without recovery does.
+  Releasing them leaves recovery on, since a recovery pass can still answer from
+  the strict memo and evaluate the rest. Only the release of
+  [retained input or a checkpoint](parsing.md#memory-limit) makes a parse go on
+  strict-only.
 
 A Document with a [`#stream`](streaming.md#recovery-in-a-stream) start rule
-resumes its recovery pass as a batch parse does. So that the
-[checkpoint](streaming.md#recovery-in-a-stream) exists, its strict pass evaluates
-the call of the start rule at call depth 1 and does not answer it from the strict
-memo; the calls inside that rule are answered as usual.
+resumes its recovery pass as a batch parse does. Its strict pass answers the call
+of the start rule at call depth 1 from the strict memo when that entry is a
+success, and evaluates the call, which leaves a
+[checkpoint](streaming.md#recovery-in-a-stream), only when the entry is a failure
+or there is none.
 
 A [strict-only](parsing.md#strict-only-parses) Document and a Document without
 recovery enabled keep only the strict memo. `WithoutRecovery` and the
