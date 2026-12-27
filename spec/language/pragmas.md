@@ -120,13 +120,22 @@ remains no-value after recovery, though its error is recorded. An expression who
 Recovery proceeds in these steps.
 
 1. The annotated expression is tried. If it matches, nothing else happens.
-2. If it fails, the syntax error that would have ended the parse is recorded.
+2. If it fails, the syntax error of the annotated expression is recorded once step 4
+   recovers. It is built as the [syntax error](../runtime/parsing.md#syntax-errors) of
+   a parse is, but only from the failures inside this evaluation of the expression:
+   its position is the farthest of them, with the items and messages recorded there. A
+   failure outside the expression, such as one of an alternative tried before it that
+   reached farther, does not count. If no failure was recorded inside, as when a
+   predicate or `_|_` failed, the position is where the expression started, and
+   nothing was expected.
 3. The parser returns to the position where the annotated expression started and
    matches the skip expression there. The skip expression is matched from that
    starting position, not from the position of the failure, so the error position
    is usually inside the skipped range.
 4. If the skip expression matches and consumes input, the value of the annotated
-   expression is an error value and parsing continues after the skipped input.
+   expression is an error value and parsing continues after the skipped input. The
+   failures inside the expression then count for no later error; those inside the
+   skip expression do, as any others.
    If it fails or consumes nothing, there is no recovery and the annotated
    expression fails as usual. A `#recover` in a repetition therefore cannot loop on
    empty skips.
