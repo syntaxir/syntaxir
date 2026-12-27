@@ -218,11 +218,13 @@ strict pass fails with a syntax error.
 
 ### Recovery Enabled
 
-A `#recover` is **fallible** when the expression that it annotates can fail, by
-the [failure analysis](../language/parser-expressions.md#left-recursion) of the
-analysis with recovery. A `#recover` whose expression always succeeds never
-evaluates its skip, so both passes evaluate it alike, and neither analysis counts
-the calls of its skip as left calls, nor takes its nullability from the skip.
+The **recovery analysis** is the
+[analysis](../language/parser-expressions.md#left-recursion) of the grammar with
+its skip expressions, the calls in them included. A `#recover` is **fallible**
+unless the recovery analysis proves that the expression that it annotates, its
+body, always succeeds. A `#recover` that is not fallible never evaluates its skip,
+so both passes evaluate it alike, and neither analysis counts the calls of its
+skip as left calls, nor takes its nullability from the skip.
 
 A rule **reaches** what its body holds and what the rules that it calls hold,
 transitively, the calls of skips included. A parse from a rule, the start rule or
@@ -299,9 +301,10 @@ that fails are dropped, except those of the elements that a
 
 ### Pass-Independent Rules
 
-A rule is **pass-independent** in a parse when it reaches no fallible `#recover`
-and, when the parse inserts, no `#missing` literal. Both passes evaluate such a
-rule alike.
+A rule is **pass-independent** when no `#missing` literal and no `#recover`
+whose body the recovery analysis does not prove always succeeds is reachable from
+it through calls, the calls of skips included. Both passes evaluate such a rule
+alike.
 
 In a whole-input parse, typed parses, recognition, prefix parsing and reader input
 included, and in a [Document](documents.md#recovery) parse, the recovery pass
