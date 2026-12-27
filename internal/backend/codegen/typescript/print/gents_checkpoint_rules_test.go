@@ -224,7 +224,7 @@ func TestGeneratedTSCheckpointShapes(t *testing.T) {
 		{"any depth", replace("    return this.ckStart === id && (!rec || this.depth === 1);\n", "    return this.ckStart === id;\n"), false},
 		{"no variables", replace("    this.env = ck.env;\n", ""), false},
 		{"stream recovery error unit", replace("    p.endUnits(!ok && p.strictError === null);\n", "    p.endUnits(!ok);\n"), true},
-		{"no strict diagnostic", replace("    q.recovered.push(strictError);\n", ""), true},
+		{"no strict diagnostic", replace("      const err = this.reportError(this.strictError);\n      if (err !== null) return err;\n", ""), true},
 	}
 	for _, m := range mutants {
 		if len(checkpointShapeMismatches(t, m.mutate, m.streamOnly)) == 0 {

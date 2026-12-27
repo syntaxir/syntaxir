@@ -1910,9 +1910,9 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
 
 // withoutFirstEqual returns the recovered errors errs without the first one equal to the strict
 // pass's error es (sameReport), which leads them, so that it is not reported twice; any later one
-// equal to it stays, and so does es itself, which leads the errors of a stream (Stream.startRecovery).
+// equal to it stays.
 function withoutFirstEqual(errs: readonly SyntaxError[], es: SyntaxError): SyntaxError[] {
-  const i = errs.findIndex((x) => x !== es && sameReport(x, es));
+  const i = errs.findIndex((x) => sameReport(x, es));
   return i < 0 ? [...errs] : [...errs.slice(0, i), ...errs.slice(i + 1)];
 }
 
@@ -8119,10 +8119,14 @@ export class StreamParser extends Parser {
   // --- The passes ---
 
   // strictError is the error of the strict pass in the recovery pass that follows it, which leads the
-  // recovered errors as the first diagnostic (Stream.startRecovery); strictSkipped notes that the
-  // reports have left out the first recovered error equal to it (skipsStrict). It is null in every
-  // other pass.
+  // recovered errors as the first diagnostic (Stream.startRecovery); strictReported notes that the
+  // reports have delivered it (reportRecovered), and strictSkipped that they have left out the first
+  // recovered error equal to it (skipsStrict). It is null in every other pass. It is not an entry of
+  // the record of recovered errors: the top call of the start rule marks the record before it calls,
+  // and a commit forgets the whole record (streamSettleErrors), so an entry before that mark would
+  // leave the mark past the end of the record.
   strictError: SyntaxError | null = null;
+  strictReported = false;
   strictSkipped = false;
 
   // callTopGen is Parser.callTop for the top call of the start rule r of a stream, whose resumable
@@ -8173,7 +8177,7 @@ export class StreamParser extends Parser {
   // to the strict pass's error (sameReport), which leads the reports, and notes that it skipped it.
   skipsStrict(e: SyntaxError): boolean {
     const s = this.strictError;
-    if (s === null || this.strictSkipped || e === s || !sameReport(e, s)) return false;
+    if (s === null || this.strictSkipped || !sameReport(e, s)) return false;
     this.strictSkipped = true;
     return true;
   }
@@ -8616,10 +8620,16 @@ export class StreamParser extends Parser {
   }
 
   // reportRecovered delivers the recovered errors committed since the last report to the diagnostic
-  // callback and the tail, in order, and returns the error of the callback that stops it, or null. It
-  // runs only at the boundaries of the stream, which recoveries in abandoned alternatives never reach.
+  // callback and the tail, in order, after the strict pass's error at the first report of a recovery
+  // pass, and returns the error of the callback that stops it, or null. It runs only at the boundaries
+  // of the stream, which recoveries in abandoned alternatives never reach.
   reportRecovered(): Error | null {
     if (this.diagnostic === null && this.tail === null) return null;
+    if (this.strictError !== null && !this.strictReported) {
+      this.strictReported = true;
+      const err = this.reportError(this.strictError);
+      if (err !== null) return err;
+    }
     if (this.diagnosed > this.recovered.length) this.diagnosed = this.recovered.length;
     while (this.diagnosed < this.recovered.length) {
       const e = this.recovered[this.diagnosed]!;
@@ -9013,7 +9023,6 @@ export class Stream<E = Node | null> {
     q.takeInput(p, Math.max(at, 0));
     if (this.limit > 0) q.startMissing(this.limit);
     q.strictError = strictError;
-    q.recovered.push(strictError);
     this.p = q;
     this.start = entry.rule;
     this.gen = null;
@@ -9027,9 +9036,9 @@ export class Stream<E = Node | null> {
     p.endUnits(!ok && p.strictError === null);
     if (!ok && p.strictError !== null) return p.strictError;
     if (ok) {
-      if (p.recovered.length === 0) return null;
-      const errs = recoveredErrors(p.recovered);
-      return new SyntaxErrors(p.strictError === null ? errs : withoutFirstEqual(errs, p.strictError));
+      const errs = p.recovered.length === 0 ? [] : recoveredErrors(p.recovered);
+      if (p.strictError !== null) return new SyntaxErrors([p.strictError, ...withoutFirstEqual(errs, p.strictError)]);
+      return errs.length === 0 ? null : new SyntaxErrors(errs);
     }
     if (v !== undefined) p.expect(p.pos, idEndInput);
     return p.makeError(p.farthest, p.exp.slice(p.expBase, p.expTop));
