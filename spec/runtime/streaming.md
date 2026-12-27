@@ -251,11 +251,13 @@ entry for each such key and list and, with a diagnostic limit, one for each
 recovered error that they hold. The missing-token insertions of a left-recursion seed count as long as the
 seed is kept.
 What the start rule built before its `#stream` repetition stays counted for the
-whole stream. The count keeps the input buffer, the memo entries and the working
-stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of
-the stream, with one exception: recovered errors. Without a diagnostic limit
-they are retained for the result, so the count grows with every recovered error
-of the stream, whether or not a diagnostic callback receives them. With a
+whole stream. The count keeps the window of the input up to the furthest
+position the stream demanded, its read buffer at its fixed size, the memo
+entries and the working stacks the stream holds; input read ahead of that
+position is not counted ([Memory Limit](parsing.md#memory-limit)). A finite `Memory` therefore bounds the
+largest window, not the length of the stream, with one exception: recovered
+errors. Without a diagnostic limit they are retained for the result, so the
+count grows with every recovered error of the stream, whether or not a diagnostic callback receives them. With a
 diagnostic limit of `n`, an element's recovered errors are returned when it is
 delivered, and the count holds only the `n` errors of the retained tail.
 
