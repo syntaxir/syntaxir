@@ -184,6 +184,7 @@ The diagnostics of the parse begin with the syntax error of the strict pass, as
 for every [recovery pass](parsing.md#recovery-pass). A stream delivers that error
 with the first element of its recovery pass, before the element; when the
 recovery pass delivers no element, at the end of the stream, before its result.
+A recovered error that equals it is neither delivered nor listed.
 When the recovery pass fails, the stream ends with the syntax error of the strict
 pass, and the elements delivered before stay delivered.
 
