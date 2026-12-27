@@ -550,6 +550,7 @@ func (p *Parser) streamDiscard(keep int) {
 			s.extend(floor)
 			s.index.drop(keep)
 		}
+		p.cutRun(floor)
 		n = keep - s.base
 	}
 	s.bs = s.bs[:copy(s.bs, s.bs[n:])]

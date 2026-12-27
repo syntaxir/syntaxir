@@ -249,6 +249,24 @@ func (x *posIndex) at(off int) int {
 	return int(x.counts[b]&posCountMask) + bits.OnesCount64(x.starts[b]&(1<<uint(off&(posBlock-1))-1))
 }
 
+// segment returns the offsets [first, last] around the offset off, whose block is built, at each of
+// which a character of the block starts: all but the last are one byte long, so the position of
+// every one is its distance from off away from the position of off. ok is false when no character
+// starts at off (the end of the input).
+func (x *posIndex) segment(off int) (first, last int, ok bool) {
+	return maskSegment(x.starts[off>>posBlockBits], off)
+}
+
+// maskSegment is segment for the mask m of the block of off.
+func maskSegment(m uint64, off int) (first, last int, ok bool) {
+	k := uint(off & (posBlock - 1))
+	up := bits.TrailingZeros64(^(m >> k))
+	if up == 0 {
+		return 0, 0, false
+	}
+	return off + 1 - bits.LeadingZeros64(^(m << (posBlock - 1 - k))), off + up - 1, true
+}
+
 // ensure makes the counted bound cover the block of the offset off (off <= len(src)), for a use of
 // the parse that reads a block without converting.
 func (x *posIndex) ensure(off int) {

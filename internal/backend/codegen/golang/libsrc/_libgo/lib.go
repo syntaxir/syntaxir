@@ -1062,9 +1062,17 @@ type Parser struct {
 	WideMask int
 	// posFast is the end of the ASCII prefix that the parse's conversions have found in code points
 	// (posIndex.ascii), and math.MaxInt where offsets are positions: every offset below it is its own
-	// position, which the conversion takes inline (At).
+	// position.
 	posFast int
-	idx     posIndex
+	// runOff, runLen and runShift are the run that the parser converts inline (At): a character starts
+	// at each of the offsets [runOff, runOff+runLen], so that each is its position plus runShift. It
+	// is the ASCII prefix of the input (setFast), or the segment around the conversion furthest ahead
+	// (moveRun, posCursor). A parse that builds a tree converts mostly at its frontier, a few bytes
+	// past the conversion before, so that most conversions take the position inline. The zero run
+	// holds the offset 0, position 0.
+	runOff, runShift int
+	runLen           uint
+	idx              posIndex
 	// dec is the input with U+FFFD for each invalid byte, which the first text of a range of invalid
 	// UTF-8 in code points builds (decodedText), and decInv the number of invalid bytes before each
 	// block of the index.
@@ -2611,6 +2619,7 @@ func (p *Parser) SetCapture(slot int, v *valueimpl.Node) {
 // setSource makes s the input of p in the position unit u, read in place.
 func (p *Parser) setSource(s string, u sxirinput.PositionUnit) {
 	p.unit, p.Src, p.n, p.dec, p.decInv = u, s, len(s), "", p.decInv[:0]
+	p.runOff, p.runLen, p.runShift = 0, 0, 0
 	p.UntrackedInPlace = p.Src != "" && !p.track
 	if u == sxirinput.Bytes {
 		p.WideMask = -1
@@ -2622,9 +2631,40 @@ func (p *Parser) setSource(s string, u sxirinput.PositionUnit) {
 	p.setFast(p.idx.ascii)
 }
 
-// setFast sets posFast to n.
+// setFast sets posFast to n, and extends the run to the offsets below it while the run is the ASCII
+// prefix, the run from offset 0.
 func (p *Parser) setFast(n int) {
 	p.posFast = n
+	if p.runOff == 0 && p.runShift == 0 && n > 0 {
+		p.runLen = max(p.runLen, uint(n-1))
+	}
+}
+
+// moveRun makes the segment [first, last] around the offset off, whose position is pos, the run if it
+// ends ahead of it, or extends the run to its end where the run has the same shift, which only
+// characters of one byte between them leave. A conversion behind the run, as that of the start of a
+// node after the ends of its children, leaves the run at the frontier, where the parse goes on.
+func (p *Parser) moveRun(off, pos, first, last int) {
+	end := p.runOff + int(p.runLen)
+	if last <= end {
+		return
+	}
+	if shift := off - pos; shift != p.runShift {
+		p.runOff, p.runShift = first, shift
+	}
+	p.runLen = uint(last - p.runOff)
+}
+
+// cutRun takes the offsets below floor, whose input a stream discards, out of the run, except from
+// the ASCII prefix, which needs no input to convert.
+func (p *Parser) cutRun(floor int) {
+	switch end := p.runOff + int(p.runLen); {
+	case p.runOff >= floor || p.runOff == 0:
+	case end < floor:
+		p.runOff, p.runLen, p.runShift = 0, 0, 0
+	default:
+		p.runOff, p.runLen = floor, uint(end-floor)
+	}
 }
 
 // useDocumentInput sets the input of p, a parser of the Document d, to the text of d, read in place:
@@ -2640,66 +2680,84 @@ func (p *Parser) useDocumentInput(d *documentState) {
 }
 
 // position returns the position of the offset off, a character boundary of the input or its end, a
-// conversion of the parse: an offset of the ASCII prefix is its own position, and any other converts
-// in constant time through the index, the chunks of a Document or the window of a stream.
+// conversion of the parse: an offset of the run takes its position inline, and any other converts in
+// constant time through the index, the chunks of a Document or the window of a stream.
 func (p *Parser) position(off int) int {
-	if off < p.posFast {
-		return off
+	if uint(off-p.runOff) <= p.runLen {
+		return off - p.runShift
 	}
 	return p.positionSlow(off)
 }
 
 // At returns the position of the offset off as the field of a node holds it: position, which inlines
-// into its caller for an offset of the ASCII prefix.
+// into its caller for an offset of the run.
 func (p *Parser) At(off int) int32 {
-	if off < p.posFast {
-		return int32(off)
+	if uint(off-p.runOff) <= p.runLen {
+		return int32(off - p.runShift)
 	}
 	return p.atSlow(off)
 }
 
-// atSlow is At past the ASCII prefix, kept out of line so that At inlines: the whole conversion
-// exceeds the inlining budget. An offset in a counted block of the index takes the two loads here.
+// atSlow is At past the run, kept out of line so that At inlines: the whole conversion exceeds the
+// inlining budget.
 //
 //go:noinline
-func (p *Parser) atSlow(off int) int32 {
-	if off>>posBlockBits < p.idx.counted && off <= len(p.Src) {
-		return int32(p.idx.at(off))
-	}
-	return int32(p.positionSlow(off))
-}
+func (p *Parser) atSlow(off int) int32 { return int32(p.positionSlow(off)) }
 
+// positionSlow is position past the run. It moves the run to the segment of off, so that the
+// conversions after it up to the next character of several bytes, or the end of the block, are inline.
 func (p *Parser) positionSlow(off int) int {
+	if off < p.posFast {
+		return off
+	}
+	var n, first, last int
+	var ok bool
 	switch d := p.Document; {
 	case p.Stream != nil:
-		return p.streamConvert(off, false)
+		n = p.streamConvert(off, false)
+		if posCursor && off > p.runOff {
+			first, last, ok = p.Stream.segment(off)
+		}
 	case off > len(p.Src):
 		// An examined end past the input counts the end of the input as the unit at its position.
 		return p.position(len(p.Src)) + off - len(p.Src)
 	case d != nil:
-		return d.positionOf(off)
+		n = d.positionOf(off)
+		if posCursor && off > p.runOff {
+			first, last, ok = d.segment(off)
+		}
+	default:
+		grows := off>>posBlockBits >= p.idx.counted
+		n = p.idx.position(off)
+		if grows {
+			// The index counted the blocks through off's, which can have extended the prefix.
+			p.setFast(p.idx.ascii)
+		}
+		if posCursor && off > p.runOff {
+			first, last, ok = p.idx.segment(off)
+		}
 	}
-	if off>>posBlockBits < p.idx.counted {
-		return p.idx.at(off)
+	if ok {
+		p.moveRun(off, n, first, last)
 	}
-	// The slow path of the index, which counts the blocks through off's and extends the prefix.
-	n := p.idx.position(off)
-	p.setFast(p.idx.ascii)
 	return n
 }
 
 // observedPosition is position for an observer, such as a trace: it converts through the index
-// without raising its counted bound, so that observing a parse does not change its memory count.
+// without raising its counted bound or moving the run, so that observing a parse does not change its
+// memory count.
 func (p *Parser) observedPosition(off int) int {
-	if off < p.posFast {
-		return off
-	}
 	switch {
+	case off < p.posFast:
+		return off
+	case uint(off-p.runOff) <= p.runLen:
+		return off - p.runShift
 	case p.Stream != nil:
 		return p.streamConvert(off, true)
 	case p.Document != nil && off <= len(p.Src):
 		return p.Document.positionOf(off)
-	case off > len(p.Src):
+	}
+	if off > len(p.Src) {
 		return p.observedPosition(len(p.Src)) + off - len(p.Src)
 	}
 	return p.idx.observedPosition(off)
@@ -2710,6 +2768,9 @@ func (p *Parser) observedPosition(off int) int {
 func (p *Parser) offsetOf(pos int) int {
 	if pos < p.posFast {
 		return pos
+	}
+	if off := pos + p.runShift; uint(off-p.runOff) <= p.runLen {
+		return off
 	}
 	if p.Stream != nil {
 		return p.streamOffset(pos)

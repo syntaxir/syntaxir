@@ -142,6 +142,24 @@ func (d *documentState) positionOf(off int) int {
 	return c.start + c.position(off-c.off)
 }
 
+// segment is posIndex.segment through the chunk that holds the offset off: the whole of a chunk
+// without blocks, whose offsets are positions from its start.
+func (d *documentState) segment(off int) (first, last int, ok bool) {
+	if len(d.chunks) == 0 {
+		return 0, 0, false
+	}
+	c := &d.chunks[d.chunkAtOffset(off)]
+	rel := off - c.off
+	if rel >= len(c.s) {
+		return 0, 0, false
+	}
+	if c.index == nil {
+		return c.off, c.off + len(c.s) - 1, true
+	}
+	first, last, ok = maskSegment(c.index[rel>>posBlockBits], rel)
+	return c.off + first, c.off + last, ok
+}
+
 // cutChunks appends to cs the chunks of s, of n units, bytes if s has n bytes and code points of valid
 // UTF-8 otherwise, that start at the offset off and the position start of the text: n/docChunkTarget
 // chunks of about equal length, or one if n is shorter, and none for an empty s. The chunks are
