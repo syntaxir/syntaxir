@@ -2193,7 +2193,8 @@ func slotOf(slots []core.Slot, name string) int {
 
 // recover lowers #recover in a framed function. The expectations recorded inside are isolated;
 // when the body fails, the parser state goes back to the mark, the skip expression consumes at
-// least one character, and the error is recorded and is the value.
+// least one character, and the error is recorded and is the value. In a strict pass (flow.strict)
+// a body that fails fails the recovery, with the expectations it recorded.
 func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) code.Expr {
 	l.emit(&code.Comment{Text: "Recovery inlined under the runtime-owned frame."})
 	m := l.mark(s, n, true)
@@ -2216,6 +2217,9 @@ func (l *lowerer) recover(n *core.Recover, s *scope, build bool, fail string) co
 		l.exit(done)
 		l.close(bf)
 		l.emit(&code.Set{Dst: []code.Place{{Name: far}, {Name: exps}}, Values: []code.Expr{call(flow.OpUnisolate, nil, use(mk))}})
+		// In a strict pass the recovery is inert: it fails with the body, whose expectations it
+		// merges as a failed expression without #recover does.
+		l.failIf(nil, call(flow.OpStrict, nil), fail, do(flow.OpMergeExpected, nil, use(far), use(exps)))
 		l.set(exps, call(flow.OpKeep, nil, use(exps)))
 		l.reset(m)
 		skipFail := l.label()

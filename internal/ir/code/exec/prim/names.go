@@ -111,6 +111,7 @@ const (
 	OpKeep              = "runtime.keep"
 	OpMakeError         = "runtime.makeError"
 	OpInserting         = "runtime.inserting"
+	OpStrict            = "runtime.strict"
 	OpInsertMissing     = "runtime.insertMissing"
 	OpNewMissingNode    = "runtime.newMissingNode"
 	OpMissingValue      = "runtime.missingValue"
@@ -231,6 +232,7 @@ var imms = map[string]reflect.Type{
 	OpKeep:              nil,
 	OpMakeError:         nil,
 	OpInserting:         nil,
+	OpStrict:            nil,
 	OpInsertMissing:     reflect.TypeFor[Insertion](),
 	OpNewMissingNode:    reflect.TypeFor[Insertion](),
 	OpMissingValue:      reflect.TypeFor[Insertion](),
