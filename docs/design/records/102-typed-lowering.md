@@ -4,8 +4,8 @@
   control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of
   stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
   offsets, and only held joins hold offsets, in Selection rule 3. Amended 2026-12-22: stage 6 is split into 6a,
-  Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its criterion on `Memory` and retained heap
-  is not met for reader input ([Implementation Sequence](#implementation-sequence))
+  Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its figures of `Memory` and retained heap
+  on reader input and the recount of CSV are not taken ([Implementation Sequence](#implementation-sequence))
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -281,7 +281,7 @@ component `host`: "a node or a typed value".
 | `tval.eval` | The value of a rule's action, by its typed variant, over the captures in the registers of the rule |
 | `tval.field` | A field read, by static field index |
 | `tval.span` | The range of a value that an action reads, from two offsets |
-| `tval.offsets` | A value of a string node type as the two offsets of its match, a `str<T>`: no node is made |
+| `tval.offsets` | A value of a string node type as the two offsets of its match, a `str<T>`, or on reader input as its match cell: no node is made |
 | `tval.str` | The node of a `str<T>` in result storage: its text, its range through the position conversion, and the node type. Of a held join, the value of the join: that node, or the value of another member |
 | `tval.hold` | A value of a held join (Selection rule 3), in the register of the join in the offsets form |
 | `tval.scratch` | The storage of the scratch stacks of the parse |
@@ -1028,16 +1028,22 @@ value (shared job, no window) and in the window that follows its train.
    090's witnesses were taken before captures of terminals, classes and `#atomic` expressions kept their offsets, which
    changes the parsers of cue, DuckDB, Go, Python and TypeScript; JSON, CSV and XML generate the same parsers.
 
-   Not met: the criterion on the least `Memory` and the retained heap, for reader input (`ParseValueReader` and
-   `ParseValueReaderAt`). The figures above are of string input, whose texts are slices of the input. The text of a
-   reader's input is a copy that `Memory` counts, and a short text is a slice of one snapshot of up to 1024 bytes,
-   which the next texts share while they lie in it. The dynamic form takes each text at its match, in the order of the
-   input. The offsets form takes it at the store, after the rest of the rule. The key of an object member, for example,
-   is taken after the member's value, so in nested objects each key begins before the snapshot and copies a new one, up
-   to 1024 bytes for a short key, which the string of the node then keeps alive. A captured literal is copied from the
-   input too, where the dynamic form takes the literal's constant. The rise is at most about 1024 bytes for each stored
-   text. It follows from the code and has not been measured. Values, errors and compute units do not change. Stage 3
-   is not accepted, and the setting stays off in every profile, until reader input meets the criterion.
+   Reader input (`ParseValueReader` and `ParseValueReaderAt`) keeps the match cell in place of the offsets. The text of
+   a reader's input is a copy that `Memory` counts, and a short text is a slice of one snapshot of up to 1024 bytes,
+   which the next texts share while they lie in it. A store takes a text after the rest of its rule, so the key of a
+   nested object would begin before the snapshot and copy a new one, which its node would keep alive. `tval.offsets`
+   therefore makes the match cell at the match on such an input, with the constant of a captured literal, and the
+   register carries it as it carries the cell of a memo entry. So the texts are copied as in the dynamic form, in the
+   same order, and a store publishes the cell. String input, whose texts are slices, keeps the offsets, at the cost of
+   one test for each. `TestTypedLoweringCaptureCosts` compares the least `Memory` on and off through both entry points,
+   and `TestTypedLoweringReader` the values, errors and units with those of string input.
+
+   Two conditions are open, and until both hold stage 3 is not accepted and the setting stays off in every profile:
+   - the least `Memory` and the retained heap of the witnesses on reader input, of which no figure is taken, do not
+     rise. The figures above are of string input;
+   - CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes, with
+     the margin of 2%. The figures of 140.7 and 101.9 were counted before the test of the input at each match, and the
+     second leaves room for 0.3 instructions per byte. They have to be counted again.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
@@ -1091,9 +1097,10 @@ value (shared job, no window) and in the window that follows its train.
      after an operand line whose action makes its struct, which takes the line's range; and the start of the offsets of
      a string node. Only an operand line that passes on a value made elsewhere (`"(" e:expr ")" => $e`) reads the start
      from the value, once: a field read of a struct type, a selection over the members of a join, and for the string
-     node that a register of a held join holds, the start of its match cell's range if a memo entry handed out the
-     cell, and the position of its offsets otherwise. A memo hit gives the cell and leaves the offsets unset, so the
-     cell is tested first, as everywhere a register of offsets is read. A cell reaches this read from an operand line
+     node that a register of a held join holds, the start of its match cell's range if it has one, which a
+     memo entry handed out or, on reader input, the match made, and the position of its offsets otherwise. Both give
+     the cell and leave the offsets unset, so the cell is tested first, as everywhere a register of offsets is read. A
+     cell reaches this read from an operand line
      that is the call of a rule alone, which passes the register on. An action that passes on a capture takes the node
      of its offsets, which has a range of its own, and so does every line that calls its own rule: it consumes input
      first, and only an action passes on one value of a sequence. An operand line whose action may give a value that

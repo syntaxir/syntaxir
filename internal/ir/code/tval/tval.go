@@ -98,6 +98,21 @@ func (p Part) String() string {
 // Type is the immediate of up and unbox: the name of the static type of the result.
 type Type string
 
+// Offsets is the immediate of offsets: the name of the string node type and, where the match is that of a literal
+// (Literal), its text, which a target that would copy the text of the input takes in place of a copy.
+type Offsets struct {
+	Type    string
+	Literal bool
+	Text    string
+}
+
+func (o Offsets) String() string {
+	if o.Literal {
+		return fmt.Sprintf("%s %q", o.Type, o.Text)
+	}
+	return o.Type
+}
+
 // Capture is the immediate of capture: the capture and the name of its static type.
 type Capture struct{ Name, Type string }
 
@@ -178,8 +193,9 @@ func Declare(m *code.Module, dyn, ctx string) {
 	stack(&code.Op{Name: OpCut, Params: []code.Param{code.P("s", scratch), code.P("m", checked)}, Typing: typeCut, Reads: []string{Stacks}, Writes: []string{Stacks},
 		Contract: "Drops the elements of the scratch stack of m above the height m."})
 	op(&code.Op{Name: OpOffsets, Params: []code.Param{code.P("s", code.TInt), code.P("e", code.TInt)}, Results: []code.Type{checked}, Typing: typeOffsets,
-		Imm: "the string node type (Type)", ImmType: reflect.TypeFor[Type](),
-		Contract: "Returns the value of the string node type in Imm that the input between the offsets s and e makes, held as the two offsets: it makes no node and counts no unit."})
+		Writes: rw, NoReturn: true,
+		Imm: "the string node type and the text of a literal (Offsets)", ImmType: reflect.TypeFor[Offsets](),
+		Contract: "Returns the value of the string node type in Imm that the input between the offsets s and e makes, held as the two offsets or as its match cell: it makes no node and counts no unit. On an input whose texts are copies, a target makes the match cell of the runtime here, as the runtime does at the match, and holds it in place of the offsets, as a memo entry's cell: the text of the input between them, or the text in Imm, which equals it, for a literal. The cell and the copy take memory, which may end the parse."})
 	op(&code.Op{Name: OpStr, Params: []code.Param{code.P("x", checked)}, Results: []code.Type{checked}, Typing: typeStr,
 		Writes: rw, NoReturn: true,
 		Contract: "Returns the value x held in the offsets form as the value of its static type, in result storage. Offsets of a string node make its node: the text of the input between them, and their range through the position conversion of the parse; offsets that a memo entry handed out make the node of its match cell, which publication shares. A join gives the node of the offsets that it holds, or its value of another member. It evaluates nothing and counts no unit."})
@@ -277,7 +293,7 @@ func stringNode(m *code.Module, name string) (*code.StaticType, error) {
 }
 
 func typeOffsets(m *code.Module, c *code.Call, _ []code.Type) ([]code.Type, error) {
-	s, err := stringNode(m, string(c.Imm.(Type)))
+	s, err := stringNode(m, c.Imm.(Offsets).Type)
 	if err != nil {
 		return nil, err
 	}
