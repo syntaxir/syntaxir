@@ -30,6 +30,13 @@ type unitsState struct {
 	// adaptive is set for a stream under its default limit, which rises with the furthest position
 	// the parse demands (unitsDemand).
 	adaptive bool
+	// passDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (spec/runtime/parsing.md#default-limits): the limit is passBase, the units that the passes
+	// before the current one spent, plus the default of the current pass, and unitsDemand and the
+	// count of a lazy input keep that base. An explicit limit caps the sum of the passes, with
+	// passDefault clear.
+	passDefault bool
+	passBase    uint64
 	// lazy is the input whose code points the parse has not counted, under a default limit that is
 	// the budget of a lower bound of them (parseOptions.lazyCount).
 	lazy lazyCount
@@ -77,7 +84,7 @@ func (p *Parser) startUnits(o parseOptions) {
 		return
 	}
 	p.Units = 0
-	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
+	p.units = unitsState{on: true, limit: o.unitsLimit, adaptive: o.unitsAdaptive, passDefault: o.unitsDefault, lazy: o.lazyCount, ctx: o.unitsCtx, obsAt: budgetCheckInterval, out: o.computeOut, memo: memoReport.Load()}
 	p.units.mem = p.Control.memoryControl()
 	if p.units.ctx != nil {
 		if p.units.ctx.Done() == nil {
@@ -87,6 +94,25 @@ func (p *Parser) startUnits(o parseOptions) {
 		}
 	}
 	p.setUnitsCheck()
+}
+
+// passBudget returns the default compute limit of the current pass for an input of n units: the units
+// of the passes before it (passBase) plus the default of n (defaultBudget), at most Unlimited - 1.
+func (u *unitsState) passBudget(n uint64) uint64 {
+	return min(saturatingAdd(u.passBase, defaultBudget(n)), math.MaxUint64-1)
+}
+
+// addPass starts the compute limit of a further pass, the recovery pass, which reads the same input,
+// after passes that spent the units spent: an explicit limit caps the sum of the passes and stays as
+// it is, and under the default the new pass has a limit of its own, the default of the input past
+// the units spent so far.
+func (u *unitsState) addPass(spent uint64) {
+	if !u.passDefault {
+		return
+	}
+	one := u.limit - u.passBase
+	u.passBase = spent
+	u.limit = min(saturatingAdd(spent, one), math.MaxUint64-1)
 }
 
 // setUnitsCheck sets the count above which a check looks at the limit, the context and the memory
@@ -125,7 +151,7 @@ func (p *Parser) observeUnits() {
 func (p *Parser) unitsExceeded() {
 	if p.units.limit != 0 && p.Units > p.units.limit {
 		if p.units.lazy.pending() {
-			p.units.limit = defaultBudget(p.units.lazy.count(p.units.ctx))
+			p.units.limit = p.units.passBudget(p.units.lazy.count(p.units.ctx))
 			p.units.lazy = lazyCount{}
 			if p.Units <= p.units.limit {
 				return
@@ -207,7 +233,7 @@ func (p *Parser) unitsDemand(n int) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if b := defaultBudget(uint64(n)); b > p.units.limit {
+	if b := p.units.passBudget(uint64(n)); b > p.units.limit {
 		p.units.limit = b
 		p.setUnitsCheck()
 	}

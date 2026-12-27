@@ -214,14 +214,16 @@ type passUnits struct {
 func (p *Parser) endPassUnits() *passUnits { return &passUnits{units: p.Units, state: p.units} }
 
 // continueUnits makes the counter of q, the parser of a recovery pass, continue from the counter c of
-// the strict pass before it: the units of the passes add up under one compute limit, and the memory
-// that the counter observes is that of q (spec/runtime/parsing.md#compute-units).
+// the strict pass before it: the units of the passes add up, an explicit compute limit caps their sum
+// and the default caps each pass (unitsState.addPass), and the memory that the counter observes is
+// that of q (spec/runtime/parsing.md#compute-units).
 func (q *Parser) continueUnits(c *passUnits) {
 	q.Units, q.units = c.units, c.state
 	if !q.units.on {
 		q.UnitsCheck = math.MaxUint64
 		return
 	}
+	q.units.addPass(c.units)
 	q.units.mem = q.Control.memoryControl()
 	q.setUnitsCheck()
 }

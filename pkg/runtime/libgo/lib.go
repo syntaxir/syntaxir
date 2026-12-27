@@ -604,7 +604,10 @@ type parseOptions struct {
 	// unitsAdaptive is set for a stream under its default compute limit, which rises with the
 	// furthest position the parse demands.
 	unitsAdaptive bool
-	unitsCtx      context.Context
+	// unitsDefault is set for a parse whose compute limit is the default, which caps each pass on its
+	// own (unitsState.passDefault).
+	unitsDefault bool
+	unitsCtx     context.Context
 	// eagerCount is grammar.EagerInputCount. lazyCount is the input of a parse under the default
 	// compute budget whose code points it has not counted: the budget is that of a lower bound of
 	// them until the units pass it (lazyInputUnits).
@@ -739,6 +742,7 @@ func prepareOptions(o parseOptions, n uint64, stream bool) parseOptions {
 	if !o.prepared {
 		o.prepared = true
 		l, adaptive := o.limits, false
+		o.unitsDefault = l.Compute == 0 && o.controls
 		o.maxInput = int(resolveInput(l.Input))
 		if l.Memory == sxirruntime.Unlimited {
 			l.Memory = 0 // the default of Memory is Unlimited
