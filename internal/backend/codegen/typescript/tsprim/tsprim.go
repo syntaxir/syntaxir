@@ -44,6 +44,10 @@ var printed = map[string]bool{
 	// The demands of the table of a stream, which its resumable functions print as yields, and the
 	// delivery of the elements of its #stream repetition.
 	prim.OpInputDemand: true, prim.OpStreamStart: true, prim.OpEmitStream: true,
+	// The checkpoints of the stream body of a start rule, which a strict pass keeps and the recovery
+	// pass that follows it resumes from.
+	prim.OpCheckpointOn: true, prim.OpResumeTop: true, prim.OpCheckpointItem: true, prim.OpCheckpointSlot: true,
+	prim.OpRestoreItem: true, prim.OpRestoreSlot: true, prim.OpCheckpoint: true, prim.OpResumeStream: true,
 	// Values.
 	prim.OpEnv: true, prim.OpFrame: true, prim.OpRecLen: true, prim.OpKidsLen: true, prim.OpSkipHit: true,
 	prim.OpRunHot: true, prim.OpSkipKids: true, prim.OpScanReach: true, prim.OpScanKids: true,
