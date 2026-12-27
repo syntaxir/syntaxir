@@ -95,7 +95,13 @@ func (p *Parser) strictAdvanced(s *MemoEntry) (*MemoEntry, bool) {
 	if s.x != nil {
 		*c.x = *s.x
 	}
-	return &c, c.Vgen() == p.Gen || p.AdvanceEntry(&c, p.Edits[:p.Gen])
+	if c.Vgen() != p.Gen && !p.AdvanceEntry(&c, p.Edits[:p.Gen]) {
+		return &c, false
+	}
+	if f := p.tune.StrictRead; f != nil {
+		f(&c)
+	}
+	return &c, true
 }
 
 // advanced applies to the entry e of the table t the Document edits that it does not account for
