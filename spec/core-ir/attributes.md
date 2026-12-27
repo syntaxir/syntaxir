@@ -65,6 +65,8 @@ first terminals and the effects are computed, since both depend on those policie
 | Variables | The variables that the action expressions of the rule or of a rule it calls read |
 | Memo, Transient | Every rule but a leader may be memoized. Ordinary parses do not memoize a transient rule: one that calls no rule, or that is called at fewer than two places, unless it is a start rule on a cycle of rules that are each called at one place, which a parse can enter without a call. Incremental parses memoize it |
 | Missing | The rule has a `Missing` node, or a rule it calls is Missing |
+| Recovers | The rule, or a rule it calls, through the calls of recovery skips too, has a `Recover` whose body the analysis of the parse's insertion mode does not prove always succeeds, inside a lookahead too. A parse from such a rule has [recovery enabled](../runtime/parsing.md#recovery-enabled) |
+| Left calls, Cycle, Leader, Member and Succeeds of the strict pass | The same facts for the [strict pass](../runtime/parsing.md#strict-first-recovery): computed with no token insertion and with every `Recover` as its body alone, so a call in a recovery skip is no left call |
 
 `NullableAtEnd` is the least fixed point over the rules of the nullability of the body at the end of the input: a node
 can succeed there without consuming input. The end of the input is the position after the last character. An end-of-input
@@ -115,6 +117,10 @@ make there is a left call and grows as other left recursion does. With a consumi
 analysis counts them as left calls in that case too. Left calls depend on which rules always succeed, which depends
 on the cycles, which depend on the left calls: the analysis starts with no rule proven to succeed and repeats until the
 left calls no longer change. Each round only removes left calls, so it ends.
+
+A strict pass takes its left-recursion cycles, leaders and value-free twins from the facts of the strict pass. Its
+memoization does not follow from them: it is that of the grammar with recovery, the call sites in recovery skips
+counting, and it memoizes at least every rule that the recovery pass memoizes.
 
 ## Effects
 

@@ -106,11 +106,11 @@ version.
 
 | Number | Current value | Meaning |
 |:--|--:|:--|
-| Format version | 10 | The outer frame of the file: its header, the order of its sections, and when the insertion part exists (exactly when a rule uses `#missing`). A runtime loads only version 10 and refuses any other version |
-| Instruction-set version | 51 | The encoding of the module's contents, its action code included. Every module declares it |
+| Format version | 11 | The outer frame of the file: its header, the order of its sections, when the insertion part exists (exactly when a rule uses `#missing`) and when the strict part exists (exactly when the strict passes have rule flags of their own). A runtime loads only version 11 and refuses any other version |
+| Instruction-set version | 52 | The encoding of the module's contents, its action code included. Every module declares it |
 
 - A runtime refuses a file of another format version with
-  `unsupported compiled grammar version N (want 10): compile the grammar again`.
+  `unsupported compiled grammar version N (want 11): compile the grammar again`.
 - A runtime refuses a module of an earlier instruction set, whose contents it does
   not decode. The error asks for the grammar to be compiled again. A file that requires a newer instruction set is refused with
   `unsupported instruction set version N`.
@@ -130,8 +130,10 @@ the instruction-set version and the structure of the module (every index is in
 range, every jump targets an instruction of its body, the start rule is a start
 rule of the module, the modules of a document-mode file are marked as lowered for
 Documents, the file holds an insertion module exactly when a rule uses
-`#missing`, and that module inserts and has the module's start rules, and no
-bytes trail the module), and that the file is in the canonical encoding: an
+`#missing`, and that module inserts and has the module's start rules, a strict
+module only for a module with a rule marked recovers, with the module's start
+rules, the marks of recovery agree with the code and between the modules, and no bytes
+trail the parts), and that the file is in the canonical encoding: an
 integer longer than its shortest encoding, a string table with a string twice,
 or any other byte the compiler would not write for what the file decodes to
 fails with `invalid compiled grammar`. Canonical is relative to the decoded
@@ -171,7 +173,7 @@ is up to the program.
 | Message | Cause |
 |:--|:--|
 | `not a compiled SyntaxIR grammar` | The data does not start with the magic number |
-| `unsupported compiled grammar version N (want 10): compile the grammar again` | The format version is not 10 |
+| `unsupported compiled grammar version N (want 11): compile the grammar again` | The format version is not 11 |
 | `unsupported instruction set version N: the file was compiled by an older sxir; compile the grammar again` | The file was compiled for an earlier instruction set |
 | `unsupported instruction set version N` | The file requires a newer instruction set |
 | `invalid compiled grammar: checksum mismatch` | The file is truncated or changed |

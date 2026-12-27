@@ -195,9 +195,9 @@ const (
   merges [field by field](parsing.md#default-limits); a nil context means no cancellation; a zero limit selects the
   [default](parsing.md#default-limits) and `Unlimited` disables it.
   An exhausted limit matches `ErrLimit`, and `errors.As` retrieves a
-  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`
-  and `Requested`, and for `LimitCompute` also `Pass`, the
-  [pass](parsing.md#strict-first-recovery) that stopped, and `Hotspot`, which names the rule that the
+  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`,
+  `Requested` and `Pass`, the
+  [pass](parsing.md#strict-first-recovery) that stopped, and for `LimitCompute` also `Hotspot`, which names the rule that the
   [profile of the parse](parsing.md#cancellation-and-compute-limits) ranks first. A finite `Memory` bounds the storage of the parse as the
   [memory limit](parsing.md#memory-limit) defines; the typed values of `-types` count too. An input longer than `Input` fails with `LimitInput` before any
   matching, in every entry point, and a generated stream fails when the parser reaches a
