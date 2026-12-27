@@ -1276,34 +1276,40 @@ mg_res_release() {
   mg_res_unlock
 }
 
-# mg_history_note KEY BYTES [CLASS]: the peak of KEY is at least BYTES (reserve/history/<sha1 of KEY>: the line
-# "<peak> <key>", then "class <class>", the class of the command whose peak it is). The history only grows: a
-# job's peak is what its reservation next time is planned from (hack/memguard.sh plan). A history without a
-# class line (an older copy of this file wrote it) takes CLASS while keeping its peak; the class line lets the
-# plan of a command without history sample the peaks of its own class only. A KEY of several lines is folded to
-# one line, as mg_key writes it, since the history holds it on its first line.
+# mg_history_note KEY BYTES [CLASS] notes a run of KEY that peaked at BYTES (reserve/history/<sha1 of KEY>: the line
+# "<peak> <key>", then "class <class>", the class of the command whose peak it is, and "peak <bytes> ...", the peaks
+# of the last 10 runs, oldest first). The first line's peak, which the reservation of the next run is planned from
+# (hack/memguard.sh plan), is the largest of those 10: a run that its reservation stopped counts the peak it reached,
+# so that its rerun reserves more, and a peak of a run long ago (an old regression, a branch that has gone) ages out
+# after 10 later runs instead of holding the reservation of every later run up. A history without a peak line (an
+# older copy of this file wrote it) starts the line with its peak, which ages out as any run's. The class line is
+# CLASS when the run's peak is the largest the window holds, the one the plan reads, and otherwise stays (a history
+# without one takes CLASS); it lets the plan of a command without history sample the peaks of its own class only. A KEY of several lines is folded to one line, as mg_key writes it, since the history holds it on its
+# first line.
 mg_history_note() {
-  local f old=0 oldclass= oldcpu= tmp class=${3:-} w key=${1//$'\n'/ }
+  local f tmp class=${3:-} key=${1//$'\n'/ }
   [ -n "${2:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
   f=$SXIR_MEM_DIR/reserve/history/$(printf '%s' "$key" | shasum | cut -c1-40)
   mg_res_lock
-  if [ -f "$f" ]; then
-    read -r old _ < "$f" || true
-    oldclass=$(awk 'NR == 2 && $1 == "class" { print $2 }' "$f" 2>/dev/null || true)
-    oldcpu=$(awk 'NR > 1 && ($1 == "cpu" || $1 == "wall") { print }' "$f" 2>/dev/null || true)
-  fi
-  case $old in '' | *[!0-9]*) old=0 ;; esac
-  [ -n "$class" ] || class=$oldclass
-  w=
-  if [ "$2" -gt "$old" ]; then w=$2
-  elif [ -n "$class" ] && [ -z "$oldclass" ]; then w=$old class=$class
-  else class=$oldclass
-  fi
-  if [ -n "$w" ]; then
-    tmp=$f.$$
-    { printf '%s %s\n' "$w" "$key"; [ -z "$class" ] || printf 'class %s\n' "$class"; [ -z "$oldcpu" ] || printf '%s\n' "$oldcpu"; } > "$tmp" \
-      && mv -f "$tmp" "$f"
-  fi
+  tmp=$f.$$
+  { [ -f "$f" ] && cat "$f"; true; } | K=$key awk -v r="$2" -v C="$class" '
+    NR == 1 { first = $1; next }
+    NR == 2 && $1 == "class" { oc = $2; next }
+    $1 == "peak" && !seen { for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+$/) p[n++] = $i; seen = 1; at = m; next }
+    { rest[m++] = $0 }
+    END {
+      if (!seen && first ~ /^[0-9]+$/ && first > 0) p[n++] = first
+      p[n++] = r
+      max = 0; line = "peak"
+      for (i = (n > 10 ? n - 10 : 0); i < n; i++) { line = line " " p[i]; if (p[i] + 0 > max + 0) max = p[i] }
+      c = oc
+      if (C != "" && (c == "" || r + 0 >= max + 0)) c = C
+      print max " " ENVIRON["K"]
+      if (c != "") print "class " c
+      if (!seen) at = m
+      for (i = 0; i < m; i++) { if (i == at) print line; print rest[i] }
+      if (at == m) print line
+    }' > "$tmp" && mv -f "$tmp" "$f" || { rm -f "$tmp"; mg_res_unlock; mg_die "cannot note the peak of $key"; }
   mg_res_unlock
 }
 
