@@ -199,6 +199,9 @@ const (
 	// PassUncountedCheckpoint leaves out of the memory count what the checkpoint that a recovery
 	// pass resumes from keeps of the strict pass (Parser.ChargeCheckpoint).
 	PassUncountedCheckpoint
+	// PassReusedNoCheckpoint records no checkpoint for an element of the streaming repetition that a
+	// Document parse of the Closure backend reuses from its run (Parser.ResumeRepeat).
+	PassReusedNoCheckpoint
 )
 
 // The settings of Tuning.DocPassMut.

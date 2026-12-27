@@ -201,8 +201,11 @@ func (p *Parser) readSeedIn(r *RunState) bool {
 // ResumeRepeat runs the repetition rs (see compiler.repeat) in a Document parse, resuming its run
 // from the previous parse when it can (the compositions of run_exec.go). An iteration is no event
 // (spec/runtime/parsing.md#compute-units): what an evaluated element matches and builds counts, and
-// the elements that the run reuses count nothing.
-func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
+// the elements that the run reuses count nothing. records reports the streaming repetition of the
+// top call of a start rule in a strict pass that keeps checkpoints (CheckpointsIn): it records the
+// checkpoint of each element, of a reused one as of an evaluated one, so that the recovery pass
+// resumes after the elements that the strict pass reused as well.
+func (p *Parser) ResumeRepeat(rs *RunSite, records bool) (*valueimpl.Node, bool) {
 	start := p.Pos
 	var r RunState
 	p.RunStart(&r, rs.Id, rs.Min, rs.Max, rs.Shiftable)
@@ -214,8 +217,14 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 	if rs.Projected {
 		shared = p.NewFrame(rs.Frame)
 	}
+	count := 0
 	for p.RunMore(&r) {
+		at := p.Pos
 		if v, ok := p.RunNext(&r); ok {
+			count++
+			if records && p.tune.PassMut != PassReusedNoCheckpoint {
+				p.Checkpoint(count, p.Pos == at, v, rs.Build)
+			}
 			if rs.Build {
 				p.KidStack = append(p.KidStack, v)
 			}
@@ -255,6 +264,10 @@ func (p *Parser) ResumeRepeat(rs *RunSite) (*valueimpl.Node, bool) {
 				return nil, false
 			}
 			break
+		}
+		count++
+		if records {
+			p.Checkpoint(count, p.Pos == m0.Pos, v, rs.Build)
 		}
 		if rs.Build {
 			p.KidStack = append(p.KidStack, v)

@@ -702,7 +702,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		rs := &RunSite{Id: 1, Min: 0, Max: -1, Build: true, M: func(p *Parser) (*valueimpl.Node, bool) { evaluated++; return nil, false },
 			Value: func(_ *Parser, v *valueimpl.Node, _ int) *valueimpl.Node { return v }}
 		var ok bool
-		if got := events(p, func() { _, ok = p.ResumeRepeat(rs) }); got != 0 || !ok || evaluated != 1 || p.Pos != 2000 {
+		if got := events(p, func() { _, ok = p.ResumeRepeat(rs, false) }); got != 0 || !ok || evaluated != 1 || p.Pos != 2000 {
 			t.Fatalf("charged %d (ok %v, %d evaluated, at %d); want none", got, ok, evaluated, p.Pos)
 		}
 	})

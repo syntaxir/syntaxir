@@ -723,7 +723,7 @@ func (b *Builder) scanSite(accept func(*state.Parser, rune) bool, desc state.Exp
 func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *valueimpl.Node, int) *valueimpl.Node, rs *state.RunSite, min int, build bool, site int) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
-			return p.ResumeRepeat(rs)
+			return p.ResumeRepeat(rs, false)
 		}
 		start, span := p.Pos, p.Tuning().ScanHotSpan()
 		base := len(p.KidStack)
@@ -894,12 +894,15 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 		return b.scanSiteList(m, elemValue, rs, min, build, scan)
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
-		if rs != nil && p.Runs != nil && p.Silent == 0 {
-			return p.ResumeRepeat(rs)
-		}
 		// The top call of the start rule records the checkpoints of its streaming repetition, or
-		// resumes from one, as a plain repetition.
+		// resumes from one. A Document parse records them as it resumes its run, of the reused
+		// elements as of the evaluated ones; it resumes from a checkpoint as a plain repetition,
+		// since a run of the previous parse replays its elements from the start of the
+		// repetition, not from the commit point.
 		record, resume := stream && p.CheckpointsIn(inID, inRec), stream && p.ResumesIn(inID, inRec)
+		if rs != nil && p.Runs != nil && p.Silent == 0 && !resume {
+			return p.ResumeRepeat(rs, record)
+		}
 		if run != 0 && !record && !resume && p.RunHot(run) {
 			return hot(p)
 		}
@@ -996,7 +999,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if rs != nil && p.Runs != nil && p.Silent == 0 {
-			return p.ResumeRepeat(rs)
+			return p.ResumeRepeat(rs, false)
 		}
 		start := p.Pos
 		base := len(p.KidStack)

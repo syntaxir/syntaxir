@@ -1321,7 +1321,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 		start, base = l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 		l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil)}})
 	}
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, false)
 	run := l.runBegin(n, build, start, rr)
 	count := l.decl("x", prim.TypeInt)
 	l.set(count, num(0))
@@ -1404,17 +1404,27 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 // whose methods then emit nothing.
 type resumeRun struct {
 	on, r string
+	// records is the variable of whether the walk of the #stream repetition records the checkpoint of
+	// each commit point (flow.checkpointOn), which a reused element is as well, or "" for another walk.
+	records string
 }
 
 // resumeBegin begins the lowering of the repetition n at the position, before the walk of a run site
 // begins. It returns nil if the lowering does not resume n: a skip-run site keeps no run, as in the
-// engine. A projected repetition keeps the projected values of its elements in its run.
-func (l *lowerer) resumeBegin(n *core.Repeat) *resumeRun {
+// engine. A projected repetition keeps the projected values of its elements in its run. The #stream
+// repetition of a start rule whose parses keep checkpoints (checkpoints) does not resume its run in the
+// top call of a recovery pass that resumes from the checkpoint (flow.resumeTop): the run begins at the
+// beginning of the repetition, and the resume continues the repetition at the commit point.
+func (l *lowerer) resumeBegin(n *core.Repeat, checkpoints bool) *resumeRun {
 	if !l.opts.Resume || !l.opts.Document || n.Resume == 0 || n.Site != 0 {
 		return nil
 	}
 	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun)}
-	l.set(rr.on, call(flow.OpResumeOn, nil))
+	var on code.Expr = call(flow.OpResumeOn, nil)
+	if checkpoints {
+		on = code.And(on, code.Not(call(flow.OpResumeTop, nil)))
+	}
+	l.set(rr.on, on)
 	start := prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable}
 	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(rr.r, call(flow.OpResumeStart, start))}}})
 	return rr
@@ -1446,15 +1456,32 @@ func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
 	}
 	v, ok := l.decl("v", prim.TypeValue), l.decl("x", prim.TypeBool)
 	keep := []code.Stmt{inc(count)}
+	var at string
+	if rr.records != "" {
+		// A reused element of the #stream repetition ends at a commit point, as an element that the walk
+		// evaluates does: the checkpoint records it.
+		at = l.decl("x", prim.TypeInt)
+		var x code.Expr = null()
+		if build {
+			x = use(v)
+		}
+		keep = append(keep, &code.If{Cond: use(rr.records), Then: &code.Block{Stmts: []code.Stmt{
+			do(flow.OpCheckpoint, nil, use(count), code.Bin("==", pos(), use(at)), x, code.BoolC(build)),
+		}}})
+	}
 	if build {
 		keep = append(keep, do(flow.OpPushKid, nil, use(v)))
 	}
 	keep = append(keep, &code.Continue{Label: lp.Label})
-	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{
-		&code.If{Cond: code.Not(call(flow.OpResumeMore, nil, use(rr.r))), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}},
+	walk := []code.Stmt{&code.If{Cond: code.Not(call(flow.OpResumeMore, nil, use(rr.r))), Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}}}
+	if at != "" {
+		walk = append(walk, code.Assign(at, pos()))
+	}
+	walk = append(walk,
 		&code.Set{Dst: []code.Place{{Name: v}, {Name: ok}}, Values: []code.Expr{call(flow.OpResumeNext, nil, use(rr.r))}},
 		&code.If{Cond: use(ok), Then: &code.Block{Stmts: keep}},
-	}}})
+	)
+	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: walk}})
 }
 
 // begin emits the start of the evaluation of an element, after the charge of its iteration.
@@ -1597,7 +1624,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	l.countOf(n, count)
 	threshold := l.scanThreshold(n, site)
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, false)
 	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
 	m := l.mark(s, n.Body, true)
 	rr.begin(l)
@@ -1840,7 +1867,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	start, base, count := l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt), l.decl("x", prim.TypeInt)
 	l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}, {Name: count}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil), num(0)}})
 	l.countOf(n, count)
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, false)
 	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, true, lp) })
 	m := l.mark(es, n.Body, false)
 	l.clearScope(es, n.Body)
@@ -2120,7 +2147,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		}
 	}
 	stream := n == l.streaming
-	rr := l.resumeBegin(n)
+	rr := l.resumeBegin(n, stream && l.opts.Checkpoints)
 	var run *runSite
 	if !stream {
 		run = l.runBegin(n, build && field == "", start, rr)
@@ -2143,6 +2170,9 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		records, ended = l.decl("x", prim.TypeBool), l.decl("x", prim.TypeBool)
 		l.set(records, call(flow.OpCheckpointOn, nil))
 		l.set(ended, code.BoolC(false))
+		if rr != nil {
+			rr.records = records
+		}
 		l.emit(&code.If{Cond: call(flow.OpResumeTop, nil), Then: &code.Block{Stmts: []code.Stmt{
 			&code.Set{Dst: []code.Place{{Name: count}, {Name: ended}}, Values: []code.Expr{call(flow.OpResumeStream, nil, num(n.Max))}},
 		}}})

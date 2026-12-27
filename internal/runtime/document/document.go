@@ -238,13 +238,28 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	strict := o.NoRecovery || d.recovery != nil
 	strictActive := active
 	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
+	if d.recovery != nil && o.Tune.PassMut != state.PassNoCheckpoints {
+		// The strict pass records the checkpoints of a start rule with a #stream repetition, from
+		// the last of which the recovery pass resumes, as in a batch parse
+		// (spec/runtime/documents.md#recovery).
+		p.KeepCheckpoints()
+	}
 	executionStarted = true
 	n, err = active.Run(p, d.back, d.start)
 	if strictErr := d.fallsBack(p, err); strictErr != nil {
 		// The strict pass failed with a syntax error: it is complete, and the recovery pass runs
 		// from fresh state on the recovery memo, reading the strict memo for the pass-independent
-		// rules (state.Parser.MemoLookup). The memory that the strict pass held, apart from what
-		// the Document retains, is no longer reachable.
+		// rules (state.Parser.MemoLookup), and resumes from the last checkpoint of the strict pass
+		// if it has one. The memory that the strict pass held, apart from what the Document
+		// retains and what the checkpoint keeps, is no longer reachable.
+		ck := p.TakeCheckpoint()
+		if o.Tune.PassMut == state.PassRestartStream {
+			ck = nil
+		}
+		var held uint64
+		if o.Tune.PassMut != state.PassUncountedCheckpoint {
+			held = p.CheckpointHeld(ck, c) // while c still counts the strict pass
+		}
 		p.CloseTrace()
 		d.finishParse(&d.strict, p, true, false)
 		d.detach(p)
@@ -268,6 +283,15 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		}
 		cur = pm
 		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
+		if o.Tune.PassMut != state.PassRecoveryDuplicates {
+			// The recovery pass reports its errors without the first one equal to the strict
+			// pass's error, which leads them (spec/runtime/parsing.md#strict-first-recovery).
+			p.StrictError = strictErr
+		}
+		if ck != nil {
+			p.BeginResume(ck)
+			c.Share(held)
+		}
 		executionStarted = true
 		n, err = active.Run(p, d.back, d.start)
 		_, limited = err.(*state.MissingLimitStop)

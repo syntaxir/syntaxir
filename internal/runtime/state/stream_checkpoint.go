@@ -103,16 +103,35 @@ func (p *Parser) TakeCheckpoint() *StreamCheckpoint {
 // the strict entries handed to q count it already (HandStrictEntries). p is still attached to c.
 // It is safe on a nil c.
 func (p *Parser) ChargeCheckpoint(q *Parser, c *BudgetControl) {
-	ck := q.ck
-	if c == nil || c.memP != p || ck == nil || q.ckMode != checkpointResume {
+	if q.ckMode != checkpointResume {
 		return
+	}
+	c.Share(p.CheckpointHeld(q.ck, c))
+}
+
+// CheckpointHeld returns the memory of the strict pass on p, which c still counts, that the
+// checkpoint ck keeps reachable for the recovery pass that resumes from it: the checkpoint, and,
+// when it holds a value of the strict pass, the storage of those values, unless what c counts as
+// shared already holds it (HandStrictEntries), which it then does. It returns 0 on a nil c, on a c
+// that does not count p, and on a nil ck.
+func (p *Parser) CheckpointHeld(ck *StreamCheckpoint, c *BudgetControl) uint64 {
+	if c == nil || c.memP != p || ck == nil {
+		return 0
 	}
 	n := ck.bytes()
 	if ck.holdsValues() && !c.sharedValues {
 		n = saturatingAdd(n, p.strictValueBytes(c))
 		c.sharedValues = true
 	}
-	c.shared = saturatingAdd(c.shared, n)
+	return n
+}
+
+// Share counts n bytes under c until the parse ends: memory of a pass before the running one that
+// the running pass keeps reachable (CheckpointHeld). It is safe on a nil c.
+func (c *BudgetControl) Share(n uint64) {
+	if c != nil {
+		c.shared = saturatingAdd(c.shared, n)
+	}
 }
 
 // bytes returns the bytes of the checkpoint: the struct and its lists, by their capacity.
