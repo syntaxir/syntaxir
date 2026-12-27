@@ -1025,6 +1025,8 @@ var tsTarget = &Target{
 			return a[0] + "." + strings.TrimPrefix(c.Callee, "rule.")
 		case "rule.docOnlyMemo":
 			return "false" // TypeScript memoizes the same rules in every parse: none is memoized by a Document alone
+		case "rule.strictHit":
+			return "false" // no TypeScript parse reads the memo of a strict pass
 		case "rule.plain":
 			return a[0] + ".scope.length === 0"
 		case "rule.invoke":

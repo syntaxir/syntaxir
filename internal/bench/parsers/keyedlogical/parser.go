@@ -1281,7 +1281,7 @@ fail:
 func u4(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[4])
-	if !p.FirstCall(rules[4]) {
+	if p.StrictHit(rules[4], 0) || !p.FirstCall(rules[4]) {
 		return p.CallMemo(trules[4], v4)
 	}
 	return v4(p)

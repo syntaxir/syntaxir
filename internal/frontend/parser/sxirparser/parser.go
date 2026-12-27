@@ -32207,7 +32207,7 @@ fail:
 func u9(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[9])
-	if !p.FirstCall(rules[9]) {
+	if p.StrictHit(rules[9], 0) || !p.FirstCall(rules[9]) {
 		return p.CallMemo(trules[9], i9)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -32348,7 +32348,7 @@ func i11(p *rt.TParser) (any, bool) {
 // rule item_end
 func u12(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[12]) {
+	if p.StrictHit(rules[12], 0) || !p.FirstCall(rules[12]) {
 		return p.CallMemo(trules[12], i12)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -32475,7 +32475,7 @@ fail:
 // rule stmt_sep
 func u14(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[14]) {
+	if p.StrictHit(rules[14], 0) || !p.FirstCall(rules[14]) {
 		return p.CallMemo(trules[14], v14)
 	}
 	return v14(p)
@@ -32582,7 +32582,7 @@ fail:
 // rule block_sep
 func u17(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[17]) {
+	if p.StrictHit(rules[17], 0) || !p.FirstCall(rules[17]) {
 		return p.CallMemo(trules[17], i17)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -32895,7 +32895,7 @@ fail:
 func u56(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[56])
-	if !p.FirstCall(rules[56]) {
+	if p.StrictHit(rules[56], 0) || !p.FirstCall(rules[56]) {
 		return p.CallMemo(trules[56], v56)
 	}
 	return v56(p)
@@ -34246,7 +34246,7 @@ func u68(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[68])
-	if !p.FirstCall(rules[68]) {
+	if p.StrictHit(rules[68], 0) || !p.FirstCall(rules[68]) {
 		return p.CallMemo(trules[68], i68)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -34808,7 +34808,7 @@ fail:
 func u73(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[73])
-	if !p.FirstCall(rules[73]) {
+	if p.StrictHit(rules[73], 0) || !p.FirstCall(rules[73]) {
 		return p.CallMemo(trules[73], i73)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -35086,7 +35086,7 @@ fail:
 func u78(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[78])
-	if !p.FirstCall(rules[78]) {
+	if p.StrictHit(rules[78], 0) || !p.FirstCall(rules[78]) {
 		return p.CallMemo(trules[78], i78)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -35425,7 +35425,7 @@ fail:
 // rule decl_attr_gap
 func u80(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[80]) {
+	if p.StrictHit(rules[80], 0) || !p.FirstCall(rules[80]) {
 		return p.CallMemo(trules[80], v80)
 	}
 	return v80(p)
@@ -35578,7 +35578,7 @@ fail:
 // rule decl_attr_trivia
 func u83(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[83]) {
+	if p.StrictHit(rules[83], 0) || !p.FirstCall(rules[83]) {
 		return p.CallMemo(trules[83], i83)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -35733,7 +35733,7 @@ fail:
 func u85(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[85])
-	if !p.FirstCall(rules[85]) {
+	if p.StrictHit(rules[85], 0) || !p.FirstCall(rules[85]) {
 		return p.CallMemo(trules[85], i85)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -38446,7 +38446,7 @@ fail:
 func u111(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[111])
-	if !p.FirstCall(rules[111]) {
+	if p.StrictHit(rules[111], 0) || !p.FirstCall(rules[111]) {
 		return p.CallMemo(trules[111], v111)
 	}
 	return v111(p)
@@ -38737,7 +38737,7 @@ fail:
 func u113(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[113])
-	if !p.FirstCall(rules[113]) {
+	if p.StrictHit(rules[113], 0) || !p.FirstCall(rules[113]) {
 		return p.CallMemo(trules[113], v113)
 	}
 	return v113(p)
@@ -38805,7 +38805,7 @@ func u114(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[114])
-	if !p.FirstCall(rules[114]) {
+	if p.StrictHit(rules[114], 0) || !p.FirstCall(rules[114]) {
 		return p.CallMemo(trules[114], i114)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -39010,7 +39010,7 @@ func u116(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[116])
-	if !p.FirstCall(rules[116]) {
+	if p.StrictHit(rules[116], 0) || !p.FirstCall(rules[116]) {
 		return p.CallMemo(trules[116], i116)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -39480,7 +39480,7 @@ func u122(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[122])
-	if !p.FirstCall(rules[122]) {
+	if p.StrictHit(rules[122], 0) || !p.FirstCall(rules[122]) {
 		return p.CallMemo(trules[122], i122)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -39552,7 +39552,7 @@ func u123(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[123])
-	if !p.FirstCall(rules[123]) {
+	if p.StrictHit(rules[123], 0) || !p.FirstCall(rules[123]) {
 		return p.CallMemo(trules[123], i123)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -39656,7 +39656,7 @@ func u124(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[124])
-	if !p.FirstCall(rules[124]) {
+	if p.StrictHit(rules[124], 0) || !p.FirstCall(rules[124]) {
 		return p.CallMemo(trules[124], v124)
 	}
 	return v124(p)
@@ -39958,7 +39958,7 @@ fail:
 func u129(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[129])
-	if !p.FirstCall(rules[129]) {
+	if p.StrictHit(rules[129], 0) || !p.FirstCall(rules[129]) {
 		return p.CallMemo(trules[129], i129)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -41271,7 +41271,7 @@ fail:
 func u144(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[144])
-	if !p.FirstCall(rules[144]) {
+	if p.StrictHit(rules[144], 0) || !p.FirstCall(rules[144]) {
 		return p.CallMemo(trules[144], v144)
 	}
 	return v144(p)
@@ -41361,7 +41361,7 @@ fail:
 func u146(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[146])
-	if !p.FirstCall(rules[146]) {
+	if p.StrictHit(rules[146], 0) || !p.FirstCall(rules[146]) {
 		return p.CallMemo(trules[146], i146)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -41655,7 +41655,7 @@ func u151(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[151])
-	if !p.FirstCall(rules[151]) {
+	if p.StrictHit(rules[151], 0) || !p.FirstCall(rules[151]) {
 		return p.CallMemo(trules[151], v151)
 	}
 	return v151(p)
@@ -43312,7 +43312,7 @@ fail:
 func u159(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[159])
-	if !p.FirstCall(rules[159]) {
+	if p.StrictHit(rules[159], 0) || !p.FirstCall(rules[159]) {
 		return p.CallMemo(trules[159], i159)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -43948,7 +43948,7 @@ func u165(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[165])
-	if !p.FirstCall(rules[165]) {
+	if p.StrictHit(rules[165], 0) || !p.FirstCall(rules[165]) {
 		return p.CallMemo(trules[165], i165)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -44471,7 +44471,7 @@ func u169(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[169])
-	if !p.FirstCall(rules[169]) {
+	if p.StrictHit(rules[169], 0) || !p.FirstCall(rules[169]) {
 		return p.CallMemo(trules[169], i169)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -44704,7 +44704,7 @@ fail:
 // rule true_lit
 func u172(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[172]) {
+	if p.StrictHit(rules[172], 0) || !p.FirstCall(rules[172]) {
 		return p.CallMemo(trules[172], v172)
 	}
 	return v172(p)
@@ -44755,7 +44755,7 @@ fail:
 // rule false_lit
 func u173(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[173]) {
+	if p.StrictHit(rules[173], 0) || !p.FirstCall(rules[173]) {
 		return p.CallMemo(trules[173], v173)
 	}
 	return v173(p)
@@ -44800,7 +44800,7 @@ fail:
 // rule nil_lit
 func u174(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[174]) {
+	if p.StrictHit(rules[174], 0) || !p.FirstCall(rules[174]) {
 		return p.CallMemo(trules[174], v174)
 	}
 	return v174(p)
@@ -44851,7 +44851,7 @@ fail:
 // rule capture_ref
 func u175(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[175]) {
+	if p.StrictHit(rules[175], 0) || !p.FirstCall(rules[175]) {
 		return p.CallMemo(trules[175], v175)
 	}
 	return v175(p)
@@ -44959,7 +44959,7 @@ fail:
 // rule var_name
 func u177(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[177]) {
+	if p.StrictHit(rules[177], 0) || !p.FirstCall(rules[177]) {
 		return p.CallMemo(trules[177], v177)
 	}
 	return v177(p)
@@ -45110,7 +45110,7 @@ fail:
 func u179(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[179])
-	if !p.FirstCall(rules[179]) {
+	if p.StrictHit(rules[179], 0) || !p.FirstCall(rules[179]) {
 		return p.CallMemo(trules[179], i179)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -45171,7 +45171,7 @@ fail:
 // rule comments
 func u180(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[180]) {
+	if p.StrictHit(rules[180], 0) || !p.FirstCall(rules[180]) {
 		return p.CallMemo(trules[180], i180)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -45263,7 +45263,7 @@ func i180(p *rt.TParser) (any, bool) {
 // rule horizontal
 func u181(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[181]) {
+	if p.StrictHit(rules[181], 0) || !p.FirstCall(rules[181]) {
 		return p.CallMemo(trules[181], i181)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -45464,7 +45464,7 @@ fail:
 // rule comment
 func u191(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[191]) {
+	if p.StrictHit(rules[191], 0) || !p.FirstCall(rules[191]) {
 		return p.CallMemo(trules[191], v191)
 	}
 	return v191(p)
@@ -45633,7 +45633,7 @@ fail:
 // rule line_comment
 func u194(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[194]) {
+	if p.StrictHit(rules[194], 0) || !p.FirstCall(rules[194]) {
 		return p.CallMemo(trules[194], i194)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -45746,7 +45746,7 @@ func u196(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[196]) {
+	if p.StrictHit(rules[196], 0) || !p.FirstCall(rules[196]) {
 		return p.CallMemo(trules[196], i196)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -45890,7 +45890,7 @@ func u197(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[197]) {
+	if p.StrictHit(rules[197], 0) || !p.FirstCall(rules[197]) {
 		return p.CallMemo(trules[197], i197)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -46040,7 +46040,7 @@ func u198(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[198]) {
+	if p.StrictHit(rules[198], 0) || !p.FirstCall(rules[198]) {
 		return p.CallMemo(trules[198], i198)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -46286,7 +46286,7 @@ fail:
 // rule ident
 func u199(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[199]) {
+	if p.StrictHit(rules[199], 0) || !p.FirstCall(rules[199]) {
 		return p.CallMemo(trules[199], v199)
 	}
 	return v199(p)
@@ -46351,7 +46351,7 @@ fail:
 // rule string
 func u203(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[203]) {
+	if p.StrictHit(rules[203], 0) || !p.FirstCall(rules[203]) {
 		return p.CallMemo(trules[203], v203)
 	}
 	return v203(p)
@@ -46655,7 +46655,7 @@ fail:
 // rule char_class
 func u207(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[207]) {
+	if p.StrictHit(rules[207], 0) || !p.FirstCall(rules[207]) {
 		return p.CallMemo(trules[207], i207)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -47010,7 +47010,7 @@ fail:
 // rule source_head_open
 func u211(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[211]) {
+	if p.StrictHit(rules[211], 0) || !p.FirstCall(rules[211]) {
 		return p.CallMemo(trules[211], i211)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -47100,7 +47100,7 @@ func s212(p *rt.TParser) (any, bool) {
 // rule source_item_tail
 func u213(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[213]) {
+	if p.StrictHit(rules[213], 0) || !p.FirstCall(rules[213]) {
 		return p.CallMemo(trules[213], v213)
 	}
 	return v213(p)
@@ -47296,7 +47296,7 @@ fail:
 // rule source_tail_plain
 func u216(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[216]) {
+	if p.StrictHit(rules[216], 0) || !p.FirstCall(rules[216]) {
 		return p.CallMemo(trules[216], i216)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -47560,7 +47560,7 @@ fail:
 // rule source_after_boundary
 func u223(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[223]) {
+	if p.StrictHit(rules[223], 0) || !p.FirstCall(rules[223]) {
 		return p.CallMemo(trules[223], v223)
 	}
 	return v223(p)
@@ -47629,7 +47629,7 @@ fail:
 // rule source_inline_line_boundary
 func u224(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[224]) {
+	if p.StrictHit(rules[224], 0) || !p.FirstCall(rules[224]) {
 		return p.CallMemo(trules[224], i224)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -47698,7 +47698,7 @@ fail:
 // rule source_inline_run_boundary
 func u225(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[225]) {
+	if p.StrictHit(rules[225], 0) || !p.FirstCall(rules[225]) {
 		return p.CallMemo(trules[225], i225)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -48000,7 +48000,7 @@ fail:
 // rule source_inline_block_boundary
 func u229(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[229]) {
+	if p.StrictHit(rules[229], 0) || !p.FirstCall(rules[229]) {
 		return p.CallMemo(trules[229], i229)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -48106,7 +48106,7 @@ fail:
 // rule source_after_opener_boundary
 func u230(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[230]) {
+	if p.StrictHit(rules[230], 0) || !p.FirstCall(rules[230]) {
 		return p.CallMemo(trules[230], v230)
 	}
 	return v230(p)
@@ -48243,7 +48243,7 @@ fail:
 // rule source_after_delimiter_boundary
 func u232(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[232]) {
+	if p.StrictHit(rules[232], 0) || !p.FirstCall(rules[232]) {
 		return p.CallMemo(trules[232], v232)
 	}
 	return v232(p)
@@ -48404,7 +48404,7 @@ fail:
 // rule source_newline_boundary
 func u236(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[236]) {
+	if p.StrictHit(rules[236], 0) || !p.FirstCall(rules[236]) {
 		return p.CallMemo(trules[236], i236)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -48479,7 +48479,7 @@ fail:
 // rule source_after_boundary_trailing
 func u237(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[237]) {
+	if p.StrictHit(rules[237], 0) || !p.FirstCall(rules[237]) {
 		return p.CallMemo(trules[237], v237)
 	}
 	return v237(p)
@@ -48606,7 +48606,7 @@ fail:
 // rule source_first_trailing
 func u239(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[239]) {
+	if p.StrictHit(rules[239], 0) || !p.FirstCall(rules[239]) {
 		return p.CallMemo(trules[239], i239)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -48705,7 +48705,7 @@ fail:
 // rule source_remaining
 func u240(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[240]) {
+	if p.StrictHit(rules[240], 0) || !p.FirstCall(rules[240]) {
 		return p.CallMemo(trules[240], v240)
 	}
 	return v240(p)
@@ -49341,7 +49341,7 @@ fail:
 // rule source_comment
 func u251(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[251]) {
+	if p.StrictHit(rules[251], 0) || !p.FirstCall(rules[251]) {
 		return p.CallMemo(trules[251], v251)
 	}
 	return v251(p)
@@ -49394,7 +49394,7 @@ fail:
 // rule source_line_group
 func u252(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[252]) {
+	if p.StrictHit(rules[252], 0) || !p.FirstCall(rules[252]) {
 		return p.CallMemo(trules[252], i252)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -49515,7 +49515,7 @@ fail:
 // rule source_line_comment
 func u253(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[253]) {
+	if p.StrictHit(rules[253], 0) || !p.FirstCall(rules[253]) {
 		return p.CallMemo(trules[253], i253)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -49617,7 +49617,7 @@ func u254(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[254]) {
+	if p.StrictHit(rules[254], 0) || !p.FirstCall(rules[254]) {
 		return p.CallMemo(trules[254], i254)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -49788,7 +49788,7 @@ func u256(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[256]) {
+	if p.StrictHit(rules[256], 0) || !p.FirstCall(rules[256]) {
 		return p.CallMemo(trules[256], i256)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -50813,7 +50813,7 @@ fail:
 // rule source_gap_flag
 func u275(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[275]) {
+	if p.StrictHit(rules[275], 0) || !p.FirstCall(rules[275]) {
 		return p.CallMemo(trules[275], v275)
 	}
 	return v275(p)
@@ -51011,7 +51011,7 @@ fail:
 // rule stmt_sync
 func u278(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[278]) {
+	if p.StrictHit(rules[278], 0) || !p.FirstCall(rules[278]) {
 		return p.CallMemo(trules[278], v278)
 	}
 	return v278(p)
@@ -51169,7 +51169,7 @@ fail:
 func u279(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(rules[279])
-	if !p.FirstCall(rules[279]) {
+	if p.StrictHit(rules[279], 0) || !p.FirstCall(rules[279]) {
 		return p.CallMemo(trules[279], v279)
 	}
 	return v279(p)
@@ -51332,7 +51332,7 @@ fail:
 // rule decl_start
 func u282(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[282]) {
+	if p.StrictHit(rules[282], 0) || !p.FirstCall(rules[282]) {
 		return p.CallMemo(trules[282], v282)
 	}
 	return v282(p)
@@ -51403,7 +51403,7 @@ fail:
 // rule sync_open
 func u283(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[283]) {
+	if p.StrictHit(rules[283], 0) || !p.FirstCall(rules[283]) {
 		return p.CallMemo(trules[283], v283)
 	}
 	return v283(p)
@@ -51724,7 +51724,7 @@ fail:
 // rule decl_shape
 func u286(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[286]) {
+	if p.StrictHit(rules[286], 0) || !p.FirstCall(rules[286]) {
 		return p.CallMemo(trules[286], v286)
 	}
 	return v286(p)
@@ -52111,7 +52111,7 @@ fail:
 // rule declaration_ahead
 func u290(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[290]) {
+	if p.StrictHit(rules[290], 0) || !p.FirstCall(rules[290]) {
 		return p.CallMemo(trules[290], v290)
 	}
 	return v290(p)
@@ -52435,7 +52435,7 @@ fail:
 // rule space_no_line
 func u294(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[294]) {
+	if p.StrictHit(rules[294], 0) || !p.FirstCall(rules[294]) {
 		return p.CallMemo(trules[294], v294)
 	}
 	return v294(p)
@@ -52608,7 +52608,7 @@ fail:
 // rule legacy_operators_start
 func u296(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[296]) {
+	if p.StrictHit(rules[296], 0) || !p.FirstCall(rules[296]) {
 		return p.CallMemo(trules[296], v296)
 	}
 	return v296(p)
@@ -52953,7 +52953,7 @@ fail:
 // rule ident
 func u298(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[298]) {
+	if p.StrictHit(rules[298], 0) || !p.FirstCall(rules[298]) {
 		return p.CallMemo(trules[298], v298)
 	}
 	return v298(p)
@@ -53011,7 +53011,7 @@ fail:
 // rule item_sync
 func u299(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[299]) {
+	if p.StrictHit(rules[299], 0) || !p.FirstCall(rules[299]) {
 		return p.CallMemo(trules[299], v299)
 	}
 	return v299(p)
@@ -53330,7 +53330,7 @@ fail:
 // rule true_lit
 func u301(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[301]) {
+	if p.StrictHit(rules[301], 0) || !p.FirstCall(rules[301]) {
 		return p.CallMemo(trules[301], v301)
 	}
 	return v301(p)
@@ -53374,7 +53374,7 @@ fail:
 // rule false_lit
 func u302(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[302]) {
+	if p.StrictHit(rules[302], 0) || !p.FirstCall(rules[302]) {
 		return p.CallMemo(trules[302], v302)
 	}
 	return v302(p)
@@ -53412,7 +53412,7 @@ fail:
 // rule nil_lit
 func u303(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[303]) {
+	if p.StrictHit(rules[303], 0) || !p.FirstCall(rules[303]) {
 		return p.CallMemo(trules[303], v303)
 	}
 	return v303(p)
@@ -53514,7 +53514,7 @@ fail:
 // rule source_non_comment
 func u306(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[306]) {
+	if p.StrictHit(rules[306], 0) || !p.FirstCall(rules[306]) {
 		return p.CallMemo(trules[306], v306)
 	}
 	return v306(p)
@@ -53728,7 +53728,7 @@ fail:
 // rule source_semis
 func u308(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[308]) {
+	if p.StrictHit(rules[308], 0) || !p.FirstCall(rules[308]) {
 		return p.CallMemo(trules[308], v308)
 	}
 	return v308(p)
@@ -53878,7 +53878,7 @@ fail:
 // rule source_after_boundary
 func u310(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[310]) {
+	if p.StrictHit(rules[310], 0) || !p.FirstCall(rules[310]) {
 		return p.CallMemo(trules[310], v310)
 	}
 	return v310(p)
@@ -53938,7 +53938,7 @@ fail:
 // rule source_horizontal
 func u311(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[311]) {
+	if p.StrictHit(rules[311], 0) || !p.FirstCall(rules[311]) {
 		return p.CallMemo(trules[311], v311)
 	}
 	return v311(p)
@@ -54177,7 +54177,7 @@ fail:
 // rule source_next_token
 func u315(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[315]) {
+	if p.StrictHit(rules[315], 0) || !p.FirstCall(rules[315]) {
 		return p.CallMemo(trules[315], v315)
 	}
 	return v315(p)
@@ -54359,7 +54359,7 @@ fail:
 // rule source_space
 func u317(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[317]) {
+	if p.StrictHit(rules[317], 0) || !p.FirstCall(rules[317]) {
 		return p.CallMemo(trules[317], v317)
 	}
 	return v317(p)
@@ -54407,7 +54407,7 @@ fail:
 // rule source_line_flush
 func u318(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[318]) {
+	if p.StrictHit(rules[318], 0) || !p.FirstCall(rules[318]) {
 		return p.CallMemo(trules[318], v318)
 	}
 	return v318(p)
@@ -54463,7 +54463,7 @@ fail:
 // rule source_block_flush
 func u319(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[319]) {
+	if p.StrictHit(rules[319], 0) || !p.FirstCall(rules[319]) {
 		return p.CallMemo(trules[319], v319)
 	}
 	return v319(p)
@@ -54574,7 +54574,7 @@ fail:
 // rule source_gap_skip
 func u321(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[321]) {
+	if p.StrictHit(rules[321], 0) || !p.FirstCall(rules[321]) {
 		return p.CallMemo(trules[321], v321)
 	}
 	return v321(p)
@@ -54841,7 +54841,7 @@ fail:
 // rule source_gap_run
 func u324(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[324]) {
+	if p.StrictHit(rules[324], 0) || !p.FirstCall(rules[324]) {
 		return p.CallMemo(trules[324], v324)
 	}
 	return v324(p)
@@ -54987,7 +54987,7 @@ fail:
 // rule source_after_boundary_trailing
 func u325(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[325]) {
+	if p.StrictHit(rules[325], 0) || !p.FirstCall(rules[325]) {
 		return p.CallMemo(trules[325], v325)
 	}
 	return v325(p)
@@ -55035,7 +55035,7 @@ fail:
 // rule attr_unit
 func u326(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[326]) {
+	if p.StrictHit(rules[326], 0) || !p.FirstCall(rules[326]) {
 		return p.CallMemo(trules[326], v326)
 	}
 	return v326(p)
@@ -55245,7 +55245,7 @@ fail:
 // rule sync_unit
 func u328(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[328]) {
+	if p.StrictHit(rules[328], 0) || !p.FirstCall(rules[328]) {
 		return p.CallMemo(trules[328], v328)
 	}
 	return v328(p)
@@ -55470,7 +55470,7 @@ fail:
 // rule sync_attrs
 func u330(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[330]) {
+	if p.StrictHit(rules[330], 0) || !p.FirstCall(rules[330]) {
 		return p.CallMemo(trules[330], v330)
 	}
 	return v330(p)
@@ -55895,7 +55895,7 @@ fail:
 // rule decl_tail
 func u333(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[333]) {
+	if p.StrictHit(rules[333], 0) || !p.FirstCall(rules[333]) {
 		return p.CallMemo(trules[333], v333)
 	}
 	return v333(p)
@@ -55934,7 +55934,7 @@ func u334(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[334]) {
+	if p.StrictHit(rules[334], 0) || !p.FirstCall(rules[334]) {
 		return p.CallMemo(trules[334], v334)
 	}
 	return v334(p)
@@ -56245,7 +56245,7 @@ fail:
 // rule incomplete_comment
 func u337(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[337]) {
+	if p.StrictHit(rules[337], 0) || !p.FirstCall(rules[337]) {
 		return p.CallMemo(trules[337], v337)
 	}
 	return v337(p)
@@ -56303,7 +56303,7 @@ fail:
 // rule source_remaining
 func u338(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[338]) {
+	if p.StrictHit(rules[338], 0) || !p.FirstCall(rules[338]) {
 		return p.CallMemo(trules[338], v338)
 	}
 	return v338(p)
@@ -56364,7 +56364,7 @@ fail:
 // rule source_comment
 func u340(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[340]) {
+	if p.StrictHit(rules[340], 0) || !p.FirstCall(rules[340]) {
 		return p.CallMemo(trules[340], v340)
 	}
 	return v340(p)
@@ -56412,7 +56412,7 @@ fail:
 // rule source_bracket
 func u341(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[341]) {
+	if p.StrictHit(rules[341], 0) || !p.FirstCall(rules[341]) {
 		return p.CallMemo(trules[341], v341)
 	}
 	return v341(p)
@@ -56612,7 +56612,7 @@ func u344(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[344]) {
+	if p.StrictHit(rules[344], 0) || !p.FirstCall(rules[344]) {
 		return p.CallMemo(trules[344], v344)
 	}
 	return v344(p)
@@ -56768,7 +56768,7 @@ fail:
 // rule attr_call
 func u345(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[345]) {
+	if p.StrictHit(rules[345], 0) || !p.FirstCall(rules[345]) {
 		return p.CallMemo(trules[345], v345)
 	}
 	return v345(p)
@@ -56996,7 +56996,7 @@ func u347(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[347]) {
+	if p.StrictHit(rules[347], 0) || !p.FirstCall(rules[347]) {
 		return p.CallMemo(trules[347], v347)
 	}
 	return v347(p)
@@ -57071,7 +57071,7 @@ func u348(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[348]) {
+	if p.StrictHit(rules[348], 0) || !p.FirstCall(rules[348]) {
 		return p.CallMemo(trules[348], v348)
 	}
 	return v348(p)
@@ -57790,7 +57790,7 @@ fail:
 // rule string
 func u352(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[352]) {
+	if p.StrictHit(rules[352], 0) || !p.FirstCall(rules[352]) {
 		return p.CallMemo(trules[352], v352)
 	}
 	return v352(p)
@@ -58336,7 +58336,7 @@ func u357(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[357]) {
+	if p.StrictHit(rules[357], 0) || !p.FirstCall(rules[357]) {
 		return p.CallMemo(trules[357], v357)
 	}
 	return v357(p)
@@ -58469,7 +58469,7 @@ func u358(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[358]) {
+	if p.StrictHit(rules[358], 0) || !p.FirstCall(rules[358]) {
 		return p.CallMemo(trules[358], v358)
 	}
 	return v358(p)
@@ -58715,7 +58715,7 @@ func u361(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[361]) {
+	if p.StrictHit(rules[361], 0) || !p.FirstCall(rules[361]) {
 		return p.CallMemo(trules[361], v361)
 	}
 	return v361(p)
@@ -60407,7 +60407,7 @@ fail:
 func ku9(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[9])
-	if !p.FirstCall(strictRules[9]) {
+	if p.StrictHit(strictRules[9], 0) || !p.FirstCall(strictRules[9]) {
 		return p.CallMemo(strictTrules[9], ki9)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -60548,7 +60548,7 @@ func ki11(p *rt.TParser) (any, bool) {
 // rule item_end
 func ku12(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[12]) {
+	if p.StrictHit(strictRules[12], 0) || !p.FirstCall(strictRules[12]) {
 		return p.CallMemo(strictTrules[12], ki12)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -60675,7 +60675,7 @@ fail:
 // rule stmt_sep
 func ku14(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[14]) {
+	if p.StrictHit(strictRules[14], 0) || !p.FirstCall(strictRules[14]) {
 		return p.CallMemo(strictTrules[14], kv14)
 	}
 	return kv14(p)
@@ -60782,7 +60782,7 @@ fail:
 // rule block_sep
 func ku17(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[17]) {
+	if p.StrictHit(strictRules[17], 0) || !p.FirstCall(strictRules[17]) {
 		return p.CallMemo(strictTrules[17], ki17)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -61095,7 +61095,7 @@ fail:
 func ku56(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[56])
-	if !p.FirstCall(strictRules[56]) {
+	if p.StrictHit(strictRules[56], 0) || !p.FirstCall(strictRules[56]) {
 		return p.CallMemo(strictTrules[56], kv56)
 	}
 	return kv56(p)
@@ -62382,7 +62382,7 @@ func ku68(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[68])
-	if !p.FirstCall(strictRules[68]) {
+	if p.StrictHit(strictRules[68], 0) || !p.FirstCall(strictRules[68]) {
 		return p.CallMemo(strictTrules[68], ki68)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -62944,7 +62944,7 @@ fail:
 func ku73(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[73])
-	if !p.FirstCall(strictRules[73]) {
+	if p.StrictHit(strictRules[73], 0) || !p.FirstCall(strictRules[73]) {
 		return p.CallMemo(strictTrules[73], ki73)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -63222,7 +63222,7 @@ fail:
 func ku78(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[78])
-	if !p.FirstCall(strictRules[78]) {
+	if p.StrictHit(strictRules[78], 0) || !p.FirstCall(strictRules[78]) {
 		return p.CallMemo(strictTrules[78], ki78)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -63561,7 +63561,7 @@ fail:
 // rule decl_attr_gap
 func ku80(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[80]) {
+	if p.StrictHit(strictRules[80], 0) || !p.FirstCall(strictRules[80]) {
 		return p.CallMemo(strictTrules[80], kv80)
 	}
 	return kv80(p)
@@ -63714,7 +63714,7 @@ fail:
 // rule decl_attr_trivia
 func ku83(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[83]) {
+	if p.StrictHit(strictRules[83], 0) || !p.FirstCall(strictRules[83]) {
 		return p.CallMemo(strictTrules[83], ki83)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -63869,7 +63869,7 @@ fail:
 func ku85(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[85])
-	if !p.FirstCall(strictRules[85]) {
+	if p.StrictHit(strictRules[85], 0) || !p.FirstCall(strictRules[85]) {
 		return p.CallMemo(strictTrules[85], ki85)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -66405,7 +66405,7 @@ fail:
 func ku111(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[111])
-	if !p.FirstCall(strictRules[111]) {
+	if p.StrictHit(strictRules[111], 0) || !p.FirstCall(strictRules[111]) {
 		return p.CallMemo(strictTrules[111], kv111)
 	}
 	return kv111(p)
@@ -66696,7 +66696,7 @@ fail:
 func ku113(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[113])
-	if !p.FirstCall(strictRules[113]) {
+	if p.StrictHit(strictRules[113], 0) || !p.FirstCall(strictRules[113]) {
 		return p.CallMemo(strictTrules[113], kv113)
 	}
 	return kv113(p)
@@ -66764,7 +66764,7 @@ func ku114(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[114])
-	if !p.FirstCall(strictRules[114]) {
+	if p.StrictHit(strictRules[114], 0) || !p.FirstCall(strictRules[114]) {
 		return p.CallMemo(strictTrules[114], ki114)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -66969,7 +66969,7 @@ func ku116(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[116])
-	if !p.FirstCall(strictRules[116]) {
+	if p.StrictHit(strictRules[116], 0) || !p.FirstCall(strictRules[116]) {
 		return p.CallMemo(strictTrules[116], ki116)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -67439,7 +67439,7 @@ func ku122(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[122])
-	if !p.FirstCall(strictRules[122]) {
+	if p.StrictHit(strictRules[122], 0) || !p.FirstCall(strictRules[122]) {
 		return p.CallMemo(strictTrules[122], ki122)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -67511,7 +67511,7 @@ func ku123(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[123])
-	if !p.FirstCall(strictRules[123]) {
+	if p.StrictHit(strictRules[123], 0) || !p.FirstCall(strictRules[123]) {
 		return p.CallMemo(strictTrules[123], ki123)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -67615,7 +67615,7 @@ func ku124(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[124])
-	if !p.FirstCall(strictRules[124]) {
+	if p.StrictHit(strictRules[124], 0) || !p.FirstCall(strictRules[124]) {
 		return p.CallMemo(strictTrules[124], kv124)
 	}
 	return kv124(p)
@@ -67917,7 +67917,7 @@ fail:
 func ku129(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[129])
-	if !p.FirstCall(strictRules[129]) {
+	if p.StrictHit(strictRules[129], 0) || !p.FirstCall(strictRules[129]) {
 		return p.CallMemo(strictTrules[129], ki129)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -69230,7 +69230,7 @@ fail:
 func ku144(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[144])
-	if !p.FirstCall(strictRules[144]) {
+	if p.StrictHit(strictRules[144], 0) || !p.FirstCall(strictRules[144]) {
 		return p.CallMemo(strictTrules[144], kv144)
 	}
 	return kv144(p)
@@ -69320,7 +69320,7 @@ fail:
 func ku146(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[146])
-	if !p.FirstCall(strictRules[146]) {
+	if p.StrictHit(strictRules[146], 0) || !p.FirstCall(strictRules[146]) {
 		return p.CallMemo(strictTrules[146], ki146)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -69614,7 +69614,7 @@ func ku151(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[151])
-	if !p.FirstCall(strictRules[151]) {
+	if p.StrictHit(strictRules[151], 0) || !p.FirstCall(strictRules[151]) {
 		return p.CallMemo(strictTrules[151], kv151)
 	}
 	return kv151(p)
@@ -70881,7 +70881,7 @@ fail:
 func ku159(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[159])
-	if !p.FirstCall(strictRules[159]) {
+	if p.StrictHit(strictRules[159], 0) || !p.FirstCall(strictRules[159]) {
 		return p.CallMemo(strictTrules[159], ki159)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -71517,7 +71517,7 @@ func ku165(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[165])
-	if !p.FirstCall(strictRules[165]) {
+	if p.StrictHit(strictRules[165], 0) || !p.FirstCall(strictRules[165]) {
 		return p.CallMemo(strictTrules[165], ki165)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -72040,7 +72040,7 @@ func ku169(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	p.KeyUnits(strictRules[169])
-	if !p.FirstCall(strictRules[169]) {
+	if p.StrictHit(strictRules[169], 0) || !p.FirstCall(strictRules[169]) {
 		return p.CallMemo(strictTrules[169], ki169)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -72273,7 +72273,7 @@ fail:
 // rule true_lit
 func ku172(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[172]) {
+	if p.StrictHit(strictRules[172], 0) || !p.FirstCall(strictRules[172]) {
 		return p.CallMemo(strictTrules[172], kv172)
 	}
 	return kv172(p)
@@ -72324,7 +72324,7 @@ fail:
 // rule false_lit
 func ku173(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[173]) {
+	if p.StrictHit(strictRules[173], 0) || !p.FirstCall(strictRules[173]) {
 		return p.CallMemo(strictTrules[173], kv173)
 	}
 	return kv173(p)
@@ -72369,7 +72369,7 @@ fail:
 // rule nil_lit
 func ku174(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[174]) {
+	if p.StrictHit(strictRules[174], 0) || !p.FirstCall(strictRules[174]) {
 		return p.CallMemo(strictTrules[174], kv174)
 	}
 	return kv174(p)
@@ -72420,7 +72420,7 @@ fail:
 // rule capture_ref
 func ku175(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[175]) {
+	if p.StrictHit(strictRules[175], 0) || !p.FirstCall(strictRules[175]) {
 		return p.CallMemo(strictTrules[175], kv175)
 	}
 	return kv175(p)
@@ -72528,7 +72528,7 @@ fail:
 // rule var_name
 func ku177(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[177]) {
+	if p.StrictHit(strictRules[177], 0) || !p.FirstCall(strictRules[177]) {
 		return p.CallMemo(strictTrules[177], kv177)
 	}
 	return kv177(p)
@@ -72679,7 +72679,7 @@ fail:
 func ku179(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[179])
-	if !p.FirstCall(strictRules[179]) {
+	if p.StrictHit(strictRules[179], 0) || !p.FirstCall(strictRules[179]) {
 		return p.CallMemo(strictTrules[179], ki179)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -72740,7 +72740,7 @@ fail:
 // rule comments
 func ku180(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[180]) {
+	if p.StrictHit(strictRules[180], 0) || !p.FirstCall(strictRules[180]) {
 		return p.CallMemo(strictTrules[180], ki180)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -72832,7 +72832,7 @@ func ki180(p *rt.TParser) (any, bool) {
 // rule horizontal
 func ku181(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[181]) {
+	if p.StrictHit(strictRules[181], 0) || !p.FirstCall(strictRules[181]) {
 		return p.CallMemo(strictTrules[181], ki181)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -73033,7 +73033,7 @@ fail:
 // rule comment
 func ku191(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[191]) {
+	if p.StrictHit(strictRules[191], 0) || !p.FirstCall(strictRules[191]) {
 		return p.CallMemo(strictTrules[191], kv191)
 	}
 	return kv191(p)
@@ -73202,7 +73202,7 @@ fail:
 // rule line_comment
 func ku194(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[194]) {
+	if p.StrictHit(strictRules[194], 0) || !p.FirstCall(strictRules[194]) {
 		return p.CallMemo(strictTrules[194], ki194)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -73315,7 +73315,7 @@ func ku196(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[196]) {
+	if p.StrictHit(strictRules[196], 0) || !p.FirstCall(strictRules[196]) {
 		return p.CallMemo(strictTrules[196], ki196)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -73459,7 +73459,7 @@ func ku197(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[197]) {
+	if p.StrictHit(strictRules[197], 0) || !p.FirstCall(strictRules[197]) {
 		return p.CallMemo(strictTrules[197], ki197)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -73609,7 +73609,7 @@ func ku198(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[198]) {
+	if p.StrictHit(strictRules[198], 0) || !p.FirstCall(strictRules[198]) {
 		return p.CallMemo(strictTrules[198], ki198)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -73855,7 +73855,7 @@ fail:
 // rule ident
 func ku199(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[199]) {
+	if p.StrictHit(strictRules[199], 0) || !p.FirstCall(strictRules[199]) {
 		return p.CallMemo(strictTrules[199], kv199)
 	}
 	return kv199(p)
@@ -73920,7 +73920,7 @@ fail:
 // rule string
 func ku203(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[203]) {
+	if p.StrictHit(strictRules[203], 0) || !p.FirstCall(strictRules[203]) {
 		return p.CallMemo(strictTrules[203], kv203)
 	}
 	return kv203(p)
@@ -74224,7 +74224,7 @@ fail:
 // rule char_class
 func ku207(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[207]) {
+	if p.StrictHit(strictRules[207], 0) || !p.FirstCall(strictRules[207]) {
 		return p.CallMemo(strictTrules[207], ki207)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -74579,7 +74579,7 @@ fail:
 // rule source_head_open
 func ku211(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[211]) {
+	if p.StrictHit(strictRules[211], 0) || !p.FirstCall(strictRules[211]) {
 		return p.CallMemo(strictTrules[211], ki211)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -74669,7 +74669,7 @@ func ks212(p *rt.TParser) (any, bool) {
 // rule source_item_tail
 func ku213(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[213]) {
+	if p.StrictHit(strictRules[213], 0) || !p.FirstCall(strictRules[213]) {
 		return p.CallMemo(strictTrules[213], kv213)
 	}
 	return kv213(p)
@@ -74865,7 +74865,7 @@ fail:
 // rule source_tail_plain
 func ku216(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[216]) {
+	if p.StrictHit(strictRules[216], 0) || !p.FirstCall(strictRules[216]) {
 		return p.CallMemo(strictTrules[216], ki216)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -75129,7 +75129,7 @@ fail:
 // rule source_after_boundary
 func ku223(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[223]) {
+	if p.StrictHit(strictRules[223], 0) || !p.FirstCall(strictRules[223]) {
 		return p.CallMemo(strictTrules[223], kv223)
 	}
 	return kv223(p)
@@ -75198,7 +75198,7 @@ fail:
 // rule source_inline_line_boundary
 func ku224(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[224]) {
+	if p.StrictHit(strictRules[224], 0) || !p.FirstCall(strictRules[224]) {
 		return p.CallMemo(strictTrules[224], ki224)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -75267,7 +75267,7 @@ fail:
 // rule source_inline_run_boundary
 func ku225(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[225]) {
+	if p.StrictHit(strictRules[225], 0) || !p.FirstCall(strictRules[225]) {
 		return p.CallMemo(strictTrules[225], ki225)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -75569,7 +75569,7 @@ fail:
 // rule source_inline_block_boundary
 func ku229(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[229]) {
+	if p.StrictHit(strictRules[229], 0) || !p.FirstCall(strictRules[229]) {
 		return p.CallMemo(strictTrules[229], ki229)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -75675,7 +75675,7 @@ fail:
 // rule source_after_opener_boundary
 func ku230(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[230]) {
+	if p.StrictHit(strictRules[230], 0) || !p.FirstCall(strictRules[230]) {
 		return p.CallMemo(strictTrules[230], kv230)
 	}
 	return kv230(p)
@@ -75812,7 +75812,7 @@ fail:
 // rule source_after_delimiter_boundary
 func ku232(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[232]) {
+	if p.StrictHit(strictRules[232], 0) || !p.FirstCall(strictRules[232]) {
 		return p.CallMemo(strictTrules[232], kv232)
 	}
 	return kv232(p)
@@ -75973,7 +75973,7 @@ fail:
 // rule source_newline_boundary
 func ku236(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[236]) {
+	if p.StrictHit(strictRules[236], 0) || !p.FirstCall(strictRules[236]) {
 		return p.CallMemo(strictTrules[236], ki236)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -76048,7 +76048,7 @@ fail:
 // rule source_after_boundary_trailing
 func ku237(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[237]) {
+	if p.StrictHit(strictRules[237], 0) || !p.FirstCall(strictRules[237]) {
 		return p.CallMemo(strictTrules[237], kv237)
 	}
 	return kv237(p)
@@ -76175,7 +76175,7 @@ fail:
 // rule source_first_trailing
 func ku239(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[239]) {
+	if p.StrictHit(strictRules[239], 0) || !p.FirstCall(strictRules[239]) {
 		return p.CallMemo(strictTrules[239], ki239)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -76274,7 +76274,7 @@ fail:
 // rule source_remaining
 func ku240(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[240]) {
+	if p.StrictHit(strictRules[240], 0) || !p.FirstCall(strictRules[240]) {
 		return p.CallMemo(strictTrules[240], kv240)
 	}
 	return kv240(p)
@@ -76910,7 +76910,7 @@ fail:
 // rule source_comment
 func ku251(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[251]) {
+	if p.StrictHit(strictRules[251], 0) || !p.FirstCall(strictRules[251]) {
 		return p.CallMemo(strictTrules[251], kv251)
 	}
 	return kv251(p)
@@ -76963,7 +76963,7 @@ fail:
 // rule source_line_group
 func ku252(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[252]) {
+	if p.StrictHit(strictRules[252], 0) || !p.FirstCall(strictRules[252]) {
 		return p.CallMemo(strictTrules[252], ki252)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -77084,7 +77084,7 @@ fail:
 // rule source_line_comment
 func ku253(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[253]) {
+	if p.StrictHit(strictRules[253], 0) || !p.FirstCall(strictRules[253]) {
 		return p.CallMemo(strictTrules[253], ki253)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -77186,7 +77186,7 @@ func ku254(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[254]) {
+	if p.StrictHit(strictRules[254], 0) || !p.FirstCall(strictRules[254]) {
 		return p.CallMemo(strictTrules[254], ki254)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -77357,7 +77357,7 @@ func ku256(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[256]) {
+	if p.StrictHit(strictRules[256], 0) || !p.FirstCall(strictRules[256]) {
 		return p.CallMemo(strictTrules[256], ki256)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -78382,7 +78382,7 @@ fail:
 // rule source_gap_flag
 func ku275(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[275]) {
+	if p.StrictHit(strictRules[275], 0) || !p.FirstCall(strictRules[275]) {
 		return p.CallMemo(strictTrules[275], kv275)
 	}
 	return kv275(p)
@@ -78580,7 +78580,7 @@ fail:
 // rule stmt_sync
 func ku278(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[278]) {
+	if p.StrictHit(strictRules[278], 0) || !p.FirstCall(strictRules[278]) {
 		return p.CallMemo(strictTrules[278], kv278)
 	}
 	return kv278(p)
@@ -78738,7 +78738,7 @@ fail:
 func ku279(p *rt.TParser) (any, bool) {
 	p.Units++
 	p.KeyUnits(strictRules[279])
-	if !p.FirstCall(strictRules[279]) {
+	if p.StrictHit(strictRules[279], 0) || !p.FirstCall(strictRules[279]) {
 		return p.CallMemo(strictTrules[279], kv279)
 	}
 	return kv279(p)
@@ -78901,7 +78901,7 @@ fail:
 // rule decl_start
 func ku282(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[282]) {
+	if p.StrictHit(strictRules[282], 0) || !p.FirstCall(strictRules[282]) {
 		return p.CallMemo(strictTrules[282], kv282)
 	}
 	return kv282(p)
@@ -78972,7 +78972,7 @@ fail:
 // rule sync_open
 func ku283(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[283]) {
+	if p.StrictHit(strictRules[283], 0) || !p.FirstCall(strictRules[283]) {
 		return p.CallMemo(strictTrules[283], kv283)
 	}
 	return kv283(p)
@@ -79293,7 +79293,7 @@ fail:
 // rule decl_shape
 func ku286(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[286]) {
+	if p.StrictHit(strictRules[286], 0) || !p.FirstCall(strictRules[286]) {
 		return p.CallMemo(strictTrules[286], kv286)
 	}
 	return kv286(p)
@@ -79680,7 +79680,7 @@ fail:
 // rule declaration_ahead
 func ku290(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[290]) {
+	if p.StrictHit(strictRules[290], 0) || !p.FirstCall(strictRules[290]) {
 		return p.CallMemo(strictTrules[290], kv290)
 	}
 	return kv290(p)
@@ -80004,7 +80004,7 @@ fail:
 // rule space_no_line
 func ku294(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[294]) {
+	if p.StrictHit(strictRules[294], 0) || !p.FirstCall(strictRules[294]) {
 		return p.CallMemo(strictTrules[294], kv294)
 	}
 	return kv294(p)
@@ -80177,7 +80177,7 @@ fail:
 // rule legacy_operators_start
 func ku296(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[296]) {
+	if p.StrictHit(strictRules[296], 0) || !p.FirstCall(strictRules[296]) {
 		return p.CallMemo(strictTrules[296], kv296)
 	}
 	return kv296(p)
@@ -80522,7 +80522,7 @@ fail:
 // rule ident
 func ku298(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[298]) {
+	if p.StrictHit(strictRules[298], 0) || !p.FirstCall(strictRules[298]) {
 		return p.CallMemo(strictTrules[298], kv298)
 	}
 	return kv298(p)
@@ -80580,7 +80580,7 @@ fail:
 // rule item_sync
 func ku299(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[299]) {
+	if p.StrictHit(strictRules[299], 0) || !p.FirstCall(strictRules[299]) {
 		return p.CallMemo(strictTrules[299], kv299)
 	}
 	return kv299(p)
@@ -80899,7 +80899,7 @@ fail:
 // rule true_lit
 func ku301(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[301]) {
+	if p.StrictHit(strictRules[301], 0) || !p.FirstCall(strictRules[301]) {
 		return p.CallMemo(strictTrules[301], kv301)
 	}
 	return kv301(p)
@@ -80943,7 +80943,7 @@ fail:
 // rule false_lit
 func ku302(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[302]) {
+	if p.StrictHit(strictRules[302], 0) || !p.FirstCall(strictRules[302]) {
 		return p.CallMemo(strictTrules[302], kv302)
 	}
 	return kv302(p)
@@ -80981,7 +80981,7 @@ fail:
 // rule nil_lit
 func ku303(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[303]) {
+	if p.StrictHit(strictRules[303], 0) || !p.FirstCall(strictRules[303]) {
 		return p.CallMemo(strictTrules[303], kv303)
 	}
 	return kv303(p)
@@ -81083,7 +81083,7 @@ fail:
 // rule source_non_comment
 func ku306(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[306]) {
+	if p.StrictHit(strictRules[306], 0) || !p.FirstCall(strictRules[306]) {
 		return p.CallMemo(strictTrules[306], kv306)
 	}
 	return kv306(p)
@@ -81297,7 +81297,7 @@ fail:
 // rule source_semis
 func ku308(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[308]) {
+	if p.StrictHit(strictRules[308], 0) || !p.FirstCall(strictRules[308]) {
 		return p.CallMemo(strictTrules[308], kv308)
 	}
 	return kv308(p)
@@ -81447,7 +81447,7 @@ fail:
 // rule source_after_boundary
 func ku310(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[310]) {
+	if p.StrictHit(strictRules[310], 0) || !p.FirstCall(strictRules[310]) {
 		return p.CallMemo(strictTrules[310], kv310)
 	}
 	return kv310(p)
@@ -81507,7 +81507,7 @@ fail:
 // rule source_horizontal
 func ku311(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[311]) {
+	if p.StrictHit(strictRules[311], 0) || !p.FirstCall(strictRules[311]) {
 		return p.CallMemo(strictTrules[311], kv311)
 	}
 	return kv311(p)
@@ -81746,7 +81746,7 @@ fail:
 // rule source_next_token
 func ku315(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[315]) {
+	if p.StrictHit(strictRules[315], 0) || !p.FirstCall(strictRules[315]) {
 		return p.CallMemo(strictTrules[315], kv315)
 	}
 	return kv315(p)
@@ -81928,7 +81928,7 @@ fail:
 // rule source_space
 func ku317(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[317]) {
+	if p.StrictHit(strictRules[317], 0) || !p.FirstCall(strictRules[317]) {
 		return p.CallMemo(strictTrules[317], kv317)
 	}
 	return kv317(p)
@@ -81976,7 +81976,7 @@ fail:
 // rule source_line_flush
 func ku318(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[318]) {
+	if p.StrictHit(strictRules[318], 0) || !p.FirstCall(strictRules[318]) {
 		return p.CallMemo(strictTrules[318], kv318)
 	}
 	return kv318(p)
@@ -82032,7 +82032,7 @@ fail:
 // rule source_block_flush
 func ku319(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[319]) {
+	if p.StrictHit(strictRules[319], 0) || !p.FirstCall(strictRules[319]) {
 		return p.CallMemo(strictTrules[319], kv319)
 	}
 	return kv319(p)
@@ -82143,7 +82143,7 @@ fail:
 // rule source_gap_skip
 func ku321(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[321]) {
+	if p.StrictHit(strictRules[321], 0) || !p.FirstCall(strictRules[321]) {
 		return p.CallMemo(strictTrules[321], kv321)
 	}
 	return kv321(p)
@@ -82410,7 +82410,7 @@ fail:
 // rule source_gap_run
 func ku324(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[324]) {
+	if p.StrictHit(strictRules[324], 0) || !p.FirstCall(strictRules[324]) {
 		return p.CallMemo(strictTrules[324], kv324)
 	}
 	return kv324(p)
@@ -82556,7 +82556,7 @@ fail:
 // rule source_after_boundary_trailing
 func ku325(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[325]) {
+	if p.StrictHit(strictRules[325], 0) || !p.FirstCall(strictRules[325]) {
 		return p.CallMemo(strictTrules[325], kv325)
 	}
 	return kv325(p)
@@ -82604,7 +82604,7 @@ fail:
 // rule attr_unit
 func ku326(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[326]) {
+	if p.StrictHit(strictRules[326], 0) || !p.FirstCall(strictRules[326]) {
 		return p.CallMemo(strictTrules[326], kv326)
 	}
 	return kv326(p)
@@ -82814,7 +82814,7 @@ fail:
 // rule sync_unit
 func ku328(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[328]) {
+	if p.StrictHit(strictRules[328], 0) || !p.FirstCall(strictRules[328]) {
 		return p.CallMemo(strictTrules[328], kv328)
 	}
 	return kv328(p)
@@ -83039,7 +83039,7 @@ fail:
 // rule sync_attrs
 func ku330(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[330]) {
+	if p.StrictHit(strictRules[330], 0) || !p.FirstCall(strictRules[330]) {
 		return p.CallMemo(strictTrules[330], kv330)
 	}
 	return kv330(p)
@@ -83464,7 +83464,7 @@ fail:
 // rule decl_tail
 func ku333(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[333]) {
+	if p.StrictHit(strictRules[333], 0) || !p.FirstCall(strictRules[333]) {
 		return p.CallMemo(strictTrules[333], kv333)
 	}
 	return kv333(p)
@@ -83503,7 +83503,7 @@ func ku334(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[334]) {
+	if p.StrictHit(strictRules[334], 0) || !p.FirstCall(strictRules[334]) {
 		return p.CallMemo(strictTrules[334], kv334)
 	}
 	return kv334(p)
@@ -83814,7 +83814,7 @@ fail:
 // rule incomplete_comment
 func ku337(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[337]) {
+	if p.StrictHit(strictRules[337], 0) || !p.FirstCall(strictRules[337]) {
 		return p.CallMemo(strictTrules[337], kv337)
 	}
 	return kv337(p)
@@ -83872,7 +83872,7 @@ fail:
 // rule source_remaining
 func ku338(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[338]) {
+	if p.StrictHit(strictRules[338], 0) || !p.FirstCall(strictRules[338]) {
 		return p.CallMemo(strictTrules[338], kv338)
 	}
 	return kv338(p)
@@ -83933,7 +83933,7 @@ fail:
 // rule source_comment
 func ku340(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[340]) {
+	if p.StrictHit(strictRules[340], 0) || !p.FirstCall(strictRules[340]) {
 		return p.CallMemo(strictTrules[340], kv340)
 	}
 	return kv340(p)
@@ -83981,7 +83981,7 @@ fail:
 // rule source_bracket
 func ku341(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[341]) {
+	if p.StrictHit(strictRules[341], 0) || !p.FirstCall(strictRules[341]) {
 		return p.CallMemo(strictTrules[341], kv341)
 	}
 	return kv341(p)
@@ -84181,7 +84181,7 @@ func ku344(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[344]) {
+	if p.StrictHit(strictRules[344], 0) || !p.FirstCall(strictRules[344]) {
 		return p.CallMemo(strictTrules[344], kv344)
 	}
 	return kv344(p)
@@ -84337,7 +84337,7 @@ fail:
 // rule attr_call
 func ku345(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[345]) {
+	if p.StrictHit(strictRules[345], 0) || !p.FirstCall(strictRules[345]) {
 		return p.CallMemo(strictTrules[345], kv345)
 	}
 	return kv345(p)
@@ -84565,7 +84565,7 @@ func ku347(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[347]) {
+	if p.StrictHit(strictRules[347], 0) || !p.FirstCall(strictRules[347]) {
 		return p.CallMemo(strictTrules[347], kv347)
 	}
 	return kv347(p)
@@ -84640,7 +84640,7 @@ func ku348(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[348]) {
+	if p.StrictHit(strictRules[348], 0) || !p.FirstCall(strictRules[348]) {
 		return p.CallMemo(strictTrules[348], kv348)
 	}
 	return kv348(p)
@@ -85359,7 +85359,7 @@ fail:
 // rule string
 func ku352(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(strictRules[352]) {
+	if p.StrictHit(strictRules[352], 0) || !p.FirstCall(strictRules[352]) {
 		return p.CallMemo(strictTrules[352], kv352)
 	}
 	return kv352(p)
@@ -85905,7 +85905,7 @@ func ku357(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[357]) {
+	if p.StrictHit(strictRules[357], 0) || !p.FirstCall(strictRules[357]) {
 		return p.CallMemo(strictTrules[357], kv357)
 	}
 	return kv357(p)
@@ -86038,7 +86038,7 @@ func ku358(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[358]) {
+	if p.StrictHit(strictRules[358], 0) || !p.FirstCall(strictRules[358]) {
 		return p.CallMemo(strictTrules[358], kv358)
 	}
 	return kv358(p)
@@ -86284,7 +86284,7 @@ func ku361(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(strictRules[361]) {
+	if p.StrictHit(strictRules[361], 0) || !p.FirstCall(strictRules[361]) {
 		return p.CallMemo(strictTrules[361], kv361)
 	}
 	return kv361(p)

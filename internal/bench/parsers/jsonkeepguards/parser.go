@@ -1530,7 +1530,7 @@ func u1(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[1]) {
+	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], v1)
 	}
 	return v1(p)
@@ -1797,7 +1797,7 @@ func u4(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[4]) {
+	if p.StrictHit(rules[4], 0) || !p.FirstCall(rules[4]) {
 		return p.CallMemo(trules[4], i4)
 	}
 	start := p.Pos
@@ -2030,7 +2030,7 @@ fail:
 // rule string
 func u7(p *rt.TParser) (any, bool) {
 	p.Units++
-	if !p.FirstCall(rules[7]) {
+	if p.StrictHit(rules[7], 0) || !p.FirstCall(rules[7]) {
 		return p.CallMemo(trules[7], i7)
 	}
 	start := p.Pos

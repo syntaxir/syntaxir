@@ -749,10 +749,7 @@ func (d *documentState) runNodePass(o parseOptions, k passKind, strictErr *sxirv
 			err = sxirvalue.SyntaxErrors(p.recoveredErrors())
 		}
 	} else {
-		if ok {
-			p.Expect(p.Pos, IdEndInput)
-		}
-		err = p.MakeError(p.farthest, p.exp[p.expBase:])
+		err = p.passError(ok)
 	}
 	return p, n, err
 }

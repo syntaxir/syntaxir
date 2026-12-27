@@ -492,6 +492,8 @@ func goTarget(s goSpec) *print.Target {
 		// operations report so, as the engine's do.
 		case "rule.memo":
 			return "(" + a[0] + ".Memo && !p.insertsRule(" + rule(a[0]) + "))"
+		case "rule.strictHit":
+			return "p.StrictHit(" + rule(a[0]) + ", " + a[1] + ")"
 		// The missing-token mode (missing.go). Only a seed of a growth, a context result, holds insertions:
 		// a memo entry that a call in the mode reuses is one of a rule that cannot insert.
 		case "missing.active":
@@ -786,12 +788,13 @@ func goTarget(s goSpec) *print.Target {
 				// A Document applies its edits to an entry when the entry is found (advanceEntry).
 				s += fmt.Sprintf("\nif %[2]s && %[1]s.vgen() != p.gen && !p.advanceEntry(%[1]s.withExt(%[3]s), p.edits) {\n%[2]s = false\n}", dst[0], dst[1], sides)
 				// The recovery pass of a Document reads the strict pass's memo for the pass-independent
-				// rules (strictLookup), which needs the rule whose ID the key holds.
+				// rules (strictLookup), under the ID of the rule in the strict program, which needs the
+				// rule whose ID the key holds.
 				r, ok := strings.CutSuffix(a[0], ".Id")
 				if !ok {
 					panic("core: the library's memo.lookup needs the ID of a rule, not " + a[0])
 				}
-				s += fmt.Sprintf("\nif !%[2]s && %[3]s != nil {\n%[1]s, %[2]s = p.strictLookup(%[4]s, %[1]s, %[5]s, %[6]s)\n}", dst[0], dst[1], strictMemo, rule(r), key(), a[4])
+				s += fmt.Sprintf("\nif !%[2]s && %[3]s != nil {\n%[1]s, %[2]s = p.strictLookup(%[4]s, %[1]s, %[5]s, %[6]s)\n}", dst[0], dst[1], strictMemo, rule(r), strings.Join(a[1:4], ", "), a[4])
 			}
 			return s, true
 		case "ctx.enter":

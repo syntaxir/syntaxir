@@ -95,12 +95,13 @@ func (c *BudgetControl) checkMemory() {
 
 // memoryUsed returns the memory count of the parse, in bytes.
 func (c *BudgetControl) memoryUsed() uint64 {
-	used := c.counted()
+	used := saturatingAdd(c.counted(), c.shared)
 	if p := c.memP; p != nil {
 		used = saturatingAdd(used, saturatingAdd(p.memUsed, p.memKept))
 		used = saturatingAdd(used, p.memo.chargedBytes())
 		if p.strictMemo != nil {
-			// The recovery pass of a Document reads the strict memo, whose lookups may index it.
+			// The recovery pass of a Document, or of a batch parse, reads the strict memo, whose lookups
+			// may index it.
 			used = saturatingAdd(used, p.strictMemo.chargedBytes())
 		}
 		used = saturatingAdd(used, p.captureScratch.bytes())

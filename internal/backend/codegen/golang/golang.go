@@ -279,8 +279,9 @@ func (d *Decision) hasTable(table string) bool {
 // stream parse with missing-token insertion enabled runs, and the strict table, which a strict-only
 // stream parse runs. Every table that a batch parse of the start rule runs has it when that parse may
 // recover, a start rule with a #stream repetition whose recovery pass resumes from the checkpoint of
-// the strict pass (spec/runtime/streaming.md#recovery-in-a-stream): the typed tables, which record
-// and replay the checkpoints alone, and the Node tables of a parser with Node parses.
+// the strict pass (spec/runtime/streaming.md#recovery-in-a-stream): the typed tables and the tables
+// of the recognizer, which record and replay the checkpoints alone, and the Node tables of a parser
+// with Node parses.
 func (d *Decision) streamBody(s tableSpec) bool {
 	if !d.Start.Stream {
 		return false
@@ -288,7 +289,7 @@ func (d *Decision) streamBody(s tableSpec) bool {
 	switch s.table {
 	case "rules", "insRules", "strictRules":
 		return d.Opts.Stream || d.startRecovers() && !print.NoNodeRules(d.Opts)
-	case "trules", "insTrules", "strictTrules":
+	case "trules", "insTrules", "strictTrules", "recRules", "insRecRules", "strictRecRules":
 		return d.startRecovers()
 	}
 	return false

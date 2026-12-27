@@ -396,9 +396,10 @@ func Build() *Module {
 	}
 	// direct is the condition of a call that runs unmemoized: the rule is not memoized (rule.memo, which
 	// in the missing-token mode excludes a rule that can insert) and is not a leader; or its
-	// memoization is deferred.
+	// memoization is deferred. A call whose result the strict memo that a recovery pass reads holds is
+	// not deferred: its begin reuses the result (rule.strictHit), as engineCall's does.
 	direct := func() Expr {
-		return Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), C("firstCall", r))
+		return Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), And(Not(C("rule.strictHit", r, L("min"))), C("firstCall", r)))
 	}
 	invoke := func(b *Builder) { b.SetN(pair, C("rule.invoke", r, L("min"))) }
 

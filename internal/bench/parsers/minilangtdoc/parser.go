@@ -6122,7 +6122,7 @@ func u1(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[1]) {
+	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -6220,7 +6220,7 @@ func u2(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[2]) {
+	if p.StrictHit(rules[2], 0) || !p.FirstCall(rules[2]) {
 		return p.CallMemo(trules[2], i2)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -6490,7 +6490,7 @@ func u6(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[6]) {
+	if p.StrictHit(rules[6], 0) || !p.FirstCall(rules[6]) {
 		return p.CallMemo(trules[6], i6)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -7022,7 +7022,7 @@ func u13(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[13]) {
+	if p.StrictHit(rules[13], 0) || !p.FirstCall(rules[13]) {
 		return p.CallMemo(trules[13], i13)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -8296,7 +8296,7 @@ func u15(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[15]) {
+	if p.StrictHit(rules[15], 0) || !p.FirstCall(rules[15]) {
 		return p.CallMemo(trules[15], i15)
 	}
 	start, rec := p.Pos, len(p.Recovered)
@@ -8415,7 +8415,7 @@ func u16(p *rt.TParser) (any, bool) {
 		return p.DocumentCall(trules[16], 0, v16)
 	}
 	p.Units++
-	if !p.FirstCall(rules[16]) {
+	if p.StrictHit(rules[16], 0) || !p.FirstCall(rules[16]) {
 		return p.CallMemo(trules[16], v16)
 	}
 	return v16(p)
@@ -8532,7 +8532,7 @@ func u17(p *rt.TParser) (any, bool) {
 		return p.DocumentCall(trules[17], 0, i17)
 	}
 	p.Units++
-	if !p.FirstCall(rules[17]) {
+	if p.StrictHit(rules[17], 0) || !p.FirstCall(rules[17]) {
 		return p.CallMemo(trules[17], i17)
 	}
 	start, rec := p.Pos, len(p.Recovered)
