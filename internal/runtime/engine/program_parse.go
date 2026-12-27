@@ -40,7 +40,8 @@ func (prog *Program) recognizable() error {
 
 // Recognizer returns a program that only checks whether the input conforms to the grammar,
 // without building a tree (recognition); it is built on first use. The memo for value-free rules
-// belongs to that separate program, so it does not mix with that of ordinary parses.
+// belongs to that separate program, so it does not mix with that of ordinary parses. The recognizer
+// of an insertion program is an insertion program.
 func (prog *Program) Recognizer() (*Program, error) {
 	prog.recOnce.Do(func() {
 		if prog.src == nil {
@@ -55,6 +56,7 @@ func (prog *Program) Recognizer() (*Program, error) {
 			return
 		}
 		prog.rec = New(src)
+		prog.rec.insertion = prog.insertion
 	})
 	return prog.rec, prog.recErr
 }

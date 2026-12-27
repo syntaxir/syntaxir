@@ -100,7 +100,8 @@ rule m = "m" ";" #missing
 // TestLinkStrictInsertionMode checks that the links of a recovery pass follow its insertion mode
 // (program.Rule.PassIndependent): the rule m, which reaches #missing, is linked to its strict
 // counterpart in the program of a pass that does not insert and to none in the insertion program,
-// on every backend. Links made without regard to the mode are caught.
+// on every backend, and so in their recognizers, against the strict recognizer, and in the metered
+// programs that closure parses under a limit run. Links made without regard to the mode are caught.
 func TestLinkStrictInsertionMode(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, strictLinkMissingGrammar)
@@ -112,10 +113,35 @@ func TestLinkStrictInsertionMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	recognizer := func(p *Program) *Program {
+		t.Helper()
+		rec, err := p.Recognizer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	type recoveryProgram struct {
+		name      string
+		p, strict *Program
+		inserts   bool
+		closure   bool // only the closure backend runs it
+	}
+	programs := []recoveryProgram{
+		{"plain", prog, strict, false, false},
+		{"insertion", ins, strict, true, false},
+		{"recognizer", recognizer(prog), recognizer(strict), false, false},
+		{"insertion recognizer", recognizer(ins), recognizer(strict), true, false},
+	}
+	if state.BudgetControlsEnabled {
+		for _, c := range programs[:len(programs):len(programs)] {
+			programs = append(programs, recoveryProgram{"metered " + c.name, c.p.meteredProgram(), c.strict, c.inserts, true})
+		}
+	}
 	// linkedM reports whether the rule m of rules is linked to a rule m of strictRules.
 	linkedM := func(rules, strictRules []*state.Rule) bool {
 		for _, r := range rules {
-			if r != nil && r.Name == "m" && !r.Novalue {
+			if r != nil && r.Name == "m" {
 				return r.StrictID >= 0 && strictRules[r.StrictID].Name == "m"
 			}
 		}
@@ -124,15 +150,15 @@ func TestLinkStrictInsertionMode(t *testing.T) {
 	}
 	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 		for _, f := range []state.Family{state.Inlined, state.CallPreserving} {
-			strictRules, err := strict.ruleSet(b, f, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, c := range []struct {
-				p       *Program
-				inserts bool
-			}{{prog, false}, {ins, true}} {
-				if err := c.p.linkStrict(strict, b, f, nil); err != nil {
+			for _, c := range programs {
+				if c.closure && b != Closure {
+					continue
+				}
+				if err := c.p.linkStrict(c.strict, b, f, nil); err != nil {
+					t.Fatal(err)
+				}
+				strictRules, err := c.strict.ruleSet(b, f, nil)
+				if err != nil {
 					t.Fatal(err)
 				}
 				rules, err := c.p.ruleSet(b, f, nil)
@@ -140,12 +166,12 @@ func TestLinkStrictInsertionMode(t *testing.T) {
 					t.Fatal(err)
 				}
 				if got := linkedM(rules, strictRules); got == c.inserts {
-					t.Errorf("%v family %d, inserting %v: m linked %v", b, f, c.inserts, got)
+					t.Errorf("%s, %v family %d: m linked %v", c.name, b, f, got)
 				}
 				// The mutant links in the other mode.
 				state.LinkStrict(rules, strictRules, !c.inserts)
 				if linkedM(rules, strictRules) != c.inserts {
-					t.Errorf("%v family %d, inserting %v: links in the other mode are not caught", b, f, c.inserts)
+					t.Errorf("%s, %v family %d: links in the other mode are not caught", c.name, b, f)
 				}
 				state.LinkStrict(rules, strictRules, c.inserts)
 			}
