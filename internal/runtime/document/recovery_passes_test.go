@@ -1035,3 +1035,22 @@ func firstDiff(a, b []string) string {
 	}
 	return ""
 }
+
+// TestDocumentRecoveryAssignments checks that an assignment of the recovery pass is never one of the
+// strict pass: after an edit that changes the string that name binds, the recovery pass does not take
+// the strict result of body under the string bound before, which the mutant that numbers the
+// assignments of each pass apart takes.
+func TestDocumentRecoveryAssignments(t *testing.T) {
+	t.Parallel()
+	c := docCase{"assignments", `var t string = ""
+rule main = line* $$
+rule line = (n:name { t := text($n) } "=" body ";") #recover(skip=[^;]* ";")
+rule name = [a-z]
+rule body = w:[a-z] { text($w) == t }`, []string{"b=b;", "a=b;", "b=b;", "a=b;c=c;", "a=a;c=b;"}}
+	for _, diff := range docDiffs(t, c, state.Tuning{}, true) {
+		t.Error(diff)
+	}
+	if len(docDiffs(t, c, state.Tuning{DocPassMut: state.DocPassStampsApart}, true)) == 0 {
+		t.Error("the mutant that numbers the assignments of each pass apart is not caught")
+	}
+}
