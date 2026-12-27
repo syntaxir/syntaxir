@@ -792,10 +792,17 @@ func goTarget(s goSpec) *print.Target {
 			return s + fmt.Sprintf("if %s.Cycle != 0 && len(p.gamma) != 0 {\n%s = p.ctxEnter(&%s, %s, %s)\n}", a[0], seed, c, rule(a[0]), a[1]), true
 		case "exp.copy":
 			// The kept sets fill append-only chunks of the arena.
-			return fmt.Sprintf(`if cap(p.arena)-len(p.arena) < len(%[1]s) {
+			return fmt.Sprintf(`if p.arenaRoom < len(%[1]s) {
+// The chunk a parse that started without one takes now, which the memory count counts
+// whatever a pooled parser kept: it does not depend on earlier parses.
+p.arenaChunk = max(1024, len(%[1]s))
+p.arenaRoom = p.arenaChunk
+p.memUsed += uint64(p.arenaChunk) * expIDBytes
+}
+p.arenaRoom -= len(%[1]s)
+if cap(p.arena)-len(p.arena) < len(%[1]s) {
 // A new chunk; the previous one lives while sets in it remain.
 p.arena = make([]ExpID, 0, max(1024, len(%[1]s)))
-p.memUsed += uint64(cap(p.arena)) * expIDBytes
 }
 off := len(p.arena)
 p.arena = appendSpend(p, p.arena, %[1]s)
