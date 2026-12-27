@@ -12,7 +12,7 @@
 
 A generated Go parse reads its UTF-8 input in place and converts an offset to a position in code
 points where it reports one, through the index of
-[design record 088](../../design/records/088-utf8-input-in-place.md). Much input starts with ASCII,
+[design record 100](../../design/records/100-lazy-positions.md). Much input starts with ASCII,
 and in ASCII an offset is its position.
 
 ## Mechanism and Invariants
@@ -23,8 +23,8 @@ its start. A Document finds it from the chunks of its text. The parser keeps tha
 below it is its own position. Until a conversion past the prefix, the parser's run of inline
 conversions ([R220](R220-position-cursor.md)) is the prefix, so that such an offset takes no call;
 after it, the call compares the offset with the end before it converts. Above the end the conversion
-goes through the index, the chunks of a Document or the marks of the stream, which give the same
-position, since an ASCII block counts its bytes.
+goes through the index of the input or of the stream's window, or the chunks of a Document, which give
+the same position, since an ASCII block counts its bytes.
 
 ## Scope
 

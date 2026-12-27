@@ -3503,8 +3503,15 @@ is counted by blocks of 64 offsets, 12 bytes each, from the start of the input
 through the highest block that the parse itself has needed, for a position it
 reports or reads, a test of whether the text of a range is valid, or the
 offset of a position. A `Document` keeps the index of its text with the text,
-which each parse counts from its start. In the byte unit over UTF-8 there is
-no index.
+which each parse counts from its start. A stream, and a reader parse that
+reads through a window, counts the blocks of the window's part of the input:
+from the one that holds the unit before the last commit point, or the end of
+the ASCII characters that the input starts with if that lies further, through
+the highest that the parse has needed, whether or not its bytes have arrived.
+Every commit point past the start of a streaming repetition needs its block. A stream whose input before the
+streaming repetition is not all ASCII also counts a copy of that input with an
+index of its own, for the ranges that enclose the repetition. In the byte unit
+over UTF-8 there is no index.
 Recovered errors are the exception: a stream retains them for its result
 unless a diagnostic limit keeps only the latest ones, so without one they grow
 the count of a stream

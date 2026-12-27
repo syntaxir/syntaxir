@@ -1,8 +1,10 @@
 package libgo
 
 import (
+	"bufio"
 	"math"
 	"math/rand"
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -38,14 +40,16 @@ func streamWindow(text string, unit sxirinput.PositionUnit, eof bool) *Parser {
 		s.ascii++
 	}
 	if unit == sxirinput.CodePoints {
-		p.posFast = s.ascii
+		p.posFast = 0
+		p.setFast(s.ascii)
 	}
 	return p
 }
 
 // TestStreamLineColMatchesScan checks streamLineCol of a stream window against a scan from the
 // start of the input, for queries in any order, offsets beyond the loaded end and discards at commit
-// points between them, on input with multi-byte characters and invalid bytes.
+// points between them, before and after the end of the input is reached, on input with multi-byte
+// characters and invalid bytes.
 func TestStreamLineColMatchesScan(t *testing.T) {
 	t.Parallel()
 	pieces := []string{"a", "b", "\n", "é", "日", "\xff", "𝄞"}
@@ -63,12 +67,12 @@ func TestStreamLineColMatchesScan(t *testing.T) {
 			p := streamWindow(text, unit, eof)
 			s := p.Stream
 			for q := 0; q < 100; q++ {
-				if !eof && rng.Intn(8) == 0 {
-					// A commit point at a boundary after the window's base discards the input before
-					// the unit before it.
+				if round%10 != 0 && rng.Intn(8) == 0 {
+					// A commit point at a boundary after the last one discards the input before the
+					// unit before it.
 					var later []int
 					for _, b := range bounds {
-						if b > s.base+1 {
+						if b > max(s.lineRef, 1) {
 							later = append(later, b)
 						}
 					}
@@ -110,7 +114,7 @@ func TestStreamPositionMatchesScan(t *testing.T) {
 			if rng.Intn(16) == 0 {
 				var later []int
 				for _, o := range offs {
-					if o > s.base+1 {
+					if o > max(s.lineRef, 1) {
 						later = append(later, o)
 					}
 				}
@@ -138,6 +142,74 @@ func TestStreamPositionMatchesScan(t *testing.T) {
 			}
 			if got := p.Text(offs[k], offs[j]); got != want {
 				t.Fatalf("round %d: Text(%d, %d) = %q, want %q", round, offs[k], offs[j], got, want)
+			}
+		}
+	}
+}
+
+// streamReads are the ways in which a test of a stream reads its input: at once, and one byte at a
+// time.
+var streamReads = []struct {
+	name string
+	size int
+}{{"one read", math.MaxInt}, {"one-byte reads", 1}}
+
+// readStream returns a parser of a stream of text in code points that yields at most size bytes a
+// read.
+func readStream(text string, size int) *Parser {
+	reader := &pieceReader{text: text, sizes: func() int { return size }}
+	return &Parser{Stream: &streamInput{reader: bufio.NewReader(reader), baseLine: 1, baseCol: 1}}
+}
+
+// readTo reads the characters from the parser's position to the offset end, as matching them does.
+func (p *Parser) readTo(end int) {
+	for p.Pos < end {
+		_, size, _ := p.streamPeek()
+		p.Pos += size
+	}
+}
+
+// commitAt is a commit at the parser's position, as streamCommit makes it.
+func (p *Parser) commitAt() {
+	p.streamDiscard(p.Pos - 1)
+	p.Stream.textFloor = p.Pos
+}
+
+// TestStreamLineColAfterDiscard checks the lines and columns of a stream whose window still starts
+// at the start of a block below its last commit point, once the end of the input is reached: before
+// the commit and after it.
+func TestStreamLineColAfterDiscard(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, text string
+		// commits are the commit points, before which the parse has read through the offsets ahead.
+		commits, ahead []int
+	}{
+		{"the end after the commit", "é\nab;cd", []int{6}, []int{6}},
+		{"the end before the second commit", "é\nab;cd;", []int{6, 9}, []int{6, 9}},
+		{"the end before the commit", strings.Repeat("a", 66) + "\nb;", []int{69}, []int{69}},
+		{"a commit after a line feed", strings.Repeat("a", 70) + "\nbc", []int{71}, []int{73}},
+		{"a commit after a line feed past other characters", "é" + strings.Repeat("a", 70) + "\nbc", []int{73}, []int{75}},
+	} {
+		for _, r := range streamReads {
+			p := readStream(c.text, r.size)
+			for i, commit := range c.commits {
+				p.readTo(c.ahead[i])
+				// The peek past the last character reads to the end of the input.
+				_, _, _ = p.streamPeek()
+				p.Pos = commit
+				p.commitAt()
+			}
+			p.readTo(len(c.text))
+			_, _, _ = p.streamPeek()
+			if s := p.Stream; !s.eof || s.lineRef == 0 {
+				t.Fatalf("%s, %s: end reached %v, last commit that discarded input %d", c.name, r.name, s.eof, s.lineRef)
+			}
+			for off := c.commits[len(c.commits)-1]; off <= len(c.text); off++ {
+				line, col := p.streamLineCol(off)
+				if wl, wc := naiveLineCol(c.text, off, sxirinput.CodePoints); line != wl || col != wc {
+					t.Errorf("%s, %s: streamLineCol(%d) = %d:%d, want %d:%d", c.name, r.name, off, line, col, wl, wc)
+				}
 			}
 		}
 	}

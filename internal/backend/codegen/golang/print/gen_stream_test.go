@@ -269,6 +269,20 @@ rule stmt = (word ";") #recover(skip=[^;]* ";")
 rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
 	{Name: "recovery in the start rule", Src: `rule main = (word ";" #recover(skip=[^;]* ";"))* #stream $$
 rule word = [a-z]+ #atomic`, Inputs: []string{"ab;1;cd;", "1;ab", "ab;;", ";"}},
+	// Errors after commits near the start of the input, where the window still holds a part of the
+	// input before the commit point: past a character of several bytes, with the end of the input
+	// reached after the commit or, by an element that reads past its end, before it.
+	{Name: "error after an early commit", Src: `rule main = (item ";")* #stream $$
+rule item = [^;]+ #atomic`, Inputs: []string{"é\nab;cd", "é\nab;cd;", "é\n\nab;\ncd"}},
+	{Name: "error after an early commit at the end", Src: `rule main = (item ";" " "*)* #stream $$
+rule item = [^;]+ #atomic`, Inputs: []string{"é\nab;cd", "é\nab;cd;", "é\nab; cd; ;"}},
+	{Name: "error after a line feed before the commit", Src: `rule main = (item ";" " "*)* #stream "END"
+rule item = [a-z\n]+ #atomic`, Inputs: []string{strings.Repeat("a", 66) + "\nb;", strings.Repeat("a", 66) + "\nb;END", strings.Repeat("a", 66) + "\nb;\nc"}},
+	// The first element is empty, so that the first commit is at the end of the input before the
+	// repetition, which is longer than a block of the position index.
+	{Name: "empty first element after a long prefix", Src: `rule main = "é" [a-z]* #atomic ">" item* #stream rest $$
+rule item = [0-9]* #atomic
+rule rest = ("b" / "日")* #atomic`, Inputs: []string{"é" + strings.Repeat("a", 200) + ">" + strings.Repeat("b日", 45), "é" + strings.Repeat("a", 200) + ">" + strings.Repeat("b日", 45) + "x", "é" + strings.Repeat("a", 200) + ">12" + strings.Repeat("b日", 45)}},
 	// Cuts and recovery in streamed elements.
 	{Name: "stream element with a cut and recovery", Src: `rule main = stmt* #stream $$
 rule stmt = ("(" #cut word ")") #recover(skip=[^)]* ")") / word ";"

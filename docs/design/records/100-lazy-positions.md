@@ -377,17 +377,20 @@ A stream window drops its input below the commit point. The stream's conversion 
 - **Undecided tails.** The window grows as the parse reads. A block is built only when it is decided (Build): its
   bytes and the continuation bytes its last character announces are loaded, or the input has ended. A conversion of
   an offset in the block after the last decided one counts the characters from that block's start to the offset
-  directly, at most 64 bytes and as the stream does today for a character it has not decided, and builds nothing.
-  That block is built and counted when a later conversion needs it and it is decided. A reader parse that keeps its
+  directly: a block's bytes, and those of a character that the stream has not decided. It builds nothing. That block is
+  built when a later conversion needs it and it is decided. It is counted from the first conversion that needs it,
+  decided or not, so that the count does not depend on the sizes of the reads. A reader parse that keeps its
   input follows the same rule.
 - The blocks are those of the input's absolute offsets, so that a block keeps its count and mask when the window
   moves. When the window drops its input below the commit point, it frees the blocks that lie wholly below the new
   base, and keeps the one that holds the base.
-- **Memory follows the window.** A stream counts the blocks from the one that holds its base through the highest
-  decided block that a conversion of the parse has needed, at the sizes of the table above, and the base count as a
-  fixed field. The observer rule above applies. So the count of the index, like the rest of a stream's count, bounds
-  its window and not its length, as Memory Limit requires of a stream. The stream's own ASCII prefix follows the
-  loaded input and builds no blocks, so it changes no count.
+- **Memory follows the window.** A stream counts the blocks from the one that holds the unit before its last commit
+  point through the highest block that a conversion of the parse has needed, at the sizes of the table above. Every
+  commit point is such a conversion. The observer rule above applies. So the count of the index, like the rest of a
+  stream's count, bounds its window and not its length, as Memory Limit requires of a stream. The window drops its input
+  in larger steps than the commits, so it can hold more blocks than are counted, by the part of the window that a commit
+  has passed. The stream's own ASCII prefix follows the loaded input and builds no blocks, so it changes no count: the
+  index starts at the block that holds the end of the prefix.
 - An element is published when the stream delivers it, and the delivery comes before the commit that drops its
   input. So a typed element's cells convert at the delivery, while the index still covers them, and a Node element
   converts at its build (Decision 1).
