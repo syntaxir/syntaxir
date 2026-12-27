@@ -171,10 +171,11 @@ fi
 # budget. The heavy jobs together reserve at most the budget less it (mg_res_try), so the plan of a job admitted as
 # heavy is at most that: a heavy command without history reserves the budget less the reserve, not the whole budget.
 # The reservation
-# history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", then "class <class>"
-# (the class of the command whose peak it is; older histories have none) and "cpu <used>/<share> ..." (the
-# command's last runs: the threads each kept busy on average, in hundredths, and the threads it had), written
-# by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
+# history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", the largest of the peaks of
+# the command's last 10 runs, then "class <class>" (the class of the command whose peak it is; older histories have
+# none), "cpu <used>/<share> ..." (the command's last runs: the threads each kept busy on average, in hundredths, and
+# the threads it had) and "peak <bytes> ..." (the peaks of the last 10 runs, a run that was stopped with the peak it
+# reached), written by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
 # alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs more than its class may reserve shared).
 #   known:   res = peak * 21/16 + 256 MiB, at most the budget. The 21/16 (a quarter, and 5% more)
 #            covers the watch's one-second sampling and the run-to-run variation of a command; the
