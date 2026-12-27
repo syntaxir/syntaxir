@@ -285,10 +285,14 @@ single character in a skip that is not reused. A candidate site or a
 skip-run site **keeps records** in a parse when one
 of its walks in that parse takes a record. A walk of a candidate site is
 **unresumed** unless a
-[Document](../runtime/documents.md) resumes a run at it: a repetition that is
-resumed neither looks up nor makes a record
-([Scope](run-sites.md#scope) of the Run Sites proof,
-[Scan Sites](../runtime/parsing.md#scan-sites)).
+[Document](../runtime/documents.md) resumes a run at it. The iterations that a
+resumed repetition evaluates are a walk of its site, which makes records and can
+take one ([Scope](run-sites.md#scope) of the Run Sites proof,
+[Scan Sites](../runtime/parsing.md#scan-sites)). The claims of this proof on a
+parse that resumes runs are shown only of a parse in which no walk of a
+repetition at which the parse resumes a run takes a record, the hypothesis of
+**separate records**; the eighth part of the [open steps](#open-steps) names what
+a parse without it leaves open.
 
 The proof assumes of every parse that its records are **exact**:
 
@@ -992,8 +996,9 @@ alone:
   left-recursion cycle or that holds one of those constructs; or it is not
   restartable, which the claim below treats in part;
 - the walks of a candidate site at which a Document resumes a run: such a walk
-  pays one unit for each iteration that it reuses and evaluates the
-  iterations after them as a repetition without records does
+  counts no unit for the iterations that it reuses, and evaluates the others,
+  under separate records ([Setting](#setting)), as a repetition without records
+  does
   ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse));
 - the operators that an Operators Rule applies, and the evaluations of the
   skip expression of a `#recover` that is not reused.
@@ -4312,8 +4317,9 @@ Cost](../runtime/parsing.md#conditions-for-linear-cost)) that is not memoized
 at its calls, in a parse with the records of scan sites, and let every link
 evaluate $r$ at one position $p$, as in the claim above, but without its bound
 on the parser between them. Such a parse keeps the records of run sites too:
-both are kept in every parse but one with missing-token insertion, and neither
-for a repetition that a Document resumes ([Scope](run-sites.md#scope)). Then
+both are kept in every parse but one with missing-token insertion
+([Scope](run-sites.md#scope)), and under separate records ([Setting](#setting))
+no walk of a repetition that a Document resumes takes one. Then
 each link restarts at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations,
 apart from at most $22w$ evaluations of $r$ at $p$, each of which makes the
 activations of the first evaluation of $r$ at $p$ again, where $w$ is the
@@ -7862,9 +7868,9 @@ that resumes runs* gives the first case of *Repeats inside a growth*.
    in a parse that resumes runs*. The first conclusion then has the
    exception that 3 of *Later leaf links in a parse that keeps records*
    states, with a resumed walk that reuses the iteration beside a record
-   that answers it. The branch of a record stays as there: a repetition
-   that the Document resumes is not walked as a run site in that parse
-   ([Scope](run-sites.md#scope) of the Run Sites proof), so an iteration
+   that answers it. The branch of a record stays as there: under separate
+   records ([Setting](#setting)) no walk of a repetition at which the parse
+   resumes a run takes a record, so an iteration
    that a record answers is of a site that keeps records and not
    resumable, and the two branches do not meet in one iteration.
 9. *Replayed activations.* Where the text after *Outer links inside a
@@ -15571,8 +15577,8 @@ has a constant number of keys.
 The corollary does not cover the work that follows the outcome in the same
 Control: the capture and sharing of `SnapshotWith`, the comparison of change
 notifications, and the publication of diagnostics. Nor does it cover the
-generated Document runtimes, which resume no run and of which the `ParseValue`
-of generated Go and the TypeScript runtime copy reused values, nor a build of
+generated Document runtimes, of which the `ParseValue` of generated Go and the
+TypeScript runtime take reused iterations one at a time and copy reused values, nor a build of
 the engine that copies reused values for comparison. Nor does it cover the
 reads of the elements of a shifted list or of the children of a shifted node by
 an action, which build every element at its distance: work that no unit counts
@@ -16645,7 +16651,7 @@ theorem covers such a parse.
    shown, since a call inside an iteration that a record answers stores
    nothing in the memo (*Sources without records* in Lemma 17).
    Third, the walks at which a Document
-   resumes a run are walks without records, and so are the repetitions that
+   resumes a run count here as walks without records, and so do the repetitions that
    are not restartable and that *Sites that are walked a constant number of
    times* does not cover; both stay under step 1. What else a parse that
    resumes a run leaves open is the eighth part. Fourth, the order of the
@@ -16846,7 +16852,12 @@ theorem covers such a parse.
    iterations, the lookups and the stores, which (R3) would bound, are
    counted by no claim; its suffix copies are counted as in the second
    part. Eighth, the parses that resume
-   runs of a [Document](../runtime/documents.md). A walk that a Document
+   runs of a [Document](../runtime/documents.md). The claims on them assume
+   separate records ([Setting](#setting)). A Document parse need not have them,
+   since the iterations that a resumed repetition evaluates are a walk of its
+   site, which can take a record: then one repetition has both iterations that a
+   record answers and resumable ones, and the claims that treat cases (d) and
+   (e) side by side are not shown of it. A walk that a Document
    resumes reuses recorded iterations, each an activation that makes no
    call, so the parse evaluates nothing inside them. *Counterparts in the
    reference parse* lists them among the evaluations of $\mathcal{R}$ that

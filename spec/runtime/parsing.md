@@ -2817,8 +2817,8 @@ repetitions, the **records condition** of the
 [Linear Cost](../proofs/linear-cost.md#setting) proof. A **recorded site** is
 a repetition without an upper bound, outside the skips whose walks are
 [reused](#skip-runs), that is a [run site](#run-sites) or repeats a single
-character, and is no `#stream` repetition; its walks are recorded unless a
-Document resumes a run at them. For a constant c_R ≥ 1:
+character, and is no `#stream` repetition; its **recorded walks** are those at
+which no Document resumes a run. For a constant c_R ≥ 1:
 
 - (R1) a walk that takes a record leaves what the walk that evaluated its
   remaining iterations would leave: the same end, outcome, examined range,

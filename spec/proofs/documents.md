@@ -181,6 +181,27 @@ where the next starts.
      bound, counting the iterations of all parts, or evaluates the next
      iteration, as $\mathcal{R}$ does at that position.
 
+A run of the record may hold iterations that its walk took from the record
+of a run site or a scan site, or that the document reused within its walk
+([Records of sites](../runtime/documents.md#reuse-model)). Their starts, ends
+and values are those of evaluations of the element: by
+[Lemma 1](run-sites.md#lemma-1-exactness) and
+[Lemma 4](run-sites.md#lemma-4-exactness-of-scan-records) of the Run Sites
+proof, a taken record gives what the rest of the walk gives, iteration by
+iteration, and by this lemma applied to the earlier run, a reused segment gives
+what evaluating it gives. For each iteration taken from a record, the run
+record holds the farthest failure, the expected items and the range of the
+iterations of the rest of the walk from its start, which contain those of the
+iteration, as a hull and under $\cdot$; the attempt that ended the walk is not
+among them. Such an iteration is reused only together with every recorded
+iteration after it, since the range of each later one is contained in its
+range: in part 1 only when the range of the whole rest ends at or before $a$,
+and in part 3 only when it lies at or after $b$. What it records is then what
+the reused iterations from it on record in $\mathcal{R}$ together, and $\cdot$
+is idempotent on a record and one that it contains, so reusing them records
+into the enclosing evaluation what the iterations record, and a range that
+contains theirs. Part 4 evaluates again the attempt that ends the run.
+
 In each case the run visits the iterations that $\mathcal{R}$ visits, in the
 same order and with the same outcomes. An iteration that fails is not
 recorded, so the iteration that ends the repetition in $\mathcal{R}$ is
@@ -470,8 +491,9 @@ comparison of change notifications lie outside the bounds
 Let $X_{\text{chain}}$ be the work of removing the lagging entries that its
 lookups and stores meet, of building and probing the indexes of chains and of
 the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
-in the recorded runs of the previous parse for the iteration at which a run
-resumes after the edit; and $X_{\text{slots}}$ the work of growing the slots of
+in recorded runs for the ends of the spans that a run reuses and for the
+iteration at which it resumes after the edit, and of the sharing of those
+spans and of the iterations that a run takes from the record of a site, each logarithmic in the length of the record; and $X_{\text{slots}}$ the work of growing the slots of
 its memo table. Then the work of $P$ is at most
 
 $$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
@@ -545,28 +567,31 @@ $X_{\text{chain}}$.
 *Shifts.* By (W2) a lookup that returns an entry whose value an edit shifted
 places the value under one shift, at one unit, once, after which the entry
 accounts for every pending edit; there is at most one lookup for each call and
-step, so these come to at most $A$. A run places the value of each recorded
-iteration that it reuses after the edit under one shift, at one unit, at most
-$R$ in all. A shift visits no node of the value and replays no edit for one.
+step, so these come to at most $A$. A run places the values of the recorded
+iterations that it reuses after the edit under one shift for each span, and a
+span holds at least one iteration, so at most $R$ in all. A shift visits no node of the value and replays no edit for one.
 So the shifts come to at most $U + R$. An action reads a member of a shifted
 node at one shift, a constant, which is work of (W1); the reads of the elements
 of a shifted list and of the children of a shifted node, which build every
 element at its distance, are excluded by the hypothesis.
 
-*Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
-when it reuses one, the merge of its expected items and the shift of its value,
-which the shifts above count; a merge takes at most one plus the number of
-distinct expected items of the grammar for each item, and an iteration records
-at most that number of items, so a constant. Keeping the value of a reused
-iteration takes one step. Ending an evaluated iteration takes a constant, and
+*Runs.* By (W2) an attempt to reuse recorded iterations takes a span of them
+whole: the merge of the expected items of the span, the shift of its values,
+which the shifts above count, and the search for its end, which
+$X_{\text{search}}$ counts. A merge takes at most one plus the number of
+distinct expected items of the grammar for each item, and a span records at
+most that number of items, so a constant. Sharing the values and the iterations
+of a span of $k$ iterations takes work logarithmic in the length of the record,
+which is part of $X_{\text{search}}$, and in a walk of a scan site at most one
+step for each of the $k$. Ending an evaluated iteration takes a constant, and
 the doubling of the list of the new iterations of a run adds up to less than
-twice their number. Recording a run takes one step for each of its iterations,
-evaluated or reused. An attempt that fails is followed by an evaluated
+twice their number. Recording a run takes one step for each iteration that it
+evaluated, besides the sharing of its spans. An attempt that fails is followed by an evaluated
 iteration or ends the repetition, so the attempts number at most the reused
 and evaluated iterations plus one for each entry of a repetition. So the runs
 come to at most
-$c \cdot (I + R + A) \le c \cdot (U + R)$, apart from the searches for the
-iteration after the edit, $X_{\text{search}}$, and the growth of the stack of
+$c \cdot (I + R + A) \le c \cdot (U + R)$, apart from the searches and the
+sharing of spans, $X_{\text{search}}$, and the growth of the stack of
 values, which grows as any parse grows it and is work of (W1).
 
 *Decoding.* In `Bytes` positions, decoding a character does at most three units
@@ -656,36 +681,33 @@ that needs it.
   its evaluation counts. But how often $P$ evaluates a call also depends on
   state that $P$ builds during the parse and that differs from that of the
   parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, which a site keeps only once its walks in the same parse have
-  turned it hot ([Run Sites](../runtime/parsing.md#run-sites)), and the results
-  kept in contexts of growths, which a Document compares together with their
-  examined ranges ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
-  A walk inside a call that a kept entry answers in $P$ does not count toward
-  turning its site hot, so a later walk of that site may be evaluated in $P$
-  where the parse from scratch takes a record, though the walk that $P$ skipped
-  counted at least as much in the parse from scratch where the two walks start
-  at one position. No example is known in which $U$ exceeds $U_0$. A proof needs
+  scan sites, and the results kept in contexts of growths
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). Every
+  site of $P$ is hot from the start of the parse and every walk records from its
+  first iteration, a walk of a resumed repetition included
+  ([Run Sites](../runtime/parsing.md#run-sites)), so no walk that a kept entry
+  or a resumed run spares $P$ delays the records of a later walk. No example is known in which $U$ exceeds $U_0$. A proof needs
   a simulation of the parse from scratch by $P$ that bounds these effects, or a
   rule of the specification that excludes them. This holds of the first parse
   of a Document too. It stores every evaluation and memoizes the transient
   rules, where the ordinary parse defers the first memoization of a rule at a
   position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
-  which makes it count less, but it also compares the growing results of left
-  recursion with their examined ranges, which can make it reuse less.
+  which makes it count less.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
   evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
 - **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, $X_{\text{search}}$ with the recorded
-  iterations of the previous parse, and $X_{\text{slots}}$ with the length of the
+  earlier texts left at a position, $X_{\text{search}}$ with the logarithm of
+  the lengths of the recorded runs, for each span and each search, and $X_{\text{slots}}$ with the length of the
   memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
   it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
 - **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6: they resume no run, the `ParseValue` of a generated Go parser copies
+  Lemma 6: the `ParseValue` of a generated Go parser and the TypeScript runtime
+  take the iterations of a resumed run one at a time, that `ParseValue` copies
   a reused value once for each distinct value in a parse, and the TypeScript
   runtime copies it at each reuse.
 - **Reads of shifted values.** A read of the elements of a shifted list or of
