@@ -723,12 +723,22 @@ func TestDocumentRecoveryStatsBeforeExecution(t *testing.T) {
 
 // betweenKeeps returns the cancellations at each poll of the first parse of a Document with recovery
 // enabled on an invalid text, with the Tuning mut, that leave memo entries. It fails the test if no
-// cancellation stops the parse between its strict and its recovery pass.
+// cancellation stops the parse between its strict and its recovery pass: after a strict pass that
+// counted what the strict pass of the parse without a cancellation counts, and before any count of
+// its recovery pass.
 func betweenKeeps(t *testing.T, mut state.Tuning) []string {
 	t.Helper()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 50)
 	broken := valid[:75] + "1" + valid[76:]
+	ref, err := prog.NewDocumentWith("main", broken, docRecovering(Closure, mut))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ref.Parse(); !isRecovered(err) {
+		t.Fatal(err)
+	}
+	strict := ref.Stats().Strict // the counts of a complete strict pass
 	var kept []string
 	between := 0
 	for at := 1; ; at++ {
@@ -741,7 +751,7 @@ func betweenKeeps(t *testing.T, mut state.Tuning) []string {
 		if _, err := d.ParseWith(o); !errors.Is(err, context.Canceled) {
 			break
 		}
-		if s := d.Stats(); s.Strict.Evaluated > 0 && s.Recovery == (runtime.PassStats{}) {
+		if s := d.Stats(); s.Strict == strict && s.Recovery == (runtime.PassStats{}) {
 			between++
 		}
 		if cs := d.CacheStats(); cs.LiveMemoEntries != 0 || cs.RepetitionElements != 0 {
