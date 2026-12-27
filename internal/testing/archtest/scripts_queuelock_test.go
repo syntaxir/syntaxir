@@ -141,7 +141,9 @@ func TestReserveKeepsTheRecordsWhenPsFails(t *testing.T) {
 // TestHeldWaiterLooksWithoutALock checks mg_res_held, the look of a refused job, with the reservation lock held
 // by another process: it answers without the lock, "held" only where a try under the lock refuses, and "try" for each
 // state of the barrier's job and of the queue that a try must settle. The passes of a barrier are capped at 4
-// (SXIR_MEM_BARRIER_BYPASS) unless a case unsets the cap, under which the backfill of the barrier decides.
+// (SXIR_MEM_BARRIER_BYPASS) unless a case unsets the cap, under which the backfill of the barrier decides. No pass
+// counts past a train's job, which a job passes only where it delays it (and the train's other waiting jobs) in no way:
+// with room for both now it passes, and beside a holder without a deadline, whose end the train's job awaits, it waits.
 func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 	needTools(t)
 	const past = "Mon Jan  1 00:00:00 2024"
@@ -156,8 +158,10 @@ func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 		env     []string
 		want    string
 	}{
-		{name: "train", arrival: 1, class: "heavy", passes: "999999", want: "held"},
-		{name: "train whose passes an older copy reset", arrival: 1, class: "heavy", passes: "0", want: "held"},
+		{name: "train", arrival: 1, class: "heavy", passes: "999999", want: "try"},
+		{name: "train and no room", arrival: 1, class: "heavy", passes: "999999", used: 26, want: "held"},
+		{name: "train whose passes an older copy reset", arrival: 1, class: "heavy", passes: "0", want: "try"},
+		{name: "train whose passes an older copy reset and no room", arrival: 1, class: "heavy", passes: "0", used: 26, want: "held"},
 		{name: "no pass left", arrival: 1001, class: "heavy", passes: "4", want: "held"},
 		{name: "a pass left", arrival: 1001, class: "heavy", passes: "3", want: "try"},
 		{name: "a pass left and no room", arrival: 1001, class: "heavy", passes: "0", used: 30, want: "held"},
@@ -173,9 +177,11 @@ func TestHeldWaiterLooksWithoutALock(t *testing.T) {
 		{name: "the look is old", arrival: 1001, class: "heavy", passes: "4", pre: "mg_look_try=$((SECONDS - 60))", want: "try"},
 		{name: "exclusive", arrival: 1001, class: "heavy", passes: "4", env: []string{"P_CLASS=exclusive"}, want: "try"},
 		{name: "light within the reserves", arrival: 1, class: "heavy", passes: "999999", env: []string{"P_CLASS=light", "P_LRSV=4294967296"}, want: "try"},
-		{name: "light past the reserves", arrival: 1, class: "heavy", passes: "999999", env: []string{"P_CLASS=light", "P_LRSV=1073741824"}, want: "held"},
+		{name: "light past the reserves", arrival: 1, class: "heavy", passes: "999999", env: []string{"P_CLASS=light", "P_LRSV=1073741824"}, want: "try"},
+		{name: "light past the reserves and no room", arrival: 1, class: "heavy", passes: "999999", used: 26, env: []string{"P_CLASS=light", "P_LRSV=1073741824"}, want: "held"},
 		{name: "train behind a lane", arrival: 1001, class: "heavy", passes: "4", env: []string{"P_TRAIN=1"}, want: "try"},
-		{name: "train behind a train", arrival: 1, class: "heavy", passes: "999999", env: []string{"P_TRAIN=1"}, want: "held"},
+		{name: "train behind a train", arrival: 1, class: "heavy", passes: "999999", env: []string{"P_TRAIN=1"}, want: "try"},
+		{name: "train behind a train and no room", arrival: 1, class: "heavy", passes: "999999", used: 26, env: []string{"P_TRAIN=1"}, want: "held"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			mem := t.TempDir()
