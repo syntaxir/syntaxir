@@ -131,10 +131,12 @@ range, every jump targets an instruction of its body, the start rule is a start
 rule of the module, the modules of a document-mode file are marked as lowered for
 Documents, the file holds an insertion module exactly when a rule uses
 `#missing`, and that module inserts and has the module's start rules, a strict
-module only for a module with a rule marked recovers, with the module's start
-rules, the marks of recovery cover the tests for a strict pass in the code of
-each module, those of the strict module agree with those of the module, and no
-bytes trail the parts), and that the file is in the canonical encoding: an
+module only when a rule of the module or of the insertion module is marked
+recovers, with the module's start rules and memoizing what the module memoizes
+(a rule that is a leader only in the module is memoized in the strict module
+exactly when the grammar was compiled with memoization), the marks of recovery
+cover the tests for a strict pass in the code of each module, those of the strict
+module agree with those of the module, and no bytes trail the parts), and that the file is in the canonical encoding: an
 integer longer than its shortest encoding, a string table with a string twice,
 or any other byte the compiler would not write for what the file decodes to
 fails with `invalid compiled grammar`. Canonical is relative to the decoded
