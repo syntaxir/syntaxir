@@ -20,8 +20,8 @@ func (d *Document) ResetHistory() {
 }
 
 // historyBytes returns the bytes of the repetition records of both memos and of the edits the
-// Document retains, as a parse under a memory limit counts them. The memo tables, the child stack and
-// the backends' stacks are counted apart (retainedBesides, state.BudgetControl.MemoryUsed).
+// Document retains, as a parse under a memory limit counts them. The memo tables, the child stacks
+// and the backends' stacks are counted apart (retainedBesides, state.BudgetControl.MemoryUsed).
 func (d *Document) historyBytes() uint64 {
 	var n uint64
 	for _, pm := range d.passes() {
@@ -39,12 +39,23 @@ func (pm *pass) runBytes() uint64 {
 	return n
 }
 
-// heldBytes returns the bytes of the memo table of pm by its count and of its kept backend stacks.
+// heldBytes returns the bytes of the memo table of pm by its count and of its kept stacks.
 func (pm *pass) heldBytes() uint64 {
-	var n uint64
+	n := pm.stackBytes()
 	if pm.memo != nil {
 		n += pm.memo.ChargedBytes()
 	}
+	return n
+}
+
+// kidBytes returns the bytes of the child stack that pm keeps.
+func (pm *pass) kidBytes() uint64 {
+	return uint64(cap(pm.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
+}
+
+// stackBytes returns the bytes of the child stack and the backend stacks that pm keeps.
+func (pm *pass) stackBytes() uint64 {
+	n := pm.kidBytes()
 	if pm.machine != nil {
 		n += pm.machine.StackBytes()
 	}
@@ -55,7 +66,7 @@ func (pm *pass) heldBytes() uint64 {
 // of both memo tables, and the kept child and backend stacks. The memory of a Document is the sum of
 // its memos (spec/runtime/documents.md#recovery).
 func (d *Document) retainedBytes() uint64 {
-	n := d.historyBytes() + uint64(cap(d.kids))*uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
+	n := d.historyBytes()
 	for _, pm := range d.passes() {
 		n += pm.heldBytes()
 	}
@@ -63,11 +74,11 @@ func (d *Document) retainedBytes() uint64 {
 }
 
 // retainedBesides returns what a pass on the memo pm counts as retained under a memory limit
-// (state.BudgetControl.SetRetained): the history, and the memo table and backend stacks of the
+// (state.BudgetControl.SetRetained): the history, and the memo table and the stacks of the
 // other memo, which the parser of the pass does not count itself. A pass that reads the strict memo
 // (readsStrict, state.Parser.StrictMemo) has its table counted by the parser, and counts here only
-// the backend stacks kept beside it. Its own memo table, the child stack and its backend's stacks
-// the parser counts (state.BudgetControl.MemoryUsed).
+// the stacks kept beside it. Its own memo table, child stack and backend's stacks the parser counts
+// (state.BudgetControl.MemoryUsed).
 func (d *Document) retainedBesides(pm *pass, readsStrict bool, mut int) uint64 {
 	n := d.historyBytes()
 	if mut == state.DocPassMemoryOwnOnly {
@@ -77,8 +88,8 @@ func (d *Document) retainedBesides(pm *pass, readsStrict bool, mut int) uint64 {
 		switch {
 		case other == pm:
 		case readsStrict && other == &d.strict:
-			if other.machine != nil && mut != state.DocPassStrictUncounted {
-				n += other.machine.StackBytes()
+			if mut != state.DocPassStrictUncounted {
+				n += other.stackBytes()
 			}
 		default:
 			n += other.heldBytes()
@@ -104,7 +115,6 @@ func (d *Document) CacheStats() runtime.CacheStats {
 		s.EstimatedBytes += m.EstimatedBytes
 	}
 	s.EstimatedBytes += uint64(cap(d.edits)) * uint64(unsafe.Sizeof(state.DocEdit{}))
-	s.EstimatedBytes += uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil)))
 	return s
 }
 
@@ -135,5 +145,6 @@ func (pm *pass) cacheStats() runtime.MemoCacheStats {
 	if pm.machine != nil {
 		s.EstimatedBytes += pm.machine.RetainedBytes()
 	}
+	s.EstimatedBytes += pm.kidBytes()
 	return s
 }
