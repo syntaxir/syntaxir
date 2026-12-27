@@ -177,7 +177,8 @@ types; a package generated with `-no-limits` exports no `WithContext`, and a par
 that passes a context, a compute report or a finite `Compute` or `Memory` limit returns an error saying that the parser
 was generated without limit controls (a nil context, a nil report and `Compute` and `Memory` limits that are zero or
 `Unlimited` set no control and are accepted, as are any `Input` and `Depth`, which every parser checks).
-`WithComputeReport(&units)` stores the units that the parse spent, the measure for choosing a `Compute` limit
+`WithComputeReport(&report)` stores the units that the parse spent in a `runtime.ComputeReport`, the measure for
+choosing a `Compute` limit
 ([Measuring a Parse](cancellation-and-limits.md#measuring-a-parse)):
 
 ```go
