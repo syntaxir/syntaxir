@@ -164,11 +164,20 @@ reads the input again, which the compiler finds in the grammar and marks in the
 [bytecode](../bytecode/README.md#flow-bodies) under the [optimization
 setting](optimization-settings.md) `reader-commits`. The parse then holds a
 window of its input from the unit before its latest commit point, with what the
-anchors of the evaluations that may still reset below it keep. While an anchor is
+anchors of the evaluations that may still reset below it keep.
+
+A **committed path** leads from the body of a rule to a commit site or to a call
+that can reach one, and a **committed frame** is the frame of a call from which
+the parse can still commit ([Commit Points](../flow-ir/lowering.md#commit-points)).
+An **anchor** is recorded at the start of each expression on a committed path and
+at the start of each committed frame. It is held until the expression matches,
+until an expression around it that goes on after a failure (an optional, a
+repetition or a choice) releases it, or until the call of its frame returns
+([`flow.anchor`, `flow.unanchor`](../flow-ir/operations.md)). While an anchor is
 held, it keeps its position with its line and column, and the memo entries and
-first-call sets at it, those stored there after the window passed it included;
-the anchor of a choice keeps the input that its later alternatives read
-([`flow.anchor`](../flow-ir/operations.md)).
+first-call sets at that position, those stored there after the window passed it
+included; the anchor of a choice also keeps the input that its later alternatives
+read.
 
 After a commit point, the parse may therefore drop the input before the unit
 before it, and the memo entries, first-call sets, scan records and skip slots
