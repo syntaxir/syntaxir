@@ -56,7 +56,8 @@ type Unit struct {
 	Refuse func(i int, f *code.Func) bool
 }
 
-// LogicalGuards selects what the guard of an alternative does under logical compute units.
+// LogicalGuards selects what the guard of an alternative does under logical compute units. A
+// lowering without logical units keeps the guards of GuardsExact, but with GuardsNone.
 type LogicalGuards uint8
 
 const (
@@ -157,8 +158,9 @@ func (o Options) TextRange(s core.Slot) bool {
 
 // Guard is what the skip of an alternative that keeps its guard makes (Options.Guarded).
 type Guard struct {
-	// Calls are the rules whose calls the skip makes under logical units, in order (flow.skippedCalls):
-	// the calls that evaluating the alternative would make before it fails at its first terminal.
+	// Calls are the rules whose calls the skip makes, in order (flow.skippedCalls): the calls that
+	// evaluating the alternative would make before it fails at its first terminal. The skip stores
+	// the memo entries of these calls in every lowering, and counts their units under logical units.
 	Calls []int
 	// Outside reports that only a parse that is not a Document's takes the guard: a Document parse
 	// evaluates the alternative (flow.inDocument).
