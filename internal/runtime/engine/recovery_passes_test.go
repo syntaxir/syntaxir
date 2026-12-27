@@ -726,26 +726,31 @@ rule s = ("a" / "b") #recover(skip=[^;}]+)`, "main")
 // TestRecoveryPassesMemoryPerPass checks that the memory of a parse that runs both passes is the
 // larger of their peaks, not their sum (state.BudgetControl.ReleasePass): the strict pass of the
 // input fails at its end, after it has built the values of the whole input, and the recovery pass
-// builds them again, so the least memory limit at which the parse recovers is within half of the
-// least at which the strict-only parse returns its syntax error. A recovery pass that counted the
-// storage of the strict pass as well would need about twice as much.
+// builds them again, so the least memory limit at which the parse recovers is within 2% of the
+// least at which the strict-only parse returns its syntax error. The parse reads a reader, whose
+// texts are copied out of the input and counted by the control itself, which the memory of the
+// strict pass's parser does not include: a recovery pass that kept the control's count of the
+// strict pass needs about a tenth more.
 func TestRecoveryPassesMemoryPerPass(t *testing.T) {
 	t.Parallel()
 	p, err := compileTestSource("rule main = (item #recover(skip=[^;]* \";\"))* $$\nrule item = w \";\"\nrule w = [a-z]+", "main")
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := strings.Repeat("abc;", 5000) + "1;"
+	in := strings.Repeat("abcdefghijklmnopqrstuvwxyz;", 5000) + "1;"
 	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 		t.Run(b.String(), func(t *testing.T) {
 			q := p.OnBackend(b)
+			parse := func(memory uint64, opts ...engine.ParseOption) error {
+				_, err := q.ParseReader(strings.NewReader(in), append(opts, engine.WithLimits(runtime.Limits{Memory: memory}))...)
+				return err
+			}
 			least := func(opts ...engine.ParseOption) uint64 {
 				lo, hi := uint64(1), uint64(1<<32)
 				for lo < hi {
 					mid := lo + (hi-lo)/2
-					_, err := q.Parse(input, append(opts, engine.WithLimits(runtime.Limits{Memory: mid}))...)
 					var le *runtime.LimitError
-					if errors.As(err, &le) && le.Kind == runtime.LimitMemory {
+					if err := parse(mid, opts...); errors.As(err, &le) && le.Kind == runtime.LimitMemory {
 						lo = mid + 1
 					} else {
 						hi = mid
@@ -754,10 +759,10 @@ func TestRecoveryPassesMemoryPerPass(t *testing.T) {
 				return hi
 			}
 			strict, both := least(engine.WithoutRecovery()), least()
-			if both >= strict+strict/2 {
-				t.Errorf("least memory: strict-only %d, both passes %d, want within half of the strict-only", strict, both)
+			if both >= strict+strict/50 {
+				t.Errorf("least memory: strict-only %d, both passes %d, want within 2%% of the strict-only", strict, both)
 			}
-			if _, err := q.Parse(input, engine.WithLimits(runtime.Limits{Memory: both})); !isSyntaxErrors(err) {
+			if err := parse(both); !isSyntaxErrors(err) {
 				t.Errorf("at memory %d: %v, want the recovered parse", both, err)
 			}
 		})

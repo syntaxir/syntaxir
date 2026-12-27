@@ -242,7 +242,8 @@ func (r *lateErrorReader) Read(b []byte) (int, error) {
 }
 
 // armedContext ends at the second look at it after it is armed: the reader's own check after the
-// read that armed it sees it live, and the next check sees it ended.
+// read that armed it sees it live, and the next check sees it ended. Its Context must have a Done
+// channel, or the parse never looks at it.
 type armedContext struct {
 	context.Context
 	armed bool
@@ -269,7 +270,10 @@ func TestRecoveryPassesReaderErrorBeforeCancellation(t *testing.T) {
 	errRead := errors.New("read failed")
 	readerVariants(t, func(t *testing.T, o ParseOptions) {
 		strictEnded := false
-		ctx := &armedContext{Context: context.Background()}
+		// A context that can end is polled; one whose Done is nil never is.
+		live, stop := context.WithCancel(context.Background())
+		defer stop()
+		ctx := &armedContext{Context: live}
 		r := &lateErrorReader{first: "a1\n", rest: "b2;\n", err: errRead, strictEnded: &strictEnded, ctx: ctx, t: t}
 		o.MissingTokens = 8
 		o.Context = ctx
