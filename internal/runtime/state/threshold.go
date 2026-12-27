@@ -22,8 +22,8 @@ func (p *Parser) thrEnter(r *Rule, start int) {
 	p.thrLimit, p.thrLong = start+thresholdUnits, r.StoreAll
 }
 
-// ThrReach is thr.reach: a repetition without an upper bound stopped at the position after n
-// iterations, or with n = 1 the skip of a #recover, an operand or the application of an operator part
+// ThrReach is thr.reach: a repetition without an upper bound stopped at the position after it consumed
+// n units of the input, or with n = 1 the skip of a #recover, an operand or the application of an operator part
 // ended there. The evaluation of the threshold rule in progress is long if n > 0 and the position is
 // the threshold or more past its start.
 func (p *Parser) ThrReach(n int) {
@@ -32,15 +32,24 @@ func (p *Parser) ThrReach(n int) {
 	}
 }
 
-// thrMarked is thr.marked.
-func (p *Parser) thrMarked(pos int) bool { return p.starts.marked(pos) }
+// thrMarked is thr.marked. Below the floor of the input the anchors of a reader parse answer it.
+func (p *Parser) thrMarked(pos int) bool {
+	if pos < p.Floor {
+		return p.markedBelow(pos)
+	}
+	return p.starts.marked(pos)
+}
 
 // ThrMarked reports whether the start table marks pos.
-func (p *Parser) ThrMarked(pos int) bool { return p.starts.marked(pos) }
+func (p *Parser) ThrMarked(pos int) bool { return p.thrMarked(pos) }
 
-// thrMark is thr.mark.
+// thrMark is thr.mark. A store below the floor of the input marks the anchor at its start, beside the
+// table, which a parse takes into use at its first store.
 func (p *Parser) thrMark(pos int) {
 	p.starts.mark(pos, p.Base)
+	if pos < p.Floor {
+		p.markBelow(pos)
+	}
 	if s := p.tune.Stats; s != nil {
 		s.ThresholdStores.Add(1)
 	}
