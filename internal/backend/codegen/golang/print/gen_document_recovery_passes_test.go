@@ -41,6 +41,21 @@ const docLinesGrammar = "rule main = line* $$\nrule line = word #recover(skip=[^
 // docMissingLinesGrammar inserts the semicolon that a line lacks.
 const docMissingLinesGrammar = "rule main = line* $$\nrule line = [a-z]+ \";\" #missing \"\\n\""
 
+// docGrowthGrammar has two leaders at one position, s and r: each step of s grows r again, whose steps
+// hold the value of big or that of alias, which is the same value. Both reach a #recover, so the
+// recovery pass evaluates them, and reads big and alias from the strict memo.
+const docGrowthGrammar = `rule main = head s $$
+rule head = ("a"* ":") #recover(skip=[^:]* ":")
+rule s = r "!" / s "q" u? / alias
+rule r = r ("q" / "r") / s "t" / s / big
+rule u = "!" #recover(skip="?")
+rule alias = big
+rule big = item+
+rule item = [a-z] ","`
+
+// docGrowthTail follows the head of a text of docGrowthGrammar.
+var docGrowthTail = ":" + strings.Repeat("b,", 100) + strings.Repeat("q", 8)
+
 var (
 	docLinesValid  = strings.Repeat("ab\n", 1000)
 	docLinesBroken = docLinesValid[:1500] + "1" + docLinesValid[1501:]
@@ -65,6 +80,11 @@ var docPassCases = []docPassCase{
 	// The grammars of docLinesChecks, by index: docLines and docMissing.
 	{"lines", docLinesGrammar, "main", []string{docLinesBroken, docLinesValid, docLinesValid[:1500] + "2" + docLinesValid[1501:], docLinesValid}},
 	{"missing lines", docMissingLinesGrammar, "main", []string{docMissingText + strings.Repeat("ab\n", 10), docMissingText + strings.Repeat("ab;\n", 10)}},
+	// Reads of the strict memo in a growth: after an edit that shifts them, two of its entries at one
+	// position hold one list of more nodes than the comparison of growing results visits, and after one
+	// that does not.
+	{"shifted growth", docGrowthGrammar, "main", []string{"aa" + docGrowthTail, "a1a" + docGrowthTail}},
+	{"growth", docGrowthGrammar, "main", []string{"aaa" + docGrowthTail, "a1a" + docGrowthTail}},
 }
 
 const (
@@ -98,6 +118,12 @@ type docPassReport struct {
 	// MemoryStops counts the memory limits, over a scan, that stop the recovery pass after an edit
 	// inside a recovered line (docLines).
 	MemoryStops *int `json:",omitempty"`
+	// StrictReads describes the first parse whose strict pass counts something else than the parse of a
+	// Document with recovery off after the same edits (docLines), if there is one.
+	StrictReads string `json:",omitempty"`
+	// Failure describes a parse of the checks of docLines that did not end as they require, which ends
+	// them.
+	Failure string `json:",omitempty"`
 }
 
 // docPassModes are the modes of the Documents: node parses, node parses of a strict-only Document,
@@ -148,8 +174,8 @@ func generatedDocumentPassReports(t *testing.T, goBin, lib string) [][]docPassRe
 		if mode == "strict" {
 			opts = append(opts, %[1]s.WithoutRecovery())
 		}
-		newDoc := func(text string) *%[1]s.Document {
-			d, err := %[1]s.NewDocument(text, opts...)
+		newDoc := func(text string, more ...sxirruntime.ParseOption) *%[1]s.Document {
+			d, err := %[1]s.NewDocument(text, append(append([]sxirruntime.ParseOption(nil), opts...), more...)...)
 			if err != nil {
 				panic(err)
 			}
@@ -192,10 +218,12 @@ func generatedDocumentPassReports(t *testing.T, goBin, lib string) [][]docPassRe
 			check()
 		}
 		if %[2]d == %[3]d && mode != "strict" {
-			linesChecks(&rep, newDoc, func(d *%[1]s.Document, more ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats) {
+			parseStats := func(d *%[1]s.Document, more ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats) {
 				_, err := parse(d, more...)
 				return err, d.Stats(), d.CacheStats()
-			}, scratch)
+			}
+			linesChecks(&rep, newDoc, parseStats, scratch)
+			strictReads(&rep, newDoc(linesValid), newDoc(linesValid, %[1]s.WithoutRecovery()), parseStats)
 		}
 		return rep
 	},
@@ -230,6 +258,8 @@ type report struct {
 	Interrupted *int  `+"`json:\",omitempty\"`"+`
 	Released    *bool `+"`json:\",omitempty\"`"+`
 	MemoryStops *int  `+"`json:\",omitempty\"`"+`
+	StrictReads string `+"`json:\",omitempty\"`"+`
+	Failure     string `+"`json:\",omitempty\"`"+`
 }
 
 func show(n any, err error) string {
@@ -252,7 +282,7 @@ const linesValid, linesAt = `+fmt.Sprintf("%q, %d", strings.Repeat("ab\n", 300),
 // linesChecks runs the checks of the grammar of lines on Documents that newDoc makes: an interruption
 // of the recovery pass, the release of the recovery memo under a memory limit, and a scan of memory
 // limits over the recovery pass after an edit inside a recovered line.
-func linesChecks[D any](rep *report, newDoc func(string) D, parse func(D, ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats), scratch func(string) string) {
+func linesChecks[D any](rep *report, newDoc func(string, ...sxirruntime.ParseOption) D, parse func(D, ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats), scratch func(string) string) {
 	broken := linesValid[:linesAt] + "1" + linesValid[linesAt+1:]
 	edit := func(d D, text string) {
 		if err := any(d).(interface{ Edit(int, int, string) error }).Edit(linesAt, linesAt+1, text); err != nil {
@@ -299,6 +329,46 @@ func linesChecks[D any](rep *report, newDoc func(string) D, parse func(D, ...sxi
 		}
 	}
 	rep.MemoryStops = &stops
+}
+
+// strictReads edits two Documents of the valid lines alike, on with recovery enabled and off with
+// recovery off, and compares the strict pass of each parse of on with the parse of off. The 61st edit
+// makes the last line invalid, and the recovery pass then reads the strict entries of word on the
+// lines before it, 61 edits behind. After 100 more edits of that line, an edit of the first line
+// makes the strict pass look up every line: its entries of word are 162 edits behind, past the limit
+// of 128, unless the read of the recovery pass applied its edits to them.
+func strictReads[D interface{ Edit(int, int, string) error }](rep *report, on, off D, parse func(D, ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats)) {
+	const firstBad, last = 61, 162
+	for i := 0; i <= last; i++ {
+		at, text := len(linesValid)-3, []string{"a", "c"}[i%2]
+		switch {
+		case i == last:
+			at, text = 0, "b"
+		case i >= firstBad:
+			text = []string{"1", "2"}[i%2]
+		}
+		if i > 0 {
+			for _, d := range []D{on, off} {
+				if err := d.Edit(at, at+1, text); err != nil {
+					panic(err)
+				}
+			}
+		}
+		_, s, _ := parse(on)
+		_, o, _ := parse(off)
+		if i == firstBad && s.Recovery.MemoHits < 299 {
+			rep.Failure = fmt.Sprintf("the recovery pass after edit %d does not read the strict entries of word: %+v", i, s)
+			return
+		}
+		if i == last && o.Strict.Evaluated < 600 {
+			rep.Failure = fmt.Sprintf("the strict pass after edit %d finds entries that lag behind: %+v", i, o)
+			return
+		}
+		if s.Strict != o.Strict {
+			rep.StrictReads = fmt.Sprintf("the strict pass after edit %d counted %+v, and with recovery off %+v", i, s.Strict, o.Strict)
+			return
+		}
+	}
 }
 
 var runs = []func(string, string, []edit) report{
@@ -430,6 +500,12 @@ func docPassFindings(reports [][]docPassReport, want [][]uint64) []string {
 			}
 			switch i {
 			case docLines:
+				if r.Failure != "" {
+					fail("%s", r.Failure)
+				}
+				if r.StrictReads != "" {
+					fail("%s", r.StrictReads)
+				}
 				p := r.Parses
 				if p[0].Stats.Recovery.Evaluated == 0 || p[0].Stats.Recovery.MemoHits < 1000 {
 					fail("the first invalid parse did not read word from the strict memo: %+v", p[0].Stats)
@@ -469,7 +545,9 @@ func docPassFindings(reports [][]docPassReport, want [][]uint64) []string {
 // pass of a node parse runs on the strict memo, an edit applies to the strict memo only, the recovery
 // pass of a node or a typed parse does not read the strict memo, the statistics of both passes are
 // those of the last, the missing-token limit drops both memos of a node or a typed parse, an
-// interruption keeps the recovery memo, and a Document over its memory limit releases both memos.
+// interruption keeps the recovery memo, a Document over its memory limit releases both memos, the
+// recovery pass of a node or a typed parse applies the edits to the strict entries that it reads, and
+// each read of a strict entry of a node parse gives a value of its own.
 var docPassMutants = []struct{ name, file, old, new string }{
 	{"one memo", "document.go", "\t\tmemo, runs, runGen = &r.memo, &r.runs, &r.runGen\n", ""},
 	{"edit strict only", "document.go", "\t\t\tr.memo.splice(d.edits)\n", ""},
@@ -480,6 +558,28 @@ var docPassMutants = []struct{ name, file, old, new string }{
 	{"typed limit drops both", "typed_document.go", "\t\t\td.recovery.typedMemo = nil\n\t\t\tp.stopped = false\n", "\t\t\td.typedMemo, d.recovery.typedMemo = nil, nil\n\t\t\tp.stopped = false\n"},
 	{"interruption keeps recovery", "document.go", "\t\tr.memo, r.runs, r.runGen = memoTable{}, nil, 0\n\t}\n\td.dropUnusedEdits()\n", "\t}\n\td.dropUnusedEdits()\n"},
 	{"release both", "document.go", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.dropRecoveryMemo()\n", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.resetHistory()\n"},
+	{"node strict read writes", "budget.go", "\t\tif c, ok := p.strictAdvanced(s); ok {\n", "\t\tif c, ok := s, s.vgen() == p.gen || p.advanceEntry(s.withExt(&p.strictMemo.sides), p.edits); ok {\n"},
+	{"node strict read copies the value", "budget.go", "\t\tif c, ok := p.strictAdvanced(s); ok {\n", `		var own func(n *valueimpl.Node) *valueimpl.Node
+		own = func(n *valueimpl.Node) *valueimpl.Node {
+			if n == nil {
+				return nil
+			}
+			x, d := valueimpl.Follow(n, 0)
+			v := *D(x)
+			if elems := p.AppendElemsOf(nil, x); len(elems) > 0 {
+				for i, e := range elems {
+					elems[i] = own(e)
+				}
+				v = v.WithElems(elems)
+			}
+			return p.shift(p.buildNode(v), d)
+		}
+		if c, ok := p.strictAdvanced(s); ok {
+			if c != s {
+				c.node = own(c.node)
+			}
+`},
+	{"typed strict read writes", "typed.go", "\t\tif c, ok := p.strictAdvanced(x); ok {\n", "\t\tif c, ok := x, x.vgen() == p.gen || p.advanceEntry(x.withExt(&p.memoSides), p.edits); ok {\n"},
 }
 
 // TestGeneratedDocumentRecoveryPasses checks the passes of generated Go Documents with recovery

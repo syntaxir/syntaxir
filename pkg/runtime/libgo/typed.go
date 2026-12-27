@@ -1609,11 +1609,16 @@ func (p *TParser) ownChains() tmemoChains {
 	return tmemoChains{p.memoSlots, p.memoGap, &p.memoIndexes, &p.memoIndexBytes}
 }
 
-// memoGetControlled is memoGet under a memory limit, in the memo m: that of the parse, or the strict
-// memo that the recovery pass of a typed Document reads (strictLookup). As in
+// memoGetControlled is memoGet under a memory limit, in the memo m of the parse. As in
 // Parser.memoGetControlled, the lookup charges nothing: the call paid for the lookup of its key
 // (keySize).
 func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any, ident bool) *tmemoEntry {
+	return p.memoGetIn(m, rule, pos, min, key, ident, false)
+}
+
+// memoGetIn is Parser.memoGetIn in the memo m: that of the parse, or the strict memo that the
+// recovery pass of a typed Document or batch parse reads (strictLookup).
+func (p *TParser) memoGetIn(m tmemoChains, rule, pos, min int, key []any, ident, bounded bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
 	// The walk unlinks the entries that lag behind (unlinkLagged), as Parser.memoGetControlled does.
@@ -1631,7 +1636,7 @@ func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any
 			return e
 		}
 	}
-	if *link == nil || ident {
+	if *link == nil || ident || bounded {
 		return nil
 	}
 	p.unlinkLagged(m, i, link, -1)
@@ -1645,18 +1650,37 @@ func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any
 	return x
 }
 
-// strictLookup is Parser.strictLookup for the recovery pass of a typed Document, which reads the
-// typed memo of the strict pass (strictTyped) with indexes of its own (strictIndexes).
+// strictLookup is Parser.strictLookup for the recovery pass of a typed Document, which reads the typed
+// memo of the strict pass (strictTyped). As there, the read changes nothing in the strict memo: the
+// edits are applied to a copy of the entry (strictAdvanced), whose value the call moves (typedMove).
 func (p *TParser) strictLookup(r *Rule, e *tmemoEntry, rule, pos, min int, key []any, docOnly bool) (*tmemoEntry, bool) {
 	if !p.passIndependent(r) {
 		return e, false
 	}
 	s := p.strictTyped
 	m := tmemoChains{s.slots, s.memoGap, &p.strictIndexes, &p.strictIndexBytes}
-	if x := p.memoGetControlled(m, rule, pos, min, key, docOnly); x != nil && (x.vgen() == p.gen || p.advanceEntry(x.withExt(&p.memoSides), p.edits)) {
-		return x, true
+	if x := p.memoGetIn(m, rule, pos, min, key, docOnly, true); x != nil {
+		if c, ok := p.strictAdvanced(x); ok {
+			return c, true
+		}
 	}
 	return e, false
+}
+
+// strictAdvanced is Parser.strictAdvanced for a typed entry. The call moves the copy's value
+// (typedMove), and the moves of a parse copy each stored value once (TMove), so two reads that reach
+// one stored value give one copy of it.
+func (p *TParser) strictAdvanced(s *tmemoEntry) (*tmemoEntry, bool) {
+	if s.vgen() == p.gen && s.shift() == 0 {
+		return s, true
+	}
+	c := new(tmemoEntry)
+	*c = *s
+	c.next, c.x = nil, new(memoExt)
+	if s.x != nil {
+		*c.x = *s.x
+	}
+	return c, c.vgen() == p.gen || p.advanceEntry(c, p.edits)
 }
 
 // lagged is Parser.lagged for a typed entry.

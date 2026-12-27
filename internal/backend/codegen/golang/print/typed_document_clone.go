@@ -369,18 +369,16 @@ type typedDocumentClone struct {
 		fmt.Fprintf(b, " %sChunk astChunk[%s]\n", list.name, t.goType(list.elem))
 	}
 	if move && t.G.chunksInLib {
-		// MemoryBytes counts the copies for the memory limit of the parse (tslabs.MemoryBytes); the
-		// local chunk helpers of the measurement references do not count.
+		// MemoryBytes counts the copies and the tables of them for the memory limit of the parse
+		// (tslabs.MemoryBytes); the local chunk helpers of the measurement references do not count.
 		var chunks []string
 		for _, name := range t.structs {
-			chunks = append(chunks, "c.t"+name+".MemoryBytes()")
+			chunks = append(chunks, "c.t"+name+".MemoryBytes()", "TCopyTableBytes(c.seen"+name+")")
 		}
 		for _, list := range lists {
 			chunks = append(chunks, "c."+list.name+"Chunk.MemoryBytes()")
 		}
-		if len(chunks) == 0 {
-			chunks = []string{"0"}
-		}
+		chunks = append(chunks, "c.TableBytes()")
 		b.WriteString("}\nfunc (c *typedDocumentMove) MemoryBytes() uint64 { return " + strings.Join(chunks, " + ") + " }\n")
 	} else {
 		b.WriteString("}\n")
