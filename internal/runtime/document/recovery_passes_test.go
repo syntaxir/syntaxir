@@ -861,3 +861,64 @@ func TestDocumentRecoveryStrictStorage(t *testing.T) {
 		t.Logf("the parse completes from the limit %d; the mutant, which holds more than its limit, from %d", got, mutant)
 	}
 }
+
+// TestDocumentRecoveryCaptureRelease checks that a Document with recovery enabled releases its
+// recovery memo before a memory stop also while it captures the snapshot of a parse that its strict
+// pass decides: a snapshot of a valid text under the least limit at which a strict-only Document
+// captures it completes too. The mutant that keeps the recovery memo after the strict pass is caught.
+//
+// The lines are pass-independent, so the recovery memo holds only the few entries of the rules that
+// recover, and an edit of the last line leaves the strict pass little to evaluate: the capture of the
+// whole tree, not the strict pass, reaches the limit.
+func TestDocumentRecoveryCaptureRelease(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, "rule main = (line / bad)* $$\nrule line = [a-z]+ \"\\n\"\nrule bad = \"#\" #recover(skip=[^\\n]* \"\\n\")")
+	broken := strings.Repeat("ab\n", 300) + "1\n"
+	// doc returns a Document parsed on the invalid text, so that both memos hold entries, then edited
+	// to a valid text, and its options.
+	doc := func(noRecovery bool, mut int) (*document.Document, ParseOptions) {
+		o := docRecovering(Closure, state.Tuning{DocPassMut: mut})
+		o.NoRecovery = noRecovery
+		d, err := prog.NewDocumentWith("main", broken, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Parse(); err == nil {
+			t.Fatal("the invalid text parsed")
+		}
+		if !noRecovery && d.CacheStats().Recovery.LiveMemoEntries == 0 {
+			t.Fatal("the recovery memo is empty")
+		}
+		if err := d.Edit(900, 901, "a"); err != nil {
+			t.Fatal(err)
+		}
+		return d, o
+	}
+	snapshot := func(noRecovery bool, mut int, limit uint64) (*document.Document, error) {
+		d, o := doc(noRecovery, mut)
+		o.Limits.Memory = limit
+		_, err := d.SnapshotWith(o)
+		return d, err
+	}
+	lo, hi := uint64(1), uint64(1<<30)
+	for lo < hi {
+		if mid := lo + (hi-lo)/2; func() bool { _, err := snapshot(true, 0, mid); return err == nil }() {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	if d, _ := doc(false, 0); d.RetainedBytes() > lo {
+		t.Fatalf("the caches, %d bytes, pass the limit %d before the parse; the test needs them within it", d.RetainedBytes(), lo)
+	}
+	d, err := snapshot(false, 0, lo)
+	if err != nil {
+		t.Fatalf("under the limit %d of the strict-only Document: %v", lo, err)
+	}
+	if !d.HasRecoveryMemo() || d.CacheStats().Strict.LiveMemoEntries == 0 {
+		t.Fatalf("after the snapshot: recovery memo %v, cache %+v", d.HasRecoveryMemo(), d.CacheStats())
+	}
+	if _, err := snapshot(false, state.DocPassCaptureKeepsRecovery, lo); !isLimit(err, runtime.LimitMemory) {
+		t.Errorf("the mutant that keeps the recovery memo after the strict pass is not caught: %v", err)
+	}
+}
