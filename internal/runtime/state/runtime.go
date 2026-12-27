@@ -357,9 +357,20 @@ func (p *Parser) Bind(slot int, val any) {
 // holds in its place; otherwise val.
 func (p *Parser) binding(val any) any {
 	if s, ok := val.(string); ok && p.MemoAll {
-		return assigned{s: s, stamp: p.Memo.assign()}
+		return assigned{s: s, stamp: p.assignTable().assign()}
 	}
 	return val
+}
+
+// assignTable returns the memo table that numbers the assignments of the parse (MemoTable.assign): the
+// strict memo in a recovery pass that reads it, and the memo of the parse otherwise. One table numbers
+// the assignments of both passes of a Document, so that the stamp in the key of a strict entry never
+// equals that of an assignment of a recovery pass, which may have bound another string.
+func (p *Parser) assignTable() *MemoTable {
+	if p.StrictMemo != nil && p.tune.DocPassMut != DocPassStampsApart {
+		return p.StrictMemo
+	}
+	return p.Memo
 }
 
 // Mark is the state restored on backtracking.

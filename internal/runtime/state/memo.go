@@ -37,7 +37,8 @@ type MemoTable struct {
 	// IndexBytes counts the bytes of the indexes in Index, for the memory limit (ChargedBytes).
 	IndexBytes uint64
 	// assignments counts the assignments of string variables that the Document parses of the table
-	// made (assign); Reset, which drops every entry, clears it.
+	// made (assign), those of the recovery passes that read the table as their strict memo included
+	// (Parser.assignTable); Reset, which drops every entry, clears it.
 	assignments uint64
 }
 
