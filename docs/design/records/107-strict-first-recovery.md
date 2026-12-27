@@ -143,9 +143,9 @@ The compute counter continues from the strict pass. Its outcomes:
 
 | Recovery pass | Parse |
 |:--|:--|
-| Success | Its value, with `SyntaxErrors`: the strict pass's error, then the recovered errors in encounter order. The strict error always leads, for predictability: it is the input's error under the grammar without recovery, and it always comes first. The first later recovered error equal to it (same position, expected items and messages) is dropped, and only that one, so the strict error is not listed twice and no other diagnostic is lost. In `[[` with two insertions of the same `]` at its end, one of the two insertion errors remains |
+| Success | Its value, with `SyntaxErrors`: the strict pass's error, then the recovered errors in encounter order. The strict error always leads, for predictability: it is the input's error under the grammar without recovery, and it always comes first. The first later recovered error equal to it is dropped, and only that one, so the strict error is not listed twice and no other diagnostic is lost. In `[[` with two insertions of the same `]` at its end, one of the two insertion errors remains. Two errors are equal when they have the same position and the same reported content. Under an `@error` label, the label replaces the expected items in what is reported. So two labelled errors at one position with the same label and messages are equal even when their hidden expected sets differ; otherwise the user would see the same line twice |
 | Syntax failure | The strict pass's syntax error. The recovery pass builds no final error of its own and charges none |
-| `MissingTokenLimitError` | The strict pass's syntax error: the limit bounds recovery, not the parse |
+| Stop at the missing-token limit | The strict pass's syntax error: the limit bounds recovery, not the parse |
 | Compute or memory limit, cancellation, input error, depth limit, action or predicate run-time error | That error |
 
 ### Reading the Strict Memo
@@ -206,7 +206,8 @@ peak memory of a batch parse is the larger of two amounts:
   classified as the grammar without insertion. The recovery pass of an insertion parse keeps the general default.
 - **Linearity.** The bound of a parse is the bound of its strict pass plus that of its recovery pass, at most two
   evaluations of the input.
-- **Missing-token limit.** The strict pass attempts no insertion. The recovery pass has the whole limit.
+- **Missing-token limit.** The strict pass attempts no insertion. The recovery pass has the whole limit, and a stop
+  at it returns the strict error, so `MissingTokenLimitError` leaves the public API.
 
 ### Diagnostics
 
@@ -345,7 +346,7 @@ A trace, a profile and the report of a stop name the pass that each event belong
 - `TraceEvent` gains `Pass`, `strict` or `recovery`. The start rule's call appears once per pass, and
   `TraceEvent.Recovered()` reads the recovered errors of the recovery pass.
 - A profile splits its rows by pass beside its totals.
-- **The compute report (proposed, pending the owner; see [Decisions](#decisions)).** It shows the cost of each pass. `WithComputeReport` takes a `*ComputeReport`, a struct in
+- **The compute report.** It shows the cost of each pass. `WithComputeReport` takes a `*ComputeReport`, a struct in
   `pkg/runtime` named after the option and its field `ParseOptions.ComputeReport`, as `ParseStats` and `CacheStats`
   are named after what they report. It has three fields:
   - `Units`, the total that the compute limit counts;
@@ -465,10 +466,10 @@ Each unit lands with its tests. The shared tests are:
 | Unit | Scope | Depends on | Tests |
 |:--|:--|:--|:--|
 | S. Spec and guides | `spec/language/pragmas.md` (`#missing`, `#recover`, `#stream`, option resolution), `spec/language/parser-expressions.md` (Left Recursion, Lookahead), `spec/language/operators-rule.md` (`skip`), `spec/runtime/parsing.md` (Results, Prefix Parsing, Syntax Errors, Compute Units, Default Limits, Classification), `spec/runtime/documents.md` (Parsing, Statistics, Missing Tokens, Memory), `spec/runtime/streaming.md` (Grammar rows "Ordinary parses" and "Recognition", Options, Missing Tokens, Memory), `spec/runtime/generated-parsers.md`, `spec/runtime/test-formats.md`, `spec/bytecode/README.md`, `spec/runtime/observability.md` (`TraceEvent`, `Recovered()`), the "Reporting the Units Spent" section and the `LimitError` text of `spec/runtime/parsing.md`, `docs/design/observability.md`, records 079 and 092. Guides: `docs/guide/recovery.md`, `prefix-parsing.md`, `incremental-reuse.md`, `error-messages.md`, `streaming.md`, `generated-streams.md`, `playground.md`, `command-line.md`, and the recovery recipes in `docs/cookbook/` | The left-recursion insertion spec change, which rewrites the same passages of pragmas.md and parser-expressions.md | Docs gate |
-| E. Engine, front end and Closure | The reachability bits and the strict analyses, the driver for Node, typed, recognition and prefix entry points, the per-pass budget, the outcome and error rules, shared answers, and `WithoutRecovery` in `pkg/runtime` and the engine | S's wording | R1 to R3 on the Closure. A compute stop in each pass. The default per pass. A fatal stop in the strict pass has no fallback. The missing-token limit returns the strict error |
+| E. Engine, front end and Closure | The reachability bits and the strict analyses, the driver for Node, typed, recognition and prefix entry points, the per-pass budget, the outcome and error rules, shared answers, `WithoutRecovery` in `pkg/runtime` and the engine, and the removal of `MissingTokenLimitError` from `pkg/runtime` and the engine | S's wording | R1 to R3 on the Closure. A compute stop in each pass. The default per pass. A fatal stop in the strict pass has no fallback. The missing-token limit returns the strict error |
 | V. Strict operation and VMs | The shared strict operation across backends: `OpStrict` in the Flow and primitive IR, inert `#recover` in the Flow lowering, the print of `p.Strict` in generated Go and TypeScript, and the bytecode `STRICT` operation 125 (ISA 51 to 52). The separate strict module and the two bits in the compiled file (container 10 to 11), and shared answers in both VMs | E | R1 to R3, VM against Closure. A compiled file of container version 10 is rejected. Strict IDs map across the two modules |
-| G. Generated Go | The exact-tier driver, the strict tables and bits, the `WithoutRecovery` export, the fast-tier amendments, and the generated Go Documents, Node and typed, in `pkg/runtime/libgo` | E, V, D's lookup | R1 to R3 against the Closure. The fast-tier differential with insertion and `#recover`, including the strict error and units from the fast tier. The typed direct route |
-| T. Generated TypeScript | The driver, tables, bits, `withoutRecovery` and the TypeScript Documents | E, V, D's lookup | R1 to R3 in the TypeScript conformance suite |
+| G. Generated Go | The exact-tier driver, the strict tables and bits, the `WithoutRecovery` export, the removal of the generated `MissingTokenLimitError`, the fast-tier amendments, and the generated Go Documents, Node and typed, in `pkg/runtime/libgo` | E, V, D's lookup | R1 to R3 against the Closure. The fast-tier differential with insertion and `#recover`, including the strict error and units from the fast tier. The typed direct route |
+| T. Generated TypeScript | The driver, tables, bits, `withoutRecovery`, the removal of the `MissingTokenLimitError` class, and the TypeScript Documents | E, V, D's lookup | R1 to R3 in the TypeScript conformance suite |
 | D. Documents and the strict-memo lookup | `internal/runtime/document`: the two memos, `ParseStats` per pass, `CacheStats` per memo, `Snapshot`, memory release and the option rule. The shared strict-memo lookup (`Parser.StrictMemo`, `MemoLookup`) and the lookup and store order that every backend uses | E, V | The edit fuzzer with insertion and `#recover`: a reparse equals the parse from scratch. Reuse of `#missing` rules on valid text. The transition cost on the statement grammar. A memory stop on valid text only where recovery off stops |
 | M. Streams and reader input | The stream semantics on every backend: checkpoints, resume and the batch `#stream` rule in every entry point, and reader retention, on the engine, the VMs and the generated Go and TypeScript stream printing. It lands with no backend gate: every backend at once | E, V, G, T | Stream equals batch on inputs that fail after k elements, with insertion and with `#recover`, including the `#repeat` maximum and an empty last element. Strict values of earlier elements. The memory bound with a checkpoint. A reader parse equals the string parse |
 | B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, the `ComputeReport` struct of `WithComputeReport` in `pkg/runtime`, the engine, every generated Go parser and the bytecode VMs, the TypeScript `ComputeReport` fields, the callers of the report in the tree (benchmarks, tests, `cmd/sxir`), and `sxir trace`, `profile` and `debug` | E | Traces of both passes on every backend. A compute stop names its pass. On every backend, the report's split sums to its total and equals the units of each pass, and a parse without recovery reports all its units as strict |
@@ -528,10 +529,13 @@ The owner approved the whole-parse fallback on 2026-12-27 and decided:
 7. **Insertion on the tools:** `-missing-tokens N` and `-no-recovery` on every command that parses, and
    `missingTokens` and `noRecovery` in the playground.
 8. **The pass in observation:** `TraceEvent` and the profiles name the pass, and so does the report of a compute stop.
-
-Pending the owner: the compute report shows the cost of each pass, so `WithComputeReport` takes a struct with the
-total and the split per pass in place of a `*uint64` ([Observation](#observation)). This is proposed. It amends the
-owner's earlier decision that the report is a `*uint64`, and the owner has not yet confirmed it.
+9. **The compute report:** it shows the cost of each pass. `WithComputeReport(*ComputeReport)` replaces the
+   `*uint64` form with `Units`, `StrictUnits` and `RecoveryUnits` ([Observation](#observation)). This amends the
+   owner's earlier decision that the report is a `*uint64`. Rejected: keeping the bare total.
+10. **No missing-token limit error:** a stop at the insertion limit returns the strict error, so no parse returns
+   `MissingTokenLimitError` any more. It is removed from the public API: the Go type in `pkg/runtime` and its
+   generated Go form, and the TypeScript `MissingTokenLimitError` class. The limit itself stays as the bound of the
+   recovery pass.
 
 These choices follow from the requirements and the decisions above, as the ideal form:
 
