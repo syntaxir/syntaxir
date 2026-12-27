@@ -56,9 +56,12 @@ them. The **settled outcome** of a round at $q$ is what it computes before it de
 `skip` from $q$; the longest match among the outcomes of the infix and postfix operator parts from the end of the
 `skip`, the first declared among those of equal length, or none, together with the outcome of its part; and whether
 a part failed after passing a cut. A round then makes the **checks** of its level with the settled outcome: whether
-its level admits the selected part by its minimum binding level and by the associativity of the operator that it
-applied last, and whether an application would consume no input
-([Parsing Rules](../language/operators-rule.md#parsing-rules)). Computing the settled outcome leaves the state as it
+its level admits the selected part by its minimum binding level, by the associativity of the operator that it
+applied last and by its **bound**, and whether an application would consume no input
+([Parsing Rules](../language/operators-rule.md#parsing-rules)). The bound of a level is the tightest binding level
+that it still admits after the operator that it applied last: that of an infix operator, or the next looser one if it
+is a `right` operator; that of a prefix operator at the start of the level; and none after an operand or a postfix
+operator. Computing the settled outcome leaves the state as it
 found it: the end of the `skip` and the outcome of each part are kept in the settled outcome, each part is tried from
 the end of the `skip` on the path and in the environment that the round began with, and the events, the recovered
 errors and the bindings of the selected part are recorded only when a level applies it.
@@ -228,7 +231,7 @@ nested in $E$, of the `skip`, of an operand line, of an operator part and of an 
 $E_{\mathcal{R}}$. Show by induction on the number of steps that $E$ has taken that $E_{\mathcal{R}}$ can be cut
 into as many consecutive parts, one for each step of $E$ in order, such that after each step of $E$ and its part:
 
-- **(H1)** the two evaluations are at the same point of the same levels, with the same minimum binding levels, last
+- **(H1)** the two evaluations are at the same point of the same levels, with the same minimum binding levels, bounds, last
   applied operators and folded values, in the same state;
 - **(H2)** the running records are the same, and the running range of $E$ contains that of $E_{\mathcal{R}}$;
 - **(H3)** $E$ has charged at most the attempts that $E_{\mathcal{R}}$ has.
@@ -248,7 +251,7 @@ Before the first step both hold nothing and are in the same state. Let $E$ take 
    outcome gives it, so they have the same outcomes in both, and the selection of the longest match, a function of
    those outcomes and of the order of declaration, selects the same part, with the same parts failing after a cut.
 3. *It makes the checks of a round, or continues after them.* The checks read the settled outcome, the minimum
-   binding level, the operator applied last and whether an application would consume no input, which are the same in
+   binding level, the bound, the operator applied last and whether an application would consume no input, which are the same in
    both by (H1), so both levels decide alike: they apply a postfix part, begin the right operand of an infix part,
    end, or fail.
 4. *A round takes the carry.* Call the round $r_2$. By Lemma 3 the carry was set by a round $r_1$ of $E$ at $q$, an earlier step of
