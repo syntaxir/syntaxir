@@ -75,14 +75,19 @@ repetitions, cuts and `#recover` keep the other paths open by design.
 ### Recovery Enabled
 
 The parse of a rule `s` (the start rule, or the rule of a prefix parse) has **recovery enabled** when its strict and
-recovery programs can differ on `s`. That holds when `s` reaches a `#recover`, or when it reaches a `#missing`
+recovery programs can differ on `s`. That holds when `s` reaches a **fallible `#recover`**, one whose annotated
+expression can fail, or when it reaches a `#missing`
 literal and the parse has a positive missing-token limit, and the parse is not strict-only. Here `s` reaches what its
 body holds and what the rules it calls hold, transitively, calls in a `skip` included. A parse without recovery
 enabled runs exactly as today: it is its own strict pass and has nothing to fall back to. Sites that `s` cannot reach
 do not enable recovery, since a recovery pass could recover nothing there and would only double the cost of an
 invalid input.
 
-The compiler records, for each rule, whether it reaches a `#recover` and whether it reaches a `#missing`. The
+A `#recover` whose annotated expression cannot fail, by the failure analysis that the compiler already runs, never
+evaluates its skip. Both passes therefore evaluate it alike. Neither program's analyses count calls in its skip as
+left calls, nor through it in nullability, so the two programs agree on it. Only fallible `#recover`s count below.
+
+The compiler records, for each rule, whether it reaches a fallible `#recover` and whether it reaches a `#missing`. The
 program, the bytecode module and the generated code carry these two bits, and every runtime decides recovery enabled
 and [pass independence](#reading-the-strict-memo) from them, never by inspecting the code.
 
@@ -132,7 +137,7 @@ The compute counter continues from the strict pass. Its outcomes:
 
 ### Reading the Strict Memo
 
-A rule is **pass-independent** in a parse when it reaches no `#recover` and, if the parse has insertion enabled, no
+A rule is **pass-independent** in a parse when it reaches no fallible `#recover` and, if the parse has insertion enabled, no
 `#missing`. Every other rule is pass-dependent. The recovery pass answers a call of a pass-independent rule from the
 strict pass's memo entry for the same key, when the strict pass stored one that is not kept for a context of open
 growths. It stores entries only for pass-dependent rules in its own memo. This holds in batch parses, Documents and
@@ -141,10 +146,11 @@ streams alike.
 The answer is the one that evaluating the call in the recovery pass gives. Let `r` be pass-independent, called at the
 same position, with the same minimum and the same variable values:
 
-1. **The same expressions.** The expressions that `r` reaches contain no `#recover` and, with insertion on, no
+1. **The same expressions.** The expressions that `r` reaches contain no fallible `#recover` and, with insertion on, no
    `#missing` literal. Every rule that `r` calls is pass-independent too.
 2. **The same analyses.** The strict analyses differ from the recovery analyses only by the left calls and
-   nullability through `skip` calls and insertable literals, and `r` reaches neither. Restricted to the rules that
+   nullability through the `skip` calls of fallible `#recover`s and through insertable literals, and `r` reaches
+   neither. Restricted to the rules that
    `r` reaches, the call graph and nullability agree, so the cycles, the leaders and the flags of those rules agree.
 3. **The same contexts.** A result of `r` that reads an open growth, or observes a lookahead that read one, reads
    only a leader that `r` reaches, whose growth is the same in both passes. Results kept for a context are not
@@ -473,6 +479,8 @@ These choices follow from the requirements and the decisions above, as the ideal
   the strict pass would not be the parse with recovery off. "Recovery enabled" follows: the two programs differ on
   the rule of the parse. Bytecode modules state it in a flag, since a heuristic over the code could diverge from the
   compiler.
+- **Only a fallible `#recover` makes a rule pass-dependent.** A `#recover` whose body cannot fail evaluates the same
+  in both passes. Counting it would turn off recovery-free parses and shared answers for no difference in outcome.
 - **Shared answers in batch parses and Documents.** The shared-answers lemma shows that an entry of a
   pass-independent rule is the recovery pass's own answer, so reading it changes no outcome and only removes
   repeated work. In a Document it turns a valid-to-invalid edit from a parse of the whole text into one evaluation
