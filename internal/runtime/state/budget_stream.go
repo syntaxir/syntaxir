@@ -41,13 +41,17 @@ func (c *BudgetControl) checkAfterReader(returned error) {
 // of elements copied. Compacting the input of a stream is no event: it counts nothing.
 func CopyStreamPrefix[T any](dst, src []T) int { return copy(dst, src) }
 
-// PruneStreamMemo drops the memo entries before pos, which a stream has committed, and settles what
-// the memo holds under controls (releaseAtPrune). Pruning is no event: it counts nothing.
+// PruneStreamMemo drops the memo entries before pos, which a stream has committed, those of the strict
+// memo that its recovery pass reads (StrictMemo) included, and settles what the memo holds under
+// controls (releaseAtPrune). Pruning is no event: it counts nothing.
 func (p *Parser) PruneStreamMemo(pos int) {
 	if pos <= p.Memo.Base {
 		return
 	}
 	p.Memo.Prune(pos)
+	if p.StrictMemo != nil {
+		p.StrictMemo.Prune(pos)
+	}
 	if p.controlled() {
 		p.releaseAtPrune(pos)
 	}
