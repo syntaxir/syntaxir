@@ -58,7 +58,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return PrefixResult{}, err
 	}
-	p = ps.startRecoveryPass(p, active, control, false)
+	p = ps.startRecoveryPass(p, active, control, false, nil)
 	result, err = active.runPrefixPass(p, o, start, input, control, recoveryPass)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {

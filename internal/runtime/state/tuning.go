@@ -162,6 +162,10 @@ const (
 	// PassRereadUncounted keeps the units that the strict pass of a reader parse keeps for its
 	// recovery pass outside its memory count, and never drops them.
 	PassRereadUncounted
+	// PassReaderAtKept makes the strict pass of a parse of an io.ReaderAt keep the input for its
+	// recovery pass, as that of a reader of chunks does, instead of the recovery pass reading the
+	// source again.
+	PassReaderAtKept
 	// PassRecoveryDropAllEqual leaves out every recovered error equal to the strict pass's error
 	// after it, not the first alone.
 	PassRecoveryDropAllEqual

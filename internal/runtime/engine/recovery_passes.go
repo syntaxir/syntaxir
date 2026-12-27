@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"io"
 	"slices"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
@@ -205,10 +206,16 @@ func (prog *Program) recoveryProgram(start string, o ParseOptions, f state.Famil
 // that ended on p: a fresh parser over the input of p, with the control of the parse, whose memory
 // counts the strict pass no longer holds, and whose default compute limit, if it has one, caps the
 // recovery pass on its own (state.BudgetControl.AddPass). It releases p, whose input it moves. A
-// reader parse commits again (state.Input.ReaderCommits) when commits reads it.
-func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *state.BudgetControl, commits bool) *state.Parser {
+// reader parse commits again (state.Input.ReaderCommits) when commits reads it. When reread is not
+// nil, the recovery pass reads its input from reread, the source read again from its start, with
+// the unit and the input limit of the strict pass, instead of taking the input of p.
+func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *state.BudgetControl, commits bool, reread io.Reader) *state.Parser {
 	q := state.AcquirePooledParser(&active.sharedProgram)
-	p.MoveInput(q)
+	if reread != nil {
+		q.SetReaderInput(reread, p.Unit, control, p.MaxInput)
+	} else {
+		p.MoveInput(q)
+	}
 	p.ReleaseBatchScratch()
 	q.ReaderCommits = commits
 	control.ReleasePass()

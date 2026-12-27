@@ -249,11 +249,15 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		p.SetReaderInput(r, o.Unit, control, 0) // admitParse checked Input
 	}
 	commits := p.ReaderCommits
-	if ps.recovers && commits && ps.mut != state.PassRereadCounted {
-		// The recovery pass reads the input from its start, so the strict pass keeps what it
-		// drops, outside its memory count.
+	// The recovery pass reads the input from its start. A source with a size is read again from
+	// there, so the strict pass keeps nothing for it; a reader of chunks cannot be, so the strict
+	// pass keeps what it drops, outside its window and within the memory count.
+	rereads := src.at != nil && ps.mut != state.PassReaderAtKept
+	switch {
+	case !ps.recovers || !commits || rereads:
+	case ps.mut != state.PassRereadCounted:
 		p.KeepForReread()
-	} else if ps.recovers {
+	default:
 		p.ReaderCommits = false // the mutant: the strict pass holds the whole input in its window
 	}
 	n, err = active.runBatchPass(p, o, start, control, ps.first())
@@ -269,7 +273,11 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	if active, err = prog.recoveryProgram(start, o, optionsFamily(o), control); err != nil {
 		return nil, err
 	}
-	p = ps.startRecoveryPass(p, active, control, commits)
+	var reread io.Reader
+	if rereads {
+		reread = &sizedReader{r: src.at, size: src.size}
+	}
+	p = ps.startRecoveryPass(p, active, control, commits, reread)
 	n, err = active.runBatchPass(p, o, start, control, recoveryPass)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {
