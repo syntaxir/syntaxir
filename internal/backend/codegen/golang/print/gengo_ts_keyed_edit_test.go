@@ -16,6 +16,19 @@ import (
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
+// keyedEditSource is the keyed run (complexitytest.KeyedRunSource) with the assignment of k in a rule of its own,
+// pre. A reparse reuses pre, so k keeps the assignment that bound it, and the Document memo entries of s and c,
+// whose keys hold that assignment, stay usable (spec/runtime/documents.md, Results that are stored). In the
+// keyed run itself main assigns k anew in every parse, so no entry of s or c is ever found again, and its s*
+// run is not recorded since its element calls rules that read variables: a reparse of it evaluates every
+// element, on every backend, and tests no reuse.
+const keyedEditSource = "var v string\nvar w string\nvar k string\n" +
+	"rule main = pre s* $$\n" +
+	"rule pre = h:head { k := text($h) } \";\"\n" +
+	"rule head = [a-z]* #atomic\n" +
+	"rule s = { w := \"1\" } c \"!\" / { w := \"2\" } c \"?\" / [xy][xy]\n" +
+	"rule c = { w != \"\" } { v := k } ({ v != \"\" } [xy] { v := \"\" } / { v == \"\" } [xy][xy])*\n"
+
 // tsEditProbeMain parses each keyed run as a Document, inserts text before the run, and reparses it. It
 // reports the copies that the library makes in the reparse (the counter of the copy patch) and the
 // results that the reparse reuses.
@@ -62,11 +75,11 @@ var countCopiesTS = mutanttest.Edit{
 	New:  "    memo.copies++;\n    (globalThis as any).copyCalls = ((globalThis as any).copyCalls ?? 0) + 1;",
 }
 
-// runTSEditProbes generates the keyed run as a TypeScript Document parser, with the copy counter applied
+// runTSEditProbes generates keyedEditSource as a TypeScript Document parser, with the copy counter applied
 // (and the library patch of TSLibPatchEnv if the caller set it), and returns the report of each edit.
 func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	t.Helper()
-	g, err := parseTest(complexitytest.KeyedRunSource())
+	g, err := parseTest(keyedEditSource)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,11 +105,12 @@ func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	var inputs []edit
 	for _, n := range complexitytest.KeyedRunSizes {
 		text := complexitytest.KeyedRunInput(n)
-		// Insert "xy" in the middle of the run, after its first n characters (the run starts at 65, after the
-		// ";"). The run stays valid, the head (whose text is the key of the run's records, k) is unchanged, so
-		// the records of the run after the insertion are reused and shift by two characters, while the
-		// elements before it keep their positions.
-		inputs = append(inputs, edit{Text: text, At: 65 + n})
+		// Insert "xy" at the start of the run, at 65, after the ";". Every call of s examines the input up to its
+		// end (c's walk runs to the end before "!" fails), so an insertion inside the run makes every element
+		// before it evaluate again, which correctness requires. At 65 no call before the insertion examines it:
+		// pre is reused, the inserted element is evaluated, and the entries of every later element are reused,
+		// shifted by two characters.
+		inputs = append(inputs, edit{Text: text, At: 65})
 	}
 	data, err := json.Marshal(inputs)
 	if err != nil {
@@ -121,9 +135,9 @@ func runTSEditProbes(t *testing.T, node string) []tsEditReport {
 	return reports
 }
 
-// TestTSKeyedEditReusesWithBoundedWork checks the contract of a reparse after an insertion in the middle of a
-// keyed run (#397, H1 of the review): the reparse reuses the records of the run, and its work does not grow
-// with the run. The work is the rule evaluations of the reparse (stats().evaluated), which must be equal at
+// TestTSKeyedEditReusesWithBoundedWork checks the contract of a reparse after an insertion before the elements of
+// a keyed run that no earlier call examined: the reparse reuses every element after it, and its work does not
+// grow with the run. The work is the rule evaluations of the reparse (stats().evaluated), which must be equal at
 // every size. The copies that the library makes while the result is read are reported, not required: how
 // shifted elements are placed (copies or views) is the library's choice, and it is pinned by its own tests.
 func TestTSKeyedEditReusesWithBoundedWork(t *testing.T) {
@@ -139,8 +153,8 @@ func TestTSKeyedEditReusesWithBoundedWork(t *testing.T) {
 		if r.Err != "" {
 			t.Fatalf("n=%d: %s", n, r.Err)
 		}
-		if r.Reused == 0 {
-			t.Fatalf("n=%d: the reparse reused no record", n)
+		if r.Reused < n {
+			t.Fatalf("n=%d: the reparse reused %d results, fewer than the %d elements after the insertion", n, r.Reused, n)
 		}
 		if r.Evaluated != reports[0].Evaluated {
 			t.Fatalf("n=%d: the reparse evaluated %d rules, n=%d evaluated %d: its work grows with the run",
