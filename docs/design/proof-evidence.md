@@ -75,6 +75,19 @@ the bytecode machines are compared with the closure backend.
 The mutation tests that show the comparisons find a broken backend are listed in
 [Mutation Tests](#mutation-tests).
 
+## Documents
+
+The tests compare a parse of a [Document](../../spec/proofs/documents.md) after edits with a parse of its text
+from scratch.
+
+| Contract | Test |
+|:--|:--|
+| The theorem on parses without insertion, on the engine and in generated parsers | `TestDocumentMatchesFreshParse`; `TestGeneratedDocumentsMatchBatchOnCorpus`; `TestTSDocumentMatchesFreshParse` |
+| (R), seeded repetitions: a run in which a call read the current result of a growth, directly or through an entry, is not recorded, a growth that ended within the run included; a recording that drops either condition is detected | `TestDocumentRunReadsGrowthWithin`, `TestDocumentRunOfEntriesThatReadSeed`; `TestDocumentRunReadsGrowthWithinControl`, `TestDocumentRunOfEntriesThatReadSeedControl` |
+| The theorem on parses with insertion, at limits that some inputs reach and one that none reaches: the same results, errors and insertions, on the engine and in generated parsers; a recording that ignores the insertion sites reached, or those reached in a lookahead or a `skip`, is detected | `TestDocumentInsertionMatchesFromScratch`, `TestGeneratedDocumentsInsertMissingTokens`, `TestTSDocumentsInsertMissingTokens`; `TestTSDocumentsInsertMissingTokensDetectsMutation` |
+| (R′) and (T): the example of a run that grew an inserting leader inside a lookahead | `TestDocumentRunLookaheadUnderInsertion` |
+| A parse with insertion that ends with the limit of missing tokens | `TestDocumentInsertionLimitKeepsSnapshot` |
+
 ## Memo Store Policy
 
 | Contract | Test |
