@@ -5,6 +5,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/pkg/runtime"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -106,17 +107,26 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 	return used
 }
 
-// heldBytes returns the bytes of the storage measured from its state: the decoded or buffered input
-// and the table of line starts by their lengths, a stream's read buffer, the working stacks and the
-// walks in progress at the most that each has held at once (stackPeaks; the capture-frame stack and
-// the action registers among them), the context tables and skip-run records by the counts they keep,
-// the state of missing-token insertion, and, in a Document parse, the run records it made and, in the
+// heldBytes returns the bytes of the storage measured from its state: the decoded input of a string
+// by its length or, in a reader or stream parse, the window of its input (Input.Window), the table
+// of line starts by its length, a stream's read buffer at its size, the working stacks and the walks
+// in progress at the most that each has held at once (stackPeaks; the capture-frame stack and the
+// action registers among them), the context tables and skip-run records by the counts they keep, the
+// state of missing-token insertion, and, in a Document parse, the run records it made and, in the
 // reference control of relative positions, the map of the copies of reused values. The shifts that
 // place reused values are nodes, which the node chunks count.
 func (p *Parser) heldBytes() uint64 {
-	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(len(p.Lines))*intBytes
+	n := uint64(len(p.Lines)) * intBytes
 	if p.Reader != nil {
-		n += uint64(p.Reader.Size())
+		// A reader or stream parse holds its window up to the furthest position it demanded, and
+		// its read buffer at its fixed size; what a read delivered past the window is not counted.
+		w := uint64(p.Window() - p.Base)
+		if p.Unit == input.CodePoints {
+			w *= 4
+		}
+		n += w + uint64(p.Reader.Size())
+	} else {
+		n += uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs))
 	}
 	k := &p.peaks
 	n += notePeak(&k.kids, p.KidStack)*ptrBytes + p.actionExprs.bytes() + p.frameStack.peakBytes()
