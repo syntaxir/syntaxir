@@ -236,6 +236,9 @@ const (
 	// entry that it reads: stamp it as seen, apply the pending edits to it in place and read the index
 	// of the position.
 	DocPassStrictReadWrites
+	// DocPassStampsApart numbers the assignments of the recovery pass of a Document in its own memo,
+	// so that their stamps repeat those of the strict pass's assignments.
+	DocPassStampsApart
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
