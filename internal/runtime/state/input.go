@@ -176,23 +176,34 @@ type Input struct {
 	// streamLines indexes the lines of a stream buffer for lineCol; it is made by the first error
 	// of a stream parse, and is nil for every other input.
 	streamLines *streamLines
-	// reread, when not nil, holds the units below the floor of the strict pass of a reader parse
-	// with recovery enabled, from the start of the input, for the recovery pass, which reads the
-	// input again from its start (KeepForReread). They count against the memory limit; where
+	// reread, when not nil, holds what the strict pass of a reader parse with recovery enabled lets
+	// go below its floor and its recovery pass, which reads the input again from its start, needs
+	// (KeepForReread): the units from the start of the input, unless the source is read again, and
+	// the strict entries of pass-independent rules. They count against the memory limit; where
 	// keeping them would pass it, the parse drops them and runs its strict pass alone
 	// (dropReread, RereadStop).
 	reread *rereadUnits
-	// rereadStop is the memory stop of the recovery pass of a parse that dropped the units kept
-	// for it.
+	// rereadStop is the memory stop of the recovery pass of a parse that dropped what it kept for
+	// it.
 	rereadStop *runtime.LimitError
 }
 
-// rereadUnits are the units [0, end) of a reader parse that its strict pass let go below its floor
-// (Input.reread), copied as its watermark passes them, before they are dropped or poisoned.
+// rereadUnits is what the strict pass of a reader parse keeps below its floor for its recovery pass
+// (Input.reread): the units [0, end), copied as its watermark passes them, before they are dropped
+// or poisoned, when units holds, and the entries of the rules that keep reports, which a prune of
+// the memo or a store below the commit point would otherwise leave to the anchors or drop.
 type rereadUnits struct {
-	bs  []byte
-	rs  []rune
-	end int
+	bs    []byte
+	rs    []rune
+	end   int
+	units bool
+	// keep reports, by rule ID of the strict program, the pass-independent rules whose entries a
+	// recovery pass can read (program.Rule.PassIndependent); nil keeps no entry.
+	keep []bool
+	// memo holds the kept entries below the base of the parse's memo, under their keys, and
+	// keyBytes the bytes of the keys that they alone hold.
+	memo     *MemoTable
+	keyBytes uint64
 }
 
 // streamLines holds the positions after each newline in [Base, scanned) of a stream buffer, in
