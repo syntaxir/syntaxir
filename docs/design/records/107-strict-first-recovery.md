@@ -524,7 +524,7 @@ Each unit lands with its tests. The shared tests are:
   Also `b` on `&("a" #recover(skip="b")) "b" $$`, which must return the value with the strict error.
 - **R2, the strict-valid differential.** It runs over the recovering grammars: `testdata/recovery/`,
   `examples/minilang/`, the typed fixtures in `internal/testing/codegentest/testdata/typed/`, the codegen route
-  fixtures, `bench/grammars/budget_recover.sxir`, and the corpus grammars that unit C adds. On their accepted inputs,
+  fixtures, `bench/grammars/budget_recover.sxir`, and the corpus grammars that unit C adds in `testdata/recovery/strictfirst/`. On their accepted inputs,
   taken from their test suites and from the sample generator (`pkg/sample`), the parse with recovery on and the
   strict-only parse both equal the oracle in value and errors. The oracle is today's engine parsing $G^k$, the
   grammar with each skip `s` replaced by `_|_ s`, without insertion. Its skips fail first but keep their call sites,
@@ -555,7 +555,7 @@ Each unit lands with its tests. The shared tests are:
 | B. Observation | `TraceEvent.Pass`, profile rows by pass, `LimitError.Pass`, the `ComputeReport` struct of `WithComputeReport` in `pkg/runtime`, the engine, every generated Go parser and the bytecode VMs, the TypeScript `ComputeReport` fields, the callers of the report in the tree (benchmarks, tests, `cmd/sxir`), and `sxir trace`, `profile` and `debug` | E, V | Traces of both passes on every backend. A compute stop names its pass. On every backend, the report's split sums to its total and equals the units of each pass, and a parse without recovery reports all its units as strict |
 | O. Tool surfaces | `-missing-tokens` and `-no-recovery` on `parse`, `debug`, `trace`, `profile`, `explain`, `test`, `editfuzz` and `lsp`. The playground's `missingTokens` and `noRecovery` fields and controls (`cmd/playground`, `site/`, with the playground build pin) | E, B | CLI and playground round trips in the three modes. Precedence over `WithMissingTokens` in both orders. A negative limit is still rejected |
 | P. Proofs | The obligations above | S | Proof review |
-| C. Corpus and measurement | Recovering grammars in `testdata/grammars/` with `#missing` and `#recover` and their suites. The R3 goldens, pinned before E lands. The alpha-parsers check. Measurements of valid inputs with recovery enabled, of invalid inputs, and of the Document transition | Goldens: none. The rest: every unit | The corpus suites and the alpha-parsers check |
+| C. Corpus and measurement | Recovering grammars in `testdata/recovery/strictfirst/` with `#missing` and `#recover` and their suites. The R3 goldens, pinned before E lands. The alpha-parsers check. Measurements of valid inputs with recovery enabled, of invalid inputs, and of the Document transition | Goldens: none. The rest: every unit | The corpus suites and the alpha-parsers check |
 
 S's wording and C's goldens come first, then E. V and D's lookup follow E, V after the lookup it uses. G, T and B
 follow V, D's Documents follow V, and M follows G and T. O follows B, P follows S, and the rest of C follows every
