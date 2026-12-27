@@ -163,11 +163,12 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 	vm.actionExprs = actionExprs
 	for i := range m.Rules {
 		ri := &m.Rules[i]
-		// The recovers mark is the fact of the parses that the module is for (with insertion in an
-		// insertion module), which this program only runs, so it gives both facts of the rule.
+		// The recovers and adoptable marks are the facts of the parses that the module is for (with
+		// insertion in an insertion module), which this program only runs, so each gives both facts of
+		// the rule.
 		r := &state.Rule{
 			ID: i, Name: m.Strings[ri.Name], Scope: vm.scope(ri.Scope, ri.FreshFrame),
-			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Recovers: ri.Recovers, RecoversIns: ri.Recovers, Vars: vm.names(ri.Vars),
+			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Recovers: ri.Recovers, RecoversIns: ri.Recovers, Adoptable: ri.Adoptable, AdoptableIns: ri.Adoptable, Vars: vm.names(ri.Vars),
 		}
 		if ri.Where >= 0 {
 			r.Where = m.Strings[ri.Where]
