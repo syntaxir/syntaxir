@@ -89,11 +89,12 @@ func Recovers(e ast.Expr) bool {
 	return found
 }
 
-// Stream adds to the plan p of the Node table t the body of its start rule r that ParseStream runs
+// Stream adds to the plan p of the Node table t the body of its start rule r that a stream parse runs
 // (plandata.StreamBody), and reports whether it did: the rule is lowered as a framed body (NodeFrameOK), with the
 // capture layout of the rule's body in the table, which the action addresses by slot. The function comes
 // after the others of the plan. A value-free table has the stream body when it keeps checkpoints
-// (lowerdata.Options.Checkpoints): the top call of a recognition that keeps or resumes them runs it.
+// (lowerdata.Options.Checkpoints), as the value-free tables of the generated TypeScript parsers do:
+// the top call of a recognition that keeps or resumes them runs it.
 func Stream(p *plandata.Plan, t *plandata.TableIR, r *plandata.Rule) bool {
 	cr := t.M.Rules[r.ID]
 	if p.Typed || !t.Opts.Node && !t.Opts.Checkpoints || !NodeFrameOK(r, cr) {

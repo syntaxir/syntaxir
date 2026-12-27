@@ -198,9 +198,14 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 	// A start rule with a #stream repetition whose parse may recover keeps a checkpoint at each commit
 	// point of its strict pass, from which its recovery pass resumes, in a stream and in every batch
 	// parse of the rule alike, so that the batch result does not depend on whether the parser has a
-	// stream (spec/runtime/streaming.md#recovery-in-a-stream). Every table then has the stream body of
-	// the start rule, which the top call of a pass that keeps or resumes checkpoints runs.
-	checkpoints := t.Start.Stream && t.startRecovers(progs)
+	// stream (spec/runtime/streaming.md#recovery-in-a-stream): parse and parseRule of each such rule.
+	// Every table that a parse of such a rule enters then has its stream body, which the top call of a
+	// pass that keeps or resumes checkpoints runs (print.TopBodies).
+	views := make([]*common.Program, len(progs))
+	for i := range progs {
+		views[i] = progs[i].View
+	}
+	starts := print.CheckpointStarts(t.Start.Name, views, o.RecognizeOnly)
 	var streams []plandata.Unit
 	for i, table := range labels[:len(mods)] {
 		pr := progs[i].View
@@ -215,13 +220,13 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 		// as their literals, so that the parses without insertion pay nothing for them. The strict
 		// table builds values as the Node table does, for the strict passes of the parses.
 		cfg := plandata.TableConfig{Values: table == "rules" && !o.RecognizeOnly || table == "insRules" || table == "strictRules", Logical: !o.NoLimitControls, Observe: o.Observability,
-			Document: o.Document, Resume: o.Document, Inserts: inserts, Deep: true, Checkpoints: checkpoints}
+			Document: o.Document, Resume: o.Document, Inserts: inserts, Deep: true, Checkpoints: starts != nil}
 		if inserts {
 			cfg.Guards = lowerdata.GuardsNone
 		}
 		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true, IR: flowplan.TableOf(mods[i], cfg)}
-		if checkpoints {
-			u.Streams = []*plandata.Rule{pr.ByName[t.Start.Name].PlanRule()}
+		for _, r := range print.TopBodies(table, pr, t.Start.Name, starts) {
+			u.Streams = append(u.Streams, r.PlanRule())
 		}
 		for j, r := range all {
 			_, operatorsRule := r.Def.Expr.(*ast.OperatorsRule)
@@ -249,17 +254,6 @@ func (t *Target) Cores(mods []*core.Module) (*plandata.Cores, error) {
 	}
 	c.Units = append(c.Units, streams...)
 	return c, nil
-}
-
-// startRecovers reports whether a parse of the start rule may run a recovery pass: in one of the
-// programs progs, the rule or a rule it calls has a #recover, or a #missing site.
-func (t *Target) startRecovers(progs []codegen.Checked) bool {
-	for _, c := range progs {
-		if r := c.View.ByName[t.Start.Name]; r != nil && (r.Recovers || r.Missing) {
-			return true
-		}
-	}
-	return false
 }
 
 // Printing is the step print-ts: it prints the files of the TypeScript parser of the target of the
