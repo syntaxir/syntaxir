@@ -154,8 +154,11 @@ const (
 	// by the analysis of either recovery program, not that of the program the parse runs.
 	PassRecoveryBitsJoined
 	// PassRereadCounted keeps the whole input of a reader parse in the window of its strict pass,
-	// counted in the memory of the strict pass, instead of keeping what the watermark drops aside.
+	// which it can never drop, instead of keeping what the watermark drops aside.
 	PassRereadCounted
+	// PassRereadUncounted keeps the units that the strict pass of a reader parse keeps for its
+	// recovery pass outside its memory count, and never drops them.
+	PassRereadUncounted
 	// PassRecoveryDropAllEqual leaves out every recovered error equal to the strict pass's error
 	// after it, not the first alone.
 	PassRecoveryDropAllEqual

@@ -36,15 +36,41 @@ func RecoveryEnabled(o ParseOptions, prog *SharedProgram, start string) bool {
 }
 
 // KeepForReread makes the strict pass of a reader parse keep the units that its watermark drops
-// (Input.reread), for a recovery pass that reads the input again from its start. The window and the
-// memory count of the strict pass stay those of the parse with recovery off.
-func (p *Parser) KeepForReread() { p.reread = &rereadUnits{} }
+// (Input.reread), for a recovery pass that reads the input again from its start. The window of the
+// strict pass stays that of the parse with recovery off; its memory count holds the kept units
+// too, as long as they keep it within the limit.
+func (p *Parser) KeepForReread() { p.reread, p.rereadDropped = &rereadUnits{}, false }
+
+// rereadBytes returns the bytes of the units kept for the recovery pass (KeepForReread), which
+// the memory count of the parse holds.
+func (p *Parser) rereadBytes() uint64 {
+	r := p.reread
+	if r == nil || p.tune.PassMut == PassRereadUncounted {
+		return 0
+	}
+	return uint64(len(r.bs)) + 4*uint64(len(r.rs))
+}
+
+// dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
+// passes the memory limit: the parse then runs its strict pass alone (RereadDropped). It reports
+// whether it dropped them. It is safe on a nil receiver.
+func (p *Parser) dropReread() bool {
+	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
+		return false
+	}
+	p.reread, p.rereadDropped = nil, true
+	return true
+}
+
+// RereadDropped reports that the parse dropped the units that it kept for its recovery pass, which
+// then does not run: a strict pass that fails returns its error.
+func (p *Parser) RereadDropped() bool { return p.rereadDropped }
 
 // MoveInput moves the input of p, a parser whose strict pass has ended, to q, the parser of the
 // recovery pass, which reads it from its start: the input that p has decoded or read stays decoded
 // and read, so a reader is not read again. The units that the strict pass of a reader parse let go
 // below its floor (KeepForReread) join the window again, which then starts at the start of the
-// input, so the recovery pass counts them in its memory from its start. The buffers of the input then belong to q, whose
+// input. The buffers of the input then belong to q, whose
 // scratch keeps them for later parses when it is released (ReleaseScratch), and p keeps no input.
 func (p *Parser) MoveInput(q *Parser) {
 	if r := p.reread; r != nil {

@@ -85,7 +85,11 @@ func (c *BudgetControl) AttachMemory(p *Parser) {
 
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
-	if used := c.MemoryUsed(); used > c.Limits.Memory {
+	used := c.MemoryUsed()
+	if used > c.Limits.Memory && c.memP.dropReread() {
+		used = c.MemoryUsed()
+	}
+	if used > c.Limits.Memory {
 		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitMemory, Limit: c.Limits.Memory, Used: used}})
 	}
 }
@@ -110,6 +114,7 @@ func (c *BudgetControl) MemoryUsed() uint64 {
 // of missing-token insertion, and the maps of moved nodes and shifts of a Document parse.
 func (p *Parser) heldBytes() uint64 {
 	n := uint64(len(p.In))*4 + uint64(len(p.Offs))*4 + uint64(len(p.Bs)) + uint64(cap(p.Lines))*intBytes
+	n += p.rereadBytes()
 	if p.Reader != nil {
 		n += uint64(p.Reader.Size())
 	}

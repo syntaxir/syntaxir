@@ -8,56 +8,90 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// TestRecoveryPassesReaderMemory checks that the strict pass of a reader parse with recovery
-// enabled counts the memory that the parse with recovery off counts: the input that its watermark
-// drops and that it keeps aside for a recovery pass is no part of its count. Under the least memory
-// limit at which the reader parse of a valid input with recovery off ends, the parse with recovery
-// enabled ends too, in its strict pass, and its mutant that holds the whole input in the window
-// stops at the limit. An invalid input then parses as the string parse does, with the recovery pass
-// reading the input that the strict pass let go.
+// TestRecoveryPassesReaderMemory checks the memory of a reader parse with recovery enabled, whose
+// strict pass keeps the input that its watermark drops for the recovery pass, counted against the
+// memory limit:
+//   - under the least limit at which the parse of a valid input with recovery off ends, the parse
+//     with recovery enabled ends too, as keeping the input would pass the limit and the parse drops
+//     it; the mutant that holds the whole input in the window stops at the limit;
+//   - under the least limit at which the parse of an input that fails late with recovery off
+//     returns its syntax error, the parse with recovery enabled drops the kept input, runs its
+//     strict pass alone and returns that error; the mutant that keeps the input outside the count
+//     runs the recovery pass;
+//   - without a limit, the recovery pass reads the kept input and the parse gives what the string
+//     parse gives.
 func TestRecoveryPassesReaderMemory(t *testing.T) {
 	t.Parallel()
 	prog, _ := compileReaderCommits(t, "rule main = xs:stmt* $$\nrule stmt = name \";\" #missing \"\\n\"?\nrule name = [a-z] [0-9]", 1)
 	valid := strings.Repeat("a1;\n", 4000)
+	invalid := valid + "a1\nb2" + strings.Repeat("a1;\n", 4) + "!"
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {
 		for _, u := range []input.PositionUnit{input.Bytes, input.CodePoints} {
 			t.Run(b.String()+"/"+u.String(), func(t *testing.T) {
-				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8}
-				parse := func(o ParseOptions, limit uint64, in string) error {
+				o := ParseOptions{Backend: b, Unit: u, MissingTokens: 8, Expectations: true}
+				passes := 0
+				parse := func(o ParseOptions, limit uint64, in string) (string, error) {
 					o.Limits.Memory = limit
-					_, err := prog.parseShape(readerShapes[2], in, o)
-					return err
+					passes = 0
+					o.Tune.PassEnd = func(*state.Parser, error) { passes++ }
+					n, err := prog.parseShape(readerShapes[2], in, o)
+					return codegentest.ResultJSON(n, err), err
 				}
 				off := o
 				off.NoRecovery = true
-				lo, hi := uint64(1), uint64(1<<30)
-				if err := parse(off, hi, valid); err != nil {
-					t.Fatal(err)
-				}
-				for lo < hi { // the least limit at which the parse with recovery off ends
-					if mid := lo + (hi-lo)/2; parse(off, mid, valid) == nil {
-						hi = mid
-					} else {
-						lo = mid + 1
+				// least returns the least limit at which the parse of in with recovery off does not
+				// stop at the memory limit.
+				least := func(in string) uint64 {
+					lo, hi := uint64(1), uint64(1<<30)
+					for lo < hi {
+						var le *runtime.LimitError
+						if mid := lo + (hi-lo)/2; func() bool { _, err := parse(off, mid, in); return !errors.As(err, &le) }() {
+							hi = mid
+						} else {
+							lo = mid + 1
+						}
 					}
+					return hi
 				}
-				if hi >= uint64(len(valid)) {
-					t.Fatalf("the parse with recovery off needs %d bytes: it holds the whole input", hi)
+				memoryStop := func(err error) bool {
+					var le *runtime.LimitError
+					return errors.As(err, &le) && le.Kind == runtime.LimitMemory
 				}
-				if err := parse(o, hi, valid); err != nil {
-					t.Errorf("recovery enabled, limit %d: %v", hi, err)
+
+				limit := least(valid)
+				if limit >= uint64(len(valid)) {
+					t.Fatalf("the parse with recovery off needs %d bytes: it holds the whole input", limit)
+				}
+				if _, err := parse(o, limit, valid); err != nil {
+					t.Errorf("valid input, recovery enabled, limit %d: %v", limit, err)
 				}
 				mut := o
 				mut.Tune.PassMut = state.PassRereadCounted
-				var le *runtime.LimitError
-				if err := parse(mut, hi, valid); !errors.As(err, &le) || le.Kind != runtime.LimitMemory {
-					t.Errorf("mutant: %v, want a memory stop", err)
+				if _, err := parse(mut, limit, valid); !memoryStop(err) {
+					t.Errorf("mutant holding the input: %v, want a memory stop", err)
 				}
-				invalid := valid + "a1\nb2" + valid
+
+				limit = least(invalid)
+				want, werr := parse(off, limit, invalid)
+				if isSyntaxErrors(werr) || werr == nil {
+					t.Fatalf("invalid input with recovery off: %s", want)
+				}
+				if got, _ := parse(o, limit, invalid); got != want || passes != 1 {
+					t.Errorf("invalid input, recovery enabled, limit %d: %s in %d passes, want %s in one", limit, got, passes, want)
+				}
+				mut.Tune.PassMut = state.PassRereadUncounted
+				if got, _ := parse(mut, limit, invalid); got == want && passes == 1 {
+					t.Errorf("mutant keeping the input uncounted: %s in one pass", got)
+				}
+
+				if got, err := parse(o, 0, invalid); !isSyntaxErrors(err) || passes != 2 {
+					t.Errorf("invalid input without a limit: %s in %d passes, want the recovered parse", got, passes)
+				}
 				checkReaderMatchesString(t, prog, invalid, o)
 			})
 		}
