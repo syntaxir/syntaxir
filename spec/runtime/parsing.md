@@ -965,8 +965,11 @@ leaders from the analysis with insertion
 leaves unmemoized every inserting rule other than a leader. An inserting leader
 keeps its growths, and the memo answers no call of it: it grows at every call
 that its own growing result does not answer, since what an inserting rule
-matches depends on the insertions already on the path. Such a parse is outside
-the classes of [Classification](#classification).
+matches depends on the insertions already on the path. The result of such a
+call outside every context of growths is stored in the memo as that of any
+leader, and the entries of its recovered errors are taken; the result of a call
+in a context of growths is stored nowhere, so no entries are taken for it. Such
+a parse is outside the classes of [Classification](#classification).
 
 A parser may skip an alternative of a choice by the next character, without
 evaluating it, only where the alternative must begin with a terminal, a
