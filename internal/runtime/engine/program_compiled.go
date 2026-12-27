@@ -396,7 +396,8 @@ func sameRecoveryMarks(m, part *bytecode.Module, recovers bool) bool {
 // memoized or grown as a leader in strict too, except that a leader of m that strict does not
 // grow is memoized only when the grammar memoizes at all: the compiler memoizes every rule that is
 // not a leader exactly when memoization is on (check.Options.DisableMemo), which the rules that are
-// not leaders show. A rule that only one of the modules has is not compared.
+// not leaders show, and is never transient, as ordinary parses would then evaluate it at each call. A
+// rule that only one of the modules has is not compared.
 func strictMemoCovers(m, strict *bytecode.Module) bool {
 	memoizes := func(x *bytecode.Module) (on, known bool) {
 		for i := range x.Rules {
@@ -425,7 +426,7 @@ func strictMemoCovers(m, strict *bytecode.Module) bool {
 		if s == nil {
 			continue
 		}
-		if r.Leader && !s.Leader && s.Memo != memoOn || r.Memo && !s.Leader && !s.Memo || r.Memo && !r.Transient && !s.Leader && s.Transient {
+		if r.Leader && !s.Leader && (s.Memo != memoOn || s.Transient) || r.Memo && !s.Leader && !s.Memo || r.Memo && !r.Transient && !s.Leader && s.Transient {
 			return false
 		}
 	}
