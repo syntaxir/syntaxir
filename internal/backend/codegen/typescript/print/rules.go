@@ -37,7 +37,7 @@ func (g *Generator) startTSTable() bool {
 	g.Exec, g.table = nil, nil
 	name := g.IRTable()
 	if g.stream && !g.deepGen {
-		name = streamTable(g.Table)
+		name = StreamTableOf(g.Table)
 	}
 	t := g.tables.Table(name)
 	if t == nil {

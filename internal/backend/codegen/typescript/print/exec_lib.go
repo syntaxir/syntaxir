@@ -1346,12 +1346,17 @@ var tsDocTarget = func() *Target {
 			if found == "_" {
 				panic("tsgen: the Document's memo.lookup needs its found result")
 			}
-			s, _ := tsTarget.Stmt(c, a, []string{e, "_"}, decl)
-			lhs := found
-			if decl != "" {
-				lhs = decl + " " + found
+			// The recovery pass of a parse with recovery enabled also reads the strict memo's entry of a
+			// pass-independent rule where its own memo has no valid entry (docLookup).
+			rule, ok := strings.CutSuffix(a[0], ".id")
+			if !ok {
+				panic("tsgen: the Document's memo.lookup needs the ID of a rule, not " + a[0])
 			}
-			return s + fmt.Sprintf("\n%s = %s !== null && (%[2]s.vgen === this.memoState.edits.length || this.memoAdvance(%[2]s, this.memoState.edits));", lhs, e), true
+			de, df := e, found
+			if decl != "" {
+				de, df = decl+" "+e, decl+" "+found
+			}
+			return fmt.Sprintf("%s = this.docLookup(%s, %s, %s);\n%s = %s !== null;", de, rule, strings.Join(a[1:4], ", "), a[4], df, e), true
 		}
 		return tsTarget.Stmt(c, a, dst, decl)
 	}

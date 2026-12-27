@@ -125,12 +125,12 @@ rule end missing = m:"." #missing => $m.(missing)`
 
 // TestGeneratedTSMissingTokensConsumer compiles a consumer of a parser of a grammar with #missing under
 // the strictest checks and runs it: the option missingTokens of each entry point, a Document and a
-// stream, MissingTokenLimitError with its limit and position, the rejected limits, and the types of
+// stream, the strict pass's error past the limit, the rejected limits, and the types of
 // the typed values: Missing for missing, ErrorValue for error, narrowed by their type, and the joins
 // with RecoveredError, Missing and null.
 func TestGeneratedTSMissingTokensConsumer(t *testing.T) {
 	t.Parallel()
-	runTSSplit(t, strings.Replace(missingConsumerGrammar, "rule main Out = xs:item*", "rule main Out = xs:item* #stream", 1), common.GenOptions{Start: "main", Types: true, Recognize: true, Document: true, Stream: true}, `import {parseWithOptions, parseValueWithOptions, recognizeWithOptions, createDocument, createStream, MissingTokenLimitError, SyntaxErrors, marshal} from "./parser.ts";
+	runTSSplit(t, strings.Replace(missingConsumerGrammar, "rule main Out = xs:item*", "rule main Out = xs:item* #stream", 1), common.GenOptions{Start: "main", Types: true, Recognize: true, Document: true, Stream: true}, `import {parseWithOptions, parseValueWithOptions, recognizeWithOptions, createDocument, createStream, SyntaxError, SyntaxErrors, marshal} from "./parser.ts";
 import type {Missing, ErrorValue, RecoveredError, Tok, Out} from "./parser.ts";
 declare const process: {stdout: {write(s: string): void}};
 const check = (ok: boolean, what: string): void => { if (!ok) throw new Error(what); };
@@ -155,12 +155,11 @@ if (err !== null && err.type === "missing") {
 }
 // The node of an insertion marshals with the literal expected.
 check(marshal(parseWithOptions("a", {missingTokens: 3}).node).includes('"expected":";"'), "the marshalled missing node");
-// A parse that needs more insertions than the limit fails with MissingTokenLimitError.
+// A parse that needs more insertions than the limit returns the error of its strict pass.
 const over = parseWithOptions("aaa", {missingTokens: 1});
-check(over.node === null && over.error instanceof MissingTokenLimitError, "past the limit: " + over.error?.message);
-const limit = over.error as MissingTokenLimitError;
-check(limit.limit === 1 && limit.position === 2 && limit.message === "missing token insertion limit 1 exceeded at position 2", "the limit error: " + limit.message);
-check(recognizeWithOptions("aaa", {missingTokens: 1}) instanceof MissingTokenLimitError, "recognize past the limit");
+const strict = parseWithOptions("aaa", {withoutRecovery: true});
+check(over.node === null && over.error instanceof SyntaxError && strict.error instanceof SyntaxError && over.error.message === strict.error.message, "past the limit: " + over.error?.message);
+check(recognizeWithOptions("aaa", {missingTokens: 1}) instanceof SyntaxError, "recognize past the limit");
 check(recognizeWithOptions("a;a", {missingTokens: 3}) instanceof SyntaxErrors, "recognize with insertions");
 check(String(parseWithOptions("a", {missingTokens: -1}).error).includes("missing token limit must be nonnegative"), "a negative limit");
 check(String(parseWithOptions("a", {missingTokens: 1.5}).error).includes("missing token limit must be nonnegative"), "a fractional limit");
@@ -173,7 +172,7 @@ check(String(d.parse({missingTokens: 0}).error).includes("cannot change the miss
 // A stream has one limit for all of its elements.
 const s = createStream({missingTokens: 2}).stream!;
 const fed = s.feed(Uint8Array.of(0x61, 0x61, 0x61), true);
-check(fed.state === "failed" && fed.error instanceof MissingTokenLimitError && fed.elements.length === 2, "the stream's limit: " + fed.state + " " + fed.error?.message);
+check(fed.state === "failed" && fed.error !== null && fed.error.message === "missing token insertion limit 2 exceeded at position 2" && fed.elements.length === 2, "the stream's limit: " + fed.state + " " + fed.error?.message);
 process.stdout.write("ok\n");
 `)
 }

@@ -27,25 +27,40 @@ import (
 
 // StreamTable is the label of the table of the stream of a -stream parser: the Node table lowered for
 // a suspended stream (plandata.TableConfig.Suspend). InsStreamTable is the insertion table lowered so,
-// the table of a stream with missing-token insertion enabled.
+// the table of a stream with missing-token insertion enabled, and StrictStreamTable the strict table
+// lowered so, the table of a strict-only stream of a grammar whose strict pass has rule flags of its own.
 const (
-	StreamTable    = "rulesStream"
-	InsStreamTable = "insRulesStream"
+	StreamTable       = "rulesStream"
+	InsStreamTable    = "insRulesStream"
+	StrictStreamTable = "strictRulesStream"
 )
 
-// streamTable returns the label of the table of the stream of the rule table table.
-func streamTable(table string) string {
-	if table == "insRules" {
+// StreamTableOf returns the label of the table of the stream of the rule table table.
+func StreamTableOf(table string) string {
+	switch table {
+	case "insRules":
 		return InsStreamTable
+	case "strictRules":
+		return StrictStreamTable
 	}
 	return StreamTable
+}
+
+// NodeTable reports whether the table table builds the values of the Node runtime for the entry points
+// of the parser: the Node table, the insertion table and the strict table, which parseRule, the typed
+// entry points, a Document and a stream enter.
+func NodeTable(table string) bool {
+	return table == "rules" || table == "insRules" || table == "strictRules"
 }
 
 // streamBodyGens returns the constant of the resumable bodies of the rules of the stream of the rule
 // table table (StreamParser.bodyGens).
 func streamBodyGens(table string) string {
-	if table == "insRules" {
+	switch table {
+	case "insRules":
 		return "insBodyGens"
+	case "strictRules":
+		return "strictBodyGens"
 	}
 	return "bodyGens"
 }

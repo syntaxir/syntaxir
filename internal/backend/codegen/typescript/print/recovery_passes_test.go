@@ -1,0 +1,277 @@
+package print_test
+
+import (
+	"fmt"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/tooltest"
+)
+
+// The passes of a parse with recovery enabled (spec/runtime/parsing.md#strict-first-recovery) in the
+// generated TypeScript parsers: the strict pass, with every #recover inert, no insertion and the
+// leaders of the strict analysis, and the recovery pass after a strict pass that fails. The parsers
+// are compared with the engine, which runs the same passes: the trees, the errors, the recognitions,
+// the compute units and, for Documents, the parses after edits with the parses from scratch.
+
+// recoveryPassCases are the reproductions of the passes: grammars whose strict pass needs the
+// leaders of the strict analysis (leaders, skip leaders), whose #recover in a lookahead recovers
+// without an error (lookahead), whose ordered choice the strict pass decides differently from the
+// recovering parse (ordered choice, recover takes over), whose passes both fail (both fail), that
+// insert (inserts), that recover (recovers, lookahead recovers) and that reach the missing-token limit
+// (limit).
+var recoveryPassCases = []codegentest.Case{
+	{Name: "leaders", Src: "rule a = main \"x\" / a \"w\" / \"a\"\nrule main = &\"(\" \"(\" #missing main / a\n", Inputs: []string{"axw", "ax", "a", "(ax", "("}},
+	{Name: "skip leaders", Src: "rule a = main \"x\" / a \"w\" / \"a\"\nrule main = \"(\" #recover(skip=main \"z\") / a\n", Inputs: []string{"axw", "ax", "a", "(", "(axz"}},
+	{Name: "lookahead", Src: "rule main = !(\"a\" #recover(skip=\"b\")) \"b\" $$\n", Inputs: []string{"b", "a"}},
+	{Name: "ordered choice", Src: "rule main = (\"x\" \";\" #missing / \"x\" \"y\") $$\n", Inputs: []string{"xy", "x;", "x"}},
+	{Name: "recover takes over", Src: "rule main = ((\"a\" \";\") #recover(skip=[^;]* \";\") / \"b\" \"c\" \";\") $$\n", Inputs: []string{"bc;", "a;", "x;"}},
+	{Name: "both fail", Src: "rule main = (\"a\" \";\") #recover(skip=\"b\"+) \"!\" $$\n", Inputs: []string{"bb?", "ac", "a;!", "bb!"}},
+	{Name: "inserts", Src: "rule main = \"x\" \";\" #missing \"y\" $$\n", Inputs: []string{"xy", "x", "xz", "x;y"}},
+	{Name: "recovers", Src: "rule main = ((\"a\" \";\") #recover(skip=[^;]* \";\"))* $$\n", Inputs: []string{"a;b;a;", "x", "a;a;", ""}},
+	{Name: "lookahead recovers", Src: "rule main = &(\"a\" #recover(skip=\"b\")) \"b\" $$\n", Inputs: []string{"b", "a"}},
+	{Name: "limit", Src: "rule main = (\"x\" \";\" #missing)* \"y\" $$\n", Inputs: []string{"xxxxxxxxxxy", "x;x;y", "xy"}},
+	{Name: "strict only", Src: "rule main = (item #recover(skip=[^;]* \";\"))* $$\nrule item = \"a\" \";\" #missing\n", Inputs: []string{"a;a;", "a;b;a;", "a", "a;x", "b"}},
+	// The calls of rule word are pass-independent: the recovery pass of a Document reads the strict
+	// memo's entries of them. Those of rule r are not: a call of r on "b" fails in the strict pass and
+	// matches in the recovery pass.
+	{Name: "pass-independent", Src: "rule main = (item / r)* $$\nrule item = word \";\" #missing\nrule word = [a-z]+\nrule r = \"a\" #recover(skip=[a-z])\n", Inputs: []string{"ab;cd;", "ab;cd", "b", "ab;b", "ab;cd;b;ef;"}},
+}
+
+// recoveryOptions are the options of the comparisons: no limit of missing tokens, which enables
+// recovery for #recover only, and a limit that enables insertion, each with recovery and strict-only.
+var recoveryOptions = []struct {
+	missing int
+	strict  bool
+}{{0, false}, {8, false}, {0, true}, {8, true}}
+
+// TestGeneratedTSRecoveryPasses checks R1 and R3 for the generated TypeScript parsers: on the
+// reproductions (the recovery corpus is TestGeneratedTSRecoveryPassesCorpus), with and without a limit of missing tokens, and strict-only,
+// every parse returns the engine's result, recognition and compute units.
+func TestGeneratedTSRecoveryPasses(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	node := tooltest.RequireNode(t)
+	for _, o := range recoveryOptions {
+		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, common.GenOptions{Expectations: true}, o.missing, o.strict, nil) {
+			t.Errorf("limit %d, strict-only %v: %s", o.missing, o.strict, m)
+		}
+	}
+}
+
+// TestGeneratedTSRecoveryPassesOrdinary is TestGeneratedTSRecoveryPasses for the parsers without
+// limit controls, which count no units.
+func TestGeneratedTSRecoveryPassesOrdinary(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	node := tooltest.RequireNode(t)
+	for _, o := range recoveryOptions {
+		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, common.GenOptions{Expectations: true, NoLimitControls: true}, o.missing, o.strict, nil) {
+			t.Errorf("limit %d, strict-only %v: %s", o.missing, o.strict, m)
+		}
+	}
+}
+
+// TestGeneratedTSRecoveryPassesDocument checks the two memos of a Document (spec/runtime/documents.md#recovery):
+// on the reproductions, with and without a limit of missing tokens, and
+// strict-only, the parses of a Document before and after edits return the parses from scratch of
+// its text, which return the engine's.
+func TestGeneratedTSRecoveryPassesDocument(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	node := tooltest.RequireNode(t)
+	for _, o := range recoveryOptions {
+		for _, m := range codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, common.GenOptions{Expectations: true, Document: true}, o.missing, o.strict, nil) {
+			t.Errorf("limit %d, strict-only %v: %s", o.missing, o.strict, m)
+		}
+	}
+}
+
+// recoveryMutants are changes of the library that break the passes, each with the comparison that
+// must catch it: a strict pass that recovers, a parse that returns the recovery pass's error, a
+// recovery pass whose units start again, a recovered result without the strict pass's error, a
+// recovery pass that returns its stop at the missing-token limit, a strict pass that runs the insertion
+// table, one that runs the Node table instead of the strict table, a strict-only parse that
+// recovers, and a Document whose recovery pass reads the strict memo's entries of every rule, or
+// stores its results in the strict memo.
+var recoveryMutants = []struct {
+	name, from, to string
+	missing        int
+	strict         bool
+	document       bool
+}{
+	{"strict recovers", "p.strict = strict;", "p.strict = false;", 0, false, false},
+	{"recovery error", "if (e instanceof SyntaxError) return passResult(strict, control, document);", "if (e instanceof SyntaxError) return passResult(rec, control, document);", 0, false, false},
+	{"units reset", "if (from !== null) p.continueUnits(from);", "", 0, false, false},
+	{"no strict diagnostic", "const errors = [es, ...withoutFirstEqual(", "const errors = [...withoutFirstEqual(", 0, false, false},
+	{"limit error", "if (rec.stop !== null && rec.stop.err instanceof InsertionLimit) return passResult(strict, null, document);", "", 8, false, false},
+	{"strict inserts", "runPass(g, strictEntry(r, seen, null), true, 0,", "runPass(g, forMissing(r, limit) ?? strictEntry(r, seen, null), true, limit,", 8, false, false},
+	{"plain program", "return r.strict ?? { rule: r, seen, bodyGens };", "return { rule: r, seen, bodyGens };", 0, false, false},
+	{"strict-only recovers", "if ((usedFeatures & featureRecovery) !== 0 && o !== null && o.withoutRecovery) {\n    return true;", "if ((usedFeatures & featureRecovery) !== 0 && o !== null && o.withoutRecovery && false) {\n    return true;", 8, true, false},
+	{"shared memo", "if (this.strictSlots === null || !passIndependent(r)) return null;", "if (this.strictSlots === null) return null;", 0, false, true},
+	{"one memo", "const memo = recovery ? document.recovery : document.strict;\n      memo.slots", "const memo = document.strict;\n      memo.slots", 0, false, true},
+}
+
+// TestGeneratedTSRecoveryPassesMutants checks that the comparisons of the passes catch each of
+// recoveryMutants.
+func TestGeneratedTSRecoveryPassesMutants(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	node := tooltest.RequireNode(t)
+	for _, m := range recoveryMutants {
+		t.Run(m.name, func(t *testing.T) {
+			t.Parallel()
+			var applied atomic.Int32
+			mutate := func(code string) string {
+				if strings.Contains(code, m.from) {
+					applied.Add(1)
+				}
+				return strings.Replace(code, m.from, m.to, 1)
+			}
+			opts := common.GenOptions{Expectations: true, Document: m.document}
+			mism := codegentest.TSParsersRecoveryMismatches(t, node, recoveryPassCases, opts, m.missing, m.strict, mutate)
+			if applied.Load() == 0 {
+				t.Fatalf("no generated parser has %q", m.from)
+			}
+			if len(mism) == 0 {
+				t.Errorf("the comparison does not catch the mutant")
+			}
+		})
+	}
+}
+
+// TestGeneratedTSWithoutRecovery checks the option withoutRecovery: it takes precedence over a
+// positive missingTokens in either order, a negative missingTokens is still an error, a value that
+// is not a boolean is an error, a parser of a grammar with neither #recover nor #missing takes it,
+// and a Document takes it at construction, so that a parse that changes it fails.
+func TestGeneratedTSWithoutRecovery(t *testing.T) {
+	t.Parallel()
+	g := mustParse("rule main = (item #recover(skip=[^;]* \";\"))* $$\nrule item = \"a\" \";\" #missing\n")
+	const script = `import { parseWithOptions, createDocument } from "./parser.ts";
+const show = (r) => (r.node === null ? "null" : "node") + " " + (r.error === null ? "ok" : r.error.name + ": " + r.error.message.replace(/\n/g, " | "));
+console.log("strict", show(parseWithOptions("a;b;", { withoutRecovery: true, missingTokens: 8 })));
+console.log("strict first", show(parseWithOptions("a;b;", { missingTokens: 8, withoutRecovery: true })));
+console.log("strict valid", show(parseWithOptions("a;a;", { withoutRecovery: true })));
+console.log("recovery", show(parseWithOptions("a;b;", { missingTokens: 8 })));
+console.log("negative", show(parseWithOptions("a;", { withoutRecovery: true, missingTokens: -1 })));
+console.log("not boolean", show(parseWithOptions("a;", { withoutRecovery: 1 })));
+const d = createDocument("a;b;", { withoutRecovery: true });
+console.log("document", show(d.document.parse()));
+console.log("document change", show(d.document.parse({ withoutRecovery: false })));
+const r = createDocument("a;b;", {});
+console.log("document recovers", show(r.document.parse()));
+console.log("document change back", show(r.document.parse({ withoutRecovery: true })));
+`
+	got := codegentest.RunTSGrammarScriptWith(t, g, script, common.GenOptions{Start: "main", Document: true, Expectations: true})
+	want := `strict null SyntaxError: 1:3: syntax error: expected end of input, "a"
+strict first null SyntaxError: 1:3: syntax error: expected end of input, "a"
+strict valid node ok
+recovery node SyntaxErrors: 1:3: syntax error: expected end of input, "a" | 1:3: syntax error: expected "a"
+negative null Error: missing token limit must be nonnegative
+not boolean null Error: withoutRecovery must be a boolean
+document null SyntaxError: 1:3: syntax error: expected end of input, "a"
+document change null Error: document parse cannot change recovery
+document recovers node SyntaxErrors: 1:3: syntax error: expected end of input, "a" | 1:3: syntax error: expected "a"
+document change back null Error: document parse cannot change recovery
+`
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	plain := mustParse("rule main = \"a\" $$\n")
+	const plainScript = `import { parseWithOptions } from "./parser.ts";
+for (const x of ["a", "b"]) {
+  const r = parseWithOptions(x, { withoutRecovery: true });
+  console.log(x, r.node === null ? "null" : "node", r.error === null ? "ok" : r.error.message);
+}
+`
+	if got, want := codegentest.RunTSGrammarScript(t, plain, plainScript), "a node ok\nb null 1:1: syntax error\n"; got != want {
+		t.Errorf("grammar without recovery: got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestGeneratedTSDocumentSharesStrictEntries checks that the recovery pass of a Document parse reads
+// the strict memo's entries of pass-independent rules: the second parse of an unchanged text whose
+// strict pass fails reuses entries in both passes, and its recovery pass reuses a strict entry that
+// the recovery memo does not hold.
+func TestGeneratedTSDocumentSharesStrictEntries(t *testing.T) {
+	t.Parallel()
+	g := mustParse("rule main = (item / r)* $$\nrule item = word \";\" #missing\nrule word = [a-z]+\nrule r = \"a\" #recover(skip=[a-z])\n")
+	const script = `import { createDocument } from "./parser.ts";
+const d = createDocument("ab;cd;b;", { missingTokens: 4 }).document;
+const show = () => { const r = d.parse(); const s = d.stats(); return (r.node === null ? "null" : "node") + " " + (r.error === null ? "ok" : r.error.name) + " " + s.memoHits; };
+console.log(show());
+d.edit(8, 8, "x");
+console.log(show());
+`
+	got := codegentest.RunTSGrammarScriptWith(t, g, script, common.GenOptions{Start: "main", Document: true})
+	lines := strings.Split(strings.TrimSpace(got), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("got %q", got)
+	}
+	var hits [2]int
+	for i, l := range lines {
+		var node, err string
+		if _, e := fmt.Sscanf(l, "%s %s %d", &node, &err, &hits[i]); e != nil || node != "node" || err != "SyntaxErrors" {
+			t.Fatalf("line %d: %q", i, l)
+		}
+	}
+	if hits[0] == 0 {
+		t.Errorf("the recovery pass of the first parse reuses no strict entry of word")
+	}
+	if hits[1] <= hits[0] {
+		t.Errorf("the parse after the edit reuses %d entries, the first parse %d", hits[1], hits[0])
+	}
+}
+
+// TestGeneratedTSRecoveredErrorsDrop checks the errors of a recovered result: the strict pass's error
+// leads them, the first recovered error equal to it is dropped and only that one, errors are equal
+// when they have the same position and the same @error messages, or with no messages the same
+// expected items, and a stop at the missing-token limit returns the strict pass's error.
+func TestGeneratedTSRecoveredErrorsDrop(t *testing.T) {
+	t.Parallel()
+	g := mustParse("rule main = l $$\nrule l = \"[\" l \"]\" #missing / \"\"\n")
+	const script = `import { parseWithOptions } from "./parser.ts";
+const show = (r) => (r.node === null ? "null" : "node") + " " + (r.error === null ? "ok" : r.error.name + ": " + r.error.message.replace(/\n/g, " | "));
+for (const x of ["[[", "[", "[[]", "[]"]) console.log(JSON.stringify(x), show(parseWithOptions(x, { missingTokens: 8, expectations: true })));
+console.log("limit", show(parseWithOptions("[[", { missingTokens: 1, expectations: true })));
+console.log("no expectations", show(parseWithOptions("[[", { missingTokens: 8 })));
+`
+	got := codegentest.RunTSGrammarScriptWith(t, g, script, common.GenOptions{Start: "main", Expectations: true})
+	// With expectations, the strict error of "[[" and "[" expects more than the insertions do, so
+	// no insertion error is dropped; that of "[[]" equals the insertion at its end. Without them every
+	// error at one position is equal, and only the first insertion error of "[[" is dropped.
+	want := `"[[" node SyntaxErrors: 1:3: syntax error: expected "[", "]" | 1:3: syntax error: expected "]" | 1:3: syntax error: expected "]"
+"[" node SyntaxErrors: 1:2: syntax error: expected "[", "]" | 1:2: syntax error: expected "]"
+"[[]" node SyntaxErrors: 1:4: syntax error: expected "]"
+"[]" node ok
+limit null SyntaxError: 1:3: syntax error: expected "[", "]"
+no expectations node SyntaxErrors: 1:3: syntax error | 1:3: syntax error
+`
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	// Under an @error label the label is what is reported: the strict error of "[" expects "[" and
+	// the insertion error "]", both hidden by the label, so the insertion error is dropped.
+	labelled := mustParse("rule main = l $$\nrule l = \"[\" l c / \"\"\nrule c = \"]\" #missing @error(message=\"want ]\")\n")
+	const labelledScript = `import { parseWithOptions } from "./parser.ts";
+const s = parseWithOptions("[", { withoutRecovery: true, expectations: true }).error;
+console.log("strict", s.pos, JSON.stringify(s.expected), JSON.stringify(s.messages));
+const r = parseWithOptions("[", { missingTokens: 8, expectations: true });
+for (const e of r.error.errors) console.log(e.pos, JSON.stringify(e.expected), JSON.stringify(e.messages));
+`
+	got = codegentest.RunTSGrammarScriptWith(t, labelled, labelledScript, common.GenOptions{Start: "main", Expectations: true})
+	if want := "strict 1 [\"\\\"[\\\"\"] [\"want ]\"]\n1 [\"\\\"[\\\"\"] [\"want ]\"]\n"; got != want {
+		t.Errorf("labelled: got\n%s\nwant\n%s", got, want)
+	}
+}
