@@ -4,7 +4,8 @@
   control, Decision 1. Amended 2026-12-18: the owner decided the list half of Decision 3 and the acceptance of
   stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
   offsets, and only held joins hold offsets, in Selection rule 3. Amended 2026-12-22: stage 6 is split into 6a,
-  Operators Rules, and 6b, framed bodies)
+  Operators Rules, and 6b, framed bodies). Stage 3 is not accepted yet: its criterion on `Memory` and retained heap
+  is not met for reader input ([Implementation Sequence](#implementation-sequence))
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -1026,6 +1027,17 @@ value (shared job, no window) and in the window that follows its train.
    the other witnesses differ by at most 0.5%, and none rises in `Memory` or in retained heap. The figures of record
    090's witnesses were taken before captures of terminals, classes and `#atomic` expressions kept their offsets, which
    changes the parsers of cue, DuckDB, Go, Python and TypeScript; JSON, CSV and XML generate the same parsers.
+
+   Not met: the criterion on the least `Memory` and the retained heap, for reader input (`ParseValueReader` and
+   `ParseValueReaderAt`). The figures above are of string input, whose texts are slices of the input. The text of a
+   reader's input is a copy that `Memory` counts, and a short text is a slice of one snapshot of up to 1024 bytes,
+   which the next texts share while they lie in it. The dynamic form takes each text at its match, in the order of the
+   input. The offsets form takes it at the store, after the rest of the rule. The key of an object member, for example,
+   is taken after the member's value, so in nested objects each key begins before the snapshot and copies a new one, up
+   to 1024 bytes for a short key, which the string of the node then keeps alive. A captured literal is copied from the
+   input too, where the dynamic form takes the literal's constant. The rise is at most about 1024 bytes for each stored
+   text. It follows from the code and has not been measured. Values, errors and compute units do not change. Stage 3
+   is not accepted, and the setting stays off in every profile, until reader input meets the criterion.
 4. **Fast tier.** Record 092 step 4 prints the lowered module with the fast-tier target. That record's amendment owns
    it.
 5. **Marks and pins**, an amendment of this record: truncation of result storage on backtracking, with a storage
