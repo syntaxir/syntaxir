@@ -145,7 +145,7 @@ type Input struct {
 	ReaderCall   bool
 	readerResult error // most recent caller Read result, before bufio defers its error
 	// observer is the reader of a controlled parse that records each Read result in readerResult,
-	// which MoveInput points at the input of the parser that takes the input over.
+	// which SetMovedInput points at the input of the parser that takes the input over.
 	observer *StreamReaderObserver
 	// readerEnded records that the reader has returned io.EOF, which a Peek of the bufio.Reader
 	// consumes: the bytes it still holds are decided, and no read follows.

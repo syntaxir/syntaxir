@@ -57,7 +57,7 @@ type BudgetControl struct {
 	// counters of the parser attached by AttachMemory (MemoryUsed).
 	memoryCounts
 	// shared is the memory of a batch parse's strict pass that the entries it handed to the recovery
-	// pass keep reachable, besides their table (Parser.HandStrictEntries): their keys, and the
+	// pass keep reachable, besides their table (Parser.TakeStrictEntries): their keys, and the
 	// storage of the values of the strict pass when an entry holds one.
 	shared uint64
 	// memSeen is the memory count at the previous memory check (memoryCheck).

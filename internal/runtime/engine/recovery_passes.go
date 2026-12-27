@@ -214,11 +214,11 @@ func (prog *Program) recoveryBase(o ParseOptions) (*Program, error) {
 // default compute limit, if it has one, caps the recovery pass on its own
 // (state.BudgetControl.AddPass). The new parser reads the entries of p's memo that the recovery pass
 // shares with the strict pass, those of the pass-independent rules that some rule of active reads
-// them for (strictReads, state.Parser.HandStrictEntries); the memory of those entries stays counted.
-// It releases p, whose input it moves. A reader parse commits again (state.Input.ReaderCommits) when
-// commits reads it. When reread is not nil, the recovery pass reads its input from reread, the
-// source read again from its start, with the unit and the input limit of the strict pass, instead
-// of taking the input of p.
+// them for (strictReads, state.Parser.TakeStrictEntries); the memory of those entries stays counted.
+// It releases p, whose input it moves, before it takes the scratch of the new parser. A reader
+// parse commits again (state.Input.ReaderCommits) when commits reads it. When reread is not nil,
+// the recovery pass reads its input from reread, the source read again from its start, with the
+// unit and the input limit of the strict pass, instead of taking the input of p.
 func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b Backend, f state.Family, control *state.BudgetControl, commits bool, reread io.Reader) (*state.Parser, error) {
 	reads, err := active.strictReads(strict, b, f, control)
 	if err != nil {
@@ -228,14 +228,22 @@ func (ps passes) startRecoveryPass(p *state.Parser, strict, active *Program, b B
 	if stats != nil {
 		*stats = state.HandoffStats{Strict: control.MemoryUsed()}
 	}
-	q := state.AcquirePooledParser(&active.sharedProgram)
-	p.HandStrictEntries(q, control, reads)
-	if reread != nil {
-		q.SetReaderInput(reread, p.Unit, control, p.MaxInput)
-	} else {
-		p.MoveInput(q)
+	// What the recovery pass takes from p leaves p's scratch before p releases it, so that the
+	// recovery pass can take that scratch and the two passes do not hold two scratches at once.
+	entries := p.TakeStrictEntries(control, reads)
+	unit, maxInput := p.Unit, p.MaxInput
+	var in state.Input
+	if reread == nil {
+		in = p.TakeInput()
 	}
 	p.ReleaseBatchScratch()
+	q := state.AcquirePooledParser(&active.sharedProgram)
+	q.HandStrictEntries(entries)
+	if reread != nil {
+		q.SetReaderInput(reread, unit, control, maxInput)
+	} else {
+		q.SetMovedInput(in)
+	}
 	q.ReaderCommits = commits
 	control.ReleasePass()
 	if ps.mut != state.PassRecoveryOneBudget {
