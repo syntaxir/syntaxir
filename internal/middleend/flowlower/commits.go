@@ -117,8 +117,9 @@ func (l *lowerer) ruleCall(n *core.Call) code.Expr {
 }
 
 // committedCall returns the call imm of the rule that n calls, committed if n is a committed call,
-// with its guard.
+// with its guard, and marks it if it reads a growing result (prim.RuleCall.Growing).
 func (l *lowerer) committedCall(n *core.Call, imm prim.RuleCall) code.Expr {
+	imm.Growing = l.tab.growing[n]
 	if !l.commitsOn() {
 		return call(flow.OpCallRule, imm)
 	}
