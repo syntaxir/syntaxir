@@ -115,14 +115,17 @@ func lowerFunc(m *code.Module, name string, t ir.ActionExpr, o Options) (*code.F
 	return fn, l, nil
 }
 
-// checkHullKids reports an error unless every call of hull in f takes over elements that action.elemsAbove
-// returned: a local that one let binds to it and nothing assigns again. val.seq takes over its elements as
-// they are, which the targets can do without copying only for the elements gathered for the value (a
-// target reads the elements of another value at the distance of that value).
+// checkHullKids reports an error unless every value that f makes of gathered elements takes them over
+// through hull, from a local that one let binds to a call of action.elemsAbove, that nothing assigns
+// again and that nothing else reads. val.seq takes over its elements as they are, which the targets can
+// do without copying only for the elements gathered for the one value (a target reads the elements of
+// another value at the distance of that value), so f calls val.seq only through hull.
 func checkHullKids(f *code.Func) error {
 	lets := map[string]code.Expr{}
 	bound := map[string]int{}
+	used := map[string]int{}
 	var hulls []*code.Call
+	direct := false
 	code.Walk(f.Body, func(s code.Stmt) {
 		switch s := s.(type) {
 		case *code.Let:
@@ -140,18 +143,38 @@ func checkHullKids(f *code.Func) error {
 			}
 		}
 	}, func(e code.Expr) {
-		if c, ok := e.(*code.Call); ok && c.Callee == "hull" {
-			hulls = append(hulls, c)
+		switch e := e.(type) {
+		case *code.Local:
+			used[e.Name]++
+		case *code.Call:
+			switch e.Callee {
+			case "hull":
+				hulls = append(hulls, e)
+			case action.OpValSeq:
+				direct = true
+			}
 		}
 	})
+	if direct {
+		return fmt.Errorf("lower action expression: %s calls %s other than through hull", f.Name, action.OpValSeq)
+	}
 	for _, h := range hulls {
-		k, ok := h.Args[len(h.Args)-1].(*code.Local)
-		if ok {
+		switch k := h.Args[len(h.Args)-1].(type) {
+		case *code.Local:
 			c, isCall := lets[k.Name].(*code.Call)
-			ok = isCall && c.Callee == action.OpActionElemsAbove && bound[k.Name] == 1
-		}
-		if !ok {
-			return fmt.Errorf("lower action expression: %s calls hull with elements that action.elemsAbove did not return", f.Name)
+			if !isCall || c.Callee != action.OpActionElemsAbove || bound[k.Name] != 1 {
+				return fmt.Errorf("lower action expression: %s calls hull with elements that %s did not return", f.Name, action.OpActionElemsAbove)
+			}
+			if used[k.Name] != 1 {
+				return fmt.Errorf("lower action expression: %s reads the elements that hull takes over %d times", f.Name, used[k.Name])
+			}
+		case *code.Call:
+			if k.Callee == action.OpActionElemsAbove {
+				return fmt.Errorf("lower action expression: %s calls hull with %s inline, not from a local of its own", f.Name, action.OpActionElemsAbove)
+			}
+			return fmt.Errorf("lower action expression: %s calls hull with elements that %s did not return", f.Name, action.OpActionElemsAbove)
+		default:
+			return fmt.Errorf("lower action expression: %s calls hull with elements that %s did not return", f.Name, action.OpActionElemsAbove)
 		}
 	}
 	return nil
