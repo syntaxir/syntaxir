@@ -388,6 +388,16 @@ included, and none in the strict memo. A stream parse shares in the same way the
 entries of the strict memo that start at or after its last
 [commit point](streaming.md#recovery-in-a-stream).
 
+A recovery pass that reads a strict memo memoizes each call of a memoized rule on
+its first call at a position, as a stream and a Document do, rather than on the
+second as a whole-input parse otherwise does, so that the entries of the strict
+pass answer first calls too. Its units are then at most those of the recovery pass
+with an empty memo on every input: its calls are a subset of that pass's, each
+charges the same units, and it evaluates each key at most once. Its memo can hold
+the entries of calls made once at a position, which a parse that defers leaves
+out; they are at most one per key, so the memory stays linear, and they count in
+the parse's memory.
+
 A whole-input parse releases the other storage of its strict pass before the
 recovery pass starts.
 

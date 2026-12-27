@@ -179,6 +179,11 @@ both passes, so a rule that reaches one is shared then.
   under the memo policy of its program. It never stores in the strict memo. Otherwise a pass-independent call that
   the strict pass never stored, because the strict pass never made it at that key, could be evaluated more than
   once in the recovery pass, which breaks the linear bound.
+- **No deferral.** A recovery pass that reads a strict memo memoizes every call of a memoized rule on its first call at
+  a position, where a whole-input parse otherwise defers memoization to the second call. A deferred first call evaluates
+  the rule's body and so never reaches the strict memo, which would leave the strict pass's entries unread on the calls
+  that matter most. It holds on every backend: the engine, the bytecode VMs, and the generated Go and TypeScript
+  libraries. A stream and a Document already memoize on the first call.
 
 This holds in batch parses, Documents and streams alike. The strict memo lookup is one mechanism that the engine and the
 generated libraries share.
@@ -202,13 +207,37 @@ same position, with the same minimum and the same variable values:
 5. So `r`'s outcome, end, value, expectations and examined range are the same function of the input in both
    passes. By the Memoization theorem, answering from the strict entry gives what evaluating `r` gives.
 
-A shared answer counts the units of a memo answer, as any reuse does. So the recovery pass counts less than
-today's recovery parse, by the units of the evaluations that the strict memo answers. When the recovery pass
-starts, a batch parse releases the strict entries of pass-dependent rules, which no later read can reach. So the
-peak memory of a batch parse is the larger of two amounts:
+A shared answer counts the units of a memo answer, as any reuse does. The recovery pass then counts no more units than
+the recovery pass with an empty memo, today's recovery parse, on every input:
+
+- **A subset of the calls.** Each call that the recovery pass makes, the recovery pass with an empty memo makes too, at
+  the same key: a shared answer has the outcome and the end that evaluating the call gives (step 5), so the evaluation
+  after it goes on as there, and the only calls it skips are those that the answered evaluation would have made.
+- **Equal units per call.** A call charges the same units in both, its entry and its memo work; only the evaluation of
+  its body differs, and a shared answer replaces one.
+- **Each key at most once.** With no deferral, the recovery pass evaluates a memoized rule at most once per key outside
+  the contexts of growths: the first call is answered from the strict memo or stores its result in the recovery memo,
+  and every later call at that key is answered from one of them. The recovery pass with an empty memo evaluates each
+  such key at least once.
+
+So the units of the recovery pass are at most those of the recovery pass with an empty memo, lower by the units of the
+evaluations that the strict memo answers. With deferral, the last step fails: a first call answered from the strict memo
+is not recorded as a call, or is recorded where the calls it hides are not, so the adaptive record of first calls
+decides differently from the recovery pass with an empty memo and can evaluate a key twice where that pass memoizes it
+at once.
+
+The store policy is unchanged: of the evaluations of a memoized rule at a key outside every context of growths, only the
+first may leave no result, and the recovery pass leaves none.
+
+When the recovery pass starts, a batch parse releases the strict entries of pass-dependent rules, which no later read
+can reach. So the peak memory of a batch parse is the larger of two amounts:
 - the peak of the strict pass;
 - during the recovery pass, the strict entries of pass-independent rules, plus the recovery memo, plus the recovery
   pass's working state.
+
+The recovery memo can hold more entries than the memo of the recovery pass with an empty memo would: the entries of the
+calls made once at a position, which a deferring parse leaves out. It is still at most one entry per key that the
+recovery pass calls, so it stays linear in the input, and it is counted in the parse's memory like any memo.
 
 ### Units and Limits
 
