@@ -134,13 +134,21 @@ func (ps passes) firstOptions(o ParseOptions) ParseOptions {
 
 // fallsBack returns the syntax error of a pass that ended on p with err when the pass is a strict
 // pass that the recovery pass follows: it failed with a syntax error, which is no stop of the parse
-// (state.Parser.Aborted). It returns nil otherwise.
-func (ps passes) fallsBack(p *state.Parser, err error) *value.SyntaxError {
+// (state.Parser.Aborted). It returns nil and the error of the parse otherwise: err, or, where a
+// recovery pass would follow but the strict pass has dropped what it kept for it, the memory stop of
+// that pass (state.Parser.RecoveryStop).
+func (ps passes) fallsBack(p *state.Parser, err error) (*value.SyntaxError, error) {
 	if !ps.recovers || p.Aborted {
-		return nil
+		return nil, err
 	}
 	e, _ := err.(*value.SyntaxError)
-	return e
+	if e == nil {
+		return nil, err
+	}
+	if stop := p.RecoveryStop(); stop != nil {
+		return nil, stop
+	}
+	return e, err
 }
 
 // recoveryProgram returns the program that runs the recovery pass of a parse of prog with the
@@ -236,7 +244,7 @@ func (ps passes) recoveryParser(p *state.Parser, active *Program, b Backend, f s
 	// What the recovery pass takes from p leaves p's scratch before p releases it, so that the
 	// recovery pass can take that scratch and the two passes do not hold two scratches at once.
 	entries := p.TakeStrictEntries(control, reads)
-	ck := p.TakeCheckpoint()
+	ck := p.TakeCheckpoint(control)
 	unit, maxInput := p.Unit, p.MaxInput
 	var in state.Input
 	if reread == nil {

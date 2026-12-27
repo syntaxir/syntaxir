@@ -52,7 +52,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
 	ps.keepCheckpoints(p)
 	result, err = active.runPrefixPass(p, o, start, input, control, ps.first())
-	strictErr := ps.fallsBack(p, err)
+	strictErr, err := ps.fallsBack(p, err)
 	if strictErr == nil {
 		return result, err
 	}

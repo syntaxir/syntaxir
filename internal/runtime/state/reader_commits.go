@@ -103,16 +103,43 @@ const (
 const PoisonUnit = 0xFF
 
 // BeginCommits prepares the commit points of a parse before its top call: a reader parse runs the call
-// in a committed frame and anchors its start.
+// in a committed frame and anchors its start. When the call resumes from a checkpoint, the input before
+// the commit point is let go first (resumeCommits).
 func (p *Parser) BeginCommits() {
 	p.readerCommits = readerCommits{Anchors: p.Anchors[:0]}
 	p.anchored = nil
 	if p.ReaderCommits {
 		p.anchored = &p.readerCommits
 		p.keepLines = p.Tr != nil
+		if ck := p.StreamResume(); ck != nil {
+			p.resumeCommits(ck)
+		}
 		p.commitCall = true
 		p.Anchor(p.Pos, 0)
 	}
+}
+
+// resumeCommits puts a reader parse whose recovery pass resumes from ck in the state that the strict
+// pass had at the commit point: the watermark is there, and anchors that it has passed hold the line
+// and column of the start of the call and of the end of each item that the resume replays, where the
+// expressions on the path to the streaming repetition begin and record anchors of their own. When the
+// parse reads its source again, it drops the input before the unit before the commit point as it
+// reads it.
+func (p *Parser) resumeCommits(ck *StreamCheckpoint) {
+	f := ck.pos - 1
+	if f <= 0 {
+		return
+	}
+	p.Anchors = append(p.Anchors, Anchor{Pos: 0, passed: true, Line: 1, Col: 1})
+	for _, it := range ck.items {
+		p.Anchors = append(p.Anchors, Anchor{Pos: it.end, passed: true, Line: it.line, Col: it.col})
+	}
+	p.maxAnchors = len(p.Anchors)
+	for p.Loaded() < f && p.fill(min(f, p.Loaded()+rereadReuse)) {
+		p.Discard(min(f, p.Loaded()))
+	}
+	p.Floor = max(p.Floor, min(f, p.Loaded()))
+	p.CommitPoint, p.Memo.Base = ck.pos, ck.pos
 }
 
 // SetCommitCall sets whether the next rule body that starts runs in a committed frame.
@@ -253,18 +280,11 @@ func (p *Parser) dropBelow(w int) {
 		p.pruneBelow(w)
 	}
 	if r := p.reread; r != nil {
-		switch {
-		case !r.units: // the source is read again; the entries are kept (keepBelow)
-		case p.Unit == input.Bytes:
-			r.bs = append(r.bs, p.Bs[r.end-p.Base:f-p.Base]...)
-		default:
-			r.rs = append(r.rs, p.In[r.end-p.Base:f-p.Base]...)
-		}
-		r.end = f
+		r.keepUnits(&p.Input, f)
 		if c := p.Control; c != nil && c.Limits.Memory != 0 {
 			// Keeping them can pass a limit that the strict pass is within.
 			used, rise := c.memoryCheck()
-			for used > c.Limits.Memory && p.dropReread(c.Limits.Memory, used, rise) {
+			for used > c.Limits.Memory && p.dropKept(c.Limits.Memory, used, rise) {
 				used = c.MemoryUsed()
 				c.memSeen = used
 			}

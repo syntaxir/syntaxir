@@ -485,7 +485,7 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	}()
 	ps.keepCheckpoints(p)
 	err = active.runStreamPass(p, o, rule, emit, control, ps.first())
-	strictErr = ps.fallsBack(p, err)
+	strictErr, err = ps.fallsBack(p, err)
 	if strictErr == nil {
 		return err
 	}
