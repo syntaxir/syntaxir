@@ -38,6 +38,14 @@ const (
 	OpSkipValue         = "runtime.skipValue"
 	OpScanEnd           = "runtime.scanEnd"
 	OpEmitStream        = "runtime.emitStream"
+	OpCheckpointOn      = "runtime.checkpointOn"
+	OpResumeTop         = "runtime.resumeTop"
+	OpCheckpointItem    = "runtime.checkpointItem"
+	OpCheckpointSlot    = "runtime.checkpointSlot"
+	OpRestoreItem       = "runtime.restoreItem"
+	OpRestoreSlot       = "runtime.restoreSlot"
+	OpCheckpoint        = "runtime.checkpoint"
+	OpResumeStream      = "runtime.resumeStream"
 	OpAppend            = "runtime.append"
 	OpSetWhere          = "runtime.setWhere"
 	OpDropCreated       = "runtime.dropCreated"
@@ -159,6 +167,14 @@ var imms = map[string]reflect.Type{
 	OpSkipValue:         nil,
 	OpScanEnd:           reflect.TypeFor[Site](),
 	OpEmitStream:        nil,
+	OpCheckpointOn:      nil,
+	OpResumeTop:         nil,
+	OpCheckpointItem:    nil,
+	OpCheckpointSlot:    nil,
+	OpRestoreItem:       nil,
+	OpRestoreSlot:       nil,
+	OpCheckpoint:        nil,
+	OpResumeStream:      nil,
 	OpAppend:            reflect.TypeFor[Spread](),
 	OpSetWhere:          reflect.TypeFor[Chars](),
 	OpDropCreated:       nil,

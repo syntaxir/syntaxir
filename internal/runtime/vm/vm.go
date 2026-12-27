@@ -242,10 +242,10 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 }
 
 // ruleFlow returns the Flow body that a call of r runs in p: its stream body if the call delivers the
-// elements of its #stream repetition, otherwise its Flow body; nil for a rule whose body is the
+// elements of its #stream repetition or records or resumes from its checkpoint (state.Parser.TopBody), otherwise its Flow body; nil for a rule whose body is the
 // expression of its Operators Rule.
 func (vm *Program) ruleFlow(p *state.Parser, r *state.Rule) *xflow {
-	if f := vm.streams[r.ID]; f != nil && p.StreamsIn(r.ID, r.Rec) {
+	if f := vm.streams[r.ID]; f != nil && p.TopBody(r.ID, r.Rec) {
 		return f
 	}
 	return vm.flows[r.ID]
