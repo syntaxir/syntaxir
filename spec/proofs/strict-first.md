@@ -15,7 +15,8 @@ missing tokens.
 A stream gives what the batch parse of its input gives under the commit-point
 rule. A strict-only parse is the strict pass. A compute limit that the options
 give stops the two passes exactly when their total exceeds it, and the default
-budget stops each pass on its own. Each result rests on the existing
+budget stops each pass on its own. A memory limit stops the strict pass
+exactly where it stops the parse with recovery off. Each result rests on the existing
 proofs, applied to each pass on its own. The proof then outlines, as a
 statement still to be proved, the linear bound on the cost of the two passes
 (*Cost*).
@@ -71,13 +72,14 @@ it uses them.
   compute, memory, input or nesting limit, a cancellation, an error of the
   reader, or a run-time error of an action or a predicate), the parse ends with
   that error, and the recovery pass does not run. If the strict pass fails with
-  a syntax error $E_s$, the recovery pass runs. If the recovery pass succeeds,
+  a syntax error $E_s$, the recovery pass runs, unless the parse released what it kept for it
+  under a memory limit (D4). If the recovery pass succeeds,
   the parse returns its value and its diagnostics: $E_s$ first, then the
   recovered errors of the recovery pass in their order, without the first of
   them that is equal to $E_s$, if there is one. Two errors are equal when
   they have the same position and the same messages of `@error` labels and,
-  when they carry no message, the same expected items; the expected items
-  that a label hides are not compared. Later errors equal to $E_s$ are kept. The
+  when neither carries a message, the same expected items. When they carry
+  messages, nothing else is compared. Later errors equal to $E_s$ are kept. The
   dropped error is no diagnostic: a diagnostic callback does not receive it and a
   diagnostic limit does not count it. A stream delivers
   $E_s$ with the first element that the recovery pass delivers, before it,
@@ -98,11 +100,15 @@ it uses them.
   the whole limit of missing tokens and no recovered errors. It stores every
   result that it computes in its own memo, the results of pass-independent
   rules included, and never in the strict pass's memo. A rule is
-  **pass-independent** when no `#missing` literal and no fallible `#recover`
-  is reachable from it through calls, the calls of skips included. A lookup
-  of a call of a pass-independent rule checks the recovery pass's own memo
-  first, and then the strict pass's memo under the rule's identity in the
-  strict program (its StrictID), which names the same rule of $G$: in a batch
+  **pass-independent** when no fallible `#recover` is reachable from it
+  through calls, the calls of skips included, and, when the recovery pass
+  inserts, no `#missing` literal either. So the question is decided per
+  recovery program, as recovery enabled is: without insertion a `#missing`
+  literal is an ordinary literal and does not make a rule pass-dependent. A
+  lookup of a call of a pass-independent rule checks the recovery pass's own
+  memo first, and then the strict pass's memo under the rule's **strict
+  identity**, its identity in the strict program, which names the same rule
+  of $G$: in a batch
   parse and a Document parse every entry of the strict memo, and in a stream
   the entries at positions at or after the commit point of (D6), which are
   the entries that the stream still holds. A lookup of any other rule checks its own memo only.
@@ -122,11 +128,22 @@ it uses them.
   the default budget of a parse of its mode
   ([Default Limits](../runtime/parsing.md#default-limits)), and an explicit
   limit is not per pass.
-  The memory count of the strict pass is that of the parse with recovery off,
-  so a memory limit stops the strict pass exactly when it stops that parse.
-  What a parse keeps only for a possible recovery pass, the input that the
-  parse with recovery off would not hold and the checkpoint of (D6), counts
-  from the start of the recovery pass.
+  A memory limit bounds every parse. The memory count of a parse with
+  recovery enabled is that of the parse with recovery off plus what it keeps
+  only for a possible recovery pass: the input that it retains beyond the
+  window of the parse with recovery off (D6), the checkpoint of (D6), and in
+  a Document the recovery memo (D8). When an observation in the strict pass
+  finds the count above the limit and part of it is kept only for a recovery
+  pass, the parse releases that part first. A Document releases entries of
+  its recovery memo, all of them if need be. Any other parse releases the
+  retained input and the checkpoint, and the release lowers the count. Its
+  strict pass goes on unchanged. If that pass then fails with a syntax error,
+  no recovery pass runs, and the parse ends with the error of the memory
+  limit, marked as a stop of the recovery pass, with the units of the strict
+  pass. The
+  parse stops with the memory limit only when the count without the released
+  part is still above the limit. A memory stop in the recovery pass ends the
+  parse with that error.
   The end of the strict pass is a check point, as the end of a parse is
   ((K) of [Interruptions](interruptions.md#rules-of-the-specification),
   item 6).
@@ -140,22 +157,34 @@ it uses them.
   exact tier, and its outcome and units are those of the exact tier. When the
   fast tier serves a strict pass that fails with a syntax error, it hands the
   exact tier $E_s$, the units of the pass and its entries of pass-independent
-  rules, under their StrictIDs, and the exact tier runs the recovery pass
-  from them.
+  rules under their strict identities. Each entry holds the extent of a
+  match or a failure, without a value: whether the call matched, its end,
+  its farthest failure and its examined range. The exact tier then runs only
+  the recovery pass. A call of that pass answered from a handed-over entry
+  has the extent of the entry and counts the units of one memo hit. The
+  exact tier builds the call's value by an evaluation of the call guided by
+  the handed-over entries, which counts no units.
 - **(D6) Commit points.** In a stream parse and in a batch parse whose start
   rule has a `#stream` repetition $\rho$, let $k$ be the number of iterations
   of $\rho$ that matched in the strict pass. If $k = 0$, the recovery pass
   starts at the beginning of the input. Otherwise, let $c_k$ be the end of
   iteration $k$. The recovery pass then continues the evaluation of the start
-  rule from the **checkpoint** at $c_k$: the state of the strict pass when
-  $\rho$ tries iteration $k + 1$. That state holds the position $c_k$ with its
+  rule from the **checkpoint** at $c_k$: the state of the strict pass at its
+  step after iteration $k$. That step is the attempt of iteration $k + 1$,
+  or, when $\rho$ ended at $c_k$, at the maximum of a `#repeat(n,m)` or after
+  an iteration that matched the empty string, the start of the items after
+  $\rho$. The recovery pass resumes with that step. That state holds the position $c_k$ with its
   line and column, the captures and variables of the start rule's frame, the
   scope of its cuts, the `@error` label in force and the count $k$ of
   iterations. The values of iterations $1$ to $k$ are kept. The checkpoint
   replaces the insertion state with an empty path, the activation of the start
   rule's body that began at its call and no attempts. It holds no recovered
   error, no farthest failure and no memo entry. A stream keeps the checkpoint
-  of its last commit.
+  of its last commit. A parse that reads its input from a reader retains the
+  input from the point where its recovery pass would start, the beginning of
+  the input or $c_k$, until the strict pass ends. The commit points at which
+  a reader parse releases its input ([Reader Input](reader-input.md)) are no
+  resume points: the recovery pass starts only where this rule says.
 - **(D7) Strict-only parses.** A strict-only parse runs the strict pass alone,
   with insertion off whatever limit of missing tokens its options give. It
   returns the strict pass's outcome: its value, or its syntax error, with its
@@ -170,6 +199,10 @@ it uses them.
   for its pass: the strict memo those of a parse without insertion, the
   recovery memo those of the parse's insertion mode. Each edit applies to both
   memos. A parse that does not complete, in either pass, drops both memos.
+  When the start rule has a `#stream` repetition, the strict pass evaluates
+  the call of the start rule at depth 1 and does not answer it from the
+  strict memo, so that the checkpoint of (D6) exists; calls inside it are
+  answered as usual.
 
 ## Lemma 1 (the Strict Pass Is a Parse Without Recovery)
 
@@ -234,7 +267,10 @@ Let $A$ be a pass-independent rule (D3). An entry of a call of $A$ that is
 sound for the strict pass is sound for the recovery pass on the same text.
 
 *Proof.* Let $H$ be the set of rules reachable from $A$ through calls, the
-calls of skips included. No rule of $H$ has a `#missing` literal. Every
+calls of skips included. When the recovery pass inserts, no rule of $H$ has
+a `#missing` literal. When it does not, both analyses are without insertion,
+and a `#missing` literal is an ordinary literal in both: it has the facts of
+its literal and inserts nothing in either pass. Every
 `#recover` in $H$ has a body that the recovery analysis proves always
 succeeds, a **sure** `#recover`. $G$ and $G^s$ differ on the rules of $H$ only
 in the skips of the sure `#recover` nodes.
@@ -246,7 +282,8 @@ the left calls, nullability and first terminals of its body, and not those of
 its skip, since its body always succeeds ((LC) of the [Termination
 proof](termination.md#definitions-from-the-specification)). In $G^s$ the skip
 is `_|_`, which adds nothing either. Insertion changes only the facts of
-`#missing` literals, which $H$ does not have. The analysis removes calls that
+`#missing` literals, which $H$ does not have when the recovery pass inserts;
+without insertion neither analysis changes them. The analysis removes calls that
 it proves unreachable and refines its proofs until the graph of calls is
 stable ([Left Recursion](../language/parser-expressions.md#left-recursion)).
 Removing a call only adds proofs. Restricted to $H$, the graph of $G^s$
@@ -279,20 +316,21 @@ passes. A sure `#recover` matches through its body in every evaluation, by
 [Lemma 3 of the Termination proof](termination.md#lemma-3-sure-success-and-failure),
 and a `#recover` whose expression matches has the same outcome in both passes
 (D2). It never evaluates its skip, so the difference between $G$ and $G^s$ is
-never reached, and it recovers no error. No rule of $H$ is inserting, so in a
-recovery pass with insertion the evaluation reads no part of the insertion
+never reached, and it recovers no error. In a recovery pass with insertion no
+rule of $H$ is inserting, so the evaluation reads no part of the insertion
 state and appends no event ([Rules That Do Not
-Insert](memoization.md#rules-that-do-not-insert)). So $F(\kappa, \lambda)$ and
+Insert](memoization.md#rules-that-do-not-insert)). A recovery pass without
+insertion has no insertion state, and its `#missing` literals match or fail
+as their literals do in the strict pass. So $F(\kappa, \lambda)$ and
 the examined range that Lemma 1 gives for $\kappa$ are the same in the strict
 pass and in the recovery pass. The present set of an entry of a rule on a
 cycle is a set of leaders of that cycle, which are the same in both. Soundness
 ([Sound Entries](memoization.md#sound-entries)) is a statement about
-$F(\kappa, \lambda)$ and that range, so it carries over. The rule of the entry
-is not inserting, as (N) of that proof asks of an entry in a parse with
-insertion.
+$F(\kappa, \lambda)$ and that range, so it carries over. In a recovery pass with
+insertion the rule of the entry is not inserting, as (N) of that proof asks
+of an entry in a parse with insertion; without insertion (N) asks nothing.
 
-The lookup of (D3) finds the strict entry under the rule's identity in the
-strict program, which names the same rule $A$ of $G$ and so the same key
+The lookup of (D3) finds the strict entry under the rule's strict identity, which names the same rule $A$ of $G$ and so the same key
 $\kappa$. The recovery pass stores only in its own memo, so every entry of
 the strict memo was stored by a strict pass and is sound for it. When both
 memos hold an entry of $\kappa$, both are sound for the recovery pass, so
@@ -326,8 +364,11 @@ Let the strict pass succeed. Then the parse with recovery enabled returns, in
 its mode, the strict pass's outcome: its value, its `PrefixResult` or the
 success of a recognition, no `SyntaxErrors`, no insertion, and the strict
 pass's units. That is the outcome of the parse of $G^s$ without insertion,
-with the units of (D4). Whether the strict pass succeeds does not depend on
-the parse mode, the backend, memoization or Document reuse.
+with the units of (D4). In a given mode, whether the strict pass succeeds
+does not depend on the backend, memoization, the reader that supplies the
+input or Document reuse. A prefix parse can succeed where the parse of the
+whole input fails. Under a memory limit the parse stops exactly where the
+parse with recovery off stops.
 
 *Proof.* By (D1) the recovery pass does not run, and by (D4) the driver
 counts nothing, so the parse has the strict pass's outcome and units. By
@@ -347,7 +388,16 @@ theorem that the case names, applied to $G^s$ through Lemma 1.
   theorem](typed-direct.md#theorem-typed-direct-route) gives the conversion of
   that value.
 - **Prefix parses.** A prefix parse is the same evaluation without the test of
-  the end of the input (D5), so the same theorems apply.
+  the end of the input (D5), so the same theorems apply to it in its mode.
+- **Reader input.** The strict pass of a reader parse is a reader parse of
+  $G^s$ without insertion. The [Reader Input
+  theorem](reader-input.md#theorem-reader-parses-follow-string-parses)
+  states that such a parse, which drops the input below each commit point,
+  takes the steps of the parse of the same input as a string. Its proof is
+  open, and this case rests on it. The input that the strict pass retains
+  for a recovery pass (D6) is input that the reader parse with recovery off
+  drops, so by that statement no step of the pass examines it, and retaining
+  or releasing it changes no step.
 - **Streams.** The strict pass of a stream parse runs on $G^s$ without
   insertion. By the [Streaming
   theorem](streaming.md#theorem-stream-parses-follow-batch-parses) it succeeds
@@ -361,7 +411,18 @@ theorem that the case names, applied to $G^s$ through Lemma 1.
   theorem](documents.md#theorem-document-parses-equal-fresh-parses) applies to
   the sequence of strict passes with their edits, and the strict pass returns
   what the strict pass of a parse from scratch of the current text returns.
-  The recovery memo takes no part in it.
+  The recovery memo takes no part in it, so releasing its entries (D4)
+  changes nothing either.
+
+Under a memory limit, the count of the strict pass is the count of the parse
+with recovery off plus what is kept for a recovery pass (D4). At an
+observation above the limit, the parse releases what is kept, which no step
+of the strict pass reads, as the cases above show: the retained input, the
+checkpoint, a copy that the strict pass never reads back, and the recovery
+memo. The count is then that of the parse with recovery
+off, and the parse stops exactly when that count is above the limit. A
+parse that released what it kept goes on with the same strict pass, so it
+succeeds as before.
 
 A fast tier of a generated Go parser that serves the strict pass gives the
 exact tier's strict pass, by obligation (F) below. A pass that it gives up on
@@ -370,9 +431,18 @@ $\square$
 
 **(F) The fast tier.** The proof takes as an obligation of the generated Go
 parser that the strict pass of its fast tier has the outcome of the strict
-pass of its exact tier: the same value or syntax error $E_s$, the same units,
-and memo entries that are sound for the strict pass, stored under the
-StrictIDs of their rules. Its conformance tests check it.
+pass of its exact tier: the same success or syntax error $E_s$ and the same
+units, and, in a parse with recovery enabled whose strict pass fails, it hands
+over exactly the entries of pass-independent rules that
+the strict pass of the exact tier stores, under the strict identities of their
+rules, each with the extent of its outcome and no value (D5). A call of the
+recovery pass answered from such an entry then has the outcome of an answer
+from the exact tier's own entry. Its extent is that of the entry, and it
+counts the units of one memo hit, as that answer does. Its value is built by
+an evaluation of the call that counts no units. The call is pass-independent,
+so by Lemma 2 and the memoization theorem that evaluation has the outcome
+$F(\kappa, 0)$ of the entry's key, whose value the exact tier's own entry
+holds.
 
 ## Theorem 2 (Invalid Inputs)
 
@@ -384,9 +454,12 @@ its value and recovered errors, with $E_s$ first among its diagnostics and
 without the first later error equal to it, and the
 units $U_s + U_r$, where $U_r$ is the units of the recovery pass. If it fails
 with a syntax error or stops at the limit of missing tokens, the parse
-returns $E_s$ with the units $U_s + U_r$. So every parse of an input that the
-strict pass rejects reports $E_s$, unless another fatal stop ends it. $E_s$
-depends only on $G$, the start rule,
+returns $E_s$ with the units $U_s + U_r$. If the parse released what it kept
+for a recovery pass under a memory limit (D4), no recovery pass runs, and the
+parse ends with the error of the memory limit, marked as a stop of the
+recovery pass, with the units $U_s$. So every parse of an input that the
+strict pass rejects reports $E_s$, unless a fatal stop ends it. $E_s$
+depends only on $G$, the start rule, whether the parse is a prefix parse,
 the position unit, $t$ and the recording mode: not on the options of
 recovery, the backend or how the parse is run.
 
@@ -399,7 +472,10 @@ theorem](memoization.md#theorem-memoization-never-changes-the-result), (I3),
 so by Lemma 2 they are sound for the recovery pass. When the fast tier of a
 generated Go parser ran the strict pass, the exact tier starts its recovery
 pass from what the fast tier handed over (D5). By (F) that is $E_s$, $U_s$
-and entries that are sound for the strict pass, so the same holds. The
+and the entries of the exact tier's own strict pass without their values,
+and a call answered from one of them has the extent, units and value of an
+answer from the exact tier's entry. So the recovery pass is the one that the
+exact tier runs after its own strict pass. The
 recovery pass is therefore the memoized parse $\mathcal{M}$ of the recovery analysis, from a
 table of sound entries. The [memoization
 theorem](memoization.md#theorem-memoization-never-changes-the-result), with or
@@ -408,13 +484,19 @@ is the recovery parse of $G$. So the entries that it reads from the strict
 pass change no outcome. No other state of the strict pass reaches it. The
 counter continues (D4), so the units are the sum. $U_r$ counts a memo hit
 for each call answered from a strict entry, so sharing changes the units and
-nothing else. (D1) picks the result.
+nothing else. (D1) picks the result. A reader parse retains its input from
+the point where its recovery pass starts until the strict pass ends (D6), so
+its recovery pass reads the input that the parse of the same input as a string reads, and
+it is the recovery pass of that parse. A parse that released what it kept
+(D4) cannot run its recovery pass, so its failure ends with the memory limit
+of the recovery pass and the units of its strict pass (D4).
 
 $E_s$ is the syntax error of the strict pass, so by Lemma 1 it is that of the
 parse of $G^s$ without insertion. By the [Errors
 theorem](errors.md#theorem-errors-do-not-depend-on-how-a-parse-is-run) that
-error is a function of $G^s$, the start rule, the position unit, $t$ and the
-recording mode. $G^s$ is a function of $G$. The options of recovery do not
+error is a function of $G^s$, the start rule, the mode, the position unit,
+$t$ and the recording mode; the mode enters only through whether the end of
+the input is tested. $G^s$ is a function of $G$. The options of recovery do not
 enter: the strict pass inserts nothing whatever the limit of missing tokens
 (D2), and a strict-only parse runs the same pass (D7). So a failed parse
 reports $E_s$ whether recovery is enabled or not. When both passes fail, the
@@ -440,7 +522,8 @@ depend on the limit either.
 Let $S$ be a start rule with a streaming repetition $\rho$, and let the
 stream parse $\mathcal{S}$ and the batch parse $\mathcal{B}$ of $t$, with the
 same options, both follow (D1) and (D6), within the scope of the [Streaming
-proof](streaming.md#setting). Then $\mathcal{S}$ delivers, in order, the
+proof](streaming.md#setting), and let neither release what it keeps for a
+recovery pass (D4). Then $\mathcal{S}$ delivers, in order, the
 values of the iterations of $\rho$ that match in $\mathcal{B}$: the $k$
 iterations of the strict pass, then those of the recovery pass. It ends as
 $\mathcal{B}$ ends without the start rule's value, with the recovered errors
@@ -448,7 +531,10 @@ of $\mathcal{B}$ in order and, when the strict pass fails and the recovery
 pass succeeds, $E_s$ first among them and without the first later error
 equal to it, which
 $\mathcal{S}$ delivers with the first element of its recovery pass or at its
-end (D1). Every element that it delivers before the strict pass fails is an
+end (D1). When both passes fail, $\mathcal{S}$ has delivered $E_s$ as a
+diagnostic with the first element of its recovery pass, if that pass
+delivered one, and ends with $E_s$, the error of $\mathcal{B}$, which lists no
+diagnostic. Every element that it delivers before the strict pass fails is an
 element of the strict pass.
 
 *Proof.* **The strict pass.** Both strict passes are parses of $G^s$ without
@@ -475,7 +561,11 @@ from its body to $\rho$ and $\rho$, with no growth open and lookahead state
 $0$. By [Lemma 5 of the Streaming
 proof](streaming.md#lemma-5-stream-steps-follow-the-parse-with-its-policy), the
 strict pass of $\mathcal{S}$ is then in the state of the strict pass of
-$\mathcal{B}$ when $\rho$ tries iteration $k + 1$. The only difference is the
+$\mathcal{B}$ at the step after iteration $k$. That step is the same in both:
+whether $\rho$ ends at $c_k$ is decided by $k$, the maximum of its `#repeat`
+and whether iteration $k$ matched the empty string, which are the same in
+both. So both checkpoints are the attempt of iteration $k + 1$, or both are
+the start of the items after $\rho$. The only difference is the
 list of $\rho$, which holds no element in $\mathcal{S}$ and which no later step
 reads. Every part of the checkpoint of (D6) is part of that state, or is set
 by (D6) itself. So the two checkpoints are equal, apart from the list.
@@ -488,7 +578,8 @@ entry, and $\mathcal{S}$ those at positions at or after $c_k$. By Lemma 1 of
 the Streaming proof, no evaluation after the commit begins before $c_k$, so
 $\mathcal{B}$ looks up no strict entry that $\mathcal{S}$ lacks. By Lemma 5
 of that proof, the strict pass of $\mathcal{S}$ stored the entries that the
-strict pass of $\mathcal{B}_s$ stored, and by its Lemma 2 the commits
+strict pass of $\mathcal{B}_s$ of that proof, $\mathcal{B}$ with the stream's
+store policy, stored, and by its Lemma 2 the commits
 dropped none at or after $c_k$. So the recovery passes of $\mathcal{S}$ and of
 $\mathcal{B}$ with the stream's store policy find the same strict entries.
 Those entries are sound for the recovery pass by Lemma 2, so by the
@@ -500,7 +591,8 @@ checkpoint, with these strict entries as the memo that both parses share. A comm
 $c_k - 1$, and by Lemma 1 of the Streaming proof no evaluation after the
 commit examines a slot before $c_k - 1$. So the recovery pass of $\mathcal{S}$
 takes the steps of that of $\mathcal{B}$ with the stream's store policy. It
-delivers the values of the iterations from $k + 1$ on, and it ends as the
+delivers the values of the iterations from $k + 1$ on, none when $\rho$ ended
+at $c_k$, and it ends as the
 recovery pass of $\mathcal{B}$ ends, with its recovered errors in the same
 order. With insertion, the attempts and insertions of the two recovery passes
 are the same by part 4 of the Streaming theorem, from an empty path and the
@@ -516,7 +608,10 @@ parses keep the same diagnostics in the same order, a diagnostic callback
 receives them in that order, and a diagnostic limit counts the same ones.
 When the recovery pass delivers no element, $\mathcal{S}$ delivers $E_s$ at
 its end, before its result (D1), which is where $\mathcal{B}$ reports it
-among the diagnostics of its result.
+among the diagnostics of its result. When the recovery pass fails, both
+parses end with $E_s$ (D1). $\mathcal{S}$ cannot take back the diagnostic
+that it delivered with an element of the recovery pass, and $\mathcal{B}$
+returns no diagnostic with its error.
 
 **Strict elements.** $\mathcal{S}$ runs the recovery pass only after the
 strict pass has failed, so every element delivered before is an iteration of
@@ -534,6 +629,14 @@ $\mathcal{S}$ are those of its two passes, each with the stream's store
 policy and the strict entries that it finds, plus the length of its texts
 (part 3 of the Streaming theorem, for each pass).
 
+The condition on memory is needed. A stream and a batch parse keep different
+amounts for a recovery pass: a stream keeps its window and one checkpoint,
+and a batch parse holds its whole input, or retains a reader's input from its
+resume point (D6). So under a memory limit one of them can release what it
+keeps (D4) where the other does not, and then only the other runs a recovery
+pass; the one that released ends with the memory limit of its recovery
+pass.
+
 ## Theorem 4 (Documents)
 
 A parse of a Document with recovery enabled, after any sequence of edits,
@@ -541,7 +644,8 @@ batches, parses, interrupted parses and aborted parses, returns what a parse
 of its current text from scratch returns, when no limit stops it: in every
 case without insertion, and with insertion as far as the [Documents
 theorem](documents.md#theorem-document-parses-equal-fresh-parses) covers
-insertion.
+insertion. A release of recovery-memo entries under a memory limit (D4)
+changes no outcome.
 
 *Proof.* The strict pass gives the strict pass of a parse from scratch, as in
 Theorem 1, whether it succeeds or fails. If it fails, the recovery pass runs
@@ -562,6 +666,25 @@ requires of the one memo. So the induction of the Documents
 theorem applies to the sequence of recovery passes, and the recovery pass
 returns what the recovery pass of a parse from scratch returns. (D1) picks
 the same result in both parses.
+
+When the start rule has a `#stream` repetition and the strict pass matched
+$k \ge 1$ iterations, the recovery pass resumes from the checkpoint (D6),
+which the strict pass reaches since it evaluates the start call (D8). Each
+evaluation that completed before the checkpoint has the outcome of its
+counterpart in the strict pass from scratch, by the memoization theorem from
+the sound strict memo. So $k$, $c_k$, the values of iterations $1$ to $k$ and
+the captures, variables, cut scope and label of the start rule's frame are
+the same in both, and the two checkpoints are equal. The recovery pass
+evaluates the rest of the start rule from it, on the recovery memo and the
+shared strict entries, both sound. The induction of the memoization theorem
+runs over the evaluations that complete, so it holds of the evaluations after
+the checkpoint, as Theorem 3 uses it for a stream. So this pass also returns
+what the recovery pass from scratch returns.
+
+A release of recovery-memo entries (D4) leaves a subset of a table of sound
+entries, which is sound. So the next recovery pass starts from a sound table,
+and the induction holds as before; only the units of the pass, which depend
+on what the memo holds, can differ.
 
 The memos must stay apart for the rules that are not pass-independent. An
 entry of such a rule in one pass need not be sound for the other: with
@@ -591,8 +714,9 @@ applies to a stream that fails, and the Documents theorem to a parse that
 fails. When $G$ has no `#recover`, $G^s = G$, and the strict analysis is the
 analysis of $G$ without insertion. When $G$ has no `#missing` either, no
 parse of $G$ inserts. So the strict pass is the ordinary parse. Under limits, a strict-only parse
-keeps nothing for a recovery pass (D7), and its memory count is the count of
-the strict pass (D4), so a memory limit stops both alike. A compute limit
+keeps nothing for a recovery pass (D7), so its memory count is that of the
+parse with recovery off, and a memory limit stops it where it stops the
+strict pass of the parse with recovery enabled (Theorem 6). A compute limit
 compares the same units in both, since the strict pass is the first pass
 of the parse with recovery enabled and the default budget applies to it
 alone (D4). $\square$
@@ -642,13 +766,19 @@ included. So the Interruptions theorem applies to each pass as a parse of its
 own, with its units in place of the total, and the decision and the overshoot
 are those of that theorem for each pass.
 
-**Memory.** The memory count of the strict pass is that of the parse with
-recovery off (D4). What the parse keeps only for a recovery pass counts from
-the start of the recovery pass, so the strict pass observes the counts that
-the parse with recovery off observes, at the same checks, and rule (O) of
-that proof stops it exactly when it stops that parse. At the start of the
-recovery pass the count adds what was kept for it, and the next observation
-compares that count with the limit.
+**Memory.** The strict pass takes the steps of the parse with recovery off
+(Lemma 1 and Theorem 1), so it observes its memory at the same checks. At
+each observation its count is that of the parse with recovery off plus what
+is kept for a recovery pass (D4). If that sum is within the limit, so is the
+count of the parse with recovery off, and neither stops. If it is above, the
+parse releases what is kept, and its count is then that of the parse with
+recovery off, so rule (O) of that proof stops it exactly when it stops that
+parse. The release changes no step of the strict pass (Theorem 1). So no
+observation of the strict pass goes on with a count above the limit. A parse
+that released what it kept and whose strict pass then fails ends with the
+memory limit of its recovery pass, and runs none (D4). A recovery pass
+starts with what was kept already counted, and an observation above the
+limit in it ends the parse with the memory limit (D4). So the limit bounds every observation of the parse.
 
 **Interruption.** An interrupted pass returns no partial value (Lemma 3 of
 that proof). The parse returns nothing of the strict pass when the recovery
@@ -688,8 +818,11 @@ theorem](linear-cost.md#theorem-linear-cost) for its program. Then:
 4. the memory of a batch parse is at most the larger of the two passes plus
    the strict entries of pass-independent rules that the recovery pass may
    read, since the rest of the storage of the strict pass is released first
-   (D3), and what is kept for a recovery pass counts only from its start
-   (D4). A Document holds
+   (D3), plus what is kept for a recovery pass (D4): retained reader input
+   and, for a start rule with a `#stream` repetition, the checkpoint, which
+   the parse also holds through the recovery pass with the strict values of
+   iterations $1$ to $k$ (D6). Every observation stays within a memory limit
+   (Theorem 6). A Document holds
    its two memos. A stream holds what the Streaming proof's [memory
    theorem](streaming.md#theorem-memory-of-a-stream) bounds in each pass, plus
    one checkpoint, whose size is that of the start rule's frame at a commit:
@@ -726,6 +859,9 @@ theorem](linear-cost.md#theorem-linear-cost) for its program. Then:
 ## What the Proof Does Not Show
 
 - That each backend follows (D1) to (D8) is its conformance.
+- Reader parses rest on the [Reader Input
+  theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
+  whose proof is open.
 - A Document parse whose recovery pass inserts is covered only as far as the
   Documents theorem covers insertion.
 - A stream is covered within the scope of the Streaming proof. The bound on
