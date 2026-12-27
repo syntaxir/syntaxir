@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -613,5 +614,97 @@ rule gap = "," #missing`)
 		if _, _, err := LoadProgram(encodeCompiled("main", CompiledParse, &bad, ins.Module(), nil)); err == nil || !strings.Contains(err.Error(), "adoptable") {
 			t.Errorf("%s marked adoptable: loaded (%v)", name, err)
 		}
+	}
+}
+
+// TestAdoptableMarksAgree checks that the rules of the closure engine, of a bytecode VM on the
+// program and of one on the loaded compiled grammar carry the same Adoptable facts, by name and
+// value-free twin, in the program and in its insertion program. The module of a program is lowered
+// without its strict program, so the grammars include one with a left-recursion cycle, whose rule
+// name repeats and is quiet in the pass with insertion but not in the strict program, and one whose
+// cycle closes through a skip.
+func TestAdoptableMarksAgree(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		src        string
+		plain, ins []string // the adoptable rules that are not twins
+	}{
+		"no cycle": {`rule main = (kw "1" / kw "2" / name "3" / name "4" / gap) #recover(skip=[^;]* ";")
+rule kw = "if" !idc
+rule idc = [a-z]
+rule name = w "_"?
+rule w = [a-z]+
+rule gap = "," #missing`, []string{"kw"}, []string{"kw", "name"}},
+		"cycle": {`rule main = (kw "1" / kw "2" / name "3" / name "4" / sum "5" / gap) #recover(skip=[^;]* ";")
+rule kw = "if" !idc
+rule idc = [a-z]
+rule name = w "_"?
+rule w = [a-z]+
+rule sum = sum "+" idc / idc
+rule gap = "," #missing`, []string{"kw"}, []string{"kw"}},
+		"cycle through a skip": {`rule main = (kw "1" / kw "2" / name "3" / name "4" / s "5" / gap) #recover(skip=[^;]* ";")
+rule kw = "if" !idc
+rule idc = [a-z]
+rule name = w "_"?
+rule w = [a-z]+
+rule s = "(" #recover(skip=s "z")
+rule gap = "," #missing`, []string{"kw"}, []string{"kw"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			prog := mustCompile(t, tc.src)
+			data, err := prog.Marshal("main", CompiledParse)
+			if err != nil {
+				t.Fatal(err)
+			}
+			loaded, _, err := LoadProgram(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			type rule struct {
+				name    string
+				novalue bool
+			}
+			facts := func(p *Program, b Backend, inserts bool) (map[rule]bool, []string) {
+				if inserts {
+					ins, err := p.insertionProgram()
+					if err != nil {
+						t.Fatal(err)
+					}
+					p = ins
+				}
+				rules, err := p.ruleSet(b, 0, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, names := map[rule]bool{}, []string(nil)
+				for _, r := range rules {
+					if r == nil {
+						continue
+					}
+					got[rule{r.Name, r.Novalue}] = r.AdoptableIn(inserts)
+					if r.AdoptableIn(inserts) && !r.Novalue {
+						names = append(names, r.Name)
+					}
+				}
+				slices.Sort(names)
+				return got, names
+			}
+			for _, inserts := range []bool{false, true} {
+				want, names := facts(prog, Closure, inserts)
+				list := tc.plain
+				if inserts {
+					list = tc.ins
+				}
+				if !slices.Equal(names, list) {
+					t.Errorf("inserting %v: adoptable rules of the closure engine %v, want %v", inserts, names, list)
+				}
+				for which, p := range map[string]*Program{"compiled": prog, "loaded": loaded} {
+					if got, _ := facts(p, BytecodeIterative, inserts); !maps.Equal(got, want) {
+						t.Errorf("inserting %v: facts of the %s module %v, want those of the closure engine %v", inserts, which, got, want)
+					}
+				}
+			}
+		})
 	}
 }
