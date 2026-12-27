@@ -135,14 +135,27 @@ if mg_res_try; then echo "admitted cpu=$mg_cpu"; else echo "refused: $mg_res_why
 // older commits run it beside the current copy, so the tests run it as one of them.
 const earlierMemguardLib = "testdata/queue-scripts-14d494b13/memguard-lib.sh"
 
-// hold writes a reservation of a live job with the given threads (reserve/holders/<pid>).
+// hold writes a reservation of a live job with the given threads (reserve/holders/<pid>). The record is dated as
+// written longer ago than the longest time limit of a plan, so that the holder, which records no deadline
+// (reserve/times/<pid>), has none known: the deadline assumed for it (mg_res_assumed_end) has passed. A test of a
+// deadline writes one (holdUntil) or dates the record anew (holdAdmitted).
 func hold(t *testing.T, mem, pid, start, bytes, threads, class string) {
+	t.Helper()
+	holdAdmitted(t, mem, pid, start, bytes, threads, class, time.Now().Add(-9*time.Hour))
+}
+
+// holdAdmitted writes a reservation like hold, admitted at the time at: the time its record was written.
+func holdAdmitted(t *testing.T, mem, pid, start, bytes, threads, class string, at time.Time) {
 	t.Helper()
 	d := filepath.Join(mem, "reserve", "holders")
 	if err := os.MkdirAll(d, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(d, pid), pid+" "+bytes+" "+threads+" held "+class+" "+start+"\n", 0o644)
+	f := filepath.Join(d, pid)
+	write(t, f, pid+" "+bytes+" "+threads+" held "+class+" "+start+"\n", 0o644)
+	if err := os.Chtimes(f, at, at); err != nil {
+		t.Fatal(err)
+	}
 }
 
 const gbytes = 1 << 30

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,7 +23,7 @@ import (
 // now, its deadline in the given seconds from now. It returns the deadline.
 func holdUntil(t *testing.T, mem, pid, start, bytes, threads, class string, in int64) int64 {
 	t.Helper()
-	hold(t, mem, pid, start, bytes, threads, class)
+	holdAdmitted(t, mem, pid, start, bytes, threads, class, time.Now())
 	now := time.Now().Unix()
 	if err := os.MkdirAll(filepath.Join(mem, "reserve", "times"), 0o755); err != nil {
 		t.Fatal(err)
@@ -337,8 +338,9 @@ func TestReserveBackfillKeepsTheShadowTime(t *testing.T) {
 }
 
 // TestReserveBackfillWithoutAShadowTime checks a job first in line that needs a holder without a deadline to end (a
-// holder of an earlier copy, which records no times, or whose times are another process's): no shadow time is known,
-// and a job that fits passes, however long its limit; its own wait is then bounded by that holder.
+// holder of an earlier copy, which records no times, or whose times are another process's, admitted longer ago than
+// the longest limit of a plan, so that the deadline assumed for it has passed): no shadow time is known, and a job
+// that fits passes, however long its limit; its own wait is then bounded by that holder.
 func TestReserveBackfillWithoutAShadowTime(t *testing.T) {
 	for _, times := range []string{"none", "another process's"} {
 		mem := t.TempDir()
@@ -356,6 +358,72 @@ func TestReserveBackfillWithoutAShadowTime(t *testing.T) {
 		if got := admit(t, mem, job(4, 28800)); got != "admitted cpu=4" {
 			t.Errorf("times %s: a long job beside a holder without a deadline: got %q", times, got)
 		}
+	}
+}
+
+// TestReserveBackfillAssumesTheDeadlineOfAnUndatedHolder checks a job first in line that needs a holder that records
+// no deadline (one of an earlier copy, whose own watch keeps its limit) to end, admitted an hour ago: the holder counts
+// as ending by its admission plus the longest limit of a plan (mg_res_assumed_end), which is the shadow time. A job
+// that would still hold the room then is refused, one that ends by then passes, and a stream of jobs past it leaves
+// the first job its start at that time, however many passed.
+func TestReserveBackfillAssumesTheDeadlineOfAnUndatedHolder(t *testing.T) {
+	mem := t.TempDir()
+	holder, start := liveJob(t)
+	admitted := time.Now().Add(-time.Hour)
+	holdAdmitted(t, mem, holder, start, strconv.Itoa(20*gbytes), "2", "heavy", admitted)
+	shadow := admitted.Unix() + 28800
+	head, hstart := liveJob(t)
+	barrierOf(t, mem, head, hstart, "heavy")
+	waitsFor(t, mem, head, 30*gbytes, 2)
+	got := admit(t, mem, job(4, 28800))
+	if !strings.HasPrefix(got, "refused:") || !strings.Contains(got, "its shadow time") {
+		t.Fatalf("a job that would hold the room past the assumed deadline: got %q", got)
+	}
+	m := regexp.MustCompile(`can start in (\d+)s`).FindStringSubmatch(got)
+	if m == nil {
+		t.Fatalf("a refusal without the shadow time: got %q", got)
+	}
+	if in, _ := strconv.ParseInt(m[1], 10, 64); in < shadow-time.Now().Unix()-5 || in > shadow-time.Now().Unix()+5 {
+		t.Errorf("the shadow time is the holder's admission plus 8 hours, %ds from now: got %q", shadow-time.Now().Unix(), got)
+	}
+	if got := admit(t, mem, job(4, 600)); got != "admitted cpu=4" {
+		t.Fatalf("a job that ends by the assumed deadline: got %q", got)
+	}
+	held := adopt(t, mem)
+	rng := rand.New(rand.NewSource(1))
+	passed, refused := 1, 1
+	for i := 0; i < 30; i++ {
+		got := admit(t, mem, job(1+rng.Intn(6), 300+rng.Intn(40000)))
+		switch {
+		case strings.HasPrefix(got, "admitted"):
+			passed++
+		case strings.HasPrefix(got, "refused:"):
+			refused++
+		default:
+			t.Fatalf("job %d: %q", i, got)
+		}
+		for pid, d := range adopt(t, mem) {
+			held[pid] = d
+		}
+		if rng.Intn(3) == 0 {
+			for pid := range held {
+				end(t, mem, pid)
+				delete(held, pid)
+				break
+			}
+		}
+	}
+	if passed < 5 || refused < 5 {
+		t.Fatalf("the stream admitted %d and refused %d jobs; the test needs both", passed, refused)
+	}
+	end(t, mem, holder)
+	for pid, d := range held {
+		if d <= shadow {
+			end(t, mem, pid)
+		}
+	}
+	if got := headTry(t, mem, head); !strings.HasPrefix(got, "admitted") {
+		t.Errorf("the job first in line at the assumed deadline, after %d jobs passed it: got %q", passed, got)
 	}
 }
 

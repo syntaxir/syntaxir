@@ -167,6 +167,11 @@ mg_hslot_pid=
 mg_hslot_lane=
 mg_hslot_n=
 mg_pid_end=()
+# The longest time limit of a plan, its ceiling (hack/memguard.sh plan tlim), which bounds the deadline assumed for a
+# holder that records none (mg_res_assumed_end).
+mg_time_ceil=28800
+mg_admit_of=()
+mg_admit_at=()
 mg_slot_busy=0
 mg_res_slot_short=
 mg_cpu=
@@ -430,7 +435,7 @@ mg_res_waiter_passes() {
 # holders that still hold then and all the planned jobs that run then, that one included, together, and leaves those
 # of them that queue in its own lane their slots then (mg_res_slot_busy). The room each of them would get by its start
 # then stays its, since holders only leave as time goes on and every later pass is judged beside this one. It returns
-# 1 when the start of one of them is not known (it needs a holder without a deadline to end, or a job before it that
+# 1 when the start of one of them is not known (it needs a holder without a known deadline to end, or a job before it that
 # has no limit, or it must run alone), and nothing passes then. mg_shadow is the start of the first of them (the
 # barrier's job, whose slot mg_res_slot_room checks at that time) when this job passes, the start that refused it
 # when one did, and empty when no start is known.
@@ -552,8 +557,9 @@ mg_res_snap() {
 # and the light ones'). With locked (after mg_res_snap) it removes the records of the dead, and the times of holders that
 # have no record (reserve/times/<pid> of a holder that an older copy removed); a look takes a pid that exists for the
 # holder. It also lists the holders for the shadow time of the barrier (mg_res_shadow): mg_hold_end, the deadline of
-# each (reserve/times/<pid>, written at its admission; empty when it has none, or when the record is not its own),
-# with mg_hold_bytes, mg_hold_cpus and mg_hold_light, and mg_pid_end, the deadline of each by its pid ("none" for none).
+# each (reserve/times/<pid>, written at its admission; when it has none, or the record is not its own, the deadline
+# assumed for it, mg_res_assumed_end, and empty when that has passed too), with mg_hold_bytes, mg_hold_cpus and
+# mg_hold_light, and mg_pid_end, the deadline of each by its pid ("none" for none).
 # The start in a holder record (and in the ledger) is the process
 # start (ps lstart), which tells the process from a later one with its pid; it includes the time the job waited in the
 # queue, so it is no run time: the admission and the deadline come from reserve/times only.
@@ -578,6 +584,7 @@ mg_res_usage() {
     { read -r ta te ts < "$d/times/$p"; } 2>/dev/null || true
     case $te in '' | 0 | *[!0-9]*) te= ;; esac
     [ "$ts" = "$st" ] || te=
+    [ -n "$te" ] || mg_res_assumed_end "$f" "$p" "$st $r"
     mg_hold_end[i]=$te mg_hold_bytes[i]=$r mg_hold_cpus[i]=$c mg_hold_light[i]=0 mg_pid_end[p]=${te:-none}
     [ "$cl" != light ] || mg_hold_light[i]=1
     i=$((i + 1))
@@ -589,6 +596,31 @@ mg_res_usage() {
       [ -f "$d/holders/${f##*/}" ] || rm -f "$f"
     done
   fi
+}
+
+# mg_res_assumed_end RECORD PID KEY sets te, for a holder that records no deadline of its own (reserve/times/<pid>), to the
+# deadline that it is assumed to have: its admission, the time its holder RECORD was written (once, at its admission or
+# its rerun's, by every copy of this file), plus the longest time limit of a plan (mg_time_ceil). A holder of an
+# earlier copy, which records no times, has a deadline that its own watch keeps, the limit of its plan from its
+# admission, so that it ends by then; only a limit that the job declares longer (SXIR_TIME_LIMIT) or that grows
+# for a share below its plan (mg_res_try) may outlast the assumption. Such a holder, alive past its assumed deadline,
+# has none again (te empty), so that the barrier's job waits for its end as for an unknown one. Without it, the
+# barrier's job that needs such a holder to end would have no shadow time, and the jobs that pass it as they fit
+# could keep it waiting for as long as they keep coming. The admission is read once for the holder's reservation (its
+# PID, and a KEY of its start and bytes, which a rerun's admission changes, as it reserves more than it passed), so
+# that a look starts no process for it after the first.
+mg_res_assumed_end() {
+  local m
+  if [ "${mg_admit_of[$2]:-}" = "$3" ]; then
+    m=${mg_admit_at[$2]}
+  else
+    m=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true)
+    case $m in '' | *[!0-9]*) return 0 ;; esac
+    mg_admit_of[$2]=$3 mg_admit_at[$2]=$m
+  fi
+  te=$((m + mg_time_ceil))
+  mg_clock
+  [ "$te" -gt "$mg_clock" ] || te=
 }
 
 # mg_res_head_fits BYTES THREADS CLASS ADDB ADDC ADDL AT returns 0 when the barrier's job (its memory BYTES, the THREADS
@@ -620,9 +652,10 @@ mg_res_head_fits() {
 
 # mg_res_shadow BYTES THREADS CLASS sets mg_shadow to the shadow time of the barrier's job: the earliest time, now or
 # a deadline of a holder, at which it fits (mg_res_head_fits) once the holders whose deadlines have come have ended.
-# The deadlines are kept (the watch stops a job at its deadline), so the barrier's job can start by then, whatever
-# else happens, as long as no job admitted meanwhile holds what it needs then (mg_res_judge). mg_shadow is empty
-# when the job needs a holder without a deadline to end, so that no time is known.
+# The deadlines are kept (the watch stops a job at its deadline, and that of an earlier copy by the deadline assumed
+# for it, mg_res_assumed_end), so the barrier's job can start by then, whatever else happens, as long as no job
+# admitted meanwhile holds what it needs then (mg_res_judge). mg_shadow is empty when the job needs a holder without
+# a deadline to end (one that outlived the deadline assumed for it), so that no time is known.
 mg_res_shadow() {
   local i e
   mg_shadow=
@@ -856,7 +889,7 @@ mg_res_judge() {
   # past its shadow time (mg_res_shadow), the time by which the deadlines of the holders free what the barrier's job
   # needs: when this job ends by then (its deadline, mg_res_end, is no later), or when the barrier's job fits at that
   # time beside this job too. Each job admitted so keeps the shadow time where it was, so the barrier's job starts by
-  # it however many pass. With no shadow time (the barrier's job needs a holder without a deadline to end), the job
+  # it however many pass. With no shadow time (the barrier's job needs a holder without a known deadline to end), the job
   # passes unless it would take the barrier's job's slot (below): the wait of the barrier's job is then bounded by that holder's end and the longest deadline that was set
   # before it, past which the shadow time is known. While a landing train's job holds the barrier, every waiting job
   # of a train that came before this one is kept from delay or loss in place of the barrier's job alone, with the
@@ -927,10 +960,11 @@ mg_res_judge() {
 # starts later than its planned start or gets less memory, fewer threads of its plan or no slot for it
 # (mg_res_train_guard), and only with those starts known; SXIR_MEM_BARRIER_BYPASS does not bound those passes. A deadline is the time limit of the plan (hack/memguard.sh plan tlim: at most 8 hours unless SXIR_TIME_LIMIT
 # declares a longer one), grown for a job first in line that starts with fewer threads than its plan, or the time a
-# rerun has left; the watch of a job stops it at its deadline. A holder without a
-# deadline (one of an earlier copy of the scripts) leaves no shadow time while the barrier's job needs it to end, and
-# jobs then pass as they fit and leave it its queue slot: the wait is bounded by that holder's end and the longest deadline of the jobs that passed
-# before it. A later waiter never takes the barrier from it, and the next barrier starts at zero passes. A waiter
+# rerun has left; the watch of a job stops it at its deadline. A holder that records no deadline (one of an earlier
+# copy of the scripts) counts as ending by its admission plus the longest limit of a plan (mg_res_assumed_end), which
+# its own watch keeps unless its job declared a longer limit. One that outlives that leaves no shadow time while the
+# barrier's job needs it to end, and jobs then pass as they fit and leave it its queue slot: the wait is bounded by
+# that holder's end and the longest deadline of the jobs that passed before it. A later waiter never takes the barrier from it, and the next barrier starts at zero passes. A waiter
 # that reserves, ends or dies leaves the order. An exclusive job (a timed run) does not wait
 # for a barrier and does not count as a pass: it needs the machine alone, and the test slots it waits for
 # stay closed while it is queued.
@@ -946,7 +980,7 @@ mg_res_judge() {
 # planned jobs that run then, together, with the threads of their plans and their slots, whatever
 # SXIR_MEM_BARRIER_BYPASS; or it is a light job within the reserves of the light jobs, which a heavy train job cannot
 # use; and an exclusive one ignores it. A train's job guards only the train jobs that came before it. While the start
-# of any of them is not known (it needs a holder without a deadline, or a job before it without a limit, to end) or
+# of any of them is not known (it needs a holder without a known deadline, or a job before it without a limit, to end) or
 # one must run alone, no other job passes. A train's job that fits passes the barrier of a job of no train without
 # counting. So the room beside a train's large jobs stays in use while they wait, and none of them starts later than
 # its planned start or gets less for a pass.
@@ -963,7 +997,8 @@ mg_res_judge() {
 # once a poll (BENCHLOCK_POLL seconds, default 20) and only while its queue lets it, and every other job of this file
 # corrects the state at its own try. An earlier copy whose barrier's job plans at its threads
 # (SXIR_CPU_AT_PLAN=1) reads those passes as used up and starts with half its plan. The earlier copies keep the holder
-# records as they are, and do not read reserve/times; their holders have no deadline here.
+# records as they are, and do not read reserve/times; their holders have the deadline assumed for them here
+# (mg_res_assumed_end).
 #
 # A barrier that an older copy of this file wrote (a live pid with no state and no waiter record of its own)
 # is obeyed as it is, with no pass, until its job removes it; the waiters queue behind it in their order.
@@ -998,7 +1033,7 @@ mg_res_try() {
     elif [ "$bclass" = alone ] || [ "$bclass" = exclusive ]; then
       mg_res_why="a job that must run alone ($bclass) is first in line, and no job passes it"
     elif [ -n "$mg_res_oldest_train" ] && [ -z "$mg_shadow" ]; then
-      mg_res_why="a landing train's job is first in line, and a waiting job of a train needs a holder without a deadline, or a train's job before it without a limit, to end, or must run alone, so no bound on its wait is known and no job passes it"
+      mg_res_why="a landing train's job is first in line, and a waiting job of a train needs a holder without a known deadline, or a train's job before it without a limit, to end, or must run alone, so no bound on its wait is known and no job passes it"
     elif [ -n "$mg_res_oldest_train" ] && [ "$mg_res_slot_short" != 1 ]; then
       a=none; [ -z "$mg_end" ] || a="in $((mg_end - mg_clock))s"
       mg_res_why="a landing train's job is first in line, a waiting job of a train can start in $((mg_shadow - mg_clock))s (its shadow time, with the train jobs before it planned first, in arrival order), and this job would still hold then what the jobs of trains that run then need together, memory, threads of their plans or a slot (its own deadline: $a)"

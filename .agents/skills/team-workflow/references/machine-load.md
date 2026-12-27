@@ -214,9 +214,11 @@ jobs, and a different light slot count changes which light slots a job may take.
   the holders then, plus the moment a stopped job takes to end; timed runs and a landing train's jobs,
   which go first, aside. A deadline is the job's time limit (below: at most 8 hours unless
   `SXIR_TIME_LIMIT` declares more), grown for a job first in line that starts with fewer threads than its
-  plan, or what a rerun has left. A holder without a deadline (one of an older copy of
-  the scripts, which records no times) leaves no shadow time while the barrier's job needs it to end: jobs
-  that fit then pass when they leave it its slot, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
+  plan, or what a rerun has left. A holder that records no deadline (one of an older copy of the scripts,
+  which records no times) counts as ending by its admission (when its holder record was written) plus the
+  8 hours, a deadline its own watch keeps unless its job declared a longer limit. Only one that outlives that
+  leaves no shadow time while the barrier's job needs it to end: jobs that fit then pass when they leave it
+  its slot, and the wait is bounded by that holder and the deadlines of those jobs. Earlier copies
   of `hack/memguard-lib.sh` count passes in `reserve/barrier.state` against a fixed limit; the state always
   holds more passes than any such limit, so they let no job pass a barrier by their count (the light reserves
   aside). One that is first to see a new barrier resets the state, and may then let up to its limit pass
@@ -242,7 +244,7 @@ jobs, and a different light slot count changes which light slots a job may take.
   later job may start in a gap before a large earlier one, as the queue lets it. At each of those
   starts before the job's own deadline, the job must fit beside the train jobs that run then, together, and
   leave them their slots. `SXIR_MEM_BARRIER_BYPASS` does not cap these passes. While the start of any of them
-  is not known (it needs a holder without a deadline, or a train job before it without a limit, to end) or
+  is not known (it needs a holder past the deadline assumed for it, or a train job before it without a limit, to end) or
   one must run alone, nothing passes. So the room beside a train's large jobs stays in use while they wait,
   and no train job starts later than its planned start or gets less for a pass.
   Running jobs are not stopped, and the waiters it passes keep their order. `benchlock.sh` keeps its own order by
