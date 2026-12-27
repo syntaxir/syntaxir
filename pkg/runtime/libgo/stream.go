@@ -729,7 +729,7 @@ func (p *Parser) streamFill(n int) bool {
 	s := p.Stream
 	u := n
 	if p.unit == sxirinput.CodePoints && n > p.posFast &&
-		(p.units.adaptive && defaultBudget(uint64(n)) > p.units.limit || s.maxInput > 0 && n > s.maxInput) {
+		(p.units.adaptive && p.units.passBudget(uint64(n)) > p.units.limit || s.maxInput > 0 && n > s.maxInput) {
 		// A character is at least one byte, so the units demanded are at most n: only a demand
 		// that n would raise the budget for or fail is counted.
 		u = p.streamPosition(n-1) + 1
