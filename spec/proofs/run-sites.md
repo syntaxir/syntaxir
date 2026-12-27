@@ -358,17 +358,28 @@ sites, in every kind of parse they run, and the generated parsers:
   again, since no walk returns before a commit, so Lemma 1 holds of the
   records that remain, and Lemmas 2 and 3 count fewer evaluations.
 - **Documents.** The records of a parse last for that parse: a parse of an
-  [incremental document](../runtime/documents.md) starts without them. A
-  repetition that the document resumes is not walked as a run site in that
-  parse, and runs as an ordinary repetition, which the lemmas do not need.
-  Every other site walks as in a fresh parse.
+  [incremental document](../runtime/documents.md) starts without them, with
+  every site hot before its first walk and every walk recording from its first
+  iteration. A repetition that the document resumes reuses the recorded
+  iterations of the document where it can, and the iterations that it evaluates
+  instead form a walk of the site from the first of them, in which the reused
+  iterations are a segment ([Run Sites](../runtime/parsing.md#run-sites)).
+  Lemma 1 holds of the records that such a walk makes, since the reused
+  iterations give what evaluating them would
+  ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)): the
+  rest of the walk from each visit is the same either way. A site that is hot
+  from the start only adds walks that keep records, and a walk that records from
+  its first iteration only records more positions, so Lemmas 2 and 3 hold with
+  the term for the walks before the site turns hot set to zero. A walk that
+  takes a record there shares the recorded suffix of values and counts no unit
+  for it, so the copies of [Values](#values) add nothing to the units of a
+  Document parse.
 
 - **Generated parsers.** Parsers generated as Go or TypeScript source keep
   the records of run sites as the engine does, with the same threshold, keys
   and records, in a batch parse, a typed parse (Go), a stream (Go), whose
-  records are dropped as above, and a Document, which resumes repetitions as
-  the engine's Document does: a walk that resumes its run is no walk of the
-  run site, and every other walk walks as in a fresh parse. The lemmas hold of them
+  records are dropped as above, and a Document, which resumes repetitions and
+  keeps the records of its sites as the engine's Document does. The lemmas hold of them
   as of the engine: they rest on what a walk records and reuses, which the
   generated runtimes do as the engine's walk operations do.
 
@@ -477,9 +488,11 @@ it within each copy. The same sharing of elements between lists already happens 
 memo entries and the records of run sites share. $\square$
 
 Which positions have records, and the hot state of the site, decide only which walks find a record,
-never what a record holds, so none changes the result of a parse. A record is looked up and made only
-when no [document](../runtime/documents.md) run resumes the repetition, and the records last for one
-parse.
+never what a record holds, so none changes the result of a parse. In a
+[document](../runtime/documents.md) parse a repetition that resumes a run walks the site from the first
+iteration that it evaluates, and the iterations that it reuses after that are a segment of the walk, which
+give what evaluating them would ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)), so
+its records are those of a walk that evaluates every iteration. The records last for one parse.
 
 ## Lemma 5 (Cost of Scan Records)
 
@@ -630,11 +643,11 @@ of a later position, at most one element for each iteration that the record answ
 A parse with missing-token insertion keeps no records and is outside the classes.
 
 **Documents that resume repetitions.** Lemmas 6, 7 and 8 hold in a parse of a document that resumes
-repetitions, for the walks and the evaluations that resume none. A walk that resumes its run is no
-walk of the site ([Scope](#scope), *Documents* and *Generated parsers*): it looks up and stores no
-record (Lemma 4 and *Which positions have records* after it). The hot state of a site only turns on
-and a slot only moves from fresh to visited to recorded, so whatever such a walk notes there can only
-let the other walks take records sooner, which the counts of the proofs allow. The other walks of
+repetitions, for the walks and the evaluations that resume none. The iterations that a resumed
+repetition evaluates are a walk of its site too ([Scope](#scope), *Documents*), and those that it reuses
+are no evaluations. The hot state of a site only turns on and a slot only moves from fresh to visited to
+recorded, so whatever such a walk notes and records there can only let the other walks take records
+sooner, which the counts of the proofs allow. The other walks of
 the site from a start therefore meet the hot states, slots and records that the proofs follow, and
 the bounds hold of them as in a parse that resumes nothing. A walk of a scan site that falls short of
 its minimum stores no record in any parse when it builds a value, and neither a run nor a record when

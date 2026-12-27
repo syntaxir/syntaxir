@@ -85,10 +85,12 @@ Each assumption names the place where it is stated or argued, and what the repos
     are at most $W_r$ plus a constant times $L_s + 1$ for each entry that the parse stores. $W_r$
     and $Q$ grow with the entries that earlier texts left at a position.
   - $X_{\text{search}}$: by the operations of runs in
-    [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), the search and
-    the check after it pass each recorded iteration of the previous parse at most twice in a parse,
-    so $X_{\text{search}}$ is at most twice the number of those iterations, which the previous parse
-    recorded and $P$ need not reuse.
+    [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), each search and
+    each span that a run reuses takes work logarithmic in the length of a recorded run, which is
+    at most $\hat{n} + 1$ iterations of the text that recorded it. A run makes at most a constant
+    number of searches for each iteration that it evaluates and for its entry, and reuses at most
+    two spans but for those that its upper bound cuts, so $X_{\text{search}}$ is at most a constant
+    times $U$ times the logarithm of the longest recorded run, a factor that $U$ does not bound.
   - $X_{\text{slots}}$: by Lemma 12 of Linear Cost it is at most $2 (\hat{n} + G)$, where $G$ is the
     gap that deletions leave in the slots of the memo, a bound in the length of the table, not in
     $U$.
@@ -188,22 +190,23 @@ iteration, which counts no unit and copies no element
 that are a constant number, each at most $m + 1$ iterations, and every other event of the parse is
 a constant for each position, so $U_0 \le c \cdot m$.
 
-A Document resumes its own records instead. Outside a lookahead, a run site that a Document can
-resume is resumed as a run of the Document ([Run Sites](../runtime/parsing.md#run-sites)), and its
-walks are not recorded as those of a run site
-([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)). The first parse of
-$x^m$ therefore walks `e*` from each $i < m$ through its $m - i$ iterations and records each run of
-at least 16 iterations ([Reuse Model](../runtime/documents.md#reuse-model)). The appended `x` is an
+A Document records its own runs besides. The first parse of $x^m$ walks `e*` from 0 through its $m$
+iterations, and the walk from each later $i < m$ takes the record of the site at $i$, which gives its
+run the $m - i$ iterations of the rest ([Reuse Model](../runtime/documents.md#reuse-model)). The
+Document records each run of at least 16 iterations, the taken ones included ([Reuse Model](../runtime/documents.md#reuse-model)). The appended `x` is an
 insertion at $a = b = m$. The entry of `main` and the entry of `y` at each $i < m$ examined slot
 $m$, the end of the input, where the walk failed, and a slot before it, so each is dropped, and $P$
 calls `y` again at each $i < m$. At each $i < m$ the repetition `e*` resumes the record of the
-previous parse at $i \le a$ across the edit, and reuses its recorded iterations while their examined
-ranges end at or before $a$: every one of them, since the iteration at $j$ examines $[j, j + 1)$. So
+previous parse at $i \le a$ across the edit, which takes precedence over the records of the site, and
+reuses its recorded iterations while their examined ranges end at or before $a$: every one of them,
+since the iteration at $j$ examines $[j, j + 1)$ and one taken from a record holds the range
+$[j, m)$ of the iterations of the rest. So
 $P$ reuses $m - i$ iterations at each $i$ with $m - i \ge 16$, and $R = \sum_{k=16}^{m} k$.
 $\square$
 
-So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the work of $P$, which
-takes one step for each reused iteration. The grammar is not in the Linear Cost class: its
+So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the bound of item 3,
+though the engine takes the reused iterations of each run as one span. The work of a backend that
+takes them one at a time grows with $R$ itself. The grammar is not in the Linear Cost class: its
 classification is polynomial of degree 2, since the second alternative of `y` starts again inside
 the input that `e*` examined, in the repetition `y*`. It shows that A5 needs a hypothesis of its
 own, not that the theorem fails.
