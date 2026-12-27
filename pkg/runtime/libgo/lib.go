@@ -251,6 +251,14 @@ type Rule struct {
 	// missing-token insertion enabled runs instead (SetInsertion, forMissing); nil for a grammar
 	// without #missing and in the table of the insertion program itself.
 	ins *Rule
+	// Recovers means the rule reaches a #recover whose expression can fail, directly or through the
+	// rules it calls (program.Rule.Recovers): a parse from it with recovery enabled runs a strict pass
+	// first (recoveryEnabled).
+	Recovers bool
+	// strict is the rule of the same name in the table of the strict program, which the strict pass of
+	// a parse runs instead (SetStrict, forStrict); nil for a grammar whose strict pass runs the rules of
+	// its program, and in the table of the strict program itself.
+	strict *Rule
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
 	// Cycle numbers the left-recursion cycle of a leader or a member of one from 1, and is 0 for
@@ -600,6 +608,8 @@ type parseOptions struct {
 	// missingTokens is the limit of missing tokens that a parse may insert (WithMissingTokens); zero
 	// disables insertion.
 	missingTokens int
+	// noRecovery turns recovery off (WithoutRecovery): the parse is its strict pass alone.
+	noRecovery bool
 }
 
 // applyOptions applies opts, in order, over the settings of o and derives the fields of o from
@@ -612,7 +622,7 @@ func (o *parseOptions) applyOptions(opts []sxirruntime.ParseOption) error {
 	if u.MissingTokens < 0 {
 		return fmt.Errorf("missing token limit must be nonnegative")
 	}
-	o.missingTokens = u.MissingTokens
+	o.missingTokens, o.noRecovery = u.MissingTokens, u.NoRecovery
 	o.unit, o.limits, o.expectations = u.Unit, u.Limits, u.Expectations
 	o.context, o.computeOut = u.Context, u.ComputeReport
 	o.diagnostic, o.diagnosticLimit, o.diagnosticLimitSet = u.DiagnosticCallback, u.DiagnosticLimit, u.DiagnosticLimitSet
@@ -846,8 +856,48 @@ func parseResolvedSpend(r *Rule, input string, o parseOptions) (n *valueimpl.Nod
 }
 
 // parseSpend parses with the prepared options o the input string, or the input of src if src is
-// not nil (a reader parse, whose window takes the place of the input read in place).
+// not nil (a reader parse, whose window takes the place of the input read in place), in the passes
+// of the parse (recovery_passes.go).
 func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *valueimpl.Node, err error) {
+	first, recovers := planPasses(r, o)
+	p := acquireParser()
+	defer func() { p.release() }() // the parser of the last pass
+	defer func() { p.reportUnits() }()
+	p.startParse(r.forPass(o, first), input, src, o, first, nil)
+	v, ok, atEnd := p.runParse(r.forPass(o, first))
+	if atEnd {
+		return v, p.recoveredErr()
+	}
+	strictErr := p.passError(ok)
+	if !recovers {
+		return nil, strictErr
+	}
+	q := acquireParser()
+	if src != nil {
+		p.moveReaderInput(q)
+	}
+	o.control.releasePass()
+	units := p.endPassUnits()
+	p.release()
+	p = q
+	err = runRecoveryPass(strictErr, func() error {
+		p.startParse(r.forPass(o, passRecovery), input, src, o, passRecovery, units)
+		p.StrictError = strictErr
+		v, ok, atEnd = p.runParse(r.forPass(o, passRecovery))
+		if atEnd {
+			return p.recoveredErr()
+		}
+		return p.passError(ok)
+	})
+	err, ok = passOutcome(strictErr, err)
+	if !ok {
+		return nil, err
+	}
+	return v, err
+}
+
+// acquireParser returns a parser for a pass, from ppool when it keeps one.
+func acquireParser() *Parser {
 	var p *Parser
 	if scratchPools {
 		p, _ = ppool.Get().(*Parser)
@@ -855,8 +905,14 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if p == nil {
 		p = &Parser{}
 	}
-	defer p.release()
-	r = r.forMissing(o)
+	return p
+}
+
+// startParse sets up p for a pass of the kind k of a parse from the rule r, the rule of the pass,
+// with the prepared options o, over the input string, or the input of src if src is not nil. The
+// recovery pass, which follows a strict pass whose counter ended as prev, takes the input of a reader
+// parse that moveReaderInput moved to it, and continues the counter (continueUnits).
+func (p *Parser) startParse(r *Rule, input string, src *ReaderSource, o parseOptions, k passKind, prev *passUnits) {
 	p.setGrammar(r.g)
 	p.Expectations = o.expectations
 	p.setControl(o.control)
@@ -864,18 +920,26 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	p.Observation = newObservation(&o.observe, p, nil)
 	p.setTracking()
 	p.setDeferMemo()
-	p.startMissing(o)
+	p.startPass(o, k)
 	p.MaxDepth = o.maxDepth
 	if src == nil {
 		p.setSource(input, o.unit)
 	}
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
 	p.Control.Check()
+	if prev != nil {
+		p.continueUnits(prev)
+		return
+	}
 	p.startUnits(o)
-	defer p.reportUnits()
 	if src != nil {
 		p.setReaderSource(src, o)
 	}
+}
+
+// runParse runs a pass of the rule r, which startParse set up, and returns its value, whether r
+// matched and whether it matched the whole input.
+func (p *Parser) runParse(r *Rule) (*valueimpl.Node, bool, bool) {
 	v, ok := p.Call(r.forParse(p), 0)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
@@ -883,16 +947,16 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if p.units.memo != nil {
 		p.reportMemo(p.memoLines())
 	}
-	if atEnd {
-		if len(p.Recovered) > 0 {
-			return v, sxirvalue.SyntaxErrors(p.recoveredErrors())
-		}
-		return v, nil
+	return v, ok, atEnd
+}
+
+// recoveredErr returns the error of a pass that matched the whole input: the errors it recovered,
+// or nil for none.
+func (p *Parser) recoveredErr() error {
+	if len(p.Recovered) > 0 {
+		return sxirvalue.SyntaxErrors(p.recoveredErrors())
 	}
-	if ok {
-		p.Expect(p.Pos, IdEndInput)
-	}
-	return nil, p.MakeError(p.farthest, p.exp[p.expBase:])
+	return nil
 }
 
 // ppool keeps parsers of parse, with their scratch memory, for later parses. What a parse returns
@@ -1021,6 +1085,10 @@ type Parser struct {
 	// find there, and that has no U+FFFD (which an invalid byte decodes to), does not match, and its
 	// miss is only its expectation. setTracking and setSource keep it.
 	UntrackedInPlace bool
+	// Strict is flow.strict: the parse is a strict pass (spec/runtime/parsing.md#recovery-passes), in
+	// which every #recover is inert. The driver of the passes sets it for the strict pass of a parse
+	// with recovery enabled and for a parse with recovery off (startPass).
+	Strict bool
 	// deferMemo reports that the parse defers the memoization of a rule to its second call at a
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
