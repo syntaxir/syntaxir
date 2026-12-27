@@ -140,8 +140,12 @@ func TestDocumentInsertionLimitKeepsSnapshot(t *testing.T) {
 		if limit == nil || !errors.As(scratch, &strict) {
 			t.Fatalf("%v: the parse from scratch: %v, limit stop %v", b, scratch, limit)
 		}
-		if s, err := d.SnapshotWith(o); s != nil || !errors.As(err, &strict) || err.Error() != scratch.Error() {
-			t.Fatalf("%v: past the limit: snapshot %v, error %v, from scratch %v", b, s, err, scratch)
+		var stop *state.MissingLimitStop
+		if s, err := d.SnapshotWith(withLimitStop(o, &stop)); s != nil || stop == nil || !errors.As(err, &strict) || err.Error() != scratch.Error() {
+			t.Fatalf("%v: past the limit: snapshot %v, limit stop %v, error %v, from scratch %v", b, s, stop, err, scratch)
+		}
+		if ev := d.DrainChanges(); len(ev) == 0 || ev[len(ev)-1].Kind != sxirinput.ChangeOutcome || ev[len(ev)-1].Output != sxirinput.OutputUnavailable {
+			t.Errorf("%v: past the limit: the last event is no outcome without output: %+v", b, ev)
 		}
 		if after := snapshotJSON(t, first); after != before {
 			t.Errorf("%v: the published snapshot changed:\n before %s\n after  %s", b, before, after)
