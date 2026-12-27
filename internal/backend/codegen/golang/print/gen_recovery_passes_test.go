@@ -21,7 +21,7 @@ import (
 )
 
 // The tests of the passes of a generated Go parse with recovery enabled
-// (spec/runtime/parsing.md#recovery-passes), against the Closure, whose passes the engine's tests check
+// (spec/runtime/parsing.md#strict-first-recovery), against the Closure, whose passes the engine's tests check
 // against their definition: a valid input returns the strict parse (R1, R2), and an invalid one the
 // recovery pass with the strict error first, or the strict error when both fail, with the units of both
 // passes (R3). Every entry point of a generated parser runs with recovery enabled and with
@@ -290,7 +290,9 @@ func main() {
 // alternative and a #recover in a lookahead. The invalid inputs of R3 fail both passes with differing
 // errors, recover by insertion alone, recover with #recover, recover only in a lookahead, which keeps
 // no error, and reach the missing-token limit. The corpus adds the recovering JSON and CEL grammars
-// with their valid and invalid inputs.
+// with their valid and invalid inputs. Two recovered errors equal to the strict one keep the second,
+// and a recovered error with the strict one's @error message is dropped though the expected items
+// that the message hides differ.
 func passCases(t *testing.T) []passCase {
 	t.Helper()
 	cases := []passCase{
@@ -304,6 +306,8 @@ func passCases(t *testing.T) []passCase {
 		{"recovers", `rule main = (("a" ";") #recover(skip=[^;]* ";"))* $$`, "main", []string{"a;b;a;", "x"}, passModes},
 		{"lookahead recovers", `rule main = &("a" #recover(skip="b")) "b" $$`, "main", []string{"b"}, passModes},
 		{"limit", `rule main = ("x" ";" #missing)* "y" $$`, "main", []string{"xxxxxxxxxxy"}, passModes},
+		{"two duplicates", "rule main = x x $$\nrule x = \"a\" #recover(skip=\"b\"*)", "main", []string{"", "bb"}, passModes},
+		{"labeled duplicate", "rule main = (x / \"c\") $$\nrule x = (\"a\" @error(\"m\")) #recover(skip=\"b\")", "main", []string{"b"}, passModes},
 	}
 	for _, name := range []string{"json", "cel"} {
 		src, err := os.ReadFile(filepath.Join("../../../../../testdata/recovery", name+".sxir"))
@@ -402,7 +406,7 @@ func TestGeneratedRecoveryPasses(t *testing.T) {
 	for _, m := range generatedPassMismatches(t, goBin, codegentest.LibCopy(), cases) {
 		t.Error(m)
 	}
-	small := append(passCases(t)[:10], stopsCases(t)...)
+	small := append(passCases(t)[:12], stopsCases(t)...)
 	for _, mut := range passMutants {
 		lib := codegentest.LibCopyWith(t, func(name, src string) string {
 			if name != mut.file {

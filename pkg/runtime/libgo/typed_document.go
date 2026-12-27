@@ -46,63 +46,56 @@ func (c *TypedDocumentCloneBase) ReleaseBase() {
 // edits moved is copied (TMove), with mover copying the struct values. a is the generated code's
 // allocation chunks.
 //
+// With recovery enabled the parse runs its passes as a Node parse does (DocumentParseConverted), on
+// the typed memos: the strict pass on the strict one, and after its syntax failure the recovery pass on
+// the recovery one, which reads the strict one for the pass-independent rules (strictLookup). The
+// values of the strict pass stay in its memo, which later parses reuse.
+//
 // TypedDocumentParse is for generated parsers; not a stable API.
 func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budgetControlSetter, mover TMover, publish func(any) T) (res T, err error) {
 	defer recoverParse(&res, &err)
-	if o.unit != d.State.unit {
+	st := d.State
+	if o.unit != st.unit {
 		return res, fmt.Errorf("document parse cannot change unit")
 	}
-	if o.expectations != d.State.expectations {
+	if o.expectations != st.expectations {
 		return res, fmt.Errorf("document parse cannot change expectations")
 	}
-	o = prepareUnits(o, uint64(d.State.units()))
-	cache, ok := d.State.typedMemo.(*typedDocumentState)
-	if o.control != nil && o.control.limits.Memory != 0 && d.State.retainedBytes() > o.control.limits.Memory {
-		// What the Document retains alone exceeds the limit: the parse starts without it, as after
-		// ResetHistory.
-		d.State.resetHistory()
-		ok = false
-	}
-	if !ok {
-		cache = &typedDocumentState{}
-		d.State.typedMemo = cache
-	}
+	o = prepareUnits(o, uint64(st.units()))
+	st.releaseOverLimit(o)
 	// Admission leaves reusable state untouched. Once execution can begin,
 	// discard private memo values on interruption or caller-context panic.
 	completed := false
 	defer func() {
 		if !completed {
-			d.State.dropTypedMemo()
+			st.dropTypedMemo()
 		}
 	}()
-	p := &TParser{Parser: &Parser{Document: d.State}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
 	if mover != nil {
 		// The copies of the moves of the parse are its own (TMove).
 		defer mover.TMoveForget()
 	}
-	// The runs of the last parse: the records of the same text, which this parse takes over, or those
-	// of the text before the edits since, which it may resume once (Document.Parse).
-	p.edits, p.gen = d.State.edits, uint32(len(d.State.edits))
-	p.truns, p.tlastRuns = cache.runs, cache.runs
-	if p.truns != nil && cache.runGen == p.gen {
-		p.tlastRuns = nil
-	} else {
-		p.truns = map[runKey]*trunRecord{}
-	}
-	p.setControl(o.control)
-	if o.control != nil && o.control.limits.Memory != 0 {
-		o.control.attachTypedMemory(p, a)
-		// The parse reads none of what the Document retains as it counts: the Node memo table is not
-		// its own, and the typed memo is counted by its estimate.
-		o.control.retained = d.State.retainedBytes()
-	}
-	p.Observation = newObservation(&o.observe, p.Parser, &d.State.stats.Resumed)
-	defer p.releaseObservation()
-	// Do not recycle p: memo values and expectations may refer into its arenas.
+	// Do not recycle the parsers: memo values and expectations may refer into their arenas.
 	a.SetBudgetControl(o.control.memoryControl())
 	defer a.SetBudgetControl(nil)
-	d.State.stats = documentStats{}
-	v, parseErr := p.run(root, "", o, a, strictOnly(o)) // the input is the Document's text (useDocumentInput)
+	st.passStats = [2]documentStats{}
+	first := st.firstPass()
+	p, v, parseErr := st.runTypedPass(root, o, a, mover, first, nil, nil)
+	if strictErr := st.fallsBack(first, p.Parser, parseErr); strictErr != nil && !p.stopped {
+		// The strict pass failed with a syntax error: the recovery pass runs on the recovery memo,
+		// and the values of the strict pass stay in the strict memo.
+		units := p.endPassUnits()
+		p.releaseObservation()
+		o.control.releasePass()
+		p, v, parseErr = st.runTypedPass(root, o, a, mover, passRecovery, strictErr, units)
+		if !p.stopped {
+			var keep bool
+			if parseErr, keep = passOutcome(strictErr, parseErr); !keep {
+				v = nil
+			}
+		}
+	}
+	defer p.releaseObservation()
 	// Context implementations may return any public error type. A fatal stop (a limit, the context
 	// or the memory count) must not be mistaken for a completed syntax failure.
 	if p.stopped || o.control != nil && o.control.interrupted {
@@ -124,10 +117,67 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 		res = publish(v)
 	}
 	err = typedDocumentError(parseErr)
-	cache.slots, cache.memoGap = p.memoSlots, p.memoGap
-	cache.runs, cache.runGen = p.truns, p.gen
 	completed = true
 	return res, err
+}
+
+// runTypedPass runs the pass of the kind k of a typed parse of the Document with the options o, as
+// runNodePass does for a Node parse, and returns its parser, its value and its error. The recovery
+// pass follows a strict pass that failed with strictErr and whose counter ended as prev; when the
+// missing-token limit stops it, it drops the recovery memo alone. A pass that completes keeps its memo
+// and runs for the next parse.
+func (d *documentState) runTypedPass(root *TRule, o parseOptions, a budgetControlSetter, mover TMover, k passKind, strictErr *sxirvalue.SyntaxError, prev *passUnits) (*TParser, any, error) {
+	memo, pass := &d.typedMemo, 0
+	if k == passRecovery {
+		memo, pass = &d.recovery.typedMemo, 1
+	}
+	cache, ok := (*memo).(*typedDocumentState)
+	if !ok {
+		cache = &typedDocumentState{}
+		*memo = cache
+	}
+	p := &TParser{Parser: &Parser{Document: d}, TypedDocument: cache, memoSlots: cache.slots, memoGap: cache.memoGap, mover: mover}
+	if k == passRecovery {
+		p.strictTyped, _ = d.typedMemo.(*typedDocumentState)
+		p.StrictError = strictErr
+	}
+	// The runs of the last parse: the records of the same text, which this parse takes over, or those
+	// of the text before the edits since, which it may resume once (Document.Parse).
+	p.edits, p.gen = d.edits, uint32(len(d.edits))
+	p.truns, p.tlastRuns = cache.runs, cache.runs
+	if p.truns != nil && cache.runGen == p.gen {
+		p.tlastRuns = nil
+	} else {
+		p.truns = map[runKey]*trunRecord{}
+	}
+	p.setControl(o.control)
+	if o.control != nil && o.control.limits.Memory != 0 {
+		o.control.attachTypedMemory(p, a)
+		// The parse reads none of what the Document retains as it counts: the Node memo tables are not
+		// its own, and the typed memos are counted by their estimate.
+		o.control.retained = d.retainedBytes()
+	}
+	d.stats = documentStats{}
+	p.Observation = newObservation(&o.observe, p.Parser, &d.stats.Resumed)
+	v, err := p.runSource(root, "", nil, o, a, k, prev) // the input is the Document's text (useDocumentInput)
+	d.passStats[pass] = d.stats
+	if p.stopped {
+		if _, limit := err.(*missingLimitStop); limit && k == passRecovery {
+			// The missing-token limit ends the recovery pass without ending the parse, which returns
+			// the strict pass's error (passOutcome): the strict pass completed, and only the recovery
+			// memo goes.
+			d.recovery.typedMemo = nil
+			p.stopped = false
+			return p, nil, strictErr
+		}
+		return p, v, err
+	}
+	if o.control != nil && o.control.interrupted {
+		return p, v, err
+	}
+	cache.slots, cache.memoGap = p.memoSlots, p.memoGap
+	cache.runs, cache.runGen = p.truns, p.gen
+	return p, v, err
 }
 
 // typedDocumentError copies the diagnostics of err. Diagnostics are private memo data
