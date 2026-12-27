@@ -193,8 +193,14 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 		}
 	})
 	if p.tune.ShareMut == ShareContextKept {
+		// The mutant hands, for each call, the result kept for the first seed that the call read,
+		// in place of any entry of the table: a result kept in a context answers every context.
+		type call struct{ rule, pos, min int }
+		first := map[call]bool{}
 		for _, k := range p.keptSeedResults {
-			if reads(int32(k.key.Rule)) {
+			c := call{k.key.Rule, k.key.Pos, k.key.Min}
+			if reads(int32(k.key.Rule)) && !first[c] {
+				first[c] = true
 				e := shared.adopt(k.e)
 				e.setPresent(shared, ^uint32(0))
 				shared.Put(k.key, e)
