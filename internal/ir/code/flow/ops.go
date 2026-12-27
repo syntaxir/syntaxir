@@ -203,6 +203,7 @@ const (
 	OpKeep              = "flow.keep"
 	OpMakeError         = "flow.makeError"
 	OpInserting         = "flow.inserting"
+	OpStrict            = "flow.strict"
 	OpInsertMissing     = "flow.insertMissing"
 	OpNewMissingNode    = "flow.newMissingNode"
 	OpMissingScope      = "flow.missingScope"
@@ -636,6 +637,8 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 		Contract: "Returns the expectations exps, kept beyond the scope that recorded them, as the composition keep does (spec/exec-ir/compositions.md#expectations)."})
 	op(&code.Op{Name: OpMakeError, NoReturn: true, Params: []code.Param{P("far", i), P("exps", expids)}, Results: []code.Type{errT}, Writes: []string{State}, Cost: per(QError),
 		Contract: "Returns the syntax error at far with the expectations exps, which a recovery builds: one compute unit, a syntax error built (spec/runtime/parsing.md#compute-units). The cost bound is the work of building it (spec/runtime/parsing.md#cost)."})
+	op(&code.Op{Name: OpStrict, Results: []code.Type{b}, Laws: []string{pure},
+		Contract: "Reports that the parse is a strict pass (spec/runtime/parsing.md#recovery-passes), in which every #recover is inert: a #recover whose expression fails fails with it, without running its skip, keeping the expectations, recording an error or building an error value. It counts no event and charges nothing."})
 	// Missing-token insertion (spec/language/pragmas.md#missing).
 	op(&code.Op{Name: OpInserting, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse inserts missing tokens: a parse with a positive limit of missing tokens of a grammar with #missing. A guard of a choice skips an alternative only where it does not, since a literal that may insert its text matches where the next character cannot begin it. It counts no event and charges nothing."})
