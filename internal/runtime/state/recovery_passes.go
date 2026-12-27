@@ -53,9 +53,9 @@ func (p *Parser) rereadBytes() uint64 {
 
 // dropReread drops the units kept for the recovery pass, if the parse keeps any, when keeping them
 // passes the memory limit, the limit of the parse, with used the memory count with them and rise
-// its increase since the previous check: the strict pass goes on alone, and the recovery pass that would read them again stops for memory
-// before it starts (RereadStop). Dropping them lowers the count. It reports whether it dropped
-// them. It is safe on a nil receiver.
+// its increase since the previous check: the strict pass goes on alone, and the recovery pass that
+// would read them again stops for memory before it starts (RereadStop). Dropping them lowers the
+// count. It reports whether it dropped them. It is safe on a nil receiver.
 func (p *Parser) dropReread(limit, used, rise uint64) bool {
 	if p == nil || p.reread == nil || p.tune.PassMut == PassRereadUncounted {
 		return false
@@ -70,14 +70,13 @@ func (p *Parser) dropReread(limit, used, rise uint64) bool {
 // its error; it returns nil for any other parse.
 func (p *Parser) RereadStop() *runtime.LimitError { return p.rereadStop }
 
-// MoveInput moves the input of p, a parser whose strict pass has ended, to q, the parser of the
-// recovery pass, which reads it from its start: the input that p has decoded or read stays decoded
-// and read, so a reader is not read again. The units that the strict pass of a reader parse let go
-// below its floor (KeepForReread) join the window again, which then starts at the start of the
-// input. The reader's results then report to q (Input.observer), and the buffers of the input
-// belong to q, whose scratch keeps them for later parses when it is released (ReleaseScratch); p
-// keeps no input.
-func (p *Parser) MoveInput(q *Parser) {
+// TakeInput takes the input of p, a parser whose strict pass has ended, for the parser of the
+// recovery pass, which reads it from its start (SetMovedInput): the input that p has decoded or read
+// stays decoded and read, so a reader is not read again. The units that the strict pass of a reader
+// parse let go below its floor (KeepForReread) join the window again, which then starts at the start
+// of the input. The buffers of the input leave p's scratch, which can then be released
+// (ReleaseScratch) and taken by the recovery pass without them, and p keeps no input.
+func (p *Parser) TakeInput() Input {
 	if r := p.reread; r != nil {
 		in := &p.Input
 		if in.Unit == input.Bytes {
@@ -88,14 +87,23 @@ func (p *Parser) MoveInput(q *Parser) {
 		in.Base, in.Floor, in.BaseLine, in.BaseCol = 0, 0, 1, 1
 		in.reread, in.anchored, in.streamLines, in.TextFloor = nil, nil, nil, 0
 	}
-	q.Input = p.Input
-	if o := q.observer; o != nil {
-		o.Result = &q.readerResult // the reads of the recovery pass report to q
-	}
+	in := p.Input
 	if sc := p.Scratch; sc != nil {
 		sc.runes, sc.offs, sc.bytes = nil, nil, nil
 	}
 	p.Input = Input{}
+	return in
+}
+
+// SetMovedInput makes in, the input that TakeInput took from the parser of a strict pass, the input
+// of q, the parser of the recovery pass. The reader's results then report to q (Input.observer), and
+// the buffers of the input belong to q, whose scratch keeps them for later parses when it is
+// released.
+func (q *Parser) SetMovedInput(in Input) {
+	q.Input = in
+	if o := q.observer; o != nil {
+		o.Result = &q.readerResult // the reads of the recovery pass report to q
+	}
 }
 
 // ReleasePass returns the memory that the counters of c hold for a pass that has ended, before the
@@ -110,37 +118,39 @@ func (c *BudgetControl) ReleasePass() {
 	c.memP = nil
 }
 
-// HandStrictEntries gives q, the parser of the recovery pass that follows the strict pass that
-// ended on p, the entries of p's memo that the recovery pass may read (q.StrictMemo): those of the
-// rules for which reads reports true, which are the rules that some rule of the recovery pass reads
-// the strict memo for (Rule.StrictID). Those are pass-independent rules, whose entries are sound for
-// the recovery pass (spec/proofs/strict-first.md, Lemma 2). The entries are copied into a table of
-// their own, which q reads and never stores in, so that the storage of every other entry, and of
-// the first-call records, goes with p's scratch. The results that the dependency memo keeps in
-// contexts are never in the table: they are dropped when their growth ends, and a seed that grows
-// is no result of a call. A table without entries is not handed over.
+// TakeStrictEntries takes, from p, a parser whose strict pass has ended, the entries of p's memo
+// that the recovery pass may read (HandStrictEntries): those of the rules for which reads reports
+// true, which are the rules that some rule of the recovery pass reads the strict memo for
+// (Rule.StrictID). Those are pass-independent rules, whose entries are sound for the recovery pass
+// (spec/proofs/strict-first.md, Lemma 2). The entries are copied into a table of their own, which
+// the recovery pass reads and never stores in, so that the storage of every other entry, and of the
+// first-call records, goes with p's scratch, which can then be released before the recovery pass
+// takes a scratch. The results that the dependency memo keeps in contexts are never in the table:
+// they are dropped when their growth ends, and a seed that grows is no result of a call. A table
+// without entries is not taken.
 //
 // The entries of a reader parse that commits include those that the anchors took when the memo was
 // pruned past them (Anchor.memo), which are results at the anchors' positions like any other.
 //
 // The memory of the handed entries stays counted under c: the table by its own count, which
-// MemoryUsed reads through q, and the keys of the entries and the storage of the strict pass's
-// values, which entries with values keep reachable, in c.shared. The values are counted by the
-// chunks that the strict pass took, as a stream counts what its memo entries may keep after a commit
-// (memoryCounts.pending): a value keeps its chunk. A table whose entries hold no value, as in a
-// recognition, keeps none of them. It is safe on a nil c.
-func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule int32) bool) {
+// MemoryUsed reads through the parser of the recovery pass, and the keys of the entries and the
+// storage of the strict pass's values, which entries with values keep reachable, in c.shared. The
+// values are counted by the chunks that the strict pass took, as a stream counts what its memo
+// entries may keep after a commit (memoryCounts.pending): a value keeps its chunk. A table whose
+// entries hold no value, as in a recognition, keeps none of them. It is safe on a nil c.
+func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool) StrictEntries {
 	t := p.Memo
 	if t == nil || reads == nil || p.tune.ShareMut == ShareOff {
-		return
+		return StrictEntries{}
 	}
 	if p.tune.ShareMut == ShareDependent {
+		own := &MemoTable{Base: t.Base}
 		t.EachAt(func(pos int, e *MemoEntry) {
 			if !e.Growing {
-				q.Memo.Put(MemoKey{Rule: int(e.Rule), Pos: pos, Min: int(e.Min), Env: e.EnvKey(), MissingSilent: e.missingSilent}, q.Memo.adopt(e))
+				own.Put(MemoKey{Rule: int(e.Rule), Pos: pos, Min: int(e.Min), Env: e.EnvKey(), MissingSilent: e.missingSilent}, own.adopt(e))
 			}
 		})
-		return
+		return StrictEntries{table: own, own: true}
 	}
 	base := t.Base
 	for i := range p.Anchors {
@@ -181,17 +191,39 @@ func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule 
 		st.Handed, st.Dropped = shared.Len(), dropped
 	}
 	if shared.Len() == 0 {
-		return
+		return StrictEntries{}
 	}
-	q.StrictMemo = shared
 	if c == nil || c.memP != p {
-		return
+		return StrictEntries{table: shared}
 	}
 	carried := keyBytes
 	if values {
 		carried = saturatingAdd(carried, p.MemUsed+p.MemKept+uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes+c.values)
 	}
 	c.shared = carried
+	return StrictEntries{table: shared}
+}
+
+// StrictEntries are the entries of a strict pass that TakeStrictEntries took for the recovery pass.
+// own marks those of the mutant ShareDependent, which the recovery pass takes into its own memo.
+type StrictEntries struct {
+	table *MemoTable
+	own   bool
+}
+
+// HandStrictEntries gives q, the parser of the recovery pass, the entries s of the strict pass before
+// it (TakeStrictEntries), which it reads (q.StrictMemo) and never stores in.
+func (q *Parser) HandStrictEntries(s StrictEntries) {
+	if s.table == nil {
+		return
+	}
+	if !s.own {
+		q.StrictMemo = s.table
+		return
+	}
+	s.table.EachAt(func(pos int, e *MemoEntry) {
+		q.Memo.Put(MemoKey{Rule: int(e.Rule), Pos: pos, Min: int(e.Min), Env: e.EnvKey(), MissingSilent: e.missingSilent}, q.Memo.adopt(e))
+	})
 }
 
 // eachStrictEntry passes every entry of the strict pass that ended on p to f with its position: those

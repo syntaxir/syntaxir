@@ -78,7 +78,7 @@ type Tuning struct {
 	DocPassMut int
 	// ShareMut, when not 0, turns off the entries that the strict pass of a batch parse hands to its
 	// recovery pass (ShareOff, the reference with a fresh memo) or breaks the hand-off (the other Share
-	// constants), for the tests of the hand-off (Parser.HandStrictEntries).
+	// constants), for the tests of the hand-off (Parser.TakeStrictEntries).
 	ShareMut int
 	// Handoff, when not nil, receives what the hand-off of a batch parse did (HandoffStats), for
 	// the tests of its memory. Nothing in a parse reads it.
@@ -219,7 +219,7 @@ const (
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch
-// parse did (Parser.HandStrictEntries, Tuning.Handoff).
+// parse did (Parser.TakeStrictEntries, Tuning.Handoff).
 type HandoffStats struct {
 	// Handed and Dropped count the entries handed to the recovery pass and those released.
 	Handed, Dropped int
