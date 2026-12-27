@@ -205,7 +205,8 @@ func (ps passes) startRecoveryPass(p *state.Parser, strictErr *value.SyntaxError
 // pass that ended on p with the error strictErr, and returns it. q reads the entries of p's memo for
 // the rules that reads reports (state.Parser.HandStrictEntries), whose memory stays counted; it takes
 // the input of p, or reads it again from reread when that is not nil; it resumes from the last
-// checkpoint of the strict pass (resumeAt) and records no error equal to strictErr
+// checkpoint of the strict pass (resumeAt), whose memory stays counted (state.Parser.ChargeCheckpoint),
+// and records no error equal to strictErr
 // (state.Parser.StrictError). The parser p of a batch parse releases its scratch. q runs under the control of the parse, whose memory counts the strict
 // pass no longer holds, and whose default compute limit, if it has one, caps the recovery pass on
 // its own (state.BudgetControl.AddPass).
@@ -219,6 +220,9 @@ func (ps passes) recoveryParser(p, q *state.Parser, strictErr *value.SyntaxError
 		q.StrictError = strictErr
 	}
 	ps.resumeAt(p, q)
+	if ps.mut != state.PassUncountedCheckpoint {
+		p.ChargeCheckpoint(q, control)
+	}
 	if reread != nil {
 		q.SetReaderInput(reread, p.Unit, control, p.MaxInput)
 	} else {

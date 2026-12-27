@@ -1,6 +1,8 @@
 package state
 
 import (
+	"unsafe"
+
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -93,6 +95,44 @@ func (p *Parser) TakeCheckpoint() *StreamCheckpoint {
 		return nil
 	}
 	return ck
+}
+
+// ChargeCheckpoint counts under c, until the parse ends, the memory of the strict pass on p that
+// the checkpoint q resumes from keeps reachable (spec/runtime/streaming.md#recovery-in-a-stream):
+// the checkpoint, and, when it holds a value of the strict pass, the storage of those values, unless
+// the strict entries handed to q count it already (HandStrictEntries). p is still attached to c.
+// It is safe on a nil c.
+func (p *Parser) ChargeCheckpoint(q *Parser, c *BudgetControl) {
+	ck := q.ck
+	if c == nil || c.memP != p || ck == nil || q.ckMode != checkpointResume {
+		return
+	}
+	n := ck.bytes()
+	if ck.holdsValues() && !c.sharedValues {
+		n = saturatingAdd(n, p.strictValueBytes(c))
+		c.sharedValues = true
+	}
+	c.shared = saturatingAdd(c.shared, n)
+}
+
+// bytes returns the bytes of the checkpoint: the struct and its lists, by their capacity.
+func (ck *StreamCheckpoint) bytes() uint64 {
+	return uint64(unsafe.Sizeof(*ck)) + uint64(cap(ck.items))*uint64(unsafe.Sizeof(checkpointItem{})) + uint64(cap(ck.slots)+cap(ck.elems))*ptrBytes
+}
+
+// holdsValues reports whether the checkpoint holds a value of the strict pass.
+func (ck *StreamCheckpoint) holdsValues() bool {
+	for _, it := range ck.items {
+		if it.v != nil {
+			return true
+		}
+	}
+	for _, v := range ck.slots {
+		if v != nil {
+			return true
+		}
+	}
+	return len(ck.elems) > 0
 }
 
 // BeginResume makes the recovery pass on p resume the top call of its start rule from the

@@ -176,9 +176,15 @@ func (p *Parser) HandStrictEntries(q *Parser, c *BudgetControl, reads func(rule 
 	}
 	carried := keyBytes
 	if values {
-		carried = saturatingAdd(carried, p.MemUsed+p.MemKept+uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes+c.values)
+		carried = saturatingAdd(carried, p.strictValueBytes(c))
 	}
-	c.shared = carried
+	c.shared, c.sharedValues = carried, values
+}
+
+// strictValueBytes returns the storage of the values of the strict pass on p, which a value that the
+// recovery pass reads keeps: the chunks that the pass took and the values that c counted itself.
+func (p *Parser) strictValueBytes(c *BudgetControl) uint64 {
+	return p.MemUsed + p.MemKept + uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + c.values
 }
 
 // adopt returns an entry of t with the result of e, an entry of another table, with records of

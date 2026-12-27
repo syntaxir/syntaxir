@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/enginetest"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -416,6 +417,59 @@ rule item = [ab] ";" #missing "\n"`
 		m, _ := restart.Parse(input, recovering...)
 		if nodeJSON(m) != nodeJSON(n) || batched(restart, input, recovering...).err != got.err {
 			t.Errorf("%v: the resumed parse differs from a pass from the beginning: %s, %s", b, nodeJSON(n), nodeJSON(m))
+		}
+	}
+}
+
+// memoryStopped reports whether the batch parse of input on p with recovery enabled under the memory
+// limit stops at the limit.
+func memoryStopped(t *testing.T, p *engine.Parser, input string, limit uint64) bool {
+	t.Helper()
+	_, err := p.Parse(input, append(recovering[:len(recovering):len(recovering)], engine.WithLimits(runtime.Limits{Memory: limit}))...)
+	var le *runtime.LimitError
+	return errors.As(err, &le) && le.Kind == runtime.LimitMemory
+}
+
+// leastMemory returns the least memory limit under which the batch parse of input on p does not
+// stop at the limit.
+func leastMemory(t *testing.T, p *engine.Parser, input string) uint64 {
+	t.Helper()
+	lo, hi := uint64(1), uint64(1)<<30
+	if memoryStopped(t, p, input, hi) {
+		t.Fatalf("%q stops under %d bytes", input, hi)
+	}
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if memoryStopped(t, p, input, mid) {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
+// TestStreamRecoveryCountsCheckpoint checks that the memory that the checkpoint of a resuming
+// recovery pass keeps of its strict pass, the elements of the batch value before the commit point
+// among them, stays counted until the parse ends: a memory limit between the least that the parse
+// needs and the least that it would need without the checkpoint counted stops the parse.
+func TestStreamRecoveryCountsCheckpoint(t *testing.T) {
+	t.Parallel()
+	p, err := compileTestSource(streamCases[0].grammar, streamCases[0].start, enginetest.WithSourceInfo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Repeat("ax", 200) + "b"
+	for _, b := range streamBackends {
+		q := p.OnBackend(b)
+		counted := leastMemory(t, q, input)
+		uncounted := leastMemory(t, q.WithTuning(state.Tuning{PassMut: state.PassUncountedCheckpoint}), input)
+		if uncounted >= counted {
+			t.Errorf("%v: the parse needs %d bytes, and %d without the checkpoint counted", b, counted, uncounted)
+			continue
+		}
+		if !memoryStopped(t, q, input, uncounted) {
+			t.Errorf("%v: the parse does not stop under %d bytes, the least without the checkpoint counted", b, uncounted)
 		}
 	}
 }

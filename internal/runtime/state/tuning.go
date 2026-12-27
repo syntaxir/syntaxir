@@ -196,6 +196,9 @@ const (
 	PassRestartStream
 	// PassStreamFreshMemo gives the recovery pass of a stream no access to the strict pass's memo.
 	PassStreamFreshMemo
+	// PassUncountedCheckpoint leaves out of the memory count what the checkpoint that a recovery
+	// pass resumes from keeps of the strict pass (Parser.ChargeCheckpoint).
+	PassUncountedCheckpoint
 )
 
 // The settings of Tuning.DocPassMut.

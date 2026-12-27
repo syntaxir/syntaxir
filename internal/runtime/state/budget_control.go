@@ -58,8 +58,11 @@ type BudgetControl struct {
 	memoryCounts
 	// shared is the memory of a batch parse's strict pass that the entries it handed to the recovery
 	// pass keep reachable, besides their table (Parser.HandStrictEntries): their keys, and the
-	// storage of the values of the strict pass when an entry holds one.
-	shared uint64
+	// storage of the values of the strict pass when an entry holds one. It also holds the memory that
+	// the checkpoint a recovery pass resumes from keeps of the strict pass (Parser.ChargeCheckpoint);
+	// sharedValues reports that it holds the storage of the strict pass's values, counted once.
+	shared       uint64
+	sharedValues bool
 	memP   *Parser
 	// hotP is the parser whose profile names the hotspot of an exceeded compute limit.
 	hotP *Parser

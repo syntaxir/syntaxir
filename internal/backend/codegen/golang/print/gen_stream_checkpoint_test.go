@@ -303,3 +303,151 @@ func main() {
 	}
 	return res
 }
+
+// checkpointMemoryInput is an input whose recovery pass resumes after many elements, which the
+// checkpoint holds for the batch value.
+var checkpointMemoryInput = strings.Repeat("ax", 200) + "b"
+
+// checkpointMemory is what a generated parser needs of memory for checkpointMemoryInput: the least
+// memory limit under which its batch Parse and its typed ParseValue do not stop at the limit, and
+// whether each stops under the limits given to it.
+type checkpointMemory struct {
+	Least, TypedLeast     uint64
+	Stopped, TypedStopped bool
+}
+
+// TestGeneratedCheckpointMemoryCounted checks that the memory that the checkpoint of a resuming
+// recovery pass keeps of its strict pass stays counted until the parse ends, in the Node and the
+// typed parses of a generated parser: under the least memory limit of a library that leaves it out,
+// each parse stops at the limit.
+func TestGeneratedCheckpointMemoryCounted(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goBin); err != nil {
+		t.Skip("go command not found")
+	}
+	charges := []string{"\tc.kept = p.strictKept(c.ck)\n", "\tq.ckpt.kept = saturatingAdd(q.ckpt.kept, n)\n"}
+	uncounted := codegentest.LibCopyWith(t, func(name, src string) string {
+		if name != "stream_checkpoint.go" {
+			return src
+		}
+		for _, c := range charges {
+			if !strings.Contains(src, c) {
+				t.Fatalf("stream_checkpoint.go does not have %q", c)
+			}
+			src = strings.Replace(src, c, "\n", 1)
+		}
+		return src
+	}, nil)
+	m := generatedCheckpointMemory(t, goBin, uncounted, 0, 0)
+	got := generatedCheckpointMemory(t, goBin, codegentest.LibCopy(), m.Least, m.TypedLeast)
+	if got.Least <= m.Least || !got.Stopped {
+		t.Errorf("Parse needs %d bytes, and %d without the checkpoint counted; stopped under %d: %t", got.Least, m.Least, m.Least, got.Stopped)
+	}
+	if got.TypedLeast <= m.TypedLeast || !got.TypedStopped {
+		t.Errorf("ParseValue needs %d bytes, and %d without the checkpoint counted; stopped under %d: %t", got.TypedLeast, m.TypedLeast, m.TypedLeast, got.TypedStopped)
+	}
+}
+
+// generatedCheckpointMemory generates the parser of checkpointGrammar against the library copy lib
+// and returns what it needs of memory for checkpointMemoryInput, with whether its Parse stops under
+// limit and its ParseValue under typed.
+func generatedCheckpointMemory(t *testing.T, goBin, lib string, limit, typed uint64) checkpointMemory {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, content string) {
+		path := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoModAt("checkpoints", lib))
+	g, err := parseTest(checkpointGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "b", Start: "main", Types: true, SourceInfo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("b/parser.go", string(code))
+	write("main.go", `package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+
+	"checkpoints/b"
+)
+
+func stopped(err error) bool {
+	var le *sxirruntime.LimitError
+	return errors.As(err, &le) && le.Kind == sxirruntime.LimitMemory
+}
+
+func stops(in string, typed bool, limit uint64) bool {
+	opts := []sxirruntime.ParseOption{sxirruntime.WithMissingTokens(8), sxirruntime.WithExpectations(), sxirruntime.WithLimits(sxirruntime.Limits{Memory: limit})}
+	if typed {
+		_, err := b.ParseValue(in, opts...)
+		return stopped(err)
+	}
+	_, err := b.Parse(in, opts...)
+	return stopped(err)
+}
+
+func least(in string, typed bool) uint64 {
+	lo, hi := uint64(1), uint64(1)<<30
+	if stops(in, typed, hi) {
+		panic("stops under the largest limit")
+	}
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if stops(in, typed, mid) {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
+func main() {
+	in := os.Args[1]
+	limit, _ := strconv.ParseUint(os.Args[2], 10, 64)
+	typed, _ := strconv.ParseUint(os.Args[3], 10, 64)
+	r := map[string]any{"Least": least(in, false), "TypedLeast": least(in, true)}
+	if limit > 0 {
+		r["Stopped"] = stops(in, false, limit)
+	}
+	if typed > 0 {
+		r["TypedStopped"] = stops(in, true, typed)
+	}
+	out, err := json.Marshal(r)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(string(out))
+}
+`)
+	cmd := childexec.Command(goBin, "run", ".", checkpointMemoryInput, fmt.Sprint(limit), fmt.Sprint(typed))
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	var m checkpointMemory
+	if err := json.Unmarshal(out, &m); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return m
+}

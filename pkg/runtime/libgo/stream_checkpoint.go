@@ -1,6 +1,8 @@
 package libgo
 
 import (
+	"unsafe"
+
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -41,11 +43,15 @@ const (
 )
 
 // checkpoints is the state of the checkpoints of a parse: the checkpoint ck of the top call of the
-// rule of Id start, and what that call does with it.
+// rule of Id start, and what that call does with it. kept is the memory of the strict pass that the
+// checkpoint a recovery pass resumes from keeps reachable, which the memory count of the parse holds
+// until it ends (keptBytes): the checkpoint, and, when it holds values, the storage of the strict
+// pass's values, as the strict memo entries that a recovery pass reads keep it.
 type checkpoints struct {
 	ck    *streamCheckpoint
 	mode  checkpointMode
 	start int
+	kept  uint64
 }
 
 // streamCheckpoint is the checkpoint of the top call of a start rule with a #stream repetition at its
@@ -112,8 +118,49 @@ func (q *Parser) resumeAt(p *Parser) int {
 	}
 	c.ck.next, c.ck.nextSlot = 0, 0
 	c.mode = checkpointResume
+	c.kept = p.strictKept(c.ck)
 	q.ckpt = c
 	return c.ck.pos
+}
+
+// strictKept returns the memory of the strict pass on p that the checkpoint ck keeps reachable for
+// the recovery pass (checkpoints.kept), when the parse counts memory: the bytes of ck, and, if it
+// holds a value, the chunks that the strict pass took and the values it counted itself, any of which
+// a value may keep. p is still attached to the control (attachMemory).
+func (p *Parser) strictKept(ck *streamCheckpoint) uint64 {
+	c := p.Control.memoryControl()
+	if c == nil || c.memP != p {
+		return 0
+	}
+	n := ck.bytes()
+	if ck.holdsValues() {
+		n = saturatingAdd(n, saturatingAdd(p.memUsed+p.memKept, c.values))
+	}
+	return n
+}
+
+// keptBytes returns the memory that the checkpoint of the parse keeps of its strict pass
+// (checkpoints.kept), which the memory count holds until the parse ends.
+func (p *Parser) keptBytes() uint64 { return p.ckpt.kept }
+
+// bytes returns the bytes of the checkpoint: the struct and its lists, by their capacity.
+func (ck *streamCheckpoint) bytes() uint64 {
+	return uint64(unsafe.Sizeof(*ck)) + uint64(cap(ck.items))*uint64(unsafe.Sizeof(checkpointItem{})) + uint64(cap(ck.slots)+cap(ck.elems))*anyBytes
+}
+
+// holdsValues reports whether the checkpoint holds a value of the strict pass.
+func (ck *streamCheckpoint) holdsValues() bool {
+	for _, it := range ck.items {
+		if it.v != nil {
+			return true
+		}
+	}
+	for _, v := range ck.slots {
+		if v != nil {
+			return true
+		}
+	}
+	return len(ck.elems) > 0
 }
 
 // callTop makes the top call of the rule r of a pass at the position: the call of r.forTop. A
@@ -268,6 +315,22 @@ func TraceTRule(r *TRule) *TRule {
 	tracedCopies.Store(r, t)
 	tracedCopies.Store(t, t)
 	return t
+}
+
+// keepStrictPass makes the memory count of the recovery pass on q, which resumes from a checkpoint
+// of the strict pass on p, hold what p holds (checkpoints.kept): a typed parse keeps p, whose arenas
+// and the chunks of ext hold the typed values of the checkpoint, until it ends. p is still attached
+// to the control.
+func (q *TParser) keepStrictPass(p *TParser) {
+	c := p.Control.memoryControl()
+	if c == nil || c.memT != p {
+		return
+	}
+	n := p.heldBytes()
+	if c.memExt != nil {
+		n = saturatingAdd(n, c.memExt.MemoryBytes())
+	}
+	q.ckpt.kept = saturatingAdd(q.ckpt.kept, n)
 }
 
 // keepCheckpoints is Parser.keepCheckpoints for the typed rule r.
