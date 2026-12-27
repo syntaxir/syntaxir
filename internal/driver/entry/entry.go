@@ -104,9 +104,10 @@ func SchemaSource(p *engine.Program, start string) (schemaexport.Source, error) 
 	return s.Schema(), nil
 }
 
-// Derive checks the program of the derived role (driver.Recognizer, driver.Insertion or
-// driver.InsertionRecognizer) from the compiler side of p, as p derives the program of that role
-// when a parse needs it, and returns its checked program (driver.Compiler).
+// Derive checks the program of the derived role (driver.Recognizer, driver.Insertion,
+// driver.InsertionRecognizer, driver.Strict or driver.StrictRecognizer) from the compiler side of
+// p, as p derives the program of that role when a parse needs it, and returns its checked program
+// (driver.Compiler).
 func Derive(p *engine.Program, role driver.Role) (*frontend.Result, error) {
 	s := Source(p)
 	if s == nil {
@@ -121,6 +122,12 @@ func Derive(p *engine.Program, role driver.Role) (*frontend.Result, error) {
 		derived, err = s.Insertion()
 	case driver.InsertionRecognizer:
 		if derived, err = s.Insertion(); err == nil {
+			derived, err = derived.(*checked.Source).Recognizer()
+		}
+	case driver.Strict:
+		derived, err = s.Strict()
+	case driver.StrictRecognizer:
+		if derived, err = s.Strict(); err == nil {
 			derived, err = derived.(*checked.Source).Recognizer()
 		}
 	default:

@@ -35,6 +35,13 @@ type RuleFact struct {
 	// CycleIns, LeaderIns and MemberIns are Cycle, Leader and Member with token insertion enabled.
 	CycleIns             int
 	LeaderIns, MemberIns bool
+	// CycleStrict, LeaderStrict and MemberStrict are Cycle, Leader and Member in the strict pass of
+	// a parse with recovery enabled, in which no token is inserted and every #recover is inert.
+	CycleStrict                int
+	LeaderStrict, MemberStrict bool
+	// Recovers reports that the rule or a rule it calls has a #recover whose expression is not proven
+	// to succeed, so that a parse from the rule may recover.
+	Recovers bool
 	// Positional reports that the rule or a rule it calls reads positions.
 	Positional bool
 	// Transient reports that ordinary parses do not memoize the rule.

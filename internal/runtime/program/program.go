@@ -31,6 +31,11 @@ type Program struct {
 	// HasMissing reports that a rule of the grammar uses #missing: a parse with missing-token
 	// insertion enabled runs the insertion program.
 	HasMissing bool
+	// HasRecover reports that a rule of the grammar has a #recover whose expression can fail
+	// (Rule.Recovers). A parse reads the fact of its start rule; a program loaded from a compiled
+	// grammar lists no rules, and its parses read this fact of the whole module
+	// (state.RecoveryEnabled).
+	HasRecover bool
 	// RecordsSourceInfo reports that nodes record source information.
 	RecordsSourceInfo bool
 	// MakesDefaultValue reports that value actions and declared rule types were dropped.
@@ -88,7 +93,10 @@ type Rule struct {
 	Memo       bool
 	// Missing reports that this rule or a callee contains #missing.
 	Missing bool
-	Leader  bool
+	// Recovers reports that this rule or a callee has a #recover whose expression can fail, so
+	// that a parse from it may recover and has recovery enabled.
+	Recovers bool
+	Leader   bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader.
 	Member bool
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
