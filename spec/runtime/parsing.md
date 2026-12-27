@@ -393,12 +393,14 @@ recovery pass when:
   through calls of rules that the pass does not memoize, contain no call of a
   rule that the pass memoizes and, when the pass does not insert, no repetition;
 - when the analysis with recovery finds a left-recursion cycle anywhere in the
-  grammar, also among rules that the start rule does not reach, it is also quiet in the strict pass, whose memoized rules count there,
-  and contains no repetition in that sense.
+  grammar, also among rules that the start rule does not reach, it is also quiet in the
+  strict pass, whose memoized rules count there, and contains no repetition in that
+  sense.
 
 Every expression of a body counts, those in lookaheads and in the skips of
-`#recover`s included, also where the pass never evaluates the skip. A call of a value-free twin counts as a call of its rule. A
-repetition is `*`, `+` or `#repeat`, whatever its bounds; an option is none.
+`#recover`s included, also where the pass never evaluates the skip. A call of a
+value-free twin counts as a call of its rule. A repetition is `*`, `+` or `#repeat`,
+whatever its bounds; an option is none.
 
 - **Adoption.** Let a call of an adoptable rule be one that the recovery pass
   would evaluate and store: the lookup of the recovery memo finds no entry of the
@@ -420,7 +422,8 @@ repetition is `*`, `+` or `#repeat`, whatever its bounds; an option is none.
 - A call that is neither is evaluated or answered from the recovery memo as in a
   pass that reads no strict entry.
 
-Such a call counts the units of a call that the memo answers. So a recovery pass
+Such a call counts the units of a call that the memo answers. So, by an argument
+that is not yet a proof, a recovery pass
 counts the units of the same pass that reads no strict entry, less those of the
 evaluations that the strict memo replaces, and it leaves the same memo, the same
 counts of calls and the same records of its repetitions, unless a limit, a
@@ -437,7 +440,7 @@ no strict entry.
 
 In every parse the recovery pass stores the results that it computes in its own
 memo, those of pass-independent rules included, and none in the strict memo. Its
-reads change nothing in the strict memo: a read does not count as finding the
+reads change no strict entry that a lookup finds: a read does not count as finding the
 entry, and applies no edit to it in place. Outside a Document, a read finds the
 entry of the key however many entries the position has. The bound on the entries
 that a read compares is that of a [Document](documents.md#recovery) alone.
@@ -786,10 +789,10 @@ of its strict pass, and, when that fails, the total of the strict pass plus the
 total of the recovery pass. Each pass counts the events that it performs, the
 syntax error of a failed strict pass included; a recovery pass that fails builds
 and counts no final error, and it counts a memo answer for each call whose result
-it takes from the [strict memo](#pass-independent-rules). An input that the strict pass accepts
-therefore counts what a [strict-only](#strict-only-parses) parse counts. One
-`Compute` limit covers the sum: the parse stops when the counter exceeds it, in
-either pass.
+it takes from the [strict memo](#pass-independent-rules). An input that the strict pass
+accepts therefore counts what a [strict-only](#strict-only-parses) parse counts. One
+`Compute` limit covers the sum: the parse stops when the counter exceeds it, in either
+pass.
 
 | Event | Units |
 |:--|:--|
@@ -924,24 +927,22 @@ from its memo. A Document parse without recovery enabled is its strict pass. The
 [recovery pass](documents.md#recovery) of a Document has no such comparison, in
 its first parse or a later one: it can count more than the recovery pass of a parse
 from scratch, since an answer from the strict memo leaves neither the entries nor
-the records that the evaluation would have left. A later parse counts the events it performs: a result that it
-reuses from an earlier parse counts as a call, and its key if the rule is
-memoized, and a result that it evaluates again counts its evaluation. What a
-later parse reuses is therefore part of its total, and [Documents](documents.md)
-states it. A later parse counts the same units on every backend, and so
-reaches the same decision of a limit, under the conditions that
-[Checks and Interruptions](#checks-and-interruptions) states for a Document:
-an interruption by a context or by the memory limit, or a drop of retained
-caches by the memory limit, can change what later parses reuse.
-The work of the Document itself, applying pending edits to the memo
-entries a parse finds, moving or copying the values it reuses and working through what
-the Document retains from earlier parses, is not an event;
-[Work of a Document Parse](documents.md#work-of-a-document-parse) bounds it,
-and [Bound of a Document Parse](documents.md#bound-of-a-document-parse) states
-the bound that the whole of a Document parse is to meet: a constant times the
-total of an ordinary parse of its text from scratch.
-The [memory limit](#memory-limit) caps the storage a parse takes into use in
-bytes.
+the records that the evaluation would have left. A later parse counts the events it
+performs: a result that it reuses from an earlier parse counts as a call, and its key if
+the rule is memoized, and a result that it evaluates again counts its evaluation. What a
+later parse reuses is therefore part of its total, and [Documents](documents.md) states
+it. A later parse counts the same units on every backend, and so reaches the same
+decision of a limit, under the conditions that [Checks and
+Interruptions](#checks-and-interruptions) states for a Document: an interruption by a
+context or by the memory limit, or a drop of retained caches by the memory limit, can
+change what later parses reuse. The work of the Document itself, applying pending edits
+to the memo entries a parse finds, moving or copying the values it reuses and working
+through what the Document retains from earlier parses, is not an event; [Work of a
+Document Parse](documents.md#work-of-a-document-parse) bounds it, and [Bound of a
+Document Parse](documents.md#bound-of-a-document-parse) states the bound that the whole
+of a Document parse is to meet: a constant times the total of an ordinary parse of its
+text from scratch. The [memory limit](#memory-limit) caps the storage a parse takes into
+use in bytes.
 
 ### Termination
 
@@ -1213,7 +1214,11 @@ exceptions are these.
   the comparison of values decides by visiting pairs of values depth first:
 
   - two values that are one value, built once and held by both results, are
-    equal, and the comparison does not look inside them;
+    equal, and the comparison does not look inside them. In a pass of a
+    [Document](documents.md) parse, a stored value read at one distance
+    ([Identity](nodes.md#identity)) is one value, whichever memo, entry, record
+    or enclosing value it is read from, also on a backend that copies what it
+    reads;
   - nil, ints, strings and bools are equal when `==` finds them equal, and a
     box that holds another value is equal only to itself;
   - a node, a list, a tuple or a struct is a composite, and two composites
@@ -1308,25 +1313,23 @@ expectations of its entry. So does, in a recovery pass, the first call that woul
 take the result of a strict entry ([Pass-Independent
 Rules](#pass-independent-rules)), after the skip has counted it and marked its
 position: a call that would adopt the entry stores it first; a deferred call, and
-any such call in a Document, stores nothing. On the way back, the skip stores the failure of each
-call that the evaluation would store, innermost first, with the expectation of
-the terminal and whether the call is inside a lookahead or a `skip`. A lookahead, an option, a
-repetition, a choice, a predicate or an expression with an `@` attribute or
-the pragma `#recover` or `#stream` is not on the way: an alternative that
-begins with `&([a-z]*) "q"` is evaluated where the next character is not `q`,
-and its lookahead consumes input inside it. The pragmas `#ignorecase` and
-`#missing` annotate a literal, which stays a terminal: a case-insensitive
-literal and a literal that may insert its text. Parsers need not skip the same
-alternatives, so they can differ in the calls that they make
-([Observability](observability.md)) but not in the outcome of any evaluation
-or the compute units of a parse. The memo is observable through the compute
-units and the [memory count](#memory-limit) of a parse with limit controls,
-which counts memo entries, through the [nesting limit](#limits), since a call
-that the memo answers does not nest, and through a [Document](documents.md),
-which keeps it for later parses; otherwise a memo entry answers a call as its evaluation
-would. So parsers do not differ in what the memo holds either, with or
-without limit controls: a skip stores the failures of the calls that it
-passes over exactly where the evaluation would store them.
+any such call in a Document, stores nothing. On the way back, the skip stores the
+failure of each call that the evaluation would store, innermost first, with the
+expectation of the terminal and whether the call is inside a lookahead or a `skip`. A
+lookahead, an option, a repetition, a choice, a predicate or an expression with an `@`
+attribute or the pragma `#recover` or `#stream` is not on the way: an alternative that
+begins with `&([a-z]*) "q"` is evaluated where the next character is not `q`, and its
+lookahead consumes input inside it. The pragmas `#ignorecase` and `#missing` annotate a
+literal, which stays a terminal: a case-insensitive literal and a literal that may
+insert its text. Parsers need not skip the same alternatives, so they can differ in the
+calls that they make ([Observability](observability.md)) but not in the outcome of any
+evaluation or the compute units of a parse. The memo is observable through the compute
+units and the [memory count](#memory-limit) of a parse with limit controls, which counts
+memo entries, through the [nesting limit](#limits), since a call that the memo answers
+does not nest, and through a [Document](documents.md), which keeps it for later parses;
+otherwise a memo entry answers a call as its evaluation would. So parsers do not differ
+in what the memo holds either, with or without limit controls: a skip stores the
+failures of the calls that it passes over exactly where the evaluation would store them.
 
 A parser may also skip an alternative through leading trivia. The way to the
 terminal is as above, except that its last call is of a scan rule, whose body
