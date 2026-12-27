@@ -1586,7 +1586,7 @@ func (p *TParser) unlinkLagged(i int, link **tmemoEntry, limit int) **tmemoEntry
 func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with it
 
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
-// (joinStored), and returns the entry it keeps.
+// (joinStored), and returns the entry it keeps. The entry it does not keep is cleared (releaseTEntry).
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
@@ -1602,6 +1602,9 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {
 			if p.joinStored(x, e) == x {
+				if x != e {
+					releaseTEntry(e)
+				}
 				return x
 			}
 			e.rule, e.min = int32(rule), int32(min)
@@ -1625,6 +1628,9 @@ func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoE
 		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p.joinStored(x, e) == x {
+			if x != e {
+				releaseTEntry(e)
+			}
 			return x
 		}
 		e.rule, e.min = int32(rule), int32(min)
@@ -1716,6 +1722,9 @@ func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e
 		}
 	}
 	if replaced != nil && p.joinStored(replaced, e) == replaced {
+		if replaced != e {
+			releaseTEntry(e)
+		}
 		return replaced
 	}
 	p.memoSlots = slots
