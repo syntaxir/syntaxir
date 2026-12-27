@@ -17,9 +17,14 @@ rule. A strict-only parse is the strict pass. A compute limit that the options
 give stops the two passes exactly when their total exceeds it, and the default
 budget stops each pass on its own. A memory limit stops the strict pass
 exactly where it stops the parse with recovery off. Each result rests on the existing
-proofs, applied to each pass on its own. The proof then outlines, as a
-statement still to be proved, the linear bound on the cost of the two passes
-(*Cost*).
+proofs, applied to each pass on its own. The proof then bounds the cost
+(*Cost*). The strict pass memoizes the rules that the grammar memoizes and
+costs at most the linear bound of the grammar with skips that never match.
+Where no left call in a skip is on a cycle, that bound holds whenever the
+grammar is Linear. The recovery pass costs at most the bound of the grammar
+with recovery, and the parse at most their sum. The bound of a recovery pass that
+reads the strict memo, and that of one that resumes at a commit point, are
+conditional on steps that the section names.
 
 ## Setting
 
@@ -63,6 +68,22 @@ cycles that keep a success from being proved, so the pruning of the analysis
 removes no fewer calls. So a rule that is on no cycle in the recovery analysis is on none in
 the strict analysis.
 
+**The strict program.** The strict pass runs the **strict program**: $G$
+with the leaders, members, cycles and twins of the strict analysis, and with
+the transient rules of the analysis of $G$ without insertion, the calls in
+skips counted ([Rule Facts](../core-ir/attributes.md#rule-facts)). So the
+strict pass memoizes a rule exactly when an ordinary parse of $G$ without
+insertion memoizes it. A rule that calls a rule and is called from two
+places of $G$ is memoized in the strict pass even when one of the places is
+in a skip, which the strict pass never evaluates, and a leader of the
+recovery analysis is memoized whether it is a leader of the strict analysis
+or not. The program of $G^s$ on its own could leave such a rule out of the
+memo. Which rules a parse memoizes changes no outcome: the memoized parse of
+the [memoization proof](memoization.md#setting) may store the outcome of a
+call or not. It changes the units, and *Cost* shows why the strict program
+memoizes as $G$ does. Below, the parse of $G^s$ without insertion is taken
+on the strict program.
+
 **Rules of the specification.** The proof cites the following rules, named as
 it uses them.
 
@@ -89,8 +110,8 @@ it uses them.
   the recovery pass fails with a syntax error or stops at the limit of missing
   tokens, the parse returns $E_s$. If it ends with any other fatal stop, the
   parse ends with that error.
-- **(D2) The strict pass.** The strict pass evaluates $G$ on the program of
-  the strict analysis, with no insertion and with every `#recover` inert. An
+- **(D2) The strict pass.** The strict pass evaluates $G$ on the strict
+  program, with no insertion and with every `#recover` inert. An
   inert `#recover` whose expression matches has the outcome of a `#recover`
   whose expression matches. An inert `#recover` whose expression fails fails
   with the outcome of its expression: it evaluates no skip, records no error
@@ -232,8 +253,8 @@ the proofs show of the parses of a grammar that passes the checks, without
 insertion, holds of the strict pass, apart from the statements on units. The
 statements on units hold with the units of (D4).
 
-*Proof.* The strict pass runs the program of the strict analysis, which is
-that of $G^s$ without insertion (D2). So the two parses grow the same leaders,
+*Proof.* The strict pass runs the strict program (D2), and so does the parse
+of $G^s$ ([Setting](#setting)). So the two parses grow the same leaders,
 answer the same calls of open growths and skip the same alternatives. Take the
 evaluations of the strict pass in the order in which they complete. Each has
 the outcome and examined range of the corresponding evaluation of $G^s$, given
@@ -256,8 +277,10 @@ error. The two parses differ only in the units of a `#recover` that fails:
 the units of (D4) in the strict pass, and in $G^s$ those of the skip and of
 the error of step 2. $\square$
 
-$G^s$ is a grammar of the language. So the theorems apply to the strict pass
-as they are stated, with no new case: [Memoization](memoization.md), with
+$G^s$ is a grammar of the language, and the strict program differs from its
+own program only in the rules that it memoizes, which no theorem below
+depends on apart from the statements on cost. So the theorems apply to the
+strict pass as they are stated, with no new case: [Memoization](memoization.md), with
 records and carries, [Left-Recursion Growth](left-recursion.md),
 [Termination](termination.md), [Errors](errors.md),
 [Documents](documents.md), [Streaming](streaming.md) without insertion,
@@ -823,75 +846,630 @@ Theorem 3 fixes which elements those are. $\square$
 
 ## Cost
 
-This section states, as an outline to prove, the bound that the [Linear
-Cost](linear-cost.md) proof gives a parse with recovery enabled. The
-equivalence theorems above do not depend on it.
+This section bounds the cost of a parse with recovery enabled by the bounds
+that the [Linear Cost](linear-cost.md) proof gives each of its passes. The
+equivalence theorems above do not depend on it. Cost is the cost $C$ of
+[Cost](../runtime/parsing.md#cost), and the units are the
+[compute units](../runtime/parsing.md#compute-units).
 
-**Statement.** Let $B_s(n)$ bound the units of the strict pass, and $B_r(n)$
-those of the recovery pass, each by the [Linear Cost
-theorem](linear-cost.md#theorem-linear-cost) for its program. Then:
+**The two programs.** The strict program is that of the [Setting](#setting):
+the leaders, cycles and twins of the strict analysis, and the memoized rules
+of $G$ without insertion, the calls in skips counted. The **recovery
+program** is that of the recovery analysis (D3).
 
-1. a valid input costs $U_s \le B_s(n)$, the units of the strict pass, which
-   counts no insertion attempt and no recovery;
-2. an invalid input costs $U_s + U_r \le B_s(n) + B_r(n)$, at most twice the
-   larger bound;
-   here $B_r(n)$ bounds the recovery pass from an empty memo. Sharing
-   (D3) makes the recovery pass answer some of the calls of that pass from
-   the strict memo. The calls that it then makes are among the calls of the
-   pass from an empty memo, since an answered call makes no call inside it,
-   and it evaluates only calls that the pass from an empty memo evaluates,
-   storing each in its own memo as that pass does. Each lookup probes at most
-   two memos and an answer counts the units of one memo hit, so sharing adds
-   at most a constant per call. The step to show is that a memo hit counts no
-   more than the evaluation it replaces, which together with this gives
-   $U_r \le c \cdot B_r(n)$;
-3. a compute limit that the options give covers the sum (Theorem 6), and the
-   default budget bounds each pass, so a parse under the default budget
-   counts at most twice the default budget of its mode;
-4. the memory of a batch parse is at most the larger of the two passes plus
-   the strict entries of pass-independent rules that the recovery pass may
-   read, since the rest of the storage of the strict pass is released first
-   (D3), plus what is kept for a recovery pass (D4): retained reader input
-   and, for a start rule with a `#stream` repetition, the checkpoint, which
-   the parse also holds through the recovery pass with the strict values of
-   iterations $1$ to $k$ (D6). Every observation stays within a memory limit
-   (Theorem 6). A Document holds
-   its two memos. A stream holds what the Streaming proof's [memory
-   theorem](streaming.md#theorem-memory-of-a-stream) bounds in each pass, plus
-   one checkpoint, whose size is that of the start rule's frame at a commit:
-   a constant of the grammar in entries, holding values that the frame
-   already holds;
-5. the first parse of a Document counts at most the units of a parse from
-   scratch, pass by pass.
+**The strict grammar with its call sites.** $G^k$ is $G$ with the skip `s`
+of every `#recover` replaced by the sequence `_|_ s`. Its skips fail before
+they evaluate anything, as those of $G^s$ do, so a parse of $G^k$ without
+insertion makes the evaluations of the parse of $G^s$. The checks accept it
+as they accept $G$: the skip `_|_ s` has the captures of `s`, cannot match
+without consuming input and adds no left call. A call in `s` is no
+left call in $G^k$, since `_|_` is not nullable ((LC) of the Termination
+proof), so the analysis of $G^k$ without insertion is the strict analysis.
+The calls of `s` are still written in $G^k$, so every rule calls the rules
+and is called from the places that it has in $G$. The cost view replaces
+`_|_ s` by `_|_` (N4 of [Cost View](../runtime/parsing.md#cost-view)), so
+the view of $G^k$ is the view of $G^s$, taken with the memoized rules and
+the cycles of $G^k$ as written.
 
-**Open steps.**
+So the ordinary program of $G^k$ without insertion has the leaders, cycles
+and twins of the strict program. It memoizes each rule that $G$ memoizes,
+apart from a leader of the recovery analysis that is no leader of the strict
+analysis and that calls no rule or is called from one place. The strict
+program memoizes those rules too.
 
-- *(C1) The strict program.* The Linear Cost theorem bounds a parse of a
-  grammar whose rules meet conditions 1 to 5. The strict pass is a parse of
-  $G^s$ (Lemma 1). So the classifier must read the conditions of $G^s$ under
-  the strict analysis, or it must be shown that the conditions of $G$ imply
-  those of $G^s$. The skip of $G^s$ costs one constant, but the strict pass
-  can take an alternative after a failed `#recover` that the recovery parse
-  never reaches. The strict analysis can also have fewer leaders than the
-  analysis of $G$. Neither step is proved.
-- *(C2) A pass from a checkpoint.* The recovery pass of a stream that resumes
-  at $c_k$ evaluates the rest of the start rule from a state of the parse, not
-  a whole parse. Its units need a bound in the length of the input after
-  $c_k$. The argument of Linear Cost counts the evaluations of a whole parse.
-  It should carry over to the evaluations that begin after a commit, which no
-  earlier evaluation reaches (Lemma 1 of the Streaming proof), but this is not
-  shown.
+**Conditions.** The bounds below name these conditions.
+
+- **(A-s)** Every rule that the start rule reaches in $G^k$ satisfies
+  conditions 1 to 5 of [Conditions for Linear
+  Cost](../runtime/parsing.md#conditions-for-linear-cost), read on $G^k$
+  with the strict program. Whether a rule is memoized, calls a rule or is
+  called from one place is then read on $G$.
+- **(A-g)** Every rule that the start rule reaches in $G$ satisfies
+  conditions 1 to 5, read on $G$ without insertion. It is the hypothesis of
+  the class Linear for $G$, which
+  [Classification](../runtime/parsing.md#classification) decides without
+  insertion.
+- **(A-r)** (A-g) holds and the recovery pass does not insert.
+- **(L)** The recovery analysis without insertion has the cycles of the
+  strict analysis: no left call in a skip is on a cycle. The two analyses
+  then have the same leaders, by (CY) of the Termination proof.
+- **(M)** The Linear Cost theorem holds of a program that memoizes, besides
+  the rules that [Evaluations of
+  Rules](../runtime/parsing.md#evaluations-of-rules) memoizes, further rules
+  that are on no cycle of its analysis. It is needed only where (L) fails.
+- **(A3)** The units of the visits of `map`, `filter`, `foldl` and `foldr` in
+  a pass are at most a constant times the bound of its cost, which is
+  assumption A3 of [Document Reparse Cost](document-reparse.md#assumptions).
+- **(S)** The Linear Cost theorem holds of a parse that answers calls from
+  sound entries that it did not store. Its proof reads such an answer as
+  case (a) of *Covered keys* in its Lemma 4, and step 1 of its
+  [Open Steps](linear-cost.md#open-steps) leaves that case open where it
+  lists it.
+- **(Q)** The counts of the Linear Cost proof hold of the evaluations of a
+  pass that resumes at a checkpoint. Lemma 6 states it.
+
+The Linear Cost theorem is itself proved given its Lemmas 4 to 6, of which
+two are outlines. Every bound below that cites it rests on them as the
+classes Linear and Linear Given an Environment Bound do. Write
+$B(K, L, m) = c \cdot K \cdot (L + 1) \cdot (m + 1)$ for the bound of that
+theorem, with $K$ and $L$ those of the pass that the bound is stated for.
+
+### Lemma 3 (Units of the Strict Pass)
+
+The strict pass makes the steps of the parse of $G^k$ without insertion on
+the strict program, less the evaluation of the skip and the error of step 2
+at each `#recover` whose expression fails. So its cost is at most the cost
+of that parse, and its units are at most the units of that parse. The two
+differ by at most one unit for each evaluation of a `#recover` whose
+expression fails.
+
+*Proof.* By Lemma 1 the strict pass and the parse of $G^s$ on the strict
+program make the same evaluations in the same order with the same outcomes,
+so they answer the same calls from the memo and take the same records. The
+parse of $G^k$ on that program makes those evaluations too: it differs from
+that of $G^s$ only in a skip `_|_ s`, which fails at `_|_` as the skip `_|_`
+does. The three count the same events outside the `#recover` expressions
+that fail. At such an expression the strict pass counts the units of the
+expression and the constant of the node (D4). The parse of $G^k$ counts
+those and, besides, what step 2 of
+[`#recover`](../language/pragmas.md#recover) and the skip count. The skip
+advances over no input and calls no rule, so it counts no unit, and a syntax
+error built by a recovery counts one
+([Compute Units](../runtime/parsing.md#compute-units)). $\square$
+
+### Theorem 7 (Cost of the Strict Pass)
+
+Under (A-s), and under (L) or (M), the strict pass of a whole-input parse, a
+prefix parse or a recognition has a cost of at most $B(K_s, L_s, n)$, where
+$K_s$ and $L_s$ are the $K$ and $L$ of the parse of $G^k$ without insertion
+on the strict program. Under (A3) its units are at most a constant times
+that bound. The strict pass of a stream adds the total length of its texts.
+The bound does not depend on the options of recovery: it holds whether the
+parse inserts or not, and of a strict-only parse.
+
+*Proof.* $G^k$ is a grammar of the language that passes the checks. Under
+(L) the two analyses have the same leaders, so the strict program is the
+ordinary program of $G^k$ without insertion: its memo is that of
+[Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) for
+$G^k$. Its records are exact as those of any parse are, (R1) of the
+[Setting](linear-cost.md#setting) of Linear Cost, and a strict pass keeps
+its records, since it inserts nothing (D2). (A-s) is then the hypothesis of
+the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $G^k$, so
+the theorem bounds the cost of the parse of $G^k$ by $B(K_s, L_s, n)$, and
+Lemma 3 gives the strict pass at most that cost. Where (L) fails, the strict
+program memoizes, besides the rules of that program, leaders of the recovery
+analysis that the strict analysis leaves off the leaders, and (M) gives the
+theorem for it. For the units,
+[Lemma 1 of Document Reparse Cost](document-reparse.md#lemma-1-units-of-the-parse-from-scratch)
+goes through the rows of Compute Units for an ordinary parse from scratch
+without insertion and bounds them, under (A3), by a constant times the
+bound of the cost. It applies to the parse of $G^k$, and Lemma 3 gives the
+strict pass at most its units. The strict pass of a stream is the stream
+parse of $G^k$, which counts the units of the batch parse with the stream's
+store policy plus the length of its texts (part 3 of the Streaming theorem),
+as [Classification](../runtime/parsing.md#classification) states for a
+stream. The strict pass reads no option of recovery (D2, D7). $\square$
+
+### Lemma 4 (the Strict Pass Is Classified No Worse)
+
+Under (L), (A-g) implies (A-s). So where $G$ is Linear and (L) holds, the
+strict pass has the linear bound of Theorem 7, and a valid input costs at
+most a constant times its length whether recovery is enabled or not.
+
+*Proof.* The conditions are decided on the cost view with the memoized
+rules and the cycles of the grammar as written
+([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)).
+Compare what they read in $G$ and in $G^k$.
+
+*What is the same.* The rules, their bodies outside the skips, their
+actions, predicates, bindings and variables are the same. So are the rules
+that are memoized, that call a rule and that are called from one place,
+which (A-s) reads on $G$. Under (L) the cycles, the leaders, the members and
+the twins are the same, and so are the left calls that are on a cycle. A
+`#recover` can fail in $G$ exactly when its expression can: its skip can
+fail or match without consuming input, since no expression always succeeds
+and cannot match nothing ([Rule Facts](../core-ir/attributes.md#rule-facts)).
+So it can fail in $G$ exactly when it can in $G^k$, and the expressions that
+always succeed, always fail or can match nothing are the same outside the
+skips.
+
+*What the strict grammar has less of.* In the view of $G^k$ every skip is `_|_`, a dead
+symbol. So $G^k$ has no unit, call, binding, copy or scanning source in a
+skip, and the rules that the start rule reaches in $G^k$ are among those
+that it reaches in $G$. Every way through $G^k$ is a way through $G$ in
+which no skip matches. In $G$ a `#recover` whose expression fails either
+recovers or fails where it began, and the second is what it does in $G^k$.
+So the paths of an expression of $G^k$, what follows it, its continuations
+and its first characters are among those that it has in $G$. The
+continuation of the base of a `#recover` is, in $G^k$, the dead symbol and
+nothing after it.
+
+*Scanning sources.* A scanning source of $G^k$ is one of $G$: a repetition,
+a growth, the operators of an Operators Rule or a copying operation outside
+the skips, and no skip expression. A repetition that is a bounded scan in
+$G$ is one in $G^k$. Its run is followed over the paths of $G^k$, which are
+paths of $G$. The region rules of $G$ keep their four conditions, which ask
+something of every rule that they reach and of every crossing, and $G^k$ has
+no more of either. A counted place and a rigid expression are defined by
+the memoized rules, the cycles and the forms of the expressions, which are
+the same. So an expression of $G^k$ contains a scanning source only if it
+does in $G$.
+
+*The conditions.* Each condition asks something of every item of a kind,
+and each item of $G^k$ is an item of $G$ of which $G$ asks the same or
+more.
+
+1. A binding of $G^k$ is a binding of $G$. The values that reach it and the
+   calls that can reach its rule again are among those of $G$, so a variable
+   with finite values in $G$ has them in $G^k$, and a binding that breaks
+   the condition in $G^k$ breaks it in $G$.
+2. Let a unit of $G^k$ contain a scanning source and be able to fail after
+   it, or be a growing unit, a step of a growth or a unit of an Operators
+   Rule that the condition checks. It is a unit of $G$ of the same kind,
+   with the same source and the same later part that can fail, so $G$ checks
+   it, and it is committing in $G$ for each of its continuations there. Its
+   continuations in $G^k$ are among those. For each of them the unit is
+   committing in $G^k$ in the way in which it is in $G$. The calls and
+   literals that the two share are the same, since sharing is decided by the
+   first calls of the two, the memoized rules, the variables and the cycles.
+   What remains after them has first characters among those of $G$, so sets
+   that are disjoint in $G$ are disjoint in $G^k$, and a unit with no
+   scanning source left in $G$ has none left in $G^k$. Every path of the
+   unit in $G^k$ is a path in $G$, so it has its word, and a word excludes a
+   continuation when every path of the continuation fails against it, which
+   holds of the paths of $G^k$. A unit decides a continuation when every
+   path of the one parts from every path of the other within three symbols,
+   after symbols that are alike and cheap. The paths are among those of $G$,
+   and which symbols are alike, cheap or decisive is decided by the facts
+   that are the same. A path that ends at a `#recover` decides nothing in
+   either grammar. A base of a `#recover` has no continuation in $G^k$ but
+   the dead symbol, which examines nothing.
+3. The cycles are the same, and a scanning source that $G^k$ can evaluate
+   where a rule grows is one that $G$ can evaluate there.
+4. The actions, their copying operations and the captures that they read
+   are the same. A call on a recursion with a rule in $G^k$ is one in $G$,
+   and the size degrees are bounded by the same forms.
+5. The leaders are the same. A step that can drop a result, a growth that
+   can go on, a cut passed after a left call and a lookahead that makes a
+   left call are, in $G^k$, among those of $G$.
+
+So every rule that the start rule reaches in $G^k$ satisfies the conditions.
+Theorem 7 then applies under (L). $\square$
+
+The proof reads the conditions as the specification states them. It does
+not show that the budget that Classification derives for $G^k$ is at most
+the budget of $G$, only that both are Linear.
+
+**Where (L) fails.** A left call in a skip can close a cycle of the recovery
+analysis, and that cycle can make a rule a leader that is a member, or on no
+cycle, in the strict analysis. The conditions ask less of a leader in some
+places than of another rule: a unit of a leader is compared only on the
+paths that examine the input before a left call of that leader, and a call
+of a leader is shared wherever it is made, while a left call of a member is
+not memoized at the call. So the comparison above does not carry over, and
+(A-g) is not shown to imply (A-s) there. Theorem 7 still bounds the strict
+pass under (A-s) itself, given (M).
+
+Taking the leaders and the cycles of the strict program from $G$ as well
+would remove (L) and (M): the two programs would then have the same facts,
+and the comparison of Lemma 4 would hold of every grammar. It would cost
+nothing where (L) holds, since the leaders are then the same. But it changes
+what the strict pass returns. A leader grows from a failed seed whether or
+not the left call that made it a leader is ever evaluated, so a leader that
+only a skip makes can end a growth early and reject an input that $G^s$
+accepts, as the example of *Without the strict analysis* after Lemma 1 does
+on `axw`. Lemma 1 and Theorem 1 would fail, so the strict program keeps the
+leaders of the strict analysis.
+
+**Why the call sites of $G$ are kept.** If the strict program memoized as
+$G^s$ does on its own, counting no call in a skip, (A-g) would not imply
+(A-s), and the cost of the strict pass would not be bounded by a constant
+times the cost of the parse with recovery. Take
+
+```sxir
+rule main = (p / "q")* e $$
+rule p = q r "!"
+rule q = "q" q / ""
+rule r = z "?"
+rule z = zz*
+rule zz = "z" @error("zed")
+rule e = "." #recover(skip=r "y")
+```
+
+In $G$ the rule `r` is called from two places, `p` and the skip of `e`, so
+it is memoized. In $G^s$ the skip is `_|_` and `r` is called from one place,
+so the program of $G^s$ on its own does not memoize it
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The
+repetition `zz*` keeps no record in either program: it is no run site, since
+`zz` has an `@error` attribute, and no scan site, since its element is a call
+([Run Sites](../runtime/parsing.md#run-sites),
+[Scan Sites](../runtime/parsing.md#scan-sites)). On `q` $m$ times and then
+`z` $m$ times, each of the first $m$ iterations of the repetition of `main`
+evaluates `p`, which passes the `q`s through the memoized `q`, calls `r` at
+position $m$ and fails at `"!"`. The alternative `"q"` then consumes one
+character.
+
+- In $G$ the body of `r` is evaluated at position $m$ at most three times and
+  the memo answers every other call of it, so the parse with recovery on
+  costs at most a constant times $m$. $G$ satisfies conditions 1 to 5. The
+  alternative `p` contains the scanning source `zz*`, and the continuation
+  that starts again inside the input that it examined evaluates the call of
+  `r` again, which the memo answers. Condition 2 takes a call that the memo
+  answers as cheap.
+- In the program of $G^s$ on its own, each of those $m$ calls of `r`
+  evaluates its body, which makes $m$ iterations of `zz*`. The pass counts at
+  least $2 m^2$ units: $m$ calls of `zz` and $m$ units of input in each of
+  $m$ evaluations. Nothing answers the call of `r`, so it is not cheap, and
+  the alternative `p` fails condition 2.
+- In the strict program `r` is memoized, as in $G$. The grammar has no left
+  recursion, so (L) holds, and by Lemma 4 the strict pass is linear: the
+  body of `r` is evaluated at position $m$ at most three times.
+
+So the class that bounds a strict pass is the class of $G^k$, and the budget
+that [Classification](../runtime/parsing.md#classification) derives for a
+strict pass is the budget of $G^k$. Under (L) it is Linear whenever $G$ is.
+
+### Lemma 5 (Shared Answers)
+
+Let the recovery pass start at the beginning of the input and not insert. In
+the pass with the lookup of (D3):
+
+1. an answer from the strict memo evaluates no body, makes no call and
+   counts the units of one memo hit, a call and its key;
+2. every call of the pass is the counterpart of a call of the reference parse
+   $\mathcal{R}$ of the recovery program, at the same position and with the
+   same values of the variables, so the $K$ of the pass is at most the $K$ of
+   that program on the input;
+3. the body of a memoized rule is evaluated, outside growth steps and
+   contexts of growths, at most three times for each variant, position,
+   binding level and combination of the values of the variables that the rule
+   reads, as [Lemma 3 of Linear
+   Cost](linear-cost.md#lemma-3-body-evaluations) states;
+4. the records of the pass are exact, and its recorded sites are those of a
+   parse of the recovery program.
+
+*Proof.* (1) is (D3). For (2), the entries that the pass reads from the
+strict memo are sound for it (Lemma 2), so by the proof of Theorem 2 the pass
+is the memoized parse of the recovery program from a table of sound entries.
+By [Lemma 1 of the memoization proof](memoization.md#lemma-1-context) each
+evaluation that it makes takes the steps of the evaluation of $\mathcal{R}$
+with its key, and an answered call has the outcome of that evaluation. So
+each call that it makes is made, at its position and with its values, by
+$\mathcal{R}$, which is what the $K$ of a parse counts (the
+[Setting](linear-cost.md#setting) of Linear Cost).
+
+(3) The proof of Lemma 3 of Linear Cost reads two rules of the memo. A call
+that it counts is evaluated only when no entry answers it. And an evaluation
+other than the first of its variant at a position stores its result under
+its key, in an entry that answers every later call in its lookahead state.
+Both hold in the pass. A strict entry only answers calls, which removes
+evaluations. The pass stores every result that it computes in its own memo,
+the results of pass-independent rules included (D3), and it looks that memo
+up first. So after an evaluation in a state has stored, every call of the
+key in that state is answered, whatever the strict memo holds. Without that
+store, a call of a pass-independent rule that the strict pass never stored
+could be evaluated at every call.
+
+(4) The pass starts with fresh records (D3) and keeps them as any parse of
+its program does, so (R1) holds of them, and (R2) and (R3) hold of the sites
+of which the [Setting](linear-cost.md#setting) of Linear Cost shows them. A
+walk inside a call that the strict memo answers is not made, so it leaves no
+record, as a walk inside a call that the pass's own memo answers leaves
+none. $\square$
+
+### Lemma 6 (a Pass From a Checkpoint)
+
+Let the recovery pass resume at the checkpoint at $c_k$ with $k \ge 1$ (D6),
+and not insert. Then:
+
+1. every evaluation of the pass begins at a position of at least $c_k$,
+   examines no slot before $c_k - 1$ and reads no memo entry at a position
+   before $c_k$;
+2. claims 1 to 4 of Lemma 5 hold of the pass, with the evaluation of
+   $\mathcal{R}$ from the same checkpoint in claim 2. So the body evaluations
+   of memoized rules outside growth steps and contexts of growths number at
+   most $6 \cdot |\text{rules}| \cdot |\text{levels}| \cdot K_c \cdot (n - c_k + 1)$,
+   where $K_c$ is the $K$ of the pass;
+3. in a batch parse, the pass also evaluates the action of the start rule
+   and the conversion of its value, over the values of all the iterations of
+   $\rho$, those of the strict pass included. A stream evaluates neither.
+
+*Proof.* (1) is Lemma 1 of the Streaming proof, applied as in the proof of
+Theorem 3, with (D3) for the memo of the pass and that proof for the strict
+entries that it reads. (2) The arguments of Lemma 5 read only the entries
+that the pass finds and stores and the steps of its evaluations. The open
+evaluations of the checkpoint are the call of the start rule, sequences,
+groups, captures and attributes on the way to $\rho$, and $\rho$ (Lemma 1 of
+the Streaming proof), and none of them is a call that a memo answers. The
+count follows by summing over the positions from $c_k$ to $n$. (3) is (D6),
+which keeps the values of iterations $1$ to $k$, and (A) of the Streaming
+proof. $\square$
+
+The Linear Cost proof states its other counts of the evaluations of a parse
+from its start rule: the activations of the scanning sources, the
+evaluations of the rules that are not memoized, the growth steps and the
+values. A pass from a checkpoint is no such parse. Its first step is the
+step after iteration $k$ of $\rho$ (D6), in the frame that the strict pass
+left. Condition **(Q)** is that those counts hold of the evaluations of the
+pass with the $n - c_k + 1$ positions from $c_k$ on in place of the $n + 1$
+positions of the input:
+
+> the evaluations of the pass, apart from the action of the start rule and
+> the conversion of its value, cost at most $B(K_c, L_c, n - c_k)$.
+
+Three facts support it, and they are not a proof. No expression on the way
+from the body of the start rule to $\rho$ continues after a failure
+((T) of the Streaming proof), so the pass enters no unit of the recovery
+program again that began before the checkpoint. Every unit that it
+evaluates begins at or after $c_k$ and is a unit of the recovery program,
+which meets the conditions under (A-r). And the memo and the records of the
+pass bound its evaluations at each position as those of a parse do (claim
+2). The frame of the checkpoint holds values that the strict program built,
+and the $K$ and $L$ of the pass count the variables of that frame, so the
+bound is stated with $K_c$ and $L_c$ and not with those of a parse from
+scratch.
+
+### Theorem 8 (Cost of the Recovery Pass)
+
+Let (A-r) hold, and let $K_r$ and $L_r$ be the $K$ and $L$ of the recovery
+pass.
+
+1. A recovery pass from the beginning of the input that finds no strict
+   entry costs at most $B(K_r, L_r, n)$.
+2. Given (S), a recovery pass from the beginning of the input with the
+   lookup of (D3) costs at most $B(K_r, L_r, n)$, with a constant $c$ that
+   does not depend on what the strict memo holds.
+3. Given (S) and (Q), a recovery pass from a checkpoint at $c_k$ costs at
+   most $B(K_c, L_c, n - c_k)$, plus, in a batch parse, the cost of the
+   action of the start rule and of the conversion of its value.
+
+Under (A3) the units of the pass are at most a constant times these bounds,
+and those of a stream add the total length of its texts. A recovery pass that
+inserts has no bound from the Linear Cost theorem. It is outside the classes
+of [Classification](../runtime/parsing.md#classification), and only the
+limits of Theorem 9 bound it.
+
+*Proof.* (1) The pass is a parse of $G$ from scratch with recovery on, on
+the recovery program (Theorem 2), with fresh records (D3). The [Linear Cost
+theorem](linear-cost.md#theorem-linear-cost) bounds it under (A-r).
+
+(2) By Lemma 5 the pass is a memoized parse of the recovery program that
+also answers calls from sound entries that it did not store. That is how the
+Linear Cost proof reads a parse that answers calls from the entries of an
+earlier parse: such an entry evaluates no body and answers calls
+([Lemma 3 of Linear Cost](linear-cost.md#lemma-3-body-evaluations)), and a
+call that it answers is case (a) of *Covered keys*. The strict entries add
+none of the other work of an earlier parse. No edit is pending on them, so
+a lookup applies none. Each key has one strict entry and one entry of the
+pass, so no chain is walked. No run is resumed, and the records are fresh
+(Lemma 5, claim 4). An answer from the strict memo of a rule that the
+recovery program does not memoize is read as *Transient calls of a Document*
+after Lemma 3 of Linear Cost reads such an answer: the pass goes on after it
+as after the evaluation. Claims 2 and 3 of Lemma 5 give the $K$ of the pass
+and the count of Lemma 3 of Linear Cost, and claim 4 gives
+[Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks), which
+uses only (R2) and (R3) of the pass. The other counts are those of the
+theorem for such a parse, which is (S). The constant is that of the theorem:
+an answer costs a call and its key (Lemma 5, claim 1), at most a constant
+times $L_r + 1$, as an answer from the pass's own memo does.
+
+(3) Lemma 6 gives the memoized evaluations, and (Q) the other counts. The
+action and the conversion are claim 3 of Lemma 6.
+
+The units follow from the rows of Compute Units as in Theorem 7. A call that
+the strict memo answers counts in the rows of the calls and of their keys,
+which the cost counts. $\square$
+
+A recovery pass with the lookup of (D3) can evaluate a call that the pass
+from an empty memo answers. The pass from an empty memo stores an entry of
+a key inside a call that the strict memo answers in the other pass, which
+then meets the key for the first time later. So the bound of part 2 is not a
+comparison of the two passes event by event. It is the bound of the theorem
+for each.
+
+### Theorem 9 (Cost of a Parse With Recovery Enabled)
+
+Let $U_s$ and $U_r$ be the units of the two passes, $B_s$ the bound of
+Theorem 7 on $U_s$ and $B_r$ the bound of Theorem 8 on $U_r$, each under
+the conditions of its theorem.
+
+1. **A valid input** counts $U_s \le B_s$. It counts no insertion attempt and
+   no recovery, in every insertion mode.
+2. **An invalid input** counts $U_s + U_r \le B_s + B_r$: at most two full
+   evaluations of the input, the strict pass on the strict program and the
+   recovery pass on the recovery program.
+3. **An explicit compute limit** $\ell$ covers the sum. The parse stops
+   exactly when $U_s + U_r$ exceeds $\ell$, in either pass, and counts at
+   most $\ell$ plus the overshoot of the
+   [Interruptions theorem](interruptions.md#theorem-interruptions).
+4. **The default budget** applies to each pass. Let $D_s$ be the default of
+   the parse with recovery off and $D_r$ that of the recovery pass in its
+   mode ([Default Limits](../runtime/parsing.md#default-limits)). The strict
+   pass stops exactly when $U_s$ exceeds $D_s$, and the recovery pass exactly
+   when $U_r$ exceeds $D_r$. So a parse under the default budget counts at
+   most $D_s + D_r$ plus one overshoot for each pass. A strict pass with
+   $B_s \le D_s$ and a recovery pass with $B_r \le D_r$ are never stopped.
+5. **The work of a generated Go parser** is at most a constant times
+   $1 + U_f + U_s + U_r$, given (F2) below, where $U_f$ is the units of the
+   strict pass up to the event at which its fast tier gave up, and $0$ when
+   it did not. So it is two full evaluations and one abandoned prefix of a
+   strict pass, and $U_f \le U_s \le B_s$. The units of the parse are
+   $U_s + U_r$: the abandoned prefix counts none, and neither do the
+   evaluations that build the values of handed-over entries (D5).
+
+*Proof.* (1) is Theorem 1 with Theorem 7. (2) is Theorem 2, or Theorem 3 for
+a pass from a checkpoint, with Theorems 7 and 8. The driver counts nothing
+(D4). (3) and (4) are Theorem 6, which gives the decision and the overshoot
+for the sum under an explicit limit and for each pass under the default
+budget. A pass whose units stay within its default is not stopped by it.
+(5) The units of the parse are those of (1) or (2), by (D5) and (F). The
+work of a pass that counts its events is at most a constant times its units
+plus one, since every other piece of work is at most a constant for each
+event ([Compute Units](../runtime/parsing.md#compute-units)). Two pieces of
+work count no units: a run of the fast tier that gives up, after which the
+parse runs again in the exact tier, and the evaluations that build the values
+of handed-over entries (D5). (F2) bounds both. $\square$
+
+**(F2) Work that counts no units.** The proof takes as a second obligation
+of the generated Go parser two properties of the work that (D5) leaves out of
+the units. Its conformance tests check them, as they check (F).
+
+- A run of its fast tier that gives up has performed, up to that point,
+  events of the strict pass of its exact tier in their order, and has done
+  work of at most a constant times one plus their units.
+- The value of a handed-over entry is built at most once in a parse. The
+  evaluation that builds it makes only steps of the evaluation of the strict
+  pass that stored the entry, and takes the value of a call inside it that
+  has a handed-over entry from that entry.
+
+The second property bounds the work of building the values by a constant
+times $1 + U_s$. By (F) each handed-over entry was stored by one evaluation
+of the strict pass. Give each such evaluation the steps that it makes
+outside the evaluations inside it that stored a handed-over entry. These
+parts are disjoint, so their units add up to at most $U_s$. The evaluation
+that builds the value of an entry makes only steps of the part of its entry:
+at a call inside it that has a handed-over entry it takes that entry's value,
+which is built once, and builds nothing of that call again. A call inside it
+without a handed-over entry was evaluated in the strict pass by the
+evaluation that stored the entry, since no entry answered it, so its steps
+are in the same part. So all the values together take work of at most a
+constant times the units of the parts, plus a constant for each entry, and
+each entry counted a unit when it was stored or answered. Without the
+property, a call that the recovery pass answers from one handed-over entry
+many times could repeat the work of its evaluation each time.
+
+The default budget of a pass is not derived from these bounds. Where a
+default is derived from a class, it is derived for each pass from the program
+of that pass: for the strict pass from $G^k$ with the strict program,
+whether the parse inserts or not. A recovery pass that inserts has no class
+and keeps the general default.
+
+### Theorem 10 (Memory)
+
+Write $M_0$ for the memory count of the parse with recovery off, and $X$ for
+what the parse keeps only for a possible recovery pass (D4). $X$ has two
+kinds of parts. The **caches** are the strict entries that a reader parse
+retains beyond those of the parse with recovery off (D6) and, in a Document,
+the recovery memo (D8). The **resume state** is the input that a reader of
+chunks retains (D6) and the checkpoint of (D6). A source with a size retains
+no input: its recovery pass reads the input again.
+
+1. **The strict pass.** During the strict pass the count is $M_0$ plus the
+   parts of $X$ that are held. A memory limit stops the strict pass exactly
+   when it stops the parse with recovery off, at the same check. So a memory
+   stop of the strict pass is judged against $M_0$, and $X$ never stops a
+   strict pass.
+2. **What is kept for the recovery pass.** An observation of the strict pass
+   that finds the count above the limit releases parts of $X$ first. After a
+   release of caches the recovery pass still runs, and returns what it
+   returns with them. After a release of the resume state no recovery pass
+   runs. A recovery pass that runs starts with what is held of $X$ counted,
+   and stops with the memory limit at an observation that finds its count
+   above the limit.
+3. **The peak of a batch parse** that is no Document is the larger of two
+   counts: the peak of $M_0 + X$ in the strict pass, and, during the recovery
+   pass, the strict entries of pass-independent rules that are held, the
+   resume state, in a parse of a `#stream` start rule the values of
+   iterations $1$ to $k$, and the storage of the recovery pass.
+4. **In terms of the cost.** For such a parse the peak is at most a constant
+   times $C_s + n$ for a valid input and $C_s + C_r + n$ for an invalid one,
+   where $C_s$ and $C_r$ are the costs of the passes, which Theorems 7 and 8
+   bound. The bounds of Theorem 8 hold of a recovery pass that runs after a
+   release of caches.
+5. **A stream** holds, in its strict pass, what the Streaming proof's
+   [memory theorem](streaming.md#theorem-memory-of-a-stream) bounds, and one
+   checkpoint. In its recovery pass it holds what that theorem bounds for the
+   steps after the checkpoint, the strict entries at or after $c_k$ that the
+   strict pass held when it failed, and that checkpoint. A Document holds its
+   two memos.
+
+*Proof.* (1) and (2) are (D4) and the memory part of Theorem 6: the strict
+pass observes its memory at the checks of the parse with recovery off, an
+observation above the limit releases parts of $X$ first, which no step of
+the strict pass reads (Theorem 1), and rule (O) of the Interruptions proof
+then decides on $M_0$ as it does for that parse. A released cache is a set
+of sound entries less some of them, which is sound. The recovery pass of a
+Document then starts from a sound table (Theorem 4), and that of a reader
+parse finds fewer strict entries and evaluates the calls that they would
+have answered, with the same outcomes by Lemma 2 and the memoization
+theorem. Only the units of the pass can differ. A parse that released its
+retained input or its checkpoint cannot resume, and runs no recovery pass
+(D1, D4). (3) In a batch parse the storage of the strict pass, apart from
+the entries of pass-independent rules, is released before the recovery pass
+starts (D3), and (D6) keeps the values of iterations $1$ to $k$. The strict
+entries that a reader parse retains are entries of pass-independent rules
+(D6), so they are among the entries that the recovery pass may read. So
+during the recovery pass the count holds those, the resume state and what
+the recovery pass takes into use. (4) The memory that a parse allocates is
+at most proportional to its cost plus the input
+([Cost](../runtime/parsing.md#cost)). That holds of each pass: the strict
+pass is a parse of $G^s$ (Lemma 1), and the recovery pass builds each memo
+entry, node and value by a step that its cost counts. The strict entries
+that the recovery pass may read, those that a reader parse retains included,
+and the values of iterations $1$ to $k$ were built by steps of the strict
+pass, so they take at most a constant times $C_s$. The retained input is at
+most $n$ units. The checkpoint holds a constant number of entries of the
+start rule's frame, with values that the frame already holds (D6). Theorem 8
+bounds a recovery pass whatever the strict memo holds: part 1 is the pass
+that finds no strict entry, and the constant of part 2 does not depend on
+the entries that it finds. So it bounds the pass after a release of caches.
+(5) The strict pass of a stream is the stream parse of $G^s$ (Lemma 1), to
+which the memory theorem applies. Lemma 6 of the Streaming proof, which that
+theorem rests on, is an induction on the commits that reads the state of the
+stream through its rule (P), its Lemma 1 and the open evaluations. So it
+holds of the commits after the checkpoint and of the memo of the recovery
+pass, as Lemmas 2 to 5 of that proof do in the proof of Theorem 3. The
+strict entries that the recovery pass may read are those at or after $c_k$
+(D3), which the strict pass held when it failed. The stream keeps the
+checkpoint of its last commit and no other (D6), and the input from the
+commit point on is input that the strict pass holds already. A Document
+keeps the strict memo and the recovery memo (D8). $\square$
+
+The recovery memo of a Document is built by its earlier recovery passes, so
+no cost of the current parse bounds it. It is a cache: a Document releases
+its entries under a memory limit and keeps recovery on (D4), and the
+recovery pass that follows costs at most what a recovery pass from an empty
+recovery memo costs, as far as Theorem 8 bounds that pass. The bound of
+item 5 with insertion requires that a commit drop the insertions before the
+commit point, as the Streaming proof states.
+
+### What Remains
+
 - *(C3) Lemma 16.* [Lemma 16](linear-cost.md#lemma-16-errors-of-an-outcome),
   on the recovered errors of an outcome, applies to the recovery pass. The
   strict pass records no recovered error.
 - *(C4) Documents.* The bound of [Document Reparse
   Cost](document-reparse.md) is stated without insertion. By Theorem 1 it
-  covers the strict pass of every Document, whether it inserts or not. The
-  recovery pass of a Document inherits the open parts of that proof.
+  covers the strict pass of every Document, whether it inserts or not, with
+  the parameters of $G^s$. The recovery pass of a Document inherits the open
+  parts of that proof. That the first parse of a Document counts at most the
+  units of a parse from scratch, pass by pass, is argued after Lemma 12 of
+  Linear Cost and not proved.
 
 ## What the Proof Does Not Show
 
-- That each backend follows (D1) to (D8) is its conformance.
+- That each backend follows (D1) to (D8) is its conformance, and so are (F)
+  and (F2).
 - Reader parses rest on the rules of the runtime that the [Reader Input
   proof](reader-input.md#rules-of-the-runtime) names.
 - A Document parse whose recovery pass inserts is covered only as far as the
@@ -899,5 +1477,13 @@ theorem](linear-cost.md#theorem-linear-cost) for its program. Then:
 - A stream is covered within the scope of the Streaming proof. The bound on
   what it holds with insertion requires that a commit drop the insertions
   before the commit point, as that proof states.
-- The linear bound on the cost of the two passes (*Cost*) is an outline, with
-  the open steps (C1) and (C2).
+- The bounds of *Cost* rest on the Linear Cost theorem, which is proved given
+  its Lemmas 4 to 6. Theorem 7 under (L) and part 1 of Theorem 8 add no
+  condition to it. Part 2 of Theorem 8 is conditional on (S), and part 3 on (S) and (Q).
+  The bounds on units are conditional on (A3).
+- That the strict pass is linear whenever $G$ is Linear is shown where the
+  two analyses have the same cycles (Lemma 4). Where a left call in a skip
+  is on a cycle it is not shown, and Theorem 7 then also rests on (M).
+- That the budget derived for the strict pass is at most the budget of $G$
+  is not shown.
+- A recovery pass that inserts has no linear bound.
