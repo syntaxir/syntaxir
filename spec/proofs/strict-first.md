@@ -9,7 +9,9 @@ pass** only when the strict pass fails with a syntax error. This proof shows
 five things. An input that the strict pass accepts gets the strict pass's
 outcome in every parse mode: its value, no recovered errors, no insertions and
 its compute units. An input that the strict pass rejects gets the outcome of
-the recovery pass, and the strict pass's syntax error when that pass fails too.
+the recovery pass with the strict pass's syntax error as a diagnostic, and
+that error alone when the recovery pass fails or stops at the limit of
+missing tokens.
 A stream gives what the batch parse of its input gives under the commit-point
 rule. A strict-only parse is the strict pass. One compute limit stops the two
 passes exactly when their total exceeds it. Each result rests on the existing
@@ -61,9 +63,11 @@ it uses them.
   reader, or a run-time error of an action or a predicate), the parse ends with
   that error, and the recovery pass does not run. If the strict pass fails with
   a syntax error $E_s$, the recovery pass runs. If the recovery pass succeeds,
-  the parse returns its value and its recovered errors. If it fails with a
-  syntax error, the parse returns $E_s$. If it ends with a fatal stop or a
-  `MissingTokenLimitError`, the parse ends with that error.
+  the parse returns its value and its recovered errors, and the diagnostics
+  of the result always include $E_s$, where the specification places it. If
+  the recovery pass fails with a syntax error or stops at the limit of missing
+  tokens, the parse returns $E_s$. If it ends with any other fatal stop, the
+  parse ends with that error.
 - **(D2) The strict pass.** The strict pass evaluates $G$ on the program of
   the strict analysis, with no insertion and with every `#recover` inert. An
   inert `#recover` whose expression matches has the outcome of a `#recover`
@@ -76,8 +80,9 @@ it uses them.
   whole limit of missing tokens and no recovered errors. In a batch parse the
   storage of the strict pass is released before it starts. It starts at the
   beginning of the input, except as (D6) states.
-- **(D4) Units and checks.** The units of an inert `#recover` are a fixed
-  function of the evaluation of its expression, the same on every backend.
+- **(D4) Units and checks.** An inert `#recover` counts the units of its
+  expression and the constant of its own node, whether its expression
+  matches or fails, on every backend.
   The driver counts no event of its own. The compute counter of the recovery
   pass continues from that of the strict pass, and one limit holds for the sum.
   The end of the strict pass is a check point, as the end of a parse is
@@ -227,9 +232,12 @@ Let the strict pass fail with the syntax error $E_s$, and let $U_s$ be its
 units. Outside the case of (D6) with $k \ge 1$, the recovery pass returns what
 a parse of $G$ from scratch with recovery on returns: the recovery parse of
 the program of the recovery analysis. If that pass succeeds, the parse returns
-its value and recovered errors with the units $U_s + U_r$, where $U_r$ is the
-units of the recovery pass. If it fails with a syntax error, the parse returns
-$E_s$ with the units $U_s + U_r$. $E_s$ depends only on $G$, the start rule,
+its value and recovered errors, with $E_s$ among its diagnostics, and the
+units $U_s + U_r$, where $U_r$ is the units of the recovery pass. If it fails
+with a syntax error or stops at the limit of missing tokens, the parse
+returns $E_s$ with the units $U_s + U_r$. So every parse of an input that the
+strict pass rejects reports $E_s$, unless another fatal stop ends it. $E_s$
+depends only on $G$, the start rule,
 the position unit, $t$ and the recording mode: not on the options of
 recovery, the backend or how the parse is run.
 
@@ -251,14 +259,18 @@ enter: the strict pass inserts nothing whatever the limit of missing tokens
 (D2), and a strict-only parse runs the same pass (D7). So a failed parse
 reports $E_s$ whether recovery is enabled or not. When both passes fail, the
 expected items are those of $E_s$, so they hold none of the items of a skip.
-$\square$
+A recovery that leaves no recovered error, such as one inside a lookahead,
+still returns $E_s$ as a diagnostic. So no input that the strict pass rejects
+gets a result without a diagnostic. $\square$
 
 The recovered errors that the parse returns are those of the recovery pass in
 the order of the [Errors proof](errors.md#setting). With insertion, a Document
 parse is covered as far as the [Documents](documents.md) theorem covers
-insertion (Theorem 4). A parse that the limit of missing tokens stops is
-treated in [The Limit of Missing Tokens](errors.md#the-limit-of-missing-tokens),
-applied to the recovery pass.
+insertion (Theorem 4). Whether the limit of missing tokens stops the
+recovery pass is treated in [The Limit of Missing
+Tokens](errors.md#the-limit-of-missing-tokens), applied to that pass. When
+it stops the pass, the parse reports $E_s$, so the error of the parse does not
+depend on the limit either.
 
 ## Theorem 3 (Streams Follow Batch Parses Under Commit Points)
 
@@ -269,8 +281,9 @@ proof](streaming.md#setting). Then $\mathcal{S}$ delivers, in order, the
 values of the iterations of $\rho$ that match in $\mathcal{B}$: the $k$
 iterations of the strict pass, then those of the recovery pass. It ends as
 $\mathcal{B}$ ends without the start rule's value, with the recovered errors
-of $\mathcal{B}$ in order. Every element that it delivers before the strict
-pass fails is an element of the strict pass.
+of $\mathcal{B}$ in order and the same strict error $E_s$ when the strict
+pass fails. Every element that it delivers before the strict pass fails is
+an element of the strict pass.
 
 *Proof.* **The strict pass.** Both strict passes are parses of $G^s$ without
 insertion (Lemma 1). By the [Streaming
@@ -315,7 +328,9 @@ delivers the values of the iterations from $k + 1$ on, and it ends as the
 recovery pass of $\mathcal{B}$ ends, with its recovered errors in the same
 order. With insertion, the attempts and insertions of the two recovery passes
 are the same by part 4 of the Streaming theorem, from an empty path and the
-same activation (D6). The two parses then pick the same result by (D1).
+same activation (D6). Both strict passes fail with the same syntax error
+$E_s$, by part 2 of the Streaming theorem. So the two parses pick the same
+result by (D1), with $E_s$ in both.
 
 **Strict elements.** $\mathcal{S}$ runs the recovery pass only after the
 strict pass has failed, so every element delivered before is an iteration of
@@ -366,7 +381,8 @@ it returns the strict pass of a parse from scratch, as in Theorem 1.
 In every mode, a strict-only parse returns the outcome and units of the
 strict pass of the parse with recovery enabled with the same options. That is
 the outcome of the parse with recovery enabled when the strict pass succeeds,
-and its error when both passes fail. On a grammar with neither `#recover` nor
+and its error when both passes fail or the recovery pass stops at the limit
+of missing tokens. On a grammar with neither `#recover` nor
 `#missing`, it is the ordinary parse.
 
 *Proof.* By (D7) it runs the strict pass of (D2), which does not read the
