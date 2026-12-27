@@ -184,13 +184,21 @@ func TestSkipRunsBudgetAbort(t *testing.T) {
 
 // TestSkipRunsDocument checks that Documents, which reuse results by the input range they examined,
 // give the results of fresh parses with skip-run records, and that random edits detect records
-// that leave out the end or the start of their examined range.
+// that leave out the end or the start of their examined range. Only a recovery pass runs the skips,
+// so the start rule of each grammar begins with a recovery, which every text of the Document needs,
+// and ends with the rest of the text, so that the recovery pass succeeds and its tree shows what
+// each line gave.
 func TestSkipRunsDocument(t *testing.T) {
 	var progs []*engine.Program
 	var alphabets []string
 	for _, g := range skipRunGrammars {
 		if g.Name == "line starts in the element" || g.Name == "look-ahead past the end" {
-			progs, alphabets = append(progs, enginetest.MustCompile(t, g.Src)), append(alphabets, g.Alphabet)
+			src := strings.Replace(g.Src, "rule main = ln* $$", "rule main = lead ln* rest $$", 1)
+			if src == g.Src {
+				t.Fatalf("%s: the start rule is not the one that the test changes", g.Name)
+			}
+			src += "\nrule lead = \"#\" #recover(skip=\"~\")\nrule rest = .* #atomic"
+			progs, alphabets = append(progs, enginetest.MustCompile(t, src)), append(alphabets, g.Alphabet)
 		}
 	}
 	for _, mutation := range []int{0, state.SkipNoExamined, state.SkipNoFrom} {
@@ -210,7 +218,8 @@ func TestSkipRunsDocument(t *testing.T) {
 	}
 }
 
-// skipRunDocumentDiff edits a Document whose records are broken by mutation (none if 0) at random
+// skipRunDocumentDiff edits a Document whose records are broken by mutation (none if 0) at random,
+// after the "~" that its text begins with,
 // and returns the first difference between its parse and a fresh parse without records, or "".
 // Under a mutation, a Document that reuses a stale result can also run past the end of its input;
 // the panic counts as a difference.
@@ -225,14 +234,14 @@ func skipRunDocumentDiff(t *testing.T, prog *engine.Program, alphabet string, b 
 	}
 	rng := rand.New(rand.NewSource(7))
 	o := engine.ParseOptions{Backend: b, Expectations: true, Tune: state.Tuning{SkipMut: mutation}}
-	doc, err := prog.NewDocumentWith("main", "!a?ad\n?baz\n!aa?ac\n", o)
+	doc, err := prog.NewDocumentWith("main", "~!a?ad\n?baz\n!aa?ac\n", o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc.Parse()
 	for i := 0; i < 3000; i++ {
 		cur := []rune(doc.Text())
-		start := rng.Intn(len(cur) + 1)
+		start := 1 + rng.Intn(len(cur))
 		end := start + rng.Intn(min(3, len(cur)-start)+1)
 		ins := ""
 		for k := rng.Intn(3); k > 0; k-- {

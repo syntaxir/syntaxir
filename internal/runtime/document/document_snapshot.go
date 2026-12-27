@@ -344,14 +344,14 @@ func (d *Document) SnapshotWith(o state.ParseOptions) (*Snapshot, error) {
 	return d.snapshotWith(o, nil)
 }
 
-// interruptsSnapshot reports whether err is an exhausted limit of the invocation, which publishes no
-// snapshot: a resource limit, or the missing-token limit, so that the snapshot published before stays
-// the last one. The depth limit is not one: a parse nested too deeply is a run-time error of the
-// parse, which a snapshot records as it records the error of an action.
+// interruptsSnapshot reports whether err is an exhausted resource limit of the invocation, which
+// publishes no snapshot, so that the snapshot published before stays the last one; a parse that the
+// missing-token limit stops captures none either (parseWithCapture). The depth limit is not one: a
+// parse nested too deeply is a run-time error of the parse, which a snapshot records as it records
+// the error of an action.
 func interruptsSnapshot(err error) bool {
 	var le *runtime.LimitError
-	var me *runtime.MissingTokenLimitError
-	return errors.As(err, &le) && le.Kind != runtime.LimitDepth || errors.As(err, &me)
+	return errors.As(err, &le) && le.Kind != runtime.LimitDepth
 }
 
 func (d *Document) snapshotWith(o state.ParseOptions, legacy **valueimpl.Node) (*Snapshot, error) {
@@ -402,7 +402,7 @@ func (d *Document) snapshotWith(o state.ParseOptions, legacy **valueimpl.Node) (
 		}
 		returnedError := copySnapshotError(p, err)
 		p.Control.Check()
-		candidate := &Snapshot{version: d.Version(), unit: d.Unit(), text: out.String(), graph: graph, parseError: err, stats: p.ReportedStats()}
+		candidate := &Snapshot{version: d.Version(), unit: d.Unit(), text: out.String(), graph: graph, parseError: err, stats: d.stats}
 		nextOutput := input.OutputMayHaveChanged
 		if d.changes != nil && d.changes.previous != nil {
 			nextOutput = input.OutputChanged

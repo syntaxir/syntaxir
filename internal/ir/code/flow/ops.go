@@ -648,7 +648,7 @@ the activation of the site's rule that began at act. In a parse that inserts mis
 where the site has not inserted for the activation at the position on the current path, it builds the syntax error of the insertion at the position, with the expectations exps or, inside an @error
 label that flow.missingScope entered in a parse that records expectations, with that label's message alone: one
 compute unit, a syntax error built (spec/runtime/parsing.md#compute-units), which it counts and checks first. It then
-takes an attempt of the limit of missing tokens, which ends the parse with a MissingTokenLimitError where none remains,
+takes an attempt of the limit of missing tokens, which ends the parse with a stop at the limit where none remains,
 puts the insertion on the current path, records the error as a recovered error, and returns it and true. Otherwise it
 returns false and changes nothing.`}),
 		"the #missing site and its literal (Insertion)", immOf[prim.Insertion]())

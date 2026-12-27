@@ -20,6 +20,14 @@ package state
 // the entry it finds as seen, builds the index of the position and applies the pending edits to
 // the entry, as the next strict pass would.
 func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
+	if p.EvalStreamTop && r == p.Top && r.Stream && (!r.Rec || p.Depth == 0) && p.tune.DocPassMut != DocPassStreamTopHit {
+		// The top call of a start rule with #stream reuses a success and evaluates its body after a
+		// failure, for the checkpoint of the recovery pass (EvalStreamTop).
+		if e, found := p.MemoGet(k); found && p.advanced(p.Memo, e) && e.Ok {
+			return e, true
+		}
+		return nil, false
+	}
 	e, found := p.MemoGet(k)
 	if found && p.advanced(p.Memo, e) {
 		return e, true

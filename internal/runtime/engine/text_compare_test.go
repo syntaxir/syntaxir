@@ -9,7 +9,6 @@ import (
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
-	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // TestTextFieldComparisons checks that the backends agree on comparisons of string fields, with
@@ -42,17 +41,10 @@ func TestTextFieldComparisons(t *testing.T) {
 func parseSteps(t *testing.T, prog *Program, backend Backend, unit sxirinput.PositionUnit, input string) (uint64, string) {
 	t.Helper()
 	o := ParseOptions{Backend: backend, Unit: unit, Limits: runtime.Limits{Compute: 1 << 40}}
-	active, _, control, err := prog.admitParse("main", o, optionsFamily(o), false, textSource(input))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := state.AcquirePooledParser(&active.sharedProgram)
-	defer p.ReleaseBatchScratch()
-	p.Input = state.NewControlledTextInput(input, o.Unit, true, p.Scratch, control)
-	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // the options of these tests are valid
-	p.DeferMemo = true
-	n, err := active.Run(p, o.Backend, "main")
-	return control.Used, codegentest.ResultJSON(value.NodeOf(n), err)
+	var used uint64
+	o.ComputeReport = &used
+	n, err := prog.ParseWith("main", input, o)
+	return used, codegentest.ResultJSON(n, err)
 }
 
 // textCompareEdgeGrammar compares fields in actions that fail, read the built-in members of a

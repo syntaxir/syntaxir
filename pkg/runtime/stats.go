@@ -9,7 +9,24 @@ import (
 // backing buffers and run records, but excludes map buckets, allocator metadata, the document
 // text, result trees, shared expectation, error and environment payloads, and strings shared with
 // results the caller holds.
+//
+// The counts are the totals over the memos of the Document: a Document with recovery enabled keeps a
+// strict memo and a recovery memo, each with its run records, and Strict and Recovery describe each
+// with what it retains beside it (its runs and its backend's buffers). EstimatedBytes also counts
+// what the memos share, the edit log and the child stack. A Document without recovery enabled, or
+// strict-only, has its one memo in Strict and a zero Recovery.
 type CacheStats struct {
+	LiveMemoEntries    int
+	RetiredMemoEntries int
+	RepetitionElements int
+	EstimatedBytes     uint64
+	// Strict and Recovery describe the strict memo and the recovery memo.
+	Strict, Recovery MemoCacheStats
+}
+
+// MemoCacheStats describes one memo of a Document and the records kept beside it, as CacheStats
+// describes the whole history.
+type MemoCacheStats struct {
 	LiveMemoEntries    int
 	RetiredMemoEntries int
 	RepetitionElements int
@@ -22,11 +39,27 @@ type CacheStats struct {
 // evaluation, while it counts the compute units of the evaluation it skips. A parse that observes
 // or keeps every call, as a Document's does, takes fewer such skips, so it may count more
 // evaluations than another parse of the same input, with the same result and compute units.
+//
+// A parse with recovery enabled runs a strict pass and, when that pass fails, a recovery pass. The
+// counts are then the totals of the passes, and Strict and Recovery hold the counts of each; Recovery
+// is zero when the recovery pass did not run. A parse of a Document without recovery enabled, or
+// strict-only, has its one pass in Strict.
 type ParseStats struct {
 	Evaluated       int // rule bodies evaluated by the parse
 	Reused          int // memo hits and resumed repetition elements
 	MemoHits        int // memo results reused
 	ResumedElements int // repetition elements reused
+	// Strict and Recovery are the counts of the strict pass and of the recovery pass.
+	Strict, Recovery PassStats
+}
+
+// PassStats counts the rule evaluations and reuses of one pass of a parse, as ParseStats counts
+// those of the parse.
+type PassStats struct {
+	Evaluated       int
+	Reused          int
+	MemoHits        int
+	ResumedElements int
 }
 
 // SnapshotCaptureError reports a field value of a type that a snapshot cannot capture. It

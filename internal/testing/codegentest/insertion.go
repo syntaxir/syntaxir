@@ -76,6 +76,10 @@ func IncrementalInsertionCorpus() []Case {
 			Inputs: []string{"a;a;a;", "a;aa;a", "aaa", "a;a;a;a;a", "a"}},
 		Case{Name: "elements whose insertion backtracks", Src: item(`"a" ";" #missing "!" / "a" "?"`),
 			Inputs: []string{"a?", "a?a?a?", "a;!a?", "a?a?a?a?a?", "a!a?"}},
+		// The strict pass fails at the "x", so the recovery pass runs on every input, and only it
+		// recovers there. The elements take the attempts of the limit and recover no error.
+		Case{Name: "elements whose insertion backtracks before a recovery", Src: "rule main = item* end $$\nrule item = \"a\" \";\" #missing \"!\" / \"a\" \"?\"\nrule end = \".\" #recover(skip=\"x\")",
+			Inputs: []string{"a?a?x", "a?a?a?x", "a?x", "a?a?a?a?x", "a?a?."}},
 	)
 }
 

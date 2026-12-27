@@ -31,7 +31,7 @@ func TestStrictAnalysis(t *testing.T) {
 		if r.CycleStrict != 0 || r.LeaderStrict || r.MemberStrict || len(r.LeftCallsStrict) > 1 {
 			t.Errorf("rule %d: strict facts %+v, want no cycle", id, r)
 		}
-		if !r.Recovers {
+		if !r.Recovers || !r.RecoversIns {
 			t.Errorf("rule %d: Recovers = false", id)
 		}
 	}
@@ -41,7 +41,7 @@ func TestStrictAnalysis(t *testing.T) {
 	if !f.Rules[ruleT].SucceedsStrict || f.Rules[ruleT].Succeeds {
 		t.Errorf("t: SucceedsStrict %t, Succeeds %t; want proven only in the strict analysis", f.Rules[ruleT].SucceedsStrict, f.Rules[ruleT].Succeeds)
 	}
-	if !f.c.recoverCanFail(outer) {
+	if !f.c.recoverCanFail(outer, plainAnalysis) || !f.c.recoverCanFail(outer, insertionAnalysis) {
 		t.Error("the recovery of s cannot recover, want it can: its expression can fail on the cycle of the recovery analysis")
 	}
 	// The mutant that decides by the strict analysis proves the expression to succeed, which the

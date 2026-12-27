@@ -326,6 +326,48 @@ func moduleInserts(m *bytecode.Module) bool {
 	return false
 }
 
+// moduleRecovers reports whether a Flow body of the validated module m holds a #recover whose
+// expression can fail: the lowering of such a #recover keeps the expectations of the failed
+// expression before it runs the skip (FlowKeep) and makes the error of the recovery
+// (FlowMakeError). A #recover whose expression never fails lowers to neither, and never recovers.
+func moduleRecovers(m *bytecode.Module) bool {
+	recovers := func(f *bytecode.Flow) bool {
+		if f == nil {
+			return false
+		}
+		for i := range f.Code {
+			if op := f.Code[i].Op; op == bytecode.FlowKeep || op == bytecode.FlowMakeError {
+				return true
+			}
+		}
+		return false
+	}
+	for _, fs := range []map[int]*bytecode.Flow{m.Flows, m.Streams} {
+		for _, f := range fs {
+			if recovers(f) {
+				return true
+			}
+		}
+	}
+	for i := range m.OperatorsRules {
+		o := &m.OperatorsRules[i]
+		lines := []*bytecode.Flow{o.SkipFlow}
+		for j := range o.Operands {
+			lines = append(lines, o.Operands[j].Flow)
+		}
+		for j := range o.Prefix {
+			lines = append(lines, o.Prefix[j].Line.Flow)
+		}
+		for j := range o.InfixPostfix {
+			lines = append(lines, o.InfixPostfix[j].Line.Flow)
+		}
+		if slices.ContainsFunc(lines, recovers) {
+			return true
+		}
+	}
+	return false
+}
+
 // sameStarts reports whether the validated modules a and b have the same start rules and default
 // start rule.
 func sameStarts(a, b *bytecode.Module) bool {
@@ -367,6 +409,7 @@ func moduleProgram(m *bytecode.Module) *Program {
 		Vars:              program.ModuleVarTable(m),
 		StartRules:        moduleStarts(m),
 		DefaultStartRule:  moduleDefaultStart(m),
+		HasRecover:        moduleRecovers(m),
 		Bytecode:          m,
 	}
 	zeros := map[string]*program.StructZero{}

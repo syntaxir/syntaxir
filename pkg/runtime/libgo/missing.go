@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"unsafe"
 
-	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -174,6 +173,14 @@ func (p *Parser) ResetMissing(n int) {
 	s.path = s.path[:n]
 }
 
+// missingLimitStop ends a parse that needs more insertions of missing tokens than its limit, at the
+// insertion past it. It is no type of the public API.
+type missingLimitStop struct{ limit, position int }
+
+func (e *missingLimitStop) Error() string {
+	return fmt.Sprintf("missing token insertion limit %d exceeded at position %d", e.limit, e.position)
+}
+
 // install puts the insertion t on the path, taking an attempt of the limit if charge is set, and reports
 // false, changing nothing, if its site inserted for the activation at its position on the path.
 func (p *Parser) installMissing(t missingToken, charge bool) bool {
@@ -184,7 +191,7 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 	}
 	if charge {
 		if s.attempts >= s.limit {
-			panic(fatal{err: &sxirruntime.MissingTokenLimitError{Limit: s.limit, Position: p.position(t.pos)}})
+			panic(fatal{err: &missingLimitStop{limit: s.limit, position: p.position(t.pos)}})
 		}
 		s.attempts++
 	}
@@ -203,7 +210,7 @@ func (p *Parser) installMissing(t missingToken, charge bool) bool {
 // missing-token mode, outside a lookahead, where the site has not inserted for the activation at the
 // position on the path, it builds the syntax error of the insertion (with
 // the message of the @error label that MissingScope entered in place of exps, in a parse that records
-// expectations), takes an attempt of the limit, which ends the parse with a MissingTokenLimitError where
+// expectations), takes an attempt of the limit, which ends the parse with a missingLimitStop where
 // none remains, puts the insertion on the path, records the error as recovered and returns it and true.
 // Otherwise it returns false and changes nothing.
 //
