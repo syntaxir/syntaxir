@@ -39,7 +39,7 @@ func Apply(o *ParseOptions, opts []runtime.ParseOption) {
 		return
 	}
 	p := runtime.ParseOptions{
-		Context: o.Context, Limits: o.Limits, MissingTokens: o.MissingTokens, Expectations: o.Expectations,
+		Context: o.Context, Limits: o.Limits, MissingTokens: o.MissingTokens, NoRecovery: o.NoRecovery, Expectations: o.Expectations,
 		Unit: o.Unit, TraceSelection: o.TraceSelection, Profiles: o.Profiles,
 		DiagnosticCallback: o.DiagnosticCallback, DiagnosticLimit: o.DiagnosticLimit, DiagnosticLimitSet: o.DiagnosticLimitSet,
 		ComputeReport: o.ComputeReport,
@@ -51,6 +51,7 @@ func Apply(o *ParseOptions, opts []runtime.ParseOption) {
 		opt(&p)
 	}
 	o.Context, o.Limits, o.MissingTokens, o.Expectations = p.Context, p.Limits, p.MissingTokens, p.Expectations
+	o.NoRecovery = p.NoRecovery
 	o.Unit, o.TraceSelection, o.Profiles = p.Unit, p.TraceSelection, p.Profiles
 	o.DiagnosticCallback, o.DiagnosticLimit, o.DiagnosticLimitSet = p.DiagnosticCallback, p.DiagnosticLimit, p.DiagnosticLimitSet
 	o.ComputeReport = p.ComputeReport
@@ -84,6 +85,7 @@ func WithRecognize() ParseOption { return func(o *ParseOptions) { o.Recognize = 
 func WithContext(ctx context.Context) ParseOption      { return Use(runtime.WithContext(ctx)) }
 func WithLimits(l runtime.Limits) ParseOption          { return Use(runtime.WithLimits(l)) }
 func WithMissingTokens(limit int) ParseOption          { return Use(runtime.WithMissingTokens(limit)) }
+func WithoutRecovery() ParseOption                     { return Use(runtime.WithoutRecovery()) }
 func WithExpectations() ParseOption                    { return Use(runtime.WithExpectations()) }
 func WithUnit(u input.PositionUnit) ParseOption        { return Use(runtime.WithUnit(u)) }
 func WithTrace(f func(TraceEvent)) ParseOption         { return Use(runtime.WithTrace(f)) }

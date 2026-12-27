@@ -63,6 +63,10 @@ type Tuning struct {
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
 	// missed changes the result.
 	PoisonDropped bool
+	// PassMut, when not 0, selects the reference of the passes of a batch parse with recovery
+	// enabled (PassRecoveryOnly, the single recovering parse that the passes replace) or breaks the
+	// driver of the passes (the other Pass constants), for the tests of the passes.
+	PassMut int
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -116,3 +120,28 @@ func (p *Parser) Tuning() *Tuning { return &p.tune }
 // SetTuning sets the settings of the parse. The engine sets them from ParseOptions.Tune, which only
 // tests set, and the tests of this package set them on their own parsers.
 func (p *Parser) SetTuning(t Tuning) { p.tune = t }
+
+// The settings of Tuning.PassMut.
+const (
+	// PassRecoveryOnly runs a parse with recovery enabled as one recovering pass, without a strict
+	// pass: the parse that the passes replace, which the tests compare the recovery pass with.
+	PassRecoveryOnly = iota + 1
+	// PassStrictRecovers leaves #recover active in the strict pass (Parser.Strict unset).
+	PassStrictRecovers
+	// PassStrictInsertionProgram runs the strict pass on the program with insertion, without
+	// inserting.
+	PassStrictInsertionProgram
+	// PassStrictPlainProgram runs the strict pass on the program of the parse instead of the strict
+	// program, whose leaders leave out the left calls of the skips of recoveries.
+	PassStrictPlainProgram
+	// PassRecoveryError returns the recovery pass's syntax error when both passes fail.
+	PassRecoveryError
+	// PassRecoveryLimitError returns the missing-token limit error of a recovery pass that the limit
+	// stops, instead of the strict pass's error.
+	PassRecoveryLimitError
+	// PassRecoveryNoStrictDiagnostic leaves the strict pass's error out of the diagnostics of a
+	// recovery pass that succeeds.
+	PassRecoveryNoStrictDiagnostic
+	// PassRecoveryUnits drops the units of the strict pass when the recovery pass starts.
+	PassRecoveryUnits
+)

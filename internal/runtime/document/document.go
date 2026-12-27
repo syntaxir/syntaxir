@@ -187,7 +187,10 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		Runs: runs, LastRuns: lastRuns, KidStack: d.kids}
 	p.Control = c
 	p.SetTuning(o.Tune)
-	if o.MissingTokens > 0 && p.Prog.HasMissing {
+	// Without recovery (WithoutRecovery, fixed at construction) the parse is its strict pass alone:
+	// the Document runs the program without insertion, and #recover is inert.
+	p.Strict = o.NoRecovery
+	if !o.NoRecovery && o.MissingTokens > 0 && p.Prog.HasMissing {
 		// Each parse has the whole limit, as a parse from scratch of the text has. The memo keeps
 		// no result of a rule that can insert and the runs keep no element that reached an
 		// insertion, so a later parse reuses no insertion and no attempt of this one.
@@ -235,14 +238,14 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 }
 
 // checkOptions rejects the options of a parse that the Document cannot run: stream diagnostics, and a
-// unit, backend, recognition mode, expectations mode or missing-token limit other than those of its
-// construction. A rejected parse changes nothing, not even the change notifications.
+// unit, backend, recognition mode, expectations mode, missing-token limit or recovery setting other
+// than those of its construction. A rejected parse changes nothing, not even the change notifications.
 func (d *Document) checkOptions(o state.ParseOptions) error {
 	if err := state.ValidateStreamDiagnostics(o, false); err != nil {
 		return err
 	}
-	if o.Unit != d.in.Unit || d.runner.SelectBackend(o.Backend) != d.back || o.Recognize || o.Expectations != d.defaults.Expectations || o.MissingTokens != d.defaults.MissingTokens {
-		return fmt.Errorf("document parse cannot change unit, backend, recognition mode, expectations or missing-token limit")
+	if o.Unit != d.in.Unit || d.runner.SelectBackend(o.Backend) != d.back || o.Recognize || o.Expectations != d.defaults.Expectations || o.MissingTokens != d.defaults.MissingTokens || o.NoRecovery != d.defaults.NoRecovery {
+		return fmt.Errorf("document parse cannot change unit, backend, recognition mode, expectations, missing-token limit or recovery")
 	}
 	return nil
 }

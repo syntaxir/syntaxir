@@ -24,6 +24,9 @@ type ParseOptions struct {
 	// MissingTokens bounds attempted #missing insertions. Zero disables insertion.
 	// Prefix parsing rejects a positive limit.
 	MissingTokens int
+	// NoRecovery turns recovery off (runtime.WithoutRecovery): the parse runs its strict pass alone,
+	// without insertion whatever MissingTokens is, and with #recover inert (Parser.Strict).
+	NoRecovery bool
 	// Context cooperatively interrupts this invocation. Nil means no cancellation.
 	Context context.Context
 	// Limits bound the cost of the parse, the length of its input and the nesting of its recursive

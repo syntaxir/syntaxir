@@ -111,6 +111,13 @@ type Parser struct {
 	core
 	// readerCommits is the state of the commit points of a reader parse (BeginCommits).
 	readerCommits
+	// Strict reports that the parse is a strict pass (spec/runtime/parsing.md#recovery-passes): every
+	// #recover is inert, failing when its expression fails, without running its skip, recording an
+	// error or building an error value. Each backend reads it where the expression of a #recover
+	// fails. The driver sets it before the pass, on the strict pass of a parse with recovery enabled
+	// and on a parse whose options turn recovery off (ParseOptions.NoRecovery); a strict pass never
+	// inserts either, as it runs with Missing nil.
+	Strict  bool
 	Missing *MissingTokenState // invocation-local opt-in insertion accounting
 	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
 	// need no pointer chase or call on strict parses.

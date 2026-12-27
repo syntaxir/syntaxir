@@ -38,8 +38,12 @@ func (prog *Program) NewDocumentWith(start, text string, o ParseOptions) (d *doc
 		return nil, err
 	}
 	// With a missing-token limit, active is the insertion program, which every parse of the
-	// Document runs: the limit is fixed at construction.
-	active, _, c, err := prog.admitParse(start, o, state.CallPreserving, false, textSource(text))
+	// Document runs: the limit is fixed at construction. Without recovery (NoRecovery, fixed at
+	// construction too), it is the strict program without insertion, whatever the limit.
+	if err := prog.admitPasses(start, o); err != nil {
+		return nil, err
+	}
+	active, _, c, err := prog.admitFirst(start, o, strictOnly(o), state.CallPreserving, false, textSource(text))
 	if err != nil {
 		return nil, err
 	}
