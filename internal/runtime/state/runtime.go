@@ -91,7 +91,8 @@ type Parser struct {
 	// entry for the call, and stores nothing in it (MemoLookup, strict_memo.go).
 	StrictMemo *MemoTable
 	// EvalStreamTop makes the top call of the start rule evaluate its body rather than reuse a
-	// failure from the memo when the rule has a #stream repetition (MemoLookup); a success is reused.
+	// result from the memo when the rule has a #stream repetition (MemoLookup), unless the result is
+	// a success that reaches the end of the input, which is reused.
 	// The strict pass of a Document with recovery enabled sets it, so that a recovery pass after a
 	// failure has the checkpoint of the strict pass's last iteration of the repetition to resume
 	// from. Top is the start rule of the
