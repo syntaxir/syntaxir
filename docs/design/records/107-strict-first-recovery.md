@@ -361,8 +361,11 @@ entry point, so a stream still delivers the elements of the batch parse of its i
   of the recovery memo. The strict entries of every other rule are released when the recovery pass starts. Entries
   before the commit point are unreachable and released, as a stream releases them at a commit.
 - **Memory.** A batch parse of such a rule also holds the strict element values and the checkpoint through the
-  recovery pass. A stream holds only the checkpoint beyond today's window. The checkpoint counts against `Memory`
-  from the commit that takes it, as [Memory Stops](#memory-stops) states.
+  recovery pass, until the parse ends. A stream holds only the checkpoint beyond today's window. The checkpoint counts
+  against `Memory` from the commit that takes it, as [Memory Stops](#memory-stops) states: its record and its lists,
+  not the element values, which the strict pass counts with recovery off too. In the recovery pass the strict values
+  count once, whether the checkpoint, a kept strict entry or both hold them. They count as the whole storage that a
+  value keeps alive, since that storage cannot be returned.
 - **Diagnostics.** A stream reports the strict error, to its diagnostic callback and in its retained errors, before
   the first element of the recovery pass is delivered. When the recovery pass delivers no element, it reports the
   strict error at the end, before the result. It then drops the first later recovered error equal to the strict
@@ -397,16 +400,21 @@ while the strict pass runs: the input that a reader parse from a source without 
 window, the strict entries that a reader parse keeps for its recovery pass ([Reader Input](#reader-input)), and the
 checkpoint of a `#stream` start rule. The release below applies to the retained input and the checkpoint. A source
 with a size keeps no input, so it never releases input. The kept strict entries are a cache, as a Document's
-recovery memo is: a parse releases them before the retained input, and recovery stays on without them. When keeping it would take the parse over `Memory`, the parse releases it and continues
-strict-only: recovery is off for the rest of the parse. The release returns its count, as a stream's delivered
-elements do. This is an exception to the rule of the Memory Limit that storage taken into use stays counted, and
-the spec states it there. A later syntax failure returns a memory `LimitError` whose `Pass` is `recovery`, not the
-strict error. The memory limit stopped the recovery pass from running, and memory stops are returned as they are,
-so the caller sees that more memory would let recovery run. The strict pass itself is unaffected. It holds what the
-parse with recovery off holds and stops for memory exactly where that parse stops, so recovery changes no valid
-input's outcome under a finite `Memory`. Recovery gives way, not the bound. A Document that releases its recovery memo under
-`Memory` keeps recovery on ([Documents](#documents)): that memo is a cache. Only the release of input retained from a source
-without a size, or of a stream checkpoint, turns recovery off and leads to this memory stop.
+recovery memo is: a parse releases them before the retained input, and recovery stays on without them. When the count is
+still above `Memory` without them, the parse releases the retained input and the checkpoint together, since the recovery
+pass needs both, and continues strict-only: recovery is off for the rest of the parse, and nothing more is kept for it.
+The release returns its count, as a stream's delivered elements do. This is an exception to the rule of the Memory Limit
+that storage taken into use stays counted, and the spec states it there. A later syntax failure returns a memory
+`LimitError` whose `Pass` is `recovery`, not the strict error. Its `Used` is the count just before that release, the
+least that `Memory` would have had to be at that point for recovery to go on. Its `Requested` is the rise of the count
+from the previous check to the one that released, taken before any release. A stop inside the recovery pass is an
+ordinary memory stop with `Requested` 0, since that pass releases nothing to stay within `Memory`. The memory limit
+stopped the recovery pass from running, and memory stops are returned as they are, so the caller sees that more memory
+would let recovery run. The strict pass itself is unaffected. It holds what the parse with recovery off holds and stops
+for memory exactly where that parse stops, so recovery changes no valid input's outcome under a finite `Memory`.
+Recovery gives way, not the bound. A Document that releases its recovery memo under `Memory` keeps recovery on
+([Documents](#documents)): that memo is a cache. Only the release of input retained from a source without a size, or of
+a stream checkpoint, turns recovery off and leads to this memory stop.
 
 ### Documents
 
