@@ -155,9 +155,12 @@ same position, with the same minimum and the same variable values:
    passes. By the Memoization theorem, answering from the strict entry gives what evaluating `r` gives.
 
 A shared answer counts the units of a memo answer, as any reuse does. So the recovery pass counts less than
-today's recovery parse, by the units of the evaluations that the strict memo answers. While the recovery pass runs,
-a batch parse holds the strict memo and the recovery memo of the pass-dependent rules. The peak memory is the strict
-memo plus the larger of the strict pass's working state and the recovery pass's.
+today's recovery parse, by the units of the evaluations that the strict memo answers. When the recovery pass
+starts, a batch parse releases the strict entries of pass-dependent rules, which no later read can reach. So the
+peak memory of a batch parse is the larger of two amounts:
+- the peak of the strict pass;
+- during the recovery pass, the strict entries of pass-independent rules, plus the recovery memo of pass-dependent
+  rules, plus the recovery pass's working state.
 
 ### Units and Limits
 
