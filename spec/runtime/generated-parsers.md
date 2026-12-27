@@ -477,7 +477,10 @@ the contract of [Streaming](streaming.md), with these differences:
 - The parse runs inside `feed`. It suspends where a read needs input that has not
   arrived, and the next feed resumes it: nothing is evaluated again, so the elements,
   their positions, the error and the compute units are those of the Go `ParseStream`
-  of the same input, however it is split into chunks. An incomplete UTF-8 sequence at
+  of the same input, however it is split into chunks. Before it resumes the parse, a
+  feed observes the signal, but neither the [memory count](parsing.md#memory-limit) nor
+  the interval of the observations, so the decision of `limits.memory` does not depend
+  on the chunks either. An incomplete UTF-8 sequence at
   the end of a chunk waits for the next chunk or the end of the input.
 - `final` marks the last chunk. `error` is null while the stream waits; with
   `"done"` it is null or the recovered `SyntaxErrors` (`TruncatedSyntaxErrors` when

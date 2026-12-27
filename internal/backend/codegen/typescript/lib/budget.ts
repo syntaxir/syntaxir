@@ -97,6 +97,8 @@ export class BudgetControl {
   mem = 0;
   /** held returns the bytes the parser's working stacks hold now; the count takes its largest value at a check. */
   held: (() => number) | null = null;
+  /** window returns the bytes of the input that a stream counts now (StreamParser.windowBytes), and is null for a parse that counts its input in mem. */
+  window: (() => number) | null = null;
   /**
    * counted returns the units the parser has counted now, which the report of the invocation gives
    * when it ends: also when an error of an action ends the parse before its end check (end). It is
@@ -122,6 +124,20 @@ export class BudgetControl {
   // into use and checked here, not reserved before an allocation, so the count can pass the limit by
   // what the parse allocates between two observations.
   check(): void {
+    this.observeSignal();
+    if (this.memory !== 0) {
+      const used = this.memoryUsed();
+      if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0));
+    }
+  }
+
+  /**
+   * observeSignal observes the signal and nothing else, as a stream does when a chunk arrives: a feed is
+   * no event, so it neither observes the memory count nor starts the interval to the next observation
+   * again, and the decision of the memory limit does not depend on the chunks (spec/runtime/parsing.md,
+   * Memory Limit).
+   */
+  observeSignal(): void {
     const signal = this.signal;
     if (signal !== null) {
       let aborted: boolean;
@@ -131,10 +147,6 @@ export class BudgetControl {
         if (aborted) reason = signal.reason;
       } catch (x) { throw new SignalPanic(x); }
       if (aborted) throw new Fatal(new ParseInterruptionError("canceled", 0, 0, 0, reason));
-    }
-    if (this.memory !== 0) {
-      const used = this.memoryUsed();
-      if (used > this.memory) throw new Fatal(new ParseInterruptionError("memory-limit", this.memory, used, 0));
     }
   }
 
@@ -155,13 +167,13 @@ export class BudgetControl {
   /** memoryLimited reports whether a memory limit is set. */
   memoryLimited(): boolean { return this.memory !== 0; }
 
-  /** memoryUsed returns the count the memory limit checks: the allocated bytes and the peak of the working stacks. */
+  /** memoryUsed returns the count the memory limit checks: the allocated bytes, the peak of the working stacks and the window of a stream. */
   memoryUsed(): number {
     if (this.held !== null) {
       const h = this.held();
       if (h > this.heldPeak) this.heldPeak = h;
     }
-    return this.mem + this.heldPeak;
+    return this.mem + this.heldPeak + (this.window === null ? 0 : this.window());
   }
 
   // unitsCheck returns the count above which the parser checks its counter (Parser.unitsCheck): the
