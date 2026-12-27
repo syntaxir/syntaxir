@@ -666,6 +666,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			*at(w, r[0]) = len(p.Recovered)
 		case bytecode.FlowInserting:
 			*at(w, r[0]) = b2i(p.Inserting())
+		case bytecode.FlowStrict:
+			*at(w, r[0]) = b2i(p.Strict)
 		case bytecode.FlowInsertMissing:
 			se, ok := p.InsertMissingAt(int(in.x[0]), *at(w, r[2]), *at(e, r[3]))
 			*at(fr.y, r[0]), *at(w, r[1]) = se, b2i(ok)
