@@ -81,7 +81,8 @@ func ProgramOf(p *frontend.Result, role Role, parser check.Options) *Program {
 			return codegen.Checked{}, fmt.Errorf("internal error: the %s program of a run-time build has no %s view", role, derived)
 		}
 	}
-	derived := codegen.Derived{Recognizer: none(Recognizer), Insertion: none(Insertion), InsertionRecognizer: none(InsertionRecognizer)}
+	derived := codegen.Derived{Recognizer: none(Recognizer), Insertion: none(Insertion), InsertionRecognizer: none(InsertionRecognizer),
+		Strict: none(Strict), StrictRecognizer: none(StrictRecognizer)}
 	return &Program{prog: p, view: sync.OnceValue(func() *common.Program { return View(p) }), derived: derived,
 		opts: common.CompileOptions{SourceInfo: p.Opts.SourceInfo, DefaultValue: p.Opts.DefaultValue, LeftRecursionBindings: p.Opts.LeftRecursionBindings},
 		role: role, parser: parser}
@@ -120,8 +121,8 @@ func (p *Program) ParserOptions() check.Options { return p.parser }
 var programIR = pipe.RegisterIR(&pipe.IR[*Program]{Name: "program"})
 
 // Compiler checks a grammar for a generator with the options opts under ctx. It returns the checked
-// program and a function that checks the program of a derived role (Recognizer, Insertion or
-// InsertionRecognizer) from it, as the engine derives it, under the same context; the caller calls
+// program and a function that checks the program of a derived role (Recognizer, Insertion,
+// InsertionRecognizer, Strict or StrictRecognizer) from it, as the engine derives it, under the same context; the caller calls
 // it at most once per role. A compiler may ignore ctx; one that polls it (cancel.New) counts its
 // steps on the meter of ctx and returns the context's error when ctx ends.
 type Compiler func(ctx context.Context, g *ast.Grammar, opts check.Options) (prog *frontend.Result, derive func(Role) (*frontend.Result, error), err error)
@@ -155,7 +156,8 @@ func CheckWith(ctx context.Context, c Compiler, g *ast.Grammar, o common.Compile
 			return codegen.Checked{View: View(p), Elab: p}, nil
 		})
 	}
-	derived := codegen.Derived{Recognizer: of(Recognizer), Insertion: of(Insertion), InsertionRecognizer: of(InsertionRecognizer)}
+	derived := codegen.Derived{Recognizer: of(Recognizer), Insertion: of(Insertion), InsertionRecognizer: of(InsertionRecognizer),
+		Strict: of(Strict), StrictRecognizer: of(StrictRecognizer)}
 	return &Program{prog: prog, view: func() *common.Program { return checked.View }, derived: derived, opts: o, start: r, parser: prog.Opts}, nil
 }
 
@@ -200,7 +202,9 @@ func View(p *frontend.Result) *common.Program {
 // checks the programs derived from it on first use as the engine's checked sources derive them
 // (checked.Source): the recognizer and the insertion program with the rule flags of the program, or
 // those of insertion when insertion forms left-recursion cycles of its own
-// (check.Model.InsertionFlags), and the recognizer of the insertion program with its flags. No
+// (check.Model.InsertionFlags), and the recognizer of the insertion program with its flags, and the
+// strict program with the rule flags of the strict pass (check.Model.StrictFlags), the program
+// itself when it has none, with its recognizer. No
 // backend of the engine is built. It is the Compiler of the generators. Each check polls a control
 // of ctx (cancel.New).
 func CheckForGenerator(ctx context.Context, g *ast.Grammar, opts check.Options) (*frontend.Result, func(Role) (*frontend.Result, error), error) {
@@ -220,6 +224,12 @@ func CheckForGenerator(ctx context.Context, g *ast.Grammar, opts check.Options) 
 		}
 		return deriveProgram(ctx, prog, prog.Opts, flags)
 	})
+	strict := sync.OnceValues(func() (*frontend.Result, error) {
+		if prog.StrictFlags == nil {
+			return prog, nil
+		}
+		return deriveProgram(ctx, prog, prog.Opts, prog.StrictFlags)
+	})
 	derive := func(role Role) (*frontend.Result, error) {
 		switch role {
 		case Recognizer:
@@ -232,6 +242,14 @@ func CheckForGenerator(ctx context.Context, g *ast.Grammar, opts check.Options) 
 				return nil, err
 			}
 			return recognizer(ins)
+		case Strict:
+			return strict()
+		case StrictRecognizer:
+			st, err := strict()
+			if err != nil {
+				return nil, err
+			}
+			return recognizer(st)
 		}
 		return nil, fmt.Errorf("internal error: no program of the role %s is derived for a generator", role)
 	}
