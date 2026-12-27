@@ -485,6 +485,9 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	}()
 	ps.keepCheckpoints(p)
 	err = active.runStreamPass(p, o, rule, emit, control, ps.first())
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
+	}
 	strictErr, err = ps.fallsBack(p, err)
 	if strictErr == nil {
 		return err
@@ -523,6 +526,9 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 		p.SeedRecovered(strictErr)
 	}
 	err = active.runStreamPass(p, o, rule, emit, control, recoveryPass)
+	if f := o.Tune.PassEnd; f != nil {
+		f(p, err)
+	}
 	if _, failed := err.(*value.SyntaxError); failed || p.DiagnosticTail.Limit == 0 {
 		// A diagnostic tail already holds the strict pass's error, which the stream delivered to it
 		// first, so the outcome leads only the errors of a stream without one.
