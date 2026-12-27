@@ -95,6 +95,7 @@ const (
 	CommitDropBefore = 1 + iota
 	CommitDropKept
 	CommitDropAnchorMemo
+	CommitKeepInsertions
 )
 
 // PoisonUnit is the unit that Tuning.PoisonDropped writes: a byte that is never valid UTF-8, and in
@@ -317,6 +318,7 @@ func (p *Parser) pruneBelow(w int) {
 	t.Prune(w)
 	p.pruneStrictBelow(w)
 	p.pruneSkipRecords(w)
+	p.CommitMissing(w)
 }
 
 // pruneStrictBelow prunes the strict memo that a recovery pass reads (StrictMemo) below w, as

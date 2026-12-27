@@ -119,7 +119,7 @@ var goRunOn = []string{exec.Document, exec.Units}
 // node library (the typed library has no streams).
 var goStreamSpecs = []goSpec{
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "EmitStream"},
-	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit"},
+	{fn: "streamCommit", on: []string{exec.Stream, exec.Missing}, name: "streamCommit"},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "StreamsIn"},
 }
 
@@ -723,6 +723,8 @@ func goTarget(s goSpec) *print.Target {
 			return "p.pruneStreamMemo(" + a[0] + ")"
 		case "stream.dropRecords":
 			return "p.streamDropRecords(" + a[0] + ")"
+		case "missing.commit":
+			return "p.commitMissing(" + a[0] + ")"
 		case "stream.tail":
 			return "p.Stream.tail.limit > 0"
 		case "stream.settleErrors":

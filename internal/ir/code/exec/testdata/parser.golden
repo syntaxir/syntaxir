@@ -2450,6 +2450,22 @@ op missing.reset(mark int)
   requires:
     // mark is a result of missing.mark at or before every later mark that is still in use.
 
+op missing.commit(pos int)
+  component recovered
+  writes recovered
+  features missing
+  noreturn
+  cost <= 0 + 1*tokens
+  contract:
+    // Drops, at a commit at pos, the tokens inserted on the path before pos with the records by which
+    // their sites insert at most once for an activation at a position, in the missing-token mode; does nothing
+    // outside it. The attempts stay counted, and the marks of missing.mark stay valid: a later missing.reset
+    // to a mark made before the commit drops the tokens inserted after it that remain, and brings back none.
+    // missing.newest then identifies the newest token that remains.
+  requires:
+    // No later operation inserts or records a token before pos, and no call that is active at the
+    // commit compares missing.newest across it.
+
 op missing.replay(e Entry)
   component recovered
   writes recovered
