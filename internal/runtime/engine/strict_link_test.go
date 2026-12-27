@@ -74,10 +74,11 @@ func TestLinkStrictTwinIDs(t *testing.T) {
 // TestStrictMemoFirstCalls checks that a recovery pass of a parse that defers memoization reuses the
 // entries of the strict memo on the first calls of a rule at a position (state.Parser.StrictHit):
 // the strict pass stores w where it calls it twice, in the lookahead and after it, and the recovery
-// pass reuses both calls there, the first, which it would otherwise defer, included.
+// pass reuses both calls there, the first, which it would otherwise defer, included. The rule w
+// calls a rule, so that it is not transient and its calls are memoized (spec/parsing.md).
 func TestStrictMemoFirstCalls(t *testing.T) {
 	t.Parallel()
-	prog := mustCompile(t, "rule main = item* $$\nrule item = (&w w \";\") #recover(skip=[^;]* \";\")\nrule w = [a-z]+")
+	prog := mustCompile(t, "rule main = item* $$\nrule item = (&w w \";\") #recover(skip=[^;]* \";\")\nrule w = l+\nrule l = [a-z]")
 	const input = "ab;cd;1;ef;"
 	strict, err := prog.strictProgram()
 	if err != nil {
@@ -93,6 +94,9 @@ func TestStrictMemoFirstCalls(t *testing.T) {
 		return p
 	}
 	first := pass(strict, true, nil)
+	if first.Memo.Len() == 0 {
+		t.Fatal("the strict pass memoized nothing, so the recovery pass has no entry to reuse")
+	}
 	if err := prog.linkStrict(strict, Closure, state.FamilyOf(first), nil); err != nil {
 		t.Fatal(err)
 	}

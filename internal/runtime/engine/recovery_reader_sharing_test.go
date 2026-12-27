@@ -20,7 +20,7 @@ import (
 // too (ShareAnchorDrop) changes some parse.
 func TestRecoverySharingReaderAnchors(t *testing.T) {
 	t.Parallel()
-	prog, _ := compileReaderCommits(t, "rule main = r? r? (\"a\" xs:item* \"!\" / r \"z\") (#missing \";\")?\nrule r = z \"y\"\nrule z = \"z\"\nrule item = [a-z]", 1, "guards", "trivia-guards", "dispatch")
+	prog, _ := compileReaderCommits(t, "rule main = r? r? (\"a\" xs:item* \"!\" / r \"z\") (\";\" #missing)?\nrule r = z \"y\"\nrule z = \"z\"\nrule item = [a-z]", 1, "guards", "trivia-guards", "dispatch")
 	inputs := []string{"a" + strings.Repeat("x", 3000) + "?", "zy" + "a" + strings.Repeat("x", 3000) + "?"}
 	caught := 0
 	for _, b := range []Backend{Bytecode, BytecodeIterative} {

@@ -67,7 +67,8 @@ rule prog = (stmt #recover(skip=[^;]* ";"))* $$
 rule stmt = call / assign
 rule call = name "(" expr ")" ";"
 rule assign = name "=" expr ";"
-rule name = [a-z]+
+rule name = letter+
+rule letter = [a-z]
 rule expr = term ("+" term)*
 rule term = name / [0-9]+
 `, "prog", []string{"a=1;b=c+2;d=e;f=g+h+1;x=;", "a=1;b(2);c=d+e;)", "a=1;b=2;"}}
@@ -146,7 +147,8 @@ func TestRecoverySharingMemory(t *testing.T) {
 var sharingMutants = map[int][]recoveryCase{
 	state.ShareDependent: {
 		{"dependent", `rule s = r "x" / r "y" / r "z"
-rule r = "a" #recover(skip=[a-z])`, "s", []string{"bz", "bw"}},
+rule r = a #recover(skip=[a-z])
+rule a = "a"`, "s", []string{"bz", "bw"}},
 	},
 	state.ShareContextKept: {
 		{"context", `rule s = e ";" "!" #recover(skip=[^;]* ";") / e ";" "?"
