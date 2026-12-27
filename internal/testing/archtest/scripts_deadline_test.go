@@ -13,7 +13,7 @@ import (
 // runs (the history's wall line), at least the floor of its kind and at most 8 hours. The floor is 30 minutes for a
 // light or heavy job, 2 hours for a gate step, 4 hours for a long-tier job (a gate:test-long step or a command with
 // sxir_long), a job that runs alone and a whole gate (a key that runs hack/gate.sh), or SXIR_TIME_FLOOR_S. Every job
-// so has a deadline, which the shadow time of the barrier counts on (hack/memguard-lib.sh mg_res_shadow).
+// so has a deadline, which queue-status.sh shows for the running jobs.
 func TestMemguardPlanTimeLimit(t *testing.T) {
 	const key = "go test ./internal/x"
 	walls := func(w string) map[string]string {

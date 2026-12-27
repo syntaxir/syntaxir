@@ -156,9 +156,9 @@ on the reference machine replaces them.
   `nice -n 10`. Benchmarks and probes that set `GOMAXPROCS=1` themselves are unchanged. Results timed before the budget
   ran with every core, and compare only with each other.
 - **Exclusive window.** Timed runs are made only on the reference machine (Apple M5 Max) in a declared measurement
-  window with the run queue paused. `.agents/scripts/benchwindow.sh open <reason>` opens it: new test slot claims and
-  shared heavy jobs wait, and the ones running finish. The capture then runs under the exclusive heavy-run lock, which
-  starts once the running test slots have drained. The report refuses to measure time outside the lock and an open
+  window with the run queue paused. `.agents/scripts/benchwindow.sh open <reason>` opens it: no job but a timed one
+  starts, and the ones running finish. The capture then runs as an exclusive job of the queue, which starts once
+  nothing else runs. The report refuses to measure time outside the lock and an open
   window; `-force` measures anyway for a local experiment, and its headers mark the results as unlocked, not to be
   cited. Close the window with `benchwindow.sh close`; a window past its end stops counting by itself.
 - **Mains power.** A timed run is valid only on AC power with at least 50% charge for the whole run: on battery the

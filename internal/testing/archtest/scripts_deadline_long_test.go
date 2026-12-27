@@ -64,7 +64,8 @@ func TestQueueScriptsStopAJobAtItsTimeLimit(t *testing.T) {
 	for _, script := range []string{"testslot.sh", "benchlock.sh"} {
 		state := t.TempDir()
 		mem := t.TempDir()
-		env := append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1", "SXIR_TIME_LIMIT=3")
+		env := append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "SXIR_TIME_LIMIT=3")
+		dispatch(t, mem)
 		begin := time.Now()
 		out, err := runIn(t, ".", env, "bash", deadlineArgs(t, script, cmd)...)
 		took := time.Since(begin)
@@ -119,7 +120,8 @@ func TestQueueScriptsCarryTheRunTimeAcrossARerun(t *testing.T) {
 			t.Fatal(err)
 		}
 		write(t, filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40]), fmt.Sprintf("%d %s\ncpu 100/14\n", rerunSeedPeak, key), 0o644)
-		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=2", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1", "SXIR_TIME_LIMIT=12")
+		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=2", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "SXIR_TIME_LIMIT=12")
+		dispatch(t, mem)
 		begin := time.Now()
 		out, err := runIn(t, ".", env, "bash", deadlineArgs(t, script, cmd)...)
 		took := time.Since(begin)
@@ -168,13 +170,11 @@ func TestQueueScriptsDoNotCountARerunsQueueWait(t *testing.T) {
 		reaped := make(chan struct{})
 		go func() { holder.Wait(); close(reaped) }()
 		t.Cleanup(func() { holder.Process.Kill(); <-reaped })
-		lstart, err := exec.Command("ps", "-o", "lstart=", "-p", fmt.Sprint(holder.Process.Pid)).Output()
-		if err != nil {
-			t.Fatal(err)
-		}
+		lstart := startTime(t, fmt.Sprint(holder.Process.Pid))
 		write(t, filepath.Join(reserveDir(mem), "holders", fmt.Sprint(holder.Process.Pid)),
-			fmt.Sprintf("%d %d 2 fake heavy %s\n", holder.Process.Pid, 1503238553, strings.TrimSpace(string(lstart))), 0o644)
-		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=2", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1", "SXIR_TIME_LIMIT=8")
+			fmt.Sprintf("%d %d 2 fake heavy %s\n", holder.Process.Pid, 1503238553, lstart), 0o644)
+		env := append(scriptEnv(t, state), "SXIR_MEM_BUDGET_GB=2", "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "SXIR_TIME_LIMIT=8")
+		dispatch(t, mem)
 		begin := time.Now()
 		out, err := runIn(t, ".", env, "bash", deadlineArgs(t, script, cmd)...)
 		took := time.Since(begin)
@@ -199,7 +199,8 @@ func TestQueueScriptsFailARerunWithNoTimeLeft(t *testing.T) {
 		state := t.TempDir()
 		mem := t.TempDir()
 		marker := filepath.Join(t.TempDir(), "ran")
-		env := append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1", "SXIR_TIME_RERUN=0 5 2 20")
+		env := append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "SXIR_TIME_RERUN=0 5 2 20")
+		dispatch(t, mem)
 		out, err := runIn(t, ".", env, "bash", deadlineArgs(t, script, "touch "+marker)...)
 		if code := exitCode(err); code != 77 {
 			t.Fatalf("%s: exit %d (%v), want 77:\n%s", script, code, err, out)
@@ -215,7 +216,7 @@ func TestQueueScriptsFailARerunWithNoTimeLeft(t *testing.T) {
 			t.Errorf("%s: reservations stay after the job: %v", script, left)
 		}
 		// The queue is free again: a job queued after it runs.
-		env = append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared", "TESTSLOT_N=1")
+		env = append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "BENCHLOCK_CLASS=shared")
 		if out, err := runIn(t, ".", env, "bash", deadlineArgs(t, script, "touch "+marker)...); err != nil {
 			t.Errorf("%s: the next job: %v\n%s", script, err, out)
 		}
@@ -238,7 +239,8 @@ func TestQueueScriptsRecordTheWallTimeOfARun(t *testing.T) {
 	hist := filepath.Join(reserveDir(mem), "history", hex.EncodeToString(sum[:])[:40])
 	// A peak of one byte: the run's peak replaces it, and the line of earlier runs stays.
 	write(t, hist, fmt.Sprintf("1 %s\nclass light\nwall 7\n", key), 0o644)
-	env := append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "TESTSLOT_N=1", "SXIR_TIME_REPORT="+report)
+	env := append(scriptEnv(t, state), "SXIR_MEM_DIR="+mem, "SXIR_TIME_REPORT="+report)
+	dispatch(t, mem)
 	out, err := runIn(t, ".", env, "bash", deadlineArgs(t, "testslot.sh", cmd)...)
 	if err != nil {
 		t.Fatalf("testslot.sh: %v\n%s", err, out)
