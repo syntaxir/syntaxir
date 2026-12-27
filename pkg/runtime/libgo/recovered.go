@@ -204,10 +204,17 @@ func dropStrict(errs []*sxirvalue.SyntaxError, strict *sxirvalue.SyntaxError) []
 	return errs
 }
 
-// SameSyntaxError reports whether a and b report the same error: the same position, expected items
-// and messages.
+// SameSyntaxError reports whether a and b report the same error: the same position and the same
+// reported content, which is the @error messages when either has some, whatever expected items they
+// hide, and the expected items otherwise.
 func SameSyntaxError(a, b *sxirvalue.SyntaxError) bool {
-	return a.Pos == b.Pos && slices.Equal(a.Expected, b.Expected) && slices.Equal(a.Messages, b.Messages)
+	if a.Pos != b.Pos {
+		return false
+	}
+	if len(a.Messages) > 0 || len(b.Messages) > 0 {
+		return slices.Equal(a.Messages, b.Messages)
+	}
+	return slices.Equal(a.Expected, b.Expected)
 }
 
 // compactDiagnosed keeps the progress of the stream's reports (deliverRecovered) when the entries of

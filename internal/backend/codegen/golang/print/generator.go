@@ -103,7 +103,11 @@ type Parser struct {
 	// Ins is the insertion program of a grammar that uses #missing, whose tables the parses with
 	// missing-token insertion enabled run, and InsRec its recognizer with Recognize; nil otherwise.
 	Ins, InsRec *common.Program
-	Start       *common.Rule
+	// Strict is the strict program of a grammar whose strict pass has rule flags of its own
+	// (check.Model.StrictFlags), whose tables the strict passes of the parses with recovery enabled
+	// run, and StrictRec its recognizer with Recognize; nil otherwise.
+	Strict, StrictRec *common.Program
+	Start             *common.Rule
 	// Direct holds the IDs of the typed rules whose typed entry points build the values directly
 	// with the typed library, as TypedEntries decided them; every other typed entry point converts
 	// the Node result of its rule.
@@ -206,7 +210,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	genGo = newGenerator(p)
 	genGo.Params, genGo.params, genGo.hooks, genGo.tables = params.Params, params, h, t
-	genGo.ins = p.Ins
+	genGo.ins, genGo.strict = p.Ins, p.Strict
 	genGo.Desc(core.FixedDescs[0]) // the fixed expectations come first
 	var entries typedEntries
 	if opts.Types {
@@ -269,7 +273,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	}
 	for _, t := range insertion {
 		// The tables of the insertion program, which the parses with missing-token insertion enabled
-		// run (SetInsertion).
+		// run (SetInsertion), and those of the strict program, which the strict passes run (SetStrict).
 		genGo.Prog, genGo.Table = t.prog, t.table
 		if err := genGo.useTable(); err != nil {
 			return nil, nil, err
@@ -285,7 +289,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 		h.Printed(append([]string(nil), genGo.Descs...))
 	}
 	if len(genGo.Descs) != numbered {
-		return nil, nil, fmt.Errorf("internal error: the Node, recognizer and insertion tables record the expectation %q, which the numbering of their lowered tables does not", genGo.Descs[numbered])
+		return nil, nil, fmt.Errorf("internal error: the Node, recognizer, insertion and strict tables record the expectation %q, which the numbering of their lowered tables does not", genGo.Descs[numbered])
 	}
 	fmt.Fprintf(&genGo.Init, "\tsxirGrammar.Starts = %s\n", goStrings(prog.StartRules))
 	fmt.Fprintf(&genGo.Init, "\tsxirGrammar.DefaultStart = %q\n", prog.DefaultStartRule)
@@ -336,9 +340,9 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	for _, t := range insertion {
 		fmt.Fprintf(&genGo.Init, "\t%s.Share(sxirGrammar)\n", t.grammar)
 		writeRunKeys(&genGo.Vars, &genGo.Init, t.grammar, t.prog)
-		fmt.Fprintf(&genGo.Init, "\tSetInsertion(%s, %s)\n", t.of, t.table)
-		if start != nil && opts.Stream && t.table == "insRules" {
-			genGo.Init.WriteString("\tSetInsertion([]*Rule{streamRule}, []*Rule{insStreamRule})\n")
+		fmt.Fprintf(&genGo.Init, "\t%s(%s, %s)\n", t.set, t.of, t.table)
+		if stream := streamRuleVar(t.table); start != nil && opts.Stream && stream != "" {
+			fmt.Fprintf(&genGo.Init, "\t%s([]*Rule{streamRule}, []*Rule{%s})\n", t.set, stream)
 		}
 	}
 
@@ -389,7 +393,7 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 	}
 	fmt.Fprintf(&out, "// rules is the rule table, and sxirGrammar its grammar.\nvar rules []*Rule\nvar sxirGrammar = NewGrammar(%d)\n\n", common.GeneratedMaxDepth(opts))
 	for _, t := range insertion {
-		fmt.Fprintf(&out, "// %s is the rule table of the insertion program that the parses of %s with missing tokens\n// enabled run, and %s its grammar.\nvar %[1]s []*Rule\nvar %[3]s = NewGrammar(%[4]d)\n\n", t.table, t.of, t.grammar, common.GeneratedMaxDepth(opts))
+		fmt.Fprintf(&out, "// %s is the rule table of the %s that %s, and %s its grammar.\nvar %[1]s []*Rule\nvar %[4]s = NewGrammar(%[5]d)\n\n", t.table, t.what, t.runs, t.grammar, common.GeneratedMaxDepth(opts))
 	}
 	if !opts.TypedOnly && !opts.RecognizeOnly {
 		out.WriteString(`// ParseRule parses the whole input with the start rule name, a rule marked @start; an empty
@@ -494,7 +498,7 @@ func ParseRule(name, input string, opts ...ParseOption) (Node, error) {
 			return nil, nil, fmt.Errorf("generated code does not compile: %w", err)
 		}
 	}
-	api, err := apiSource(opts, len(p.insertionTables()) > 0, info)
+	api, err := apiSource(opts, p.Ins != nil || p.InsRec != nil, info)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -625,6 +629,10 @@ type Generator struct {
 	// ins is the insertion program of a grammar that uses #missing (Parser.Ins), whose typed table
 	// (insTrules) the typed parses with missing-token insertion enabled run; nil otherwise.
 	ins *common.Program
+	// strict is the strict program of a grammar whose strict pass has rule flags of its own
+	// (Parser.Strict), whose typed table (strictTrules) the strict passes of the typed parses run;
+	// nil otherwise.
+	strict *common.Program
 	// plan is the plan of the table being printed (flowplan.Plan, flowplan.PlanTyped), with the
 	// decisions of its lowering taken, and table the table that its lowering made, at the Exec stage.
 	plan  *plandata.Plan
@@ -855,6 +863,11 @@ func (g *Generator) rules() {
 		// parses with missing-token insertion enabled run them (SetTInsertion).
 		init.WriteString("\tinsTrules = NewTRules(insRules)\n\tSetTInsertion(trules, insTrules)\n")
 		g.Methods.WriteString("// insTrules is the typed rule table of the insertion program that the typed parses with missing\n// tokens enabled run.\nvar insTrules []*TRule\n\n")
+	} else if g.Table == "strictTrules" {
+		// Those of the strict program share the analysis results of its rules, and the strict passes
+		// of the typed parses run them (SetTStrict).
+		init.WriteString("\tstrictTrules = NewTRules(strictRules)\n\tSetTStrict(trules, strictTrules)\n")
+		g.Methods.WriteString("// strictTrules is the typed rule table of the strict program that the strict passes of the typed\n// parses run.\nvar strictTrules []*TRule\n\n")
 	} else {
 		// The table is static data of a compact form (RuleSpec); the init function builds the rules.
 		var tab strings.Builder
@@ -905,6 +918,9 @@ func (g *Generator) rules() {
 			}
 			if r.Missing {
 				flags = append(flags, "RuleMissing")
+			}
+			if r.Recovers {
+				flags = append(flags, "RuleRecovers")
 			}
 			if g.FreshFrame(r) {
 				flags = append(flags, "RuleFreshFrame")
@@ -1010,7 +1026,8 @@ func (g *Generator) rules() {
 		// #stream elements, generated last so that the batch code is the same
 		// as without streams. Its captures have a layout of their own. The
 		// insertion table has its own copy, which a stream parse with
-		// missing-token insertion enabled runs (SetInsertion).
+		// missing-token insertion enabled runs (SetInsertion), and so has the
+		// strict table, which a strict-only stream parse runs (SetStrict).
 		r := g.Prog.ByName[g.streamStart.Name]
 		s := check.NewScope()
 		body := g.streamBodyFunc(r, s)
@@ -1030,10 +1047,13 @@ func (g *Generator) rules() {
 			fmt.Fprintf(&g.Methods, "// %[1]sTraced is the traced copy of %[1]s, which an observed parse runs.\nvar %[1]sTraced *Rule\n\n", stream)
 		} else {
 			fmt.Fprintf(init, "\t%[1]s = new(Rule)\n\t*%[1]s = *%[2]s[%[3]d]\n\t%[1]s.Scope = %[4]s\n\t%[1]s.Body = %[5]s\n", stream, g.Table, r.ID, goStrings(s.Names), body)
-			if g.Table == "rules" {
+			switch g.Table {
+			case "rules":
 				g.Methods.WriteString("// streamRule is the start rule of ParseStream.\nvar streamRule *Rule\n\n")
-			} else {
+			case "insRules":
 				g.Methods.WriteString("// insStreamRule is the start rule of ParseStream in the insertion table.\nvar insStreamRule *Rule\n\n")
+			default:
+				g.Methods.WriteString("// strictStreamRule is the start rule of ParseStream in the strict table.\nvar strictStreamRule *Rule\n\n")
 			}
 		}
 	}
@@ -1300,13 +1320,15 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 }
 
 // streamRuleVar names the copy of the start rule that ParseStream runs in the rule table table, or
-// returns "" if the table has none: the Node table and the insertion table have one.
+// returns "" if the table has none: the Node table, the insertion table and the strict table have one.
 func streamRuleVar(table string) string {
 	switch table {
 	case "rules":
 		return "streamRule"
 	case "insRules":
 		return "insStreamRule"
+	case "strictRules":
+		return "strictStreamRule"
 	}
 	return ""
 }
@@ -1345,6 +1367,11 @@ func (g *Generator) tracedTables(prog, rec *common.Program, insertion []insertio
 	}
 	if g.typedTable && g.ins != nil {
 		if err := pass(g.ins, "insTrules", g.useTable); err != nil {
+			return "", err
+		}
+	}
+	if g.typedTable && g.strict != nil {
+		if err := pass(g.strict, "strictTrules", g.useTable); err != nil {
 			return "", err
 		}
 	}
@@ -1397,12 +1424,16 @@ func (g *Generator) plainPrefix() string {
 	switch g.Table {
 	case "rules":
 		return "r"
-	case "trules", "insTrules":
+	case "trules", "insTrules", "strictTrules":
 		return "s"
 	case "insRules":
 		return "ir"
 	case "insRecRules":
 		return "iq"
+	case "strictRules":
+		return "sr"
+	case "strictRecRules":
+		return "sq"
 	}
 	return "q"
 }
@@ -1413,38 +1444,51 @@ func (g *Generator) tableVar() string { return g.Table + g.TracedSuffix() }
 
 // ruleFunc names the generated function prefix<id> of the rule id, with the suffix of the traced
 // pass (TracedSuffix), which prints a copy of each function for observed parses. The functions of the
-// typed table of the insertion program (insTrules) have the prefix m before.
+// typed table of the insertion program (insTrules) have the prefix m before, and those of the typed
+// table of the strict program (strictTrules) the prefix k.
 func (g *Generator) ruleFunc(prefix string, id int) string {
-	if g.Table == "insTrules" {
+	switch g.Table {
+	case "insTrules":
 		prefix = "m" + prefix
+	case "strictTrules":
+		prefix = "k" + prefix
 	}
 	return prefix + strconv.Itoa(id) + g.TracedSuffix()
 }
 
 // typedAction names the function of the action of the typed rule r, which the rows of the typed table
 // being generated and its traced copy share: ta<id>, or mta<id> in the typed table of the insertion
-// program.
+// program, and kta<id> in that of the strict program.
 func (g *Generator) typedAction(r *common.Rule) string {
-	if g.Table == "insTrules" {
+	switch g.Table {
+	case "insTrules":
 		return "mta" + strconv.Itoa(r.ID)
+	case "strictTrules":
+		return "kta" + strconv.Itoa(r.ID)
 	}
 	return "ta" + strconv.Itoa(r.ID)
 }
 
 // typed reports whether the table being generated is a table of the typed library: the typed table
-// (trules), or that of the insertion program (insTrules).
-func (g *Generator) typed() bool { return g.Table == "trules" || g.Table == "insTrules" }
+// (trules), or that of the insertion program (insTrules) or of the strict program (strictTrules).
+func (g *Generator) typed() bool {
+	return g.Table == "trules" || g.Table == "insTrules" || g.Table == "strictTrules"
+}
 
 // nodeRows names the Node rule table whose rows the typed table being generated shares (NewTRules):
 // the Node table of its program.
 func (g *Generator) nodeRows() string {
-	if g.Table == "insTrules" {
+	switch g.Table {
+	case "insTrules":
 		return "insRules"
+	case "strictTrules":
+		return "strictRules"
 	}
 	return "rules"
 }
 
-// pick returns untyped for the Node library and typed for the typed library (trules, insTrules).
+// pick returns untyped for the Node library and typed for the typed library (trules, insTrules,
+// strictTrules).
 func (g *Generator) pick(untyped, typed string) string {
 	if g.typed() {
 		return typed
@@ -1468,15 +1512,24 @@ func (g *Generator) grammarVar() string {
 		return "sxirInsGrammar"
 	case "insRecRules":
 		return "sxirInsRecGrammar"
+	case "strictRules":
+		return "sxirStrictGrammar"
+	case "strictRecRules":
+		return "sxirStrictRecGrammar"
 	}
 	return "sxirRecGrammar"
 }
 
-// insertionTable is a rule table of the insertion program of a grammar that uses #missing: the program,
-// the table, its grammar, and the table whose parses with missing-token insertion enabled run it.
+// insertionTable is a rule table of a program derived from the program of the parser that some parses
+// of a table of the program run instead (SetInsertion, SetStrict): the program, the table, its
+// grammar, the table whose parses run it, the function of the library that links the two, and what
+// the table is and which parses run it, for its comment. These are the tables of the insertion
+// program of a grammar that uses #missing and of the strict program of a grammar whose strict pass
+// has rule flags of its own.
 type insertionTable struct {
-	prog               *common.Program
-	table, grammar, of string
+	prog                          *common.Program
+	table, grammar, of, set, what string
+	runs                          string
 }
 
 // insertionTables returns the rule tables of the insertion program of p: none for a grammar without
@@ -1484,10 +1537,16 @@ type insertionTable struct {
 func (p *Parser) insertionTables() []insertionTable {
 	var t []insertionTable
 	if p.Ins != nil {
-		t = append(t, insertionTable{p.Ins, "insRules", "sxirInsGrammar", "rules"})
+		t = append(t, insertionTable{p.Ins, "insRules", "sxirInsGrammar", "rules", "SetInsertion", "insertion program", "the parses of rules with missing tokens\n// enabled run"})
 	}
 	if p.InsRec != nil {
-		t = append(t, insertionTable{p.InsRec, "insRecRules", "sxirInsRecGrammar", "recRules"})
+		t = append(t, insertionTable{p.InsRec, "insRecRules", "sxirInsRecGrammar", "recRules", "SetInsertion", "insertion program", "the parses of recRules with missing tokens\n// enabled run"})
+	}
+	if p.Strict != nil {
+		t = append(t, insertionTable{p.Strict, "strictRules", "sxirStrictGrammar", "rules", "SetStrict", "strict program", "the strict passes of the parses of rules\n// run"})
+	}
+	if p.StrictRec != nil {
+		t = append(t, insertionTable{p.StrictRec, "strictRecRules", "sxirStrictRecGrammar", "recRules", "SetStrict", "strict program", "the strict passes of the parses of recRules\n// run"})
 	}
 	return t
 }
@@ -1497,7 +1556,7 @@ func (p *Parser) insertionTables() []insertionTable {
 func (p *Parser) ruleTables() []common.RuleTable {
 	t := common.Tables(p.Prog, p.Rec)
 	for _, ins := range p.insertionTables() {
-		t = append(t, common.RuleTable{Prog: ins.prog, Name: ins.table, Inserts: true})
+		t = append(t, common.RuleTable{Prog: ins.prog, Name: ins.table, Inserts: ins.set == "SetInsertion"})
 	}
 	return t
 }
@@ -1742,7 +1801,7 @@ func (g *Generator) operatorsRuleLine(k plandata.Key, e ast.Expr, action ast.Act
 // with: the rules of the program, and those of its insertion program, which the parses with
 // missing-token insertion enabled run. Their calls go through call, which memoizes per rule.docMemo.
 func (g *Generator) documentTable() bool {
-	return g.Document && (g.Table == "rules" || g.Table == "insRules")
+	return g.Document && (g.Table == "rules" || g.Table == "insRules" || g.Table == "strictRules")
 }
 
 // ruleCallAt returns the call of the rule r from Operators Rule level min, where left reports the

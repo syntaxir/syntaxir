@@ -27,8 +27,11 @@ import (
 // Emit is for generated parsers; not a stable API.
 type streamInput struct {
 	reader *bufio.Reader
-	bs     []byte
-	base   int
+	// units is the reader of the caller's reader that observes the counter of the parse, nil for none
+	// (unitsReader): the recovery pass of a reader parse makes it observe its own (moveReaderInput).
+	units *unitsReader
+	bs    []byte
+	base  int
 	// ascii is the end of the prefix of the stream that is all ASCII as far as it is loaded: in code
 	// points every offset below it is its own position (Parser.posFast).
 	ascii int
@@ -171,28 +174,30 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	}
 	// In CodePoints, offsets in the ASCII prefix that the stream has loaded are their positions
 	// (streamRead).
-	r = r.forMissing(o)
+	r = r.forPass(o, strictOnly(o))
 	p.setGrammar(r.g)
 	p.Expectations = o.expectations
 	p.setControl(o.control)
 	p.startUnits(o)
 	defer p.reportUnits()
+	var units *unitsReader
 	if p.units.on && p.units.observes() {
-		reader = &unitsReader{reader: reader, p: p}
+		units = &unitsReader{reader: reader, p: p}
+		reader = units
 	}
 	p.Observation = newObservation(&o.observe, p, nil)
 	if usedFeatures&featureObserve != 0 && p.Observation != nil {
 		defer p.releaseObservation()
 	}
 	p.setTracking()
-	p.Stream = &streamInput{reader: bufio.NewReader(reader), baseLine: 1, baseCol: 1, Emit: emit, diagnostic: o.diagnostic, start: r.Id}
+	p.Stream = &streamInput{reader: bufio.NewReader(reader), units: units, baseLine: 1, baseCol: 1, Emit: emit, diagnostic: o.diagnostic, start: r.Id}
 	p.Stream.tail.limit = o.diagnosticLimit
 	p.Stream.maxInput = o.maxInput
 	p.setDeferMemo()
 	// One limit for the whole stream, whose attempts its commits keep counted; a commit drops the
 	// insertions before it (commitMissing), which no backtracking reaches, so the stream inserts what
 	// the batch parse does.
-	p.startMissing(o)
+	p.startPass(o, strictOnly(o))
 	o.control.attachMemory(p)
 	p.Control.Check()
 	_, ok := p.Call(r.forParse(p), 0)

@@ -110,17 +110,17 @@ type ruleExtra struct {
 }
 
 var rulesSpec = [...]ruleSpec{
-	{"main", &sh39, rt.RuleDocMemo, 0, 1, 0},
-	{"stmts", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 1, 2, 0},
-	{"block", &sh57, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 2, 1, 0},
-	{"stmt", &sh56, rt.RuleDocMemo | rt.RuleRec, 0, 3, 0},
+	{"main", &sh39, rt.RuleDocMemo | rt.RuleRecovers, 0, 1, 0},
+	{"stmts", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 1, 2, 0},
+	{"block", &sh57, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 2, 1, 0},
+	{"stmt", &sh56, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 3, 0},
 	{"let", &sh58, rt.RuleDocMemo, 0, 4, 0},
 	{"assign", &sh59, rt.RuleDocMemo, 0, 5, 0},
-	{"if", &sh60, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 3, 6, 0},
-	{"else", &sh57, rt.RuleDocMemo | rt.RuleRec, 0, 7, 0},
-	{"while", &sh57, rt.RuleDocMemo | rt.RuleRec, 0, 8, 0},
+	{"if", &sh60, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 3, 6, 0},
+	{"else", &sh57, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 7, 0},
+	{"while", &sh57, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 8, 0},
 	{"return", &sh57, rt.RuleDocMemo, 0, 9, 0},
-	{"func", &sh61, rt.RuleDocMemo | rt.RuleRec, 0, 10, 0},
+	{"func", &sh61, rt.RuleDocMemo | rt.RuleRec | rt.RuleRecovers, 0, 10, 0},
 	{"params", &sh39, rt.RuleDocMemo, 0, 11, 0},
 	{"exprStmt", &sh62, rt.RuleDocMemo, 0, 7, 0},
 	{"expr", &sh56, rt.RuleMemo | rt.RuleDocMemo | rt.RuleRec, 4, 12, 0},
@@ -851,6 +851,10 @@ L11:
 	goto L7
 L6:
 	x4, x5 = p.Unisolate(x3)
+	if p.Strict {
+		p.MergeExpected(x4, x5)
+		goto fail
+	}
 	x5 = p.Keep(x5)
 	p.Reset(x2)
 	p.SkipBegin(1)
@@ -3753,4 +3757,4 @@ func skipTriviaOfRules14(p *rt.Parser, r *rt.Rule) {
 	}
 }
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79
