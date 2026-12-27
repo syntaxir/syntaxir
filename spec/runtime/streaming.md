@@ -284,26 +284,26 @@ or with those of the suffix when no element is delivered. The callback receives
 the [syntax error of the strict pass](#recovery-in-a-stream) before the first
 recovery of the recovery pass that it receives.
 
-`WithDiagnosticLimit(n)` retains only the latest `n` diagnostics, the committed
-recoveries and the syntax error of the strict pass, in order of occurrence. The syntax error of the strict pass, once the stream
-reports it, is one of the diagnostics that the limit bounds: it counts in
-`Total` and is always retained, first in the list, so a positive limit keeps it
-and the latest `n - 1` of the others, and it never falls out of the tail. A positive limit bounds the retained tail, while the callback
-still receives every committed recovery for as long as it returns nil. If errors
-were dropped, the terminal error is `*TruncatedSyntaxErrors` with the fields
-`Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes the
-retained errors as `SyntaxErrors`. `Errors` is the retained tail, `Total` the
-number of diagnostics of the stream, and `Dropped` the number of them that the
-tail does not hold. Counts saturate and do not wrap; when
-`CountsSaturated` is true, `Total` and `Dropped` are lower bounds. If the total
-does not exceed the limit, the terminal error is an ordinary `SyntaxErrors`. A
-limit of zero keeps the unbounded behavior. Neither diagnostic option changes
-the compute units of a stream. A negative limit is invalid. The two
-diagnostic options are rejected by `Parse`, `ParsePrefix` and `Document`; any
-value, including zero, is a stream-only option. A limit does not bound what the
-callback stores. With tracing enabled and a positive limit, the successful
-start-rule exit event exposes the retained tail through `TraceEvent.Recovered()`;
-only the terminal `TruncatedSyntaxErrors` has the total and dropped counts.
+`WithDiagnosticLimit(n)` retains only the latest `n` diagnostics, in order of
+occurrence: the committed recoveries and, once the stream reports it, the
+syntax error of the strict pass. That error counts in `Total` and is always
+retained, first in the list, so a positive limit keeps it and the latest `n -
+1` of the others. A positive limit bounds the retained tail, while the callback
+still receives every committed recovery for as long as it returns nil. If
+errors were dropped, the terminal error is `*TruncatedSyntaxErrors` with the
+fields `Errors`, `Total`, `Dropped` and `CountsSaturated`; its `Unwrap` exposes
+the retained errors as `SyntaxErrors`. `Errors` is the retained tail, `Total`
+the number of diagnostics of the stream, and `Dropped` the number of them that
+the tail does not hold. Counts saturate and do not wrap; when `CountsSaturated`
+is true, `Total` and `Dropped` are lower bounds. If the total does not exceed
+the limit, the terminal error is an ordinary `SyntaxErrors`. A limit of zero
+keeps the unbounded behavior. Neither diagnostic option changes the compute
+units of a stream. A negative limit is invalid. The two diagnostic options are
+rejected by `Parse`, `ParsePrefix` and `Document`; any value, including zero,
+is a stream-only option. A limit does not bound what the callback stores. With
+tracing enabled and a positive limit, the successful start-rule exit event
+exposes the retained tail through `TraceEvent.Recovered()`; only the terminal
+`TruncatedSyntaxErrors` has the total and dropped counts.
 
 ## Memory
 
