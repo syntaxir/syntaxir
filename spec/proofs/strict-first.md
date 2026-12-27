@@ -72,8 +72,9 @@ it uses them.
   compute, memory, input or nesting limit, a cancellation, an error of the
   reader, or a run-time error of an action or a predicate), the parse ends with
   that error, and the recovery pass does not run. If the strict pass fails with
-  a syntax error $E_s$, the recovery pass runs, unless the parse released what it kept for it
-  under a memory limit (D4). If the recovery pass succeeds,
+  a syntax error $E_s$, the recovery pass runs, unless the parse released its retained input or its
+  checkpoint under a memory limit (D4). A Document that released entries of
+  its recovery memo still runs it. If the recovery pass succeeds,
   the parse returns its value and its diagnostics: $E_s$ first, then the
   recovered errors of the recovery pass in their order, without the first of
   them that is equal to $E_s$, if there is one. Two errors are equal when
@@ -135,7 +136,10 @@ it uses them.
   a Document the recovery memo (D8). When an observation in the strict pass
   finds the count above the limit and part of it is kept only for a recovery
   pass, the parse releases that part first. A Document releases entries of
-  its recovery memo, all of them if need be. Any other parse releases the
+  its recovery memo, all of them if need be, and recovery stays on: the memo
+  is a cache, and its recovery pass evaluates the calls that the released
+  entries would have answered, reading the strict memo for pass-independent
+  rules (D3). Any other parse releases the
   retained input, the retained entries and the checkpoint, and the release lowers the count. Its
   strict pass goes on unchanged. If that pass then fails with a syntax error,
   no recovery pass runs, and the parse ends with the error of the memory
@@ -201,9 +205,12 @@ it uses them.
   for its pass: the strict memo those of a parse without insertion, the
   recovery memo those of the parse's insertion mode. Each edit applies to both
   memos. A parse that does not complete, in either pass, drops both memos.
-  When the start rule has a `#stream` repetition, the strict pass evaluates
-  the call of the start rule at depth 1 and does not answer it from the
-  strict memo, so that the checkpoint of (D6) exists; calls inside it are
+  When the start rule has a `#stream` repetition, the strict pass answers
+  the call of the start rule at depth 1 from the strict memo only with an
+  entry that is a success ending where the parse accepts it, at the end of
+  the text. With an entry that is a failure, or a success that ends before
+  the end of the text, or with none, it evaluates the call, so that a strict
+  pass that fails reaches the checkpoint of (D6); calls inside it are
   answered as usual.
 
 ## Lemma 1 (the Strict Pass Is a Parse Without Recovery)
@@ -456,8 +463,8 @@ its value and recovered errors, with $E_s$ first among its diagnostics and
 without the first later error equal to it, and the
 units $U_s + U_r$, where $U_r$ is the units of the recovery pass. If it fails
 with a syntax error or stops at the limit of missing tokens, the parse
-returns $E_s$ with the units $U_s + U_r$. If the parse released what it kept
-for a recovery pass under a memory limit (D4), no recovery pass runs, and the
+returns $E_s$ with the units $U_s + U_r$. If the parse released its retained
+input or its checkpoint under a memory limit (D4), no recovery pass runs, and the
 parse ends with the error of the memory limit, marked as a stop of the
 recovery pass, with the units $U_s$. So every parse of an input that the
 strict pass rejects reports $E_s$, unless a fatal stop ends it. $E_s$
@@ -494,8 +501,8 @@ same input as a string reads there. It commits only where it inserts nothing
 (D6), so it drops at most what its commit points allow, and by the [Reader
 Input theorem](reader-input.md#theorem-reader-parses-follow-string-parses),
 applied to the evaluations after its start as Theorem 3 applies the
-Streaming proof, it makes the steps of that recovery pass. A parse that released what it kept
-(D4) cannot run its recovery pass, so its failure ends with the memory limit
+Streaming proof, it makes the steps of that recovery pass. A parse that released its retained
+input (D4) cannot run its recovery pass, so its failure ends with the memory limit
 of the recovery pass and the units of its strict pass (D4).
 
 $E_s$ is the syntax error of the strict pass, so by Lemma 1 it is that of the
@@ -676,7 +683,16 @@ the same result in both parses.
 
 When the start rule has a `#stream` repetition and the strict pass matched
 $k \ge 1$ iterations, the recovery pass resumes from the checkpoint (D6),
-which the strict pass reaches since it evaluates the start call (D8). Each
+which the strict pass reaches since it evaluates the start call when it
+fails (D8). A strict pass that answers the start call from a success entry
+succeeds, by the memoization theorem, and runs no recovery pass. Evaluating
+the call instead of answering it changes no outcome, by the same theorem,
+and only adds the units of the evaluation, each inner call answered as usual;
+that is the evaluation that a parse from scratch makes of the same call,
+with answers in place of some evaluations below it. So the bound of
+[Document Reparse Cost](document-reparse.md#theorem-document-reparse-cost)
+holds of the strict pass under the rule, under its assumption A1, which
+compares an answer with the evaluation that it replaces, and needs no other. Each
 evaluation that completed before the checkpoint has the outcome of its
 counterpart in the strict pass from scratch, by the memoization theorem from
 the sound strict memo. So $k$, $c_k$, the values of iterations $1$ to $k$ and
@@ -782,7 +798,8 @@ parse releases what is kept, and its count is then that of the parse with
 recovery off, so rule (O) of that proof stops it exactly when it stops that
 parse. The release changes no step of the strict pass (Theorem 1). So no
 observation of the strict pass goes on with a count above the limit. A parse
-that released what it kept and whose strict pass then fails ends with the
+that released its retained input or its checkpoint and whose strict pass
+then fails ends with the
 memory limit of its recovery pass, and runs none (D4). A recovery pass
 starts with what was kept already counted, and an observation above the
 limit in it ends the parse with the memory limit (D4). So the limit bounds every observation of the parse.
