@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -193,11 +194,14 @@ rule main = stmt* $$
 rule stmt = s:([a-z]+ ";") #recover(skip=[^;]+ ";") => $s
 `
 	r := call[parseResult](t, "parse", parseRequest{Grammar: src, Input: "ab;1;cd;"})
-	if !r.Matched || !r.Recovered || len(r.Errors) != 1 || r.SExpr == "" {
+	// The errors are that of the strict pass, at which the repetition could also have ended, and
+	// then the recovered one.
+	if !r.Matched || !r.Recovered || len(r.Errors) != 2 || r.SExpr == "" {
 		t.Fatalf("recovered: %+v", r)
 	}
-	if r.Errors[0].Pos != 3 {
-		t.Errorf("error = %+v", r.Errors[0])
+	if strict, recovered := r.Errors[0], r.Errors[1]; strict.Pos != 3 || recovered.Pos != 3 ||
+		!slices.Contains(strict.Expected, "end of input") || slices.Contains(recovered.Expected, "end of input") {
+		t.Errorf("errors = %+v", r.Errors)
 	}
 }
 
@@ -328,7 +332,7 @@ rule main = stmt* $$
 rule stmt = s:([a-z]+ ";") #recover(skip=[^;]+ ";") => $s
 `
 	r := call[parseResult](t, "parse", parseRequest{Grammar: src, Input: "ab;1;", Recognize: true})
-	if !r.Matched || !r.Recovered || len(r.Errors) != 1 || r.JSON != "" {
+	if !r.Matched || !r.Recovered || len(r.Errors) != 2 || r.JSON != "" {
 		t.Errorf("recognize with recovery: %+v", r)
 	}
 	// A runtime error is not a match.
