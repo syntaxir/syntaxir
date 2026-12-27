@@ -175,6 +175,13 @@ rule main = (item ";")* $$
 rule item = [sS] [eE] [tT] / "x" [0-9] [é-ü] [a-z] / [0-9] [0-9]
 `, opts: common.GenOptions{Types: true, TypedOnly: true}, inputs: []string{"set;SEt;x1éa;12;", "sex;", "x1a", "x1éA;", "s", "1", ""},
 		entries: []string{"_, err = ParseValue(in, opts...)", "_, err = ParseValue(in, ordinary...)"}},
+	// Lookaheads of a class matched through its table (flow.lookClass), with characters of two bytes and at
+	// the end of the input.
+	{name: "looks", src: `@start
+rule main = (item ";")* $$
+rule item = "a" ![a-z0-9] / "b" &[x-z\u{e0}-\u{ff}] . / [c-d]
+`, opts: common.GenOptions{Types: true, TypedOnly: true, Opt: map[string]int{"class-tables": 2}}, inputs: []string{"a;bx;bé;c;", "ab", "a", "b", "b0", ""},
+		entries: []string{"_, err = ParseValue(in, opts...)", "_, err = ParseValue(in, ordinary...)"}},
 	{name: "bind", src: `var k int
 @start
 rule main = {k := 0} ({k := 1} "w")? !({k := 2} "q") item* end $$
@@ -1023,6 +1030,11 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses, flow.OpMatchClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
+	case flow.OpLookClass:
+		// The class advances over the character that matches before the lookahead returns.
+		if ok, known := resBool(e, 0); ok || !known {
+			n++
+		}
 	case flow.OpMakeError, flow.OpCallRule:
 		n++
 	case flow.OpInsertMissing:
@@ -1359,6 +1371,18 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 		}
 		if e.PosAfter != end {
 			fail("ended at %d, want %d", e.PosAfter, end)
+		}
+	},
+	flow.OpLookClass: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		want := in.MatchClass(e.Pos, classOf(c.tab, c.Imm.(prim.ClassLook).Class))
+		if got, known := resBool(e, 0); known && got != want {
+			fail("reports %v, the input %v", got, want)
+		}
+		if e.PosAfter != e.Pos {
+			fail("moved the position from %d to %d", e.Pos, e.PosAfter)
+		}
+		if e.SilentAfter != e.Silent {
+			fail("changed the silent depth from %d to %d", e.Silent, e.SilentAfter)
 		}
 	},
 	flow.OpInClass: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {

@@ -76,6 +76,7 @@ const (
 	OpHasLit            = "runtime.hasLit"
 	OpMatchLit          = "runtime.matchLit"
 	OpMatchClass        = "runtime.matchClass"
+	OpLookClass         = "runtime.lookClass"
 	OpInClass           = "runtime.inClass"
 	OpGuardFails        = "runtime.guardFails"
 	OpGuardLitFails     = "runtime.guardLitFails"
@@ -197,6 +198,7 @@ var imms = map[string]reflect.Type{
 	OpHasLit:            reflect.TypeFor[Lit](),
 	OpMatchLit:          reflect.TypeFor[Lit](),
 	OpMatchClass:        reflect.TypeFor[ClassID](),
+	OpLookClass:         reflect.TypeFor[ClassLook](),
 	OpInClass:           reflect.TypeFor[ClassID](),
 	OpGuardFails:        reflect.TypeFor[Guard](),
 	OpGuardLitFails:     reflect.TypeFor[Guard](),

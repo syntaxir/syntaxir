@@ -17,7 +17,7 @@ func init() {
 			Tradeoff:  "One run against one test and call per class",
 			Mechanism: "M150", Record: 136, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"class runs"}},
-		pass.Flag{Name: PassClassTables, Kind: pass.KindFlowPass, Int: true, Default: 0, Doc: "match a class of at least this many ranges through a membership table (lean typed Go)",
+		pass.Flag{Name: PassClassTables, Kind: pass.KindFlowPass, Int: true, Default: 0, Doc: "match a class of at least this many ranges, and a lookahead of one, through a membership table (lean typed Go)",
 			Tradeoff:  "`-opt class-tables=5` is the measured choice, and 0 turns the tables off. Table data against code: about 3% smaller source, and about 1% slower parsing on the language grammars (3.7% on TypeScript)",
 			Mechanism: "M160", Record: 136, Backends: pass.On(pass.BackendTypedGo),
 			Witnesses: []string{"class tables"}},

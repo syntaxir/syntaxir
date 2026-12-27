@@ -100,7 +100,7 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 		Decl: pipe.Decl{
 			Name:       PassClassTables,
 			After:      []string{PassClassRuns},
-			Obligation: "matchClass consumes the same character and records the same expectation as the class's peek and test.",
+			Obligation: "matchClass consumes the same character and records the same expectation as the class's peek and test; lookClass fails where the lookahead of the class does, at the same position, and counts and records what it does.",
 			Features:   []pipe.FeatureID{TargetFeature.ID()},
 			Params:     []string{PassClassTables},
 			Patterns:   []string{PassClassTables},
@@ -278,10 +278,23 @@ func classRuns(fn *code.Func, a *flow.Attrs, control *cancel.Control) {
 }
 
 // classTables matches each class of at least the pass's number of ranges through its membership
-// table, in a function of typed rules in the ordinary form; t are the tables of its module. Each such
-// class is one decision (allow, the pattern class-tables, at the class form); a skipped one keeps its ranges, as with a
-// count of 0.
+// table, in a function of typed rules in the ordinary form; t are the tables of its module. A lookahead
+// whose body is such a class is matched as one, with its class. Each such lookahead, and each such class
+// that is no lookahead's, is one decision (allow, the pattern class-tables, at its form); a skipped one
+// keeps its ranges, as with a count of 0, and the class of a skipped lookahead is a decision of its own.
 func classTables(fn *code.Func, a *flow.Attrs, t *prim.Tables, min int, allow func(site any) bool, control *cancel.Control) {
+	for _, lk := range a.Forms.Looks {
+		control.Poll()
+		if !lk.Live() || len(t.Class(lk.Class).Ranges) < min || !allow(lk) {
+			continue
+		}
+		var fails code.Expr = &code.Call{Callee: flow.OpLookClass, Imm: prim.ClassLook{Class: lk.Class, Site: lk.Site}}
+		if !lk.Neg {
+			fails = code.Not(fails)
+		}
+		lk.Block.Stmts = []code.Stmt{failIf(lk, fails)}
+		lk.By = PassClassTables
+	}
 	for _, cl := range a.Forms.Classes {
 		control.Poll()
 		if !cl.Live() || len(t.Class(cl.Class).Ranges) < min || !allow(cl) {

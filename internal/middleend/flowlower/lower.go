@@ -820,6 +820,12 @@ func (l *lowerer) node(n core.Node, s *scope, build bool, fail string) code.Expr
 		}
 		return use(v)
 	case *core.Look:
+		if c, ok := n.Body.(*core.ClassNode); ok {
+			form := l.openForm(flow.FormLook, n, false, fail)
+			form.Class, form.Site, form.Neg = l.tab.class(c.Class), n.Site, n.Neg
+			l.forms.Looks = append(l.forms.Looks, form)
+			defer l.closeForm(form)
+		}
 		if n.Neg {
 			return l.not(n, s, fail)
 		}

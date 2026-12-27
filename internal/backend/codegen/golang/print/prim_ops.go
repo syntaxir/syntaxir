@@ -233,6 +233,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 			return fmt.Sprintf("p.%s(%s)", insertText(name), args[0])
 		}
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, true)", g.helper("NewMatch"), args[0], args[1])
+	case prim.OpLookClass:
+		return p.lookClass(c.Imm.(prim.ClassLook))
 	case prim.OpMatchClasses:
 		name := g.pickLogical("ClassesMatch")
 		if g.cellsV(g.Cur) {
@@ -451,6 +453,8 @@ func (p *primPrinter) negate(c *code.Call, args []string) string {
 			return fmt.Sprintf("!p.ClassFastLogical(&%s) && !p.ClassSkipLogical(&%s, %d)", table, table, p.desc(class.Exp))
 		}
 		return fmt.Sprintf("!p.ClassFast(&%s) && !p.ClassSkip(&%s, %d)", table, table, p.desc(class.Exp))
+	case prim.OpLookClass:
+		return "!" + p.lookClass(c.Imm.(prim.ClassLook))
 	case prim.OpInClass:
 		return p.reject(p.class(c.Imm.(prim.ClassID)), args[0])
 	case prim.OpSkipTerminal:
@@ -590,6 +594,11 @@ func (p *primPrinter) guardIf(s *code.If, args func(*code.Call) []string) (strin
 		return fmt.Sprintf("p.GuardRunes(%s, %s, %d, %d, %d, %s)", more, ch, runes[0], b, depth, p.exp(x.Exp)), 1, true
 	}
 	return fmt.Sprintf("p.RejectRunes(%s, %s, %d, %d, %t, %s)", more, ch, runes[0], b, cls.Negated, p.exp(x.Exp)), 1, true
+}
+
+// lookClass returns the call of the lookahead of a class through its membership table.
+func (p *primPrinter) lookClass(x prim.ClassLook) string {
+	return fmt.Sprintf("p.%s(&%s, %d)", p.g.pickLogical("LookClass"), p.g.classTable(grammarClass(p.class(x.Class))), x.Site)
 }
 
 // classRun returns the name of the package variable that lists the steps of the class run (classSteps).

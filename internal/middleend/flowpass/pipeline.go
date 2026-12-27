@@ -50,8 +50,8 @@ type Target struct {
 	// ClassRuns: skipClasses and matchClasses, consecutive classes matched as one, in a function of typed
 	// rules printed in the ordinary form.
 	ClassRuns bool
-	// ClassTables: matchClass, a class matched through its membership table, in a function of typed
-	// rules printed in the ordinary form.
+	// ClassTables: matchClass and lookClass, a class and a lookahead of a class matched through the
+	// membership table of the class, in a function of typed rules printed in the ordinary form.
 	ClassTables bool
 	// GuardedClasses: a class that consumes the character a guard read, with the size the guard's
 	// peek kept, in a function printed in the ordinary form.

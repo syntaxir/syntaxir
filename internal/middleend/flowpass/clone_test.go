@@ -1,6 +1,7 @@
 package flowpass
 
 import (
+	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -40,7 +41,7 @@ func TestCloneKeepsTheForms(t *testing.T) {
 	if a == flow.AttrsOf(flow.FuncOf(f)) || a.Forms == flow.AttrsOf(flow.FuncOf(f)).Forms {
 		t.Fatal("the copy shares the attributes")
 	}
-	for _, fm := range append(append([]*flow.Form(nil), a.Forms.Classes...), a.Forms.Regions...) {
+	for _, fm := range slices.Concat(a.Forms.Classes, a.Forms.Regions, a.Forms.Looks) {
 		if !copied[fm.Block] {
 			t.Errorf("a form of the copy refers to a block outside it")
 		}

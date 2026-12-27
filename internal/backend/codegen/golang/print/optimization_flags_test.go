@@ -39,6 +39,10 @@ rule word = [a-z]+
 `, Inputs: []string{"adg1 xé日!", "adg", "ad", "xé", "adh9 cfg0", "x日", "", "adg1adg1", "\xffdg1"}},
 		{Name: "class tables", Src: `rule main = ([a-cf-hk-mp-rt-vx-z0-35-7]+ / [^a-cf-hk-mp-rt-vx-z0-35-7 ]+ / -" ")* $$
 `, Inputs: []string{"abcfghklm", "defij", "abc def 012", "4 8", "xyz789", "", "é日", "\xff", "a4b"}},
+		{Name: "class table lookaheads", Src: `rule main = (kw / id / -" ")* $$
+rule kw = ("if" / "in") ![a-cf-hk-mp-rt-vx-z0-9é-ü]
+rule id = &[a-cf-hk-mp-rt-vx-z0-9é-ü] [^ ] / "i" !"f"
+`, Inputs: []string{"if in", "ifa", "ifé", "in0 if", "i", "é", "a é", "if", "d", "", "in\xff", "ifd"}},
 		{Name: "inline literals", Src: `rule main = (l:lit / -" ")* $$
 rule lit = "a" / "ab" / "abc" / "abcd" / "abcde" / "abcdef" / "日本" / "日本語日本語"
 `, Inputs: []string{"a ab abc abcd abcde abcdef", "abcdefg", "日本 日本語日本語", "日本語", "ab abc", "abcd abcd", "", "x", "abcde"}},

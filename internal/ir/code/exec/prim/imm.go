@@ -287,6 +287,8 @@ func ImmString(imm any) string {
 		return s
 	case ClassID:
 		return fmt.Sprintf("class %d", x)
+	case ClassLook:
+		return fmt.Sprintf("class %d site %d", x.Class, x.Site)
 	case Guard:
 		return fmt.Sprintf("guard exp %d depth %d", x.Exp, x.Depth)
 	case Anchor:

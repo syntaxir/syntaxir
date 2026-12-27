@@ -19,7 +19,8 @@ The generator declares one immutable class value per distinct class, with a 128-
 membership set, the ranges of the wider characters and the negation flag. A class of at least
 the configured number of ranges is matched through it: an inlined ASCII bit test, and a call
 for every other character that also records the expectation of the failing class at the failing
-position. Values, errors and expected sets do not change.
+position. A lookahead whose expression is such a class (`![a-z...]`) is one call that tests the
+character and leaves the parse where it was. Values, errors and expected sets do not change.
 
 ## Scope
 

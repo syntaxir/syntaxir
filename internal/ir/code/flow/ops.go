@@ -168,6 +168,7 @@ const (
 	OpHasLit            = "flow.hasLit"
 	OpMatchLit          = "flow.matchLit"
 	OpMatchClass        = "flow.matchClass"
+	OpLookClass         = "flow.lookClass"
 	OpInClass           = "flow.inClass"
 	OpGuardFails        = "flow.guardFails"
 	OpGuardLitFails     = "flow.guardLitFails"
@@ -518,6 +519,13 @@ advances over, none on failure (spec/runtime/parsing.md#compute-units).`}),
 	withImm(op(&code.Op{Name: OpMatchClass, Results: []code.Type{b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true, Cost: plus(unit, QMerge),
 		Contract: "Matches one character of the class through its membership table and moves past it, recording the class's expectation on failure as the composition expect does; reports whether it matched. It counts the position units of the character it advances over, none on failure (spec/runtime/parsing.md#compute-units)."}),
 		"the class (prim.ClassID)", immOf[prim.ClassID]())
+	withImm(op(&code.Op{Name: OpLookClass, Results: []code.Type{b}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: plus(unit, QMerge),
+		Contract: `Reports whether a character of the class is at the position, as the lookahead of the site whose body is
+the class does: it enters the silent depth and begins the lookahead as flow.silent does, matches the class as
+flow.matchClass does, ends the lookahead with the outcome and returns to the position. It records no expectation,
+as the class is matched in the silent depth, and it counts the position units of a character that matched, which
+the class advanced over (spec/runtime/parsing.md#compute-units).`}),
+		"the class and the lookahead (prim.ClassLook)", immOf[prim.ClassLook]())
 	withImm(op(&code.Op{Name: OpInClass, NoReturn: true, Params: []code.Param{P("ch", runeT)}, Results: []code.Type{b}, Cost: per(QRanges),
 		Contract: "Reports whether the code point ch is in the class. It counts no compute unit: the test examines a character without advancing.", Laws: []string{pure}}), "the class (prim.ClassID)", immOf[prim.ClassID]())
 	withImm(op(&code.Op{Name: OpGuardFails, NoReturn: true, Params: []code.Param{P("ch", runeT), P("more", b)}, Results: []code.Type{b}, Cost: per(QRanges),
@@ -720,7 +728,7 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 // (flow.atEnd) reads at the position, so it is one of them. flow.triviaSkips reads an unbounded run, which no
 // demand before it can cover, so it demands each character itself and is not one of them.
 var readsInput = map[string]bool{
-	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpGuardLitFails: true,
+	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpLookClass: true, OpGuardLitFails: true,
 	OpSkipTerminal: true, OpSkipClasses: true, OpMatchClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
 }
 

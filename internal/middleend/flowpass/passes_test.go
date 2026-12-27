@@ -386,6 +386,43 @@ func TestClassRunsValues(t *testing.T) {
 	}
 }
 
+// TestClassTablesLooks checks the lookaheads of a class: a negative and a positive one match as one
+// operation each, which fails on a match and on a miss, and a lookahead of another expression keeps its
+// silent depth and matches its class through the table inside it.
+func TestClassTablesLooks(t *testing.T) {
+	m, r := ruleWith(t, seq(lit("a"), &core.Look{Body: class('0', '9'), Neg: true, Site: 1}, &core.Look{Body: class('x', 'z'), Site: 2},
+		&core.Look{Body: seq(class('p', 'q'), lit("!")), Neg: true, Site: 3}))
+	l := lowerRule(t, m, r, lowerdata.Options{}, &testEnv{Target: Target{ClassTables: true}})
+	var looks []string
+	silences := 0
+	code.Walk(flow.FuncOf(l.m).Body, func(s code.Stmt) {
+		if d, ok := s.(*code.Do); ok && d.Call.Callee == flow.OpSilent {
+			silences++
+		}
+		st, ok := s.(*code.If)
+		if !ok {
+			return
+		}
+		cond, fails := st.Cond, "on a match"
+		if n, ok := cond.(*code.Unary); ok {
+			cond, fails = n.X, "on a miss"
+		}
+		if c, ok := cond.(*code.Call); ok && c.Callee == flow.OpLookClass {
+			looks = append(looks, fmt.Sprintf("site %d %s", c.Imm.(prim.ClassLook).Site, fails))
+		}
+	}, nil)
+	if want := []string{"site 1 on a match", "site 2 on a miss"}; !slices.Equal(looks, want) {
+		t.Errorf("lookaheads %v, want %v:\n%s", looks, want, l.text)
+	}
+	// The entry and the two ends of the lookahead of the sequence.
+	if silences != 3 {
+		t.Errorf("%d changes of the silent depth, want the 3 of the third lookahead:\n%s", silences, l.text)
+	}
+	if got := strings.Count(l.text, flow.OpMatchClass+"("); got != 1 {
+		t.Errorf("%d class tables outside the forms of lookaheads, want 1:\n%s", got, l.text)
+	}
+}
+
 // Finish leaves no block of a form, no variable that only a replaced form named, and the
 // variables a pass made among the others; it does nothing to a function without forms.
 func TestFinish(t *testing.T) {

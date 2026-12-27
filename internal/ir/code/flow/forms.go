@@ -25,6 +25,8 @@ type Forms struct {
 	Classes []*Form
 	// Regions are the forms of the terminal regions (corepass.TerminalRegions) of a local function.
 	Regions []*Form
+	// Looks are the forms of the lookaheads whose body is a class, each around the form of the class.
+	Looks []*Form
 	// Seqs are the sequences, value-free or building a tuple, with at least two classes among their items.
 	Seqs []*SeqForm
 	// Choices are the choices with an alternative that begins with a class.
@@ -57,6 +59,10 @@ const (
 	// FormRegion is a terminal region: a value-free expression of literals and classes with a choice,
 	// which skipTerminal can match as one program.
 	FormRegion
+	// FormLook is a lookahead whose body is a class: the mark, the entry of the lookahead, the form of the
+	// class, and on a match and on a failure of the class the end of the lookahead and the return to the
+	// mark; it fails where the class does not match, or, if it is negative, where it does.
+	FormLook
 )
 
 // Form is one form the lowering wrote.
@@ -67,8 +73,12 @@ type Form struct {
 	// ID is the ID of the Core node of the form (core.Attrs.ID), 0 if it has none: the class of a
 	// class, the root of a region. It is provenance only: no pass reads it.
 	ID int32
-	// Class is the class of a class form (prim.Tables).
+	// Class is the class of a class form and of the body of a lookahead form (prim.Tables).
 	Class prim.ClassID
+	// Site and Neg are, for a lookahead form, the site of the lookahead (core.Look.Site) and whether it is
+	// negative.
+	Site int
+	Neg  bool
 	// Terminal is the expression of a region, which a pass may assemble into the program of a
 	// skipTerminal (prim.Assemble).
 	Terminal prim.Terminal
@@ -224,6 +234,7 @@ func (f *Forms) clone(c *code.Cloner) *Forms {
 	out := &Forms{N: f.N, Named: maps.Clone(f.Named), Order: slices.Clone(f.Order)}
 	out.Classes = k.formList(f.Classes)
 	out.Regions = k.formList(f.Regions)
+	out.Looks = k.formList(f.Looks)
 	for _, s := range f.Seqs {
 		out.Seqs = append(out.Seqs, &SeqForm{ID: s.ID, Items: k.formList(s.Items), Kids: s.Kids, Outer: k.formList(s.Outer)})
 	}

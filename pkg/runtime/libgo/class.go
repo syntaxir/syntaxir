@@ -72,6 +72,22 @@ func (p *TParser) classSkip(c *Class, id ExpID) bool {
 	return true
 }
 
+// LookClass reports whether a character of c is at the position in an ordinary parse, as the lookahead
+// of the given site whose expression is the class: the parse stays where it was and records no
+// expectation.
+//
+// LookClass is for generated parsers; not a stable API.
+func (p *TParser) LookClass(c *Class, site int) bool {
+	start := p.Pos
+	p.Silent++
+	p.LookBegin(site)
+	ok := p.ClassSkip(c, 0)
+	p.LookEnd(ok)
+	p.Silent--
+	p.Pos = start
+	return ok
+}
+
 // ClassStep is one character class of a sequence, with the expectation to record when it fails.
 //
 // ClassStep is for generated parsers; not a stable API.

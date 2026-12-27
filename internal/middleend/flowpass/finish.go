@@ -39,6 +39,9 @@ func finish(fn *code.Func, control *cancel.Control) {
 	for _, f := range forms.Regions {
 		blocks[f.Block] = true
 	}
+	for _, f := range forms.Looks {
+		blocks[f.Block] = true
+	}
 	splice(fn.Body, blocks, control)
 	a.Forms = nil
 

@@ -35,6 +35,13 @@ type Class struct {
 // Range is an inclusive range of code points.
 type Range struct{ Lo, Hi rune }
 
+// ClassLook is the immediate of lookClass: the class that the lookahead matches and the site of the
+// lookahead (Silence.Site).
+type ClassLook struct {
+	Class ClassID
+	Site  int
+}
+
 // ClassRun is the immediate of skipClasses and matchClasses: the classes that they match in turn.
 type ClassRun []ClassID
 
@@ -186,6 +193,8 @@ func (t *Tables) imm(x any) error {
 		return t.exp(x.Exp)
 	case ClassID:
 		return t.class(x)
+	case ClassLook:
+		return t.class(x.Class)
 	case ClassRun:
 		for _, c := range x {
 			if err := t.class(c); err != nil {

@@ -170,3 +170,37 @@ func TestClassesMatch(t *testing.T) {
 		}
 	}
 }
+
+// TestLookClass checks the lookahead of a class: it reports what the class does at the position, leaves
+// the position, the silent depth and the expectations as they were, and counts the units of a character
+// that matched in the form that counts.
+func TestLookClass(t *testing.T) {
+	c := &Class{Wide: []rune{0xe0, 0xff}}
+	c.ASCII['a'>>6] |= 1 << ('a' & 63)
+	for _, tc := range []struct {
+		unit  sxirinput.PositionUnit
+		in    string
+		pos   int
+		ok    bool
+		units uint64
+	}{
+		{sxirinput.CodePoints, "xa", 1, true, 1}, {sxirinput.CodePoints, "xa", 0, false, 0},
+		{sxirinput.CodePoints, "é", 0, true, 1}, {sxirinput.Bytes, "é", 0, true, 2},
+		{sxirinput.Bytes, "ā", 0, false, 0}, {sxirinput.CodePoints, "a", 1, false, 0},
+		{sxirinput.CodePoints, "\xff", 0, false, 0},
+	} {
+		for _, logical := range []bool{false, true} {
+			p := &TParser{Parser: &Parser{unit: tc.unit, Expectations: true}}
+			p.setSource(tc.in, tc.unit)
+			p.Pos = tc.pos
+			look, units := p.LookClass, uint64(0)
+			if logical {
+				look, units = p.LookClassLogical, tc.units
+			}
+			if got := look(c, 1); got != tc.ok || p.Pos != tc.pos || p.Silent != 0 || len(p.exp) != 0 || p.Units != units {
+				t.Errorf("%q at %d, unit %v, logical %v: %v at %d, silent %d, expectations %v, %d units; want %v at %d and %d units",
+					tc.in, tc.pos, tc.unit, logical, got, p.Pos, p.Silent, p.exp, p.Units, tc.ok, tc.pos, units)
+			}
+		}
+	}
+}

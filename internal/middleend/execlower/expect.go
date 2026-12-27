@@ -24,7 +24,8 @@ import (
 // The operations that record expectations are flow.expect (a message, or an expectation that is
 // not fixed), flow.mergeRenamed, flow.matchLit (the empty literal records the quoted empty text),
 // flow.matchClass, flow.skipClasses, flow.matchClasses and flow.skipTerminal, whose terminal program records its
-// expectations in the order of its Exps (prim.TerminalProgram).
+// expectations in the order of its Exps (prim.TerminalProgram). flow.lookClass numbers the expectation of its
+// class too, as the lookahead that it replaces does, whose expectations the silent depth drops.
 func Expectations(tables ...*plandata.Table[code.Exec]) []string {
 	srcs := make([]funcSource, len(tables))
 	for i, t := range tables {
@@ -169,6 +170,10 @@ func number(srcs []funcSource) []string {
 					}
 				case flow.OpMatchClass:
 					add(t.Exp(t.Class(e.Imm.(prim.ClassID)).Exp))
+				case flow.OpLookClass:
+					// The silent depth of the lookahead records none, but the class keeps its place, so
+					// that the numbers do not depend on the form that a pass chose.
+					add(t.Exp(t.Class(e.Imm.(prim.ClassLook).Class).Exp))
 				case flow.OpSkipClasses, flow.OpMatchClasses:
 					for _, c := range e.Imm.(prim.ClassRun) {
 						add(t.Exp(t.Class(c).Exp))

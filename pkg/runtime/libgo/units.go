@@ -507,6 +507,20 @@ func (p *TParser) ClassSkipLogical(c *Class, id ExpID) bool {
 	return false
 }
 
+// LookClassLogical is LookClass that counts the character that matched, which the class advanced over.
+//
+// LookClassLogical is for generated parsers; not a stable API.
+func (p *TParser) LookClassLogical(c *Class, site int) bool {
+	start := p.Pos
+	p.Silent++
+	p.LookBegin(site)
+	ok := p.ClassSkipLogical(c, 0)
+	p.LookEnd(ok)
+	p.Silent--
+	p.Pos = start
+	return ok
+}
+
 // ClassesSkipLogical is ClassesSkip that counts the characters it consumes, also those of the
 // classes that match before one fails.
 //
