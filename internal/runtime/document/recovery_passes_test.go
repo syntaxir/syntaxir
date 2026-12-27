@@ -522,3 +522,46 @@ func TestDocumentRecoveryStreamTopShort(t *testing.T) {
 		}
 	}
 }
+
+// docUnitDiffs returns the first parses of Documents of the texts of the docCases, on every backend,
+// with the Tuning mut, that count more units than a parse from scratch of their text
+// (spec/runtime/documents.md#recovery).
+func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
+	t.Helper()
+	var diffs []string
+	for _, c := range docCases {
+		prog := mustCompile(t, c.grammar)
+		for _, b := range docBackends {
+			for _, text := range c.texts {
+				var got, want uint64
+				o := docRecovering(b, mut)
+				o.ComputeReport = &got
+				d, err := prog.NewDocumentWith("", text, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, derr := d.Parse()
+				f := docRecovering(b, state.Tuning{})
+				f.ComputeReport = &want
+				_, err = prog.ParseWith("", text, f)
+				if got > want {
+					diffs = append(diffs, fmt.Sprintf("%s %s %q: the first parse counted %d units (%v); from scratch %d (%v)", c.name, b, text, got, derr, want, err))
+				}
+			}
+		}
+	}
+	return diffs
+}
+
+// TestDocumentRecoveryUnits checks that the first parse of a Document with recovery enabled counts at
+// most the units of a parse from scratch of its text, on every backend: its recovery pass, when it
+// fails, builds and counts no final error. The mutant that builds it is caught.
+func TestDocumentRecoveryUnits(t *testing.T) {
+	t.Parallel()
+	for _, diff := range docUnitDiffs(t, state.Tuning{}) {
+		t.Error(diff)
+	}
+	if len(docUnitDiffs(t, state.Tuning{PassMut: state.PassRecoveryErrorBuilt})) == 0 {
+		t.Error("the mutant that builds the error of a failed recovery pass is not caught")
+	}
+}
