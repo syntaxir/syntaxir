@@ -1044,4 +1044,9 @@ during it is outside the scope, as one during the parse is.
 - **Exact memory counts.** Lemma 6 and the memory theorem state what a stream holds,
   not the counts of the [memory limit](../runtime/parsing.md#memory-limit),
   which depend on the backend. That the count follows the same window is the
-  conformance of each backend.
+  conformance of each backend. Without a diagnostic limit every backend also
+  keeps counting the errors that a recovery built and backtracking dropped,
+  which no result holds. A generated TypeScript parser does not conform
+  yet where a stream builds the hash index of a long memo chain: a prune drops
+  the index and keeps its count, so the count grows with the length of the
+  stream, and a finite `Memory` does not bound that stream by its window.
