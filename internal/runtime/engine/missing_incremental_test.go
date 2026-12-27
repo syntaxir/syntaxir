@@ -250,18 +250,15 @@ func streamInsertionDifference(t *testing.T, prog *Program, in string, o ParseOp
 // at once or after it inserted, and succeeds as the batch parse does when the rest inserts and matches.
 func TestStreamFailsAfterDroppedInsertions(t *testing.T) {
 	t.Parallel()
-	lines := strings.Repeat(strings.Repeat("a", 300)+"\n", 8)
-	for _, c := range []struct{ name, rest string }{
-		{"the rest fails", `"$"`},
-		{"the rest fails after an insertion", `"$" #missing "!"`},
-		{"the rest inserts", `"$" #missing`},
-	} {
-		prog := mustCompile(t, "rule streamed = items:main* #stream "+c.rest+"\nrule main = [a-z]+ \";\" #missing [\\n]*")
+	for _, c := range codegentest.StreamFailAfterDropsCorpus() {
+		prog := mustCompile(t, c.Grammar("streamed", "main"))
 		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
 			for _, u := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
-				o := ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: 64}
-				if d := streamInsertionDifference(t, prog, lines, o); d != "" {
-					t.Errorf("%s %v %v: %s", c.name, b, u, d)
+				for _, in := range c.Inputs {
+					o := ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: 64}
+					if d := streamInsertionDifference(t, prog, in, o); d != "" {
+						t.Errorf("%s %v %v: %s", c.Name, b, u, d)
+					}
 				}
 			}
 		}
