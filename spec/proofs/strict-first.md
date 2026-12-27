@@ -64,7 +64,10 @@ it uses them.
   that error, and the recovery pass does not run. If the strict pass fails with
   a syntax error $E_s$, the recovery pass runs. If the recovery pass succeeds,
   the parse returns its value and its diagnostics: $E_s$ first, then the
-  recovered errors of the recovery pass in their order. A stream delivers
+  recovered errors of the recovery pass in their order, without those equal
+  to $E_s$ (the same position, expected items and messages). A dropped error
+  is no diagnostic: a diagnostic callback does not receive it and a
+  diagnostic limit does not count it. A stream delivers
   $E_s$ with the first element that the recovery pass delivers, before it,
   or, when the recovery pass delivers no element, at the end of the stream,
   before its result. If
@@ -318,7 +321,8 @@ Let the strict pass fail with the syntax error $E_s$, and let $U_s$ be its
 units. Outside the case of (D6) with $k \ge 1$, the recovery pass returns what
 a parse of $G$ from scratch with recovery on returns: the recovery parse of
 the program of the recovery analysis. If that pass succeeds, the parse returns
-its value and recovered errors, with $E_s$ first among its diagnostics, and the
+its value and recovered errors, with $E_s$ first among its diagnostics and no
+later diagnostic equal to it, and the
 units $U_s + U_r$, where $U_r$ is the units of the recovery pass. If it fails
 with a syntax error or stops at the limit of missing tokens, the parse
 returns $E_s$ with the units $U_s + U_r$. So every parse of an input that the
@@ -358,7 +362,10 @@ still returns $E_s$ as a diagnostic. So no input that the strict pass rejects
 gets a result without a diagnostic. $\square$
 
 The recovered errors that the parse returns are those of the recovery pass in
-the order of the [Errors proof](errors.md#setting). With insertion, a Document
+the order of the [Errors proof](errors.md#setting), less those equal to $E_s$.
+Whether an error is dropped is decided by comparing it with $E_s$ alone, and
+both are functions of the grammar, the start rule, the position unit, the
+input and the recording mode, so the diagnostics are too. With insertion, a Document
 parse is covered as far as the [Documents](documents.md) theorem covers
 insertion (Theorem 4). Whether the limit of missing tokens stops the
 recovery pass is treated in [The Limit of Missing
@@ -376,9 +383,10 @@ values of the iterations of $\rho$ that match in $\mathcal{B}$: the $k$
 iterations of the strict pass, then those of the recovery pass. It ends as
 $\mathcal{B}$ ends without the start rule's value, with the recovered errors
 of $\mathcal{B}$ in order and, when the strict pass fails and the recovery
-pass succeeds, $E_s$ first among them, which $\mathcal{S}$ delivers with the
-first element of its recovery pass or at its end (D1). Every element that it delivers before the strict pass fails is
-an element of the strict pass.
+pass succeeds, $E_s$ first among them and no later one equal to it, which
+$\mathcal{S}$ delivers with the first element of its recovery pass or at its
+end (D1). Every element that it delivers before the strict pass fails is an
+element of the strict pass.
 
 *Proof.* **The strict pass.** Both strict passes are parses of $G^s$ without
 insertion (Lemma 1). By the [Streaming
@@ -428,7 +436,14 @@ order. With insertion, the attempts and insertions of the two recovery passes
 are the same by part 4 of the Streaming theorem, from an empty path and the
 same activation (D6). Both strict passes fail with the same syntax error
 $E_s$, by part 2 of the Streaming theorem. So the two parses pick the same
-result by (D1), with $E_s$ in both.
+result by (D1), with $E_s$ in both. The recovered errors of the two recovery
+passes are the same sequence, by part 2 of the Streaming theorem and its
+theorem on diagnostics. $\mathcal{S}$ knows $E_s$ before its recovery pass
+reports any error, since that pass starts only after the strict pass has
+failed. Each error is dropped in $\mathcal{S}$ exactly when it is in
+$\mathcal{B}$, by the same comparison with the same $E_s$. So the two
+parses keep the same diagnostics in the same order, a diagnostic callback
+receives them in that order, and a diagnostic limit counts the same ones.
 
 **Strict elements.** $\mathcal{S}$ runs the recovery pass only after the
 strict pass has failed, so every element delivered before is an iteration of
