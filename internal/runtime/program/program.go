@@ -100,7 +100,12 @@ type Rule struct {
 	// the strict pass's result of the rule in place of an evaluation, with every later step of the
 	// pass unchanged; AdoptableIns is the same fact for a pass with insertion (AdoptableIn).
 	Adoptable, AdoptableIns bool
-	Leader                  bool
+	// AnswersDeferred reports that such a pass may take the strict pass's result for a call that it
+	// evaluates without storing the result too: the rule is Adoptable, and it is Novalue or the
+	// grammar has no left-recursion cycle in the pass; AnswersDeferredIns is the same fact for a pass
+	// with insertion (AnswersDeferredIn).
+	AnswersDeferred, AnswersDeferredIns bool
+	Leader                              bool
 	// Member reports that the rule belongs to a left-recursion cycle and is not its leader.
 	Member bool
 	// Cycle numbers the left-recursion cycle of a leader or member from 1, and is 0 for any other
@@ -328,4 +333,14 @@ func (r *Rule) AdoptableIn(inserts bool) bool {
 		return r.AdoptableIns
 	}
 	return r.Adoptable
+}
+
+// AnswersDeferredIn reports whether a recovery pass of a batch parse that inserts missing tokens or
+// not, as inserts says, may answer a deferred call of the rule from the strict memo, storing nothing.
+// Only an adoptable rule may (AdoptableIn).
+func (r *Rule) AnswersDeferredIn(inserts bool) bool {
+	if inserts {
+		return r.AnswersDeferredIns
+	}
+	return r.AnswersDeferred
 }

@@ -102,12 +102,20 @@ func TestAdoptable(t *testing.T) {
 		t.Run(g.name, func(t *testing.T) {
 			f := Compute(module(g.rules...), nil)
 			var plain, ins []string
+			recursive, recursiveIns := false, false
+			for i := range f.Rules {
+				recursive, recursiveIns = recursive || f.Rules[i].Cycle != 0, recursiveIns || f.Rules[i].CycleIns != 0
+			}
 			for _, r := range g.rules {
 				if f.Rules[r.ID].Adoptable {
 					plain = append(plain, r.Name)
 				}
 				if f.Rules[r.ID].AdoptableIns {
 					ins = append(ins, r.Name)
+				}
+				if k := &f.Rules[r.ID]; k.AnswersDeferred != (k.Adoptable && !recursive) || k.AnswersDeferredIns != (k.AdoptableIns && !recursiveIns) {
+					t.Errorf("%s: deferred calls answered %t, with insertion %t; adoptable %t and %t, left recursion %t and %t",
+						r.Name, k.AnswersDeferred, k.AnswersDeferredIns, k.Adoptable, k.AdoptableIns, recursive, recursiveIns)
 				}
 			}
 			if !slices.Equal(plain, g.plain) || !slices.Equal(ins, g.ins) {

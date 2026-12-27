@@ -170,6 +170,11 @@ type RuleInfo struct {
 	// recursion the same holds in the strict program too. Like Recovers, it is the fact of the
 	// parses that the module is for.
 	Adoptable bool
+	// AnswersDeferred reports that the recovery pass of a batch parse may take the strict pass's
+	// result for a call of the rule that it evaluates without storing the result too: the rule is
+	// Adoptable, and it is a value-free twin or the grammar has no left-recursion cycle in the parses
+	// that the module is for.
+	AnswersDeferred bool
 	// Plain reports that the calls of the rule take the plain route: they leave out the call
 	// protocol and run the body unmemoized, as the call protocol runs a rule that is never memoized
 	// outside Documents and has no captures. Only such a rule may be plain: not a leader, not
