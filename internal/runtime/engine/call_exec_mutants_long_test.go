@@ -52,7 +52,7 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 				{"\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n",
 					"\terrs := p.RecSince(rec)\n\tfar, inner := p.Unisolate(m)\n\tkept := p.Keep(inner)\n\tstore := storeMemo\n"},
 				{"\t\t\tentry.SetRecs(p.Memo, p.RecSince(rec))", "\t\t\tentry.SetRecs(p.Memo, errs)"},
-				{"\t\t\te.SetRecs(p.Memo, p.RecSince(rec))", "\t\t\te.SetRecs(p.Memo, errs)"},
+				{"\t\t\te.SetRecs(nil, p.RecSince(rec))", "\t\t\te.SetRecs(nil, errs)"},
 			},
 			"^TestBudgetCallEndChargesErrorsAfterExpectations$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})

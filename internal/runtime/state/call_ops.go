@@ -255,16 +255,17 @@ func (p *Parser) ctxKeep(c *CtxState, r *Rule, pos, min int, kv KeyVals, e *Memo
 }
 
 // leaderEntry returns the entry that the keep of a leader's result in a context stores: a copy of the result
-// that GrowEnd made (Parser.grown), as a result does not change.
+// that GrowEnd made (Parser.grown), as a result does not change, with records of its own from the heap,
+// as the table of the context drops it.
 func (p *Parser) leaderEntry() *MemoEntry {
 	e := p.grown
 	p.grown = nil
 	if p.tune.MemoMut == CtxKeepInPlace {
 		return e
 	}
-	cp := *e
-	p.MoveMissingSeed(e, &cp)
-	return &cp
+	cp := e.clone(nil)
+	p.MoveMissingSeed(e, cp)
+	return cp
 }
 
 // growEnd ends the growth g of leader r and returns its last result, which CallEnd stores.

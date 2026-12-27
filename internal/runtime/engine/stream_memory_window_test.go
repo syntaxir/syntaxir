@@ -142,6 +142,14 @@ rule e = e "+" [a-z] ";" #missing / [a-z]
 rule line = e [\n]*
 rule e = e "+" [a-z] / [a-z] ";" #missing
 `, "a+b+c\n", 4096, 1, 2, false, false, 1 << 20},
+		// e and f are the leaders of one cycle, so the growth of each at the start of a line runs in
+		// the context of the other's: the tables of the contexts keep the steps, with the errors they
+		// recovered, and drop them with the growths.
+		{"two leaders", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = e "+" [n] / f
+rule f = f "*" [n] / e "-" [n] / ([n] ";") #recover(skip=[n]?)
+`, "n\n", 4096, 1, 2, false, false, 0},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)
