@@ -60,7 +60,8 @@ reference. Old bytecode without `GUARD` is compatibility input, not a current-so
 ## Evidence and Implementation
 
 A leading class of a guarded alternative consumes the character its guard read in
-ordinary generated Go parsers (record 112). The flags are measured in record 136:
+ordinary generated Go parsers (record 112) and in generated TypeScript parsers without
+Documents. The flags are measured in record 136:
 with guards off, parse time is 1.091 times that of the default over the ten
 language grammars and `parser.go` is 0.917 times its size.
 

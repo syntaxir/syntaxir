@@ -94,16 +94,16 @@ for (const unit of [p.CodePoints, p.Bytes]) {
 }
 `
 
-// directReadsRun returns the output of directReadsScript for the parser with the options opts, whose
-// bundle mutate changes if it is not nil.
-func directReadsRun(t *testing.T, opts common.GenOptions, mutate func(string) string) string {
+// directReadsRun returns the output of directReadsScript on the inputs for the parser of the grammar src with
+// the options opts, whose bundle mutate changes if it is not nil.
+func directReadsRun(t *testing.T, src string, inputs []string, opts common.GenOptions, mutate func(string) string) string {
 	t.Helper()
-	g, err := parseTest(directReadsGrammar)
+	g, err := parseTest(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	quoted := make([]string, len(directReadsInputs))
-	for i, in := range directReadsInputs {
+	quoted := make([]string, len(inputs))
+	for i, in := range inputs {
 		quoted[i] = print.TsString(in)
 	}
 	opts.Start = "main"
@@ -132,15 +132,15 @@ var directReadsMutants = []struct{ name, old, new string }{
 func TestDirectReadsTSLimits(t *testing.T) {
 	t.Parallel()
 	off := common.GenOptions{NoOpt: []string{common.DirectReads}}
-	want := directReadsRun(t, off, nil)
-	if got := directReadsRun(t, common.GenOptions{}, nil); got != want {
+	want := directReadsRun(t, directReadsGrammar, directReadsInputs, off, nil)
+	if got := directReadsRun(t, directReadsGrammar, directReadsInputs, common.GenOptions{}, nil); got != want {
 		at := codegentest.DiffAt(got, want)
 		t.Fatalf("the parser that reads in place differs:\n got  %s\n want %s", codegentest.Clip(got, at), codegentest.Clip(want, at))
 	}
 	for _, m := range directReadsMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			got := directReadsRun(t, common.GenOptions{}, func(src string) string {
+			got := directReadsRun(t, directReadsGrammar, directReadsInputs, common.GenOptions{}, func(src string) string {
 				if !strings.Contains(src, m.old) {
 					t.Errorf("the parser has no text %q to change", m.old)
 				}

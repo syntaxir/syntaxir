@@ -141,7 +141,7 @@ var mechanisms = []Mechanism{
 	{ID: "M120", Title: "Unboxed Text Comparisons", Page: "M120-unboxed-text-comparisons.md",
 		Scope: "Comparisons of text", Partial: Engines | Generated},
 	{ID: "M130", Title: "Short Literal Comparisons", Page: "M130-short-literal-comparisons.md",
-		Scope: "Short literals of generated Go", Partial: GeneratedGo},
+		Scope: "Short literals of generated parsers", Partial: Generated},
 	{ID: "M140", Title: "Terminal Programs", Page: "M140-terminal-programs.md",
 		Scope: "Lean typed Go; value-free choices of at least 16 literals and classes", Partial: On(BackendTypedGo)},
 	{ID: "M150", Title: "Class Runs", Page: "M150-class-runs.md",

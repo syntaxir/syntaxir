@@ -116,12 +116,12 @@ func (p *bodyPrinter) stretch(x tsStretch) {
 	p.write("if (p.pos < p.inPlace.length) {\n" + indentTS(b.String()) + "}\n")
 }
 
-// directRead is a site of common.DirectReads: the number of the scan loop among those that the printer
-// decided.
+// directRead is a site of common.DirectReads: the number of the scan loop or the guard of a literal among
+// those that the printer decided.
 type directRead int
 
-// directRead reports whether the scan loop that the printer prints next, a site of its own, matches its
-// characters in place (Params.Decide).
+// directRead reports whether the scan loop or the guard of a literal that the printer prints next, a site
+// of its own, reads its characters in place (Params.Decide).
 func (g *Generator) directRead() bool {
 	if !g.Params.DirectReads {
 		return false

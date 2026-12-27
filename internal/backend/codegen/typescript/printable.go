@@ -25,7 +25,7 @@ import (
 // The planning and the lowering keep them for every grammar: a capture read from variables exists
 // only in a flat function, which the plan gives no predicate and no value (flowplan.RecEligible); the
 // primitives and types outside the sets come from the typed table, from the forms of the Flow passes
-// that only Go prints (FlowTarget has none) and from streaming, none of which TypeScript generates. So
+// that only Go prints (FlowTarget leaves them out) and from streaming, none of which TypeScript generates. So
 // a table without them is an internal error, and the printer, which prints only what this analysis
 // admitted, panics on anything else.
 

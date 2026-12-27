@@ -29,9 +29,11 @@ import (
 // (Target.Cores, flowplan.Planning), lowered to the Exec stage by the pipeline of the compilation
 // and printed from it (Printing).
 
-// FlowTarget is the forms of the Flow passes that TypeScript prints: none of the forms that only Go
-// prints.
-var FlowTarget = flowpass.Target{}
+// FlowTarget is the forms of the Flow passes that TypeScript prints: those that spare a second read of a
+// character that the parse reads in place. A literal that the comparison in place does not find is
+// matched by the library (LiteralMisses is off), which records its expectation without a test that the
+// comparison made; the other forms are those of typed rules, which only Go prints.
+var FlowTarget = flowpass.Target{GuardedClasses: true, InlineLiterals: true}
 
 // TableLabels are the names of the tables that a TypeScript parser can have, in the order in which
 // they are built: the Node table and the recognizer, the tables of the insertion program and of its

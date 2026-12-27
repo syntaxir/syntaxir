@@ -134,7 +134,7 @@ pipeline program -> []output {
                   flowlower!
                   resumable!
                   within module@flow {
-                    with flow-target= {
+                    with flow-target=guarded-classes,inline-literals {
                       func funcs@flow {
                         slot flow-passes {
                           terminals
