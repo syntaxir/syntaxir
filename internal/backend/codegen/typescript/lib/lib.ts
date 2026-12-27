@@ -1166,6 +1166,22 @@ function missingSiteKey(site: number, act: number, pos: number): string {
   return site + "," + act + "," + pos;
 }
 
+// repeatedToken is a path entry that records no insertion: it marks that a result holding an
+// insertion was taken where all its insertions were on the path already, so that what a match leaves
+// on the path is empty exactly when its result holds no insertion.
+const repeatedToken: MissingToken = { site: -1, act: -1, pos: -1, err: null as unknown as SyntaxError };
+
+// insertionCount returns the number of entries of seed that record an insertion.
+function insertionCount(seed: MissingToken[]): number {
+  let n = 0;
+  for (const t of seed) {
+    if (t !== repeatedToken) {
+      n++;
+    }
+  }
+  return n;
+}
+
 // MissingState is the state of a parse in the missing-token mode (Parser.missing).
 export interface MissingState {
   readonly limit: number;
@@ -5385,7 +5401,9 @@ export class Parser {
     }
     for (let i = n; i < s.path.length; i++) {
       const t = s.path[i]!;
-      s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
+      if (t !== repeatedToken) {
+        s.installed.delete(missingSiteKey(t.site, t.act, t.pos));
+      }
     }
     truncate(s.path, n);
     truncate(s.ids, n);
@@ -5506,8 +5524,12 @@ export class Parser {
     if (s === null || n >= s.path.length) {
       return null;
     }
-    this.unitsSized(s.path.length - n);
-    return s.path.slice(n);
+    const seed = s.path.slice(n);
+    const k = insertionCount(seed);
+    if (k > 0) {
+      this.unitsSized(k);
+    }
+    return seed;
   }
 
   // missingSeedOf returns the insertions on the path after the first n as missingSince does, for a seed
@@ -5532,16 +5554,32 @@ export class Parser {
       this.recAdd(errs);
       return;
     }
-    this.unitsSized(seed.length);
-    this.missing!.reached += seed.length;
+    const s = this.missing!;
+    const n = insertionCount(seed);
+    if (n > 0) {
+      this.unitsSized(n);
+      s.reached += n;
+    }
     let dup: Set<SyntaxError> | null = null;
+    let appended = false;
     for (const t of seed) {
-      if (!this.installMissing(t, charge)) {
-        if (dup === null) {
-          dup = new Set();
-        }
-        dup.add(t.err);
+      if (t === repeatedToken) {
+        continue;
       }
+      if (this.installMissing(t, charge)) {
+        appended = true;
+        continue;
+      }
+      if (dup === null) {
+        dup = new Set();
+      }
+      dup.add(t.err);
+    }
+    if (!appended) {
+      // The result taken holds an insertion, and nothing on the path says so yet. The entry keeps the
+      // id of the newest insertion, since the insertions on the path are as before.
+      s.ids.push(this.newestMissing());
+      s.path.push(repeatedToken);
     }
     if (dup === null) {
       this.recAdd(errs);

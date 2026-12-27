@@ -95,9 +95,17 @@ Rule, records them on the path again where it is taken, as
 [`#missing`](../language/pragmas.md#missing) states. A parse whose attempts
 would pass the limit aborts with a `MissingTokenLimitError`.
 
+A result **holds an insertion** when the evaluation that made it, apart from
+what backtracking removed, inserted a token or took a result that holds one.
+Taking a result appends none of its events whose site, activation and position
+are on the path already, so a result can hold an insertion although the
+evaluation that made it appended no event. The result keeps whether it holds
+one.
+
 In a parse with insertion, the state in which an evaluation runs includes the
 insertion path, the activation and the label, and its outcome includes the
-events that it appends to the path. Two paths, or two sequences of events, are
+events that it appends to the path and whether its result holds an insertion.
+Two paths, or two sequences of events, are
 the same when they hold the same sites, activations and positions in the same
 order, with the same errors. The number of attempts is not part of the state:
 no step reads it but the check against the limit
@@ -110,8 +118,8 @@ inserting calls only rules that are not inserting, so a left-recursion cycle
 holds only inserting rules or none. The growths, contexts and present sets
 above enter the conditions below only for rules that are not inserting. Which
 growth answers a call of an inserting leader follows from the lookahead state of
-the call and the events of the current results, which are the same in both
-parses, and changes nothing below.
+the call and whether the current results hold an insertion, which are the same
+in both parses, and changes nothing below.
 
 **The two parses.** The **reference parse** $\mathcal{R}$ evaluates every call
 as the language chapters define it: the body of the rule is evaluated, except
@@ -382,12 +390,15 @@ the evaluation makes read and change nothing of the insertion state, and
 their values hold no `missing`. A current result that the body takes is that
 of a leader that it calls, which is not inserting: it is the failing seed or
 the outcome of a step of that leader, which completed before and by induction
-appended no event, so the result holds none, and taking it, or ending the
+appended no event and whose result holds no insertion, and taking it, or ending
+the
 growth with it, records none and takes no attempt. An attempt that the body
 applies, when the body is an Operators Rule, was evaluated within that body
-from its lines, so in the same way it holds no event. An entry, and a result that (D)
-keeps, holds the outcome of a call or step of a rule that is not inserting
-(N), which appended no event. So the evaluation appends no event and removes
+from its lines, so in the same way it holds no insertion. An entry, and a result
+that (D)
+keeps, holds the outcome of a call or step of a rule that is not inserting (N),
+which appended no event and holds no insertion. So the evaluation appends no
+event and removes
 none, takes no attempt, and what it sets of the activation and the label it
 restores, unread. A value of the type `missing` is made only by an insertion, so its
 value holds none. $\square$
@@ -714,9 +725,10 @@ following.
    evaluates the body again or stops. Both parses start from the same failing
    seed, so by induction on the steps of the growth they replace the current
    result with the same outcomes and stop at the same step. In a parse with
-   insertion a growth keeps with each current result the events of its step
-   and records the events of its last result at its end. The events of a step
-   are the same in both parses by (I1), so by (A4) the path is the same in
+   insertion a growth keeps with each current result the events of its step and
+   whether it holds an insertion, and records the events of its last result at
+   its end. The events of a step, and whether it holds an insertion, are the
+   same in both parses by (I1), so by (A4) the path is the same in
    both at the start of each step and at the end of the growth. By (N),
    $\mathcal{M}$ evaluates each step of an inserting leader, as $\mathcal{R}$
    does.

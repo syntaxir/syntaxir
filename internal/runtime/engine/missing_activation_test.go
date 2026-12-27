@@ -258,6 +258,38 @@ func TestLookaheadReadsGrowthWithoutInsertion(t *testing.T) {
 	}
 }
 
+// TestLookaheadRegrowsHeldInsertion is a growth of m that takes its result from the growth of l,
+// which holds an inserted token that was on the path before the growth of m began: m's result holds
+// it too, although no step of m inserted it, so a lookahead on m grows m again, where the token is
+// not seen. The negative lookahead then succeeds and the positive one fails. In the last grammar a
+// step of m takes the result of l only in an alternative that fails, so the result it adopts holds no
+// insertion and the lookahead reads it.
+func TestLookaheadRegrowsHeldInsertion(t *testing.T) {
+	t.Parallel()
+	const l = "rule main = l $$\nrule l = l m \"q\" / \";\" #missing\nrule m = "
+	for _, c := range []struct {
+		name, src, in string
+		accepted      bool // with one insertion
+	}{
+		{"a negative lookahead", l + "!(m \"z\") m \"z\" / l", "zq", true},
+		{"a positive lookahead", l + "&(m \"z\") m \"z\" / l", "zq", false},
+		{"a result taken in an abandoned alternative", l + "&(m \"z\") m \"z\" / l \"y\" / \"w\"", "wzq", true},
+	} {
+		prog := mustCompile(t, c.src)
+		for _, b := range append([]Backend{Closure}, vmBackends...) {
+			n, err := prog.ParseWith("main", c.in, ParseOptions{Backend: b, Expectations: true, MissingTokens: 16})
+			var recovered value.SyntaxErrors
+			if c.accepted {
+				if !n.IsValid() || !errors.As(err, &recovered) || len(recovered) != 1 {
+					t.Errorf("%s %v: input %q: %v; want one insertion", c.name, b, c.in, err)
+				}
+			} else if n.IsValid() {
+				t.Errorf("%s %v: input %q parsed (%v)", c.name, b, c.in, err)
+			}
+		}
+	}
+}
+
 // TestInsertionOncePerActivation is the negative control of TestNestedUnclosedInsertion: within one
 // activation a site still inserts at most once at a position, and two activations of a rule that begin
 // at the same position are one activation for the identity, on every backend. So a growth over an inserted

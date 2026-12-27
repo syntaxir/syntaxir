@@ -1,6 +1,6 @@
 # Left-Recursion Growth
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-27
 
 This proof shows that the growth of a left-recursive rule at a position ends,
 after a number of steps that the input it consumes bounds, and that its result
@@ -125,11 +125,13 @@ state $\lambda$ of the call, $\kappa = (L, \ell, \lambda)$
 ([Growths of Left Recursion](../runtime/parsing.md#growths-of-left-recursion)):
 a call at $\lambda = 1$ of an inserting leader with no open growth of its own
 key reads the growth of $(L, \ell, 0)$ at its position while the current result
-of that growth holds no event, and otherwise opens a growth of its own key. So a
+of that growth holds no insertion ([Memoization](memoization.md#setting)), and
+otherwise opens a growth of its own key. A result can hold an insertion and have
+no event, so the call asks the former. So a
 lookahead reads no current result that holds an insertion, and reads a current
 result that holds none as it does without insertion. The call decides by the
 current result at the time of the call. A current result changes only between
-the steps of its growth, so a later step that puts the first event into it
+the steps of its growth, so a later step that puts the first insertion into it
 changes what later calls do, not what an earlier call read. Along nested
 evaluations $\lambda$ never returns from $1$ to $0$. The set of keys has at most
 $N' = 2N$ elements in a parse with insertion; in a parse without insertion let
@@ -157,7 +159,8 @@ The result of the call is the value, end and recovered errors of $r_k$: the
 recovered errors of the step that stopped the growth are dropped, and its
 farthest failure and examined range are kept.
 
-In a parse with insertion each $r_i$ holds the events that its step appended.
+In a parse with insertion each $r_i$ keeps the events that its step appended and
+whether it holds an insertion.
 Every step is evaluated on the insertion path that the call started with, so
 $B(r)$ has that path in its state. A call of $\kappa$ at $p$ that is answered
 with $r$ records the events of $r$ on the path again, and the call that grew
@@ -369,15 +372,17 @@ evaluate their parts at $\lambda = 1$, a call of case 1 records the events
 of the current result that answers it, and a growth of case 2 starts each
 step on the path of its call and records the events of its result at its end
 (G6). Which of the cases 1 and 2 a call of a leader is depends on its key and,
-for an inserting leader at $\lambda = 1$, on the events of a current result in
-the context; $\lambda$ is part of the state of the caller, so the case is a
+for an inserting leader at $\lambda = 1$, on whether a current result in the
+context holds an insertion; $\lambda$ is part of the state of the caller, so the
+case is a
 function of that state and the context. A call at a later position is a function
 of its key and state. For a rule that is not inserting this is Memoization Lemma
 1, which that proof states for such rules only, and the call reads no insertion
 state ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)). For
 an inserting rule it is this recursion, with the insertion state and $\lambda$
 in the state: the call has a smaller first component. So $B(r)$, with the events
-that it appends, is a function of $\sigma$, the context, $\kappa$ and $r$.
+that it appends and whether its result holds an insertion, is a function of
+$\sigma$, the context, $\kappa$ and $r$.
 
 Several leaders of one cycle at $p$ give nested growths. The growth of $L'$ in
 step $i$ of the growth of $L$ reads $r_{i-1}$ and so can be a different
@@ -423,8 +428,9 @@ an event ([Rules That Do Not Insert](memoization.md#rules-that-do-not-insert)).
 A step of an inserting leader is evaluated, by (N), and its body evaluation
 has the outcome of $B(r_{i-1})$ with the same events, by the Memoization
 theorem, item 5, whose (I1) includes the insertion state and compares the two
-parses in the same lookahead state. So the current
-results of the two parses hold the same events, and by (A4) of that proof the
+parses in the same lookahead state. So the current results of the two parses
+keep the same events and hold an insertion in both or in neither, and by (A4) of
+that proof the
 path is the same in both after each answer with a current result and at the
 end of the growth. $\square$
 
@@ -439,7 +445,8 @@ farther than the current result, which is how (G1) ends it.
 **Lookaheads under insertion.** The rule of **Keys** for a call at $\lambda =
 1$ makes no difference of its own between the parses with and without
 insertion. Let a call inside a lookahead or a `skip` read a growth whose
-current result $r$ holds no event. In a parse with insertion no growth of the
+current result $r$ holds no insertion. In a parse with insertion no growth of
+the
 leader and level opened at $\lambda = 1$ is then open, or the call would read
 that one, and the call is answered with the value, the end and the recovered
 errors of $r$ and appends nothing to the path. That is what the call is given
