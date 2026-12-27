@@ -149,8 +149,7 @@ type Params struct {
 	// that keep the position in a local and leave out the diagnostics, which Recognize runs first on
 	// a host parser (StartFast, FinishFast), and the exact tier for a parse that the fast tier does
 	// not complete. A recognizer that reaches a construct outside the fast tier's subset has none
-	// (Generator.FastTierOff). Parse has one of the rules that build nodes in the same way
-	// (FinishFastNode, Generator.FastNodesOff).
+	// (fastEntry.off). Parse has one of the rules that build nodes in the same way (FinishFastNode).
 	FastTier bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
@@ -175,7 +174,7 @@ func NoNodeRules(o common.GenOptions) bool {
 func newGenerator(p *Parser) *Generator {
 	o := p.Opts
 	nodes := NoNodeRules(o)
-	g := &Generator{typedOnly: nodes, keepTableRules: nodes, Document: o.Document, Ordinary: !o.Document, Prog: p.Prog, Table: "rules"}
+	g := &Generator{typedOnly: nodes, keepTableRules: nodes, Document: o.Document, Ordinary: !o.Document, Prog: p.Prog, Table: "rules", fastEntries: map[string]*fastEntry{}}
 	g.Logical = o.LogicalUnits()
 	g.countsMemory = !o.NoLimitControls
 	if o.Stream {
@@ -255,7 +254,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 		return nil, nil, err
 	}
 	if genGo.params.FastTier && start != nil && !opts.TypedOnly && !opts.RecognizeOnly {
-		genGo.fastNodeRule = start.Name
+		genGo.fastEntries["rules"] = &fastEntry{start: start}
 	}
 	genGo.rules()
 	genGo.Exec = nil
@@ -274,7 +273,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 			return nil, nil, err
 		}
 		if genGo.params.FastTier && start != nil {
-			genGo.fastStartName = start.Name
+			genGo.fastEntries["recRules"] = &fastEntry{start: rec.ByName[start.Name]}
 		}
 		genGo.rules()
 		genGo.Exec = nil
@@ -372,13 +371,12 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	if !opts.TypedOnly && !opts.RecognizeOnly {
 		fmt.Fprintf(&out, "// Parse parses the whole input with the rule %s. Options select position units, depth, cancellation and compute limits.\n", start.Name)
 		out.WriteString("// If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.\n")
-		if genGo.fastNodeStart != "" {
+		fast := genGo.fastEntries["rules"]
+		if fast != nil && fast.run != "" {
 			// The fast tier first, and the exact tier for a parse that it does not complete.
-			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) {\n\tif p, ok := StartFast(rules[%[1]d], input, opts); ok {\n\t\tif n, err, done := FinishFastNode(p, %[2]s); done {\n\t\t\treturn n, err\n\t\t}\n\t}\n\treturn RunParse(rules[%[1]d], input, opts)\n}\n\n", start.ID, genGo.fastNodeStart)
+			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) {\n\tif p, ok := StartFast(rules[%[1]d], input, opts); ok {\n\t\tif n, err, done := FinishFastNode(p, %[2]s); done {\n\t\t\treturn n, err\n\t\t}\n\t}\n\treturn RunParse(rules[%[1]d], input, opts)\n}\n\n", start.ID, fast.run)
 		} else {
-			if genGo.FastNodesOff != "" {
-				fmt.Fprintf(&out, "//\n// Parse has no fast tier: %s is outside its subset.\n", genGo.FastNodesOff)
-			}
+			out.WriteString(fast.note("Parse"))
 			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
 		}
 		out.WriteString(readerDoc("ParseReader", "Parse"))
@@ -410,14 +408,12 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 	if rec != nil {
 		fmt.Fprintf(&out, "// Recognize checks that the whole input matches the rule %s without building a tree, and returns the\n", start.Name)
 		out.WriteString("// syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by\n// predicates are evaluated and can report runtime errors; other actions are skipped.\n")
-		if genGo.fastStart != "" {
+		fast := genGo.fastEntries["recRules"]
+		if fast != nil && fast.run != "" {
 			// The fast tier first, and the exact tier for a parse that it does not complete.
-			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\tif p, ok := StartFast(recRules[%[1]d], input, opts); ok {\n\t\tif err, done := FinishFast(p, %[2]s); done {\n\t\t\treturn err\n\t\t}\n\t}\n\t_, err := RunParse(recRules[%[1]d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID, genGo.fastStart)
+			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\tif p, ok := StartFast(recRules[%[1]d], input, opts); ok {\n\t\tif err, done := FinishFast(p, %[2]s); done {\n\t\t\treturn err\n\t\t}\n\t}\n\t_, err := RunParse(recRules[%[1]d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID, fast.run)
 		} else {
-			if genGo.FastTierOff != "" {
-				// The generator says why the recognizer has no fast tier.
-				fmt.Fprintf(&out, "//\n// Recognize has no fast tier: %s is outside its subset.\n", genGo.FastTierOff)
-			}
+			out.WriteString(fast.note("Recognize"))
 			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\t_, err := RunParse(recRules[%d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)
 		}
 		out.WriteString(readerDoc("RecognizeReader", "Recognize"))
@@ -584,19 +580,12 @@ func goFieldType(t *types.FieldType) string {
 // TypeScript generator through common.Generator.
 type Generator struct {
 	common.Generator
-	// fastStartName is the start rule of the recognizer whose fast tier the printer prints, if
-	// Params.FastTier; fastStart is the fast tier's function that calls it, once printed.
-	fastStartName, fastStart string
+	// fastEntries holds, if Params.FastTier, the entry points whose fast tier the printer prints, by the
+	// table that they run (Generator.Table), each printed after the rules of its table (fastTier).
+	fastEntries map[string]*fastEntry
 	// fastSkips are the functions of the fast tier that make the effects of skipped calls, by the rules
 	// that they call (fastSkipFunc).
 	fastSkips map[string]string
-	// FastTierOff says why a recognizer printed with Params.FastTier has no fast tier: the first
-	// construct outside the fast tier's subset that its start rule reaches.
-	FastTierOff string
-	// fastNodeStart is the function of the fast tier of Parse that calls the start rule of rules, named
-	// fastNodeRule, once printed; FastNodesOff says why Parse has none, as FastTierOff does for Recognize.
-	fastNodeRule, fastNodeStart string
-	FastNodesOff                string
 	// params are the parameters of the printing (Params), whose common part is common.Generator.Params.
 	params Params
 	// countsMemory says that a parse can have a Memory limit: that the parser has budget controls.
@@ -1104,11 +1093,12 @@ func (g *Generator) rules() {
 		}
 	}
 	g.dropUnusedWrappers()
-	if g.Table == "recRules" && g.fastStartName != "" && !g.Traced {
-		g.fastTier()
-	}
-	if g.Table == "rules" && g.fastNodeRule != "" && !g.Traced {
-		g.fastNodes(g.fastNodeRule)
+	if e := g.fastEntries[g.Table]; e != nil && !g.Traced {
+		if g.Table == "rules" {
+			g.fastNodes(e)
+		} else {
+			g.fastTier(e)
+		}
 	}
 	if g.Table != "rules" || g.Traced {
 		return // the recognizer and the traced copy share the struct fields
