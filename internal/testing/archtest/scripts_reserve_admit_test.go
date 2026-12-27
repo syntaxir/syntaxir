@@ -887,7 +887,7 @@ func TestRerunAfterAReservationStop(t *testing.T) {
 	known := planMargin
 	cases := []struct {
 		name          string
-		history       int // the peak in the history after the stop, 0 for none
+		history       int // the peak in the history (of completed runs; the stop is not noted), 0 for none
 		passed        int // the reservation the job passed
 		class         string
 		wantClass     string

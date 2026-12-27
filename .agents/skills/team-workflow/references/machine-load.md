@@ -146,18 +146,19 @@ jobs, and a different light slot count changes which light slots a job may take.
   without history reserves the budget less the reserve, not the whole budget). A light job reserves from the whole
   budget. Heavy holders of a copy of the scripts from before the reserve do not keep it. The live reservations are
   `reserve/holders/<pid>`, one line each (pid, bytes, threads, tag, class, start); `queue-status.sh` lists them.
-  Only a run that tells the peak enters that window: one that completed (exit 0, not stopped) or that its
-  reservation stopped, with the peak it reached, so its rerun reserves more. A run that ended early otherwise (it
-  failed, ran past its limit, or was stopped for the machine's budget) gives a lower bound only, which enters
-  the window only when it is above the window's largest peak (it then takes a place in the window as any run
-  does). Each peak keeps the class of its run, and the history's class is that of its largest peak. A queued `go test` never uses the test cache
+  Only a run that tells the peak enters that window: one that completed (exit 0, not stopped). A run that
+  ended early (it failed, ran past its limit, or was stopped for its reservation or the machine's budget) gives a
+  lower bound only, which stays out of the window: a stop for the reservation, noted as a peak, would raise the
+  plan of every later run by the margin, again at each stop, while the rerun plans from what it passed anyway. Each peak keeps the class of its run, and the history's class is that of its largest peak. A queued `go test` never uses the test cache
   (its `-exec` makes results uncacheable), so a completed run ran every test. A peak of long ago (an old
   regression, a branch that has gone) ages out after 10 later runs. A change that makes a command's
   peak lower (a landing that makes a test package hold less memory) reaches its reservation at once only when its
   history is forgotten:
   `hack/memguard.sh reset-history <key>...` removes the history of each key under the reservation lock and
   prints the peak it forgot. The key is the command as `mg_key` keys it, or `gate:<step>` for a gate step
-  (`gate:test-print.0`; a package that runs in shards has one step, and so one key, per shard). The step of
+  (`gate:test-long.internal.runtime.engine`). The shards of the print package (`test-print.0` ...) run every
+  N-th test of the tree's sorted test list, so their key is `gate:<step>@<digest>`, the digest of the names of
+  the tests that the package's test files declare: a shard of one list plans only a shard of that list. The step of
   the affected packages without a step of their own (`test`, `test-long`) runs other packages in each gate, so
   its key is `gate:<step>@<digest>`, the digest of its sorted packages (`@all` when they could not be
   computed): the peak of one set of packages plans only a run of that set, and the window ages out peaks of
@@ -172,8 +173,8 @@ jobs, and a different light slot count changes which light slots a job may take.
   `GATE_STEP_WRAP`), with the step's history reservation, so a targeted test or a docs gate runs beside a gate's long step.
   A worktree whose `hack/gate.sh` predates the steps as jobs still runs its gate as one job, with a note to rebase onto main.
 - The cap and the rerun. A job's reservation is its memory cap (`SXIR_MEM_CAP_GB`). A command
-  that passes it is stopped by its guard or watch with `memory reservation exceeded`; its peak goes
-  into the history, and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
+  that passes it is stopped by its guard or watch with `memory reservation exceeded`; the stop does
+  not enter the history (a lower bound), and the wrapper reruns the job (`mg_rerun_how`, `SXIR_MEM_RERUN=<bytes passed>`): the
   rerun reserves its peak as a known command does (peak × 21/16 + 256 MiB, from the larger of the history's
   peak and the bytes it passed, in place of a declared reservation), so it reserves more than it passed.
   While that is less than the most its class may reserve shared (the budget less the memory reserve for a

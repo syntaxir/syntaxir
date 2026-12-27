@@ -556,9 +556,8 @@ mg_res_release
 rm -f "$rec" "$NEWM"
 with_flock release || true
 if [ "$class" = shared ] && [ "$mg_reserve_stop" = 1 ] && [ -z "$alone0" ] && [ -z "$term" ] && [ -z "${SXIR_MEM_RESERVED:-}" ]; then
-  # The command passed its reservation: its peak is in the history now. It reruns as a new queue entry of
-  # this script, and the rerun's status is the job's: shared with the reservation of that peak
-  # (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach
+  # The command passed its reservation. It reruns as a new queue entry of this script, and the rerun's status
+  # is the job's: shared, planned from the reservation it passed (SXIR_MEM_RERUN), or alone with the whole budget (SXIR_MEM_ALONE=1) when that reservation would reach
   # the most a shared job of its class may reserve.
   mg_rerun_how
   passed=$mg_res_bytes

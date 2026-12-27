@@ -31,7 +31,7 @@
 # bounds one process: the processes under a child (the compiler under a go command) inherit the slot as theirs. The limits
 # are soft, so they bound what a heap that fits them takes, not a live heap past them. The
 # margin above the planned peak is for the runtime's soft limit, which the heap may overrun while the collector
-# catches up, and for a live heap past the planned peak, whose peak then becomes the history. An environment that is wired
+# catches up, and for a live heap past the planned peak, which stops the job to rerun with more. An environment that is wired
 # already (a nested call) is printed unchanged, except that a nested timed job drops the GOMEMLIMIT
 # that the outer guard set. Settings:
 #   SXIR_MEM_BUDGET_GB    the budget in GiB (default 44)
@@ -175,13 +175,13 @@ fi
 # history of KEY is SXIR_MEM_DIR/reserve/history/<sha1 of KEY>: "<peak bytes> <key>", the largest of the peaks of
 # the command's last 10 runs, then "class <class>" (the class of the run whose peak it is; older histories have
 # none), "cpu <used>/<share> ..." (the command's last runs: the threads each kept busy on average, in hundredths, and
-# the threads it had) and "peak <bytes>/<class> ..." (the peaks of the last 10 runs, a run that was stopped with the
-# peak it reached, each with its class), written by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
+# the threads it had) and "peak <bytes>/<class> ..." (the peaks of the last 10 runs that completed, each with its
+# class), written by the jobs (mg_history_note, mg_history_cpu). CLASS is heavy (the default), light (SXIR_MEM_CLASS=light) or
 # alone (a job that must run alone: a timed run, or the rerun of a stopped job whose peak needs more than its class may reserve shared).
 #   known:   res = peak * 21/16 + 256 MiB, at most the budget. The 21/16 (a quarter, and 5% more)
 #            covers the watch's one-second sampling and the run-to-run variation of a command; the
-#            256 MiB covers the process start-up of a small job. A job that passes its reservation is stopped, and its peak goes into the
-#            history; it reruns shared with the reservation of that peak (rerun, below), and alone only
+#            256 MiB covers the process start-up of a small job. A job that passes its reservation is stopped (a lower bound of its peak,
+#            which the history does not note); it reruns shared with the reservation of that peak (rerun, below), and alone only
 #            when that reservation reaches the most its class may reserve shared (the budget, less lrsv when heavy).
 #   unknown: heavy reserves the typical peak of its kind of command with the same margin, at least
 #            SXIR_MEM_DEFAULT_FLOOR_GB (default 4 GiB): the SXIR_MEM_DEFAULT_PCT percentile (default 90) of
@@ -189,8 +189,8 @@ fi
 #            not count, nor histories without a class), of the gates (a key that runs hack/gate.sh) or of
 #            the other commands, when the history holds at least SXIR_MEM_DEFAULT_SAMPLES (default 5) of
 #            that kind, and the whole budget (less lrsv) when it holds fewer. A job that passes the default is stopped and reruns, as with
-#            any reservation, and its peak becomes its history, so the default risks a rerun, never the
-#            budget. light reserves the same percentile of the peaks of the light commands of its kind with
+#            any reservation, and its first completed run becomes its history, so the default risks a
+#            rerun, never the budget. light reserves the same percentile of the peaks of the light commands of its kind with
 #            the margin, at least SXIR_MEM_LIGHT_GB (default 4 GiB), and SXIR_MEM_LIGHT_GB when the history
 #            holds fewer than SXIR_MEM_DEFAULT_SAMPLES of them.
 #   alone:   the whole budget (no reserve: an alone job runs with no other job).
