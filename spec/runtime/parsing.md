@@ -638,7 +638,7 @@ Recording is requested as follows.
 |:--|:--|
 | `Parser.Parse`, `ParseStream`, `ParsePrefix`, `Document` | The option `runtime.WithExpectations()`. A `Document` fixes the mode when it is created; a later parse that asks for the other mode is an error |
 | Generated Go and TypeScript parsers | Generate with the option `Expectations` (`-expectations` in `sxir gen`), which gives the parser its table of expectations and a parse option `WithExpectations` (Go) or `expectations` (TypeScript). A parse records them only when it passes the option; a generated parser without the generation option has no table and no such option, and a parse of it that passes the runtime's `WithExpectations` or `expectations: true` returns an error |
-| `sxir parse`, `sxir debug`, `sxir trace`, `sxir explain`, `sxir profile`, `sxir test`, `sxir editfuzz` and the playground | Always on |
+| `sxir parse`, `sxir trace`, `sxir explain`, `sxir profile`, `sxir test`, `sxir editfuzz` and the playground | Always on |
 
 ### Errors in Go and on the Command Line
 
