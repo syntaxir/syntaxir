@@ -3512,9 +3512,11 @@ budget, because no constant of the grammar bounds its cost.
 For a start rule with [recovery](#strict-first-recovery), where a left call in a
 `#recover` skip lies on a cycle of rules reachable from that start rule, the
 classification also classifies the strict program on its own, beside the grammar
-with recovery. The start rule is then Linear only when both are, and each of `c`
-and `k` of its budget is the larger of the two. It has no budget if either of the
-two has none.
+with recovery. The class of the start rule is then the worse of the two classes,
+so it is Linear only when both are. Its causes and reasons are those of both
+programs, and those that only the strict program has are marked as such. Each of
+`c` and `k` of its budget is the larger of the two, and it has no budget if either
+of the two has none.
 
 | Class | Promise |
 |:--|:--|
