@@ -11,6 +11,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -24,7 +25,7 @@ import (
 // streamItems is the grammar of the items of the stream cases: an item that recovers by insertion,
 // one that the strict pass takes instead, and one that recovers by a skip.
 const streamItems = `
-rule item = "a" #missing ";" / "a" "x" / "b" #missing ";" / "c" #recover(skip=[^;]* ";")`
+rule item = "a" ";" #missing / "a" "x" / "b" ";" #missing / ("c" ";") #recover(skip=[^;]* ";")`
 
 // streamCases are the start rules with a #stream repetition xs: at the top of the body, after
 // captures and a label of the path to it, bounded by #repeat, with an element that can be empty, and
@@ -41,7 +42,7 @@ rule main = xs:item#repeat(,2) #stream "z" $$` + streamItems, "main",
 		[]string{"z", "axz", "axaxz", "axbz", "axaxb", "axaxaxz", "bz"}},
 	{"empty element", `@start
 rule main = xs:item* #stream "z" $$
-rule item = "a" #missing ";" / "a" "x" / "b"?`, "main",
+rule item = "a" ";" #missing / "a" "x" / "b"?`, "main",
 		[]string{"z", "axz", "axbz", "axaz", "axq", "ax"}},
 	{"uncaptured", `@start
 rule main = item* #stream $$` + streamItems, "main",
@@ -119,7 +120,7 @@ func batched(p *engine.Parser, input string, opts ...engine.ParseOption) streamO
 // with recovery enabled and without it.
 func streamDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string) {
 	t.Helper()
-	p, err := compileTestSource(c.grammar, c.start)
+	p, err := compileTestSource(c.grammar, c.start, enginetest.WithSourceInfo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +161,7 @@ func TestStreamRecoveryMatchesBatch(t *testing.T) {
 // parse with recovery enabled, which reports the strict error first.
 func resumeDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, resumed int) {
 	t.Helper()
-	p, err := compileTestSource(c.grammar, c.start)
+	p, err := compileTestSource(c.grammar, c.start, enginetest.WithSourceInfo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +234,7 @@ func TestStreamRecoveryGoldens(t *testing.T) {
 		{streamCases[0].grammar, "axb", 2},
 		{streamCases[2].grammar, "axaz", 2},
 	} {
-		p, err := compileTestSource(tc.grammar, "main")
+		p, err := compileTestSource(tc.grammar, "main", enginetest.WithSourceInfo())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +253,7 @@ func TestStreamRecoveryGoldens(t *testing.T) {
 func TestStreamRecoveryUnits(t *testing.T) {
 	t.Parallel()
 	for _, c := range streamCases {
-		p, err := compileTestSource(c.grammar, c.start)
+		p, err := compileTestSource(c.grammar, c.start, enginetest.WithSourceInfo())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -284,9 +285,9 @@ rule main = xs:item* #stream $$
 rule item = ("b" ";") #recover(skip=[^;]* ";")`, "bz;"},
 		{`@start
 rule main = xs:item* #stream $$
-rule item = "b" #missing ";"`, "b"},
+rule item = "b" ";" #missing`, "b"},
 	} {
-		p, err := compileTestSource(tc.grammar, "main")
+		p, err := compileTestSource(tc.grammar, "main", enginetest.WithSourceInfo())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -312,7 +313,7 @@ func TestStreamRecoverySharesStrictMemo(t *testing.T) {
 	t.Parallel()
 	p, err := compileTestSource(`@start
 rule main = xs:item* #stream $$
-rule item = w:word ";" / w:word #missing "!"
+rule item = w:word ";" / w:word "!" #missing
 rule word = [a-z]+`, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -380,10 +381,10 @@ func TestStreamRecoveryResumesOpenStarts(t *testing.T) {
 	t.Parallel()
 	const grammar = `@start
 rule main = h:"h" "\n" "(" w:((xs:item* #stream) @error("bad list")) ")" $$
-rule item = [ab] #missing ";" "\n"`
+rule item = [ab] ";" #missing "\n"`
 	const input = "h\n(a;\nb\nb\n)"
 	want := streamOutcome{err: "3:2: bad list; 4:2: bad list"}
-	p, err := compileTestSource(grammar, "main")
+	p, err := compileTestSource(grammar, "main", enginetest.WithSourceInfo())
 	if err != nil {
 		t.Fatal(err)
 	}

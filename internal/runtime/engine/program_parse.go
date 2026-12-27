@@ -459,7 +459,9 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 	control.Check()
 	p := state.NewControlledStreamParser(&active.sharedProgram, r, o.Unit, control)
 	p.Input.MaxInput = int(state.ResolveInput(o.Limits.Input))
-	// p is the parser of the pass that runs, which the recovery below reads.
+	// p is the parser of the pass that runs, which the recovery below reads, and strictErr the
+	// error of the strict pass once the recovery pass runs.
+	var strictErr *value.SyntaxError
 	defer func() { p.ReleaseTraceReferences() }() // after error recovery, including rethrown panics
 	defer func() {
 		x := recover()
@@ -472,10 +474,16 @@ func (prog *Program) ParseStreamWith(start string, r io.Reader, emit func(value.
 			panic(x)
 		}
 		recoverParse(x, active.backend(o.Backend), &err)
+		if _, stop := x.(state.Fatal); stop && strictErr != nil {
+			// A stop aborts the recovery pass: the missing-token limit leaves the strict pass's
+			// error, and any other stop is the parse's (passes.outcome).
+			p.Aborted = true
+			err, _ = ps.outcome(p, strictErr, err)
+		}
 	}()
 	ps.keepCheckpoints(p)
 	err = active.runStreamPass(p, o, rule, emit, control, ps.first())
-	strictErr := ps.fallsBack(p, err)
+	strictErr = ps.fallsBack(p, err)
 	if strictErr == nil {
 		return err
 	}
