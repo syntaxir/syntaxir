@@ -260,9 +260,11 @@ first parse of a Document counts at most the total of that parse, pass by pass.
 - A parse that an [interruption](#interruption) ends, in either pass, clears
   both.
 - The memory of a Document is the sum of its two memos. Under a finite `Memory`,
-  the Document releases entries of the recovery memo before it reports a memory
-  stop, so it stops on a valid text only where a Document without recovery does.
-  Releasing them leaves recovery on, since a recovery pass can still answer from
+  during the strict pass, the Document releases entries of the recovery memo, which
+  come from earlier parses, before it reports a memory stop, so it stops on a valid
+  text only where a Document without recovery does. The recovery pass releases none
+  of its entries: passing `Memory` there is a memory stop of the recovery pass.
+  Releasing entries in the strict pass leaves recovery on, since a recovery pass can still answer from
   the strict memo and evaluate the rest. Only the release of
   [retained input or a checkpoint](parsing.md#memory-limit) makes a parse go on
   strict-only.

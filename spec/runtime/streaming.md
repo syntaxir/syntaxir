@@ -202,8 +202,11 @@ strict pass's memo entries of
 after the position of the checkpoint it continues from, and none that starts
 before it. A finite `Memory` is a hard bound, and what a parse keeps
 for a possible recovery pass counts against it: the checkpoint and, for a reader,
-the input that the recovery pass would read again. When keeping them would push
-the count past `Memory`, the parse releases them, which lowers the
+the strict entries that it keeps for the recovery pass and, from a source without
+a size, the input that the pass would read again. The entries are a cache, which
+the parse releases first, and recovery stays on without them. When keeping the
+checkpoint or the input would push the count past `Memory`, the parse releases it,
+which lowers the
 [memory count](parsing.md#memory-limit), and goes on strict-only. A success is
 not affected. A syntax failure then ends the stream with a `LimitError` of kind
 `LimitMemory` whose `Pass` is recovery, not with the error of the strict pass
