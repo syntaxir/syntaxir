@@ -194,11 +194,10 @@ that passed on the seed identities that its lookaheads read where it was made, i
 result around it be kept under identities it did not read: random recovering cycle grammar 2964 then rejects
 `baabcac` where generated parsers and the engine without examined ranges must accept it.
 
-Equal step results and equal lookahead outcomes also need equal examined ranges only in a Document parse, whose reuse
-after an edit depends on them. Every other parse, on every implementation, takes a step or reuses an outcome that
-differs only in its examined range, so an observed parse reuses what an unobserved one reuses and counts the same
-compute units. The results are the same either way. A
-test option of the engine compares examined ranges in a parse that reads no Document, as a Document parse does, to
+Step results and lookahead outcomes are compared by value alone in every parse, on every implementation. A Document
+parse, whose reuse after an edit depends on examined ranges, keeps the hull of the ranges of the results that it found
+equal and touches the ranges of what a reuse compared, which counts no unit, so it reuses what any other parse reuses. A
+test option of the engine records examined ranges in a parse that reads no Document, as a Document parse does, to
 check the dependency memo with them.
 
 A differential test compares every engine backend with the engine's reference that evaluates every call in a

@@ -42,7 +42,7 @@ Consequences, all of which can be read off the numbers in the next section:
 run of every repetition of 16 elements or more: where each element started and ended, the range it examined, its value
 and its expectations. When the repetition runs again after one edit, the elements before the edit are taken as they
 are, the parse continues from there, and as soon as an element ends where an old element after the edit began (moved by
-the edit), the rest of the old run is taken too, each element placed under one shift. Each reused element counts in `Reused`. The
+the edit), the rest of the old run is taken too, as one span placed under one shift. Each reused element counts in `Reused`. The
 conditions are those of memo entries, applied per element; in addition, a repetition is not resumed when an element has
 a Predicate Action (`{...}`) or calls a rule that reads variables, when its run recovered an error, or when the repetition is
 itself part of a left recursion that its elements read while it was still growing (a list whose elements merely contain

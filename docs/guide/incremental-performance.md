@@ -172,13 +172,15 @@ The times, shown here as `...`, depend on the machine. The counts in parentheses
 do not.
 
 - **Here the reparse evaluates a few rules, whatever the size of the document.** With one rule per line, it takes the
-  lines before and after the edit from the resumed `line*` and parses one line. Each reused line is still one step, so
-  the reparse takes longer in a longer document, though much less time than a fresh parse.
+  lines before and after the edit from the resumed `line*` and parses one line. The lines before the edit and those
+  after it are each taken as one span, which shares its part of the old list, so this work grows only with the
+  logarithm of the number of lines. Generated `ParseValue` and generated TypeScript parsers take one step for each
+  reused line instead.
 - **`Edit` does not visit the whole memo table.** It updates the entries at the positions that it replaced; any other
   entry is brought up to date when it is next looked up. A text of 4,096 positions or more is held in pieces, so an
   edit copies their descriptors and not the text, except when the pieces become so many that they are merged.
 - **An edit that changes the length moves no node.** Each reused result after the edit is placed under one shift, a
-  small object that holds how far its positions moved: constant work for each reused line, however large it is. No node
+  small object that holds how far its positions moved, and so is the whole span of lines after the edit. No node
   is visited or changed, and trees from earlier parses keep their positions. Reading the elements of a shifted list, or
   the children of a shifted node, builds each of them at its position, which takes time in proportion to their number.
   Generated `ParseValue` and generated TypeScript parsers copy such a reused value instead.
