@@ -18,8 +18,9 @@ import (
 // docs/documentation-style.md gives one exception to the rule against naming code on design pages:
 // docs/design/proof-evidence.md names the test functions that check the proofs. TestProofEvidenceNames
 // checks each name that it writes against the tracked test files, so that a renamed or removed test
-// fails the code gate. It checks that the function is declared, not what it tests, and it
-// evaluates no build tags: a function that only a tagged build has counts as declared.
+// fails the docs gate, which runs this test by name, and the code gate. It checks that the function is
+// declared, not what it tests, and it evaluates no build tags: a function that only a tagged build has
+// counts as declared.
 
 // proofEvidencePage is the one design page that may name test functions.
 const proofEvidencePage = "docs/design/proof-evidence.md"

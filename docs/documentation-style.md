@@ -52,8 +52,9 @@ reference is a cost of keeping it in sync. `TestDocumentCodeReferences` enforces
 | Design pages and records, optimization records, performance documents | Only at the level of packages, such as "the cost view lives in the compiler package". No functions, types, fields, files or lines. Optimization records may link to commits, which never change |
 
 The one exception is `docs/design/proof-evidence.md`, which lists the test functions that check the proofs: it may name
-them, and `TestProofEvidenceNames` fails the code gate for a name that no test file declares, and for a name that several
-packages declare unless the page writes the package before it. Every other design page keeps to the rule above.
+them, and `TestProofEvidenceNames` fails the docs and code gates for a name that no test file declares, and for a
+name that several packages declare unless the page writes the package before it. Every other design page keeps to the
+rule above.
 
 No page cites a line number: lines move with every edit. A reference to code in a reader-facing page is any link to a
 file or directory of the repository's code (the programs of `examples/` are written for readers and are not code in this
