@@ -289,9 +289,10 @@ func (p *Program) definesRule(name string) bool {
 	return false
 }
 
-// PassIndependent reports that neither the rule nor a rule it calls, through the calls of skips
-// too, has a #missing literal (Missing) or a #recover whose expression can fail (Recovers): the
-// strict pass and the recovery pass of a parse with recovery enabled give its calls the same
+// PassIndependent reports whether the rule is pass-independent in a recovery pass that inserts
+// missing tokens or not, as inserts says: neither the rule nor a rule it calls, through the calls of
+// skips too, has a #recover whose expression can fail (Recovers), nor, when the pass inserts, a
+// #missing literal (Missing). The strict pass and such a recovery pass give its calls the same
 // outcomes (spec/proofs/strict-first.md, Lemma 2), so the recovery pass may reuse the strict pass's
 // entries of the rule (state.Rule.StrictID).
-func (r *Rule) PassIndependent() bool { return !r.Missing && !r.Recovers }
+func (r *Rule) PassIndependent(inserts bool) bool { return !r.Recovers && !(inserts && r.Missing) }
