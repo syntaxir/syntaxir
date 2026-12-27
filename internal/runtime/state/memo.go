@@ -281,6 +281,16 @@ func (t *MemoTable) Alloc() *MemoEntry {
 	return e
 }
 
+// memoStorage is the place from which a memo table takes its next entry. Every store takes an entry
+// (Alloc), so a table whose place is unchanged has stored nothing.
+type memoStorage struct {
+	free         *MemoEntry
+	chunks, left int
+}
+
+// storage returns the place from which the table takes its next entry.
+func (t *MemoTable) storage() memoStorage { return memoStorage{t.Free, t.used, len(t.slab)} }
+
 // ChargedBytes returns the memory count of the table: the chunks in use, whether kept from an
 // earlier parse or new, so that the count does not depend on what an earlier parse left, the slots
 // it has taken (MemBytes), the record of first calls, and the hash indexes of long chains

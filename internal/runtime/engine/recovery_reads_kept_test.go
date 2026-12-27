@@ -10,8 +10,8 @@ import (
 
 // TestRecoveryReadsKeptRules checks that the rules whose strict entries a recovery pass reads
 // (strictReads) are among those whose entries the strict pass of a reader parse keeps for it
-// (state.Parser.KeepForReread): the rules that are pass-independent in the pass, by whether the
-// parse inserts. The rule item reaches a #missing literal and no #recover, so it is kept and read
+// (state.Parser.KeepForReread): the rules that are adoptable in the pass, by whether the
+// parse inserts (keptRules). The rule item reaches a #missing literal and no #recover, so it is kept and read
 // only when the parse does not insert, and name, which reaches neither, always is. The check runs
 // on every program that a recovery pass runs: on each backend, in a parse and a recognition, with
 // and without a budget control, for which the closure backend runs its metered program.
@@ -41,7 +41,7 @@ rule letter = [a-z]`)
 					if err != nil {
 						t.Fatal(err)
 					}
-					reads, err := active.strictReads(strict, b, f, c)
+					reads, err := active.strictReads(strict, b, f, c, state.StrictUsesOf(0))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -49,14 +49,14 @@ rule letter = [a-z]`)
 					if err != nil {
 						t.Fatal(err)
 					}
-					inserts := prog.recoveryInserts(o)
+					kept := prog.keptRules(o)
 					found := map[string]bool{}
 					for _, r := range rules {
 						if r == nil || reads == nil || !reads(int32(r.ID)) {
 							continue
 						}
 						found[r.Name] = true
-						if !r.PassIndependent(inserts) {
+						if !kept(r) {
 							t.Errorf("%v, recognize %v, controlled %v, %d missing tokens: the recovery pass reads the entries of %s, which the strict pass does not keep", b, recognize, controlled, missing, r.Name)
 						}
 					}

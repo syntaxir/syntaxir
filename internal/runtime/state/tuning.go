@@ -88,6 +88,11 @@ type Tuning struct {
 	// memory counts around the hand-off of a Document parse, for the tests of its memory. Nothing in
 	// a parse reads it.
 	Handoff *HandoffStats
+	// ShareMeasure makes the recovery pass also evaluate the body of each call whose result it takes
+	// from the strict memo (Parser.measureReplaced). The parse then counts the units of those
+	// evaluations, which HandoffStats.Replaced sums, and so exactly the units of the parse whose
+	// recovery pass reads no strict entry (ShareOff). It is for tests, with Handoff set.
+	ShareMeasure bool
 	// Stats, when not nil, counts the sites that turn hot and the walks answered from a record in
 	// the parses that carry it, for tests that check a parse reaches the hot paths. Nothing in a
 	// parse reads it.
@@ -263,6 +268,12 @@ type HandoffStats struct {
 	// Strict is the memory count when the strict pass ended, and Recovery the count when the
 	// recovery pass starts, with the handed entries; both are 0 without a memory limit.
 	Strict, Recovery uint64
+	// Replaced counts the units of the evaluations that the strict memo replaced, and Taken those
+	// evaluations; Unlike describes the first of them that did not give the strict entry or that
+	// stored an entry, or is "" (Tuning.ShareMeasure).
+	Replaced uint64
+	Taken    int
+	Unlike   string
 }
 
 // The settings of Tuning.ShareMut.
@@ -291,4 +302,17 @@ const (
 	// together with its kept units when they pass the memory limit, and so stops the recovery
 	// pass for memory, in place of releasing the entries alone first (dropReread).
 	ShareKeptStop
+	// ShareEveryRule adopts the entries of every pass-independent rule that the pass memoizes and
+	// that is on no left-recursion cycle, and answers its deferred calls, whether or not the rule is
+	// adoptable.
+	ShareEveryRule
+	// ShareDeferredAlways answers the deferred calls of every adoptable rule, also in a grammar with
+	// a left-recursion cycle and for a call with a value.
+	ShareDeferredAlways
+	// ShareOverSilent takes an entry of the recovery memo that does not answer a call, as it was
+	// stored in a lookahead, for no entry, so that the call adopts a strict entry.
+	ShareOverSilent
+	// ShareScanBound ends the lookup of a strict entry after memoScan entries of the position, as that
+	// of a Document does, in every parse.
+	ShareScanBound
 )

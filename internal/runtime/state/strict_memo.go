@@ -1,26 +1,89 @@
 package state
 
-// The entries that a recovery pass shares with the strict pass before it
-// (spec/proofs/strict-first.md, (D3) and (D8)). A rule is pass-independent (program.Rule.PassIndependent)
-// when it reaches, through calls, the calls of skips included, no #recover whose expression can fail
-// and, when the recovery pass inserts, no #missing literal: the two passes give its calls the same
-// outcomes and examined ranges (Lemma 2 of that proof), so an entry that the strict pass stored for
-// it answers the recovery pass too. The recovery pass reads such entries from the strict pass's
-// memo (Parser.StrictMemo) and stores every result it computes in its own memo, so the strict memo
-// holds the results of strict passes only. Results kept in a context (CallBegin's context lookups)
-// never enter a table, so none passes from one pass to the other.
+import (
+	"fmt"
+	"slices"
+
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
+
+// What a recovery pass takes from the memo of the strict pass before it (Parser.StrictMemo;
+// spec/runtime/parsing.md#pass-independent-rules). A rule is pass-independent
+// (program.Rule.PassIndependent) when it reaches, through calls, the calls of skips included, no
+// #recover whose expression can fail and, when the recovery pass inserts, no #missing literal: the
+// two passes give its calls the same outcomes and examined ranges (spec/proofs/strict-first.md,
+// Lemma 2), so an entry that the strict pass stored for it answers the recovery pass too.
+//
+// Answering from an entry hides what the evaluation would have left: the entries of the calls in it,
+// their first calls and the records of its repetitions. So a batch parse or a stream takes only the
+// entries of adoptable rules (program.Rule.AdoptableIn), whose evaluation leaves nothing but its own
+// entry, and leaves its memo and its records as the pass that reads no strict entry does: where that
+// pass would evaluate and store, it stores the strict result in its own memo (adoptStrict), and
+// where that pass would evaluate a deferred call, it may take the result and store nothing
+// (DeferredAnswer). Its units are then those of that pass less the units of the evaluations it
+// replaced. The recovery pass of a Document answers the calls of every pass-independent rule and
+// stores nothing for them, and is not compared with a pass that reads no strict entry.
+//
+// The strict memo holds the results of strict passes only: the recovery pass stores in its own memo.
+// Results kept in a context (CallBegin's context lookups) never enter a table, so none passes from
+// one pass to the other.
+
+// The uses that a recovery pass makes of a rule's strict entries (Rule.strictUse, LinkStrict).
+const (
+	// useAdopt is that of an adoptable rule, and useAnswer that of one whose deferred calls are
+	// answered too (program.Rule.AnswersDeferredIn).
+	useAdopt = 1 << iota
+	useAnswer
+	// useEvery is that of a pass-independent, memoized rule on no left-recursion cycle, which only
+	// the mutant ShareEveryRule adopts, and useLinked that of every pass-independent rule, which only
+	// the mutants that hand the entries of all of them read.
+	useEvery
+	useLinked
+)
+
+// StrictUses are the uses of strict entries that a recovery pass of a batch parse or a stream makes,
+// under a setting of Tuning.ShareMut.
+type StrictUses struct {
+	// adopt holds the uses whose rules the pass adopts entries of, and answer those whose deferred
+	// calls it answers.
+	adopt, answer uint8
+	// every makes the pass answer every pass-independent rule and store nothing, as that of a
+	// Document does, and answer its deferred calls (the mutant ShareContextKept).
+	every bool
+}
+
+// StrictUsesOf returns the uses under the setting mut of Tuning.ShareMut.
+func StrictUsesOf(mut int) StrictUses {
+	switch mut {
+	case ShareContextKept, ShareDependent:
+		return StrictUses{adopt: useLinked, answer: useLinked, every: true}
+	case ShareEveryRule:
+		return StrictUses{adopt: useEvery, answer: useEvery}
+	case ShareDeferredAlways:
+		return StrictUses{adopt: useAdopt, answer: useAdopt}
+	}
+	return StrictUses{adopt: useAdopt, answer: useAnswer}
+}
+
+// Reads reports whether a recovery pass with the uses u reads the strict entries of r, a rule of
+// its program that LinkStrict linked.
+func (u StrictUses) Reads(r *Rule) bool {
+	return r.StrictID >= 0 && r.strictUse&u.adopt != 0
+}
+
+// ReadStrict makes p, the parser of a recovery pass of a batch parse or a stream, read the strict
+// memo t with the uses u. The rules of its program must be linked (LinkStrict).
+func (p *Parser) ReadStrict(t *MemoTable, u StrictUses) { p.StrictMemo, p.strictUses = t, u }
 
 // MemoLookup looks up the entry of the call of rule r with the key k (memo.lookup): the entry stored
 // under k in the memo of the parse, with the Document edits it does not account for yet applied
-// (AdvanceEntry), or, when there is none or it is no longer valid and r is pass-independent
-// (Rule.StrictID), the entry stored in the strict memo (StrictMemo) under k with the ID of the rule
-// in the strict program (strictGet, which below the commit point of a reader parse reads the
-// anchor of the position), with the edits applied to a copy (strictAdvanced); an entry that is no
-// longer valid is a miss. A read of the strict memo changes nothing in it, so that the strict pass
-// of a later parse finds what it would find with recovery off: it stores no result there, stamps
-// no entry as seen and leaves each entry's positions, lag and value shift as the strict pass left
-// them. It may unlink the entries that lag behind, which no lookup finds, and in a Document it
-// compares at most memoScan entries that do not lag and uses no index (memoGetIn).
+// (AdvanceEntry). When there is none, or it is no longer valid, a recovery pass looks up the strict
+// memo (strictEntry). A batch parse or a stream takes the entry of an adoptable rule that answers
+// the call, and stores it in its own memo first, as the evaluation that it replaces would
+// (adoptStrict). A Document takes the entry of any pass-independent rule and stores nothing; an
+// entry that does not answer the call then leaves it to be evaluated (CallBegin). An entry of the
+// memo of the parse that does not answer the call counts as an entry: the call is evaluated and the
+// strict memo is not read.
 func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 	if p.EvalStreamTop && r == p.Top && r.Stream && (!r.Rec || p.Depth == 0) && p.tune.DocPassMut != DocPassStreamTopHit {
 		// The top call of a start rule with #stream reuses a success that reaches the end of the
@@ -32,48 +95,152 @@ func (p *Parser) MemoLookup(r *Rule, k MemoKey) (*MemoEntry, bool) {
 		return nil, false
 	}
 	e, found := p.MemoGet(k)
-	if found && p.advanced(p.Memo, e) {
+	if found && p.advanced(p.Memo, e) && !p.overSilent(e) {
 		return e, true
 	}
 	if p.StrictMemo == nil || r.StrictID < 0 {
 		return e, false
 	}
+	if p.MemoAll || p.strictUses.every {
+		if s, ok := p.strictEntry(r, k); ok {
+			return s, true
+		}
+		return e, false // a miss never hands out an entry of the strict memo
+	}
+	if r.strictUse&p.strictUses.adopt == 0 {
+		return e, false
+	}
+	s, ok := p.strictEntry(r, k)
+	if !ok || s.silent && p.Silent == 0 {
+		return e, false
+	}
+	if p.tune.ShareMeasure {
+		p.measureReplaced(r, k.Min, s)
+	}
+	return p.adoptStrict(k, s), true
+}
+
+// overSilent reports, under the mutant ShareOverSilent alone, that the entry e of the recovery
+// memo, stored in a lookahead, does not answer the call, which the mutant takes for no entry.
+func (p *Parser) overSilent(e *MemoEntry) bool {
+	return p.tune.ShareMut == ShareOverSilent && p.StrictMemo != nil && e.silent && p.Silent == 0
+}
+
+// strictEntry returns the valid entry that the strict memo holds for the call of rule r with the
+// key k: that of k with the ID of the rule in the strict program (Rule.StrictID; strictGet, which
+// below the commit point of a reader parse reads the anchor of the position), with the edits of a
+// Document applied to a copy (strictAdvanced). The entry may be of a call in a lookahead, which
+// answers no call outside one. The read changes nothing in the strict memo, so that the strict pass
+// of a later parse finds what it would find with recovery off: it stamps no entry as seen and leaves
+// each entry's positions, lag and value shift as the strict pass left them. It may unlink the
+// entries that lag behind, which no lookup finds. In a Document it compares at most memoScan entries
+// that do not lag and uses no index; any other parse finds the entry however many the position has
+// (memoGetIn).
+func (p *Parser) strictEntry(r *Rule, k MemoKey) (*MemoEntry, bool) {
 	k.Rule = r.StrictID
 	if p.tune.PassMut == PassStrictOwnID {
 		k.Rule = r.ID
 	}
-	if s, found := p.strictGet(k); found {
-		if c, ok := p.strictAdvanced(s); ok {
-			return c, true
-		}
+	s, found := p.strictGet(k)
+	if !found {
+		return nil, false
 	}
-	return e, false // a miss never hands out an entry of the strict memo
+	return p.strictAdvanced(s)
 }
 
-// StrictHit reports whether the call of rule r at binding level min at the position finds a result
-// in the strict memo (rule.strictHit): in a recovery pass that defers memoization (DeferMemo), for a
-// pass-independent rule outside a growing left recursion, a valid entry under the key of the call
-// that CallBegin reuses. The engine's call asks it after FirstCall has recorded the call and deferred
-// it, and then skips the deferral, whose first calls would otherwise never reach the strict memo, and
-// the call is a memo hit; a miss defers as before. CallBegin looks the entry up again (MemoLookup),
-// which finds it the same way. It stores nothing and charges nothing.
-func (p *Parser) StrictHit(r *Rule, min int) bool {
-	if p.StrictMemo == nil || r.StrictID < 0 || !p.DeferMemo || r.Cycle != 0 && len(p.gamma) != 0 {
-		return false
+// adoptStrict stores in the memo of the parse, under the key k of a call that would be evaluated
+// and stored, the entry that its evaluation would store: the result of the strict entry s, which
+// answers the call, with the lookahead state of the call. A call in a lookahead records no
+// expectations, so its entry holds none. It returns the stored entry.
+func (p *Parser) adoptStrict(k MemoKey, s *MemoEntry) *MemoEntry {
+	e := p.Memo.adopt(s)
+	e.silent = p.Silent > 0
+	if e.silent {
+		e.Far = int32(k.Pos)
+		e.SetExps(p.Memo, nil)
 	}
-	k := MemoKey{Rule: r.StrictID, Pos: p.Pos, Min: min, DocOnly: p.docOnlyMemo(r)}
-	if p.tune.PassMut == PassStrictOwnID {
-		k.Rule = r.ID
-	}
+	return p.MemoPut(k, e)
+}
+
+// AnswersDeferred reports whether a call of rule r whose memoization is deferred may take its result
+// from the strict memo (DeferredAnswer): in the recovery pass of a batch parse, for a rule that
+// answers its deferred calls (program.Rule.AnswersDeferredIn). It is false of every rule that the
+// pass does not memoize, so the call protocol may ask it of any call that it does not memoize.
+func (p *Parser) AnswersDeferred(r *Rule) bool { return r.strictUse&p.strictUses.answer != 0 }
+
+// DeferredAnswer makes the deferred call of rule r at binding level min at the position from the
+// strict memo, after the call was counted and recorded (FirstCall): it returns the result of the
+// entry that answers the call, with hit set, and moves the position, the expectations and the
+// examined range as the evaluation does. It stores nothing, since the evaluation of a deferred call
+// stores nothing, and counts nothing. Without such an entry, hit is false and nothing changes, and
+// the call evaluates its body. The caller asks AnswersDeferred first.
+func (p *Parser) DeferredAnswer(r *Rule, min int) (v *valueimpl.Node, ok, hit bool) {
+	start := p.Pos
+	k := MemoKey{Pos: start, Min: min}
 	if len(r.Vars) > 0 {
 		k.Env = p.memoEnv(r)
 	}
-	e, found := p.strictGet(k)
-	if !found {
-		return false
+	s, found := p.strictEntry(r, k)
+	if !found || s.silent && p.Silent == 0 {
+		return nil, false, false
 	}
-	e, found = p.strictAdvanced(e)
-	return found && (!e.silent || p.Silent > 0)
+	if p.tune.ShareMeasure {
+		p.measureReplaced(r, min, s)
+	}
+	// An adoptable rule recovers no error and inserts no token, so the entry holds none.
+	p.touch(int(s.Examined))
+	if int(s.From) < start {
+		p.lw = Min2(p.lw, start-1)
+	}
+	p.Stats.Reused++
+	p.MergeExpected(int(s.Far), s.Exps())
+	if !s.Ok {
+		return nil, false, true
+	}
+	p.Pos = int(s.End)
+	return s.Node, true, true
+}
+
+// measureReplaced evaluates the body of rule r at binding level min at the position, where the
+// strict entry s replaces that evaluation, and adds the units it counts to HandoffStats.Replaced
+// (Tuning.ShareMeasure). The evaluation leaves the parse where it was, but what it stores or
+// records stays, as an adoptable rule stores and records nothing. It also compares the outcome with
+// the entry and checks that the evaluation took no entry of the memo; HandoffStats.Unlike describes the
+// first difference. The backend must run rules through Rule.Body.
+func (p *Parser) measureReplaced(r *Rule, min int, s *MemoEntry) {
+	st := p.tune.Handoff
+	if st == nil || p.Control == nil || r.Body == nil {
+		return
+	}
+	start, rec, mm, reused, evaluated := p.Pos, len(p.Recovered), p.missingMark(), p.Stats.Reused, p.Stats.Evaluated
+	oldExamined, oldLow := p.Hw, p.lw
+	p.Hw, p.lw = start, start
+	m := p.Isolate(start)
+	stored, used := p.Memo.storage(), p.Control.Used
+	_, ok := p.invoke(r, min)
+	st.Replaced += p.Control.Used - used
+	st.Taken++
+	far, exps := p.Unisolate(m)
+	differs := ""
+	switch {
+	case ok != s.Ok || ok && p.Pos != int(s.End):
+		differs = "outcome"
+	case uint32(p.Hw) != s.Examined:
+		differs = "examined range"
+	case p.Silent == 0 && (far != int(s.Far) || !slices.Equal(exps, s.Exps())):
+		differs = "expectations"
+	case p.Memo.storage() != stored:
+		differs = "stored entries"
+	}
+	if differs != "" && st.Unlike == "" {
+		st.Unlike = fmt.Sprintf("rule %s at %d: %s", r.Name, start, differs)
+	}
+	p.Pos, p.Recovered = start, p.Recovered[:rec]
+	if p.Missing != nil {
+		p.ResetMissing(mm)
+	}
+	p.Hw, p.lw = oldExamined, oldLow
+	p.Stats.Reused, p.Stats.Evaluated = reused, evaluated
 }
 
 // strictAdvanced returns the entry s of the strict memo with the Document edits that it does not
@@ -134,13 +301,13 @@ func (p *Parser) SetStrictHitRules(rules []*Rule) {
 // strictHitMutant is seenFirst under the mutant ShareStrictHit: a call of the rule with the seen
 // index s whose result the strict memo holds at binding level 0 (the level of every call of the case
 // that catches the mutant) is not deferred and not recorded as a call, as when the call protocol
-// asked rule.strictHit before firstCall; any other call is recorded as in any parse.
+// asked the strict memo before firstCall; any other call is recorded as in any parse.
 func (p *Parser) strictHitMutant(s, pos int) bool {
 	r := p.strictHitRules[s]
-	if r == nil || r.StrictID < 0 || r.Cycle != 0 && len(p.gamma) != 0 {
+	if r == nil || r.StrictID < 0 || !p.AnswersDeferred(r) {
 		return p.Memo.first(pos, s)
 	}
-	k := MemoKey{Rule: r.StrictID, Pos: pos, DocOnly: p.docOnlyMemo(r)}
+	k := MemoKey{Rule: r.StrictID, Pos: pos}
 	if len(r.Vars) > 0 {
 		k.Env = p.memoEnv(r)
 	}
@@ -159,9 +326,9 @@ func (p *Parser) advanced(t *MemoTable, e *MemoEntry) bool {
 // LinkStrict sets the StrictID of each rule of rules, the rules by ID of the program of a recovery
 // pass that inserts missing tokens or not as inserts says, to the ID of the rule of strict, the rules
 // of its strict program by ID, with the same name and Novalue, when both are pass-independent in
-// that pass, and to -1 otherwise. The Missing and Recovers facts of the rules of
-// every backend are exact: a VM program takes them from the marks of its module, which a loader
-// checks.
+// that pass, and to -1 otherwise, and records what a batch parse or a stream may take from the
+// strict entries of the rule (strictUse). The facts of the rules of every backend are exact: a VM
+// program takes them from the marks of its module.
 func LinkStrict(rules, strict []*Rule, inserts bool) {
 	type key struct {
 		name    string
@@ -177,9 +344,20 @@ func LinkStrict(rules, strict []*Rule, inserts bool) {
 		if r == nil {
 			continue
 		}
-		r.StrictID = -1
-		if id, ok := ids[key{r.Name, r.Novalue}]; ok && r.PassIndependent(inserts) {
-			r.StrictID = id
+		r.StrictID, r.strictUse = -1, 0
+		id, ok := ids[key{r.Name, r.Novalue}]
+		if !ok || !r.PassIndependent(inserts) {
+			continue
+		}
+		r.StrictID, r.strictUse = id, useLinked
+		if r.AdoptableIn(inserts) {
+			r.strictUse |= useAdopt
+		}
+		if r.AnswersDeferredIn(inserts) {
+			r.strictUse |= useAnswer
+		}
+		if r.Cycle == 0 && r.Memo && !r.Transient {
+			r.strictUse |= useEvery
 		}
 	}
 }

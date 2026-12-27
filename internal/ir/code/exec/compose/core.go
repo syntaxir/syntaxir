@@ -703,13 +703,19 @@ dependencies send it, and restores the state from before the call.`
 			// the copy and the replay of recovered errors included, except the work of moving an entry and its
 			// value after an edit, which opens its own region.
 			work(b, C("rule.docOnlyMemo", r), func(b *Builder) {
-				// A call whose result the strict memo that a recovery pass reads holds is not deferred: its
-				// begin reuses the result (rule.strictHit). Any other call is deferred as in any parse.
-				// firstCall comes first, so that the record of first calls counts every call, those that
-				// the strict memo answers included, as in the recovery pass with an empty memo.
-				b.Set("direct", Bin("||", And(Not(C("rule.memo", r)), Not(C("rule.leader", r))), And(C("firstCall", r), Not(C("rule.strictHit", r, L("min"))))))
+				b.Set("direct", direct())
 			})
 			b.If(L("direct"), func(b *Builder) {
+				if !doc {
+					// A deferred call of the recovery pass may take the result of the strict pass
+					// (rule.deferredAnswer). It is asked after firstCall, so that the record of first calls
+					// counts every call, as in the recovery pass that reads no strict entry. A Document defers no
+					// call.
+					b.If(C("rule.answersDeferred", r), func(b *Builder) {
+						b.SetN([]Place{{Name: "v"}, {Name: "ok"}, {Name: "hit"}}, C("rule.deferredAnswer", r, L("min")))
+						b.If(L("hit"), ret)
+					})
+				}
 				unmemoized(b)
 			})
 			b.Let("st", C("call.state"))
@@ -727,8 +733,8 @@ dependencies send it, and restores the state from before the call.`
 	engineCallDoc := m.AddFunc("engineCallDoc", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(true))
 	engineCall := m.AddFunc("engineCall", []Param{P("r", rule), P("min", TInt)}, result, engine, engineBody(false))
 	engineCall.Doc = `engineCall calls rule r at binding level min in the engine: unmemoized while its
-memoization is deferred, and otherwise between the begin and the end of the split call protocol,
-growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
+memoization is deferred, unless the strict memo of a recovery pass answers it, and otherwise
+between the begin and the end of the split call protocol, growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
 engineCallDoc instead, which is decided by one test of a field that the parse sets once.`
 	engineCallDoc.Doc = `engineCallDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
 Document work and no Compute limit counts it: the memo
