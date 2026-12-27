@@ -598,8 +598,10 @@ func docUnitDiffs(t *testing.T, mut state.Tuning) []string {
 }
 
 // TestDocumentRecoveryUnits checks that the first parse of a Document with recovery enabled counts at
-// most the units of a parse from scratch of its text, on every backend: its recovery pass, when it
-// fails, builds and counts no final error. The mutant that builds it is caught.
+// most the units of a parse from scratch of each text of the docCases, on every backend: its recovery
+// pass, when it fails, builds and counts no final error. The mutant that builds it is caught. The
+// specification promises the comparison of the strict pass alone; that of the recovery pass holds for
+// these texts, and TestDocumentRecoveryHiddenWalks has one where it is not promised.
 func TestDocumentRecoveryUnits(t *testing.T) {
 	t.Parallel()
 	for _, diff := range docUnitDiffs(t, state.Tuning{}) {
@@ -979,15 +981,15 @@ func strictMemoState(d interface{ Memo() *state.MemoTable }) []string {
 // and the strict pass counts what that Document counts. The first parse is of valid text, so the
 // recovery memo is empty when an edit on the last line makes the text invalid, and the recovery
 // pass reads the strict entries of word on every line, each with the edit pending, which the strict
-// pass does not look up. The mutant whose reads stamp those entries and apply the edit to them in
-// place, so that a later strict pass finds what it would not find with recovery off, is caught.
+// pass does not look up. The mutants whose reads stamp those entries, apply the edit to them in place,
+// or both, are caught.
 func TestDocumentRecoveryStrictReadOnly(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, linesGrammar)
 	valid := strings.Repeat("ab\n", 100)
 	edits := []string{"1", "2", "a", "1"}
 	for _, b := range docBackends {
-		for _, mut := range []int{0, state.DocPassStrictReadWrites} {
+		for _, mut := range []int{0, state.DocPassStrictReadWrites, state.DocPassStrictStamps, state.DocPassStrictAdvances} {
 			on, err := prog.NewDocumentWith("main", valid, docRecovering(b, state.Tuning{DocPassMut: mut}))
 			if err != nil {
 				t.Fatal(err)
