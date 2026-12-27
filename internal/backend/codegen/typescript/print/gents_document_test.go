@@ -334,7 +334,7 @@ var documentMutants = []struct {
 	// The parses read the whole buffer, with the room after the text.
 	{"units with the room", "return this.buf.subarray(0, this.size);", "return this.buf;", 1},
 	// No result is kept between parses.
-	{"memo not kept", "d.slots = document.slots;", "", 1},
+	{"memo not kept", "d.slots = memo.slots;", "", 1},
 	// A result whose examined input reaches into an edit is kept as it is.
 	{"edit ignores examined input", "if (examined <= log[i]!.start) {", "if (true) {", 2},
 	// A result after an edit keeps its old end.
@@ -364,7 +364,7 @@ for (const [s, e, r] of [[0, 1, "s"], [4, 5, "x"]]) {
   console.log(d.text(), marshal(a.node) === marshal(f.node) && String(a.error) === String(f.error), JSON.stringify(d.stats()));
 }
 `
-	want := "s12;? true {\"evaluated\":2,\"reused\":1,\"memoHits\":1,\"resumedElements\":0}\ns12;x true {\"evaluated\":3,\"reused\":0,\"memoHits\":0,\"resumedElements\":0}\n"
+	want := "s12;? true {\"evaluated\":2,\"reused\":1,\"memoHits\":1,\"resumedElements\":0,\"strict\":{\"evaluated\":2,\"reused\":1,\"memoHits\":1,\"resumedElements\":0},\"recovery\":{\"evaluated\":0,\"reused\":0,\"memoHits\":0,\"resumedElements\":0}}\ns12;x true {\"evaluated\":3,\"reused\":0,\"memoHits\":0,\"resumedElements\":0,\"strict\":{\"evaluated\":3,\"reused\":0,\"memoHits\":0,\"resumedElements\":0},\"recovery\":{\"evaluated\":0,\"reused\":0,\"memoHits\":0,\"resumedElements\":0}}\n"
 	run := func(mutate func(string) string) string {
 		return codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Document: true}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
 			code, err := codegentest.GenerateTSBundle(g, opts)
@@ -413,7 +413,7 @@ for (const edit of [null, [3, 5, "xy"]]) {
     s.memoHits === exits.filter((e) => e.memo).length, s.evals === stats.evaluated, s.memoHits === stats.memoHits, JSON.stringify(stats));
 }
 `
-	want := "true 1 true true true true true {\"evaluated\":11,\"reused\":0,\"memoHits\":0,\"resumedElements\":0}\ntrue 1 true true true true true {\"evaluated\":3,\"reused\":4,\"memoHits\":4,\"resumedElements\":0}\n"
+	want := "true 1 true true true true true {\"evaluated\":11,\"reused\":0,\"memoHits\":0,\"resumedElements\":0,\"strict\":{\"evaluated\":11,\"reused\":0,\"memoHits\":0,\"resumedElements\":0},\"recovery\":{\"evaluated\":0,\"reused\":0,\"memoHits\":0,\"resumedElements\":0}}\ntrue 1 true true true true true {\"evaluated\":3,\"reused\":4,\"memoHits\":4,\"resumedElements\":0,\"strict\":{\"evaluated\":3,\"reused\":4,\"memoHits\":4,\"resumedElements\":0},\"recovery\":{\"evaluated\":0,\"reused\":0,\"memoHits\":0,\"resumedElements\":0}}\n"
 	run := func(mutate func(string) string) string {
 		return codegentest.RunTSGrammarScriptBundle(t, g, script, common.GenOptions{Start: "main", Document: true, Observability: true}, func(g *ast.Grammar, opts common.GenOptions) ([]byte, error) {
 			code, err := codegentest.GenerateTSBundle(g, opts)

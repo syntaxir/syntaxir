@@ -94,7 +94,8 @@ func TestGeneratedTSBudgetControlRecoveredMemoReplay(t *testing.T) {
 	// Prewarm an empty-error memo so slot allocation is common to both routes. The lookaheads
 	// store and replay recovered errors that their ends discard; the call after them reports its own.
 	// Storing the errors costs a unit for each, and replaying them a constant: main replays them
-	// once more than fast, within 128 units of it.
+	// once more than fast, within 128 units of it. Each parse fails its strict pass first, whose error
+	// leads the 512 recovered ones.
 	src := `rule main = &seed &seed &recovered &recovered &recovered recovered $$
 
 rule fast = &seed &seed &recovered &recovered recovered $$
@@ -119,16 +120,18 @@ function minimum(fits:(n:number)=>boolean):number {
 }
 for(const unit of [p.CodePoints,p.Bytes]) {
  const input="a?".repeat(512),ordinary=p.parse(input,unit),active=p.parseWithOptions(input,{unit,signal:{aborted:false}});
- check(ordinary.node!==null&&active.node!==null&&ordinary.error instanceof p.SyntaxErrors&&active.error instanceof p.SyntaxErrors&&active.error.errors.length===512&&stable(active.node)===stable(ordinary.node)&&active.error.message===ordinary.error.message,"memo hit across lookahead states preserves recovered errors and output");
- for(let i=0;i<512;i++)check(active.error.errors[i]?.pos===i*2+1,"memo replay preserves error positions and order");
- const freshBudget=minimum(n=>{const r=p.parseRuleWithOptions("fresh",input,{unit,limits:{compute:n}});return r.node!==null&&r.error instanceof p.SyntaxErrors&&r.error.errors.length===512});
+ check(ordinary.node!==null&&active.node!==null&&ordinary.error instanceof p.SyntaxErrors&&active.error instanceof p.SyntaxErrors&&active.error.errors.length===513&&stable(active.node)===stable(ordinary.node)&&active.error.message===ordinary.error.message,"memo hit across lookahead states preserves recovered errors and output");
+ // The strict pass's error, where the first lookahead fails, leads the recovered errors.
+ check(active.error.errors[0]?.pos===0,"the strict error leads");
+ for(let i=0;i<512;i++)check(active.error.errors[i+1]?.pos===i*2+1,"memo replay preserves error positions and order");
+ const freshBudget=minimum(n=>{const r=p.parseRuleWithOptions("fresh",input,{unit,limits:{compute:n}});return r.node!==null&&r.error instanceof p.SyntaxErrors&&r.error.errors.length===513});
  const snapshot=p.parseRuleWithOptions("fast",input,{unit,limits:{compute:freshBudget+128}});
  check(snapshot.node===null&&snapshot.error instanceof p.ParseInterruptionError&&snapshot.error.kind==="compute-limit","recovered memo snapshots consume spend beyond unretained errors");
- const baseline=minimum(n=>{const r=p.parseRuleWithOptions("fast",input,{unit,limits:{compute:n}});return r.node!==null&&r.error instanceof p.SyntaxErrors&&r.error.errors.length===512});
+ const baseline=minimum(n=>{const r=p.parseRuleWithOptions("fast",input,{unit,limits:{compute:n}});return r.node!==null&&r.error instanceof p.SyntaxErrors&&r.error.errors.length===513});
  const replayed=p.parseWithOptions(input,{unit,limits:{compute:baseline+128}});
- check(replayed.node!==null&&replayed.error instanceof p.SyntaxErrors&&replayed.error.errors.length===512,"a memo replay of recovered errors costs a constant, not a unit for each error");
+ check(replayed.node!==null&&replayed.error instanceof p.SyntaxErrors&&replayed.error.errors.length===513,"a memo replay of recovered errors costs a constant, not a unit for each error");
  const retry=p.parseWithOptions(input,{unit,limits:{compute:0}});
- check(retry.node!==null&&retry.error instanceof p.SyntaxErrors&&retry.error.errors.length===512,"fresh recovered memo retry");
+ check(retry.node!==null&&retry.error instanceof p.SyntaxErrors&&retry.error.errors.length===513,"fresh recovered memo retry");
 }
 `
 	runTypedTSFixture(t, src, consumer, common.GenOptions{Start: "main", Types: true, Recognize: true}, "")
