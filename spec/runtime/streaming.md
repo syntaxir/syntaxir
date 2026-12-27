@@ -186,16 +186,21 @@ with the first element of its recovery pass, before the element; when the
 recovery pass delivers no element, at the end of the stream, before its result.
 The first recovered error that equals it, if there is one, is no diagnostic: it
 is not listed, the diagnostic callback never receives it and a
-[diagnostic limit](#recovered-errors) does not count it.
-When the recovery pass fails, the stream ends with the syntax error of the strict
-pass, and the elements delivered before stay delivered.
+[diagnostic limit](#recovered-errors) does not count it. Later errors that equal
+it are kept.
+When the recovery pass fails with a syntax error or stops at the limit of missing
+tokens, the stream ends with the syntax error of the strict pass; any other stop
+of that pass ends the stream with its own error. The elements delivered before
+stay delivered.
 
 The compute units of both passes add up, as for a batch parse
 ([Compute Units](parsing.md#compute-units)). An explicit `Compute` limit applies
 to the sum, and the default budget of a stream applies to each pass on its own
-([Default Limits](parsing.md#default-limits)). The recovery pass reads the strict pass's memo entries of
+([Default Limits](parsing.md#default-limits)). The recovery pass reads the
+strict pass's memo entries of
 [pass-independent rules](parsing.md#pass-independent-rules) that start at or
-after the commit point. A finite `Memory` is a hard bound, and what a parse keeps
+after the position of the checkpoint it continues from, and none that starts
+before it. A finite `Memory` is a hard bound, and what a parse keeps
 for a possible recovery pass counts against it: the checkpoint and, for a reader,
 the input that the recovery pass would read again. When keeping them would push
 the count past `Memory`, the parse releases them, which lowers the
