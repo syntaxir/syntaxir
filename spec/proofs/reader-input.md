@@ -387,7 +387,8 @@ input.
   on a committed path and at the start of each committed frame. It is held
   until the expression matches, until an expression around it that goes on
   after a failure releases it, or until the call of its frame returns
-  (`flow.anchor`, `flow.unanchor`). While it is held it keeps $s$ with its
+  ([Reader Input](../runtime/parsing.md#reader-input), `flow.anchor`,
+  `flow.unanchor`). While it is held it keeps $s$ with its
   line and column, the memo entries and first-call sets at $s$, those
   stored there after the window passed $s$ included, and, for the anchor of a
   choice, the units in $[s, s + k)$, with $k$ as in (C).
@@ -409,23 +410,23 @@ input.
   bytecode ([Reader Input](../runtime/parsing.md#reader-input)).
 - **(W7) Insertions.** A commit point $c$ of a parse with insertion keeps the
   count of attempted insertions and the insertions on the path at or after
-  $c$, and drops those before $c$, as a stream commit does ([Missing
-  Tokens](../runtime/streaming.md#missing-tokens)).
+  $c$, and drops those before $c$, as a stream commit does ([Reader
+  Input](../runtime/parsing.md#reader-input), [Missing
+  Tokens](../runtime/streaming.md#missing-tokens)). What it drops of an
+  insertion is the record by which a site inserts at most once for an
+  activation at a position; the inserted values and the recovered errors stay
+  in the result.
 
-(W1) and (W6) are stated in the parsing specification. Of (W2) it states,
-as the contract of `flow.commit` does, the drop of the input; that the parse
-may drop the memo entries, the first-call sets, the records and the slot marks
-below $c$ is stated nowhere yet. Of (W3) the contract of `flow.anchor` states
-the anchor at the start of an expression on a committed path, with its
-position, its memo entries and the kept input of a choice; the anchor at the
-start of a committed frame, the line and column of an anchor and its
-first-call sets are not stated. Of (W7) the streaming specification states
-what a stream commit keeps and not that it drops the rest, and it states
-nothing of a reader commit. No commit of a backend drops insertions yet; a
-parse that keeps them drops less than (W7) allows, so the theorem holds of it
-as it is, and the drop decides only its memory. So the specification must
-state the rest of (W2), (W3) and (W7), and (W4) and (W5), as rules of the
-runtimes.
+(W1) to (W3) and (W5) to (W7) are stated in [Reader
+Input](../runtime/parsing.md#reader-input) of the parsing specification, and
+(W7) for a stream commit in [Missing
+Tokens](../runtime/streaming.md#missing-tokens). Of (W4) it states the first
+sentence: that a failure which becomes the farthest at a position the window
+has passed takes the line and column of the anchor there, and keeps them when
+the anchor is released, is a rule of the runtimes that it must state too. No
+commit of a backend drops insertions yet; a parse that keeps them drops less
+than (W7) allows, so the theorem holds of it as it is, and the drop decides
+only its memory.
 
 ## Theorem (Reader Parses Follow String Parses)
 
