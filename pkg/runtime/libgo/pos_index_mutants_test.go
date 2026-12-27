@@ -20,14 +20,25 @@ var posMutants = []struct {
 	{"an observer's conversion raises the counted bound", "pos_index.go", "func (x *posIndex) ", "observedPosition", "x.build(b)", "x.count(b)"},
 	{"a conversion of the parse does not raise the counted bound", "pos_index.go", "func (x *posIndex) ", "position", "x.count(b)", "x.build(b)"},
 	{"a validity test builds without counting", "pos_index.go", "func (x *posIndex) ", "valid", "x.ensure(end - 1)", "x.build((end - 1) >> posBlockBits)"},
-	{"the inverse builds without counting", "pos_index.go", "func (x *posIndex) ", "offset", "x.ensure(b << posBlockBits)", ""},
+	{"the inverse builds without counting", "pos_index.go", "func (x *posIndex) ", "offset", "x.find(pos)\n\tx.ensure(off)", "x.find(pos)"},
 	{"the position of the start of the input counts a block", "pos_index.go", "func (x *posIndex) ", "position", "off == 0", "off < 0"},
 	{"the offset of the start of the input counts a block", "pos_index.go", "func (x *posIndex) ", "offset", "pos == 0 || ", ""},
 	{"the ASCII prefix extends over blocks that only an observer built", "pos_index.go", "func (x *posIndex) ", "count", "x.ascii>>posBlockBits < x.counted", "x.ascii>>posBlockBits < len(x.counts)"},
 	{"the ASCII prefix takes an invalid block", "pos_index.go", "func (x *posIndex) ", "count", "x.counts[k]&posInvalid != 0 || ", ""},
 	{"the ASCII prefix takes a block whose last byte leads a carried character", "pos_index.go", "func (x *posIndex) ", "count", " || x.src[end-1] >= utf8.RuneSelf", ""},
 	{"a trace converts as the parse does", "lib.go", "func (p *Parser) ", "observedPosition", "return p.idx.observedPosition(off)", "return p.idx.position(off)"},
+	{"a select skips a half word that ends with its character", "pos_index.go", "func ", "selectBit", "k >= n", "k > n"},
 	{"the ASCII prefix takes the end of the input before its block is counted", "pos_index.go", "func (x *posIndex) ", "count", "end == n && n>>posBlockBits < x.counted", "end == n"},
+	{"a stream builds a block before its bytes are loaded", "stream_index.go", "func (s *streamInput) ", "extend", "n := len(w) >> posBlockBits", "n := (len(w) + posBlock - 1) >> posBlockBits\n\t\tw = append(w[:len(w):len(w)], make([]byte, posBlock)...)[:max(len(w), n<<posBlockBits)]"},
+	{"a stream builds a block before its last character is decided", "stream_index.go", "func (s *streamInput) ", "extend", "n--", "_ = n"},
+	{"a stream keeps the blocks below its base", "stream.go", "func (p *Parser) ", "streamDiscard", "s.index.drop(keep)", "keep = min(keep, s.index.from)"},
+	{"a stream counts the blocks below its last commit point", "stream_index.go", "func (s *streamInput) ", "indexBytes", "max(s.index.first, max(s.textFloor-1, 0)>>posBlockBits)", "s.index.first"},
+	{"a stream counts only the blocks that are decided", "stream_index.go", "func (p *Parser) ", "streamConvert", "off>>posBlockBits+1", "min(off>>posBlockBits+1, x.from>>posBlockBits+len(x.counts))"},
+	{"an observer's conversion of a stream counts", "stream_index.go", "func (p *Parser) ", "streamConvert", "if !observer {", "{"},
+	{"a stream converts an offset before its repetition through the window", "stream_index.go", "func (p *Parser) ", "streamConvert", "off <= len(s.prefix.src)", "false"},
+	{"the lines of a stream that discarded input come from the table of its whole input", "stream.go", "func (p *Parser) ", "streamLineCol", "s.eof && s.lineRef == 0", "s.eof && s.base == 0"},
+	{"the line feeds between a stream's window start and its commit point count twice", "stream.go", "func (p *Parser) ", "streamLineCol", "max(s.nlScanned, s.lineRef)", "max(s.nlScanned, s.base)"},
+	{"a commit that the copy of the input before the repetition converts leaves the index behind", "stream.go", "func (p *Parser) ", "streamDiscard", "s.extend(floor)", ""},
 	{"the lead bytes of a word are gathered in reverse", "pos_index.go", "func ", "leadMask", "0x0102040810204080", "0x8040201008040201"},
 	{"a decoded offset counts from the block's start", "budget.go", "func (p *Parser) ", "decodedOffset", "p.idx.firstStart(off)", "off >> posBlockBits << posBlockBits"},
 	{"a chunk's block counts from the text's start", "document_text.go", "func (c *docChunk) ", "indexChunk", "chars := 0", "chars := c.start"},
@@ -38,7 +49,7 @@ var posMutants = []struct {
 
 // posIndexTests selects the tests that hold the position index: the index tests, the Document text tests
 // and the decoded text tests.
-const posIndexTests = "^(TestPosIndex|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestPositionOrders|TestStreamPositionMatchesScan|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$"
+const posIndexTests = "^(TestPosIndex|TestLeadMask|TestPosIndexCounted|TestDecodedTextAfterCarry|TestObservedPositionCountsNothing|TestTextInPlace|TestPositionIndexOnDemand|TestPositionOrders|TestStreamIndex|TestStreamIndexObserved|TestStreamCommitAtRepetition|TestStreamLineColMatchesScan|TestStreamLineColAfterDiscard|TestStreamPositionMatchesScan|TestStreamIndexPrefix|TestStreamIndexMemory|TestStreamPositionBelowCommitFails|TestDocumentEditSplicesText|TestDocumentEditTextEdges)$"
 
 // TestPosIndexMutants is the proof that the index tests (pos_index_test.go), the Document text tests
 // and the decoded text tests hold the position index: with the source of each mutant, one fails, and

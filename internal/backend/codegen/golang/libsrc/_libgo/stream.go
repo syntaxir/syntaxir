@@ -20,7 +20,7 @@ import (
 // streamInput is the input of a stream parse. It reads the bytes of its reader into one window in
 // both position units, as a batch parse reads its string in place: the parse's offsets are absolute
 // byte offsets from the start of the stream, and in code points a parse converts them to positions
-// where it reports them (streamPosition). The window holds the input from base on, read from the
+// where it reports them (streamConvert). The window holds the input from base on, read from the
 // reader as matching needs it. The generated input fields (Src and n) stay empty, so inlined fast
 // paths fall back to the stream-aware peek and literal matching.
 //
@@ -32,15 +32,11 @@ type streamInput struct {
 	// ascii is the end of the prefix of the stream that is all ASCII as far as it is loaded: in code
 	// points every offset below it is its own position (Parser.posFast).
 	ascii int
-	// marks are character boundaries of the window in ascending order of offset, each with its
-	// position in code points, about one per posBlock bytes up to the furthest conversion, from the
-	// floor of the conversions on (the last commit point that discarded input); cur is the boundary
-	// of the last conversion, from which the next one at or after it counts.
-	marks []streamMark
-	cur   streamMark
+	// index converts the offsets of the window past the ASCII prefix in code points.
+	index windowIndex
 	// prefix indexes a copy of the input before the streaming repetition, where it is not all ASCII
-	// (StreamStart): the ranges that enclose the repetition begin there, and their nodes are built
-	// after commits have discarded that input.
+	// (StreamStart), built whole: the ranges that enclose the repetition begin there, and their
+	// nodes are built after commits have discarded that input.
 	prefix posIndex
 	// textFloor is the last commit point (stream.cutText): no text of a node begins before it
 	// (rangeText), and text cuts every range at it, whatever input before it the buffer still holds,
@@ -100,9 +96,6 @@ type streamTextSnapshot struct {
 	base, end int
 	source    string
 }
-
-// streamMark is a character boundary of a stream's window and its position in code points.
-type streamMark struct{ off, pos int }
 
 // unitsReader is the reader of a stream whose parse counts logical compute units and observes a
 // context or a memory limit. A read of the caller's reader is no event: it counts no unit. Before the
@@ -222,10 +215,11 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 // use; elements allocate their nodes from chunks of their own.
 func (p *Parser) StreamStart() {
 	if s := p.Stream; p.unit == sxirinput.CodePoints && p.Pos > s.ascii {
-		if s.base != 0 {
-			panic(fatal{fmt.Errorf("internal error: the stream discarded input at %d before its repetition", s.base)})
+		if s.lineRef != 0 {
+			panic(fatal{fmt.Errorf("internal error: the stream discarded input at %d before its repetition", s.lineRef)})
 		}
 		s.prefix.reset(string(s.bs[:p.Pos]))
+		s.prefix.ensure(p.Pos)
 	}
 	if nodeFrameScratch {
 		p.Stream.scratch = p.FrameTop()
@@ -529,10 +523,16 @@ func (it *StreamPull[T]) Close() {
 
 // streamDiscard discards the input before keep, the unit before a commit point (streamCommit),
 // which stays for a line start test there. The window holds read-ahead input, so it is compacted only
-// once at least half of it can go. The commit point keep+1, a character boundary, becomes the floor
-// of the conversions and the reference of lines and columns.
+// once at least half of it can go, down to the block of the position index that holds keep. The commit
+// point keep+1, a character boundary, becomes the floor of the conversions and the reference of lines
+// and columns.
 func (p *Parser) streamDiscard(keep int) {
 	s := p.Stream
+	if p.unit == sxirinput.CodePoints {
+		// Every commit point converts, whether or not it discards input, so that the blocks that the
+		// parse has needed do not depend on how the input arrives.
+		p.position(keep + 1)
+	}
 	n := keep - s.base
 	if n <= 0 || 2*n < len(s.bs) {
 		return
@@ -544,16 +544,13 @@ func (p *Parser) streamDiscard(keep int) {
 	k, _ := slices.BinarySearch(s.nlStarts, floor+1)
 	s.nlStarts = s.nlStarts[:copy(s.nlStarts, s.nlStarts[k:])]
 	if p.unit == sxirinput.CodePoints {
-		m := streamMark{floor, p.streamPosition(floor)}
-		k := 0
-		for k < len(s.marks) && s.marks[k].off <= floor {
-			k++
+		keep &^= posBlock - 1
+		if floor > s.ascii {
+			// The copy of the input before the repetition can have answered the conversion above.
+			s.extend(floor)
+			s.index.drop(keep)
 		}
-		s.marks = append(s.marks[:1], s.marks[k:]...)
-		s.marks[0] = m
-		if s.cur.off < floor {
-			s.cur = m
-		}
+		n = keep - s.base
 	}
 	s.bs = s.bs[:copy(s.bs, s.bs[n:])]
 	s.base = keep
@@ -619,7 +616,7 @@ func (p *Parser) streamFill(n int) bool {
 		(p.units.adaptive && defaultBudget(uint64(n)) > p.units.limit || s.maxInput > 0 && n > s.maxInput) {
 		// A character is at least one byte, so the units demanded are at most n: only a demand
 		// that n would raise the budget for or fail is counted.
-		u = p.streamPosition(n-1) + 1
+		u = p.position(n-1) + 1
 	}
 	p.unitsDemand(u)
 	ok := p.streamFillTo(n)
@@ -648,7 +645,7 @@ func (p *Parser) streamUnits(off int) int {
 	if p.unit == sxirinput.Bytes || off <= p.posFast {
 		return off
 	}
-	return p.streamPosition(off)
+	return p.position(off)
 }
 
 // streamFillTo loads the stream up to the offset n and reports whether it holds it; a failed reader
@@ -696,89 +693,6 @@ func (p *Parser) streamRead() {
 			p.setFast(s.ascii)
 		}
 	}
-}
-
-// streamPosition returns the position in code points of the offset off of the stream, in the input
-// before the streaming repetition or at or after the floor of the conversions: the number of characters that start before it, each byte that is
-// not part of a valid UTF-8 sequence counting as one, as decoding counts them. An offset past the
-// input counts the end of the input as the unit at its position.
-func (p *Parser) streamPosition(off int) int {
-	s := p.Stream
-	if end := s.loaded(); off > end {
-		return p.streamPosition(end) + off - end
-	}
-	if len(s.marks) == 0 {
-		s.marks = append(s.marks, streamMark{})
-	}
-	if off <= s.ascii {
-		return off
-	}
-	if off <= len(s.prefix.src) {
-		return s.prefix.position(off)
-	}
-	from := s.cur
-	if off < from.off {
-		k, _ := slices.BinarySearchFunc(s.marks, off+1, func(m streamMark, t int) int { return m.off - t })
-		if k == 0 {
-			panic(fatal{fmt.Errorf("internal error: the position of offset %d before the commit point %d", off, s.marks[0].off)})
-		}
-		from = s.marks[k-1]
-	}
-	i, n := from.off, from.pos
-	for i < off {
-		b := s.bs[i-s.base:]
-		size := 1
-		if b[0] >= utf8.RuneSelf {
-			if !s.eof && !utf8.FullRune(b) {
-				// A character that the stream has not decided yet starts before off: the parse
-				// reads at boundaries only and has examined it whole, so it ends at or past off.
-				return n + 1
-			}
-			_, size = utf8.DecodeRune(b)
-		}
-		i += size
-		n++
-		if last := s.marks[len(s.marks)-1]; i-last.off >= posBlock && i > last.off {
-			s.marks = append(s.marks, streamMark{i, n})
-		}
-	}
-	// i is the first boundary at or after off; no character starts in [off, i).
-	if i >= s.cur.off {
-		s.cur = streamMark{i, n}
-	}
-	return n
-}
-
-// streamOffset returns the offset of the position pos in code points of the stream, the inverse of
-// streamPosition: a position past the input loaded is as far past its end; a position before the
-// floor of the conversions has an offset before it.
-func (p *Parser) streamOffset(pos int) int {
-	s := p.Stream
-	if len(s.marks) == 0 {
-		s.marks = append(s.marks, streamMark{})
-	}
-	from := s.cur
-	if pos < from.pos {
-		k, _ := slices.BinarySearchFunc(s.marks, pos+1, func(m streamMark, t int) int { return m.pos - t })
-		if k == 0 {
-			return s.marks[0].off - 1
-		}
-		from = s.marks[k-1]
-	}
-	i, n, end := from.off, from.pos, s.loaded()
-	for n < pos && i < end {
-		size := 1
-		if b := s.bs[i-s.base:]; b[0] >= utf8.RuneSelf {
-			_, size = utf8.DecodeRune(b)
-		}
-		i += size
-		n++
-	}
-	if n < pos {
-		// A position past the loaded input, as streamPosition counts it.
-		return end + pos - n
-	}
-	return min(i, end)
 }
 
 // settled reports whether the stream has read all it can: at the end of the input, or once the reader
@@ -1132,9 +1046,9 @@ func (p *Parser) streamCopy(start, end int) string {
 // that last discarded input (lineRef), the column in the unit.
 func (p *Parser) streamLineCol(pos int) (int, int) {
 	s := p.Stream
-	if s.eof && s.base == 0 {
-		// The whole input is loaded: look the line up in a table of line starts, built on first
-		// use, instead of scanning for each error.
+	if s.eof && s.lineRef == 0 {
+		// The whole input is loaded and none was discarded: look the line up in a table of line
+		// starts, built on first use, instead of scanning for each error.
 		if s.lines == nil {
 			s.lines = []int{0}
 			for i, b := range s.bs {
@@ -1157,7 +1071,8 @@ func (p *Parser) streamLineCol(pos int) (int, int) {
 	// A stream window: scan each byte once, whatever the order of the queries, and look the
 	// offset up in the line starts found so far. A line feed is one byte in either unit.
 	pos = max(min(pos, s.loaded()), s.lineRef)
-	s.nlScanned = max(s.nlScanned, s.base)
+	// baseLine counts the line feeds before lineRef, some of which the window can still hold.
+	s.nlScanned = max(s.nlScanned, s.lineRef)
 	for ; s.nlScanned < pos; s.nlScanned++ {
 		if s.bs[s.nlScanned-s.base] == '\n' {
 			s.nlStarts = append(s.nlStarts, s.nlScanned+1)
@@ -1177,5 +1092,5 @@ func (p *Parser) streamUnitsIn(start, end int) int {
 	if p.unit == sxirinput.Bytes || end <= p.posFast {
 		return end - start
 	}
-	return p.streamPosition(end) - p.position(start)
+	return p.position(end) - p.position(start)
 }

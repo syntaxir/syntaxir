@@ -58,11 +58,7 @@ func (c *docChunk) byteAt(i int) int {
 		return len(c.s)
 	}
 	b := sort.Search(c.blocks(), func(k int) bool { return c.blockCount(k) > i }) - 1
-	m := c.index[b]
-	for k := i - c.blockCount(b); k > 0; k-- {
-		m &= m - 1
-	}
-	return b<<posBlockBits + bits.TrailingZeros64(m)
+	return b<<posBlockBits + selectBit(c.index[b], i-c.blockCount(b))
 }
 
 // position returns the unit of c at its byte offset rel (0 <= rel <= len(c.s)), a character boundary.

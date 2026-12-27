@@ -2672,7 +2672,7 @@ func (p *Parser) atSlow(off int) int32 {
 func (p *Parser) positionSlow(off int) int {
 	switch d := p.Document; {
 	case p.Stream != nil:
-		return p.streamPosition(off)
+		return p.streamConvert(off, false)
 	case off > len(p.Src):
 		// An examined end past the input counts the end of the input as the unit at its position.
 		return p.position(len(p.Src)) + off - len(p.Src)
@@ -2694,10 +2694,12 @@ func (p *Parser) observedPosition(off int) int {
 	if off < p.posFast {
 		return off
 	}
-	if p.Stream != nil || p.Document != nil {
-		return p.positionSlow(off)
-	}
-	if off > len(p.Src) {
+	switch {
+	case p.Stream != nil:
+		return p.streamConvert(off, true)
+	case p.Document != nil && off <= len(p.Src):
+		return p.Document.positionOf(off)
+	case off > len(p.Src):
 		return p.observedPosition(len(p.Src)) + off - len(p.Src)
 	}
 	return p.idx.observedPosition(off)

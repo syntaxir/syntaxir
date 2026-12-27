@@ -125,7 +125,7 @@ func (a *frameScratch) bytes() uint64 {
 }
 
 // heldBytes returns the bytes of the storage measured from its state: the chunks of a Document's
-// text, a stream's window, its conversion marks and the tables of line starts by their
+// text, a stream's window, its position index and the tables of line starts by their
 // length, the position index, the working stacks by their capacity, and the context tables and skip-run records by the
 // counts they keep.
 func (p *Parser) heldBytes() uint64 {
@@ -136,7 +136,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(len(d.chunks))*uint64(unsafe.Sizeof(docChunk{})) + uint64(d.indexWords)*8
 	}
 	if s := p.Stream; s != nil {
-		n += uint64(len(s.bs)) + uint64(len(s.marks))*2*intBytes + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
+		n += uint64(len(s.bs)) + s.indexBytes() + uint64(s.reader.Size()) + uint64(cap(s.lines))*8
 		n += uint64(cap(s.nlStarts))*intBytes + uint64(cap(s.tail.errors))*ptrBytes + s.tail.bytes
 	}
 	if p.Env != nil && (p.g == nil || p.Env != p.g.initEnv) {

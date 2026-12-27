@@ -272,14 +272,30 @@ func (x *posIndex) offset(pos int) int {
 		x.ensure(len(x.src))
 		return len(x.src)
 	}
-	// The block in which the character pos starts: the last whose count is at most pos.
+	off := x.find(pos)
+	x.ensure(off)
+	return off
+}
+
+// find returns the offset of the character at the position pos, which starts in a block built.
+func (x *posIndex) find(pos int) int {
+	// The block in which the character starts: the last whose count is at most pos.
 	b := sort.Search(len(x.counts), func(i int) bool { return int(x.counts[i]&posCountMask) > pos }) - 1
-	x.ensure(b << posBlockBits)
-	m := x.starts[b]
-	for k := pos - int(x.counts[b]&posCountMask); k > 0; k-- {
-		m &= m - 1
+	return b<<posBlockBits + selectBit(x.starts[b], pos-int(x.counts[b]&posCountMask))
+}
+
+// selectBit returns the index of the bit of m that has k set bits below it, k less than the number of
+// bits set, halving the word that holds it.
+func selectBit(m uint64, k int) int {
+	i := 0
+	for w := posBlock / 2; w > 0; w /= 2 {
+		if n := bits.OnesCount64(m & lowBits(w)); k >= n {
+			k -= n
+			m >>= uint(w)
+			i += w
+		}
 	}
-	return b<<posBlockBits + bits.TrailingZeros64(m)
+	return i
 }
 
 // valid reports whether the input in [start, end) is valid UTF-8, so that its text is the slice of
