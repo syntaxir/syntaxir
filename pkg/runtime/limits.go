@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 )
 
 // Unlimited is the value of a limit that disables it. Every field of Limits is a uint64 and
@@ -75,9 +77,9 @@ const (
 // encoding; Encoding is empty otherwise. For LimitDepth, Limit is the resolved Depth limit,
 // Used is the depth reached (the limit) and Requested is one, the nested call that would exceed
 // it. For LimitMemory, Used is the count of bytes at the check that failed and Requested is zero,
-// since memory is checked at polls rather than reserved, except in the stop of a parse that
-// released what it kept for a recovery pass, whose Requested is the increase in the count since
-// the previous check.
+// since memory is checked at polls rather than reserved. The exception is the stop of a parse that
+// released what it kept for a recovery pass, a stop of that pass: its Used is the count at the
+// release and its Requested the increase in the count since the previous check.
 //
 // For LimitCompute, Hotspot is the rule that the Profile of the parse ranks first when the limit is
 // exceeded (Profile.Hotspot: the most evaluations at one position and level, a tie going to the
@@ -85,12 +87,19 @@ const (
 // while the parse runs and ranks it this way. It is empty without a Profile and when no rule
 // evaluated twice at a position. A parse without a Profile does not name one: run it again with
 // WithProfile to find the hotspot.
+//
+// Pass is the pass of the parse that the limit stopped (instrument.Pass), for every kind: a parse
+// with recovery enabled runs its strict pass first and its recovery pass only after a strict pass
+// that failed with a syntax error. A parse without recovery enabled, and a stop before the parse
+// starts, name the strict pass. The message of a stop in the recovery pass ends with ", in the
+// recovery pass". For LimitCompute, Used counts the units of both passes.
 type LimitError struct {
 	Kind      LimitKind
 	Limit     uint64
 	Used      uint64
 	Requested uint64
 	Hotspot   string
+	Pass      instrument.Pass
 	Encoding  string
 }
 
@@ -98,6 +107,15 @@ func (e *LimitError) Error() string {
 	if e == nil {
 		return ErrLimit.Error()
 	}
+	msg := e.message()
+	if e.Pass == instrument.PassRecovery {
+		msg += ", in the recovery pass"
+	}
+	return msg
+}
+
+// message returns the message of the stop, without the pass.
+func (e *LimitError) message() string {
 	switch e.Kind {
 	case LimitInput:
 		if e.Encoding != "" {
@@ -109,10 +127,11 @@ func (e *LimitError) Error() string {
 	case LimitMemory:
 		return fmt.Sprintf("parse memory limit exceeded: limit %d, used %d", e.Limit, e.Used)
 	}
+	msg := fmt.Sprintf("parse compute limit exceeded: limit %d, used %d, requested %d", e.Limit, e.Used, e.Requested)
 	if e.Hotspot != "" {
-		return fmt.Sprintf("parse compute limit exceeded: limit %d, used %d, requested %d, hotspot rule %s", e.Limit, e.Used, e.Requested, e.Hotspot)
+		msg += ", hotspot rule " + e.Hotspot
 	}
-	return fmt.Sprintf("parse compute limit exceeded: limit %d, used %d, requested %d", e.Limit, e.Used, e.Requested)
+	return msg
 }
 
 // Is reports whether target is ErrLimit.

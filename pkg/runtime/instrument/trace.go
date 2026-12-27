@@ -57,6 +57,52 @@ func (k *TraceKind) UnmarshalText(b []byte) error {
 	return nil
 }
 
+// Pass names a pass of a parse (spec/runtime/parsing.md#strict-first-recovery). A parse with
+// recovery enabled runs its strict pass, the parse with recovery off, and only when that pass fails
+// with a syntax error its recovery pass, the parse with recovery on. Every other parse, a parse
+// without recovery enabled or a strict-only one, runs its strict pass alone. The zero value is
+// PassStrict.
+type Pass uint8
+
+const (
+	// PassStrict is the strict pass, the parse with recovery off.
+	PassStrict Pass = iota
+	// PassRecovery is the recovery pass, which follows a strict pass that failed.
+	PassRecovery
+)
+
+// String returns "strict" or "recovery".
+func (p Pass) String() string {
+	switch p {
+	case PassStrict:
+		return "strict"
+	case PassRecovery:
+		return "recovery"
+	}
+	return fmt.Sprintf("Pass(%d)", uint8(p))
+}
+
+// MarshalText returns the String form of p.
+func (p Pass) MarshalText() ([]byte, error) {
+	if p > PassRecovery {
+		return nil, fmt.Errorf("core: invalid Pass %d", uint8(p))
+	}
+	return []byte(p.String()), nil
+}
+
+// UnmarshalText sets p from its String form.
+func (p *Pass) UnmarshalText(b []byte) error {
+	switch string(b) {
+	case "strict":
+		*p = PassStrict
+	case "recovery":
+		*p = PassRecovery
+	default:
+		return fmt.Errorf("core: invalid Pass %q", b)
+	}
+	return nil
+}
+
 // SkipReason tells why a parser skipped a call (TraceSkipped).
 type SkipReason string
 
@@ -74,6 +120,9 @@ const SkipFirstCharacter SkipReason = "first-character"
 // event. A producer that does not provide that state (Source) makes them return zero values.
 type TraceEvent struct {
 	Kind TraceKind `json:"kind"`
+	// Pass is the pass of the parse that made the call. The call of the start rule appears once in
+	// each pass that runs, and a parse without recovery enabled reports every call in PassStrict.
+	Pass Pass `json:"pass"`
 	// Rule is the name of the rule called.
 	Rule string `json:"rule"`
 	// Level is the binding level the rule was called with: for an Operators Rule rule called as

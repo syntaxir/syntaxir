@@ -26,6 +26,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -201,7 +202,7 @@ if (isMainThread) {
         for (const x of forms) {
           // With units, the parses report their compute units: the node parse and the typed parse,
           // "-" for a parser generated without types.
-          const used = { units: 0 }, usedValue = { units: 0 };
+          const used = { units: 0, strictUnits: 0, recoveryUnits: 0 }, usedValue = { units: 0, strictUnits: 0, recoveryUnits: 0 };
           const r = workerData.units ? m.parseWithOptions(x, { unit, computeReport: used, ...missing })
             : withOptions ? m.parseWithOptions(x, { unit, ...missing }) : m.parse(x, unit);
           const typed = workerData.units && typeof m.parseValueWithOptions === "function";
@@ -550,17 +551,17 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 		for _, s := range c.Inputs {
 			in = append(in, input{base64.StdEncoding.EncodeToString([]byte(s)), utf8.ValidString(s)})
 			for _, bytes := range []bool{false, true} {
-				var used uint64
-				report := (*uint64)(nil)
+				var used sxirruntime.ComputeReport
+				report := (*sxirruntime.ComputeReport)(nil)
 				if units {
 					report = &used
 				}
 				n, err := prog(s, bytes, false, missing, report)
 				w := want{out: DeepResultJSON(t, n, err)}
 				if units {
-					w.units = fmt.Sprintf("%d/%d", used, used)
+					w.units = fmt.Sprintf("%d/%d", used.Units, used.Units)
 					if !typed {
-						w.units = fmt.Sprintf("%d/-", used)
+						w.units = fmt.Sprintf("%d/-", used.Units)
 					}
 				}
 				if n.IsValid() {

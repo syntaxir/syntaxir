@@ -286,6 +286,13 @@ func main() {
 				for k := range snap.Rules {
 					snap.Rules[k].Time, snap.Rules[k].SelfTime = 0, 0
 				}
+				for j := range snap.Passes {
+					p := &snap.Passes[j]
+					p.Time = 0
+					for k := range p.Rules {
+						p.Rules[k].Time, p.Rules[k].SelfTime = 0, 0
+					}
+				}
 				fmt.Printf("%d/%d/%d stream events=%d trace=%s profile=%s elems=%d,%s emitted=%d err=%q perr=%q\n", i, j, chunk, len(events), sum(events), sum(snap), len(elems), sum(elems), elems2, fmt.Sprint(err), fmt.Sprint(perr))
 				_ = strings.Contains
 			}

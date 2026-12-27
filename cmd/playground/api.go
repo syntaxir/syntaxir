@@ -37,6 +37,7 @@ import (
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -130,6 +131,10 @@ type parseResult struct {
 	// #recover (Recovered is then true and the tree is still returned).
 	Errors    []syntaxError `json:"errors,omitempty"`
 	Recovered bool          `json:"recovered,omitempty"`
+	// Pass is "recovery" if a recovery pass ran, after the strict pass failed with a syntax error: the
+	// first error is then the strict pass's and those that follow it are the recovery pass's. It is
+	// empty otherwise.
+	Pass string `json:"pass,omitempty"`
 	// Error is any other error, such as a runtime error in an action or an invalid option.
 	Error string `json:"error,omitempty"`
 	// Micros is the time the parse took, in microseconds: the median of the Runs timed parses.
@@ -437,6 +442,9 @@ func runParse(req parseRequest) parseResult {
 	}
 	res.Start = p.Start()
 
+	var report sxirruntime.ComputeReport
+	opts = append(opts, engine.Use(sxirruntime.WithComputeReport(&report)))
+
 	// The first run provides the result; the others only add timings.
 	runs := min(max(req.Runs, 1), maxParseRuns)
 	t0 := time.Now()
@@ -449,6 +457,12 @@ func runParse(req parseRequest) parseResult {
 	}
 	res.Micros = medianMicros(times)
 	res.Runs = len(times)
+
+	// A recovery pass can stop before it counts a unit, so a stop says its pass itself.
+	var stop *sxirruntime.LimitError
+	if report.RecoveryUnits > 0 || errors.As(err, &stop) && stop.Pass == instrument.PassRecovery {
+		res.Pass = instrument.PassRecovery.String()
+	}
 
 	// The input matched if the parse succeeded, possibly after recovering from errors. A start rule
 	// that produces no value (a discarded match) returns a nil node and no error.

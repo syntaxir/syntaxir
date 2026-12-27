@@ -57,9 +57,10 @@ type ParseOptions struct {
 	// DiagnosticLimitSet records an explicit zero limit, which is stream-only too.
 	DiagnosticLimit    int
 	DiagnosticLimitSet bool
-	// ComputeReport, if not nil, receives the compute units that the parse spent when it ends
-	// (runtime.WithComputeReport). A parse with it has a budget control, which counts them.
-	ComputeReport *uint64
+	// ComputeReport, if not nil, receives the compute units that the parse spent when it ends, in
+	// total and by pass (runtime.WithComputeReport). A parse with it has a budget control, which
+	// counts them (BudgetControl.Report).
+	ComputeReport *runtime.ComputeReport
 	// Expectations records the expectations of syntax errors: what was expected at the farthest
 	// failure and the messages of @error. Without it, a syntax error has the farthest failure
 	// position, no expectations and no messages. A Document fixes it at construction.
@@ -111,6 +112,11 @@ func DepthLimit(o ParseOptions, b Backend) (int, error) {
 // discarded.
 type Input struct {
 	Control *BudgetControl // invocation-local; never retained by results
+	// Pass is the pass that reads the input, as the observation names it (trace events, the
+	// LimitError of a stop): PassStrict, unless the driver of the passes set it for the recovery
+	// pass of a parse with recovery enabled, which reads the input of the strict pass again
+	// (MoveInput). Setting the input of a parser resets it.
+	Pass instrument.Pass
 	// MaxInput, when positive, is the longest stream the parse accepts, in units: Fill fails the parse
 	// when the parser needs a unit beyond it and the stream has one.
 	MaxInput int
@@ -546,7 +552,7 @@ func (in *Input) Fill(n int) bool {
 	if in.MaxInput > 0 && n > in.MaxInput && in.Loaded() > in.MaxInput {
 		// The outcome does not depend on how the reader chunks the stream: the parser needed
 		// the unit at MaxInput and the stream holds it. Loaded is at least n unless the stream ended.
-		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitInput, Limit: uint64(in.MaxInput), Requested: uint64(min(n, in.Loaded()))}})
+		panic(Fatal{Err: &runtime.LimitError{Kind: runtime.LimitInput, Limit: uint64(in.MaxInput), Requested: uint64(min(n, in.Loaded())), Pass: in.Pass}})
 	}
 	return ok
 }

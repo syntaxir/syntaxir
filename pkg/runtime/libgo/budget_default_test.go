@@ -44,7 +44,7 @@ func TestPrepareOptionsDefault(t *testing.T) {
 	if o.unitsLimit != 0 || o.control != nil {
 		t.Fatalf("Unlimited: limit %d, control %+v", o.unitsLimit, o.control)
 	}
-	var used uint64
+	var used sxirruntime.ComputeReport
 	o = prepareOptions(parseOptions{controls: true, limits: sxirruntime.Limits{Compute: sxirruntime.Unlimited}, computeOut: &used}, 5000, false)
 	if o.control == nil {
 		t.Fatalf("Unlimited with a compute report: no control")

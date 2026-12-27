@@ -1769,7 +1769,7 @@ export function resolveOptions(g: Grammar, options: StreamOptions | undefined, i
   const report = options?.computeReport ?? null;
   if (report !== null) {
     if (typeof report !== "object") return new Error("computeReport must be an object");
-    report.units = 0; // a parse that fails before it starts counts none
+    report.units = report.strictUnits = report.recoveryUnits = 0; // a parse that fails before it starts counts none
   }
   const profiles = observers(options?.profile, (x): x is Profile => x instanceof Profile && profileData.has(x), noProfiles);
   if (profiles === null) return new Error("profile must be a Profile or an array of Profiles");
@@ -4208,6 +4208,19 @@ export class Parser {
   // never checked.
   units = 0;
   unitsCheck = Infinity;
+  // pass is the pass that the parser runs, which its events and limit stops name: the strict pass
+  // until startRecoveryPass.
+  pass: Pass = "strict";
+
+  // startRecoveryPass starts the recovery pass of a parse with recovery enabled, whose count holds
+  // the units of the strict pass that failed: the units so far are the strict pass's, those that
+  // follow the recovery pass's, and the events and the limit stops from now on name the recovery
+  // pass. The count goes on.
+  startRecoveryPass(): void {
+    this.pass = "recovery";
+    this.control?.startRecoveryPass(this.units);
+    this.observation?.startRecoveryPass();
+  }
 
   // pollUnits is the slow path of a check of the counter (BudgetControl.poll).
   pollUnits(): void {
@@ -7575,7 +7588,7 @@ export class Parser {
 
   // tooDeep fails the parse for exceeding the nesting limit.
   tooDeep(): never {
-    throw new Fatal(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1));
+    throw new Fatal(new ParseInterruptionError("depth-limit", this.maxDepth, this.maxDepth, 1, undefined, "", this.pass));
   }
 
   // finish makes the rule's value from the value of its body, except at the top call of the start
@@ -8648,7 +8661,7 @@ export class StreamParser extends Parser {
       if (c.raise(defaultBudget(d))) this.unitsCheck = c.unitsCheck();
     }
     if (this.maxInput > 0 && d > this.maxInput && this.n > this.maxInput) {
-      throw new Fatal(new ParseInterruptionError("input-limit", this.maxInput, 0, Math.min(d, this.n)));
+      throw new Fatal(new ParseInterruptionError("input-limit", this.maxInput, 0, Math.min(d, this.n), undefined, "", this.pass));
     }
   }
 

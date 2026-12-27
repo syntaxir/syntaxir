@@ -31,6 +31,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/enginetest"
 	"syntaxir.dev/sxir/internal/testing/opttest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -254,33 +255,33 @@ func engineResults(t *testing.T, b *strings.Builder, w Witness, name string, be 
 		for _, u := range units {
 			at := fmt.Sprintf("%s | %s | %s | %q", w.Name, name, u.name, in)
 			if w.Reader {
-				var spent uint64
+				var spent sxirruntime.ComputeReport
 				o := engine.ParseOptions{Unit: u.unit, Backend: be, Expectations: true, ComputeReport: &spent}
 				n, err := prog.ParseReaderAtWith("main", strings.NewReader(in), int64(len(in)), o)
-				fmt.Fprintf(b, "%s | reader at | %s units %d\n", at, codegentest.ResultJSON(n, err), spent)
+				fmt.Fprintf(b, "%s | reader at | %s units %d\n", at, codegentest.ResultJSON(n, err), spent.Units)
 				for _, size := range streamChunks {
 					n, err := prog.ParseReaderWith("main", chunked(in, size), o)
-					fmt.Fprintf(b, "%s | reader %d | %s units %d\n", at, size, codegentest.ResultJSON(n, err), spent)
+					fmt.Fprintf(b, "%s | reader %d | %s units %d\n", at, size, codegentest.ResultJSON(n, err), spent.Units)
 				}
 				continue
 			}
 			if w.Stream {
 				for _, size := range streamChunks {
-					var spent uint64
+					var spent sxirruntime.ComputeReport
 					var elems []string
 					err := prog.ParseStreamWith("main", chunked(in, size), func(n value.Node) error {
 						elems = append(elems, n.String())
 						return nil
 					}, engine.ParseOptions{Unit: u.unit, Backend: be, Expectations: true, ComputeReport: &spent})
-					fmt.Fprintf(b, "%s | stream %d | %q %v units %d\n", at, size, elems, err, spent)
+					fmt.Fprintf(b, "%s | stream %d | %q %v units %d\n", at, size, elems, err, spent.Units)
 				}
 				continue
 			}
-			var spent, recognized uint64
+			var spent, recognized sxirruntime.ComputeReport
 			n, err := prog.ParseWith("main", in, engine.ParseOptions{Unit: u.unit, Backend: be, Expectations: true, ComputeReport: &spent})
-			fmt.Fprintf(b, "%s | parse | %s views %q units %d\n", at, codegentest.ResultJSON(n, err), codegentest.NodeViews(n), spent)
+			fmt.Fprintf(b, "%s | parse | %s views %q units %d\n", at, codegentest.ResultJSON(n, err), codegentest.NodeViews(n), spent.Units)
 			_, err = prog.ParseWith("main", in, engine.ParseOptions{Unit: u.unit, Backend: be, Expectations: true, Recognize: true, ComputeReport: &recognized})
-			fmt.Fprintf(b, "%s | recognize | %v units %d\n", at, err, recognized)
+			fmt.Fprintf(b, "%s | recognize | %v units %d\n", at, err, recognized.Units)
 		}
 	}
 }
@@ -333,10 +334,10 @@ func documentResults(t *testing.T, b *strings.Builder, w Witness, name string, b
 			continue
 		}
 		at := fmt.Sprintf("%s | %s | parse %d", w.Name, name, k)
-		var spent uint64
+		var spent sxirruntime.ComputeReport
 		n, err := d.ParseWith(engine.ParseOptions{Unit: unit, Backend: be, Expectations: true, ComputeReport: &spent})
 		st := d.Stats()
-		fmt.Fprintf(b, "%s | %s evaluated %d reused %d units %d views %q\n", at, codegentest.ResultJSON(n, err), st.Evaluated, st.Reused, spent, codegentest.NodeViews(n))
+		fmt.Fprintf(b, "%s | %s evaluated %d reused %d units %d views %q\n", at, codegentest.ResultJSON(n, err), st.Evaluated, st.Reused, spent.Units, codegentest.NodeViews(n))
 		// The results of the parses before read as they did: a later parse changes no earlier tree.
 		for i, e := range earlier {
 			fmt.Fprintf(b, "%s | earlier %d %s\n", at, i, codegentest.ResultJSON(e, nil))
@@ -525,10 +526,10 @@ func goProgram(t *testing.T, ws []Witness) string {
 		if w.Stream {
 			stream = fmt.Sprintf(`
 		for _, size := range []int{%s} {
-			var spent uint64
+			var spent sxirruntime.ComputeReport
 			var elems []string
 			err := g%d.ParseStream(chunked(s, size), func(n *g%[2]d.Node) error { elems = append(elems, n.String()); return nil }, g%[2]d.WithUnit(u), sxirruntime.WithComputeReport(&spent))
-			fmt.Printf("%%s | stream %%d | %%q %%v units %%d\n", at, size, elems, err, spent)
+			fmt.Printf("%%s | stream %%d | %%q %%v units %%d\n", at, size, elems, err, spent.Units)
 		}`, strings.Trim(strings.Join(strings.Fields(fmt.Sprint(streamChunks)), ", "), "[]"), i)
 		}
 		fmt.Fprintf(&runs, `	func(at, s string, b bool) {
@@ -536,15 +537,15 @@ func goProgram(t *testing.T, ws []Witness) string {
 		if b {
 			u, ru = g%[1]d.Bytes, r%[1]d.Bytes
 		}
-		var spent, typed, recognized, only uint64
+		var spent, typed, recognized, only sxirruntime.ComputeReport
 		n, err := g%[1]d.Parse(s, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&spent))
-		fmt.Printf("%%s | parse | %%s units %%d\n", at, result(n, err), spent)
+		fmt.Printf("%%s | parse | %%s units %%d\n", at, result(n, err), spent.Units)
 		v, err := g%[1]d.ParseValue(s, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&typed))
-		fmt.Printf("%%s | value | %%T %%s units %%d\n", at, v, result(v, err), typed)
+		fmt.Printf("%%s | value | %%T %%s units %%d\n", at, v, result(v, err), typed.Units)
 		err = g%[1]d.Recognize(s, g%[1]d.WithUnit(u), sxirruntime.WithComputeReport(&recognized))
-		fmt.Printf("%%s | recognize | %%v units %%d\n", at, err, recognized)
+		fmt.Printf("%%s | recognize | %%v units %%d\n", at, err, recognized.Units)
 		err = r%[1]d.Recognize(s, r%[1]d.WithUnit(ru), sxirruntime.WithComputeReport(&only))
-		fmt.Printf("%%s | recognize only | %%v units %%d\n", at, err, only)%s
+		fmt.Printf("%%s | recognize only | %%v units %%d\n", at, err, only.Units)%s
 	},
 `, i, stream)
 		inputs = append(inputs, w.Case.Inputs)

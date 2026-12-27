@@ -14,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -50,13 +51,13 @@ func TestGeneratedStreamTextCutAtCommit(t *testing.T) {
 	for _, in := range codegentest.StreamTextCommitInputs {
 		for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 			for _, size := range codegentest.StreamTextCommitChunks {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				n := 0
 				err := prog.ParseStreamWith("main", &textCommitReader{s: in, size: size}, func(value.Node) error {
 					n++
 					return nil
 				}, engine.ParseOptions{Unit: unit, Expectations: true, ComputeReport: &units})
-				want = append(want, fmt.Sprintf("%.20q %d %d: %d elements, units %d, error %v", in, unit, size, n, units, err))
+				want = append(want, fmt.Sprintf("%.20q %d %d: %d elements, units %d, error %v", in, unit, size, n, units.Units, err))
 			}
 		}
 	}
@@ -138,13 +139,13 @@ func main() {
 	for _, in := range inputs {
 		for _, unit := range []g.PositionUnit{g.CodePoints, g.Bytes} {
 			for _, size := range chunks {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				n := 0
 				err := g.ParseStream(&chunkReader{s: in, size: size}, func(g.Node) error {
 					n++
 					return nil
 				}, g.WithUnit(unit), sxirruntime.WithComputeReport(&units))
-				fmt.Printf("%.20q %d %d: %d elements, units %d, error %v\n", in, unit, size, n, units, err)
+				fmt.Printf("%.20q %d %d: %d elements, units %d, error %v\n", in, unit, size, n, units.Units, err)
 			}
 		}
 	}

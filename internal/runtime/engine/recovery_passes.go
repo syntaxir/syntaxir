@@ -4,6 +4,7 @@ import (
 	"io"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -198,6 +199,22 @@ func (prog *Program) recoveryInserts(o ParseOptions) bool {
 	return prog.insertion || o.MissingTokens > 0 && prog.HasMissing
 }
 
+// startStrictPass labels p, the parser of the first pass, and the control of the parse with the
+// strict pass (state.LabelPass).
+func (ps passes) startStrictPass(p *state.Parser, control *state.BudgetControl) {
+	p.Pass = state.LabelPass(ps.mut, instrument.PassStrict)
+	if control != nil {
+		control.Pass = p.Pass
+	}
+}
+
+// beginRecoveryPass labels the stops and counts the units that follow as the recovery pass's in the
+// control of the parse. The driver calls it when the strict pass has failed, before it prepares the
+// recovery pass (recoveryProgram), which may stop for memory.
+func (ps passes) beginRecoveryPass(control *state.BudgetControl) {
+	control.StartRecoveryPass(state.LabelPass(ps.mut, instrument.PassRecovery))
+}
+
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
 // of strict that ended on p with the error strictErr, on the backend b in the closure family f: a
 // fresh parser over the input of p (recoveryParser) that reads the entries of p's memo that the
@@ -270,6 +287,7 @@ func (ps passes) recoveryParser(p *state.Parser, active *Program, b Backend, f s
 	} else {
 		q.SetMovedInput(in)
 	}
+	q.Pass = state.LabelPass(ps.mut, instrument.PassRecovery)
 	control.ReleasePass()
 	if ps.mut != state.PassRecoveryOneBudget {
 		control.AddPass(ps.mut == state.PassRecoveryCumulativeBudget)
@@ -328,5 +346,14 @@ func (ps passes) keepCheckpoints(p *state.Parser) {
 func (ps passes) resumeAt(q *state.Parser, ck *state.StreamCheckpoint) {
 	if ck != nil && ps.mut != state.PassRestartStream {
 		q.BeginResume(ck)
+	}
+}
+
+// reportCompute stores in the report of o, if it has one, the compute units that c has counted, in
+// total and by pass (state.BudgetControl.Report): zeros for a nil control, which a parse that is
+// rejected before it starts has.
+func reportCompute(o ParseOptions, c *state.BudgetControl) {
+	if o.ComputeReport != nil {
+		c.ReportPasses(o.ComputeReport, o.Tune.PassMut)
 	}
 }

@@ -163,7 +163,7 @@ function errorView(e:Error|null):unknown{return e===null?null:{name:e.name,messa
 function balanced(events:readonly p.TraceEvent[]):void {
  const stack:p.TraceEvent[]=[];
  for(const e of events){
-  check(typeof e.lookahead==="boolean"&&e.reusedElements===0&&(e.kind==="skipped"||e.skipReason===""),"event fields");
+  check(typeof e.lookahead==="boolean"&&e.reusedElements===0&&(e.kind==="skipped"||e.skipReason==="")&&e.pass==="strict","event fields");
   if(e.kind==="enter"){check(e.depth===stack.length+1,"enter depth");stack.push(e)}
   else if(e.kind==="exit"){
    const entry=stack.pop();check(entry!==undefined&&entry.rule===e.rule&&entry.pos===e.pos&&entry.level===e.level&&entry.depth===e.depth,"paired exit");

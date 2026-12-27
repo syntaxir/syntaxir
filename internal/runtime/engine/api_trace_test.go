@@ -203,6 +203,13 @@ func sameProfiles(a, b instrument.Profile) bool {
 		for i := range s.Rules {
 			s.Rules[i].Time, s.Rules[i].SelfTime = 0, 0
 		}
+		for j := range s.Passes {
+			p := &s.Passes[j]
+			p.Time = 0
+			for i := range p.Rules {
+				p.Rules[i].Time, p.Rules[i].SelfTime = 0, 0
+			}
+		}
 		return s
 	}
 	x, _ := json.Marshal(untimed(a))

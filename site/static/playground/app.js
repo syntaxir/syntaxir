@@ -460,9 +460,10 @@ function apply(res, req) {
   const errs = shownErrors(res);
   showErrors([
     ...(res.error ? [{ where: "parse", message: res.error }] : []),
-    ...errs.map((e) => ({
+    ...errs.map((e, i) => ({
       kind: res.recovered ? "warn" : "error",
-      where: `input ${e.line}:${e.col}${res.recovered ? " (recovered)" : ""}`,
+      // After a recovery pass, the first error is the strict pass's and the rest are its own.
+      where: `input ${e.line}:${e.col}${res.recovered ? " (recovered)" : ""}${res.pass === "recovery" ? (e.both ? " · strict and recovery pass" : i === 0 ? " · strict pass" : " · recovery pass") : ""}`,
       message: e.message,
       detail: e.messages?.length && e.expected?.length ? "expected " + e.expected.join(", ") : "",
       go: () => {

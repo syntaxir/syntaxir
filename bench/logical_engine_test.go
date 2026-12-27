@@ -129,15 +129,15 @@ func TestEngineLogicalUnitsActions(t *testing.T) {
 		}
 		for _, bk := range engineUnitBackends {
 			for _, unit := range []sxirinput.PositionUnit{sxirinput.Bytes, sxirinput.CodePoints} {
-				var want uint64
+				var want sxirruntime.ComputeReport
 				_, werr := ghand.ParseRule(c.rule, c.in, sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&want))
 				where := fmt.Sprintf("%s %s %q (%v)", bk.name, c.rule, c.in, unit)
 				got, gerr := engineTotal(t, where, func(l sxirruntime.Limits) error {
 					_, err := r.Parse(c.in, engine.WithBackend(bk.b), engine.WithUnit(unit), engine.WithLimits(l))
 					return err
 				})
-				if got != want || (gerr == nil) != (werr == nil) {
-					t.Errorf("%s: %d units (err %v), logical parser %d (err %v)", where, got, gerr, want, werr)
+				if got != want.Units || (gerr == nil) != (werr == nil) {
+					t.Errorf("%s: %d units (err %v), logical parser %d (err %v)", where, got, gerr, want.Units, werr)
 				}
 			}
 		}

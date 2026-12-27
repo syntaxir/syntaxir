@@ -535,7 +535,7 @@ if (result.error instanceof ParseInterruptionError) {
 A parse is synchronous and does not yield to the event loop, so a timer such as `AbortSignal.timeout` cannot fire during
 the call: use the compute limit for a bound that holds, and a signal that is already aborted or a worker
 that you terminate for cancellation. To size the `compute` limit, pass `computeReport`, an object whose `units` the
-parse sets to the units it spent when it ends, whether it succeeds, fails or is interrupted: a parse that succeeded
+parse sets to the units it spent when it ends (and `strictUnits` and `recoveryUnits` to their split by pass), whether it succeeds, fails or is interrupted: a parse that succeeded
 with `r` units is accepted by `compute: r` ([Measuring a Parse](cancellation-and-limits.md#measuring-a-parse)). The units of the limits are explained in
 [Cancellation and Compute Limits](../../spec/runtime/parsing.md#cancellation-and-compute-limits).
 

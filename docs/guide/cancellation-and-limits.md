@@ -78,19 +78,22 @@ without a profile leaves `Hotspot` empty.
 
 ## Measuring a Parse
 
-To size a `Compute` limit, measure the units that typical inputs spend. `runtime.WithComputeReport(&units)` stores
-them in `units` when the parse ends, after a success, a syntax error or a stop by a limit or a context alike:
+To size a `Compute` limit, measure the units that typical inputs spend. `runtime.WithComputeReport(&report)` stores
+them in `report` when the parse ends, after a success, a syntax error or a stop by a limit or a context alike:
 
 ```go
-var units uint64
-node, err := p.Parse(input, runtime.WithComputeReport(&units))
+var report runtime.ComputeReport
+node, err := p.Parse(input, runtime.WithComputeReport(&report))
+fmt.Println(report.Units, report.StrictUnits, report.RecoveryUnits)
 ```
 
-They are the units that the `Compute` limit counts, so a parse that succeeded with the report `r` is accepted by
-`Compute: r` and rejected by any lower limit. A parse rejected before it starts, by an invalid option or an input over
-the `Input` limit, stores zero. Every entry point that runs a parse reports, a stream when it ends. Generated Go
-parsers take the same option, and TypeScript parsers a `computeReport` object whose `units` the parse sets; a parser
-generated with `-no-limits` rejects both.
+`Units` are the units that the `Compute` limit counts, so a parse that succeeded with `Units` r is accepted by
+`Compute: r` and rejected by any lower limit. `StrictUnits` and `RecoveryUnits` split them between the parse without
+recovery and the parse with recovery that an invalid input of a grammar with recovery runs after it; a parse that
+runs no recovery reports all its units as `StrictUnits`. A parse rejected before it starts, by an invalid option or an
+input over the `Input` limit, stores zeros. Every entry point that runs a parse reports, a stream when it ends.
+Generated Go parsers take the same option, and TypeScript parsers a `computeReport` object whose `units`,
+`strictUnits` and `recoveryUnits` the parse sets; a parser generated with `-no-limits` rejects both.
 
 ## Bounding the Input Length
 

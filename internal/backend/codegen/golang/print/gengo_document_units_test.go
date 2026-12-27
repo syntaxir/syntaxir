@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -235,9 +236,9 @@ func main() {
 		}
 		var parses []any
 		for i := 0; ; i++ {
-			var n uint64
+			var n sxirruntime.ComputeReport
 			_, err := d.Parse(sxirruntime.WithComputeReport(&n))
-			parses = append(parses, map[string]any{"Units": n, "OK": err == nil})
+			parses = append(parses, map[string]any{"Units": n.Units, "OK": err == nil})
 			if i == len(s.Edits) {
 				break
 			}
@@ -281,9 +282,10 @@ func main() {
 		}
 		for k := 0; ; k++ {
 			var want documentParse
-			o.ComputeReport = &want.Units
+			var report sxirruntime.ComputeReport
+			o.ComputeReport = &report
 			_, err := d.ParseWith(o)
-			want.OK = err == nil
+			want.OK, want.Units = err == nil, report.Units
 			if k >= len(got[i]) {
 				t.Fatalf("script %d: %d parses, want %d", i, len(got[i]), len(s.Edits)+1)
 			}

@@ -15,6 +15,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // stringCompareGrammar compares strings in predicates and in the value of the start rule, under
@@ -48,7 +49,7 @@ var stringCompareInputs = []string{
 const stringCompareScript = `
 {
   const units = (f: (r: { units: number }) => void): number => {
-    const r = { units: 0 };
+    const r = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     f(r);
     return r.units;
   };
@@ -82,9 +83,9 @@ func TestStringComparisonUnitsAgree(t *testing.T) {
 	}
 	var want []string
 	for _, in := range stringCompareInputs {
-		var used uint64
+		var used sxirruntime.ComputeReport
 		_, _ = prog.ParseWith("main", in, engine.ParseOptions{ComputeReport: &used})
-		want = append(want, fmt.Sprintf("%d/%d", used, used))
+		want = append(want, fmt.Sprintf("%d/%d", used.Units, used.Units))
 	}
 	wantLine := strings.Join(want, " ")
 
@@ -119,10 +120,10 @@ import (
 func main() {
 	var out []string
 	for _, in := range %#v {
-		var n, v uint64
+		var n, v sxirruntime.ComputeReport
 		_, _ = g.Parse(in, sxirruntime.WithComputeReport(&n))
 		_, _ = g.ParseValue(in, sxirruntime.WithComputeReport(&v))
-		out = append(out, fmt.Sprintf("%%d/%%d", n, v))
+		out = append(out, fmt.Sprintf("%%d/%%d", n.Units, v.Units))
 	}
 	fmt.Println(strings.Join(out, " "))
 }

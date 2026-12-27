@@ -33,7 +33,7 @@ const tsTypesSpecifier = "./types.ts"
 var tsPublicLib = strings.Fields(`
 	Value Unit CodePoints Bytes NodeField NodeJSON Node marshal SyntaxError SyntaxErrors ParseResult
 	ParseOptions Limits ParseInterruptionKind ParseInterruptionError Unlimited
-	TraceKind TraceEvent TraceFunction SkipReason Profile CallSite SkipReasonCount RuleProfile ProfileSnapshot`)
+	TraceKind Pass TraceEvent TraceFunction SkipReason Profile CallSite SkipReasonCount RuleProfile ProfileSnapshot PassProfile`)
 
 // tsPublicControls lists the library declarations of the limit controls that parser.ts re-exports
 // unless generated with -no-limits.

@@ -757,13 +757,13 @@ func (p *Parser) streamFill(n int) bool {
 			loaded = p.streamUnits(s.loaded())
 		}
 		if loaded > max {
-			panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: uint64(max), Requested: uint64(min(u, loaded))}})
+			panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: uint64(max), Requested: uint64(min(u, loaded)), Pass: p.pass}})
 		}
 	}
 	if p.unit == sxirinput.CodePoints && n > maxInputUnits && s.loaded() > maxInputUnits {
 		// Offsets are as narrow as positions: a stream in code points whose UTF-8 is longer than
 		// the longest input fails on the unit past it, whatever its characters.
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: maxInputUnits, Requested: uint64(min(n, s.loaded())), Encoding: "UTF-8"}})
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitInput, Limit: maxInputUnits, Requested: uint64(min(n, s.loaded())), Encoding: "UTF-8", Pass: p.pass}})
 	}
 	return ok
 }

@@ -6,6 +6,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -47,7 +48,7 @@ func TestOperatorsNullableOperandLeftCalls(t *testing.T) {
 				var firstUnits uint64
 				for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
 					for _, unit := range []sxirinput.PositionUnit{sxirinput.CodePoints, sxirinput.Bytes} {
-						var units uint64
+						var units sxirruntime.ComputeReport
 						o := ParseOptions{Backend: backend, Unit: unit, MissingTokens: c.missing}
 						if state.BudgetControlsEnabled {
 							o.ComputeReport = &units
@@ -56,9 +57,9 @@ func TestOperatorsNullableOperandLeftCalls(t *testing.T) {
 						got := codegentest.ResultJSON(n, err)
 						at := fmt.Sprintf("%q on %s in %s", input, backend, unit)
 						if first == "" {
-							first, firstUnits = got, units
-						} else if got != first || units != firstUnits {
-							t.Errorf("%s: %s with %d units, the closure backend in code points %s with %d", at, got, units, first, firstUnits)
+							first, firstUnits = got, units.Units
+						} else if got != first || units.Units != firstUnits {
+							t.Errorf("%s: %s with %d units, the closure backend in code points %s with %d", at, got, units.Units, first, firstUnits)
 						}
 						switch {
 						case want == "error" && err == nil:

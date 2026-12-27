@@ -41,9 +41,9 @@ type ParseOptions struct {
 	// DiagnosticLimitSet records that a limit was given, an explicit zero included.
 	DiagnosticLimit    int
 	DiagnosticLimitSet bool
-	// ComputeReport, if not nil, receives the compute units that the parse spent when it ends
-	// (see WithComputeReport).
-	ComputeReport *uint64
+	// ComputeReport, if not nil, receives the compute units that the parse spent when it ends,
+	// in total and by pass (see WithComputeReport).
+	ComputeReport *ComputeReport
 }
 
 // ParseOption configures one parse, or the defaults of a Document.
@@ -106,13 +106,16 @@ func WithUnit(u input.PositionUnit) ParseOption {
 }
 
 // WithComputeReport stores in *out the compute units that the parse spent, when it ends: after a
-// success, after a failure, and after a stop by a limit or a context. They are the units that the
+// success, after a failure, and after a stop by a limit or a context. Units are the units that the
 // Compute limit counts, so a parse that succeeded with the report r is accepted by a Compute limit
-// of r and rejected by one below it. A parse rejected before it starts (an invalid
-// option, an input over the Input limit) stores zero. Every entry point that runs a parse reports,
-// one that streams when its stream ends. A nil out disables the report. A generated Go parser
-// takes the option only if it was generated with limit controls, as it does a Compute limit.
-func WithComputeReport(out *uint64) ParseOption {
+// of r.Units and rejected by one below it. StrictUnits and RecoveryUnits split them between the
+// strict pass and the recovery pass of a parse with recovery enabled (ComputeReport); a parse that
+// runs its strict pass alone reports all its units as StrictUnits. A parse rejected before it
+// starts (an invalid option, an input over the Input limit) stores zeros. Every entry point that
+// runs a parse reports, one that streams when its stream ends. A nil out disables the report. A
+// generated Go parser takes the option only if it was generated with limit controls, as it does a
+// Compute limit.
+func WithComputeReport(out *ComputeReport) ParseOption {
 	return func(o *ParseOptions) { o.ComputeReport = out }
 }
 

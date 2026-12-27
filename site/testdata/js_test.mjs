@@ -99,3 +99,9 @@ test("a strict error elsewhere stays beside the recovered one", () => {
   assert.deepEqual(shownErrors(res), [strict, recovered]);
   assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
 });
+
+test("the status says that a recovery pass ran", () => {
+  assert.match(describeResult({ ...base, matched: true, recovered: true, errors: [{}], pass: "recovery" }, {}).status.text, /recovery pass ran/);
+  assert.match(describeResult({ ...base, matched: false, errors: [{ line: 1, col: 1 }], pass: "recovery" }, {}).status.text, /recovery pass ran/);
+  assert.doesNotMatch(describeResult({ ...base, matched: true }, {}).status.text, /recovery pass/);
+});

@@ -8,6 +8,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -43,13 +44,13 @@ func TestBackendsMatchOnInsertion(t *testing.T) {
 						for _, recognize := range []bool{false, true} {
 							for _, report := range []bool{false, true} {
 								run := func(b Backend) string {
-									var units uint64
+									var units sxirruntime.ComputeReport
 									o := ParseOptions{Backend: b, Unit: u, Expectations: true, MissingTokens: limit, Recognize: recognize}
 									if report {
 										o.ComputeReport = &units
 									}
 									n, err := prog.ParseWith("main", in, o)
-									return fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units)
+									return fmt.Sprintf("%s units=%d", codegentest.ResultJSON(n, err), units.Units)
 								}
 								want := run(Closure)
 								for _, b := range vmBackends {
@@ -95,11 +96,11 @@ func TestCompiledInsertion(t *testing.T) {
 					for _, limit := range []int{0, 1, 2, 64} {
 						for _, b := range vmBackends {
 							run := func(p *Program) string {
-								var units, prefixUnits uint64
+								var units, prefixUnits sxirruntime.ComputeReport
 								n, err := p.ParseWith("main", in, servedBy(mode, ParseOptions{Backend: b, Expectations: true, MissingTokens: limit, ComputeReport: &units}))
 								r, perr := p.ParsePrefixWith("main", in, servedBy(mode, ParseOptions{Backend: b, Expectations: true, MissingTokens: limit, ComputeReport: &prefixUnits}))
-								return fmt.Sprintf("%s units=%d prefix %s consumed=%d,%d units=%d", codegentest.ResultJSON(n, err), units,
-									codegentest.ResultJSON(r.Node, perr), r.Consumed, r.ConsumedBytes, prefixUnits)
+								return fmt.Sprintf("%s units=%d prefix %s consumed=%d,%d units=%d", codegentest.ResultJSON(n, err), units.Units,
+									codegentest.ResultJSON(r.Node, perr), r.Consumed, r.ConsumedBytes, prefixUnits.Units)
 							}
 							if want, got := run(prog), run(loaded); got != want {
 								t.Errorf("%s mode %v: input %q limit %d\n source %s\n loaded %s", mode, b, in, limit, want, got)

@@ -30,12 +30,12 @@ func TestGeneratedParsesMatchEngine(t *testing.T) {
 	for _, c := range cases {
 		p := load(t, c.grammar)
 		for un, unit := range logicalUnitsOf {
-			var en uint64
+			var en sxirruntime.ComputeReport
 			want, err := p.Parse(c.input, engine.Use(sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&en)))
 			if err != nil {
 				t.Fatalf("%s %s: engine: %v", c.name, un, err)
 			}
-			var gn uint64
+			var gn sxirruntime.ComputeReport
 			got, err := c.gen(c.input, sxirruntime.WithUnit(unit), sxirruntime.WithComputeReport(&gn))
 			if err != nil {
 				t.Fatalf("%s %s: generated: %v", c.name, un, err)
@@ -43,8 +43,8 @@ func TestGeneratedParsesMatchEngine(t *testing.T) {
 			if !sameJSON(t, got, want) {
 				t.Errorf("%s %s: generated parse result differs from the engine's", c.name, un)
 			}
-			if en == 0 || gn != en {
-				t.Errorf("%s %s: generated parser %d units, engine %d", c.name, un, gn, en)
+			if en.Units == 0 || gn.Units != en.Units {
+				t.Errorf("%s %s: generated parser %d units, engine %d", c.name, un, gn.Units, en.Units)
 			}
 		}
 	}

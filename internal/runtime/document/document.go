@@ -7,6 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -170,7 +171,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		return nil, err
 	}
 	if o.ComputeReport != nil {
-		*o.ComputeReport = 0
+		*o.ComputeReport = runtime.ComputeReport{} // a parse rejected before it starts reports zeros
 	}
 	var p *state.Parser
 	cur := &d.strict                          // the pass that p runs
@@ -227,7 +228,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		c.PassDefault = true // each pass has a default of its own (AddPass), as in a batch parse
 	}
 	if o.ComputeReport != nil {
-		defer func() { *o.ComputeReport = c.Used - c.Doc }()
+		defer c.ReportPasses(o.ComputeReport, o.Tune.PassMut)
 	}
 	c.Check()
 	if lim.Memory != 0 && d.retainedBytes() > lim.Memory && d.recovery != nil && o.Tune.DocPassMut != state.DocPassReleaseBoth {
@@ -267,7 +268,11 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	// inert. A Document without recovery enabled runs its one pass as a parse from scratch would.
 	strict := o.NoRecovery || d.recovery != nil
 	strictActive := active
-	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
+	label := state.LabelPass(o.Tune.PassMut, instrument.PassStrict)
+	if c != nil {
+		c.Pass = label
+	}
+	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil, label)
 	// Execution starts: a stop before it, in the setup above, keeps the last statistics, and from
 	// here they are the counts of this parse's passes (countPass).
 	d.stats = runtime.ParseStats{}
@@ -296,6 +301,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		p, executionStarted = nil, false
 		between = o.Tune.DocPassMut != state.DocPassBetweenKeeps
 		rec := d.recovery
+		// The stops from here, those of the preparation included, are the recovery pass's.
+		label = state.LabelPass(o.Tune.PassMut, instrument.PassRecovery)
+		c.StartRecoveryPass(label)
 		c.Check()
 		if active, setupErr = rec.runner.PrepareRun(d.back, c); setupErr != nil {
 			return nil, setupErr
@@ -326,7 +334,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 			pm, share = &d.strict, nil
 		}
 		cur = pm
-		p = d.newPassParser(pm, active, o, c, lim, depth, false, share)
+		p = d.newPassParser(pm, active, o, c, lim, depth, false, share, label)
 		if hand != nil {
 			hand.Recovery = c.MemoryUsed()
 		}
@@ -388,8 +396,8 @@ func (d *Document) fallsBack(p *state.Parser, err error) *value.SyntaxError {
 // newPassParser returns the parser of a pass of a parse with the options o on the memo pm, run by
 // active under the control c with the limits lim and the depth limit depth: strict reports a strict
 // pass, which inserts nothing and leaves #recover inert (state.Parser.Strict), and share is the
-// strict memo that a recovery pass reads, or nil.
-func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, c *state.BudgetControl, lim runtime.Limits, depth int, strict bool, share *state.MemoTable) *state.Parser {
+// strict memo that a recovery pass reads, or nil. label is the pass that the observation names.
+func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, c *state.BudgetControl, lim runtime.Limits, depth int, strict bool, share *state.MemoTable, label instrument.Pass) *state.Parser {
 	runs, lastRuns := pm.runs, pm.runs
 	gen := uint32(len(d.edits))
 	if runs != nil && pm.runGen == gen {
@@ -402,6 +410,7 @@ func (d *Document) newPassParser(pm *pass, active Runner, o state.ParseOptions, 
 	p := &state.Parser{Prog: active.Shared(), Input: d.in, Memo: pm.memo, StrictMemo: share, MemoAll: true, NoPlain: true, MaxDepth: depth, Gen: gen, Edits: d.edits, Expectations: o.Expectations,
 		Runs: runs, LastRuns: lastRuns, KidStack: pm.kids}
 	p.Control = c
+	p.Pass = label
 	p.SetTuning(o.Tune)
 	p.Strict = strict && o.Tune.PassMut != state.PassStrictRecovers
 	// The recovery pass of a parse with recovery enabled: its failure returns the strict pass's

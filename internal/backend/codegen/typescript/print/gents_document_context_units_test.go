@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // documentContextGrammar grows b at the start of a in the context of a's growth, so that the steps
@@ -124,7 +125,7 @@ const documentContextScript = `
   const { document } = createDocument(TEXT);
   const out: string[] = [];
   const parse = () => {
-    const r = { units: 0 };
+    const r = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     const res = document!.parse({ computeReport: r });
     const s = document!.stats();
     out.push(r.units + " " + (res.error === null) + " " + s.evaluated + " " + s.reused);
@@ -187,12 +188,12 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				var units uint64
+				var units sxirruntime.ComputeReport
 				o := d.ParseDefaults()
 				o.ComputeReport = &units
 				_, err := d.ParseWith(o)
 				s := d.Stats()
-				want = append(want, fmt.Sprintf("%d %v %d %d", units, err == nil, s.Evaluated, s.Reused))
+				want = append(want, fmt.Sprintf("%d %v %d %d", units.Units, err == nil, s.Evaluated, s.Reused))
 			}
 			text, err := json.Marshal(c.text)
 			if err != nil {

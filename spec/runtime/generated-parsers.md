@@ -513,7 +513,7 @@ export interface ParseOptions {
   limits?: Limits;
   missingTokens?: number;                 // a positive limit needs a grammar with #missing
 }
-export interface ComputeReport { units: number }  // set by the parse: see parsing.md#reporting-the-units-spent
+export interface ComputeReport { units: number; strictUnits: number; recoveryUnits: number }  // set by the parse: see parsing.md#reporting-the-units-spent
 export interface Limits {
   compute?: number;                       // unless generated with -no-limits
   memory?: number;                        // unless generated with -no-limits
@@ -532,6 +532,7 @@ export class ParseInterruptionError extends Error {
   readonly used: number;
   readonly requested: number;
   readonly hotspot: string; // "" unless a compute-limit with a profile
+  readonly pass: "strict" | "recovery"; // the pass that the interruption stopped
   readonly cause: unknown;
 }
 // With #missing in the grammar:

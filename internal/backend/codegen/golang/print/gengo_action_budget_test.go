@@ -153,13 +153,13 @@ func TestEngineActionChargesPerValue(t *testing.T) {
 	t.Parallel()
 	used := func(src string, b engine.Backend, recognize bool) int64 {
 		prog := compileBare(t, src)
-		var n uint64
+		var n runtime.ComputeReport
 		_, err := prog.ParseWith("main", "a", engine.ParseOptions{Backend: b, Recognize: recognize, Limits: runtime.Limits{Compute: 1 << 50},
 			ComputeReport: &n})
 		if err != nil {
 			t.Fatalf("%s: %v", src, err)
 		}
-		return int64(n)
+		return int64(n.Units)
 	}
 	for _, p := range actionChargePairs {
 		for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {

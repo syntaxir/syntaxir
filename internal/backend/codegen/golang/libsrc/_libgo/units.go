@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -47,8 +48,10 @@ type unitsState struct {
 	obsAt uint64
 	// polls counts the steps of work that count no unit (poll) since the last observation they made.
 	polls uint64
-	out   *uint64 // where the end of the parse reports the count (WithComputeReport)
-	memo  *string // where the end of the parse reports the memo (SetMemoReport)
+	out   *sxirruntime.ComputeReport // where the end of the parse reports the count (WithComputeReport)
+	// strict is the count of the strict pass once the recovery pass has started (startRecoveryPass).
+	strict uint64
+	memo   *string // where the end of the parse reports the memo (SetMemoReport)
 }
 
 // memoReport is where the next parse with logical units stores the state of its memo (SetMemoReport).
@@ -157,7 +160,7 @@ func (p *Parser) unitsExceeded() {
 				return
 			}
 		}
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot()}})
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitCompute, Limit: p.units.limit, Used: p.Units, Hotspot: p.Observation.hotspot(), Pass: p.pass}})
 	}
 }
 
@@ -199,9 +202,21 @@ func (p *Parser) poll() {
 // report requires: a success, a syntax error, a stop by a limit or a context, and an error that an
 // action raises, which leaves the parse without its end check.
 func (p *Parser) reportUnits() {
-	if p.units.out != nil {
-		*p.units.out = p.Units
+	if out := p.units.out; out != nil {
+		*out = sxirruntime.ComputeReport{Units: p.Units, StrictUnits: p.Units}
+		if p.pass == sxirinstrument.PassRecovery {
+			out.StrictUnits, out.RecoveryUnits = p.units.strict, p.Units-p.units.strict
+		}
 	}
+}
+
+// startRecoveryPass starts the recovery pass of a parse with recovery enabled on p, whose count
+// holds the units of the strict pass that failed: the units so far are the strict pass's, those
+// that follow the recovery pass's, and the events and the limit stops from now on name the recovery
+// pass. The count goes on; the driver of the passes sets the compute limit of the recovery pass
+// (spec/runtime/parsing.md#recovery-passes).
+func (p *Parser) startRecoveryPass() {
+	p.pass, p.units.strict = sxirinstrument.PassRecovery, p.Units
 }
 
 // endUnits makes the check at the end of a parse, which counts the syntax error it builds if failed:

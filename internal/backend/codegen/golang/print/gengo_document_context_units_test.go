@@ -13,6 +13,7 @@ import (
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
 // documentContextGrammar grows b at the start of a in the context of a's growth, so that the steps
@@ -112,14 +113,14 @@ func main() {
 		panic(err)
 	}
 	parse := func() {
-		var n uint64
+		var n sxirruntime.ComputeReport
 		v, err := d.Parse(sxirruntime.WithComputeReport(&n))
 		tree, jerr := json.Marshal(v)
 		if jerr != nil {
 			panic(jerr)
 		}
 		s := d.Stats()
-		fmt.Printf("%%d %%v %%d %%d %%s\n", n, err == nil, s.Evaluated, s.Reused, tree)
+		fmt.Printf("%%d %%v %%d %%d %%s\n", n.Units, err == nil, s.Evaluated, s.Reused, tree)
 	}
 	parse()
 	for _, e := range []struct {
@@ -157,7 +158,7 @@ func main() {
 					t.Fatal(err)
 				}
 			}
-			var n uint64
+			var n sxirruntime.ComputeReport
 			v, err := d.ParseWith(engine.ParseOptions{Backend: b, ComputeReport: &n})
 			tree, jerr := json.Marshal(v)
 			if jerr != nil {
@@ -167,7 +168,7 @@ func main() {
 			// A generated Go node names no rule of its own and keeps no capture paths; the trees
 			// compare without them.
 			tree = engineOnly.ReplaceAll(tree, nil)
-			want := fmt.Sprintf("%d %v %d %d %s", n, err == nil, s.Evaluated, s.Reused, tree)
+			want := fmt.Sprintf("%d %v %d %d %s", n.Units, err == nil, s.Evaluated, s.Reused, tree)
 			if got[i] != want {
 				t.Errorf("%s, parse %d of %q:\ngenerated %s\nengine    %s", b, i, d.Text(), got[i], want)
 			}

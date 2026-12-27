@@ -130,9 +130,9 @@ var shapes = []struct {
 }
 
 // render is a result with its units, as the comparison sees it.
-func render(v any, err error, units uint64) string {
+func render(v any, err error, units sxirruntime.ComputeReport) string {
 	b, _ := json.Marshal(v)
-	return fmt.Sprintf("%T %s err %v units %d", v, b, err, units)
+	return fmt.Sprintf("%T %s err %v units %d (strict %d, recovery %d)", v, b, err, units.Units, units.StrictUnits, units.RecoveryUnits)
 }
 
 func compare(i int, entry, s string, bytes bool, shape, got, want string) {
@@ -164,9 +164,12 @@ const readerCheckSource = `	func(s string, bytes bool) {
 		}
 		// fresh returns the option that reports the units of a parse, after it resets them, so that a
 		// parse that reports none shows.
-		var units uint64
+		var units sxirruntime.ComputeReport
 		report := sxirruntime.WithComputeReport(&units)
-		fresh := func() sxirruntime.ParseOption { units = ^uint64(0); return report }
+		fresh := func() sxirruntime.ParseOption {
+			units = sxirruntime.ComputeReport{Units: ^uint64(0), StrictUnits: ^uint64(0), RecoveryUnits: ^uint64(0)}
+			return report
+		}
 		n, err := g%[1]d.Parse(s, g%[1]d.WithUnit(u), fresh())
 		parse := render(n, err, units)
 		err = g%[1]d.Recognize(s, g%[1]d.WithUnit(u), fresh())

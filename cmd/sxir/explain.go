@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/pkg/runtime/instrument"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -46,18 +47,16 @@ func explainCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	default:
 		return perr
 	}
-	x := &explainer{at: map[int]*explained{}}
-	for _, e := range errs {
-		ex := x.at[e.Pos]
-		if ex == nil {
-			ex = &explained{items: map[string]bool{}}
-			x.at[e.Pos] = ex
-		}
-		for _, s := range e.Expected {
-			ex.items[s] = true
-		}
-		for _, s := range e.Messages {
-			ex.items["#"+s] = true
+	// The first error is that of the strict pass, and any that follow it are those that the recovery
+	// pass recovered from, so each is explained by the calls of its pass. The recovery pass may
+	// recover from the first error too; the calls of the strict pass still explain it, since the
+	// recovery pass can answer a call without repeating the calls in it, and those that a #recover
+	// recovered in are marked.
+	x := &explainer{strict: errs[0]}
+	x.expect(instrument.PassStrict, errs[0])
+	if recovered {
+		for _, e := range errs {
+			x.expect(instrument.PassRecovery, e)
 		}
 	}
 	p.Parse(src, append(opts, engine.WithTrace(x.event))...)
@@ -65,19 +64,35 @@ func explainCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 		if i > 0 {
 			fmt.Fprintln(stdout)
 		}
-		if recovered {
-			fmt.Fprintf(stdout, "%s (recovered)\n", e)
-		} else {
-			fmt.Fprintln(stdout, e)
+		pass := instrument.PassRecovery
+		if i == 0 {
+			pass = instrument.PassStrict
 		}
-		x.print(stdout, e, *limit)
+		ex := x.at[pass][e.Pos]
+		switch {
+		case !recovered:
+			fmt.Fprintln(stdout, e)
+		case i == 0 && !x.strictRecovered:
+			fmt.Fprintf(stdout, "%s (without recovery)\n", e)
+		default:
+			fmt.Fprintf(stdout, "%s (recovered)\n", e)
+			if i == 0 {
+				ex.markRecovered(x.at[instrument.PassRecovery][e.Pos])
+			}
+		}
+		x.print(stdout, e, ex, *limit)
 	}
 	return nil
 }
 
 type explainer struct {
-	stack []explainFrame
-	at    map[int]*explained // per error position
+	// strict is the error of the strict pass, and strictRecovered reports that the recovery pass
+	// recovered from the same error.
+	strict          *value.SyntaxError
+	strictRecovered bool
+	pass            instrument.Pass // the pass of the calls read so far
+	stack           []explainFrame
+	at              [2]map[int]*explained // per pass and error position
 	// placed holds the recovered errors already attributed to a call.
 	placed map[*value.SyntaxError]bool
 }
@@ -98,6 +113,18 @@ type explained struct {
 	items map[string]bool
 }
 
+// markRecovered marks the calls of ex, those of the strict pass, in which a #recover of the recovery
+// pass recovered from the error, as the calls rec of that pass show.
+func (ex *explained) markRecovered(rec *explained) {
+	for _, r := range rec.calls {
+		for i := range ex.calls {
+			if r.recovered && slices.Equal(ex.calls[i].stack, r.stack) {
+				ex.calls[i].recovered = true
+			}
+		}
+	}
+}
+
 type explainedCall struct {
 	stack    []string // innermost first: "rule line:col"
 	expected []string // recorded by the call itself, not by the calls nested in it
@@ -109,7 +136,29 @@ type explainedCall struct {
 	recovered bool
 }
 
+// expect makes the calls of pass explain the error e.
+func (x *explainer) expect(pass instrument.Pass, e *value.SyntaxError) {
+	if x.at[pass] == nil {
+		x.at[pass] = map[int]*explained{}
+	}
+	ex := x.at[pass][e.Pos]
+	if ex == nil {
+		ex = &explained{items: map[string]bool{}}
+		x.at[pass][e.Pos] = ex
+	}
+	for _, s := range e.Expected {
+		ex.items[s] = true
+	}
+	for _, s := range e.Messages {
+		ex.items["#"+s] = true
+	}
+}
+
 func (x *explainer) event(e engine.TraceEvent) {
+	if e.Pass != x.pass {
+		// A pass starts with the call of the start rule, so no call of the last pass is open.
+		x.pass, x.stack, x.placed = e.Pass, nil, nil
+	}
 	if e.Kind == engine.TraceEnter {
 		x.stack = append(x.stack, explainFrame{rule: e.Rule, pos: e.Pos})
 		return
@@ -122,6 +171,9 @@ func (x *explainer) event(e engine.TraceEvent) {
 	// A recovered error is no longer in the record of the call whose #recover recovered from it:
 	// the first call to report it (the innermost, since calls end innermost first) is that call.
 	for _, r := range e.Recovered() {
+		if sameError(r, x.strict) {
+			x.strictRecovered = true
+		}
 		if !x.placed[r] {
 			if x.placed == nil {
 				x.placed = map[*value.SyntaxError]bool{}
@@ -132,10 +184,17 @@ func (x *explainer) event(e engine.TraceEvent) {
 	}
 }
 
+// sameError reports whether the parser counts a and b as one error: the same position and messages,
+// and, without messages, the same expectations.
+func sameError(a, b *value.SyntaxError) bool {
+	return a.Pos == b.Pos && slices.Equal(a.Messages, b.Messages) && (len(a.Messages) > 0 || slices.Equal(a.Expected, b.Expected))
+}
+
 // record lists, for the call top that e ends, the expectations of f (its failure or an error it
 // recovered from) that it recorded itself, and passes all of them on to its caller.
 func (x *explainer) record(e engine.TraceEvent, top explainFrame, f *value.SyntaxError, recovered bool) {
-	if x.at[f.Pos] == nil {
+	ex := x.at[x.pass][f.Pos]
+	if ex == nil {
 		return
 	}
 	var parent map[string]bool
@@ -145,7 +204,6 @@ func (x *explainer) record(e engine.TraceEvent, top explainFrame, f *value.Synta
 		}
 		parent = x.stack[n-1].nested
 	}
-	ex := x.at[f.Pos]
 	c := explainedCall{matched: e.Matched && !recovered, text: e.Text(), memo: e.Memo, recovered: recovered}
 	own := func(key, item, s string, dst *[]string) {
 		if !top.nested[key] && ex.items[item] {
@@ -175,8 +233,7 @@ func (x *explainer) record(e engine.TraceEvent, top explainFrame, f *value.Synta
 	}
 }
 
-func (x *explainer) print(w io.Writer, e *value.SyntaxError, limit int) {
-	ex := x.at[e.Pos]
+func (x *explainer) print(w io.Writer, e *value.SyntaxError, ex *explained, limit int) {
 	if len(ex.calls) > 0 {
 		fmt.Fprintf(w, "\nCalls that recorded what was expected at %d:%d (innermost first):\n", e.Line, e.Col)
 	}
