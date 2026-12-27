@@ -30,8 +30,10 @@ The lowering writes each construct in one form. The first passes of the stage re
 another that consumes the same input, records the same expectations and counts the same compute units, where the target
 prints the other form and the function allows it: a terminal region matched as one program, a class that consumes the
 character that the guard of its alternative read, consecutive classes matched as one, a class matched through a
-membership table, and a literal compared in place before it is matched. A form that skips recording what a
-read examines applies only to a function lowered without a Document or the records of a traced parse.
+membership table, a literal compared in place before it is matched, and the miss of such a literal recorded without
+its match where the parse reads its whole input in place and tracks nothing that it examines (`flow.untrackedInPlace`).
+A form that skips recording what a read examines applies only to a function lowered without a Document or the records
+of a traced parse, or runs only where `flow.untrackedInPlace` holds.
 
 ## Canonicalization
 
