@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pins the goldens of the strict-valid differential of recovery
+# Pins the goldens of the strict-valid and recovered differentials of recovery
 # (internal/testing/recoverystrict/testdata): the results from the engine of REV, which runs the
 # generator of this checkout in a temporary worktree of REV, on the fixture files of this
 # checkout, and then the units of this checkout's parse with recovery off. REV must be a revision
@@ -18,10 +18,10 @@ out=$here/$pkg/testdata
 tmp=$here/.scratch/strict-goldens-$$
 git -C "$here" worktree add --detach "$tmp" "$sha" >/dev/null || { echo "no worktree of $rev" >&2; exit 1; }
 trap 'git -C "$here" worktree remove --force "$tmp"' EXIT
-mkdir -p "$tmp/$pkg/genstrict" "$out"
-cp "$here/$pkg/recoverystrict.go" "$tmp/$pkg/" || exit 1
+mkdir -p "$tmp/$pkg/genstrict" "$out/recovered"
+cp "$here/$pkg/recoverystrict.go" "$here/$pkg/recovered.go" "$tmp/$pkg/" || exit 1
 cp "$here/$pkg/genstrict/main.go" "$tmp/$pkg/genstrict/" || exit 1
-rm -f "$out"/*.jsonl
+rm -f "$out"/*.jsonl "$out"/recovered/*.jsonl
 (cd "$tmp" && go run "./$pkg/genstrict" -root "$here" -out "$out" -rev "$sha") || { echo "the generator failed on $rev" >&2; exit 1; }
 (cd "$here" && go test "./$pkg" -run TestStrictValid -count=1 -update-units) || { echo "pinning the units failed" >&2; exit 1; }
 echo "results pinned from $sha, units from this checkout"
