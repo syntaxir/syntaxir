@@ -50,7 +50,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 	p := state.AcquirePooledParser(&active.sharedProgram)
 	defer func() { p.ReleaseBatchScratch() }() // the parser of the last pass
 	p.Input = state.NewControlledTextInput(input, o.Unit, !o.Recognize, p.Scratch, control)
-	result, err = active.runPrefixPass(p, o, start, input, control, ps.strict, ps.inert())
+	result, err = active.runPrefixPass(p, o, start, input, control, ps.first())
 	strictErr := ps.fallsBack(p, err)
 	if strictErr == nil {
 		return result, err
@@ -59,7 +59,7 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 		return PrefixResult{}, err
 	}
 	p = ps.startRecoveryPass(p, active, control, false)
-	result, err = active.runPrefixPass(p, o, start, input, control, false, false)
+	result, err = active.runPrefixPass(p, o, start, input, control, recoveryPass)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {
 		result = PrefixResult{}
@@ -69,14 +69,14 @@ func (prog *Program) ParsePrefixWith(start, input string, o ParseOptions) (resul
 
 // runPrefixPass runs one pass of a prefix parse of input with the options o on p, whose input is
 // set, as runBatchPass runs one of a whole-input parse.
-func (active *Program) runPrefixPass(p *state.Parser, o ParseOptions, start, input string, control *state.BudgetControl, strict, inert bool) (result PrefixResult, err error) {
+func (active *Program) runPrefixPass(p *state.Parser, o ParseOptions, start, input string, control *state.BudgetControl, run passRun) (result PrefixResult, err error) {
 	control.AttachMemory(p)
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
 	p.DeferMemo = true
 	p.SetTuning(o.Tune)
-	p.Strict = inert
-	if !strict && o.MissingTokens > 0 && active.HasMissing {
+	run.set(p)
+	if !run.strict && o.MissingTokens > 0 && active.HasMissing {
 		p.StartMissing(o.MissingTokens)
 	}
 	if o.Traced() {

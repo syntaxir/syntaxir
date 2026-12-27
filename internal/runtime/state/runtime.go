@@ -117,8 +117,12 @@ type Parser struct {
 	// fails. The driver sets it before the pass, on the strict pass of a parse with recovery enabled
 	// and on a parse whose options turn recovery off (ParseOptions.NoRecovery); a strict pass never
 	// inserts either, as it runs with Missing nil.
-	Strict  bool
-	Missing *MissingTokenState // invocation-local opt-in insertion accounting
+	Strict bool
+	// RecoveryPass reports that the parse is the recovery pass of a parse with recovery enabled,
+	// which the driver sets before the pass. A syntax failure of the recovery pass returns the strict
+	// pass's error, so the pass builds no final error of its own and charges none (SyntaxError).
+	RecoveryPass bool
+	Missing      *MissingTokenState // invocation-local opt-in insertion accounting
 	// MissingLen is len(missing.path), or 0 without missing. It lives here so that mark and reset
 	// need no pointer chase or call on strict parses.
 	MissingLen int
@@ -989,8 +993,13 @@ func Min2(a, b int) int {
 }
 
 // SyntaxError builds the syntax error of a failed parse, an event of one unit
-// (spec/runtime/parsing.md#compute-units), which it counts and checks before it builds it.
+// (spec/runtime/parsing.md#compute-units), which it counts and checks before it builds it. In the
+// recovery pass (RecoveryPass), whose failure returns the strict pass's error, it builds none and
+// counts nothing: it returns an error with only the farthest position, which the driver replaces.
 func (p *Parser) SyntaxError() *value.SyntaxError {
+	if p.RecoveryPass && p.tune.PassMut != PassRecoveryErrorBuilt {
+		return &value.SyntaxError{Pos: p.Farthest}
+	}
 	p.Spend()
 	return p.MakeError(p.Farthest, p.Exp[p.ExpBase:])
 }

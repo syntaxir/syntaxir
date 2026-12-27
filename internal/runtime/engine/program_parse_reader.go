@@ -253,7 +253,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		// The recovery pass reads the input from its start, so the strict pass drops none of it.
 		p.ReaderCommits = false
 	}
-	n, err = active.runBatchPass(p, o, start, control, ps.strict, ps.inert())
+	n, err = active.runBatchPass(p, o, start, control, ps.first())
 	strictErr := ps.fallsBack(p, err)
 	if strictErr == nil {
 		return n, err
@@ -262,7 +262,7 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 		return nil, err
 	}
 	p = ps.startRecoveryPass(p, active, control, commits)
-	n, err = active.runBatchPass(p, o, start, control, false, false)
+	n, err = active.runBatchPass(p, o, start, control, recoveryPass)
 	err, ok := ps.outcome(p, strictErr, err)
 	if !ok {
 		n = nil
@@ -270,11 +270,10 @@ func (prog *Program) parseSource(start string, src source, r io.Reader, o ParseO
 	return n, err
 }
 
-// runBatchPass runs one pass of a whole-input parse with the options o on p, whose input is set:
-// the strict pass if strict holds, which inserts nothing and in which #recover is inert if inert
-// holds (passes.inert), and otherwise the pass with recovery on, which inserts under the whole
-// missing-token limit when the program of active inserts.
-func (active *Program) runBatchPass(p *state.Parser, o ParseOptions, start string, control *state.BudgetControl, strict, inert bool) (n *valueimpl.Node, err error) {
+// runBatchPass runs the pass run of a whole-input parse with the options o on p, whose input is
+// set: a strict pass inserts nothing, and any other pass inserts under the whole missing-token
+// limit when the program of active inserts.
+func (active *Program) runBatchPass(p *state.Parser, o ParseOptions, start string, control *state.BudgetControl, run passRun) (n *valueimpl.Node, err error) {
 	control.AttachMemory(p)
 	p.MaxDepth, _ = state.DepthLimit(o, o.Backend) // admitParse rejected an invalid limit
 	p.Expectations = o.Expectations
@@ -282,8 +281,8 @@ func (active *Program) runBatchPass(p *state.Parser, o ParseOptions, start strin
 	p.ContextMemoOff = o.ContextMemoOff
 	p.SetTuning(o.Tune)
 	p.ContextMemoExamined = o.ContextMemoExamined
-	p.Strict = inert
-	if !strict && o.MissingTokens > 0 && active.HasMissing {
+	run.set(p)
+	if !run.strict && o.MissingTokens > 0 && active.HasMissing {
 		p.StartMissing(o.MissingTokens)
 	}
 	if o.Traced() {

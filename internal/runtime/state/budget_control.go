@@ -3,6 +3,7 @@ package state
 import (
 	"context"
 	"errors"
+	"math"
 	"unicode/utf8"
 
 	"syntaxir.dev/sxir/internal/runtime/limits"
@@ -32,6 +33,11 @@ type BudgetControl struct {
 	// the default budget of the count and compares again, so that the decision and the LimitError are
 	// those of the exact budget (resolveLazy).
 	Lazy func() uint64
+	// DefaultPasses is, for a parse whose compute limit is the default, the number of passes the
+	// limit covers: the default resolves per pass (spec/runtime/parsing.md#recovery-passes), so
+	// the limit is DefaultPasses times the default of one pass, and Demand and resolveLazy keep that
+	// multiple. It is 0 for an explicit limit.
+	DefaultPasses uint64
 
 	// Doc is the part of Used that only a Document parse reserves: its work on pending edits, entries,
 	// reused values and runs is not an event, so it is no part of the count against any Compute
@@ -96,7 +102,7 @@ func (c *BudgetControl) Demand(n int) {
 	if c == nil || !c.Adaptive || n <= 0 {
 		return
 	}
-	if b := limits.DefaultBudget(uint64(n)); b > c.Limits.Compute {
+	if b := c.passesBudget(limits.DefaultBudget(uint64(n))); b > c.Limits.Compute {
 		c.Limits.Compute = b
 	}
 }
@@ -274,7 +280,31 @@ func (c *BudgetControl) chargeSlow() {
 func (c *BudgetControl) resolveLazy() {
 	count := c.Lazy
 	c.Lazy = nil
-	c.Limits.Compute = max(c.Limits.Compute, limits.DefaultBudget(count()))
+	c.Limits.Compute = max(c.Limits.Compute, c.passesBudget(limits.DefaultBudget(count())))
+}
+
+// passesBudget returns the default compute limit of the passes that the default covers
+// (DefaultPasses) when one pass has the default b.
+func (c *BudgetControl) passesBudget(b uint64) uint64 {
+	if c.DefaultPasses <= 1 {
+		return b
+	}
+	if b > (math.MaxUint64-1)/c.DefaultPasses {
+		return math.MaxUint64 - 1
+	}
+	return b * c.DefaultPasses
+}
+
+// AddPass extends the compute limit of a parse to a further pass, the recovery pass: an explicit
+// limit covers the sum of the passes and stays as it is, and the default adds the default of the
+// pass, which has the same input. It is safe on a nil receiver.
+func (c *BudgetControl) AddPass() {
+	if c == nil || c.DefaultPasses == 0 {
+		return
+	}
+	one := c.Limits.Compute / c.DefaultPasses
+	c.DefaultPasses++
+	c.Limits.Compute = c.passesBudget(one)
 }
 
 // LazyBound returns a lower bound of the code points of an input of n bytes of UTF-8, ⌈n/4⌉ since a

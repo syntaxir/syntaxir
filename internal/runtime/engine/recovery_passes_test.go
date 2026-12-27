@@ -9,10 +9,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/runtime/limits"
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -174,16 +176,21 @@ func invalidDiffs(t *testing.T, c recoveryCase, mut int) (diffs []string, checke
 			checked++
 			today := e.run(alone, input, recovering...)
 			want := today
+			want.units = strict.units + today.units
 			switch {
 			case today.syntax || today.limit:
 				both++
-				want = passOutcome{node: strict.node, err: strict.err, syntax: true}
+				want = passOutcome{node: strict.node, err: strict.err, syntax: true, units: want.units}
+				if today.syntax {
+					want.units-- // the failed recovery pass builds no final error, an event of one unit
+				}
 			case today.recovered:
-				want.err = strict.err + "\n" + today.err
+				// The strict error leads, and a recovered error equal to it is left out after it.
+				lines := slices.DeleteFunc(strings.Split(today.err, "\n"), func(l string) bool { return l == strict.err })
+				want.err = strings.Join(append([]string{strict.err}, lines...), "\n")
 			case today.err == "":
 				want.err, want.recovered = strict.err, true
 			}
-			want.units = strict.units + today.units
 			if got := e.run(tuned, input, recovering...); !got.sameResult(want) || got.units != want.units {
 				diffs = append(diffs, fmt.Sprintf("%s %s %q: got %v, want %v (strict %v, recovering %v)", c.name, e.name, input, got, want, strict, today))
 			}
@@ -341,6 +348,7 @@ var r3Cases = []recoveryCase{
 	{"inserts", `rule main = "x" ";" #missing "y" $$`, "main", []string{"xy", "x", "xz"}},
 	{"recovers", `rule main = (("a" ";") #recover(skip=[^;]* ";"))* $$`, "main", []string{"a;b;a;", "x"}},
 	{"lookahead recovers", `rule main = &("a" #recover(skip="b")) "b" $$`, "main", []string{"b"}},
+	{"recovers the strict error", `rule main = ("a" ";") #recover(skip="b"+) $$`, "main", []string{"bb"}},
 	{"limit", `rule main = ("x" ";" #missing)* "y" $$`, "main", []string{"xxxxxxxxxxy"}},
 }
 
@@ -366,7 +374,7 @@ func TestRecoveryPassesInvalid(t *testing.T) {
 		t.Error("no input fails both passes")
 	}
 	t.Logf("%d invalid parses, %d failing both passes", total, totalBoth)
-	for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic} {
+	for _, mut := range []int{state.PassRecoveryError, state.PassRecoveryUnits, state.PassRecoveryLimitError, state.PassRecoveryNoStrictDiagnostic, state.PassRecoveryErrorBuilt, state.PassRecoveryDuplicateStrict} {
 		caught := false
 		for _, c := range r3Cases {
 			if diffs, _, _ := invalidDiffs(t, c, mut); len(diffs) > 0 {
@@ -517,5 +525,42 @@ rule item = "a" ";" #missing`, "main")
 	}
 	if _, err := d.Parse(engine.Use(func(o *runtime.ParseOptions) { o.NoRecovery = false })); err == nil || !strings.Contains(err.Error(), "recovery") {
 		t.Errorf("a Document parse changed the recovery setting: %v", err)
+	}
+}
+
+// TestRecoveryPassesDefaultBudget checks that the default compute limit resolves per pass: a parse
+// whose passes each stay within the default of one pass, and together exceed it, completes, and a
+// driver that keeps the default of one pass for both stops it.
+func TestRecoveryPassesDefaultBudget(t *testing.T) {
+	t.Parallel()
+	// Each character runs a lookahead of many literals, so a pass costs about as many units per
+	// character as the default allows.
+	look := strings.Repeat(`"a" `, 600)
+	p, err := compileTestSource(`rule main = c* end
+rule c = !(`+look+`"b") [a-z]
+rule end = "." #recover(skip="!")`, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = p.OnBackend(engine.Closure)
+	input := strings.Repeat("a", 2000) + "!"
+	var strict, total uint64
+	if _, err := p.Parse(input, engine.WithoutRecovery(), engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&strict))); err == nil || isSyntaxErrors(err) {
+		t.Fatal("the strict parse", err)
+	}
+	if _, err := p.Parse(input, engine.WithLimits(runtime.Limits{Compute: runtime.Unlimited}), engine.Use(runtime.WithComputeReport(&total))); !isSyntaxErrors(err) {
+		t.Fatal("no recovery", err)
+	}
+	one := limits.DefaultBudget(uint64(len(input)))
+	if strict > one || total-strict > one || total <= one {
+		t.Fatalf("units: strict %d, total %d, the default of a pass %d", strict, total, one)
+	}
+	for _, e := range passEntries {
+		if got := e.run(p, input); !got.recovered {
+			t.Errorf("%s: %v", e.name, got)
+		}
+		if got := e.run(p.WithTuning(state.Tuning{PassMut: state.PassRecoveryOneBudget}), input); !strings.Contains(got.err, "compute") {
+			t.Errorf("%s: mutant not caught: %v", e.name, got)
+		}
 	}
 }

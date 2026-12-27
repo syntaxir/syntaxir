@@ -1,22 +1,24 @@
 package engine
 
 import (
+	"slices"
+
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
 // The driver of the passes of a batch parse (spec/runtime/parsing.md#recovery-passes). A parse with
-// recovery enabled (state.RecoveryEnabled) first runs its strict pass: the program without
-// insertion, with no missing-token limit and with every #recover inert (state.Parser.Strict). If
-// the strict pass succeeds, or stops with an error other than a syntax error, its outcome is the
+// recovery enabled (state.RecoveryEnabled) first runs its strict pass: the strict program
+// (strictProgram), without insertion and with every #recover inert (state.Parser.Strict). If the
+// strict pass succeeds, or stops with an error other than a syntax error, its outcome is the
 // parse's. If it fails with a syntax error, the recovery pass runs on a fresh parser over the same
 // input: the program with insertion when the parse inserts, the whole missing-token limit, a fresh
-// memo and fresh records, under the same budget control, whose units continue from the strict
-// pass. A recovery pass that fails with a syntax error or stops at the missing-token limit returns
-// the strict pass's error instead, and one that succeeds carries the strict pass's error as its first
-// diagnostic (passes.outcome). A parse whose options turn recovery off (ParseOptions.NoRecovery) runs the strict pass alone; any
-// other parse runs as its own pass, unchanged.
+// memo and fresh records, under the same budget control, whose units continue from the strict pass
+// and whose default compute limit gains the default of the pass. The outcome of the recovery pass
+// gives the parse's (passes.outcome). A parse whose options turn recovery off
+// (ParseOptions.NoRecovery) runs the strict pass alone; any other parse runs as its own pass,
+// unchanged.
 
 // passes is the plan of the passes of a batch parse with the options o.
 type passes struct {
@@ -56,8 +58,25 @@ func (prog *Program) admitFirst(start string, o ParseOptions, ps passes, f state
 	return first.admitParse(start, ps.firstOptions(o), f, stream, src)
 }
 
-// inert reports whether #recover is inert in the strict pass (state.Parser.Strict).
-func (ps passes) inert() bool { return ps.strict && ps.mut != state.PassStrictRecovers }
+// passRun is the pass that a parser runs: the one place where the driver tells a pass apart, which
+// observation reads to name the pass of an event.
+type passRun struct {
+	// strict reports a strict pass, which inserts nothing, and inert that #recover is inert in it
+	// (state.Parser.Strict); recovery reports the recovery pass (state.Parser.RecoveryPass). A parse
+	// without recovery enabled runs one pass that is neither.
+	strict, inert, recovery bool
+}
+
+// recoveryPass is the recovery pass of a parse.
+var recoveryPass = passRun{recovery: true}
+
+// first returns the first pass of the plan ps.
+func (ps passes) first() passRun {
+	return passRun{strict: ps.strict, inert: ps.strict && ps.mut != state.PassStrictRecovers}
+}
+
+// set sets up p to run the pass r.
+func (r passRun) set(p *state.Parser) { p.Strict, p.RecoveryPass = r.inert, r.recovery }
 
 // outcome returns the error of a parse whose recovery pass ended on p with err, after a strict pass
 // that failed with strictErr, and whether the value of the recovery pass is the parse's
@@ -65,7 +84,9 @@ func (ps passes) inert() bool { return ps.strict && ps.mut != state.PassStrictRe
 // the missing-token limit stops, leaves the strict pass's error, without a value. Any other stop,
 // such as a compute limit or a cancellation, is the parse's as it is. A recovery pass that succeeds
 // carries the strict pass's error as its first diagnostic, before the errors it recovered, even when
-// it recovered none, as a #recover in a lookahead leaves none.
+// it recovered none, as a #recover in a lookahead leaves none. A recovered error equal to it
+// (sameSyntaxError) is left out after it, so that the list is what a stream, which delivers the
+// strict error before any element of the recovery pass, delivers.
 func (ps passes) outcome(p *state.Parser, strictErr *value.SyntaxError, err error) (error, bool) {
 	if p.Aborted {
 		if _, limit := err.(*runtime.MissingTokenLimitError); limit && ps.mut != state.PassRecoveryLimitError {
@@ -83,7 +104,13 @@ func (ps passes) outcome(p *state.Parser, strictErr *value.SyntaxError, err erro
 		if ps.mut == state.PassRecoveryNoStrictDiagnostic {
 			return e, true
 		}
-		return append(value.SyntaxErrors{strictErr}, e...), true
+		errs := append(make(value.SyntaxErrors, 0, len(e)+1), strictErr)
+		for _, r := range e {
+			if ps.mut == state.PassRecoveryDuplicateStrict || !sameSyntaxError(r, strictErr) {
+				errs = append(errs, r)
+			}
+		}
+		return errs, true
 	case *value.SyntaxError:
 		if ps.mut == state.PassRecoveryError {
 			return e, false
@@ -110,6 +137,12 @@ func (ps passes) firstOptions(o ParseOptions) ParseOptions {
 		o.MissingTokens = 0
 	}
 	return o
+}
+
+// sameSyntaxError reports whether a and b are the same error: the same position, expected items and
+// messages.
+func sameSyntaxError(a, b *value.SyntaxError) bool {
+	return a.Pos == b.Pos && slices.Equal(a.Expected, b.Expected) && slices.Equal(a.Messages, b.Messages)
 }
 
 // fallsBack returns the syntax error of a pass that ended on p with err when the pass is a strict
@@ -160,14 +193,18 @@ func (prog *Program) recoveryProgram(start string, o ParseOptions, f state.Famil
 
 // startRecoveryPass returns the parser of the recovery pass of active, which follows the strict pass
 // that ended on p: a fresh parser over the input of p, with the control of the parse, whose memory
-// counts the strict pass no longer holds. It releases p, whose input it moves. A reader parse
-// commits again (state.Input.ReaderCommits) when commits reads it.
+// counts the strict pass no longer holds, and whose default compute limit, if it has one, gains the
+// default of the recovery pass (state.BudgetControl.AddPass). It releases p, whose input it moves. A
+// reader parse commits again (state.Input.ReaderCommits) when commits reads it.
 func (ps passes) startRecoveryPass(p *state.Parser, active *Program, control *state.BudgetControl, commits bool) *state.Parser {
 	q := state.AcquirePooledParser(&active.sharedProgram)
 	p.MoveInput(q)
 	p.ReleaseBatchScratch()
 	q.ReaderCommits = commits
 	control.ReleasePass()
+	if ps.mut != state.PassRecoveryOneBudget {
+		control.AddPass()
+	}
 	if ps.mut == state.PassRecoveryUnits && control != nil {
 		control.Used = 0
 	}
