@@ -370,8 +370,10 @@ $t$.
 *Status.* Open. Lemmas 4 and 5 show that the input it reads after a commit
 point is kept, and the corollary that dropping the records below the base
 changes nothing. The rest of the proof needs the anchors to keep the memo
-entries and bits of first evaluation at their offsets, and the positions that
-nodes and errors convert, which the reader parses of the runtimes specify.
+entries, the bits of first evaluation and the bits of the
+[start table](../runtime/parsing.md#threshold-entries) at their offsets, and
+the positions that nodes and errors convert, which the reader parses of the
+runtimes specify.
 
 ## What the Proof Does Not Show
 

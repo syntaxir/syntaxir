@@ -202,6 +202,11 @@ that the units read add, and the bytes before the input that the parse drops are
 counts those bytes as it counts the input that a reader parse holds, with no capacity beyond them, so the count is
 exact for a given artifact, input and options.
 
+A reader parse that drops its input below a commit point can still call a rule below it, at the start of a choice
+whose later alternatives fail at their first terminal. The anchor that keeps the input of such a start keeps its bit
+of the table too, and a store at that start sets it there. Without it, a call of a threshold rule that reads
+variables would count its key in a parse that keeps its input and not in the one that dropped it.
+
 A parse that has its whole input takes the words of the table at once, at its first store. A table that grew with
 the positions marked would be copied again and again in a parse that stores along its input.
 
