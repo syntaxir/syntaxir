@@ -56,6 +56,31 @@ const ScanBelowMinimum = `@start
 rule main = r* !.
 rule r = [x]* [y]* "!" / &(t:[x] #repeat(20,) { len($t) > 0 }) "x" / [x] / [y] / [z]`
 
+// ScanExamined is a grammar whose rule r examines a run of x and the run of y after it, and then tries
+// the alternative Alt, which walks the run of x again and ends before the y.
+type ScanExamined struct{ Name, Alt string }
+
+// ScanExaminedForms are the alternatives that walk 50 x in different ways: in a lookahead and outside
+// it, with a minimum above and below the count, with and without a value.
+var ScanExaminedForms = []ScanExamined{
+	{"capture in a lookahead", `&(t:[x] #repeat(100,)) "x"`},
+	{"capture read in a lookahead", `&(t:[x] #repeat(100,) { len($t) >= 0 }) "x"`},
+	{"capture outside a lookahead", `t:[x] #repeat(100,) "x"`},
+	{"no capture", `&([x] #repeat(100,)) "x"`},
+	{"minimum reached", `&(t:[x] #repeat(10,) { len($t) >= 0 }) "x"`},
+}
+
+// ScanExaminedText is a text of the grammars of ScanExaminedForms. When its last character becomes
+// "!", the first alternative of r matches all of it.
+var ScanExaminedText = strings.Repeat("x", 50) + strings.Repeat("y", 100) + "z"
+
+// Grammar returns the grammar of the form.
+func (f ScanExamined) Grammar() string {
+	return `@start
+rule main = r* !.
+rule r = [x]* [y]* "!" / ` + f.Alt + ` / [x] / [y] / [z]`
+}
+
 // ScanBelowMinimumUnits is a grammar whose rule r walks its scan site from one start five times, short
 // of the minimum of the site when the input has fewer than 100 x.
 const ScanBelowMinimumUnits = `rule main = r "a" / r "b" / r "c" / r "d" / r "e"

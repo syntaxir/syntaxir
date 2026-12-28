@@ -69,8 +69,8 @@ rule name = [a-z]+ #atomic`
 // more than 128 edits behind is evaluated again without the edits being applied, a long repetition
 // resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
 // edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
-// a growth over moved results.
-var DocumentSessions = []DocumentSession{
+// a growth over moved results. The last are those of ScanExaminedForms.
+var DocumentSessions = append([]DocumentSession{
 	{Name: "moves", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 4, "45"), parse, edit(0, 1, ""), parse, edit(6, 6, "zz,"), parse}},
 	{Name: "moves bytes", Grammar: strings.ReplaceAll(documentListGrammar, "[a-z]", "[a-zé]"), Text: "é,12,bc,3,d", Bytes: true,
@@ -158,6 +158,18 @@ rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(12, 30, strings.Repeat("x", 18)), parse, edit(12, 30, strings.Repeat("x", 19)), parse, edit(12, 31, strings.Repeat("x", 7)), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
+}, scanExaminedSessions()...)
+
+// scanExaminedSessions are the sessions of ScanExaminedForms: the edits make the first alternative of
+// r match the whole text, and fail again.
+func scanExaminedSessions() []DocumentSession {
+	var out []DocumentSession
+	last := len(ScanExaminedText) - 1
+	for _, f := range ScanExaminedForms {
+		out = append(out, DocumentSession{Name: "scan examined, " + f.Name, Grammar: f.Grammar(), Text: ScanExaminedText,
+			Steps: []DocumentStep{parse, edit(last, last+1, "!"), parse, edit(last, last+1, "z"), parse}})
+	}
+	return out
 }
 
 // Script returns the session as the JSON that the runners read.
