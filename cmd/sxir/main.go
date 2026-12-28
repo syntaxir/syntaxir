@@ -39,6 +39,7 @@ import (
 
 	igen "syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
+	"syntaxir.dev/sxir/internal/diagnostic"
 	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/driver/entry"
 	"syntaxir.dev/sxir/internal/driver/generate"
@@ -326,7 +327,16 @@ func (e *exitError) Error() string { return e.err.Error() }
 func (e *exitError) Unwrap() error { return e.err }
 func (e *exitError) ExitCode() int { return e.code }
 
+// run runs the command of args. A list of syntax errors that it returns names each mistake once.
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
+	err := runCommand(args, stdin, stdout)
+	if list, ok := err.(value.SyntaxErrors); ok {
+		return diagnostic.Mistakes(list)
+	}
+	return err
+}
+
+func runCommand(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%s", usage)
 	}

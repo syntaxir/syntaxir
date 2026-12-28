@@ -203,6 +203,10 @@ rule stmt = s:([a-z]+ ";") #recover(skip=[^;]+ ";") => $s
 		!slices.Contains(strict.Expected, "end of input") || slices.Contains(recovered.Expected, "end of input") {
 		t.Errorf("errors = %+v", r.Errors)
 	}
+	// The recovered one expects nothing that the strict one does not, so it is of the same mistake.
+	if r.Errors[0].Repeats || !r.Errors[1].Repeats {
+		t.Errorf("repeats = %+v", r.Errors)
+	}
 	if r.Pass != "recovery" {
 		t.Errorf("pass %q, want recovery", r.Pass)
 	}
