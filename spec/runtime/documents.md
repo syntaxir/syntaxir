@@ -524,11 +524,12 @@ the reads of the elements of a shifted list and of the children of a shifted nod
 take constant work, such a read builds every element at its distance, in work
 proportional to their number.
 The `ParseValue` of a generated Go parser copies a reused value that an edit
-shifted, in one pass and at most once for each distinct value in a parse, at one
-unit of work for each value it copies and one for each child and field of it. A
-generated TypeScript parser copies it at each reuse, in two passes, one that
-checks the value and one that copies it, each of which does one unit of work for
-each distinct node it visits and one for each child and field of it.
+shifted, in one pass and at most once for each distinct value and shift in a
+parse, at one unit of work for each value it copies and one for each child and
+field of it. A generated TypeScript parser copies it at each reuse, in two
+passes, one that checks the value and one that copies it, each of which does one
+unit of work for each distinct node it visits and one for each child and field
+of it.
 
 **Runs.** The operations of a repetition that may resume a record
 ([Reuse Model](#reuse-model)) merge the expected items of an iteration into

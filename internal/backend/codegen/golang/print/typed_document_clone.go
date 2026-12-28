@@ -18,25 +18,48 @@ func (t *TypedGen) documentClone(b *strings.Builder, result types.Ty) string {
 // that edits moved, as CloneValue copies a published value, with their positions moved (TMove). The
 // values of the typed library that they hold in their public forms (string nodes, error and missing
 // values) are copied by the TMove, which shares each copy with the value's own form. The copies
-// that a parse makes are kept until it ends (TMoveForget), so that a value that two moved values
-// share is copied once.
+// that a parse makes are kept until it ends (TMoveForget), apart for each shift, so that a value that
+// two values moved by one shift share is copied once, and one that two shifts reach is copied for each.
 func (t *TypedGen) documentMove(b *strings.Builder) {
 	t.documentCopy(b, types.TyTop, true)
 	b.WriteString(`func (c *typedDocumentMove) TMoveStruct(m *TMove, v TVal) TVal {
  c.M = m
+ c.turn(m.Shift)
  out, _ := c.toOpen(v).(TVal)
  c.Finish()
  return out
 }
 func (c *typedDocumentMove) TMoveForget() {
- c.M = nil
+ c.M, c.shift, c.others = nil, 0, nil
  clear(c.Values)
  clear(c.Slices)
 `)
 	for _, name := range t.structs {
 		fmt.Fprintf(b, " clear(c.seen%s)\n", name)
 	}
-	b.WriteString("}\n")
+	b.WriteString(`}
+// typedDocumentMoveCopies are the copies that a parse made of values at one shift, by value.
+type typedDocumentMoveCopies struct {
+ values map[any]any
+ slices map[DocumentSliceKey]any
+`)
+	save, load := "c.Values, c.Slices", " c.Values, c.Slices = copies.values, copies.slices\n"
+	for _, name := range t.structs {
+		fmt.Fprintf(b, " seen%[1]s map[*%[2]s]*%[2]s\n", name, t.ref(name))
+		save += ", c.seen" + name
+		load += fmt.Sprintf(" c.seen%[1]s = copies.seen%[1]s\n", name)
+	}
+	fmt.Fprintf(b, `}
+// turn makes shift the shift of the copies that follow, with those that the parse made at it.
+func (c *typedDocumentMove) turn(shift int) {
+ if c.shift != 0 && c.shift != shift {
+ if c.others == nil { c.others = make(map[int]typedDocumentMoveCopies) }
+ c.others[c.shift] = typedDocumentMoveCopies{%s}
+ copies := c.others[shift]
+%s }
+ c.shift = shift
+}
+`, save, load)
 }
 
 // documentCopy emits the copy of the values of a typed Document that documentClone (move false) or
@@ -337,6 +360,10 @@ func (c *%[1]s) toElems(v []any) []any {
 type typedDocumentMove struct {
  TypedDocumentCloneBase
  M *TMove
+ // shift is the shift of the copies below, 0 before the first, and others holds those of the other
+ // shifts of the parse.
+ shift int
+ others map[int]typedDocumentMoveCopies
 `)
 	} else {
 		b.WriteString(`// typedDocumentClone publishes independent values without exposing cached nodes.

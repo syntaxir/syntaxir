@@ -1336,6 +1336,8 @@ func (c *typedDocumentClone) list2(v []*types.Ident) []*types.Ident {
 type typedDocumentMove struct {
 	rt.TypedDocumentCloneBase
 	M            *rt.TMove
+	shift        int
+	others       map[int]typedDocumentMoveCopies
 	tArrayLit    rt.Chunk[types.ArrayLit]
 	tAssign      rt.Chunk[types.Assign]
 	tBinary      rt.Chunk[types.Binary]
@@ -1997,12 +1999,13 @@ func (c *typedDocumentMove) list2(v []*types.Ident) []*types.Ident {
 }
 func (c *typedDocumentMove) TMoveStruct(m *rt.TMove, v rt.TVal) rt.TVal {
 	c.M = m
+	c.turn(m.Shift)
 	out, _ := c.toOpen(v).(rt.TVal)
 	c.Finish()
 	return out
 }
 func (c *typedDocumentMove) TMoveForget() {
-	c.M = nil
+	c.M, c.shift, c.others = nil, 0, nil
 	clear(c.Values)
 	clear(c.Slices)
 	clear(c.seenArrayLit)
@@ -2021,6 +2024,55 @@ func (c *typedDocumentMove) TMoveForget() {
 	clear(c.seenReturn)
 	clear(c.seenUnary)
 	clear(c.seenWhile)
+}
+
+type typedDocumentMoveCopies struct {
+	values       map[any]any
+	slices       map[rt.DocumentSliceKey]any
+	seenArrayLit map[*types.ArrayLit]*types.ArrayLit
+	seenAssign   map[*types.Assign]*types.Assign
+	seenBinary   map[*types.Binary]*types.Binary
+	seenBlock    map[*types.Block]*types.Block
+	seenCall     map[*types.Call]*types.Call
+	seenCond     map[*types.Cond]*types.Cond
+	seenExprStmt map[*types.ExprStmt]*types.ExprStmt
+	seenFunc     map[*types.Func]*types.Func
+	seenIf       map[*types.If]*types.If
+	seenIndex    map[*types.Index]*types.Index
+	seenLet      map[*types.Let]*types.Let
+	seenMember   map[*types.Member]*types.Member
+	seenProgram  map[*types.Program]*types.Program
+	seenReturn   map[*types.Return]*types.Return
+	seenUnary    map[*types.Unary]*types.Unary
+	seenWhile    map[*types.While]*types.While
+}
+
+func (c *typedDocumentMove) turn(shift int) {
+	if c.shift != 0 && c.shift != shift {
+		if c.others == nil {
+			c.others = make(map[int]typedDocumentMoveCopies)
+		}
+		c.others[c.shift] = typedDocumentMoveCopies{c.Values, c.Slices, c.seenArrayLit, c.seenAssign, c.seenBinary, c.seenBlock, c.seenCall, c.seenCond, c.seenExprStmt, c.seenFunc, c.seenIf, c.seenIndex, c.seenLet, c.seenMember, c.seenProgram, c.seenReturn, c.seenUnary, c.seenWhile}
+		copies := c.others[shift]
+		c.Values, c.Slices = copies.values, copies.slices
+		c.seenArrayLit = copies.seenArrayLit
+		c.seenAssign = copies.seenAssign
+		c.seenBinary = copies.seenBinary
+		c.seenBlock = copies.seenBlock
+		c.seenCall = copies.seenCall
+		c.seenCond = copies.seenCond
+		c.seenExprStmt = copies.seenExprStmt
+		c.seenFunc = copies.seenFunc
+		c.seenIf = copies.seenIf
+		c.seenIndex = copies.seenIndex
+		c.seenLet = copies.seenLet
+		c.seenMember = copies.seenMember
+		c.seenProgram = copies.seenProgram
+		c.seenReturn = copies.seenReturn
+		c.seenUnary = copies.seenUnary
+		c.seenWhile = copies.seenWhile
+	}
+	c.shift = shift
 }
 
 // ParseValue parses the input like Parse and returns the result as typed values. If the parse recovered

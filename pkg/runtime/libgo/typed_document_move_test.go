@@ -29,22 +29,29 @@ func (v *movePair) moved(m *TMove) *movePair {
 func (v *movePair) equalSpan(start, end int) bool { s, e := v.Range(); return s == start && e == end }
 
 // pairMover is the TMover of movePair, as the generated typedDocumentMove is of the structs of a
-// grammar: it copies a struct once until the parse ends.
+// grammar: it copies a struct once at each shift until the parse ends.
 type pairMover struct {
-	seen    map[*movePair]*movePair
+	seen    map[pairAt]*movePair
 	forgets int
+}
+
+// pairAt is a struct value and the shift of its move.
+type pairAt struct {
+	v     *movePair
+	shift int
 }
 
 func (c *pairMover) TMoveStruct(m *TMove, v TVal) TVal {
 	x := v.(*movePair)
-	if out, ok := c.seen[x]; ok {
+	key := pairAt{x, m.Shift}
+	if out, ok := c.seen[key]; ok {
 		return out
 	}
 	if c.seen == nil {
-		c.seen = map[*movePair]*movePair{}
+		c.seen = map[pairAt]*movePair{}
 	}
 	out := x.moved(m)
-	c.seen[x] = out
+	c.seen[key] = out
 	return out
 }
 
@@ -90,6 +97,25 @@ func TestTypedMoveSharing(t *testing.T) {
 	}
 	if !pair.equalSpan(0, 4) || list.Start != 1 || m.start != 1 || pair.Name != m.pub || m.pub.Start != 1 || list.Kids[0] != m {
 		t.Error("a move changed the original values")
+	}
+	// Another shift of the parse has copies of its own, shared as those of the first, and the first
+	// shift finds its copies again.
+	const other = 9
+	op, ol, om := p.tmove(pair, other).(*movePair), p.tmove(list, other).(*TSeq), p.tmove(m, other).(*TMatch)
+	if op == cp || ol == cl || om == cm || op.Name == cp.Name {
+		t.Error("two shifts share a copy")
+	}
+	if op.Items != ol || ol.Kids[0] != om || ol.Kids[1] != om || op.Name != om.pub {
+		t.Error("a value has more than one copy at the second shift")
+	}
+	if !op.equalSpan(9, 13) || ol.Start != 10 || ol.End != 13 || om.start != 10 || om.end != 11 || op.Name.Start != 10 || op.Name.End != 11 {
+		t.Errorf("positions moved by the second shift: pair %v, list %v, node %v, published %v", op.Span, ol.Span, om.span(), op.Name.Span)
+	}
+	if p.tmove(pair, shift) != any(cp) || p.tmove(list, shift) != any(cl) || p.tmove(m, shift) != any(cm) {
+		t.Error("the first shift lost its copies to the second")
+	}
+	if !cp.equalSpan(5, 9) || cl.Start != 6 || cm.start != 6 || cp.Name.Start != 6 {
+		t.Error("the second shift changed the copies of the first")
 	}
 	if mover.forgets != 0 {
 		t.Error("the moves forgot their copies before the parse ended")

@@ -16,6 +16,8 @@ var typedMoveMutants = []struct {
 	{goMutant{"a string node is copied wherever it is reached", "typed_document_move.go", "match", "if c, ok := m.matches[x]; ok {\n\t\treturn c\n\t}\n", ""}, "func (m *TMove) "},
 	{goMutant{"a published string node is copied wherever it is reached", "typed_document_move.go", "pubOf", "if c, ok := m.pubs[n]; ok {\n\t\treturn c\n\t}\n", ""}, "func (m *TMove) "},
 	{goMutant{"each move forgets the copies of the moves before it", "typed_document_move.go", "tmove", "return m.Value(v)\n", "out := m.Value(v)\n\tclear(m.matches)\n\tclear(m.pubs)\n\tclear(m.seqs)\n\tif p.mover != nil {\n\t\tp.mover.TMoveForget()\n\t}\n\treturn out\n"}, "func (p *TParser) "},
+	{goMutant{"every shift takes the copies of the first", "typed_document_move.go", "turn", "if m.Shift != 0 && m.Shift != shift {", "if false {"}, "func (m *TMove) "},
+	{goMutant{"a shift forgets the copies of the one before it", "typed_document_move.go", "turn", "m.others[m.Shift] = m.tmoveCopies\n", ""}, "func (m *TMove) "},
 }
 
 // TestTypedMoveMutants is the proof that TestTypedMoveSharing holds the sharing of the moved values:

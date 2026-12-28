@@ -62,6 +62,15 @@ rule item = num / name
 rule num = [0-9]+ #atomic
 rule name = [a-z]+ #atomic`
 
+// twoShiftsNamed is a grammar whose results k and s share the empty value of w between them.
+const twoShiftsNamed = `type N = node[string]
+@start
+rule main = x* p:k x* q:s $$ => list($p, $q)
+rule k N = "a" v:w => $v
+rule s N = v:w "b" => $v
+rule x = "x"
+rule w N = t:"" => N{$t}`
+
 // DocumentSessions are the shared conformance cases of Document reuse. Each exercises a part of the
 // contract of memo entries (spec/runtime/documents.md, Reuse): entries before an edit stay, entries
 // after it move with their values, entries that examined the unit before their position, pinned
@@ -156,6 +165,29 @@ rule n = [0-9]+ #atomic`, Text: "1+2+3",
 	// on from the 13th, where the walks of the lookaheads fell short of the minimum before.
 	{Name: "a walk past the record of one below the minimum", Grammar: "@start\n" + ScanPastBelowMinimum, Text: strings.Repeat("x", 30) + "w",
 		Steps: []DocumentStep{parse, edit(12, 30, strings.Repeat("x", 18)), parse, edit(12, 30, strings.Repeat("x", 19)), parse, edit(12, 31, strings.Repeat("x", 7)), parse}},
+	// The empty value of w at the point of an insertion belongs to the result of k before it and to that
+	// of s after it. The edit at the start shifts both, so w is reached at two shifts, neither 0.
+	{Name: "two shifts", Grammar: `@start
+rule main = x* k x* s $$
+rule k = "a" w
+rule s = w "b"
+rule x = "x"
+rule w = ""`, Text: "ab",
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), edit(2, 2, "x"), parse, edit(0, 1, ""), edit(1, 2, ""), parse}},
+	{Name: "two shifts of a named node", Grammar: twoShiftsNamed, Text: "ab",
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), edit(2, 2, "x"), parse, edit(0, 1, ""), edit(1, 2, ""), parse}},
+	{Name: "two shifts of a struct", Grammar: `type W = { N node[string] }
+type P = { A W; B W }
+@start
+rule main P = x* p:k x* q:s $$ => P{A: $p, B: $q}
+rule k W = "a" v:w => $v
+rule s W = v:w "b" => $v
+rule x = "x"
+rule w W = t:"" => W{N: $t}`, Text: "ab",
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), edit(2, 2, "x"), parse, edit(0, 1, ""), edit(1, 2, ""), parse}},
+	// One insertion shifts k and s, and the w that they share, by the same distance.
+	{Name: "one shift twice", Grammar: twoShiftsNamed, Text: "ab",
+		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(0, 0, "x"), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }, scanExaminedSessions()...)
