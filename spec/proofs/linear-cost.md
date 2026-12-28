@@ -12,7 +12,7 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. The proof is complete under the
-hypotheses (H2) and (H5) that [Open Steps](#open-steps) lists; none of
+hypotheses (H2) that [Open Steps](#open-steps) lists; none of
 them is known to fail ([Open Cases](#open-cases)).
 
 A parse can keep records of the walks of its repetitions, and the proof
@@ -58,25 +58,19 @@ proved claims *Operators Rules* and *Tries at one position* of Lemma 4.
 Lemmas 13 and 15 are proved
 for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
-as written, with two exceptions. The first is the scan cost: it bounds the
-cost of the written grammar apart from the evaluations of its scan-only
-rules, $C'_G - S_G$, and the cost $S^R_G$ of those evaluations with their
-records is bounded at each position by (R4), but over the positions it is
-not shown, since the starts of the scan-only rules in the parse of the
-written grammar are not shown to be, up to a constant, those in the parse
-of the view ([Scope](cost-view.md#scope)). The second is the values that
-actions build from values that the view reshapes and the run-time errors of
-those actions, which Lemma 18 covers, step 7 of [Open Steps](#open-steps)
+as written: its theorem bounds the cost apart from the evaluations of the
+scan-only rules and the threshold rules, $C'_G - S_G$, and its
+[Lemma 5](cost-view.md#lemma-5-leaf-rules) the cost $S^R_G$ of those
+evaluations with their records and entries. One exception remains, the
+values that actions build from values that the view reshapes and the run-time
+errors of those actions, which Lemma 18 covers, step 7 of [Open Steps](#open-steps)
 included. Lemma 18 proves its claims 1 to 5, claim 5 by carrying the
 inductions of Lemma 7 over to the values of the written grammar, and claim
-6 rests on Lemma 6, so on step 1 as well, and for the scan cost on the
-bound of $S^R_G$ over the positions that the first exception leaves.
+6 rests on Lemma 6, so on step 1 as well.
 Lemma 6 is proved given the count
 of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
 proved from the others, so the promise of the class Linear rests on Lemmas 4 and
-5, which are outlines, on Lemma 6, which is proved given step 1, and, for
-the grammar as written, on a bound of its scan cost $S^R_G$ over the
-positions, which the Cost View proof does not show. Lemma 12
+5, which are outlines, and on Lemma 6, which is proved given step 1. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
@@ -233,15 +227,25 @@ a bound on the cost bounds the work of those functions too.
 
 The classifier decides the conditions on the [cost
 view](../runtime/parsing.md#cost-view) of the rule bodies, with the memoized rules,
-the left-recursion cycles, the variables and the run sites of the grammar as
-written. The proof reads that view as the grammar: its rule bodies match what the
-written ones match, and the written grammar costs at most a constant factor more
+the rules that call no rule, the left-recursion cycles, the variables and the run
+sites of the grammar as written. So wherever this proof says that a rule calls a rule or calls none, it
+speaks of the rule as the grammar writes it, and the scan-only rules and the
+threshold rules below are those of the grammar as written. The view adds no
+call, so a rule that calls none as written calls none in the view. The converse
+fails: `ws = " "+ / _|_ X` calls no rule in the view, which drops the
+alternative that never matches, and yet it is a rule that calls a rule here. A
+parser reads the rule as written: a repetition of one character in it is no
+[scan site](../runtime/parsing.md#scan-sites), and the rule is not memoized when
+the grammar calls it from one place. The conditions do not share a call of it
+that the memo does not answer, nor count one as cheap for calling no rule. The
+claims on the rules that call a rule hold of it, since none of them uses that an
+evaluation of such a rule makes a call. The proof reads that view as the
+grammar: its rule bodies match what the written ones match, and the written grammar costs at most a constant factor more
 on every input, which is the condition of the cost view. So a bound on the parse
 of the view is a bound on the parse of the grammar. The [Cost View](cost-view.md)
 proof shows that condition for every rewrite that the view applies, with explicit
-constants, for the cost apart from the scan cost $S_G$ of the scan-only rules,
-whose cost $S^R_G$ with records it bounds at each position but not over the
-positions ([Scope](cost-view.md#scope)), and except for the values that actions
+constants, with the evaluations of the scan-only rules and the threshold rules
+bounded by its [Lemma 5](cost-view.md#lemma-5-leaf-rules), except for the values that actions
 build from a value that a rewrite reshapes and the run-time errors of those
 actions. Lemma 18 covers those: the
 errors only end the parse early, and the judgments that the classifier makes on
@@ -19399,8 +19403,7 @@ constant times $K \hat{n}$. The proof uses Lemma 3, Lemma 15 for the region
 bound, and the definitions: none of the conditions 1 to 5, and neither Lemma 4
 nor Lemma 5. It is a proof for the
 cost view, and holds of the written grammar by the [Cost View](cost-view.md)
-proof apart from the scan cost $S_G$ of the scan-only rules, which that proof
-bounds at each position and not over the positions.
+proof, whose Lemma 5 uses this lemma for the view alone.
 
 Fix a set of characters $X$. For a position $p$, let $r(p)$ be the number of
 characters of $X$ directly before $p$, and let $\rho(p)$ be $-1$ when the
@@ -19724,18 +19727,14 @@ it did before it stopped.
    theorem bounds $C_{G^{\mathrm{nil}}} - S_{G^{\mathrm{nil}}}$ by
    $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$ on every input,
    with no exception for run-time errors, where $S$ is the scan cost, counted
-   without records, of the rules that are scan-only in $G^{\mathrm{nil}}$ as
-   it is written. The theorem of this proof bounds
+   without records and entries, of the rules that are scan-only rules or
+   threshold rules in $G^{\mathrm{nil}}$ as it is written. The theorem of this proof bounds
    $C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}}$ and not
    $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
    without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
    there. The scan cost $S^R$ that the parse of $G^{\mathrm{nil}}$ makes, with
-   the records of (R4), is bounded at each position by (R4); over the
-   positions, part (S) of step 1 of [Open Steps](#open-steps) bounds it for
-   the grammar that the classifier reads, and that the starts of the
-   scan-only rules of $G^{\mathrm{nil}}$ are those of $V^{\mathrm{nil}}$ is not
-   shown (*Scan-only rules* in the [Scope](cost-view.md#scope) of that
-   proof).
+   its records and entries, is bounded by [Lemma
+   5](cost-view.md#lemma-5-leaf-rules) of that proof.
 4. *One evaluation for each.* Every evaluation of an action that the parse of
    $G$ makes in the own cost of a keyed evaluation, a growth run or the start
    ([Own cost](cost-view.md#setting)) is an evaluation of the same action, over
@@ -19750,9 +19749,7 @@ it did before it stopped.
    reshapes included (*Elements of reshaped captures* below).
 6. Given 5 for the actions of $\Omega$, $C^{\Omega}_G$ is at most a constant
    times the bound of Lemma 6 on the parse of $V$, and the bound of the
-   theorem holds for $C_G$ apart from the scan cost, with a constant that
-   also depends on $A$, and for $C_G$ given a bound of the scan cost
-   $S^R_G$ over the positions, which is not shown.
+   theorem holds for $C_G$, with a constant that also depends on $A$.
 
 *Proof of 1.* By Lemma 1 of the [Cost View](cost-view.md#lemma-1-context)
 proof, a predicate observes a value only by naming a read capture of its rule,
@@ -20074,11 +20071,11 @@ $\square$
 $C^{\Omega}_G$. Of $C_{G^{\mathrm{nil}}}$, the part outside the scan cost is
 bounded by 3 and the theorem, through
 $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
-that the parse makes with the records of (R4) as far as 3 bounds it, which over
-the positions is not shown. An evaluation of an action of $\Omega$ in $G$
+that the parse makes with its records and entries by 3. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
-to its end. By 4, they lie in own costs that are functions of their keys, at
+to its end. Take first those outside the evaluations of the scan-only rules and
+the threshold rules. By 4, they lie in own costs that are functions of their keys, at
 most three keyed evaluations and two growth runs with one key in $G$ (the
 proof of the Cost View theorem), and each corresponds to an evaluation of the
 same action that $V$ makes, at most once each in one own cost. The proof of
@@ -20096,10 +20093,22 @@ evaluation* of the Cost View proof applied to iterations, which are units of
 the own cost. So $\rho$ in $G$ is at most $A$ times $\rho$ in $V$, and the
 evaluation in $G$ costs at most a constant times what the proof of Lemma 6
 charges to its evaluation in $V$. Summing with the multiplicity three,
-$C^{\Omega}_G$ is at most a constant times the sum that Lemma 6 bounds for the
-parse of $V$, and with 3 the bound of the theorem holds for $C_G$ apart from
-the scan cost, and for $C_G$ as far as $S^R_G$ is bounded over the
-positions. $\square$
+these evaluations charge at most a constant times the sum that Lemma 6 bounds
+for the parse of $V$.
+
+An evaluation of a scan-only rule or a threshold rule $\rho$ calls no rule, so
+what it does is a function of its start (Lemma 5 of the Cost View proof). By
+(R4) and (R4′), all but a constant number of the evaluations of $\rho$ from one
+start, their actions included, cost at most a constant each, which the calls of
+$\rho$ pay, and each of the others at most a constant times the first evaluation
+there without records and entries. In that one, as above, an action of $\Omega$
+costs at most a constant times what Lemma 6 charges to it in the evaluation of
+$\rho$ in $V$ from the same start: $L + 1$ and the activations of that
+evaluation. Item 4 of the proof of that Lemma 5 bounds the sum of these over the
+starts by a constant times $K (L + 1) \hat{n}$. The iterations that a Document
+parse reuses in these evaluations run no action again. So $C^{\Omega}_G$ is at most a
+constant times the bound of Lemma 6, and with 3 the bound of the theorem holds
+for $C_G$. $\square$
 
 The same argument bounds the compute units of each backend, with the factor
 $u_b$ of the [Cost View](cost-view.md#theorem-cost-view) theorem, since a
@@ -20129,7 +20138,7 @@ When no variable holds a string and every
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The proof below is complete under the hypotheses (H2) and (H5) of
+The proof below is complete under the hypotheses (H2) of
 [Open Steps](#open-steps), none of which is known to fail.
 
 The theorem covers every parse whose records are exact and meet (R3′) and
@@ -20843,9 +20852,9 @@ names a definition or condition of the specification and the lemmas that use it.
   crossings, settled rules and guards: Lemma 15.
 - The [cost view](../runtime/parsing.md#cost-view), with its rewrites, cheap
   rules and value conditions: the [Cost View](cost-view.md) proof, which
-  transfers every bound on the view to the grammar as written apart from the
-  scan cost $S^R_G$ over the positions, which it does not show, and the
-  values that actions build from reshaped values, which Lemma 18 covers.
+  transfers every bound on the view to the grammar as written, by its theorem
+  and its Lemma 5, apart from the values that actions build from reshaped
+  values, which Lemma 18 covers.
 - Reused skips of [Skip Runs](../runtime/parsing.md#skip-runs), which are no
   scanning source: Lemma 9, and Lemma 4 for the units whose only source was
   such a skip. Skip-run sites: the [Skip Runs proof](skip-runs.md), as the
@@ -20930,8 +20939,8 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) and (H5), of which (H2) has the
-one part (H2k). Each is a statement about the
+lemmas under the hypothesis (H2), which has the
+one part (H2k). It is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -21030,13 +21039,6 @@ hypothesis.
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
   what its claims share with the count of Lemma 4: the parts of step 4
   that rest on step 1, and (H2k).
-- (H5) *The scan cost of the grammar as written.* The cost $S^R_G$ of
-  the evaluations of the scan-only rules, with their records, in the
-  parse of the grammar as written is at most a constant times
-  $K(L + 1)\hat{n}$. The [Cost View](cost-view.md#scope) proof bounds it
-  at each position and not over the positions. The bound on the parse of
-  the cost view does not need this hypothesis: part (S) of step 1 gives
-  it.
 
 The statement of the theorem names the parses that it covers: those whose
 records are exact, (R1), and cost a walk what (R3′) allows, that keep the
@@ -21610,9 +21612,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the heads: (R4) bounds the evaluations from one start, and *Starts at a
    position* the starts, from the semantics of the grammar alone. It rests
    on the conditions, which the classifier checks on the cost view, so it
-   holds of a parse of the grammar that the classifier reads; what it gives
-   for the grammar as written is stated in the
-   [Cost View](cost-view.md#scope) proof.
+   holds of a parse of the grammar that the classifier reads;
+   [Lemma 5](cost-view.md#lemma-5-leaf-rules) of the Cost View proof carries
+   it to the grammar as written.
    **(S′) Sources of threshold rules.** Let $\sigma$ be a scanning source of
    a threshold rule $\rho$, other than a bounded scan, in a parse with
    (R4′). The count of (S) holds for $\sigma$, read at the starts of
