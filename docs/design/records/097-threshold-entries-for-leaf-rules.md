@@ -90,7 +90,8 @@ characters under an attribute, so it is neither a scan site nor a run site, and 
 
 (Amended 2026-12-28: a rule whose repetitions are all scan sites and run sites is covered by records also when one
 of them holds another, and also with a minimum above 0 where its walks build no list. Such a rule is no threshold
-rule. See [Amendment: Rules Covered by Records](#amendment-rules-covered-by-records).)
+rule. The exceptions for scan-only rules and for `#stream` no longer hold. See
+[Amendment: Rules Covered by Records](#amendment-rules-covered-by-records).)
 
 ### Long Evaluations
 
@@ -442,33 +443,51 @@ The owner decided the questions of the proposal as recommended:
 
 ## Amendment: Rules Covered by Records
 
-2026-12-28. This amendment narrows the threshold rules. The text above is kept as it was accepted; where it says
-which rules are threshold rules, or gives figures for a grammar whose rules are now covered, this section decides.
+2026-12-28. This amendment changes which rules are threshold rules. The text above is kept as it was accepted; where
+it says which rules are threshold rules, or gives figures for a grammar whose rules are now covered, this section
+decides. It makes three changes:
 
-**Reason.** The record gave entries to every rule that calls no rule and has a repetition inside the element of
-another, since the proof of the records asked of the element of a run site that it has no repetition without an
-upper bound. The proof does not need that: the records of the inner repetition bound what one iteration of the outer
-one costs again, and so on outward
-([Lemma 9](../../../spec/proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites proof). An entry for
-such a rule buys nothing for the bound, and costs the isolation of the call, the test for long, the store and the
-start table. The policy ran 23 to 29% more instructions for the recognition of CSV in generated Go, after the cost
-of its calls had been reduced, and CSV's only threshold rule was of this kind: 29% with bytes as the unit and no
-limits, 23% with code points and limits.
+1. **Nested run sites and minimums without a list.** A rule whose repetitions are all scan sites and run sites is
+   covered also when they nest, and with a minimum above 0 where the walks build no list. This narrows the set, for
+   the reason below.
+2. **No exception for scan-only rules.** The accepted text excepts them. Whether a rule is scan-only is a result of the
+   classifier, so the set, and with it the compute units, `Memory` and the generated code, would change whenever the
+   classifier improves. The set now follows from the grammar as written. Most scan-only rules are covered. One that is
+   not, as `ws string = [ ]* => "s"` with its action, keeps entries beside the records of its sites, which is safe.
+3. **`#stream` in a leaf rule.** The accepted text excepts a rule with `#stream` in its body. It is a threshold rule,
+   by the decision of 2026-12-19, which is no part of the narrowing: outside the top call of a stream, `#stream` is an
+   ordinary repetition. The start rule of a stream keeps no entry of its top call.
+
+**Reason for the first change.** The record gave entries to every rule that calls no rule and has a repetition inside
+the element of another, since the proof of the records asked of the element of a run site that it has no repetition
+without an upper bound. The proof does not need that: the records of the inner repetition bound what one iteration of
+the outer one costs again, and so on outward ([Lemma
+9](../../../spec/proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites proof). An entry for such a
+rule buys nothing for the bound, and costs the isolation of the call, the test for long, the store and the start table.
+The policy ran 23 to 29% more instructions for the recognition of CSV in generated Go, after the cost of its calls had
+been reduced, and CSV's only threshold rule was of this kind: 29% with bytes as the unit and no limits, 23% with code
+points and limits.
 
 **Definition.** A threshold rule is a rule that calls no rule, whose body has a repetition without an upper bound, a
-`#recover` or is an Operators Rule, and that is not covered by records. A rule is **covered by records** when
+`#recover` or is an Operators Rule, and that is not covered by records. A value-free twin of a threshold rule is a
+threshold rule of its own. A rule is **covered by records** when
 
 - it reads and binds no variable, it has no action, inline action or predicate, and its body has no `#recover` and no
   `#stream` and is no Operators Rule; and
 - each repetition without an upper bound in its body, at any depth, is a scan site or a run site, and each of the run
-  sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard, a negative lookahead or a positive
-  lookahead that contains no capture, with no capture between, so that its walks build no list. A positive lookahead
-  that contains a capture anywhere can build the values of its whole expression, so it does not count.
+  sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard, a negative lookahead or a
+  value-free positive lookahead, with no capture between, so that its walks build no list. A positive lookahead is
+  value-free when it contains no capture outside its nested repetitions; any other can build the values of its whole
+  expression. This is the test by which the builder decides whether a lookahead uses values
+  ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)), and no second one.
 
-The definition reads the body of the rule and the numbering of the sites, no caller and no result of the classifier.
-It is stated in [Rules Covered by Records](../../../spec/runtime/parsing.md#rules-covered-by-records). A repetition
-that no iteration and no recursion reaches is no run site unless its rule is a pure scan rule, so a rule that has
-one is a threshold rule still, unless the repetition is a scan site.
+The definition reads the grammar as written and no result of the classifier. It reads the body of the rule and the
+numbering of the sites, and the numbering reads the callers: a repetition is a run site only where something can reach
+it again, and a rule is a pure scan rule only when it is called from two places. So a call added elsewhere can make a
+rule covered. The numbering is that of the language, not one with the records of the sites switched off. The definition
+is stated in [Rules Covered by Records](../../../spec/runtime/parsing.md#rules-covered-by-records). A repetition that
+no iteration and no recursion reaches is no run site unless its rule is a pure scan rule, so a rule that has one is a
+threshold rule still, unless the repetition is a scan site.
 
 **Threshold rules of the corpus grammars under this definition.**
 
@@ -486,6 +505,9 @@ No longer threshold rules are the `field` of CSV, `char_data`, `comment_text`, `
 `sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `raw_str_body` and `raw_bytes_body` of Python,
 `nb_single_one_line` of YAML, and `sq_cont` and `u_string` of DuckDB.
 
+No rule of these grammars is scan-only and not covered, and none that calls no rule has a `#stream`, so the second
+and the third change add no rule here.
+
 **(R4′).** The property holds of the threshold rules by their entries, as above, and of the covered rules by the
 records of their sites. All but at most `N` of the evaluations of a covered rule from one start cost at most a
 constant `D`, and each of the `N` costs at most a constant times the first evaluation there without records. `N` and
@@ -499,6 +521,11 @@ evaluation there counts at most a constant.
 **Memory.** A covered rule has no entry and marks no start. A grammar with no threshold rule has no start table, so
 the `Memory` count and the allocations of its parses are those without the policy. The CSV grammar is one: figures
 that this record gives for CSV under the policy are of the definition before this amendment.
+
+**The skip through leading trivia.** The table of [Readings of "Memoized"](#readings-of-memoized) says that no
+threshold rule is on the way, since the last rule is scan-only. Now a scan rule with an action is a threshold rule. A
+skip would leave out the entry of its long evaluation, so an alternative whose way ends in such a rule is evaluated and
+not skipped.
 
 **Unchanged.** Results, errors, expectations and the classes that the classifier reports. In a Document the covered
 rules are memoized at every call, as before. The policy itself, the test for long, the start table and the keys are

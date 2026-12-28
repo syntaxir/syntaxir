@@ -5,8 +5,8 @@ Arata Furukawa · Last revised 2026-12-28
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
 are exact, that keeps the records of the scan-only rules and of the rules covered
-by records and that keeps the threshold entries of the other rules that call no
-rule, in the sense of its [Setting](#setting), so that the
+by records and that keeps the threshold entries of the threshold rules, in the
+sense of its [Setting](#setting), so that the
 classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold their promise. It
 splits the cost into the parts that the specification counts and bounds each
@@ -38,7 +38,8 @@ records of the scan-only rules, (R4) there, and the records of the rules
 covered by records and the threshold entries of the threshold rules, which
 give (R4′) there, whatever its recorded sites are. The threshold entries are rules that this proof
 assumes and that no implementation keeps, so for the sources of the
-threshold rules the theorem covers the parses of no implementation; which repetitions are recorded sites decides only which
+threshold rules that are not scan-only the theorem covers the parses of no
+implementation; which repetitions are recorded sites decides only which
 lemma counts them. A parse without the records of (R4) is outside it: the
 conditions share a call of a scan-only rule where the continuations of nested
 evaluations reach it again at one position, and without records each of those
@@ -454,27 +455,36 @@ the levels inside it fail, so a parse without records walks the n spaces once
 for each level, about $n^2$ steps; with the records of (R4), all but a
 constant number of those walks take a record.
 
-**Threshold rules.** A **threshold rule** is a rule that calls no rule, is
-neither a scan-only rule nor
-[covered by records](../runtime/parsing.md#rules-covered-by-records), and
-whose body has a repetition without an upper bound
-or a `#recover`, or is an Operators Rule; the value-free twin of a threshold
-rule is one too. A rule with `#stream` in its body is a threshold rule by the
-same test, read with its `#stream` repetition as the ordinary repetition that
-it is in every call but the top call of a stream
-([Streaming](../runtime/streaming.md)); that top call is made once and keeps
-no entry, so (R4′) below asks nothing of it. The definition reads the
-grammar alone. A **covered rule** is, in this proof and in the
-[Cost View](cost-view.md) proof, a rule covered by records that has a
-repetition without an upper bound and is no scan-only rule. A rule that calls
-no rule and is neither a scan-only rule, a covered rule nor
-a threshold rule matches, in each of its evaluations, a number of characters
-that the grammar bounds, since its body has no repetition without an upper
-bound, no skip of a `#recover`, no operators and no call; so it has no
-scanning source, each of its evaluations has only the local cost of Lemma 1,
-and Lemma 10 counts its evaluations. The count of step 1 of
-[Open Steps](#open-steps) for the sources of the threshold rules and the
-covered rules closes in a parse with the property:
+**Threshold rules.** A **threshold rule** is a rule that calls no rule, is not
+[covered by records](../runtime/parsing.md#rules-covered-by-records), and whose
+body has a repetition without an upper bound or a `#recover`, or is an Operators
+Rule; the value-free twin of a threshold rule is one too. A rule with `#stream`
+in its body is a threshold rule by the same test, read with its `#stream`
+repetition as the ordinary repetition that it is in every call but the top call
+of a stream ([Streaming](../runtime/streaming.md)); that top call is made once
+and keeps no entry, so (R4′) below asks nothing of it. The definition reads the
+grammar alone, so it does not except the scan-only rules, which the conditions
+determine. A scan-only rule that is not covered, as `ws string = [ ]* => "s"`
+with its action, is a threshold rule, and both properties hold of it, (R4) above
+and (R4′) below: its sites keep their records and its long evaluations their
+entries. Lemma 8 counts, among the walks that the parse makes from a position,
+those that take no record and are not short, and it uses of the evaluations only
+that each is one of $\rho$ at $p$. So it holds as well when entries answer some
+of the calls, whose evaluations the parse then does not make, and such a call
+costs at most a constant beyond the lookup by (R4′). The sources of such a rule
+are counted from (R4) by part (S) of step 1 of [Open Steps](#open-steps), in a
+parse with these entries or without them; where this proof says that the parses
+of no implementation are covered for the sources of the threshold rules, it
+means the threshold rules that are not scan-only. A **covered rule** is, in this
+proof and in the [Cost View](cost-view.md) proof, a rule covered by records that
+has a repetition without an upper bound and is no scan-only rule. A rule that
+calls no rule and is neither a scan-only rule, a covered rule nor a threshold
+rule matches, in each of its evaluations, a number of characters that the
+grammar bounds, since its body has no repetition without an upper bound, no skip
+of a `#recover`, no operators and no call; so it has no scanning source, each of
+its evaluations has only the local cost of Lemma 1, and Lemma 10 counts its
+evaluations. The count of step 1 of [Open Steps](#open-steps) for the sources of
+the threshold rules and the covered rules closes in a parse with the property:
 
 - (R4′) for every threshold rule and every covered rule $\rho$, every position $p$, every level
   restriction and every combination of the values of the variables that
@@ -20167,7 +20177,8 @@ The theorem covers every parse whose records are exact and meet (R3′) and
 that keeps the records of the scan-only rules and the covered rules, which the
 [Setting](#setting) shows of the parses of every implementation that inserts no missing token, and the
 threshold entries, which no implementation keeps: for the sources of the
-threshold rules it covers the parses of no implementation. Its
+threshold rules that are not scan-only it covers the parses of no
+implementation. Its
 recorded sites decide which lemma counts a repetition: Lemma 17 counts the
 iterations of the recorded sites of the parse, and the count of Lemma 4 the
 successful iterations of every other repetition. By *Sites that meet the
@@ -21244,7 +21255,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    a scan-only rule, part (S) below counts the activations over the
    positions without the links, so the first two parts concern the rules
    that call no rule, are not memoized at their calls and
-   are not scan-only. Such a rule with a scanning source is a threshold rule or
+   are not scan-only, whether or not a scan-only rule is a threshold rule too.
+   Such a rule with a scanning source is a threshold rule or
    a covered rule ([Setting](#setting)), and part (S′) below counts their
    sources over the positions without the links, from (R4′), which the
    threshold entries of the Setting give to the first and the records of its
