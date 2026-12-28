@@ -772,15 +772,20 @@ func (p *TParser) memoLines() []string {
 // ListCheck is for generated parsers; not a stable API.
 func (p *Parser) ListCheck(mark, n int) {
 	if kids := len(p.KidStack) - mark + n; uint64(kids) > maxListLen {
-		p.unitsSized(kids)
-		p.checkListLen(kids)
+		p.listTooLong(kids)
 	}
+}
+
+// listTooLong ends the parse for a list of n elements, more than the maximum. It is a function of its own, so that
+// ListCheck is inlined.
+func (p *Parser) listTooLong(n int) {
+	p.unitsSized(n)
+	p.checkListLen(n)
 }
 
 // ListCheck is the typed ListCheck over the kid stack of the typed parser.
 func (p *TParser) ListCheck(mark, n int) {
 	if kids := len(p.KidStack) - mark + n; uint64(kids) > maxListLen {
-		p.unitsSized(kids)
-		p.checkListLen(kids)
+		p.listTooLong(kids)
 	}
 }
