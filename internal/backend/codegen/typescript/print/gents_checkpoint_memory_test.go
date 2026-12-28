@@ -337,7 +337,7 @@ func TestGeneratedTSDocumentWorkingRelease(t *testing.T) {
 // and streamParts are those of the parsers of a Document and of a stream.
 var (
 	recoveryParts = []string{"function runPasses(", "this.handStrictMemo(p, r, from)", "new StreamCheckpoint(", "p.keepCheckpoints(r, recovers)", "p.resumeAt(from)", "p.continueUnits(from)", "  callCheckpointed("}
-	documentParts = []string{"return this.docStrict(r, pos, min, env)", "d.strictSlots = document.strict"}
+	documentParts = []string{"return this.docStrict(r, pos, min, env)", "d.strictSlots = document.strict", "this.passEntry(", "new StoredCopies(", "places: new WeakMap()"}
 	streamParts   = []string{"q.continueUnits(p)", "q.takeInput(p, ", "pruneStrict(this.strictMemo, pos)"}
 )
 
