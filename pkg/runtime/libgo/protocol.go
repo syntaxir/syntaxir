@@ -34,11 +34,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // MissingLen a mark of the path of insertions, which RestoreMissing, ResetMissing and MissingSince take,
 // and no longer the number of insertions on it: the path also holds entries that insert nothing, each of
 // which says that a result holding an insertion was taken where its insertions were on the path already.
-// Version 79 adds to
-// ResumeStart whether the repetition is seeded, that is, whether its element may read the current
-// result of a growth that is open where the element starts, and to RunStateOf the field Seeded that
-// holds it: only the runs of such a repetition stay unrecorded when an element read a growing
-// result. Generated code passes the property, so code of an earlier version does not fit.
+// Version 79 adds to ResumeStart whether the repetition is seeded, that is, whether its element may
+// read the current result of a growth that is open where the element starts, and to RunStateOf the
+// field Seeded that holds it: only the runs of such a repetition stay unrecorded when an element read
+// a growing result. Generated code passes the property, so code of an earlier version does not fit.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser

@@ -233,7 +233,7 @@ call, and records the element if it matched.`
 		b.Do("run.record", r)
 	})
 	finish.Doc = `runFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-unless it has fewer elements than the least a Document records, an element recovered an error or depends
-on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
-result of a growth.`
+unless it has fewer elements than the least a Document records, an element recovered an error, reached a
+#missing literal that failed to match or restored an insertion, or the repetition is seeded and a call in
+the run read the current result of a growth.`
 }
