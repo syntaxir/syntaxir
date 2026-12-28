@@ -1071,6 +1071,7 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	p.keepCheckpoints(r.forPass(o, first), recovers)
 	v, err := p.runSource(r, input, src, o, ext, first, nil)
 	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
+		p.stopReleased()
 		q := acquireTParser()
 		values := q.handStrictEntries(p, r.forPass(o, passRecovery).Rule, o)
 		resumes := q.resumeAt(p.Parser) >= 0
@@ -1196,6 +1197,9 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 		p.continueUnits(prev)
 	} else {
 		p.startUnits(o)
+		if c := p.Control.memoryControl(); c != nil {
+			c.memoryRise() // the count at the start of the parse
+		}
 	}
 	defer p.reportUnits()
 	if src != nil && prev == nil {

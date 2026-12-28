@@ -908,6 +908,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if !recovers {
 		return nil, strictErr
 	}
+	p.stopReleased()
 	q := acquireParser()
 	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
 	q.resumeAt(p)

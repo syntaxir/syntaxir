@@ -69,6 +69,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	}
 	o = prepareUnits(o, uint64(st.units()))
 	st.releaseOverLimit(o)
+	st.armRelease(o)
 	// Admission leaves reusable state untouched. Once execution can begin,
 	// discard private memo values on interruption or caller-context panic.
 	completed := false
@@ -90,8 +91,10 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 	if strictErr := st.fallsBack(first, p.Parser, parseErr); strictErr != nil && !p.stopped {
 		// The strict pass failed with a syntax error: the recovery pass runs on the recovery memo,
 		// and the values of the strict pass stay in the strict memo.
-		units, resume := p.endPassUnits(), p.takeTypedCheckpoints()
+		units := p.endPassUnits()
 		p.releaseObservation()
+		o.control.endStrictPass(p.Parser)
+		resume := p.takeCheckpoints()
 		o.control.releasePass()
 		p, v, parseErr = st.runTypedPass(root, o, a, mover, passRecovery, strictErr, units, resume, p.move)
 		if !p.stopped {
@@ -130,7 +133,7 @@ func TypedDocumentParse[T any](d *Document, root *TRule, o parseOptions, a budge
 // runTypedPass runs the pass of the kind k of a typed parse of the Document with the options o, as
 // runNodePass does for a Node parse, and returns its parser, its value and its error. The recovery
 // pass follows a strict pass that failed with strictErr and whose counter ended as prev, and
-// resumes from the checkpoint that resume holds, if any (takeTypedCheckpoints); when the
+// resumes from the checkpoint that resume holds, if any (takeCheckpoints); when the
 // missing-token limit stops it, it drops the recovery memo alone. moves holds the copies of moved
 // values that the strict pass made, which the recovery pass goes on with, as mover does with those of
 // the struct values: the passes of a parse copy each value once. A pass that completes keeps its memo

@@ -85,12 +85,40 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	p.Trail, p.KidStack, p.Saved, p.stacks = nil, nil, nil, nil
 }
 
-// checkMemory fails the parse when the memory count exceeds the limit.
+// checkMemory fails the parse when the memory count exceeds the limit. In a strict pass it first
+// releases what the parse keeps only for a recovery pass, and counts again after each step
+// (spec/runtime/parsing.md#memory-limit): the caches that the pass may drop (BudgetControl.release), and,
+// if the count still exceeds the limit, the checkpoint (Parser.dropCheckpoint). So the strict pass
+// stops exactly where the parse with recovery off stops.
 func (c *BudgetControl) checkMemory() {
-	if used := c.memoryUsed(); used > c.limits.Memory {
-		c.interrupted = true
-		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: c.limits.Memory, Used: used}})
+	limit := c.limits.Memory
+	used, rise := c.memoryRise()
+	if used > limit && c.release != nil {
+		release := c.release
+		c.release = nil
+		release()
+		used, _ = c.memoryRise()
 	}
+	if used > limit && c.memP != nil && c.memP.dropCheckpoint(limit, used, rise) {
+		used, _ = c.memoryRise()
+	}
+	if used > limit {
+		c.stopMemory(&sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used})
+	}
+}
+
+// memoryRise returns the memory count and its rise since the count before (memSeen), and records it.
+func (c *BudgetControl) memoryRise() (used, rise uint64) {
+	used = c.memoryUsed()
+	rise = used - min(used, c.memSeen)
+	c.memSeen = used
+	return used, rise
+}
+
+// stopMemory ends the parse with the memory stop e.
+func (c *BudgetControl) stopMemory(e *sxirruntime.LimitError) {
+	c.interrupted = true
+	panic(fatal{err: e})
 }
 
 // memoryUsed returns the memory count of the parse, in bytes.
@@ -165,7 +193,7 @@ func (p *Parser) heldBytes() uint64 {
 		n += uint64(cap(w.visits))*uint64(unsafe.Sizeof(skipVisit{})) + uint64(w.valCap())*ptrBytes
 	}
 	n += p.scanBytes()
-	n += p.keptBytes() // what a checkpoint keeps of the strict pass
+	n += p.checkpointBytes()
 	for _, s := range p.skipTables {
 		if s != nil {
 			n += uint64(unsafe.Sizeof(skipSlots{})) + uint64(cap(s.marks))*8 + s.expBytes

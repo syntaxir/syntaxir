@@ -675,8 +675,8 @@ func TestDocumentKeepsTheChildStack(t *testing.T) {
 				t.Fatalf("parse %d: the kept stack holds a value at %d", i, j)
 			}
 		}
-		if want := uint64(cap(d.kids)) * 8; d.kidsBytes() != want {
-			t.Fatalf("parse %d: the kept stack counts %d bytes, want %d", i, d.kidsBytes(), want)
+		if want := uint64(cap(d.kids)) * 8; stackBytes(d.kids) != want {
+			t.Fatalf("parse %d: the kept stack counts %d bytes, want %d", i, stackBytes(d.kids), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
 			t.Fatal(err)
@@ -867,8 +867,8 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 		if counted := uint64(m.used) * 256 * memoEntryBytes; m.used == 0 || counted != entries {
 			t.Fatalf("parse %d: %d entry chunks count %d bytes, their size is %d", i, m.used, counted, entries)
 		}
-		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {
-			t.Fatalf("parse %d: the kept stack counts %d bytes, its size is %d", i, d.kidsBytes(), want)
+		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); stackBytes(d.kids) != want || want == 0 {
+			t.Fatalf("parse %d: the kept stack counts %d bytes, its size is %d", i, stackBytes(d.kids), want)
 		}
 		if err := d.edit(0, 0, "a"); err != nil {
 			t.Fatal(err)

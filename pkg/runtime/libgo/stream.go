@@ -207,6 +207,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	if !syntax || !recovers {
 		return err
 	}
+	p.stopReleased()
 	// The recovery pass runs on a parser of its own over the input that the stream holds, from the
 	// last commit point that the strict pass checkpointed, or from the start of the input if no
 	// element was committed. The input before the commit point is gone, and so are the memo entries

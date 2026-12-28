@@ -437,6 +437,22 @@ func (c *BudgetControl) releasePass() {
 	c.memP, c.memT, c.memExt = nil, nil, nil
 }
 
+// holdPassStorage keeps counted under c, across releasePass, the storage that the strict pass of a
+// Document that ended on p built and that its memo, which the recovery pass reads, keeps reachable: the
+// keys of its entries and the recovered error lists that they hold, and the storage of its values, in a
+// typed pass that of its arenas too. The chunks of a typed parser's ext stay attached. The memo itself
+// counts apart (memoryUsed, documentState.retainedBytes). It is safe on a nil c.
+func (c *BudgetControl) holdPassStorage(p *Parser) {
+	if c == nil || c.limits.Memory == 0 || c.memP != p {
+		return
+	}
+	n := saturatingAdd(c.memoHeld, p.strictValueBytes(c))
+	if t := c.memT; t != nil {
+		n = saturatingAdd(n, t.valueBytes())
+	}
+	c.shared, c.sharedValues = saturatingAdd(c.shared, n), true
+}
+
 // passReleaser is implemented by the chunks of the typed values of a generated parser (the generated
 // tslabs): ReleasePass drops the values of a strict pass that failed, which no result refers to,
 // before the recovery pass allocates its own.
