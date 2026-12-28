@@ -228,7 +228,7 @@ Let $\rho$ be seeded, with $R$ on the cycle $C$. Call $A$ the evaluation of
 $I$ in $\mathcal{R}$ on the text on which it was recorded, and $B$ its
 evaluation when the run resumes.
 
-*$A$ reads no current result of a growth at $r$ of a leader of $C$.* By (R),
+$A$ reads no current result of a growth at $r$ of a leader of $C$: by (R),
 the evaluation of $I$ in the parse that recorded it made no read, directly or
 through an entry, and a call answered from an entry is in $\mathcal{R}$ the
 evaluation that stored it. What (R) does not count are the reads inside the
