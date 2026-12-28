@@ -913,8 +913,8 @@ func TestStreamOracleMutants(t *testing.T) {
 		{"pending", "if (!this.final && decodedEnd(b, i, b.length, decodedSize) > b.length) break;", "if (decodedEnd(b, i, b.length, decodedSize) > b.length + 9) break;"},
 		// The recovered errors before an element are reported before it is delivered, not at the end.
 		{"report", "const err = this.reportRecovered();\n    if (err !== null) throw new Fatal(err);", "return;"},
-		// The tail holds the latest errors in the order they occurred.
-		{"tail order", "const ordered = [...this.errors.slice(this.head), ...this.errors.slice(0, this.head)];", "const ordered = this.errors.slice();"},
+		// The tail holds the latest errors in the order they occurred, after the strict pass's.
+		{"tail order", "[...lead, ...this.errors.slice(this.head), ...this.errors.slice(0, this.head)]", "[...lead, ...this.errors]"},
 		// A zero limit retains every error.
 		{"zero limit", "if (diagnostics > 0) p.tail = new DiagnosticTail(diagnostics);", "if (diagnostics >= 0) p.tail = new DiagnosticTail(diagnostics);"},
 		// The reports start again with the record that a commit empties.
