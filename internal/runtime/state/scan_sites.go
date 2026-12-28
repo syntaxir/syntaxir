@@ -93,7 +93,7 @@ func (p *Parser) noteScanHit() {
 func (p *Parser) PruneStrideRecords(pos int) { p.pruneStrideRecords(pos) }
 
 // ScanHot reports whether the site keeps records for a walk that begins at the position.
-func (p *Parser) ScanHot(site int) bool { return p.skipOn() && p.RunHot(site) }
+func (p *Parser) ScanHot(site int) bool { return p.skipOn() && p.RunHot(scanHotSite(site)) }
 
 // ScanFirst is flow.scanFirst: the first due of a walk of a scan site that begins at the position,
 // which no walk reaches before it has matched the hot span of the parse.
@@ -110,7 +110,7 @@ func (p *Parser) ScanReach(site, start, count int) (int, int) { return p.scanRea
 // walk passed without a record, and at a site that is not hot it notes that the walk walked.
 func (p *Parser) ScanEnd(site, start, count int) {
 	if !p.scan.hot {
-		p.walked(site, start, p.tune.ScanHotSpan())
+		p.walked(scanHotSite(site), start, p.tune.ScanHotSpan())
 		return
 	}
 	p.scanStore(site, count)
@@ -139,7 +139,7 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	}
 	w := &p.scan
 	if !w.hot {
-		p.walked(site, start, span)
+		p.walked(scanHotSite(site), start, span)
 		return p.Kids(base)
 	}
 	hit, own, n := w.hit, w.own, w.rec.count

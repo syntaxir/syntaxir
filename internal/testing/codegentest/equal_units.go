@@ -26,6 +26,7 @@ import (
 //   - an intermediary rule called from elsewhere, and growths of one cycle nested at a position
 //     (Mechanism C refuses or falls back);
 //   - a growth inside a context of growths;
+//   - walks of one scan site that build a value after walks that do not, which turn it hot together;
 //   - walks of a scan site from the positions inside one run, in rising and in falling order and
 //     inside a lookahead, which take stride records, over characters of one to three units and
 //     over invalid bytes;
@@ -96,6 +97,9 @@ rule op = "→→" / "←" / "⇒" / "≤" / "≥" / "≠" / "∧" / "∨" / "¬
 			"\u3000\u3000é", "𝄞", "→𝄞", "«𝄞\xf0\x9d»", "x\xe6\x97", "\xc0\xaf",
 			"→→ ≤≥≠ ∀∃", "α′β 😀§", "⊂\xff", "≤\u3000⇒", "#αé5 #ωÿ0", "#αé", "#αa5", "#\xff", "§α §", "§\xff"},
 			multiByteRuns("é", "x", "→𝄞", "≤")...)},
+		{Name: "scan site walked with and without values", Src: `rule main = (-(r) "a" / -(r) "b" / x:r "c" / y:r "d" / z:r "e")* $$
+rule r = xs:[ ]* => $xs
+`, Inputs: hotRuns("e", "d", "b", "x")},
 		{Name: "trivia beside lookaheads", Src: `rule main = (&(ws "x") ws "a" / &(ws "y") ws "b" / ws "c" / ws "d" / ws "f" / &(ws "e") ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "f", "a", "b", "z")},

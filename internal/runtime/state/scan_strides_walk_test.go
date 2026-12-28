@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// strideWalk walks the scan site 1 from start over characters of width units up to end, where the
+// strideWalk walks the scan site 2 from start over characters of width units up to end, where the
 // test of the next character fails and examines one unit more, as the lowered loop of a scan site
 // does: the first due comes from ScanFirst, the walk calls ScanReach when its position reaches its
 // due, and it ends with ScanEnd once it matched the scan hot span of characters. mid runs after the
@@ -21,7 +21,7 @@ func strideWalk(p *Parser, start, end, width int, mid func()) (count, tests int)
 		count++
 		tests++
 		if p.Pos >= due {
-			count, due = p.ScanReach(1, start, count)
+			count, due = p.ScanReach(2, start, count)
 		}
 	}
 	p.Hw = max(p.Hw, p.Pos+1)
@@ -29,12 +29,12 @@ func strideWalk(p *Parser, start, end, width int, mid func()) (count, tests int)
 		mid()
 	}
 	if count >= p.scanSpan() {
-		p.ScanEnd(1, start, count)
+		p.ScanEnd(2, start, count)
 	}
 	return count, tests
 }
 
-// hotStrideParser returns a parser with the mutant mut whose scan site 1 two walks from 0 to end
+// hotStrideParser returns a parser with the mutant mut whose scan site 2 two walks from 0 to end
 // over characters of width units turned hot. No walk has recorded yet.
 func hotStrideParser(t *testing.T, mut, end, width int) *Parser {
 	t.Helper()
@@ -45,14 +45,14 @@ func hotStrideParser(t *testing.T, mut, end, width int) *Parser {
 			t.Fatalf("a walk of a site that is not hot matched %d characters with %d tests, want %d", count, tests, end/width)
 		}
 	}
-	if !p.RunHot(1) || len(p.strideTable(1)) != 0 {
-		t.Fatalf("after two walks the site is hot %v with %d records, want hot without records", p.RunHot(1), len(p.strideTable(1)))
+	if !p.RunHot(2) || len(p.strideTable(2)) != 0 {
+		t.Fatalf("after two walks the site is hot %v with %d records, want hot without records", p.RunHot(2), len(p.strideTable(2)))
 	}
 	return p
 }
 
-// strideOffsets returns the offsets of the records of the scan site 1, in order.
-func strideOffsets(p *Parser) []int { return slices.Sorted(maps.Keys(p.strideTable(1))) }
+// strideOffsets returns the offsets of the records of the scan site 2, in order.
+func strideOffsets(p *Parser) []int { return slices.Sorted(maps.Keys(p.strideTable(2))) }
 
 // TestStrideRecordsOfAWalk checks the records that a walk of a hot scan site stores and the walks
 // that take them: one record at its position after the characters of its scan hot span and one
@@ -69,7 +69,7 @@ func TestStrideRecordsOfAWalk(t *testing.T) {
 	if got, want := strideOffsets(p), []int{16, 32, 48, 64, 80, 96}; !slices.Equal(got, want) {
 		t.Fatalf("records at %v, want %v", got, want)
 	}
-	for off, r := range p.strideTable(1) {
+	for off, r := range p.strideTable(2) {
 		if r.count != end-off || r.examined != end+1 || r.run.end != end {
 			t.Errorf("the record at %d holds count %d, examined end %d and run end %d", off, r.count, r.examined, r.run.end)
 		}
@@ -102,9 +102,9 @@ func TestStrideRecordsOfAWalk(t *testing.T) {
 	if got, want := strideOffsets(p2), []int{56, 64, 80, 96, 112, 116, 128, 144, 160, 176, 192}; !slices.Equal(got, want) {
 		t.Errorf("records at %v, want %v", got, want)
 	}
-	for off, r := range p2.strideTable(1) {
-		if r.run != p2.strideTable(1)[192].run || r.count != 200-off {
-			t.Errorf("the record at %d holds count %d and a run of its own %v", off, r.count, r.run != p2.strideTable(1)[192].run)
+	for off, r := range p2.strideTable(2) {
+		if r.run != p2.strideTable(2)[192].run || r.count != 200-off {
+			t.Errorf("the record at %d holds count %d and a run of its own %v", off, r.count, r.run != p2.strideTable(2)[192].run)
 		}
 	}
 }
@@ -205,6 +205,25 @@ func TestFirstCrossingAtTheHotSpan(t *testing.T) {
 	}
 }
 
+// TestScanHotStateIsShared checks that the walks of a scan site that build a value and those that do
+// not turn the site hot together and keep records of their own: two walks without a value turn it
+// hot for a walk with one, whose site is the number after theirs, and the records of a hot walk
+// without a value are not those that a walk with one takes.
+func TestScanHotStateIsShared(t *testing.T) {
+	const end = 100
+	p := hotStrideParser(t, 0, end, 1)
+	if !p.ScanHot(2) || !p.ScanHot(3) {
+		t.Errorf("after two walks without a value the site is hot %v for walks without a value and %v for those with one", p.ScanHot(2), p.ScanHot(3))
+	}
+	if p.ScanHot(4) {
+		t.Errorf("the next scan site is hot")
+	}
+	strideWalk(p, 0, end, 1, nil)
+	if len(p.strideTable(2)) == 0 || len(p.strideTable(3)) != 0 {
+		t.Errorf("a walk without a value left %d records for its kind and %d for the other, want some and none", len(p.strideTable(2)), len(p.strideTable(3)))
+	}
+}
+
 // TestStrideWalkDropsCrossingsBelowTheCommitPoint checks that a walk of a hot scan site that commits
 // as it goes, as a scan of a reader parse does each ScanCommitSpan characters, holds the crossings
 // since its last commit point only, whatever the length of the run, stores the records at and above
@@ -225,7 +244,7 @@ func TestStrideWalkDropsCrossingsBelowTheCommitPoint(t *testing.T) {
 				p.Hw = end + 7
 			}
 			if count++; p.Pos >= due {
-				count, due = p.ScanReach(1, 0, count)
+				count, due = p.ScanReach(2, 0, count)
 			}
 			held = max(held, len(p.scan.cross))
 			if count%commit == 0 {
@@ -233,7 +252,7 @@ func TestStrideWalkDropsCrossingsBelowTheCommitPoint(t *testing.T) {
 			}
 		}
 		p.CommitPoint = end - 40
-		p.ScanEnd(1, 0, count)
+		p.ScanEnd(2, 0, count)
 		if bound := commit/ScanStride + 1; (held <= bound) != (mut == 0) {
 			t.Errorf("mutant %d: the walk held %d crossings, want at most %d only without the mutant", mut, held, bound)
 		}
