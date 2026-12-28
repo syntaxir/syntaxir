@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -112,7 +113,7 @@ func TestPrintedOperatorMutants(t *testing.T) {
 	}
 	// -vet=off (in the Batch): the verdict reads what the tests report, and vet would only analyze the mutated code
 	// again. The mutants build together, as one mutant schema (mutanttest.Batch).
-	b := mutanttest.NewBatch(t, root, append(os.Environ(), "GOFLAGS="), nil, batch)
+	b := mutanttest.NewBatch(t, root, append(os.Environ(), childexec.ModuleGoFlags()), nil, batch)
 	for i, m := range engineMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()

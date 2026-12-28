@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
@@ -814,7 +815,7 @@ func runPrintedMutantsFlags(t *testing.T, path string, over map[string]string, f
 	}
 	// -vet=off (in the Batch): the verdict reads what the tests report, and vet would only analyze the mutated code
 	// again. The tests run in this module, which resolves without -mod=mod (TestMain).
-	b := mutanttest.NewBatch(t, "", append(os.Environ(), strings.TrimSpace("GOFLAGS=-trimpath "+flags)), over, batch)
+	b := mutanttest.NewBatch(t, "", append(os.Environ(), childexec.ModuleGoFlags(strings.Fields(flags)...)), over, batch)
 	for i, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
