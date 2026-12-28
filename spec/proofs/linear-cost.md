@@ -566,6 +566,42 @@ this proof says below of a threshold rule from (R4′) alone, in part (S′) of
 step 1, before *Families in every parse* and in Lemma 18, it says of a covered rule as well; what it says of the
 entries of a threshold rule asks nothing of a covered rule, which has none.
 
+**Values and (R4′).** Whether a rule is a threshold rule, and whether a parse
+keeps entries for it, does not depend on what the parse builds: a parse that
+builds a tree, one that builds typed values and a recognition have the same
+threshold rules and store their long evaluations alike, each rule and its twin
+apart. What depends on it is which threshold rules would have (R4′) without
+their entries. Outside a Document there are three cases:
+
+- A scan-only threshold rule has (R4) from the records of its sites, whatever
+  the parse builds, and this proof counts its sources from (R4).
+- A [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`
+  or `&(x:"q" (!"*/" .)+) "q"`, is kept from being covered only by a run site
+  with a minimum above 0 that builds a list. The records of its sites give (R4′)
+  for the evaluations of its twin, which build no value, and not for those of
+  the rule itself, where each walk that takes a record copies the rest of the
+  recorded list. So its entries are needed where a parse uses its value.
+- For every other threshold rule, one that reads or binds a variable, has an
+  action, a predicate, a `#recover` or a `#stream`, is an Operators Rule, has a
+  repetition that is no recorded site of the kinds that the definition admits,
+  or captures a run site with a minimum above 0, no record is shown to give
+  (R4′), with a value or without one. It needs its entries in every parse.
+
+(R4′) speaks of all the evaluations of a rule in the parse, and a class of all
+the parses of a grammar, so this proof assumes the entries for every threshold
+rule in every parse, a recognition included, and no claim about a class rests on
+the second case. That case gives a statement about single parses only. Let
+every threshold rule that a parse evaluates outside a Document be scan-only or a
+list rule, and let it evaluate the list rules only as their twins, as a
+recognition does when no capture or action asks for their values. Then
+the parse meets (R4′) with the records alone, so the bound of the theorem holds
+of it without entries. Where this proof and the proofs that use it say that they
+cover the parses of no implementation for the sources of the threshold rules
+that are not scan-only, they leave these parses aside. The same grammar can take
+quadratic time when the parse builds a tree: in `e = "(" e? (r ")")?` with
+`r = ("a" / "-")+`, on `(` n times followed by `a` n times, each level of the
+nest copies the list of `r` again.
+
 For the threshold rules, this proof assumes the following rules of **threshold entries**, which
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) and
 [Documents](../runtime/documents.md) do not state and no implementation
@@ -21369,7 +21405,9 @@ that keeps the records of the scan-only rules and the covered rules, which the
 [Setting](#setting) shows of the parses of every implementation that inserts no missing token, and the
 threshold entries, which no implementation keeps: for the sources of the
 threshold rules that are not scan-only it covers the parses of no
-implementation. Its
+implementation, but for the parses without values that *Values and (R4′)* in the
+[Setting](#setting) names. The premise is the same for a parse that builds values
+and for a recognition, and so is the bound. Its
 recorded sites decide which lemma counts a repetition: Lemma 17 counts the
 iterations of the recorded sites of the parse, and the count of Lemma 4 the
 successful iterations of every other repetition. By *Sites that meet the
