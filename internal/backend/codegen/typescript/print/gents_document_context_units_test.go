@@ -72,6 +72,29 @@ rule alias = big
 rule big = item+
 rule item = [a-z] ","`
 
+// strictPlacesGrammar is strictSharedGrammar whose strict pass reads num before it fails: that moves the
+// value of the entry of num and leaves that of alias where an earlier parse stored it, so the recovery
+// pass finds one stored value at one distance through copies of different passes and parses.
+const strictPlacesGrammar = `rule main = "?"* num "#" / (bad / a ";")* !.
+rule bad = "#" #recover(skip="?"+)
+rule a = b "+" (num / no) / num
+rule b = a "-" (num / no) / a / alias
+rule no = "!" #recover(skip="~")
+rule alias = num
+rule num = digit+
+rule digit = [0-9] "_"?`
+
+// plainSharedGrammar is strictSharedGrammar without recovery, whose Documents run one pass: an edit moves
+// the entries of num and alias, which hold one node, and one inside a later number drops the growths.
+const plainSharedGrammar = `rule main = "?"* (a ";")* !.
+rule a = b "+" num / num
+rule b = a "-" num / a / alias
+rule alias = num
+rule num = digit+
+rule digit = [0-9] "_"?`
+
+var plainSharedEdits = []contextEdit{{Start: 0, End: 0, Text: "?"}, {Start: 320, End: 321, Text: "5"}}
+
 var strictSeedsText = "aa:" + strings.Repeat("b,", 100) + strings.Repeat("q", 8)
 
 var strictStepsText = strings.Repeat("1", 80) + "+" + strings.Repeat("2", 80) + "-" + strings.Repeat("3", 80) + "+" + strings.Repeat("4", 80) + ";"
@@ -121,7 +144,10 @@ const documentContextScript = `
 // same compute units and evaluates and reuses as many results. The units of a parse depend on which
 // step results the comparison finds equal: in the strict cases, a recovery pass must read one value for
 // each value of the strict pass that an edit moved, and the mutant that moves it at each read counts
-// other units. The cases with long numbers put runs of 16 digits or more,
+// other units. In the places cases the passes read it through entries that took different edits. In the
+// plain case the one pass of a Document that cannot recover moves the two entries of a value. In the
+// chain case the strict memo holds more entries at a position than the recovery pass compares: the mutant
+// that reads the index too finds them all. The cases with long numbers put runs of 16 digits or more,
 // which a parse records, into the steps. TestLibNodesEqualComparesValues holds the comparison itself.
 func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	node := tooltest.RequireNode(t)
@@ -136,6 +162,11 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 		{"run", longNumbersGrammar + "\nrule num = digit+\nrule digit = [0-9]", longNumbersText, longNumbersEdits, nil},
 		{"strict", strictStepsGrammar, strictStepsText, strictStepsEdits, movesEachRead},
 		{"strict shared", strictSharedGrammar, strictStepsText, strictStepsEdits, movesEachRead},
+		{"strict places, distances", strictPlacesGrammar, strictStepsText, strictStepsEdits, replaceOnce("this.distance = at.distance + this.shift;", "this.distance = this.shift;")},
+		{"strict places, passes", strictPlacesGrammar, strictStepsText, strictStepsEdits, replaceOnce("x.id === y.id && x.distance === y.distance", "false")},
+		{"plain shared", plainSharedGrammar, strictStepsText, plainSharedEdits, movesEachRead},
+		{"strict chain", "rule main = (item #recover(skip=[^;]* \";\"))* $$\n" + manyEntriesItem(), "x?39.;x!0.;x;", []contextEdit{{Start: 0, End: 1, Text: "x"}},
+			replaceOnce("return this.memoGet(rule, pos, min, env, true);", "return this.memoGet(rule, pos, min, env, false);")},
 		{"strict seeds", strictSeedsGrammar, strictSeedsText, []contextEdit{{Start: 1, End: 1, Text: "1"}}, movesEachRead},
 	} {
 		t.Run(c.name, func(t *testing.T) {
