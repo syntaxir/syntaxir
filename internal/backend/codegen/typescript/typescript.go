@@ -201,7 +201,8 @@ func (t *Target) Cores(mods []*core.Module, control *cancel.Control) (*plandata.
 	// parse of the rule alike, so that the batch result does not depend on whether the parser has a
 	// stream (spec/runtime/streaming.md#recovery-in-a-stream): parse and parseRule of each such rule.
 	// Every table that a parse of such a rule enters then has its stream body, which the top call of a
-	// pass that keeps or resumes checkpoints runs (print.TopBodies).
+	// pass runs. So has a table with a start rule that calls itself, whose top call walks the repetition
+	// outside the run site of the nested calls (print.TopBodies).
 	views := make([]*common.Program, len(progs))
 	for i := range progs {
 		views[i] = progs[i].View
@@ -226,7 +227,7 @@ func (t *Target) Cores(mods []*core.Module, control *cancel.Control) (*plandata.
 			cfg.Guards = lowerdata.GuardsNone
 		}
 		u := plandata.Unit{Label: table, Table: table, Rules: make([]*plandata.Rule, len(all)), Prune: true, IR: flowplan.TableOf(mods[i], cfg, control)}
-		for _, r := range print.TopBodies(table, pr, t.Start.Name, starts) {
+		for _, r := range print.TopBodies(table, pr, t.Start.Name, starts, o.RecognizeOnly) {
 			u.Streams = append(u.Streams, r.PlanRule())
 		}
 		for j, r := range all {

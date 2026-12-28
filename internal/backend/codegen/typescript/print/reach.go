@@ -185,6 +185,16 @@ func (g *Generator) tableRow(r *common.Rule) bool {
 	return g.slotReached(r) || !r.Novalue
 }
 
+// printedCall reports whether a function printed so far for the current table calls the rule r.
+func (g *Generator) printedCall(r *common.Rule) bool {
+	for _, callees := range g.printed[g.Table] {
+		if slices.Contains(callees, r.ID) {
+			return true
+		}
+	}
+	return false
+}
+
 // checkCall checks that the callee of a printed call was not left out.
 func (g *Generator) checkCall(r *common.Rule) {
 	if g.Cur != nil {
