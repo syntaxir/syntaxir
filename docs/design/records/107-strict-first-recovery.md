@@ -472,11 +472,13 @@ A Document keeps two memos with their run records: the **strict memo** and the *
 - **Stats.** `ParseStats` are reported per pass, strict and recovery, and as their total, under the pass names of
   [Observation](#observation). `CacheStats` are reported per memo, strict and recovery.
 - **Memory.** The Document's memory is the sum of its two memos. Under a finite `Memory`, during the strict pass, the
-  Document releases the recovery memo, which comes from earlier parses, as a whole before it reports a memory stop. The
-  recovery pass releases none of its entries: passing `Memory` there is a memory stop of the recovery pass. Those entries are a cache that no strict pass reads, so a
-  Document stops on valid text only where a Document with recovery off stops. Recovery stays on after the release:
-  the recovery pass runs correctly without the released entries, evaluating their calls again or answering them
-  from the strict memo where it finds an entry.
+  Document releases the recovery memo, which comes from earlier parses, as a whole before it reports a memory stop.
+  Before a parse whose retained bytes alone exceed `Memory`, it drops the recovery memo first and the strict memo only
+  if that alone still exceeds it. The recovery pass releases none of its entries: passing `Memory` there is a memory
+  stop of the recovery pass. Those entries are a cache that no strict pass reads, so a Document stops on valid text only
+  where a Document with recovery off stops. Recovery stays on after the release: the recovery pass runs correctly
+  without the released entries, evaluating their calls again or answering them from the strict memo where it finds an
+  entry.
 - **Options.** The strict-only option is fixed at construction, as the missing-token limit is. Each option is
   compared as it resolves, independently of precedence. A call that passes a `WithoutRecovery` or a
   `WithMissingTokens` that resolves to a value other than the construction's is the existing error for an option
