@@ -516,14 +516,29 @@ the threshold rules and the covered rules closes in a parse with the property:
 - (R4′) for every threshold rule and every covered rule $\rho$, every position $p$, every level
   restriction and every combination of the values of the variables that
   $\rho$ reads, all the evaluations of calls of $\rho$ at $p$ with that
-  restriction and those values but a constant number cost at most a
-  constant each, each of the others costs at most a constant factor of what
+  restriction and those values but a constant number take at most a
+  constant number of steps and cost at most a constant times $L + 1$ each,
+  each of the others takes at most a constant factor of the steps, and
+  costs at most a constant factor of the cost, that
   the first evaluation of $\rho$ at $p$ with that restriction and those
-  values would cost without records and without memo entries of $\rho$, the
+  values would have without records and without memo entries of $\rho$, the
   iterations that a [Document](../runtime/documents.md) reuses from runs left
   out as in (R4), and
   a call of $\rho$ that the parse answers without an evaluation costs at
   most a constant beyond the lookup of its key.
+
+The **steps** of an evaluation in (R4′) are its cost read with each operation
+that copies, compares or examines a value counted as one, whatever the length of
+the value, and each evaluation of a lambda counted with its own operations. The
+activations of an evaluation are at most its steps, so the counts of activations
+below read the steps and get no factor $L + 1$. The factor of the cost is needed: a rule that reads a variable $v$ and has the action
+`$v + "!"` copies the value of $v$ in each evaluation, however little of
+the input the evaluation examines. The sum over the parse keeps its form. By
+Lemma 10, whose count has no factor $L + 1$, the evaluations of the rules that
+are not memoized are at most a constant times $K \hat{n}$, so those of them that
+(R4′) bounds by a constant times $L + 1$ each cost at most a constant times
+$K (L + 1) \hat{n}$ together, which is the bound of the
+[theorem](#theorem-linear-cost).
 
 For a covered rule, (R4′) holds of every parse that keeps the records of the
 scan sites and the run sites, with no entry.
@@ -572,14 +587,21 @@ proof as above.
   [Memoization](memoization.md#setting) proof.
 
 These rules give (R4′) for the threshold rules. Of an evaluation that is not
-long they use only that it costs at most a constant, so a parse that calls an
-evaluation long by another test, as by the distance that its repetitions go
-from its start, meets (R4′) too when that holds of its test. Outside a Document, from one start, in each
+long they use only that it takes at most a constant number of steps, so a parse
+that calls an evaluation long by another test, as by the distance that its
+repetitions go from its start, meets (R4′) too when that holds of its test. An
+evaluation that takes at most a constant number of steps costs at most a constant
+times $L + 1$: its operations build their values in a constant number of steps
+from literals, from input that a constant number of its steps matched and from
+values of variables, each of size at most $L$, so each operation costs at most a
+constant times $L + 1$. Outside a Document, from one start, in each
 lookahead state, variant, level restriction and combination of the values,
 at most one long evaluation finds no entry, every later call there takes the
-entry, and an evaluation that is not long costs at most a constant fixed by
-$T$; a long evaluation makes the walks of the first or takes the records
-that its sites keep, so it costs at most a constant factor of the first. In
+entry, and an evaluation that is not long takes at most a number of steps fixed
+by $T$ and the grammar; a long evaluation makes the walks of the first or takes
+the records that its sites keep, and it does the operations of the first on the
+same values, so its steps and its cost are at most a constant factor of those of
+the first. In
 a Document the evaluations of a threshold rule from one start with one
 combination of values are those of a key, and a value-less lexical
 threshold rule is bounded by the argument outside a Document, whether an
@@ -698,12 +720,14 @@ later call there finds: $\rho$ calls no rule, so no result of it reads a
 growth, which alone would drop the entry within the parse. So the evaluations
 number at most a constant. A covered rule is always of this case. If $\rho$ is a value-less lexical threshold rule, an
 evaluation that is not long charges less than $T$ units, a constant, whatever it
-reuses, and one that is long stores an entry, so at most one long evaluation in
-each lookahead state finds none. In both cases an evaluation that resumes
+reuses, and so takes at most a constant number of steps; by the definition it has
+no operation on the value of a variable. One that is long stores an entry, so at
+most one long evaluation in each lookahead state finds none. In both cases an evaluation that resumes
 repetitions evaluates only expressions that $\mathcal{R}$ evaluates at the same
 places of the evaluation of $\rho$, by the first sentence of this proof, so
-apart from the reused iterations it costs at most a constant factor of the first
-evaluation without records and entries. This is (R4′).
+apart from the reused iterations its steps and its cost are at most a constant
+factor of those of the first evaluation without records and entries. This is
+(R4′).
 
 2\. Each iteration that $\sigma$ reuses across an edit is, by the first
 sentence, a successful activation of $\sigma$ in $\mathcal{R}$, at some
@@ -20823,9 +20847,11 @@ for the parse of $V$.
 An evaluation of a scan-only rule, a covered rule or a threshold rule $\rho$ calls no rule, so
 what it does is a function of its start (Lemma 5 of the Cost View proof). By
 (R4) and (R4′), all but a constant number of the evaluations of $\rho$ from one
-start, their actions included, cost at most a constant each, which the calls of
-$\rho$ pay, and each of the others at most a constant times the first evaluation
-there without records and entries. In that one, as above, an action of $\Omega$
+start, their actions included, cost at most a constant times $L + 1$ each. The
+calls of $\rho$ in $G$, which are the calls $N_G$ of that Lemma 5, are at most a
+constant times $K \hat{n}$, as the paragraphs after it show, so these evaluations
+cost at most a constant times $K (L + 1) \hat{n}$ together. Each of the
+others costs at most a constant times the first evaluation there without records and entries. In that one, as above, an action of $\Omega$
 costs at most a constant times what Lemma 6 charges to it in the evaluation of
 $\rho$ in $V$ from the same start: $L + 1$ and the activations of that
 evaluation. Item 4 of the proof of that Lemma 5 bounds the sum of these over the
@@ -22334,9 +22360,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    no rule, a start is the position $p$ of a call with its level restriction
    and the values of the variables that $\rho$ reads. At each start, (R4′)
    leaves a constant number of the evaluations of calls of $\rho$ there, each
-   costing at most a constant factor of what the
-   first evaluation of $\rho$ at that start costs without records and without
-   memo entries of $\rho$; each of the others costs at most a constant, and
+   taking at most a constant factor of the steps that the
+   first evaluation of $\rho$ at that start takes without records and without
+   memo entries of $\rho$; each of the others takes at most a constant number
+   of steps, so it makes at most a constant number of activations, and
    Lemma 10 counts those evaluations among the body evaluations of the rules
    that are not memoized, and the calls that the parse answers without an
    evaluation among the calls of Lemma 2. Without records and entries, that
@@ -22347,8 +22374,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the start is a start of $\sigma$ at some position: the evaluation of the
    parse is the counterpart of one of $\mathcal{R}$. A call of $\rho$ inside
    an iteration that a walk of a site that keeps records evaluates is such an
-   evaluation too, as in (S). The cost of that evaluation, apart from the
-   copying operations, is at most $c_3$ times its activations plus a constant
+   evaluation too, as in (S). The steps of that evaluation, apart from those of
+   its actions and predicates, which Lemma 6 bounds by the activations, are at
+   most $c_3$ times its activations plus a constant
    (*Activations carry the scanned cost*), its activations that do not
    succeed follow from those that succeed (*Activations that do not
    succeed*), and $\rho$ makes no call and is no leader, an Operators Rule
@@ -22358,8 +22386,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    position $q$ in that evaluation are at most $J$, which exist only when its
    start is a start of $\sigma$ at $q$. The starts of $\sigma$ at $q$ number
    at most $U_q \le J + X_q$, and each counts its level restriction and its
-   values, so the evaluations that (R4′) leaves cost at most a constant times
-   $\sum_q (U_q + 1)$ beyond a constant for each call, at most a constant
+   values, so the evaluations that (R4′) leaves take at most a constant times
+   $\sum_q (U_q + 1)$ steps beyond a constant for each call, at most a constant
    times $(J + 1)(n + 1) + \sum_q X_q$, as in (S). The sites inside $\rho$
    keep their records by their own rules, and what a walk costs beyond its
    iterations and its suffix copies is bounded as in (S); a call that takes
