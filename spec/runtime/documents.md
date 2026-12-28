@@ -285,7 +285,9 @@ performs and can count more than the recovery pass of a parse from scratch.
   both. So does a parse that returns a memory `LimitError` because it released its
   checkpoint and its strict pass then failed: that pass completed, but a memo kept
   from it would count in the next parse from its start.
-- The memory of a Document is the sum of its two memos. Under a finite `Memory`,
+- The memory of a Document is what its two memos hold, with storage that both share
+  counted once: releasing one memo frees only what neither the other memo nor the
+  pass in progress still holds. Under a finite `Memory`,
   during the strict pass, the Document releases the recovery memo, which comes from
   earlier parses, before it reports a memory stop, so it stops on a valid
   text only where a Document without recovery does. It releases that memo as a whole,
