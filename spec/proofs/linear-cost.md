@@ -8879,7 +8879,7 @@ read the same growths open at their starts.
    $c_w$ characters for each $i < j$. So at most $c_w + 2$ kept steps of $g$ after
    the first do not include their seeds.
 
-*Proof.* *The path of step $j$.* Let $a$ be the character at $p$. In case (a)
+*Proof.* *The path of the later step.* Let $a$ be the character at $p$. In case (a)
 $\beta'$ starts after $p$, and in case (b) $s_j$ is longer than its seed and not
 empty. So step $j$ consumes $a$ on the path on which it reaches $\beta'$ or
 matches, which follows no read, and $a$ is a first character of $R$. In case (b)
@@ -8907,7 +8907,7 @@ with it: $\beta'$ is in none of that in case (a), as it is not repeated, and in
 case (b) as it starts after $s_j$ ends, while what is shared or passed alike
 before the read ends at $p$, where $T$ evaluated it.
 
-*What $T$ is.* Suppose that $T$ examines the input before its first read, or is no
+*What the turn is.* Suppose that $T$ examines the input before its first read, or is no
 alternative of a choice. By the proof of 3 of *Fresh roots at the position of a
 growth* for such a unit, $\kappa_T$ with what follows it consumes no input outside
 what it shares with $T$, or $T$ decides it and it fails, holding no successful
@@ -8942,17 +8942,17 @@ before $p + |w|$ too. Hence, for $T$ in the body of $R$:
   step $i$. Otherwise $s_i$ would end at or after $p + |w|$, and $s_j$, which is longer,
   would not end before it.
 
-*Where $x$ lies.* Let $x$ be as in 1 or 2. In 2, if $x$ starts before $T$ does in step
+*Where the activation lies.* Let $x$ be as in 1 or 2. In 2, if $x$ starts before $T$ does in step
 $i$, or in $T$ before the first read of $T$, it is mated with an activation of step
 $j$, before $T$ is abandoned there. Otherwise one of three cases holds.
 
 - *After a read.* $x$ comes after a read that $T$ makes in step $i$. The read
   succeeds, so $i \ge 2$, and it is answered with $s_{i-1}$. By 1 for $i - 1$, $x$ is
   covered: step $j$ reaches $\beta'$ whichever earlier step is taken.
-- *On a path of $T$ of its own.* $x$ lies in $T$ and follows no read there, so $T$ goes
+- *On a path of its own of the turn.* $x$ lies in $T$ and follows no read there, so $T$ goes
   on by itself to the start of $x$. Its path up to $x$ consumes $a$, since $q > p$, and
   its word $w$ ends at or before $q$, against the first item above.
-- *After a unit around $T$.* An evaluation that holds $T$ is abandoned in step $i$
+- *After a unit around the turn.* An evaluation that holds $T$ is abandoned in step $i$
   before $x$ starts. These are all the cases when $x$ does not lie in $T$: if $T$ fails
   after its cut, its choice fails, and the evaluations around it up to one whose parent
   goes on; and if $T$ matches and nothing around it is abandoned, it does not go on by
@@ -8962,7 +8962,7 @@ $j$, before $T$ is abandoned there. Otherwise one of three cases holds.
   the body of $R$ and what follows the calls that are answered with $s_i$ when $x$ is as
   in 1.
 
-*The unit $Z$.* $Z$ lies in a body of $C$, starts at $p$ and holds the first read of $T$,
+*The unit around the first read.* $Z$ lies in a body of $C$, starts at $p$ and holds the first read of $T$,
 so it contains $\sigma$, and it is the expression of a lookahead or can fail after a left
 call. Step $j$ evaluates $Z$ too: there $T$ is abandoned, $\kappa_T$ follows, and $Z$
 holds $\beta'$ or is passed without being abandoned. So the paths of $Z$ can go on at
@@ -9050,8 +9050,8 @@ last sentence, $c_j$ is made before a first read of step $j$. A mated $x^\ast$ f
 either: an evaluation is mated only when those before it in its parent end as their mates
 do, and a read that succeeds ends in step $j$ where it does in no earlier step.
 
-4\. Let step $j$ be kept and not include its seed. The parts of the proof before *Where $x$
-lies* and the choice of $T$ use of $\beta'$ in case (b) only that step $j$ consumes $a$ on
+4\. Let step $j$ be kept and not include its seed. The parts of the proof before *Where the
+activation lies* and the choice of $T$ use of $\beta'$ in case (b) only that step $j$ consumes $a$ on
 the path on which it matches. It is shown by induction on $i$ that $s_i$ ends at most $c_w$
 after $p$, and that what comes after a call at $p$ that is answered with $s_i$ consumes no
 input after $p + c_w$. If no evaluation that holds $T$ is abandoned in step $i$, $T$
@@ -9086,7 +9086,7 @@ be a pair of *Gaps*, outside the third case of *Dropped steps*. Then:
 *Proof.* Let the pair have a gap in a growth $g$ at $p$, let $k$ be the last one
 in $g$, and let $i$ be the step of $g$ that holds $\beta$.
 
-*No dropped step around $g$.* Suppose that a dropped step $S$ that succeeds, of a
+*No dropped step around the growth.* Suppose that a dropped step $S$ that succeeds, of a
 growth $G$ whose seed ends at $e$, lies between $N$ and $g$; let it be the
 outermost. $S$ ends at or before $e$. $g$ ends after its position, as a kept
 step after the first does, and $S$ ends no earlier than $g$: the evaluations
