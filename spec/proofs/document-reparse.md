@@ -42,7 +42,7 @@ Each assumption names the place where it is stated or argued, and what the repos
 
 - **A1, item 1 (open).** $U \le U_0$. [Open Parts of Documents](documents.md#open-parts) lists it,
   and no lemma of the repository's proofs shows it.
-- **A2, the premises of Linear Cost (outlined, with premises that no implementation meets).** Every
+- **A2, the premises of Linear Cost (assumed, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
   every other premise under which that theorem gives its bound:
@@ -58,8 +58,7 @@ Each assumption names the place where it is stated or argued, and what the repos
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
 
-  The theorem rests on [Lemmas 4 and 5](linear-cost.md#lemma-4-scanned-cost), which the Linear Cost
-  proof outlines and does not complete.
+  The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
 - **A3, the visits of lists (narrow, assumed).** One row of
   [Compute Units](../runtime/parsing.md#compute-units) has no term of the cost that bounds it: the
   visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that

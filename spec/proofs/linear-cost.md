@@ -12,7 +12,7 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. No hypothesis of [Open Steps](#open-steps) is left:
-the theorem rests on its premises on the records and on the outlines of Lemmas 4 and 5.
+the theorem rests on its premises on the records and on nothing else that is unproved.
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -24,7 +24,7 @@ condition 2. The count of
 Lemma 4, with its links between the activations at one position, is then
 needed only for the scanning sources without records, which Lemma 17 lists,
 among them every repetition that is no recorded site of the parse,
-and what this introduction says below of that count and of its open parts
+and what this introduction says below of that count
 concerns those sources alone. Lemma 17 is proved from (R2) and (R3);
 its bound is in terms of the body evaluations of
 the memoized rules, which it reads from Lemmas 3 and 5, and of the
@@ -48,8 +48,7 @@ the three backends of the engine and of the generated Go and TypeScript
 parsers. They are not shown for a repetition of a single character outside
 the reused skips and the `#stream` repetitions, in any implementation. A
 parse that walks one of these is covered with that repetition among the
-sources without records, and so with the open parts of the count of Lemma 4
-for it.
+sources without records, which the count of Lemma 4 bounds.
 
 Lemmas 1, 3, 7, 8, 9, 11 and 14 are proved, Lemma 16 given the theorems of
 the [Memoization](memoization.md) and [Documents](documents.md) proofs, and
@@ -67,10 +66,11 @@ errors of those actions, which Lemma 18 covers, step 7 of [Open Steps](#open-ste
 included. Lemma 18 proves its claims 1 to 5, claim 5 by carrying the
 inductions of Lemma 7 over to the values of the written grammar, and claim
 6 rests on Lemma 6, so on step 1 as well.
-Lemma 6 is proved given the count
-of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)). The theorem is
-proved from the others, so the promise of the class Linear rests on Lemmas 4 and
-5, which are outlines, and on Lemma 6, which is proved given step 1. Lemma 12
+Lemmas 4 and 5 are proved together at the end of Lemma 5, by
+*Growth steps and contexts of growths* and *Successful activations over the positions*,
+and Lemma 6 from the count of activations that they give. The theorem is
+proved from the others, so the promise of the class Linear rests on the premises
+of the theorem alone. Lemma 12
 and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
@@ -85,9 +85,9 @@ constant times $C$, and Lemma 16 bounds the number of the recovered errors of an
 outcome by a constant times the input, so that listing them outside a Document
 takes at most a constant times $C$.
 [Correspondence](#correspondence) maps the conditions and definitions of the
-specification to the lemmas that use them. Lemmas 4 and 5 are given as
-outlines: each states its claim, the conditions it uses, and the steps that its
-proof must still make precise, listed under [Open Steps](#open-steps). Lemma 4
+specification to the lemmas that use them. Lemmas 4 and 5 each begin with
+their statement and the conditions they use; the claims after it build the proof,
+and [Open Steps](#open-steps) records which of them it uses. Lemma 4
 proves a reduction and bounds the repetitions at one position: the scanned cost comes down to the number of activations, those that do not succeed come down to those that do and to the body evaluations of memoized rules, without resting on Lemma 10, a failure
 after a source passes through the forms that condition 2 checks, an activation
 is repeated at a position only after an abandoned committing unit or a dropped
@@ -128,8 +128,8 @@ head prefix tries of the body evaluations of an Operators Rule that start
 there, which are counted with the nested ones, in every parse of the
 [Setting](#setting), from the reference parse and Lemma 3 alone, and parts
 (S) and (S′) of step 1 count the sources of the rules that call no rule
-there, so that step 1 of [Open Steps](#open-steps) is open only for the
-grammars with a left-recursion cycle. Through the heads, it leaves the sum open for the sources of rules that call no rule and are not
+there, so only the grammars with a left-recursion cycle need the
+claims at the end of Lemma 5. Through the heads alone, the sum stays open for the sources of rules that call no rule and are not
 memoized, and, in a Document parse or through results kept in a context of
 growths, for the links that the comparison leaves out. For the operators of
 an Operators Rule, it counts every operator tried, in activations that group
@@ -149,9 +149,8 @@ The cases below have an example grammar. All of them are closed. Condition 2
 refuses the grammars of cases 1 to 4 and of case 6, and the claims of Lemma 4 on a path
 that enters a growth again and on a cut turn are built on them; the
 grammar of case 5 is classified linear, and is. Each case names the claim
-that holds the example. The steps of the outlines that are
-open without an example are in [Open Steps](#open-steps), which begins
-with the hypotheses of the theorem.
+that holds the example. [Open Steps](#open-steps) begins with
+the hypotheses of the theorem.
 
 1. **A path that does not reach the alternative** (Lemma 4, *The activation
    that an entering path leads to*). `main = X $$ / "?" K "?" K` with
@@ -1380,9 +1379,9 @@ repetition, of operators or skip expressions, of activations that do not
 succeed or of evaluations of rules that are not memoized. $\square$
 
 The claim is about the bounds as Lemma 5 states them. It does not prove
-them: the sums that steps 1 and 4 of [Open Steps](#open-steps) leave open
-stay open, among them the sum over the growths of the lengths that they
-consume in item 3, and a proof of them must keep to the inputs above. The
+them. *Growth steps and contexts of growths* in Lemma 5 does, and keeps to
+the inputs above: it uses the new growths of the reference parse and Lemma 3, and
+not the sum of item 3 over the lengths that the growths consume. The
 activations that Lemma 5 counts beside $B$, those that growth steps and
 evaluations in a context of growths own and those that dropped steps and
 paths that enter a growth again repeat, are not inputs of the bound on $B$,
@@ -1451,8 +1450,8 @@ such a parse when the runs that it resumes, if any, are growth-free as (N3)
 of *Covered keys through resumed runs* asks; *Families in every parse* bounds the activations that growth
 steps and evaluations in a context of growths own in such a parse,
 whether it resumes runs or not, by a constant times those of a parse that
-keeps no record, resumes no run and answers nothing in contexts, subject
-to the open parts of the count of Lemma 5 in that parse.
+keeps no record, resumes no run and answers nothing in contexts, where
+*Activations in one family* bounds them.
 
 **Sources without records.** $A_u$ counts the successful activations of the
 following, and the count of Lemma 4 is needed for them and for the growths
@@ -1516,7 +1515,7 @@ run site may hold actions and predicates, and so may a rule that it calls;
 Lemma 6 counts their units through the count of Lemma 4 for the
 evaluations that perform them. For the
 activations of such a source inside the iterations of the walks of that
-site, and for those units, the count of Lemma 4 is not shown. That count compares the own regions
+site, and for those units, *Activations held by heads* is not shown. It compares the own regions
 of the evaluations of one
 class (*Replays* in Lemma 4). The slots of a site are kept separately inside
 and outside lookaheads ([Skip Runs](../runtime/parsing.md#skip-runs)), so
@@ -1526,10 +1525,10 @@ and the later then holds activations to which nothing in the earlier
 corresponds. *Descent in the reference parse* in Lemma 4 counts instead
 those that memoized evaluations own, inside the iterations as outside,
 through their counterparts in the reference parse, whatever the records
-answer, and *Families in every parse* in Lemma 5 those that growth
-steps and evaluations in a context of growths own, up to a constant
+answer, and *Families in every parse* with *Activations in one family* in
+Lemma 5 those that growth steps and evaluations in a context of growths own, up to a constant
 factor, against a parse that keeps no record, resumes no run and answers
-nothing in contexts; it leaves the parts that step 8 states. The units
+nothing in contexts. *Successful activations over the positions* there sums both. The units
 of the copying operations there are counted by the same claims, the
 iterations of the evaluations that a copy reads, which a record can
 answer, by *Copies in every parse* in Lemma 5 against the same parse, and
@@ -1537,8 +1536,7 @@ the activations of the operators of an Operators Rule there add nothing open
 beyond the count of Lemma 4 (the sixth part of step 8). What is said above of the activations of such a
 source holds of the iterations themselves of a candidate site
 that keeps records and is no recorded site of the parse, which are
-activations of a source of this list: the count of Lemma 4 is not shown for
-them. Step 8 of [Open Steps](#open-steps) lists both, as its sixth
+activations of a source of this list: the same claims count them. Step 8 of [Open Steps](#open-steps) lists both, as its sixth
 and seventh parts.
 
 Beside these, the suffix copies of the walks that take records and whose iterations build
@@ -1609,7 +1607,7 @@ it is a source without records in the list above.
 
 ## Lemma 4 (Scanned Cost)
 
-*Outline.* Under condition 2, the activations of the scanning sources of all
+*Statement.* Under condition 2, the activations of the scanning sources of all
 body evaluations, other than the iterations of the recorded walks, which
 Lemma 17 counts, and the bounded scans that Lemma 13 counts, number at
 most a constant times $K\hat{n}$, and the scanned cost of all body evaluations,
@@ -1623,8 +1621,12 @@ number of recorded walks.
 
 The claims of this lemma are stated for every scanning source and hold of
 the recorded sites as of the others. Their counts are needed only for the
-*Sources without records* of Lemma 17, and the parts of them that
-[Open Steps](#open-steps) leaves open are open for those sources alone.
+*Sources without records* of Lemma 17. The proof ends with
+*Successful activations over the positions* in Lemma 5, which
+bounds the total with no use of the links between the activations and the heads of
+the classes. The claims below on those links are a second route to the same
+count. Where they say that a part of it is open or not shown, it is open on that
+route only.
 
 In this proof, as in the [Setting](#setting) and Lemmas 1 and 2, a bounded scan
 is a scanning source: its iterations are activations. The conditions and the
@@ -2928,8 +2930,11 @@ activations that a dropped step at the position of its growth (the third case
 of *Dropped steps*) or a path that enters the growth again (case 5 below)
 repeats, from those claims, Lemmas 1 to 3, and conditions 2, 3
 and 5; it must not use the bounds that come after it (step 4 of [Open
-Steps](#open-steps)). Third, *Activations held by heads* bounds the successful
-activations owned by memoized evaluations from Lemma 3, *Replayed activations*
+Steps](#open-steps)). The claims at the end of Lemma 5 do so. Third, the fresh activations
+bound the successful activations owned by memoized evaluations (case 2 of
+*Successful activations over the positions*), again from the claims that
+count nothing and Lemma 3. On the second route, *Activations held by heads* bounds
+them from Lemma 3, *Replayed activations*
 and *Links to heads*, with no
 count of the evaluations in a context of growths, and with the second bound
 gives $A_s$. It rests on no bound of Lemma 5, so Lemma 5 uses it, applied to
@@ -12988,7 +12993,7 @@ of step 8 of [Open Steps](#open-steps) say how those are counted.
 
 ## Lemma 5 (Growth)
 
-*Outline.* Under conditions 2, 3 and 5, and with the growths at the calls
+*Statement.* Under conditions 2, 3 and 5, and with the growths at the calls
 that are scanning sources, those that are not left calls and the calls of a
 leader in the body of another rule, bounded as scanning sources by the claims of Lemma 4
 that count nothing, the
@@ -15941,9 +15946,8 @@ that keeps records or resumes runs, where a step can hold fewer of them than
 another, *Families in every parse* carries that count from a parse that keeps
 no records and resumes no run. Those that memoized evaluations own are
 counted with every activation that memoized evaluations own, by the count of
-Lemma 4, in which a root of the second case is among the open parts of step
-1 of [Open Steps](#open-steps) (the remark after *Fresh roots in one
-evaluation*). Each of them follows an
+Lemma 4, in which a root of the second case is a placed activation (*The activation
+after a dropped step*) or no fresh one. Each of them follows an
 activation of $\sigma$ at $q$ in an earlier step of the same growth, so a
 growth that holds one also holds one of the sequence, or one of case 5 or of
 the third case of *Dropped steps*, and they add no growth to the count over the
@@ -16265,7 +16269,7 @@ So for each position $q$, the heads whose family regions hold an activation
 of the sequence are at most as many as the cycle has leaders for $\alpha_1$,
 since the growths at one position that enclose one another have distinct
 leaders, and as many for each activation of the kinds that the claim lists.
-Those kinds are the open parts of step 1 of [Open Steps](#open-steps) and
+Those kinds are the ones that the links leave open and
 the activations that a dropped
 step or a path that enters a growth again of $\mathcal{R}$ leads to or that
 follow a loose one; *New
@@ -16278,7 +16282,8 @@ evaluations in a context of growths own in a parse that answers nothing in
 contexts are at most a constant, apart from those kinds and the parts that
 that claim leaves. *Families in every parse* below carries this bound, with a
 constant factor and with those kinds and parts read in such a parse, to every
-parse, the engine's parse included.
+parse, the engine's parse included. *Activations in one family* below bounds what one
+family holds with none of these exceptions.
 
 **New activations of a position.** This claim is on $\mathcal{R}$ and bounds
 the keys whose first growth holds an activation at a position $q$ in its
@@ -17192,8 +17197,7 @@ every parse* a constant number of all. $\square$
 So the count of the successful activations of $\sigma$ at $q$ in every parse
 is at most a constant times the count in $\mathcal{P}$, to which every claim
 of Lemma 4 and of this lemma on a parse that keeps no record and resumes no
-run applies, with their open parts for $\mathcal{P}$, and the $K$ of
-$\mathcal{P}$, at most $K$. The body evaluations, the growth steps among them,
+run applies, with the $K$ of $\mathcal{P}$, at most $K$. The body evaluations, the growth steps among them,
 are at most a constant times those of $\mathcal{P}$ by *Copies in every
 parse*. The activations that do not succeed are those of *Activations that do
 not succeed* and Lemma 10, which hold of a parse whatever runs it resumes:
@@ -17202,8 +17206,7 @@ what the iterations read. The iterations of the recorded walks of the parse
 are those of Lemma 17, whose sites hold no call of a rule of a cycle
 (*Growths lie outside the recorded walks*), and no walk that resumes a run is
 one of them. The theorem adds no other count of a Document parse, so none of
-its counts asks for (N3), and a Document parse adds no open part by resuming
-a run that is not growth-free.
+its counts asks for (N3).
 
 **Suffix copies in every parse.** Let the parse and $\mathcal{P}$ be as in
 *Families in every parse*. Then the suffix copies of the walks of the parse
@@ -17242,8 +17245,8 @@ elements for each of them ([Run Sites](../runtime/parsing.md#run-sites),
 
 So the suffix copies are counted with the iterations of the walks of
 $\mathcal{P}$, whose sites keep no record there: they are sources without
-records of $\mathcal{P}$, whose successful iterations the count of Lemma 4
-bounds, with the open parts of step 1 for $\mathcal{P}$ and the $K$ of
+records of $\mathcal{P}$, whose successful iterations *Successful activations over the positions*
+bounds, with the $K$ of
 $\mathcal{P}$, at most $K$ ([Setting](#setting)), and
 whose other iterations are one for each walk (*Activations that do not
 succeed*). The
@@ -17871,8 +17874,8 @@ follows, each step being one body evaluation of its leader.
    The activations of the sequences that memoized evaluations own are those
    of *Activations held by heads*, and the others lie in the family regions
    of outer growths (*Families of growths* to *Families in every parse*).
-   These counts are those of steps 1 and 4 of the Open Steps, and hold as far as
-   the outlines of Lemmas 4 and 5 give those.
+   This part splits the count by the links.
+   *Growth steps and contexts of growths* bounds the total without them.
 2. Let a growth of a leader $S$ at $p$ take $t$ steps and consume $\ell$
    units, of which its growth activations consume $\ell_a \le \ell$. Let the
    values of the variables not change in it and in the growths of other
@@ -19010,8 +19013,8 @@ proves Lemma 5.
 ## Lemma 6 (Values and Copies)
 
 Under conditions 1, 2 and 4, the size of the values that actions and
-predicates build is at most a constant times $K(L + 1)\hat{n}$, given the
-count of activations of Lemma 4 (step 1 of [Open Steps](#open-steps)).
+predicates build is at most a constant times $K(L + 1)\hat{n}$, by the
+count of activations of Lemma 4 (*Successful activations over the positions*).
 
 For a body evaluation $e$ of a rule $R$ whose match succeeds, the **own span**
 of $e$ is the input that its match consumes outside the matches of the calls
@@ -20886,15 +20889,14 @@ implementation, is not shown to be recorded, so for a
 parse that walks one the bound rests on the count of Lemma 4 for
 that repetition.
 
-The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
-which is proved given step 1 of [Open Steps](#open-steps). For the sources
-of the threshold rules, step 1 counts the activations over the positions
+Lemmas 4, 5 and 6 are proved, so the theorem rests on its premises alone. For the sources
+of the threshold rules, step 1 of [Open Steps](#open-steps) counts the activations over the positions
 from (R4′) of the [Setting](#setting), part (S′) there, which the threshold
 entries give; the proof assumes those rules of the language as stated
 there, which the specification does not state and no implementation keeps.
 So
 the promises of the classes Linear and Linear Given an Environment Bound
-rest on these too.
+rest on these.
 
 *Proof, given Lemmas 4 to 6.* Each unit of $C$ is the local cost of
 a body evaluation, the scanned cost of one, a call, or the walk cost. The body
@@ -21667,11 +21669,14 @@ A new condition enters the proof in one of two ways.
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
 lemmas with no hypothesis of its own. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved and what is
-not. Two counts carry the parts of Lemmas 4 and 5 that rest on condition 2 in a grammar
-with a left-recursion cycle, both on the evaluations of the reference parse
+not. One count carries the parts of Lemmas 4 and 5 that rest on
+condition 2: *Successful activations over the positions* in Lemma 5 bounds the
+successful activations of every source by a constant times $K\hat{n}$, with one case
+for each kind of owner. The first is that of the sources of the rules that call no rule, parts
+(S) and (S′) of step 1. The others rest on claims on the evaluations of the reference parse
 $\mathcal{R}$, the parse of the same grammar and input that stores nothing.
 
-- *The fresh roots of the reference parse* (steps 1, 4 and 8). Let $\sigma$ be a
+- *Owned by a memoized evaluation: the fresh roots of the reference parse* (steps 1, 4 and 8). Let $\sigma$ be a
   scanning source, no bounded scan, of a rule that calls a rule or is memoized at its
   calls. A successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is
   a **root** when it is the first one at $q$ or has no reference link of
@@ -21710,13 +21715,20 @@ $\mathcal{R}$, the parse of the same grammar and input that stores nothing.
   iterations of the recorded walks, of the activations that do not
   succeed or of the evaluations of the rules that are not memoized, so
   the order that *Order* in Lemma 17 asks is kept.
+- *Owned by a growth step or an evaluation in a context of growths: one family of the
+  reference parse* (steps 4 and 8). The steps of one growth, with those of the growths of its
+  cycle nested at its position, hold at most a constant number of successful activations of
+  $\sigma$ at $q$ outside the memoized evaluations inside them (*Activations in one family* in Lemma 5). The growths
+  that hold one at $q$ have, over all the positions, at most a constant times $K\hat{n}$ keys (*New activations of a
+  position*), and each key has at most two growths that are not nested so.
 - *The growth activations of the reference parse* (step 4). A growth of a leader
   at a position is outer when no growth of its cycle is in progress there where its
   call is made. The steps of the outer growths whose result is longer than their seed
   number at most a constant times $K\hat{n}$
   (*Growth activations of the reference parse* in Lemma 5), whether
   or not they read their seeds, follow a gap, or belong to a growth that a path that
-  enters the growth again starts. With it the count of Lemma 5 holds: the growth
+  enters the growth again starts. With it and *Activations in one
+  family*, *Growth steps and contexts of growths* gives the count of Lemma 5: the growth
   steps and the body evaluations of memoized rules in a context of
   growths are at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry.
@@ -21778,7 +21790,8 @@ work of a generated parser or of the bytecode machine is at most a
 constant times the cost is a requirement on the lowering
 ([Setting](#setting)) and no part of the theorem.
 
-The outlines leave steps 1, 4 and 6 to be made precise, step 3 records the
+Steps 1 and 4 are closed by the claims at the end of Lemma 5. What they say is open is open
+on the route through the links and the heads only. Step 6 is open and no part of the theorem. Step 3 records the
 proof of the claims on the Operators Rules, step 2 lists what
 Lemma 5 proves of the continuations of growing units, step 5 states how
 Lemma 11 bounds the values of variables, step 7 states how Lemma 18 covers
@@ -21794,7 +21807,14 @@ no rule, it means a source without records and its rule; a parse without
 records of scan sites is outside the theorem, which asks (R4) of the
 [Setting](#setting).
 
-1. **Counting the activations of the sources without records in Lemma 4.** The claims of Lemma 4 reduce the scanned
+1. **Counting the activations of the sources without records in Lemma 4.** Proved.
+   *Successful activations over the positions* in Lemma 5 gives the
+   count, from the fresh activations, from *Activations in one family* and from parts (S) and
+   (S′) below. What follows up to those parts records the route
+   through the links between the activations and the heads of the classes. The parts that
+   it calls open or not shown are open on that route, and the theorem needs none of them.
+
+   The claims of Lemma 4 reduce the scanned
    cost to the activations, show that the successful activations of a source
    at a position are direct in distinct body evaluations, and link each to an
    earlier one through a call that a committing unit shares with its
@@ -21860,8 +21880,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    reference parse that a dropped step at the position of its growth or a
    path that enters a growth again of the reference parse leads to, or that
    follow a loose activation (*Gaps in the reference parse*), which have no reference link, are more than
-   those of the parse, and Lemma 5 must count those that are counterparts of
-   activations of the parse; this is not shown, apart from those of an
+   those of the parse, and Lemma 5 counts those that are counterparts of
+   activations of the parse. The links do not show this, apart from those of an
    entered alternative (the remark after *Earlier calls in the reference
    parse*) and those of a growth that repeats an earlier one of its key (3 of
    *The growth that an entering path starts*),
@@ -21908,7 +21928,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    moves case (a) and the resumed runs to $\mathcal{S}$ of that claim, the
    parse from scratch that keeps no records, apart from case (b) there.
    Three parts follow that the argument through the links leaves open; the
-   first two are not needed, and the third is open. The first two are for a
+   first two are not needed for the second route either, and the third is open on it. The first two are for a
    source in a rule that calls no rule and is not memoized at its calls. For
    a scan-only rule, part (S) below counts the activations over the
    positions without the links, so the first two parts concern the rules
@@ -22437,7 +22457,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $N$ to $w$, which, like the later steps of the growths there, end before
    $\alpha'$; the claims of step 1 that read the exception as growths alone must
    read these parts as well.
-4. **Contexts of growths in Lemma 5.** Lemma 5 bounds the evaluations that a
+4. **Contexts of growths in Lemma 5.** Proved. Lemma 5 bounds the evaluations that a
    step of a growth makes in its context outside the growths that it nests
    (*Calls in a context of growths*), shows that condition 5 makes the reads
    of the growths that nest at one position plain (*Plain reads*), bounds the
@@ -22467,8 +22487,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    repeats inside one family by a constant at each position (*Repeats inside
    a family*, *Consecutive repeats inside a family*), and bounds the heads
    whose family regions hold an activation at a position by the kinds of
-   first activation that *First activations of heads* lists. What remains of
-   that sum is described below.
+   first activation that *First activations of heads* lists. *Activations in one family* and
+   *Growth steps and contexts of growths* complete the sum, as described below.
    Lemma 4
    bounds the activations owned by memoized evaluations after this lemma, in
    the order that it states: the growth steps, the evaluations in a context of
@@ -22484,9 +22504,12 @@ records of scan sites is outside the theorem, which asks (R4) of the
    repeated evaluations*, *Earlier calls in the reference parse*, *Links lead to repeated evaluations*, *Links to heads*,
    *Memoized links keep positions* and *Nothing in a memoized link is a head*,
    with the definitions between them; *Activations that do not succeed* and *Activations held by heads* come
-   after this step. Three counts remain, made in a parse that answers nothing
-   in contexts and carried to every parse by *Families in every parse*. First,
-   the repeats inside one family. *Repeats inside a family* and
+   after this step. Three counts
+   complete the step, made in a parse that answers nothing
+   in contexts and carried to every parse by *Families in every parse* and *Copies in every parse*. First,
+   the repeats inside one family. *Activations in one family* bounds the activations of a source at a position in one
+   family by a constant, with no exception, and the steps of the family by those of a constant number of
+   growths. It does not use the following, which the links give. *Repeats inside a family* and
    *Consecutive repeats inside a family* bound the activations of a source at a
    position in the family region of one outer growth by a constant, apart from
    a constant for each step at the positions at most a constant after the
@@ -22536,13 +22559,13 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the pair lies in one step of the innermost growth that contains it, and
    the count charges it to the earlier activation as it does the first kind
    of *Repeats inside a family*. *New activations of a position* counts the
-   second. What these counts leave is the growth activations of the third where
+   second. What the links leave is the growth activations of the third where
    *Reference links of a decided growth activation* shows no link, those that are
    not plain and the later ones in the evaluation of a
    continuation, and those that follow one with a gap between
    the two. *Growth activations of the reference parse* bounds the
    number of all successful growth activations with no use of links, so
-   these too.
+   these too. *Growth steps and contexts of growths* sums the steps of all the growths from it.
 5. **Values of variables in Lemma 11.** Proved. *Values of variables* in
    Lemma 11 proves the bound $L = O(n)$ that
    [Classification](../runtime/parsing.md#classification) states, which the
@@ -22617,10 +22640,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    fourth part are shown. The fifth part reads the claims of the second
    route to the count of Lemma 4 for a parse that keeps records, on
    which the theorem does not rest. The seventh part is shown for the
-   steps outside the iterations, by part 3 of Lemma 17, and rests on the count of step 1
-   for the iterations. The eighth part rests on it through
+   steps outside the iterations, by part 3 of Lemma 17, and the count of step 1 gives
+   the iterations. The eighth part takes it through
    *Descent in the reference parse* and *Families in every parse* for a
-   parse that resumes runs. First,
+   parse that resumes runs. That count is proved, by *Successful activations over the positions*
+   in Lemma 5, whose cases use of the records only that they are exact. First,
    (R2) and (R3) are shown only for the sites
    that *Sites that meet the conditions* in the [Setting](#setting) names,
    the run sites in the parses of the backends of the engine and of the
@@ -22638,8 +22662,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    iterations build values: they are at most the iterations that the walks
    which take the records would evaluate in their place, and *Suffix copies
    in every parse* in Lemma 5 counts those as iterations of walks of the
-   parse $\mathcal{P}$ of *Families in every parse*, with the open parts of
-   step 1 for $\mathcal{P}$ and no part of their own, and with the $K$ of
+   parse $\mathcal{P}$ of *Families in every parse*, which that count bounds too, with the $K$ of
    $\mathcal{P}$, which can exceed the $K$ of the parse when the parse
    answers from entries of an earlier parse, resumes a run or keeps records
    that (R1) alone allows, and is at most $K$ ([Setting](#setting)); it needs no parse
@@ -22649,15 +22672,15 @@ records of scan sites is outside the theorem, which asks (R4) of the
    Third, the walks at which a Document
    resumes a run are walks without records, and so are the repetitions that
    are not restartable and that *Sites that are walked a constant number of
-   times* does not cover; both stay under step 1. What else a parse that
-   resumes a run leaves open is the eighth part. Fourth, the order of the
+   times* does not cover; both stay under step 1. The eighth part treats what else a parse that
+   resumes a run asks. Fourth, the order of the
    bounds (*Order* in Lemma 17):
    $B$, $A_u$ and $O$ must be bounded with no use of the iterations of the
    recorded walks, of the activations that do not succeed or of the
    evaluations of the rules that are not memoized. *The bound on the memoized evaluations counts
    no iterations* shows it of the bounds that Lemmas 3 and 5 state, and
    Lemma 13 and *Activations held by heads* state no such count;
-   the two counts of *Hypotheses* above are on the evaluations of the reference parse,
+   the counts of *Hypotheses* above are on the evaluations of the reference parse,
    so the order is
    kept and is no hypothesis of the theorem. Fifth,
    the claims of Lemma 4 that count nothing in a parse that keeps records:
@@ -22706,9 +22729,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    bounds every activation that a growth step or an evaluation in a
    context of growths owns in such a parse, inside those iterations or
    not, by a constant number of activations of a parse that keeps no
-   records, resumes no run and answers nothing in contexts, so that count, with the claims at the position of a
-   growth, applies to them as in a parse without records, subject to the
-   open parts of that count. *Activations that do
+   records, resumes no run and answers nothing in contexts, so *Activations in one
+   family* bounds them as in a parse without records. *Activations that do
    not succeed in a parse that keeps records* shows that claim and Lemma
    10 of such a parse, and *Iterations at one scan in a parse that keeps
    records* shows *Iterations at one scan* for every link and every run,
@@ -22762,11 +22784,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    keyed. *Fresh roots* counts, of the roots, only those whose owner call
    is the first evaluation of its class in $\mathcal{R}$, six owned
    activations for each, so that what $\mathcal{R}$ evaluates again of a
-   call or a growth whose key it has evaluated adds nothing. What is open
-   in this count is the number of the classes, at the positions at or
+   call or a growth whose key it has evaluated adds nothing. This count needs
+   the number of the classes, at the positions at or
    before the position of the scan, whose first evaluation in
    $\mathcal{R}$ holds outside its calls of rules that the parse memoizes
-   a root that those cases make, and the number of such roots at one
+   a root that those cases make, which 4 of *The activation after a dropped step* gives, and the number of such roots at one
    position in one such evaluation, which *Fresh roots in one evaluation*
    shows to be at most $J$ beside those that case 5 leads to when the rule
    of the source is no leader and the source
@@ -22778,8 +22800,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    by six times those that the heads hold in a parse that keeps no
    records, has no entries of an earlier parse and reuses nothing kept in a
    context of growths, so the leaf reference links, which make roots of
-   their own, are counted as the leaf links of step 1 in such a parse and
-   stay open with them, and the records add no open part to them; the
+   their own, are counted as the leaf links of step 1 in such a parse, on the second route; the
    $K$ of that parse, which can exceed the $K$ of the parse when the parse
    answers from entries of an earlier parse, resumes a run or keeps
    records not made as (M1) and (M2), is at most $K$ ([Setting](#setting)). The
@@ -22787,8 +22808,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    in a context of growths owns are bounded, with those outside them, by
    the count of Lemma 5 in a parse that keeps no records, resumes no run
    and answers nothing in contexts (*Families in every parse*), with the
-   $K$ of that parse, at most $K$, so what is
-   open of them is what is open of that count in such a parse.
+   $K$ of that parse, at most $K$, and that count is proved.
    The same holds of the units of a copying operation that is a scanning
    source, in an action or a predicate of the element or of a rule that it
    calls. Lemma 6 counts them as activations of the operation through the
@@ -22804,8 +22824,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    no activations of the parse, is bounded through *Copies in every
    parse*: the copies of the parse cost at most a constant times those of
    a parse that keeps no record, resumes no run and answers nothing in
-   contexts, in which those iterations are activations, so that this term
-   adds no open part beyond those of that parse; a reused iteration holds
+   contexts, in which those iterations are activations, so that the count
+   bounds this term too; a reused iteration holds
    no copy. The tries of an
    Operators Rule called there are bounded, evaluation by evaluation of the
    rule, by its activations that succeed and its body evaluations
@@ -22815,9 +22835,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    its terms are counted there: the activations that succeed by the same
    three claims, with *Restarts of the operators* for their restarts, and the body evaluations
    by Lemma 3 and, for a rule that the parse does not memoize, by Lemma 10
-   (*Activations that do not succeed in a parse that keeps records*). So
-   neither adds an open part of its own to the iterations: what stays open
-   of them is the reading of Lemma 6.
+   (*Activations that do not succeed in a parse that keeps records*). So the
+   iterations leave nothing open.
    The list is that of the conditions of
    [Run Sites](../runtime/parsing.md#run-sites) as they stand. Were they to
    ask, of the element and of every rule that it calls, that each repetition
@@ -22844,8 +22863,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    [Run Sites](../runtime/parsing.md#run-sites)). So the records give no count at one position of the activations that
    the iterations hold, and what is proved of Lemma 4 gives one only as
    *Descent in the reference parse* and *Fresh roots* do: for the
-   activations that memoized evaluations own, by the roots, with the
-   parts stated above left open. Seventh, a
+   activations that memoized evaluations own, by the roots. Seventh, a
    candidate site that keeps records and is no recorded site of the parse,
    as a scan site in every implementation: its iterations are iterations of a
    walk of a site that keeps records, which *Replayed activations*, and so
@@ -22861,8 +22879,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $\mathcal{R}$, and those claims are not stated of the parse. The counts
    do not need them: *Activations in every parse* bounds the activations and
    the body evaluations of a parse, whatever runs it resumes, by a constant
-   times those of a parse that keeps no record and resumes no run, subject to
-   the open parts of the counts in that parse. A walk that a Document
+   times those of a parse that keeps no record and resumes no run, which the claims at the end of Lemma 5 bound. A walk that a Document
    resumes reuses recorded iterations, each an activation that makes no
    call, so the parse evaluates nothing inside them. *Counterparts in the
    reference parse* lists them among the evaluations of $\mathcal{R}$ that
@@ -22955,8 +22972,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    parse, those left out above included, by a constant times those of the
    parse $\mathcal{P}$ of that claim, which keeps no record, resumes no
    run and answers nothing in contexts, whatever the parse stores or
-   answers in contexts, subject to the open parts of the count of Lemma 5
-   in that parse, whose $K$ is at most $K$. Its constant is a function of the grammar: a later call can
+   answers in contexts, which *Activations in one family* bounds, and whose $K$ is at most $K$. Its constant is a function of the grammar: a later call can
    evaluate what that parse answers from an entry stored inside an
    iteration that a resumed walk reuses, at most a constant number of
    times for each key.
