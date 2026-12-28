@@ -18233,7 +18233,7 @@ regular activation of kind (b).
 
 It is enough, then, that for each $\sigma$ and $q$ at most one new growth has a regular
 activation at $q$. For the regular activations of the new growths of $\sigma$, taken for each growth
-and $q$ once for kind (a) and once for kind (b), are then at most $2\hat{n}$, and the new growths
+and $q$ once for kind (a) and once for kind (b), are then at most $2\hat{n}$, over all the keys together, and the new growths
 are at most one for each key. There are a constant number of sources, so 2 follows.
 
 *Two new growths.* Suppose that two new growths of $\sigma$ have regular activations
@@ -18736,6 +18736,276 @@ factor six is that of *Replayed activations*, which 3 gives them, and case
 only at an iteration on it that a resumed walk reuses, which by 1 none is:
 each contains, in $\mathcal{R}$, the counterpart of the growth activation
 or the place of it in an evaluation that takes the same steps.
+
+**Activations in one family.** This claim is on $\mathcal{R}$. It bounds what one growth holds
+at one position, with no exception for the positions near the growth, for a dropped step or
+for a path that enters the growth again. Let $C$ be a left-recursion cycle and $z$ a growth at
+$p$ of a leader of $C$ whose call reads no growth open at its start. The **cycle region** of
+$z$ is what lies in the steps of $z$ such that every evaluation around it inside $z$ that a
+call of a memoized rule makes is a step of a growth of $C$ at $p$ or a body evaluation of a
+rule of $C$ at $p$. It lies in the region of $z$ that *New activations of a position* reads or
+in memoized evaluations of rules of $C$ at $p$. Let $\sigma$ be a scanning source, no bounded
+scan and no growth at a call, of a rule $Q$ that calls a rule. When it is the operators of an
+Operators Rule, only the activations that are not nested are meant. Let $c^\ast$, $c_W$ and
+the own steps be as in *Growth activations of the reference parse*, and $c_b$ and touched
+growths as in *Low reads across leaders*. Then:
+
+1. For each $q$, the cycle region of $z$ holds at most a constant number of successful
+   activations of $\sigma$ at $q$.
+2. When the leaders of $C$ contain a scanning source other than bounded scans, the steps of
+   $z$ and of the growths of $C$ at $p$ inside it number at most a constant times the sum of
+   $t(g) + 1$ over a constant number of growths $g$ of $C$ at $p$, each $z$ or inside it,
+   where $t(g)$ is the number of steps of $g$. Each of these $g$ is touched, with $t(g) \le
+   c_b + 2$, or its call reads no growth open at its start.
+
+The constants depend on the grammar alone.
+
+*Proof.* When $C$ has more than one leader, the values of the variables do not change in its
+growths (*Values bound from a growing result*), so *Reads across leaders* and *Low reads
+across leaders* apply. When it has one, no growth of $C$ nests at $p$ in another, and there is
+no read across. The growths of $C$ at $p$ in $z$ nest at most as deep as $C$ has leaders, and
+a step starts at most $c_5$ that no other nests (*Calls in a context of growths*).
+
+*Joint calls.* (F) Let the evaluation of a joint call hold an activation of the cycle region.
+Then the call is one of a leader of $C$ at $p$ and starts a growth. Let the call be shared. It
+is not of a rule that calls no rule, since it is a call of $Q$ or leads to one. So it is
+memoized at the call, and by the definition of the cycle region it is a call at $p$ of a rule
+of $C$, which is a leader, since the other rules of $C$ are not memoized at a left call. It
+holds an activation, so it is no read. Let the call be passed alike. A repetition that is
+passed alike has no scanning source of its own, so it holds the activation in such a call too.
+The rule of the call is on no left-recursion cycle, and neither is any rule that the
+comparison lets it call, so in the cycle region no call from it down to $Q$ is answered by a
+memo. The last paragraph of the proof of *Activations in one own region* then makes the body
+of $Q$ cheap in all its parts, which it is not.
+
+*Paths that enter the growth again.* (G) Let such a path lead from the alternative $A$ of a
+rule $X$. Then $A$ holds no activation of the cycle region, and no growth of $C$ at $p$ inside
+$z$. $A$ evaluates its scanning sources only inside calls that are memoized at the call. One
+that holds such an activation or growth is a call at $p$ of a rule of $C$, or lies in one that
+$A$ makes. $A$ starts at $p$ then, and $X$ is reached from a leader of $C$ through left calls
+and reaches $C$ through one. So $X$ is on $C$ and $A$ makes a left call of its cycle, which
+the conditions for such a path exclude.
+
+*Inner steps.* Let $g$ be a growth of $C$ at $p$ that is $z$ or lies in it. When $g$ is not
+touched, call a step of $g$ **special** when it is the first, when $g$ drops it, when it is
+own, or when a growth that it nests reads its seed across. The own steps are at most $c_w + 2$
+(4 of *Activations of an earlier step*). A read across is low (4 of *Low reads across
+leaders*), so after the first step its seed is empty or ends at one of at most $c_b$
+positions, and the seeds of the steps end at distinct positions. So at most $c_w + c_b + 5$
+steps are special. A step is **inner** when no step from $c^\ast$ before it to $c^\ast$ after
+it is special and all of these exist. The others number at most
+$c_e = (2c^\ast + 1)(c_w + c_b + 5) + 2c^\ast$. A touched growth has no inner step, and at most $c_b + 2$ steps. Each step
+from the second to an inner one makes the result longer, so the seed of an inner step has more
+than $c_w + c_W$ characters. The match of an inner step $j$ of $g$ holds a read $\rho$ of its
+seed in no abandoned evaluation. $\rho$ is direct, since the step nests no read of its seed
+across.
+
+*An inner step before its read.* Let $x$ be a successful activation of $\sigma$ in the cycle
+region, or a growth of $C$ at $p$ that consumes more than $c_W$ characters, that lies in an
+inner step $j$ of $g$. If $x$ is an activation, it follows a read of the seed of the step and
+lies in no growth that the step nests at $p$. There is no such growth $x$. To show it, suppose
+that $x$ is such a growth, or follows no read of the seed. An activation in a nested growth
+$V$ at $p$ is of the second kind: $V$ holds no read of the seed, and no read of it that
+succeeds ends before $V$ starts at $p$, since the seed is not empty.
+
+$x$ does not hold $\rho$. For a growth, $\rho$ is direct. An activation that held it would
+start at $p$, so $Q$ would be on $C$ and evaluate $\sigma$ where the cycle grows, which
+condition 3 excludes. Let $M$ be the innermost evaluation that holds $x$ and $\rho$. It is no
+growth, since both lie in step $j$ and $\rho$ is in no nested growth. $\rho$ does not come
+before $x$: nothing between $M$ and $\rho$ is abandoned, so an activation would follow $\rho$,
+and a growth would start after the seed and not at $p$. So the child $D$ of $M$ that holds $x$
+ends before $\rho$ starts. $\rho$ starts at $p$, so $D$ is abandoned or matches nothing. $x$
+consumes input, so there is a first abandoned evaluation $w$ on the path from $D$ down to $x$,
+and it is not $x$ when $x$ is a growth. The evaluations between $M$ and $w$ end at $p$ and are
+not abandoned. None is a growth of $C$: its call would be one of a leader other than that of
+$g$, which matches nothing and is followed by $\rho$ before input is consumed, and (e) of
+*Reads across leaders* excludes that. A growth of another cycle does not hold $x$. So $w$ is
+no dropped step, but a unit that starts at $p$, and the parser evaluates after it a
+continuation $\kappa$ from $p$. Take the last one before $\rho$. It consumes nothing before
+$\rho$, consumes the seed in $\rho$, and goes on through the rest of the match of step $j$
+and, at the end of the body of the leader, through the reads of the seeds in the $c^\ast$
+steps after it, which include their seeds. This is a path of condition 2, by (P1). $w$
+contains a scanning source, $\sigma$ or the growth at the call of $x$, which is a call of a
+leader in the body of another rule (P2). It fails after it, is the expression of a lookahead,
+or is a unit of an Operators Rule that is not selected or refused. In the last case the round
+ends at $p$ while the part of $w$ consumed input, so the level is refused or the part
+overruns, and condition 2 checks the part (the last paragraph of the proof of *Restarts*). So
+$w$ is committing for $\kappa$. Let $a$ be the character at $p$.
+
+- *A growing unit.* When $w$ is a growing alternative in the body of a leader, the path of $w$
+  to $x$ examines the input before a left call of that leader, or begins with a call of
+  another leader. Condition 2 checks such a path from $p$ by its first characters and its
+  words alone ((c) of *Reads across leaders*). The items on cases 1 and 4 below exclude both,
+  with no shared call. In the other items $w$ is no such unit.
+- *Shared calls.* None is $\rho$, and $\kappa$ makes none after $\rho$, since $\rho$ would be
+  shared before it. $w$ would have made the read too, in the same growths, and an activation
+  $x$ would follow it, while a growth $x$ could not start at $p$ after it. None holds $\rho$,
+  since the call would be one of a leader other than that of $g$, whose growth reads the seed
+  across. So $\kappa$ makes them all before $\rho$, and they end at $p$ in both. None holds
+  $x$ or is its call. A growth $x$ would consume input in $\kappa$ as well when it is the
+  shared call, and otherwise, by (F) or by the definition of a shared call, the shared call is
+  one of a leader of $C$ that matches nothing before $\rho$, against (e).
+- *Case 1.* After the shared calls $w$ consumes $a$ on the way to $x$ or in it, and $\kappa$
+  consumes $a$ in $\rho$. So the first characters are not disjoint.
+- *Case 3.* The source of $x$ remains in $w$.
+- *Case 4.* The path of $w$ to $x$ has a word $W$, of at most $c_W$ characters. $\sigma$
+  follows the word, and a growth $x$ is longer than the word, so the input at $p$ begins with
+  $W$. $\kappa$ passes the end of $W$ inside $\rho$, so $W$ does not exclude it.
+- *Case 5.* (G) excludes it.
+- *Case 6.* No symbol that the comparison passes alike holds $x$, by (F) and since no call of
+  a rule of $C$ is passed alike. So $w$ gets past the parting as in the proofs of *Direct
+  activations* and *Repeats*. Where the path to $x$ passes a call of a leader of $C$, which
+  stands for no paths, the parting comes before the call or reads it, and $w$ consumes the
+  character there inside it. $\kappa$ passes what comes before $\rho$, and $\rho$. $\rho$
+  stands for no paths, so the parting comes before it or reads it, or it reads an alternative
+  of a `!K` of $w$, whose symbols are fewer than the symbols that consume input which $\kappa$
+  passes in step $j$ and in the $c^\ast$ steps after it. So $\kappa$ gets past the parting
+  too, against *Decisive symbols*.
+
+*One step.* Let $j$ be any step of $g$. At most a constant number of successful activations of
+$\sigma$ at $q$ in the cycle region lie in step $j$ outside the growths that it nests at $p$.
+Let $\sigma$ first be no copying operation, or let only the activations at or after the end of
+the seed be meant. Split them into those that follow a read of the seed of the step and the
+others. Take two of one class, $\alpha$ first, that form no unchecked pair. The innermost
+evaluation that holds both is no growth, since a growth in the cycle region is one of $C$ at
+$p$. No growth lies on the path from there down to $\alpha$ either, so the restarts give a
+unit $w$ and no gap. The arguments of *Direct activations* and *Repeats* apply to $w$ and the
+continuation that leads to $\alpha'$. In the first class, when $w$ is a growing unit that
+holds the read that $\alpha$ follows, both go on from the end of the seed, and condition 2
+compares them from there. Otherwise it compares them from the start of $w$. So $\alpha$ or
+$\alpha'$ lies in a joint call, or a path that enters the growth again leads from $w$. By (F)
+the joint call starts a growth at $p$, which the step nests, and (G) excludes the path. So
+each two of a class form an unchecked pair, and a class has at most $J$.
+
+*Copying operations.* Let $\sigma$ be a copying operation, and let the activations at $q$
+before the end of the seed of step $j$ be meant, those that follow a read of it. An evaluation
+that starts after the read holds none of them, so the operation is in a body evaluation at $p$
+that holds the read, and reads the seed through a capture that holds it. A repetition element
+sees only its own captures, and at most one iteration starts at $p$. So a body evaluation
+evaluates the operation on such a capture at most a constant number of times. The step makes
+at most $c_5$ of these evaluations outside the growths that it nests, so it holds at most a
+constant number of such activations at $q$. When the read is direct, the operation reaches $q$
+through a chain of at most $D$ calls on the recursion (Lemma 6), so through the seeds of at
+most $D$ steps, one inside the other. It ends in a step $i$ with $j - D \le i < j$ whose match
+consumes $q$ after its read of the seed, or is own. At most one step is of the first kind for
+one $q$, and at most $c_w + 3$ steps, the first included, match with no read of their seeds.
+When the read is one across, $j$ is special. So at most a constant number of steps of $g$ hold
+such an activation at $q$.
+
+*Consecutive inner steps.* Let the steps $j < k$ and those between them be inner, and let each
+hold, outside the growths that it nests, a successful activation of $\sigma$ at $q$ in the
+cycle region, at or after the end of its seed. Both follow a read of the seed, since the steps
+are inner. So the pair is in the first case of *Repeats inside a growth*. No growth lies
+between the step and the activation, so $w$ there is a unit, and every step from $j$ to $k$
+includes its seed, so the pair has no gap. *Direct activations* and *Repeats* apply to $w$ and
+its continuation, as that claim states. As in one step, (F) and (G) exclude what they leave.
+So at most one step of each run holds one.
+
+*Statement 1.* The runs of consecutive inner steps of $g$ are at most $c_e + 1$. So at most a
+constant number of steps of $g$ hold a successful activation of $\sigma$ at $q$ in the cycle
+region outside the growths that they nest, and each holds at most a constant number. A nested
+growth holds one only when the step is not inner. These steps are at most $c_e$, or $c_b + 2$
+in a touched growth, and start at most $c_5$ growths each that no other nests, to which the
+same applies. The nesting has a constant depth, so the sum is a constant.
+
+*Statement 2.* A growth of $C$ at $p$ inside an inner step of $g$ consumes at most $c_W$
+characters, as shown, so it takes at most $c_W + 2$ steps. With the bounds on the nesting, the
+growths inside one inner step take a constant number of steps. Call $z$ **main**, and each
+growth that a step of a main growth nests at $p$ and no other growth in the step holds, when
+the step is not inner. The main growths are a constant number, and every step counted is a
+step of a main growth or lies in an inner step of one. A main growth that is not touched reads
+no growing result of a growth around it (4 of *Low reads across leaders*). Its call can read
+only growths of $C$ at $p$, so it reads none open at its start. $\square$
+
+**Growth steps and contexts of growths.** In every parse that the theorem covers, the growth
+steps and the body evaluations of memoized rules in a context of growths number at most a
+constant times $K\hat{n}$.
+
+*Proof.* Take first the parse $\mathcal{P}$ of *Families in every parse*. Every growth step is
+one of an outer growth or of a growth nested at its position in one, of the same cycle, and
+every evaluation in a context of growths lies in a step of these, at most $c_5$ for each step
+(*Calls in a context of growths*). The steps of $\mathcal{P}$ in an outer growth have distinct
+counterparts in the growth $z$ of $\mathcal{R}$ that is its counterpart, whose call reads no
+growth open at its start.
+
+A growth $g$ of $\mathcal{R}$ whose call reads no growth open at its start takes the steps of
+the new growth of its key (*Growth activations of the reference parse*). Let $r(g)$ be the
+number of the $q$ at which that one has a regular activation, counted once for each kind. By
+the proof of 2 there, $g$ takes at most $c\,(1 + r(g))$ steps for a constant $c$, and the sum
+of $r$ over all the keys of the leaders is at most a constant times $\hat{n}$, since at each
+$q$ at most one new growth of a source has a regular activation.
+
+When the leader of $z$ contains no scanning source other than bounded scans, it is the only
+leader of its cycle and its steps nest no growth (*Leaders without a scanning source*), so the
+steps are $t(z)$. Otherwise 2 of *Activations in one family* bounds them by a constant and
+$t(g)$ for a constant number of main growths $g$ at the position of $z$. The outer growths at
+one position are at most a constant times $K$, two for each key. So each key is that of a main
+growth at most a constant times $K$ times, and the steps of all the outer growths with those
+nested in them are at most a constant times $K\hat{n} + K \sum r \le c' K \hat{n}$.
+
+*Copies in every parse* gives each body evaluation of any parse an image in $\mathcal{P}$ with
+the same steps, and at most a constant number of them one image. The images of growth steps
+and of evaluations in a context of growths are body evaluations of memoized rules, and those
+that are neither of the two kinds in $\mathcal{P}$ are bounded by Lemma 3. The $K$ of
+$\mathcal{P}$ is at most $K$. $\square$
+
+**Successful activations over the positions.** In every parse that the theorem covers, the
+successful activations of the scanning sources without records other than bounded scans, the
+growths at their calls and the units of the copying operations included, number at most a
+constant times $K\hat{n}$ over all the positions.
+
+*Proof.* Let $\sigma$ be a source, of a rule $Q$. There are a constant number of them. The
+activations of the operators of an Operators Rule that are nested come last. Each other
+activation is in one of four cases.
+
+1. *$\sigma$ is in a rule that calls no rule and is not memoized at its calls.* Parts (S) and
+   (S′) of step 1 of [Open Steps](#open-steps) bound the activations by a constant times the
+   sum over $q$ of one plus the starts of $\sigma$ at $q$, which 3 of *Starts through fresh
+   activations* bounds.
+2. *A memoized evaluation owns it, and it is no growth activation.* The rule $Q$ is no leader,
+   since a growth step would own it. By 3 of *Fresh roots* those at $q$ are at most six times
+   the fresh activations of $\sigma$ at $q$. By 4 of *The activation after a dropped step*
+   these are the placed ones, at most $J$ others, and those of the second kind, at most a
+   constant times the rest. The owner call of a placed one is the first evaluation of its
+   class, at one of the $c_w + 1$ positions from $q - c_w$ to $q$. The classes there are at
+   most a constant times $K$, and by 2 of *Fresh roots in one evaluation* each such owner call
+   holds at most $J$ that are not of the second kind. So the fresh activations at $q$ are at
+   most a constant times $K$.
+3. *A growth step or an evaluation in a context of growths owns it, and it is no growth
+   activation.* A rule that calls no rule is on no cycle, so $Q$ calls a rule, or its
+   evaluation, memoized at the call, would own the activation. By *Families in every parse*
+   the activation has an image in $\mathcal{P}$ that such an evaluation owns, one for at most
+   a constant number. The image lies in the family region of exactly one outer growth $h$, at
+   $p$. The owner is reached from the first growth of the cycle through left calls of its
+   rules at $p$, and calls of rules that are not memoized lead from the owner to the image. So
+   the counterpart of the image lies in the cycle region of $\mathcal{R}(h)$, and distinct
+   images in $h$ have distinct counterparts. By 1 of *Activations in one family* $h$ holds at
+   most a constant number at $q$. When $h$ holds one, so does the first outer growth of its
+   key (*Heads hold what later growths hold*), and a key has at most two outer growths. By 6
+   of *New activations of a position* the pairs of a key and a position $q$ for which the
+   first outer growth holds one at $q$ are at most a constant times $K\hat{n}$.
+4. *It is a growth activation.* It is a growth step, whatever owns the call that starts the
+   growth, and *Growth steps and contexts of growths* counts it.
+
+Cases 2 to 4 use of the records only that they are exact, so they hold of $\mathcal{P}$ too,
+for every repetition, since it keeps no records. Summed over the positions, each case gives at
+most a constant times $K\hat{n}$. *Nested activations of the operators* bounds the nested
+activations by the others and the body evaluations of memoized rules, which Lemma 3 and the
+claim above bound. $\square$
+
+The proof rests on the claims of Lemma 4 that count nothing or count fresh activations of
+$\mathcal{R}$, on Lemma 3, on parts (S) and (S′) and on the claims of this lemma. It uses no
+count of the activations that do not succeed, of the evaluations of rules that are not
+memoized or of the iterations of the recorded walks, so the order that Lemma 17 asks is kept.
+The links between the activations of the parse and the heads of the classes are not used.
+
+*The claims of Lemmas 4 and 5.* The successful activations are so bounded, and with them and
+the claim on growth steps *Activations that do not succeed*, in a parse that keeps records as
+well, bounds the others and the evaluations of the rules that are not memoized. *Activations
+carry the scanned cost* turns the activations into the scanned cost. This proves Lemma 4. The
+growth steps and the evaluations in a context of growths have by Lemma 1 a local cost of at
+most a constant times $L + 1$ each, and their scanned cost is that of the activations. This
+proves Lemma 5.
 
 ## Lemma 6 (Values and Copies)
 
