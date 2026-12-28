@@ -240,6 +240,11 @@ func (k *classifier) reentryPaths(u *unit, p *cont, cycle int) (out []reentryPat
 				return
 			}
 			kept = append(slices.Clip(kept), n)
+			if _, mark := k.markedRule(n); mark {
+				// An action examines no input at the position.
+				p = rest
+				continue
+			}
 			examined = true
 			consumed = !k.nullableOf(n)
 			p = rest
