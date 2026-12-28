@@ -2729,8 +2729,9 @@ a unit is committing give the following cases.
    growth in its context, its result reads no growing result, and the memo
    stores it and answers the other call ([Evaluations of
    Rules](../runtime/parsing.md#evaluations-of-rules)). A literal that is not
-   empty, with the same case sensitivity, that every path of both begins with is
-   shared too: both consume the same characters or both fail where they begin,
+   empty, with the same case sensitivity, that every path of both that
+   examines the input begins with is shared too: both consume the same
+   characters or both fail where they begin,
    so what follows it starts at the same position in both, and the continuation
    pays for it no more than the unit paid.
 3. *No source after the shared calls.* The input that the unit examines beyond
@@ -5366,11 +5367,13 @@ alternative is not committing against `"x" H`.
 
 It remains to bound the steps of cases (1) to (4). In case (1), let the seed
 end at or before $u$. The calls that $U$ and $Q$ share at their starts begin
-every path of $U$, the path through $\rho$ among them, so on that path they
+every path of $U$ that examines the input, the path through $\rho$ among them,
+so on that path they
 are evaluated at $q$ before $\rho$ or hold it. A shared call that neither is
 $\rho$ nor holds it ends no later than where $\rho$ starts, at $q$, and so
-consumes nothing. A shared call that is $\rho$ or holds it begins every path
-of $Q$ as well, at $q$, where it reads no variable and lies in the same
+consumes nothing. A shared call that is $\rho$ or holds it begins the path of
+$Q$ that $\sigma'$ passes as well, which consumes input, at $q$, where it
+reads no variable and lies in the same
 growths (*Alike calls and repetitions end alike*): a call of $R$ there reads the seed, and a
 call that holds $\rho$ is evaluated alike, so its result includes the read
 there too. The match of $Q$, which lies in that of $\sigma'$ outside every
@@ -10183,8 +10186,8 @@ later. The evaluations of $c_1, \ldots, c_{j-1}$ that $\kappa_{i_a}$ keeps on
 its way to $e'_{i_a}$, and those of the shared calls of $w_{i_{a+1}}$ before
 $e_{i_{a+1}} = e'_{i_a}$, are kept before $e'_{i_a}$. These are the
 evaluations on the path to $e_{i_{a+1}}$, not ones in an alternative that
-was abandoned before it: every path of $w_{i_{a+1}}$ begins with its shared
-calls, so the path to $e_{i_{a+1}}$ passes an evaluation of each of them, at
+was abandoned before it: every path of $w_{i_{a+1}}$ that examines the input
+begins with its shared calls, so the path to $e_{i_{a+1}}$ passes an evaluation of each of them, at
 the positions where $w_{i_{a+1}}$ evaluates them. In the same way the
 evaluation $c$ of a shared call of $w_{i_a}$ named below is the one that
 $\kappa_{i_a}$ keeps on its way to $e'_{i_a}$. $w_{i_{a+1}}$ lies in
@@ -10940,7 +10943,8 @@ $T$ ends at or before $r_k + |W_k|$, and after $I$, $T$ has at most $j_k +
 |W_k|$ iterations that consume input and one more at its end. So the run has
 at most $j_k + |W_k| + 1$ links after $k + 1$. Both $j_k$ and $|W_k|$ depend
 only on the grammar: each round of the removal of the shared calls takes one
-call from the start of every path of the unit and of the continuation, the
+call from the start of every path of the unit and of the continuation that
+examines the input, the
 classifier removes at most sixteen in this way (condition 2), and a word is a
 literal of the grammar. The calls that $v_k$ shares with $\kappa$ are the
 ones that the removal takes, and condition 2 compares what remains after
@@ -13478,8 +13482,9 @@ before it examines the input, the grammar fails condition 2. In the other
 cases $V$ is committing for $Q$ in none of the four ways:
 
 - First characters. Let $V$ and $Q$ share a call that holds $\rho_0$ or is
-  it. It is evaluated alike in $Q$. If it fails in $V$, it fails in $Q$,
-  and $Q$, every path of which begins with it, fails before $\kappa$. If
+  it. It is evaluated alike in $Q$. If it fails in $V$, it fails in $Q$, and
+  $Q$, whose path to $\kappa$ examines the input there and so begins with it,
+  fails before $\kappa$. If
   its result includes the seed, it ends after $p$ in $Q$ as well, and
   $\kappa$, which is at $p$, lies inside it in $Q$ and at the same place
   inside it in $V$, before $\kappa$. Otherwise it ends at $p$; if no
@@ -13685,11 +13690,19 @@ $\rho$ before it examines the input.
 Let $W$ be an alternative of a choice in the body of $X$ that is no growing
 unit. By (d) there it is committing against the later alternatives, since it
 fails in $\sigma$ after $\rho$ matched. The continuation begins with $a$, and
-so does $W$ along its path through $\rho$. As for $V$ in the proof of
-statement 2 there, $W$ is committing in none of the four ways: no shared call
-holds $\rho$ or is it, since one that holds $\rho$ is $\rho$, which is direct,
-every path of $W$ would begin with it, and $W$ would fail in $\sigma_1$, where
-$\rho$ fails; the calls shared before $\rho$ end at $p$; $\rho$ remains; the
+so does $W$ along its path through $\rho$. A shared call that holds $\rho$ is
+$\rho$: $\rho$ is direct, so no growth of another leader holds it, and the
+other rules of $C$ are not memoized at a left call. Let $\rho$ be shared. $W$
+can still succeed in $\sigma_1$, on a path that examines nothing after the
+calls shared before $\rho$. The path of the continuation that $\sigma$ passes
+consumes $a$, so it examines the input and begins with the shared calls. Those
+before $\rho$ end at $p$, as in $W$, so $\sigma$ passes on it a read of the
+seed at $p$ in the place of $\rho$, which matches nothing, and consumes $a$
+after it, through the ends of the expressions and of the bodies around that
+read. By 4 of *Reads across leaders* it consumes no input there. So no shared
+call holds $\rho$ or is it, and, as for $V$ in the proof of statement 2 there,
+$W$ is committing in none of the four ways: the calls shared before $\rho$ end
+at $p$; $\rho$ remains; the
 path through $\rho$ has no word; and it reaches $\rho$, a call of a rule of
 $C$, having passed every symbol at $p$, where it decides nothing, apart from a
 `!K` of its own. So the grammar fails condition 2.
@@ -13994,8 +14007,10 @@ in the body of its leader, down to the read again or down to $U$. So $P$ comes
 back to a call of a rule that it has entered, and every symbol on it was
 passed at $p$ and matched nothing.
 
-A shared call or literal is one with which every path of $U$ begins, $P$ among
-them, before $P$ comes back. So $U$ and $Q$ share no literal that is not
+A path that comes back begins with no call and no literal beyond those that it
+has passed before, so $P$ begins with each shared call and literal before it
+comes back, as every path of $U$ that examines the input does. So $U$ and $Q$
+share no literal that is not
 empty, also where the bodies that $\kappa$ enters begin with one, and each
 shared call matched nothing at $p$. One that lies inside $\kappa$ is no call
 of a rule of $C$, since the two would lie in different growths. Nor is one
@@ -14072,13 +14087,17 @@ step, so it is a unit: an alternative, an option, an iteration or the base
 of a `#recover`, since no lookahead of $C$ makes a left call. Let $\kappa$
 be the first call of a leader on its path to a low read in it. It is no call
 of the leader in whose body $D$ lies, which would be a direct read and hold
-no other call. No shared call holds $\kappa$. It would be a call of a rule
-of $C$, which is shared only before the continuation leaves the body that
-holds $D$. $\zeta$ passes that part, so it would evaluate the call again
-there, and with it a touched evaluation after $D$, against the choice of the
-last touched child on the way. After $D$, $\zeta$ passes a continuation of
-$D$ up to the end of the body of $Z$ without consuming input, and what
-follows a call of $Z$ goes on with it. 1 gives the statement, with the
+no other call. After $D$, $\zeta$ passes a continuation of $D$ up to the end
+of the body of $Z$ without consuming input, and what follows a call of $Z$
+goes on with it. Let a shared call hold $\kappa$ or be it. It is a call of a
+rule of $C$, which is shared only before the continuation leaves the body that
+holds $D$. $\zeta$ passes that part, and does not evaluate the call again
+there: that would be a touched evaluation after $D$, against the choice of the
+last touched child on the way. Every path of the continuation that examines
+the input begins with the shared calls. So the path that $\zeta$ passes, with
+what follows the call of $Z$ after it, examines no input: it consumes none and
+starts no call of a rule of $C$, and the statement holds. When no shared call
+holds $\kappa$ or is it, 1 gives the statement, with the
 symbols of the continuation passed at $p$ in $\zeta$ and then after the call
 of $Z$, as in the proof of statement 4 of *Reads across leaders*.
 
@@ -14109,9 +14128,12 @@ which keeps it from $p$ on, is barred by (iii). When $c$ fails, it is a unit
 $D$ as above. When $c$ matches nothing, go down from it as from $\zeta$, to
 a unit $D$ that fails or to a low read that matches nothing. The growths on
 the way have empty results, so their later steps add nothing to the match of
-$E$. $E$ consumes $a$ after that: in the continuation of $D$, where 1
-applies, no shared call holding $\kappa$ as above, or in what follows a call
-of a quiet leader. A match before $c$ consumed nothing, since $c$ starts at
+$E$. $E$ consumes $a$ after that: in the continuation of $D$, or in what
+follows a call of a quiet leader. In the first case no shared call holds
+$\kappa$ or is it: the path of the continuation that $E$ passes examines the
+input, so it would begin with that call, against the choice of the last
+touched child, as above. So 1 applies. A match before $c$ consumed nothing,
+since $c$ starts at
 $p$. So the match of $E$ is barred.
 
 *$E$ is a growth.* Let $Y$ be its leader. Its first step $h_1$ is touched,
@@ -14135,12 +14157,17 @@ succeeds in $h_1$, and $h$ consumes $a$ in the continuation $Q$ of $W$.
 
 Let $W$ be no growing unit in the body of $Y$: an alternative there that
 examines the input before its left calls, a unit that is no alternative, or a
-unit of another rule. No shared call holds $\rho$ or is it. One that holds
-$\rho$ is $\rho$, since no growth of another leader holds it and the other
-rules of $C$ are not memoized at a left call. If $\rho$ were shared, every
-path of $W$ would begin with it, after shared calls before it, and $W$ would
-fail in $h_1$, where $\rho$ fails, but it succeeds there. So 1 applies with
-$\kappa = \rho$, by (a), (b) or (d), and the match is barred.
+unit of another rule. A shared call that holds $\rho$ is $\rho$, since no
+growth of another leader holds it and the other rules of $C$ are not memoized
+at a left call. When no shared call is $\rho$, 1 applies with $\kappa = \rho$,
+by (a), (b) or (d), and the match is barred. Let $\rho$ be shared. $W$ can
+still succeed in $h_1$, on a path that examines nothing after the calls shared
+before $\rho$. The path of $Q$ that $h$ passes consumes $a$, so it examines
+the input and begins with the shared calls. Those before $\rho$ end at $p$, as
+in $W$, so $h$ passes on that path a read of $s$ at $p$ in the place of
+$\rho$, and its match includes $s$. As in the last paragraph, it is barred by
+(iii) when $s$ is not empty, and when $s$ is empty, $Y$ is quiet and the match
+consumes input after that read only as a barred one.
 
 Let $W$ be a growing unit in the body of $Y$. It succeeds in $h_1$ on a path
 that goes on at its start after its reads of the seed fail, and $Q$ begins
@@ -14163,8 +14190,9 @@ with $a$.
   there is one, by *Touched growths*. $W$ starts at $p$. If an evaluation
   that holds $\lambda'$, or $\lambda'$ itself, fails before $W$ starts, let
   $D$ be the outermost. It is a unit as above, with a continuation that
-  reaches $W$ and holds no low read outside the later steps, so no shared
-  call holds its $\kappa$. $W$ consumes $a$ in that continuation, and by 1
+  reaches $W$, which consumes $a$, and holds no low read outside the later
+  steps. A path that examines the input begins with the shared calls, so none
+  of them holds its $\kappa$. $W$ consumes $a$ in that continuation, and by 1
   $D$ decides it through a `!K` of its own. The later alternatives of the
   choice of $W$, and what follows them, are continuations of $D$ from $p$ as
   well, so $Q$ is one, and its match in $h$ is barred. If none fails, each
