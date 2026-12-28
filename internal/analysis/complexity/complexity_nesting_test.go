@@ -328,14 +328,19 @@ func TestRestartRuleAtGrowthStart(t *testing.T) {
 // the unit C2 W "x" and that continuation evaluate the call of C2 alike, after which the
 // continuation ends the body of M, and E2 then adds R, which calls M at its end, and C2, which
 // calls R at its end. What follows the call of M in C consumes input, so the caller C adds
-// nothing.
+// nothing. What follows the growth of R in C2 refuses the grammar before the checks reach the
+// restart (leaderStartsOn), so the test looks for the restart without it.
 func TestRestartAheadAtGrowthStart(t *testing.T) {
-
+	defer func() { leaderStartsOn = true }()
 	src := "@start\nrule main = C $$\nrule C = \"[\" M \"]\"\nrule M = R C2\nrule R = R C2 W \"x\" / M U / \".\"\n" +
 		"rule C2 = \"(\" R\nrule U = \"!\"?\nrule W = [ ]*\n"
+	if c := classifySourceWith(t, src, noScanSites); c.Class != ClassUnknown {
+		t.Fatalf("class %v, want unknown: %v", c.Class, c.Reasons)
+	}
+	leaderStartsOn = false
 	c := classifySourceWith(t, src, noScanSites)
 	if c.Class != ClassUnknown {
-		t.Fatalf("class %v, want unknown: %v", c.Class, c.Reasons)
+		t.Fatalf("class %v without what follows the growth of R in C2, want unknown: %v", c.Class, c.Reasons)
 	}
 	found := false
 	for _, r := range c.Reasons {

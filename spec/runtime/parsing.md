@@ -1951,7 +1951,14 @@ The conditions below use these action expressions.
     of rules of the cycle and then by what follows the call. Such a left call
     of a leader starts the growth when that call evaluates it, and reads the
     seed only in the steps of a growth, so at the end of the body of a leader
-    what follows the growth continues after it too. What follows a call
+    what follows the growth continues after it too. In a cycle with more than
+    one leader, a left call of a leader in the body of another rule of the
+    cycle, followed by what follows it, is also a call that starts the growth:
+    in a step of another leader it starts one, and the step goes on where that
+    growth ended. In `S = Q "a" / "z"` with `Q = Q R "!" / S "b" / "x"` and
+    `R = "a" [ab]*`, on `z` and `ab` n times, each step of `S` grows `Q`,
+    whose first alternative scans the rest of the input and fails, and `S`
+    then goes on with the `"a"`. What follows a call
     that starts the growth continues at the end of a rule body through every
     call of the rule, the reads of the seed included: when that call lies in
     the body of a leader of the cycle, as `"(" e` in
