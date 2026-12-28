@@ -336,8 +336,8 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	for _, t := range insertion {
 		fmt.Fprintf(&genGo.Init, "\t%s.Share(sxirGrammar)\n", t.grammar)
 		writeRunKeys(&genGo.Vars, &genGo.Init, t.grammar, t.prog)
-		// The rules of the grammar come first in both tables. The value-free twins after them, which
-		// no parse enters, can differ: a rule on a left-recursive cycle has none, and insertion can
+		// The rules of the grammar come first in both tables. The value-free twins after them, where
+		// no parse starts, can differ: a rule on a left-recursive cycle has none, and insertion can
 		// put one on a cycle.
 		fmt.Fprintf(&genGo.Init, "\tSetInsertion(%s[:%[3]d], %[2]s[:%[3]d])\n", t.of, t.table, len(t.prog.RuleList))
 		if start != nil && opts.Stream && t.table == "insRules" {

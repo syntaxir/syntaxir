@@ -94,8 +94,8 @@ func (p *Parser) Inserting() bool { return usedFeatures&featureMissing != 0 && p
 // insertion program of their grammar, in the parses with missing-token insertion enabled (forMissing).
 // The insertion program is the grammar compiled again with the rule flags of insertion, so its tables
 // begin with the same rules of the grammar, in the same order. Those are the rules that a parse can
-// enter, and the ones to pass: the value-free twins that follow them can differ, since insertion can put
-// a rule on a left-recursive cycle, where a rule has no twin.
+// start at, and the ones to pass: the value-free twins that follow them can differ, since insertion can
+// put a rule on a left-recursive cycle, where a rule has no twin.
 //
 // SetInsertion is for generated parsers; not a stable API.
 func SetInsertion(rules, ins []*Rule) {
