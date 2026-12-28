@@ -898,7 +898,7 @@ func TestStreamOracleMutants(t *testing.T) {
 		// The commit keeps the unit before the commit point, which a line start reads.
 		{"discard", "this.streamDiscard(pos - 1);", "this.streamDiscard(pos);"},
 		// The end of the input is the final chunk, not the end of the chunks fed so far.
-		{"final", "if (final) p.end();", "if (final) p.final = false;"},
+		{"final", "if (final) this.p.end();", "if (final) this.p.final = false;"},
 		// A read at the end of the buffer suspends unless the input is final.
 		{"buffer end", "if (this.pos >= this.n) return 1;", "if (this.pos >= this.n) return 0;"},
 		// A feed returns the elements committed during it, once.
@@ -916,11 +916,11 @@ func TestStreamOracleMutants(t *testing.T) {
 		// The tail holds the latest errors in the order they occurred.
 		{"tail order", "const ordered = [...this.errors.slice(this.head), ...this.errors.slice(0, this.head)];", "const ordered = this.errors.slice();"},
 		// A zero limit retains every error.
-		{"zero limit", "if (limit > 0) p.tail = new DiagnosticTail(limit);", "if (limit >= 0) p.tail = new DiagnosticTail(limit);"},
+		{"zero limit", "if (diagnostics > 0) p.tail = new DiagnosticTail(diagnostics);", "if (diagnostics >= 0) p.tail = new DiagnosticTail(diagnostics);"},
 		// The reports start again with the record that a commit empties.
 		{"settle", "truncate(this.recovered, 0);\n    this.diagnosed = 0;", "truncate(this.recovered, 0);"},
 		// The recovered errors after the last element are reported before the result.
-		{"final report", "const err = p.reportRecovered();\n        if (err !== null) return this.end(null, err);", ""},
+		{"final report", "const err = p.reportRecovered();\n          if (err !== null) return this.end(null, err);", ""},
 		// The default compute limit rises with the demanded input.
 		{"adaptive raise", "if (c.raise(defaultBudget(d))) this.unitsCheck = c.unitsCheck();", ""},
 		// The input limit fails a stream that demands a unit past it.

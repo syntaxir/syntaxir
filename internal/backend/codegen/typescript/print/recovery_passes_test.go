@@ -129,13 +129,13 @@ var recoveryMutants = []struct {
 }{
 	{"strict recovers", "p.strict = strict;", "p.strict = false;", 0, false, false},
 	{"recovery error", "  if (!ok && failure !== null) return { node: null, error: failure };\n", "", 0, false, false},
-	{"units reset", "      p.continueUnits(from);\n      const released", "      const released", 0, false, false},
+	{"units reset", "      p.continueUnits(from);\n", "", 0, false, false},
 	{"no strict diagnostic", "const errors = [es, ...withoutFirstEqual(", "const errors = [...withoutFirstEqual(", 0, false, false},
 	{"limit error", "if (rec.stop !== null && rec.stop.err instanceof InsertionLimit) return passResult(strict, null, document);", "", 8, false, false},
-	{"strict inserts", "runPass(g, strictEntry(r, seen, null), true, 0,", "runPass(g, forMissing(r, limit) ?? strictEntry(r, seen, null), true, limit,", 8, false, false},
+	{"strict inserts", "runPass(g, strictEntry(r, own.seen, null), true, 0,", "runPass(g, forMissing(r, limit) ?? strictEntry(r, own.seen, null), true, limit,", 8, false, false},
 	{"plain program", "return r.strict ?? { rule: r, seen, bodyGens };", "return { rule: r, seen, bodyGens };", 0, false, false},
 	{"strict-only recovers", "if ((usedFeatures & featureRecovery) !== 0 && o !== null && o.withoutRecovery) {\n    return true;", "if ((usedFeatures & featureRecovery) !== 0 && o !== null && o.withoutRecovery && false) {\n    return true;", 8, true, false},
-	{"shared memo", "|| r.strictId < 0) return null;\n    const s = this.strictGet(r.strictId,", ") return null;\n    const s = this.strictGet(r.strictId < 0 ? r.id : r.strictId,", 0, false, true},
+	{"shared memo", "r.strictId >= 0) {\n      return this.docStrict(r, pos", "true) {\n      return this.docStrict(r.strictId >= 0 ? r : { ...r, strictId: r.id }, pos", 0, false, true},
 	{"one memo", "const memo = recovery ? document.recovery : document.strict;\n      memo.slots", "const memo = document.strict;\n      memo.slots", 0, false, true},
 }
 
