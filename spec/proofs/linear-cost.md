@@ -568,11 +568,17 @@ For the threshold rules, this proof assumes the following rules of **threshold e
 keeps. A parse with missing-token insertion keeps none and is outside this
 proof as above.
 
-- An evaluation of a threshold rule is **long** when it charges at least
-  $T = 16$ units. A parse that is no Document parse stores an entry of a
+- An evaluation of a threshold rule from a start $s$ is **long** when one of these ends at
+  $s + T$ or later, with $T = 16$ position units: a repetition without an upper bound of its
+  body that consumed input, at any depth, inside a lookahead and inside an alternative that
+  later fails included, whether or not the repetition then succeeds; the skip of a `#recover`;
+  or an operand or the application of an operator part, in an Operators Rule. A repetition
+  consumed input when it ends after the position where it began. How it got there does not
+  matter: iterations that a record answers or that a Document reuses count as those that the
+  evaluation makes. A parse that is no Document parse stores an entry of a
   threshold rule for each long evaluation, keyed by its start, its lookahead
   state, its variant, its level restriction and the values of the variables
-  that the rule reads, and every call of the rule looks its key up.
+  that the rule reads, and every call of the rule at a start with an entry looks its key up.
 - A Document parse memoizes the transient rules at every call, the threshold
   rules among them, except the value-less lexical threshold rules, and keys a
   transient rule by the value of each string variable that it reads, the
@@ -588,7 +594,10 @@ proof as above.
   [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules), by which
   a twin is memoized exactly when its rule is: in a Document the twin of such
   a rule keeps only the entries of its long evaluations while its rule is
-  memoized at every call, an assumed rule like the others here.
+  memoized at every call, an assumed rule like the others here. It departs as well from the
+  rules proposed for threshold entries, by which a Document memoizes every threshold rule at
+  every call and keeps no threshold entry. What this proof shows of a Document holds under those
+  rules too: every threshold rule is then in the case of a rule memoized at every call below.
 - (R1′) a call that an entry of a threshold rule answers leaves what the
   evaluation that stored the entry would leave if the call evaluated it: the
   same outcome and end, the same value, the same farthest failure and
@@ -596,19 +605,26 @@ proof as above.
   same recovered errors, as an entry of a memoized rule does by (I1) of the
   [Memoization](memoization.md#setting) proof.
 
-These rules give (R4′) for the threshold rules. Of an evaluation that is not
-long they use only that it takes at most a constant number of steps, so a parse
-that calls an evaluation long by another test, as by the distance that its
-repetitions go from its start, meets (R4′) too when that holds of its test. An
-evaluation that takes at most a constant number of steps costs at most a constant
-times $L + 1$: its operations build their values in a constant number of steps
-from literals, from input that a constant number of its steps matched and from
-values of variables, each of size at most $L$, so each operation costs at most a
-constant times $L + 1$. Outside a Document, from one start, in each
+These rules give (R4′) for the threshold rules. Of an evaluation that is not long, a **short**
+one, the proof uses two things, for which any constant $T$ will do. (i) It takes at most a
+constant number of steps, and the iterations that records answer in it or that a Document reuses
+in it number at most a constant too. Each of its repetitions without an upper bound that consumed
+input ends before $s + T$, so it has fewer than $T$ iterations that consume input, taken from a
+record or not, and at most one more that is empty and one that fails; the repetitions that start
+inside one iteration of another number at most a constant of the body; the operands and the
+applications of an Operators Rule are bounded in the same way; and outside these constructs a
+body without calls takes a constant number of steps. (ii) The input that it matches or examines
+ends at most a constant after $s$. The repetitions, the skips, the operands and the applications
+that consume input end before $s + T$, and what the body matches outside them is bounded by the
+grammar. A bound on the steps alone would not give (ii): a walk that takes the record of its start
+matches input of any length in a constant number of steps, and an action can then copy it. So a
+short evaluation costs at most a constant times $L + 1$: its operations build their values from
+literals, from input that it matched, a constant number of characters, and from values of
+variables, each of size at most $L$, in a constant number of steps, so each operation costs at
+most a constant times $L + 1$. Outside a Document, from one start, in each
 lookahead state, variant, level restriction and combination of the values,
 at most one long evaluation finds no entry, every later call there takes the
-entry, and an evaluation that is not long takes at most a number of steps fixed
-by $T$ and the grammar; a long evaluation makes the walks of the first or takes
+entry, and the others are short; a long evaluation makes the walks of the first or takes
 the records that its sites keep, and it does the operations of the first on the
 same values, so its steps and its cost are at most a constant factor of those of
 the first. In
@@ -664,11 +680,10 @@ Document parse with the entries above.
    at most a constant times $\sum_q U_q$, with $U_q$ the number of starts of
    $\sigma$ at $q$ (*Starts at a position* in Lemma 4). This proof counts one
    unit for each.
-3. The iterations of the whole reuses cost nothing: a resumed element is no
-   event of the parse and reserves no unit
+3. The iterations at $\sigma$ that the parse takes in whole reuses number at most a constant
+   times $\sum_q U_q$, plus a constant for each call of $\rho$. They count no unit: a resumed
+   element is no event of the parse and reserves no unit
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
-   Their number has no linear bound here; the work that they take is part of
-   step 6 of [Open Steps](#open-steps), as is all the work that no unit counts.
 
 *Proof.* A resumed repetition visits the iterations that $\mathcal{R}$ visits
 there, in the same order and with the same outcomes
@@ -729,10 +744,11 @@ evaluation that completes in each lookahead state stores an entry that every
 later call there finds: $\rho$ calls no rule, so no result of it reads a
 growth, which alone would drop the entry within the parse. So the evaluations
 number at most a constant. A covered rule is always of this case. If $\rho$ is a value-less lexical threshold rule, an
-evaluation that is not long charges less than $T$ units, a constant, whatever it
-reuses, and so takes at most a constant number of steps; by the definition it has
-no operation on the value of a variable. One that is long stores an entry, so at
-most one long evaluation in each lookahead state finds none. In both cases an evaluation that resumes
+evaluation that is not long takes at most a constant number of steps, and the iterations that it
+reuses are at most a constant number too, by (i) above; by the definition it has
+no operation on the value of a variable. One that is long stores an entry, whether it evaluated
+its iterations or reused them, so at most
+one long evaluation in each lookahead state finds none. In both cases an evaluation that resumes
 repetitions evaluates only expressions that $\mathcal{R}$ evaluates at the same
 places of the evaluation of $\rho$, by the first sentence of this proof, so
 apart from the reused iterations its steps and its cost are at most a constant
@@ -749,7 +765,33 @@ in an evaluation of $\rho$ from a start of $\sigma$ at $q$, and one such
 evaluation, which holds no growth, has at most $J$ of them. So the iterations
 at $q$ number at most $2 J U_q$.
 
-3 is the cited rule. $\square$
+3\. The parse memoizes $\rho$ at every call, or $\rho$ is a value-less lexical threshold rule. In
+the first case the evaluations of $\rho$ from one start number at most a constant, as in 1: this
+holds of a scan-only rule and of a covered rule as well, which a Document memoizes with the other
+transient rules. In the second all of them but a constant number are short, and a short one reuses
+at most a constant number of iterations. So at each start all the evaluations but a
+constant number
+reuse at most a constant number of iterations each, which the calls of $\rho$ pay for. In each of
+the evaluations left, the iterations at $\sigma$ that are reused and consume input are, by the
+first sentence of this proof, successful activations of $\sigma$ in the evaluation of
+$\mathcal{R}$
+from that start. They number at most $J$ at each $q$ of which the start is a start of $\sigma$,
+so at most a constant times $\sum_q U_q$ in all. An empty iteration ends its repetition, and a run
+that a parse records has at least 16 iterations, so a whole reuse with an empty iteration holds
+others that consume input, and the empty ones add no more than those. That they count no unit is
+the cited rule. $\square$
+
+For example, let `e = "(" e? (w ")")?` with `w = ("  ")+`, whose value is not used, parse `(`
+$m$ times, $2k$ blanks and one more character, and let an edit replace that character.
+The first call of the twin of
+`w` in the next parse resumes $k$ iterations across the edit. Its repetition ends $2k$ after its
+start, and a recorded run has at least 16 iterations, so the evaluation is long and
+stores its result, though it evaluated no
+iteration that consumes input, and the calls of the other levels take the entry. By a
+test that read
+the units that an evaluation charges it would be short, and each of the $m$ levels would
+resume the
+$k$ iterations again.
 
 Fix a constant $c_R \ge 1$ that depends only on the grammar and the backend.
 A candidate site $\sigma$ is a **recorded site** of a parse when its
@@ -21370,7 +21412,9 @@ retains.
 activations of the parse. As the proof of the theorem shows, $A$ is at most a
 constant times $K \hat{n}$: Lemmas 2 to 5, 10, 13 and 17 count the parse itself,
 and in a Document an iteration that a resumed run reuses is an activation
-([Setting](#setting)). By the argument of Lemma 2, which holds of any step in place
+([Setting](#setting)). In a rule that calls no rule, 2 and 3 of *Resumed repetitions in a rule
+that calls no rule* there bound these iterations, those of whole reuses included. By the
+argument of Lemma 2, which holds of any step in place
 of a call, a step of a body that lies outside the scanning sources of the body is
 made at most a constant number of times for each body evaluation, and one inside
 them at most a constant number of times for each activation of the innermost that
@@ -21468,7 +21512,11 @@ activations of the parse. The proof of the theorem bounds $A$ by a constant
 times $K \hat{n}$, through Lemmas 2 to 5 and 10, each of which counts the parse
 itself, so no comparison with a parse of the same text from scratch is needed:
 a reused iteration is an activation ([Setting](#setting)), and the entries and
-runs of earlier parses evaluate nothing. Every charge below is a bound of
+runs of earlier parses evaluate nothing. So $A$ holds the iterations of the whole reuses, however
+often the parse resumes one record, and the bound of $A$ covers them: in a rule that
+calls no rule by
+3 of *Resumed repetitions in a rule that calls no rule* there, and elsewhere with the
+other activations (*Activations in every parse* in Lemma 5). Every charge below is a bound of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse),
 which the proof cites as that section.
 
@@ -21720,7 +21768,8 @@ without the limit.
 *Proof.* The first bound is Lemma 19. The work of a parse is that of the steps that $C$ counts, that
 of the recovered errors, which $C$ does not count, the extra work of
 decoding the characters of the text, and the Document units. The theorem bounds
-the first by a constant times $K (L + 1) \hat{n}$. Lemma 14
+the first by a constant times $K (L + 1) \hat{n}$. The work of the iterations that runs reuse,
+whole reuses included, is in the fourth (*Runs* in Lemma 12). Lemma 14
 bounds the second by a constant times $C$, and so by the same bound: it is
 the entries that the takes read, and no list moves in a Document. Decoding a
 character takes at most three units of work beyond the examination of the input that
@@ -21763,7 +21812,8 @@ The recovered errors of a parse are the sequence of **entries** of
 that reuses recorded or that stores took. A **list** is an error alone, or the
 entries that one store took; it never changes once made, and entries anywhere
 may share it. A **take** of the entries after a mark $m$, made where a memo
-entry, a result of a growth or an attempt of an Operators Rule is stored,
+entry, a [threshold entry](#setting), a result of a growth or an attempt of an Operators Rule is
+stored,
 charges one unit for each entry after $m$. When there is none it gives an empty
 list, when there is one it gives that entry, and otherwise it makes a list of
 the entries after $m$ and puts it in their place. Recording a list that is not
@@ -21816,7 +21866,7 @@ input before the edit, and otherwise stops being valid, so a list holds its
 errors at the positions where they were made.
 
 **Units of recovered errors.** By [Cost](../runtime/parsing.md#cost), a recovery records its error,
-a call that reuses a memo entry, a result of a growth or an attempt of an
+a call that reuses a memo entry, a threshold entry, a result of a growth or an attempt of an
 Operators Rule records the list of that result, a store of one of them takes
 the entries after the mark where its evaluation began, and a growth that ends
 replaces the entries recorded since it began by the list of its result. Each
@@ -22804,9 +22854,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $\sigma$ at $q$, so for a grammar with a cycle it holds with the
    bound of *Starts through fresh activations* in Lemma 4 on the starts
    over the positions.
-   The iterations that a Document parse reuses from records of the previous
-   parse add at most a constant times $\sum_q U_q$ to it, by 2 of *Resumed
-   repetitions in a rule that calls no rule* in the [Setting](#setting).
+   The iterations that a Document parse reuses, from records of the previous
+   parse or whole, add at most a constant times $\sum_q U_q$ to it and a constant for each
+   call of $\rho$, by 2 and 3 of *Resumed repetitions in a rule that calls no rule* in the
+   [Setting](#setting).
    The same count bounds the activations, the copies and the suffix
    copies of the sources of scan-only rules that the claims of Lemma 5 read
    in $\mathcal{P}$ for the other sources. It uses neither the links nor
@@ -22825,7 +22876,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    leaves a constant number of the evaluations of calls of $\rho$ there, each
    taking at most a constant factor of the steps that the
    first evaluation of $\rho$ at that start takes without records and without
-   memo entries of $\rho$; each of the others takes at most a constant number
+   memo entries of $\rho$, apart from the iterations that a Document reuses; each of the
+   others takes at most a constant number
    of steps, so it makes at most a constant number of activations, and
    Lemma 10 counts those evaluations among the body evaluations of the rules
    that are not memoized, and the calls that the parse answers without an
@@ -22863,7 +22915,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    activations, the copies and the suffix copies of the sources of threshold
    rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
    sources, as (S) does for the scan-only rules. The iterations that a
-   Document parse reuses across an edit are counted as in (S). (S′) rests on
+   Document parse reuses, across an edit or whole, are counted as in (S). (S′) rests on
    (R4′). For a covered rule the records of its sites give it, in the parses
    of every implementation that keeps them. For a threshold rule the
    threshold entries of the [Setting](#setting) give it; the
@@ -23097,9 +23149,6 @@ records of scan sites is outside the theorem, which asks (R4) of the
    recorded iterations it reuses, the errors it publishes and the text it
    joins. Reaching it leaves these obligations: bound $G_j$, $Q_j$ and
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
-   bound the work of the whole reuses, which a repetition that is evaluated
-   again from one start in one parse repeats, at one step for each iteration
-   of the run on a backend that takes them one at a time;
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its
    distance; prove the comparison of the units, that the counted units of a Document
@@ -23107,12 +23156,16 @@ records of scan sites is outside the theorem, which asks (R4) of the
    it bounds each of the two and does not compare them, and which the argument after
    Lemma 12 leaves unproved because the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run
-   sites differ between the two parses; count the resumed iterations and the
-   publication of reused errors, which the units do not count; remove the work that the capacity left
+   sites differ between the two parses; show the same of the work of the
+   resumed iterations and of the publication of reused errors, which the units do not
+   count; remove the work that the capacity left
    by earlier parses costs, as the clearing of the whole stack of repetition
    values at the end of a parse does; and account for a text that crosses the
    pieces of an edited text, which can copy the whole text in each parse after
-   an edit. The memory that a Document keeps between parses is not a cost, and
+   an edit. In the form of Lemma 12 the work of the resumed iterations is not open: they are
+   activations, those of whole reuses included, so its $A$ holds them, at most a constant times
+   $K \hat{n}$. Open is their comparison with the parse from scratch.
+   The memory that a Document keeps between parses is not a cost, and
    this proof does not bound it.
 7. **Elements of reshaped captures.** Proved, as claim 5 of Lemma 18 is, of
    which it is a part. Lemma 18 covers the values
