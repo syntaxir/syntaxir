@@ -4,9 +4,9 @@ Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
-are exact, that keeps the records of the scan-only rules and that keeps the
-threshold entries of the rules that call no rule, in the sense of its
-[Setting](#setting), so that the
+are exact, that keeps the records of the scan-only rules and of the rules covered
+by records and that keeps the threshold entries of the other rules that call no
+rule, in the sense of its [Setting](#setting), so that the
 classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold their promise. It
 splits the cost into the parts that the specification counts and bounds each
@@ -34,9 +34,9 @@ successful activations of the sources without records.
 The theorem covers every parse whose records are exact and add a constant
 number of steps to each walk and iteration, (R3′) of the
 [Setting](#setting), and that keeps the
-records of the scan-only rules, (R4) there, and the
-threshold entries of the threshold rules, which give (R4′) there, whatever
-its recorded sites are. The threshold entries are rules that this proof
+records of the scan-only rules, (R4) there, and the records of the rules
+covered by records and the threshold entries of the threshold rules, which
+give (R4′) there, whatever its recorded sites are. The threshold entries are rules that this proof
 assumes and that no implementation keeps, so for the sources of the
 threshold rules the theorem covers the parses of no implementation; which repetitions are recorded sites decides only which
 lemma counts them. A parse without the records of (R4) is outside it: the
@@ -59,7 +59,7 @@ Lemmas 13 and 15 are proved
 for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
 as written: its theorem bounds the cost apart from the evaluations of the
-scan-only rules and the threshold rules, $C'_G - S_G$, and its
+scan-only rules, the covered rules and the threshold rules, $C'_G - S_G$, and its
 [Lemma 5](cost-view.md#lemma-5-leaf-rules) the cost $S^R_G$ of those
 evaluations with their records and entries. One exception remains, the
 values that actions build from values that the view reshapes and the run-time
@@ -236,8 +236,8 @@ The classifier decides the conditions on the [cost
 view](../runtime/parsing.md#cost-view) of the rule bodies, with the memoized rules,
 the rules that call no rule, the left-recursion cycles, the variables and the run
 sites of the grammar as written. So wherever this proof says that a rule calls a rule or calls none, it
-speaks of the rule as the grammar writes it, and the scan-only rules and the
-threshold rules below are those of the grammar as written. The view adds no
+speaks of the rule as the grammar writes it, and the scan-only rules, the
+covered rules and the threshold rules below are those of the grammar as written. The view adds no
 call, so a rule that calls none as written calls none in the view. The converse
 fails: `ws = " "+ / _|_ X` calls no rule in the view, which drops the
 alternative that never matches, and yet it is a rule that calls a rule here. A
@@ -251,7 +251,7 @@ grammar: its rule bodies match what the written ones match, and the written gram
 on every input, which is the condition of the cost view. So a bound on the parse
 of the view is a bound on the parse of the grammar. The [Cost View](cost-view.md)
 proof shows that condition for every rewrite that the view applies, with explicit
-constants, with the evaluations of the scan-only rules and the threshold rules
+constants, with the evaluations of the scan-only rules, the covered rules and the threshold rules
 bounded by its [Lemma 5](cost-view.md#lemma-5-leaf-rules), except for the values that actions
 build from a value that a rewrite reshapes and the run-time errors of those
 actions. Lemma 18 covers those: the
@@ -462,23 +462,28 @@ for each level, about $n^2$ steps; with the records of (R4), all but a
 constant number of those walks take a record.
 
 **Threshold rules.** A **threshold rule** is a rule that calls no rule, is
-not a scan-only rule, and whose body has a repetition without an upper bound
+neither a scan-only rule nor
+[covered by records](../runtime/parsing.md#rules-covered-by-records), and
+whose body has a repetition without an upper bound
 or a `#recover`, or is an Operators Rule; the value-free twin of a threshold
 rule is one too. A rule with `#stream` in its body is a threshold rule by the
 same test, read with its `#stream` repetition as the ordinary repetition that
 it is in every call but the top call of a stream
 ([Streaming](../runtime/streaming.md)); that top call is made once and keeps
 no entry, so (R4′) below asks nothing of it. The definition reads the
-grammar alone. A rule that calls no rule and is neither a scan-only rule nor
+grammar alone. A **covered rule** is, in this proof and in the
+[Cost View](cost-view.md) proof, a rule covered by records that has a
+repetition without an upper bound and is no scan-only rule. A rule that calls
+no rule and is neither a scan-only rule, a covered rule nor
 a threshold rule matches, in each of its evaluations, a number of characters
 that the grammar bounds, since its body has no repetition without an upper
 bound, no skip of a `#recover`, no operators and no call; so it has no
 scanning source, each of its evaluations has only the local cost of Lemma 1,
 and Lemma 10 counts its evaluations. The count of step 1 of
-[Open Steps](#open-steps) for the sources of the threshold rules closes in a
-parse with the property:
+[Open Steps](#open-steps) for the sources of the threshold rules and the
+covered rules closes in a parse with the property:
 
-- (R4′) for every threshold rule $\rho$, every position $p$, every level
+- (R4′) for every threshold rule and every covered rule $\rho$, every position $p$, every level
   restriction and every combination of the values of the variables that
   $\rho$ reads, all the evaluations of calls of $\rho$ at $p$ with that
   restriction and those values but a constant number cost at most a
@@ -490,7 +495,19 @@ parse with the property:
   a call of $\rho$ that the parse answers without an evaluation costs at
   most a constant beyond the lookup of its key.
 
-This proof assumes the following rules of **threshold entries**, which
+For a covered rule, (R4′) holds of every parse that keeps the records of the
+scan sites and the run sites, with no entry.
+[Lemma 9](run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites
+proof shows it outside a Document, where the parse evaluates every call of the
+rule. In a Document the rule and its twin are memoized at every call
+([Documents](../runtime/documents.md#reuse-model)), as the argument on
+resumed repetitions below states for a rule that is memoized so. A covered
+rule reads no variable and takes no level, so its start is its position. What
+this proof says below of a threshold rule from (R4′) alone, in part (S′) of
+step 1, before *Families in every parse* and in Lemma 18, it says of a covered rule as well; what it says of the
+entries of a threshold rule asks nothing of a covered rule, which has none.
+
+For the threshold rules, this proof assumes the following rules of **threshold entries**, which
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) and
 [Documents](../runtime/documents.md) do not state and no implementation
 keeps. A parse with missing-token insertion keeps none and is outside this
@@ -524,7 +541,10 @@ proof as above.
   same recovered errors, as an entry of a memoized rule does by (I1) of the
   [Memoization](memoization.md#setting) proof.
 
-These rules give (R4′). Outside a Document, from one start, in each
+These rules give (R4′) for the threshold rules. Of an evaluation that is not
+long they use only that it costs at most a constant, so a parse that calls an
+evaluation long by another test, as by the distance that its repetitions go
+from its start, meets (R4′) too when that holds of its test. Outside a Document, from one start, in each
 lookahead state, variant, level restriction and combination of the values,
 at most one long evaluation finds no entry, every later call there takes the
 entry, and an evaluation that is not long costs at most a constant fixed by
@@ -572,7 +592,7 @@ record in one of two ways. A **whole** reuse takes every iteration of a record
 that the same parse stored, or an earlier parse of the same text with no edit
 since; a parse can reuse one record whole any number of times. A reuse
 **across an edit** takes iterations of a record of the previous parse, after
-exactly one edit. Let $\rho$ be a scan-only rule or a threshold rule, in a
+exactly one edit. Let $\rho$ be a scan-only rule, a covered rule or a threshold rule, in a
 Document parse with the entries above.
 
 1. (R4) and (R4′) hold of all the evaluations of $\rho$, those that resume
@@ -646,7 +666,7 @@ combination of values. If the parse memoizes $\rho$ at every call, the first
 evaluation that completes in each lookahead state stores an entry that every
 later call there finds: $\rho$ calls no rule, so no result of it reads a
 growth, which alone would drop the entry within the parse. So the evaluations
-number at most a constant. If $\rho$ is a value-less lexical threshold rule, an
+number at most a constant. A covered rule is always of this case. If $\rho$ is a value-less lexical threshold rule, an
 evaluation that is not long charges less than $T$ units, a constant, whatever it
 reuses, and one that is long stores an entry, so at most one long evaluation in
 each lookahead state finds none. In both cases an evaluation that resumes
@@ -19138,8 +19158,8 @@ it did before it stopped.
    theorem bounds $C_{G^{\mathrm{nil}}} - S_{G^{\mathrm{nil}}}$ by
    $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$ on every input,
    with no exception for run-time errors, where $S$ is the scan cost, counted
-   without records and entries, of the rules that are scan-only rules or
-   threshold rules in $G^{\mathrm{nil}}$ as it is written. The theorem of this proof bounds
+   without records and entries, of the rules that are scan-only rules, covered
+   rules or threshold rules in $G^{\mathrm{nil}}$ as it is written. The theorem of this proof bounds
    $C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}}$ and not
    $C_{V^{\mathrm{nil}}}$, which counts the walks of the scan-only rules
    without records: `ws = [ ]*` in `e = "(" e? (ws ")")?` costs about $n^2$
@@ -19485,8 +19505,8 @@ $3A \cdot (C_{V^{\mathrm{nil}}} - S_{V^{\mathrm{nil}}})$, and the scan cost
 that the parse makes with its records and entries by 3. An evaluation of an action of $\Omega$ in $G$
 that stops with a run-time error charges no more than the same operations
 would up to that point, so it suffices to bound the evaluations as if each ran
-to its end. Take first those outside the evaluations of the scan-only rules and
-the threshold rules. By 4, they lie in own costs that are functions of their keys, at
+to its end. Take first those outside the evaluations of the scan-only rules, the
+covered rules and the threshold rules. By 4, they lie in own costs that are functions of their keys, at
 most three keyed evaluations and two growth runs with one key in $G$ (the
 proof of the Cost View theorem), and each corresponds to an evaluation of the
 same action that $V$ makes, at most once each in one own cost. The proof of
@@ -19507,7 +19527,7 @@ charges to its evaluation in $V$. Summing with the multiplicity three,
 these evaluations charge at most a constant times the sum that Lemma 6 bounds
 for the parse of $V$.
 
-An evaluation of a scan-only rule or a threshold rule $\rho$ calls no rule, so
+An evaluation of a scan-only rule, a covered rule or a threshold rule $\rho$ calls no rule, so
 what it does is a function of its start (Lemma 5 of the Cost View proof). By
 (R4) and (R4′), all but a constant number of the evaluations of $\rho$ from one
 start, their actions included, cost at most a constant each, which the calls of
@@ -19531,8 +19551,9 @@ When every rule that the start rule reaches satisfies conditions 1 to 5, every
 parse from the start rule whose records are exact, (R1) of the
 [Setting](#setting), and add at most a constant number of steps to a walk
 and to each of its iterations, (R3′), that keeps the records of the
-scan-only rules, (R4), and that keeps the threshold entries of the Setting, exact by (R1′), which give
-(R4′), has a cost of at most
+scan-only rules, (R4), and those of the covered rules, and that keeps the
+threshold entries of the Setting, exact by (R1′), which with the records of
+the covered rules give (R4′), has a cost of at most
 $c \cdot K \cdot (L + 1) \cdot (n + 1)$
 for a constant $c$, where $K$ is here the greatest of the $K$ of
 [Classification](../runtime/parsing.md#classification), $K_R$ of the
@@ -19553,7 +19574,7 @@ The proof below is complete under the hypotheses (H2) of
 [Open Steps](#open-steps), none of which is known to fail.
 
 The theorem covers every parse whose records are exact and meet (R3′) and
-that keeps the records of the scan-only rules, which the
+that keeps the records of the scan-only rules and the covered rules, which the
 [Setting](#setting) shows of the parses of every implementation that inserts no missing token, and the
 threshold entries, which no implementation keeps: for the sources of the
 threshold rules it covers the parses of no implementation. Its
@@ -20480,7 +20501,8 @@ hypothesis.
 
 The statement of the theorem names the parses that it covers: those whose
 records are exact, (R1), and cost a walk what (R3′) allows, that keep the
-records of the scan-only rules, (R4), and that keep the threshold entries. These are premises of the
+records of the scan-only rules, (R4), and of the covered rules, and that keep
+the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
@@ -20657,17 +20679,17 @@ records of scan sites is outside the theorem, which asks (R4) of the
    a scan-only rule, part (S) below counts the activations over the
    positions without the links, so the first two parts concern the rules
    that call no rule, are not memoized at their calls and
-   are not scan-only. Such a rule with a scanning source is a threshold rule
-   ([Setting](#setting)), and part (S′) below counts the sources of the
-   threshold rules over the positions without the links, from (R4′), which
-   the threshold entries of the Setting give to every parse of this proof.
+   are not scan-only. Such a rule with a scanning source is a threshold rule or
+   a covered rule ([Setting](#setting)), and part (S′) below counts their
+   sources over the positions without the links, from (R4′), which the
+   threshold entries of the Setting give to the first and the records of its
+   sites to the second in every parse of this proof.
    So the first two parts, what the argument through the links would still
    have to show for those rules, are kept as a record of that route and are
    not steps of the theorem. These are not rare: the trivia rule of a real grammar,
    which repeats spaces or comments, is often such a rule, as are rules for
-   quoted bodies and runs of digits, some of which hold a repetition whose
-   element repeats without a bound, which no record covers, and some read
-   variables. For such a rule $R$, *Starts at a position* bounds the
+   quoted bodies and runs of digits. Many of them are covered rules, some
+   have predicates or read variables. For such a rule $R$, *Starts at a position* bounds the
    starts. $R$ makes no call and is no leader, so no growth lies in its
    body evaluations and case 5 of *Direct activations* does not arise in
    them, and the successful activations of $\sigma$ at $q$ are at most $J$
@@ -21051,8 +21073,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    holds of a parse of the grammar that the classifier reads;
    [Lemma 5](cost-view.md#lemma-5-leaf-rules) of the Cost View proof carries
    it to the grammar as written.
-   **(S′) Sources of threshold rules.** Let $\sigma$ be a scanning source of
-   a threshold rule $\rho$, other than a bounded scan, in a parse with
+   **(S′) Sources of threshold rules and covered rules.** Let $\sigma$ be a
+   scanning source of a threshold rule or a covered rule $\rho$, other than a bounded scan, in a parse with
    (R4′). The count of (S) holds for $\sigma$, read at the starts of
    *Starts at a position* in place of the positions: for $\rho$, which calls
    no rule, a start is the position $p$ of a call with its level restriction
@@ -21097,7 +21119,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
    sources, as (S) does for the scan-only rules. The iterations that a
    Document parse reuses across an edit are counted as in (S). (S′) rests on
-   (R4′), which the threshold entries of the [Setting](#setting) give; the
+   (R4′). For a covered rule the records of its sites give it, in the parses
+   of every implementation that keeps them. For a threshold rule the
+   threshold entries of the [Setting](#setting) give it; the
    proof assumes those rules of the language as they are stated there, which
    the specification does not state and no implementation keeps. A rule with
    `#stream` in its body is covered wherever a call other than the top call of

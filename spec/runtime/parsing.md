@@ -1464,6 +1464,38 @@ Parsers generated as Go or TypeScript source keep the records of scan sites as
 this section describes, with the same `T` and the same compute units, as they
 keep those of run sites ([Run Sites](#run-sites)).
 
+### Rules Covered by Records
+
+A rule that calls no rule is **covered by records** when both of the following
+hold, for the rule as the grammar writes it:
+
+- it reads and binds no variable, it has no action, inline action or predicate,
+  and its body contains no `#recover` and no `#stream` and is no Operators Rule;
+- every repetition without an upper bound in its body, at any depth, is a
+  [scan site](#scan-sites) or a [run site](#run-sites), and each of the run
+  sites has a minimum of 0 or is a repetition whose walks build no list.
+
+The walks of a repetition build no list when it stands in the expression of an
+`#atomic`, a discard or a lookahead and no capture stands between the two: none
+of these builds the values of its expression. This test reads the grammar alone,
+so it is the same on every backend. Elsewhere the walks build no list in the
+[value-free twin](#evaluations-of-rules) of the rule but do in the rule itself,
+so the minimum must be 0.
+
+`field = ([^,"\n]+ / "\"" [^"]* ("\"\"" [^"]*)* "\"") #atomic` is covered by
+records where its repetition of `"\"\"" [^"]*`, which holds another repetition,
+is a run site, and so is `text = (("a" / "-")+) #atomic` where its repetition is
+one. The rule `text = ("a" / "-")+` is not covered: its minimum is 1 and its
+walks build a list. A repetition that no iteration and no recursion reaches is
+no run site, unless its rule is a pure scan rule, so a rule with such a
+repetition is not covered unless the repetition is a scan site.
+
+Once the walks from a position are recorded, evaluating a rule that is covered
+by records there again costs a constant
+([Lemma 9](../proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run
+Sites proof), however far the rule matches and however its repetitions nest. An
+implementation needs nothing for this but the records of the sites.
+
 ### Classes of Growth
 
 A grammar's cost as a function of n falls into one of these classes. A class
@@ -3070,10 +3102,10 @@ sites from there are recorded: without records, `e = "(" e? (ws ")")?` with
 spaces once for each level of the nest.
 
 For some rules these records are not shown to be enough. A **threshold rule** is
-a rule that calls no rule, as the grammar writes it, is not a scan-only rule,
-and either has a repetition without an upper bound or a
-[`#recover`](../language/pragmas.md#recover) in its body or is an Operators
-Rule. The [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost)
+a rule that calls no rule, as the grammar writes it, is neither a scan-only rule
+nor [covered by records](#rules-covered-by-records), and either has a repetition
+without an upper bound or a [`#recover`](../language/pragmas.md#recover) in its
+body or is an Operators Rule. The [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost)
 shows the two promises, under what its
 [Open Steps](../proofs/linear-cost.md#open-steps) state, for a parse that keeps
 the records above and in which, besides, all but a constant number of the

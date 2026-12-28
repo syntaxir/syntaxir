@@ -163,7 +163,8 @@ counts them, and the records of scan sites add at most two steps for each walk
 (Lemma 5 of [Run Sites](run-sites.md#lemma-5-cost-of-scan-records)).
 
 **Leaf rules.** A **leaf rule** is a rule that is a
-[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost) or a
+[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost), a
+[covered rule](linear-cost.md#setting) or a
 [threshold rule](linear-cost.md#setting) in $G$ as it is written, as the
 classifier reads it. A leaf rule calls no rule, so it is on no left-recursion
 cycle, and a parse from scratch does not memoize it. An evaluation of a leaf
@@ -586,7 +587,8 @@ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a
 constant times the number $N_G$ of the calls of leaf rules that the parse of $G$
 makes. In a grammar with a left-recursion cycle this rests on (H2a) of
 [Open Steps](linear-cost.md#open-steps); without one it rests on no hypothesis.
-For the scan-only rules it needs (R4) and not (R4′). For the threshold rules it
+For the scan-only rules it needs (R4) and not (R4′). For the covered rules it
+needs (R4′), which the records of their sites give. For the threshold rules it
 needs (R4′), which that proof derives from threshold entries that no
 implementation keeps, so for them the lemma covers the parses of no
 implementation.
@@ -632,7 +634,7 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    $V$. The count is that of parts (S) and (S′) of step 1 of
    [Open Steps](linear-cost.md#open-steps) for one evaluation at each start. It
    uses that $\rho$ calls no rule, is no leader and reads only its start, and not
-   which of the two kinds of leaf rule $\rho$ is, nor which records its walks
+   which of the kinds of leaf rule $\rho$ is, nor which records its walks
    keep. The scanned cost of one evaluation is at most a constant plus a constant
    for each of its successful activations, and a copying operation costs at most a
    constant times $L + 1$ and its activations, as Lemma 6 of that proof shows. A
