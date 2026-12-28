@@ -274,7 +274,7 @@ method (*Parser) ResumeFinish(*RunState)
 method (*Parser) ResumeMore(*RunState) bool
 method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ResumeOn() bool
-method (*Parser) ResumeStart(int, int, int, bool) *RunState
+method (*Parser) ResumeStart(int, int, int, bool, bool) *RunState
 method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
@@ -447,7 +447,7 @@ method (*TParser) ResumeFinish(*TRunState)
 method (*TParser) ResumeMore(*TRunState) bool
 method (*TParser) ResumeNext(*TRunState) (any, bool)
 method (*TParser) ResumeOn() bool
-method (*TParser) ResumeStart(int, int, int, bool) *TRunState
+method (*TParser) ResumeStart(int, int, int, bool, bool) *TRunState
 method (*TParser) RunBegin(int, bool, bool)
 method (*TParser) ScanKids(int, int, int, int) []any
 method (*TParser) ScopeValue(Shaper, any, int) any
@@ -600,7 +600,7 @@ type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
 type RunState = RunStateOf[*syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
-type RunStateOf[V any] struct{Min int; Max int; Shiftable bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
+type RunStateOf[V any] struct{Min int; Max int; Shiftable bool; Seeded bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}
 type Shaper struct{Elems bool; K int; Mode singleMode; Tuple bool; Shared bool}
 type StackBudget = keepBudget
 type StackRange struct{Start int; End int}

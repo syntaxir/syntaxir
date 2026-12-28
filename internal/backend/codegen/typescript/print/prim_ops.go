@@ -300,7 +300,7 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.resumeOn()"
 	case prim.OpResumeStart:
 		x := c.Imm.(prim.Resume)
-		return fmt.Sprintf("p.resumeStart(%d, %d, %d, %t)", x.Site, x.Min, x.Max, x.Shiftable)
+		return fmt.Sprintf("p.resumeStart(%d, %d, %d, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Seeded)
 	case prim.OpResumeMore:
 		return fmt.Sprintf("p.resumeMore(%s)", args()[0])
 	case prim.OpResumeNext:

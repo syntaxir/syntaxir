@@ -844,7 +844,7 @@ func (b *Builder) runRepeat(min int, m state.Matcher, elemValue func(*state.Pars
 }
 
 func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope, ownScope, build, stream bool) state.Matcher {
-	min, max, site, shiftable, in, run := n.Min, n.Max, n.Resume, n.Shiftable, b.cur, n.Run
+	min, max, site, shiftable, seeded, in, run := n.Min, n.Max, n.Resume, n.Shiftable, n.Seeded, b.cur, n.Run
 	// A repetition that delivers stream elements is no scan site; one that builds values uses the
 	// site's second number.
 	scan := 0
@@ -862,7 +862,7 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	}
 	var rs *state.RunSite
 	if site != 0 {
-		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Min: min, Max: max, Shiftable: shiftable, Value: elemValue}
+		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, Value: elemValue}
 	}
 	inID, inRec := in.ID, in.Rec
 	if scan != 0 && !stream && !ownScope && max < 0 && run == 0 {
@@ -951,7 +951,7 @@ func (b *Builder) projectRepeat(rep *ir.Repeat, m state.Matcher, slot, n int) st
 	min, max := rep.Min, rep.Max
 	var rs *state.RunSite
 	if rep.Resume != 0 {
-		rs = &state.RunSite{Id: rep.Resume, M: m, Build: true, Min: min, Max: max, Shiftable: rep.Shiftable, Projected: true, Frame: n, Field: slot}
+		rs = &state.RunSite{Id: rep.Resume, M: m, Build: true, Min: min, Max: max, Shiftable: rep.Shiftable, Seeded: rep.Seeded, Projected: true, Frame: n, Field: slot}
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		if rs != nil && p.Runs != nil && p.Silent == 0 {

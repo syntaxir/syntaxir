@@ -31,6 +31,9 @@ type Program interface {
 	// (core.Repeat.Resume), and Positional whether a rule e calls reads positions.
 	Resumable(e ast.Expr) bool
 	Positional(e ast.Expr) bool
+	// Seeded reports whether an element of the repetition may read the current result of a growth
+	// that is open where the element starts (core.Repeat.Seeded).
+	Seeded(e *ast.Repeat) bool
 	// MissingTokens reports that the grammar uses #missing (core.Label.MissingScope).
 	MissingTokens() bool
 }

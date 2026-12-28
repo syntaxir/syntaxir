@@ -44,8 +44,9 @@ and its expectations. When the repetition runs again after one edit, the element
 are, the parse continues from there, and as soon as an element ends where an old element after the edit began (moved by
 the edit), the rest of the old run is taken too, each element placed under one shift. Each reused element counts in `Reused`. The
 conditions are those of memo entries, applied per element; in addition, a repetition is not resumed when an element has
-a Predicate Action (`{...}`) or calls a rule that reads variables, when its run recovered an error or used a left recursion
-that was still growing, and its elements are not moved past an edit that changed the length when their values may
+a Predicate Action (`{...}`) or calls a rule that reads variables, when its run recovered an error, or when the repetition is
+itself part of a left recursion that its elements read while it was still growing (a list whose elements merely contain
+left-recursive expressions resumes), and its elements are not moved past an edit that changed the length when their values may
 contain positions. Every backend resumes repetitions.
 
 Calling `Parse` again without an edit keeps the current generation's repetition records, even when the start

@@ -30,10 +30,12 @@ type RunWalk struct {
 
 // Resume is the immediate of resumeStart: the repetition that a Document parse resumes
 // (core.Repeat.Resume), its bounds (Max < 0 is unbounded), and whether the values of its elements
-// contain no position values, so that reused elements may move with an edit (core.Repeat.Shiftable).
+// contain no position values, so that reused elements may move with an edit (core.Repeat.Shiftable),
+// and whether an element may read the current result of a growth that is open where it starts
+// (core.Repeat.Seeded).
 type Resume struct {
-	Site, Min, Max int
-	Shiftable      bool
+	Site, Min, Max    int
+	Shiftable, Seeded bool
 }
 
 // Slot is the immediate of setCapture and frameVal: a capture slot of a frame.
@@ -189,6 +191,9 @@ func ImmString(imm any) string {
 		s := fmt.Sprintf("resume %d min %d max %d", x.Site, x.Min, x.Max)
 		if x.Shiftable {
 			s += " shiftable"
+		}
+		if x.Seeded {
+			s += " seeded"
 		}
 		return s
 	case RunWalk:

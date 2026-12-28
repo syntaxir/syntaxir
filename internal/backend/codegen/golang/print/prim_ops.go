@@ -182,7 +182,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "p.UntrackedInPlace"
 	case prim.OpResumeStart:
 		x := c.Imm.(prim.Resume)
-		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t)", x.Site, x.Min, x.Max, x.Shiftable)
+		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Seeded)
 	case prim.OpResumeMore:
 		return fmt.Sprintf("p.ResumeMore(%s)", args[0])
 	case prim.OpResumeNext:

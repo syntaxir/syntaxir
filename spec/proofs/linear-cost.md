@@ -290,6 +290,19 @@ resumed neither looks up nor makes a record
 ([Scope](run-sites.md#scope) of the Run Sites proof,
 [Scan Sites](../runtime/parsing.md#scan-sites)).
 
+A Document records a run of a repetition that is not
+[seeded](../runtime/documents.md#reuse-model) also when a call during the run
+read the current result of a growth that started within an iteration. Call a
+resumed run **growth-free** when no call read the current result of a growth
+during the walk that recorded it, nor, in $\mathcal{R}$, inside an iteration
+that this walk or a walk inside it reused. A parse whose resumed runs are all
+growth-free meets condition (N3) of *Covered keys through resumed runs* in
+Lemma 4. The claims that follow the links and the growths of a Document parse
+itself through its resumed runs ask for (N3), in their statement or through a
+claim that they use. No count rests on (N3): *Activations in every parse* in
+Lemma 5 bounds the activations of a parse, whatever runs it resumes, by those
+of a parse that resumes none.
+
 The proof assumes of every parse that its records are **exact**:
 
 - (R1) a walk that takes a record leaves what the walk that evaluated its
@@ -6743,12 +6756,19 @@ Model](../runtime/documents.md#reuse-model)), read so:
   walk of the repetition that starts at the position, when that walk ends,
   and it holds, with its start, each iteration of the walk that matched,
   whether the walk evaluated it or reused it from the record that it
-  resumed; it is stored only when no call during the walk read the current
-  result of a growth, directly or through an entry, nor reused a result
-  that read one;
+  resumed;
 - (N2) a walk resumes whole only a record of its repetition at its own
   start, stored earlier in the same parse or by an earlier parse, and
-  across one edit only a record of the previous parse.
+  across one edit only a record of the previous parse;
+- (N3) the runs that the parse resumes are growth-free ([Setting](#setting)):
+  no call during the walk that stored the record read the current result of a
+  growth, directly or through an entry, nor reused a result that read one,
+  and no call inside an iteration that it or a walk inside it reused reads one
+  in $\mathcal{R}$. This is a hypothesis on the parse, which a run whose
+  iterations read the results of growths that start within them does not
+  meet; the recording condition
+  ([Documents](../runtime/documents.md#reuse-model)) allows such a run of a
+  repetition that is not seeded.
 
 Whether a walk of a twin resumes a record that a walk of its rule stored
 does not enter: the claim follows a repetition in its rule and in the twin
@@ -6801,8 +6821,8 @@ the parse are stored one after another, so by induction on that order
 the chain ends at a record of an earlier parse, and then $\iota$ comes
 from an earlier parse, or at a walk $W_n$ of the same repetition at $s$
 that evaluated an iteration $\iota_0$ at $r$, before $W_n$ ended and so
-before $W$ started; $W_n$ stored a record, so no call during it read the
-current result of a growth (N1).
+before $W$ started; and no call during $W_n$ read the current result of a
+growth (N3).
 
 $\mathcal{R}(\iota_0)$ and $\iota$ are iterations of $\mathcal{R}$ at $r$
 of the element of one repetition, in its rule or in the twin, on the text
@@ -7483,7 +7503,8 @@ The proof of the first case uses nothing else of the parse. $\square$
 **Repeats inside a growth in a parse that resumes runs.** In a
 [Document](../runtime/documents.md) parse whose records of sites, if it
 keeps any, are exact, (R1) of the [Setting](#setting), the first case of
-*Repeats inside a growth* of Lemma 5 holds when the parse resumes runs,
+*Repeats inside a growth* of Lemma 5 holds when the parse resumes runs
+as (N3) of *Covered keys through resumed runs* asks,
 as *Repeats inside a growth in a parse that keeps records* states it:
 step $j$ is kept, and when $\alpha'$ follows a read of the seed of step
 $j'$, the conclusion of its first case holds. That an activation which
@@ -7514,7 +7535,8 @@ parse that keeps records*, and of a walk that resumes a run as follows.
    runs*).
 2. *The reads of the seed.* That $\alpha'$ follows a read of the seed is
    stated of evaluations that the parse makes. A reused iteration holds no
-   read of a seed: neither it nor a call inside its counterpart in
+   read of a seed, by (N3) of *Covered keys through resumed runs*:
+   neither it nor a call inside its counterpart in
    $\mathcal{R}$ reads the current result of a growth ([Lemma
    4](documents.md#lemma-4-recorded-iterations-read-no-open-growth) of the
    Documents proof and its proof, as in 1 of *Covered keys through resumed
@@ -7759,7 +7781,8 @@ The proofs use nothing else of the parse. $\square$
 
 **Leaf links in a parse that resumes runs.** In a
 [Document](../runtime/documents.md) parse whose records of sites, if it
-keeps any, are exact, (R1) of the [Setting](#setting), that resumes runs,
+keeps any, are exact, (R1) of the [Setting](#setting), that resumes runs
+as (N3) of *Covered keys through resumed runs* asks,
 *Leaf links in a parse that keeps records* and *Later leaf links in a
 parse that keeps records* hold as they state, with case (e) of the
 covered keys beside case (d), a resumable iteration (*Heads in a parse
@@ -7798,7 +7821,8 @@ that resumes runs* gives the first case of *Repeats inside a growth*.
    step of one, the parse makes no growth step, no evaluation in a
    context of growths, no call that starts a growth and no call that reads
    one inside a reused iteration, since it evaluates nothing there, and
-   the counterpart in $\mathcal{R}$ of a reused iteration reads the
+   the counterpart in $\mathcal{R}$ of a reused iteration, whose run is
+   growth-free by (N3) of *Covered keys through resumed runs*, reads the
    current result of no growth ([Lemma
    4](documents.md#lemma-4-recorded-iterations-read-no-open-growth) of the
    Documents proof and its proof, as in 1 of *Covered keys through resumed
@@ -9656,7 +9680,7 @@ hypotheses and changes.
    $\alpha_m$ is not outside.
 7. *Holders of the later links*: for an $\alpha_m$ that is outside; when
    the records of sites are made as (M1) and (M2) of *Covered keys through
-   records* and the runs are stored and resumed as (N1) and (N2) of
+   records* and the runs are stored and resumed as (N1) to (N3) of
    *Covered keys through resumed runs*, the parse
    then makes $h^\circ_m$ also when case (d) or (e) arises on the path
    from $\mathcal{R}(e_{k+1})$ down to the call at the place of $h_m$,
@@ -10613,7 +10637,8 @@ evaluation of A, beyond the steps that are counted here.
 **The position of a growth in a parse that keeps records or resumes runs.**
 In a parse whose records of sites, if it keeps any, are exact, (R1) of the
 [Setting](#setting), and that may resume runs of a
-[Document](../runtime/documents.md), the claims of this lemma from *Sources
+[Document](../runtime/documents.md) as (N3) of *Covered keys through resumed
+runs* asks, the claims of this lemma from *Sources
 at fixed offsets* to *Decided units at the position of the growth*, and the
 paragraphs between and after them up to *Calls in a context of growths*,
 hold as stated. What they bound an evaluation to examine is the input that
@@ -11929,8 +11954,9 @@ that keeps no records, when the parse resumes no run of a Document.
 
 **Families in a parse that resumes runs.** In a
 [Document](../runtime/documents.md) parse whose records of sites, if it
-keeps any, are exact, (R1) of the [Setting](#setting), that resumes runs,
-call an activation **outside** when it is no iteration of the kind and no
+keeps any, are exact, (R1) of the [Setting](#setting), that resumes runs
+stored and resumed as (N1) to (N3) of *Covered keys through resumed runs*
+read them, call an activation **outside** when it is no iteration of the kind and no
 resumable iteration (*Heads in a parse that resumes runs*) and lies
 inside none. Then *Repeats inside a family* holds as stated; *Covered
 growths* holds with the path followed through the records and the
@@ -12031,10 +12057,8 @@ recorded, the iteration of the first that contains $\alpha$ is resumable.
 The exception of the claim is the case in which a walk inside $h$
 resumes a run whose iteration holds, in $\mathcal{R}$, the call $e^k$ of
 a leader in a context of growths; $h$ then evaluates nothing at the
-place. A run that holds a growth is recorded only when no call in it read
-a growing result ([Documents](../runtime/documents.md)), which a growth
-whose steps succeed before they reach a left call meets, so the proof
-does not exclude the case. So the count of
+place. A growth-free run can hold a growth, one whose steps succeed before
+they reach a left call, so the proof does not exclude the case. So the count of
 Lemma 5 holds of the outside activations of such a parse, apart from
 that exception, up to the bound of *Consecutive repeats inside a family* in a step that
 the claims at $p$ do not leave out, as with records, when the parse
@@ -12059,7 +12083,7 @@ each activation of that parse.
 limit. It may keep records of sites; it may be a
 [Document](../runtime/documents.md) parse that resumes runs, whose records
 of runs are then stored and resumed as (N1) and (N2) of *Covered keys
-through resumed runs* read them; and it may answer calls in a context of
+through resumed runs* read them, growth-free or not; and it may answer calls in a context of
 growths, from the memo or from results and steps kept there, and take runs
 of steps at once; the claim asks nothing of what it stores or answers in a
 context of growths beyond the Setting. Let $\mathcal{P}$ be the parse of the same
@@ -12389,6 +12413,81 @@ of the parse evaluated, and a copy can read them any number of times; the
 claim bounds how often, by the evaluations of $\mathcal{P}$ that make the
 same copies, each of which evaluates those iterations or reads them from
 an evaluation that does.
+
+**Activations in every parse.** Let the parse and $\mathcal{P}$ be as in
+*Families in every parse*; so the parse may resume runs that are not
+growth-free. Then every successful activation $\alpha$ of a source $\sigma$
+at $q$ in the parse, whatever owns it, a growth activation and an iteration
+that a resumed walk reuses included, has an image: a successful activation of
+$\sigma$ at $q$ in $\mathcal{P}$, or, for a growth activation whose call
+$\mathcal{P}$ answers, a successful growth activation at $q$ in
+$\mathcal{P}$ of the source at an earlier call with the key of that call. Each
+activation of $\mathcal{P}$ is the image of at most a constant number of
+activations of the parse.
+
+*Proof.* *Families in every parse* gives the claim for the activations that
+growth steps and evaluations in a context of growths own. Its proof uses of a
+resumed walk only that the parse makes no evaluation inside an iteration that
+the walk reuses, and that evaluations have the outcomes of their counterparts
+([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)), not
+what the iterations read. The other activations are owned by a memoized
+evaluation $M$ (*Owners* in Lemma 4). $M$ has an image $\bar{M}$ in
+$\mathcal{P}$, an evaluation of the key of $M$ with the steps of
+$\mathcal{R}(M)$, or the evaluation where $\mathcal{P}$ begins when $M$ is
+the one where the parse begins (*Copies in every parse*). $M$ reads no growing
+result and lies outside every context of growths, so at most three evaluations
+of the parse of its kind have its key, by (i) of *Families in every parse*,
+and at most three have the image $\bar{M}$.
+
+Let $\alpha$ be no growth activation. The calls on the path from $M$ down to
+$\alpha$ are of rules that the parse does not memoize, and no step of a
+growth lies there. The parse makes every evaluation on the path, $\alpha$
+itself possibly as an iteration that a resumed walk reuses, so no iteration
+above $\alpha$ is reused or answered by a record, and no alternative on it is
+skipped. $\mathcal{P}$ takes no record, resumes no run, answers no call of a
+rule that it does not memoize and skips what the parse skips, so it
+evaluates, at the place of $\alpha$ in $\bar{M}$, an activation with the
+steps of $\mathcal{R}(\alpha)$, the image of $\alpha$, which succeeds at $q$
+as $\alpha$ does. When $\alpha$ is reused, $\mathcal{P}$ evaluates there the
+iteration that the walk reuses, since the walk visits the iterations that its
+counterpart visits.
+
+Let $\alpha$ be a growth activation, a step of the growth of a call $c$ of a
+leader outside every context of growths. As in *Images of activations*,
+$\mathcal{P}$ makes a call $c'$ at the place of $c$ in $\bar{M}$, with the
+steps of $\mathcal{R}(c)$. If it evaluates $c'$, the step of the rank of
+$\alpha$ is the image. Otherwise it answers $c'$ from an entry into which it
+has stored the result of an earlier growth of the key of $c$, by the argument
+given there, whose step of that rank is the image; at most three growths of
+the parse of that key outside every context whose results read no growing
+result have it, by (i).
+
+Distinct activations that one $M$ owns lie at distinct places, so they have
+distinct images, apart from the growth activations of the last case. Two
+images $\bar{M}_1$ and $\bar{M}_2$ of memoized evaluations that hold one
+activation of $\mathcal{P}$ at such places are equal: they lie on one path
+down to it, and on the path from the outer of them every call is of a rule
+that is not memoized, or, for the evaluation where $\mathcal{P}$ begins, the
+outer one is that evaluation and the inner one, a call of a memoized rule,
+would lie on such a path too. So at most a constant number of activations
+that memoized evaluations own have one image, and with those of *Families in
+every parse* a constant number of all. $\square$
+
+So the count of the successful activations of $\sigma$ at $q$ in every parse
+is at most a constant times the count in $\mathcal{P}$, to which every claim
+of Lemma 4 and of this lemma on a parse that keeps no record and resumes no
+run applies, with their open parts for $\mathcal{P}$, and the $K$ of
+$\mathcal{P}$, at most $K$. The body evaluations, the growth steps among them,
+are at most a constant times those of $\mathcal{P}$ by *Copies in every
+parse*. The activations that do not succeed are those of *Activations that do
+not succeed* and Lemma 10, which hold of a parse whatever runs it resumes:
+*Restarts in a parse that resumes runs*, on which they rest, asks nothing of
+what the iterations read. The iterations of the recorded walks of the parse
+are those of Lemma 17, whose sites hold no call of a rule of a cycle
+(*Growths lie outside the recorded walks*), and no walk that resumes a run is
+one of them. The theorem adds no other count of a Document parse, so none of
+its counts asks for (N3), and a Document parse adds no open part by resuming
+a run that is not growth-free.
 
 **Suffix copies in every parse.** Let the parse and $\mathcal{P}$ be as in
 *Families in every parse*. Then the suffix copies of the walks of the parse
@@ -13218,7 +13317,7 @@ an empty seed*).
 parse whose records of sites, if it keeps any, are exact, (R1) of the
 [Setting](#setting), and that may be a [Document](../runtime/documents.md)
 parse that resumes runs, whose records of runs are then stored and resumed
-as (N1) and (N2) of *Covered keys through resumed runs* read them:
+as (N1) to (N3) of *Covered keys through resumed runs* read them:
 
 1. No iteration of $\mathcal{R}$ that a resumed walk of the parse reuses
    holds a call that reads the current result of a growth, and no growth
@@ -13248,8 +13347,7 @@ reads the current result of a growth. If it comes from an earlier parse,
 proof](documents.md#lemma-4-recorded-iterations-read-no-open-growth) and
 its proof show the same: the evaluation of $\iota$ takes the steps of the
 recorded iteration on the text on which it was recorded, which reads no
-current result, until one of the two is answered with a current result, and
-the proof shows that neither is. Let $G$ be a growth of a leader at $p_G$
+current result, by (N3). Let $G$ be a growth of a leader at $p_G$
 inside $\iota$. Its steps evaluate the body of the leader at $p_G$ in the
 lookahead state and with the values of the variables of its call, and
 their states differ only in the current result of $G$, which no call inside
@@ -15261,7 +15359,9 @@ Lemma 6. Each bound is a constant times $K (L + 1) \hat{n}$, so the sum is too.
 $\square$
 
 The theorem holds for a parse of a [Document](../runtime/documents.md) as for
-any other, in the units of $C$. That parse also does the Document units, which no
+any other, in the units of $C$, whatever runs it resumes: where a resumed run
+is not growth-free ([Setting](#setting)), the counts of Lemmas 4 and 5 above
+are read as *Activations in every parse* in Lemma 5 gives them. That parse also does the Document units, which no
 Compute limit counts and the corollary of Lemma 12 bounds.
 
 The classifier reports the two classes only when the conditions hold, and it
@@ -16849,7 +16949,15 @@ theorem covers such a parse.
    iterations, the lookups and the stores, which (R3) would bound, are
    counted by no claim; its suffix copies are counted as in the second
    part. Eighth, the parses that resume
-   runs of a [Document](../runtime/documents.md). A walk that a Document
+   runs of a [Document](../runtime/documents.md). Those of the claims named here
+   that follow the links and the growths of the parse itself ask that the
+   resumed runs be growth-free, (N3) of *Covered keys through resumed runs*;
+   where one is not, a reused iteration can hold growth activations in
+   $\mathcal{R}$, and those claims are not stated of the parse. The counts
+   do not need them: *Activations in every parse* bounds the activations and
+   the body evaluations of a parse, whatever runs it resumes, by a constant
+   times those of a parse that keeps no record and resumes no run, subject to
+   the open parts of the counts in that parse. A walk that a Document
    resumes reuses recorded iterations, each an activation that makes no
    call, so the parse evaluates nothing inside them. *Counterparts in the
    reference parse* lists them among the evaluations of $\mathcal{R}$ that
@@ -16900,7 +17008,7 @@ theorem covers such a parse.
    *Consecutive activations in one own region* of such a parse as of a
    parse that keeps records, with a resumable iteration beside an
    iteration of the kind, *Holders of the later links* with runs stored
-   and resumed as (N1) and (N2), and with the two hypotheses on the
+   and resumed as (N1) to (N3), and with the two hypotheses on the
    records that the fifth part names, read with resumed walks too. A
    later step of a
    growth can resume a run that an earlier step of the same growth

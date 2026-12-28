@@ -15,7 +15,7 @@ func (p *TParser) ResumeOn() bool { return p.truns != nil && p.Silent == 0 }
 // Parser.ResumeStart does.
 //
 // ResumeStart is for generated parsers; not a stable API.
-func (p *TParser) ResumeStart(site, min, max int, shiftable bool) *TRunState {
+func (p *TParser) ResumeStart(site, min, max int, shiftable, seeded bool) *TRunState {
 	var r *TRunState
 	if n := len(p.tfreeRuns); n > 0 {
 		r = p.tfreeRuns[n-1]
@@ -23,7 +23,7 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable bool) *TRunState {
 	} else {
 		r = new(TRunState)
 	}
-	p.runStart(r, site, min, max, shiftable)
+	p.runStart(r, site, min, max, shiftable, seeded)
 	return r
 }
 
@@ -40,8 +40,8 @@ func (p *TParser) ResumeFinish(r *TRunState) {
 }
 
 // runInit is run.init.
-func (p *TParser) runInit(r *TRunState, site, min, max int, shiftable bool) {
-	runInitOf(p.Parser, r, site, min, max, shiftable)
+func (p *TParser) runInit(r *TRunState, site, min, max int, shiftable, seeded bool) {
+	runInitOf(p.Parser, r, site, min, max, shiftable, seeded)
 }
 
 // runTakeHere is run.takeHere.
@@ -72,6 +72,9 @@ func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, f
 
 // runClean is run.clean.
 func (p *TParser) runClean(r *TRunState) bool { return runCleanOf(p.Parser, r) }
+
+// runReadSeed is run.readSeed.
+func (p *TParser) runReadSeed(r *TRunState) bool { return runReadSeedOf(p.Parser, r) }
 
 // runRecord is run.record.
 func (p *TParser) runRecord(r *TRunState) { p.truns[r.key] = recordOf(r, p.gen) }

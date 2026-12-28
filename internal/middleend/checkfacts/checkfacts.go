@@ -74,9 +74,10 @@ func (Source) Errors(am *pass.AnalysisManager[*core.Module], m *core.Module, def
 	return out
 }
 
-// Sites numbers the sites of the module m of prog's rules with the rule flags of prog, keyed by
-// the repetitions of the grammar that the module's repetitions were built from.
-func (Source) Sites(m *core.Module, prog *check.Model, control *cancel.Control) check.Sites {
+// Sites numbers the sites of the module m of prog's rules with the rule flags of prog, and finds the
+// seeded repetitions from the facts that am holds of m, both keyed by the repetitions of the grammar
+// that the module's repetitions were built from.
+func (Source) Sites(am *pass.AnalysisManager[*core.Module], m *core.Module, prog *check.Model, control *cancel.Control) check.Sites {
 	rules := make([]corepass.SiteRule, len(prog.RuleList))
 	for i, r := range prog.RuleList {
 		rules[i] = corepass.SiteRule{LeftRec: r.Leader || r.Member, Vars: r.Vars, Declared: desugar.DeclaredBeyondScan(r.Def)}
@@ -89,10 +90,14 @@ func (Source) Sites(m *core.Module, prog *check.Model, control *cancel.Control) 
 		}
 		return out
 	}
+	seeded := map[*ast.Repeat]bool{}
+	for n := range corepass.FactsOf(am, m).SeededRepeats() {
+		seeded[m.Origin.Of(n).(*ast.Repeat)] = true
+	}
 	runKeys := s.RunKeys
 	if len(runKeys) == 0 {
 		runKeys = nil
 	}
 	return check.Sites{Skip: key(s.Skip), Run: key(s.Run), Scan: key(s.Scan),
-		NumSkip: s.NumSkip, NumRun: s.NumRun, NumScan: s.NumScan, EnvFree: s.EnvFreeSites(), RunKeys: runKeys}
+		NumSkip: s.NumSkip, NumRun: s.NumRun, NumScan: s.NumScan, EnvFree: s.EnvFreeSites(), RunKeys: runKeys, Seeded: seeded}
 }

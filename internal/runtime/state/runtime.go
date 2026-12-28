@@ -171,7 +171,7 @@ type Parser struct {
 	Runs, LastRuns map[RunKey]*RunRecord
 	// SeedReads counts the reads of growing seeds and the reuses of results that depend on them
 	// (context_memo.go). It only increases, so a repetition run that it does not change read
-	// none (runClean).
+	// none (readSeedIn).
 	SeedReads int
 	// readSeed notes that the memoized call being evaluated read a seed, for its memo entry
 	// (MemoEntry.readSeed).

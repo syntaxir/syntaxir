@@ -106,6 +106,7 @@ func RunFields() []RunField {
 		f("min", code.TInt, "The least number of elements of the repetition."),
 		f("max", code.TInt, "The greatest number of elements of the repetition, or -1 for no bound."),
 		f("shiftable", code.TBool, "Whether the values of the elements may move with an edit (no position in them)."),
+		f("seeded", code.TBool, "Whether an element may read the current result of a growth that is open where the element starts."),
 		f("count", code.TInt, "The number of elements of the run so far, reused or evaluated."),
 		f("done", code.TBool, "Whether a reused element ended the repetition: it was empty, or the run reached max."),
 		f("moved", code.TBool, "Whether the old run is the one that the edit moved here: none of it lies before the edit."),
@@ -138,7 +139,7 @@ func documentReads(m *code.Module) {
 	c, e := code.P("c", code.THandle(Ctx)), code.P("e", code.THandle(Entry))
 	host(&code.Op{Component: Growth, Name: "ctx.readsBegin", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
 		Contract: `Starts the note of whether the evaluation of the call of the context state c reads the current result of
-a growth, as run.clean counts the reads, and sets the note of the enclosing evaluation aside in c.`})
+a growth, as run.readSeed counts the reads, and sets the note of the enclosing evaluation aside in c.`})
 	host(&code.Op{Component: Memo, Name: "memo.keepRead", Params: []code.Param{e}, Reads: []string{Growth}, Writes: []string{Memo},
 		Contract: `Records with the entry e whether the evaluation in progress, whose result e holds, read the current
 result of a growth, for ctx.replayRead.`,
@@ -146,7 +147,7 @@ result of a growth, for ctx.replayRead.`,
 	host(&code.Op{Component: Growth, Name: "ctx.readsEnd", Params: []code.Param{c}, Reads: []string{Growth}, Writes: []string{Growth},
 		Contract: `Ends the note that ctx.readsBegin(c) started: a read that it notes is one of the enclosing evaluation too.`})
 	host(&code.Op{Component: Growth, Name: "ctx.replayRead", Params: []code.Param{e}, Reads: []string{Growth, Memo}, Writes: []string{Growth},
-		Contract: `Counts the reuse of the entry e as a read of the current result of a growth, for run.clean and the note
+		Contract: `Counts the reuse of the entry e as a read of the current result of a growth, for run.readSeed and the note
 of the evaluation in progress, if memo.keepRead recorded one with e.`})
 }
 
@@ -174,11 +175,12 @@ recorded so far in this parse.`)
 		m.AddOp(o)
 	}
 	host(&code.Op{Name: "run.init", Writes: []string{Runs},
-		Params: []code.Param{r, code.P("site", code.TInt), code.P("min", code.TInt), code.P("max", code.TInt), code.P("shiftable", code.TBool)},
+		Params: []code.Param{r, code.P("site", code.TInt), code.P("min", code.TInt), code.P("max", code.TInt), code.P("shiftable", code.TBool), code.P("seeded", code.TBool)},
 		Reads:  []string{Runs, Growth, Pos, Rec},
-		Contract: `Starts the run r of the repetition site at the position: its fields are the zero values except min, max
-and shiftable, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
-elements. It notes the recovered errors and the reads of growing results so far, for run.clean.`})
+		Contract: `Starts the run r of the repetition site at the position: its fields are the zero values except min, max,
+shiftable and seeded, j is -1, editStart and editEnd are the greatest int; it has no old run and no new
+elements. It notes the recovered errors so far, for run.clean, and the reads of growing results, for
+run.readSeed.`})
 	host(&code.Op{Name: "run.takeHere", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Writes: []string{Runs},
 		Contract: `Takes over as the old run of r the record that this parse holds for the site of r at its start, and
 reports whether there is one. The records that this parse holds are those it made, and those of the parse
@@ -220,10 +222,12 @@ and in its count of resumed elements.`})
 		Contract: `Adds to r an element that the parse evaluated: from start to end, having examined [from, examined),
 with the expectations kept at far and the value v. It belongs to the new elements before the old elements
 after the edit that r reuses, or, with after, to those after them.`})
-	host(&code.Op{Name: "run.clean", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Growth, Rec},
-		Contract: `Reports whether, since run.init(r), no recovered error remains and no call read the current result of
-a growth, directly or by reusing a result that read one, even of a growth that started and ended within
-the run.`})
+	host(&code.Op{Name: "run.clean", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Rec},
+		Contract: `Reports whether, since run.init(r), no recovered error remains and no element depends on the insertion
+of a missing token.`})
+	host(&code.Op{Name: "run.readSeed", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Growth},
+		Contract: `Reports whether, since run.init(r), a call read the current result of a growth, directly or by reusing
+the result of an entry whose evaluation read one, even of a growth that started and ended within the run.`})
 	host(&code.Op{Name: "run.minimum", Results: []code.Type{code.TInt},
 		Contract: `Returns the least number of elements of a run that a Document records, MinRecordedRun outside tests.`})
 	host(&code.Op{Name: "run.record", Params: []code.Param{r}, Writes: []string{Runs},

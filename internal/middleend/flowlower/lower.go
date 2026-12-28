@@ -1361,7 +1361,7 @@ func (l *lowerer) resumeBegin(n *core.Repeat) *resumeRun {
 	}
 	rr := &resumeRun{on: l.decl("x", prim.TypeBool), r: l.decl("x", prim.TypeRun)}
 	l.set(rr.on, call(flow.OpResumeOn, nil))
-	start := prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable}
+	start := prim.Resume{Site: n.Resume, Min: n.Min, Max: n.Max, Shiftable: n.Shiftable, Seeded: n.Seeded}
 	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{code.Assign(rr.r, call(flow.OpResumeStart, start))}}})
 	return rr
 }

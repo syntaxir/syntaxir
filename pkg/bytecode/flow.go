@@ -791,11 +791,13 @@ type FlowRunWalkOf struct {
 
 // FlowResumeOf is the immediate of FlowResumeStart: the repetition, numbered from 1 among those of
 // the grammar that a Document parse resumes, the least and the most elements of the repetition (Max
-// -1 for no bound), and whether the values of its elements hold no position, so that a run may reuse
-// old elements that an edit moved.
+// -1 for no bound), whether the values of its elements hold no position, so that a run may reuse
+// old elements that an edit moved, and whether an element may read the current result of a growth of
+// left recursion that is open where it starts, so that a run is recorded only if no call in it read
+// the result of a growth.
 type FlowResumeOf struct {
-	Site, Min, Max int
-	Shiftable      bool
+	Site, Min, Max    int
+	Shiftable, Seeded bool
 }
 
 // FlowBindOf is the immediate of FlowBind: the variable, an index of Module.Vars, and its action expression, an

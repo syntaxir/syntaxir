@@ -406,13 +406,30 @@ at least 16 iterations.
 - *Recording.* A run is recorded for a repetition that matched outside a
   lookahead and a `skip`, whose element has no predicate, calls no rule that
   reads variables, and writes no capture to an enclosing scope. No recovered
-  error remains at the end of the run. During the run no call read the
-  current result of a growth, directly or through an entry stored by a call
-  that did, even of a growth that started and ended within the run, nor
-  reused a result that read one; a run during which such a read or reuse
-  happened is not recorded. In a parse with missing-token insertion, no
+  error remains at the end of the run. For a **seeded** repetition (below),
+  during the run no call read the current result of a growth, directly or
+  through an entry stored by a call that did, even of a growth that started
+  and ended within the run, nor reused a result that read one; a run of a
+  seeded repetition during which such a read or reuse happened is not
+  recorded. What the parse that recorded a run read is no read of a run that
+  reuses it. A repetition that is not seeded has no condition on reads. In a parse with missing-token insertion, no
   iteration reached a `#missing` literal outside a lookahead or restored an
   insertion ([Missing Tokens](#missing-tokens)).
+- *Seeded repetitions.* A repetition is seeded when its element may read the
+  current result of a growth that is open where the element starts. The
+  grammar decides it: the rule that contains the repetition is on a
+  left-recursion cycle and may evaluate the repetition before it consumes
+  input, and the element makes a [left
+  call](../core-ir/attributes.md#rule-facts) of a rule of the same cycle.
+  Both are found as left calls are, in the sequences with a nullable prefix,
+  lookaheads, recoveries and operator lines that the walk for left calls
+  follows, and a repetition is seeded if they hold of the left calls of a
+  parse with missing-token insertion or of those of a parse without it. So
+  `stmt*` is not seeded in `rule main = stmt* $$` whatever left recursion
+  `stmt` uses, nor is `(expr ",")*` in
+  `rule expr = expr "(" (expr ",")* ")" / name`, which `expr` reaches only
+  after it consumed `(`; `x*` is seeded in `rule r = x*` with
+  `rule x = r "c" / "c"`.
 - *Resuming.* A repetition resumes a record only outside a lookahead and a
   `skip`, in one of two ways. **Whole**: the record of the same repetition at
   the same position, stored earlier in the same parse, or by an earlier parse
