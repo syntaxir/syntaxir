@@ -1053,8 +1053,11 @@ a non-empty literal, a class or a choice of those. The scan rule is the one
 rule on the way that the evaluation completes, so what it does after its body
 belongs to the evaluation: an alternative whose last call evaluates a rule
 with an action, which can count compute units or end the parse with an error,
-is evaluated. The action of another rule on the way does not run, since the
-rule fails with the terminal. Every rule called on the way is called at
+is evaluated. So is one whose last call evaluates the
+[value-free twin](#evaluations-of-rules) of such a rule: both are
+[threshold rules](#threshold-entries), and a long evaluation stores an entry
+that later calls take. The action of another rule on the way does not run, since
+the rule fails with the terminal. Every rule called on the way is called at
 binding level 0, reads no variable, and is not memoized outside a Document.
 The skip reads the run of the class from the position and the character after
 it, without advancing, and skips the alternative only where none of the
