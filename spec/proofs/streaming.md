@@ -1,6 +1,6 @@
 # Streaming
 
-Arata Furukawa · Last revised 2026-12-22
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows how a [stream parse](../runtime/streaming.md) relates to the
 ordinary parse of the same input. A stream hands each element of its `#stream`
@@ -181,7 +181,12 @@ it uses them.
   error is `TruncatedSyntaxErrors`, whose `Errors` is the retained tail,
   `Total` the number of committed recoveries and `Dropped` the number of them
   that the tail does not hold; otherwise it is the ordinary `SyntaxErrors`
-  ([Recovered Errors](../runtime/streaming.md#recovered-errors)).
+  ([Recovered Errors](../runtime/streaming.md#recovered-errors)). These are
+  the diagnostics of one pass. A stream whose recovery pass follows a strict
+  pass has the syntax error of the strict pass as its first diagnostic, which
+  the tail always holds: the [proof of strict-first
+  recovery](strict-first.md#theorem-3-streams-follow-batch-parses-under-commit-points)
+  covers it.
 - **(W) No walk records $\rho$.** $\rho$ is no scan site
   ([Scan Sites](../runtime/parsing.md#scan-sites)) and no recorded site
   ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)),

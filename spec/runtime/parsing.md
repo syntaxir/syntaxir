@@ -3855,7 +3855,7 @@ took when it ends, form a working stack, counted by its capacity, so a reused
 frame is counted once. A stream returns the storage of the elements it has
 delivered, so the count of a stream bounds its window, not its length.
 Recovered errors are the exception: a stream retains them for its result
-unless a diagnostic limit keeps only the latest ones, so without one they grow
+unless a diagnostic limit bounds how many it keeps, so without one they grow
 the count of a stream
 ([Streaming](streaming.md#memory)). Counts depend on the backend, the position
 unit and the generated artifact, and for a given artifact, input and options
