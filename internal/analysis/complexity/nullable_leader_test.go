@@ -169,15 +169,23 @@ func TestNullableLeaderCalls(t *testing.T) {
 }
 
 // TestNullableLeaderCallsMutant checks that without the refusal of a call of the cycle after a
-// left call of a nullable leader (nullLeaderCallOn) the grammars v1 to v5 and v7 are classified
-// linear.
+// left call of a nullable leader (nullLeaderCallOn), and without what follows the growth of a
+// second leader (leaderStartsOn), the grammars v1 to v5 and v7 are classified linear. Either rule
+// alone refuses them.
 func TestNullableLeaderCallsMutant(t *testing.T) {
-	defer func() { nullLeaderCallOn = true }()
-	nullLeaderCallOn = false
+	defer func() { nullLeaderCallOn, leaderStartsOn = true, true }()
 	for _, tc := range nullableLeaderCases[:7] {
 		if tc.name == "call through a rule after a nullable leader" {
 			continue // v6, polynomial through another cause
 		}
+		for _, only := range []*bool{&nullLeaderCallOn, &leaderStartsOn} {
+			nullLeaderCallOn, leaderStartsOn = false, false
+			*only = true
+			if c := classifySource(t, tc.src); c.Class == ClassLinear {
+				t.Errorf("%s with one of the two rules: class linear", tc.name)
+			}
+		}
+		nullLeaderCallOn, leaderStartsOn = false, false
 		if c := classifySource(t, tc.src); c.Class != ClassLinear {
 			t.Errorf("%s without the refusal: class %v, want linear\nreasons %v", tc.name, c.Class, c.Reasons)
 		}
@@ -208,13 +216,14 @@ rule R = R ("z"? #recover(skip="!")) S "y" / "c" / &"q"
 
 // TestNullableLeaderAttributes checks that the classifier refuses each grammar of
 // nullableLeaderAttributeCases for the call after the nullable leader, and that the scan into the
-// attributes (leftAttrsOn) is what finds the call of the first two: without it they are
-// classified linear. The hook is a package variable, so the test does not run in parallel.
+// attributes (leftAttrsOn) is what finds the call of the first two: without it, and without what
+// follows the growth of a second leader (leaderStartsOn), which refuses them too, they are
+// classified linear. The hooks are package variables, so the test does not run in parallel.
 func TestNullableLeaderAttributes(t *testing.T) {
-	defer func() { leftAttrsOn = true }()
+	defer func() { leftAttrsOn, leaderStartsOn = true, true }()
 	const reason = "of a leader that can match nothing, before it consumes input, in a cycle with more than one leader"
 	for i, tc := range nullableLeaderAttributeCases {
-		leftAttrsOn = true
+		leftAttrsOn, leaderStartsOn = true, true
 		c := classifySource(t, tc.src)
 		found := false
 		for _, r := range c.Reasons {
@@ -226,7 +235,7 @@ func TestNullableLeaderAttributes(t *testing.T) {
 		if i >= 2 {
 			continue // refused through the #recover as well
 		}
-		leftAttrsOn = false
+		leftAttrsOn, leaderStartsOn = false, false
 		if c := classifySource(t, tc.src); c.Class != ClassLinear {
 			t.Errorf("%s without the scan into attributes: class %v, want linear\nreasons %v", tc.name, c.Class, c.Reasons)
 		}

@@ -1962,10 +1962,15 @@ func (k *classifier) reachesCycleCall(rule string, p *cont) bool {
 }
 
 // growthStarts returns what follows the calls that start a growth of the cycle: the calls of its
-// rules other than left calls, and the start of the parse when the start rule is on the cycle. It
-// fails when such a call is of a rule that is not a leader.
+// rules other than left calls, and the start of the parse when the start rule is on the cycle. In
+// a cycle with more than one leader, a left call of a leader in the body of another rule starts a
+// growth too where only the growth of another leader is in progress, and the step of that one goes
+// on after the call at the position where the growth of the first ended. It fails when a call that
+// starts a growth is of a rule whose left calls it cannot follow.
 func (k *classifier) growthStarts(cycle int) ([]contSpec, bool) {
 	var out []contSpec
+	var inner []contSpec
+	multi := leaderStartsOn && k.leaderCount(cycle) > 1
 	if k.an.Cyclic[k.start] && k.an.Cycle[k.start] == cycle && !k.an.Leaders[k.start] {
 		paths, ok := k.memberStarts(k.start, &cont{end: endRule, rule: k.start}, cycle)
 		if !ok {
@@ -1977,7 +1982,11 @@ func (k *classifier) growthStarts(cycle int) ([]contSpec, bool) {
 		if !k.an.Cyclic[s.callee] || k.an.Cycle[s.callee] != cycle {
 			continue
 		}
+		what := fmt.Sprintf("what follows the call %s at %s", s.callee, at(s.caller, k.posOf(s.call)))
 		if k.sameCycle(s.caller, s.callee) && s.mustStart {
+			if multi && k.an.Leaders[s.callee] && s.caller != s.callee {
+				inner = append(inner, contSpec{paths: []*cont{s.cont}, what: what})
+			}
 			continue
 		}
 		paths := []*cont{s.cont}
@@ -1987,11 +1996,16 @@ func (k *classifier) growthStarts(cycle int) ([]contSpec, bool) {
 				return nil, false
 			}
 		}
-		out = append(out, contSpec{paths: paths,
-			what: fmt.Sprintf("what follows the call %s at %s", s.callee, at(s.caller, k.posOf(s.call)))})
+		out = append(out, contSpec{paths: paths, what: what})
 	}
-	return out, true
+	return append(out, inner...), true
 }
+
+// leaderStartsOn makes growthStarts count the left calls of a leader in the bodies of the other
+// rules of a cycle with more than one leader. It is on by default; the variable is a test hook,
+// whose off setting leaves what follows such a growth to the check of the alternative that makes
+// the call.
+var leaderStartsOn = true
 
 // memberStarts follows the body of the member rule, called where its cycle does not grow, through
 // the left calls of members of the cycle to the left calls of leaders, which start the growths,
