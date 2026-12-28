@@ -414,7 +414,10 @@ type classifier struct {
 	// actionSource holds the rules whose action, or an action of whose Operators Rule, has a
 	// copying operation that is a scanning source: the action runs where an evaluation of the
 	// body, or of an operand or operator part, ends.
-	actionSource map[string]bool
+	actionSource map[string]*source
+	// actionMarks holds the nodes that stand in paths for those actions (actionMark).
+	actionMarks map[string]*core.Succeed
+	markRules   map[*core.Succeed]string // the rule of each of actionMarks
 
 	causes, reasons, env []ComplexityCause
 
@@ -446,7 +449,7 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 		boundedRule: map[string]bool{}, reachFrom: map[string]map[string]bool{}, local: map[string]*source{}, walked: map[string][]*source{},
 		ruleSrc: map[string]*source{}, follow: map[string]charset{}, growing: map[int]map[string]charset{},
 		captures: map[string]map[string][]core.Node{}, sourceIndex: map[sourceKey]*source{},
-		predicateSource: map[core.Node]*source{}, actionSource: map[string]bool{}, includesMemo: map[sizeKey]bool{}, feedsMemo: map[feedKey]bool{}, heldMemo: map[sizeKey][]sizeKey{},
+		predicateSource: map[core.Node]*source{}, actionSource: map[string]*source{}, actionMarks: map[string]*core.Succeed{}, markRules: map[*core.Succeed]string{}, includesMemo: map[sizeKey]bool{}, feedsMemo: map[feedKey]bool{}, heldMemo: map[sizeKey][]sizeKey{},
 		srcNodes: map[core.Node]bool{}, srcMemo: map[core.Node]bool{}, again: map[*core.Repeat]*core.Repeat{}}
 	k.ruleIDs = map[string]int{}
 	for i, r := range rules {
