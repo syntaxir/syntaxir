@@ -13128,11 +13128,23 @@ touched, and it takes at most $c_b + 2$ steps in every parse (3 and 4 of *Low re
 across leaders*). Its results that are not empty have a barred match, so what follows
 a read of such a seed holds no successful activation of a scanning source after $p$
 (1 there), and no pair of the first case of *Repeats inside a growth* has its later
-activation there. The proofs of these claims use the checks of condition 2 from the
-start of each unit, as the check of `Q "z"` against `"x"`, which refuses this grammar,
-and nothing of this paragraph or the one before.
+activation there.
 
-With that continuation the cases of Lemma 4 apply to the
+So the check of $U$ from the end of the seed does not have to follow the body of the
+other leader, and it is not what refuses a grammar where such steps go on without a
+bound. That is another check of condition 2, the one of a unit around the read, in the
+body that calls the other leader or in one that the call enters, from the start of that
+unit: the items (a) to (d) in the proof of *Reads across leaders*. The first step of $G$
+reads the failed seed there. When the step still matches and consumes input, a unit
+around the read failed, and what the step went on with begins with a character with
+which the unit can begin, which these items refuse, apart from the barred matches. In
+the grammar above that check compares `Q "z"` with
+`"x"`, and it does the same when the call follows a lookahead, as in
+`P = P R "!" / &"x" Q / "x"` with `Q = Q "b" / P "a"`, where it compares `&"x" Q` with
+`"x"`. The proofs of the two claims use these checks and the item (e) there, and nothing
+of this paragraph or the two before.
+
+With the continuations that condition 2 checks the cases of Lemma 4 apply to the
 failed unit as to any other: what the parser evaluates next, in this step or
 the next, includes everything that can examine again the input that the unit
 examined.
