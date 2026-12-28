@@ -1,6 +1,6 @@
 # Memoization
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows that [memoization](../runtime/parsing.md#memoization) never
 changes the result of a parse. A parse that answers calls from the memo returns
@@ -787,13 +787,18 @@ memoizing a rule that is called from one place, leaves the result unchanged. The
 states as a condition of its bound: of the evaluations of a memoized rule at a
 position outside every context of growths, only the first leaves no result.
 
-**Threshold entries.** The [linear-cost proof](linear-cost.md#setting) assumes
-a parse that also keeps **threshold entries**: a parse without insertion stores
+**Threshold entries.** A parse that inserts no
+missing token also keeps **threshold entries**
+([Threshold Entries](../runtime/parsing.md#threshold-entries)): it stores
 the result of an evaluation of a threshold rule, a rule that calls no rule,
-when the evaluation is long, and looks the key up at every call of the rule. In
-an ordinary parse and in a stream the rule is one that the specification does
-not memoize; in a Document the same holds of the value-less lexical threshold
-rules. Such a parse is an instance of $\mathcal{M}$:
+when the evaluation is long, and looks the key up at a call of the rule whose
+start such a store marked. The rule is one that an ordinary parse does
+not memoize. A Document memoizes the threshold rules at every call, and its parses keep threshold
+entries only for those whose key holds a string variable, each parse its own: the memo compares a
+string by the assignment that bound it, and a threshold entry by its value. When the memo answers a
+call of such a rule with the result of a long evaluation, the parse stores that result, the outcome
+of the call, as a threshold entry. A parse with threshold entries is an instance of
+$\mathcal{M}$:
 
 - (S) holds. A read of an open growth inside a call is the answer to a call of
   its leader, and a threshold rule calls no rule and is on no left-recursion
@@ -806,6 +811,8 @@ rules. Such a parse is an instance of $\mathcal{M}$:
 - The key of the entry has the rule or its value-free twin, the position, the
   level restriction and the values of the variables that the rule reads, so it
   is the key $\kappa$ of the call, a twin being a rule of its own.
+- A call at a start that is not marked looks nothing up. No entry is at such a
+  start, since a store marks its start, so the call finds what a lookup would.
 
 Which evaluations are long only chooses which outcomes to store, which the
 conditions leave free: whether an evaluation is long is known when it ends, it
