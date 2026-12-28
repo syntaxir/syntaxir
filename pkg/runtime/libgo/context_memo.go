@@ -257,8 +257,10 @@ func (p *Parser) ctxEnter(c *ctxCallState, r *Rule, min int) *ctxResult {
 	}
 	c.ctx = true
 	c.present = p.present(gp)
-	// The results of a rule that inserts depend on the insertions before them: the context keeps none, so the
-	// call records no dependencies, and without them the memo cannot tell whether the result read a seed.
+	// The results of a rule that inserts depend on the insertions before them: the context keeps none, so the call
+	// records no dependencies and its result is stored nowhere. Without dependencies nothing tells whether the result
+	// read a growth that is still in progress: the note of a Document's entry (readSeed) covers a growth that ended
+	// within the evaluation too.
 	c.framed = !p.insertsRule(r)
 	return nil
 }

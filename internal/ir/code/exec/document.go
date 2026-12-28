@@ -228,8 +228,9 @@ tokens, no #missing literal failed to match its text and no insertion was restor
 counts whether it then inserted, found its insertion on the current path or failed, inside a lookahead or
 the skip of an Operators Rule too, and also on a path that backtracking left.`})
 	host(&code.Op{Name: "run.readSeed", Params: []code.Param{r}, Results: []code.Type{code.TBool}, Reads: []string{Runs, Growth},
-		Contract: `Reports whether, since run.init(r), a call read the current result of a growth, directly or by reusing
-the result of an entry whose evaluation read one, even of a growth that started and ended within the run.`})
+		Contract: `Reports whether, since run.init(r), a call read the current result of a growth, directly, by reusing the
+result of an entry whose evaluation read one, or by taking a result or a step from the table of a context,
+even of a growth that started and ended within the run.`})
 	host(&code.Op{Name: "run.minimum", Results: []code.Type{code.TInt},
 		Contract: `Returns the least number of elements of a run that a Document records, MinRecordedRun outside tests.`})
 	host(&code.Op{Name: "run.record", Params: []code.Param{r}, Writes: []string{Runs},

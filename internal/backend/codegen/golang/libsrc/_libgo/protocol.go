@@ -46,11 +46,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // compute unit for each element of a list or a tuple that ActionConforms, the check of a cast,
 // examines, so a parser of an earlier version, whose units leave them out, does not count what
 // its engine does.
-// Version 79 adds to
-// ResumeStart whether the repetition is seeded, that is, whether its element may read the current
-// result of a growth that is open where the element starts, and to RunStateOf the field Seeded that
-// holds it: only the runs of such a repetition stay unrecorded when an element read a growing
-// result. Generated code passes the property, so code of an earlier version does not fit.
+// Version 79 adds to ResumeStart whether the repetition is seeded, that is, whether its element may
+// read the current result of a growth that is open where the element starts, and to RunStateOf the
+// field Seeded that holds it: only the runs of such a repetition stay unrecorded when an element read
+// a growing result. Generated code passes the property, so code of an earlier version does not fit.
 // Version 78 adds
 // the scratch stacks on which the typed table of a generated parser gathers the elements of lists:
 // Stack with its methods, StackRange, StackBudget, and StackSet, through which the pooled parser
