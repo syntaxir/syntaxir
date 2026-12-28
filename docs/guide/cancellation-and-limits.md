@@ -145,7 +145,7 @@ sizes of their elements, not the bytes the Go allocator hands out, and it does n
 `Input` bounds. A finite `Memory` makes the parse controlled, like a finite `Compute`, so a parser generated with
 `-no-limits` rejects it. A stream returns what it has delivered, so its count follows the largest element and the
 working set around it, not the length of the stream, except for recovered errors, which it keeps for the result
-unless `WithDiagnosticLimit` keeps only the latest ones ([Streaming](streaming.md#memory)). A `Document` counts the caches it keeps from earlier parses:
+unless `WithDiagnosticLimit` bounds how many it keeps ([Streaming](streaming.md#memory)). A `Document` counts the caches it keeps from earlier parses:
 when they alone pass the limit it drops them and parses from scratch, and when a parse that reuses them passes the
 limit, the next parse starts without them. Counts differ between backends and position units, as compute counts do,
 but they are the same on every run of the same parse.

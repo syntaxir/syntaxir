@@ -759,6 +759,8 @@ failed. The first error equal to $E_s$ in that sequence is the same in both,
 so $\mathcal{S}$ drops exactly the error that $\mathcal{B}$ drops. So the two
 parses keep the same diagnostics in the same order, a diagnostic callback
 receives them in that order, and a diagnostic limit counts the same ones.
+Under a limit $n > 0$ that their number exceeds, $\mathcal{S}$ retains $E_s$,
+the first of them, and the latest $n - 1$ of the others.
 When the recovery pass delivers no element, $\mathcal{S}$ delivers $E_s$ at
 its end, before its result (D1), which is where $\mathcal{B}$ reports it
 among the diagnostics of its result. When the recovery pass fails, both

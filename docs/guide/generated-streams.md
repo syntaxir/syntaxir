@@ -51,10 +51,11 @@ for {
 abandons the parse without closing `r`, and `Next` then returns `ErrStreamClosed`. `WithDiagnosticCallback`
 receives a copy of each committed recovered error before its element, and its error ends the parse without that
 element. The first of them is the error of the [parse without recovery](recovery.md#when-recovery-runs), which also
-leads the returned `SyntaxErrors`. `WithDiagnosticLimit(n)` keeps only the latest `n` recovered errors and returns `*TruncatedSyntaxErrors`
-when it dropped some, so a long faulty stream holds a bounded number of them. Both options are accepted only by
-the stream entry points; `Parse`, `ParseRule`, `ParseValue`, `Recognize`, `NewDocument` and the `Document` methods
-reject them.
+leads the returned `SyntaxErrors`. `WithDiagnosticLimit(n)` keeps at most `n` errors for the result, so a long faulty
+stream holds a bounded number of them. A stream that recovered from more errors ends with `*TruncatedSyntaxErrors`: the
+syntax error that started the recovery, first, and the latest of the others, with the `Total` and `Dropped` counts. Both
+options are accepted only by the stream entry points; `Parse`, `ParseRule`, `ParseValue`, `Recognize`, `NewDocument` and
+the `Document` methods reject them.
 
 ## Typed Elements
 
