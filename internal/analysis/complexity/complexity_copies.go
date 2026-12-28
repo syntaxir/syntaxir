@@ -290,23 +290,28 @@ func (k *classifier) copiesIn(n core.Node, early bool, add func(core.Node, bool)
 }
 
 // readsHeld reports whether op reads a capture in held, or an operand or operator of an Operators
-// Rule, which can hold what the captures of its rule do. Only what op copies counts, not what the
-// rest of its predicate or action reads: the visits of a fold copy the list alone, and a lambda
-// parameter stands for what the call of its lambda passes to it.
+// Rule, which can hold what the captures of its rule do, itself or through a variable. Only what op
+// copies counts, not what the rest of its predicate or action reads: the visits of a fold copy the
+// list alone, and a lambda parameter stands for what the call of its lambda passes to it.
 func (k *classifier) readsHeld(op *copyOp, held map[core.Node]bool) bool {
-	names := map[string]bool{}
-	walkNodes(k.ruleBody(op.src.rule), func(x core.Node) {
-		if c, ok := x.(*core.Capture); ok && held[c] {
-			names[c.Name] = true
-		}
-	})
 	reads, seen := false, map[*core.Lambda]bool{}
+	rule := op.src.rule
 	var read func(t core.ActionExpr)
 	read = func(t core.ActionExpr) {
 		core.WalkActionExpr(t, func(t core.ActionExpr) {
 			switch t := t.(type) {
 			case *core.SlotRef:
-				reads = reads || names[t.Name]
+				walkNodes(k.ruleBody(rule), func(x core.Node) {
+					c, ok := x.(*core.Capture)
+					reads = reads || ok && c.Name == t.Name && held[c]
+				})
+			case *core.VarRef:
+				in := rule
+				k.eachBinding(t.Name, actionCtx{rule: in}, func(b varBind) {
+					rule = b.rule
+					read(b.n.Action)
+				})
+				rule = in
 			case *core.Local:
 				if t.Kind != core.LocalParam {
 					reads = true
