@@ -80,20 +80,10 @@ and find.
 
 ### Threshold Rules
 
-A **threshold rule** is a rule that calls no rule, whose body has a repetition without an upper bound, a `#recover`
-or is an Operators Rule, and that is not covered by records. A value-free twin of a threshold rule is a threshold
-rule of its own. A leaf rule without these constructs costs at most a constant of the grammar times `L + 1` for each
-evaluation and needs no entry.
-
-A rule is **covered by records** when it reads no variable, its body has no `#recover` and no `#stream` and is no
-Operators Rule, it has no action, predicate or binding, and every repetition without an upper bound in its body is
-a scan site, or a run site with a minimum of 0 whose element reads and binds no variable and has no repetition
-without an upper bound. Such a rule keeps the records of its sites and needs no entry. This is the scan-only rule
-stated on the syntax, without the classifier: the classifier's class also depends on its analysis of the whole
-grammar, which the definition must not read.
-
-A `#stream` repetition streams only at the top call of a stream. Anywhere else it is an ordinary repetition, so a
-rule that calls no rule and whose body has one is a threshold rule (Decision 5).
+A **threshold rule** is a rule that calls no rule, is not a scan-only rule, has no `#stream` in its body, and whose
+body has a repetition without an upper bound, a `#recover` or is an Operators Rule. A value-free twin of a threshold
+rule is a threshold rule of its own. A leaf rule without these constructs costs at most a constant of the grammar
+times `L + 1` for each evaluation and needs no entry. A scan-only rule keeps the records of its sites and needs none either.
 
 The definition reads the grammar as written and uses no result of the classifier, so every backend and every
 generator finds the same rules. `w = ("  " @error("pair"))*` is a threshold rule: its repetition repeats two
@@ -620,7 +610,10 @@ policy:
 | `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.2 | 162.2 | 322.2 |
 | The same, recognized without values | 5.60 | 5.60 | 5.60 |
 
-The fourth row is what an entry is for. The classifier does not call that grammar Linear today.
+The fourth row is what an entry is for. The fifth is the same rule where its value is not used: without the
+policy the records of its run site bound it. Its value-free twin is a threshold rule as it is, so with the policy
+entries answer the later calls there too, and it counts fewer units. The classifier does not call that grammar Linear
+today.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
