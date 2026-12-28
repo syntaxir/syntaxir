@@ -212,16 +212,19 @@ func TestSkipRunsDocument(t *testing.T) {
 				}
 				detected = detected || diff != ""
 			}
-			diff := skipRunLineStartDiff(t, lineStart, b, mutation)
-			if mutation == 0 && diff != "" {
-				t.Errorf("%s: %s", b, diff)
-			}
-			if mutation == state.SkipNoFrom && diff == "" {
-				t.Errorf("mutation %d, %s: the edit of the line start made no difference", mutation, b)
-			}
-			detected = detected || diff != ""
-			if mutation != 0 && !detected {
-				t.Errorf("mutation %d, %s: no difference", mutation, b)
+			switch mutation {
+			case 0:
+				if diff := skipRunLineStartDiff(t, lineStart, b, mutation); diff != "" {
+					t.Errorf("%s: %s", b, diff)
+				}
+			case state.SkipNoFrom:
+				if skipRunLineStartDiff(t, lineStart, b, mutation) == "" {
+					t.Errorf("mutation %d, %s: the edit of the line start made no difference", mutation, b)
+				}
+			case state.SkipNoExamined:
+				if !detected {
+					t.Errorf("mutation %d, %s: no random edit made a difference", mutation, b)
+				}
 			}
 		}
 	}
