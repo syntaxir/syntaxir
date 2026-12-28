@@ -210,7 +210,9 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build, own bo
 // through Call. The Core IR of the rule decides (core.Policy.Plain; a Matcher of a test may call a
 // rule its module lacks: not plain). In the inlined family too, a call of a step rule of a direct left
 // recursion and the left call at the start of its body (core.Policy.Step, core.Call.Left) take the
-// direct calls of the parser, which make the events of Call.
+// direct calls of the parser, which make the events of Call. A call of a threshold rule
+// (core.Policy.Threshold) goes through ThresholdCall in both families, so the other calls test nothing
+// of the threshold policy.
 func (b *Builder) call(id, min int, left bool) state.Matcher {
 	r := b.rule(id)
 	if b.family == state.Inlined && id < len(b.m.Rules) {
@@ -222,6 +224,9 @@ func (b *Builder) call(id, min int, left bool) state.Matcher {
 		case pol.Step && min == 0:
 			return func(p *state.Parser) (*valueimpl.Node, bool) { return p.StepCall(r) }
 		}
+	}
+	if id < len(b.m.Rules) && b.m.Rules[id].Policy.Threshold {
+		return func(p *state.Parser) (*valueimpl.Node, bool) { return p.ThresholdCall(r, min) }
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) { return p.Call(r, min) }
 }

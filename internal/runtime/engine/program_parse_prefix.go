@@ -94,7 +94,7 @@ func (prog *Program) runPrefix(p *state.Parser, b Backend, start string) (result
 		}
 	}()
 	p.SeedVars()
-	v, ok := p.Call(r, 0)
+	v, ok := p.ThresholdCall(r, 0)
 	if !ok {
 		return PrefixResult{}, p.SyntaxError()
 	}

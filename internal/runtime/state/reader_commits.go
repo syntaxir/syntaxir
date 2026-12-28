@@ -286,7 +286,7 @@ func (p *Parser) pruneBelow(w int) {
 			continue
 		}
 		j := t.slotOf(a.Pos - t.Base)
-		if j < 0 || j >= len(t.Slots) || t.Slots[j] == nil {
+		if j < 0 || t.Slots[j] == nil {
 			continue
 		}
 		last := t.Slots[j]

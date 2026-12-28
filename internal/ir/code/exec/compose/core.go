@@ -562,7 +562,6 @@ nothing: a generated call tests thr.long itself and so passes a value only to a 
 			locals(b)
 			tracked(b, L("min"), Null(THandle(exec.Body)))
 			enter(b)
-			b.If(C("rule.threshold", r), leave(C("threshold", r, L("min"))))
 			b.Let("start", R(exec.Pos))
 			b.If(direct(), func(b *Builder) { unmemoized(b) })
 			reuse(b, L("min"), typedTrack, exit)
@@ -573,7 +572,22 @@ nothing: a generated call tests thr.long itself and so passes a value only to a 
 otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
 a left-recursion leader. A call that is also the entry of Document
 parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
-nodes an observed parse too (tracked).`
+nodes an observed parse too (tracked). It keeps no threshold entry and tests for none: a call of a
+threshold rule, and a call that does not know its rule, is thresholdCall.`
+
+	thresholdCall := m.AddFunc("thresholdCall", []Param{P("r", rule), P("min", TInt)}, result, thresholdFeats, func(b *Builder) {
+		locals(b)
+		b.If(Not(C("rule.threshold", r)), leave(C("call", r, L("min"))))
+		// A parse that reads a Document keeps no threshold entries, so only an observed one is left.
+		b.If(And(F(exec.Document), Not(F(exec.Typed))), func(b *Builder) {
+			b.If(C("obs.active"), leave(C("tracked", r, L("min"))))
+		})
+		enter(b)
+		leave(C("threshold", r, L("min")))(b)
+	})
+	thresholdCall.Doc = `thresholdCall calls rule r at binding level min where r is a threshold rule or the caller does not
+know that it is none: under the threshold policy if the parse keeps threshold entries of r
+(rule.threshold), and as call does otherwise.`
 
 	callMemo := m.AddFunc("callMemo", []Param{P("r", rule), P("inv", THandle(exec.Body))}, result,
 		[]string{exec.Document, exec.Observe, exec.Missing, exec.Typed, exec.Units}, func(b *Builder) {
@@ -711,7 +725,7 @@ of its last result in place of the entries recorded since it began.`
 	}
 	observed := m.AddFunc("observed", []Param{P("r", rule), P("min", TInt)}, result,
 		[]string{exec.Document, exec.Observe, exec.Typed}, observe(func(b *Builder) {
-			b.IfElse(F(exec.Typed), func(b *Builder) { b.SetN(pair, C("call", r, L("min"))) },
+			b.IfElse(F(exec.Typed), func(b *Builder) { b.SetN(pair, C("thresholdCall", r, L("min"))) },
 				func(b *Builder) { b.SetN(pair, C("body", r, L("min"))) })
 		}))
 	observed.Doc = `observed is a rule call in an observed parse: it reports the call to the observation, with how
@@ -899,17 +913,6 @@ start in the start table, and restores the state from before the call.`
 			engineTracked(b)
 			enter(b)
 			b.Let("start", R(exec.Pos))
-			if !doc {
-				// A parse that reads a Document keeps no threshold entries (rule.threshold).
-				b.If(C("rule.threshold", r), func(b *Builder) {
-					ts := b.Let("ts", C("call.state"))
-					b.SetN([]Place{{Name: "v"}, {Name: "ok"}, {Name: "hit"}}, C("thresholdBegin", r, L("min"), ts))
-					b.If(L("hit"), ret)
-					invoke(b)
-					b.SetN(pair, C("thresholdEnd", r, ts, L("v"), L("ok")))
-					ret(b)
-				})
-			}
 			// The memo protocol (the deferral, the begin and the end of the call) of a rule that only a
 			// Document parse memoizes is Document work: a parse from scratch does not memoize the rule, so it has
 			// no counterpart that the Document parse could be held to. The protocol of every other rule counts,
@@ -938,7 +941,26 @@ start in the start table, and restores the state from before the call.`
 	engineCall.Doc = `engineCall calls rule r at binding level min in the engine: unmemoized while its
 memoization is deferred, and otherwise between the begin and the end of the split call protocol,
 growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
-engineCallDoc instead, which is decided by one test of a field that the parse sets once.`
+engineCallDoc instead, which is decided by one test of a field that the parse sets once. It keeps no
+threshold entry and tests for none: a call of a threshold rule, and a call that does not know its rule, is
+engineThresholdCall.`
+	engineThresholdCall := m.AddFunc("engineThresholdCall", []Param{P("r", rule), P("min", TInt)}, result, engine, func(b *Builder) {
+		locals(b)
+		b.Var("hit", TBool)
+		// A parse that reads a Document keeps no threshold entries (rule.threshold).
+		b.If(Not(C("rule.threshold", r)), leave(C("engineCall", r, L("min"))))
+		engineTracked(b)
+		enter(b)
+		b.Let("st", C("call.state"))
+		b.SetN([]Place{{Name: "v"}, {Name: "ok"}, {Name: "hit"}}, C("thresholdBegin", r, L("min"), st))
+		b.If(L("hit"), ret)
+		invoke(b)
+		b.SetN(pair, C("thresholdEnd", r, st, L("v"), L("ok")))
+		ret(b)
+	})
+	engineThresholdCall.Doc = `engineThresholdCall calls rule r at binding level min in the engine where r is a threshold rule or
+the caller does not know that it is none: between thresholdBegin and thresholdEnd if the parse keeps
+threshold entries of r (rule.threshold), and as engineCall does otherwise.`
 	engineCallDoc.Doc = `engineCallDoc is engineCall for a parse that reads a Document. What a parse from scratch does not do is
 Document work and no Compute limit counts it: the memo
 protocol (its deferral, the begin and the end of the call) of a rule that a parse from scratch does
