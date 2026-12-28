@@ -397,17 +397,18 @@ the initial values, and every binding that changes a string variable is a new
 assignment, so no variable ever holds the value of an assignment of an earlier
 parse. An entry of an earlier parse whose key holds an assignment is therefore
 **out of reach**: no lookup of this parse or of a later one finds it. An
-initial value is no assignment. The key holds the same mark for it in every
-parse of the Document, so an entry whose key holds only initial values and
-values of other types is never out of reach, and a later parse can find it. A
-variable that a binding gave another value and a later binding its initial
-value again holds an assignment, not the mark; a variable that no binding
-changed, or whose bindings backtracking undid or a return left behind, holds
-the mark. A result that read the growing result of a left recursion is dropped
-within the parse and never reaches a later one. A parse that does not complete,
-because it is [interrupted](#interruption) or aborted by a run-time error of an
-action, the nesting limit or another fatal error, drops the memo entries and
-the runs, and publishes no partial table.
+initial value is no assignment. The key holds the value itself for it, the same
+in every parse of the Document, so an entry whose key holds only initial values
+and values of other types is never out of reach, and a later parse can find it.
+A variable that a binding gave another value and a later binding its initial
+value again holds an assignment, which no initial value equals in a key; a
+variable that no binding changed, or whose bindings backtracking undid or a
+return left behind, holds its initial value. A result that read the growing
+result of a left recursion is dropped within the parse and never reaches a
+later one. A parse that does not complete, because it is
+[interrupted](#interruption) or aborted by a run-time error of an action, the
+nesting limit or another fatal error, drops the memo entries and the runs, and
+publishes no partial table.
 
 **Runs.** A **run record** of a repetition at p holds, for each iteration
 that matched, its start, its end, its examined range, its value, and its
@@ -501,12 +502,18 @@ compares. The work of a lookup stays bounded by that payment:
 
 - it passes the entries of the chain and compares the keys of the entries of the
   same rule. In the key of a rule that only a Document memoizes, a string
-  variable is compared and hashed by the assignment that bound its value, and an
-  initial value by a mark for it, so each variable costs a constant, whatever
-  the length of the string, and another assignment of an equal string is a miss.
-  The lookup removes from the chain, without comparing it, each entry that it
+  variable is compared and hashed by the assignment that bound its value, at a
+  constant cost whatever the length of the string, and another assignment of an
+  equal string is a miss. An initial value is compared and hashed by its bytes.
+  It is a literal of the grammar, so its length does not depend on the text, and
+  each variable costs at most a constant of the grammar;
+- it removes from the chain, without comparing it, each entry that it
   meets that lags or is out of reach ([Reuse Model](#reuse-model)); each entry
-  is removed once, after the counted call that stored it;
+  is removed once, after the counted call that stored it. A generated TypeScript
+  parser takes the storage of the entry off the count of the
+  [`Memory` limit](parsing.md#memory-limit), which held it as a part of what the
+  Document retained. The engine and a generated Go parser keep that storage with
+  the memo, and count it until the memo is dropped;
 - it compares at most 32 of the entries that stay. On a chain that holds more, it
   goes on to the **index** of the position, hashes its own key and probes the
   index, comparing its key with at most as many entries as the chain holds.
