@@ -382,6 +382,8 @@ type classifier struct {
 	readingVars     map[string]bool      // the variables whose read sizeOf is following
 	feedsMemo       map[feedKey]bool
 	heldMemo        map[sizeKey][]sizeKey
+	onceMemo        map[heldOnceKey]bool
+	heldVars        map[string]bool    // see heldVar
 	sizes           sizeMemo           // the size degrees of the values of rules (complexity_sizes.go)
 	srcNodes        map[core.Node]bool // the nodes that are scanning sources
 	failRule        map[string]bool    // rules that can fail after a scanning source examined input
@@ -454,7 +456,7 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 		boundedRule: map[string]bool{}, reachFrom: map[string]map[string]bool{}, local: map[string]*source{}, walked: map[string][]*source{},
 		ruleSrc: map[string]*source{}, follow: map[string]charset{}, growing: map[int]map[string]charset{},
 		captures: map[string]map[string][]core.Node{}, sourceIndex: map[sourceKey]*source{},
-		predicateSource: map[core.Node]*source{}, actionSource: map[string]*source{}, actionMarks: map[string]*core.Succeed{}, markRules: map[*core.Succeed]string{}, copyOps: map[core.Node][]*copyOp{}, lambdaCalls: map[*core.Lambda]*core.Builtin{}, includesMemo: map[sizeKey]bool{}, feedsMemo: map[feedKey]bool{}, heldMemo: map[sizeKey][]sizeKey{},
+		predicateSource: map[core.Node]*source{}, actionSource: map[string]*source{}, actionMarks: map[string]*core.Succeed{}, markRules: map[*core.Succeed]string{}, copyOps: map[core.Node][]*copyOp{}, lambdaCalls: map[*core.Lambda]*core.Builtin{}, includesMemo: map[sizeKey]bool{}, feedsMemo: map[feedKey]bool{}, heldMemo: map[sizeKey][]sizeKey{}, onceMemo: map[heldOnceKey]bool{},
 		srcNodes: map[core.Node]bool{}, srcMemo: map[core.Node]bool{}, again: map[*core.Repeat]*core.Repeat{}}
 	k.ruleIDs = map[string]int{}
 	for i, r := range rules {
