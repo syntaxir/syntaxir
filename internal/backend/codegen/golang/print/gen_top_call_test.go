@@ -1,13 +1,20 @@
 package print_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/runtime/engine"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	"syntaxir.dev/sxir/internal/testing/compiletest"
+	"syntaxir.dev/sxir/internal/testing/enginetest"
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 )
 
@@ -50,9 +57,231 @@ func TestGeneratedTopCallUnits(t *testing.T) {
 		t.Error(m)
 	}
 	site := libWith(t, "run site", map[string][2]string{
-		"stream_checkpoint.go": {"return p.ckpt.mode != checkpointNone || p.runs == nil }", "return p.ckpt.mode != checkpointNone }"},
+		"stream_checkpoint.go": {"if r.top != nil {\n\t\treturn r.top.forParse(p)", "if r.top != nil && p.ckpt.mode != checkpointNone {\n\t\treturn r.top.forParse(p)"},
 	})
 	if len(generatedPassMismatches(t, goBin, site, topCallCases())) == 0 {
 		t.Error("the mutant that walks the run site with recovery off is not caught")
+	}
+}
+
+// documentTopCallGrammars are recursive start rules with a #stream repetition whose run a Document
+// resumes, and those whose run it cannot resume, as the element reads a variable: there the call of the
+// start rule walks the repetition outside its run site, which the nested calls turn hot. In the last one
+// the element can insert a token, so the repetition is no run site either.
+var documentTopCallGrammars = []struct{ name, grammar string }{
+	{"resumable", documentTopCallStart + "xs:item*" + documentTopCallItem},
+	{"predicate in the element", "var k int = 0\n" + documentTopCallStart + "xs:(item {k == 0})*" + documentTopCallItem},
+	{"variable read by the element", "var k int = 0\n" + documentTopCallStart + "xs:zero*" + documentTopCallItem + "\nrule zero = item {k == 0}"},
+	{"no run site", "var k int = 0\n" + documentTopCallStart + "xs:(item {k == 0})* #stream $$\nrule item = \"a\" \";\"? / \"b\" \";\" #missing"},
+}
+
+const (
+	documentTopCallStart = "@start\nrule main = (\"a\" main \"!\")? "
+	documentTopCallItem  = " #stream $$\nrule item = \"a\" \";\"? / (\"b\" \";\") #recover(skip=[^;]* \";\")"
+)
+
+// documentTopCallTexts are valid texts, each of which an edit appends an element to.
+var documentTopCallTexts = []string{"a", "aa", strings.Repeat("a", 200), "aaa;" + strings.Repeat("a", 200) + ";b;aa"}
+
+// documentTopCallParse is a parse of a generated Document: its difference from a parse from scratch, and
+// its units.
+type documentTopCallParse struct {
+	Diff  string `json:",omitempty"`
+	Units uint64
+}
+
+// documentTopCallMismatches describes the parses of Documents generated against the library in lib, first
+// and after an edit, that differ from a parse from scratch or count other units than they should: a Node
+// Document those of the engine's Document with recovery on, and a typed Document, whose typed memo reuses
+// other results, the same with recovery on and off. A parse of a valid text is the strict pass alone, so
+// recovery changes no unit of it.
+func documentTopCallMismatches(t *testing.T, goBin, lib string) []string {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, content string) {
+		path := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", codegentest.GoModAt("doctop", lib))
+	var imports, runs strings.Builder
+	for i, c := range documentTopCallGrammars {
+		g, err := compiletest.Parse(c.grammar)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		pkg := fmt.Sprintf("g%d", i)
+		code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: pkg, Start: "main", Document: true, Types: true, Observability: true})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		write(pkg+"/parser.go", string(code))
+		fmt.Fprintf(&imports, "\t%s \"doctop/%s\"\n", pkg, pkg)
+		fmt.Fprintf(&runs, `	func(text string, typed, strict bool) (parses []parse) {
+		var opts []sxirruntime.ParseOption
+		if strict {
+			opts = append(opts, %[1]s.WithoutRecovery())
+		}
+		d, err := %[1]s.NewDocument(text, opts...)
+		if err != nil {
+			panic(err)
+		}
+		check := func() {
+			var p parse
+			var got, want string
+			o := append(append([]sxirruntime.ParseOption(nil), opts...), sxirruntime.WithComputeReport(&p.Units))
+			if typed {
+				got, want = show(d.ParseValue(o...)), show(%[1]s.ParseValue(d.Text(), opts...))
+			} else {
+				got, want = show(d.Parse(o...)), show(%[1]s.Parse(d.Text(), opts...))
+			}
+			if got != want {
+				p.Diff = "document " + got + "; from scratch " + want
+			}
+			parses = append(parses, p)
+		}
+		check()
+		if err := d.Edit(len(text), len(text), "a;"); err != nil {
+			panic(err)
+		}
+		check()
+		return parses
+	},
+`, pkg)
+	}
+	texts, _ := json.Marshal(documentTopCallTexts)
+	write("main.go", `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+`+imports.String()+`)
+
+type parse struct {
+	Diff  string `+"`json:\",omitempty\"`"+`
+	Units uint64
+}
+
+func show(n any, err error) string {
+	data, _ := json.Marshal(n)
+	return fmt.Sprintf("%s %v", data, err)
+}
+
+var runs = []func(text string, typed, strict bool) []parse{
+`+runs.String()+`}
+
+func main() {
+	var texts []string
+	if err := json.Unmarshal([]byte(`+fmt.Sprintf("%q", texts)+`), &texts); err != nil {
+		panic(err)
+	}
+	var out [][]parse
+	for _, run := range runs {
+		for _, text := range texts {
+			for _, typed := range []bool{false, true} {
+				for _, strict := range []bool{false, true} {
+					out = append(out, run(text, typed, strict))
+				}
+			}
+		}
+	}
+	json.NewEncoder(os.Stdout).Encode(out)
+}
+`)
+	cmd := childexec.Command(goBin, "run", codegentest.CorpusGCFlags, ".")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), codegentest.GoFlagsEnv, "GOTOOLCHAIN=local")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go run: %v\n%s", err, out)
+	}
+	var got [][]documentTopCallParse
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if want := len(documentTopCallGrammars) * len(documentTopCallTexts) * 4; len(got) != want {
+		t.Fatalf("got %d runs, want %d", len(got), want)
+	}
+	var mismatches []string
+	k := 0
+	for _, c := range documentTopCallGrammars {
+		for _, text := range documentTopCallTexts {
+			want := engineDocumentTopCallUnits(t, c.grammar, text)
+			for _, form := range []string{"node", "typed"} {
+				if form == "typed" {
+					want = []uint64{got[k][0].Units, got[k][1].Units}
+				}
+				for _, mode := range []string{"recovery on", "recovery off"} {
+					for j, p := range got[k] {
+						at := fmt.Sprintf("%s, %s, %s, %d bytes, parse %d", c.name, form, mode, len(text), j+1)
+						if p.Diff != "" {
+							mismatches = append(mismatches, at+": "+p.Diff)
+						}
+						if p.Units != want[j] {
+							mismatches = append(mismatches, fmt.Sprintf("%s: %d units, want %d", at, p.Units, want[j]))
+						}
+					}
+					k++
+				}
+			}
+		}
+	}
+	return mismatches
+}
+
+// engineDocumentTopCallUnits returns the units of the engine's Document of text with recovery on, in its
+// first parse and after the edit of documentTopCallMismatches.
+func engineDocumentTopCallUnits(t *testing.T, grammar, text string) []uint64 {
+	t.Helper()
+	var units uint64
+	o := engine.ParseOptions{}
+	engine.Apply(&o, []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&units)})
+	d, err := enginetest.CompileBare(t, grammar).NewDocumentWith("main", text, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []uint64
+	for range 2 {
+		if _, err := d.Parse(); err != nil {
+			t.Fatalf("%q: %v", d.Text(), err)
+		}
+		out = append(out, units)
+		if err := d.Edit(len(text), len(text), "a;"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// TestGeneratedDocumentTopCallUnits checks that a generated Document of a valid text counts the same units
+// with recovery on and off, in its first parse and after an edit, where the nested calls of a recursive
+// start rule turn the run site of its #stream repetition hot, and that a Node Document counts those of the
+// engine's: the call of the start rule runs the stream body in every Document. The mutants run the rule's
+// own body in a pass that keeps no checkpoint, in Node and in typed Documents.
+func TestGeneratedDocumentTopCallUnits(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goBin); err != nil {
+		t.Skip("go command not found")
+	}
+	for _, m := range documentTopCallMismatches(t, goBin, codegentest.LibCopy()) {
+		t.Error(m)
+	}
+	for name, body := range map[string]string{"node": "\t\treturn r.top.forParse(p)", "typed": "\t\tr = r.top.forParse(p.Parser)"} {
+		own := libWith(t, name, map[string][2]string{
+			"stream_checkpoint.go": {"if r.top != nil {\n" + body, "if r.top != nil && p.ckpt.mode != checkpointNone {\n" + body},
+		})
+		if len(documentTopCallMismatches(t, goBin, own)) == 0 {
+			t.Errorf("%s: the mutant that runs the rule's own body with recovery off is not caught", name)
+		}
 	}
 }
