@@ -223,9 +223,11 @@ const formOneSite = "the form, of one unit"
 // formCount matches a count that a Go form makes through a wrapper, with the number that it counts.
 var formCount = regexp.MustCompile(`\bp\.(?:` + strings.Join(countWrappers, "|") + `)\(([^)]*)\)`)
 
-// countsOne reports whether each count that form makes itself is of one unit.
+// countsOne reports whether form makes a count itself that formCount finds, and each such count is of
+// one unit.
 func countsOne(form string) bool {
-	return !slices.ContainsFunc(formCount.FindAllStringSubmatch(form, -1), func(m []string) bool { return m[1] != "1" })
+	counts := formCount.FindAllStringSubmatch(form, -1)
+	return len(counts) > 0 && !slices.ContainsFunc(counts, func(m []string) bool { return m[1] != "1" })
 }
 
 // countSites returns the count sites reachable from fns: the functions that call a wrapper or add to
