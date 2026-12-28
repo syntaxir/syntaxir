@@ -1829,6 +1829,33 @@ which this claim applies again, deeper on the path. $\square$
 The activations of the third case are counted by Lemma 5 with those that the
 second case of *Repeats inside a growth* gives, as stated there.
 
+**Gaps.** Let $\alpha$ and $\alpha'$ be as in *Restarts*, or as in the first
+case of *Repeats inside a growth* in Lemma 5, with $N$ the innermost evaluation
+that contains both. Let $g$ be $N$, when that is a growth, or a growth below $N$
+on the path to $\alpha$, where every evaluation between the two is no abandoned
+one or is a dropped step that succeeds. Let a kept step $i$ of $g$ hold
+$\alpha$. A kept step **includes its seed** when its match holds a read of the
+seed that lies in no abandoned evaluation of the step. A kept step $k \ge 2$ of
+$g$, before the step that holds $\alpha'$ when $g$ is $N$, is a **gap** of the
+pair when it does not include its seed and either $k > i$, or $k = i$ and
+$\alpha$ follows a read of the seed of the step. In the second case $\alpha$ is
+**loose** in $g$.
+
+A gap changes nothing in where the parser starts evaluations: *Restarts*,
+*Dropped steps* and that first case place them by the starts and the ends of
+the steps, and a kept step ends after its seed whether it includes it or not.
+It changes what the parser consumes. Let the pair have no gap, and let $w$ be
+the evaluation that those claims give, with the start $s$. The parser goes on
+from $s$ to the end of each step around $w$, and each later kept step holds,
+in no abandoned evaluation, a read that ends where the step before it ends, and
+goes on from there. So it consumes the input from $s$ to $q$ through one
+continuation of $w$, which goes on at the end of the body of a leader through
+the reads of the seed. A gap $k$ matches from the position of $g$ on a path
+that passes no read, so the input up to its end is consumed by no part of that
+continuation, and condition 2, which follows the reads, does not compare $w$
+with that path. *Direct activations* meets no gap: no growth lies below $N$
+there on the path to $\alpha$, and $N$ is none.
+
 **Operators Rules.** Call an evaluation of an Operators Rule expression, and
 each evaluation of a right operand inside it, a **level**; a level that is no
 right operand is a **top level**, one for each evaluation of the expression.
@@ -3124,7 +3151,8 @@ continues from its start.
 at $q$, $\alpha$ first, direct in different body evaluations of $R$, that form
 no unchecked pair (*Restarts in the parts of a round*), and let
 no path that enters the growth again lead from the abandoned unit to
-$\alpha'$, and $\alpha$ not lie in the third case of *Dropped steps*. With $w$
+$\alpha'$, $\alpha$ not lie in the third case of *Dropped steps*, and the pair
+have no gap (*Gaps*). With $w$
 and $\kappa$ as above, where $w$ is the unit that *Dropped steps* gives when
 the abandoned evaluation of the restarts is a dropped step, call a call
 **joint** when $w$ and $\kappa$ share it or, in case 6, when the comparison
@@ -3246,7 +3274,8 @@ So the successful activations of $\sigma$ at $q$, $\alpha_1, \alpha_2, \ldots$
 in the order in which they start, outside case 5, the third case of *Dropped
 steps* and the repeats at the position of a growth that *Repeats inside a growth* of Lemma 5
 leaves out, are such that for each $i \ge 2$ that is no sibling index
-(*Restarts in the parts of a round*), $\alpha_{i-1}$ and $\alpha_i$ are direct
+(*Restarts in the parts of a round*) and for which the pair of $\alpha_{i-1}$
+and $\alpha_i$ has no gap, $\alpha_{i-1}$ and $\alpha_i$ are direct
 in distinct body evaluations of $R$, and, with a committing
 unit $w_i$ and its continuation $\kappa_i$, $\alpha_{i-1}$ lies in
 the evaluation inside $w_i$ of a joint call of the two, or $\alpha_i$ lies
@@ -3258,7 +3287,7 @@ $\alpha_i$, as in *Direct activations*. When $\alpha_{i-1}$ lies in the
 evaluation $e_i$ inside $w_i$ of a call that $w_i$ and $\kappa_i$ share,
 and $\alpha_i$ lies in the evaluation
 $e'_i$ of that call that $\kappa_i$ makes, at the same position (case 2), and
-so after $w_i$ ends, $i$ is
+so after $w_i$ ends, and the pair of the two activations has no gap, $i$ is
 **linked**, and the pair $(e_i, e'_i)$ is the $i$-th **link**; otherwise an
 $i$ that is no sibling index is **free**, as is $i = 1$. A sibling index is
 neither linked nor free: its activation and the one before it lie in two parts
@@ -3266,7 +3295,9 @@ of one round or head that condition 2 checks against neither. The claims on
 the heads below read it with its partner in the place of the index before it, or count
 it among the sibling repeats (*Links to heads*).
 *Reference links* below gives each activation of the
-reference parse at an index that is no sibling index such a pair, which the free ones lack in the parse, and
+reference parse at an index that is no sibling index such a pair, apart from
+those that follow a loose activation (*Gaps in the reference parse*), which the
+free ones lack in the parse, and
 *Reference links of a decided continuation* gives one, of a joint call that
 is passed alike, to those of a unit that decides its continuation.
 
@@ -4291,7 +4322,10 @@ $w_j$ after the last unit that encloses $Y_l$.
 starts after $w_l$ ends, let $\bar{m}$ be the greatest index below $j$ whose unit
 encloses $Y_l$, and let $\bar{s}$ be the start of $w_{\bar{m}}$. Let no step of a
 growth that encloses $Y_l$ be dropped before $\alpha_{j-1}$ starts, nor one
-that contains $\alpha_{j-1}$. Then
+that contains $\alpha_{j-1}$. In each growth that encloses $w_{\bar{m}}$, let the
+kept steps that end before $\alpha_j$ starts and come after the step that holds
+$w_{\bar{m}}$ include their seeds, and that step too when $\alpha_{\bar{m}-1}$
+follows a read of its seed (*Gaps*). Then
 $m \le \bar{m} < j$, from the end of $w_{\bar{m}}$ to the start of $w_j$ the parser
 starts no evaluation at a position before $\bar{s}$ apart from the exception
 of *Restarts* for the growths that enclose $w_{\bar{m}}$, and $w_j$ lies in the
@@ -4455,7 +4489,9 @@ are that remaining case and the case in
 which $Y_{l'}$ encloses $E_2$, as the body evaluation of a call with which
 $\hat{\kappa}$ starts and whose body evaluates $c$ first. Nor is the case shown
 in which $Y_{l'}$ contains $e'_j$ and is not $e'_j$, nor the case of a growth
-step around $Y_l$ that is dropped, nor the second form of the claim, in which
+step around $Y_l$ that is dropped, nor that of a growth around $w_{\bar{m}}$ with
+a kept step that does not include its seed, which the hypothesis of the claim
+leaves out, nor the second form of the claim, in which
 the part of $w_j$ after its read of the seed takes the place of $w_j$ and is
 checked from the end of the seed as a growing unit, as in the first case of
 *Dropped steps*.
@@ -6189,7 +6225,10 @@ round*), and $w$ and $\kappa$ as in the restarts, where $w$ is the unit that
 *Dropped steps* gives when the abandoned evaluation is a dropped step, with no
 dropped step at the position of its growth and no
 path that enters the growth again of $\mathcal{R}$ leading from $w$ to
-$\beta'$, and let *Repeats* place $\beta$ or $\beta'$ in an evaluation of
+$\beta'$. Let $\beta$ not be loose in a growth whose step that holds it does not
+hold $\beta'$, so that the pair has no gap (*Gaps in the reference parse* below,
+which uses nothing of this claim but that two calls that a unit and its
+continuation share take the same steps), and let *Repeats* place $\beta$ or $\beta'$ in an evaluation of
 a call that $w$ and $\kappa$ share. Let $e^k$ be the first of the calls that $w$ and $\kappa$ share whose
 evaluation inside $w$ holds a successful activation of $\sigma$ at $q$. Then
 $\beta'$ lies in an evaluation $e^{k\prime}$ that $\kappa$ makes of the
@@ -6501,7 +6540,8 @@ of a joint call, shared or passed alike, so that one of the two claims
 gives $\beta'$ a reference link. The $X_q$ others are the activations of
 $\mathcal{R}$ that step 1 of [Open Steps](#open-steps) leaves for every
 source: those to which a dropped step at the position of its growth or a
-path that enters the growth again leads, and those that lie with the
+path that enters the growth again leads, those that follow a loose activation
+(*Gaps in the reference parse*), and those that lie with the
 activation before them in no evaluation but a growth.
 
 When $R$ calls no rule, the start is the position of the call, with its
@@ -6964,7 +7004,8 @@ link with case (a) or (b) of the covered keys on its path. A free $\alpha_i$ oth
 is the counterpart of a successful activation of $\mathcal{R}$ at $q$. That
 activation has no reference link when a dropped step at the position of its
 growth or a path that enters a growth again of
-$\mathcal{R}$ leads to it. When it has one, of a memoized
+$\mathcal{R}$ leads to it, or when it follows a loose activation (*Gaps in the
+reference parse*). When it has one, of a memoized
 rule as every link here is, by *Reference links lead to repeated evaluations*
 $\alpha_i$ is held by a head only with case (a) or (b) on its path. When it
 has a reference link of a decided continuation, the call $d$ of that claim is
@@ -7743,7 +7784,8 @@ at $q$ is the class of the owner call of a root.
 The roots are a count of $\mathcal{R}$, not of the parse. By *Reference
 links* and the claims that it rests on, $\beta^m$ with $m \ge 2$ has a
 reference link unless a dropped step at the position of its growth or a
-path that enters the growth again of $\mathcal{R}$ leads to it, or it is
+path that enters the growth again of $\mathcal{R}$ leads to it, or it
+follows a loose activation (*Gaps in the reference parse*), or it is
 one of the activations that the restarts leave out: of case 5, of the
 third case of *Dropped steps*, or a repeat at the position of a growth
 (*Repeats inside a growth* of Lemma 5), or it is a sibling repeat, which
@@ -7980,7 +8022,8 @@ The fresh roots at $q$ are not bounded by this claim. For a source whose
 rule calls a rule or is memoized at its calls, a fresh root other than
 $\beta^1$ is one of the at most $J - 1$ sibling repeats at $q$, is led to
 by a dropped step at the position of its growth or by a path that enters a
-growth again, or is one of the activations that the restarts leave out (the
+growth again, follows a loose activation (*Gaps in the reference parse*), or is
+one of the activations that the restarts leave out (the
 paragraph before this claim). Two numbers are
 open for them: the classes, at the positions at or before $q$, whose
 first evaluation in $\mathcal{R}$ holds such a root at $q$ as its owner
@@ -9019,6 +9062,74 @@ The bound of 4 of *Fresh roots at the position of a growth* on $q$ itself is not
 step with a cut turn, and nothing below uses it there. What the count uses is that an
 activation beyond it has none before it to repeat: *The activation after a dropped step*
 below reads this from 1 to 3.
+
+**Gaps in the reference parse.** This claim is on $\mathcal{R}$. Let $\sigma$ be
+a scanning source, no bounded scan, $\beta'$ a successful activation of $\sigma$
+at $q$, and $\beta$ the last one before it that forms no unchecked pair with it,
+neither nested when $\sigma$ is the operators of an Operators Rule. Let the two
+be a pair of *Gaps*, outside the third case of *Dropped steps*. Then:
+
+1. The pair has no gap after the step that holds $\beta$.
+2. If the pair has a gap, $\beta$ is loose in a growth $g$ in the second step of
+   $g$, and the seed of that step is empty.
+
+*Proof.* Let the pair have a gap in a growth $g$ at $p$, let $k$ be the last one
+in $g$, and let $i$ be the step of $g$ that holds $\beta$.
+
+*No dropped step around $g$.* Suppose that a dropped step $S$ that succeeds, of a
+growth $G$ whose seed ends at $e$, lies between $N$ and $g$; let it be the
+outermost. $S$ ends at or before $e$. $g$ ends after its position, as a kept
+step after the first does, and $S$ ends no earlier than $g$: the evaluations
+between them are not abandoned, or are dropped steps that end no later than their
+growths do. When the seed of $S$
+is empty, $S$ starts and ends at $e$, a contradiction. Otherwise $\beta$ follows a
+read of that seed in $S$, since the pair is outside the third case. When $g$ does
+not hold the read, $g$ starts at or after its end $e$, again a contradiction. When
+$g$ holds it, $g$ is at the position of $G$, in a cycle with more than one leader,
+and the read is one across. It is low (4 of *Low reads across leaders* in Lemma
+5), so the seed of $S$, which is not empty and not failed, has a barred match.
+$\beta'$ comes after a call that is answered with that seed, the result of $G$,
+since no evaluation between $N$ and $G$ is abandoned. The rest of the
+continuation after a barred match holds no successful activation of $\sigma$
+outside the calls and repetitions that a unit evaluated at the position of $G$ (1
+there). Such a call starts at that position, while $\beta'$ comes after the
+match, which consumes input. This is a contradiction.
+
+*After the gap.* So no evaluation between $N$ and $g$ is abandoned. The steps of
+$g$ after $k$ that are kept and come before $\beta'$ include their seeds, and when
+$g$ is $N$, $\beta'$ follows a read of the seed of its step. So $\beta'$ comes
+after a call that is answered with the result of step $k$, in the sense of
+*Activations of an earlier step*. When $g$ is touched, that result has a barred
+match (3 of *Low reads across leaders*), since it is not empty, and the
+contradiction above arises again. So $g$ is not touched, and step $k$ reaches
+$\beta'$, in case (b) there.
+
+1\. Let $k > i$. By 2 of that claim step $k$ holds a successful activation
+$\beta^\ast$ of $\sigma$ at $q$, at the place of $\beta$ in the step or in a call.
+It starts after $\beta$ and before $\beta'$, which does not lie in step $k$. It is
+not nested: an activation of the operators at $q$ around it would start after
+$p$, since step $k$ consumes input before $q$, and would lie with it in the call
+or be mated, and $\beta$ would be nested. It forms no unchecked pair with
+$\beta'$: the innermost evaluation that holds the two is $N$, which is no round
+or head when it is $g$, and which holds $\beta$ and $\beta^\ast$ in the part that
+holds $g$ otherwise, so that $\beta$ would form one too. This contradicts the choice of $\beta$.
+
+2\. By 1, $k = i$ and $\beta$ is loose in $g$: it follows a read $\rho$ of the
+seed of step $k$, which is answered with $s_{k-1}$. So $\beta$ comes after $\rho$,
+and by 1 of *Activations of an earlier step* it is covered: it lies in the
+evaluation $c$ of a call or a repetition that a continuation makes at $p$, and an
+evaluation with the steps of $c$ up to the variants of the calls, which reads the
+same growths open at its start, is made in step $k$ before a first read. So $c$
+does not hold $\rho$. Let $M$ be the innermost evaluation that holds $\rho$ and
+$\beta$. $c$ holds $\beta$ and not $\rho$, so it lies in the child of $M$ that
+holds $\beta$, which starts at or after the end of $\rho$. $c$ starts at $p$, so
+$\rho$ consumes nothing and $s_{k-1}$ is empty. Each kept step ends after its
+seed, so only the first step can have an empty result, and $k = 2$. $\square$
+
+An activation that follows a loose one, as $\beta'$ in 2, has no reference link
+here. It is counted with the fresh activations, whose count asks for no link:
+*The activation after a dropped step* below passes over the loose ones when it
+takes the activation before $\beta'$.
 
 **The activation that an entering path leads to.** This claim is on
 $\mathcal{R}$ and treats case 5 of the cases above. Let $\beta'$ be a
@@ -15539,7 +15650,8 @@ and one of two cases holds.
   from step $j$ down to $\alpha$ holds a first abandoned evaluation $w$, a
   dropped step of a growth or a unit that starts at a position $s$ with
   $s \le q$ and $s \le e_{j+1}$, and the conclusion of the restarts holds for
-  $\alpha$ and $\alpha'$ with this $w$, where the continuation of $w$ that the
+  $\alpha$ and $\alpha'$ with this $w$. When the pair has no gap (*Gaps* in
+  Lemma 4), the continuation of $w$ that the
   parser evaluates goes on, at the end of the body of the leader, through the
   reads of the seed in the steps after $j$.
 - *At the position of the growth.* Otherwise $\alpha'$ follows no such read,
@@ -15565,8 +15677,8 @@ growths between step $j$ and $w$, by the argument of the restarts, and then
 starts the steps after $j$ at $p$; in each of them, an evaluation that follows
 a read of the seed starts at or after the end of the seed, at or after
 $e_{j+1}$, and so at or after $s$, and the others follow no read of the seed,
-as in that exception. Up to
-$\alpha'$, which follows such a read, the parser therefore evaluates, from
+as in that exception. Let the pair have no gap (*Gaps* in Lemma 4). Up to
+$\alpha'$, which follows such a read, the parser then evaluates, from
 $s$ on, what follows $w$ in step $j$ up to the end of the body of the leader
 and then what follows the reads of the seed, step after step: this is a
 continuation of $w$ in the sense of [Conditions for Linear
@@ -15594,7 +15706,7 @@ that lies in a step of a growth, on a path that goes on from the end of no
 growing result that succeeds, after an activation of $\sigma$ at $q$ in an earlier step of that
 growth. Two activations of the sequence whose innermost common evaluation is a
 growth are then in the first case, so the claims of Lemma 4 apply to them as
-to the others. This lemma counts the activations of the second case, apart
+to the others, a pair with a gap being free there. This lemma counts the activations of the second case, apart
 from those that memoized evaluations own in the steps that the claims at $p$
 leave out, as below. In a step
 that the claims at $p$ do not leave out, they lie in parts that examine at most
@@ -15768,7 +15880,7 @@ evaluation that contains both.
    $R$ grows again.
 2. If $N$ is a growth at $p$, with $\alpha$ in its step $j$ and $\alpha'$ in a
    later step, then either $\alpha'$ is in the second case of *Repeats inside
-   a growth*, or $w$ starts at $p$ and $\alpha$ lies in a growth of a leader
+   a growth*, or the pair has a gap (*Gaps* in Lemma 4), or $w$ starts at $p$ and $\alpha$ lies in a growth of a leader
    at $p$ that $w$ starts with a call that it shares with its continuation, in
    step $j$, and reaches $q \ge e_{j+1}$.
 
@@ -15791,7 +15903,8 @@ evaluates nothing, so $c$ grows a leader $R$ at $p$, and $w$ starts at $p$. $N$ 
 lies in one step of the innermost growth at $p$ that contains it, and so does
 the evaluation of $c$ in $\kappa$, which starts after $w$ ends and lies in
 $N$; since the parse answers nothing in contexts, $R$ grows again there. In
-the second case, outside the second case of *Repeats inside a growth*, the
+the second case, outside the second case of *Repeats inside a growth* and
+without a gap, the
 first case of that claim gives $w$ and its continuation through the reads of
 the seed, to which *Direct activations* and *Repeats* apply as stated there;
 the call that they place $\alpha$ in contains $\alpha$, so by the argument
@@ -15806,7 +15919,22 @@ and before $\alpha'$. Then the second alternative of item 2 does not hold for
 consecutive $\alpha$ and $\alpha'$: if $N$ is a growth, $\alpha'$ is in the
 second case of *Repeats inside a growth*.
 
-*Proof.* Suppose that $w$ starts at $p$ with a call $c$ of a leader $R$ that it
+This leaves out a pair with a loose $\alpha$ (*Gaps* in Lemma 4), of
+which each growth $N$ gives at most one: $\alpha$ is then the last of its
+activations in the second step of $N$, whose seed is empty.
+
+*Proof.* The pair has no other gap. The proof of 1 and 2 of *Gaps in the
+reference parse* takes from a gap after step $j$, or from a loose $\alpha$ with a
+seed that is not empty, an activation in the step of the gap at the place of
+$\alpha$ or in the evaluation at $p$ of a call that a unit evaluates before its
+first read, or a contradiction. The path to that activation from the step holds
+the same calls as the path to $\alpha$ from the step or from the call of $c$ there,
+so it lies in the family region too, where the parse, which answers nothing in
+contexts, evaluates it, between $\alpha$ and $\alpha'$: the two are not
+consecutive. So *Repeats* applies to a pair in the first case of *Repeats inside a
+growth*.
+
+Suppose that $w$ starts at $p$ with a call $c$ of a leader $R$ that it
 shares with its continuation $\kappa$, and that $\alpha$ lies in the growth of
 $R$ that $c$ makes in step $j$ of $N$, while $\alpha'$ lies in a later step.
 Every path of $\kappa$ that examines the input begins with the shared calls,
@@ -15849,7 +15977,8 @@ context* states.
 
 So the activations of $\sigma$ at $q$ in the family region of $g$, outside
 calls of rules that call no rule, case 5 and the dropped steps, in the order
-in which they start, form consecutive pairs of two kinds. In the first kind of
+in which they start, form consecutive pairs of two kinds, apart from those with a
+loose first one, at most one for each growth of the family. In the first kind of
 *Repeats inside a family*, the pair lies in one step of the innermost growth
 at $p$ that contains it, and comes from two growths of one leader that the
 step starts at $p$, at most $c_5$ of them for each step (*Calls in a context
@@ -15863,9 +15992,9 @@ $c_5$ growths that the step starts at $p$, each of which holds at most a
 constant by the induction. This holds in the steps that the claims at $p$
 leave out too, whose parts at $p$ can examine the input far from $p$. When
 $q$ is more than a constant after $p$, the steps of one growth in the family
-that hold such an activation are the first of them, the constant number of
-steps that the claims at $p$ leave out and the second step of a growth whose first
-result is empty. So the activations of $\sigma$ at $q$ in
+that that hold such an activation are the first of them, the constant number of
+steps that the claims at $p$ leave out, the second step of a growth whose first
+result is empty and the step that holds the activation after a loose one. So the activations of $\sigma$ at $q$ in
 the family region of $g$ number at most a constant, apart from a constant for
 each step of the family when $q$ is at most a constant after $p$, the
 activations inside calls of rules that call no rule, case 5 and the dropped
@@ -15880,7 +16009,8 @@ $\alpha_j$ is $\alpha_1$; or it lies in a call of a rule that calls no rule;
 or it follows a link, or is free with a reference link, with case (a) or (b)
 of the covered keys on its path; or it is free and the counterpart of an
 activation of $\mathcal{R}$ that a dropped step or a path that enters a growth
-again of $\mathcal{R}$ leads to.
+again of $\mathcal{R}$ leads to, or that follows a loose activation (*Gaps in the
+reference parse* in Lemma 4).
 
 *Proof.* Let $\alpha_j$ be none of these, so $j \ge 2$. If it is linked, the
 link is memoized, since $\alpha_j$ lies in no call of a rule that calls no
@@ -15916,7 +16046,8 @@ since the growths at one position that enclose one another have distinct
 leaders, and as many for each activation of the kinds that the claim lists.
 Those kinds are the open parts of step 1 of [Open Steps](#open-steps) and
 the activations that a dropped
-step or a path that enters a growth again of $\mathcal{R}$ leads to; *New
+step or a path that enters a growth again of $\mathcal{R}$ leads to or that
+follow a loose one; *New
 activations of a position* below counts the keys whose first growth holds one,
 over the positions.
 With the at most two outer growths of each
@@ -17022,7 +17153,8 @@ that starts at a position $s \le p$, and from the end of $w$ to the start of
 $g'$ the parser starts no evaluation at a position before $s$, apart from the
 exception of the restarts. If $N$ is a
 growth, the two cases of *Repeats inside a growth* hold with the start of
-$g'$ for $\alpha'$. Two growth activations form no unchecked pair
+$g'$ for $\alpha'$. *Gaps* in Lemma 4 is read in the same way, with the start of
+$g'$ for that of $\alpha'$. Two growth activations form no unchecked pair
 (*Restarts in the parts of a round*).
 
 *Proof.* A part that holds a growth activation holds the call that starts
@@ -17087,9 +17219,9 @@ are the two outer growths of one key, one in lookahead state $1$ and one in
 state $0$. Let $\alpha$ and $\alpha'$ be such activations direct in different
 body evaluations of $Z$, their innermost common evaluation no growth, $w$
 as in *Restarts of growth activations*, the unit that *Dropped steps* gives
-when the abandoned evaluation is a dropped step, and let no dropped step at
+when the abandoned evaluation is a dropped step, let no dropped step at
 the position of its growth and no path that enters the growth again lead from
-$w$ to $\alpha'$. Then $\alpha$ lies in the evaluation inside $w$ of a call
+$w$ to $\alpha'$, and let the pair have no gap. Then $\alpha$ lies in the evaluation inside $w$ of a call
 that $w$ and its continuation share and that contains the body evaluation in
 which $\alpha$ is direct, or $g'$ is the second outer growth of its key.
 
@@ -17377,7 +17509,10 @@ starts after $q - c_W$, and those of the kinds that part 1 of *Steps of
 the growths of a cycle* lists. For those $\alpha_i$ the reference link is
 not shown, nor is it for the activations that are not plain: for both it
 is the hypothesis (H2k) of [Open Steps](#open-steps), which step 4
-reads.
+reads. A growth activation $\alpha_i$ whose pair with $\alpha_{i-1}$ has a gap is
+free too, and its reference link is not shown either: *Gaps in the reference
+parse* is a claim on activations that start at $q$, and is not carried here to
+steps, which start before $q$. The second part of (H2k) bounds these.
 
 So the successful growth activations of $\sigma$ at $q$, outside those that
 start after $q - c_W$, case 5, the dropped steps at the position of their
@@ -17385,7 +17520,8 @@ growth, those of second outer growths, the second case of
 *Repeats inside a growth* and those of part 3, are at most two for each body
 evaluation in which they are direct, and the first of each, in the order in
 which they start, form a sequence $\alpha_1, \alpha_2, \ldots$ as in
-*Repeats*: direct in distinct body evaluations of $Z$, with $\alpha_{i-1}$ in
+*Repeats*: direct in distinct body evaluations of $Z$, with, when the pair of
+$\alpha_{i-1}$ and $\alpha_i$ has no gap, $\alpha_{i-1}$ in
 the evaluation $e_i$ of a call shared by a committing unit and its
 continuation, which contains the body evaluation of $\alpha_{i-1}$, and the
 links, free activations and reference links defined from them; when the
@@ -20729,6 +20865,16 @@ hypothesis.
   activations that are not plain and for a later activation of the
   continuation. No example is known.
 
+  The second part concerns two successful growth activations $\beta$ and
+  $\beta'$ of one call at $q$ in $\mathcal{R}$, $\beta'$ the next one after
+  $\beta$, where a growth holds $\beta$ in a kept step, and that step, when
+  $\beta$ comes after a read of its seed in it, or a later kept step that ends
+  before $\beta'$ starts, matches on a path that passes no read of its seed
+  (*Gaps* in Lemma 4). Such $\beta'$, over all the calls and the positions
+  $q$, number at most a constant times $K\hat{n}$. *Gaps in the reference
+  parse* proves the like for the activations of the other sources, which start
+  at $q$; a growth activation starts before it.
+
   What is open of the count of Lemma 5, the growth
   steps and the body evaluations of memoized rules in a context of
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
@@ -20876,7 +21022,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    and Lemma 3 alone. What follows in this step, up to parts (S) and
    (S′), concerns the grammars with a left-recursion cycle. The activations of the
    reference parse that a dropped step at the position of its growth or a
-   path that enters a growth again of the reference parse leads to, which have no reference link, are more than
+   path that enters a growth again of the reference parse leads to, or that
+   follow a loose activation (*Gaps in the reference parse*), which have no reference link, are more than
    those of the parse, and Lemma 5 must count those that are counterparts of
    activations of the parse; this is not shown, apart from those of an
    entered alternative (the remark after *Earlier calls in the reference
@@ -21546,7 +21693,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    links of the growth activations of the third where *Reference links
    of a decided growth activation* shows none, those of the activations
    that are not plain and of the later ones in the evaluation of a
-   continuation.
+   continuation, and for the number of those that follow one with a gap between
+   the two.
 5. **Values of variables in Lemma 11.** Proved. *Values of variables* in
    Lemma 11 proves the bound $L = O(n)$ that
    [Classification](../runtime/parsing.md#classification) states, which the
@@ -21760,8 +21908,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    that have no reference link of a rule that the parse memoizes. For a
    source whose rule calls a rule or is memoized at its calls, in a
    reference parse in which no dropped step at the position of its
-   growth, no path that enters a growth again and none of the cases that
-   the restarts leave out leads to an activation at the position, the
+   growth, no path that enters a growth again, no loose activation and none
+   of the cases that the restarts leave out leads to an activation at the position, the
    roots there are the first and the at most $J - 1$ sibling repeats, and
    that is $6J$ activations, whatever the slots hold and however the records are
    keyed. *Fresh roots* counts, of the roots, only those whose owner call
