@@ -27,8 +27,8 @@ type cont struct {
 	items []core.Node
 	next  *cont
 	// end and rule mark the end of the body of rule after items. With a next, the path goes on
-	// after the call of rule with next (bodyThen), and the walkers pass the mark; without one, it
-	// goes on as end tells.
+	// after the call of rule with next (bodyThen), and the walkers pass the mark; without one, as
+	// at the end of the body of a leader, it goes on as end tells.
 	end  endKind
 	rule string
 	// inner marks the end of a body that a path entered by looking through a call of the rule,
@@ -2126,9 +2126,25 @@ func (k *classifier) leftReads(start, after *cont, cycle int) leftWalkResult {
 // bodyThen returns the path that evaluates the body of rule and then after, which follows the call
 // of rule. The path marks the end of the body (cont.end and cont.rule with a next), which the
 // walkers of paths pass, so that bodyEnds can tell in whose body a path is.
+//
+// The body of a leader is one step of its growth: at its end the next step reads the result as the
+// seed and goes on after a left call of the leader, and after goes on only once the growth ended.
+// So the path ends there as the end of a rule body does, where it goes on after every call of the
+// leader, the reads of the seed and the call that after follows included. Every walk that enters
+// the body of a rule and goes on after the call takes its path from here.
 func (k *classifier) bodyThen(rule string, after *cont) *cont {
-	return &cont{items: []core.Node{k.ruleBody(rule)}, next: after, end: endRule, rule: rule}
+	body := &cont{items: []core.Node{k.ruleBody(rule)}, next: after, end: endRule, rule: rule}
+	if k.an.Leaders[rule] && grownEndOn {
+		body.next = nil
+	}
+	return body
 }
+
+// grownEndOn makes a path that entered the body of a leader go on at its end after every call of
+// the leader (bodyThen). It is on by default; the variable is a test hook, whose off setting is
+// the classifier that went on only after the call, as if the growth took one step, which
+// classified the quadratic grammar L = L [ab] / "a" / X "y"; X = "ab" X "!" / L "z" linear.
+var grownEndOn = true
 
 // checkGrowth checks condition 3: no scanning source is evaluated at the position where a
 // left-recursion cycle grows, other than inside a call of a memoized rule that is not on the
