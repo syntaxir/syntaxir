@@ -3098,42 +3098,50 @@ shows the two promises, under what its
 the records above and in which, besides, all but a constant number of the
 evaluations of a threshold rule from one position, with one level restriction
 and one combination of the values of the variables that it reads, cost at most a
-constant each, and each of the others at most a constant factor of the first.
-The proof derives this from entries that answer the later calls of a threshold
-rule whose evaluation went far ([Setting](../proofs/linear-cost.md#setting)).
+constant each, and each of the others at most a constant factor of what the
+first would cost without records and entries. The iterations that a
+[Document](documents.md) reuses are left out of the cost of an evaluation, and a
+call that is answered without an evaluation costs at most a constant beyond the
+lookup of its key. The proof derives this from entries that answer the later
+calls of a threshold rule from a position where an evaluation charged many units
+([Setting](../proofs/linear-cost.md#setting)).
 This specification does not define such entries, and no implementation keeps
 them. For an implementation that keeps the records and not the entries, the proof
 shows this, under the same Open Steps:
 
-- When the start rule reaches no threshold rule, the promises hold as the table
-  states them.
-- When it reaches one, the bounds of the table hold for the cost of the parse
+- When the start rule calls no threshold rule, directly or through other rules,
+  the promises hold as the table states them. This includes a start rule that
+  calls no rule: the parse evaluates its body once.
+- When it calls one, the bounds of the table hold for the cost of the parse
   apart from the evaluations of the bodies of the threshold rules. No bound of
   the cost of those evaluations together is promised.
 
 The classification does not tell the two cases apart.
 
-The constant c depends only on the grammar and on the backend. K is the largest
-number of distinct combinations of the values of the variables that memoized
-rules read, among the calls at one position of a parse of the same text from
-scratch that memoizes nothing, which evaluates every call that the language
-chapters define. Every call of a parse is one of those calls, so K is at least
-the number among the calls of the parse itself, and it is a property of the
-grammar and the text, not of what a parse kept from earlier parses: a parse of
-a [Document](documents.md), which can answer calls from what its earlier parses
-kept and so make fewer combinations itself, is bound by the same constant as a
-parse of its text from scratch. For a parse that is not a Document parse, the
-two numbers are equal wherever each call of the evaluation from scratch repeats,
+The constant c depends only on the grammar and on the backend. K is the greatest
+of three numbers, each the largest number of distinct combinations of the values
+of some variables:
+
+- of the variables that memoized rules read, among the calls at one position of a
+  parse of the same text from scratch that memoizes nothing, which evaluates
+  every call that the language chapters define;
+- of the variables that one rule that calls no rule reads, among the calls at one
+  position of that parse from scratch;
+- of the variables in the [key](#run-sites) of one repetition that keeps records,
+  among the visits of its walks to one position, in the parse itself.
+
+Every call of a parse is a call of the parse from scratch, so each of the first
+two is at least the same number among the calls of the parse itself, and it is a
+property of the grammar and the text, not of what a parse kept from earlier
+parses: a parse of a [Document](documents.md), which can answer calls from what
+its earlier parses kept and so make fewer combinations itself, has the first two
+numbers of a parse of its text from scratch. The third is counted in the parse.
+For a parse that is not a Document parse, the first is equal to the number among
+the calls of the parse wherever each call of the evaluation from scratch repeats,
 at its position and with its values, a call of the parse; the [linear cost
 proof](../proofs/linear-cost.md#setting) shows where it does, and lists the
-places where that is not shown. In the class Linear both are at most the bound
-below. The proof takes for K the greatest of this number and two like it: the
-largest number of combinations of the values of the variables that one rule that
-calls no rule reads, among the calls at one position of the same parse from
-scratch, and the largest number of combinations of the values of the variables in
-the [key](#run-sites) of one repetition that keeps records, among the visits of
-its walks to one position. In the class Linear these are at
-most the bound below too. L is the largest size
+places where that is not shown. In the class Linear all three are at most the
+bound below. L is the largest size
 of a variable's value that a copying operation copies or that a memo lookup
 or the lookup of a run-site record compares; it is zero when no variable holds a string. Under the conditions, a
 variable's value is built from literals, captures and other variables through a
