@@ -113,8 +113,9 @@ Both print the tree that `sxir parse` printed, and `-types` adds Go and TypeScri
 - **Performance pushed to the limit.** A multi-stage IR optimizes at every level, from grammar-wide rewrites down to
   the generated code. Incremental parsing reuses everything an edit did not touch, so a fresh tree is ready between
   keystrokes.
-- **Safe on any input.** Cost analysis proves linear time for your grammar or names the rules that grow faster.
-  Compute and nesting limits, on by default, keep hostile input from hanging the parser or blowing its stack.
+- **Safe on any input.** Cost analysis tells you whether your grammar meets the conditions for linear cost, and shows
+  what can make it grow faster. Compute and nesting limits, on by default, keep hostile input from hanging the parser or
+  blowing its stack.
 - **A grammar anyone can write.** A grammar is short enough to review, even when an LLM writes it. Lint and cost
   classification report problems at their positions, and sampling and edit fuzzing exercise the parser before it ships.
 - **Complete support for building your language.** A built-in language server brings diagnostics, completion,
@@ -181,7 +182,7 @@ Run `sxir` without arguments for every command and flag, or read the [command-li
 | Command | What it does |
 |:--|:--|
 | `sxir lint -g grammar.sxir` | Report likely mistakes: dead alternatives, unused captures, ... |
-| `sxir lint -classify -g grammar.sxir` | Classify the cost of the grammar: linear, or the rules that grow faster |
+| `sxir lint -classify -g grammar.sxir` | Classify how the cost of the grammar can grow, with the causes of growth faster than linear |
 
 ### Generate
 
