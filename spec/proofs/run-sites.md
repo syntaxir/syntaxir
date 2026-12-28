@@ -755,6 +755,23 @@ For a rule in which no repetition without an upper bound holds another, $N$ is $
 scan site and $10$ for each walk of a run site that one evaluation makes. A run site that holds others
 adds $B_\sigma$ times what its element adds.
 
+**Rules that build a list, evaluated without a value.** A **list rule** is a rule that calls no rule,
+is not covered by records, and would be if every run site were admitted whatever its minimum, and in
+whose body no capture contains a run site with a minimum above $0$. So its one fault is a list, as in
+`("a" / "-")+` and in `&(x:"q" (!"*/" .)+) "q"`, whose capture stands beside the repetition. It has no
+action, no `#stream` and no operators, and a rule that calls no rule is on no left-recursion cycle, so
+it has a value-free twin. The lemma holds of a list rule $\rho$ with "evaluations of the twin of
+$\rho$" in place of "evaluations of $\rho$". Of the evaluations of $\rho$ itself it does not hold.
+
+For the twin the proof is the one above, with the walks and the evaluations of expressions read as
+those that evaluations of the twin make. What the walks of $\rho$ itself do to the slots only makes a
+later walk find a site hot, a slot visited or a record stored sooner. In case 4 a walk with $m > 0$
+builds no list because the twin uses the value of nothing outside its captures, and no capture
+contains the site; the definition of a covered rule is used for nothing else there. For $\rho$ itself, a
+walk that takes a record after $m > 0$ iterations copies the rest of the recorded list, so each of its
+evaluations at one start costs as much as the list is long. A rule with a capture around such a
+site builds the list in its twin too, and is no list rule.
+
 **When the records are not there.** The bound counts a walk as costly whenever it finds no record,
 whatever the reason. The ways in which a record of a start can be missing are these:
 
