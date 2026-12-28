@@ -35,6 +35,8 @@ func TestClassifyReusedSkips(t *testing.T) {
 		{"called rule", restart("s"), ClassPoly, 2},
 		{"call in the element", restart(`(s / "b")+`), ClassPoly, 2},
 		{"unbounded repetition in the element", restart(`("a" "b"*)+`), ClassPoly, 2},
+		// The view leaves a skip as written: ([a]+)* is not [a]*, whose walks the parsers record.
+		{"repetition in a repetition", restart(`([a]+)*`), ClassPoly, 2},
 		{"predicate in the element", restart(`([a] {1 > 0})+`), ClassPoly, 2},
 		{"escaping cut in the element", restart(`("a" #cut "a"?)+`), ClassPoly, 2},
 		{"call outside the site", restart(`[a]+ s`), ClassPoly, 2},
