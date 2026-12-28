@@ -9447,13 +9447,15 @@ hold.
    no read of it.
 3. Let a path that enters the growth again lead from $w$ to $\beta'$, with
    $w$ the alternative $A$ in a body evaluation $E_X$ at $p$ of a rule $X$ of a
-   left-recursion cycle $C$. Let $C$ have one leader, and take the hypothesis
-   of the remark after *Earlier calls in the reference parse*, for the
-   evaluations of $A$ at later positions as in 3 of *A path that the comparison
-   ends* too. Then $\beta'$ is placed, or it lies beyond an end in the first
-   step of the growth that the path starts, and one of the paths that the step
-   evaluates from there down to $\beta'$ is one that $A$ decides (case 6), as in
-   5 of that claim.
+   left-recursion cycle $C$. The call of a leader that the path reaches starts a
+   growth: when it only reads a growing result, in a cycle with one leader or
+   with more, no such path leads to $\beta'$. Let $C$ have one leader, and take
+   the hypothesis of the remark after *Earlier calls in the reference parse*,
+   for the evaluations of $A$ at later positions as in 3 of *A path that the
+   comparison ends* too. Then $\beta'$ is placed, or it lies beyond an end in
+   the first step of the growth that the path starts, and one of the paths
+   that the step evaluates from there down to $\beta'$ is one that $A$ decides
+   (case 6), as in 5 of that claim.
 4. So the fresh activations at $q$ are those that are placed, those that 3
    leaves, those of a path that enters the growth again outside the hypotheses
    of 3, and at most $J$ others.
@@ -9579,7 +9581,8 @@ $\alpha^\circ$ follows it.
 3\. By the conditions for a path that enters the growth again, the path of
 $\kappa$ examines no input up to its call $\rho_R$ of the leader $R$ at $p$, and
 what follows that call, through every call of a rule whose body it ends, holds
-no scanning source. So $\beta'$ lies in $\rho_R$, which is no read, and starts
+no scanning source, whatever the number of the leaders. A read evaluates
+nothing. So $\beta'$ lies in $\rho_R$, which is no read, and starts
 a growth $G$ of $R$ at $p$ that holds $\beta'$. No growth of $R$ is in
 progress at $p$ when $E_X$ starts, as $\rho_R$ would read it, and none of $C$
 starts at $p$ inside $G$, where a call of $R$ at $p$ is a read. When a step of
@@ -19818,9 +19821,11 @@ hypothesis.
   dropped step* in Lemma 4 proves it in a cycle with one leader when the part
   of the body of $X$ before $A$ makes no left call of the cycle and the bodies
   between two evaluations of $A$ read no variable or capture with other values
-  in the second, apart from a path that $A$ decides at an end as in (H2f). So
-  the hypothesis only asks for a later activation what (H2c) to (H2f) ask for
-  the first one. No example is known.
+  in the second, apart from a path that $A$ decides at an end as in (H2f). A
+  path whose call of the leader only reads a growing result, in a cycle with
+  several leaders too, leads to no such activation (3 there). So the
+  hypothesis only asks for a later activation what (H2c) to (H2f) ask for the
+  first one. No example is known.
 - (H2k) *A decided continuation between two growth activations* (step
   4). A step of an outer growth, as in (H2h), whose result is longer
   than its seed is a successful growth activation, at the end of its
