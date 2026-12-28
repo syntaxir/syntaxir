@@ -79,7 +79,8 @@ type ConfEvent struct {
 //     looks a position up, with N 1 if the element binds a variable of the key, else 0;
 //   - "taken": N recovered entries taken into a result that is stored;
 //   - "step": a growth step of a left-recursive rule;
-//   - "call": N calls that a skip makes in place of the alternative it skips.
+//   - "call": N calls that a skip makes in place of the alternative it skips;
+//   - "suffix": N elements of a record's suffix that a walk shares, which count no units.
 type ConfFact struct {
 	Kind string
 	N    int
