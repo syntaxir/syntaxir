@@ -556,15 +556,17 @@ lookups and stores meet, of building and probing the indexes of chains and of
 the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
 in recorded runs for the ends of the spans that a run reuses and for the
 iteration at which it resumes after the edit, and of the sharing of those
-spans and of the iterations that a run takes from the record of a site, each logarithmic in the length of the record; and $X_{\text{slots}}$ the work of growing the slots of
-its memo table. Then the work of $P$ is at most
+spans and of the iterations that a run takes from the record of a run site, each logarithmic in the length of the record; $X_{\text{slots}}$ the work of growing the slots of
+its memo table; and $X_{\text{take}}$ the number of characters that the walks of
+scan sites in repetitions that may resume a run take from records. Then the work
+of $P$ is at most
 
-$$c \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
+$$c \cdot (U + R + D + J + X_{\text{take}}) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
 
-for a constant $c$. The three terms are the work that the list after "Until the
+for a constant $c$. The four terms are the work that the lists after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names, apart from the reads of shifted values and the runtimes that copy reused
+name, apart from the reads of shifted values and the runtimes that copy reused
 values, which the lemma excludes; each is zero where its work does not arise.
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
@@ -648,13 +650,19 @@ of a span of $k$ iterations takes work logarithmic in the length of the record,
 which is part of $X_{\text{search}}$, and in a walk of a scan site at most one
 step for each of the $k$. Ending an evaluated iteration takes a constant, and
 the doubling of the list of the new iterations of a run adds up to less than
-twice their number. Recording a run takes one step for each iteration that it
-evaluated, besides the sharing of its spans. An attempt that fails is followed by an evaluated
+twice their number. A walk of a scan site takes a constant number of steps for
+each character that it takes from a record: it decodes the character again and
+lays it out, with its value, among the new iterations of the run, whose list
+grows for it as for an evaluated one. These characters are neither evaluated nor
+reused iterations, and no unit counts them, so they are the term
+$c \cdot X_{\text{take}}$. Recording a run takes one step for each iteration that it
+evaluated and for each such character, besides the sharing of its spans. An attempt that fails is followed by an evaluated
 iteration or ends the repetition, so the attempts number at most the reused
 and evaluated iterations plus one for each entry of a repetition. So the runs
 come to at most
 $c \cdot (I + R + A) \le c \cdot (U + R)$, apart from the searches and the
-sharing of spans, $X_{\text{search}}$, and the growth of the stack of
+sharing of spans, $X_{\text{search}}$, the characters taken from records,
+$c \cdot X_{\text{take}}$, and the growth of the stack of
 values, which grows as any parse grows it and is work of (W1).
 
 *Decoding.* In `Bytes` positions, decoding a character does at most three units
@@ -721,15 +729,16 @@ $U_0$; item 2 keeps $D$ as a term there.
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6. Then its work is at most
-$c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{search}}$ and
-$X_{\text{slots}}$ are each at most a constant times $U + R$, which is item 3. If
-in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
+$c \cdot (U + R + D + J)$ wherever $X_{\text{chain}}$, $X_{\text{search}}$,
+$X_{\text{slots}}$ and $X_{\text{take}}$ are each at most a constant times
+$U + R$, which is item 3. If they are each at most a constant times
+$U + R + U_0$, $U \le c \cdot U_0$ and $R \le c \cdot U_0$, then the work
 is at most
 $c \cdot (U_0 + J)$, which is item 2, for every outcome but a success with
 missing-token insertion, and at most $c \cdot (U_0 + D + J)$ for that one.
 
-*Proof.* Lemma 6 under the hypothesis on its three terms gives item 3.
-Substituting the hypotheses, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
+*Proof.* Lemma 6 under the first hypothesis on its four terms gives item 3.
+Substituting the hypotheses of the second statement, and Lemma 7 for $D$, with $U_0 \ge 1$ for the
 start call, gives item 2. $\square$
 
 ## Open Parts
@@ -761,13 +770,22 @@ that needs it.
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
-- **The three terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
+- **The four terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, $X_{\text{search}}$ with the logarithm of
   the lengths of the recorded runs, for each span and each search, and $X_{\text{slots}}$ with the length of the
   memo table: by [Lemma 12 of the linear cost proof](linear-cost.md#lemma-12-document-units)
   it is at most $2 (\hat{n} + G)$, where $G$ is the gap that deletions leave, and
   the $\hat{n}$ there is not bounded by $U$, so item 3 needs a bound on the growth
   in one parse that the list of the specification does not name.
+  $X_{\text{take}}$ is not bounded by $U + R$: walks from many starts that each
+  reuse iterations up to one edit can take the same characters after it. By 3 of
+  *Copies of resumed walks* in
+  [Lemma 5 of the linear cost proof](linear-cost.md#lemma-5-growth) it is at
+  most a constant for each walk plus a constant times the lengths of the walks of
+  each site without records, counted once for each start. A parse from scratch
+  evaluates the first walk from each start in full, since a record of a scan site
+  answers only walks from its own start, so item 2 is argued to survive this term
+  with $U_0$ in its hypothesis, and item 3 needs walks that share what they take.
 - **Other backends.** The generated Go and TypeScript Documents are outside
   Lemma 6: the `ParseValue` of a generated Go parser and the TypeScript runtime
   take the iterations of a resumed run one at a time, that `ParseValue` copies

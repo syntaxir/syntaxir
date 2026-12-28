@@ -69,13 +69,13 @@ Each assumption names the place where it is stated or argued, and what the repos
   visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
   is visited again is visited again. The assumption is that these units are at most a constant times
   $K_s (L_s + 1) \hat{n}$. It is not shown here.
-- **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
-  $X_{\text{slots}}$ are each at most a constant times $U + R$. The
-  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
-  of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
-  its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of the
-  three is bounded by what the Document retains, and none is shown bounded by the units of the
-  parse:
+- **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$,
+  $X_{\text{slots}}$ and $X_{\text{take}}$ are each at most a constant times $U + R + U_0$. The
+  [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the four terms
+  of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R + U_0$
+  as its hypothesis for item 2; the shifts of reused values, one unit each, are part of $U + R$ there.
+  Each of the first three is bounded by what the Document retains, and none is shown bounded by the
+  units of the parse:
   - $X_{\text{chain}}$: by the part *Long chains* of
     [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), the removals of lagging
     entries are at most the retained size $W_r$ of that lemma, since each entry is removed once,
@@ -94,10 +94,14 @@ Each assumption names the place where it is stated or argued, and what the repos
   - $X_{\text{slots}}$: by Lemma 12 of Linear Cost it is at most $2 (\hat{n} + G)$, where $G$ is the
     gap that deletions leave in the slots of the memo, a bound in the length of the table, not in
     $U$.
+  - $X_{\text{take}}$: by 3 of *Copies of resumed walks* in
+    [Lemma 5 of Linear Cost](linear-cost.md#lemma-5-growth) it is at most a constant for each walk
+    plus a constant times the lengths of the walks of each scan site, counted once for each start,
+    which the parse from scratch is argued there to evaluate.
 
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
-  bound of these three terms in one parse is known.
+  bound of the first three terms in one parse is known.
 - **A5, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
   fails without A2: the
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
