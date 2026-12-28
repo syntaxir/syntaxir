@@ -23,6 +23,7 @@ func TestThresholdCorpusHasThresholdRules(t *testing.T) {
 		"threshold rule, recovery":              "w",
 		"threshold rule, Operators Rule":        "e",
 		"threshold rule, variable":              "w g",
+		"threshold rule, trivia with an action": "count constant",
 		"threshold rule, stream start":          "main",
 		"threshold rule, stream elements":       "w",
 	}

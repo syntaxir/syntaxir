@@ -360,6 +360,14 @@ rule head = [b-dq]* #atomic
 rule w = { s != "q" } ("a" @error("an a"))*
 rule g = "k" { s != "q" } ("a" @error("an a"))*
 `, Inputs: prefixed([]string{";", "b;", "q;", "bcd;", ";k", "b;k", "q;k"}, thresholdRuns([]string{"a"}, "x", "y", "z", "!", "?"))},
+		// Scan rules with an action, called for their value and as value-free twins: an alternative
+		// that begins with one is evaluated and not skipped, since its long evaluation stores the
+		// entry that the next alternatives take.
+		{Name: "threshold rule, trivia with an action", Src: `rule main = (-count "a" / -count "b" / count "c" / count "d" / -constant "e" / constant "f" / way "g" / "x")* $$
+rule way = -count "h"
+rule count string = [ ]* => "k" + "l"
+rule constant string = [ ]* => "k"
+`, Inputs: append(thresholdRuns([]string{" "}, "a", "b", "c", "d", "e", "f", "hg", "x", "?"), "", "x")},
 		{Name: "threshold rule, stream start", Src: `rule main = (([a-c] / "é") ";" @error("an item"))* #stream $$
 `, Inputs: []string{"", "a;", "a;b;c;é;a;b;c;é;", strings.Repeat("a;", 7), strings.Repeat("a;", 8), strings.Repeat("é;", 9), strings.Repeat("a;", 30),
 			strings.Repeat("a;", 8) + "?", strings.Repeat("a;", 30) + "a", "a"}},
