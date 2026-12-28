@@ -2439,7 +2439,8 @@ The conditions below use these action expressions.
   path that enters the growth again starts that growth, the comparison so leaves
   out what the later steps of the growth read after the seed, and a grammar that
   meets the conditions can still cost more than its class promises. In
-  `X = "ab" X "!" / L "z"` with `L = L [ab] / "a" / X "y"`, the first step and
+  `L = L [ab] / "a" / X "y"` and `X = "ab" X "!" / L "z"`, with `L` declared
+  first and so the leader, the first step and
   what follows the growth, `"a" "z"`, part from the word `ab`, but on `ab` n
   times and `z` the first alternative of each `X` reads the rest of the input
   and fails at the `"!"`, and the growth of `L` then reads it again, so the cost
@@ -3232,8 +3233,9 @@ is a constant of the grammar, but a large one shows that the memo can keep that
 many results for one rule at one position: until the input is long enough for
 the parse to reach them all, the cost can grow faster than n.
 
-Outside the case of a later alternative that starts a growth, stated above, the
-first two classes are guarantees under the memoization that
+Outside the case of a later alternative that starts a growth, and under the
+hypothesis (H2k), both stated above, the first two classes are guarantees under
+the memoization that
 [Evaluations of Rules](#evaluations-of-rules) describes, the skip runs that
 [Skip Runs](#skip-runs) describes and the scan sites that
 [Scan Sites](#scan-sites) describes; an implementation or a parse that keeps
