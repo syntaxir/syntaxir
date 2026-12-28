@@ -176,7 +176,9 @@ with the list of all the hypotheses of the theorem.
    a path that ends where it reaches the alternative again is not
    committing when a call that the comparison removes as shared can
    begin with a character with which the rest of the alternative can
-   begin. *A path that the comparison ends* treats the
+   begin, or when such a call can consume input and the alternative
+   reads a capture, or the beginning of a line or of the input, that comes
+   before its end. *A path that the comparison ends* treats the
    activations beyond such an end for a cycle with one leader; a cycle
    with more than one leader and what that claim leaves aside remain,
    without an example. *Hypothesis:* (H2e) and (H2f) of
@@ -6425,7 +6427,10 @@ and the bindings that $A$ made are undone when it fails
 ([Variables](../language/predicates.md#variables)). So $A$ and $A'$ start with
 the values with which the call that starts $G$ is made, the values that the
 steps of $G$ start with. A capture that $A$ reads is made by $A$ or by the
-part of $X$ before it, which runs at $p$ in $X$ and in $X'$ alike, as the
+part of $X$ before it. When that part can consume input, no predicate or
+binding in $A$ reads such a capture, by the
+[condition](../runtime/parsing.md#conditions-for-linear-cost). Otherwise it
+runs at $p$ in $X$ and in $X'$ alike, as the
 argument below for $A$ shows of a part that makes no left call of the cycle.
 And the binding level of a body evaluation acts only on the operators that an
 Operators Rule applies, the calls inside the body carrying their own
@@ -8913,7 +8918,12 @@ is already in. $A$ is not committing for an ended path when a call that
 the comparison removes from it as shared with $A$ can begin with a
 character with which what remains of $A$ can begin, and a word of $A$ does
 not exclude an ended path once the path has consumed a character of the
-word. An expression can begin with a character when the first input that
+word. Nor is $A$ committing for an ended path when one of those calls can
+consume input and $A$, after them, can depend on what comes before the end
+of the last: when a predicate or a binding in $A$ reads a capture of its rule
+that begins before that end, when one in a rule that $A$ looks into before
+that end reads such a capture of that rule, or when $A$ evaluates `^` or `^^`
+before that end. An expression can begin with a character when the first input that
 an evaluation of it consumes, inside a lookahead or outside one, can be
 that character, as for the first characters of condition 2. An activation
 that the step holds on such a path before its end lies in the part that
@@ -8921,15 +8931,19 @@ the comparison follows, and the claim above treats it: its proof uses of
 the path only the part down to the activation.
 
 The calls that a comparison removes are the first symbols of $A$, one after
-another. Write $a_1, a_2, \ldots$ for the first symbols of $A$ that can
+another. They stand in $A$ or in the body of a rule that $A$ calls and that
+the comparison **looks into**, by taking the body of the rule for the call.
+Write $a_1, a_2, \ldots$ for the first symbols of $A$ that can
 match nothing, $A_i$ for what remains of $A$ after $a_i$, with $A_0 = A$,
 and $u_i$ for the position where $a_i$ ends in $A$, with $u_0 = p$. Call a
 call $\rho$ in the first step of $G$ an **end at $a_j$** when the step
 reaches at it the end of an ended path, so that $\rho$ is the call of the
 rule of $A$ whose body evaluates $A$ next or a call of the leader, when
 $\rho$ is made at $u_j$, when the step has evaluated each of
-$a_1, \ldots, a_j$ before $\rho$ with the steps that it takes in $A$, and
-when none of them can begin with a character with which $A_j$ can begin.
+$a_1, \ldots, a_j$ before $\rho$ with the steps that it takes in $A$,
+when none of them can begin with a character with which $A_j$ can begin, and
+when none of them can consume input or $A$ depends on nothing before the end of
+$a_j$, in the sense above.
 Let $\gamma$ be a successful activation of $\sigma$ at $q$ in the first
 step, let nothing that the step evaluates before $\gamma$ hold a successful
 activation of $\sigma$ at $q$, and let the one before $\gamma$, $\beta$,
@@ -8948,15 +8962,17 @@ or anywhere in $\rho$ when $\rho$ calls the leader.
    \ldots, a_j$ consumes nothing and holds no successful activation of a
    scanning source.
 3. Under 2, let $\rho$ call the rule of $A$, and let $A''$ be the evaluation
-   of $A$ that its body makes next, under the hypothesis on the variables
-   and the captures of the remark after *Earlier calls in the reference
-   parse*, taken of the bodies that the step evaluates down to $A''$. Then
+   of $A$ that its body makes next. Let the part of the body of that rule
+   before $A$ make no left call of the cycle. Then
    $A''$ fails in one of $a_1, \ldots, a_j$ and holds no successful
    activation of $\sigma$, or it evaluates them without consuming input and
    then $A_j$ from $t$, which takes the steps that $A_j$ took in $A$ up to
-   the variants of its calls. A successful activation of $\sigma$ in $A''$
-   then lies in a call at which the parse memoizes the rule, at the place of
-   one in $A$, and is not fresh.
+   the variants of its calls and the actions of the rules that the comparison
+   looks into before the end of $a_j$. A successful activation of $\sigma$ in
+   $A''$ then lies in a call at which the parse memoizes the rule, and the
+   innermost such call either starts after $a_j$, at the place of one in $A$,
+   and the activation is not fresh, or is one that the comparison looks into
+   before the end of $a_j$, made at $t$ in $A''$.
 4. Under 2, let $\rho$ call the leader and start a growth, and let the first
    step of that growth evaluate from $t$ a path $E$ of the bodies of the
    cycle from the call of the leader, as far as the comparison follows it.
@@ -8972,8 +8988,12 @@ or anywhere in $\rho$ when $\rho$ calls the leader.
    lies in a call that $A$ evaluates at the same position with the same
    steps, in $A_j$, unless one of the paths that the step evaluates from
    $\rho$ down to $\gamma$ is one for which $A$ is committing by deciding it
-   (case 6 of the cases above). In the first case, when the parse memoizes
-   the rule of $\sigma$, $\gamma$ is not fresh.
+   (case 6 of the cases above), or $\gamma$ is of the second kind of 3. In the
+   first case, when the parse memoizes the rule of $\sigma$, $\gamma$ is not
+   fresh.
+6. The fresh activations of $\sigma$ at $q$ of the second kind of 3 number,
+   over the whole of $\mathcal{R}$, at most a constant times the other fresh
+   activations of $\sigma$ at $q$.
 
 *Proof.* 1\. The step evaluates the symbols of $\pi$ in order, and the
 first $j$ of them are $a_1, \ldots, a_j$, each with the result and the
@@ -9012,8 +9032,48 @@ input, or that held a successful activation of a scanning source, which
 starts at or after $t$ and consumes input, would consume the character at
 $t$ first, inside a lookahead or outside one.
 
-3\. $A''$ evaluates $a_1, \ldots, a_j$ from $t$, each at $t$ by 2 as long
-as none fails. When one fails, $A''$ fails there, and by 2 it holds no
+3\. *The values that $A''$ reads.* Every variable that $A$ reads is read by
+a rule of the cycle, and every call on the way from $E_X$ to $\rho$ and to
+$A''$ is a call into the cycle that may run before input is consumed, since
+only symbols that can match nothing stand before it. So no binding of the
+variable stands before one of these calls in a body of the cycle, whether or
+not the symbols before the call consumed input here ([Left
+Recursion](../language/parser-expressions.md#left-recursion)); the bindings of
+a called rule are not visible to its caller, and those that $A$ made are undone
+when it fails. So $A$ and $A''$ start with the same values of the variables
+that $A$ reads.
+
+Let none of $a_1, \ldots, a_j$ be able to consume input. Then $t = p$. When
+the part of the body of the rule of $A$ before $A$ can consume input, $A$ reads
+no capture that begins there, by the condition under which the path that enters
+the growth again is left out. Otherwise that part starts at $p$ in both body
+evaluations and takes the same steps there, by the remark after *Earlier calls
+in the reference parse*, and its captures have the same values. So $A$ and
+$A''$ evaluate the same expression from the same position with the same values,
+and `^` and `^^` give the same in both.
+
+Let one of them be able to consume input. Then $A$ depends on nothing before
+the end of $a_j$. Before that end, $A$ evaluates $a_1, \ldots, a_j$ in order and,
+between them, choices, predicates, bindings, captures and calls that the
+comparison looks into, and no other expression that examines input, `^` and
+`^^` among them. A predicate or a binding evaluated there can read only
+captures that begin before the end of $a_j$, so it reads none, whether it
+stands in $A$ or in a rule looked into, and it reads the variables alone. So by
+induction along the two evaluations, as long as none of $a_1, \ldots, a_j$
+fails in $A''$, each predicate has the same outcome in both, each binding gives
+the same value, and each choice, option and repetition goes on alike. After the
+end of $a_j$ a predicate or a binding of $A$, or of a rule looked into, reads
+only variables and captures that begin after that end. These are made in $A_j$,
+at the same positions in both, and one that is not made is `nil` in both. A
+capture does not leave its rule. What a rule looked into builds with its action
+can differ, since the action can read a capture that holds one of $a_1, \ldots,
+a_j$; an action cannot fail its rule, and an error in it ends the parse
+([Types and Errors](../language/actions.md#types-and-errors)), and the value
+reaches a predicate or a binding of a caller only through a capture that holds the call, which begins
+before the end of $a_j$ and is not read.
+
+*The steps.* $A''$ evaluates $a_1, \ldots, a_j$ from $t$, each at $t$ by 2 as
+long as none fails. When one fails, $A''$ fails there, and by 2 it holds no
 successful activation. Otherwise it evaluates $A_j$ from $t$, where $A$
 evaluated it. $A$ makes no left call of the cycle and evaluates its
 scanning sources only inside calls that are memoized at the call and read
@@ -9025,9 +9085,16 @@ reads no growth that was open before it started ([Lemma 2 of the
 memoization proof](memoization.md#lemma-2-reading-an-open-growth)). The
 same holds of the calls of $A_j$ in $A$. So the two evaluations of $A_j$
 read the same input, the same values and no growing result that differs,
-and take the same steps up to the variants of their calls, as $A$ and $A'$
-do in that remark. A successful activation $\gamma''$ of $\sigma$ in $A''$
-then lies in $A_j$, in a call $c''$ at which the parse memoizes the rule,
+and take the same steps up to the variants of their calls and the actions named
+above, as $A$ and $A'$ do in that remark. A successful activation $\gamma''$ of
+$\sigma$ in $A''$ then lies in $A_j$ or in such an action. $A$ evaluates its
+scanning sources only inside calls that are memoized at the call, so
+$\gamma''$ lies in one; let $c''$ be the innermost. When $c''$ is a call that
+the comparison looks into before the end of $a_j$, only symbols that match
+nothing at $t$ stand before it in $A''$, so it is made at $t$: this is the
+second kind. Otherwise $c''$ lies in $A_j$ and starts after the end of $a_j$,
+since a call that starts before that end and holds an evaluation after it is
+one that the comparison looks into,
 and the call $c$ at its place in $A$ ended before $G$ started. The proof
 of 1 of *Fresh roots inside a growth* applies to $c$ and $c''$, of which
 it uses that they take the same steps and that a read inside $c$ of a
@@ -9083,7 +9150,7 @@ $\gamma$ lies in its first step, which evaluates the body of the leader from
 $t$, down to $\gamma$ along a path $E$ of the bodies of the cycle from the
 call of the leader. A path that reaches $A$ again or a call of the leader
 before it examines input is not compared: the first holds $\gamma$ only in
-an evaluation of $A$ at $t$, to which the proof of 3 applies, and the second
+an evaluation of $A$ at $t$, to which 3 and its proof apply, and the second
 reads the seed of the first step, which fails. Otherwise the comparison
 follows $E$. When it follows $E$ down to $\gamma$, 4 gives the statement.
 When it ends $E$ before $\gamma$, $\gamma$ lies beyond the call where it
@@ -9096,8 +9163,73 @@ as in the proof of 3 of *The first step after an entered alternative*, and
 starts before $O$. Otherwise $\hat{c}$ lies inside $O$, and $O$ inside the
 evaluation of the symbol of $A_j$ that holds $\hat{c}$, of $A''$ in 3 or of
 $a_{j+1}, \ldots, a_i$ in 4, which takes the steps of the one in $A$; the
-same holds of the evaluation at the place of $O$ there. So $\gamma$ is not
-fresh. $\square$
+same holds of the evaluation at the place of $O$ there, unless $O$ is a call of
+$A''$ that the comparison looks into before the end of $a_j$. No call at which
+the parse memoizes the rule lies between $\gamma$ and its owner call, so
+$\gamma$ is then of the second kind. Otherwise $\gamma$ is not fresh.
+
+6\. Let $\gamma$ be fresh and of the second kind, with the owner call $O$, the
+call of a rule $Q$ that the comparison looks into before the end of $a_j$, made
+at $t$ in $A''$. The evaluation $O_A$ at its place in $A$ starts at a position
+$p_O$ with $p \le p_O \le t$, since the place lies before the end of $a_j$, and
+holds the activation $\beta_O$ at the place of $\gamma$, at $q$, after the end of
+$a_j$. $O$ and $O_A$ have the same level restriction and the same values of the
+variables that $Q$ reads, by 3. $O_A$ reads no growth open at its start, as in
+the proof of 3, as $O$, which is an owner call, reads none. If $p_O$ were $t$,
+$O_A$ would have a key of the class of $O$ and start before it, and $\gamma$
+would not be fresh. So $p_O < t$.
+
+Let $Z$ be the first evaluation in $\mathcal{R}$ of the class of $O_A$. It has
+the key of $O_A$ up to the variant and, like it, reads no growth open at its
+start, so it takes the same steps up to the variants of the calls, and it holds
+a successful activation $\zeta$ of $\sigma$ at $q$ at the place of $\beta_O$. No
+call at which the parse memoizes the rule lies between $O$ and $\gamma$, so none
+lies between $Z$ and $\zeta$, and $\zeta$ is fresh. Take $\zeta$ for $\gamma$.
+
+*How many $\gamma$ give one $\zeta$.* The body of $Q$ takes in $Z$ the steps that
+it takes in $O_A$, so the end of $a_j$ is a place in the evaluation $Z$, and $t$
+is the position there. The place is one that a comparison reaches from the start
+of the body of $Q$ by at most sixteen removed calls and by looking into calls
+without a way back to a rule whose body it is in, so it is one of a constant
+number of places. $\zeta$ and the place give $t$, and with the rule, the level
+restriction and the values of the variables, which are those of $Z$, the class of
+$O$. A fresh activation has the first evaluation of its class for its owner call,
+so the class gives $O$, and $\gamma$ is the activation in $O$ at the place that
+$\zeta$ has in $Z$. So at most a constant number of the $\gamma$ give one
+$\zeta$.
+
+*The chain ends.* $\zeta$ can itself be of the second kind, at an end at some
+$a'_{j'}$, for an alternative $A'$ that the comparison looks from into $Q$. By 2
+nothing that $Z$ evaluates before the place of the end of $a'_{j'}$ then consumes
+input. But up to the place of the end of $a_j$ it consumes the input from $p_O$
+to $t$, which is not empty. So the first place comes before the second in the
+steps of $Z$. The evaluation of $Q$ that $\zeta$ gives in its turn takes, up to
+these places, the steps of $Z$, by 3, so the places come earlier and earlier
+along one sequence of steps as the step is repeated. There is a constant number
+of places, so after a constant number of repetitions the fresh activation is not
+of the second kind. Each repetition gives one activation from at most a constant
+number, which proves 6. $\square$
+
+The grammar
+
+```sxir
+@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = c:T ("c" &{text($c) == "-"})? V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+```
+
+shows what the condition on what $A$ reads is for. On `-cb` $k$ times and `n`,
+the first alternative of `X` at a `-` matches the option and calls `V` after the
+`c`, which leads to `X` at the next `-`. After it fails, the growth of `R` calls
+`X` at the `c`, where `c` holds no text, so the option matches nothing and `V` is
+called at the `c`, where `W` scans the rest: 17680, 65344 and 250752 units for $k$
+= 100, 200 and 400. The comparison removes `T`, which can consume the `-`, and the
+predicate reads a capture that holds it, so the grammar fails condition 2.
 
 The claim leaves open a path that the first step of a growth started at
 an end evaluates and that $A$ decides: the two start at different
@@ -19598,10 +19730,8 @@ hypothesis.
   without those conditions. No example is known.
 - (H2c) *An entered alternative after a left call* (step 1). The
   conclusion of (H2b), when the part of the body of $X$ before $A$ makes
-  a left call of the cycle, or when the bodies between the two
-  evaluations of $A$ read a variable or a capture with other values in
-  the second. The remark after *Earlier calls in the reference parse*,
-  on which the proof of (H2b) rests, takes the contrary as its
+  a left call of the cycle. The remark after *Earlier calls in the reference
+  parse*, on which the proof of (H2b) rests, takes the contrary as its
   hypothesis. No example is known.
 - (H2d) *An entered alternative in a later step of a nested growth*
   (step 1). The conclusion of (H2b), in a cycle with more than one
@@ -19616,8 +19746,12 @@ hypothesis.
   the first step of the growth $G$ of (H2b) reach $A$ again, or
   a leader whose body it is already in, on a path that has examined only
   what can match nothing, and let $\gamma$ start after that place. Then
-  $\gamma$ is no fresh root. *A path that the comparison ends* proves it
-  for a cycle with one leader, apart from (H2f). No example is known:
+  $\gamma$ is no fresh root, unless it is of the second kind of *A path that the
+  comparison ends*, whose number 6 of that claim bounds by a constant times that
+  of the other fresh roots at $q$. That claim proves it
+  for a cycle with one leader when the part of the body of $X$ before $A$ makes
+  no left call of the cycle, the case that (H2c) leaves out, apart from (H2f).
+  No example is known:
   condition 2 refuses the grammars of cases 2 and 3.
 - (H2f) *A path that the alternative decides at such an end* (step 1).
   The conclusion of (H2e), in a cycle with one leader, when the call at
@@ -19901,7 +20035,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    or where a word excludes a path that has consumed a character of the
    word. *A path that
    the comparison ends* shows that an activation beyond such an end is
-   no fresh root, in a cycle with one leader, apart from a path that the
+   no fresh root or one of a kind whose number the others bound, in a
+   cycle with one leader, for an alternative with no left call before it
+   in its rule, apart from a path that the
    alternative decides in the first step of a growth started at the
    end. No
    activation follows a read of the seed in a step of that growth (*No
