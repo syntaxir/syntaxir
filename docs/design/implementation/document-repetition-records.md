@@ -57,11 +57,11 @@ the size of their elements, not the live heap; the limit is the least memory lim
 
 | Statements | Units of the first parse, both | Units of the reparse, all runs | Units of the reparse, seeded | Retained bytes, all runs | Retained bytes, seeded | Least memory limit, both |
 |---:|---:|---:|---:|---:|---:|---:|
-| 100 | 2,006 | 119 | 20 | 43,128 | 51,296 | 110,820 |
-| 1,000 | 20,006 | 1,019 | 20 | 425,144 | 498,904 | 967,072 |
-| 10,000 | 200,006 | 10,019 | 20 | 4,184,496 | 4,905,392 | 9,482,856 |
+| 100 | 2,006 | 119 | 20 | 43,128 | 50,440 | 110,820 |
+| 1,000 | 20,006 | 1,019 | 20 | 425,144 | 497,256 | 967,072 |
+| 10,000 | 200,006 | 10,019 | 20 | 4,184,496 | 4,904,608 | 9,482,856 |
 
-The reparse becomes independent of n. The records cost about 72 to 82 bytes for each element, 17% to 19% of what the
+The reparse becomes independent of n. The records cost about 72 to 73 bytes for each element, 17% of what the
 Document retains without them. This command prints the seeded columns and checks the units:
 
 ```sh
