@@ -15994,14 +15994,15 @@ $g$, $\alpha$ first, neither of them inside a call of a rule that calls no
 rule, outside case 5 and the dropped steps, and let $N$ be the innermost
 evaluation that contains both.
 
-1. If $N$ is not a growth, $\alpha$ lies in a growth of a leader $R$ at $p$
+1. If $N$ is not a growth, the pair has a gap (*Gaps* in Lemma 4), in a growth
+   below $N$, or $\alpha$ lies in a growth of a leader $R$ at $p$
    that the abandoned unit $w$ of the restarts starts with a call that it
    shares with its continuation, and the continuation calls $R$ at $p$ again
    in the same step of the innermost growth at $p$ that contains $N$, where
    $R$ grows again.
 2. If $N$ is a growth at $p$, with $\alpha$ in its step $j$ and $\alpha'$ in a
    later step, then either $\alpha'$ is in the second case of *Repeats inside
-   a growth*, or the pair has a gap (*Gaps* in Lemma 4), or $w$ starts at $p$ and $\alpha$ lies in a growth of a leader
+   a growth*, or the pair has a gap, or $w$ starts at $p$ and $\alpha$ lies in a growth of a leader
    at $p$ that $w$ starts with a call that it shares with its continuation, in
    step $j$, and reaches $q \ge e_{j+1}$.
 
@@ -16010,7 +16011,8 @@ call of a rule that the parse does not memoize, a call of a leader that grows
 at $p$, or a call in a context of growths at $p$; a call of a rule that the
 parse memoizes, made in it at another position or outside a context of
 growths, is answered or is a memoized evaluation or a growth at another
-position, whose activations lie in no family region of $g$. In the
+position, whose activations lie in no family region of $g$. Let the pair have
+no gap. In the
 first case the restarts give $w$, a unit, since no dropped step lies on the
 path. If $\alpha$ and $\alpha'$ are direct in one body evaluation, the proof
 of *Direct activations* applies, since $N$ lies in that body below every call,
@@ -16036,13 +16038,15 @@ step $j$ at $q \ge e_{j+1}$. $\square$
 inside a family*, call $\alpha$ and $\alpha'$ **consecutive** when no successful
 activation of $\sigma$ at $q$ in the family region of $g$, outside calls of
 rules that call no rule and outside the dropped steps, starts after $\alpha$
-and before $\alpha'$. Then the second alternative of item 2 does not hold for
+and before $\alpha'$. Then the last alternative of item 2 does not hold for
 consecutive $\alpha$ and $\alpha'$: if $N$ is a growth, $\alpha'$ is in the
 second case of *Repeats inside a growth*.
 
 This leaves out a pair with a loose $\alpha$ (*Gaps* in Lemma 4), of
-which each growth $N$ gives at most one: $\alpha$ is then the last of its
-activations in the second step of $N$, whose seed is empty.
+which each growth in which $\alpha$ is loose gives at most one: $\alpha$ is then
+the last of its activations in the second step of that growth, whose seed is
+empty. When $N$ is no growth, that growth lies below $N$, and the only gap of a
+consecutive pair is this one too.
 
 *Proof.* The pair has no other gap. The proof of 1 and 2 of *Gaps in the
 reference parse* takes from a gap after step $j$, or from a loose $\alpha$ with a
@@ -16099,7 +16103,8 @@ context* states.
 So the activations of $\sigma$ at $q$ in the family region of $g$, outside
 calls of rules that call no rule, case 5 and the dropped steps, in the order
 in which they start, form consecutive pairs of two kinds, apart from those with a
-loose first one, at most one for each growth of the family. In the first kind of
+loose first one, at most one for each growth of the family, which the count below
+charges to that growth. In the first kind of
 *Repeats inside a family*, the pair lies in one step of the innermost growth
 at $p$ that contains it, and comes from two growths of one leader that the
 step starts at $p$, at most $c_5$ of them for each step (*Calls in a context
@@ -16110,7 +16115,8 @@ at most a constant after $p$. So, by induction on the depth of the growths at
 $p$, which have distinct pairs of a leader and a binding level, one step holds at most a constant of them:
 the earlier activation of each pair in the step lies in one of the at most
 $c_5$ growths that the step starts at $p$, each of which holds at most a
-constant by the induction. This holds in the steps that the claims at $p$
+constant by the induction and gives at most one pair with an activation loose in
+it. This holds in the steps that the claims at $p$
 leave out too, whose parts at $p$ can examine the input far from $p$. When
 $q$ is more than a constant after $p$, the steps of one growth in the family
 that hold such an activation are the first of them, the constant number of
