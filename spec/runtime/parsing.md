@@ -2939,9 +2939,14 @@ a rule that calls no rule, nor cheap as one, and the rule is no scan-only rule.
 applies. A rewrite replaces one expression by another; it removes or regroups
 parts of the expression and adds none: no call, predicate, action, recovery,
 stream, Operators Rule or `#missing`, and a call is inside a discard, a
-lookahead or an `#atomic` after a rewrite exactly when it was before. Every rewrite shortens the expression or lowers its number of
-alternatives, repetitions or attributes, so rewriting ends. The rewrites are
-these, each only under the conditions given here and below.
+lookahead or an `#atomic` after a rewrite exactly when it was before. Every
+rewrite shortens the expression or lowers its number of alternatives,
+repetitions or attributes, so rewriting ends. The skip expression of a recovery
+stays as written, since a parser decides on the written skip which of its
+repetitions are [skip-run sites](#skip-runs): in `([a]+)*` the repetition
+`[a]+` is none, and a skip that the view made `[a]*` would count as a reused
+skip. The rewrites are these, each only under the conditions given here and
+below.
 
 | Rewrite | Replaces | Conditions |
 |:--|:--|:--|
