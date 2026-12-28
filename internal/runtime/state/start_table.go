@@ -32,8 +32,9 @@ func (t *startTable) marked(pos int) bool {
 
 // mark marks pos, a position that the input whose held units are those of [floor, loaded) holds; the
 // first mark takes the table into use, with the words of the whole input if whole reports that the
-// parse has it, and otherwise the words grow with the positions marked. A position before the floor is one that the parse dropped, where it
-// makes no later call, so its mark is not kept.
+// parse has it, and otherwise the words grow with the positions marked. A position before the floor is
+// one that the parse dropped, and its mark is not kept: a stream makes no later call there, and a
+// reader parse of the engine keeps the marks that it still needs in its anchors.
 func (t *startTable) mark(pos, floor, loaded int, whole bool) {
 	if !t.on {
 		t.on, t.base = true, floor&^63

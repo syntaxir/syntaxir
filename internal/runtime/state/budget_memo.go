@@ -155,9 +155,11 @@ func (p *Parser) MemoGet(k MemoKey) (*MemoEntry, bool) {
 		defer p.FreeEnd(p.FreeBegin(true))
 	}
 	t := p.Memo
-	i := t.slotOf(k.Pos - t.Base)
+	i := t.slot(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
-		return nil, false
+		if i = t.entrySlot(k.Pos - t.Base); i < 0 {
+			return nil, false
+		}
 	}
 	scan := memoScan
 	if ident {
@@ -218,7 +220,10 @@ func (p *Parser) MemoPut(k MemoKey, e *MemoEntry) *MemoEntry {
 	if i < 0 {
 		return e
 	}
-	i = t.place(p, k.Pos, i)
+	at := i
+	if i = t.slot(i); i >= len(t.Slots) {
+		i = t.place(p, k.Pos, at)
+	}
 	slots := t.Slots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
