@@ -5,19 +5,20 @@
 //
 // For each workload it generates the Go parser of the grammar with -types -recognize -lib import, once
 // with the limit controls and once without (-no-limits), builds the program internal/bench/settingsprobe
-// for it, and counts the instructions that the process retires while it calls ParseValue, and while
-// it calls Recognize, on the workload's input 0 and N times after a first call, with the collector off
-// and one P. The difference is the work of N calls alone. Each count is taken twice; the two must agree
+// for it, and counts the instructions that the process retires while it calls ParseValue, while it
+// calls Parse and while it calls Recognize, on the workload's input 0 and N times after a first call, with
+// the collector off and one P. The difference is the work of N calls alone. Each count is taken twice; the two must agree
 // within 0.5%, and a row where they do not is marked and fails the command. The values are those that
 // ParseValue builds (package internal/bench/valuecount): the objects of struct, node, error and
 // missing types that the result reaches. Each row gives, per call,
 //
 //	typed    instructions of ParseValue
+//	node     instructions of Parse
 //	rec      instructions of Recognize
 //	values   values built
 //	per-value  (typed − rec) / values
 //
-// and the instructions per byte of input of both, in code points and in bytes (WithUnit(Bytes)).
+// and the instructions per byte of input of the three, in code points and in bytes (WithUnit(Bytes)).
 // With -compare FLAG every row is measured twice, with FLAG off and on (at 1), against the setting
 // that -optimize, -opt and -no-opt give.
 //
@@ -78,8 +79,9 @@ var workloads = []workload{
 
 const defaultWorkloads = "json,csv,xml,calc,calclr,minilang"
 
-// The APIs that a row measures: the typed parse and the recognizer, in code points and in bytes.
-var probeAPIs = []string{"parse-value", "recognize", "parse-value-bytes", "recognize-bytes"}
+// The APIs that a row measures: the typed parse, the node parse and the recognizer, in code points and in
+// bytes.
+var probeAPIs = []string{"parse-value", "parse", "recognize", "parse-value-bytes", "parse-bytes", "recognize-bytes"}
 
 // spreadLimit is the largest relative difference of the two counts of one call that a row accepts.
 const spreadLimit = 0.005
@@ -116,10 +118,12 @@ type Row struct {
 	Unit     string `json:"unit"`
 	Bytes    int    `json:"bytes"`
 	Values   int64  `json:"values"`
-	// Typed and Rec are the instructions of one call of ParseValue and of Recognize.
+	// Typed, Node and Rec are the instructions of one call of ParseValue, of Parse and of Recognize. The
+	// prototype has no node parse, so its rows leave Node 0.
 	Typed float64 `json:"typed"`
+	Node  float64 `json:"node,omitempty"`
 	Rec   float64 `json:"rec"`
-	// Spread is the larger relative difference of the two counts of either call.
+	// Spread is the largest relative difference of the two counts of a call.
 	Spread float64 `json:"spread"`
 }
 
@@ -202,8 +206,8 @@ func run() error {
 	}
 	var rows []Row
 	unstable := false
-	fmt.Printf("%-9s %-9s %-10s %8s %10s %12s %12s %10s %9s %9s %7s  %s\n",
-		"workload", "limits", "unit", "bytes", "values", "typed", "rec", "per-value", "typed/B", "rec/B", "spread", "setting")
+	fmt.Printf("%-9s %-9s %-10s %8s %10s %12s %12s %12s %10s %9s %9s %9s %7s  %s\n",
+		"workload", "limits", "unit", "bytes", "values", "typed", "node", "rec", "per-value", "typed/B", "node/B", "rec/B", "spread", "setting")
 	for _, w := range chosen {
 		in := w.input()
 		inPath := filepath.Join(dir, w.name+".in")
@@ -226,9 +230,9 @@ func run() error {
 					if !row.Limits {
 						lim = "no-limits"
 					}
-					fmt.Printf("%-9s %-9s %-10s %8d %10d %12.0f %12.0f %10.1f %9.1f %9.1f %6.2f%%  %s%s\n",
-						row.Workload, lim, row.Unit, row.Bytes, row.Values, row.Typed, row.Rec, row.PerValue(),
-						row.Typed/float64(row.Bytes), row.Rec/float64(row.Bytes), 100*row.Spread, row.Setting, mark)
+					fmt.Printf("%-9s %-9s %-10s %8d %10d %12.0f %12.0f %12.0f %10.1f %9.1f %9.1f %9.1f %6.2f%%  %s%s\n",
+						row.Workload, lim, row.Unit, row.Bytes, row.Values, row.Typed, row.Node, row.Rec, row.PerValue(),
+						row.Typed/float64(row.Bytes), row.Node/float64(row.Bytes), row.Rec/float64(row.Bytes), 100*row.Spread, row.Setting, mark)
 				}
 			}
 		}
@@ -299,12 +303,16 @@ func measure(root, dir string, w workload, s setting, limits bool, inPath string
 		if err != nil {
 			return nil, err
 		}
+		node, sn, err := perCall("parse" + suffix)
+		if err != nil {
+			return nil, err
+		}
 		rec, sr, err := perCall("recognize" + suffix)
 		if err != nil {
 			return nil, err
 		}
 		rows = append(rows, Row{Workload: w.name, Setting: s.String(), Limits: limits, Unit: unit, Bytes: size,
-			Values: values, Typed: typed, Rec: rec, Spread: max(st, sr)})
+			Values: values, Typed: typed, Node: node, Rec: rec, Spread: max(st, sn, sr)})
 	}
 	return rows, nil
 }

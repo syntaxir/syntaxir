@@ -454,14 +454,15 @@ the matching that `Recognize` of the same parser does (design record 102, "Perfo
 workload (JSON, CSV, XML, the two calculators and minilang, with the inputs of their benchmark workloads) it generates
 the Go parser with `-types -recognize -lib import`, with the limit controls and without them, and builds a program
 that calls it. It counts the instructions that the process retires for 0 and for N calls (20 by default) after a
-first call, with `GOGC=off` and `GOMAXPROCS=1`, twice each, for `ParseValue` and for `Recognize`, in code points and in
-bytes. The difference over N is the work of one call. A row whose two counts of a call differ by more than 0.5% is
+first call, with `GOGC=off` and `GOMAXPROCS=1`, twice each, for `ParseValue`, `Parse` and `Recognize`, in code points
+and in bytes. The difference over N is the work of one call. A row whose two counts of a call differ by more than 0.5% is
 marked `UNSTABLE` and fails the command.
 
 The values V are the distinct objects of struct, node, error and missing types that the result of `ParseValue`
 reaches (`internal/bench/valuecount`); lists and scalars belong to the object that holds them. The figure of the row is
 (typed − recognize) / V. It also holds what the typed parse does beyond values that `Recognize` does not do, so read
-it with the instructions per byte of both, which the row gives too.
+it with the instructions per byte of both, which the row gives too. The row also gives the instructions of `Parse`, which
+builds nodes, for a comparison of its settings with those of the typed parse; no figure derives from it.
 
 ```bash
 go run ./bench/value-instructions                                  # every workload in the default profile

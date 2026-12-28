@@ -22,6 +22,7 @@ var settingsProbeAPIs = map[string]string{
 	"parse":             "func(in string) error { _, err := gen.Parse(in); return err }",
 	"recognize":         "func(in string) error { return gen.Recognize(in) }",
 	"parse-value-bytes": "func(in string) error { _, err := gen.ParseValue(in, gen.WithUnit(gen.Bytes)); return err }",
+	"parse-bytes":       "func(in string) error { _, err := gen.Parse(in, gen.WithUnit(gen.Bytes)); return err }",
 	"recognize-bytes":   "func(in string) error { return gen.Recognize(in, gen.WithUnit(gen.Bytes)) }",
 	// The variants of the hand-lowered prototype of design record 102 (internal/bench/typedproto/json).
 	"parse-value-lowered":        "func(in string) error { _, err := gen.ParseValueLowered(in); return err }",
