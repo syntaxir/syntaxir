@@ -681,6 +681,7 @@ func (p *Parser) ctxStore(pos, gp int, h ctxHeadKey, ds []sdep, slot *ctxSlot) {
 	}
 	slot.deps = ds
 	t.bytes += ctxSlotBytes + uint64(len(ds))*sdepBytes + uint64(len(slot.env))*anyBytes + uint64(len(slot.exp))*expIDBytes
+	t.bytes += ctxRecordBytes(slot.e)
 	link := set.first(k, rest)
 	for x := link; x != nil; x = x.next {
 		p.spendMemo()

@@ -57,6 +57,15 @@ const (
 // (the generated tslabs), whose storage the memory check reads.
 type memoryCounter interface{ MemoryBytes() uint64 }
 
+// ctxRecordBytes returns the bytes of the result e that a context table holds, and zero for nil, as
+// the outcome of a lookahead has.
+func ctxRecordBytes(e *ctxRes) uint64 {
+	if e == nil {
+		return 0
+	}
+	return uint64(unsafe.Sizeof(ctxRes{}))
+}
+
 // attachMemory makes the memory check of c read the counters and buffers of p. With a finite
 // limit, p takes no partially used chunk or stack from an earlier parse, so the count does not
 // depend on what a pooled parser was used for. The memo table is read whole: a pooled table

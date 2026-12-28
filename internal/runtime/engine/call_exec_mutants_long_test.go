@@ -886,3 +886,13 @@ func TestContextRecordMemoryMutantsFail(t *testing.T) {
 			"^TestContextResultRecordCounted$", tests},
 	})
 }
+
+// TestLibraryContextRecordMemoryMutantsFail binds the count of the results that the context tables of
+// the Go library hold.
+func TestLibraryContextRecordMemoryMutantsFail(t *testing.T) {
+	runPrintedMutants(t, "pkg/runtime/libgo/context_table.go", []printedMutant{
+		{"a context table does not count its results",
+			[]printedEdit{{"\tt.bytes += ctxRecordBytes(slot.e)\n", ""}},
+			"^TestContextResultRecordCounted$", []string{"syntaxir.dev/sxir/pkg/runtime/libgo"}},
+	})
+}
