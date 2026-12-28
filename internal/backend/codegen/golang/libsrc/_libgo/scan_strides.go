@@ -70,9 +70,10 @@ type scanCross struct {
 
 // scanWalk is the state of the walk that reached the scan hot span: whether its site was hot,
 // its position and count at its last call of scanReach and the stride position it crosses next, the
-// crossings it passed without a record and, once it took a record (hit), the record, its own count
-// at the crossing of the record and the end of the input it examined between its last crossing
-// without a record and that one.
+// crossings it passed without a record, but those that it dropped below the commit point (scanTrim)
+// with the end of the input that it examined before them (past), and, once it took a record (hit),
+// the record, its own count at the crossing of the record and the end of the input it examined
+// between its last crossing without a record and that one.
 type scanWalk struct {
 	hot, hit    bool
 	q, n, next  int
@@ -80,6 +81,7 @@ type scanWalk struct {
 	own         int
 	hitExamined int
 	cross       []scanCross
+	past        int
 	exam        scanExam
 }
 
@@ -158,7 +160,7 @@ func (p *Parser) scanReach(site, start, count int) (int, int) {
 	}
 	if count == span {
 		w.hot, w.hit = p.skipOn() && p.RunHot(site), false
-		w.cross = w.cross[:0]
+		w.cross, w.past = w.cross[:0], 0
 		if !w.hot {
 			return count, math.MaxInt
 		}
@@ -186,6 +188,24 @@ func (p *Parser) scanReach(site, start, count int) (int, int) {
 	return p.scanCrossing(site, p.Pos, count, count)
 }
 
+// scanTrim drops the crossings of the walk in progress below the commit point, where no walk looks a
+// record up, so that a walk that commits as it goes holds the crossings since its last commit point
+// and not those of the whole run. The walk examined the input before them all the same (past). A
+// walk commits at its own position, so no more than the crossing there is kept and moved down.
+func (p *Parser) scanTrim(w *scanWalk) {
+	if p.skipMut(scanStoreBelow) {
+		return
+	}
+	n := 0
+	for n < len(w.cross) && p.dropsRecord(w.cross[n].off) {
+		w.past = max(w.past, w.cross[n].examined)
+		n++
+	}
+	if n > 0 {
+		w.cross = w.cross[:copy(w.cross, w.cross[n:])]
+	}
+}
+
 // scanCrossing looks up the record of the crossing at off of the walk in progress, which had
 // matched at characters there and has matched count now (scanReach).
 func (p *Parser) scanCrossing(site, off, at, count int) (int, int) {
@@ -205,6 +225,7 @@ func (p *Parser) scanCrossing(site, off, at, count int) (int, int) {
 		}
 		return at + rec.count, math.MaxInt
 	}
+	p.scanTrim(w)
 	w.cross = append(w.cross, scanCross{off: off, count: at, examined: p.scanExamCut(w)})
 	if p.skipMut(scanStartRecords) {
 		return count, math.MaxInt
@@ -253,7 +274,7 @@ func (p *Parser) scanStore(site, count int) *scanRun {
 		}
 		examined = max(examined, c.examined)
 	}
-	p.scanExamEnd(w, examined)
+	p.scanExamEnd(w, max(examined, w.past))
 	return run
 }
 
