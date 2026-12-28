@@ -14,16 +14,6 @@ import "math"
 // position in the chain, one step each; only a store of an existing key does that.
 const memoScan = 32
 
-// docOnlyScan is how many entries of a position's chain a lookup of a rule that only a Document
-// parse memoizes (MemoKey.DocOnly) walks. It finds no entry beyond them and builds no hash index for
-// them: a miss is always sound, because the rule is then evaluated, and that evaluation counts as a
-// parse from scratch counts it. A lookup therefore costs at most docOnlyScan comparisons of keys whose
-// strings are compared by the assignments that bound them (identEqual), a constant, and what a miss
-// costs is bounded by the evaluation that replaces the hit.
-// Entries of the rule beyond the first docOnlyScan of a chain are evaluated again, and a store
-// that finds none of them adds a new entry in front.
-const docOnlyScan = memoScan
-
 // memoIndex finds the entry of a long chain by the hash of its key. It is open
 // addressing over a Go map: the entry for a key lives at its hash or at the next
 // free hash above, and entries are never removed (a position is dropped as a
@@ -37,7 +27,8 @@ type memoIndex[E any] map[uint64]*E
 // the library has no such mode and passes false. It also returns the number of
 // string bytes hashed, which hashing the key of a record of a skip run charges; a
 // memo lookup charges nothing for its hash. Keys that are equal as interface
-// values have equal hashes.
+// values have equal hashes. A string that an assignment of a Document parse bound (assigned)
+// is hashed by the stamp of the assignment, by which it is compared (identEqual), at a constant cost.
 func memoKeyHash(rule, min int32, silent bool, env []any) (h uint64, bytes int) {
 	h = 14695981039346656037
 	mix := func(x uint64) { h = (h ^ x) * 1099511628211; h ^= h >> 29 }
@@ -56,6 +47,8 @@ func memoKeyHash(rule, min int32, silent bool, env []any) (h uint64, bytes int) 
 				mix(uint64(v[i]))
 			}
 			bytes += len(v)
+		case assigned:
+			mix(v.stamp)
 		case int:
 			mix(uint64(v))
 		case int64:

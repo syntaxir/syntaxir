@@ -132,6 +132,10 @@ type Parser struct {
 	Created []*valueimpl.Node
 	// MemoAll requests memoizing transient rules (rule.transient) too (used by Document).
 	MemoAll bool
+	// Reach is the number of assignments that the Document's memo table had stamped when the parse
+	// started (MemoTable.Assignments), 0 outside a Document and in its first parse: an entry whose key
+	// holds one of them is out of reach (outOfReach).
+	Reach uint64
 	// NoPlain keeps call sites from calling InvokePlain directly for plain rules, which the Core IR's
 	// Policy.Plain (bytecode RuleInfo.Plain) decides, so that every rule call goes through Call. It is set when MemoAll is (plain rules are then
 	// memoized) and when tracing (Call reports the calls), before the parse runs. Every backend
@@ -284,7 +288,7 @@ type MemoKey struct {
 	MissingSilent  bool // insertion-disabled lookahead has its own LR seeds
 	// DocOnly is set for the key of a rule that only a Document parse memoizes (rule.docOnlyMemo): a
 	// controlled lookup of it finds an entry only if the values of the key are the entry's, a string
-	// bound by the same assignment (identEqual), and none beyond the first docOnlyScan entries of a chain.
+	// bound by the same assignment (identEqual).
 	// It shares a word with MissingSilent, so it adds nothing to the memory a key holds.
 	DocOnly bool
 	// Env holds the values of the variables the rule reads (rule.vars) when it is called, or nil.

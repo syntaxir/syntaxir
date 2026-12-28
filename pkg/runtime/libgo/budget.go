@@ -206,10 +206,9 @@ func (p *Parser) countsMemory() bool { return usedFeatures&featureBudget != 0 &&
 // controls (memoGetControlled, memoPutControlled), as the engine's memo does whenever the parse has
 // a control: one with a memory limit, or one that counts logical compute units. A rule that only a
 // Document memoizes is then looked up by the assignments of the strings of its key at a constant cost
-// (identEqual) and in the first docOnlyScan entries of a chain, so that its hits, and with them the
-// units the parse counts, are those of the engine. A Document parse takes them without a control
-// too: the walk drops the entries that lag behind, which bounds the history the Document retains,
-// and that bound does not depend on a limit.
+// (identEqual), so that its hits, and with them the units the parse counts, are those of the engine. A
+// Document parse takes them without a control too: the walk drops the stale entries (unlinkStale), which
+// bounds the history the Document retains, and that bound does not depend on a limit.
 func (p *Parser) memoControlled() bool {
 	return p.Document != nil || p.countsMemory() || usedFeatures&featureBudget != 0 && p.units.on
 }
@@ -465,34 +464,45 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 // index of the position, so it costs at most a constant plus the size of the key.
 func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *memoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
-	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
+	// the strings of keys (identEqual).
 	t := &p.memo
 	i := t.slot(pos)
 	if i >= len(t.slots) {
 		return nil
 	}
-	scan := memoScan
-	if ident {
-		scan = docOnlyScan
-	}
-	link := p.unlinkLagged(i, &t.slots[i], scan)
+	link := p.unlinkStale(&t.slots[i], memoScan)
 	for e := t.slots[i]; e != nil && e != *link; e = e.next {
 		if e.rule == int32(rule) && e.min == int32(min) && p.keyMatches(e.key(), key, ident) {
 			return e
 		}
 	}
-	if *link == nil || ident {
+	ix := p.memoChainIndex(i, link)
+	if ix == nil {
 		return nil
 	}
-	p.unlinkLagged(i, link, -1)
+	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *memoEntry) bool {
+		return x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
+	})
+	return x
+}
+
+// memoChainIndex returns the index of the chain at the slot i, for a walk that passed the first memoScan
+// entries and stopped at link, or nil if no entry stands behind them. The walk that builds the index
+// removes the stale entries of the rest of the chain first, so that the index holds none. An index
+// belongs to one parse (memoTable.dropIndexes), during which no entry becomes stale: while the
+// position has one, nothing is left to remove.
+func (p *Parser) memoChainIndex(i int, link **memoEntry) memoIndex[memoEntry] {
+	t := &p.memo
 	if *link == nil {
 		return nil
 	}
-	ix := indexAt(&t.index, &t.indexBytes, i, t.slots[i], func(e *memoEntry) *memoEntry { return e.next }, entryHash)
-	_, x := ix.probe(keyHash(int32(rule), int32(min), key), func(x *memoEntry) bool {
-		return x.rule == int32(rule) && x.min == int32(min) && keysEqual(x.key(), key)
-	})
-	return x
+	if ix := t.index[i]; ix != nil {
+		return ix
+	}
+	if p.unlinkStale(link, -1); *link == nil {
+		return nil
+	}
+	return t.indexAt(i)
 }
 
 // lagged reports whether a lookup treats e as a miss because it lags behind more than pendingEditLimit
@@ -501,27 +511,39 @@ func (p *Parser) lagged(e *memoEntry) bool {
 	return p.gen-e.vgen() > pendingEditLimit
 }
 
-// unlinkLagged removes from the chain at the slot i, starting at the link, the entries that lag behind
-// (lagged) among the next limit entries that do not, or among all of them if limit is negative, and
-// reports where the walk ends: the link before the first entry it did not visit. Removing an entry
-// charges nothing, as the walk does not (memo.lookup): each entry is removed once, after the counted call
-// that stored it. The index of the slot, if there is one, no longer matches the chain and is dropped. A
-// Document drops such entries where a walk meets them, so the entries of earlier texts that it retains,
-// and the work of a walk that compares them, stay bounded by that many edits.
-func (p *Parser) unlinkLagged(i int, link **memoEntry, limit int) **memoEntry {
-	t := &p.memo
+// outOfReach reports whether no lookup of this parse or of a later one finds an entry under the key: it
+// holds the value of an assignment of an earlier parse (assigned), whose stamp the Document's counter
+// had passed when this parse started (Parser.reach). A parse starts with the initial values of the
+// variables and stamps every assignment anew, so no variable holds that value again. An initial value is
+// a plain string, which keeps no entry out of reach.
+func (p *Parser) outOfReach(key []any) bool {
+	if p.reach == 0 {
+		return false
+	}
+	for _, v := range key {
+		if a, ok := v.(assigned); ok && a.stamp <= p.reach {
+			return true
+		}
+	}
+	return false
+}
+
+// unlinkStale removes from the chain, starting at the link, the stale entries, those that lag behind
+// (lagged) or are out of reach (outOfReach), among the next limit entries that are neither, or among all
+// of them if limit is negative, and reports where the walk ends: the link before the first entry it did
+// not visit. Removing an entry charges nothing, as the walk does not (memo.lookup): each entry is removed
+// once, after the counted call that stored it. No index holds an entry that it removes
+// (memoChainIndex). A Document drops such entries where a walk meets them, so the entries of earlier texts
+// and parses that it retains, and the work of a walk that compares them, stay bounded.
+func (p *Parser) unlinkStale(link **memoEntry, limit int) **memoEntry {
 	for kept := 0; *link != nil && kept != limit; {
 		e := *link
-		if !p.lagged(e) {
+		if !p.lagged(e) && !p.outOfReach(e.key()) {
 			link, kept = &e.next, kept+1
 			continue
 		}
 		*link = e.next
-		if ix := t.index[i]; ix != nil {
-			t.indexBytes -= min(t.indexBytes, indexBytes(ix))
-			delete(t.index, i)
-		}
-		t.retire(e)
+		p.memo.retire(e)
 	}
 	return link
 }
@@ -614,11 +636,7 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	same := func(x *memoEntry) bool {
 		return x == e || x.rule == int32(rule) && x.min == int32(min) && p.keyMatches(x.key(), key, ident)
 	}
-	scan := memoScan
-	if ident {
-		scan = docOnlyScan
-	}
-	end := p.unlinkLagged(i, link, scan)
+	end := p.unlinkStale(link, memoScan)
 	for x := *link; x != nil && link != end; link, x = &x.next, x.next {
 		if same(x) {
 			replaced = x
@@ -627,12 +645,11 @@ func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e 
 	}
 	var ix memoIndex[memoEntry]
 	var ixSlot uint64
-	if replaced == nil && *link != nil && !ident {
-		// A long chain: the index finds the entry to replace.
-		p.unlinkLagged(i, link, -1)
+	if replaced == nil {
+		// Past the first entries of a long chain, the index finds the entry to replace.
+		ix = p.memoChainIndex(i, link)
 	}
-	if replaced == nil && *link != nil && !ident {
-		ix = indexAt(&t.index, &t.indexBytes, i, slots[i], func(e *memoEntry) *memoEntry { return e.next }, entryHash)
+	if ix != nil {
 		ixSlot, replaced = ix.probe(keyHash(int32(rule), int32(min), key), same)
 		if replaced != nil {
 			link = &slots[i]

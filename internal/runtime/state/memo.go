@@ -32,7 +32,7 @@ type MemoTable struct {
 	// ChargedBytes). Reset clears it.
 	MemBytes uint64
 	// Index holds the hash index of each position whose chain has more entries
-	// than a lookup walks (memoScan), by position. Splice drops all of them.
+	// than a lookup walks (memoScan), by position. Splice and the end of a Document parse drop all of them (DropIndexes).
 	Index map[int]memoIndex[MemoEntry]
 	// IndexBytes counts the bytes of the indexes in Index, for the memory limit (ChargedBytes).
 	IndexBytes uint64
@@ -47,6 +47,14 @@ func (t *MemoTable) assign() uint64 {
 	t.assignments++
 	return t.assignments
 }
+
+// Assignments returns the number of assignments that the parses of the table stamped (Parser.Reach).
+func (t *MemoTable) Assignments() uint64 { return t.assignments }
+
+// DropIndexes drops the hash indexes of the table: a Document parse that ends drops its own, so that the
+// index of a position tells that this parse removed the stale entries of the chain (memoChainIndex), and a
+// Document holds none between parses.
+func (t *MemoTable) DropIndexes() { t.Index, t.IndexBytes = nil, 0 }
 
 // sparseMemo enables the sparse first-call record (firstCalls.sparse); the reference build
 // sxir_reference_sparse_memo disables it.
@@ -370,7 +378,7 @@ func (t *MemoTable) Prune(pos int) {
 // spliced.
 func (t *MemoTable) Splice(edits []DocEdit) {
 	ed := edits[len(edits)-1]
-	t.Index, t.IndexBytes = nil, 0 // entries move to other positions
+	t.DropIndexes() // entries move to other positions
 	// Detach the entries at [start, end] and keep the valid ones with their new positions.
 	type kept struct {
 		e   *MemoEntry

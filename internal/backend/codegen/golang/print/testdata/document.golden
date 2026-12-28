@@ -743,7 +743,7 @@ corpus/1/wide unbounded minimum 4294967296	dc22f98e217c2a4badad7964
 corpus/1/wide unbounded minimum 9223372036854775807	dc22f98e217c2a4badad7964
 grammars/0/cel	3ea6d80201f04b9de002b715
 grammars/0/csv	783759e61a8e6ee45d0d1516
-grammars/0/cue	e31869672c61f8a8fd8ed9b6
+grammars/0/cue	7ad959b1f4319ebff957c8dd
 grammars/0/duckdb	079285115e0fe345565844c8
 grammars/0/golang	01ab235e1ffea3437e91d2d5
 grammars/0/json	6e207994414aebee12b252ee

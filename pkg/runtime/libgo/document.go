@@ -198,7 +198,6 @@ func (d *Document) CacheStats() sxirruntime.CacheStats {
 	}
 	s.EstimatedBytes += uint64(cap(t.bitPages.chunks)) * uint64(unsafe.Sizeof((*[64][16]uint64)(nil)))
 	s.EstimatedBytes += uint64(len(t.bitPages.chunks)) * uint64(unsafe.Sizeof([64][16]uint64{}))
-	s.EstimatedBytes += t.indexBytes
 	for _, run := range d.State.runs {
 		s.RepetitionElements += len(run.elems)
 	}
@@ -342,7 +341,7 @@ var maxDocumentEdits = 1 << 16
 // The hash indexes of the chains are dropped, since slots move.
 func (t *memoTable) splice(log []documentEdit) {
 	ed := log[len(log)-1]
-	t.index, t.indexBytes = nil, 0
+	t.dropIndexes()
 	type kept struct {
 		e   *memoEntry
 		pos int
@@ -483,6 +482,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 	p.useDocumentInput(d)
 	p.Document, p.memo = d, d.memo
 	p.edits, p.gen = d.edits, uint32(len(d.edits))
+	p.reach = d.assignments
 	// The runs of the last parse: the records of the same text, which this parse takes over, or those
 	// of the text before the edits since, which it may resume once.
 	p.runs, p.lastRuns = d.runs, d.runs
@@ -513,6 +513,7 @@ func DocumentParseConverted[T any](d *documentState, o parseOptions, convert fun
 			d.dropMemo()
 			panic(x)
 		}
+		p.memo.dropIndexes()
 		d.memo, d.runs, d.runGen = p.memo, p.runs, p.gen
 		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
 		clear(p.KidStack)
