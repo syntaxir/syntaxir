@@ -2,6 +2,7 @@ package complexity_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -95,6 +96,38 @@ func TestBudgetMemoWitness(t *testing.T) {
 	defer complexity.SetMemoCount(false)()
 	mb, _ := budgetWitness(t, src, in)
 	if units <= bound(mb, n) {
+		t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
+	}
+	t.Logf("measured %d units; budget %d*n+%d, mutant %d*n+%d", units, b.PerUnit, b.Fixed, mb.PerUnit, mb.Fixed)
+}
+
+// TestBudgetThresholdKeyWitness checks the key of a threshold rule against a parse. word reads many
+// variables in few predicates and calls no rule; each evaluation of it goes past the threshold, so its
+// store counts one unit for each variable. The budget bounds it, and the mutant that counts the keys of
+// the memoized rules only does not.
+func TestBudgetThresholdKeyWitness(t *testing.T) {
+	const preds, perPred, items = 16, 256, 40
+	var vars, tests strings.Builder
+	for i := range preds {
+		names := make([]string, perPred)
+		for j := range names {
+			names[j] = fmt.Sprintf("v%d", i*perPred+j)
+			fmt.Fprintf(&vars, "var %s bool\n", names[j])
+		}
+		fmt.Fprintf(&tests, "{!(%s)} ", strings.Join(names, " || "))
+	}
+	src := vars.String() + "@start\nrule main = item* $$\nrule item = word \";\"\nrule word = " + tests.String() + "[a-z]+\n"
+	in := strings.Repeat(strings.Repeat("a", 16)+";", items)
+	b, units := budgetWitness(t, src, in)
+	if units < items*preds*perPred {
+		t.Errorf("measured %d units, want the %d of the keys at least", units, items*preds*perPred)
+	}
+	if units > bound(b, len(in)) {
+		t.Errorf("measured %d units over the budget %d*n+%d = %d", units, b.PerUnit, b.Fixed, bound(b, len(in)))
+	}
+	defer complexity.SetThresholdKeys(false)()
+	mb, _ := budgetWitness(t, src, in)
+	if units <= bound(mb, len(in)) {
 		t.Errorf("the mutant budget %d*n+%d bounds the %d units: the witness does not tell it", mb.PerUnit, mb.Fixed, units)
 	}
 	t.Logf("measured %d units; budget %d*n+%d, mutant %d*n+%d", units, b.PerUnit, b.Fixed, mb.PerUnit, mb.Fixed)
