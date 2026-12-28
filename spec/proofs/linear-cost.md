@@ -1743,21 +1743,42 @@ activations of the same levels at the same places. For two activations of one so
    end of the seed is the match of the read, so a unit in it lies in the own span of an
    evaluation outside $e$, and is read through the seed.
 
-*What condition 2 gives.* Let $w$ be a unit that holds $\alpha$ and $\kappa$ a continuation
-from the start of $w$ that holds $\alpha'$, activations of one source at $q$, neither in a
-call that the two share. Let the shared calls and literals end at $t$, and let $w$ be
-committing for $\kappa$ by its first characters or by its words. Then $w$ and $\kappa$ both
-consume the character at $t$ after the shared calls, and by the words $\kappa$ gets to the end
-of the word. For both evaluate the operation after the shared calls, and a word is the first
-thing after them that examines the input. When $q \ge t$, it stands after $q$ in both. When
-$q < t$, both read a capture that holds input of a shared call, as a capture of the input that
-a growing result matched does when the call lies in the step that gave it, and condition 2
-does not let $w$ commit in one of these ways if one of the two can evaluate the operation
-before it consumes input after the shared calls. Nor does it let $w$ commit by its words if
-$\kappa$ can evaluate the operation before the end of the word. The rule is needed: without it
-`r = "a" r? (x:w &{text($x) + "y" == "q"})?` with `w = [b]+`, before another `w`, would be
-linear, where every `r` copies the same input after a call that the option shares with what
-follows it.
+*What condition 2 gives.* The proof takes one more fact from the
+[conditions](../runtime/parsing.md#conditions-for-linear-cost), beside (P1) and (P2) of
+*Growth activations of the reference parse* in Lemma 5.
+
+- (P3) A unit commits for a continuation neither by its first characters, nor by its words,
+  nor since no scanning source remains in it, when a copying operation that is a scanning
+  source stands in both after a shared call, in both it can read a capture that holds input
+  of a shared call, and in one of them it can be evaluated before input is consumed after the
+  last shared call. A shared literal is a shared call here. A capture holds the input of the
+  calls evaluated inside it, also where the operation reaches that input only through results
+  that the capture holds, such as that of a growth. Nor does a unit commit by its words when
+  the continuation can evaluate, before the end of the word, a copying operation that the unit
+  can evaluate too. This holds of each comparison of condition 2: of a unit, of a step tail,
+  and of each path that takes the place of one that enters the growth again, up to where the
+  comparison ends the path.
+
+Let $w$ be a unit that holds $\alpha$ and $\kappa$ a continuation from the start of $w$ that
+holds $\alpha'$, activations of one source at $q$, neither in a call that the two share, with
+$q$ at or after the start of $w$. Let the shared calls and literals end at $t$, and let $w$ be
+committing for $\kappa$ by its first characters, by its words or since no scanning source
+remains in it. Then it is so by one of the first two, $w$ and $\kappa$ both consume the
+character at $t$ after the shared calls, and by the words $\kappa$ gets to the end of the word.
+
+For let first $q < t$. The unit is input of a shared call or literal. In both, the reader lies
+in no shared call, so the capture through which the operation reads the unit holds that call,
+as a capture of the input that a growing result matched does when the call lies in the step
+that gave it, and the operation stands after the call. By (P3) neither $w$ nor $\kappa$ can
+evaluate the operation before it consumes input after the last shared call. So the operation
+stands in $w$ after the shared calls, a scanning source that remains there, and both consume
+the character at $t$. Let now $q \ge t$. The operation stands after $q$ in both, so the same
+holds. By the words, (P3) does not let $\kappa$ evaluate the operation before the end of the
+word, so $\kappa$ gets there.
+
+Without (P3) the theorem fails: `r = "a" r? (x:w &{text($x) + "y" == "q"})?` with
+`w = [b]+`, before another `w`, would be linear, where every `r` copies the same input after a
+call that the option shares with what follows it.
 
 **Restarts.** An activation **succeeds** when it consumes input: its iteration
 or its skip expression consumes input, or the outer try of an activation of the
@@ -1967,13 +1988,16 @@ When $g$ is not inside $w$, no evaluation from $c_1$ down to $g$ is abandoned. T
 of $g$ holds the unit, since it is no shorter than the seed that $e$ read, and the chain of
 $\alpha'$ passes the evaluation of a rule body at $p$ that gives it. So $\alpha'$ carries
 $\alpha$. When $g$ lies inside $w$, $w$ starts at or before $p \le q$, so it is a dropped
-step whose seed ends after $q$. $g$ does not start after the end of that seed, so $\alpha$
-follows no read of it that is made before $g$ starts, and neither does it follow one made
-in $g$: such a read is at the position of $w$, which is then $p$, by an evaluation in a step
-of $g$. If the growth of $w$ is not $g$ and $\alpha$ follows such a read, the growth of $w$
-is at $p$, it is not abandoned, its result holds the unit, and the chain of $\alpha'$ passes
-an evaluation at $p$ again. So $\alpha'$ carries $\alpha$, or $\alpha$ is in the third case.
-Each case is against the assumption.
+step whose seed ends after $q$. Let $G$ be the growth of $w$.
+
+- When $\alpha$ follows no read of the seed of $w$, it is in the third case of *Dropped
+  steps*, against the assumption.
+- When $\alpha$ follows one, that read is not made before $g$ starts, since $g$ does not start
+  after the end of the seed. So it is made in $g$, by an evaluation in a step of $g$, and it is
+  at the position of $G$, which is then $p$. $G$ is not $g$, since $g$ lies inside $w$. No
+  evaluation from $c_1$ down to $G$ is abandoned, and the result of $G$ holds the unit. So the
+  chain of $\alpha'$ passes an evaluation of a rule body at $p$, and $\alpha'$ carries
+  $\alpha$, against the assumption.
 
 So $w$ exists, with $s \le q$, and it is a unit or a dropped step as the claim says. The
 rest of the proof of *Restarts* reads on from there. It uses that $w$ contains the
@@ -1984,8 +2008,9 @@ scope of $\alpha'$ lies in it. $\square$
 *Repeats inside a growth* in Lemma 5 gives the same for a pair whose innermost common
 evaluation is a growth. The claims below on the links between the activations of a parse, on
 which the count that the theorem uses does not rest, are, for a copying operation, claims on the
-pairs that are neither carried nor passed over. *The activation after a dropped step*, on which
-it rests, chooses its pairs so.
+pairs that are neither carried nor passed over, and that *Repeats inside a growth* covers when
+their innermost common evaluation is a growth; the other pairs are free there, as one with a gap
+is. *The activation after a dropped step*, on which the count rests, chooses its pairs so.
 
 **Dropped steps.** Let the evaluation $w$ of the restarts be a dropped step of
 a growth $G$ of a leader $R$ at $p$, whose seed ends at $e \le q$. From the end
@@ -2864,7 +2889,10 @@ round, followed by what the rule tries after them (*Units that cannot fail*),
 and the check is one of the grammar, made whether or not the round selects
 $c_1$. From the end of the part of $c_1$ to the start of $\alpha'$ the parser
 evaluates the parts of the round up to $c_2$, each from the end of the shared
-`skip`, and inside $c_2$, so it starts no evaluation before $s$. The rest of the
+`skip`, and inside $c_2$, so it starts no evaluation before $s$. For a copying
+operation $s \le q$ too: the scope of $\alpha$ lies in the part of $c_1$, since its reader does
+or the operation stands in the part and reads captures of the part, and a scope starts at or
+before $q$. The rest of the
 proof of *Restarts* and the claims that rest on it use of $w$ only that it starts
 at $s \le q$, holds $\alpha$, is checked against the continuation that the parser
 evaluates from $s$, which holds $\alpha'$, and that the parser returns to no
@@ -2887,12 +2915,54 @@ at least. Both examine the character at $q$, so $q$ lies before the point
 where they part, or, for a word, before its start, since inside the word $c_2$
 passes literal characters, which hold no activation, and $c_1$ does not reach
 its end; a literal, a character class or `.` that both pass holds no
-activation either. So
+activation either. This is the argument for a source that examines the input at $q$
+where it runs; a copying operation has its own below. So
 $\alpha$ and $\alpha'$ lie in calls of one rule at one position that both pass
 alike, as the claims below read a call that a committing unit shares with its
 continuation: the later evaluation of the call is answered by the memo when
 the rule is memoized at both calls, and repeats only its own scan when the rule
 calls no rule.
+
+*The second case for a copying operation.* The operation stands after $q$, so that $q$ lies
+before the place where $c_1$ and $c_2$ part says nothing of where it stands. Neither $\alpha$ nor
+$\alpha'$ is read through a seed. A growth that started in $c_1$ would be a scanning source
+that $c_1$ can fail after (condition 2 counts every call that starts a growth so), and $c_1$
+would not be a unit that cannot fail. A seed of a growth around the round that a reader in
+$c_1$, or the evaluation that holds the round, reads at the start of the round would put the
+Operators Rule on the cycle of that growth, at the position where it grows, which condition 3
+excludes. So $\alpha$ is not read through a seed, and $\alpha'$, an activation of the same
+source, is not either. Call a call **joint** when $c_1$ and $c_2$ both pass it alike, as
+above.
+
+- *Neither lies in a joint call.* Let $c_2$ be committing for $c_1$ by its first characters,
+  by its words or since no scanning source remains in it. What *Units of a copying operation*
+  shows of $w$ and $\kappa$ uses only that $w$ commits for $\kappa$ and that both evaluate the
+  operation, in either order, so it holds with $w = c_2$ and $\kappa = c_1$: both consume the
+  character at which they part, and by the words $c_1$ gets to the end of the word, which
+  contradicts the way in which $c_2$ commits. Let $c_2$ decide $c_1$. The operation ends each
+  path that comes to it, so both evaluations get past the place where the two paths part, as
+  in case 6 of *Direct activations* and *Repeats* below, against *Decisive symbols*.
+- *Exactly one lies in a joint call.* Let it lie in the evaluation $d$ of a joint call, and
+  let $\hat{d}$ be the evaluation of that call by the other of $c_1$ and $c_2$. $\hat{d}$
+  starts where $d$ does and takes its steps, so it holds an activation at $q$ at the same
+  place, with the same level, whose reader $\hat{e}$ lies in $\hat{d}$. No evaluation on the
+  way down to the activation in $c_1$ is abandoned: it would make $c_1$ a unit that can fail
+  after a source, or make its part overrun. $d$ and $\hat{d}$ take the same steps, so none
+  from $d$, or from $\hat{d}$, down to its activation is abandoned either, and the match of
+  $\hat{d}$ holds the unit: it starts at or before $q$ and ends after $q$. The other
+  activation lies in the part of $\hat{d}$ and not in $\hat{d}$. Its operation stands after
+  $q$, and what the part evaluates before $\hat{d}$ ends where $\hat{d}$ starts, at or before
+  $q$, so the operation comes after $\hat{d}$. It is not read through a seed, and its scope
+  starts at or before $q$, before the end of $\hat{d}$, so the scope holds $\hat{d}$.
+  $\hat{d}$ lies on the path on which the part gets to the operation, so nothing abandoned
+  holds it there. So its chain goes down through $\hat{d}$ to the innermost evaluation that
+  holds the unit, and passes $\hat{e}$, which is on the recursion. This contradicts 1 of
+  *Units of a copying operation*.
+
+So both lie in joint calls, and it is one call. For $c_1$ evaluates the joint call of
+$\alpha$ and that of $\alpha'$, each with an activation at $q$ and, as above, with a match that
+holds the unit, and it evaluates the joint calls one after another, each from the end of the one
+before.
 
 In both cases the unit is evaluated first from its start and the continuation
 after it from the same position; neither has to fail or be abandoned for good,
@@ -3386,8 +3456,8 @@ parser does not reach $q$.
 Let $\sigma$ be a copying operation. $w$ and $\kappa$ evaluate it after the shared calls, in
 no call that they make, and $q$ can be before $t$. In cases 1 and 4 both consume the character
 at $t$, and $\kappa$ reaches the end of the word of the path of $w$ (*Units of a copying
-operation*, what condition 2 gives), which contradicts the case as above. In case 3 the
-operation remains in $w$. Case 6, which follows, uses of $q$ only that the parser gets past
+operation*, what condition 2 gives), which contradicts the case as above. Case 3 does
+not hold, by the same claim. Case 6, which follows, uses of $q$ only that the parser gets past
 the parting, and $\sigma$, which ends each path that comes to it, stands after the parting
 wherever its unit starts.
 
@@ -3448,8 +3518,8 @@ $t$, so it consumes the character at $t$ after them, in $\alpha'$ or before
 it, and that character is a first character of $\kappa$ after them too; and
 a call of $w$ after the shared calls that contains $\alpha$ contains a
 scanning source, so case 3 does not hold either. For a copying operation, whose unit can
-start before $t$, the character at $t$ and the end of the word are again as *Units of a
-copying operation* gives them. In case 6, a lookahead
+start before $t$, the character at $t$, the end of the word and that case 3 does not hold are
+again as *Units of a copying operation* gives them. In case 6, a lookahead
 that only $\kappa$ evaluates contains no scanning source: it has none of its
 own, and no call in it reaches one ([Conditions for Linear
 Cost](../runtime/parsing.md#conditions-for-linear-cost)). So $\alpha'$ lies
@@ -16087,6 +16157,11 @@ and one of two cases holds.
   growths* bound. Then step $j'$ is one of the constant number of steps of the
   growth that those claims leave out, or $q$ is at most a constant after $p$.
 
+When $\sigma$ is a copying operation and the two are read through a seed (*Units of a copying
+operation* in Lemma 4), the first case is claimed only of a pair that meets three conditions:
+$\alpha'$ does not carry $\alpha$, $q > p + c_w$, and the growth is not touched (*Low reads
+across leaders*) or the pair has no gap.
+
 *Proof.* A growth drops at most its last step, so step $j$, which comes before
 step $j'$, is kept, and its result, from $p$ to $e_{j+1}$, is the seed of step
 $j + 1$; the seeds grow longer, so $e_{j+1} \le e_{j'}$. In the first case
@@ -16116,19 +16191,27 @@ activations* and *Repeats*, which use of the continuation only that the parser
 consumes through it the input from the end of the shared calls to $q$, apply
 to $w$ and that continuation.
 
-A copying operation follows a read where the operation is evaluated. Let $\sigma$ be one, and
-let $\alpha'$ neither carry $\alpha$ nor lie at most $c_w$ after $p$. When the two are not
-read through a seed, $q \ge e_{j'}$ (3 of *Units of a copying operation*) and the proof
-stands: if no evaluation from step $j$ down to the operation of $\alpha$ were abandoned, the
-operation would stand at or before $e_{j+1}$ and after $q$. When they are read through a seed
-and $q < e_{j'}$, the reader $e'$ of $\alpha'$ starts at $p$, since one that starts after the
-read starts after $q$. The reader $e$ of $\alpha$ starts at the position of a growth,
+A copying operation follows a read where the operation is evaluated. Let $\sigma$ be one.
+When the two are not read through a seed, $q \ge e_{j'}$ (3 of *Units of a copying
+operation*) and the proof stands: if no evaluation from step $j$ down to the operation of
+$\alpha$ were abandoned, the operation would stand at or before $e_{j+1}$ and after $q$.
+
+Let them be read through a seed, with the three conditions of the claim. When
+$q \ge e_{j+1}$, the proof stands in the same way. Let $q < e_{j+1}$. Then every kept step $k$
+with $j < k < j'$ includes its seed, so that its result holds the match of the step before it.
+When the pair has no gap, this is so by definition. Otherwise the growth is not touched, and if
+step $k$ did not include its seed, the results of the steps before it would have at most $c_w$
+characters (4 of *Activations of an earlier step*), and $q < e_{j+1} \le p + c_w$, against the
+second condition.
+
+The reader $e'$ of $\alpha'$ starts at $p$, since one that starts after the read starts at or
+after $e_{j'}$, after $q$. The reader $e$ of $\alpha$ starts at the position of a growth,
 $p_e \le q$, and not at $p$, since $\alpha'$ would carry $\alpha$. If no evaluation from step
 $j$ down to that growth were abandoned, or the first abandoned one started after $q$, the
 match of step $j$ would hold the unit and an evaluation at $p_e$ on the recursion that holds
-it. The pair has no gap, so the chain of $\alpha'$ would go down through the seeds to that
-evaluation, and $\alpha'$ would carry $\alpha$. So $w$ exists, with $s \le q$ and
-$s \le e_{j+1}$, and the rest of the proof stands.
+it. The chain of $\alpha'$ would go from the seed of step $j'$ down through the seeds that the
+steps include to step $j$ and to that evaluation, and $\alpha'$ would carry $\alpha$. So $w$
+exists, with $s \le q$ and $s \le e_{j+1}$, and the rest of the proof stands.
 
 In the second case $\alpha'$ lies in no part
 that goes on from the end of a read that succeeds, so in a part that step
@@ -16148,8 +16231,9 @@ that lies in a step of a growth, on a path that goes on from the end of no
 growing result that succeeds, after an activation of $\sigma$ at $q$ in an earlier step of that
 growth. Two activations of the sequence whose innermost common evaluation is a
 growth are then in the first case, so the claims of Lemma 4 apply to them as
-to the others, a pair with a gap being free there. This lemma counts the activations of the second case, apart
-from those that memoized evaluations own in the steps that the claims at $p$
+to the others, a pair with a gap being free there, and so is a pair of a copying
+operation that the first case is not claimed of. This lemma counts the
+activations of the second case, apart from those that memoized evaluations own in the steps that the claims at $p$
 leave out, as below. In a step
 that the claims at $p$ do not leave out, they lie in parts that examine at most
 a constant amount of the input, so they number at most a constant for each
@@ -21103,11 +21187,15 @@ When no variable holds a string and every
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-The proof uses two rules of condition 2, (P1) and (P2) of
-*Growth activations of the reference parse* in Lemma 5: a path that it
+The proof uses three rules of condition 2, (P1) and (P2) of
+*Growth activations of the reference parse* in Lemma 5 and (P3) of *Units of a copying
+operation* in Lemma 4: a path that it
 compares goes on, at the end of the body of a leader, after every call of that
-leader, and the call of a rule of a cycle that can run after input was consumed is a
-scanning source. Without (P1) the theorem fails, as case 6 of [Open Cases](#open-cases) shows.
+leader; the call of a rule of a cycle that can run after input was consumed is a
+scanning source; and a unit does not commit by its first characters or its words for a
+continuation that can repeat its copy of the input of a call that the two share. Without (P1)
+the theorem fails, as case 6 of [Open Cases](#open-cases) shows, and without (P3) it fails for
+the grammar that *Units of a copying operation* gives.
 
 The theorem covers every parse whose records are exact and meet (R3′) and
 that keeps the records of the scan-only rules and the covered rules, which the
