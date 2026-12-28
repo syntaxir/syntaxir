@@ -518,7 +518,9 @@ func TestSharedCallThroughRulesThatReadVariables(t *testing.T) {
 // called only from C is not memoized, and it calls ws, so the classifier looks through it to the
 // repetition "a"+, after which the unit and the continuation go on alike through ws, and nothing
 // that both begin with is left to remove: the unit is not committing. With a second call of Y,
-// which memoizes it, or with a Y that calls no rule, Y is shared.
+// which memoizes it, or with a Y that calls no rule, Y is shared. Whether Y calls a rule is read in
+// the grammar as written, as the parsers read it: a Y whose only call the cost view drops is not
+// memoized for one call place, and its walks keep no records, so it is not shared either.
 func TestSharedCallThroughOneRuleThatReadsVariables(t *testing.T) {
 	t.Parallel()
 	const head = "var v int\n@start\nrule main = k:K { v := len($k) } \"[\" (-C \"!\" / C ws \"y\") / P\n" +
@@ -530,6 +532,43 @@ func TestSharedCallThroughOneRuleThatReadsVariables(t *testing.T) {
 		{"Y not memoized", head + "rule Y = \"a\"+ (ws \";\")?\n", ClassUnknown},
 		{"Y memoized by a second call", head + "rule Y = \"a\"+ (ws \";\")?\nrule Q = Y \"q\"\n", ClassLinearEnv},
 		{"Y calls no rule", head + "rule Y = \"a\"+ (\" \"* \";\")?\n", ClassLinearEnv},
+		{"Y calls a rule only as written", head + "rule Y = \"a\"+ (\" \"* \";\")? / _|_ ws\n", ClassUnknown},
+		{"Y calls a rule only as written, in an alternative that is never tried", head + "rule Y = \"a\"* / ws\n", ClassUnknown},
+		{"Y calls a rule only as written and is memoized", head + "rule Y = \"a\"+ (\" \"* \";\")? / _|_ ws\nrule Q = Y \"q\"\n", ClassLinearEnv},
+		{"Y has a dead alternative without a call", head + "rule Y = \"a\"+ (\" \"* \";\")? / _|_ \"z\"\n", ClassLinearEnv},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := classifySource(t, tc.src)
+			if c.Class != tc.class {
+				t.Errorf("class %v, want %v\ncauses %v\nreasons %v", c.Class, tc.class, c.Causes, c.Reasons)
+			}
+		})
+	}
+}
+
+// TestCallsReadAsWritten checks that a call is shared and cheap for calling no rule only when its
+// rule calls none as the grammar writes it. main calls M twice: where the option of the first M
+// fails after r, the second M evaluates r again at the same position. An r that calls no rule
+// repeats only its own scan. An r whose only call the cost view drops looks the same in the view,
+// but no parser keeps records of its scan, and one call place does not memoize it.
+func TestCallsReadAsWritten(t *testing.T) {
+	t.Parallel()
+	const (
+		plain = "@start\nrule main = (\"a\" \"a\")* M M \"q\"\nrule M = (r \"x\")?\nrule X = \"x\"\n"
+		env   = "var v int\n@start\nrule main = k:K { v := len($k) } (\"a\" \"a\")* M M \"q\"\nrule K = \"+\"*\n" +
+			"rule M = (r \"x\")?\nrule X = \"x\"\n"
+	)
+	for _, tc := range []struct {
+		name, src string
+		class     ComplexityClass
+	}{
+		{"calls no rule", plain + "rule r = \"a\"+\n", ClassLinear},
+		{"a dead alternative without a call", plain + "rule r = \"a\"+ / _|_ \"z\"\n", ClassLinear},
+		{"calls a rule only as written", plain + "rule r = \"a\"+ / _|_ X\n", ClassUnknown},
+		{"calls a rule only as written, memoized", plain + "rule r = \"a\"+ / _|_ X\nrule Z = r\n", ClassLinear},
+		{"reads a variable, calls no rule", env + "rule r = \"a\"+ { v >= 0 }\n", ClassLinearEnv},
+		{"reads a variable, calls a rule only as written", env + "rule r = \"a\"+ { v >= 0 } / _|_ X\n", ClassUnknown},
+		{"reads a variable, calls a rule only as written, memoized", env + "rule r = \"a\"+ { v >= 0 } / _|_ X\nrule Z = r\n", ClassLinearEnv},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := classifySource(t, tc.src)

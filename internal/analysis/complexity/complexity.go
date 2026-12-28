@@ -336,7 +336,8 @@ type classifier struct {
 
 	reach     map[string]bool // rules that the start rule reaches
 	calls     map[string][]string
-	scc       map[string]int // the strongly connected component of the call graph
+	callsNone map[string]bool // the rules whose bodies, as the grammar writes them, call no rule
+	scc       map[string]int  // the strongly connected component of the call graph
 	recursive map[string]bool
 	memo      map[string]bool
 	// members are the rules of left-recursion cycles, other than leaders, that are memoized at a
@@ -440,7 +441,7 @@ func newClassifier(g *ast.Grammar, rf *ruleFacts, start string, control *cancel.
 func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, control *cancel.Control) *classifier {
 	rules := view.Module.Rules
 	k := &classifier{control: control, g: g, rules: rules, start: start, byName: map[string]*core.Rule{},
-		calls: map[string][]string{}, scc: map[string]int{}, recursive: map[string]bool{}, memo: map[string]bool{},
+		calls: map[string][]string{}, callsNone: map[string]bool{}, scc: map[string]int{}, recursive: map[string]bool{}, memo: map[string]bool{},
 		varType: map[string]string{}, nullRule: rf.nullable, firstRule: map[string]charset{},
 		boundedRule: map[string]bool{}, reachFrom: map[string]map[string]bool{}, local: map[string]*source{}, walked: map[string][]*source{},
 		ruleSrc: map[string]*source{}, follow: map[string]charset{}, growing: map[int]map[string]charset{},
@@ -459,6 +460,8 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 	k.outside = map[core.Node]bool{}
 	for _, r := range rules {
 		k.calls[r.Name] = k.callsOf(k.ruleBody(r.Name))
+		body, ok := k.writtenBody(r.Name)
+		k.callsNone[r.Name] = ok && len(k.callsOf(body)) == 0
 	}
 	for i, comp := range tarjan(rf.source.Module.Rules, k.calls, control) {
 		for _, n := range comp {
@@ -519,10 +522,14 @@ func (k *classifier) reachable(from string) map[string]bool {
 }
 
 // shareable reports whether a call of the rule is answered alike in a unit and its continuation:
-// the rule reads no variable and is memoized or calls no rule.
+// the rule reads no variable and is memoized or calls no rule as the grammar writes it. The body is
+// read as written because the parser is: a rule that calls a rule only where no parse evaluates the
+// call, as ws = " "+ / _|_ X does, calls none in the view, but it keeps no records of its walks, and
+// it is not memoized when it is called from one place, so nothing bounds how often it repeats its
+// scan at a position.
 func (k *classifier) shareable(n core.Node) bool {
 	rule, _ := k.calledRule(n)
-	return !isRightOperand(n) && len(k.vars[rule]) == 0 && (k.memoAt(n) || len(k.calls[rule]) == 0)
+	return !isRightOperand(n) && len(k.vars[rule]) == 0 && (k.memoAt(n) || k.callsNone[rule])
 }
 
 // memoAt reports whether the memo answers the call r: the rule is memoized, or it is a member of a

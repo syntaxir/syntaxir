@@ -239,8 +239,9 @@ func (x excl) spend(n int) bool {
 // cheap reports whether evaluating n again at a position where the unit evaluated it costs the
 // continuation no more than a constant or than the unit paid for it there, in the sense of the
 // cases of Lemma 4: a node without a scanning source, which Lemma 1 bounds (case 3); a call that
-// the memo answers, at the cost of a memo access, or a call of a rule that calls no rule, which
-// repeats only its own scan (case 2); or a call of a rule whose body is cheap in all its parts.
+// the memo answers, at the cost of a memo access, or a call of a rule that calls no rule as the
+// grammar writes it, which repeats only its own scan (case 2); or a call of a rule whose body is
+// cheap in all its parts.
 // After a symUp mark, a call that the memo does not answer and that scans is not cheap: the nested
 // evaluations repeat it once each, which no constant bounds, unless the rule's scanning sources are
 // all scan sites (scanOnly), whose records answer the repeated walks.
@@ -261,7 +262,7 @@ func (x excl) cheap(n core.Node) bool {
 	}
 	// With the same variables, the memo answers the second call of a rule that reads them as it
 	// answers any other, and a rule that calls no rule repeats only its own scan.
-	if reads && !isRightOperand(n) && (x.k.memoAt(n) || len(x.k.calls[rule]) == 0) {
+	if reads && !isRightOperand(n) && (x.k.memoAt(n) || x.k.callsNone[rule]) {
 		return true
 	}
 	if _, plain := x.k.plainCall(n); !plain || x.k.byName[rule] == nil || x.k.an.Cyclic[rule] {
