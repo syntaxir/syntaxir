@@ -553,14 +553,17 @@ step 9 of [Open Steps](#open-steps) lists that.
 
 **Resumed repetitions in a rule that calls no rule.** A repetition that a
 [Document](../runtime/documents.md) parse resumes reuses iterations of a
-record that the same parse stored, a **whole** reuse, or of a record of the
-previous parse. Let $\rho$ be a scan-only rule or a threshold rule, in a
+record in one of two ways. A **whole** reuse takes every iteration of a record
+that the same parse stored, or an earlier parse of the same text with no edit
+since; a parse can reuse one record whole any number of times. A reuse
+**across an edit** takes iterations of a record of the previous parse, after
+exactly one edit. Let $\rho$ be a scan-only rule or a threshold rule, in a
 Document parse with the entries above.
 
 1. (R4) and (R4′) hold of all the evaluations of $\rho$, those that resume
    repetitions included.
 2. For a repetition $\sigma$ of $\rho$ without an upper bound, the iterations
-   at $\sigma$ that the parse reuses from records of the previous parse number
+   at $\sigma$ that the parse reuses across an edit number
    at most a constant times $\sum_q U_q$, with $U_q$ the number of starts of
    $\sigma$ at $q$ (*Starts at a position* in Lemma 4). This proof counts one
    unit for each.
@@ -573,11 +576,13 @@ Document parse with the entries above.
 *Proof.* A resumed repetition visits the iterations that $\mathcal{R}$ visits
 there, in the same order and with the same outcomes
 ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)). A
-repetition resumes a record of the previous parse from the position of its
+repetition resumes a record across an edit from the position of its
 start or from that position less the length change of the one edit, which the
-start decides, and a parse resumes such a record at most once. So (a) of the
-walks of one repetition of $\rho$, or of its twin, from one start, at most one
-in the parse resumes a record of the previous parse.
+start decides, and a parse resumes a record across an edit at most once, since
+resuming it removes it ([Work of a Document
+Parse](../runtime/documents.md#work-of-a-document-parse)). So (a) of the walks
+of one repetition of $\rho$, or of its twin, from one start, at most one in
+the parse resumes a record across an edit.
 
 1\. Let $\rho$ be scan-only. It calls no rule and reads no variable, so each of
 its evaluations at $p$ takes the same path and makes the same walks from the
@@ -585,7 +590,7 @@ same starts, a number $w$ that the grammar bounds
 ([Lemma 8](run-sites.md#lemma-8-scan-only-rules) of the Run Sites proof), and
 an evaluation costs a constant outside its walks. Let $m$ be the greatest
 minimum of a scan site of $\rho$, a constant of the grammar. Leave out the
-evaluations with a walk that resumes a record of the previous parse, at most $w$
+evaluations with a walk that resumes a record across an edit, at most $w$
 for $\rho$ and at most $w$ for its twin by (a), and those with a **long** walk:
 one that resumes nothing, evaluates more than $\max(T, c_{\mathrm{hot}}, m)$
 iterations and takes no record. A long walk at which the parse may resume a run
@@ -630,14 +635,15 @@ places of the evaluation of $\rho$, by the first sentence of this proof, so
 apart from the reused iterations it costs at most a constant factor of the first
 evaluation without records and entries. This is (R4′).
 
-2\. Each iteration that $\sigma$ reuses from a record is, by the first sentence, a
-successful activation of $\sigma$ in $\mathcal{R}$, at some position $q$, in the
-walk from the start $s$ of the resumed repetition. By (a) the parse reuses the
-iteration at $q$ of the walk from $s$ at most once for $\rho$ and once for its
-twin. The walks of $\sigma$ from distinct starts $s$ that succeed at $q$ hold
-distinct activations at $q$, each in an evaluation of $\rho$ from a start of
-$\sigma$ at $q$, and one such evaluation, which holds no growth, has at most $J$ of them. So the
-iterations at $q$ number at most $2 J U_q$.
+2\. Each iteration that $\sigma$ reuses across an edit is, by the first
+sentence, a successful activation of $\sigma$ in $\mathcal{R}$, at some
+position $q$, in the walk from the start $s$ of the resumed repetition. By (a)
+the parse reuses the iteration at $q$ of the walk from $s$ across an edit at
+most once for $\rho$ and once for its twin. The walks of $\sigma$ from
+distinct starts $s$ that succeed at $q$ hold distinct activations at $q$, each
+in an evaluation of $\rho$ from a start of $\sigma$ at $q$, and one such
+evaluation, which holds no growth, has at most $J$ of them. So the iterations
+at $q$ number at most $2 J U_q$.
 
 3 is the cited rule. $\square$
 
@@ -20525,14 +20531,13 @@ records of scan sites is outside the theorem, which asks (R4) of the
    activations, the copies and the suffix copies of the sources of threshold
    rules that the claims of Lemma 5 read in $\mathcal{P}$ for the other
    sources, as (S) does for the scan-only rules. The iterations that a
-   Document parse reuses from records of the previous parse are counted as in
-   (S).
-   (S′) rests on (R4′), which the threshold entries of the
-   [Setting](#setting) give; the proof assumes those rules of the language
-   as they are stated there, which the specification does not state and no
-   implementation keeps. A rule with `#stream` in its body is covered
-   wherever a call other than the top call of a stream evaluates it, where
-   it is a threshold rule; the top call is made once.
+   Document parse reuses across an edit are counted as in (S). (S′) rests on
+   (R4′), which the threshold entries of the [Setting](#setting) give; the
+   proof assumes those rules of the language as they are stated there, which
+   the specification does not state and no implementation keeps. A rule with
+   `#stream` in its body is covered wherever a call other than the top call of
+   a stream evaluates it, where it is a threshold rule; the top call is made
+   once.
 
 2. **Continuations of growing units.** Lemma 5 bounds, in all but a constant
    number of steps of a growth, a unit followed by a growing unit with which it
