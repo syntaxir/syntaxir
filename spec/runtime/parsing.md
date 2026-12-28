@@ -2015,10 +2015,11 @@ The conditions below use these action expressions.
     evaluates no `skip` there, so a chain of its prefix operators does not
     evaluate the `skip` again at each level.
 
-  At the end of the body of a leader, every continuation, and every path that a
-  condition below follows, goes on after every call of that leader, the left
-  calls that read the seed included, whether or not it entered the body through
-  one of them: the end of the body ends one step of the growth, and the next
+  Unless a condition says otherwise, as condition 5 does for the reads of the
+  seed in the body of R, at the end of the body of a leader every continuation,
+  and every path that a condition below follows, goes on after every call of
+  that leader, the left calls that read the seed included, whether or not it
+  entered the body through one of them: the end of the body ends one step of the growth, and the next
   step goes on after its read of the seed.
 - The **first characters** of an expression are the characters with which an
   evaluation of it can examine the input beyond its start position: those it
