@@ -96,6 +96,11 @@ func TestHeldReads(t *testing.T) {
 		{"a variable that takes its value from another one", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := v} ")" => $y + v) / (z:"a" => "a")` + "\n", ClassPoly, 2},
 		{"a variable that doubles", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := v + v} ")" => $y + v) / (z:"a" => "a")` + "\n", ClassUnknown, 0},
 		{"a fold beside the text and a capture inside", text + `rule r string = ("(" x:(y:r ";") z:(",")* ")" => foldl("", $z, (a, e) => a + text(e)) + text($x) + $y) / (z:"a" => "a")` + "\n", ClassPoly, 3},
+		{"a rule of the recursion that gives a value from outside on", "var v string\n" + outside + `rule r string = ("(" y:r p:q ")" => $y + $p) / (z:"a" => "a")` + "\n" + `rule q = ("[" z:r "]" => $z) / ("" => v)` + "\n", ClassPoly, 3},
+		{"a fold over a value from outside that the recursion gives on", "var v string\n" + outside + `rule r string = ("(" y:r p:q ")" => foldl($y, list($p), (a, e) => a + e)) / (z:"a" => "a")` + "\n" + `rule q = ("[" z:r "]" => v) / ("" => v)` + "\n", ClassPoly, 3},
+		{"an index of a list of a value from outside that the recursion gives on", "var v string\n" + outside + `rule r string = ("(" y:r p:q ")" => $y + $p[0]) / (z:"a" => "a")` + "\n" + `rule q = ("[" z:r "]" => list(v)) / ("" => list(v))` + "\n", ClassPoly, 3},
+		{"a chain of calls that gives one value from outside on", "var v string\n" + outside + `rule r string = ("(" y:r ")" => $y + "c") / (z:"a" => v)` + "\n", ClassPoly, 2},
+		{"a chain of values beside a call that gives a value from outside on", "var v string\n" + outside + `rule r string = ("(" y:r p:q ")" => $y + "c") / (z:"a" => "a")` + "\n" + `rule q = ("[" z:r "]" => $z) / ("" => v)` + "\n", ClassPoly, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, err := parser.Parse(c.src)

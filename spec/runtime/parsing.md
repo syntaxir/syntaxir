@@ -1658,9 +1658,10 @@ The conditions below use these action expressions.
   variable and passed on or joined with other values by `+`, `list` or
   `concat`, and no such binding is in a positive lookahead. Each match then
   binds a constant number of them, so the variable has one more than the
-  largest degree of the values that these bindings join, or, when they join
-  none, the largest degree of the values that the variables of the cycle start
-  from. The values of the rules of a recursion that are not own have
+  largest degree of the values that these bindings join, or the largest degree
+  of the values that the variables of the cycle start from, when that is higher
+  or the bindings join none. The values of the rules of a recursion that are
+  not own have
   one more than the degree of what one level of the recursion adds, when each
   of them holds the value of each call on the recursion at most once: by the
   one read that an action building an own value may make of it, not from a
@@ -3409,7 +3410,11 @@ reason:
   the input of the level even when d is 1. Then the copy gives d + 2 when the
   value of the rule holds it with the value of the level inside, and d + 1
   otherwise, so that `$y + v` gives 3 where `v` holds a text bound before the
-  recursion. When that degree is not known, the class is unknown. A copy that
+  recursion. A level can also give such a value on without a copy: with
+  `q = ("[" z:r "]" => $z) / ("" => v)`, the copy `$y + $p` of `y:r p:q` gives 3
+  too. That counts where the value of a rule of the recursion can read more than
+  one call on it, since a chain of values gives on at most one such value. When
+  that degree is not known, the class is unknown. A copy that
   holds both the value of such a call and a fold accumulator takes the larger
   of their degrees. A scanning
   source evaluated in each step of a growth gives 2. A fold over a list that
