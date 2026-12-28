@@ -555,7 +555,7 @@ func TestLaterLeftPaths(t *testing.T) {
 		{"after the end of a member's body",
 			`rule E = F (E "a" / "x")` + "\n" + `rule F = E R "!" / &"x"`, "F", []string{`"a" end E`}, false},
 		{"two left calls in a row", `rule E = E R "!" / E "b" E "b" / "x"`, "E", []string{`"b" E "b" end E`}, false},
-		{"predicate after the left call", `rule E = E R "!" / (E "b") { true } / "x"`, "E", []string{`"b" { true } end E`}, false},
+		{"predicate after the left call", `rule E = E R "!" / (E "b") { true } / "x"`, "E", []string{`"b" {true} end E`}, false},
 		{"no left call", `rule E = E R "!" / "x"`, "E", nil, false},
 		{"left call in a repetition", `rule E = E R "!" / (E "b")+ / "x"`, "E", nil, true},
 		{"left call in a repetition with a fixed count", `rule E = E R "!" / (E "b") #repeat(2) / "x"`, "E", nil, true},
