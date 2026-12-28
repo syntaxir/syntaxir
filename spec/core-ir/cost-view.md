@@ -38,8 +38,8 @@ has no origin; for it the view records the source text of the expressions that i
 about the view quotes the grammar as it is written.
 
 What the runtime decides by the grammar as written is read from the source module and its facts, not from the
-view: which rules are memoized, the left-recursion cycles and their leaders, the variables that key the memo, the
-run sites and the scopes of captures.
+view: which rules are memoized, which rules call no rule, the left-recursion cycles and their leaders, the
+variables that key the memo, the run sites and the scopes of captures.
 
 ## Options
 
