@@ -158,9 +158,12 @@ host's value equality.`)
 		Contract: `Returns the entry stored under the key, if one is there and not replaced, and true;
 otherwise false and an entry that must not be used. Two keys are equal when their rules, positions
 and levels are equal and the host's value equality holds for their values. A lookup with docOnly set,
-for a rule that only a Document memoizes, finds an entry only if the values of the key are the same
-values as those of the entry (the same bytes for a string), not merely equal, and finds none beyond
-the first entries of a long chain: a miss is always sound, since the rule is then evaluated.`,
+for a rule that only a Document memoizes, finds an entry only if each string of the key holds the
+value of the same assignment as the entry's (env.key), or the initial value of the variable on both
+sides, not merely an equal value, which it decides at a constant cost for each variable. It finds
+that entry however many entries are stored at the position, as a lookup without docOnly does: the
+evaluation after a miss can reuse a recorded run, whose iterations count no unit, so the units do
+not bound what a miss costs (Work of a Document Parse in spec/runtime/documents.md).`,
 		Laws: []string{"two lookups with no write of memo between them return the same result"}})
 	m.AddOp(&code.Op{Name: "memo.store", Component: Memo, Params: with(with(with(key, code.P("ok", code.TBool), code.P("end", code.TInt)), result...), docOnly),
 		Results: []code.Type{entry}, Reads: []string{Memo}, Writes: []string{Memo},
@@ -172,7 +175,8 @@ computed inside one, the store keeps it, stores nothing and returns it; otherwis
 starts with the present set of the entry it replaces if a lookup would return that one
 (memo.setPresent), and with none if not. Entries under other keys are unchanged. With docOnly set, the key of a stored
 entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
-the entry of the same values only. A target that keeps records beside the entries (memo.examine) drops
+the entry of the same values only, and finds it however many entries are stored at the position. A
+target that keeps records beside the entries (memo.examine) drops
 those of the entry that the store replaces.`,
 		Requires: `end is at least pos. The handle of the entry that the store replaces is not used after
 it: an implementation may reuse it for a later entry.`})
