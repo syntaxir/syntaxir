@@ -154,10 +154,11 @@ on the grammar and the backend:
 | `linear` | c · (n + 1) | At most in proportion to the input |
 | `linear-env` | c · K · (L + 1) · (n + 1) | As `linear`, times a factor for the values that variables hold |
 
-K is the largest number of different combinations of variable values with which the parser reaches one position. L is
-the length of the longest string in a variable that the parse copies or compares, and 0 when no variable holds a string.
-L can be as long as the input. So `linear-env` can be quadratic, as when a variable holds half of the input and a
-predicate measures it at each later position, and it can be worse when K grows with the input too.
+K is the largest number of different combinations of variable values with which a parse of the text from scratch reaches
+one position; [Classification](../../spec/runtime/parsing.md#classification) has the exact definition. L is the length
+of the longest string in a variable that the parse copies or compares, and 0 when no variable holds a string. L can be
+as long as the input. So `linear-env` can be quadratic, as when a variable holds half of the input and a predicate
+measures it at each later position, and it can be worse when K grows with the input too.
 
 The class `linear` also shows a **budget**, a bound on the
 [compute units](../../spec/runtime/parsing.md#compute-units) with constants that the linter derives from the grammar, as
@@ -220,7 +221,8 @@ A grammar with no commit site reads correctly from a reader, but keeps all of it
 ## Declaring Linear Cost
 
 `-classify` reports the class; `@linear` requires the class `linear`. On the package clause it declares it for every
-start rule, and compiling the grammar fails with an error at each cause or reason that the classifier cannot rule out, so the grammar stays linear as it changes. The same grammar as above, declared linear:
+start rule, and compiling the grammar fails with an error at each cause or reason that the classifier cannot rule out,
+so the grammar stays linear as it changes. The same grammar as above, declared linear:
 
 <!-- example: error -->
 ```sxir

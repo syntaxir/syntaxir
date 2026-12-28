@@ -81,9 +81,9 @@ rule rest = [a]* "c"
 ```
 
 The lookahead `!rest` scans the rest of the run of `a` at every iteration, so the loop costs the sum of the lengths of
-the remainders. The linter reports `unknown (witnessed n^2)`: it has a witness of quadratic growth, and a reason that the
-witness does not account for. When the lookahead scans the input that the loop consumes
-anyway, the question it asks is a question about what follows the run, and one check after the run answers it:
+the remainders. The linter reports `unknown (witnessed n^2)`: it has a witness of quadratic growth, and a reason that
+the witness does not account for. When the lookahead scans the input that the loop consumes anyway, the question it asks
+is a question about what follows the run, and one check after the run answers it:
 
 ```sxir
 // look-fast.sxir
@@ -213,10 +213,10 @@ rule main = r $$
 rule r string = ("(" x:r ")" => "(" + $x + ")") / ("." => ".")
 ```
 
-No input is scanned twice here. Each level of `r` builds a string that contains the whole string of the level inside
-it, so the copies add up to the sum of the lengths. The linter reports `polynomial (n^2)`, with the witness
-`"(" + $x + ")"`. Taking the text of a node copies nothing outside a stream, so let the rule return its node and take the text once, at the
-top:
+No input is scanned twice here. Each level of `r` builds a string that contains the whole string of the level inside it,
+so the copies add up to the sum of the lengths. The linter reports `polynomial (n^2)`, with the witness
+`"(" + $x + ")"`. Taking the text of a node copies nothing outside a stream, so let the rule return its node and take
+the text once, at the top:
 
 ```sxir
 // copy-fast.sxir
@@ -415,8 +415,8 @@ characters above counts 403 units, and the budget allows 12,032.
 ## How It Works
 
 - The memo shares the result of a rule at one position. It does not share the cost inside a rule body or between
-  positions, so a scan that runs again from a later position pays again, except where a run record covers it. The rewrites for repetitions, lookaheads and
-  called rules make every position scan at most once.
+  positions, so a scan that runs again from a later position pays again, except where a run record covers it. The
+  rewrites for repetitions, lookaheads and called rules make every position scan at most once.
 - Left recursion and Operators Rules are linear when called once at a position. The growth restarts when the caller
   fails after the rule has grown and tries the same position range again.
 - A rule that reads a variable is memoized per value of the variables it reads. Rewrites that keep the number of values

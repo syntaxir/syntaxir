@@ -113,8 +113,8 @@ Both print the tree that `sxir parse` printed, and `-types` adds Go and TypeScri
 - **Performance pushed to the limit.** A multi-stage IR optimizes at every level, from grammar-wide rewrites down to
   the generated code. Incremental parsing reuses everything an edit did not touch, so a fresh tree is ready between
   keystrokes.
-- **Safe on any input.** Cost analysis tells you whether your grammar meets the conditions for linear cost, and shows
-  what can make it grow faster. Compute and nesting limits, on by default, keep hostile input from hanging the parser or
+- **Safe on any input.** Cost analysis checks your grammar against the conditions for linear cost, and shows what can
+  make it grow faster. Compute and nesting limits, on by default, keep hostile input from hanging the parser or
   blowing its stack.
 - **A grammar anyone can write.** A grammar is short enough to review, even when an LLM writes it. Lint and cost
   classification report problems at their positions, and sampling and edit fuzzing exercise the parser before it ships.
