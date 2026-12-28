@@ -59,7 +59,8 @@ and find.
 ## Goals
 
 - For every rule that calls no rule, all but a constant number of the evaluations from one start cost at most a
-  constant, in every parse that the classes cover.
+  constant times `L + 1`, in every parse that the classes cover. `L` is the largest size of a variable's value, as in
+  [Classification](../../../spec/runtime/parsing.md#classification); it is 0 when no variable holds a string.
 - Entries and lookups only where an evaluation went far.
 - The same value, positions, errors and expectations as without the entries.
 - Compute units that are exact and the same on every backend and at every optimization setting, and a `Memory`
@@ -81,8 +82,8 @@ and find.
 
 A **threshold rule** is a rule that calls no rule, whose body has a repetition without an upper bound, a `#recover`
 or is an Operators Rule, and that is not covered by records. A value-free twin of a threshold rule is a threshold
-rule of its own. A leaf rule without these constructs costs at most a constant of the grammar for each evaluation
-and needs no entry.
+rule of its own. A leaf rule without these constructs costs at most a constant of the grammar times `L + 1` for each
+evaluation and needs no entry.
 
 A rule is **covered by records** when it reads no variable, its body has no `#recover` and no `#stream` and is no
 Operators Rule, it has no action, predicate or binding, and every repetition without an upper bound in its body is
@@ -120,10 +121,14 @@ record cannot tell whether an iteration at its end was empty, and a test on the 
 entries, and with them the compute units, depend on whether a record answered. A repetition whose iterations were
 all empty, or that matched none, does not make an evaluation long wherever it stands; it costs a constant.
 
-An evaluation that is not long costs at most a constant of the grammar and of `T`. Each of its repetitions without
-an upper bound starts at `s` or later and ends before `s + T`, so it has fewer than `T` iterations that consume
-input; the repetitions of one evaluation that start inside one iteration of another number at most a constant of
-the body; and outside those constructs a body without calls advances a bounded number of units.
+An evaluation that is not long costs at most a constant of the grammar and of `T`, times `L + 1`. Each of its
+repetitions without an upper bound that consumed input ends before `s + T`, so it has fewer than `T` iterations that
+consume input; the repetitions of one evaluation that start inside one iteration of another number at most a constant
+of the body; and outside those constructs a body without calls takes a bounded number of steps. A step that reads the
+value of a string variable can copy or compare all of it, which costs up to `L`, and every other step costs a
+constant. The test does not see this cost, since it reads only where repetitions, skips and applications end, and it
+need not: the bound of the class Linear Given an Environment Bound has the factor `L + 1` for each evaluation, and in
+the class Linear the string values that a rule reads are bounded by the grammar.
 
 A backend finds whether an evaluation is long with one comparison where a repetition, a skip or an application ends,
 in the bodies of threshold rules only. It needs neither the examined range nor the compute units, which an ordinary
@@ -392,16 +397,16 @@ The proof gains one property beside (R4) of its Setting and one lemma, and no ot
 changes land with or after the revision of the proof that states step 1 in terms of `m(p)`.
 
 **(R4′)** For every threshold rule and every position `p`, all the evaluations of calls of the rule at `p` that
-resume no repetition of a Document but a constant number cost at most a constant each, each of the others costs at
-most a constant factor of what the first evaluation of the rule at `p` would cost without entries, and each call
-that takes an entry costs at most a constant and the size of its key.
+resume no repetition of a Document but a constant number cost at most a constant times `L + 1` each, each of the
+others costs at most a constant factor of what the first evaluation of the rule at `p` would cost without entries,
+and each call that takes an entry costs at most a constant and the size of its key.
 
-It follows from the policy outside a Document. From one start, one binding level and one combination of the values
-of the variables, at most one evaluation in each of the two states and of each variant is long without finding an
-entry; every later call there takes the entry. An evaluation that is not long costs at most the constant of
-[Long Evaluations](#long-evaluations). A long evaluation makes the walks of the first evaluation, or takes records
-that its sites keep, so it costs at most a constant factor of the first. In a Document the rule is memoized at every
-call, and the caveat of (R4) on resumed repetitions carries over as it stands.
+It follows from the policy outside a Document. From one start, one binding level and one combination of the values of
+the variables, at most one evaluation in each of the two states and of each variant is long without finding an entry;
+every later call there takes the entry. An evaluation that is not long costs at most the constant of [Long
+Evaluations](#long-evaluations) times `L + 1`. A long evaluation makes the walks of the first evaluation, or takes
+records that its sites keep, so it costs at most a constant factor of the first. In a Document the rule is memoized at
+every call, and the caveat of (R4) on resumed repetitions carries over as it stands.
 
 **Lemma A (Calls of a Rule That Calls No Rule).** The calls of a threshold rule at a position are the same in the
 parse with the policy and in the parse without it.
@@ -416,7 +421,8 @@ from `p`, `C` the constant of an evaluation that is not long and `K` the combina
 the cost of all the evaluations and calls of the rule is at most
 
 - a constant times `K` times the sum of `w(p)` over the starts, and
-- `C` plus the size of a key for each call, which Lemma 10 makes linear.
+- `C` times `L + 1`, plus the size of a key, for each call. Lemma 10 bounds the number of the calls, so this sum is
+  within the bound of the class, which has the factor `L + 1`.
 
 The first sum is the cost of one evaluation from each start. Step 1 of the proof reduces it, through the starts
 that reach one position, to the sum over the positions `q` of the quantity `X_q` of that step. So the first two
@@ -540,7 +546,8 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 - A threshold rule that reads variables keeps one entry for each combination of values at a start. The class
   Linear Given an Environment Bound already counts that factor.
 - A long evaluation is found by where a repetition ends. An evaluation whose lookahead examines far through
-  literals alone is not long, and it costs a constant.
+  literals alone is not long, and it costs a constant. One that reads long string variables outside its repetitions is
+  not long either, and it costs up to a constant times `L + 1`.
 
 ## Amendment: Rules Covered by Records
 
