@@ -12,18 +12,24 @@ import (
 
 // literalInPlaceMutants are the mutants of the literal matches that TestLiteralInPlaceMutantsFail runs:
 // the in-place charge without the term of the Bytes unit or in bytes, the general path's count of the
-// input in bytes, which only a parse that is not UntrackedInPlace reaches, and a prefix test of the
-// first byte alone.
+// input in bytes, which only a parse that is not UntrackedInPlace reaches, the charges of the matches
+// without a value, and a prefix test of the first byte alone.
 var literalInPlaceMutants = []struct {
 	name string
 	edit mutanttest.Edit
 }{
 	{"charge without the Bytes term", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
-		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)",
-		New: "p.Units += uint64(len(rs))"}},
+		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)\n\t\treturn nil, true",
+		New: "p.Units += uint64(len(rs))\n\t\treturn nil, true"}},
 	{"charge in bytes", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
-		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)",
-		New: "p.Units += uint64(len(text))"}},
+		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)\n\t\treturn nil, true",
+		New: "p.Units += uint64(len(text))\n\t\treturn nil, true"}},
+	{"charge without the Bytes term, without a value", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
+		Old: "p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)\n\t\treturn true",
+		New: "p.Units += uint64(len(rs))\n\t\treturn true"}},
+	{"no charge for a literal of one byte", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
+		Old: "p.Pos++\n\t\tp.Units++\n\t\treturn true",
+		New: "p.Pos++\n\t\treturn true"}},
 	{"general count in bytes", mutanttest.Edit{File: "pkg/runtime/libgo/units.go",
 		Old: "\t\tv, ok = p.MatchLiteralOrdinary(rs, text, desc, build)\n\t}\n\tif ok {\n\t\tp.Units += p.unitsIn(start, p.Pos)",
 		New: "\t\tv, ok = p.MatchLiteralOrdinary(rs, text, desc, build)\n\t}\n\tif ok {\n\t\tp.Units += uint64(p.Pos - start)"}},

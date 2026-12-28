@@ -115,7 +115,8 @@ func TestLiteralPrefixInlines(t *testing.T) {
 		calls[string(m[1])] = append(calls[string(m[1])], line)
 	}
 	dir := filepath.Join(codegentest.ModuleRoot(), "pkg", "runtime", "libgo")
-	for _, c := range []struct{ file, fn string }{{"lib.go", "MatchLiteral"}, {"units.go", "MatchLiteralLogical"}} {
+	for _, c := range []struct{ file, fn string }{{"lib.go", "MatchLiteral"}, {"units.go", "MatchLiteralLogical"},
+		{"lib.go", "SkipLiteral"}, {"units.go", "SkipLiteralLogical"}} {
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, filepath.Join(dir, c.file), nil, parser.SkipObjectResolution)
 		if err != nil {
