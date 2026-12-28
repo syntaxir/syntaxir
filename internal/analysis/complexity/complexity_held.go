@@ -55,6 +55,10 @@ func (k *classifier) heldBy(x sizeKey) []sizeKey {
 		return v
 	}
 	k.control.Poll()
+	// The bindings of the variables that are read here are followed afresh, as in includes.
+	reading := k.readingVars
+	k.readingVars = nil
+	defer func() { k.readingVars = reading }()
 	r := k.byName[x.rule]
 	var out []sizeKey
 	tc := actionCtx{rule: x.rule}
@@ -84,6 +88,9 @@ func (k *classifier) heldCalls(t core.ActionExpr, tc actionCtx, mode sizeMode) [
 			for _, e := range p.elems {
 				out = append(out, k.heldExprCalls(e, tc, mode)...)
 			}
+			if p.elems == nil {
+				out = p.calls
+			}
 			return out
 		}
 		exprs := k.captured(tc.rule, name)
@@ -104,10 +111,37 @@ func (k *classifier) heldCalls(t core.ActionExpr, tc actionCtx, mode sizeMode) [
 		if convertSizeOn {
 			return k.heldCalls(t.X, tc, mode)
 		}
+	case *core.VarRef:
+		var out []sizeKey
+		k.eachBinding(t.Name, tc, func(b varBind) {
+			out = append(out, k.heldCalls(b.n.Action, actionCtx{rule: b.rule}, mode)...)
+		})
+		return out
+	case *core.New:
+		if mode != partSize {
+			return nil
+		}
+		var out []sizeKey
+		for _, f := range t.Fields {
+			out = append(out, k.heldCalls(f.Value, tc, partSize)...)
+		}
+		return out
+	case *core.Tuple:
+		if mode != partSize {
+			return nil
+		}
+		var out []sizeKey
+		for _, x := range t.Elems {
+			out = append(out, k.heldCalls(x, tc, partSize)...)
+		}
+		return out
 	case *core.Member:
 		exprs, _, ok := k.actionExprs(t, tc)
 		if !ok {
-			return nil
+			if x := projected(t); x != nil {
+				return k.heldCalls(x, tc, mode)
+			}
+			return k.heldCalls(t.X, tc, partSize)
 		}
 		var out []sizeKey
 		for _, e := range exprs {
@@ -115,6 +149,12 @@ func (k *classifier) heldCalls(t core.ActionExpr, tc actionCtx, mode sizeMode) [
 		}
 		return out
 	case *core.Binary:
+		if t.Op == "[]" {
+			if x := projected(t); x != nil {
+				return k.heldCalls(x, tc, mode)
+			}
+			return k.heldCalls(t.L, tc, partSize)
+		}
 		if t.Op == "+" && !k.isInt(t.L, tc) && !k.isInt(t.R, tc) {
 			return append(k.heldCalls(t.L, tc, textSize), k.heldCalls(t.R, tc, textSize)...)
 		}
@@ -125,14 +165,26 @@ func (k *classifier) heldCalls(t core.ActionExpr, tc actionCtx, mode sizeMode) [
 			for _, a := range t.Args {
 				out = append(out, k.heldCalls(a, tc, textSize)...)
 			}
+		case "list":
+			if mode == partSize {
+				for _, a := range t.Args {
+					out = append(out, k.heldCalls(a, tc, partSize)...)
+				}
+			}
 		case "concat":
+			if mode != partSize {
+				mode = listSize
+			}
 			for _, a := range t.Args {
-				out = append(out, k.heldCalls(a, tc, listSize)...)
+				out = append(out, k.heldCalls(a, tc, mode)...)
 			}
 		case "map", "filter":
 			// The elements of the list, or as many values of the lambda.
-			if len(t.Args) > 0 && mode == listSize {
-				out = k.heldCalls(t.Args[0], tc, listSize)
+			if len(t.Args) > 0 && (mode == listSize || mode == partSize && t.Func == "filter") {
+				out = k.heldCalls(t.Args[0], tc, mode)
+			}
+			if lam, ok := lambdaArg(t, 1); ok && mode == partSize && t.Func == "map" {
+				out = k.heldCalls(lam.Body, k.heldLambdaCtx(t, lam, tc), partSize)
 			}
 		case "foldl", "foldr":
 			if len(t.Args) > 0 {
@@ -147,23 +199,32 @@ func (k *classifier) heldCalls(t core.ActionExpr, tc actionCtx, mode sizeMode) [
 	return nil
 }
 
-// heldLambdaCtx returns the context of the body of the lambda lam of the fold call: the parameter
-// for the element of the list stands for the expressions whose values the elements are, and the
-// accumulator for nothing, since the fold holds its initial value and the values of the lambda.
+// heldLambdaCtx returns the context of the body of the lambda lam of the call of map or a fold: the
+// parameter for the element of the list stands for the expressions whose values the elements are,
+// and the accumulator for nothing, since the fold holds its initial value and the values of the
+// lambda.
 func (k *classifier) heldLambdaCtx(call *core.Builtin, lam *core.Lambda, tc actionCtx) actionCtx {
 	params := map[string]param{}
 	for n, p := range tc.params {
 		params[n] = p
 	}
-	var elems []core.Node
-	if len(call.Args) > 1 {
-		elems = k.elemExprs(call.Args[1], tc)
+	fold := call.Func != "map"
+	list := 0
+	if fold {
+		list = 1
+	}
+	e := param{lam: lam}
+	if len(call.Args) > list {
+		e.elems = k.elemExprs(call.Args[list], tc)
+		if e.elems == nil {
+			e.calls = k.heldCalls(call.Args[list], tc, partSize)
+		}
 	}
 	for j, n := range lam.Params {
-		if j == 0 {
-			params[n] = param{acc: true}
+		if fold && j == 0 {
+			params[n] = param{acc: true, lam: lam}
 		} else {
-			params[n] = param{elems: elems}
+			params[n] = e
 		}
 	}
 	tc.params, tc.lambda = params, true
@@ -175,6 +236,16 @@ func (k *classifier) heldLambdaCtx(call *core.Builtin, lam *core.Lambda, tc acti
 // node of a sequence holds the text of the input that it matches, which does not grow with the
 // values of its calls.
 func (k *classifier) heldExprCalls(n core.Node, tc actionCtx, mode sizeMode) []sizeKey {
+	if mode == partSize {
+		// The parts of the node of a sequence or a repetition are the values of the calls in it.
+		var out []sizeKey
+		walkNodes(n, func(x core.Node) {
+			if name, ok := k.calledRule(x); ok && k.byName[name] != nil && k.onRecursion(tc.rule, name) {
+				out = append(out, sizeKey{name, partSize})
+			}
+		})
+		return out
+	}
 	switch x := n.(type) {
 	case *core.Capture:
 		return k.heldExprCalls(x.Body, tc, mode)
