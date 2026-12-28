@@ -680,16 +680,16 @@ $e$ calls no rule, so no walk of $\sigma$ begins inside an iteration of $\sigma$
 hot state of $\sigma$ do not change during an iteration of its own walks, whatever the sites inside
 $e$ do.
 
-1. *The walk is short: $t - s < c_{\mathrm{hot}}$.* Each iteration but the last one consumes input,
+1. The walk is short: $t - s < c_{\mathrm{hot}}$. Each iteration but the last one consumes input,
    so every walk from $s$ evaluates $e$ at most $t - s + 1 \le c_{\mathrm{hot}}$ times. The rest that a
    record gives it has at most $t - s$ elements that consumed input and one that did not. This holds
    for a walk of length $0$ whose only iteration examines far and fails.
-2. *The walk falls short of its minimum.* Every walk from $s$ then does so. A walk looks a slot up only
+2. The walk falls short of its minimum. Every walk from $s$ then does so. A walk looks a slot up only
    after $m$ iterations ([Lemma 1](#lemma-1-exactness)), so it takes no record, and it evaluates $e$ at
    most $m$ times.
-3. *The walk ends at $r_m$ or before, with its minimum reached.* It evaluates $e$ at most $m + 1$
+3. The walk ends at $r_m$ or before, with its minimum reached. It evaluates $e$ at most $m + 1$
    times.
-4. *Otherwise* $t - s \ge c_{\mathrm{hot}}$ and $t > r_m$. As in the proof of Lemma 7, at most two
+4. Otherwise $t - s \ge c_{\mathrm{hot}}$ and $t > r_m$. As in the proof of Lemma 7, at most two
    walks from $s$ in a lookahead state find the site not hot. Of the others, at most one finds the
    slot of $r_m$ fresh, and marks it when it moves past $r_m$, which it does since $t > r_m$. Every
    later one finds the slot visited or recorded when it reaches $r_m$, after its first $m$ iterations.
@@ -697,8 +697,8 @@ $e$ do.
    from there on at the latest, and when it ends it stores a record for $r_m$, which serves every later walk of its kind: at most one walk of each
    kind finds none. That makes five. Each other walk evaluates $e$ at $r_0, \dots, r_{m-1}$ and
    takes the record of $r_m$. If $m = 0$ it has no elements of its own, so its list is the recorded one, shared
-   without a copy. If $m > 0$ the walk builds no list, by the definition of a covered rule: nothing is
-   copied.
+   without a copy. If $m > 0$ the walk builds no list, by the definition of a covered rule, as shown
+   below: nothing is copied.
 
 In case 4 a minimum above $0$ is no obstacle, because the record of $r_m$ says how the rest of the
 walk goes, not how many iterations came before it: the walk that takes it has matched $m$ iterations
@@ -706,19 +706,30 @@ itself, so it has reached its minimum, and with no list no step reads the number
 that the record answers. With a list, the walk copies the rest of the recorded list each time, as
 after Lemma 7.
 
+A site with $m > 0$ builds no list for this reason. By the definition it stands in the expression of an
+`#atomic`, a discard, a negative lookahead or a positive lookahead that contains no capture, with no
+capture between. None of these uses the values of its expression, and below them only a capture, a
+recovery or a `#stream` could ask for a value again: a sequence, a choice, an option, a repetition, a
+label and a further construct of these four kinds pass on that no value is used, and so does a positive
+lookahead with a capture. A capture between is excluded, and $\rho$ has no `#recover` and no `#stream`. A
+predicate or an action reads nothing but captures, and $\rho$ has none. A positive lookahead that
+contains a capture is no such place by itself: where the value of the body around it is used, it builds
+the values of its whole expression. In `&(x:"q" ("a" / "-")+) "q"` the repetition builds its list, though
+the capture does not hold it, and each later walk copies the rest of the recorded list.
+
 **Costly evaluations.** For each expression $x$ there are constants $N_x$ and $D_x$ such that at each
 position $q$ at most $N_x$ evaluations of $x$ in the parse cost more than $D_x$. The proof is by
 induction on the structure of $x$.
 
-- *$x$ is a scan site.* By Lemma 6, $N_x = 12$, three walks in each of its four modes, and
+- $x$ is a scan site. By Lemma 6, $N_x = 12$, three walks in each of its four modes, and
   $D_x = \max(T + 3, m_x + 2)$, with $m_x$ the minimum of the site.
-- *$x$ is a run site with the element $e$.* By the claim, every walk from $q$ but ten evaluates $e$ at
+- $x$ is a run site with the element $e$. By the claim, every walk from $q$ but ten evaluates $e$ at
   most once at each of $B_x$ positions that $q$ fixes. By the induction hypothesis at most $N_e$
   evaluations of $e$ at each of these positions cost more than $D_e$. So all but
   $N_x = 10 + B_x N_e$ of the walks make only evaluations of $e$ that cost at most $D_e$. With (R3) of
   the [linear-cost proof](linear-cost.md#setting) for the steps outside the iterations, such a walk costs at most
   $D_x = B_x (D_e + c_R) + c_R + c_{\mathrm{hot}}$.
-- *$x$ is any other expression.* It is no repetition without an upper bound, so an evaluation of it
+- $x$ is any other expression. It is no repetition without an upper bound, so an evaluation of it
   at $q$ evaluates its direct parts at most $w_x$ times, a constant of the grammar, at positions
   that $q$ fixes, and costs at most a constant $c_x$ besides. It costs more than
   $D_x = c_x + w_x \max_y D_y$, over the parts $y$ of $x$, only if one of those evaluations of a part
