@@ -14674,7 +14674,7 @@ match, which is not barred, and of all such at $p$ the one that ends first,
 and the innermost of those that end together. So 2 holds of every touched
 evaluation that ended before $E$ or lies in it.
 
-*$E$ is no growth.* Let $c$ be the last touched child of $E$, or $E$ itself
+*The evaluation is no growth.* Let $c$ be the last touched child of $E$, or $E$ itself
 be a low read; a low read that consumes input has a barred match. When $c$
 does not fail and consumes input, its match is barred, and that of $E$,
 which keeps it from $p$ on, is barred by (iii). When $c$ fails, it is a unit
@@ -14689,7 +14689,7 @@ touched child, as above. So 1 applies. A match before $c$ consumed nothing,
 since $c$ starts at
 $p$. So the match of $E$ is barred.
 
-*$E$ is a growth.* Let $Y$ be its leader. Its first step $h_1$ is touched,
+*The evaluation is a growth.* Let $Y$ be its leader. Its first step $h_1$ is touched,
 ended before $E$ and did not fail, so its match is empty or barred. Let $h$
 be the first later kept step whose match is not barred; it consumes input,
 since it is longer than its seed $s$, which is empty or has a barred match.
@@ -15659,7 +15659,8 @@ growth at another position.
 4. Let $\beta$, new at $p$, lie in a step after the first of a growth $g$ at
    $p_g$ and follow no read of the seed of the step, under the hypotheses of
    *Fresh roots at the position of a growth*, with *Values that change in a
-   growth* and the remark there on cycles with more than one leader. Then
+   growth* and the remark there on cycles with more than one leader, or let $g$ be
+   touched, as in *Low reads across leaders*. Then
    $\beta$ starts at a position $q \le p_g + c_w$, and $p_g \le p \le q$.
 5. Where *The activation that an entering path leads to*, *A path that the
    comparison ends* and 3 of *The activation after a dropped step* show that an
@@ -15757,6 +15758,47 @@ starts before it, against $\beta$ being new. So $\beta$ lies in a continuation o
 a turn or in what follows one, and the argument above for $z$ gives
 $q \le p_g + c_w$.
 
+Let now $g$ be touched. When the character at $p_g$ is no first character of the
+cycle, or $p_g$ is the end of the input, no evaluation at $p_g$ of a rule of the cycle
+consumes input and there is no $\beta$. When $q = p_g$, $p = p_g$ too, since $z$ lies in $g$
+or $g$ is $z$ or lies in it, as above. So let the character be one
+and $q > p_g$. As in the proof of 5 of
+*Low reads across leaders*, let $J$ be the innermost touched growth at $p_g$ that
+holds $\beta$ in a step after the first, $\tau$ that step and $s$ its seed, and
+take the mates there. $z$ and $J$ both hold $\beta$. When $z$ starts inside $\tau$, let
+$O'$ be $z$. Otherwise $J$ is $z$ or lies in it, and then $p_g = p$, since $\beta$ is in the
+region of $z$ and in $J$; let $O'$ be $\beta$. The proof of 5 there goes on with $O'$ in
+the place of the owner call. It uses of that call that the evaluation is not mated,
+and in three places that an evaluation that holds $\beta'$ there had one with the same
+steps before it. These hold here.
+
+- *Not mated.* Let $O'$ be $z$. $z$ reads no growth open at its start, so it
+  holds no read of $s$, and if it were mated, it would take the steps of its mate, which
+  ends before $z$ starts and reads no growth open at its start either, against 2. Let
+  $O'$ be $\beta$, and suppose that it is mated. It starts at $q > p_g$, so it holds no
+  read of $s$, and its mate is a successful activation of $\sigma$ at $q$. Every
+  evaluation of $\tau$ that holds $\beta$ is mated, and by the argument for a growth that
+  is not touched, the mate of $\beta$ is in the region of $z$ as $\beta$ is, since the
+  first step of $J$ is. It starts before $\beta$, against $\beta$ being new.
+- *After a read, and in a continuation.* There $\beta$ would lie in a call or a
+  repetition that a unit evaluated before with the same steps, and that is passed alike
+  or shared. A call that is passed alike is of a rule on no left-recursion cycle, one that
+  `K` evaluated is in a lookahead, which makes no left call, and the two evaluations of
+  a shared call read the same growths. So the proof of 3 applies, and $\beta$ would not be
+  new. The same holds of the shared call that holds the $\kappa$ of $D$: the
+  continuation evaluates it so that it does not end before the evaluation $y_0$ there
+  starts, so it holds $\beta$, and $D$ evaluated it before.
+- *The innermost touched growth.* The innermost evaluation that holds $O'$ and a read of
+  $s$ that ended before it is no growth, and neither is the parent of $y_0$: $\beta$ would
+  lie in a step after the first of a touched growth inside $\tau$, against the choice of
+  $J$.
+
+In the last case of that proof $O'$ lies in a continuation of a turn $W$ or in what
+follows one, 3 of *Fresh roots at the position of a growth* holds of $W$, and $\beta$ is in
+no symbol that the continuation shares with $W$ or passes alike, by the second item. So
+$q \le p_g + c_w$. When $O'$ is $z$, it lies in $g$ and holds $\beta$, so
+$p_g \le p \le q$, and otherwise $p = p_g$.
+
 5\. Each of these proofs gives a joint call whose later evaluation holds the
 activation, which 3 treats, or an earlier growth of the key of the growth $G$ that the
 path starts, where neither call reads a growth open at its start and 2 applies, or
@@ -15805,8 +15847,8 @@ second kind: by 5 it is not new. The rest of the proof compares activations by t
 which they start and by the growths that set them aside, and uses nothing of
 $\beta'$. So by 4 of that claim the new activations at $q$ are at most $J$,
 the nested ones and those that are placed, which are new at positions from
-$q - c_w$ to $q$. For the steps that (H2a) names and those that 5 of *Low reads
-across leaders* treats, (H2h) states what 4 states for the others.
+$q - c_w$ to $q$. For the steps that (H2a) names, (H2h) states what 4 states for
+the others.
 
 An activation is new at one position, and one activation at $q$ at most is new at
 each. So for each $q$ the positions with a new activation at $q$ are at most
@@ -20435,7 +20477,7 @@ hypothesis.
   4 has such a step and a cost that is not linear, and fails condition
   2 through another alternative; no grammar that meets the conditions is
   known in which the bound fails.
-- (H2h) *New activations in two kinds of steps* (step 4). A growth of a
+- (H2h) *New activations in a step with a cut turn* (step 4). A growth of a
   leader at $p$ is outer when no growth of its cycle is in progress at $p$
   where its call is made. The region of a growth at $p$ is what is
   evaluated at $p$ in its steps and in the steps of the growths that they
@@ -20446,16 +20488,15 @@ hypothesis.
   rule. A successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is new at
   $p$ when it is the first one at $q$ that lies in the region of a growth at
   $p$ whose call reads no growth open at its start. Then, in a step that (H2a)
-  names and in a step that 5 of *Low reads across leaders* in Lemma 5
-  treats, of a growth at $p_g$, an activation that is new at $p$ and
+  names, of a growth at $p_g$, an activation that is new at $p$ and
   follows no read of the seed starts at a position $q \le p_g + c_w$, with
   $p_g \le p \le q$. *New activations of a position* in Lemma 5 proves from
   this that at most a constant times $K\hat{n}$ keys, over the $q$, have a
   first growth whose region holds an activation at $q$, in every parse and
   whatever a Document answers from an earlier parse. The hypothesis adds no
-  step to those of (H2a) and of that claim. It reads them for the activations
-  that growths own, which the two, stated for owner calls that are no
-  growth, do not reach. No example is known.
+  step to those of (H2a). It reads them for the activations
+  that growths own, which (H2a), stated for owner calls that are no
+  growth, does not reach. No example is known.
 - (H2k) *A decided continuation between two growth activations* (step
   4). A step of an outer growth, as in (H2h), whose result is longer
   than its seed is a successful growth activation, at the end of its
@@ -21299,7 +21340,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    of *Repeats inside a family*. Two hypotheses of the list above stand
    for what these counts leave: (H2h) for the second, which *New
    activations of a position* counts apart from the steps that (H2a)
-   names and those that 5 of *Low reads across leaders* treats, and
+   names, and
    (H2k) for the reference
    links of the growth activations of the third where *Reference links
    of a decided growth activation* shows none, those of the activations
