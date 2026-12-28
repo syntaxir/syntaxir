@@ -24,10 +24,7 @@ Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the qu
 bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
 units of an ordinary parse of $t$ from scratch with the grammar, the start rule, the position unit,
 the expectation mode and the missing-token limit of the Document, with no limit, as the bound
-defines it. Write $C_s$ for the [cost](../runtime/parsing.md#cost) of that parse, as the
-[Linear Cost theorem](linear-cost.md#theorem-linear-cost) defines it, and $E_s$ for its units of
-recovered entries, the event of [Compute Units](../runtime/parsing.md#compute-units) that takes an
-entry of recovered errors where a result is stored.
+defines it.
 
 Let $K_s$ be the $K$ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for the parse
 from scratch: the greatest of the $K$ of [Classification](../runtime/parsing.md#classification), of
@@ -59,12 +56,7 @@ Each assumption names the place where it is stated or argued, and what the repos
     from one, so (R1′) holds of it with nothing to show.
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
-- **A3, the visits of lists (narrow, assumed).** One row of
-  [Compute Units](../runtime/parsing.md#compute-units) has no term of the cost that bounds it: the
-  visit of each element by `map`, `filter`, `foldl` and `foldr`, one unit per visit, where a list that
-  is visited again is visited again. The assumption is that these units are at most a constant times
-  $K_s (L_s + 1) \hat{n}$. It is not shown here.
-- **A4, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
+- **A3, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
   $X_{\text{slots}}$ are each at most a constant times $U + R$. The
   [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) takes the three terms
   of [Lemma 6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $U + R$ as
@@ -91,7 +83,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
   bound of these three terms in one parse is known.
-- **A5, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
+- **A4, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
   fails without A2: the
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
@@ -101,61 +93,25 @@ Each assumption names the place where it is stated or argued, and what the repos
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
   position where the repetition starts. A proof under A2 needs a bound on the overlap of the
   recorded runs that $P$ resumes, which the conditions for linear cost do not state.
-- **A6, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
+- **A5, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
   by [Lemma 7 of Documents](documents.md#lemma-7-published-errors) for a parse without missing-token
   insertion, which the setting requires.
 
 ## Lemma 1 (Units of the Parse From Scratch)
 
-Under A2 and A3, $U_0 \le c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$. The recovered-entry
-units satisfy $E_s \le c \cdot C_s$ by
-[Lemma 14 of Linear Cost](linear-cost.md#lemma-14-shared-recovered-errors). The cost $C_s$ is at most
-$c \cdot K_s (L_s + 1)(n + 1)$ by the Linear Cost theorem, whose premises are those of A2 and which
-applies only under all of them, so $U_0 \le c' \cdot K_s (L_s + 1) \hat{n}$.
+Under A2, $U_0 \le c \cdot K_s (L_s + 1) \hat{n}$ for a constant $c$.
 
-*Proof.* The parse from scratch is neither a Document nor a stream, and it has no missing-token
-insertion. Go through the rows of the [Compute Units](../runtime/parsing.md#compute-units) table, in
-this setting, and compare each with a term of the [cost](../runtime/parsing.md#cost) of the parse:
+*Proof.* The parse from scratch is no stream and inserts no missing token, and by A2 it meets the
+premises of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost). So
+[Lemma 19 of Linear Cost](linear-cost.md#lemma-19-units-of-a-parse) bounds its units, with the $K_s$
+and the $L_s$ of that parse. That lemma goes through the rows of the
+[Compute Units](../runtime/parsing.md#compute-units) table, the visits of lists by `map`, `filter`,
+`foldl` and `foldr` and the entries of recovered errors among them. Where A2 assumes (R4′) in place
+of the threshold entries, the lemma holds as the theorem does, since it takes from the entries only
+what the theorem takes. $\square$
 
-- **A call of a rule**, one unit each. Every call of a rule is one of the calls that the cost counts,
-  including a call that a memo or a seed answers, so the cost counts each unit of this row.
-- **The key of a memoized call**, one unit for each unit of the memo key size, which the cost counts
-  for each call of a memoized rule.
-- **The key of a walk of a run site keyed by variables.** The cost has no term for these units, so
-  they are argued from [Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks). Each walk
-  starts at a call of its repetition, or at one of the walks of a recorded site, and it is charged
-  once for each variable of its key, a constant for the grammar. Lemma 17 bounds the recorded walks
-  by $c \Phi$ with $\Phi = K_R \hat{n} + B + A_u + 1$, where $B$ and $A_u$ are body evaluations and
-  iterations that the cost counts. A lookup of a key variable happens at a walk start or at an
-  iteration, so it is covered by the same bound. Each charge for a key is at most $c (L_s + 1)$ units,
-  since each variable of the key is a value of length at most $L_s$ and a string takes at most 4 bytes
-  for each unit of its length, and the number of the charges is at most $c \Phi$. The Linear Cost
-  proof gives $B \le c \cdot K \hat{n}$ (by Lemmas 3 and 5) and $A_u \le c \cdot K \hat{n}$ (by Lemmas 4, 13
-  and 17), so $\Phi \le c \cdot K \hat{n}$ and the walk-key units are at most $c \cdot K_s (L_s + 1) \hat{n}$. A site
-  that does not yet keep records (a cold run site) walks without records, and the number of its walks is
-  at most $c \Phi$ by the proof of Lemma 17, so its key units are bounded the same way.
-- **An advance of a terminal**, one unit for each position unit advanced over. The cost counts the
-  input that terminals examine, counted again each time it is examined, and advancing over input
-  examines it.
-- **A value that an action, a predicate or a binding builds**, one unit for each element of a list
-  and each byte of a string. The cost counts the size of the values that actions and predicates build.
-  A binding builds a value only as the action expression, or the literal or variable of finite value,
-  that it binds, and each of those is counted at its size by the cost.
-- **A comparison of two strings**, the length of the shorter operand in bytes. The cost states that
-  comparing two strings costs at most the length of the shorter operand, plus a constant.
-- **`len` of a string**, its length in bytes. The cost counts the strings whose length `len` measures.
-- **A visit by `map`, `filter`, `foldl` or `foldr`**, one unit for each element visited. This is A3.
-- **A suffix copy of a run site**, one unit for each element copied. The cost counts the elements
-  that a walk of a run site copies from a record.
-- **A syntax error built**, one unit. A recovery sits in a rule body, whose evaluation the cost
-  counts, and a failed parse builds its error once. So the rows of errors add at most $C_s + 1$.
-- **An entry of recovered errors taken where a result is stored**, one unit each. These are $E_s$.
-- **An insertion of a missing token, and the errors of a reused result with insertions**: zero, since
-  the parse has no missing-token insertion.
-- **A text value of a stream**: zero, since the parse is not a stream.
-
-Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{walk-key units}) + E_s + 1 + (\text{A3 rows})$,
-which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
+The lemma bounds the units $U$ of $P$ itself in the same form, where $P$ meets its premises, with the
+parameters of $P$. That is no bound of $U$ by $U_0$, so it does not show A1.
 
 ## Counterexample (Reused Iterations)
 
@@ -200,12 +156,12 @@ $\square$
 So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the work of $P$, which
 takes one step for each reused iteration. The grammar is not in the Linear Cost class: its
 classification is polynomial of degree 2, since the second alternative of `y` starts again inside
-the input that `e*` examined, in the repetition `y*`. It shows that A5 needs a hypothesis of its
+the input that `e*` examined, in the repetition `y*`. It shows that A4 needs a hypothesis of its
 own, not that the theorem fails.
 
 ## Theorem (Document Reparse Cost)
 
-Let $P$ be a Document parse as in the setting, and assume A1 to A6. Then, for a constant $c$ that
+Let $P$ be a Document parse as in the setting, and assume A1 to A5. Then, for a constant $c$ that
 depends only on the grammar and the backend,
 
 $$W \le c \cdot K_s \cdot (L_s + 1) \cdot \hat{n},$$
@@ -214,25 +170,24 @@ the form that the Linear Cost theorem gives for a parse from scratch of the text
 
 *Proof.* The argument has three steps.
 
-1. **Work of $P$ in units of the parse from scratch.** By A1, A4, A5 and A6, the
+1. **Work of $P$ in units of the parse from scratch.** By A1, A3, A4 and A5, the
    [Corollary of Documents](documents.md#corollary-work-of-a-document-parse) gives item 2 of the
    bound: $W \le c_1 \cdot (U_0 + J)$.
 
-2. **Units of the parse from scratch.** By the Linear Cost theorem, which applies under every
-   premise of A2 and not under conditions 1 to 5 and (R1) alone, $C_s \le
-   c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$. By Lemma 1, under A3, $U_0 \le c_3 \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$, so
-   $U_0 \le c_4 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
+2. **Units of the parse from scratch.** By Lemma 1, which applies under every
+   premise of A2 and not under conditions 1 to 5 and (R1) alone,
+   $U_0 \le c_2 \cdot K_s \cdot (L_s + 1) \cdot \hat{n}$.
 
-3. **Copies.** By the definition of the bound, $J \le c_5 \cdot n \le c_5 \cdot \hat{n}$.
+3. **Copies.** By the definition of the bound, $J \le c_3 \cdot n \le c_3 \cdot \hat{n}$.
 
-Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_4 K_s (L_s + 1) \hat{n} + c_5 \hat{n})$,
+Substituting steps 2 and 3 into step 1 gives $W \le c_1 (c_2 K_s (L_s + 1) \hat{n} + c_3 \hat{n})$,
 which is at most $c \cdot K_s (L_s + 1) \cdot \hat{n}$ for a constant $c$, since $K_s \ge 1$ and
 $L_s \ge 0$. $\square$
 
 The contribution of this chapter is the composition: item 2 of the bound, which the Corollary of
-Documents proves from A1, A4, A5 and A6, is combined with the Linear Cost bound of the base
-$U_0$, which Lemma 1 derives from A2 and A3. The chapter proves none of the assumptions; its
-counterexample shows that A5 does not hold without A2.
+Documents proves from A1, A3, A4 and A5, is combined with the Linear Cost bound of the base
+$U_0$, which Lemma 1 derives from A2. The chapter proves none of the assumptions; its
+counterexample shows that A4 does not hold without A2.
 
 ## What the Proof Does Not Show
 
@@ -250,7 +205,7 @@ counterexample shows that A5 does not hold without A2.
   built for release, for a parse whose actions make no such read.
 - **The implementation.** The specification marks items 2 and 3 of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
-  measures the whole units of a Document parse, including the Document units of its pending edits,
+  measures the units of work of a Document parse, its pending edits included,
   against those of a parse from scratch: at most 4.3 times on the test grammar. That measurement does
   not isolate item 1, the ratio $U / U_0$ of the units that $P$ counts, so it neither shows nor
   refutes A1.
