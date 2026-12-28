@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -79,7 +79,13 @@ it makes, which $C$ counts as a constant and the lookup of its key whether or no
 the memo answers it. The own cost of a call includes the evaluation of the body of
 a rule that is not memoized, since that body is evaluated at every call. The own
 cost of a growth run is the sum of the own costs of its steps and of its
-evaluations in context. A body evaluation costs at least 1.
+evaluations in context. A body evaluation costs at least 1. The comparison that a binding of a
+string variable makes with the value that the variable holds counts here as one step, whatever its
+length, in $C$ and in the units, since the key does not have the value held where the rule does not
+read the variable. The parse makes at most a constant times $K \hat{n}$ of these comparisons, by
+the reading after [Lemma 5](#lemma-5-leaf-rules) that counts each operation as one step, and each
+costs at most $L$, so their lengths add at most a constant times $K L \hat{n}$ to the bounds that
+rest on the theorem below.
 
 ## Rewrites That Change Values
 
@@ -590,9 +596,9 @@ number of the calls of leaf rules that the parse of $G$ makes. This rests
 on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
 the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
 (R4′), which the records of their sites give. For the threshold rules that are
-not scan-only it needs (R4′), which that proof derives from threshold entries
-that no implementation keeps, so for them the lemma covers the parses of no
-implementation. It asks this of a recognition as of a parse that builds values.
+not scan-only it needs (R4′), which that proof derives from the threshold entries
+of [Threshold Entries](../runtime/parsing.md#threshold-entries), and
+in a Document from them and the memo. It asks this of a recognition as of a parse that builds values.
 For the threshold rules that are not scan-only, records alone are shown to give
 (R4′) in the parses without values that *Values and (R4′)* in that
 [Setting](linear-cost.md#setting) names, and the lemma claims nothing of a
@@ -846,12 +852,14 @@ for its twin. In all they number at most $2 \sum_{(\rho, s) \in T} F_G(\rho, s)$
 3 and 4 of the proof of Lemma 5 bound.
 
 $D$ is Document work, and it charges no unit: a call of a rule that only a
-Document memoizes pays its unit and no key, and its lookups and stores charge
+Document memoizes pays its unit and no key for the memo, and its lookups and stores there charge
 nothing ([Lemma 12](linear-cost.md#lemma-12-document-units), *The units that
 the default budget counts*). Each such lookup belongs to a call that $C'_P - D$
 counts and compares the string variables of its key by the assignments that
-bound their values, at a constant for each variable, and a key has at most the variables of $G$, so the work of $D$ is at
-most a constant of $G$ for each unit of $C'_P - D$. The other
+bound their values, at a constant for each variable,
+and a key has at most the variables of $G$, so the work of $D$ is at
+most a constant of $G$ for each unit of $C'_P - D$. The keys of threshold entries are no part of
+$D$: a Document parse counts them where it reads them. The other
 Document units are those of Lemma 12, which bounds them in terms of the parse
 itself; this proof adds nothing to them. $\square$
 
