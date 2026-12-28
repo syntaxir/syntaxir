@@ -81,6 +81,39 @@ type Out = { As []int }
 rule main Out = ws xs:item* => Out{As: map($xs.Value, (e) => e.Start)}
 rule item S | node[string] = (t:[a-z]+ #atomic "!" ws => S{Start: 7}) / (t:[a-z]+ #atomic ws => $t)
 rule ws = " "*`, []string{"", "a", "a! b cd!", " x! y"}, "mixed"},
+	// A cast of a list node or a tuple node has the range of the node, which the parse keeps while it runs; the
+	// field that holds the node has none.
+	{"castlist", `type Word = node[string]
+type Out = { Items node[[]Word]; At int; To int; Text string }
+@start
+rule main Out = " "* xs:word+ => Out{Items: $xs, At: $xs.(node[[]Word]).Start, To: $xs.(node[[]Word]).End, Text: text($xs.(node[[]Word]))}
+rule word Word = [a-zé] #atomic`, []string{"é", " abé", "   xyz", "a1", ""}, "full"},
+	{"casttuple", `type Out = { Pair node[(node[string], node[string])]; At int; To int; Text string }
+@start
+rule main Out = " "* p:([a-zé] [0-9]) => Out{Pair: $p.(node[(node[string], node[string])]), At: $p.(node[(node[string], node[string])]).Start, To: $p.(node[(node[string], node[string])]).End, Text: text($p.(node[(node[string], node[string])]))}`, []string{"a1", " é2", "   b3", "a", ""}, "full"},
+	// A cast without a reader of the range keeps none.
+	{"castunread", `type Word = node[string]
+type Out = { Items node[[]Word]; Pair node[(node[string], node[string])]; Count int }
+@start
+rule main Out = " "* xs:word* p:([0-9] [0-9]) => Out{Items: $xs.(node[[]Word]), Pair: $p.(node[(node[string], node[string])]), Count: len($xs.(node[[]Word]))}
+rule word Word = [a-zé] #atomic`, []string{"12", "ab34", " é56", "a1", ""}, "V"},
+	// An action that reads the range of a list node or a tuple node back from a field gets the range it had.
+	{"backnodes", `type Word = node[string]
+type In = { Items node[[]Word]; Pair node[(node[string], node[string])] }
+type Out = { In In; At int; To int; Text string; PAt int; PTo int; PText string }
+@start
+rule main Out = " "* i:in => Out{In: $i, At: $i.Items.Start, To: $i.Items.End, Text: text($i.Items), PAt: $i.Pair.(node[(node[string], node[string])]).Start, PTo: $i.Pair.End, PText: text($i.Pair)}
+rule in In = xs:word+ " "* p:([0-9] [0-9]) => In{Items: $xs, Pair: $p}
+rule word Word = [a-zé] #atomic`, []string{"a12", " éb 34", "  abc  56", "a1", ""}, "none"},
+	// An action that only moves such a field into a field of the same type reads no range of it, also where another
+	// action reads the range of a node.
+	{"movenodes", `type Word = node[string]
+type In = { Items node[[]Word]; Pair node[(node[string], node[string])] }
+type Out = { Items node[[]Word]; Pair node[(node[string], node[string])]; At int }
+@start
+rule main Out = " "* i:in e:"!" => Out{Items: $i.Items, Pair: $i.Pair, At: $e.Start}
+rule in In = xs:word* p:([0-9] [0-9]) => In{Items: $xs, Pair: $p}
+rule word Word = [a-zé] #atomic`, []string{"12!", " éb34!", "  abc56!", "a1!", "12"}, "full"},
 }
 
 // A parser generated with spanless-values has no range on its structs and nodes, and returns the values

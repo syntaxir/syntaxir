@@ -305,14 +305,21 @@ func (t *TypedGen) backHelpers(b *strings.Builder, done *int) bool {
 				fmt.Fprintf(b, "\treturn rt.TSetNodeType(%s, %s)\n}\n\n", t.back(x.Underlying(), "&v.TNode"), t.G.nodeTypeID(x.Name))
 				continue
 			}
+			// The node of a parser generated with spanless-values has no range to give back. No action misses it: a
+			// parser whose actions read a field that holds a node converts the Node tree, which has every range
+			// (readsFields), and this one only moves such a node from field to field.
+			span := t.rangeLit("v.Span")
+			if span != "" {
+				span += ", "
+			}
 			switch value := x.Value.(type) {
 			case types.ListTy:
-				fmt.Fprintf(b, "\tkids := make([]any, len(v.Value))\n\tfor i, x := range v.Value {\n\t\tkids[i] = %s\n\t}\n\treturn &rt.TSeq{Span: v.Span, Typ: \"list\", Kids: kids}\n", t.back(value.Elem, "x"))
+				fmt.Fprintf(b, "\tkids := make([]any, len(v.Value))\n\tfor i, x := range v.Value {\n\t\tkids[i] = %s\n\t}\n\treturn &rt.TSeq{%sTyp: \"list\", Kids: kids}\n", t.back(value.Elem, "x"), span)
 			case types.TupleTy:
 				if len(value.Elems) == 0 {
-					fmt.Fprintf(b, "\treturn &rt.TSeq{Span: v.Span, Typ: \"tuple\"}\n")
+					fmt.Fprintf(b, "\treturn &rt.TSeq{%sTyp: \"tuple\"}\n", span)
 				} else {
-					fmt.Fprintf(b, "\treturn &rt.TSeq{Span: v.Span, Typ: \"tuple\", Kids: %s}\n", elems(value, "v.Value"))
+					fmt.Fprintf(b, "\treturn &rt.TSeq{%sTyp: \"tuple\", Kids: %s}\n", span, elems(value, "v.Value"))
 				}
 			default:
 				b.WriteString("\treturn nil\n")
