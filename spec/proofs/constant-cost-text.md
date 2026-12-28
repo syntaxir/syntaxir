@@ -81,8 +81,7 @@ unchanged and of `nil` returns `""`, which also cost a constant. $\square$
 If every rule that the start rule reaches satisfies conditions 1 to 5 in the
 refined reading, then in a parse of a whole input or of a Document that meets
 the other premises of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost),
-(EG) on the grammar among them, and under its hypothesis (H2), whose one part
-(H2k) is not proved, the cost is at most the bound that the theorem gives in the
+the cost is at most the bound that the theorem gives in the
 copying reading for a grammar in which every `text` is a constant step, plus
 $c_p \hat{n}$.
 
@@ -108,7 +107,7 @@ the refined reading of the given grammar agree on every condition:
 
 So the given grammar satisfies the conditions in the refined reading exactly
 when the grammar with constant-step texts satisfies them in the copying
-reading. (EG), (H2) and the premises on the records do not depend on the reading:
+reading. The premises on the records do not depend on the reading:
 they are on the evaluations of the parse and their number, which the two grammars
 share. So the bound of the theorem applies to every part of the
 cost of that grammar, where each `text` is a step of constant cost: part of
@@ -149,8 +148,7 @@ every part of the cost except these lengths, which add their total. $\square$
 ## Theorem (Constant-Cost Text)
 
 *With the guarantee of [Cost](../runtime/parsing.md#cost), and under the premises
-of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), (EG) among them,
-and its hypothesis (H2), the promises of the
+of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), the promises of the
 classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold when the
 classifier does not count taking the text of a node as a copying operation and
