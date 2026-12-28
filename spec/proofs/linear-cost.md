@@ -9007,8 +9007,12 @@ reads no growth of the cycle at $t$ or at $p$; a call at a later position
 reads no growth that was open before it started ([Lemma 2 of the
 memoization proof](memoization.md#lemma-2-reading-an-open-growth)). The
 same holds of the calls of $A_j$ in $A$. So the two evaluations of $A_j$
-read the same input, the same values and no growing result that differs,
-and take the same steps up to the variants of their calls and the actions named
+read the same input, the same values and no growing result that differs. This
+holds of the growths of other cycles too that $A''$ starts at $t$ in a call that the
+comparison looks into before the end of $a_j$, and that a call of $A_j$ at $t$ can
+read: by the last paragraph of this proof the growth at the place of such a one in $A$
+starts at $t$ as well. So they
+take the same steps up to the variants of their calls and the actions named
 above, as $A$ and $A'$ do in the remark after *Earlier calls in the reference
 parse*. So $A''$ fails as $A$ does. A successful activation $\gamma''$ of
 $\sigma$ in $A''$ then lies in $A_j$ or in such an action. $A$ evaluates its
@@ -9028,6 +9032,18 @@ $c''$ and not at that of $c$ started after $A$ failed, at $p$ or at $t$,
 and is of the cycle, as in that remark, and $c''$ reads none of them. So
 $\gamma''$ is not fresh.
 
+*A growth that the comparison looks into starts at one position in both.* Let the comparison look
+into a call of a leader $Q$ before the end of $a_j$, and let the call start at $p_Q$ in
+$A$. A path of the body of $Q$ comes back to a call of $Q$ after symbols that can match
+nothing. Had it passed none of $a_1, \ldots, a_j$ by then, it would begin with no call,
+and the comparison would remove none after it entered $Q$, and the end of $a_j$ would not
+lie after the start of the call. So it passes some, and the same ones again after each
+return. Every path of $A$ that examines input begins with $a_1, \ldots, a_j$, this one
+too. So each $a_l$ with $l \le j$ that starts at or after the start of the call is passed
+again after the end of $a_j$, behind symbols that can match nothing, and what it can begin
+with $A_j$ can begin with. By the definition of an end $a_l$ can then begin with no
+character, so it consumes nothing, and $p_Q = t$.
+
 4\. *A growth starts.* The way does not pass $\rho$, by 1 of the claim above, so
 $\rho$ holds $\gamma$. Were a growth of $L$ in progress at $t$, $\rho$ would read
 its growing result and evaluate nothing, and not hold $\gamma$. So $\rho$ starts
@@ -9043,7 +9059,9 @@ compares $\pi_L E$ with $A$, and $A$ is committing for it by case 1, 3 or 4.
 Let $x_1, x_2, \ldots$ be the symbols of $\pi_L E$, the first $r$ of them those of
 $\pi_L$. The comparison removes $a_1, \ldots, a_i$, so $x_l$ is $a_l$ for $l \le
 i$. The way has passed $x_l$ for $m < l \le r$ from $t$ without consuming input,
-and evaluates the symbols of $E$ from $t$ in order.
+and evaluates the symbols of $E$ from $t$ in order. $i \ge m$: whether a comparison
+removes a symbol of a path depends on the path up to that symbol alone, and the
+comparisons of the paths through $\pi_L$ remove $a_1, \ldots, a_m$.
 
 Let $i \le j$. The $x_l$ on $E$ with $l \le i$ are among $a_1, \ldots,
 a_j$, so they consume nothing from $t$ and hold no successful activation, by 2. So
@@ -19593,7 +19611,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) to (H6), of which (H2) and (H3) are in
+lemmas under the hypotheses (H2) and (H4) to (H6), of which (H2) is in
 parts. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
