@@ -920,9 +920,9 @@ var flowFactHookList = []flowFactHook{
 	{"the key of a walk's lookup", "skip_walks.go", "\tk := p.walkKey()\n",
 		"\tk := p.walkKey()\n\tif w.key != nil {\n\t\tconfFact(\"walkLookup\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n\t}\n", 1},
 	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n",
-		"\tconfFact(\"insertion\", len(s.path)-n, nil)\n\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n", 1},
-	{"the insertions that a reused result records again", "missing.go", "\tfor _, t := range seed {\n\t\tif !p.installMissing(t, charge) {\n",
-		"\tconfFact(\"insertion\", len(seed), nil)\n\tfor _, t := range seed {\n\t\tif !p.installMissing(t, charge) {\n", 1},
+		"\tfor _, t := range s.path[n:] {\n\t\tif t.err != nil {\n\t\t\tconfFact(\"insertion\", 1, nil)\n\t\t}\n\t}\n\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n", 1},
+	{"the insertions that a reused result records again", "missing.go", "\tfor _, t := range seed {\n\t\tif t.err == nil {\n",
+		"\tfor _, t := range seed {\n\t\tif t.err != nil {\n\t\t\tconfFact(\"insertion\", 1, nil)\n\t\t}\n\t}\n\tfor _, t := range seed {\n\t\tif t.err == nil {\n", 1},
 	{"the errors that a reused result records one by one", "missing.go", "\tall := appendRecErrors(nil, []recEntry{errs})\n",
 		"\tall := appendRecErrors(nil, []recEntry{errs})\n\tconfFact(\"replayedError\", len(all), nil)\n", 1},
 }
