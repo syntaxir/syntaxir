@@ -974,8 +974,9 @@ const (
 // of that rule, and records in seen the shareable calls that it looks through. When from is set,
 // each path is the rest after the lead in from at the same index, and starts with what that lead
 // carries: whether the path left a body through a call that nests (see lead.up), and the calls
-// that it looked through, before the shared calls that strip removed from it.
-func (k *classifier) leads(paths []*cont, from []lead, only *string, seen map[string]bool) []lead {
+// that it looked through, before the shared calls that strip removed from it. It records in passed,
+// when set, the captures, the anchors and the calls that it looks through.
+func (k *classifier) leads(paths []*cont, from []lead, only *string, seen map[string]bool, passed map[core.Node]bool) []lead {
 	budget := leadBudget
 	var out []lead
 	// ended are the rule ends already followed: the paths after them are the same each time. The
@@ -1040,6 +1041,12 @@ func (k *classifier) leads(paths []*cont, from []lead, only *string, seen map[st
 				return
 			}
 			rest := p.rest()
+			if passed != nil {
+				switch n := p.items[0].(type) {
+				case *core.Capture, *core.Anchor, *core.Call:
+					passed[n] = true
+				}
+			}
 			switch n := p.items[0].(type) {
 			case nil:
 				p = rest
@@ -1276,19 +1283,25 @@ func (k *classifier) operatorsLeads(pr *core.OperatorsRule, rule string, visit f
 // in primary = ws number: when the first calls of the two differ, the classifier looks through
 // them, by evaluating their bodies, for a call that both evaluate first.
 func (k *classifier) strip(u, c []*cont, owner *unit) ([]*cont, []*cont) {
-	u, c, _ = k.stripShared(u, c, owner)
+	u, c, _ = k.stripShared(u, c, owner, nil)
 	return u, c
 }
 
 // stripShared is strip, and also returns the first characters of the calls and literals that it
-// removed from c.
-func (k *classifier) stripShared(u, c []*cont, owner *unit) ([]*cont, []*cont, charset) {
+// removed from c. When passed is set, it records there what the paths of u pass up to and including
+// the last call or literal removed from them (leads).
+func (k *classifier) stripShared(u, c []*cont, owner *unit, passed map[core.Node]bool) ([]*cont, []*cont, charset) {
 	var shared charset
 	var fu, fc []lead // the leads of which the paths of u and c are the rests
 	for range 16 {
-		lu, lc := k.leads(u, fu, nil, nil), k.leads(c, fc, nil, nil)
+		var round map[core.Node]bool
+		if passed != nil {
+			round = map[core.Node]bool{}
+		}
+		lu, lc := k.leads(u, fu, nil, nil, round), k.leads(c, fc, nil, nil, nil)
 		if !commonLead(lu, lc) {
-			lu, lc = k.deepLeads(u, c, fu, fc)
+			clear(round)
+			lu, lc = k.deepLeads(u, c, fu, fc, round)
 			if lu == nil {
 				return u, c, shared
 			}
@@ -1296,6 +1309,7 @@ func (k *classifier) stripShared(u, c []*cont, owner *unit) ([]*cont, []*cont, c
 		if k.rescans(lc) {
 			return u, c, shared
 		}
+		maps.Copy(passed, round)
 		k.recordShared(owner, lu, lc)
 		for _, l := range lc {
 			switch {
@@ -1334,12 +1348,12 @@ func (k *classifier) rescans(lc []lead) bool {
 
 // deepLeads looks for a shareable call that the unit and the continuation both evaluate first,
 // through the bodies of the shareable calls that they evaluate first, and returns the leads of
-// both at it, or nil.
-func (k *classifier) deepLeads(u, c []*cont, fu, fc []lead) ([]lead, []lead) {
+// both at it, or nil. It records in passed, when set, what the paths of u pass up to it.
+func (k *classifier) deepLeads(u, c []*cont, fu, fc []lead, passed map[core.Node]bool) ([]lead, []lead) {
 	none := ""
 	su, sc := map[string]bool{}, map[string]bool{}
-	k.leads(u, fu, &none, su)
-	k.leads(c, fc, &none, sc)
+	k.leads(u, fu, &none, su, nil)
+	k.leads(c, fc, &none, sc, nil)
 	var both []string
 	for n := range su {
 		if sc[n] {
@@ -1348,7 +1362,8 @@ func (k *classifier) deepLeads(u, c []*cont, fu, fc []lead) ([]lead, []lead) {
 	}
 	slices.Sort(both)
 	for _, n := range both {
-		lu, lc := k.leads(u, fu, &n, nil), k.leads(c, fc, &n, nil)
+		clear(passed)
+		lu, lc := k.leads(u, fu, &n, nil, passed), k.leads(c, fc, &n, nil, nil)
 		if commonLead(lu, lc) {
 			return lu, lc
 		}
@@ -1402,12 +1417,19 @@ func rests(ls []lead) ([]*cont, []lead) {
 // exclude the continuation. It returns the first continuation that is neither.
 func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bool, string) {
 	for _, cs := range conts {
-		u, c, shared := k.stripShared(self, cs.paths, owner)
+		var passed map[core.Node]bool
+		if cs.ended {
+			passed = map[core.Node]bool{}
+		}
+		u, c, shared := k.stripShared(self, cs.paths, owner, passed)
 		// A unit whose sources all lie in the shared calls repeats nothing beyond their cost.
 		if !k.pathsContainSource(u) {
 			continue
 		}
 		if cs.ended && endedSharedOn && shared.intersects(k.firstPaths(u, nil)) {
+			return false, cs.what
+		}
+		if cs.ended && endedReadsOn && len(shared) > 0 && k.readsEarlier(owner, passed) {
 			return false, cs.what
 		}
 		if !k.disjointStart(u, c, cs.ended) {

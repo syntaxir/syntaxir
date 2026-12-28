@@ -6,8 +6,8 @@ import (
 )
 
 // reentryPathCases are grammars in which a later alternative of the first alternative of the rule
-// X re-enters the growth of the cycle through the left call R of its leader. e30, f4, h1, k6 and
-// b8 cost quadratic units (TestReentryPathsScale).
+// X re-enters the growth of the cycle through the left call R of its leader. e30, f4, h1, k6, b8,
+// c5, c3, e11, g1 and j1 cost quadratic units (TestReentryPathsScale).
 //
 //   - In the first three the leader examines input with a scanning K before it reaches X again,
 //     in the third after an optional space and through the call of a rule of the cycle, so the
@@ -22,6 +22,16 @@ import (
 //     a character of it before it ends, so the alternative runs again at a later position,
 //     though the word would exclude a path that examined nothing more there (wordExcludes,
 //     mutant "word").
+//   - In the next nine the path that re-enters ends after a call that the comparison removes as
+//     shared, and the alternative reads something before the end of that call: a capture, or the
+//     beginning of a line or of the input. The alternative takes other steps when it runs again
+//     after the call, and calls V at another position (readsEarlier, mutant "reads"). In the
+//     ninth, the binding also makes V a call that reads a variable, for which the path that
+//     re-enters is not left out at all.
+//   - In j1, j2 and j5 a call or literal before the alternative in its rule can consume input,
+//     and the alternative reads a capture that begins there. The call of X that the growth makes
+//     where the alternative stands starts after the input of that call, reads another value, and
+//     calls V at another position (readsStart, mutant "start").
 //   - In the others the paths that examine input first begin with other characters, share their
 //     first call with an alternative whose rest begins with other characters, or examine nothing
 //     that scans.
@@ -266,12 +276,180 @@ rule R = X "*" / "m" U "!"
 rule U = V V
 rule V = [(mn]*
 `, ClassLinear, "", "", 0}, // e11
+	{"predicate on the text of the shared optional call", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = c:T ("c" &{ text($c) == "-" })? V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "reads", 0}, // c5
+	{"predicate on the position of a capture before the alternative", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = c:"" (T ("c" &{ $c.Start % 3 == 0 })? V ")" / R "+")
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "reads", 0}, // c3
+	{"predicate on whether the shared call matched", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = c:T (!{ $c == nil } "c" / "") V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "reads", 0}, // e7
+	{"capture of the second of two shared calls", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$ / "5" P "?" P
+rule R = "n" / P T X "*"
+rule X = P c:T ("c" &{ $c != nil })? V ")" / R "+"
+rule P = "+"?
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "reads", 0}, // e8
+	{"capture in a rule that the alternative looks into", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = Q V ")" / R "+"
+rule Q = c:T ("c" &{ $c != nil })?
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "reads", 0}, // e10
+	{"predicate before the shared call", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = c:"" ({ $c.Start % 3 == 0 } T "c" / T) V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "reads", 0}, // e11
+	{"beginning of a line before the shared call", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = (^ T "c" / T) V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "\n" X
+rule W = S S
+rule S = [-c\n]*
+`, ClassUnknown, "", "reads", 0}, // g1
+	{"beginning of the input before the shared call", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = (^^ T "c" / T) V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "\n" X
+rule W = S S
+rule S = [-c\n]*
+`, ClassUnknown, "", "reads", 0}, // g2
+	{"binding of a variable from a capture of the shared call", `var v bool
+@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$ / "5" K "?" K
+rule R = "n" / T X "*"
+rule X = c:T {v := text($c) == "-"} K V ")" / R "+"
+rule K = ("c" {v})?
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassUnknown, "", "", 0}, // g3
+	{"shared optional call before an optional character", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = c:T "c"? V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassLinear, "", "", 0}, // c6
+	{"predicate on a capture after the shared call", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = T c:[cd]? {$c != nil} V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassLinear, "", "", 0}, // g4
+	{"beginning of a line after the shared call", `@start
+rule main = X $$ / "1" T "?" T / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / T X "*"
+rule X = T (^ "c" / "") V ")" / R "+"
+rule T = "-"?
+rule V = "c" W / "\n" X
+rule W = S S
+rule S = [-c\n]*
+`, ClassLinear, "", "", 0}, // g5
+	{"predicate on the text of a call before the alternative", `@start
+rule main = X $$ / "1" P "?" P / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / X "*"
+rule X = c:P (("c" &{ text($c) == "#" })? V ")" / R "+")
+rule P = "#"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb#]*
+`, ClassUnknown, "", "start", 0}, // j1
+	{"predicate on whether an option before the alternative matched", `@start
+rule main = X $$ / "1" P "?" P / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / X "*"
+rule X = c:"#"? (("c" &{ $c != nil })? V ")" / R "+")
+rule P = "#"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb#]*
+`, ClassUnknown, "", "start", 0}, // j2
+	{"predicate on where the rule started", `@start
+rule main = X $$ / "1" P "?" P / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / X "*"
+rule X = c:"" P (("c" &{ $c.Start % 3 == 0 })? V ")" / R "+")
+rule P = "#"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb#]*
+`, ClassUnknown, "", "start", 0}, // j5
+	{"consuming call before an alternative that reads nothing", `@start
+rule main = X $$ / "1" P "?" P / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / X "*"
+rule X = P ("c"? V ")" / R "+")
+rule P = "#"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb#]*
+`, ClassLinear, "", "", 0}, // j6
+	{"predicate on a position where nothing before it consumes", `@start
+rule main = X $$ / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / X "*"
+rule X = c:"" (("c" &{ $c.Start % 3 == 0 })? V ")" / R "+")
+rule T = "-"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb]*
+`, ClassLinear, "", "", 0}, // c4
+	{"predicate on a capture that the alternative makes", `@start
+rule main = X $$ / "1" P "?" P / "2" V $$ / "3" W "?" W / "4" V $$
+rule R = "n" / X "*"
+rule X = P (c:"c"? {$c == nil || true} V ")" / R "+")
+rule P = "#"?
+rule V = "c" W / "b" X
+rule W = S S
+rule S = [-cb#]*
+`, ClassLinear, "", "", 0}, // j7
 }
 
 // TestReentryPaths checks the class of each grammar in reentryPathCases, and that each grammar
 // with a mutant is classified linear with that hook off.
 func TestReentryPaths(t *testing.T) {
-	defer func() { reentryPathsOn, endedSharedOn, endedWordOn = true, true, true }()
+	defer func() {
+		reentryPathsOn, endedSharedOn, endedWordOn, endedReadsOn, startReadsOn = true, true, true, true, true
+	}()
 	for _, tc := range reentryPathCases {
 		c := classifySource(t, tc.src)
 		if c.Class != tc.class {
@@ -296,10 +474,11 @@ func TestReentryPaths(t *testing.T) {
 		if tc.mutant == "" {
 			continue
 		}
-		reentryPathsOn, endedSharedOn, endedWordOn = tc.mutant != "paths", tc.mutant != "shared", tc.mutant != "word"
+		reentryPathsOn, endedSharedOn = tc.mutant != "paths", tc.mutant != "shared"
+		endedWordOn, endedReadsOn, startReadsOn = tc.mutant != "word", tc.mutant != "reads", tc.mutant != "start"
 		if c := classifySource(t, tc.src); c.Class != ClassLinear {
 			t.Errorf("%s with mutant %s: class %v, want linear\nreasons %v", tc.name, tc.mutant, c.Class, c.Reasons)
 		}
-		reentryPathsOn, endedSharedOn, endedWordOn = true, true, true
+		reentryPathsOn, endedSharedOn, endedWordOn, endedReadsOn, startReadsOn = true, true, true, true, true
 	}
 }
