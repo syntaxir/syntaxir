@@ -32,8 +32,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // Protocol93 is declared because the library implements protocol version 93. Version 93 adds
 // the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
-// RuleSpec, Parser.ThresholdRule, and the parts of the call of a threshold rule that a generated call runs
-// around its own evaluation of the rule (ThresholdMarked, ThresholdHit, ThresholdEnter, ThresholdLong,
+// RuleSpec, Parser.ThresholdRule, ThresholdCall, which calls a threshold rule in place of Call, and the parts
+// of that call that a generated call runs around its own evaluation of the rule (ThresholdMarked, ThresholdHit, ThresholdEnter, ThresholdLong,
 // ThresholdStore and ThresholdLeave), and Parser.ThrReach, which the bodies of threshold rules call where a repetition
 // without an upper bound and the skip of a #recover end. Generated code of version 93 uses them, so
 // it does not build against the library of an earlier version, and a parser of an earlier version

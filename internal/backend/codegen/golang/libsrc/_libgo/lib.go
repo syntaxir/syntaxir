@@ -898,7 +898,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if src != nil {
 		p.setReaderSource(src, o)
 	}
-	v, ok := p.Call(r.forParse(p), 0)
+	v, ok := p.ThresholdCall(r.forParse(p), 0)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -1808,11 +1808,13 @@ func (e *memoEntry) withExt(s *memoSides) *memoEntry {
 
 // get returns the entry for the rule, position, level and variable values.
 func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
-	pos = t.slot(pos)
-	if pos >= len(t.slots) {
-		return nil
+	i := t.slot(pos)
+	if i >= len(t.slots) {
+		if i = t.entrySlot(pos); i < 0 {
+			return nil
+		}
 	}
-	e, n := t.slots[pos], 0
+	e, n := t.slots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
 			return e
@@ -1822,7 +1824,7 @@ func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
 		return nil
 	}
 	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := t.indexAt(pos).probe(h, func(x *memoEntry) bool {
+	_, x := t.indexAt(i).probe(h, func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
 	return x
@@ -1845,20 +1847,27 @@ func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 	}
 }
 
-// put stores e under the key, replacing an entry with the same key unless join, if not nil, keeps
-// that entry (Parser.joinStored), and returns the entry it keeps. A replaced entry is retired, so
-// that it no longer holds the values of its result. The slots grow up to positions (growSlots).
-func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x, e *memoEntry) *memoEntry, positions int) *memoEntry {
+// put stores e under the key, replacing an entry with the same key unless the parse p, if not nil, whose
+// memo t is then, keeps that entry (Parser.joinStored), and returns the entry it keeps. A replaced
+// entry is retired, so that it no longer holds the values of its result.
+func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, p *Parser) *memoEntry {
+	at := pos
 	pos = t.slot(pos)
 	if pos >= len(t.slots) {
-		var added int
-		t.slots, added = growSlots(t.slots, pos, positions)
-		t.memBytes += uint64(added) * ptrBytes
+		positions := 0
+		if p != nil {
+			pos, positions = p.memoPlace(at), p.memoPositions()
+		}
+		if pos >= len(t.slots) {
+			var added int
+			t.slots, added = growSlots(t.slots, pos, positions)
+			t.memBytes += uint64(added) * ptrBytes
+		}
 	}
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	}
-	kept := func(x *memoEntry) bool { return join != nil && join(x, e) == x }
+	kept := func(x *memoEntry) bool { return p != nil && p.joinStored(x, e) == x }
 	link := &t.slots[pos]
 	for n := 0; *link != nil && n < memoScan; link, n = &(*link).next, n+1 {
 		if x := *link; same(x) {

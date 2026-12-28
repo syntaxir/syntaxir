@@ -444,39 +444,41 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 			return nil
 		}
 	}
-	if p.memo.byEntry {
-		// Kept by entry: the position has a slot if it has an entry.
-		if pos = p.memo.find(pos); pos < 0 {
-			return nil
-		}
-	}
 	if p.memoControlled() {
 		return p.memoGetControlled(rule, pos, min, key, docOnly)
 	}
 	return p.memo.get(rule, pos, min, key)
 }
 
-// memoPlace returns the slot of a store at the position pos, the offset at from the floor of the
-// memo, in a table that is kept by entry or has no slots (memoWhere). A store at a marked start is
-// that of a threshold entry: a table without slots becomes one kept by entry, and the position takes
-// its slot there, a new one if it has none. A store at another position makes a table kept by entry
-// dense, and its slot is that of the position.
-func (p *Parser) memoPlace(pos, at int) int {
+// memoPlace returns the slot of a store at the position pos, an offset from the floor of the memo, in a
+// table that has no slot for pos by position (memoWhere). A store at a marked start is that of a
+// threshold entry: a table without slots becomes one kept by entry, and the position takes its slot
+// there, a new one if it has none. A store at another position makes a table kept by entry dense, and
+// its slot is that of the position. The slot may be past the slots of the table, which then grows.
+func (p *Parser) memoPlace(pos int) int {
 	t := &p.memo
-	if p.starts.marked(pos) {
-		t.byEntry = true
-		k, added := t.place(at, len(t.slots))
+	if !t.byEntry && len(t.slots) != 0 {
+		return t.slot(pos)
+	}
+	at := pos
+	if p.Stream != nil {
+		at += p.Stream.memoBase
+	}
+	if p.starts.marked(at) {
+		t.byEntry, t.memoGap = true, memoGap{gapLen: pastSlots}
+		k, added := t.place(pos, len(t.slots))
 		if added {
 			t.memBytes += whereBytes
 		}
 		return k
 	}
 	if !t.byEntry {
-		return at
+		return t.slot(pos)
 	}
 	t.memBytes -= min(t.memBytes, uint64(len(t.slots))*ptrBytes+uint64(len(t.where))*whereBytes)
 	var was []int32
 	t.slots, was = densify(&t.memoWhere, t.slots, p.memoPositions())
+	t.memoGap = memoGap{}
 	t.memBytes += uint64(len(t.slots)) * ptrBytes
 	if t.index != nil {
 		moved := make(map[int]memoIndex[memoEntry], len(t.index))
@@ -485,7 +487,7 @@ func (p *Parser) memoPlace(pos, at int) int {
 		}
 		t.index = moved
 	}
-	return at
+	return pos
 }
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for
@@ -497,7 +499,9 @@ func (p *Parser) memoGetControlled(rule, pos, min int, key []any, ident bool) *m
 	t := &p.memo
 	i := t.slot(pos)
 	if i >= len(t.slots) {
-		return nil
+		if i = t.entrySlot(pos); i < 0 {
+			return nil
+		}
 	}
 	scan := memoScan
 	if ident {
@@ -589,7 +593,6 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEntry) *memoEntry {
-	at := pos
 	if p.Stream != nil {
 		if p.countsMemory() {
 			p.Control.noteStored(pos)
@@ -598,13 +601,10 @@ func (p *Parser) memoPut(rule, pos, min int, key []any, docOnly bool, e *memoEnt
 			return e
 		}
 	}
-	if p.memo.byEntry || len(p.memo.slots) == 0 {
-		pos = p.memoPlace(at, pos)
-	}
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, key, docOnly, e)
 	}
-	return p.memo.put(rule, pos, min, key, e, p.joinStored, p.memoPositions())
+	return p.memo.put(rule, pos, min, key, e, p)
 }
 
 // joinStored returns the entry that a store of e keeps under the key of x, the entry stored there:
@@ -633,6 +633,9 @@ func (p *Parser) joinStored(x, e *memoEntry) *memoEntry {
 func (p *Parser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *memoEntry) *memoEntry {
 	t := &p.memo
 	i := t.slot(pos)
+	if i >= len(t.slots) {
+		i = p.memoPlace(pos)
+	}
 	slots := t.slots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by

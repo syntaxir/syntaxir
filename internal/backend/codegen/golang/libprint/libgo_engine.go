@@ -40,6 +40,7 @@ var engineOn = []string{exec.Document, exec.Missing, exec.Units}
 // engineSpecs are the functions of the engine that the compositions replace.
 var engineSpecs = []goSpec{
 	{fn: "engineCall", on: engineOn, name: "Call"},
+	{fn: "engineThresholdCall", on: engineOn, name: "ThresholdCall"},
 	{fn: "firstCall", name: "FirstCall"},
 	{fn: "engineCallDoc", on: engineOn, name: "callDoc"},
 	{fn: "callBegin", on: engineOn, name: "CallBegin"},
@@ -256,7 +257,7 @@ func engineTarget() *print.Target {
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
 	}
 	names := map[string]string{"engineCall": "Call", "engineCallDoc": "callDoc", "firstCall": "FirstCall", "callBegin": "CallBegin", "callEnd": "CallEnd", "grow": "grow",
-		"thresholdBegin": "ThresholdBegin", "thresholdEnd": "ThresholdEnd",
+		"engineThresholdCall": "ThresholdCall", "thresholdBegin": "ThresholdBegin", "thresholdEnd": "ThresholdEnd",
 		"expect": "Expect", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
 		"mergeKept": "MergeExpected", "mergeExpected": "MergeExpected"}
