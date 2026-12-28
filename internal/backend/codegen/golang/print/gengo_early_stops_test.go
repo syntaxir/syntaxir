@@ -36,7 +36,8 @@ func TestEarlyStopsCopyNothing(t *testing.T) {
 // TestEarlyStopsControl checks that TestEarlyStopsCopyNothing is not vacuous: it fails for the loops if they gather the
 // elements of a shared list first, and for the cast if the check of the types does.
 func TestEarlyStopsControl(t *testing.T) {
-	const view, shared = "pkg/runtime/libgo/action_view.go", "pkg/runtime/libgo/action_value.go"
+	const view, exec = "pkg/runtime/libgo/action_view.go", "pkg/runtime/libgo/action_exec.go"
+	const elems = "\t\treturn true\n\t}\n\titems, flat := " // in actionElemsConform
 	loops := []string{"foldl", "foldr", "filter", "map"}
 	for _, c := range []struct {
 		name  string
@@ -44,10 +45,10 @@ func TestEarlyStopsControl(t *testing.T) {
 		edit  mutanttest.Edit
 		want  []string
 	}{
-		{"node loops", false, mutanttest.Edit{File: view, Old: "ok && n != nil && !elemsGathered(n) {", New: "ok && n != nil && !elemsGathered(n) && fn == \"\" {"}, loops},
-		{"node cast", false, mutanttest.Edit{File: shared, Old: "\treturn d == 0 && D(t).Chunked() == nil\n", New: "\treturn d == 0 && t != nil\n"}, []string{"cast"}},
+		{"node loops", false, mutanttest.Edit{File: view, Old: "if n, ok := x.(*valueimpl.Node); ok {", New: "if n, ok := x.(*valueimpl.Node); ok && fn == \"\" {"}, loops},
+		{"node cast", false, mutanttest.Edit{File: exec, Old: elems + "valFlat(n)", New: elems + "p.nodeElems(n), true"}, []string{"cast"}},
 		{"typed loops", true, mutanttest.Edit{File: view, Old: "if r, ok := x.(*TRun); ok {", New: "if r, ok := x.(*TRun); ok && fn == \"\" {"}, loops},
-		{"typed cast", true, mutanttest.Edit{File: "pkg/runtime/libgo/typed_run.go", Old: "\treturn !shared\n", New: "\treturn !shared || v != nil\n"}, []string{"cast"}},
+		{"typed cast", true, mutanttest.Edit{File: exec, Old: elems + "tvalFlat(n)", New: elems + "n.TKids(), true"}, []string{"cast"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv(codegentest.GoLibPatchEnv, codegentest.LibEditSpec(c.edit))

@@ -78,6 +78,9 @@ func TFlat(v any) *TSeq {
 
 // tkidsLen returns the number of children of v.
 func tkidsLen(v TVal) int {
+	if n, ok := v.(*TSeq); ok {
+		return len(n.Kids)
+	}
 	if r, ok := v.(*TRun); ok {
 		return r.list.Len()
 	}
@@ -86,6 +89,9 @@ func tkidsLen(v TVal) int {
 
 // tvalLen returns the number of the elements that tvalItems returns for x, and whether it returns them.
 func tvalLen(x any) (int, bool) {
+	if n, ok := x.(*TSeq); ok {
+		return len(n.Kids), true
+	}
 	if x == nil {
 		return 0, true
 	}
@@ -101,13 +107,6 @@ func tvalElem(x any, i int) any {
 		return r.at(i)
 	}
 	return x.(TVal).TKids()[i]
-}
-
-// tkidsGathered is the operation node.gathered in the typed library: whether TKids returns the elements of v without
-// copying them.
-func tkidsGathered(v TVal) bool {
-	_, shared := v.(*TRun)
-	return !shared
 }
 
 // placedHook, if set, is told each time a walk's values are placed as a typed list (valPlace). It is a test hook

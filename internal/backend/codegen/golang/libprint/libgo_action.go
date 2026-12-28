@@ -15,11 +15,11 @@ const goActionsFile = "pkg/runtime/libgo/action_exec.go"
 
 // actionFuncs are the compositions of the operators of action expressions, in the order they are printed.
 var actionFuncs = []struct{ fn, name string }{
-	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
+	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"indexShared", "actionIndexShared"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
 	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
 	{"convert", "actionConvert"}, {"cover", "actionCover"}, {"made", "actionMade"}, {"hull", "actionHull"}, {"enter", "actionEnter"},
 	{"conforms", "actionConforms"}, {"valueConforms", "actionValueConforms"}, {"elemsConform", "actionElemsConform"},
-	{"tupleConform", "actionTupleConform"},
+	{"tupleConform", "actionTupleConform"}, {"elemsShared", "actionElemsShared"}, {"tupleShared", "actionTupleShared"},
 }
 
 // goActionSpecs are the compositions of the operators of action expressions in the node and the typed library.
@@ -268,6 +268,11 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return "tvalItems(" + a[0] + ")", true
 		}
 		return "p.valItems(" + a[0] + ")", true
+	case "seq.flat", "node.flat":
+		if typed {
+			return "tvalFlat(" + a[0] + ")", true
+		}
+		return "valFlat(" + a[0] + ")", true
 	case "seq.count":
 		if typed {
 			return "tvalLen(" + a[0] + ")", true
@@ -309,11 +314,6 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return "tkidsLen(" + a[0] + ")", true
 		}
 		return "nodeCount(" + a[0] + ")", true
-	case "node.gathered":
-		if typed {
-			return "tkidsGathered(" + a[0] + ")", true
-		}
-		return "elemsGathered(" + a[0] + ")", true
 	case "node.item":
 		if typed {
 			return fmt.Sprintf("tvalElem(%s, %s)", a[0], a[1]), true

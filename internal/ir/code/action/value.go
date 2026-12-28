@@ -427,6 +427,9 @@ of the shorter operand; a target that otherwise bounds the work charges for the 
 	pure(&code.Op{Name: "seq.items", Params: []code.Param{x}, Results: []code.Type{code.THandle(Seq), code.TBool},
 		Contract: `Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
+	pure(&code.Op{Name: "seq.flat", Params: []code.Param{x}, Results: []code.Type{code.THandle(Seq), code.TBool},
+		Contract: `Returns what seq.items returns for x and true if it can without copying the elements, and otherwise, as for a value
+that has no elements, no elements and false. It takes constant work.`})
 	pure(&code.Op{Name: "seq.count", Params: []code.Param{x}, Results: []code.Type{code.TInt, code.TBool},
 		Contract: `Returns the number of the elements that seq.items returns for x, and true, or 0 and false where it returns
 false. It takes constant work, whatever the number.`})
@@ -484,8 +487,9 @@ bounds the work charges for the box it makes.`,
 		Contract: `Returns the number of elements or children of n as an int.`})
 	pure(&code.Op{Name: "node.size", Params: []code.Param{n}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of elements or children of n, which node.children gathers.`})
-	pure(&code.Op{Name: "node.gathered", Params: []code.Param{n}, Results: []code.Type{code.TBool},
-		Contract: `Returns whether node.children returns the elements of n without copying them. It takes constant work.`})
+	pure(&code.Op{Name: "node.flat", Params: []code.Param{n}, Results: []code.Type{code.THandle(Seq), code.TBool},
+		Contract: `Returns what node.children returns for n and true if it can without copying the elements, and otherwise no
+elements and false. It takes constant work.`})
 	pure(&code.Op{Name: "node.item", Params: []code.Param{n, code.P("i", code.TInt)}, Results: []code.Type{datum},
 		Contract: `Returns element i of n as seq.at returns it from node.children, without gathering the other elements.`,
 		Requires: `n is a list or a tuple, and 0 <= i < node.size(n).`})

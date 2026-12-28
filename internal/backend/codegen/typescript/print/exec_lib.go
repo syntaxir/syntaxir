@@ -84,6 +84,7 @@ var tsSpecs = []struct {
 	// The operators of action expressions.
 	{fn: "equal", name: "actionEqual"},
 	{fn: "index", name: "actionIndex"},
+	{fn: "indexShared", name: "actionIndexShared"},
 	{fn: "binary", name: "actionBinary"},
 	{fn: "unary", name: "actionUnary"},
 	{fn: "logic", name: "actionLogic"},
@@ -104,6 +105,8 @@ var tsSpecs = []struct {
 	{fn: "valueConforms", name: "valueConforms"},
 	{fn: "elemsConform", name: "elemsConform"},
 	{fn: "tupleConform", name: "tupleConform"},
+	{fn: "elemsShared", name: "elemsShared"},
+	{fn: "tupleShared", name: "tupleShared"},
 	{fn: "streamEmit", on: []string{exec.Stream, exec.Units}, name: "streamEmit", target: tsStreamClass},
 	{fn: "streamCommit", on: []string{exec.Stream}, name: "streamCommit", target: tsStreamClass},
 	{fn: "streamsIn", on: []string{exec.Stream}, name: "streamsIn", target: tsStreamClass},
@@ -243,7 +246,7 @@ var tsLevelCalls = map[string]bool{"operatorsLevel": true}
 // tsTypeRecursion are the compositions that recurse along the structure of a declared type, not of the input: the check
 // that a value conforms to a type, whose depth is the nesting of the grammar's types. The nesting that the input adds
 // is that of the values, which the check reads without recursion into them (a named type is compared by name).
-var tsTypeRecursion = map[string]bool{"conforms": true, "valueConforms": true, "elemsConform": true, "tupleConform": true}
+var tsTypeRecursion = map[string]bool{"conforms": true, "valueConforms": true, "elemsConform": true, "tupleConform": true, "elemsShared": true, "tupleShared": true}
 
 // checkLibraryCycles reports an internal error if the compositions of the library lib call one another on a cycle that
 // no call of breaks cuts: a recursion of the library's own methods, not through the call of a rule, that the heap stack
@@ -789,7 +792,7 @@ var tsTarget = &Target{
 			return "(" + a[0] + " === 0)"
 		case "str.add", "str.cmp", "str.eq":
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
-		case "seq.items":
+		case "seq.items", "seq.flat", "node.flat":
 			return "seqItems(" + a[0] + ")"
 		case "seq.count":
 			return "seqCount(" + a[0] + ")"
@@ -854,8 +857,6 @@ var tsTarget = &Target{
 			return "(" + a[0] + ".type === " + a[1] + ".name)"
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
-		case "node.gathered":
-			return "nodeGathered(" + a[0] + ")"
 		case "node.item":
 			return "unboxValue(itemAt(nodeItems(" + a[0] + "), " + a[1] + "))"
 		case "node.children":

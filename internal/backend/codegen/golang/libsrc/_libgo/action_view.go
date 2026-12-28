@@ -35,7 +35,10 @@ func (p *Parser) viewElem(v ActionView, i int) *valueimpl.Node {
 //
 // ActionItemsView is for generated parsers; not a stable API.
 func (p *Parser) ActionItemsView(fn string, x any) (ActionView, any) {
-	if n, ok := x.(*valueimpl.Node); ok && n != nil && !elemsGathered(n) {
+	if items, flat := valFlat(x); flat {
+		return ActionView{flat: items}, nil
+	}
+	if n, ok := x.(*valueimpl.Node); ok {
 		return ActionView{list: n}, nil
 	}
 	items, f := p.ActionItems(fn, x)

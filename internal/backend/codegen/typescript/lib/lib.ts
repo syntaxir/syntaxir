@@ -368,11 +368,6 @@ export function nodeItems(n: Node): Items {
 }
 
 // itemsLen returns the number of elements of x.
-// nodeGathered is the operation node.gathered: whether the elements of the node n are an array.
-export function nodeGathered(n: Node): boolean {
-  return isItemsArray(nodeItems(n));
-}
-
 export function itemsLen(x: Items): number {
   return isItemsArray(x) ? x.length : x.root.size;
 }

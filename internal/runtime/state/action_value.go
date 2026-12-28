@@ -92,6 +92,21 @@ func valLen(x any) (int, bool) {
 // hook, nil in production.
 var elemsCopied func(n int)
 
+// valFlat is the operation seq.flat, and node.flat: what valItems returns for x and true if it copies nothing, and otherwise false.
+func valFlat(x any) ([]*valueimpl.Node, bool) {
+	n, ok := x.(*valueimpl.Node)
+	if !ok {
+		return nil, x == nil
+	}
+	if n == nil {
+		return nil, true
+	}
+	if t, d := valueimpl.Follow(n, 0); d == 0 && D(t).Chunked() == nil {
+		return D(t).MaterializeElems(nil), true
+	}
+	return nil, false
+}
+
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.
 func nodeOf(x any) (*valueimpl.Node, bool) {
 	n, ok := x.(*valueimpl.Node)
@@ -147,13 +162,6 @@ func (p *Parser) nodeItem(n *valueimpl.Node, i int) *valueimpl.Node {
 	t, d := valueimpl.Follow(n, 0)
 	e, dist := D(t).Elem(i)
 	return p.shift(e, d+dist)
-}
-
-// elemsGathered is the operation node.gathered: whether valItems and nodeElems return the elements of n without
-// copying them, which they do for a flat list at distance 0.
-func elemsGathered(n *valueimpl.Node) bool {
-	t, d := valueimpl.Follow(n, 0)
-	return d == 0 && D(t).Chunked() == nil
 }
 
 // nodeElems is the operation node.children: the elements of the node n at its distance.
