@@ -26,6 +26,8 @@ func TestDecideSteps(t *testing.T) {
 		"trivia beside negative lookaheads": nil,
 		"trivia in the alternative":         nil,
 		"trivia rule with a value":          nil,
+		"failing action of a trivia rule":   nil,
+		"trivia rules with actions":         nil,
 		"shared leading call":               nil,
 		// Scan sites with a minimum, and no left recursion.
 		"walks of a scan site below its minimum":          nil,
