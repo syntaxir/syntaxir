@@ -133,18 +133,17 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
 - **The key of a memoized call**, one unit for each unit of the memo key size, which the cost counts
   for each call of a memoized rule.
 - **The key of a walk of a run site keyed by variables.** The cost has no term for these units, so
-  they are argued from [Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks). Each walk
-  starts at a call of its repetition, or at one of the walks of a recorded site, and it is charged
-  once for each variable of its key, a constant for the grammar. Lemma 17 bounds the recorded walks
+  they are argued from [Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks). A walk
+  counts its key only when it takes a record, and taking a record ends it, so a walk counts its key
+  at most once, and a walk of a site that does not yet keep records counts none. The walks that
+  count a key are thus among the recorded walks, whose number Lemma 17 bounds
   by $c \Phi$ with $\Phi = K_R \hat{n} + B + A_u + 1$, where $B$ and $A_u$ are body evaluations and
-  iterations that the cost counts. A lookup of a key variable happens at a walk start or at an
-  iteration, so it is covered by the same bound. Each charge for a key is at most $c (L_s + 1)$ units,
-  since each variable of the key is a value of length at most $L_s$ and a string takes at most 4 bytes
-  for each unit of its length, and the number of the charges is at most $c \Phi$. The Linear Cost
+  iterations that the cost counts. The units counted are at most those of the whole key, whatever
+  the bound of the record, and these are at most $c (L_s + 1)$, since the number of the variables of
+  the key is a constant for the grammar, each of them is a value of length at most $L_s$ and a
+  string takes at most 4 bytes for each unit of its length. The Linear Cost
   proof gives $B \le c \cdot K \hat{n}$ (by Lemmas 3 and 5) and $A_u \le c \cdot K \hat{n}$ (by Lemmas 4, 13
-  and 17), so $\Phi \le c \cdot K \hat{n}$ and the walk-key units are at most $c \cdot K_s (L_s + 1) \hat{n}$. A site
-  that does not yet keep records (a cold run site) walks without records, and the number of its walks is
-  at most $c \Phi$ by the proof of Lemma 17, so its key units are bounded the same way.
+  and 17), so $\Phi \le c \cdot K \hat{n}$ and the walk-key units are at most $c \cdot K_s (L_s + 1) \hat{n}$.
 - **An advance of a terminal**, one unit for each position unit advanced over. The cost counts the
   input that terminals examine, counted again each time it is examined, and advancing over input
   examines it.
