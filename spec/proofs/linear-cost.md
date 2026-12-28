@@ -7407,7 +7407,9 @@ evaluation that contains the two activations of a link is a growth,
 *Links lead to repeated evaluations* and the claims that rest on it, from
 *Links to heads* to *Evaluated pairs of a shared call*, rest on the first
 case of *Repeats inside a growth* of Lemma 5, which *Repeats inside a
-growth in a parse that resumes runs* below shows of such a parse. Case (e) arises
+growth in a parse that resumes runs* below shows of such a parse when it
+resumes runs as (N3) of *Covered keys through resumed runs* asks; so the
+claims ask for (N3) there. Case (e) arises
 only as 1 to 3 of that claim state of case (d), with a resumable iteration
 in place of an iteration of the kind. And *Memoized links keep positions*
 holds of an $\alpha_i$ that is no resumable iteration and lies inside
@@ -12760,7 +12762,8 @@ that is not assumed here.
 **Breaks, frames and own regions in a parse that keeps records or resumes
 runs.** Let the parse be one whose records are exact, (R1) of the
 [Setting](#setting), or a [Document](../runtime/documents.md) parse whose
-records of sites, if it keeps any, are exact and that resumes runs, and let
+records of sites, if it keeps any, are exact and that resumes runs as (N3)
+of *Covered keys through resumed runs* asks, and let
 the iterations of $T$ be those that the parse makes, as in *Iterations at
 one scan in a parse that keeps records* and *Iterations at one scan in a
 parse that resumes runs*. Call an activation **outside** when it is no
@@ -15686,8 +15689,12 @@ with different examined ranges as different too, and evaluates again what it cou
 this lemma on the evaluations, from *Calls in a context of growths* to
 *Growths inside a step*, apart from *Open parts of the kept steps*, hold in
 every parse, whatever it answers in
-contexts, whether it keeps records or resumes runs of a
-[Document](../runtime/documents.md) or not.
+contexts and whether it keeps records or not, that resumes no run of a
+[Document](../runtime/documents.md) or resumes runs as (N3) of *Covered
+keys through resumed runs* asks. *Calls in a context of growths* and
+*Evaluations that read no growing result* do not need (N3), and the counts
+of a parse that resumes other runs are those of *Activations in every
+parse*, which reads these bounds in a parse that resumes none.
 The counts of the activations from *Repeats inside a family* to
 *First activations of heads* are made in a parse that answers nothing in
 contexts, and *Families in every parse* carries them to every parse, the
@@ -21259,10 +21266,11 @@ specification says; and Lemma 17. None of these reads the covered keys
 or the way in which the records are made, (M1) and (M2) of *Covered
 keys through records*, or the way in which a Document resumes a run
 beyond that specification, (N1) and (N2) of *Covered keys through
-resumed runs*.
+resumed runs*, and none asks that the resumed runs be growth-free, (N3)
+there.
 
-Three things that the claims of the second route assume of the records
-are therefore no hypotheses of the theorem. The first is that the
+Four things that the claims of the second route assume of the records
+and of the resumed runs are therefore no hypotheses of the theorem. The first is that the
 records of the sites are made and found as (M1) and (M2) of *Covered
 keys through records* in Lemma 4 state, which (R1) does not ask: a
 parse whose records are exact and made in another way is a parse that
@@ -21273,7 +21281,9 @@ frames*: that no call on the ways that the paragraph follows lies in an
 iteration that a record answers or that a resumed walk reuses. The
 third is the condition under which it reads *Shared calls of the units
 below*: that the parse makes the call $f$ which the proof of that claim
-names. Each is a condition in the statement of a claim of that route.
+names. The fourth is (N3), which the claims of that route that follow the
+links and the growths of a parse through its resumed runs ask for, and
+which a Document need not meet ([Setting](#setting)). Each is a condition in the statement of a claim of that route.
 The claims are not shown outside these conditions, no claim that the
 theorem uses cites them, and no bound of the theorem rests on them. That the
 work of a generated parser or of the bytecode machine is at most a
@@ -21946,7 +21956,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    steps of a growth of a leader inside a step of another one by the input
    that the outer growth consumes, apart from the growths at calls that are
    scanning sources (*Steps that begin anew*, *Growths inside a step*), and
-   shows that these bounds hold in every parse, whatever it answers in a
+   shows that these bounds hold in every parse whose resumed runs, if any,
+   are growth-free, whatever it answers in a
    context (*Reuse in a context*). These bounds hold of the parts that *Open
    parts of the kept steps* lists too, as that claim shows (step 2). The
    claims that use these
