@@ -58,8 +58,11 @@ type StreamCheckpoint struct {
 	// empty reports that the last of them matched the empty string, which ends the repetition.
 	pos, count int
 	empty      bool
-	// env is the environment of the variables at the commit point.
-	env *Env
+	// env is the environment of the variables at the commit point, and initial reports that no variable
+	// was rebound there: env is then the initial environment of the strict pass's program, for which a
+	// recovery pass, whose program can be another, takes that of its own (ResumeStream).
+	env     *Env
+	initial bool
 	// elems holds, in a batch parse, the values of the elements before the commit point, which the
 	// list of rho holds again when the recovery pass resumes. A stream delivered them.
 	elems []*valueimpl.Node
@@ -86,7 +89,7 @@ func (p *Parser) checkpointBytes() uint64 {
 	}
 	n := uint64(unsafe.Sizeof(*ck)) + uint64(cap(ck.items))*uint64(unsafe.Sizeof(checkpointItem{}))
 	n += uint64(cap(ck.slots)+cap(ck.elems)) * ptrBytes
-	if ck.env != p.initEnv {
+	if !ck.initial {
 		n += uint64(p.envLevels+1) * envNodeBytes
 	}
 	return n
@@ -264,7 +267,8 @@ func (p *Parser) Checkpoint(count int, empty bool, v *valueimpl.Node, keep bool)
 	if ck == nil {
 		return
 	}
-	ck.pos, ck.count, ck.empty, ck.env = p.Pos, count, empty, p.Env
+	ck.pos, ck.count, ck.empty = p.Pos, count, empty
+	ck.env, ck.initial = p.Env, p.Env == p.initEnv && p.tune.PassMut != PassForeignInitEnv
 	if keep && p.Emit == nil {
 		ck.elems = append(ck.elems, v)
 	}
@@ -281,6 +285,9 @@ func (p *Parser) Checkpoint(count int, empty bool, v *valueimpl.Node, keep bool)
 func (p *Parser) ResumeStream(max int) (count int, ended bool) {
 	ck := p.ck
 	p.Pos, p.Env = ck.pos, ck.env
+	if ck.initial {
+		p.Env = p.initEnv
+	}
 	p.KidStack = append(p.KidStack, ck.elems...)
 	p.ckMode = checkpointTop
 	return ck.count, ck.empty || max >= 0 && ck.count >= max
