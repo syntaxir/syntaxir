@@ -3182,8 +3182,7 @@ rule that calls no rule and has one is a threshold rule. A scan-only rule can be
 a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
 being covered: which rules are threshold rules does not depend on the
 conditions. For a scan-only rule the records above are enough. The [linear cost
-proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises,
-given its Lemmas 4 and 5, of which it gives outlines, for a
+proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises for a
 parse that keeps the records above and in which, besides, all but a constant
 number of the evaluations of a threshold rule from one position, with one level
 restriction and one combination of the values of the variables that it reads,
@@ -3195,7 +3194,7 @@ lookup of its key. The proof derives this from entries that answer the later
 calls of a threshold rule from a position where an evaluation charged many units
 ([Setting](../proofs/linear-cost.md#setting)). This specification does not
 define such entries, and no implementation keeps them. For an implementation
-that keeps the records and not the entries, the proof shows this, given the same lemmas:
+that keeps the records and not the entries, the proof shows this:
 
 - When the start rule calls no threshold rule but scan-only ones, directly or
   through other rules, the promises hold as the table states them. This includes
@@ -3246,7 +3245,7 @@ is a constant of the grammar, but a large one shows that the memo can keep that
 many results for one rule at one position: until the input is long enough for
 the parse to reach them all, the cost can grow faster than n.
 
-Given the lemmas named above, the first two classes are guarantees under the memoization that
+The first two classes are guarantees under the memoization that
 [Evaluations of Rules](#evaluations-of-rules) describes, the skip runs that
 [Skip Runs](#skip-runs) describes and the scan sites that
 [Scan Sites](#scan-sites) describes; an implementation or a parse that keeps
