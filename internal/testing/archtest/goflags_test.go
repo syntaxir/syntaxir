@@ -319,27 +319,34 @@ func TestBenchlockRecordsBuildFlags(t *testing.T) {
 // hackGoCommand matches a line of a script that runs a go command which builds or lists packages.
 var hackGoCommand = regexp.MustCompile(`(^|[;&|(]|\bexec|\bif|\bGOWORK=\S+|\bGOFLAGS="[^"]*")\s*go (build|vet|test|run|list|generate|install)\b`)
 
-// TestHackScriptsTakeBuildFlags checks that every script of hack/ that runs go commands takes the tree's
-// build flags itself, so that a direct run builds as the gate does, and that such a run passes them on.
-func TestHackScriptsTakeBuildFlags(t *testing.T) {
+// TestScriptsTakeBuildFlags checks that every script of hack/, bench/ and site/ that runs go commands takes the
+// tree's build flags itself, so that a direct run builds as the gate does, and that such a run passes them on.
+func TestScriptsTakeBuildFlags(t *testing.T) {
 	needTools(t)
-	scripts, err := filepath.Glob(filepath.Join(moduleRoot, "hack", "*.sh"))
-	if err != nil {
-		t.Fatal(err)
+	var scripts []string
+	for _, dir := range []string{"hack", "bench", "site"} {
+		in, err := filepath.Glob(filepath.Join(moduleRoot, dir, "*.sh"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(in) == 0 {
+			t.Fatalf("%s/ holds no script", dir)
+		}
+		scripts = append(scripts, in...)
 	}
 	read := func(name string) string {
 		t.Helper()
-		b, err := os.ReadFile(filepath.Join(moduleRoot, "hack", name))
+		b, err := os.ReadFile(filepath.Join(moduleRoot, name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(b)
 	}
 	// gate.sh takes them for its steps itself, and memguard.sh names -trimpath on the one build it runs.
-	own := map[string]bool{"gate.sh": true, "memguard.sh": true}
+	own := map[string]bool{"hack/gate.sh": true, "hack/memguard.sh": true}
 	found := 0
 	for _, p := range scripts {
-		name := filepath.Base(p)
+		name := filepath.Base(filepath.Dir(p)) + "/" + filepath.Base(p)
 		text := read(name)
 		runs := false
 		for line := range strings.SplitSeq(text, "\n") {
@@ -350,13 +357,13 @@ func TestHackScriptsTakeBuildFlags(t *testing.T) {
 		}
 		found++
 		if strings.Contains(text, "alpha-parsers-common.sh") {
-			text = read("alpha-parsers-common.sh")
+			text = read("hack/alpha-parsers-common.sh")
 		}
 		if !strings.Contains(text, `/build-flags.sh" merge "`) || !strings.Contains(text, "export GOFLAGS\n") {
-			t.Errorf("hack/%s runs go without taking the build flags of the tree (hack/build-flags.sh)", name)
+			t.Errorf("%s runs go without taking the build flags of the tree (hack/build-flags.sh)", name)
 		}
 	}
-	if found < 5 {
+	if found < 7 {
 		t.Errorf("found %d scripts that run go: the pattern no longer sees them", found)
 	}
 
@@ -374,5 +381,58 @@ func TestHackScriptsTakeBuildFlags(t *testing.T) {
 	// Run from hack/, where the script's own directory is ".".
 	if got := mustRun(t, filepath.Join(w, "hack"), env, "bash", "fix-imports.sh"); got != "flags: -trimpath\n" {
 		t.Errorf("fix-imports.sh runs go with %q, want the tree's flags", got)
+	}
+}
+
+// TestModuleGoFlagsAreTheDeclared checks that the go commands that tests run on the packages of this module
+// use the flags that hack/build-flags.sh reads from hack/goflags, and that the flags given come after them.
+func TestModuleGoFlagsAreTheDeclared(t *testing.T) {
+	needTools(t)
+	declared := strings.TrimSpace(mustRun(t, moduleRoot, repoEnv(), "bash", filepath.Join("hack", "build-flags.sh"), "declared"))
+	if declared == "" {
+		t.Fatal("the tree declares no build flags")
+	}
+	if got, want := childexec.ModuleGoFlags(), "GOFLAGS="+declared; got != want {
+		t.Errorf("ModuleGoFlags() is %q, want %q", got, want)
+	}
+	if got, want := childexec.ModuleGoFlags("-tags=a", "-race"), "GOFLAGS="+declared+" -tags=a -race"; got != want {
+		t.Errorf("ModuleGoFlags with flags is %q, want %q", got, want)
+	}
+}
+
+// clearedGoFlags matches the environment of a command that clears GOFLAGS.
+var clearedGoFlags = regexp.MustCompile(`append\(os\.Environ\(\)[^\n]*, "GOFLAGS="[,)]`)
+
+// TestNoTestClearsBuildFlags checks that no Go file runs a command with GOFLAGS cleared: a go command that builds
+// the packages of this module without the flags of the tree keeps copies of them in the build cache for each
+// worktree. childexec.ModuleGoFlags gives the flags. The test of mutanttest builds a scratch module, which declares
+// none.
+func TestNoTestClearsBuildFlags(t *testing.T) {
+	for text, want := range map[string]bool{
+		`append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=")`:                        true,
+		`append(os.Environ(), "GOFLAGS=", "GOWORK=off")`:                               true,
+		`append(os.Environ(), "GOFLAGS="+flags)`:                                       false,
+		`append(os.Environ(), childexec.ModuleGoFlags())`:                              false,
+		`slices.DeleteFunc(env, func(kv string) bool { return hasPrefix("GOFLAGS=")})`: false,
+	} {
+		if clearedGoFlags.MatchString(text) != want {
+			t.Errorf("control: the pattern matches %s: %v, want %v", text, !want, want)
+		}
+	}
+	out, err := childexec.Command("git", "-C", moduleRoot, "grep", "-lF", `"GOFLAGS="`, "--", "*.go").Output()
+	if err != nil {
+		t.Fatalf("git grep: %v", err)
+	}
+	for _, name := range strings.Fields(string(out)) {
+		if name == "internal/testing/mutanttest/schemata_test.go" || name == "internal/testing/archtest/goflags_test.go" {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(moduleRoot, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := clearedGoFlags.Find(src); m != nil {
+			t.Errorf("%s clears the build flags of the tree: %s", name, m)
+		}
 	}
 }

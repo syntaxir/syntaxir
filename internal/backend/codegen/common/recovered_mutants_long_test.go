@@ -62,7 +62,7 @@ func TestRecoveredValueMutants(t *testing.T) {
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
 			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", overlayFile, "-run", "^TestActionFixedReference$", "./internal/backend/codegen/common")
 			cmd.Dir = root
-			cmd.Env = append(os.Environ(), "GOFLAGS=")
+			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
 			out, err := cmd.CombinedOutput()
 			if err == nil {
 				t.Fatalf("TestActionFixedReference passes with the mutant %q:\n%s", m.name, out)

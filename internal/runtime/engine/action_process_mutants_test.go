@@ -45,7 +45,7 @@ func TestProcessActionTestsKillArithmeticMutants(t *testing.T) {
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
 			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay", overlayFile, "-run", "^TestActionReferenceEvaluator$", "./internal/backend/codegen/common")
 			cmd.Dir = root
-			cmd.Env = append(os.Environ(), "GOFLAGS=")
+			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
 			out, err := cmd.CombinedOutput()
 			if err == nil || !strings.Contains(string(out), "--- FAIL: TestActionReferenceEvaluator") {
 				t.Fatalf("TestActionReferenceEvaluator does not fail with the mutant %q (%v):\n%.2000s", m.name, err, out)
