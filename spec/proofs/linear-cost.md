@@ -12,12 +12,15 @@ classes Linear and Linear Given an Environment Bound of
 the grammars that meet the premise (EG) of the theorem, on the growths that a
 later alternative starts. The conditions do not imply that premise, so a
 grammar that meets them, which the classifier calls linear, can still cost
-more: case 6 of [Open Cases](#open-cases) is one. The proof
+more: case 6 of [Open Cases](#open-cases) is one. Nor does the promise hold
+for the grammars of cases 7 and 8 there, in which an operation copies or
+visits the same values again: a claim of the proof is false for the first, and
+the proof counts no visit of a list for the second. The proof
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
-one, without changing the others. Under (EG) the proof is complete given the
-hypothesis (H2) that [Open Steps](#open-steps) states. Its one part, (H2k), is
-open: it is not proved, and no example is known where it fails.
+one, without changing the others. Under (EG), and outside cases 7 and 8, the
+proof is complete given the hypothesis (H2) that [Open Steps](#open-steps)
+states. Its one part, (H2k), is open: it is not proved, and no example is known where it fails.
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -150,8 +153,9 @@ position where it grows.
 
 ## Open Cases
 
-The cases below have an example grammar. Cases 1 to 5 are closed, and case 6
-is not: its grammar meets the conditions and its cost is quadratic. Condition 2
+The cases below have an example grammar. Cases 1 to 5 are closed, and cases 6
+to 8 are not: their grammars meet the conditions, and their cost, or the time
+of a parse, is quadratic. Condition 2
 refuses the grammars of cases 1 to 4, and the claims of Lemma 4 on a path
 that enters a growth again and on a cut turn are built on them; the
 grammar of case 5 is classified linear, and is. Each case names the claim
@@ -225,6 +229,23 @@ with the hypotheses of the theorem.
    and with what follows the growth, here `"a" "z"`, which the word `ab`
    excludes, and leaves out what the later steps read after the seed. This
    case is open. The theorem leaves such grammars out by its premise (EG).
+7. **A copy of the input of a shared call** (Lemma 4, *Restarts* and *Shared
+   calls*). `main = r w $$` with `w = [b]+` and
+   `r = "a" r? (x:w &{text($x) + "y" == "q"})?` meets the conditions and
+   costs in proportion to $k^2$ on `a` $k$ times and `b` $k$ times. The
+   optional group and what follows it share the call of `w`. What remains of
+   the group is the predicate, which consumes nothing and so has no first
+   character, and condition 2 calls the group committing. But the predicate
+   copies the input of the shared call, once for each `r` around it.
+   *Restarts* takes the abandoned unit to start at or before the activation
+   that it contains, which is false for a copying operation that reads a
+   capture made earlier in the unit. This case is open.
+8. **Visits of a list that copy nothing** (Lemma 6). A `foldl` or `foldr`
+   counts a unit of cost for each element that it visits, and a cast to a list type
+   checks each element and counts none. Conditions 2 and 4 look at the operations
+   that copy, so a grammar that folds a list again at every level of a recursion
+   meets them, and its cost is quadratic. With a cast in place of the fold
+   the cost is linear and the time of the parse is not. This case is open.
 
 ## Setting
 
@@ -20331,7 +20352,10 @@ left-recursion cycle. It fails for the grammar of case 6 of
 [Open Cases](#open-cases), whose cost is quadratic although the classifier
 calls it linear.
 
-The proof below is complete under the hypothesis (H2) of
+The proof below does not cover the grammars of cases 7 and 8 of [Open
+Cases](#open-cases), which no premise above names: a claim that it uses is
+false for the first, and Lemma 6 counts no visit of a list for the second. For
+the other grammars it is complete under the hypothesis (H2) of
 [Open Steps](#open-steps), whose one part (H2k) is open: it is not proved, and
 no example is known where it fails.
 
