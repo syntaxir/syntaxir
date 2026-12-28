@@ -784,13 +784,13 @@ func (d *documentState) runNodePass(o parseOptions, k passKind, strictErr *sxirv
 		clear(p.KidStack)
 		*kids = p.KidStack[:0]
 	}()
-	p.Control.Check()
 	if prev != nil {
 		p.continueUnits(prev)
 	} else {
 		p.startUnits(o)
 	}
 	*last = p
+	p.Control.Check() // after the counter starts, which a stop here reports (reportUnits)
 	p.keepCheckpoints(root, k == passStrict && d.recovers)
 	v, ok := p.callTop(root)
 	p.Control.Check()
