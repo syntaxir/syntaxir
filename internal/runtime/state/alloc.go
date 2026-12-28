@@ -320,6 +320,14 @@ func (p *Parser) StartStreamChunks() {
 	// (SplitChunks), which then move from the prefix's count to MemUsed.
 	p.MemKept += uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + p.MemUsed
 	p.MemUsed = 0
+	if c := p.Control; c != nil && c.values != 0 {
+		// So do the texts, strings and environments counted apart from the chunks, which the first
+		// commit would return as values of the elements (splitChunks). The text snapshot in use is
+		// among them: the elements take one of their own, so that none is counted twice.
+		p.MemKept += c.values
+		c.values = 0
+		p.StreamText = StreamTextSnapshot{}
+	}
 	p.NodeSlab, p.PtrSlab, p.fieldSlab, p.valueSlab, p.sideSlab = nil, nil, nil, nil, nil
 	if p.Backend != nil {
 		p.Backend.SplitChunks()

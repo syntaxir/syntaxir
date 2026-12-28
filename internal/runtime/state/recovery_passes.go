@@ -386,9 +386,10 @@ func (p *Parser) TakeStrictEntries(c *BudgetControl, reads func(rule int32) bool
 }
 
 // strictValueBytes returns the storage of the values of the strict pass on p, under c: the chunks that
-// the pass took and the values that c counted itself.
+// the pass took, the values that c counted itself and, in a stream, those of both that its commits let
+// go of while a memo entry could still hold them (memoryCounts.pending).
 func (p *Parser) strictValueBytes(c *BudgetControl) uint64 {
-	return p.MemUsed + p.MemKept + uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + c.values
+	return p.MemUsed + p.MemKept + uint64(max(p.NodeChunks, 0))*NodeChunk*nodeBytes + c.values + c.pending
 }
 
 // shareValues keeps n bytes of the storage of the values of the strict pass on p counted under c until
