@@ -613,31 +613,45 @@ The theorem needs one more property, of the memo of a Document, which
 [Documents](../runtime/documents.md#work-of-a-document-parse) states of its lookups and
 stores:
 
-- (R5) a lookup of a Document finds the entry of its key, and a store replaces it,
-however many
+- (R5) a lookup of a Document finds the entry of its key, and a store replaces it, however many
   entries stand at the position, for a transient rule as for any other.
 
-Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a
-rule that calls
-no rule* below fails, and with it the bound of the work in Lemma 12. Let a lookup of
-a transient
-rule give up after 32 entries, and let `e = "(" e? (w ")")? ("" z0 ... z39)` with
-`w = ("  ")*` and forty rules `zi = ""`. On `(` $n$ times, $2n$ blanks and one more character,
-the entries of the rules `zi` stand in front of that of `w` when the next level calls
-`w`, so each of the $n$ levels evaluates `w` again and takes its recorded run of $n$
-iterations whole:
+Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a rule that
+calls no rule* below fails, and with it the bound of the work in Lemma 12. Let a lookup of a
+transient rule give up after 32 entries, and let `e = "(" e? (w ")")? ("" z0 ... z39)` with
+`w = (" ")*` and forty rules `zi = ""`. On `(` $n$ times, $2n$ blanks and one more character,
+the entries of the rules `zi` stand in front of that of `w` when the next level calls `w`, so
+each of the $n$ levels evaluates `w` again and takes its recorded run of $n$ iterations whole:
 $n^2$ iterations, for which no unit is counted, with $K = 1$ and $L = 0$.
 
-The key by the value of a string variable, above, is needed beside (R5). Documents keys every
-transient rule by the assignment that bound the value. For a threshold rule that
-would leave the
-evaluations from one start without a bound in $K$: in
-`e = "(" e? ({v := "a"} w ")")?` with `w = ("  ")* {v == "a"}` each of the $n$ levels binds
-`v` again, all to one value, so by assignments the $n$ calls of `w` at one position
-have $n$ keys,
-and each would take the run of $n$ iterations whole. The scan-only rules and the
-covered rules read
-no variable, so for them the two keys are one.
+*The key of a string variable.* The rules above key a transient rule by the value of a string
+variable. [Documents](../runtime/documents.md#reuse-model) keys it by the assignment that bound
+the value, so that two assignments of one string give two keys. Only the threshold rules tell
+the two keys apart in this proof: the scan-only rules and the covered rules read no variable,
+and the sources of a rule that calls a rule are counted without its entries (Lemma 3). For a
+threshold rule the proof needs the key by value. In `e = "(" e? ({v := "a"} w ")")?` with
+`w = (" ")* {v == "a"}`, each of the $n$ levels binds `v` again, all to one value, so by
+assignments the $n$ calls of `w` at one position have $n$ keys, and each takes the recorded run
+of $n$ iterations whole: $n^2$ iterations with one value of `v`.
+
+The conditions refuse this grammar as they stand, and what they refuse in it is general, though
+what follows is argued and not proved, and the theorem does not rest on it. For evaluations of a
+threshold rule $\rho$ that reads a variable to repeat from one start under many assignments,
+some unit has to be abandoned after an evaluation of $\rho$, and a continuation of the unit has
+to evaluate $\rho$ from that start under a new assignment. A call of a rule that reads a
+variable is never shared
+([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)), and both
+evaluations examine the same characters from the start on, so neither the first characters nor
+the words tell the unit from the continuation, and condition 2 refuses the unit. Where a unit
+decides its continuation, a call of $\rho$ is cheap only while neither side has passed a
+predicate that binds a variable, so both hold the same assignments, and never where nested
+evaluations reach it. An entry of a memoized rule that calls $\rho$ answers by the values of its
+variables. So for the grammars that the conditions accept as they stand, the key by assignment
+is expected to be enough in 1 and 3 of *Resumed repetitions in a rule that calls no rule*. The
+count of the evaluations from one start that would prove it is the one that step 1 of
+[Open Steps](#open-steps) leaves aside for these rules. The key by value is needed for the nests
+that conditions can admit once threshold entries answer the repeated calls of a threshold rule,
+as they already admit those of a scan-only rule.
 
 These rules give (R4′) for the threshold rules. Of an evaluation that is not long, a **short**
 one, the proof uses two things, for which any constant $T$ will do. (i) It takes at most a
