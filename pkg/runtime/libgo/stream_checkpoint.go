@@ -20,16 +20,16 @@ import (
 // the elements in a stream and that records and replays the checkpoint; a batch parse delivers nothing,
 // and the body gathers the elements as the rule's own body does. The stream body walks rho outside the
 // run site of rho, in every form and pass of a parse, with recovery on or off, so that each counts the
-// same units (spec/runtime/parsing.md#run-sites). The stream body of a typed rule only records and replays: a typed stream parse converts the
-// elements of the Node stream body. The checkpoint holds Node values in a Node parse and typed values
-// in a typed one. The resume
-// re-enters the start rule's body at its original start and walks the path from the body to rho: a
-// sequence on the path replays the items before the item on the path, with their recorded values,
-// ends and captures, so the positions and the captures of the path are those of the strict pass. rho
-// then takes the iteration count, the variables and, in a batch parse, the values of the elements
-// before the commit point, moves to the commit point, and continues with the next iteration, or with
-// the rest of the start rule when it ended at the commit point. Recording and replaying charge no
-// units, and a pass that keeps no checkpoints records none.
+// same units (spec/runtime/parsing.md#run-sites); in a Document it resumes the run of rho where it can.
+// The stream body of a typed rule only records and replays: a typed stream parse converts the elements
+// of the Node stream body. The checkpoint holds Node values in a Node parse and typed values in a typed
+// one. The resume re-enters the start rule's body at its original start and walks the path from the
+// body to rho: a sequence on the path replays the items before the item on the path, with their
+// recorded values, ends and captures, so the positions and the captures of the path are those of the
+// strict pass. rho then takes the iteration count, the variables and, in a batch parse, the values of
+// the elements before the commit point, moves to the commit point, and continues with the next
+// iteration, or with the rest of the start rule when it ended at the commit point. Recording and
+// replaying charge no units, and a pass that keeps no checkpoints records none.
 
 // checkpointMode is what the top call of the start rule does with the checkpoint (checkpoints.mode).
 type checkpointMode uint8
@@ -52,9 +52,8 @@ const (
 // pass's values, as the strict memo entries that a recovery pass reads keep it.
 //
 // stop is set when a memory check of the strict pass released the checkpoint (dropCheckpoint). ck is
-// then nil and the pass records none, but it keeps its mode, so that the top call goes on in its
-// stream body. stop is the memory stop that the parse returns in place of the recovery pass
-// (stopReleased).
+// then nil, and the pass records no later one. stop is the memory stop that the parse returns in place
+// of the recovery pass (stopReleased).
 type checkpoints struct {
 	ck    *streamCheckpoint
 	mode  checkpointMode
@@ -96,21 +95,18 @@ type checkpointItem struct {
 // SetStreamBody is for generated parsers; not a stable API.
 func SetStreamBody(r, body *Rule) { r.top, body.top = body, body }
 
-// forTop returns the rule that the top call of a parse from r runs on p: its stream body when r has one
-// (Parser.topBody), and r otherwise.
+// forTop returns the rule that the top call of a parse from r runs on p: its stream body when r has one,
+// and r otherwise. That holds for every parse, with recovery on or off, so that each counts the same
+// units (spec/runtime/parsing.md#run-sites). In a Document the stream body resumes the run of the
+// repetition where it can (ResumeOn). A start rule that no rule calls has a stream body only where a
+// pass delivers elements or keeps checkpoints: its one call makes the only walk of the repetition,
+// which a run site counts and keeps as no site does.
 func (r *Rule) forTop(p *Parser) *Rule {
-	if r.top != nil && p.topBody() {
+	if r.top != nil {
 		return r.top.forParse(p)
 	}
 	return r.forParse(p)
 }
-
-// topBody reports whether the top call of a pass on p runs the stream body of a start rule that has
-// one: always, except in a pass of a Document that keeps and resumes no checkpoint, whose top call
-// resumes the run of the streaming repetition instead (spec/runtime/parsing.md#run-sites). A start rule
-// that no rule calls has a stream body only where a pass delivers elements or keeps checkpoints: its
-// one call makes the only walk of the repetition, which a run site counts and keeps as no site does.
-func (p *Parser) topBody() bool { return p.ckpt.mode != checkpointNone || p.runs == nil }
 
 // keepCheckpoints makes the strict pass on p of a parse from r record the checkpoint of the top call
 // of r at each commit point, if a recovery pass follows it when it fails with a syntax error
@@ -440,7 +436,7 @@ func (p *TParser) keepCheckpoints(r *TRule, recovers bool) {
 // callTop is Parser.callTop for the typed rule r, which a typed entry point runs through its Entry
 // when the top call runs no stream body.
 func (p *TParser) callTop(r *TRule) (any, bool) {
-	if r.top != nil && p.topBody() {
+	if r.top != nil {
 		r = r.top.forParse(p.Parser)
 	} else if r.Entry != nil {
 		return r.Entry(p)
