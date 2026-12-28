@@ -8891,8 +8891,10 @@ read the same growths open at their starts.
    one at the place of $x$ in $c_j$. In case (a) it starts before $\beta'$ does,
    and the innermost evaluation that holds both is no growth and no evaluation of
    an Operators Rule. If a growth $V$ other than $g$ holds $x^\ast$ in its dropped
-   step and $x^\ast$ follows no read of the seed of that step, then $V$, or an
-   earlier growth with the steps of $V$, holds $x$ in the same way.
+   step and $x^\ast$ follows no read of the seed of that step, or $x^\ast$ is loose
+   in $V$ (*Gaps*), then $V$, or an
+   earlier growth with the steps of $V$, holds $x$ in the same way. $x^\ast$ follows no
+   read of the seed of step $j$.
 4. A kept step $j \ge 2$ that does not include its seed has $s_i$ of at most
    $c_w$ characters for each $i < j$. So at most $c_w + 2$ kept steps of $g$ after
    the first do not include their seeds.
@@ -9054,11 +9056,19 @@ $c_j$ or is $c_j$, there is an evaluation with the same steps at its place in $c
 $x$, and $V$ does not hold $\beta'$, which would lie in $c_j$ and be repeated. Otherwise $V$
 holds $c_j$, so it lies on the path of the unit to its first read, which passes it as a
 whole or goes on from one of its kept steps, as it holds no read. So $V$ ends before that
-read, does not hold $\beta'$, and holds $c_j$ in no dropped step. A growth $V$ that
+read, does not hold $\beta'$, and holds $c_j$ in no dropped step. $x^\ast$ is not loose in
+$V$ then. For the path goes on from the end of $c_j$ to the end of the kept step that holds
+it, so no evaluation of the step around $c_j$ is abandoned, and a read of its seed that
+$x^\ast$ follows and that lies outside $c_j$ is in its match. A read inside $c_j$ would make
+$c_j$ a call at the position of $V$ of a rule of its cycle, which the unit and its
+continuation share only in the same growths of the cycle, while $V$ ends inside the unit. A growth $V$ that
 holds $g$ holds $x$ and $x^\ast$ in one step. $g$ holds no read of the seed of $V$: at another
 position it reads no growth of $V$, and at the same position it is not touched, so none of its
 steps reads a growth around it (4 of *Low reads across leaders*). So $x$ follows a read of
-that seed exactly when $x^\ast$ does.
+that seed exactly when $x^\ast$ does, and is loose in $V$ exactly when $x^\ast$ is. For the
+last sentence, $c_j$ is made before a first read of step $j$. A mated $x^\ast$ follows no read
+either: an evaluation is mated only when those before it in its parent end as their mates
+do, and a read that succeeds ends in step $j$ where it does in no earlier step.
 
 4\. Let step $j$ be kept and not include its seed. The parts of the proof before *Where $x$
 lies* and the choice of $T$ use of $\beta'$ in case (b) only that step $j$ consumes $a$ on
@@ -9901,11 +9911,17 @@ dropped step that succeeds on an empty seed ends where its growth
 starts, as the growth does, so the parser goes on from there and the restarts
 treat what the step holds (below). Let $\beta'$ be a fresh activation at $q$. An
 earlier one is **set aside for** $\beta'$ when a growth that does not hold
-$\beta'$ sets it aside. Let $\beta$ be the last activation before $\beta'$ that
-is not set aside for $\beta'$ and forms no unchecked pair with $\beta'$
+$\beta'$ sets it aside, and **loose for** $\beta'$ when it is loose (*Gaps*) in a
+growth that is not touched (*Low reads across leaders* in Lemma 5) and whose step that
+holds it does not hold $\beta'$. The unit that reads the seed before a loose
+activation fails in a step that then matches without its seed, and condition 2
+does not compare that unit, from the end of the seed, with what matches. Let
+$\beta$ be the last activation before $\beta'$ that
+is neither set aside nor loose for $\beta'$ and forms no unchecked pair with $\beta'$
 (*Restarts in the parts of a round*), if there is one. Say that $\beta'$ is
 **placed** when a step after the first of a growth at a position $p$ holds it,
-it follows no read of the seed of that step, and $q \le p + c_w$. Its owner call
+it follows no read of the seed of that step or is loose in the growth, and
+$q \le p + c_w$. Its owner call
 is then an evaluation of a key at a position from $p$ to $q$: a call of a leader
 is the owner call of no fresh activation, so it is no step of the growth and lies
 in the step. In every step without a cut turn that is a growing unit and an
@@ -9948,8 +9964,14 @@ is not $N$; that a dropped step on the way ends where its seed does, as the defi
 of *comes after* asks, is shown below. It is shown here that when $g$ is
 $N$, $\beta'$ follows a read of the seed of its step, and that each kept step of
 $g$ after step $i$ includes its seed, up to the step whose result answers the call
-or the read after which $\beta'$ comes. Suppose not, and take the last step $j$
-that fails this. Let first $g$ not be touched (*Low reads across leaders*). Then
+or the read after which $\beta'$ comes, and step $i$ too when $\beta$ follows a read of
+its seed: that the pair has no gap (*Gaps*). Suppose not, and take the last step $j$
+that fails this. No dropped step lies between $N$ and $g$ then, by the first part of
+the proof of *Gaps in the reference parse*: it uses of a dropped step only that
+$\beta$ follows a read of its seed or that the seed is empty, which is so for those
+in whose place *Dropped steps* gives a deeper evaluation (below). Let first $g$ not be
+touched (*Low reads across leaders*). If $j = i$, $\beta$ is loose for $\beta'$,
+against its choice. Otherwise
 step $j$ reaches $\beta'$ in the sense of *Activations of an earlier step*: when
 $\beta'$ lies in step $j$ and follows no read, $q$ is more than $c_w$ after the
 position of $g$, since $\beta'$ is not placed, and $\beta'$ is fresh and so not
@@ -9960,7 +9982,9 @@ $\beta$ is not: an activation of the operators at $q$ starts after the position 
 $g$, so one around $\beta^\ast$ would lie with it in the call or would be mated.
 By 3 there, a growth other than $g$ that sets $\beta^\ast$ aside for $\beta'$ would
 set $\beta$ aside too, since the two growths take the same steps, and $g$ holds
-$\beta'$ or keeps step $j$. $\beta^\ast$ and $\beta'$ form no unchecked pair: in
+$\beta'$ or keeps step $j$. In the same way $\beta$ would be loose for $\beta'$ if
+$\beta^\ast$ were loose for it in another growth, and $\beta^\ast$ is not loose in $g$,
+since it follows no read of $g$. $\beta^\ast$ and $\beta'$ form no unchecked pair: in
 case (a) no evaluation of an Operators Rule is the innermost that holds both, and in
 case (b) that evaluation is $N$, which holds $\beta$ and $\beta^\ast$ in one part,
 and $\beta$ forms none. So $\beta$ is not the last such activation, a contradiction.
@@ -9975,8 +9999,8 @@ contradiction.
 
 *The unit.* Let $N$ be a growth. $\beta'$ follows a read of the seed of its step,
 and the first case of *Repeats inside a growth* gives the first abandoned
-evaluation on the path from $N$ down to $\beta$. The steps after that of $\beta$
-include their seeds, so the parser consumes the input up to $\beta'$ through the
+evaluation on the path from $N$ down to $\beta$. The pair has no gap, so the parser
+consumes the input up to $\beta'$ through the
 continuation that this case names, with no gap. When $N$ is no growth,
 *Restarts* gives it, or *Restarts in the parts of a round*, in whose second case
 the two lie in calls that both parts pass alike, so that a joint call holds
@@ -10059,12 +10083,30 @@ This is a contradiction, so such a path leads from $w$ to $\beta'$.
 2\. Let $\beta^\ast$ be the activation in $e'$ at the place of $\beta$ in $e$.
 It is a successful activation of $\sigma$ at $q$, it starts after $w$ ends, so
 after $\beta$, and before $\beta'$. Let it first not be nested. By the choice
-of $\beta$, it is set aside for $\beta'$ or forms an unchecked pair with
-$\beta'$. In the second case the two lie in two parts $P$ and $P'$ of one
+of $\beta$, it is set aside or loose for $\beta'$ or forms an unchecked pair with
+$\beta'$. In the last case the two lie in two parts $P$ and $P'$ of one
 round or head. $e'$ holds $\beta^\ast$ and not $\beta'$, so it does not hold
 the round or head and lies in $P$. The path of $\kappa$ to $\beta'$ runs, of
 the parts of a round or head, only in the one that holds $\beta'$ (the proof
-of *Reference links*), so it does not pass $e'$. So a growth $G'$ that does
+of *Reference links*), so it does not pass $e'$.
+
+Let $\beta^\ast$ be loose for $\beta'$, in a step $h$ of a growth $V$, and let
+$\rho^\ast$ be a read of the seed of $h$ that it follows. $V$ is not $e'$ and does
+not start inside it: $e$ would hold at the same place a growth with the same
+steps, in which $\beta$ would be loose, and which ends before $w$ does and so does
+not hold $\beta'$. So $h$ holds $e'$. If $e'$ held $\rho^\ast$, $e$ would hold at the
+same place a read of the same growth with the same result, so $e$ would lie in $h$
+too, and $\beta$, after that read, would be loose for $\beta'$. So the innermost
+evaluation $M$ that holds $\rho^\ast$ and $\beta^\ast$ holds $e'$, and no evaluation
+from the child of $M$ that holds $\rho^\ast$ down to it is abandoned. $h$ does not
+hold $\beta'$, so the path of $\kappa$ goes on from $e'$ to the end of $h$, and no
+evaluation in $h$ around $e'$ is abandoned, apart from dropped steps in whose place
+*Dropped steps* gives $w$, of growths that $h$ nests. Such a growth holds no read of
+the seed of $h$ (the remark on cycles with more than one leader after *Values that
+change in a growth*), so it does not hold $M$. So $\rho^\ast$ lies in no abandoned
+evaluation of $h$, and $h$ includes its seed, a contradiction.
+
+So a growth $G'$ that does
 not hold $\beta'$ sets $\beta^\ast$ aside. Let $S$ be its dropped step.
 
 $G'$ is not $e'$ and does not start inside it: $e$ would hold at the same
@@ -10108,8 +10150,10 @@ operators at $q$, which is not nested. $\alpha^\circ$ does not lie in $e'$, as
 $\beta$ would be nested at the same place in $e$, so it holds $e'$. It does
 not hold $\beta$ or $\beta'$, which are not nested, so it starts after $w$
 ends and ends before $\beta'$ starts. The argument applies to $\alpha^\circ$
-in the place of $\beta^\ast$: a growth that sets it aside holds it, and so
-$e'$, in its dropped step. It gives $S$ and $\rho$ as before, where
+in the place of $\beta^\ast$: a growth that sets it aside, or in which it is
+loose, holds it, and so $e'$, in the step in question. When it is loose, a read that
+it follows ends before it starts and so lies outside $e'$, and the contradiction is
+as above. Otherwise the growth holds it in its dropped step. It gives $S$ and $\rho$ as before, where
 $\alpha^\circ$ follows no read of the seed of $S$. Neither does $\beta^\ast$:
 what $\alpha^\circ$ evaluates before $\beta^\ast$ consumes no input, as
 $\beta^\ast$ starts at $q$ too, while a read of that seed consumes some, so a
@@ -10144,7 +10188,12 @@ the growth again leads, and the proof of 1 from there on gives a contradiction, 
 4\. Let $\beta'_1$ and $\beta'_2$ be two that are neither placed nor of the second
 kind, $\beta'_1$ first. By 1 and 3
 there is no $\beta$ for $\beta'_2$. No growth sets $\beta'_1$ aside: it is not
-placed, and as a fresh activation it is not repeated in a growth. So the two form
+placed, and as a fresh activation it is not repeated in a growth. It is not loose
+for $\beta'_2$ either. Let it be loose in a step $k$ of a growth at $p$ that is not
+touched. It comes after a read of the seed of step $k$, which is answered with the
+result of step $k - 1$, and step $k$ is kept and does not include its seed. So by the
+proof of 4 of *Activations of an earlier step* it consumes no input after $p + c_w$,
+$q \le p + c_w$, and it would be placed. So the two form
 an unchecked pair. Each two of the others do, so all lie in distinct parts of the one round or head in which the first lies
 in a part that cannot fail and does not overrun (the proof of *Restarts in the
 parts of a round*), at most $J$. $\square$
