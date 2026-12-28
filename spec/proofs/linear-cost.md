@@ -20020,6 +20020,12 @@ lambdas or in the lambda of a `map` or a fold over the capture of a repetition;
 and the lambda of a fold whose value can hold such a call reads its first
 parameter at most once, in a plain read; or, in a body without an action, as a
 member of the node that the body builds, which holds each match in it once.
+The value of such a call can also reach the action through a variable, read there or
+by a rule that the body calls, as `$q` does in `y:r {v := $y} q:p` with
+`p = "" => v`. That read does not count as a read of the call. It is a part of the
+level, of degree 1 whatever the variable carries: its size is at most $L$, which
+under conditions 1 and 4 is at most a constant times $\hat{n}$ (*Values of
+variables* in Lemma 11, whose proof uses no size degree and no own value).
 Let one level, the value of a
 match apart from the values of the calls on $\mathcal{S}$ that it holds, have
 size at most a constant times $\hat{n}^d$, with $d \ge 1$. The calls outside
@@ -20690,7 +20696,9 @@ of $E'$ whose rule reaches $R$, while $R$ calls it, so $C$ is a call on a
 recursion with $R$. The first building copy on the route after the results
 leave $C$, $\kappa'$ at the latest, is in $E'$ or nested in it, and it copies a
 value that includes the value of $C$ as condition 4 measures it: through
-captures, members and elements; through `$lhs` and `$rhs`, which count as
+captures, members and elements; through the parameter of a lambda, which is an
+element of its list, as `s` in `map(list($q), (s) => s + s)` is the value of `$q`;
+through `$lhs` and `$rhs`, which count as
 values of a call on a recursion themselves; through `$value`, which counts as
 one since the value of $C$ enters the value of a part through a capture of the
 part; and through reads of variables, each binding measured in the rule that
@@ -21346,7 +21354,7 @@ From these:
   $\mathcal{S}$, at most a constant times their input plus one by the
   induction on components, and the values of the calls on $\mathcal{S}$ that
   it holds, each once, since of all the captures around such a call the action
-  reads at most one, once, as a value or as text; no capture in a positive
+  reads at most one, once, as a value or as text, in a plain read; no capture in a positive
   lookahead is among the parts. Every form is a sum with constant coefficients, so
   in $G$, where the captures exceed those of $V$ by at most $c_0 I$ in size, apart
   from the inputs of the calls of $D$, and one in number of elements, the forms
