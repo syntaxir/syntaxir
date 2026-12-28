@@ -1665,20 +1665,41 @@ The conditions below use these action expressions.
   operands, by `filter` from its list, by `map` from the values of its lambda,
   and by `foldl` or `foldr` from the initial value and the values of the
   lambda, but not from the list that the fold visits. A member of a node
-  holds what the capture that it names holds. A read of a variable holds what
-  the values that the bindings which can reach it bind hold: the bindings of
-  the variable in the body of the rule that reads it that can be evaluated
-  before it, a later one in a repetition included, and those in the rules
-  that can call that rule, directly or indirectly. A comparison, an arithmetic
-  operation, `len`, a predicate and a binding hold none of what they read. The **value of a rule** is the value of its action, of
-  the actions of an Operators Rule, or, in a rule without an action, of an
-  inline action that is its expression or an alternative of it, through
-  groups. A capture holds the value of what it captures, through choices,
+  holds what the capture that it names holds. Any other member, an index and
+  the parameter of a lambda hold what the part of the value that they take
+  holds: that element or field of a list, a tuple or a struct built in the
+  action itself, and otherwise any part that the value can have, the value of
+  each call in a captured sequence or repetition included. A read of a
+  variable holds what the values that the bindings which can reach it bind
+  hold: the bindings of the variable in the body of the rule that reads it
+  that can be evaluated before it, a later one in a repetition included, and
+  those in the rules that can call that rule, directly or indirectly. A
+  comparison, an arithmetic operation, `len`, a predicate and a binding hold
+  none of what they read. The **value of a rule** is the value of its
+  action, of the actions of an Operators Rule, or, in a rule without an
+  action, of an inline action that is its expression or an alternative of
+  it, through groups. A capture holds the value of what it captures, through choices,
   options and groups; the node of a sequence holds only the input that it
   matches, and so does its text, not the values of the calls in it. The value
   of a call on a recursion with a rule **feeds back** into the rule when it
   holds the value of the rule, directly or through the values of the rules
   that it holds; the value of a call of the rule itself does.
+- The **reads of a call** in the body of a rule, by a value built in the
+  rule, are counted by one rule. A read of a capture, or of a part of its
+  value, is a read of every call whose value that part can hold. A part that
+  is not known exactly, as `$z[len($z) - 1]`, can hold every call of the
+  value that it is taken from, and a variable holds what its bindings bind,
+  but outside a repetition the value of a match never holds itself.
+  All reads of one call add up, whatever names, indexes and members they go
+  through: with `x:(y:r ";")`, `$x[0] + $y` reads the call of `r` twice. The
+  only exceptions are reads that exclude each other, as those of calls in
+  different alternatives of a choice, and parts of one value that are known to
+  hold the values of different calls or matches: different constant indexes,
+  members named by captures that are not nested in one another, different
+  fields, and the elements that different steps of a fold take. Of those only
+  the part read most counts. The parts of a value that a call returns are known
+  to differ only when the rules of the recursion that build it hold the value
+  of each call at most once. The count is never too low, and can be too high.
 - A **left call** is a call of a rule of a left-recursion cycle, in the body
   of a rule of the same cycle, that can run before that body consumes input.
   The rules that grow are the **leaders**, fixed by the grammar: while some
@@ -3361,8 +3382,15 @@ reason:
   doubles the value of its rule (see Exponential below): each copy costs the
   size of a value that grows by what one level adds, so the copies add up to
   n² over the levels, as for `{len($x + $x) >= 0}` in a predicate or
-  `text($s) + text($s)` of a node `s`. So does a scanning source evaluated in each step of
-  a growth. A fold over a list that is not bounded gives the degree in the size
+  `text($s) + text($s)` of a node `s`. It gives more when one level can add
+  more than its own part of the input to the value of the rule. A level that
+  reads one call twice, once as the text of a node around it, adds all the
+  input inside it: with `x:(y:r ";")`, the value of `text($x) + $y` grows to
+  size n², and its copies give 3. An operand that holds no call on the
+  recursion adds its size degree d when that is 2 or more, and the copy gives
+  d + 2 when the value of the rule holds it with the value of the level
+  inside, and d + 1 otherwise. When that degree is not known, the class is
+  unknown. A scanning source evaluated in each step of a growth gives 2. A fold over a list that is not bounded gives the degree in the size
   of the input of the cost of all its steps, which the step matrix of
   condition 4 bounds, when that is 3 or more: a term of the cost adds the
   degrees of the quantities that it multiplies, the size degrees of the values
@@ -3393,6 +3421,7 @@ reason:
   `E = l:A rest:(o:"+" r:A)* => foldl($l, $rest, (acc, i) => acc + text(i.$o) + i.$r + i.$r)`
   and `A = ("x" => "x") / ("(" v:E ")" => $v)`, the value of `E` holds the
   value of the `E` nested in it twice, and each level of `x+(` doubles it. The
+  copies are counted as the reads of a call, defined above. The
   same copies made outside the value of the rule, or of a value that does not
   feed back into the rule, as when `A` returns a literal, give 2 (see
   Polynomial above). Like the step matrix, this cause takes the values to be
