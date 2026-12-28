@@ -4331,8 +4331,10 @@ adds none.
 A check that finds the count above `Memory` in the strict pass releases what is kept
 only for the recovery pass, in this order, and counts again after each step:
 
-1. The memo entries, with the values that only they hold. They are a cache, so recovery
-   stays on without them.
+1. The memo entries, with the values that only they hold where the parse with recovery
+   off returns the storage of such values, as a stream does. Elsewhere the values stay
+   counted, as with recovery off. The entries are a cache, so recovery stays on without
+   them.
 2. If the count is still above `Memory`, the input and the checkpoint together, since
    the recovery pass needs both. The parse goes on [strict-only](#strict-only-parses)
    and keeps no input, entry or checkpoint for a recovery pass from then on.

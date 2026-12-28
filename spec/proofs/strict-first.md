@@ -1023,7 +1023,15 @@ The Linear Cost theorem is itself proved given its Lemmas 4 to 6, of which
 two are outlines. Every bound below that cites it rests on them as the
 classes Linear and Linear Given an Environment Bound do. Write
 $B(K, L, m) = c \cdot K \cdot (L + 1) \cdot (m + 1)$ for the bound of that
-theorem, with $K$ and $L$ those of the pass that the bound is stated for.
+theorem. In a bound of a pass, $L$ is that of the pass, and $K$ is, as in the
+theorem, the greater of two numbers: the $K$ of
+[Classification](../runtime/parsing.md#classification) for the input on the
+program of the pass, which is counted in the reference parse $\mathcal{R}$ and not
+in the pass, and the $K_R$ of the pass
+([Setting](linear-cost.md#setting) of Linear Cost). For a pass from a checkpoint
+the first is counted in the evaluation of $\mathcal{R}$ from that checkpoint.
+The number counted among the calls of the pass itself is at most the first and
+does not replace it.
 
 ### Lemma 3 (Units of the Strict Pass)
 
@@ -1260,8 +1268,8 @@ the input and not insert. In the pass of (D3):
    counts the units of one memo hit, a call and its key;
 2. every call of the pass is the counterpart of a call of the reference parse
    $\mathcal{R}$ of the recovery program, at the same position and with the
-   same values of the variables, so the $K$ of the pass is at most the $K$ of
-   that program on the input;
+   same values of the variables, so the number $K$ counted among the calls of the
+   pass is at most the $K$ of Classification for that program on the input;
 3. the body of a memoized rule is evaluated, outside growth steps and
    contexts of growths, at most three times for each variant, position,
    binding level and combination of the values of the variables that the rule
@@ -1312,7 +1320,7 @@ and not insert. Then:
    $\mathcal{R}$ from the same checkpoint in claim 2. So the body evaluations
    of memoized rules outside growth steps and contexts of growths number at
    most $6 \cdot |\text{rules}| \cdot |\text{levels}| \cdot K_c \cdot (n - c_k + 1)$,
-   where $K_c$ is the $K$ of the pass;
+   where $K_c$ is the $K$ of the bound of the pass, as defined with $B$;
 3. in a batch parse, the pass also evaluates the action of the start rule
    over the values of all the iterations of $\rho$, those of the strict
    pass included, and the result is converted from the value that the
@@ -1391,11 +1399,12 @@ are events of the strict pass or of the recovery pass.
 ### Theorem 8 (Cost of the Recovery Pass)
 
 Let (A-r) hold. Let $K_r$ and $L_r$ be the $K$ and $L$ of the recovery pass from
-the beginning of the input that reads no strict entry, and $K_c$ and $L_c$ those
-of the pass from the checkpoint that reads none, on which (Q) and (V) are read
-here. A pass that takes strict entries can make fewer calls and build fewer
-values, so its own $K$ and $L$ can be smaller, and the bounds are not stated
-with them.
+the beginning of the input that reads no strict entry and that no limit,
+cancellation or error of the reader ends, and $K_c$ and $L_c$ those of such a
+pass from the checkpoint, on which (Q) and (V) are read here. $K$ and $L$ are
+those defined with $B$. A pass that takes strict entries can build fewer values
+and record fewer sites, so its own $K_R$ and $L$ can be smaller, and the bounds
+are not stated with them.
 
 1. A recovery pass from the beginning of the input that finds no strict
    entry costs at most $B(K_r, L_r, n)$.
@@ -1648,16 +1657,18 @@ Take a Document with recovery enabled and its recovery pass (D8).
    position, binding level and combination of the values of the variables that
    the rule reads: at most twice in all.
 3. **Cost.** Let (A-r) hold and let the records of the pass be exact. Given
-   (S), the pass costs at most $B(K, L, n)$ with its own $K$ and $L$, where $K$
-   is at most that of the recovery pass of a parse of the text from scratch. Under
+   (S), the pass costs at most $B(K, L, n)$, where, as defined with $B$, $K$ is
+   the greater of the $K$ of Classification for the text on the recovery program
+   and the $K_R$ of the pass, and $L$ is that of the pass. Under
    (A3) its units are at most a constant times that bound. The constant does not
    depend on what the two memos hold.
 4. **Uncounted work.** Besides the Document units of
    [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units) for the
    recovery memo, the pass does for each of its calls at most one read of the
    strict memo: at most 32 comparisons of keys, 128 pending edits and one
-   shift, or, on a backend that copies reused values, one copy for each stored
-   value and distance. The removals of lagging strict entries come to at most the
+   shift. A backend that copies reused values makes, in place of the shifts, one
+   copy for each stored value and distance in the pass, and one read can copy a
+   whole value. The removals of lagging strict entries come to at most the
    number of the entries that the strict memo retains; where a backend does not
    remove them, each read passes the lagging entries of its chain again.
 5. **No comparison.** The pass can count more than a recovery pass from the
