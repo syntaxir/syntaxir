@@ -35,7 +35,7 @@ const scanHotSpan = 16
 
 // scanRecord is the record of a walk of a scan site: where it ended, how many characters it
 // matched, in a Document parse the end of the input that the walk examined after ScanReach and, for a
-// walk that builds a value, its elements (kids for a Node parse, tkids for a typed one).
+// walk that builds a value and reached the minimum of its repetition, its elements (kids for a Node parse, tkids for a typed one).
 type scanRecord struct {
 	end, count, examined int
 	kids                 []*valueimpl.Node
@@ -111,9 +111,11 @@ func (p *Parser) scanExamined() int {
 	return x
 }
 
-// ScanEnd ends a value-free walk of the scan site that began at start, matched count characters
-// (at least scanHotSpan) and ended at the position: unless it took the rest from a record, it records
-// itself if the site is hot and notes that it walked if not.
+// ScanEnd ends a walk of the scan site that began at start, matched count characters (at least
+// scanHotSpan), ended at the position and leaves no elements: it builds no value, or it matched fewer
+// characters than the minimum of its repetition. Unless it took the rest from a record, it records
+// itself if the site is hot and notes that it walked if not. Only walks from start take the record, and
+// they fall short of the minimum too, so none reads the elements that it lacks.
 func (p *Parser) ScanEnd(site, start, count int) {
 	w := &p.scanWalk
 	switch {

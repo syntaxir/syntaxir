@@ -79,9 +79,10 @@ rule ws = [ ]*
 `, Inputs: hotRuns("e", "a", "c", "x")},
 		// Walks from one start that build a value and fall short of a minimum above the hot span: the
 		// first two turn the site hot, the third stores its record and the later ones take it.
-		{Name: "walks of a scan site below its minimum", Src: `rule main = (r "a" / r "b" / r "c" / r "d" / r "e" / [xab])* $$
-rule r = t:[x] #repeat(30,) => len(text($t))
-`, Inputs: []string{"", "x", strings.Repeat("x", 15), strings.Repeat("x", 16), strings.Repeat("x", 25) + "a", strings.Repeat("x", 29), strings.Repeat("x", 30) + "e", strings.Repeat("x", 45) + "b", strings.Repeat("x", 45) + "c"}},
+		{Name: "walks of a scan site below its minimum", Src: ScanBelowMinimumUnits, Inputs: []string{"", "x", strings.Repeat("x", 15), strings.Repeat("x", 16), strings.Repeat("x", 20), strings.Repeat("x", 99), strings.Repeat("x", 100) + "e", strings.Repeat("x", 120) + "b"}},
+		// A walk of r from an earlier start after walks that fell short of the minimum: it must build
+		// its own elements, though those walks left records that it passes.
+		{Name: "a walk past the record of one below the minimum", Src: ScanPastBelowMinimum, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
 		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
 		// character, case-folded literals and trivia, whose units are characters in code points and
 		// bytes in Bytes, at a scan site whose hot span counts characters. The discarded choice of op

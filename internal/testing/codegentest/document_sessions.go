@@ -152,6 +152,10 @@ rule n = [0-9]+ #atomic`, Text: "1+2+3",
 	// ends before the y. The edit of that character makes the first alternative match the whole run.
 	{Name: "scan below its minimum", Grammar: ScanBelowMinimum, Text: strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + strings.Repeat("y", 6) + "z",
 		Steps: []DocumentStep{parse, edit(47, 48, "!"), parse, edit(47, 48, "z"), parse}},
+	// The edits leave the first 12 x and replace the others, so the runs of the walks from the first x go
+	// on from the 13th, where the walks of the lookaheads fell short of the minimum before.
+	{Name: "a walk past the record of one below the minimum", Grammar: "@start\n" + ScanPastBelowMinimum, Text: strings.Repeat("x", 30) + "w",
+		Steps: []DocumentStep{parse, edit(12, 30, strings.Repeat("x", 18)), parse, edit(12, 30, strings.Repeat("x", 19)), parse, edit(12, 31, strings.Repeat("x", 7)), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }

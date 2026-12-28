@@ -49,6 +49,34 @@ func TestEqualUnitsEngines(t *testing.T) {
 	}
 }
 
+// TestScanWalksBelowTheMinimumCountTheirRunThreeTimes checks the units of five walks of a scan site from
+// one start that fall short of the minimum: the first two turn the site hot, the third stores its record
+// and the others take it, so three of them count the characters after the hot span. The generated
+// parsers are held to these units by TestEqualUnitsCorpus and TestEqualUnitsTSCorpus.
+func TestScanWalksBelowTheMinimumCountTheirRunThreeTimes(t *testing.T) {
+	t.Parallel()
+	g, err := compiletest.Parse(codegentest.ScanBelowMinimumUnits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := entry.Compile(g, entry.Options{Settings: pass.Settings{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+		units := func(n int) uint64 {
+			var u uint64
+			if _, err := prog.ParseWith("", strings.Repeat("x", n), engine.ParseOptions{Backend: b, Expectations: true, ComputeReport: &u}); err == nil {
+				t.Fatalf("%v: a run of %d characters parses", b, n)
+			}
+			return u
+		}
+		if got := units(99) - units(20); got != 3*(99-20) {
+			t.Errorf("%v: 79 more characters count %d more units, want %d", b, got, 3*(99-20))
+		}
+	}
+}
+
 // TestEqualUnitsSettingsKeepTheEngines checks each setting of design record 083 on the engines: with
 // it turned off, the closure engine and both VMs parse and recognize every input of the
 // equal-units corpus with the result, the expectations and the units of the default build, and a

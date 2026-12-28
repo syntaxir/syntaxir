@@ -535,6 +535,28 @@ rule r = t:[x] #repeat(100,) => len(text($t))`
 	}
 }
 
+// TestScanSitesPassRecordsBelowTheMinimum checks that a walk that begins before the start of a record
+// that a walk below its minimum left, and runs later, builds all of its elements: the record has none.
+func TestScanSitesPassRecordsBelowTheMinimum(t *testing.T) {
+	t.Parallel()
+	prog, plain := enginetest.MustCompile(t, codegentest.ScanPastBelowMinimum), compileWithoutScanSites(t, codegentest.ScanPastBelowMinimum)
+	for _, n := range []int{19, 30, 31, 32, 40} {
+		for _, span := range []int{16, 2} {
+			for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+				in, tune := strings.Repeat("x", n)+"w", state.Tuning{Stats: new(state.HotStats), ScanHot: span}
+				got, err := prog.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true, Tune: tune})
+				want, werr := plain.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true})
+				if g, w := skipDump(t, got, err), skipDump(t, want, werr); g != w {
+					t.Errorf("%s, span %d, %q:\n got  %s\n want %s", b, span, in, g, w)
+				}
+				if tune.Stats.ScanHits.Load() == 0 {
+					t.Errorf("%s, span %d, %q: no walk was answered from a record", b, span, in)
+				}
+			}
+		}
+	}
+}
+
 // TestScanSitesKeepTheExaminedRange checks that the range of input that rules report to have
 // examined (the high-water mark that the memo and the incremental parse rely on) is the same with
 // and without scan sites, for walks that look up a record, find one and store one.

@@ -372,8 +372,9 @@ hot is free (spec/runtime/parsing.md#run-sites).`,
 		Requires: "start is at most the position."}), "the site (Site)", immOf[prim.Site]())
 	withImm(op(&code.Op{Name: OpScanEnd, Params: []code.Param{P("start", i), P("count", i)}, Reads: pos, Writes: []string{State},
 		NoReturn: true, Cost: code.Cost{Const: 1},
-		Contract: `Ends a walk of the value-free scan site that began at start and matched count characters, at least
-ScanHotSpan: unless the walk took the rest from a record, it records itself at a hot site, which charges a
+		Contract: `Ends a walk of the scan site that began at start and matched count characters, at least ScanHotSpan, and
+leaves no elements: it builds no value, or it matched fewer characters than the minimum of its repetition,
+and its record then has none. Unless the walk took the rest from a record, it records itself at a hot site, which charges a
 unit for the record, or notes that it walked at a site that is not hot, which is free
 (spec/runtime/parsing.md#scan-sites).`}), "the site (Site)", immOf[prim.Site]())
 	op(&code.Op{Name: OpEmitStream, Params: []code.Param{P("x", value)}, Reads: pos, Writes: []string{State}, NoReturn: true, Cost: per(QStream),

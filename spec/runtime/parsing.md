@@ -1415,7 +1415,8 @@ again:
 
 - the position where the walk ended;
 - the number of characters it matched;
-- for a walk that builds a value, the elements;
+- for a walk that builds a value and matched at least the repetition's minimum,
+  the elements;
 - the range of input the walk examined, which runs from the start to the
   character whose test ended the walk, or further when a test of an earlier
   character examined units after it, as the test of an invalid byte of a
@@ -1447,7 +1448,11 @@ The elements of a record are shared with the lists of the walks that take them.
 They are final, as those of run sites are. A walk whose number of characters
 falls short of the repetition's minimum fails as it would without records. It
 ends as any other walk does: it makes its record or takes one, a site that is
-not hot notes it, and the input it examined counts for the rules around it.
+not hot notes it, and the input it examined counts for the rules around it. Its
+record holds no elements, and no walk misses them: a walk takes only the record
+of its own start, so it matches the same number of characters and fails too. A
+walk that starts earlier in the run does not take the record, whether or not its
+own characters and those of the record would reach the minimum together.
 
 A scan site that a [document](documents.md) resumes is resumed as before: a
 repetition that is resumed neither looks up nor makes records. That affects only

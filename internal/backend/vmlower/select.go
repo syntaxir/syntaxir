@@ -874,8 +874,8 @@ func scanReachAt(s *flowSel, list []code.Stmt) (int, func() error) {
 	}
 }
 
-// scanEndAt matches the end of a value-free walk of a scan site that reached the scan hot span, with
-// or without the guard of a walk that may resume its run (guarded):
+// scanEndAt matches the end of a walk of a scan site that reached the scan hot span and leaves no
+// elements, with or without the guard of a walk that may resume its run (guarded):
 //
 //	if [guard &&] ScanHotSpan-1 < count { flow.scanEnd(S, start, count) }
 //

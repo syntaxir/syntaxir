@@ -1579,25 +1579,19 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	l.endLoop()
 	if !build {
-		l.scanEnd(site, start, count, rr)
+		l.emit(l.scanEnd(site, start, count, rr))
 	}
 	if n.Min > 0 {
-		cond := code.Bin("<", use(count), num(n.Min))
-		switch {
-		case !build:
-			l.failIf(nil, cond, fail)
-		case n.Min == 1:
-			// A walk that matched nothing did not reach the hot span.
-			l.failIf(nil, cond, fail, do(flow.OpDropKids, nil, use(base)))
-		default:
-			// The walk ends as one that matched does, and the rule fails without its elements.
-			ended := do(flow.OpScanKids, prim.Site(site), use(start), use(base), use(count))
-			if rr != nil {
-				ended = &code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpDropKids, nil, use(base))}},
-					Else: &code.Block{Stmts: []code.Stmt{ended}}}
+		var drop []code.Stmt
+		if build {
+			drop = append(drop, do(flow.OpDropKids, nil, use(base)))
+			if n.Min > 1 {
+				// The walk ends without its elements, which nothing can read. With a minimum of 1 it
+				// matched nothing and did not reach the hot span.
+				drop = append(drop, l.scanEnd(site, start, count, rr))
 			}
-			l.failIf(nil, cond, fail, ended)
 		}
+		l.failIf(nil, code.Bin("<", use(count), num(n.Min)), fail, drop...)
 	}
 	rr.finish(l)
 	if !build {
@@ -1622,12 +1616,13 @@ func (l *lowerer) scanReach(site int, start, count string, rr *resumeRun) {
 	l.emit(&code.If{Cond: rr.off(code.Bin("==", use(count), num(flow.ScanHotSpan))), Then: &code.Block{Stmts: reach}})
 }
 
-// scanEnd emits the end of a value-free walk of the scan site that began at start: a walk that
-// reached ScanHotSpan characters records itself or notes that it walked (ScanEnd).
-func (l *lowerer) scanEnd(site int, start, count string, rr *resumeRun) {
-	l.emit(&code.If{Cond: rr.off(code.Bin("<", num(flow.ScanHotSpan-1), use(count))), Then: &code.Block{Stmts: []code.Stmt{
+// scanEnd returns the end of a walk of the scan site that began at start and leaves no elements, as it
+// builds no value or fell short of its minimum: a walk that reached ScanHotSpan characters records
+// itself or notes that it walked (ScanEnd).
+func (l *lowerer) scanEnd(site int, start, count string, rr *resumeRun) code.Stmt {
+	return &code.If{Cond: rr.off(code.Bin("<", num(flow.ScanHotSpan-1), use(count))), Then: &code.Block{Stmts: []code.Stmt{
 		do(flow.OpScanEnd, prim.Site(site), use(start), use(count)),
-	}}})
+	}}}
 }
 
 // skipRepeat lowers the skip-run site n, a value-free repetition without a maximum or a scope of
@@ -1780,7 +1775,7 @@ func (l *lowerer) scan(n *core.Scan, fail string) code.Expr {
 	}
 	l.endLoop()
 	if n.Site != 0 {
-		l.scanEnd(n.Site, start, count, nil)
+		l.emit(l.scanEnd(n.Site, start, count, nil))
 	}
 	l.commit(n, least...)
 	if n.Min > 0 {
