@@ -412,7 +412,7 @@ type Generator struct {
 	// deepGensRead reports that a plain call of the table being printed reads its table of resumable bodies (deepGensName).
 	deepGensRead bool
 	// start is the start rule of the parser, and checkpoints holds the names of the rules whose parses
-	// keep and resume checkpoints (CheckpointStarts), whose stream bodies the tables have (topBody).
+	// keep and resume checkpoints (CheckpointStarts), whose stream bodies the tables have (topBodies).
 	start       *common.Rule
 	checkpoints map[string]bool
 	// strictOf holds, by the name of each table that a recovery pass runs, the program whose table the
@@ -560,19 +560,19 @@ func (g *Generator) fn(x string) string {
 	return g.Method("", "  return "+x+";\n")
 }
 
-// topBodies prints, for each rule whose parses keep and resume the checkpoints of its #stream
-// repetition (checkpoints) and at which a parse enters the table being printed (TopBodies), the
-// stream body of the rule in the table and its link (setTop): the top call of a pass that keeps or
-// resumes checkpoints runs it (spec/runtime/streaming.md#recovery-in-a-stream). Its frame has the
+// topBodies prints, for each rule whose top call runs its stream body in the table being printed
+// (TopBodies), the stream body of the rule in the table and its link (setTop): it walks the #stream
+// repetition outside its run site (spec/runtime/parsing.md#run-sites) and keeps and resumes its
+// checkpoints (spec/runtime/streaming.md#recovery-in-a-stream). Its frame has the
 // layout of the rule's body, scopes[r] for the rule r, which the rule's action addresses.
 func (g *Generator) topBodies(scopes map[*common.Rule]*check.Scope) {
-	for _, r := range TopBodies(g.Table, g.Prog, g.start.Name, g.checkpoints) {
+	for _, r := range TopBodies(g.Table, g.Prog, g.start.Name, g.checkpoints, g.recognizeOnly) {
 		if g.pruned(r) {
 			continue
 		}
 		l, ok := execdata.Func(g.table, plandata.Key{Use: plandata.StreamBody, Rule: r.ID})
 		if !ok {
-			g.printErr(fmt.Errorf("internal error: the table %s has no stream body of the rule %s, whose parses keep checkpoints", g.Table, r.Name))
+			g.printErr(fmt.Errorf("internal error: the table %s has no stream body of the rule %s, which the top call of its parses runs", g.Table, r.Name))
 			return
 		}
 		g.Cur = r
