@@ -2101,7 +2101,12 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	case g.Plain(r):
 		return fmt.Sprintf("p.InvokePlain(%s[%d], %d)", g.tableVar(), r.ID, min)
 	}
-	return fmt.Sprintf("p.Call(%s[%d], %d)", g.tableVar(), r.ID, min)
+	name := "Call"
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		// Only the calls of threshold rules test the threshold policy.
+		name = "ThresholdCall"
+	}
+	return fmt.Sprintf("p.%s(%s[%d], %d)", name, g.tableVar(), r.ID, min)
 }
 
 // atEnd and atLineStart name the library methods that test the anchors.

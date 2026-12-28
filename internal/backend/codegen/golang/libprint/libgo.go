@@ -50,7 +50,10 @@ var goSpecs = []goSpec{
 	// the typed library's rules; the typed library's compositions call their own, of a typed rule.
 	{fn: "firstCall", name: "FirstCall"},
 	{fn: "firstCall", typed: true, name: "firstCall"},
-	// The call of a threshold rule in a parse that keeps threshold entries, in both libraries.
+	// The call of a rule that is or may be a threshold rule, and its part in a parse that keeps
+	// threshold entries, in both libraries.
+	{fn: "thresholdCall", on: []string{exec.Document, exec.Observe, exec.Units}, name: "ThresholdCall"},
+	{fn: "thresholdCall", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "thresholdCallBody"},
 	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThreshold"},
 	{fn: "threshold", typed: true, on: []string{exec.Document, exec.Observe, exec.Typed, exec.Units}, name: "callThreshold"},
 	{fn: "thresholdHit", on: []string{exec.Document, exec.Observe, exec.Units}, name: "ThresholdHit"},
@@ -283,7 +286,7 @@ func goTarget(s goSpec) *print.Target {
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
-	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo", "threshold": "callThreshold",
+	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo", "threshold": "callThreshold", "thresholdCall": "ThresholdCall",
 		"document": "callDocument", "body": "callBody", "observed": "callObserved", "tracked": "callTracked", "expect": "Expect", "mergeExpected": "MergeExpected", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
 		"mergeKept": "MergeExpected"}
@@ -310,7 +313,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[action.Action] = "func(*TActCtx) (any, any)"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
-		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "memoBegin": "CallMemoBegin", "memoEnd": "CallMemoEnd", "grow": "grow", "keep": "Keep",
+		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "threshold": "callThreshold", "thresholdCall": "thresholdCallBody", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "memoBegin": "CallMemoBegin", "memoEnd": "CallMemoEnd", "grow": "grow", "keep": "Keep",
 			// The typed parser records an expectation with the method of the parser it embeds.
 			"expect": "Expect", "mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
 		for _, s := range goOperatorSpecs {
