@@ -37,7 +37,8 @@ type ParseOptions struct {
 	// DiagnosticCallback receives committed recoveries during stream parsing, immediately
 	// before the corresponding element.
 	DiagnosticCallback func(*value.SyntaxError) error
-	// DiagnosticLimit retains only the latest committed stream recoveries when positive.
+	// DiagnosticLimit, when positive, is how many committed stream recoveries are retained: the
+	// error of the strict pass, first, and the latest of the others.
 	// DiagnosticLimitSet records that a limit was given, an explicit zero included.
 	DiagnosticLimit    int
 	DiagnosticLimitSet bool
@@ -189,8 +190,9 @@ func WithDiagnosticCallback(f func(*value.SyntaxError) error) ParseOption {
 	return func(o *ParseOptions) { o.DiagnosticCallback = f }
 }
 
-// WithDiagnosticLimit retains at most n committed stream recoveries, keeping the latest errors.
-// Zero retains every error, as in an unconfigured stream parse. Negative values are invalid. This
+// WithDiagnosticLimit retains at most n committed stream recoveries. A positive n keeps the error of
+// the strict pass, first in the list, and the latest n - 1 of the others
+// (spec/runtime/streaming.md, Recovered Errors). Zero retains every error, as in an unconfigured stream parse. Negative values are invalid. This
 // option is valid only with stream parsing, including when n is zero. When errors are dropped,
 // the terminal error is *value.TruncatedSyntaxErrors.
 func WithDiagnosticLimit(n int) ParseOption {
