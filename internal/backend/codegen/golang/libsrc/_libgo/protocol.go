@@ -35,7 +35,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // parse calls ResumeTake, which returns how many elements the run took, in place of ResumeNext, which
 // handed out their values one at a time, and builds the list of a resumed repetition with ResumeList,
 // whose list shares the spans with the record of the run (record 081); ResumeStart takes whether the
-// repetition builds a list. valueimpl gained the persistent element sequences of the records (Parts)
+// repetition is seeded, that is, whether its element may read the current result of a growth that is
+// open where the element starts, and whether it builds a list; RunState holds the first in the field
+// Seeded, and only the runs of such a repetition stay unrecorded when an element read a growing
+// result. valueimpl gained the persistent element sequences of the records (Parts)
 // and ChunkedBuilder.
 // It also keeps the records of run sites in a Document parse: generated code of a resumed repetition
 // of a run site begins the walk of the site at the first element it evaluates and calls ResumeHit,

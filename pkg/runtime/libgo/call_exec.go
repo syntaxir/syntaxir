@@ -934,6 +934,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 							p.documentTouchFrom(start + -1)
 						}
 						p.Document.stats.Reused++
+						p.replayRead(&ve.memoSide)
 					}
 				}
 				p.MergeExpected(int(ve.far), ve.exps())
@@ -1673,13 +1674,16 @@ func (p *Parser) ResumeEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	}
 }
 
-// runFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-// unless it has fewer elements than the least a Document records, an element recovered an error or depends
-// on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
-// result of a growth.
+// runFinish records the run r of a repetition that ended, for the rest of this parse and the next one,
+// unless it has fewer elements than its minimum, so that the repetition fails, or than the least a
+// Document records, an element recovered an error or depends on the insertion of a missing token, or the
+// repetition is seeded and a call in the run read the current result of a growth.
 //
 // Printed from Exec IR function runFinish of internal/ir/code/exec/compose, specialized for document, units.
 func (p *Parser) runFinish(r *RunState) {
+	if r.Count < r.Min {
+		return
+	}
 	if r.Count < minRecordedRun || !p.runClean(r) {
 		return
 	}
@@ -1920,13 +1924,16 @@ func (p *TParser) ResumeEnd(r *TRunState, ok bool, v any) {
 	}
 }
 
-// runFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-// unless it has fewer elements than the least a Document records, an element recovered an error or depends
-// on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
-// result of a growth.
+// runFinish records the run r of a repetition that ended, for the rest of this parse and the next one,
+// unless it has fewer elements than its minimum, so that the repetition fails, or than the least a
+// Document records, an element recovered an error or depends on the insertion of a missing token, or the
+// repetition is seeded and a call in the run read the current result of a growth.
 //
 // Printed from Exec IR function runFinish of internal/ir/code/exec/compose, specialized for document, units.
 func (p *TParser) runFinish(r *TRunState) {
+	if r.Count < r.Min {
+		return
+	}
 	if r.Count < minRecordedRun || !p.runClean(r) {
 		return
 	}

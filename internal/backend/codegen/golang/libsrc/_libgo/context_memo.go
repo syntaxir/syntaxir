@@ -106,11 +106,12 @@ type growRec struct {
 
 // ctxCallState is the context of a memoized call of a rule of a cycle (ctxEnter).
 type ctxCallState struct {
-	gp      int    // the index in gamma of the first growth of the context
-	present uint32 // the present set
-	ctx     bool   // the call is in a context
-	records bool   // the call is in a context that keeps its result (not of a rule that inserts)
-	framed  bool   // the call records its dependencies
+	gp         int    // the index in gamma of the first growth of the context
+	present    uint32 // the present set
+	ctx        bool   // the call is in a context
+	records    bool   // the call is in a context that keeps its result (not of a rule that inserts)
+	framed     bool   // the call records its dependencies
+	outerReads bool   // Parser.readSeed of the enclosing call
 }
 
 // numberLeaders numbers the leaders of each cycle of rules (Rule.leaderIndex) and gives each the

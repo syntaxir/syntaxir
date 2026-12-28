@@ -196,7 +196,7 @@ L5:
 	x7, x8 = p.Pos, len(p.KidStack)
 	x9 = p.ResumeOn()
 	if x9 {
-		x10 = p.ResumeStart(1, 0, -1, true, true)
+		x10 = p.ResumeStart(1, 0, -1, true, false, true)
 	}
 	for {
 		if x9 {
@@ -284,7 +284,7 @@ L2:
 	x7 = p.NewFrame(len(scope4))
 	x9 = p.ResumeOn()
 	if x9 {
-		x10 = p.ResumeStart(2, 0, -1, true, true)
+		x10 = p.ResumeStart(2, 0, -1, true, false, true)
 	}
 	for {
 		if x9 {
@@ -402,7 +402,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	x8 = p.ResumeOn()
 	if x8 {
-		x9 = p.ResumeStart(3, 0, -1, true, false)
+		x9 = p.ResumeStart(3, 0, -1, true, false, false)
 	}
 	x11 = p.Pos
 	x10 = !x8 && p.RunHot(2)
@@ -542,7 +542,7 @@ L4:
 	}
 	x22 = p.ResumeOn()
 	if x22 {
-		x23 = p.ResumeStart(4, 0, -1, true, false)
+		x23 = p.ResumeStart(4, 0, -1, true, false, false)
 	}
 	x25 = p.Pos
 	x24 = !x22 && p.RunHot(3)

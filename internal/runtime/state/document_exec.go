@@ -317,13 +317,16 @@ func (p *Parser) RunEnd(r *RunState, ok bool, v *valueimpl.Node) {
 	p.FreeEnd(fm)
 }
 
-// RunFinish records the run r of a repetition that matched, for the rest of this parse and the next one,
-// unless it has fewer elements than the least a Document records, an element recovered an error or depends
-// on the insertion of a missing token, or the repetition is seeded and a call in the run read the current
-// result of a growth.
+// RunFinish records the run r of a repetition that ended, for the rest of this parse and the next one,
+// unless it has fewer elements than its minimum, so that the repetition fails, or than the least a
+// Document records, an element recovered an error or depends on the insertion of a missing token, or the
+// repetition is seeded and a call in the run read the current result of a growth.
 //
 // Printed from Exec IR function runFinish of internal/ir/code/exec/compose, specialized for document, budget.
 func (p *Parser) RunFinish(r *RunState) {
+	if r.Count < r.Min {
+		return
+	}
 	if r.Count < p.tune.minRecorded() || !p.runClean(r) {
 		return
 	}

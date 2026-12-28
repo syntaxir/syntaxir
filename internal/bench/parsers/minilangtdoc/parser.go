@@ -2822,7 +2822,7 @@ func e3(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x3 = p.NewFrame(len(scope2))
 	x5 = p.ResumeOn()
 	if x5 {
-		x6 = p.ResumeStart(1, 0, -1, true, true)
+		x6 = p.ResumeStart(1, 0, -1, true, false, true)
 	}
 	for {
 		if x5 {
@@ -3418,7 +3418,7 @@ func e21(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x5 = p.NewFrame(len(scope19))
 	x7 = p.ResumeOn()
 	if x7 {
-		x8 = p.ResumeStart(2, 0, -1, true, true)
+		x8 = p.ResumeStart(2, 0, -1, true, false, true)
 	}
 	for {
 		if x7 {
@@ -3553,7 +3553,7 @@ func e25(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x5 = p.NewFrame(len(scope24))
 	x7 = p.ResumeOn()
 	if x7 {
-		x8 = p.ResumeStart(3, 0, -1, true, true)
+		x8 = p.ResumeStart(3, 0, -1, true, false, true)
 	}
 	for {
 		if x7 {
@@ -3657,7 +3657,7 @@ L3:
 	p.Units += uint64(1 + (size-1)&p.WideMask)
 	x4 = p.ResumeOn()
 	if x4 {
-		x5 = p.ResumeStart(4, 0, -1, true, false)
+		x5 = p.ResumeStart(4, 0, -1, true, false, false)
 	}
 	x7 = p.Pos
 	x6 = !x4 && p.RunHot(2)
@@ -3879,7 +3879,7 @@ func e33(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1 = p.Pos
 	x2 = p.ResumeOn()
 	if x2 {
-		x3 = p.ResumeStart(5, 0, -1, true, false)
+		x3 = p.ResumeStart(5, 0, -1, true, false, false)
 	}
 	x5 = p.Pos
 	x4 = !x2 && p.RunHot(3)
@@ -4072,7 +4072,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.ResumeOn()
 	if x3 {
-		x4 = p.ResumeStart(6, 0, -1, true, true)
+		x4 = p.ResumeStart(6, 0, -1, true, false, true)
 	}
 	x5 = !x3 && p.RunHot(4)
 	if x5 {
@@ -4162,7 +4162,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		x26, x28, x27 = p.Pos, len(p.KidStack), 0
 		x29 = p.ResumeOn()
 		if x29 {
-			x30 = p.ResumeStart(7, 0, -1, true, true)
+			x30 = p.ResumeStart(7, 0, -1, true, false, true)
 		}
 		for {
 			if x29 {
@@ -4293,7 +4293,7 @@ func e41(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x12, ch rune
 	x1 = p.ResumeOn()
 	if x1 {
-		x2 = p.ResumeStart(8, 0, -1, true, false)
+		x2 = p.ResumeStart(8, 0, -1, true, false, false)
 	}
 	x4 = p.Pos
 	x3 = !x1 && p.RunHot(4)
@@ -6260,7 +6260,7 @@ func i1(p *rt.TParser) (any, bool) {
 	x2, x3, _ = p.Pos, len(p.KidStack), 0
 	x5 = p.ResumeOn()
 	if x5 {
-		x6 = p.ResumeStart(1, 0, -1, true, true)
+		x6 = p.ResumeStart(1, 0, -1, true, false, true)
 	}
 	for {
 		if x5 {
@@ -6990,7 +6990,7 @@ func i11(p *rt.TParser) (any, bool) {
 	x5, x6, _ = p.Pos, len(p.KidStack), 0
 	x8 = p.ResumeOn()
 	if x8 {
-		x9 = p.ResumeStart(2, 0, -1, true, true)
+		x9 = p.ResumeStart(2, 0, -1, true, false, true)
 	}
 	for {
 		if x8 {
@@ -8438,7 +8438,7 @@ func i15(p *rt.TParser) (any, bool) {
 	x5, x6, _ = p.Pos, len(p.KidStack), 0
 	x8 = p.ResumeOn()
 	if x8 {
-		x9 = p.ResumeStart(3, 0, -1, true, true)
+		x9 = p.ResumeStart(3, 0, -1, true, false, true)
 	}
 	for {
 		if x8 {
@@ -8572,7 +8572,7 @@ L4:
 	p.Units += uint64(1 + (size-1)&p.WideMask)
 	x5 = p.ResumeOn()
 	if x5 {
-		x6 = p.ResumeStart(4, 0, -1, true, false)
+		x6 = p.ResumeStart(4, 0, -1, true, false, false)
 	}
 	x8 = p.Pos
 	x7 = !x5 && p.RunHot(2)
@@ -8881,7 +8881,7 @@ func ds22(p *rt.TParser) (any, bool) {
 	x1 = p.Pos
 	x2 = p.ResumeOn()
 	if x2 {
-		x3 = p.ResumeStart(5, 0, -1, true, false)
+		x3 = p.ResumeStart(5, 0, -1, true, false, false)
 	}
 	x5 = p.Pos
 	x4 = !x2 && p.RunHot(3)
@@ -9103,7 +9103,7 @@ func ds30(p *rt.TParser) (any, bool) {
 	x1, x2 = p.Pos, len(p.KidStack)
 	x3 = p.ResumeOn()
 	if x3 {
-		x4 = p.ResumeStart(6, 0, -1, true, true)
+		x4 = p.ResumeStart(6, 0, -1, true, false, true)
 	}
 	x5 = !x3 && p.RunHot(4)
 	if x5 {
@@ -9194,7 +9194,7 @@ func ds30(p *rt.TParser) (any, bool) {
 		x28, x30, x29 = p.Pos, len(p.KidStack), 0
 		x31 = p.ResumeOn()
 		if x31 {
-			x32 = p.ResumeStart(7, 0, -1, true, true)
+			x32 = p.ResumeStart(7, 0, -1, true, false, true)
 		}
 		for {
 			if x31 {
@@ -9330,7 +9330,7 @@ func ds31(p *rt.TParser) (any, bool) {
 	var x14, ch rune
 	x1 = p.ResumeOn()
 	if x1 {
-		x2 = p.ResumeStart(8, 0, -1, true, false)
+		x2 = p.ResumeStart(8, 0, -1, true, false, false)
 	}
 	x4 = p.Pos
 	x3 = !x1 && p.RunHot(4)

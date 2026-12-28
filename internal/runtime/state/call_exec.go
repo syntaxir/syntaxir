@@ -223,6 +223,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 					p.lw = Min2(p.lw, start+-1)
 				}
 				p.Stats.Reused++
+				p.replayRead(ve)
 				p.MergeExpected(int(ve.Far), ve.Exps())
 				if ve.shift() != 0 {
 					p.shiftResult(ve)
