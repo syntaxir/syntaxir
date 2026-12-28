@@ -209,6 +209,9 @@ const (
 	// PassUncountedCheckpoint leaves the checkpoint of a start rule with a #stream repetition, and what
 	// it keeps of the strict pass, out of the memory count, and never drops it.
 	PassUncountedCheckpoint
+	// PassForeignInitEnv makes the recovery pass of a start rule with a #stream repetition resume in the
+	// initial environment of the strict pass's program, as if a variable had been rebound.
+	PassForeignInitEnv
 )
 
 // The settings of Tuning.DocPassMut.
