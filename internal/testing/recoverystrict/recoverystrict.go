@@ -16,16 +16,19 @@
 // that gave the results, then a Record per input. hack/recovery-strict-goldens.sh pins the
 // results from a revision of the engine before strict-first recovery, by running the generator
 // genstrict in a worktree of that revision, and then the units of this checkout's parse with
-// recovery off (go test -run TestStrictValid -update-units). This file and genstrict use only what
-// that revision has too, so that the generator builds there; so does recovered.go.
+// recovery off (go test -run TestStrictValid -update-units). EngineCommit is that revision. The
+// files of this package other than its tests, and genstrict, use only what that revision has too, so
+// that the generator builds there.
 //
 // The recovered differential (TestRecovered, goldens in testdata/recovered/) is for the inputs that
 // G^k rejects: it pins the value, the recovered errors and the units that the same engine gave for
-// the grammar as written, and compares the parse with recovery enabled with them.
+// the grammar as written, with expectations recorded and without, and compares the parse with
+// recovery enabled with them.
 package recoverystrict
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,15 +48,36 @@ import (
 	"syntaxir.dev/sxir/pkg/sample"
 )
 
+// EngineCommit is the commit whose engine gives the goldens: the last one before strict-first
+// recovery. hack/recovery-strict-goldens.sh reads it from this line, and the tests refuse goldens of
+// another engine.
+const EngineCommit = "5c8e9e172b6a74799a9f177f169bf9d267e9f919"
+
 // A Grammar is a recovering grammar of the differential, in the file at Path from the root of the
 // repository, or with the source Src if Path is empty, parsed from the rule Start, or from its
 // default start rule if Start is empty. Its candidate inputs are those of its test fixtures
 // (Inputs) and Samples inputs generated from G^k. Rejected, if it is not nil, gives more inputs for
-// the recovered differential.
+// the recovered differential. The other fields state facts of the grammar that the tests need and
+// must not take from the engine under test.
 type Grammar struct {
 	Name, Path, Src, Start string
 	Inputs, Rejected       func(root string) ([]string, error)
 	Samples                int
+
+	// Recovers is the least number of inputs that the goldens must hold on which the parse recovers.
+	Recovers int
+	// Infallible says that every #recover of the grammar is around an expression that always
+	// succeeds, so that recovery is not enabled for its parses without insertion.
+	Infallible bool
+	// SkipCycle says that a left call in a skip is on a cycle: condition (L) does not hold.
+	SkipCycle bool
+	// Stream says that the start rule has a #stream repetition, whose recovery pass resumes after the
+	// elements that the strict pass matched and spends no units on them again.
+	Stream bool
+	// Resumed are inputs whose result with insertion strict-first recovery changes on purpose: the
+	// parse that recovers from its start takes another choice before the elements that the strict
+	// pass matched.
+	Resumed []string
 }
 
 // Header is the first line of the goldens of a grammar: the commit of the engine that gave their
@@ -63,7 +87,7 @@ type Header struct {
 }
 
 // Record is a golden line after the header: an input, with the result and the compute units of its
-// parse by G^k, whether G^k rejects it with a syntax error, and the compute units that the parse of
+// parse by G^k (Brief), whether G^k rejects it with a syntax error, and the compute units that the parse of
 // the grammar with recovery off spends on it.
 type Record struct {
 	Source
@@ -98,16 +122,34 @@ func split(s string) (string, []byte) {
 	return "", []byte(s)
 }
 
+// briefLimit is the length of the longest text that Brief keeps.
+const briefLimit = 1000
+
+// Brief returns the text that the goldens hold for the rendered result s: s itself, or a digest of it
+// if it is longer than briefLimit.
+func Brief(s string) string {
+	if len(s) <= briefLimit {
+		return s
+	}
+	return digest(s)
+}
+
+// digest returns a text that names s: its length and the start of its hash.
+func digest(s string) string {
+	return fmt.Sprintf("%d bytes, sha256 %.16x", len(s), sha256.Sum256([]byte(s)))
+}
+
 // Grammars returns the grammars of the differential, those of the repository whose rules have a
 // #recover or a #missing and whose tests give accepted inputs: the recovery corpora, minilang, the
-// recovery benchmark, the typed fixtures, the recovery cases of the generated parsers and
-// missingGrammars.
+// recovery benchmark, the typed fixtures, the recovery cases of the generated parsers and the
+// grammar of SyntaxIR, then missingGrammars and shapeGrammars.
 func Grammars(root string) ([]Grammar, error) {
 	gs := []Grammar{
 		{Name: "recovery-json", Path: "testdata/recovery/json.sxir", Inputs: corpusBases("testdata/recovery/json.txt"), Rejected: corpusMutants("testdata/recovery/json.txt"), Samples: 40},
 		{Name: "recovery-cel", Path: "testdata/recovery/cel.sxir", Inputs: corpusBases("testdata/recovery/cel.txt"), Rejected: corpusMutants("testdata/recovery/cel.txt"), Samples: 40},
 		{Name: "minilang", Path: "examples/minilang/minilang.sxir", Inputs: textFiles("examples/minilang/testdata/*.txt"), Samples: 40},
 		{Name: "budget-recover", Path: "bench/grammars/budget_recover.sxir", Inputs: none, Samples: 40},
+		{Name: "sxir", Path: "sxir.sxir", Inputs: sxirInputs, Rejected: sxirMutants, SkipCycle: true, Recovers: 10},
 	}
 	typed, err := filepath.Glob(filepath.Join(root, "internal/testing/codegentest/testdata/typed/*.sxir"))
 	if err != nil {
@@ -123,14 +165,15 @@ func Grammars(root string) ([]Grammar, error) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		name := strings.TrimSuffix(filepath.Base(path), ".sxir")
-		gs = append(gs, Grammar{Name: "typed-" + name, Path: rel, Start: "main", Inputs: jsonList(strings.TrimSuffix(rel, ".sxir") + ".json"), Samples: 20})
+		gs = append(gs, Grammar{Name: "typed-" + name, Path: rel, Start: "main", Inputs: jsonList(strings.TrimSuffix(rel, ".sxir") + ".json"), Samples: 20,
+			Infallible: name == "element_scope_recover"})
 	}
 	for _, c := range codegentest.TypedRecoveryCases {
 		inputs := c.Inputs
 		gs = append(gs, Grammar{Name: strings.ReplaceAll(c.Name, "/", "-"), Src: c.Src, Start: "main",
-			Inputs: list(inputs...), Samples: 20})
+			Inputs: list(inputs...), Samples: 20, Infallible: c.Name == "typed/recovery_dead_skip"})
 	}
-	return append(gs, missingGrammars...), nil
+	return append(append(gs, missingGrammars...), shapeGrammars...), nil
 }
 
 // missingGrammars are small grammars for what the grammars of the repository above do not reach:
@@ -248,7 +291,7 @@ func (g Grammar) Compile(root string, strict bool) (*engine.Parser, error) {
 		return nil, err
 	}
 	if strict {
-		Strict(tree)
+		Strict(tree, g.SkipCycle)
 	}
 	p, err := enginetest.Compile(tree, g.Start)
 	if err != nil {
@@ -258,8 +301,44 @@ func (g Grammar) Compile(root string, strict bool) (*engine.Parser, error) {
 }
 
 // Strict turns the grammar tree into G^k: it replaces the skip s of every #recover with _|_ s, which
-// fails as _|_ does and keeps the calls of s, and so the memoization of the rules that s calls.
-func Strict(tree *ast.Grammar) {
+// fails as _|_ does and keeps the calls of s, and so the memoization of the rules that s calls. With
+// skipCycle, for a grammar in which the calls of a skip make leaders that the strict program does
+// not have, it leaves out s, and with it those leaders; the results are those of the strict program
+// and the units need not be.
+func Strict(tree *ast.Grammar, skipCycle bool) {
+	visit(tree, func(v any) {
+		if r, ok := v.(*ast.Recovery); ok {
+			skip := r.Skip
+			if skipCycle {
+				skip = &ast.Any{SourceInfo: r.SourceInfo}
+			}
+			r.Skip = &ast.Seq{SourceInfo: r.SourceInfo, Items: []ast.Expr{&ast.Bottom{SourceInfo: r.SourceInfo}, skip}}
+		}
+	})
+}
+
+// Enabled reports whether recovery is enabled for the parses of the grammar at root without insertion
+// and for those with it, as its source and Infallible say. Every #recover and #missing of the
+// grammars is reached from their start rules.
+func (g Grammar) Enabled(root string) (recovery, insertion bool, err error) {
+	tree, err := g.Tree(root)
+	if err != nil {
+		return false, false, err
+	}
+	visit(tree, func(v any) {
+		switch v := v.(type) {
+		case *ast.Recovery:
+			recovery = !g.Infallible
+		case *ast.Attribute:
+			insertion = insertion || v.Name == "missing"
+		}
+	})
+	return recovery, insertion || recovery, nil
+}
+
+// visit calls f for every pointer that the grammar tree reaches through exported fields, once and
+// before what the pointer leads to.
+func visit(tree *ast.Grammar, f func(any)) {
 	seen := map[uintptr]bool{}
 	var walk func(v reflect.Value)
 	walk = func(v reflect.Value) {
@@ -269,9 +348,7 @@ func Strict(tree *ast.Grammar) {
 				return
 			}
 			seen[v.Pointer()] = true
-			if r, ok := v.Interface().(*ast.Recovery); ok {
-				r.Skip = &ast.Seq{SourceInfo: r.SourceInfo, Items: []ast.Expr{&ast.Bottom{SourceInfo: r.SourceInfo}, r.Skip}}
-			}
+			f(v.Interface())
 			walk(v.Elem())
 		case reflect.Interface:
 			if !v.IsNil() {
@@ -303,13 +380,37 @@ func Parse(p *engine.Parser, input string, opts ...engine.ParseOption) (string, 
 }
 
 // ResultText renders the result n and err of a parse of input: as codegentest.ResultJSON does, or,
-// if input is invalid UTF-8, whose bytes JSON replaces, as codegentest.NodeViews and the text of
-// the error.
+// if input is invalid UTF-8, whose bytes JSON replaces, as codegentest.NodeViews, the positions of
+// the nodes and the text of the error.
 func ResultText(input string, n value.Node, err error) string {
 	if utf8.ValidString(input) {
 		return codegentest.ResultJSON(n, err)
 	}
-	return fmt.Sprintf("%s err=%v", codegentest.NodeViews(n), err)
+	return fmt.Sprintf("%s at%s err=%v", codegentest.NodeViews(n), spans(n), err)
+}
+
+// spans returns the start and end of every node of the tree n, in the order of value.Walk.
+func spans(n value.Node) string {
+	if !n.IsValid() {
+		return ""
+	}
+	seen := map[value.Node]bool{}
+	var b strings.Builder
+	err := value.Walk(n, func(v value.WalkVisit) (value.WalkAction, error) {
+		if !v.Node.IsValid() || v.Node.Kind() == value.KindValue {
+			return value.WalkContinue, nil
+		}
+		if seen[v.Node] {
+			return value.WalkSkip, nil
+		}
+		seen[v.Node] = true
+		fmt.Fprintf(&b, " %d-%d", v.Node.Start(), v.Node.End())
+		return value.WalkContinue, nil
+	})
+	if err != nil {
+		b.WriteString(err.Error())
+	}
+	return b.String()
 }
 
 // ParseNode parses input with p and the options opts, and returns its node and the units spent.
@@ -338,7 +439,7 @@ func (g Grammar) Oracle(root string) ([]Record, error) {
 			continue
 		}
 		r := Record{Source: SourceOf(in), Rejected: err != nil, KUnits: units}
-		r.Result, r.ResultBase64 = split(result)
+		r.Result, r.ResultBase64 = split(Brief(result))
 		out = append(out, r)
 	}
 	return out, nil

@@ -19,7 +19,8 @@ const MissingTokens = 8
 // RecoveredRecord is a golden line, after the Header, of the recovered differential: an input that
 // G^k rejects with a syntax error, that error, and what the engine before strict-first recovery
 // gave for the input on the grammar as written, without insertion and with it. Insertion is nil
-// when both are the same.
+// when both are the same. The parses record expectations, so that the errors have their expected
+// items and messages.
 type RecoveredRecord struct {
 	Source
 	Strict    *value.SyntaxError `json:"strict"`
@@ -28,8 +29,9 @@ type RecoveredRecord struct {
 }
 
 // Outcome is the end of a parse that recovers from its start: its Class, the node, as ResultText
-// renders it, with the recovered errors when it returned one, the text of any other error, and the
-// compute units.
+// renders it, or a digest of that text (HasNode), with the recovered errors when it returned one, the
+// text of any other error, and the compute units. The outcome of a parse that records expectations has
+// in Plain that of the same parse without them, or nil if that is what unlisted gives.
 type Outcome struct {
 	Class      Class                `json:"class"`
 	Node       string               `json:"node,omitempty"`
@@ -37,6 +39,7 @@ type Outcome struct {
 	Errors     []*value.SyntaxError `json:"errors,omitempty"`
 	Error      string               `json:"error,omitempty"`
 	Units      uint64               `json:"units"`
+	Plain      *Outcome             `json:"plain,omitempty"`
 }
 
 // Class says how a parse that recovers from its start ended, which decides what a parse that is
@@ -59,6 +62,34 @@ const (
 // NodeText returns the text of the node, or "" if the parse returned none.
 func (o *Outcome) NodeText() string { return o.Node + string(o.NodeBase64) }
 
+// HasNode reports whether text renders the node of the outcome.
+func (o *Outcome) HasNode(text string) bool {
+	return o.NodeText() == text || o.NodeText() == digest(text)
+}
+
+// Unrecorded returns the outcome of the parse without expectations.
+func (o *Outcome) Unrecorded() *Outcome {
+	if o.Plain != nil {
+		return o.Plain
+	}
+	return o.unlisted()
+}
+
+// unlisted returns o with errors that have a position alone.
+func (o *Outcome) unlisted() *Outcome {
+	p := *o
+	p.Plain, p.Errors = nil, nil
+	for _, e := range o.Errors {
+		p.Errors = append(p.Errors, Unlisted(e))
+	}
+	return &p
+}
+
+// Unlisted returns the error e as a parse without expectations reports it: its position alone.
+func Unlisted(e *value.SyntaxError) *value.SyntaxError {
+	return &value.SyntaxError{Pos: e.Pos, Line: e.Line, Col: e.Col}
+}
+
 // OutcomeOf returns the outcome of a parse of input by the engine before strict-first recovery that
 // returned n and err and spent the units.
 func OutcomeOf(input string, n value.Node, err error, units uint64) *Outcome {
@@ -67,7 +98,7 @@ func OutcomeOf(input string, n value.Node, err error, units uint64) *Outcome {
 	switch errs, ok := err.(value.SyntaxErrors); {
 	case err == nil:
 		o.Class = Silent
-	case ok && n.IsValid():
+	case ok:
 		o.Class, o.Errors = Recovered, errs
 	case errors.As(err, &one):
 		o.Class, o.Errors = Failed, []*value.SyntaxError{one}
@@ -78,7 +109,24 @@ func OutcomeOf(input string, n value.Node, err error, units uint64) *Outcome {
 		o.Class, o.Error = Stopped, err.Error()
 	}
 	if o.Class == Silent || o.Class == Recovered {
-		o.Node, o.NodeBase64 = split(ResultText(input, n, nil))
+		o.Node, o.NodeBase64 = split(Brief(ResultText(input, n, nil)))
+	}
+	return o
+}
+
+// outcome returns the outcome of the parse of input by p with the options opts and expectations, with
+// that of the parse without expectations in it.
+func outcome(p *engine.Parser, input string, opts ...engine.ParseOption) *Outcome {
+	n, units, err := ParseNode(p, input, opts...)
+	plain, plainText := OutcomeOf(input, n, err, units), ResultText(input, n, nil)
+	n, units, err = ParseNode(p, input, append(opts[:len(opts):len(opts)], engine.WithExpectations())...)
+	o := OutcomeOf(input, n, err, units)
+	if !reflect.DeepEqual(plain, o.unlisted()) {
+		// The text of a node has that of its errors, so it often differs: a digest is enough.
+		if plain.NodeText() != "" {
+			plain.Node, plain.NodeBase64 = digest(plainText), nil
+		}
+		o.Plain = plain
 	}
 	return o
 }
@@ -109,15 +157,13 @@ func (g Grammar) RecoveredOracle(root string) ([]RecoveredRecord, error) {
 	}
 	var out []RecoveredRecord
 	for _, in := range inputs {
-		_, err := strict.Parse(in)
+		_, err := strict.Parse(in, engine.WithExpectations())
 		var e *value.SyntaxError
 		if !errors.As(err, &e) {
 			continue
 		}
-		n, units, err := ParseNode(p, in)
-		r := RecoveredRecord{Source: SourceOf(in), Strict: e, Recovery: OutcomeOf(in, n, err, units)}
-		n, units, err = ParseNode(p, in, engine.WithMissingTokens(MissingTokens))
-		if o := OutcomeOf(in, n, err, units); !reflect.DeepEqual(o, r.Recovery) {
+		r := RecoveredRecord{Source: SourceOf(in), Strict: e, Recovery: outcome(p, in)}
+		if o := outcome(p, in, engine.WithMissingTokens(MissingTokens)); !reflect.DeepEqual(o, r.Recovery) {
 			r.Insertion = o
 		}
 		out = append(out, r)
