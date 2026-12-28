@@ -396,14 +396,18 @@ an earlier one, is a miss, and the rule is evaluated again. A parse starts with
 the initial values, and every binding that changes a string variable is a new
 assignment, so no variable ever holds the value of an assignment of an earlier
 parse. An entry of an earlier parse whose key holds an assignment is therefore
-**out of reach**: no lookup of this parse or of a later one finds it. An entry
-whose key holds only initial values and values of other types can answer a
-call of a later parse. A result that read the
-growing result of a left recursion is dropped within the parse and never
-reaches a later one. A parse that does not complete, because it is
-[interrupted](#interruption) or aborted by a run-time error of an action, the
-nesting limit or another fatal error, drops the memo entries and the runs, and
-publishes no partial table.
+**out of reach**: no lookup of this parse or of a later one finds it. An
+initial value is no assignment. The key holds the same mark for it in every
+parse of the Document, so an entry whose key holds only initial values and
+values of other types is never out of reach, and a later parse can find it. A
+variable that a binding gave another value and a later binding its initial
+value again holds an assignment, not the mark; a variable that no binding
+changed, or whose bindings backtracking undid or a return left behind, holds
+the mark. A result that read the growing result of a left recursion is dropped
+within the parse and never reaches a later one. A parse that does not complete,
+because it is [interrupted](#interruption) or aborted by a run-time error of an
+action, the nesting limit or another fatal error, drops the memo entries and
+the runs, and publishes no partial table.
 
 **Runs.** A **run record** of a repetition at p holds, for each iteration
 that matched, its start, its end, its examined range, its value, and its
