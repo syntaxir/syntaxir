@@ -279,11 +279,28 @@ applied, and the size of the values that actions and predicates build, with the 
 length `len` measures. This proof counts in $C_{\mathrm{val}}$ also the operands that a
 comparison of strings examines and one for each element that an operation **visits**, whether
 or not the operation keeps anything of the element. The operations that visit a list are
-`map`, `filter`, `foldl` and `foldr`, and a cast whose Type has a list type in it, which
-checks each element of the lists that the value has there. The proof reads each of them as a
-[copying operation](../runtime/parsing.md#conditions-for-linear-cost) of the lists that it
-visits, a list inside a list included, so condition 4 applies to those lists, and condition 2
-to the operation where they are not bounded. This is a rule that the proof needs of the units,
+`map`, `filter`, `foldl` and `foldr`, and a cast, which visits the elements that its check
+examines. A cast is of one of three kinds, by its Type. A part of the Type counts as a list
+type here when it is one whose elements a check examines: `[]_`, whose elements every value
+fits, is none, and the check does not look into a struct type or a named node type.
+
+- A **flat** cast has a list type and none inside a list or a tuple, as `[]T`, `[]T | nil` or
+  `node[[]T]` with no list type in `T`. It visits the elements of one list.
+- A **nested** cast has a list type inside a list or a tuple, as `[][]T` or `([]T, int)`. It
+  visits the elements of the lists and tuples inside the value as well, those of a list that
+  the value holds several times once for each.
+- Every other cast visits at most a constant number of elements, those of tuples.
+
+The proof reads each of the four functions and a flat cast as a
+[copying operation](../runtime/parsing.md#conditions-for-linear-cost) of the list that it
+visits, and a nested cast as one that copies the whole value, with every value that it holds.
+So condition 4 applies to that list or value, and condition 2 to the operation where it is not
+bounded. The proof needs one more rule of condition 4, for a nested cast: the
+[size degree](../runtime/parsing.md#conditions-for-linear-cost) of the value that it examines
+is known and at most 1, inside a lambda and outside. The bound of each list alone is not
+enough, since a value can hold one list many times without copying it. For `$l` a list of
+$k$ empty lists, `map($l, (e) => $l)` copies nothing in its lambda and costs about $k$, and a
+cast of its value to `[][][]T` examines more than $k^2$ elements. These are rules that the proof needs of the units,
 of the conditions and of the class: a fold or a cast that repeats over one list at each level
 of a recursion does more than linear work. A conversion `N{x}` to a named node type copies
 nothing and passes the value `x` on, so an operation on its result is one on `x`. A step of a
@@ -19532,10 +19549,12 @@ outer one makes on the recursion.
 operation](../runtime/parsing.md#conditions-for-linear-cost), an operation of an action or a
 predicate that is not a copying operation builds a value of constant size, and a copying
 operation costs at most a constant times the size that it copies or examines, plus a constant;
-taking the text of a node is no copying operation. An operation that visits a list visits each
-element at most a constant number of times, once for each alternative of the Type of a cast at
-most, and is a copying operation of that list ([Setting](#setting)), so its visits are at most
-a constant times the elements that it copies in this sense. A fold and a cast build nothing of
+taking the text of a node is no copying operation. `map`, `filter` and a fold visit each element
+of their list once. A cast visits at most a constant times the number of elements of its list
+when it is flat, at most a constant times the whole size of its value when it is nested, and at
+most a constant number otherwise (*Elements that a cast examines* in Lemma 11). Each that is a
+copying operation ([Setting](#setting)) so makes at most a constant times as many visits as the
+size that it copies in this sense, plus a constant. A fold and a cast build nothing of
 the list by visiting it, but the lemma counts the visit as the copy of the element, and what a
 lambda builds as the operations of the lambda. The operations of constant cost, and the
 copying operations that are no [scanning
@@ -19575,7 +19594,9 @@ reads other than the value of a variable, at most a constant times $\rho$,
 whether the value is own or not, as an element of a list that `map` builds, or a
 string that a lambda builds. The operation reads a constant number of such
 values and of values of variables, so it copies at most a constant times
-$\rho + L$. A value read through a lambda over a bounded list is copied a
+$\rho + L$. A nested cast copies the whole of a value and not its top size alone. By the
+rule of the [Setting](#setting) that value has a size degree of at most 1, so by *Whole sizes*
+in Lemma 11 the cast visits at most a constant times $\rho$ elements. A value read through a lambda over a bounded list is copied a
 constant number of times, by Lemma 7, so the same bound holds for the copies in
 such a lambda, with a larger constant.
 
@@ -19609,7 +19630,12 @@ admission it is not, as in a lambda over a list of calls on the recursion that
 maps the same list again for each element. When the list is own and the lambdas
 read only its elements, the degree leaves out the number of its elements, and
 those are own captures of a repetition, distinct parts of the read input, so the
-sum is at most a constant times $\rho$ as well. A list built from the values of
+sum is at most a constant times $\rho$ as well. A nested cast in such a lambda examines a
+value of size degree at most 1, and by the forms of condition 4 the whole size of such a value
+is at most a constant plus a constant times the whole sizes of the parts of the elements that
+it is built from, since a product of two of them that are not bounded has degree 2. So the
+cast counts as a constant number of copies of these parts, whose sizes add up as above: the
+size of a list includes those of its elements. A list built from the values of
 variables adds at most a constant times $L$. A fold over such a list runs once
 for each evaluation of the lambdas around it, so its steps over all those
 evaluations cost, by the sums after the proof of Lemma 7, at most a constant
@@ -19799,7 +19825,10 @@ The copying operations of one step cost at most a sum of such terms, each a
 product of quantities of $v_j$ times $n^a Y_j^b$: a string copy costs its
 characters and a list copy its elements, at most the sizes that condition 4
 bounds, a comparison of values that are not ints and `len` of a string
-examine their operands, and a fold inside the lambda copies its own first parameter on each
+examine their operands, a flat cast examines at most a constant times the
+number of elements of its value and a nested cast at most a constant times its
+size (*Elements that a cast examines* in Lemma 11), two of the three quantities
+that the terms bound, any other cast examines a constant number, and a fold inside the lambda copies its own first parameter on each
 of its steps, at most its number of steps times the size of its value. By the
 same sums, the steps of a fold over a list that is not bounded cost at most a
 constant times $n^d$, where $d$ is the largest of
@@ -20333,6 +20362,64 @@ No other use of $n$ occurs in those proofs. A value that is not anchored is
 excluded: a value of a variable has size up to $L$ whatever the match, and a
 capture in a positive lookahead holds input outside it, so for them the bound
 holds only with $n$. $\square$
+
+*Elements that a cast examines.* The **whole size** of a value is the size that the
+size degrees measure: that of a string is one more than its characters, that of a
+list or a tuple one more than its number of elements plus the whole sizes of
+its elements, each counted as often as it occurs, and that of a node takes in
+its text and the values of all its members, the captures, the calls and the
+repetitions in it. For every Type $T$ there is a constant $a_T$ such that a
+cast to $T$ examines at most $a_T$ times the whole size of its operand. When the
+cast is flat, it examines at most $a_T$ times one more than the number of
+elements of the list, and when it is of the third kind of the
+[Setting](#setting), at most $a_T$ elements.
+
+*Proof.* By induction on $T$, whose parts that the check looks into are finitely
+many: a [type alias](../language/types.md#type-aliases) does not refer to
+itself, and a type definition names a node type or a struct type, which the
+check admits by its name. A Type without elements to examine has $a_T = 0$. For a
+list type with element Type $U$ the check examines each of the $N$ elements at most
+once and checks it against $U$, so it examines at most
+$N + a_U \sum_i s_i \le \max(1, a_U)\, s$ elements, with $s_i$ the whole sizes of
+the elements and $s \ge N + \sum_i s_i$ that of the list; stopping at the first
+element that $U$ does not admit only lowers the count. The same holds of a tuple
+type with the largest of the $a_U$ of its parts. An optional type and `node[U]` pass the value
+on to one check. A join tries its alternatives in turn, so its constant is the
+sum of theirs. An element inside joins that are nested in list types can so be
+examined more than once for each alternative of one join: at most as often as
+the product, over the joins around it, of their numbers of alternatives, which
+is a constant. In a flat cast the elements of a list are checked against Types
+that examine a constant number of elements each, so the $N$ elements add at most a
+constant times $N$; without a list type only tuples of the lengths that $T$ gives are
+examined, a constant number of elements. $\square$
+
+*Whole sizes.* Let a nested cast in $e$ read a value that condition 4 admits,
+so it includes no value of a call on a recursion with the rule of $e$, no fold
+accumulator and nothing whose size can come from a capture in a positive
+lookahead, each read of everything that the value holds. Let its size degree be known
+and at most 1. Then the cast examines at most a constant times $\rho$ elements.
+
+*Proof.* The value is then built from literals, values of variables, and values
+of matches in the read input of Lemma 6, as the operands there are. A value of
+a variable is an `int`, a `bool` or a `string` and holds no element; put a
+literal of size 1 in its place, which changes no number of elements, and what
+remains is anchored. By *Sizes in the read input* with $d \le 1$, its size is at
+most a constant times $\rho$. That bound is one of the whole size. For an own value,
+*Own values* in Lemma 7 bounds the sizes of all its parts together. For a node that a
+match $m$ builds, the matches and iterations inside $m$ number at most a
+constant times $|m| + 1$ (*Matches nested in one match* there), and each adds a
+constant number of elements beside the values that actions build in the calls
+of $m$, which are members and counted with their own degrees. For a value that an action builds, the forms
+of condition 4 add the sizes of the parts as often as they occur: the size of
+`map($l, (e) => $l)` is the number of elements of `$l` times the size of `$l`, of
+degree 2, and the premise excludes it. With *Elements that a cast examines*
+the claim follows. $\square$
+
+*Top sizes* does not give this: it bounds each component by a constant times
+$\rho$, and a value can have about $\rho$ components of that size. Nor does the
+absence of copies: a value that is built without a copy can be larger than all
+that was read to build it, by any power of $\rho$ that the nesting of its lists
+allows.
 
 *Values of variables.* $L$ is at most a constant times $\hat{n}$.
 
@@ -21330,7 +21417,7 @@ same action that $V$ makes, at most once each in one own cost. The proof of
 Lemma 6 bounds one such evaluation in $V$ by a constant times $\rho + L$ for
 each copying operation that is a scanning source in $V$, and by a constant
 times $L + 1$ otherwise; it reads the values that the operation reads only
-through condition 4, *Top sizes* and *Sizes in the read input* of Lemma 11, the
+through condition 4, *Top sizes*, *Sizes in the read input* and *Whole sizes* of Lemma 11, the
 own values and the size degrees, and the boundedness of the lists of Lemma 7.
 By 5 each of these holds of the values of $G$ with a larger constant. An operation whose operand is bounded in $V$ is bounded
 in $G$, and so of constant cost in both. The read input is the same: the own
@@ -21545,9 +21632,11 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
    of the values of a key charges nothing beyond the key that 2 and 3 count
    ([Cost](../runtime/parsing.md#cost)).
 6. *Visits.* One unit for each element that an operation visits, that of a cast included
-   ([Setting](#setting)). Lemma 6 bounds the visits as copies of the list, and those of an
-   operation over a bounded list, a constant for each evaluation of the operation, are in
-   Lemmas 1 and 7.
+   ([Setting](#setting)), the elements of tuples and of the lists and tuples inside the value
+   among them. Lemma 6 bounds the visits as copies, of the list, or of the whole value for a
+   nested cast. Those of an operation over a bounded list, and those of a cast that is neither
+   flat nor nested, which examines elements of tuples alone, are a constant for each
+   evaluation of the operation, as in Lemmas 1 and 7.
 7. *Suffix copies.* $C$ counts them, and the proof of the theorem bounds them.
 8. *Errors.* A recovery builds at most one error in an evaluation, and a failed parse
    one more: at most a constant times $A + 1$.
@@ -22267,7 +22356,8 @@ names a definition or condition of the specification and the lemmas that use it.
   through $K$, and *Values of variables* in Lemma 11. The variables with
   finite values and the guards of bindings: Lemma 8.
 - Condition 4 (Copies), with the copying operations, string values and nodes
-  for `len`, the lists that `map`, `filter` and the folds visit, bounded lists,
+  for `len`, the lists that `map`, `filter` and the folds visit, the lists and
+  values that casts examine, bounded lists,
   calls on a recursion, `$lhs`, `$rhs` and
   `$value` of an Operators Rule, fold accumulators, values from outside a
   lambda, values of variables, captures in a positive
