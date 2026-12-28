@@ -1,9 +1,11 @@
 # Constant-Cost Text
 
-Arata Furukawa · Last revised 2026-11-01
+Arata Furukawa · Last revised 2026-12-28
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
-stay sufficient when taking the text of a node is not a copying operation,
+give the bound of the [Linear Cost](linear-cost.md#theorem-linear-cost) theorem,
+under the premises and the hypothesis of that theorem, also when taking the text
+of a node is not a copying operation,
 given the guarantee of [Cost](../runtime/parsing.md#cost) that `text` costs a
 constant in a parse of a whole input and in a parse of a Document. It also
 shows that comparing two strings may be counted as copying only one of its
@@ -77,9 +79,12 @@ unchanged and of `nil` returns `""`, which also cost a constant. $\square$
 ## Lemma 2 (Refined Reading Is Sound)
 
 If every rule that the start rule reaches satisfies conditions 1 to 5 in the
-refined reading, then in a parse of a whole input or of a Document, the cost
-is at most the bound that the conditions give in the copying reading for a
-grammar in which every `text` is a constant step, plus $c_p \hat{n}$.
+refined reading, then in a parse of a whole input or of a Document that meets
+the other premises of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost),
+(EG) on the grammar among them, and under its hypothesis (H2), whose one part
+(H2k) is not proved, the cost is at most the bound that the theorem gives in the
+copying reading for a grammar in which every `text` is a constant step, plus
+$c_p \hat{n}$.
 
 *Proof.* Compare the copying reading on the grammar in which every `text` is a
 constant step, that is, an operation that is not a copying operation and
@@ -103,14 +108,17 @@ the refined reading of the given grammar agree on every condition:
 
 So the given grammar satisfies the conditions in the refined reading exactly
 when the grammar with constant-step texts satisfies them in the copying
-reading, and the bound that the conditions give applies to every part of the
+reading. (EG), (H2) and the premises on the records do not depend on the reading:
+they are on the evaluations of the parse and their number, which the two grammars
+share. So the bound of the theorem applies to every part of the
 cost of that grammar, where each `text` is a step of constant cost: part of
 the local cost of [Lemma 1 of Linear Cost](linear-cost.md#lemma-1-local-cost)
 outside a scanning source, and of the activation that makes it inside one. By Lemma 1,
 the cost of the given grammar differs from it only by the work of (G2), at most
 $c_p \hat{n}$. $\square$
 
-The promise of the class Linear, $c \cdot \hat{n}$, and of the class Linear
+Under the same premises and hypothesis, the promise of the class Linear,
+$c \cdot \hat{n}$, and of the class Linear
 Given an Environment Bound, $c \cdot K \cdot (L + 1) \cdot \hat{n}$, hold with
 $c$ replaced by $c + c_p$, since $K \ge 1$ and $L + 1 \ge 1$.
 
@@ -129,7 +137,8 @@ a constant. $\square$
 ## Lemma 4 (Streams)
 
 *In a stream, if every rule that the start rule reaches satisfies the
-conditions in the refined reading, the cost is at most the bound of its class
+conditions in the refined reading, then under the premises and the hypothesis of
+Lemma 2 the cost is at most the bound of its class
 plus the total length of the results of `text`.*
 
 *Proof.* By (G5) an evaluation of `text` in a stream costs at most $c_t$, a
@@ -139,7 +148,9 @@ every part of the cost except these lengths, which add their total. $\square$
 
 ## Theorem (Constant-Cost Text)
 
-*With the guarantee of [Cost](../runtime/parsing.md#cost), the promises of the
+*With the guarantee of [Cost](../runtime/parsing.md#cost), and under the premises
+of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost), (EG) among them,
+and its hypothesis (H2), the promises of the
 classes Linear and Linear Given an Environment Bound of
 [Classification](../runtime/parsing.md#classification) hold when the
 classifier does not count taking the text of a node as a copying operation and

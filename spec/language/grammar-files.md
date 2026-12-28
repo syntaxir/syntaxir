@@ -547,8 +547,9 @@ The promise is that of the class Linear, so it holds under the conditions of
 [Classification](../runtime/parsing.md#classification): a parse with
 missing-token insertion is outside it, and a grammar declared `@linear` can cost
 more than linear time in such a parse. So can a left-recursive grammar in which a
-later alternative starts a growth after another alternative failed, a case that
-the classification leaves out and does not report.
+later alternative starts a growth after another alternative failed and the later
+steps of that growth read again what the failed alternative read, a case that the
+classification leaves out and does not report.
 
 The grammar is valid only if the [classification](../runtime/parsing.md#classification)
 from each declared rule is Linear. Otherwise each cause of the classification,

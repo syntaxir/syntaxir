@@ -123,7 +123,8 @@ the first, and by comparing the two evaluations of each memoized link in the
 reference parse of the memoization proof, in either lookahead state, either
 variant and through the growths that the later one makes again, apart from the
 activations that a path that enters the growth again, or a dropped step in a
-part at the position of its growth, repeats, which Lemma 5 counts before it, and with no count of the
+part at the position of its growth, repeats, which Lemma 5 counts before it, with
+the premise (EG) of the theorem for the steps of a growth that such a path starts, and with no count of the
 evaluations in a context of growths. For a grammar without a
 left-recursion cycle the sum needs none of this: *Sources in a grammar
 without a left-recursion cycle* bounds the successful activations of such
@@ -211,9 +212,11 @@ with the hypotheses of the theorem.
    every parse, and that the fresh roots of *Fresh roots at the position of
    a growth* in those steps lie where they do in the other growths.
 6. **The later steps of a growth that a path starts** (Lemma 5, *Second outer
-   growths*). `main = X $$` with `X = "ab" X "!" / L "z"` and
-   `L = L [ab] / "a" / X "y"` meets the conditions, so it is classified linear,
-   and costs in proportion to $k^2$ on `ab` $k$ times and `z`. The first
+   growths*). `main = X $$` with `L = L [ab] / "a" / X "y"` and
+   `X = "ab" X "!" / L "z"`, where `L` is declared before `X` and so is the
+   leader, meets the conditions, so it is classified linear, and costs in
+   proportion to $k^2$ on `ab` $k$ times and `z`. With `X` declared first, `X`
+   is the leader and condition 2 refuses the grammar. The first
    alternative of each `X` reads the rest of the input in the `X` after the
    `ab` and fails at the `"!"`. The path of the last alternative enters the
    growth again, and its call of `L` starts a growth at the same position,
@@ -1356,7 +1359,9 @@ at $q$. Those whose growth starts after $q - c_W$ are at most a constant
 times $K$, by the keys. Those that lie inside the one before them are
 bounded by part 3 of *Growths at many positions* through the number of
 outer growths. Those of the second outer growth of a key are matched to
-those of the first (*Second outer growths*). *Restarts of growth
+those of the first (*Second outer growths*). Those that are steps of a growth
+that a path that enters the growth again starts are bounded by the premise (EG)
+of the [theorem](#theorem-linear-cost), a count of growth activations. *Restarts of growth
 activations* and *Direct growth activations* give the others the restarts,
 *Direct activations* and *Repeats* of Lemma 4, which count nothing, and so
 a sequence of them, at most two direct in one body evaluation, joined by
@@ -1606,7 +1611,8 @@ it is a source without records in the list above.
 
 ## Lemma 4 (Scanned Cost)
 
-*Outline.* Under condition 2, the activations of the scanning sources of all
+*Outline.* Under condition 2 and the premise (EG) of the
+[theorem](#theorem-linear-cost), the activations of the scanning sources of all
 body evaluations, other than the iterations of the recorded walks, which
 Lemma 17 counts, and the bounded scans that Lemma 13 counts, number at
 most a constant times $K\hat{n}$, and the scanned cost of all body evaluations,
@@ -2923,8 +2929,9 @@ growths. Second, Lemma 5 bounds $B$, the evaluations in a context of growths,
 the activations that growth steps and those evaluations own, and the successful
 activations that a dropped step at the position of its growth (the third case
 of *Dropped steps*) or a path that enters the growth again (case 5 below)
-repeats, from those claims, Lemmas 1 to 3 and conditions 3
-and 5; it must not use the bounds that come after it (step 4 of [Open
+repeats, from those claims, Lemmas 1 to 3, conditions 3
+and 5 and, for the steps of a growth that such a path starts, the premise (EG) of
+the [theorem](#theorem-linear-cost); it must not use the bounds that come after it (step 4 of [Open
 Steps](#open-steps)). Third, *Activations held by heads* bounds the successful
 activations owned by memoized evaluations from Lemma 3, *Replayed activations*
 and *Links to heads*, with no
@@ -12981,7 +12988,9 @@ of step 8 of [Open Steps](#open-steps) say how those are counted.
 
 ## Lemma 5 (Growth)
 
-*Outline.* Under conditions 2, 3 and 5, and with the growths at the calls
+*Outline.* Under conditions 2, 3 and 5 and the premise (EG) of the
+[theorem](#theorem-linear-cost), which bounds the steps of the growths that a path
+that enters the growth again starts and which no condition implies, and with the growths at the calls
 that are scanning sources, those that are not left calls and the calls of a
 leader in the body of another rule, bounded as scanning sources by the claims of Lemma 4
 that count nothing, the
@@ -17802,7 +17811,8 @@ parse* is a claim on activations that start at $q$, and is not carried here to
 steps, which start before $q$. The second part of (H2k) bounds these.
 
 So the successful growth activations of $\sigma$ at $q$, outside those that
-start after $q - c_W$, case 5, the dropped steps at the position of their
+start after $q - c_W$, case 5, the steps of a growth that a path that enters the
+growth again starts, which (EG) of the [theorem](#theorem-linear-cost) bounds, the dropped steps at the position of their
 growth, those of second outer growths, the second case of
 *Repeats inside a growth* and those of part 3, are at most two for each body
 evaluation in which they are direct, and the first of each, in the order in
@@ -20349,8 +20359,8 @@ a body evaluation, the scanned cost of one, a call, or the walk cost. The body
 evaluations of memoized rules are at most a constant times $K \hat{n}$: by
 Lemma 3 outside the growth steps and the contexts of growths, and by Lemma 5
 for the growth steps and the evaluations in a context of growths, with (EG)
-for the steps of the growths that it names. By Lemmas 4
-and 13 the successful activations other than the iterations of recorded
+for the steps of the growths that it names. By Lemma 4, with (EG) for those
+steps, which are activations of the calls that start the growths, and Lemma 13 the successful activations other than the iterations of recorded
 walks are at most a constant times $K \hat{n}$, and by Lemma 17 so are the iterations of the recorded
 walks and the recorded walks, and the steps that they and the walks of the
 other sites that keep records make outside their
@@ -21214,7 +21224,9 @@ hypothesis.
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
   what its claims share with the count of Lemma 4: the parts of step 4
-  that rest on step 1, and (H2k).
+  that rest on step 1, and (H2k). The steps of the growths that (EG) names are
+  not among them: the count takes their number from that premise of the
+  [theorem](#theorem-linear-cost), and without it the count can fail.
 
 The statement of the theorem names the parses that it covers: those whose
 records are exact, (R1), and cost a walk what (R3′) allows, that keep the
@@ -21379,7 +21391,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    and in a cycle with any number of leaders, one of an ordinary pair, no
    fresh root, or one of a kind whose number the other fresh roots bound (*The
    activation that an entering path leads to* and *A path that the comparison
-   ends*). For the first, condition 2 compares the paths of the bodies of
+   ends*). This is on the activations that start at the position, not on the
+   steps of the growth that the path starts, whose number the premise (EG) of
+   the [theorem](#theorem-linear-cost) bounds. For the first, condition 2 compares the paths of the bodies of
    the cycle that examine input before they reach the alternative again
    with it; the grammars between the two claims
    show why the condition asks it, and why it does not take a path for committing where a shared
@@ -21961,8 +21975,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the order that it states: the growth steps, the evaluations in a context of
    growths, the activations that they own and the successful activations that
    a dropped step at the position of its growth or a path that enters the growth again repeats must be bounded
-   from the claims of Lemma 4 that count nothing, Lemmas 1 to 3, the memo and
-   conditions 3 and 5, and not from the count of Lemma 4 on the activations
+   from the claims of Lemma 4 that count nothing, Lemmas 1 to 3, the memo,
+   conditions 3 and 5 and the premise (EG) of the [theorem](#theorem-linear-cost), and not from the count of Lemma 4 on the activations
    owned by memoized evaluations. The claims that count nothing are *Failure
    after a source*, the restarts, *Direct activations*, *Repeats*, *Memoized
    links*, *Calls that call no rule*, *Nesting at one end*, *Seed reads*, *Own regions*, *Counterparts in the
@@ -21996,7 +22010,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    is the call that starts the growth itself and the growth activations that
    a path that enters the growth again repeats, in the first step of that
    growth as well, where the alternative reads the values of its variables
-   that it read when the path left it. *Dropped steps* and *Restarts of growth activations* give a
+   that it read when the path left it. It does not place the steps of the growth
+   that the path itself starts, which the premise (EG) of the
+   [theorem](#theorem-linear-cost) bounds and the conditions do not. *Dropped steps* and *Restarts of growth activations* give a
    dropped step on the path of a restart, ordinary or of growth activations,
    a unit at the end of its seed or below it, and charge the repeats after a
    part that it evaluates at the position of its growth to the activations

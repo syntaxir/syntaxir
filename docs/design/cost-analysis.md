@@ -35,6 +35,11 @@ The asymmetry is deliberate. A promise that is wrong costs a user an outage; an 
 user a look at a grammar. Where the analysis cannot be exact it over-approximates: it assumes that every predicate can
 both succeed and fail and that every continuation is reachable.
 
+One case is not covered yet: after an alternative failed, a later one can start a left-recursive growth whose later
+steps read the same input again, and the conditions do not check it. A grammar with that case can be called linear and
+cost more ([Classification](../../spec/runtime/parsing.md#classification)). For the others the promise rests on a proof
+with one hypothesis that is not proved ([Open Steps](../../spec/proofs/linear-cost.md#open-steps)).
+
 ## Units, Continuations and Scanning Sources
 
 The classifier works with three notions.
