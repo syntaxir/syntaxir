@@ -2936,14 +2936,19 @@ bound by these conditions, and has to say so.
    can drop the result when the call is in a lookahead, an option, a
    repetition or the base of a `#recover`, in an alternative followed by an
    alternative, the last one included, that can evaluate a left call before
-   it consumes input, whether or not it examines the input first, as
+   it consumes input, itself or, when it can match nothing, in what follows
+   the choice, whether or not it examines the input first, as
    `S "q"` in `S = R "z" / S "q"` and `"w"? S "q"` in
    `S = R "z" / "w"? S "q" / "y"` can, or in a rule of the cycle that is
    not a leader. The growth of R can go on with the growth of S when what
    follows the left calls of S in the body of R, followed by what follows R,
    and what follows the reads of the growing results of the cycle outside the
-   body of R can begin with the same character. Otherwise R grows past the
-   result of S only where the growth of S stops. In a cycle with more than one
+   body of R can begin with the same character. The left calls of S count
+   after anything that can match nothing, and in the bodies of the rules that
+   R reaches by left calls, other leaders included; when one is in an
+   expression that the classifier does not follow, the grammar is not
+   classified. Otherwise R grows past the result of S only where the growth
+   of S stops. In a cycle with more than one
    leader, moreover, no `#cut` in a body of a rule of the cycle can be passed
    after a left call in the alternative, iteration or option that it commits,
    and no lookahead in such a body, nor the `skip` of an Operators Rule of the
