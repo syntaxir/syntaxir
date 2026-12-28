@@ -10230,7 +10230,8 @@ activations. Let $\rho$ be a rule that calls no rule, $\sigma$ a scanning
 source of its body, no bounded scan, and $q$ a position. Let
 $\mathcal{M}_\rho$ be the rules that the parse memoizes with $\rho$ and its
 twin added. Read the terms **key**, **class**, **owner call** and **fresh**,
-and the claims from *Fresh roots* to the one above, with $\mathcal{M}_\rho$
+the claims from *Fresh roots* to the one above and statement 5 of *Low reads
+across leaders* in Lemma 5, on which they rest, with $\mathcal{M}_\rho$
 in the place of the rules that the parse memoizes.
 
 1. Those claims hold in this reading.
@@ -20459,8 +20460,8 @@ counts as a parse from scratch counts it. This reads [Documents](../runtime/docu
 stands. Under the threshold entries that the [Setting](#setting) assumes, a parse from scratch
 stores entries of the threshold rules, and a Document compares string variables by interned
 value and stores the entries of the value-less lexical threshold rules only for long
-evaluations; the argument below is not repeated for those rules, and step 9 of
-[Open Steps](#open-steps) lists them. So the counted units of a
+evaluations; the argument below is not repeated for those rules, as step 9 of
+[Open Steps](#open-steps) says. So the counted units of a
 Document parse depend on the grammar and the text, not on what the Document retains: the
 comparisons with the entries of earlier texts charge nothing, and their work is bounded by the
 window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
