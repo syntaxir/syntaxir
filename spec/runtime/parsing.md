@@ -3412,10 +3412,12 @@ reason:
   otherwise, so that `$y + v` gives 3 where `v` holds a text bound before the
   recursion. A level can also give such a value on without a copy: with
   `q = ("[" z:r "]" => $z) / ("" => v)`, the copy `$y + $p` of `y:r p:q` gives 3
-  too. That counts where the value of a rule of the recursion can read more than
-  one call on it, since a chain of values gives on at most one such value. When
-  that degree is not known, the class is unknown. A copy that
-  holds both the value of such a call and a fold accumulator takes the larger
+  too, and with `q = z:r => list($z, v)` so does `$p[0] + $p[1]` of `p:q`. That
+  counts unless no value of a rule of the recursion reads more than one call on
+  it, and none reads `v`, itself or through other variables or rules, together
+  with such a call: `v` is then read only in alternatives that read no call on
+  the recursion. When that degree is not known, the class is unknown. A copy
+  that holds both the value of such a call and a fold accumulator takes the larger
   of their degrees. A scanning
   source evaluated in each step of a growth gives 2. A fold over a list that
   is not bounded gives the degree in the size of the input of the cost of all its steps, which the step matrix of
