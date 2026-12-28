@@ -138,6 +138,26 @@ func TestBudgetActionCharges(t *testing.T) {
 	if want := uint64(3 * (17 + 3 + 2*4)); got.Budget == nil || got.Budget.PerUnit != want {
 		t.Errorf("map: budget %+v (%s), want per unit %d", got.Budget, got.NoBudget, want)
 	}
+	// A cast counts the elements that it examines: 2 per byte and 1 more for a list of xs, whose
+	// elements have a byte or more each, none for a list of any elements, three times as many for a list
+	// of lists of two elements, and 2 for a tuple, beside what making the value counts.
+	for _, c := range []struct {
+		action string
+		per    uint64
+	}{
+		{"$xs", 3 * 17},
+		{"$xs.(node[[]node[_]])", 3 * (17 + 1 + 2)},
+		{"$xs.(node[[]_])", 3 * 17},
+		{"map($xs, (e) => list(e.$x, e.$x))", 87},
+		{"map($xs, (e) => list(e.$x, e.$x)).([][]node[string])", 87 + 3*3*(1+2)},
+		{"($xs, 1)", 3 * (17 + 2)},
+		{"($xs, 1).((node[[]node[_]], int))", 3 * (17 + 2 + 2 + 1 + 2)},
+	} {
+		got := classifySource(t, "@start\nrule main = xs:(x:[a-z] \",\")* $$ => "+c.action+"\n")
+		if got.Budget == nil || got.Budget.PerUnit != c.per {
+			t.Errorf("%s: budget %+v (%s), want per unit %d", c.action, got.Budget, got.NoBudget, c.per)
+		}
+	}
 	// A character of four bytes, which a negated class can match, makes W 4.
 	got = classifySource(t, "@start\nrule main = a:[^\"]* $$ => text($a) + text($a)\n")
 	if want := uint64(3 * (11 + 2*4*2)); got.Budget == nil || got.Budget.PerUnit != want {

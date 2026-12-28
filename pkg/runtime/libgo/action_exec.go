@@ -549,8 +549,8 @@ func (p *Parser) ActionMade(c *ActCtx, n *valueimpl.Node, first bool) {
 
 // ActionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 // gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-// of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
-// struct that holds one covers it.
+// of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
+// counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.
 // ActionHull is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
@@ -731,6 +731,7 @@ func (p *Parser) actionElemsConform(t *FieldType, items []*valueimpl.Node) bool 
 	}
 	count := len(items)
 	for j = 0; j < count; j++ {
+		p.unitsSized(1)
 		if !p.ActionConforms(t, UnboxNode(items[j])) {
 			return false
 		}
@@ -749,6 +750,7 @@ func (p *Parser) actionTupleConform(t *FieldType, items []*valueimpl.Node) bool 
 		return false
 	}
 	for j = 0; j < count; j++ {
+		p.unitsSized(1)
 		if !p.ActionConforms(t.Alts[j], UnboxNode(items[j])) {
 			return false
 		}
@@ -1138,8 +1140,8 @@ func (p *TParser) ActionMade(c *TActCtx, n TVal, first bool) {
 
 // ActionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 // gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-// of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
-// struct that holds one covers it.
+// of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
+// counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.
 // ActionHull is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
@@ -1320,6 +1322,7 @@ func (p *TParser) actionElemsConform(t *FieldType, items []any) bool {
 	}
 	count := len(items)
 	for j = 0; j < count; j++ {
+		p.unitsSized(1)
 		if !p.ActionConforms(t, items[j]) {
 			return false
 		}
@@ -1338,6 +1341,7 @@ func (p *TParser) actionTupleConform(t *FieldType, items []any) bool {
 		return false
 	}
 	for j = 0; j < count; j++ {
+		p.unitsSized(1)
 		if !p.ActionConforms(t.Alts[j], items[j]) {
 			return false
 		}

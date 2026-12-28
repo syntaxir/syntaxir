@@ -233,7 +233,7 @@ of the body until the index reaches the count. Every other jump goes forward, so
 | 23 | `TEXTEQ` | n[D] = whether t[A] and t[B] are equal (`action.textEqual`). |
 | 24 | `LENGTH` | a[D] = `length`(a[A]). |
 | 25 | `CONVERT` | a[D] = `convert`(node type B, a[A]). |
-| 26 | `CONFORMS` | n[D] = `conforms`(the type of cast B, a[A]). |
+| 26 | `CONFORMS` | n[D] = `conforms`(the type of cast B, a[A]), counting one compute unit for each element of a list or a tuple that it examines. |
 | 27 | `CASTERR` | a[D] = the failure of cast B of a[A] (`action.castError`): `cannot cast <value type> to <type> at input position <N> (line <L>, column <C>)`, where N is the position where the evaluation started, followed by `; cast at grammar position <line>:<column>` when the cast's line is positive. |
 | 28 | `KIDS` | n[D] = the number of gathered elements (`action.kids`). |
 | 29 | `PUSH` | `push`(name B, a[A]). |

@@ -20,7 +20,7 @@ type visitCase struct {
 
 // visitCases returns the grammars of TestVisitClasses, TestVisitMutants and TestVisitScale.
 func visitCases() []visitCase {
-	const linear, poly = complexity.ClassLinear, complexity.ClassPoly
+	const linear, poly, unknown = complexity.ClassLinear, complexity.ClassPoly, complexity.ClassUnknown
 	// r nests n levels around a list of n elements, whose value every level passes on.
 	nested := func(action string) string {
 		return "@start\nrule main = r $$\nrule r = (\"(\" v:r " + action + ") / (b:\"b\"* => $b)\n"
@@ -72,6 +72,22 @@ func visitCases() []visitCase {
 		{name: "fold that copies nothing inside a map",
 			src:   "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => len(map($l, (q) => foldl($x, $x, (a, e) => a)))\n",
 			class: poly, hook: "foldStepFloor", input: two},
+		// A cast to a type with a list type in it examines each element.
+		{name: "cast on each level", src: nested("=> $v.(" + list + ")"),
+			class: poly, hook: "castVisits", input: nestedInput},
+		{name: "cast to an optional list on each level", src: nested("=> $v.(*" + list + ")"),
+			class: poly, hook: "castVisits", input: nestedInput},
+		{name: "cast to a tuple of a list on each level", src: nested("=> foldl($v, list(($v, 1).((" + list + ", int))), (a, e) => a)"),
+			class: poly, hook: "castVisits", input: nestedInput},
+		{name: "cast of an outside list inside a map",
+			src:   "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => len(map($l, (q) => $x.(" + list + ")))\n",
+			class: unknown, hook: "castVisits", input: two},
+		{name: "cast of a fold accumulator",
+			src:   "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => foldl($x, $l, (a, q) => a.(" + list + "))\n",
+			class: poly, hook: "castVisits", input: two},
+		{name: "cast of a list that holds one list many times",
+			src:   "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => len(map($l, (q) => $x).([]" + list + "))\n",
+			class: poly, hook: "castVisits", input: two},
 
 		// Controls: the visits add up to at most a constant times the input.
 		{name: "list passed on without a visit", src: nested("=> $v"), class: linear, input: nestedInput},
@@ -98,6 +114,13 @@ func visitCases() []visitCase {
 		{name: "fold over the own element of a map",
 			src:   "@start\nrule main = xs:(x:\"a\"+ \";\")* => len(map($xs, (e) => foldl(e.$x, e.$x, (a, f) => a)))\n",
 			class: linear, input: func(n int) string { return strings.Repeat("aaa;", n) }},
+		{name: "cast of a list built once", src: "@start\nrule main = x:\"a\"* => $x.(" + list + ")\n",
+			class: linear, input: one},
+		{name: "cast to a list of any elements on each level", src: nested("=> $v.(node[[]_])"),
+			class: linear, input: nestedInput},
+		{name: "cast to a named node type on each level",
+			src:   "type W = " + list + "\n@start\nrule main = r $$\nrule r = (\"(\" v:r => $v.(W)) / (b:\"b\"* => W{$b})\n",
+			class: linear, input: nestedInput},
 	}
 }
 
@@ -115,9 +138,9 @@ func visitClass(t *testing.T, src string) *complexity.Complexity {
 	return c
 }
 
-// TestVisitClasses checks that the visits of a fold count as copies of the elements of its
-// list, and that a grammar whose visits add up to at most a constant times
-// the input stays linear.
+// TestVisitClasses checks that the visits of a fold and the checks of a cast count as copies of the
+// elements of their list, and that a grammar whose visits add up to at most a constant times the
+// input stays linear.
 func TestVisitClasses(t *testing.T) {
 	for _, g := range visitCases() {
 		t.Run(g.name, func(t *testing.T) {
@@ -125,6 +148,16 @@ func TestVisitClasses(t *testing.T) {
 				t.Errorf("class %v, want %v\ncauses %v\nreasons %v\n%s", c.Class, g.class, c.Causes, c.Reasons, g.src)
 			}
 		})
+	}
+}
+
+// TestCastStepDegree checks that the degree of a fold counts what a cast examines on each step: the
+// accumulator holds a list of the input once more after each step, so a cast that examines the lists
+// in it costs n^2 on a step, though the copy of the accumulator costs only n.
+func TestCastStepDegree(t *testing.T) {
+	c := visitClass(t, "@start\nrule main = l:\"b\"* \";\" x:\"a\"* => len(foldl(list(), $l, (acc, q) => concat(acc, list($x)).([]node[[]node[string]])))\n")
+	if got := max(c.Degree, c.WitnessedDegree); got != 3 {
+		t.Errorf("class %v, degree %d, want 3\ncauses %v", c.Class, got, c.Causes)
 	}
 }
 
