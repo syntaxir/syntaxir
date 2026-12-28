@@ -1483,19 +1483,24 @@ hold, for the rule as the grammar writes it:
   sites has a minimum of 0 or is a repetition whose walks build no list.
 
 The walks of a repetition build no list when it stands in the expression of an
-`#atomic`, a discard or a lookahead and no capture stands between the two: none
-of these builds the values of its expression. This test reads the grammar alone,
-so it is the same on every backend. Elsewhere the walks build no list in the
-[value-free twin](#evaluations-of-rules) of the rule but do in the rule itself,
-so the minimum must be 0.
+`#atomic`, a discard, a negative lookahead or a positive lookahead that contains
+no capture at any depth, and no capture stands between the two: none of these
+uses the values of its expression ([Evaluations of
+Rules](#evaluations-of-rules)). A positive lookahead that contains a capture is
+none of them. Such a lookahead can build the values of its whole expression, not
+only of what the capture holds. This test reads the grammar alone, so it is the
+same on every backend. Elsewhere the walks build no list in the value-free twin
+of the rule but can build one in the rule itself, so the minimum must be 0.
 
 `field = ([^,"\n]+ / "\"" [^"]* ("\"\"" [^"]*)* "\"") #atomic` is covered by
 records where its repetition of `"\"\"" [^"]*`, which holds another repetition,
 is a run site, and so is `text = (("a" / "-")+) #atomic` where its repetition is
 one. The rule `text = ("a" / "-")+` is not covered: its minimum is 1 and its
-walks build a list. A repetition that no iteration and no recursion reaches is
-no run site, unless its rule is a pure scan rule, so a rule with such a
-repetition is not covered unless the repetition is a scan site.
+walks build a list. Neither is `text = &(x:"q" ("a" / "-")+) "q"`, whose
+lookahead contains a capture beside the repetition. A repetition that no
+iteration and no recursion reaches is no run site, unless its rule is a pure
+scan rule, so a rule with such a repetition is not covered unless the repetition
+is a scan site.
 
 Once the walks from a position are recorded, evaluating a rule that is covered
 by records there again costs a constant

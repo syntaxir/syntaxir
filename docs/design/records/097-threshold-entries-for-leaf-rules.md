@@ -451,8 +451,9 @@ upper bound. The proof does not need that: the records of the inner repetition b
 one costs again, and so on outward
 ([Lemma 9](../../../spec/proofs/run-sites.md#lemma-9-rules-covered-by-records) of the Run Sites proof). An entry for
 such a rule buys nothing for the bound, and costs the isolation of the call, the test for long, the store and the
-start table. The first builds of the policy ran up to 29% more instructions for the recognition of CSV, whose only
-threshold rule was of this kind.
+start table. The policy ran 23 to 29% more instructions for the recognition of CSV in generated Go, after the cost
+of its calls had been reduced, and CSV's only threshold rule was of this kind: 29% with bytes as the unit and no
+limits, 23% with code points and limits.
 
 **Definition.** A threshold rule is a rule that calls no rule, whose body has a repetition without an upper bound, a
 `#recover` or is an Operators Rule, and that is not covered by records. A rule is **covered by records** when
@@ -460,8 +461,9 @@ threshold rule was of this kind.
 - it reads and binds no variable, it has no action, inline action or predicate, and its body has no `#recover` and no
   `#stream` and is no Operators Rule; and
 - each repetition without an upper bound in its body, at any depth, is a scan site or a run site, and each of the run
-  sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard or a lookahead with no capture
-  between, so that its walks build no list.
+  sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard, a negative lookahead or a positive
+  lookahead that contains no capture, with no capture between, so that its walks build no list. A positive lookahead
+  that contains a capture anywhere can build the values of its whole expression, so it does not count.
 
 The definition reads the body of the rule and the numbering of the sites, no caller and no result of the classifier.
 It is stated in [Rules Covered by Records](../../../spec/runtime/parsing.md#rules-covered-by-records). A repetition
