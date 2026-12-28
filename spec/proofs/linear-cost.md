@@ -14070,8 +14070,9 @@ holds $D$. $\zeta$ passes that part, and does not evaluate the call again
 there: that would be a touched evaluation after $D$, against the choice of the
 last touched child on the way. Every path of the continuation that examines
 the input begins with the shared calls. So the path that $\zeta$ passes, with
-what follows the call of $Z$ after it, examines no input: it consumes none and
-starts no call of a rule of $C$, and the statement holds. When no shared call
+what follows the call of $Z$ after it, examines nothing after the calls shared
+before $\kappa$, which matched nothing at $p$: it consumes no input and starts
+no call of a rule of $C$, and the statement holds. When no shared call
 holds $\kappa$ or is it, 1 gives the statement, with the
 symbols of the continuation passed at $p$ in $\zeta$ and then after the call
 of $Z$, as in the proof of statement 4 of *Reads across leaders*.
