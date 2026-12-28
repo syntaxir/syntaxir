@@ -1,6 +1,8 @@
 package frontend
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -76,6 +78,61 @@ func TestThresholdRules(t *testing.T) {
 			if r.Threshold || r.Twin != nil && r.Twin.Threshold || plain.Runtime().RuleList[r.ID].Threshold {
 				t.Errorf("%s: without memoization the rule %s is a threshold rule", tc.name, r.Name)
 			}
+		}
+	}
+}
+
+// TestThresholdRulesOfTheCorpus checks the threshold rules of the corpus grammars against the table of
+// design record 097 (Amendment: Rules Covered by Records). A grammar without one keeps no entry and no
+// start table, so its parses cost what they cost without the policy.
+func TestThresholdRulesOfTheCorpus(t *testing.T) {
+	want := map[string][]string{
+		"json": nil, "csv": nil, "xml": nil, "typescript": nil, "cel": nil,
+		"golang": {"dirNum", "dirUint", "sp", "ws"},
+		"python": {"bin_lit", "hex_lit", "oct_lit", "ws"},
+		"yaml":   {"s_flow_line_prefix", "s_indent"},
+		"cue":    {"g_interp_open", "gs_quote"},
+		"duckdb": {"quoted_ident"},
+	}
+	files, err := filepath.Glob("../../testdata/grammars/*/*.sxir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, f := range files {
+		name := filepath.Base(filepath.Dir(f))
+		rules, ok := want[name]
+		if !ok {
+			t.Errorf("%s: record 097 states no threshold rules of this grammar", f)
+			continue
+		}
+		seen[name] = true
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := parser.Parse(string(src))
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		prog, err := Check(g, check.Options{}, nil, desugar.InlineNames{}, checkfacts.Source{}, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		var got []string
+		for _, r := range prog.RuleList {
+			if r.Threshold {
+				got = append(got, r.Name)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, rules) {
+			t.Errorf("%s: threshold rules %v, want %v", f, got, rules)
+		}
+	}
+	for name := range want {
+		if !seen[name] {
+			t.Errorf("the corpus has no grammar %s", name)
 		}
 	}
 }

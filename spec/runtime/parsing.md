@@ -1607,32 +1607,14 @@ A rule that calls no rule is not memoized in an ordinary parse
 ([Evaluations of Rules](#evaluations-of-rules)), and most such rules cost at
 most a constant of the grammar for each evaluation. One whose body repeats
 does not: an evaluation of it can walk any length of input, and several
-callers can evaluate it from one start. The records of
-[scan sites](#scan-sites) and [run sites](#run-sites) cover the rules that
-only scan. Every other such rule is a threshold rule, and a parse stores the
-results of its long evaluations.
+callers can evaluate it from one start. Where the rule is
+[covered by records](#rules-covered-by-records), the records of its sites bound
+what the later evaluations cost. Every other such rule is a threshold rule, and
+a parse stores the results of its long evaluations.
 
 A **threshold rule** is a rule that calls no rule, whose body has a
 repetition without an upper bound or a `#recover`, or is an Operators Rule,
-and that is not covered by records.
-
-A rule that calls no rule is **covered by records** when both of the following
-hold, for the rule as the grammar writes it:
-
-- it reads and binds no variable, it has no action, inline action or predicate,
-  and its body contains no `#recover` and no `#stream` and is no Operators Rule;
-- every repetition without an upper bound in its body, at any depth, is a
-  [scan site](#scan-sites) or a [run site](#run-sites), and each of the run
-  sites has a minimum of 0 or is a repetition whose walks build no list.
-
-The walks of a repetition build no list when it stands in the expression of an
-`#atomic`, a discard, a negative lookahead or a value-free positive lookahead,
-and no capture stands between the two: none of these uses the values of its
-expression ([Evaluations of Rules](#evaluations-of-rules)). A positive lookahead
-is value-free when it contains no capture outside its nested repetitions. A
-capture between them counts wherever it stands, in a repetition too, since it
-uses the value of what it captures: in `&((x:("a" / "-")+ ";")*)` the lookahead
-is value-free, and the walks of the inner repetition build a list.
+and that is not [covered by records](#rules-covered-by-records).
 
 The definition reads the grammar as written, so every backend finds the same
 rules, whatever the optimization settings. A
@@ -3495,25 +3477,20 @@ In a [stream](streaming.md), where `text` costs the length of its result (see
 the results of `text`.
 
 The promises of the first two classes hold for an implementation that keeps
-the records of [scan sites](#scan-sites) and [run sites](#run-sites) as those
-sections describe them, and an implementation that reports these classes MUST
-keep them. The conditions share a call of a
-[scan-only rule](#conditions-for-linear-cost) where nested evaluations reach
-it again at one position, which costs a constant only once the walks of its
+the records of [scan sites](#scan-sites) and [run sites](#run-sites) and the
+[threshold entries](#threshold-entries) as those sections describe them, and an
+implementation that reports these classes MUST keep them. The conditions share a
+call of a [scan-only rule](#conditions-for-linear-cost) where nested evaluations
+reach it again at one position, which costs a constant only once the walks of its
 sites from there are recorded: without records, `e = "(" e? (ws ")")?` with
 `ws = [ ]*`, which is Linear, walks the spaces of `(` n times followed by n
 spaces once for each level of the nest.
 
-For some rules these records are not shown to be enough. A **threshold rule** is
-a rule that calls no rule, as the grammar writes it, is not [covered by
-records](#rules-covered-by-records), and either has a repetition without an
-upper bound or a [`#recover`](../language/pragmas.md#recover) in its body or is
-an Operators Rule. A `#stream` repetition streams only at the top call of a
-[stream](streaming.md) and is an ordinary repetition in every other call, so a
-rule that calls no rule and has one is a threshold rule. A scan-only rule can be
-a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
-being covered: which rules are threshold rules does not depend on the
-conditions. For a scan-only rule the records above are enough. The [linear cost
+The records alone are not enough for a [threshold rule](#threshold-entries),
+whose later calls from a position take the entry of a long evaluation there. A
+scan-only rule can be a threshold rule too, as `ws string = [ ]* => "s"`, whose
+action keeps it from being covered by records: which rules are threshold rules
+does not depend on the conditions. The [linear cost
 proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises for a
 parse that keeps the records above and in which, besides, all but a constant
 number of the evaluations of a threshold rule from one position, with one level
@@ -3522,20 +3499,16 @@ cost at most a constant each, and each of the others at most a constant factor
 of what the first would cost without records and entries. The iterations that a
 [Document](documents.md) reuses are left out of the cost of an evaluation, and a
 call that is answered without an evaluation costs at most a constant beyond the
-lookup of its key. The proof derives this from entries that answer the later
-calls of a threshold rule from a position where an evaluation charged many units
-([Setting](../proofs/linear-cost.md#setting)). This specification does not
-define such entries, and no implementation keeps them. For an implementation
-that keeps the records and not the entries, the proof shows this:
+lookup of its key.
 
-- When the start rule calls no threshold rule but scan-only ones, directly or
-  through other rules, the promises hold as the table states them. This includes
-  a start rule that calls no rule: the parse evaluates its body once.
-- When it calls another, the bounds of the table hold for the cost of the parse
-  apart from the evaluations of the bodies of the threshold rules that are not
-  scan-only. No bound of the cost of those evaluations together is promised.
-
-The classification does not tell the two cases apart.
+The threshold entries give this property outside a Document. From one position,
+with one level restriction and one combination of values, at most one long
+evaluation of the rule and one of its value-free twin, inside a lookahead and
+outside one, find no entry, and every later call there takes the entry. An
+evaluation that is not long costs at most a constant, times L + 1 with the L
+below where the rule reads string variables, a factor that the second promise
+has. In a Document the rule is memoized at every call. A parse that inserts
+missing tokens keeps no threshold entry, and these promises do not cover it.
 
 The constant c depends only on the grammar and on the backend. K is the greatest
 of three numbers, each the largest number of distinct combinations of the values
