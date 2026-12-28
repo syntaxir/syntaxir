@@ -14933,8 +14933,10 @@ since the growths at one position that enclose one another have distinct
 leaders, and as many for each activation of the kinds that the claim lists.
 Those kinds are the open parts of step 1 of [Open Steps](#open-steps) and
 the activations that a dropped
-step or a path that enters a growth again of $\mathcal{R}$ leads to, which
-step 1 leaves to count too. With the at most two outer growths of each
+step or a path that enters a growth again of $\mathcal{R}$ leads to; *New
+activations of a position* below counts the keys whose first growth holds one,
+over the positions, apart from the cases of (H2h).
+With the at most two outer growths of each
 key and the constant of *Consecutive repeats inside a family* for each family,
 the successful activations of $\sigma$ at $q$ that growth steps and
 evaluations in a context of growths own in a parse that answers nothing in
@@ -14942,6 +14944,188 @@ contexts are at most a constant, apart from those kinds and the parts that
 that claim leaves. *Families in every parse* below carries this bound, with a
 constant factor and with those kinds and parts read in such a parse, to every
 parse, the engine's parse included.
+
+**New activations of a position.** This claim is on $\mathcal{R}$ and bounds
+the keys whose first growth holds an activation at a position $q$ in its
+region, over all the $q$. *Fresh roots* and the claims after it do not reach
+these activations, since an activation whose owner call is a call of a leader
+is not fresh. The **region** of a growth $z$ at $p$ is what is evaluated at $p$
+in its steps and in the steps of the growths that they nest at $p$, outside the
+growths at other positions and outside the body evaluations that calls of
+memoized rules make and that are neither growth steps nor read a growth that is
+in progress at $p$ when they start. For an outer growth of a parse that answers
+nothing in contexts it is the family region. Let $\sigma$ be a scanning source,
+no bounded scan, of a rule that calls a rule. A successful activation of
+$\sigma$ is **grown** at $p$ when it lies in the region of a growth at $p$ whose
+call reads no growth open at its start, and it is **new** at $p$ when it is the
+first activation of $\sigma$ at its position $q$ in $\mathcal{R}$ that is grown
+at $p$. An activation is grown at one position at most: of two growths that hold
+it, one holds the other, and the region of the outer one holds nothing of a
+growth at another position.
+
+1. Let $h$ be an outer growth of a key at $p$ in the parse $\mathcal{P}$ of
+   *Families in every parse* whose region holds a successful activation of
+   $\sigma$ at $q$. Then $\mathcal{R}$ has a new activation of $\sigma$ at $q$ at
+   the position $p$. This holds whatever $\mathcal{P}$ answers from entries of an
+   earlier parse.
+2. Let $e$ be the evaluation that a call of a rule makes that is memoized at the
+   call, and let $e_1$ be the evaluation of a call of that rule that ends before
+   $e$ starts and takes the steps of $e$ up to the variants of the calls, where a
+   call inside $e_1$, or that of $e_1$, reads a growth open at the start of $e_1$
+   exactly where the call at its place in $e$ reads one open at the start of
+   $e$. Then $e$ holds no new activation.
+3. So no evaluation that a continuation makes of a joint call, shared with its
+   unit or passed alike, holds a new activation, and neither does a repetition
+   that it passes alike.
+4. Let $\beta$, new at $p$, lie in a step after the first of a growth $g$ at
+   $p_g$ and follow no read of the seed of the step, under the hypotheses of
+   *Fresh roots at the position of a growth*, with *Values that change in a
+   growth* and the remark there on cycles with more than one leader. Then
+   $\beta$ starts at a position $q \le p_g + c_w$, and $p_g \le p \le q$.
+5. Where *The first step after an entered alternative*, *A first step that does
+   not reach the alternative* and *A path that the comparison ends* show that an
+   activation of $\sigma$ is not fresh, it is not new.
+6. The new activations of $\sigma$ at $q$ are the first activation at $q$ that no
+   growth sets aside, at most $J - 1$ sibling repeats, those that are new at one
+   of the $c_w + 1$ positions from $q - c_w$ to $q$, and those of the cases that
+   (H2h) of [Open Steps](#open-steps) names. So under (H2h) and (H3) the pairs
+   of positions $p$ and $q$ such that an activation at $q$ is new at $p$ number at
+   most a constant times $\hat{n}$, and at most a constant times $K \hat{n}$
+   keys, over all the $q$, have a first outer growth in $\mathcal{P}$ whose
+   region holds a successful activation of $\sigma$ at $q$.
+
+*Proof.* 1\. The call of $h$ reads no growth open at its start: such a growth is
+at $p$ and its leader reaches that of $h$ through left calls, so it is of the
+cycle of $h$, and none of that cycle is in progress. The same holds of the
+counterpart of $h$ in $\mathcal{R}$. The path from $h$ down to the activation
+lies in $\mathcal{R}(h)$, at $p$ and through growth steps, evaluations that read
+a growth in progress at $p$ and calls of rules that the parse does not memoize,
+as in *Heads hold what later growths hold*. So the counterpart of the activation
+is grown at $p$, and there is a first one.
+
+2\. Suppose that $e$ holds $\beta$, new at $p$, and let $z$ be a growth at $p$
+whose call reads no growth open at its start and whose region holds $\beta$. One
+of $z$ and $e$ holds the other, or they are one.
+
+Let $z$ be $e$ or lie in it. At the place of $z$ in $e_1$ lies a growth $z_1$ at
+$p$ with the same steps. If its call read a growth open at its start, that growth
+either started inside $e_1$, and $z$ would read the one at its place in $e$, or
+was open at the start of $e_1$, and $z$ would read one open at the start of $e$.
+$z$ reads none, so $z_1$ reads none. The activation at the place of $\beta$ in
+$z_1$ is in the region of $z_1$, since the two take the same steps, and starts
+before $\beta$: $\beta$ is not the first one grown at $p$.
+
+Let $e$ lie in $z$ and not be $z$. $e$ is in the region of $z$, since it holds
+$\beta$. If $e$ is a growth whose call reads no growth open at its start, it is
+at $p$ with $\beta$ in its region, and it can be taken as $z$, which is the case
+above. If $e$ is a body evaluation that is no growth, it reads a growth that is
+in progress at $p$ when it starts, by the definition of the region. So in the
+cases that are left the call of $e$ reads a growth open at its start, which is
+at the position of $e$ ([Lemma 2 of the memoization
+proof](memoization.md#lemma-2-reading-an-open-growth)), and that position is $p$.
+By the hypothesis $e_1$ reads a growth $g_1$ open at its start, at $p$, which
+holds $e_1$. If the call of $g_1$ reads a growth open at its start, let $g_2$ be
+that one, which holds $g_1$, and so on up to a growth $g_m$ at $p$ whose call
+reads none. A body evaluation between $g_{i+1}$ and $g_i$ holds $g_i$, and so a
+read of $g_{i+1}$, which is in progress when it starts; one between $g_1$ and
+$e_1$ holds $e_1$, and so a read of $g_1$; and those inside $e_1$ down to the
+place of $\beta$ are growth steps or read a growth in progress at $p$, as those
+at their places in $e$ do. None of the growths on the way is at another position,
+since all of this starts at $p$ down to $e_1$, and inside $e_1$ the growths are
+at the positions of those in $e$. So the activation at the place of $\beta$ in
+$e_1$ is in the region of $g_m$. It is grown at $p$ and starts before $\beta$, a
+contradiction.
+
+3\. The evaluation $e'$ that the continuation makes of a joint call takes the
+steps of the evaluation $e$ inside the unit, and the two read the same growths
+(the proofs of *Reference links* and of *Reference links of a decided
+continuation*). A shared call is of a rule that is memoized at the call, where 2
+applies, or of a rule that calls no rule, whose evaluation holds no activation of
+$\sigma$. A symbol passed alike is cheap: it holds an activation of $\sigma$ only
+inside a call that the memo answers, since a call that no memo answers is cheap
+only when the body of its rule is cheap in all its parts, down to the body with
+the expression of $\sigma$, which is not (the proof of *Activations in one own
+region*). 2 applies to the evaluation of the outermost call of a memoized rule
+around the activation, and to that at its place in the unit.
+
+4\. Let $z$ be a growth at $p$ as in the proof of 2, for $\beta$. $z$ and $g$
+both hold $\beta$. Let first $z$ lie in the step of $g$. The call of $z$ reads no
+growth open at its start, so $z$ holds no read of the seed. A unit that holds a
+read made before $z$ starts and is in progress then holds $\beta$, so it is not
+abandoned before $\beta$ starts; $\beta$ follows no read, so neither does $z$. So
+$z$ is mated, lies in a continuation of a turn or in what follows one, or is
+late (*Values that change in a growth*). It is not late, since $\beta$ consumes
+input. If it were mated, it would take the steps of its mate (1 of *Fresh roots
+at the position of a growth*), which ends before $z$ starts and reads no growth
+open at its start either, against 2. So let it lie in a continuation of a turn
+$W$ or in what follows one. $\beta$ lies in no symbol that the continuation shares
+with $W$ or passes alike, by the proof of 3, since $W$ evaluated that symbol
+before its read, in the same growths and with the same steps. $\beta$ follows no
+read, so it is not in what follows a read that the continuation shares with $W$.
+So 3 of *Fresh roots at the position of a growth* gives $q \le p_g + c_w$. $z$
+lies in $g$ and holds $\beta$, so $p_g \le p \le q$.
+
+Let now $g$ be $z$ or lie in it. $\beta$ is in the region of $z$ and in $g$, so
+$p_g = p$. $\beta$ is not late. Suppose that it is mated. Then every evaluation
+$y$ of the step that holds it is mated. Such a $y$ takes the steps of its mate up
+to its first call that reads a growth in progress at $p$ when $y$ starts, since
+only the results of such calls differ between the two, and the mate makes that
+call at the same place. So where $y$ reads a growth in progress at $p$, its mate
+does. The mate of $\beta$, which succeeds, being an activation at the same
+position with the same steps, is then in the region of $z$ as $\beta$ is, and
+starts before it, against $\beta$ being new. So $\beta$ lies in a continuation of
+a turn or in what follows one, and the argument above for $z$ gives
+$q \le p_g + c_w$.
+
+5\. Each of these proofs gives a joint call whose later evaluation holds the
+activation, which 3 treats, or places the activation $\gamma$ in an evaluation, in
+the first step of $G$, of a symbol of $A$ or of a call that $A$ evaluates too, at
+the same position and with the same steps. $A$ evaluates its scanning sources only
+inside calls that are memoized at the call (the conditions for a path that enters
+the growth again). So $\gamma$ lies in the evaluation $e$ of a call of a memoized
+rule whose evaluation $e_1$ in $A$, before $G$ starts, takes the steps of $e$.
+The two read a growth open at their start at the same places: where one of them
+reads the growing result of a growth and the other starts the growth, they do not
+take the same steps. So 2 applies.
+
+6\. Let $\beta'$ be new at $p$, and let $\beta$ be as in *The activation after a
+dropped step*. If a growth sets $\beta'$ aside, 4 places it, or the growth is one
+that (H2a), (H2g) or (H3) names. Otherwise the proof of that claim applies to
+$\beta'$. It uses that $\beta'$ is fresh in three places. A joint call whose later
+evaluation holds $\beta'$ is excluded: this is 3. Where the innermost evaluation is
+a growth and $\beta'$ follows no read of the seed, it takes the conclusion from
+*Fresh roots at the position of a growth*: this is 4. In (P), for a growth $G$ at
+$p_G$ that sets an activation aside and whose dropped step $S$ holds $\beta'$, it
+places the owner call inside $S$. Here a growth $z$ at $p$ whose region holds
+$\beta'$ lies in $S$, so $p_G \le p \le q$, or it is $G$ or holds it, and then
+$p = p_G$, since $\beta'$ is in its region. The rest of the proof compares
+activations by the order in which they start and by the growths that set them
+aside, and uses nothing of $\beta'$. So $\beta'$ is the first that no growth sets
+aside, a sibling repeat, has $q \le p_G + c_w$ and $p_G \le p \le q$, or is in
+exception (i) or (ii) of that claim.
+
+In exception (i), when a growth sets aside an activation between $\beta$ and
+$\beta'$, $\beta'$ is left over in the sense of (H2j). When none does, $\beta'$
+is the activation to which the path leads. A path that the comparison does not
+leave out is compared as any other, and 3 applies. Otherwise $\beta'$ follows no
+read by *No scanning source after a call of the cycle*, and either a step after
+the first holds it, where 4 applies, or the first step does, where 5 applies.
+What 4 and 5 leave are the steps of (H2a) and (H2g), the hypotheses of *Reads
+across leaders* that (H3) names, and the cases of (H2b) to (H2f). (H2h) states
+the conclusion in these cases.
+
+An activation is new at one position, and one activation at $q$ at most is new at
+each. So for each $q$ the positions with a new activation at $q$ are at most
+$J + c_w + 1$ outside the left over ones, which (H2h) bounds over the $q$. The
+keys of the leaders at one position number at most a constant times $K$. With 1
+this gives the bound. $\square$
+
+The claim needs no first growth of a key, only a first activation for each
+position: one growth at $p$ can hold what an earlier one of another leader at $p$
+held, as `M` in `main = M "!" / Z "?"` with `Z = Z "z" / M "y"`, and each of the
+keys at $p$ is counted with the first. An activation inside a call of a rule that
+calls no rule is of a source of that rule, which the claim leaves out; parts (S)
+and (S′) of step 1 of [Open Steps](#open-steps) count it from its starts.
 
 **Families in a parse that keeps records.** In a parse whose records are
 exact, (R1) of the [Setting](#setting), and that resumes no run of a
@@ -19540,32 +19724,31 @@ hypothesis.
   cycle at its position, and under the hypotheses of *Reads across
   leaders* for the later steps of a growth whose first step evaluates no
   read across; no claim treats this step. No example is known.
-- (H2h) *First activations in the first growths of the keys* (step 4).
-  Let $\mathcal{P}$ be the parse of the same grammar and input that
-  keeps no record, resumes no run and, inside a growth, answers no call
-  and no step from what it keeps of an earlier step or growth. A growth
-  of a leader at $p$ is outer when no growth of its cycle is in progress
-  at $p$ where its call is made; its key is its leader, $p$, its level
-  restriction and the values of the variables that the leader reads.
-  The region of an outer growth is what $\mathcal{P}$ evaluates at $p$
-  in its steps and in the steps of the growths that they nest at $p$,
-  outside the growths at other positions and outside the body
-  evaluations there that calls of memoized rules make and that are
-  neither growth steps nor read a growth in progress at $p$. Then, over
-  all the positions $q$, at most a constant times $K\hat{n}$ keys have a
-  first outer growth in $\mathcal{P}$ whose region holds a successful
-  activation of $\sigma$ at $q$ the first of which is neither the first
-  successful activation of $\sigma$ at $q$ in $\mathcal{P}$ nor inside
-  a call of a rule that calls no rule. *First activations of heads*
-  shows what such a first activation is: one to which a dropped step or
-  a path that enters a growth again leads in $\mathcal{R}$, or one whose
-  earlier evaluation $\mathcal{P}$ answered from an entry of an earlier
-  parse of a Document or from what it keeps apart from the table. The
-  keys whose first activation is the first at its position are bounded
-  at each position, parts (S) and (S′) of step 1 count the activations
-  inside the calls of the rules that call no rule, and
-  *Families in every parse* carries the count from $\mathcal{P}$ to
-  every parse. No example is known.
+- (H2h) *New activations in the cases above* (step 4). A growth of a
+  leader at $p$ is outer when no growth of its cycle is in progress at $p$
+  where its call is made. The region of a growth at $p$ is what is
+  evaluated at $p$ in its steps and in the steps of the growths that they
+  nest at $p$, outside the growths at other positions and outside the body
+  evaluations there that calls of memoized rules make and that are neither
+  growth steps nor read a growth in progress at $p$ when they start. Let
+  $\sigma$ be of a rule that calls a rule. A successful activation of
+  $\sigma$ at $q$ in $\mathcal{R}$ is new at $p$ when it is the first one
+  at $q$ that lies in the region of a growth at $p$ whose call reads no
+  growth open at its start. Then the conclusions of (H2a) to (H2g) and
+  (H2j) hold of the new activations. In a step that (H2a) or (H2g) names,
+  an activation that is new at $p'$ and follows no read of the seed starts
+  at a position $q \le p + c_w$, with $p \le p' \le q$. The activation
+  $\gamma$ of (H2b) to (H2f) is not new, with the exception that (H2b)
+  states. The new activations that are left over, in the sense of (H2j)
+  with a new activation in the place of the fresh one, number at most a
+  constant times $\hat{n}$ over the positions $q$. *New activations of a
+  position* in Lemma 5 proves from this that at most a constant times
+  $K\hat{n}$ keys, over the $q$, have a first growth whose region holds an
+  activation at $q$, in every parse and whatever a Document answers from
+  an earlier parse. The hypothesis adds no case to those of (H2a) to (H2g)
+  and (H2j). It reads them for the activations that growths own, which
+  those parts, stated for owner calls that are no growth, do not reach. No
+  example is known.
 - (H2j) *The activation after a dropped step* (step 1). A fresh
   activation $\beta'$ of $\sigma$ at $q$ in $\mathcal{R}$ that no growth
   sets aside, in the sense of *The activation after a dropped step* in
@@ -20475,9 +20658,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the pair lies in one step of the innermost growth that contains it, and
    the count charges it to the earlier activation as it does the first kind
    of *Repeats inside a family*. Two hypotheses of the list above stand
-   for what these counts leave: (H2h) for the second, the keys whose
-   first growth begins at a position with an activation of the kinds
-   that *First activations of heads* lists, and (H2k) for the reference
+   for what these counts leave: (H2h) for the second, which *New
+   activations of a position* counts apart from the cases of (H2a) to
+   (H2g) and (H2j), read there for the activations that growths own, and
+   (H2k) for the reference
    links of the growth activations of the third where *Reference links
    of a decided growth activation* shows none, those of the activations
    that are not plain and of the later ones in the evaluation of a
