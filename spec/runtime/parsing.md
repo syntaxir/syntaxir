@@ -711,9 +711,9 @@ no repetition, and a lookahead in the expression is searched like the rest of
 it. A capture in a repetition belongs to one iteration
 ([Capture](../language/parser-expressions.md#capture)), so nothing after the
 lookahead can read it. `&((x:"z")* r)` is value-free, and `&(x:"z"? r)` is not:
-the body that contains the second decides whether its values are used, and where
-they are, they are those of its whole expression, not only of what the capture
-holds.
+what contains the second, by the rule above, decides whether its values are
+used, and where they are, they are those of its whole expression, not only of
+what the capture holds.
 
 A **projected repetition** is a repetition `r` captured as `x:r` in the body
 of a rule that has an action and is not an Operators Rule, when all of these
