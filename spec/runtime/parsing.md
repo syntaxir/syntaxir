@@ -3151,16 +3151,14 @@ budget, because no constant of the grammar bounds its cost.
 | Unknown | None; the classifier cannot bound the cost |
 | Exponential | None; an estimate |
 
-The conditions leave one case out, so the promises of the first two classes do
-not hold for every grammar in them. The case arises when, after an
+One part of the promises of the first two classes is not proved. When, after an
 alternative of a rule of a left-recursion cycle failed, a later alternative
 [enters the growth again](#conditions-for-linear-cost) and starts a growth of a
-leader at the same position. The later steps of that growth can then read again
-the input that the failed alternative read, which the conditions do not check. A
-grammar that has this case, with a path that the conditions leave out as one
-that enters the growth again, can cost more than its class promises, and the
-classification does not report it. The promises are stated for the other
-grammars.
+leader at the same position, the later steps of that growth can read again the
+input that the failed alternative read. Condition 2 follows these steps and
+refuses the grammars where it finds that they can, but no proof shows that it
+finds all of them. No grammar is known that meets the conditions and costs more
+than its class promises.
 
 In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
@@ -3187,7 +3185,7 @@ a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
 being covered: which rules are threshold rules does not depend on the
 conditions. For a scan-only rule the records above are enough. The [linear cost
 proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises,
-under its premise on the case above and the hypothesis (H2k) of its [Open
+under its premise on the steps above and the hypothesis (H2k) of its [Open
 Steps](../proofs/linear-cost.md#open-steps), which is not proved, for a
 parse that keeps the records above and in which, besides, all but a constant
 number of the evaluations of a threshold rule from one position, with one level
