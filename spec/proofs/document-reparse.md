@@ -54,12 +54,8 @@ Each assumption names the place where it is stated or argued, and what the repos
     though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
-  - *The hypotheses (H2) and (H5)* of [Open Steps](linear-cost.md#open-steps), under which the proof
+  - *The hypotheses (H2)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
-  - *The scan cost of the written grammar.* The theorem bounds the cost of the grammar as written
-    apart from its scan cost $S^R_G$, and bounds that only as far as it is bounded over the
-    positions, which the [Cost View](cost-view.md) proof does not show. A2 assumes that bound, at
-    most a constant times $K_s (L_s + 1) \hat{n}$.
 
   The theorem rests on [Lemmas 4 and 5](linear-cost.md#lemma-4-scanned-cost), which the Linear Cost
   proof outlines and does not complete.

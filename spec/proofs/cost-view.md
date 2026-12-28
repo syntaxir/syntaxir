@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-13
+Arata Furukawa · Last revised 2026-12-28
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -18,7 +18,8 @@ are listed under [Rewrites That Change Values](#rewrites-that-change-values),
 each with the condition under which the view applies it. Lemma 2 bounds an evaluation that
 the written grammar makes again, Lemma 3 compares one rewrite at a time, Lemma 4
 shows that the written grammar calls no rule in a state in which the view does
-not, and the theorem adds them up with the memo. The values that actions build
+not, and the theorem adds them up with the memo. Lemma 5 bounds the rules that
+call no rule, whose evaluations the theorem leaves out. The values that actions build
 from a value that a rewrite reshapes, and the run-time errors of those actions,
 are not covered here; [Scope](#scope) states how Lemma 18 of the Linear Cost
 proof covers them.
@@ -161,36 +162,51 @@ proof: the walks of run sites are counted without their records, as that proof
 counts them, and the records of scan sites add at most two steps for each walk
 (Lemma 5 of [Run Sites](run-sites.md#lemma-5-cost-of-scan-records)).
 
-**Scan-only rules.** A walk counted without its records costs, in a call of a
-[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost) that the
-conditions share, what the Linear Cost theorem does not bound: that theorem
-covers only the parses that keep the records of the scan-only rules, (R4) of
-its [Setting](linear-cost.md#setting), and without them `ws = [ ]*` in
+**Leaf rules.** A **leaf rule** is a rule that is a
+[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost) or a
+[threshold rule](linear-cost.md#setting) in $G$ as it is written, as the
+classifier reads it. A leaf rule calls no rule, so it is on no left-recursion
+cycle, and a parse from scratch does not memoize it. An evaluation of a leaf
+rule counted without the records of its walks and without threshold entries
+costs, in a call that the conditions share, what the Linear Cost theorem does
+not bound: that theorem covers only the parses that keep them, (R4) and (R4′)
+of its [Setting](linear-cost.md#setting), and without them `ws = [ ]*` in
 `e = "(" e? (ws ")")?` costs about $n^2$ on `(` n times followed by n spaces.
 So the theorem below leaves out the **scan cost** of each parse, the own cost
-of the body evaluations of the calls of the rules that are scan-only in $G$ as
-it is written, as the classifier reads them, $S_G$ in the parse of $G$ and
-$S_V$ in that of $V$, counted without records as the rest is, and bounds the
-rest. The cost $S^R_G$ of those evaluations as the parse of $G$ makes them,
-with its records, is bounded at each position by (R4). Over the positions,
-part (S) of step 1 of [Open Steps](linear-cost.md#open-steps) bounds it for a
-parse of the grammar that the classifier reads, the view, whose conditions it
-uses through *Starts at a position*; that the starts of the scan-only rules in
-the parse of $G$ are, up to a constant, those in the parse of $V$, at the same
-call positions with the same keys, is not shown, so the bound of $S^R_G$ over
-the positions is not shown either.
-The set is that of $G$, not of $V$: a rewrite can remove a construct, so a rule
-can be scan-only in $V$ and not in $G$. In `ws = [ ]* / X; X = "x"`, N2 drops
-the alternative `X`, which can never be reached, and `ws` calls no rule in $V$,
-while the classifier, which reads `ws` as written, does not treat it as
-scan-only. No rewrite adds a call, a variable, a recovery, an Operators Rule or
-a stream, so a rule that is scan-only in $G$ has none of those in $V$ either.
-Two things are not shown: that a rewrite of the body of such a rule keeps each
-of its repetitions without an upper bound a scan site or a run site of the form
-that scan-only rules allow, and that each such rule keeps in $V$ the status of
-its calls in $G$, called at the calls with the same keys and shared with the
-same units, so that the body evaluations that the two parses leave out
-correspond.
+of the body evaluations of the calls of the leaf rules, $S_G$ in the parse of
+$G$ and $S_V$ in that of $V$, counted without records and entries, and bounds
+the rest. [Lemma 5](#lemma-5-leaf-rules) bounds the cost $S^R_G$ of those
+evaluations as the parse of $G$ makes them, with its records and entries.
+
+The set of the leaf rules is that of $G$, not of $V$: a rewrite can remove a
+construct, so a rule can call a rule in $G$ and none in $V$. In
+`ws = [ ]* / X; X = "x"`, N2 drops the alternative `X`, which can never be
+reached, and `ws` calls no rule in $V$, while the classifier, which reads `ws`
+as written, does not treat it as scan-only. Such a rule is no leaf rule. The
+conditions read "calls no rule" of the grammar as written
+([Cost View](../runtime/parsing.md#cost-view)), so a call of it that the memo
+does not answer is neither shared nor cheap, and the Linear Cost theorem bounds
+its evaluations in the parse of $V$ as those of a rule that calls a rule: they
+are in $C_V - S_V$, and the theorem below bounds those of $G$ by them. No
+rewrite adds a call, a variable, a recovery, an Operators Rule or a stream, so a
+leaf rule calls no rule in any $G_i$.
+
+**Reused skips.** The Linear Cost proof counts the walks of the sites of
+[reused skips](../runtime/parsing.md#skip-runs) apart from the rest, as their
+walk cost, with the slots that they mark. The view leaves the skip expression of
+every recovery as written, so a recovery that $V$ keeps has a reused skip in $V$
+exactly when it has one in $G$. The bounds of this proof hold with the walks of
+the reused skips counted without slots in both parses, and they hold as well with
+these walks left out of both: no rewrite changes a skip, each inequality of
+[Lemma 3](#lemma-3-one-rewrite) and of the claim after it compares the same
+walks on both sides or drops some on the left, and a walk that is left out counts
+0 on both. The bound of the Linear Cost theorem carries over in the second
+reading. The walk cost of the parse of $G$ is bounded by
+[Lemma 9](linear-cost.md#lemma-9-reused-skips) of that proof, which reads the
+grammar as written and needs none of the conditions: at most a constant times
+$\hat{n}$ plus a constant times the evaluations of skip expressions, which are at
+most a constant times the body evaluations and activations of the parse, each of
+which costs at least 1 outside these walks.
 
 **What is not covered.** An action of $G$ that reads a reshaped value, through a
 capture or the value of a rule, reads another shape than the classifier sees in
@@ -557,6 +573,97 @@ a keyed evaluation or a growth run of the parse of $G$ is the key of at least on
 keyed evaluation or growth run of the parse of $V$, of the same kind, since the
 memoized rules and the leaders are those of $G$.
 
+## Lemma 5 (Leaf Rules)
+
+Let the rules that the start rule of $G$ reaches satisfy conditions 1 to 5 on
+$V$, and let the parse of $G$ meet (R1), (R1′), (R4) and (R4′) of the
+[Setting](linear-cost.md#setting) of the Linear Cost proof. Let $S^R_G$ be the
+cost of the body evaluations of the calls of the leaf rules that this parse
+makes, with its records and threshold entries, without the walk cost of reused
+skips, and less the values that actions build from
+[reshaped](#rewrites-that-change-values) values. Then $S^R_G$ is at most a constant times $K (L + 1) \hat{n}$, with the $K$ and the $L$
+of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a
+constant times the number $N_G$ of the calls of leaf rules that the parse of $G$
+makes. In a grammar with a left-recursion cycle this rests on (H2a) of
+[Open Steps](linear-cost.md#open-steps); without one it rests on no hypothesis.
+
+*Proof.* A **start** of a leaf rule $\rho$ is a position, a level restriction and
+a combination of the values of the variables that $\rho$ reads in $G$; for a
+scan-only rule it is a position alone. The rule and its twin are read as one
+rule here, which only changes the constants. Since $\rho$ calls no rule, what an
+evaluation of its body does without records and entries is a function of its
+start, in either lookahead state by (A1), apart from the values that the twin does
+not build. Let $F_G(\rho, s)$ be the most that it costs from $s$, less what
+$S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
+
+1. *One evaluation for each start.* Let $T$ be the set of the pairs $(\rho, s)$
+   such that the parse of $G$ evaluates a call of $\rho$ from $s$. By (R4) and
+   (R4′), all but a constant number of the evaluations from one start cost at
+   most a constant each, and each of the others at most a constant factor of the
+   first evaluation from that start without records and entries. So
+   $$S^R_G \le c \cdot N_G + c \sum_{(\rho, s) \in T} F_G(\rho, s).$$
+2. *The starts are those of the view.* By Lemma 4, each $(\rho, s) \in T$ is the
+   key of a call of $\rho$ that the reference parse of $V$ evaluates. At one
+   position the starts of $\rho$ number at most a constant, the level
+   restrictions, times the combinations of values among those calls, which the
+   $K$ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) bounds.
+   So $|T|$ is at most a constant times $K \hat{n}$.
+3. *One start.* The body of $\rho$ calls no rule in any $G_i$, so the own cost of
+   its evaluation is the whole of it. *One rewrite in every evaluation*, along
+   $G_0, \ldots, G_m$, gives $F_G(\rho, s) \le A \cdot F_V(\rho, s)$, with the
+   $A$ of the theorem below. It asks nothing of the form of the repetitions of
+   $\rho$ in $V$: a rewrite may turn a scan site into an expression that is
+   none.
+4. *The sum in the view.* It remains to bound $\sum_{(\rho, s) \in T} F_V(\rho, s)$.
+   An evaluation of the body of $\rho$ in $V$ costs at most a constant times
+   $L + 1$ outside its scanning sources, by
+   [Lemma 1](linear-cost.md#lemma-1-local-cost) of the Linear Cost proof, and by
+   the bound on $|T|$ in 2 it remains to count the scanning sources of $\rho$ in
+   $V$. The count is that of parts (S) and (S′) of step 1 of
+   [Open Steps](linear-cost.md#open-steps) for one evaluation at each start. It
+   uses that $\rho$ calls no rule, is no leader and reads only its start, and not
+   which of the two kinds of leaf rule $\rho$ is, nor which records its walks
+   keep. The scanned cost of one evaluation is at most a constant plus a constant
+   for each of its successful activations, and a copying operation costs at most a
+   constant times $L + 1$ and its activations, as Lemma 6 of that proof shows. A
+   scanning source of $\rho$ that is no bounded scan has at most $J$ successful
+   activations at a position $q$ in one evaluation, and only if $s$ is a start of
+   the source at $q$ (*Starts at a position* in
+   [Lemma 4](linear-cost.md#lemma-4-scanned-cost) of that proof). The starts of
+   the source at $q$, summed over $q$, number at most a constant times
+   $\hat{n}$ in a grammar without a left-recursion cycle, by that claim, and at
+   most a constant times $K \hat{n}$ in one with a cycle, by *Starts through
+   fresh activations* there, under (H2a) of its Open Steps. The activations of the
+   bounded scans of $\rho$ in these evaluations number at most a constant times
+   $K \hat{n}$ by [Lemma 13](linear-cost.md#lemma-13-bounded-scans), read of the
+   parse of $V$ that keeps no records and no threshold entries: that lemma needs
+   neither, that parse evaluates the call of $\rho$ from each start in $T$, and
+   evaluations from distinct starts are distinct. So the sum is at most
+   a constant times $K (L + 1) \hat{n}$.
+
+The constants depend only on $G$, which proves the claim. $\square$
+
+The calls that $N_G$ counts are in the cost that the theorem below bounds. A
+leaf rule makes no call, so each call of a leaf rule but the one where the parse
+begins costs at least 1 in a caller that is no leaf rule, and
+$N_G \le C'_G - S_G + 1$.
+
+The Linear Cost theorem bounds $C_V - S_V$ although a rewrite can leave the body
+of a scan-only rule in a form that has no scan site. Let a parse of $V$ keep a
+threshold entry for each long evaluation of each leaf rule, the scan-only rules
+included. No implementation is such a parse, and the argument needs only that
+there is one: by the [Memoization](memoization.md#consequences) proof its entries
+are sound and change no key of a call, and they give (R4) and (R4′) for the leaf
+rules, whatever their bodies in $V$ are. So the theorem bounds its cost, and the
+part of it outside the evaluations of the leaf rules is that of the parse of $V$
+above.
+
+Lemma 5 needs the starts of $V$, not only (R4): each start of
+`ws = [ ]*` on n spaces is cheap when it is called again, and a
+grammar that calls `ws` at each of the n positions pays about $n^2$. Conditions
+1 to 5 refuse such a grammar on $V$, and by 2 the written grammar calls `ws` at
+no other position.
+
 ## Theorem (Cost View)
 
 For every input, a parse of $G$ in the scope above and the parse of $V$ from
@@ -592,7 +699,7 @@ check of the bound.
 
 *Proof.* Every unit of $C'_G - S_G$ is in the own cost of exactly one keyed
 evaluation, growth run, or of the evaluation of the start rule where the parse
-begins, outside the body evaluations of the calls of the scan-only rules, which
+begins, outside the body evaluations of the calls of the leaf rules, which
 the rest of the proof leaves out of every own cost in both parses: a call of
 such a rule costs a constant in its caller, as any call does, and the
 rewrites of its body change only $S_G$ and $S_V$. The
@@ -692,9 +799,25 @@ $C'_P - D - S_P \le 3A \cdot (C^\rho_V - S^\rho_V)$, with $S_P$ the scan cost of
 parse, whatever it answers in contexts of growths (*Reuse in a context* in its
 Lemma 5), so they bound $C^\rho_V - S^\rho_V$ as they bound $C_V - S_V$ for the
 parse of $V$ from scratch; neither bounds $S^\rho_V$, which counts the walks of
-the scan-only rules without records. The cost $S^R_P$ of those walks as $P$
-makes them, with its records, is bounded at each position by (R4), and over
-the positions only as far as $S^R_G$ is in the [Scope](#scope): not shown.
+the leaf rules without records and entries. Let $S^R_P$ be the cost of the
+evaluations of the leaf rules as $P$ makes them, less the same values and walk
+cost as $S^R_G$. [Lemma 5](#lemma-5-leaf-rules) bounds it, apart from the
+iterations that $P$ reuses from records: its proof reads (R4) and (R4′), which
+hold of all these evaluations of $P$, those that resume a repetition included, by
+1 of *Resumed repetitions in a rule that calls no rule* in the
+[Setting](linear-cost.md#setting) of Linear Cost, and the calls of $P$ have the
+keys of calls of the reference parse, as above. The iterations of the records
+that $P$ reuses whole cost nothing (3 there). For those that it reuses across an
+edit, let $\sigma$ be a repetition of a leaf rule $\rho$. By the proof of that
+claim, of the walks of $\sigma$ from one position in the evaluations of $\rho$,
+and of those in the evaluations of its twin, at most one each reuses iterations
+across an edit. Give each such walk to the start $s$ of the evaluation of $\rho$
+that makes it. The walks of $\sigma$ that $s$ gets from $\rho$ start at distinct
+positions, and the reference parse makes each of them, with every iteration
+that $P$ reuses in it, in one evaluation of $\rho$ from $s$; so these iterations
+number at most $F_G(\rho, s)$ for all the $\sigma$ of $\rho$ together, and as many
+for its twin. In all they number at most $2 \sum_{(\rho, s) \in T} F_G(\rho, s)$, which
+3 and 4 of the proof of Lemma 5 bound.
 
 $D$ is Document work, and it charges no unit: a call of a rule that only a
 Document memoizes pays its unit and no key, and its lookups and stores charge
