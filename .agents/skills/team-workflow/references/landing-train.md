@@ -36,7 +36,23 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   changed (`$Q/testslot.sh go test -tags sxir_long ./<changed pkg>/...`). Don't run `engine`, `full` or `all`, or
   any whole long tier, on the machine: the integrator runs the full long tier once per train on GitHub Actions.
   `run-gate.sh` refuses those levels unless `train.sh` runs it (it sets `SXIR_TRAIN`). When the generator
-  changed, diff the `sxir gen` output of the affected grammars against main.
+  changed, diff the `sxir gen` output of the affected grammars against main. The next item is an exception to the
+  `code` gate.
+- Two or more branches that land in one train skip the `code` gate of their own; the train's gate checks the combined
+  tip once. Each branch must meet these conditions first:
+  - It is reviewed, with a verdict to land.
+  - The default and long-tier tests of the packages it changed pass on its own tip.
+  - Its instruction counts at default settings are level with main, or lower. If it is known to cost more under another
+    setting, the READY line says so. A change that cannot reach the code of a parser or a VM (docs, scripts, tests)
+    needs no count.
+
+  The order of the steps:
+  1. The leader gives a go for each branch by its SHA, on the evidence above.
+  2. The integrator stacks the branches as separate revisions (`train.sh stack <name> <rev>...`) and gates the train.
+  3. When the gate has passed, push a named branch at the train's tip and run `ready.sh` on it. The READY line names
+     each branch with its verdict. It rests on the local gate only; `train.sh land` still requires the Actions run where
+     the stack needs one.
+  4. Land that same train. Don't stack the combined branch again: the clean-up after a landing would miss the lanes.
 - A change under the golden paths (`hack/gate-paths.sh`: `testdata/grammars/`, the engine, state and document
   code, the generators, `internal/analysis/lint/`) needs a `code` gate to pass on the exact tip first (`engine`
   counts too). `ready.sh` refuses the READY otherwise and names that command; `run-gate.sh` writes the record it
@@ -85,8 +101,7 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   protocol, the parsers of alpha-parsers' main do not build against it: push the regenerated parsers
   to a branch of alpha-parsers and run `train.sh gate <name> --alpha-ref <branch>`, which tests
   and records that commit. Its main moves there only after the landing. The long tier of a train
-  never runs on the machine; lanes check their changes at `code` plus the long-tier tests of the
-  packages they changed.
+  never runs on the machine; lanes run the checks listed under "Lane checks before READY".
 - On a pass: `train.sh land <name>` pushes main without force and appends the LANDED line; then regenerate and push alpha-parsers when the
   protocol or generated output changed (generated files only, never force; after a run with
   `--alpha-ref`, fast-forward its main to the commit that `land` prints), run the backlog
@@ -95,7 +110,9 @@ Format: READY <branch> <sha> base <sha> | <scope, Refs #N> | <checks run, each w
   [lanes and worktrees](lanes-and-worktrees.md)); read `landing-cleanup-pending.md` for
   the branches it kept (bundled in the archive) and decide each with the owner.
 - On a failure: bisect with targeted checks. Send the failure to the owning lane, or fold
-  a small fix into its owning commit with the lane's agreement.
+  a small fix into its owning commit with the lane's agreement. In a train whose branches had no `code` gate of their
+  own, take the branch at fault out and gate the new stack. It comes back in a later train, once it meets the
+  conditions again on its new tip.
 - Trains run about twice a day and take every READY item with a go. After every train, list
   the READY items it left out, and give each one a rebase owner in the same step. Items left
   out of several trains fall far behind and rot.
