@@ -309,6 +309,53 @@ func TestSharedLeftRecursionSnapshotSurvivesEdit(t *testing.T) {
 }
 
 
+// newOf returns a new value of the type that p points to.
+func newOf[T any](p *T) *T { return new(T) }
+
+// TestSharedMoveHasOneCopyPerShift moves two pairs that share a list and an item at one shift, at
+// another, and at the first again: the values that the pairs share stay shared at each shift, no copy
+// serves two shifts, and the first shift finds its copies again.
+func TestSharedMoveHasOneCopyPerShift(t *testing.T) {
+	item := &Item{Text: "a"}
+	item.Start, item.End = 1, 2
+	items := []*Item{item}
+	p, q := &Pair{Items: items, Head: item}, &Pair{Items: items, Head: item}
+	p.End, q.End = 3, 4
+
+	var c typedDocumentMove
+	move := func(v *Pair, shift int) *Pair {
+		m := newOf(c.M)
+		m.Shift = shift
+		return c.TMoveStruct(m, v).(*Pair)
+	}
+	p3, p5 := move(p, 3), move(p, 5)
+	q3, q5 := move(q, 3), move(q, 5)
+	for _, x := range []struct {
+		p, q  *Pair
+		shift int
+	}{{p3, q3, 3}, {p5, q5, 5}} {
+		by := int32(x.shift)
+		if x.p.Start != by || x.p.End != 3+by || x.q.End != 4+by || x.p.Head.Start != 1+by || x.p.Head.End != 2+by {
+			t.Errorf("shift %d: ranges %v, %v and %v", x.shift, x.p.Span, x.q.Span, x.p.Head.Span)
+		}
+		if x.p.Items[0] != x.p.Head || x.q.Head != x.p.Head {
+			t.Errorf("shift %d: the item has more than one copy", x.shift)
+		}
+		if &x.p.Items[0] != &x.q.Items[0] {
+			t.Errorf("shift %d: the list has more than one copy", x.shift)
+		}
+		if move(p, x.shift) != x.p || move(q, x.shift) != x.q {
+			t.Errorf("shift %d: the pairs were copied again", x.shift)
+		}
+	}
+	if p3 == p5 || p3.Head == p5.Head || &p3.Items[0] == &p5.Items[0] {
+		t.Error("two shifts share a copy")
+	}
+	if item.Start != 1 || p.End != 3 || &p.Items[0] != &items[0] {
+		t.Error("a move changed the original values")
+	}
+}
+
 // pairTexts returns the texts of the items of p, then its head, as "items/head".
 func pairTexts(p *Pair) string {
 	var texts []string
