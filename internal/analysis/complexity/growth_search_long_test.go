@@ -31,7 +31,7 @@ var (
 )
 
 // growthShapes are the shapes of growthGrammar.
-var growthShapes = []string{"steps", "later", "reads", "leaders"}
+var growthShapes = []string{"steps", "around", "later", "reads", "leaders"}
 
 // growthGrammar returns a small grammar with a left-recursion cycle and several rules on it, in a
 // random order, whose start rule is main. The shapes put together what a growth can evaluate after
@@ -39,6 +39,8 @@ var growthShapes = []string{"steps", "later", "reads", "leaders"}
 //
 //   - "steps": a rule tries an alternative that begins with one or more characters and calls the
 //     rule again, and then a rule of the cycle, whose growth it enters;
+//   - "around": as "steps", with a growth of another rule around the one that the path enters,
+//     whose steps go on after it;
 //   - "later": a rule that grows tries an alternative that scans after its left call, and then others
 //     that make a left call after a lookahead, an option or a predicate;
 //   - "reads": as "steps", with an alternative whose predicates read captures and whose first call
@@ -75,6 +77,12 @@ func growthGrammar(r *rand.Rand, shape string) string {
 		}
 		rule("L", shuffled(alts...)...)
 		rule("X", head+pick(" X ", " X ", " X ", " L ")+pick(`"!"`, `"!"`, `")"`, `"z"`), pick("L ", "L ", "L ", "T L ")+pick(`"z"`, `"z"`, `[ab]`, `""`))
+	case "around":
+		main = "L $$"
+		tail := func() string { return pick(`"a"`, `"b"`, `[ab]`, `[ab]`, `"x"`, `[cd]`, `"b" "a"`) }
+		rule("L", shuffled("L "+tail(), "X")...)
+		rule("X", pick(`"ab"`, `"a" "b"`, `"a"`, `"aba"`, `"xb"`, `T "ab"`)+" L "+pick(`"!"`, `")"`, `"z"`), "R "+pick(`"a"`, `"a"`, `"z"`, `[ab]`, `""`))
+		rule("R", shuffled("R "+pick(`"b"`, `"b"`, `[ab]`, `"x"`), pick(`"a"`, `"a"`, `"b"`, `"q"`), "X "+pick(`"y"`, `"y"`, `"b"`))...)
 	case "later":
 		pre := func() string {
 			return pick(`&"x" `, `&"x" `, `!"-" `, `!"-" `, `&"x" !"-" `, `"y"? `, "T ", `{true} `, "")

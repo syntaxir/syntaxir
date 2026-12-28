@@ -6,7 +6,8 @@ import "fmt"
 // after a unit failed, for the tests of package complexity_test, and returns a function that turns
 // it on again. The off setting is the classifier that called quadratic grammars linear:
 //
-//   - "steps" goes on at the end of the body of an entered leader only after the call (grownEndOn);
+//   - "steps" and "around" go on at the end of the body of an entered leader only after the call
+//     (grownEndOn);
 //   - "later" skips the later alternatives that examine the input before their left call
 //     (laterLeftCallsOn);
 //   - "reads" lets an alternative that runs again at a later position read what comes before it
@@ -14,7 +15,7 @@ import "fmt"
 func SetGrowthHook(name string, on bool) func() {
 	set := func(on bool) {
 		switch name {
-		case "steps":
+		case "steps", "around":
 			grownEndOn = on
 		case "later":
 			laterLeftCallsOn = on
