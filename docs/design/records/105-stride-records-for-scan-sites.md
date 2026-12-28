@@ -320,6 +320,21 @@ start:
 
 A stream drops the records below the input it commits, as today.
 
+### Guards Through Trivia
+
+A guard through trivia reads the run of a scan site to find the character after it, and the walk of the
+run follows, in the skip or in the evaluation of the alternative. The reading counts no units, so its cost
+must stay within a constant of the walk's. With stride records the walk stops at its first recorded
+crossing, and a guard that read on to the end of the run would do work linear in the run where the units
+grow by a constant. So the guard looks up the records where the walk does (`flow.scanAhead`) and goes on
+from the recorded end. It is no walk: it stores nothing and leaves the state of the site, since the
+walk after it does both, from the same start. Its lookups find what that walk finds, so the two test
+the same number of characters.
+
+Two alternatives were rejected. Counting the characters that the guard reads would make the units depend on whether
+a parser has the guard. A walk that hands its result to the guard would have to run before the guard knows
+whether it skips, and its units and expectations would then have to be taken back.
+
 ### Statistics and Mutants
 
 `ScanHits` counts hits of stride records. The record mutants (`SkipMut`: never record, corrupt a

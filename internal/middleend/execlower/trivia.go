@@ -207,7 +207,8 @@ func (r *triviaRealizer) demand() []code.Stmt {
 // not skip, made of the reads, tests, expectations and units that the operation makes.
 //
 // It tests the run of the class from the position and the character after it, moving the position
-// over the run and counting its characters if the run may be a walk of a scan site; where a term can
+// over the run and counting its characters if the run may be a walk of a scan site, whose records it
+// takes where the walk would (flow.scanAhead); where a term can
 // begin there, it moves the position back and leaves the block. Otherwise a run of at least
 // flow.ScanHotSpan characters of a scan site is walked again from the start as the scan walks it
 // (flow.scanFirst, flow.scanReach, flow.scanEnd), after the units of the calls on the way; a shorter run touches no
@@ -262,10 +263,14 @@ func (r *triviaRealizer) guard(g prim.TriviaGuard, leave code.Stmt) code.Stmt {
 		lp.Body.Stmts = body
 		return lp
 	}
-	// The test of the run, which counts the characters of a scan site's run.
+	// The test of the run, which counts the characters of a scan site's run and takes the record that
+	// the scan's walk would take, so that it reads no more of the run than the walk does.
 	adv := []code.Stmt{setPos(code.Add(code.R(prim.Pos), code.L(size)))}
 	if count != "" {
-		adv = append(adv, code.Assign(count, code.Add(code.L(count), code.Int(1))))
+		emit(code.Assign(due, primCall(flow.OpScanFirst, nil)))
+		ahead := append(r.demand(), &code.Set{Dst: []code.Place{{Name: count}, {Name: due}}, Values: []code.Expr{primCall(flow.OpScanAhead, prim.Site(g.Site), code.L(count))}})
+		adv = append(adv, code.Assign(count, code.Add(code.L(count), code.Int(1))),
+			&code.If{Cond: code.Bin(">=", code.R(prim.Pos), code.L(due)), Then: &code.Block{Stmts: ahead}})
 	}
 	emit(run(adv, nil))
 	back := func() *code.Block {

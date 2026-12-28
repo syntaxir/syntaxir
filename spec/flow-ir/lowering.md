@@ -224,7 +224,8 @@ before it fails (`flow.skippedCalls`), and under Observe reports the skip.
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
 whose last calls a scan rule, a repetition of one class. Every table lowers the guard as one operation,
 `flow.triviaSkips`, whose immediate holds the calls on the way, the class, the scan site of the repetition if it is one,
-and the first characters of the terminal. Its skip reads the run of the class from the position and the character
+and the first characters of the terminal. Its skip reads the run of the class from the position, over the stride
+record that the scan's walk would take, and the character
 after it; where no first character of the terminal can begin there, it makes the events of the evaluation: under
 Logical the calls on the way, the walk of the run as the scan makes it (with the records and the state of the scan
 site), the expectation of the class and of each term where the run stops; and it moves the position back. The skip

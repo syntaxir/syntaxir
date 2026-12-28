@@ -4468,6 +4468,35 @@ export class Parser {
     return site & ~1;
   }
 
+  // scanAhead is scanReach for a guard that reads the run of the class of the scan site ahead of the
+  // walk (runtime.scanAhead): where the walk would take a record it moves the position to the
+  // recorded end. It is no walk: it notes no crossing, stores nothing and leaves the state of the site
+  // as it is.
+  scanAhead(site: number, count: number): number {
+    if (count < SCAN_HOT_SPAN) {
+      this.scanDue = this.pos + SCAN_HOT_SPAN - count;
+      return count;
+    }
+    if (count === SCAN_HOT_SPAN) {
+      if (this.inserting() || !this.runHot(this.scanHotSite(site))) {
+        this.scanDue = SCAN_NEVER;
+        return count;
+      }
+    } else if (this.pos < this.scanNext) {
+      this.scanDue = this.scanNext;
+      return count;
+    }
+    this.scanNext = this.pos - (this.pos % SCAN_STRIDE) + SCAN_STRIDE;
+    const rec = this.strides[site]?.get(this.pos);
+    if (rec !== undefined) {
+      this.pos = rec.run.end;
+      this.scanDue = SCAN_NEVER;
+      return count + rec.count;
+    }
+    this.scanDue = this.scanNext;
+    return count;
+  }
+
   // scanReach is called by a walk of the scan site that began at start, has matched count characters
   // and reached the position due that the call before it left in scanDue (start plus SCAN_HOT_SPAN
   // for the first). It returns the count of the walk and leaves the next due in scanDue, a position

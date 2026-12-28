@@ -220,6 +220,33 @@ func (p *Parser) scanCrosses(w *scanWalk, count int) bool {
 // no later than the stride position that it crosses next.
 func (p *Parser) scanDue(w *scanWalk) int { return p.Pos + w.next - w.q }
 
+// scanAhead is scanReach for a guard that reads the run of the class of the scan site ahead of the
+// walk, to find where the run ends (flow.triviaSkips). It is called where scanReach would be, and
+// where the walk would take a record it moves the position to the recorded end. It is no walk: it
+// notes no crossing, stores nothing and leaves the state of the site and the examined input as they
+// are, so it changes no unit and no record. The guard reads the characters that the walk from the
+// same start after it tests, and that walk stores the records that the guard did not find.
+func (p *Parser) scanAhead(site, count int) (int, int) {
+	w := &p.scan
+	switch span := p.scanSpan(); {
+	case count < span:
+		return count, p.Pos + span - count
+	case count == span:
+		if !p.skipOn() || !p.RunHot(scanHotSite(site)) {
+			return count, math.MaxInt
+		}
+		p.scanStart(w, count)
+	case !p.scanCrosses(w, count):
+		return count, p.scanDue(w)
+	}
+	p.recordFloor(p.Pos)
+	if rec, ok := p.strideTable(site)[p.Pos]; ok {
+		p.Pos = rec.run.end
+		return count + rec.count, math.MaxInt
+	}
+	return count, p.scanDue(w)
+}
+
 // scanTrim drops the crossings of the walk in progress below the commit point, where no walk looks a
 // record up, so that a walk that commits as it goes holds the crossings since its last commit point
 // and not those of the whole run. The walk examined the input before them all the same (past). A

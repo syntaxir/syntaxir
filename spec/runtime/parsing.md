@@ -1042,7 +1042,11 @@ records and the state of the scan site of the repetition as that walk keeps
 them, and leaves the position unchanged. In a stream it demands the
 characters of the run and the character after it as the evaluation would: the
 units of the calls on the way first, then each character of the run as the
-walk examines it, and reading the run for the test demands nothing. A
+walk examines it, and reading the run for the test demands nothing. Reading
+the run for the test counts no unit, so it must cost no more than the walk
+after it: where that walk would take a record of the scan site, the reading
+goes on from the end of the same record, and it makes no record and leaves the
+state of the site as it is. A
 Document parse and a parse that inserts missing tokens evaluate the
 alternative.
 

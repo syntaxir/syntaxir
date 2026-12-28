@@ -197,3 +197,42 @@ func TestStrideRecordsTSLinearMemory(t *testing.T) {
 		t.Errorf("the memory %v that the copies add is not quadratic", extra)
 	}
 }
+
+// TestTriviaGuardReadsTSLinear is TestTriviaGuardReadsGeneratedLinear for generated TypeScript parsers:
+// a parse whose reads of characters count units spends a budget linear in the input, and one whose
+// guards take no record a quadratic one.
+func TestTriviaGuardReadsTSLinear(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated TypeScript")
+	}
+	node := tooltest.RequireNode(t)
+	var sources []string
+	var inputs [][]string
+	for _, c := range codegentest.TriviaGuardWorkCases {
+		sources = append(sources, c.Src)
+		inputs = append(inputs, []string{c.Input(400), c.Input(800), c.Input(1600)})
+	}
+	growth := func(row []uint64) float64 { return float64(row[2]) / float64(row[1]) }
+	reads := [2]string{"  peek(): number {\n", "  peek(): number {\n    this.units++;\n"}
+	spends, got := tsSpends(t, node, sources, inputs, inputs[1][:1], [][2]string{reads}, "parseWithOptions")
+	t.Logf("units and reads: %v", spends)
+	for i, row := range spends {
+		if growth(row) > 2.4 {
+			t.Errorf("%q: the units and reads %v grow faster than linearly", sources[i], row)
+		}
+	}
+	spends, plain := tsSpends(t, node, sources, inputs, inputs[1][:1], [][2]string{reads, {
+		"    const rec = this.strides[site]?.get(this.pos);\n",
+		"    const rec = undefined as StrideRecord | undefined;\n",
+	}}, "parseWithOptions")
+	t.Logf("units and reads of guards that take no record: %v", spends)
+	for i, row := range spends {
+		if growth(row) < 3 {
+			t.Errorf("%q, guards that take no record: the units and reads %v are not quadratic", sources[i], row)
+		}
+	}
+	if got[0] != plain[0] {
+		t.Errorf("the records that guards take change the result\n got  %s\n want %s", got[0], plain[0])
+	}
+}
