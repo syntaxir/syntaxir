@@ -3139,16 +3139,28 @@ budget, because no constant of the grammar bounds its cost.
 | Unknown | None; the classifier cannot bound the cost |
 | Exponential | None; an estimate |
 
-The conditions leave one case out, so the promises of the first two classes do
-not hold for every grammar in them. The case arises when, after an
+The conditions leave three cases out, so the promises of the first two classes
+do not hold for every grammar in them. The first case arises when, after an
 alternative of a rule of a left-recursion cycle failed, a later alternative
 [enters the growth again](#conditions-for-linear-cost) and starts a growth of a
 leader at the same position. The later steps of that growth can then read again
 the input that the failed alternative read, which the conditions do not check. A
 grammar that has this case, with a path that the conditions leave out as one
-that enters the growth again, can cost more than its class promises, and the
-classification does not report it. The promises are stated for the other
-grammars.
+that enters the growth again, can cost more than its class promises.
+
+The second case arises when a unit and its continuation share a call, and a
+predicate or an action of the unit copies the input of that call before the
+unit examines any other input. The copy consumes nothing, so condition 2 can call
+the unit committing, and nested evaluations can copy the same input again, as in
+`r = "a" r? (x:w &{text($x) + "y" == "q"})?` before another `w`. The third case
+arises when `foldl`, `foldr` or a cast to a list type visits the same list again,
+for example at every level of a recursion. These operations copy nothing, so the
+conditions do not look at the list. The visits of a fold are part of the
+[cost](#cost). The checks of a cast are not, so there the time of a parse can
+grow faster than its cost.
+
+The classification reports none of the three cases. The promises are stated for
+the other grammars.
 
 In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
@@ -3175,7 +3187,8 @@ a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
 being covered: which rules are threshold rules does not depend on the
 conditions. For a scan-only rule the records above are enough. The [linear cost
 proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises,
-under its premise on the case above and the hypothesis (H2k) of its [Open
+outside the second and the third case, under its premise on the first case and
+the hypothesis (H2k) of its [Open
 Steps](../proofs/linear-cost.md#open-steps), which is not proved, for a
 parse that keeps the records above and in which, besides, all but a constant
 number of the evaluations of a threshold rule from one position, with one level
