@@ -586,6 +586,10 @@ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a
 constant times the number $N_G$ of the calls of leaf rules that the parse of $G$
 makes. This rests on no hypothesis of the
 [Open Steps](linear-cost.md#open-steps) of that proof.
+For the scan-only rules it needs (R4) and not (R4′). For the threshold rules it
+needs (R4′), which that proof derives from threshold entries that no
+implementation keeps, so for them the lemma covers the parses of no
+implementation.
 
 *Proof.* A **start** of a leaf rule $\rho$ is a position, a level restriction and
 a combination of the values of the variables that $\rho$ reads in $G$; for a
@@ -600,7 +604,9 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    such that the parse of $G$ evaluates a call of $\rho$ from $s$. By (R4) and
    (R4′), all but a constant number of the evaluations from one start cost at
    most a constant each, and each of the others at most a constant factor of the
-   first evaluation from that start without records and entries. So
+   first evaluation from that start without records and entries. Each builds only
+   values that an evaluation from that start without records and entries builds, so
+   this holds as well when the values that $S^R_G$ leaves out are left out of both. So
    $$S^R_G \le c \cdot N_G + c \sum_{(\rho, s) \in T} F_G(\rho, s).$$
 2. *The starts are those of the view.* By Lemma 4, each $(\rho, s) \in T$ is the
    key of a call of $\rho$ that the reference parse of $V$ evaluates. At one
