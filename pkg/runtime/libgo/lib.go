@@ -1370,8 +1370,10 @@ type documentState struct {
 	// resumes them (document_runs.go). They are dropped with the memo (dropMemo).
 	runs   map[runKey]*runRecord
 	runGen uint32
-	// kids is the stack of repetition values of the last Node parse, empty, kept for the next one, as
-	// a parse from scratch would grow it again.
+	// kids is the stack of repetition values of the last strict pass of a Node parse, empty, kept for
+	// the next one, as a parse from scratch would grow it again. Like the memo, the runs and runGen, it
+	// belongs to the pass: the recovery pass keeps its own (documentRecovery.kids), so that what one
+	// pass holds does not depend on the other.
 	kids []*valueimpl.Node
 }
 
@@ -1385,12 +1387,13 @@ type documentStats struct {
 
 // documentRecovery is the recovery memo of a Document with recovery enabled, with the records kept
 // beside it, as documentState keeps them for the strict memo: the memo of the recovery passes of its
-// Node parses and the runs they recorded after runGen edits, and the memo of the recovery passes of its
-// typed parses (typedDocumentState).
+// Node parses, the runs they recorded after runGen edits and the stack of repetition values they keep,
+// and the memo of the recovery passes of its typed parses (typedDocumentState).
 type documentRecovery struct {
 	memo      memoTable
 	runs      map[runKey]*runRecord
 	runGen    uint32
+	kids      []*valueimpl.Node
 	typedMemo interface{ splice(log []documentEdit) }
 }
 

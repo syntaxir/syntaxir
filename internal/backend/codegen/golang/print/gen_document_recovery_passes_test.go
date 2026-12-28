@@ -34,9 +34,10 @@ type docPassCase struct {
 	texts                []string
 }
 
-// docLinesGrammar parses lines of words, each of which recovers to the end of its line. word is
-// pass-independent; line, which can recover, is not.
-const docLinesGrammar = "rule main = line* $$\nrule line = word #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+ \"\\n\""
+// docLinesGrammar parses lines of words, each of which recovers to the end of its line, after an
+// optional mark. word is pass-independent; line, which can recover, is not. The mark moves the start of
+// the repetition of lines, so that no run of it before resumes.
+const docLinesGrammar = "rule main = \"#\"? line* $$\nrule line = word #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+ \"\\n\""
 
 // docMissingLinesGrammar inserts the semicolon that a line lacks.
 const docMissingLinesGrammar = "rule main = line* $$\nrule line = [a-z]+ \";\" #missing \"\\n\""
@@ -85,6 +86,12 @@ var docPassCases = []docPassCase{
 	// that does not.
 	{"shifted growth", docGrowthGrammar, "main", []string{"aa" + docGrowthTail, "a1a" + docGrowthTail}},
 	{"growth", docGrowthGrammar, "main", []string{"aaa" + docGrowthTail, "a1a" + docGrowthTail}},
+	// The strict memo holds results of body under strings that earlier parses bound.
+	{"assignments", `var t string = ""
+rule main = line* $$
+rule line = (n:name { t := text($n) } "=" body ";") #recover(skip=[^;]* ";")
+rule name = [a-z]
+rule body = w:[a-z] { text($w) == t }`, "main", []string{"b=b;", "a=b;", "b=b;", "a=b;c=c;", "a=a;c=b;"}},
 }
 
 const (
@@ -336,22 +343,23 @@ func linesChecks[D any](rep *report, newDoc func(string, ...sxirruntime.ParseOpt
 // strictReads edits two Documents of the valid lines alike, on with recovery enabled and off with
 // recovery off, and compares the strict pass of each parse of on with the parse of off. The 61st edit
 // makes the last line invalid, and the recovery pass then reads the strict entries of word on the
-// lines before it, 61 edits behind. After 100 more edits of that line, an edit of the first line
-// makes the strict pass look up every line: its entries of word are 162 edits behind, past the limit
-// of 128, unless the read of the recovery pass applied its edits to them.
+// lines before it, 61 edits behind. After 100 more edits of that line, a mark before the first line
+// moves the start of the repetition of lines, whose run then does not resume, so the strict pass looks
+// up every line: its entries of word are 162 edits behind, past the limit of 128, unless the read of
+// the recovery pass applied its edits to them.
 func strictReads[D interface{ Edit(int, int, string) error }](rep *report, on, off D, parse func(D, ...sxirruntime.ParseOption) (error, sxirruntime.ParseStats, sxirruntime.CacheStats)) {
 	const firstBad, last = 61, 162
 	for i := 0; i <= last; i++ {
-		at, text := len(linesValid)-3, []string{"a", "c"}[i%2]
+		at, end, text := len(linesValid)-3, len(linesValid)-2, []string{"a", "c"}[i%2]
 		switch {
 		case i == last:
-			at, text = 0, "b"
+			at, end, text = 0, 0, "#"
 		case i >= firstBad:
 			text = []string{"1", "2"}[i%2]
 		}
 		if i > 0 {
 			for _, d := range []D{on, off} {
-				if err := d.Edit(at, at+1, text); err != nil {
+				if err := d.Edit(at, end, text); err != nil {
 					panic(err)
 				}
 			}
@@ -554,19 +562,21 @@ func docPassFindings(reports [][]docPassReport, want [][]uint64) []string {
 // docPassMutants are the mutants of the library's Documents that the checks must catch: the recovery
 // pass of a node parse runs on the strict memo, an edit applies to the strict memo only, the recovery
 // pass of a node or a typed parse does not read the strict memo, the statistics of both passes are
-// those of the last, the missing-token limit drops both memos of a node or a typed parse, an
+// those of the last, a recovery pass counts its assignments of string variables from the start again,
+// the missing-token limit drops both memos of a node or a typed parse, an
 // interruption keeps the recovery memo, a Document over its memory limit releases both memos, the
 // recovery pass of a node or a typed parse applies the edits to the strict entries that it reads, and
 // each read of a strict entry of a node parse gives a value of its own.
 var docPassMutants = []struct{ name, file, old, new string }{
-	{"one memo", "document.go", "\t\tmemo, runs, runGen = &r.memo, &r.runs, &r.runGen\n", "\t\t_ = r\n"},
+	{"one memo", "document.go", "\t\tmemo, runs, runGen, kids = &r.memo, &r.runs, &r.runGen, &r.kids\n", "\t\t_ = r\n"},
 	{"edit strict only", "document.go", "\t\t\tr.memo.splice(d.edits)\n", ""},
 	{"node share none", "document.go", "\t\tp.strictMemo = &d.memo\n", ""},
+	{"assignments counted again", "document.go", "\t\tp.strictMemo = &d.memo\n", "\t\tp.strictMemo = &d.memo\n\t\td.assignments = 0\n"},
 	{"typed share none", "typed_document.go", "\t\tp.strictTyped, _ = d.typedMemo.(*typedDocumentState)\n", ""},
 	{"stats last", "document.go", "\t\td.passStats[pass] = d.stats\n", "\t\td.passStats[0] = d.stats\n\t\t_ = pass\n"},
 	{"node limit drops both", "document.go", "\t\t\t\t\td.dropRecoveryNodeMemo()\n", "\t\t\t\t\td.dropMemo()\n"},
 	{"typed limit drops both", "typed_document.go", "\t\t\td.recovery.typedMemo = nil\n\t\t\tp.stopped = false\n", "\t\t\td.typedMemo, d.recovery.typedMemo = nil, nil\n\t\t\tp.stopped = false\n"},
-	{"interruption keeps recovery", "document.go", "\t\tr.memo, r.runs, r.runGen = memoTable{}, nil, 0\n\t}\n\td.dropUnusedEdits()\n", "\t}\n\td.dropUnusedEdits()\n"},
+	{"interruption keeps recovery", "document.go", "\td.dropRecoveryNodeMemo()\n\td.dropUnusedEdits()\n", "\td.dropUnusedEdits()\n"},
 	{"release both", "document.go", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.dropRecoveryMemo()\n", "\tif d.recovery != nil && d.retainedBytes() > o.control.limits.Memory {\n\t\td.resetHistory()\n"},
 	{"node strict read writes", "budget.go", "\t\t\t\tif c, ok := p.strictAdvanced(s); ok {\n", "\t\t\t\tif c, ok := s, s.vgen() == p.gen || p.advanceEntry(s.withExt(&p.strictMemo.sides), p.edits); ok {\n"},
 	{"node strict read copies the value", "budget.go", "\t\t\t\tif c, ok := p.strictAdvanced(s); ok {\n", `		var own func(n *valueimpl.Node) *valueimpl.Node
