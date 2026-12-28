@@ -112,3 +112,55 @@ func TestLoadActionElements(t *testing.T) {
 		})
 	}
 }
+
+// TestLoadActionHulls checks that LoadAction accepts HULL only just after the ABOVE that gathers its
+// elements, with no jump between them. In the rejected cases a list or a tuple would keep a slice of
+// elements that another value holds, or that a run of its ABOVE did not make.
+func TestLoadActionHulls(t *testing.T) {
+	in := func(op ActionOp, dst, a, b, c int32) bytecode.ActionInstr {
+		return bytecode.ActionInstr{Op: uint8(op), Dst: dst, A: a, B: b, C: c}
+	}
+	above := func(seq int32) bytecode.ActionInstr { return in(TAbove, seq, 2, 0, 0) }
+	hull := func(dst, seq int32) bytecode.ActionInstr { return in(THull, dst, seq, 0, 0) }
+	items := in(TItems, 0, 0, 0, 0)
+	move := func(dst, src int32) bytecode.ActionInstr { return in(TMoveS, dst, src, 0, 0) }
+	// A loop over s1 with index n0 and count n1.
+	loop := func(exit int32) bytecode.ActionInstr { return in(TLoop, exit, 1, 0, 1) }
+	end := func(body int32) bytecode.ActionInstr { return in(TEndLoop, body, 0, 0, 1) }
+	jumpF := func(to int32) bytecode.ActionInstr { return in(TJumpF, to, 3, 0, 0) }
+	ret := in(TRet, 0, 0, 0, 0)
+	for _, tc := range []struct {
+		name string
+		code []bytecode.ActionInstr
+		want string // "" when LoadAction accepts the code
+	}{
+		{"gathered elements", []bytecode.ActionInstr{above(0), hull(0, 0), ret}, ""},
+		{"tuple of gathered elements", []bytecode.ActionInstr{above(0), in(THull, 0, 0, 1, 0), ret}, ""},
+		{"two lists of their own elements", []bytecode.ActionInstr{above(0), hull(0, 0), above(0), hull(1, 0), ret}, ""},
+		{"a list in each pass of a loop", []bytecode.ActionInstr{loop(4), above(0), hull(0, 0), end(1), ret}, ""},
+		{"jump to the ABOVE", []bytecode.ActionInstr{jumpF(2), items, above(0), hull(0, 0), ret}, ""},
+		{"jump past the HULL", []bytecode.ActionInstr{jumpF(3), above(0), hull(0, 0), ret}, ""},
+
+		{"items of a list", []bytecode.ActionInstr{items, hull(0, 0), ret}, "without an ABOVE"},
+		{"first instruction", []bytecode.ActionInstr{hull(0, 0), ret}, "without an ABOVE"},
+		{"second list of the same elements", []bytecode.ActionInstr{above(0), hull(0, 0), hull(1, 0), ret}, "without an ABOVE"},
+		{"second list of a copied register", []bytecode.ActionInstr{above(0), move(1, 0), above(0), hull(0, 0), hull(1, 1), ret}, "without an ABOVE"},
+		{"copied register", []bytecode.ActionInstr{above(0), move(1, 0), hull(0, 1), ret}, "without an ABOVE"},
+		{"elements of another register", []bytecode.ActionInstr{items, above(1), hull(0, 0), ret}, "without an ABOVE"},
+		{"the same elements in each pass of a loop", []bytecode.ActionInstr{above(0), loop(4), hull(0, 0), end(2), ret}, "without an ABOVE"},
+		{"jump past the ABOVE", []bytecode.ActionInstr{items, jumpF(3), above(0), hull(0, 0), ret}, "past the ABOVE"},
+		{"unconditional jump past the ABOVE", []bytecode.ActionInstr{items, in(TJump, 3, 0, 0, 0), above(0), hull(0, 0), ret}, "past the ABOVE"},
+		{"loop exit to the HULL", []bytecode.ActionInstr{above(0), loop(3), end(2), hull(0, 0), ret}, "past the ABOVE"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := bytecode.Action{Regs: [4]int{2, 4, 2, 0}, Names: []int{0}, Code: tc.code}
+			_, err := LoadAction(&x, []string{"list"}, 0, ActionTypes{})
+			switch {
+			case tc.want == "" && err != nil:
+				t.Fatalf("rejected: %v", err)
+			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
