@@ -468,6 +468,10 @@ func (t *MemoTable) dropSeed(e *MemoEntry) {
 // that it retains.
 func (t *MemoTable) DropMissingSeeds() { t.seeds, t.seedBytes = nil, 0 }
 
+// MissingSeeds returns the number of entries whose insertions the table holds, as seeds of left
+// recursion.
+func (t *MemoTable) MissingSeeds() int { return len(t.seeds) }
+
 // seedEventsBytes is the bytes that the insertions events of a seed count.
 func seedEventsBytes(events []MissingTokenEvent) uint64 {
 	return uint64(cap(events)) * uint64(unsafe.Sizeof(MissingTokenEvent{}))
