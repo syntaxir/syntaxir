@@ -117,6 +117,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Growth steps of a cycle | one for each rule of the cycle, plus one | Lemma 5 |
 | Evaluations of a rule that is not memoized | as often as its call sites in its callers | Lemma 10 |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 |
+| The key of a threshold rule ([097](097-threshold-entries-for-leaf-rules.md)) | 2 per variable for each call: the lookup at a marked start and the store of a long evaluation | Lemma 10 and record 076 |
 | A value that an action builds | its charge `k + a * u + sum of i * it`, with `a` counted `2 * W` times for each position | Lemma 6 |
 | The width of a class | 4 | the UTF-8 encoding |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 |
