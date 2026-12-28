@@ -76,6 +76,35 @@ rule A string = {x := x + x} => x
 rule s = r $$
 rule r = {x := x + x} "(" !(r "]") ")" / "a"
 `, ClassExp, -1, -1}, // neg1
+	// The step goes on past the lookahead to a left call that reads the seed: on "x" and n times "a"
+	// each step reads R to the end of the input, fails at the "!", and takes E "a", so the cost
+	// grows as n^2.
+	{"growing", "later left call after a positive lookahead", `@start
+rule main = E $$
+rule E = E R "!" / &"x" (E "a" / "x")
+rule R = R "a" / "a"
+`, ClassUnknown, -1, -1},
+	{"growing", "later left call after a negative lookahead", `@start
+rule main = E $$
+rule E = E R "!" / !"-" (E "a" / "x")
+rule R = R "a" / "a"
+`, ClassUnknown, -1, -1},
+	{"growing", "later left call after a lookahead in a member rule", `@start
+rule main = E $$
+rule E = E R "!" / F
+rule F = &"x" (E "a" / "x")
+rule R = R "a" / "a"
+`, ClassUnknown, -1, -1},
+	{"growing", "later left call without a lookahead", `@start
+rule main = E $$
+rule E = E R "!" / (E "a" / "x")
+rule R = R "a" / "a"
+`, ClassUnknown, -1, -1},
+	{"growing", "later left call after a lookahead, committing control", `@start
+rule main = E $$
+rule E = E "+" R "!" / &"x" (E "a" / "x")
+rule R = R "a" / "a"
+`, ClassLinear, 0, -1},
 	{"growing", "predicate before the left call (off-cycle empty call)", `@start
 rule s = E $$
 rule E = Z E R "!" / E "+" "x" / "x"
@@ -905,6 +934,13 @@ var classifierSoundnessMutants = []struct {
 	names []string
 	class ComplexityClass
 }{
+	// The check of a growing unit skips the later alternatives that examine the input before
+	// their left call.
+	{"laterLeftCalls", []string{
+		"growing/later left call after a positive lookahead",
+		"growing/later left call after a negative lookahead",
+		"growing/later left call after a lookahead in a member rule",
+	}, ClassLinear},
 	// A read of a variable that holds only the variable's own value hides the call value that the
 	// binding binds.
 	{"varReads", []string{
@@ -1019,6 +1055,8 @@ func setSoundnessHooks(hook string, on bool) {
 		reshapedIndexOn = on
 	case "wrappedTuple":
 		wrappedTupleOn = on
+	case "laterLeftCalls":
+		laterLeftCallsOn = on
 	case "leadingPass+leaderSource":
 		leadingPassOn, leaderSourceOn = on, on
 	default:
