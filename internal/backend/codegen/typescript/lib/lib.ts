@@ -5404,8 +5404,8 @@ export class Parser {
     return s === null ? 0 : s.reached;
   }
 
-  // missingLen returns the number of insertions on the current path, including those that stream
-  // commits dropped, 0 outside the missing-token mode (missing.mark).
+  // missingLen returns the length in entries of the insertion path, those that insert nothing and those
+  // that stream commits dropped included, 0 outside the missing-token mode (missing.mark).
   missingLen(): number {
     const s = this.missing;
     return s === null ? 0 : s.dropped + s.path.length;
