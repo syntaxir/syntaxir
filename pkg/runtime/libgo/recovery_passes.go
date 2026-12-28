@@ -10,7 +10,7 @@ import (
 )
 
 // The passes of a parse (spec/runtime/parsing.md#strict-first-recovery). A parse with recovery enabled
-// (recoveryEnabled) first runs its strict pass: the rules of the strict program (forStrict), without
+// (recoveryEnabled) first runs its strict pass: the rules of the strict program (forPass), without
 // insertion and with every #recover inert (Parser.Strict). If the strict pass succeeds, or stops with
 // an error other than a syntax error, its outcome is the parse's. If it fails with a syntax error, the
 // recovery pass runs on a fresh parser over the same input: the rules that the parse runs without the
@@ -58,18 +58,8 @@ func planPasses(r *Rule, o parseOptions) (first passKind, recovers bool) {
 	return passOnly, false
 }
 
-// strictOnly returns the kind of the one pass of a parse that does not fall back to a recovery pass,
-// a stream: a strict pass when its options turn recovery off, and the parse as it runs without passes
-// otherwise.
-func strictOnly(o parseOptions) passKind {
-	if o.noRecovery {
-		return passStrict
-	}
-	return passOnly
-}
-
 // SetStrict makes each rule of rules run as the rule of the same name and value form of strict, the
-// table of the strict program of their grammar, in the strict passes (forStrict), and read the
+// table of the strict program of their grammar, in the strict passes (forPass), and read the
 // entries of that rule in the memo of a strict pass (strictId), as do the rules of the insertion
 // program that the rules run in the missing-token mode (SetInsertion, which the parser sets up
 // first). The strict program is the grammar compiled again with the rule flags of its strict pass
@@ -114,7 +104,7 @@ func SetStrict(rules, strict []*Rule) {
 
 // SetTStrict makes each typed rule of trules run as the typed rule of strict, the typed table of the
 // strict program of their grammar, whose rule its rule runs in the strict passes (SetStrict, which
-// the parser sets up first), in the strict passes of the typed parses (forStrict).
+// the parser sets up first), in the strict passes of the typed parses (forPass).
 //
 // SetTStrict is for generated parsers; not a stable API.
 func SetTStrict(trules, strict []*TRule) {
@@ -454,8 +444,8 @@ func (c *BudgetControl) holdPassStorage(p *Parser) {
 }
 
 // passReleaser is implemented by the chunks of the typed values of a generated parser (the generated
-// tslabs): ReleasePass drops the values of a strict pass that failed, which no result refers to,
-// before the recovery pass allocates its own.
+// tslabs) whose grammar has a #recover or a #missing: ReleasePass drops the values of a strict pass that
+// failed, which no result refers to, before the recovery pass allocates its own.
 type passReleaser interface{ ReleasePass() }
 
 // moveReaderInput moves the input of p, the parser of a reader or stream parse whose strict pass has

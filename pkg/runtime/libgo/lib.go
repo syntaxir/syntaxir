@@ -267,7 +267,7 @@ type Rule struct {
 	// missing tokens (RuleAnswersDeferred, RuleAnswersDeferredIns).
 	deferredAnswers, deferredAnswersIns bool
 	// strict is the rule of the same name and value form in the table of the strict program, which the
-	// strict pass of a parse runs instead (SetStrict, forStrict); nil for a grammar whose strict pass
+	// strict pass of a parse runs instead (SetStrict, forPass); nil for a grammar whose strict pass
 	// runs the rules of its program, and in the table of the strict program itself.
 	strict *Rule
 	// strictId is the ID under which the memo of the strict pass holds the entries of the rule, which
