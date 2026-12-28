@@ -118,26 +118,72 @@ scan.sxir: the cost from start rule main is polynomial (n^2)
 	witness: scan.sxir:5:10: the cost can grow as n^2: after the alternative at 3:14 in rule main fails, the later alternative "a" at 3:18 in rule main can start again inside the input that the repetition "a"* at 5:10 in rule A examined; this repeats in the repetition (A / "a")* at 3:13 in rule main
 ```
 
-On `a` repeated n times, `"a"*` scans to the end of the input from every position. Each cause is a
+On `a` repeated n times, `"a"*` can scan to the end of the input from every position. Each cause is a
 [`super-linear`](#super-linear) hint, and the last lines give the class with its first witnesses. `A = "a" "c"` makes
 the grammar linear: a failed `A` then gives back one character, and the class line reads
 `the cost from start rule main is linear`.
 
+The class is an estimate here, and a pessimistic one: a parser keeps
+[run records](../../spec/runtime/parsing.md#run-sites) for the repetition `"a"*`, so this parse costs linear steps. With
+`[a]*` in its place, a repetition that has no run records, the class is the same and the cost is quadratic.
+
 The classes are `linear`, `linear-env` (linear given a bound on the values of the variables), `polynomial`, `unknown`
 and `exponential`. When variables take a bounded set of values, the class `linear` shows the bound on the number of
 their combinations at a position, as in `linear (K <= 4)`: the memo can keep that many results of one rule at one
-position. Only the first two are promises; the conditions behind them, and what each class means, are in
+position. Only the first two are promises, which [What the Classes Promise](#what-the-classes-promise) explains; the
+conditions behind them, and what each class means, are in
 [Classification](../../spec/runtime/parsing.md#classification). A polynomial or exponential class is an estimate
 with a witness, and can be pessimistic: the input that makes it slow may not exist. The degree of a polynomial class
 covers every condition that fails. The class `unknown` means that the linter could not establish linear cost and has a
 reason that no witness of growth accounts for; its first reasons are shown after its witnesses, if any. When it has
-polynomial witnesses, the class line shows the largest of their degrees, as in `unknown (witnessed n^3)`: the cost
-grows at least that fast on the witnessed inputs, as far as the estimate goes, and the reasons leave the rest open.
+polynomial witnesses, the class line shows the largest of their degrees, as in `unknown (witnessed n^3)`. That
+degree is an estimate from the witnesses alone, and the reasons leave the rest open.
 With `-f json`, the document gets a `classification` member with the class, the degree of a polynomial class, the
 witnessed degree of an unknown one, and every witness and reason.
 
 Without `-classify` the linter does not classify the cost and reports no `super-linear` hint, so the default output
 stays free of estimates. The [`growing-variable`](#growing-variable) warning needs no request.
+
+### What the Classes Promise
+
+For an input of length n, the promises bound the cost of every parse from the start rule, with a constant c that depends
+on the grammar and the backend:
+
+| Class | The cost is at most | In words |
+|:--|:--|:--|
+| `linear` | c · (n + 1) | At most in proportion to the input |
+| `linear-env` | c · K · (L + 1) · (n + 1) | As `linear`, times a factor for the values that variables hold |
+
+K is the largest number of different combinations of variable values with which the parser reaches one position. L is
+the length of the longest string in a variable that the parse copies or compares, and 0 when no variable holds a string.
+L can be as long as the input. So `linear-env` can be quadratic, as when a variable holds half of the input and a
+predicate measures it at each later position, and it can be worse when K grows with the input too.
+
+The class `linear` also shows a **budget**, a bound on the
+[compute units](../../spec/runtime/parsing.md#compute-units) with constants that the linter derives from the grammar, as
+in `at most 30 * n + 32 compute units`. The proof covers the form of the bound; the constants are checked by tests. The
+budget is usually far above what a parse spends, and it changes no limit.
+
+**Steps, time and memory.** The promises count steps that the specification defines, and hold for compute units, which
+are the same on every backend. Outside a `Document`, a backend is required to take time in proportion to the steps, and
+the memory that a parse allocates is at most in proportion to the steps plus the input. No class promises a number of
+seconds or bytes.
+
+**Kinds of parses.**
+
+| Parse | What the promises cover |
+|:--|:--|
+| Whole input | The cost and the compute units |
+| Stream | The cost, with the total length of the texts that `text` takes added to the bound |
+| `Document`, after any edits | The compute units. The work that they do not count, such as looking through the results that earlier parses left, has no such bound |
+| With missing-token insertion | Nothing |
+
+**A premise that not every grammar meets.** The proof assumes that a parser stores the results of certain rules that
+call no other rule, and parsers do not store them yet. An example is a rule that repeats without an upper bound and has
+an action, as `rule word = x:[a-z]+ => text($x)`, or an Operators Rule that calls no rule.
+[Classification](../../spec/runtime/parsing.md#classification) defines them as threshold rules and names the exceptions.
+When the start rule reaches one that is no exception, the promise can leave out the cost of evaluating these rules, and
+the linter does not say so. Keep the compute limit on, which stops a parse of any class.
 
 ## Reporting Commit Sites
 
@@ -173,9 +219,8 @@ A grammar with no commit site reads correctly from a reader, but keeps all of it
 
 ## Declaring Linear Cost
 
-`-classify` reports the cost; `@linear` requires it. On the package clause it declares that parsing from every start
-rule costs linear time, and compiling the grammar fails with an error at each cause or reason that the classifier
-cannot rule out, so the grammar stays linear as it changes. The same grammar as above, declared linear:
+`-classify` reports the class; `@linear` requires the class `linear`. On the package clause it declares it for every
+start rule, and compiling the grammar fails with an error at each cause or reason that the classifier cannot rule out, so the grammar stays linear as it changes. The same grammar as above, declared linear:
 
 <!-- example: error -->
 ```sxir
@@ -212,7 +257,8 @@ are the errors.
 
 `@linear` promises what the class Linear promises, and a parse with missing-token insertion is outside that promise:
 insertion keeps fewer memo results and records, so an editor parse that recovers by inserting tokens can cost more than
-linear time even in a grammar declared `@linear`. The exact rules are in [Declared Linear Cost](../../spec/language/grammar-files.md#declared-linear-cost).
+linear steps even in a grammar declared `@linear`. [What the Classes Promise](#what-the-classes-promise) lists the other
+premises. The exact rules are in [Declared Linear Cost](../../spec/language/grammar-files.md#declared-linear-cost).
 
 ## From Go
 
