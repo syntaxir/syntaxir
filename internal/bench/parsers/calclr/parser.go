@@ -2012,7 +2012,7 @@ func u5(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[5]) {
+	if p.StrictHit(rules[5], 0) || !p.FirstCall(rules[5]) {
 		return p.CallMemo(trules[5], v5)
 	}
 	return v5(p)
@@ -2305,7 +2305,7 @@ func u9(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if !p.FirstCall(rules[9]) {
+	if p.StrictHit(rules[9], 0) || !p.FirstCall(rules[9]) {
 		return p.CallMemo(trules[9], i9)
 	}
 	start := p.Pos

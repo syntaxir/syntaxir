@@ -107,6 +107,14 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
+	// shared is the memory of a batch parse's strict pass that its recovery pass keeps reachable
+	// through the entries the strict pass handed to it (Parser.handStrictEntries): their keys and
+	// expectations, the records of a typed table, and the storage of the strict pass's values when an
+	// entry holds one. sharedValues reports that the parse counts the storage of the strict pass's
+	// values (strictValueBytes), which the handed entries and the checkpoint the recovery pass resumes
+	// from (Parser.strictKept) may both keep, once. releasePass keeps both.
+	shared       uint64
+	sharedValues bool
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or
@@ -450,28 +458,111 @@ func (p *Parser) memoGet(rule, pos, min int, key []any, docOnly bool) *memoEntry
 	return p.memo.get(rule, pos, min, key)
 }
 
-// strictLookup is the lookup of the recovery pass of a Document, which reads the strict pass's memo
-// (strictMemo), after the call of the rule r found no entry to reuse in its own memo: e, the entry
-// that memoGet found there, if any, with the key of memoGet. It returns the entry of the strict memo
-// for a pass-independent rule (passIndependent), with the edits that it does not account for yet
-// applied to a copy (strictAdvanced), and whether the call reuses it. A miss returns e, never an entry
-// of the strict memo.
+// AnswersDeferred reports whether the strict memo that the pass reads may answer a call of the rule r
+// whose memoization is deferred (DeferredAnswer): in the recovery pass of a batch parse, which defers
+// (deferMemo), for an adoptable rule (adopts) that makes no value or whose program has no
+// left-recursion cycle (Rule.deferredAnswers, Rule.deferredAnswersIns). A growth compares the values
+// of two steps, and a second value from one strict entry would be the same object where two evaluations
+// build two (spec/runtime/parsing.md#pass-independent-rules).
 //
-// The read changes nothing in the strict memo, so that the strict pass of a later parse finds what it
-// would find with recovery off (spec/runtime/documents.md#recovery): the recovery pass stores nothing
-// there and leaves each entry's positions, edit generation and value shift as the strict pass left
-// them. It compares at most memoScan entries that do not lag and then misses, using and building no
-// index; like any lookup it may unlink the lagging entries it passes, which no lookup finds.
-func (p *Parser) strictLookup(r *Rule, e *memoEntry, rule, pos, min int, key []any, docOnly bool) (*memoEntry, bool) {
-	if !p.passIndependent(r) {
+// AnswersDeferred is for generated parsers; not a stable API.
+func (p *Parser) AnswersDeferred(r *Rule) bool { return p.strictMemo != nil && p.answersDeferred(r) }
+
+// answersDeferred is AnswersDeferred for a pass that reads a strict memo.
+func (p *Parser) answersDeferred(r *Rule) bool {
+	if !p.deferMemo || r.strictId < 0 {
+		return false
+	}
+	if p.Inserting() {
+		return r.deferredAnswersIns
+	}
+	return r.deferredAnswers
+}
+
+// DeferredAnswer answers the deferred call of the rule r at binding level min at the position from the
+// strict memo, for a rule that AnswersDeferred accepts, and reports with hit whether an entry answers
+// it. It stores nothing: the recovery pass keeps the memo that it would have if it evaluated the call,
+// whose evaluation leaves nothing behind but its result.
+//
+// DeferredAnswer is for generated parsers; not a stable API.
+func (p *Parser) DeferredAnswer(r *Rule, min int) (v *valueimpl.Node, ok, hit bool) {
+	e := p.strictAnswer(r, p.Pos, min, p.memoEnv(r))
+	if e == nil {
+		return nil, false, false
+	}
+	p.Observation.memoHit()
+	p.documentTouch(int(e.examined))
+	p.MergeExpected(int(e.far), e.exps())
+	if !e.ok {
+		return nil, false, true
+	}
+	p.Pos = int(e.end)
+	return e.node, true, true
+}
+
+// strictAnswer returns the entry of the strict memo that a batch or stream parse handed to its recovery
+// pass for the key of the call of the rule r at pos, if it answers the call, and nil otherwise. The
+// lookup finds an entry however long the chain at the position is (memoGetIn).
+func (p *Parser) strictAnswer(r *Rule, pos, min int, key []any) *memoEntry {
+	if pos -= p.strictBase; pos < 0 {
+		return nil // below the floor of a stream's strict memo
+	}
+	if s := p.memoGetIn(p.strictMemo, r.strictId, pos, min, key, false, false); s != nil && (!s.silent || p.Silent > 0) {
+		return s
+	}
+	return nil
+}
+
+// strictLookup is the lookup of a recovery pass in the strict pass's memo (strictMemo), after the call
+// of the rule r found no entry in its own memo that is still valid: e is what memoGet returned there,
+// with the key of memoGet, which holds the ID of the rule in the program of the pass where the strict
+// memo holds strictId. It returns the entry that the call reuses, and whether there is one. A miss
+// returns e, never an entry of the strict memo.
+//
+// The recovery pass of a Document answers the call of a rule that it reads (readsStrict) from the
+// strict entry and stores nothing. The read changes nothing in the strict memo, so that the strict
+// pass of a later parse finds what it would find with recovery off
+// (spec/runtime/documents.md#recovery): the edits that the entry does not account for yet are applied
+// to a copy (strictAdvanced). It compares at most memoScan entries that do not lag and then misses,
+// using and building no index; like any lookup it may unlink the lagging entries it passes, which no
+// lookup finds.
+//
+// The recovery pass of a batch or stream parse adopts the entry of an adoptable rule (adopts), so that
+// it goes on with the memo that an evaluation of the call would leave (adopt).
+func (p *Parser) strictLookup(r *Rule, e *memoEntry, pos, min int, key []any, docOnly bool) (*memoEntry, bool) {
+	if p.Document != nil {
+		if p.readsStrict(r) {
+			if s := p.memoGetIn(p.strictMemo, r.strictId, pos, min, key, docOnly, true); s != nil {
+				if c, ok := p.strictAdvanced(s); ok {
+					return c, true
+				}
+			}
+		}
 		return e, false
 	}
-	if s := p.memoGetIn(p.strictMemo, rule, pos, min, key, docOnly, true); s != nil {
-		if c, ok := p.strictAdvanced(s); ok {
-			return c, true
+	if e == nil && adopts(r, p.Inserting()) {
+		if s := p.strictAnswer(r, pos, min, key); s != nil {
+			return p.adopt(r, s, pos, min, key), true
 		}
 	}
 	return e, false
+}
+
+// adopt stores in the memo of a recovery pass the entry that the evaluation of the call of the rule r
+// at pos would store, with the result of the strict entry s and the lookahead state of the call, and
+// returns it. An entry of a call in a lookahead holds no expectations, as such a call records none.
+func (p *Parser) adopt(r *Rule, s *memoEntry, pos, min int, key []any) *memoEntry {
+	e := p.memo.alloc()
+	e.node, e.next = s.node, nil
+	e.reset(memoSide{ok: s.ok, end: s.end, silent: p.Silent > 0})
+	e = p.memoPut(r.Id, pos, min, key, false, e)
+	e.far = int32(pos)
+	if !e.silent {
+		e.far = s.far
+		e.setExps(&p.memo.sides, s.exps())
+	}
+	e.examined, e.from = s.examined, s.from
+	return e
 }
 
 // strictAdvanced returns the entry s of the strict memo with the Document edits that it does not
@@ -495,13 +586,27 @@ func (p *Parser) strictAdvanced(s *memoEntry) (*memoEntry, bool) {
 	return c, c.vgen() == p.gen || p.advanceEntry(c, p.edits)
 }
 
+// readsStrict reports whether the call of the rule r of the recovery pass of a Document reads the
+// entries of the strict memo under the ID of its rule in the strict program (strictId): the strict
+// program has a rule of its form, and both are pass-independent (passIndependent).
+func (p *Parser) readsStrict(r *Rule) bool {
+	inserting := p.Inserting()
+	return r.strictId >= 0 && passIndependent(r, inserting) && (r.strict == nil || passIndependent(r.strict, inserting))
+}
+
+// adopts reports whether the recovery pass of a batch or stream parse, which inserts missing tokens
+// when inserting is set, takes the results of the rule r from the strict pass: the rule is adoptable in
+// such a pass (Rule.adoptable, Rule.adoptableIns), and the strict program has a rule of its form.
+func adopts(r *Rule, inserting bool) bool {
+	return r.strictId >= 0 && (inserting && r.adoptableIns || !inserting && r.adoptable)
+}
+
 // passIndependent reports whether the rule r of a recovery pass computes the same results in the
-// strict pass: it reaches no #recover that can fail (Rule.Recovers) and, in a parse that inserts
-// missing tokens, no #missing (Rule.Missing). The rule of the strict program at its position has the
-// same name and value form, since the tables of both programs list the rules in the same order
-// (SetStrict), so its entries are under the same rule ID.
-func (p *Parser) passIndependent(r *Rule) bool {
-	return !r.Recovers && !(r.Missing && p.Inserting())
+// strict pass, in a parse that inserts missing tokens when inserting is set: it reaches no #recover
+// that can fail (Rule.Recovers) and, in a parse that inserts missing tokens, no #missing
+// (Rule.Missing).
+func passIndependent(r *Rule, inserting bool) bool {
+	return !r.Recovers && !(r.Missing && inserting)
 }
 
 // memoGetControlled is memoGet under a memory limit. The lookup charges nothing: the call paid for

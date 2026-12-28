@@ -283,9 +283,10 @@ func (p *Parser) SkipCalls(exp ExpID, rules ...*Rule) {
 
 // skipCalls makes the effects that the calls of rules make when the first terminal of the last
 // fails at the position with the expectation exp, as the evaluation makes them (Call): each call counts its unit, and a call of a memoized rule the units of its key, checked
-// where the evaluation checks them. A memoized rule records its first call (FirstCall). Unless that
-// defers its memoization, an entry that answers the call ends it, merging the entry's expectations,
-// and the calls it would make are not made; otherwise the rest of the calls run in a record of
+// where the evaluation checks them. A memoized rule records its first call (FirstCall), unless the
+// strict memo of a recovery pass answers the call (StrictHit). Unless that defers its memoization,
+// an entry that answers the call, in the memo of the parse or in the strict memo, ends it, merging
+// the entry's expectations, and the calls it would make are not made; otherwise the rest of the calls run in a record of
 // their own, and the call stores the failure entry with that record's expectations, after those of
 // the calls inside it. The failing terminal records exp. The calls are outside every left-recursion
 // context, and outside Documents: a Document's guards skip no call of a rule that it memoizes.
@@ -304,13 +305,17 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 		return
 	}
 	p.KeyUnits(r)
-	if p.FirstCall(r) {
+	if !p.StrictHit(r, 0) && p.FirstCall(r) {
 		p.skipCalls(rules[1:], exp)
 		return
 	}
 	start := p.Pos
 	env := p.memoEnv(r)
-	if e := p.memoGet(r.Id, start, 0, env, false); e != nil && (!e.silent || p.Silent > 0) {
+	e := p.memoGet(r.Id, start, 0, env, false)
+	if e == nil && p.strictMemo != nil {
+		e, _ = p.strictLookup(r, nil, start, 0, env, false)
+	}
+	if e != nil && (!e.silent || p.Silent > 0) {
 		p.MergeExpected(int(e.far), e.exps())
 		return
 	}
@@ -357,13 +362,17 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 		return
 	}
 	p.KeyUnits(r)
-	if p.FirstCall(r) {
+	if !p.StrictHit(r, 0) && p.FirstCall(r) {
 		p.skipCalls(rules[1:], exp)
 		return
 	}
 	start := p.Pos
 	env := p.memoEnv(r)
-	if e := p.memoGet(r.Id, start, 0, env, false); e != nil && (!e.silent || p.Silent > 0) {
+	e := p.memoGet(r.Id, start, 0, env, false)
+	if e == nil && p.strictTyped != nil {
+		e, _ = p.strictLookup(r, nil, start, 0, env, false)
+	}
+	if e != nil && (!e.silent || p.Silent > 0) {
 		p.MergeExpected(int(e.far), e.exps())
 		return
 	}

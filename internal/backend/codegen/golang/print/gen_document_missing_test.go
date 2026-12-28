@@ -57,7 +57,7 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 		}
 		return src
 	}
-	cases := codegentest.IncrementalInsertionCorpus()
+	cases := append(codegentest.IncrementalInsertionCorpus(), backtrackedInsertionCase)
 	lib := codegentest.LibCopyWith(t, everyRun, nil)
 	for _, m := range generatedDocumentInsertionMismatches(t, goBin, lib, cases, true, false) {
 		t.Error(m)
@@ -79,6 +79,15 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 		t.Error("runs that ignore insertions: every generated Document parse matched the parse from scratch")
 	}
 }
+
+// backtrackedInsertionCase has elements whose first alternative inserts and then backtracks: the element
+// recovers no error but takes an attempt of the limit. Each text fails without insertion, so only the
+// recovery pass inserts, and the edit adds an element, after which a parse from scratch reaches the
+// limit of two at the final insertion. A recovery pass that reused the element of the first text would
+// not count its attempt and insert where the parse from scratch stops.
+var backtrackedInsertionCase = codegentest.Case{Name: "backtracked insertion",
+	Src:    "rule main = item* \"z\" \";\" #missing $$\nrule item = \"a\" \";\" #missing \"x\" / \"a\" \"y\"",
+	Inputs: []string{"ayz", "ayayz"}}
 
 // documentEdit is an edit of a Document, in its position unit. Texts are bytes, which JSON keeps
 // when they are not UTF-8.

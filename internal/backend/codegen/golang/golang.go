@@ -281,7 +281,9 @@ func (d *Decision) hasTable(table string) bool {
 // enabled runs, and the strict table, which a strict-only stream parse runs. Every table that a batch
 // parse of a start rule with a #stream repetition runs has its stream body when that parse may
 // recover, as its recovery pass resumes from the checkpoint of the strict pass
-// (spec/runtime/streaming.md#recovery-in-a-stream): the typed tables and the Node tables of a parser
+// (spec/runtime/streaming.md#recovery-in-a-stream), or when a rule calls the start rule again, as the
+// parse's own call walks the repetition outside the run site that the nested calls walk
+// (spec/runtime/parsing.md#run-sites): the typed tables and the Node tables of a parser
 // with Node parses for every such start rule, which ParseRule and ParseRuleValue parse, and the tables
 // of the recognizer, which record and replay the checkpoints alone, for the start rule of Recognize.
 func (d *Decision) streamStarts(s tableSpec) []*common.Rule {
@@ -290,18 +292,18 @@ func (d *Decision) streamStarts(s tableSpec) []*common.Rule {
 		if !d.Prog.ByName[name].Stream {
 			continue
 		}
-		start, recovers := name == d.Start.Name, d.startRecovers(name)
+		start, runs := name == d.Start.Name, d.startRecovers(name) || s.prog.ByName[name].Rec
 		if !start && d.defaultStreamOnly {
 			continue
 		}
 		var has bool
 		switch s.table {
 		case "rules", "insRules", "strictRules":
-			has = start && d.Opts.Stream || recovers && !print.NoNodeRules(d.Opts)
+			has = start && d.Opts.Stream || runs && !print.NoNodeRules(d.Opts)
 		case "trules", "insTrules", "strictTrules":
-			has = recovers
+			has = runs
 		case "recRules", "insRecRules", "strictRecRules":
-			has = start && recovers
+			has = start && runs
 		}
 		if has {
 			starts = append(starts, s.prog.ByName[name])

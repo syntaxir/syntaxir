@@ -33,11 +33,11 @@ type Func struct {
 	Slots []core.Slot
 	Build bool
 	// Stream lowers the #stream repetition (core.Stream) of a framed function as the repetition of the
-	// body of the start rule that the top call of a stream parse runs, and of a parse that keeps or
-	// resumes checkpoints (Options.Checkpoints). In the Node table it delivers its elements in a stream
+	// body of the start rule that the top call of a parse runs, outside the run site of the
+	// repetition. In the Node table it delivers its elements in a stream
 	// parse: it hands each committed element to the callback instead of gathering it, when the
-	// invocation streams (StreamOn), and gathers it otherwise. The typed table delivers nothing (a typed
-	// stream parse converts the elements of the Node table), and lowers it only with checkpoints.
+	// invocation streams (StreamOn), and gathers it otherwise. The typed table delivers nothing: a typed
+	// stream parse converts the elements of the Node table.
 	Stream bool
 	// Fallback is, for a flat function, the function that the table runs in its place if the
 	// function is refused (Unit.Refuse), or nil if the rule has none.

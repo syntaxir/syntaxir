@@ -15,10 +15,11 @@ import (
 // beginning of the input, in a stream parse, where the input before the commit point is gone, and in
 // every batch parse of the rule alike, so that a stream delivers the elements of the batch parse.
 //
-// The top call of a pass that keeps or resumes checkpoints runs the stream body of the rule (Rule.top,
-// TRule.top), the body that delivers the elements in a stream and that records and replays the
-// checkpoint; a batch parse delivers nothing, and the body gathers the elements as the rule's own body
-// does. The stream body of a typed rule only records and replays: a typed stream parse converts the
+// The top call of a pass runs the stream body of the rule (Rule.top, TRule.top), the body that delivers
+// the elements in a stream and that records and replays the checkpoint; a batch parse delivers nothing,
+// and the body gathers the elements as the rule's own body does. The stream body walks rho outside the
+// run site of rho, in every form and pass of a parse, with recovery on or off, so that each counts the
+// same units (spec/runtime/parsing.md#run-sites). The stream body of a typed rule only records and replays: a typed stream parse converts the
 // elements of the Node stream body. The checkpoint holds Node values in a Node parse and typed values
 // in a typed one. The resume
 // re-enters the start rule's body at its original start and walks the path from the body to rho: a
@@ -33,7 +34,8 @@ import (
 type checkpointMode uint8
 
 const (
-	// checkpointNone: the parse keeps no checkpoint.
+	// checkpointNone: the pass keeps no checkpoint, or its streaming repetition has taken the state of
+	// the commit point.
 	checkpointNone checkpointMode = iota
 	// checkpointRecord: the strict pass records the checkpoint at each commit point.
 	checkpointRecord
@@ -81,20 +83,27 @@ type checkpointItem struct {
 	end int
 }
 
-// SetStreamBody makes the top call of r, in a pass that keeps or resumes checkpoints, run body, the
-// copy of r that the stream parses of r run, whose own top call runs itself.
+// SetStreamBody makes the top call of r run body (Rule.forTop), the copy of r that the stream parses of
+// r run, whose own top call runs itself.
 //
 // SetStreamBody is for generated parsers; not a stable API.
 func SetStreamBody(r, body *Rule) { r.top, body.top = body, body }
 
-// forTop returns the rule that the top call of a parse from r runs on p: its stream body when the
-// pass keeps or resumes checkpoints, and r otherwise.
+// forTop returns the rule that the top call of a parse from r runs on p: its stream body when r has one
+// (Parser.topBody), and r otherwise.
 func (r *Rule) forTop(p *Parser) *Rule {
-	if p.ckpt.mode != checkpointNone && r.top != nil {
+	if r.top != nil && p.topBody() {
 		return r.top.forParse(p)
 	}
 	return r.forParse(p)
 }
+
+// topBody reports whether the top call of a pass on p runs the stream body of a start rule that has
+// one: always, except in a pass of a Document that keeps and resumes no checkpoint, whose top call
+// resumes the run of the streaming repetition instead (spec/runtime/parsing.md#run-sites). A start rule
+// that no rule calls has a stream body only where a pass delivers elements or keeps checkpoints: its
+// one call makes the only walk of the repetition, which a run site counts and keeps as no site does.
+func (p *Parser) topBody() bool { return p.ckpt.mode != checkpointNone || p.runs == nil }
 
 // keepCheckpoints makes the strict pass on p of a parse from r record the checkpoint of the top call
 // of r at each commit point, if a recovery pass follows it when it fails with a syntax error
@@ -145,18 +154,28 @@ func (p *Parser) evaluatesTop(rule int32, ok bool, end int32) bool {
 
 // strictKept returns the memory of the strict pass on p that the checkpoint ck keeps reachable for
 // the recovery pass (checkpoints.kept), when the parse counts memory: the bytes of ck, and, if it
-// holds a value, the chunks that the strict pass took and the values it counted itself, any of which
-// a value may keep. p is still attached to the control (attachMemory).
+// holds a value, the storage of the strict pass's values (strictValueBytes), unless the entries that
+// the strict pass handed to the recovery pass count it already (BudgetControl.sharedValues). p is
+// still attached to the control (attachMemory).
 func (p *Parser) strictKept(ck *streamCheckpoint) uint64 {
 	c := p.Control.memoryControl()
 	if c == nil || c.memP != p {
 		return 0
 	}
 	n := ck.bytes()
-	if ck.holdsValues() {
-		n = saturatingAdd(n, saturatingAdd(p.memUsed+p.memKept, c.values))
+	if ck.holdsValues() && !c.sharedValues {
+		n = saturatingAdd(n, p.strictValueBytes(c))
+		c.sharedValues = true
 	}
 	return n
+}
+
+// strictValueBytes returns the storage of the values of the strict pass on p, which a value that the
+// recovery pass reads may keep: the chunks that the pass took and the values that c counted itself,
+// with what the commits of a stream let go of that a memo entry may still reference
+// (memoryCounts.pending).
+func (p *Parser) strictValueBytes(c *BudgetControl) uint64 {
+	return saturatingAdd(p.memUsed+p.memKept, saturatingAdd(c.values, c.pending))
 }
 
 // keptBytes returns the memory that the checkpoint of the parse keeps of its strict pass
@@ -318,9 +337,8 @@ func (p *Parser) resumeStream(max int) (count int, ended bool) {
 	return ck.count, ck.empty || max >= 0 && ck.count >= max
 }
 
-// SetTStreamBody makes the top call of the typed rule r, in a pass that keeps or resumes
-// checkpoints, run body, the copy of r whose body records and replays them, whose own top call runs
-// itself.
+// SetTStreamBody makes the top call of the typed rule r run body (callTop), the copy of r with its
+// stream body, whose own top call runs itself.
 //
 // SetTStreamBody is for generated parsers; not a stable API.
 func SetTStreamBody(r, body *TRule) { r.top, body.top = body, body }
@@ -338,9 +356,10 @@ func TraceTRule(r *TRule) *TRule {
 }
 
 // keepStrictPass makes the memory count of the recovery pass on q, which resumes from a checkpoint
-// of the strict pass on p, hold what p holds (checkpoints.kept): a typed parse keeps p, whose arenas
-// and the chunks of ext hold the typed values of the checkpoint, until it ends. p is still attached
-// to the control.
+// of the strict pass on p or reads typed entries with values that p handed to it
+// (TParser.handStrictEntries), hold what p holds (checkpoints.kept): a typed parse keeps p, whose
+// arenas and the chunks of ext hold those typed values, until it ends. p is still attached to the
+// control.
 func (q *TParser) keepStrictPass(p *TParser) {
 	c := p.Control.memoryControl()
 	if c == nil || c.memT != p {
@@ -376,9 +395,9 @@ func (p *TParser) keepCheckpoints(r *TRule, recovers bool) {
 }
 
 // callTop is Parser.callTop for the typed rule r, which a typed entry point runs through its Entry
-// outside the passes that keep or resume checkpoints.
+// when the top call runs no stream body.
 func (p *TParser) callTop(r *TRule) (any, bool) {
-	if p.ckpt.mode != checkpointNone && r.top != nil {
+	if r.top != nil && p.topBody() {
 		r = r.top.forParse(p.Parser)
 	} else if r.Entry != nil {
 		return r.Entry(p)

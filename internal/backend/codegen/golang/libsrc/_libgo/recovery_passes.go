@@ -3,6 +3,7 @@ package libgo
 import (
 	"fmt"
 	"math"
+	"unsafe"
 
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
@@ -13,8 +14,9 @@ import (
 // insertion and with every #recover inert (Parser.Strict). If the strict pass succeeds, or stops with
 // an error other than a syntax error, its outcome is the parse's. If it fails with a syntax error, the
 // recovery pass runs on a fresh parser over the same input: the rules that the parse runs without the
-// strict pass (forMissing), with the whole missing-token limit, a fresh memo and fresh records, under
-// the same budget control, whose units continue from the strict pass. A recovery pass that fails
+// strict pass (forMissing), with the whole missing-token limit, a memo of its own and fresh records,
+// under the same budget control, whose units continue from the strict pass. A batch parse hands the
+// recovery pass the entries of the strict memo that it can read (Parser.handStrictEntries). A recovery pass that fails
 // with a syntax error, or that the missing-token limit stops, leaves the strict pass's error, and
 // one that succeeds carries the strict pass's error as its first diagnostic (passOutcome). A parse
 // whose options turn recovery off (WithoutRecovery) runs the strict pass alone; any other parse is
@@ -67,14 +69,16 @@ func strictOnly(o parseOptions) passKind {
 }
 
 // SetStrict makes each rule of rules run as the rule of the same name and value form of strict, the
-// table of the strict program of their grammar, in the strict passes (forStrict). The strict program
-// is the grammar compiled again with the rule flags of its strict pass (check.Model.StrictFlags), so
-// its tables have the rules of the grammar, in the order of rules, and the value-free twins that its
-// rules call, which may differ from those of rules: a rule that is a left-recursion leader in one
-// program only has a twin in the other, and the twins that follow take other IDs. A twin that the
-// strict program has no rule of the same form for runs the rule of its name in its strict pass. A
-// grammar whose strict pass has the rule flags of its program has no strict table, and its strict
-// passes run rules.
+// table of the strict program of their grammar, in the strict passes (forStrict), and read the
+// entries of that rule in the memo of a strict pass (strictId), as do the rules of the insertion
+// program that the rules run in the missing-token mode (SetInsertion, which the parser sets up
+// first). The strict program is the grammar compiled again with the rule flags of its strict pass
+// (check.Model.StrictFlags), so its tables have the rules of the grammar, in the order of rules, and
+// the value-free twins that its rules call, which may differ from those of rules: a rule that is a
+// left-recursion leader in one program only has a twin in the other, and the twins that follow take
+// other IDs. A twin that the strict program has no rule of the same form for reads no entry of the
+// strict pass, and its strict pass runs the rule of its name. A grammar whose strict pass has the
+// rule flags of its program has no strict table, and its strict passes run rules.
 //
 // SetStrict is for generated parsers; not a stable API.
 func SetStrict(rules, strict []*Rule) {
@@ -90,14 +94,21 @@ func SetStrict(rules, strict []*Rule) {
 			named[s.Name] = s
 		}
 	}
-	for _, r := range rules {
+	link := func(r *Rule) {
+		r.strictId = -1
 		s, ok := forms[form{r.Name, r.Novalue}]
-		if !ok {
-			if s, ok = named[r.Name]; !ok {
-				panic(fmt.Sprintf("internal error: the strict table has no rule %s", r.Name))
-			}
+		if ok {
+			r.strictId = s.Id
+		} else if s, ok = named[r.Name]; !ok {
+			panic(fmt.Sprintf("internal error: the strict table has no rule %s", r.Name))
 		}
 		r.strict = s
+	}
+	for _, r := range rules {
+		link(r)
+		if r.ins != nil {
+			link(r.ins)
+		}
 	}
 }
 
@@ -200,6 +211,182 @@ func runRecoveryPass(strictErr *sxirvalue.SyntaxError, run func() error) (err er
 		}
 	}()
 	return run()
+}
+
+// strictReads reports, by the rule IDs of the strict program, the rules whose entries of the strict
+// memo the recovery pass of a batch parse reads, which runs the rule rec with the options o: the rules
+// of the strict program for the rules of its table that read them (readsStrict), which compute in the
+// strict pass what they compute in the recovery pass (spec/proofs/strict-first.md, Lemma 2). It
+// returns nil when there is none.
+func strictReads(rec *Rule, o parseOptions) []bool {
+	inserting := usedFeatures&featureMissing != 0 && o.missingTokens > 0 && rec.g.HasMissing
+	var read []bool
+	for _, r := range rec.g.rules {
+		if r == nil || !readsStrict(r, inserting) {
+			continue
+		}
+		if r.strictId >= len(read) {
+			read = append(read, make([]bool, r.strictId+1-len(read))...)
+		}
+		read[r.strictId] = true
+	}
+	return read
+}
+
+// reads reports whether read, the result of strictReads, holds the rule of ID rule.
+func reads(read []bool, rule int32) bool { return int(rule) < len(read) && read[rule] }
+
+// handStrictEntries gives q, the parser of the recovery pass of a batch or stream parse that runs the
+// rule rec with the options o after the strict pass that ended on p, the entries of p's memo that the
+// recovery pass may read (strictMemo, strictLookup): those of the rules that strictReads reports, at
+// or after the floor of p's memo (memoFloor), which the recovery pass of a stream never reads below:
+// it resumes at the last commit point, past the floor. They are copied into a table of their own,
+// which q reads and never stores in, with records and sets of expectations of their own, so that the
+// storage of p's memo, of its other entries and of its first-call records goes with p's scratch
+// (release). The dependency memo keeps the results that read a growing seed in the contexts of its
+// growths, never in the table, so none passes over. A table without entries is not handed over.
+//
+// The memory of the handed entries stays counted: the table by its own count, which memoryUsed reads
+// through q, and the keys and the copied expectations of the entries, and the storage of the strict
+// pass's values when an entry holds one, in the control's shared count (chargeHanded).
+func (p *Parser) handStrictEntries(q *Parser, rec *Rule, o parseOptions) {
+	read := strictReads(rec, o)
+	base, ok := p.memoFloor()
+	if read == nil || !ok {
+		return
+	}
+	t := &memoTable{}
+	var held handedBytes
+	values := false
+	for i, e := range p.memo.slots { // the slot i holds the entries at base+i
+		for ; e != nil; e = e.next {
+			if !reads(read, e.rule) {
+				continue
+			}
+			n := t.alloc()
+			n.node = e.node
+			held.adopt(&n.memoSide, &e.memoSide, &t.sides)
+			t.put(int(e.rule), i, int(e.min), e.key(), n, nil, p.memoPositions())
+			values = values || e.node != nil
+		}
+	}
+	if held.entries == 0 {
+		return
+	}
+	q.strictMemo, q.strictBase = t, base
+	p.chargeHanded(held.bytes, values)
+}
+
+// handStrictEntries is Parser.handStrictEntries for a typed batch parse, the only typed parse that
+// hands entries over: it gives q the typed entries of p's memo that the recovery pass may read,
+// copied into chains of their own (strictTyped), and reports whether one holds a value, which may be
+// in the arenas of p: the parse then keeps p until it ends (keepStrictPass). The control's shared
+// count holds the chains and their records besides what Parser.handStrictEntries counts.
+func (q *TParser) handStrictEntries(p *TParser, rec *Rule, o parseOptions) (values bool) {
+	read := strictReads(rec, o)
+	if base, ok := p.memoFloor(); read == nil || p.TypedDocument != nil || !ok || base != 0 {
+		return false
+	}
+	count := 0
+	for _, e := range p.memoSlots {
+		for ; e != nil; e = e.next {
+			if reads(read, e.rule) {
+				count++
+			}
+		}
+	}
+	if count == 0 {
+		return false
+	}
+	entries := make([]tmemoEntry, count)
+	slots := make([]*tmemoEntry, len(p.memoSlots)) // a batch parse's memo has no gap
+	var held handedBytes
+	var sides memoSides
+	k := 0
+	for pos, e := range p.memoSlots {
+		link := &slots[pos]
+		for ; e != nil; e = e.next {
+			if !reads(read, e.rule) {
+				continue
+			}
+			n := &entries[k]
+			k++
+			n.val = e.val
+			held.adopt(&n.memoSide, &e.memoSide, &sides)
+			*link, link = n, &n.next
+			values = values || e.val != nil
+		}
+	}
+	q.strictTyped = &typedDocumentState{slots: slots}
+	held.bytes = saturatingAdd(held.bytes, uint64(len(slots))*ptrBytes+uint64(count)*uint64(unsafe.Sizeof(tmemoEntry{}))+sides.bytes)
+	p.chargeHanded(held.bytes, values)
+	return values
+}
+
+// memoFloor returns the position of the first slot of the memo of p, whose slot i holds the entries
+// at that position plus i: 0 for a batch parse, of a string or of the whole input of a reader, and the
+// position of the last prune for a stream (streamInput.memoBase). ok is false for a Document, whose
+// slots have a gap.
+func (p *Parser) memoFloor() (base int, ok bool) {
+	if p.Document != nil {
+		return 0, false
+	}
+	if p.Stream != nil {
+		return p.Stream.memoBase, true
+	}
+	return 0, true
+}
+
+// handedBytes counts the entries that a strict pass hands to its recovery pass and the bytes that
+// they keep besides their table: each key once, and the sets of expectations copied for them.
+type handedBytes struct {
+	entries int
+	bytes   uint64
+	keys    map[*any]struct{}
+}
+
+// adopt makes m, the record of a handed entry, the record of x, an entry of the strict memo, with
+// records from s and a set of expectations of its own: those of x are in the scratch of the strict
+// pass (Keep's arena), which the next parse of its parser reuses. The errors that x recovered and its
+// key are not scratch.
+func (h *handedBytes) adopt(m, x *memoSide, s *memoSides) {
+	h.entries++
+	*m = *x
+	m.x, m.exp, m.form, m.present = nil, 0, 0, 0
+	exps := x.exps()
+	if len(exps) > 1 {
+		exps = append([]ExpID(nil), exps...)
+		h.bytes = saturatingAdd(h.bytes, uint64(len(exps))*expIDBytes)
+	}
+	m.setExps(s, exps)
+	m.setPresentSet(s, x.presentSet())
+	m.setRecs(s, x.recs())
+	if x.envN != 0 {
+		if h.keys == nil {
+			h.keys = map[*any]struct{}{}
+		}
+		if _, met := h.keys[x.envp]; !met {
+			h.keys[x.envp] = struct{}{}
+			h.bytes = saturatingAdd(h.bytes, uint64(x.envN)*anyBytes)
+		}
+	}
+}
+
+// chargeHanded counts in the control of the parse, until it ends, the memory n that the entries that
+// the strict pass on p handed to its recovery pass keep besides their table, and, when one holds a
+// value (values), the storage of the strict pass's values (strictValueBytes), unless the checkpoint
+// that the recovery pass resumes from counts it already (BudgetControl.sharedValues). p is still
+// attached to the control.
+func (p *Parser) chargeHanded(n uint64, values bool) {
+	c := p.Control.memoryControl()
+	if c == nil || c.memP != p {
+		return
+	}
+	if values && !c.sharedValues {
+		n = saturatingAdd(n, p.strictValueBytes(c))
+		c.sharedValues = true
+	}
+	c.shared = saturatingAdd(c.shared, n)
 }
 
 // passUnits is the counter of a strict pass that has ended, which the recovery pass after it continues
