@@ -634,6 +634,14 @@ func TestClassifyCarriedGrowth(t *testing.T) {
 		{"tree carried in a lookahead", "rule main = S $$\nrule S = &R S \"q\" / \"y\"\nrule R = R \"q\" / S\n", true},
 		// The growth of R fails at "!" and S grows by its next alternative.
 		{"tree carried before a growing alternative", "rule main = S $$\nrule S = R \"!\" / S \"q\" / \"y\"\nrule R = R \"q\" / S\n", true},
+		// R can take the result of S after something that matched nothing and through a rule that
+		// is not a leader.
+		{"tree carried after a call that matches nothing", "rule main = S $$\nrule S = R \"!\" / S \"q\" / \"y\"\nrule R = R \"q\" / T S\nrule T = \"-\"?\n", true},
+		{"tree carried through a member", "rule main = S $$\nrule S = R \"!\" / S \"q\" / \"y\"\nrule R = R \"q\" / P\nrule P = T S\nrule T = \"-\"?\n", true},
+		// S grows after its alternative failed, by what follows the choice.
+		{"tree carried before a choice that matches nothing", "rule main = S $$\nrule S = (R \"!\" / \"\") S \"q\" / \"y\"\nrule R = R \"q\" / S\n", true},
+		// The read of the seed that S goes on after comes after something that can match nothing.
+		{"tree carried before a read after a call that matches nothing", "rule main = S $$\nrule S = R \"!\" / T S \"q\" / \"y\"\nrule R = R \"q\" / S\nrule T = \"-\"?\n", true},
 		// When R "s" fails, S cannot grow, so R grows past the seed of S once.
 		{"nested reads", "rule main = S $$\nrule S = S \"q\" / R \"s\" / \"y\"\nrule R = R \"r\" / S \"t\"\n", false},
 		// R grows from the seed of S only after a "t", where S cannot grow.
@@ -657,6 +665,38 @@ func TestClassifyCarriedGrowth(t *testing.T) {
 				t.Errorf("witness %q does not name R and S", m)
 			}
 		})
+	}
+}
+
+// TestCarriedLeftCallNotFollowed checks that condition 5 refuses a growth inside another growth
+// whose left calls the classifier cannot follow, instead of leaving it unchecked, and that the
+// calls that it can follow still give the witness of a quadratic cost.
+func TestCarriedLeftCallNotFollowed(t *testing.T) {
+	for _, tc := range []struct {
+		src    string
+		degree int
+	}{
+		{`@start
+rule main = S $$
+rule S = R "!" / S "q" / "y"
+rule R = R "q" / (S) @error(message="m")
+`, 0},
+		{`@start
+rule main = T $$
+rule T = &S S "!" "z" / S "q" "!" "z" "#" / T "!" / "yqq"
+rule S = &L S "q" / "y"
+rule L = T "!" / &T S "q" "q"
+`, 2},
+	} {
+		c := classifySource(t, tc.src)
+		if c.Class != ClassUnknown || classDegree(c) != tc.degree {
+			t.Errorf("class %v degree %d, want %v degree %d\n%s", c.Class, classDegree(c), ClassUnknown, tc.degree, tc.src)
+		}
+		if !slices.ContainsFunc(c.Reasons, func(r ComplexityCause) bool {
+			return strings.Contains(r.Message, "cannot follow the left calls of")
+		}) {
+			t.Errorf("reasons %v, want one that says that the left calls are not followed\n%s", c.Reasons, tc.src)
+		}
 	}
 }
 
