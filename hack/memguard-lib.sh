@@ -516,6 +516,7 @@ mg_q_register() {
     mg_q_field bytes "$mg_res_bytes"
     mg_q_field cpu_min "$( [ "${mg_cpu_at_plan:-}" = 1 ] && echo "$mg_cpu_max" || { [ "$mg_cpu_total" -ge 2 ] && echo 2 || echo 1; } )"
     mg_q_field cpu_max "$mg_cpu_max"
+    mg_q_field limits 1 # this library reads the limit of a release (mg_q_released); release.sh --threads needs it
     mg_q_field time_limit "${mg_left:-0}"
     mg_q_field cwd "$PWD"
     mg_q_field branch "$br"

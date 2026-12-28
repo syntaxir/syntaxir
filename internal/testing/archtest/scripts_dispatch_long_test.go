@@ -210,11 +210,17 @@ func TestReleaseLimitsTheThreadsOfAJob(t *testing.T) {
 	seq := waitPending(t, mem, 1)[0]
 	timed := startScript(t, env, scriptPath(t, "benchlock.sh"), "x", "true")
 	timedSeq := waitPending(t, mem, 2)[1]
+	// The record of a job whose library knows no limit.
+	const old = "000000000090"
+	pid, start := liveJob(t)
+	write(t, filepath.Join(mem, "queue", "pending", old), fmt.Sprintf("seq=%s\npid=%s\nstart=%s\nclass=heavy\ncpu_min=2\ncpu_max=12\n", old, pid, start), 0o644)
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"--threads", "1", seq}, seq + " needs at least 2 threads; nothing was released"},
+		{[]string{"--threads", "1", seq, timedSeq}, "release.sh: --threads 1: " + seq + " needs at least 2 threads; nothing was released\nrelease.sh: --threads 1: " + timedSeq + " runs alone (exclusive) and takes no limit of threads; nothing was released\n"},
+		{[]string{"--threads", "3", old}, old + " runs an older hack/memguard-lib.sh, which reads no limit of threads; nothing was released"},
 		{[]string{"--threads", "3", seq, timedSeq}, timedSeq + " runs alone (exclusive) and takes no limit of threads; nothing was released"},
 	} {
 		out, err := runIn(t, ".", env, "bash", append([]string{release}, c.args...)...)
