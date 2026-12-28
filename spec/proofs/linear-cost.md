@@ -18212,15 +18212,22 @@ scanning source other than bounded scans and $g$ is not touched, $\nu(g) \le c_w
 *Activations of an earlier step*, whether or not the values of the variables
 change). Let it contain none. By *Leaders without a scanning source* it is the only
 leader of its cycle and its steps start no growth. The match of an own step reads no growing
-result. A part of it evaluates alike in every step that evaluates it at the same position, so the
-position where it starts and its place in the grammar fix its end. Between two parts that consume input the
-match passes a bounded number of others, since an iteration without a bound consumes input and
-a call that reaches itself before it consumes input is on a left-recursion cycle, which
-no varied call here is. So the parts from a position on that
-hold at most $2c^\ast$ that consume input have one of a constant number of ends. The own steps with at most
+result. A part of it that calls no rule of the cycle evaluates alike in every step that evaluates it at
+the same position, so its place in the grammar and the position where it starts fix its end. One that
+calls a rule of the cycle starts at $p$, since the steps start no growth, and it need not evaluate alike: an abandoned
+unit or a lookahead in it can read the growing result. It reads no variable whose value changes,
+itself or through the rules that it calls, and an element of a repetition reads no capture made
+outside it. So the outcomes of the units and lookaheads at $p$ that make such a read,
+and of the predicates that read a capture made in one, decide its steps. They are a constant number, and
+so are its ends.
+
+The parts that consume no input can be many: after a call
+that the match made $k$ times, one in the other, it can pass $k$ of them. They do not move the position. So the places
+of the parts that consume input, taken in order from a position on, leave a constant number of
+ends for the last of them when they are at most $2c^\ast$. The own steps with at most
 $2c^\ast$ such parts then end at a constant number of positions, and each kept step after the first ends
-at a position of its own, so they are a constant number. In the same way the $q$ of the activation that
-(b) gives any other own step leaves a constant number of ends for the step.
+at a position of its own, so they are a constant number. The part that (b) takes in any other own step starts at the $q$ of its mark, and
+$c^\ast$ parts that consume input follow it. So this $q$ leaves a constant number of ends for the step.
 So $\nu(g)$ is at most a constant times one plus the number of the $q$ at which $g$ has a
 regular activation of kind (b).
 
