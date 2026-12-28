@@ -101,8 +101,9 @@ type SiteRule struct {
 
 // Sites numbers the sites of a module.
 type Sites struct {
-	// Skip, Run and Scan number the skip-run, run and scan sites; a scan site's walks that build a
-	// value use the number after its own.
+	// Skip, Run and Scan number the skip-run, run and scan sites. The number of a scan site is even,
+	// and its walks that build a value use the number after it, so that the lowest bit tells the two
+	// kinds of walks apart: each kind has records of its own, and both share the hot state.
 	Skip, Run, Scan map[*core.Repeat]int
 	// NumSkip, NumRun and NumScan count them.
 	NumSkip, NumRun, NumScan int
@@ -603,7 +604,8 @@ func (s *sites) scanSites() {
 		core.Walk(body, func(x core.Node) {
 			rep, ok := x.(*core.Repeat)
 			if ok && rep.Max < 0 && IsScan(rep) && !streamed[rep] && s.out.Skip[rep] == 0 {
-				s.out.Scan[rep] = s.out.NumSkip + s.out.NumRun + 1 + 2*s.out.NumScan
+				// The first number of a scan site is even (Sites.Scan).
+				s.out.Scan[rep] = (s.out.NumSkip+s.out.NumRun+2)&^1 + 2*s.out.NumScan
 				s.out.NumScan++
 			}
 		})

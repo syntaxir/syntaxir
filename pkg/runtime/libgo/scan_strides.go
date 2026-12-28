@@ -31,7 +31,8 @@ import (
 //
 // A site turns hot, separately inside and outside lookaheads, once a walk that reaches the scan hot
 // span starts below the furthest end of its walks and walks a hot span of characters below it
-// (walked), as a run site does. The records of a parse last for that parse; a stream drops those
+// (walked), as a run site does. The walks that build a value and those that do not turn it hot
+// together (scanHotSite), and keep records of their own. The records of a parse last for that parse; a stream drops those
 // below what it committed, and a parse that inserts missing tokens keeps none.
 //
 // Walks of scan sites do not nest (an iteration matches one character and calls nothing), so the
@@ -129,6 +130,15 @@ func (s *scanSeq[T]) bytes() uint64 {
 	return uint64(len(s.a)) * uint64(unsafe.Sizeof(e))
 }
 
+// scanHotSite returns the site whose hot state the walks of the scan site share. A scan site has an
+// even number for the walks that build no value and the next one for those that build one: each kind
+// has a table of records, since only the records of the second hold elements, but whether a site is
+// hot depends on where its walks went and not on their kind.
+func scanHotSite(site int) int { return site &^ 1 }
+
+// strideAfter returns the first stride position after the position q.
+func strideAfter(q int) int { return q - q%scanStride + scanStride }
+
 // strideTable returns the records of the site by the offset of their crossing, nil for none.
 func (p *Parser) strideTable(site int) map[int]strideRecord {
 	if site < len(p.strides) {
@@ -159,7 +169,7 @@ func (p *Parser) scanReach(site, start, count int) (int, int) {
 		return count, p.Pos + span - count
 	}
 	if count == span {
-		w.hot, w.hit = p.skipOn() && p.RunHot(site), false
+		w.hot, w.hit = p.skipOn() && p.RunHot(scanHotSite(site)), false
 		w.cross, w.past = w.cross[:0], 0
 		if !w.hot {
 			return count, math.MaxInt
@@ -168,25 +178,45 @@ func (p *Parser) scanReach(site, start, count int) (int, int) {
 		if p.skipMut(scanStartRecords) {
 			return p.scanCrossing(site, start, 0, count)
 		}
-		w.q, w.n = p.position(p.Pos), count
-		w.next = w.q - w.q%scanStride + scanStride
+		p.scanStart(w, count)
 		if p.skipMut(scanSkipFirst) {
-			return count, p.Pos + w.next - w.q
+			return count, p.scanDue(w)
 		}
 		return p.scanCrossing(site, p.Pos, count, count)
 	}
+	if !p.scanCrosses(w, count) {
+		return count, p.scanDue(w)
+	}
+	return p.scanCrossing(site, p.Pos, count, count)
+}
+
+// scanStart sets the position of the walk w, which has matched count characters, the scan hot span,
+// and the stride position that it crosses next.
+func (p *Parser) scanStart(w *scanWalk, count int) {
+	w.q, w.n = p.position(p.Pos), count
+	w.next = strideAfter(w.q)
+}
+
+// scanCrosses moves the position of the walk w, which has matched count characters, to that of the
+// parse, and reports whether the walk is at a crossing there, a boundary at or past the stride
+// position that it crosses next, which it then moves on.
+func (p *Parser) scanCrosses(w *scanWalk, count int) bool {
 	q := p.scanPosition(w, count)
 	w.q, w.n = q, count
 	if q < w.next {
-		return count, p.Pos + w.next - q
+		return false
 	}
 	if p.skipMut(scanFreeStride) {
 		w.next = q + scanStride
 	} else {
-		w.next = q - q%scanStride + scanStride
+		w.next = strideAfter(q)
 	}
-	return p.scanCrossing(site, p.Pos, count, count)
+	return true
 }
+
+// scanDue returns the due of the walk w at the position of the parse: an offset that the walk reaches
+// no later than the stride position that it crosses next.
+func (p *Parser) scanDue(w *scanWalk) int { return p.Pos + w.next - w.q }
 
 // scanTrim drops the crossings of the walk in progress below the commit point, where no walk looks a
 // record up, so that a walk that commits as it goes holds the crossings since its last commit point
@@ -230,7 +260,7 @@ func (p *Parser) scanCrossing(site, off, at, count int) (int, int) {
 	if p.skipMut(scanStartRecords) {
 		return count, math.MaxInt
 	}
-	return count, p.Pos + w.next - w.q
+	return count, p.scanDue(w)
 }
 
 // scanStore ends the walk in progress of the hot site, which matched count characters and ended at

@@ -95,7 +95,7 @@ func (p *Parser) ScanReach(site, start, count int) (int, int) {
 // passed without a record, and at a site that is not hot it notes that it walked.
 func (p *Parser) ScanEnd(site, start, count int) {
 	if !p.scan.hot {
-		p.walked(site, start, ScanHotSpan)
+		p.walked(scanHotSite(site), start, ScanHotSpan)
 		return
 	}
 	p.scanStore(site, count)
@@ -131,7 +131,7 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	}
 	w := &p.scan
 	if !w.hot {
-		p.walked(site, start, ScanHotSpan)
+		p.walked(scanHotSite(site), start, ScanHotSpan)
 		return p.Kids(base)
 	}
 	hit, own, n := w.hit, w.own, w.rec.count
@@ -156,7 +156,7 @@ func (p *TParser) ScanKids(site, start, base, count int) []any {
 	}
 	w := &p.scan
 	if !w.hot {
-		p.walked(site, start, ScanHotSpan)
+		p.walked(scanHotSite(site), start, ScanHotSpan)
 		return p.Kids(base)
 	}
 	hit, own, n := w.hit, w.own, w.rec.count

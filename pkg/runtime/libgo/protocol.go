@@ -33,7 +33,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Protocol94 is declared because the library implements protocol version 94. Version 94 gives
 // the walks of scan sites stride records: ScanReach returns the count of the walk and its next due,
 // an offset that generated code compares with the position after each character, and ScanHotSpan is
-// the distance of the first due from the start of the walk. Generated code of an earlier version
+// the distance of the first due from the start of the walk. A scan site has an even number, and its walks that build a value
+// use the next one: ScanReach, ScanEnd and ScanKids share the hot state of the two, so sites whose
+// numbers differ only in the lowest bit are one site. Generated code of an earlier version
 // takes one result of ScanReach, so it does not build against this library, and the library
 // implements no version before 94.
 // Version 78 adds

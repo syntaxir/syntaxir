@@ -313,11 +313,9 @@ func scanSteps(t *testing.T, prog *engine.Program, in string, b engine.Backend, 
 	return steps
 }
 
-// TestScanSitesChargeBounds checks the cost that a scan site adds to a parse. The charge of a parse
-// is the same each time it is made, and a site adds to the charge of the walks without it at most two
-// steps of each walk that reaches the hot span (the lookup and the slot, or the lookup and the
-// record), which is
-// the number of its steps divided by the span at most. Reuse only lowers the charge.
+// TestScanSitesChargeBounds checks that a scan site adds nothing to the charge of a parse: the charge
+// is the same each time the parse is made, and at most that of the walks without records, since the
+// lookups and the records count no units and reuse only lowers the charge.
 func TestScanSitesChargeBounds(t *testing.T) {
 	t.Parallel()
 	if !state.BudgetControlsEnabled {
@@ -336,8 +334,8 @@ func TestScanSitesChargeBounds(t *testing.T) {
 						if got == 0 || got != again {
 							t.Fatalf("%s, %s, span %d: input %q charged %d and %d steps", g.Name, b, span, in, got, again)
 						}
-						if bound := base + 2*(base/uint64(span)) + 2; got > bound {
-							t.Fatalf("%s, %s, span %d: input %q charged %d steps, %d without scan sites (bound %d)", g.Name, b, span, in, got, base, bound)
+						if got > base {
+							t.Fatalf("%s, %s, span %d: input %q charged %d steps, %d without scan sites", g.Name, b, span, in, got, base)
 						}
 					}
 				}
@@ -747,6 +745,36 @@ rule ws = [ ]*`
 			_, want := documentSteps(t, plain, b, c.text, c.a, c.e, c.ins)
 			if edit != want || (c.lessThanFirst && edit >= first) {
 				t.Errorf("%s, %s: the parse after the edit charged %d steps, %d without scan sites, and the first parse %d", c.name, b, edit, want, first)
+			}
+		}
+	}
+}
+
+// scanMixedWalks walks one scan site from the start of a run by alternatives that discard its value
+// and then by two that keep it.
+const scanMixedWalks = `rule main = -(r) "x" / -(r) "y" / a:r "w" / b:r "z"
+rule r = xs:[ ]* => $xs`
+
+// TestScanSitesHotAcrossValueModes checks the units of a parse whose walks of a scan site build a value
+// or not, which turn the site hot together (spec/runtime/parsing.md#scan-sites). The second walk turns
+// the site hot, the third, the first that builds a value, makes the records, and the fourth takes
+// the record of its first crossing, so the parse counts the characters after that crossing three
+// times and not four. The walks of a program without scan sites count them every time.
+func TestScanSitesHotAcrossValueModes(t *testing.T) {
+	t.Parallel()
+	prog, plain := enginetest.MustCompile(t, scanMixedWalks), compileWithoutScanSites(t, scanMixedWalks)
+	units := func(p *engine.Program, in string, b engine.Backend) (n uint64) {
+		if _, err := p.ParseWith("main", in, engine.ParseOptions{Backend: b, ComputeReport: &n}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+		for _, n := range []int{15, 16, 17, 40, 300} {
+			in := strings.Repeat(" ", n) + "z"
+			got, without := units(prog, in, b), units(plain, in, b)
+			if want := without - uint64(max(0, n-16)); got != want {
+				t.Errorf("%s, a run of %d: %d units, want %d, those of %d without records less the characters after the first crossing", b, n, got, want, without)
 			}
 		}
 	}

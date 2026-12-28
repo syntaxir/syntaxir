@@ -289,7 +289,11 @@ restarts. So time and memory stay linear there too.
 ### Hot State and Lookahead
 
 The rule that turns a site hot is unchanged: walks of `T` characters that overlap, tracked apart
-inside and outside lookaheads.
+inside and outside lookaheads, and nowhere else. The walks that build a value and those that do not
+share the state, as those of a run site do. They keep separate tables, since only one kind has
+elements, but both test the same characters from the same starts, so an overlap of either kind shows
+the same repeated work. A state for each kind would keep a site cold for one more long walk of the
+second kind, and would add a rule to the units that a grammar's author sees for no gain.
 
 ### Streams and Readers
 

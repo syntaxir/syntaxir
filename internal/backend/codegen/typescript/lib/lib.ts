@@ -4507,7 +4507,14 @@ export class Parser {
   // of a walk from the crossing, so the walk moves to the recorded end and adds the recorded count
   // to its own, and its next iteration fails there as it did when the record was made. When the walk
   // ends it records each crossing that it passed without a record (scanStore). A site turns hot,
-  // separately inside and outside lookaheads, as a run site does (walked). Walks do not nest.
+  // separately inside and outside lookaheads, as a run site does (walked); the walks that build a
+  // value and those that do not, whose numbers differ in the lowest bit, turn it hot together
+  // (scanHotSite). Walks do not nest.
+
+  // scanHotSite returns the site whose hot state the walks of the scan site share.
+  scanHotSite(site: number): number {
+    return site & ~1;
+  }
 
   // scanReach is called by a walk of the scan site that began at start, has matched count characters
   // and reached the position due that the call before it left in scanDue (start plus SCAN_HOT_SPAN
@@ -4525,7 +4532,7 @@ export class Parser {
     }
     if (count === SCAN_HOT_SPAN) {
       // The missing-token mode keeps no records of walks, as the reference parser does (SkipWalk.on).
-      this.scanHotNow = !this.inserting() && this.runHot(site);
+      this.scanHotNow = !this.inserting() && this.runHot(this.scanHotSite(site));
       this.scanHit = false;
       truncate(this.scanCross, 0);
       if (!this.scanHotNow) {
@@ -4632,7 +4639,7 @@ export class Parser {
   // passed without a record, and at a site that is not hot it notes that it walked.
   scanEnd(site: number, start: number, count: number): void {
     if (this.scanHotNow) this.scanStore(site, count);
-    else this.walked(site, start, SCAN_HOT_SPAN);
+    else this.walked(this.scanHotSite(site), start, SCAN_HOT_SPAN);
   }
 
   // scanList returns the list node, from start to the position, of a walk of the scan site that
@@ -4645,7 +4652,7 @@ export class Parser {
   scanList(site: number, start: number, base: number, count: number): Node {
     if (count < SCAN_HOT_SPAN) return this.scanNode(start, this.kids(base));
     if (!this.scanHotNow) {
-      this.walked(site, start, SCAN_HOT_SPAN);
+      this.walked(this.scanHotSite(site), start, SCAN_HOT_SPAN);
       return this.scanNode(start, this.kids(base));
     }
     const hit = this.scanHit;

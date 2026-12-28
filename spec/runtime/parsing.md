@@ -1475,7 +1475,7 @@ these stretches is shorter than `S` position units and one character. A walk
 from a start that an earlier hot walk of the site left takes the record of its
 first crossing and tests `T` characters; a walk from another position of a run
 that is recorded records its first crossing and takes the record of the first
-stride position after it. The walks of a site together test the input that
+stride position after it, if the run reaches one. The walks of a site together test the input that
 they cover once, and a bounded number of characters more for each walk, in
 every order of their starts.
 
@@ -1487,7 +1487,11 @@ taking a record, which it does not advance over, nor placing the elements of a
 walk in the sequence of its run. A site has one table of records for the walks
 inside lookaheads and the walks outside them: a lookahead silences only the
 expectations, which the walk does not put in the record, so both make the same
-records. (Whether a site is hot is kept apart for the two.) A walk records
+records. The walks that build a value keep a table of their own, since only
+their records have elements. Whether a site is hot is kept apart for the
+walks inside lookaheads and those outside them, and is one state for the
+walks that build a value and those that do not: it depends on where the walks
+went, and either kind repeats the tests of the other. A walk records
 only if the input it examined is available: the parse has all of its input, or
 the examined range lies in the part of a stream that has been read. The input
 is filled up to the character that a walk examines, so the range always lies
