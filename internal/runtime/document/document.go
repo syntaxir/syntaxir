@@ -268,6 +268,11 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	strict := o.NoRecovery || d.recovery != nil
 	strictActive := active
 	p = d.newPassParser(&d.strict, active, o, c, lim, depth, strict, nil)
+	if d.recovery != nil && o.Tune.PassMut != state.PassNoCheckpoints {
+		// The recovery pass of a start rule with a #stream repetition resumes at the last commit
+		// point of the strict pass, as in a batch parse (spec/runtime/documents.md#recovery).
+		p.KeepCheckpoints()
+	}
 	// Execution starts: a stop before it, in the setup above, keeps the last statistics, and from
 	// here they are the counts of this parse's passes (countPass).
 	d.stats = runtime.ParseStats{}
@@ -290,6 +295,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		// where the strict memo keeps it reachable, its values and their keys; the rest, its
 		// working storage, is no longer reachable.
 		p.CloseTrace()
+		ck := p.TakeCheckpoint(nil) // HoldPassStorage counts the values it refers to
 		d.finishParse(&d.strict, p, true, false)
 		d.detach(p)
 		sp := p
@@ -333,6 +339,9 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 		// The recovered errors leave out the first one equal to the strict error, which the outcome
 		// puts first (state.Parser.StrictError), as in a batch parse.
 		p.StrictError = strictErr
+		if ck != nil && o.Tune.PassMut != state.PassRestartStream {
+			p.BeginResume(ck)
+		}
 		executionStarted, between = true, false
 		n, err = active.Run(p, d.back, d.start)
 		if f := o.Tune.PassEnd; f != nil {

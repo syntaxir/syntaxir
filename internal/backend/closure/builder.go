@@ -882,7 +882,8 @@ func (b *Builder) repeat(n *ir.Repeat, m state.Matcher, elemScope *program.Scope
 	}
 	var rs *state.RunSite
 	if site != 0 {
-		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, Value: elemValue}
+		rs = &state.RunSite{Id: site, M: m, Scope: elemScope, OwnScope: ownScope, Build: build, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, Value: elemValue,
+			Stream: stream, Rule: in.ID, RuleRec: in.Rec}
 	}
 	inID, inRec := in.ID, in.Rec
 	if scan != 0 && !stream && !ownScope && max < 0 && run == 0 {

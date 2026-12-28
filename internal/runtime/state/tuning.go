@@ -212,6 +212,12 @@ const (
 	// PassForeignInitEnv makes the recovery pass of a start rule with a #stream repetition resume in the
 	// initial environment of the strict pass's program, as if a variable had been rebound.
 	PassForeignInitEnv
+	// PassReusedNoCheckpoint records no checkpoint at an element that a Document reuses from the run of
+	// a #stream repetition (ResumeRepeat, on the closure backend).
+	PassReusedNoCheckpoint
+	// PassRunFromStart takes the run of a #stream repetition from its start in a recovery pass of a
+	// Document that resumes at a commit point (ResumeRepeat, on the closure backend).
+	PassRunFromStart
 )
 
 // The settings of Tuning.DocPassMut.
