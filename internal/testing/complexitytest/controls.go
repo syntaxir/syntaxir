@@ -636,6 +636,15 @@ func Controls() []Control {
 			Input:  func(n int) string { return "n" + rep("+", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
+		// The left call of the later alternative reads the seed after a lookahead that examined the
+		// position of the growth, so the alternative examines again, from the end of the seed, what
+		// the failed growing unit examined.
+		{
+			Name: "Growing unit restarted after a lookahead", Family: "growth steps",
+			Source: "rule main = e $$\nrule e = e r \"!\" / &\"x\" (e \"a\" / \"x\")\nrule r = r \"a\" / \"a\"\n",
+			Input:  func(n int) string { return "x" + rep("a", n) },
+			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
+		},
 		{
 			Name: "Growing unit restarted by the next step through a member", Family: "growth steps",
 			Source: "rule main = a $$\nrule a = c sp [^!]* \"!\" / c sp / \"n\"\nrule c = a\nrule sp = \"+\"\n",
