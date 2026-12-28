@@ -273,6 +273,9 @@ func (p *TParser) runHandOut(r *TRunState) any {
 
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
+	if r.walk && end == start {
+		p.skipEmpty()
+	}
 	if r.scan.add(1, examined) && r.build {
 		r.scan.tkids = append(r.scan.tkids, v)
 	}

@@ -89,6 +89,18 @@ func TestDocumentSiteRecordsFirstParse(t *testing.T) {
 			if edited[100] != edited[200] || edited[200] != edited[400] {
 				t.Errorf("reparse after an edit at the start depends on the length: %d, %d, %d units at k=100, 200, 400", edited[100], edited[200], edited[400])
 			}
+			cold := state.Tuning{SkipMut: state.SkipDocCold}
+			text := strings.Repeat("abcde", 400) + "y"
+			fresh, want := freshUnits(t, prog, b, text, cold)
+			d, err := prog.NewDocumentWith("main", text, ParseOptions{Backend: b, Tune: cold})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if u, got, _ := documentUnits(d, d.ParseDefaults()); got != want {
+				t.Errorf("the mutant whose sites start cold gives %s; from scratch %s", got, want)
+			} else if u <= fresh {
+				t.Errorf("the mutant whose sites start cold counts %d units, no more than the %d of a parse from scratch", u, fresh)
+			}
 		})
 	}
 }

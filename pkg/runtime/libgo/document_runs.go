@@ -279,6 +279,9 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
+	if r.walk && end == start {
+		p.skipEmpty()
+	}
 	if r.scan.add(1, examined) && r.build {
 		r.scan.kids = append(r.scan.kids, v)
 	}

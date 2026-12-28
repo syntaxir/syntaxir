@@ -1418,9 +1418,11 @@ first iteration what the reused iterations give: their ends and values, and
 over them together their farthest failure, expected items and examined range.
 The walk goes on after the segment, and a recording walk records its visits
 with the whole rest of the walk, the segment included. A repetition that the document does
-not resume is a walk of the site from its start. The iterations that a walk
-takes from a record reach the run record of the document as
-[Reuse Model](documents.md#reuse-model) states.
+not resume is a walk of the site from its start. A last iteration that matched
+the empty string is an iteration of the walk, with values or without, so its
+records give a later walk that iteration too; an attempt that failed is none.
+The iterations that a walk takes from a record reach the run record of the
+document as [Reuse Model](documents.md#reuse-model) states.
 
 Parsers generated as Go or TypeScript source keep the records of run sites as
 this section describes, with the same threshold for turning a site hot, the

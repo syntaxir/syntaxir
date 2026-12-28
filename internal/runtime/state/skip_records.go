@@ -128,7 +128,7 @@ const minDocParts = 8
 // addDocPart gives r a new place in docParts holding d.
 func (p *Parser) addDocPart(r *skipRecord, d docPart) {
 	if uint64(len(p.docParts)) >= math.MaxUint32 {
-		panic("internal error: libgo: more Document parts than a record's ordinal counts")
+		panic("internal error: more Document parts than a record's ordinal counts")
 	}
 	if p.docParts == nil {
 		// Room for a few parts at once: a reparse stores parts only for the walks it evaluates, often

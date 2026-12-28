@@ -43,7 +43,8 @@ func (el *trunElem) shift(shift int) {
 // TRunState is for generated parsers; not a stable API.
 type TRunState struct {
 	Min, Max                      int
-	Shiftable, Done, Moved        bool
+	Shiftable, Seeded             bool
+	Done, Moved                   bool
 	Prefixed                      bool
 	Count                         int
 	EditStart, EditEnd, EditDelta int
@@ -87,7 +88,7 @@ func (p *TParser) ResumeOn() bool { return p.truns != nil && p.Silent == 0 }
 // repetition builds a list, whose values a site record that the run takes holds (ResumeHit).
 //
 // ResumeStart is for generated parsers; not a stable API.
-func (p *TParser) ResumeStart(site, min, max int, shiftable, build bool) *TRunState {
+func (p *TParser) ResumeStart(site, min, max int, shiftable, seeded, build bool) *TRunState {
 	var r *TRunState
 	if n := len(p.tfreeRuns); n > 0 {
 		r = p.tfreeRuns[n-1]
@@ -95,17 +96,17 @@ func (p *TParser) ResumeStart(site, min, max int, shiftable, build bool) *TRunSt
 	} else {
 		r = new(TRunState)
 	}
-	p.runStart(r, site, min, max, shiftable)
+	p.runStart(r, site, min, max, shiftable, seeded)
 	r.build = build
 	return r
 }
 
-// ResumeFinish records the run r of a repetition that matched (flow.resumeFinish), and keeps r for the
-// next run that starts.
+// ResumeFinish ends the run r of a repetition (flow.resumeFinish): it records the walk of its scan site,
+// and the run if it has its minimum, and keeps r for the next run that starts.
 //
 // ResumeFinish is for generated parsers; not a stable API.
 func (p *TParser) ResumeFinish(r *TRunState) {
-	p.scanFinish(r.scan, r.build, r.LastExamined)
+	p.scanFinish(r.scan, r.build && r.Count >= r.Min, r.LastExamined)
 	r.scan = nil
 	p.runFinish(r)
 	clear(r.mid)
@@ -115,9 +116,9 @@ func (p *TParser) ResumeFinish(r *TRunState) {
 }
 
 // runInit is run.init.
-func (p *TParser) runInit(r *TRunState, site, min, max int, shiftable bool) {
+func (p *TParser) runInit(r *TRunState, site, min, max int, shiftable, seeded bool) {
 	const maxInt = int(^uint(0) >> 1)
-	*r = TRunState{key: runKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, J: -1,
+	*r = TRunState{key: runKey{site, p.Pos}, Min: min, Max: max, Shiftable: shiftable, Seeded: seeded, J: -1,
 		EditStart: maxInt, EditEnd: maxInt, rec0: len(p.Recovered), seedReads0: p.seedReads,
 		reached0: p.missingReached(), mid: r.mid[:0], post: r.post[:0]}
 }
@@ -272,6 +273,9 @@ func (p *TParser) runHandOut(r *TRunState) any {
 
 // runAdd is run.add.
 func (p *TParser) runAdd(r *TRunState, after bool, start, end, from, examined, far int, exp []ExpID, v any) {
+	if r.walk && end == start {
+		p.skipEmpty()
+	}
 	if r.scan.add(1, examined) && r.build {
 		r.scan.tkids = append(r.scan.tkids, v)
 	}
@@ -289,8 +293,11 @@ func (r *TRunState) addElem(after bool, el trunElem) {
 
 // runClean is run.clean.
 func (p *TParser) runClean(r *TRunState) bool {
-	return len(p.Recovered) == r.rec0 && p.seedReads == r.seedReads0 && p.missingReached() == r.reached0
+	return len(p.Recovered) == r.rec0 && p.missingReached() == r.reached0
 }
+
+// runReadSeed is run.readSeed.
+func (p *TParser) runReadSeed(r *TRunState) bool { return p.seedReads != r.seedReads0 }
 
 // runRecord is run.record.
 func (p *TParser) runRecord(r *TRunState) {
@@ -347,12 +354,17 @@ func (p *TParser) ResumeHit(r *TRunState) bool {
 //
 // ResumeScan is for generated parsers; not a stable API.
 func (p *TParser) ResumeScan(r *TRunState, site int) int {
-	rec, ok := p.resumeScan(&r.scan, site)
+	rec, ok := p.resumeScan(&r.scan, site, r.build, r.Min-r.Count)
 	if !ok {
 		return 0
 	}
 	p.documentTouch(rec.examined)
 	n := rec.count - r.scan.count
+	if r.build && rec.tkids == nil { // the run stays below its minimum
+		p.Pos = rec.end
+		r.Count += n
+		return n
+	}
 	p.scanElems(rec.end, func(x, start, end int) {
 		var v any
 		if r.build {

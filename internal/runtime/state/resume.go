@@ -318,6 +318,9 @@ func (p *Parser) runTakeSpan(r *RunState, i, n, shift, valueShift, gen int) {
 
 // runAdd is run.add.
 func (p *Parser) runAdd(r *RunState, after bool, start, end, from, examined, far int, exp []ExpID, v *valueimpl.Node) {
+	if r.Walk && end == start {
+		p.skipEmpty()
+	}
 	if w := r.scan; w != nil && !w.hit {
 		w.count++
 		w.examined = max(w.examined, examined)
@@ -571,13 +574,13 @@ func (p *Parser) ResumeHit(r *RunState) bool {
 }
 
 // ResumeScan is flow.resumeScan, called before each element that the run r of a repetition that is the
-// scan site evaluates: the walk of the
-// site begins at the first, and once it has matched ScanHotSpan characters, at a hot site, it looks for
-// the record of its start. A record that it finds moves the run to its end: the run takes the
-// characters that the walk had not matched as elements, with the values of the record, and evaluates the
-// next element, whose test fails there as it did when the walk was recorded. A run that builds a list
-// takes a record without elements only where it stays below its minimum, and takes no element then. It returns the number of
-// elements that the run took. The lookup and the elements that the run takes count nothing.
+// scan site evaluates: the walk of the site begins at the first, and once it has matched ScanHotSpan
+// characters, at a hot site, it looks for the record of its start. A record that it finds moves the run
+// to its end: the run takes the characters that the walk had not matched as elements, with the values of
+// the record, and evaluates the next element, whose test fails there as it did when the walk was
+// recorded. A run that builds a list takes a record without elements only where it stays below its
+// minimum, and takes no element then. It returns the number of characters that the run took. The lookup
+// and the elements that the run takes count nothing.
 func (p *Parser) ResumeScan(r *RunState, site int) int {
 	w := r.scan
 	if w == nil {
@@ -606,6 +609,7 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 			}
 			w.hit = true
 			p.ScanJump(rec)
+			p.countScanTake(n)
 			r.Count += n
 			return n
 		}
@@ -623,10 +627,15 @@ func (p *Parser) ResumeScan(r *RunState, site int) int {
 		pos += size
 		r.Count++
 	}
+	p.countScanTake(n)
+	return n
+}
+
+// countScanTake counts, for tests, the n characters that a run took from the record of a scan walk.
+func (p *Parser) countScanTake(n int) {
 	if st := p.tune.Stats; st != nil {
 		st.ScanTakes.Add(int64(n))
 	}
-	return n
 }
 
 // ScanFinish ends the walk of the scan site of the run r, before the test of the minimum of the

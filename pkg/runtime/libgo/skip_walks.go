@@ -162,6 +162,8 @@ type skipWalk struct {
 	savedFrom, savedExamined int
 	hit                      skipRecord
 	hitOK                    bool
+	// empty reports that the last iteration matched the empty string, which ended the walk (skipEmpty).
+	empty bool
 	// build reports that the walk collects the values of its iterations, whose list the end of the walk
 	// makes (the walk's vals).
 	build bool
@@ -260,7 +262,7 @@ func (p *Parser) skipBegin(site int, build, keyEnv bool) {
 	if i < len(p.skipTables) {
 		w.slots = p.skipTables[i]
 	}
-	w.visits, w.recording, w.late, w.prevOK, w.open, w.hitOK = w.visits[:0], false, false, false, false, false
+	w.visits, w.recording, w.late, w.prevOK, w.open, w.hitOK, w.empty = w.visits[:0], false, false, false, false, false, false
 }
 
 // skipTable returns the slots of the walk, making them.
@@ -439,6 +441,10 @@ func (p *Parser) SkipSegment(span walkParts, list runList, end, far int, exp []E
 
 // SkipHitRecord returns the record that the walk took at its last SkipHit.
 func (p *Parser) SkipHitRecord() *skipRecord { return &p.walk().hit }
+
+// skipEmpty tells the walk of a Document run that its last iteration matched the empty string: it is an
+// iteration of the walk, where one that fails and ends a walk at the same position is none.
+func (p *Parser) skipEmpty() { p.walk().empty = true }
 
 // skipClose ends the running iteration, if any: it keeps its expectations and examined range and
 // records them as usual.
@@ -746,11 +752,11 @@ func (p *Parser) docSeqEnd(w *skipWalk) *docSeq {
 		vals = w.docVals()
 	}
 	// The last visit, unless the walk took a record or the visit is a segment, is the attempt where
-	// the walk ended: no iteration of the walk if it failed. One that matched nothing is the last
-	// iteration when the walk has its value, since the list holds it; a walk without a list cannot
-	// tell it from a failure and leaves it out.
+	// the walk ended: no iteration of the walk if it failed. One that matched the empty string is the
+	// last iteration: a Document run, whose elements the records of its walk give back, tells of it
+	// (skipEmpty), and any other walk that builds values holds its value.
 	elems := len(vs)
-	if last := elems - 1; !w.hitOK && last >= 0 && !d.vis[last].seg && !(list && vs[last].vi < len(vals)) {
+	if last := elems - 1; !w.hitOK && last >= 0 && !d.vis[last].seg && !w.empty && !(w.build && vs[last].vi < w.valCount()) {
 		elems--
 	}
 	own, lo := d.own[:0], 0

@@ -110,7 +110,10 @@ rule M = ("ab" "c"?)*`
 //   - keyed has a run site whose predicate reads a variable: its walks are keyed, so it is not resumed,
 //     and elaboration fails if it were, as a Document run that takes the record of a keyed walk would
 //     record what a run evaluating its iterations does not; keyed calls has a run site that calls a
-//     rule reading a variable, with the same outcome.
+//     rule reading a variable, with the same outcome;
+//   - empty last ends its walks of E* with an iteration that matches the empty string, which is an
+//     iteration of the walk with a value of its own, where a failed attempt is none; empty last
+//     value-free walks E* without values, and its runs record that iteration too.
 var SiteRecordCases = []SiteRecordCase{
 	{"runs", "@start\nrule main = L \"y\"\nrule L = (\"abcde\"* \"!\" / \"abcde\")*", strings.Repeat("abcde", 40) + "y",
 		[]DocumentEdit{{0, 0, "abcde"}, {100, 105, ""}, {50, 50, "abcde!"}, {50, 56, ""}, {0, 5, ""}, {150, 150, "abcdeabcde"}, {12, 13, "!"}, {12, 13, "c"}}, SiteRecordTakes{Walk: true, Run: true}},
@@ -139,4 +142,12 @@ rule D = "ab" D "!" / L`),
 		[]DocumentEdit{{0, 0, "ab"}, {100, 102, ""}, {50, 50, "abab"}}, SiteRecordTakes{Walk: true}},
 	{"keyed calls", "var k int\n@start\nrule main = {k := 1} L \"y\"\nrule L = (K* \"!\" / [ab])*\nrule K = \"ab\" {k == 1}", strings.Repeat("ab", 100) + "y",
 		[]DocumentEdit{{0, 0, "ab"}, {100, 102, ""}, {50, 50, "abab"}}, SiteRecordTakes{Walk: true}},
+	{"empty last", "@start\nrule main = L \"y\"\nrule L = (xs:E* \"!\" / E)*\nrule E = \"abcde\"?", strings.Repeat("abcde", 40) + "y",
+		emptyLastEdits, SiteRecordTakes{Walk: true, Run: true}},
+	{"empty last value-free", "@start\nrule main = L \"y\"\nrule L = (B / E)*\nrule B = E* \"!\" => 1\nrule E = \"abcde\"?", strings.Repeat("abcde", 40) + "y",
+		emptyLastEdits, SiteRecordTakes{Walk: true, Run: true}},
 }
+
+// emptyLastEdits are the edits of the cases empty last of SiteRecordCases, whose text is forty "abcde"
+// and "y".
+var emptyLastEdits = []DocumentEdit{{0, 0, "abcde"}, {100, 105, ""}, {50, 50, "abcde!"}, {50, 56, ""}, {0, 5, ""}, {150, 150, "abcdeabcde"}, {12, 13, "!"}, {12, 13, "c"}}

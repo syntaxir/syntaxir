@@ -687,7 +687,7 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		// The record of the parse before the edit.
 		p.LastRuns = map[RunKey]*RunRecord{{Site: 1}: {Elems: NewRunParts(oldRun(n, nil)), List: testRunList(vals)}}
 		var r RunState
-		p.RunStart(&r, 1, 0, -1, true)
+		p.RunStart(&r, 1, 0, -1, true, false)
 		r.Build = true
 		taken := 0
 		for p.RunMore(&r) {
