@@ -329,7 +329,9 @@ func TestCheckCommitsAttribution(t *testing.T) {
 }
 
 // A golden of a protocol surface may change only with its version, compared with the merge base of the
-// range: the version that the base branch reaches later does not matter.
+// head and origin/main: the version that main reaches later does not matter, and one that only the
+// parent of a stacked branch introduced is not served yet. The directory that the script runs in does
+// not matter.
 func TestCheckCommitsProtocolGoldens(t *testing.T) {
 	needTools(t)
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
@@ -364,10 +366,22 @@ func TestCheckCommitsProtocolGoldens(t *testing.T) {
 		} {
 			mustRun(t, dir, env, "git", "checkout", "-q", "-B", "feat/x", "fork")
 			commit(c.content)
-			out, err := runIn(t, dir, env, "bash", script, "main", "HEAD")
-			if (err != nil) != c.bad || c.bad && !strings.Contains(out, golden+" changes under protocol 3") {
-				t.Errorf("%s, %s: bad=%v, got err=%v\n%s", golden, c.name, c.bad, err, out)
+			for _, from := range []string{dir, filepath.Join(dir, "pkg")} {
+				out, err := runIn(t, from, env, "bash", script, "main", "HEAD")
+				if (err != nil) != c.bad || c.bad && !strings.Contains(out, golden+" changes under protocol 3") {
+					t.Errorf("%s, %s, run in %s: bad=%v, got err=%v\n%s", golden, c.name, from, c.bad, err, out)
+				}
 			}
+		}
+		mustRun(t, dir, env, "git", "update-ref", "refs/remotes/origin/main", "fork")
+		mustRun(t, dir, env, "git", "branch", "parent")
+		commit("protocol 4\nfunc D()\n")
+		if out, err := runIn(t, dir, env, "bash", script, "parent", "HEAD"); err != nil {
+			t.Errorf("%s: a version that only the parent branch introduced is refused: %v\n%s", golden, err, out)
+		}
+		commit("protocol 3\nfunc D()\n")
+		if out, err := runIn(t, dir, env, "bash", script, "parent", "HEAD"); err == nil || !strings.Contains(out, "changes under protocol 3") {
+			t.Errorf("%s: another surface under the version of origin/main passes on a stacked branch: %v\n%s", golden, err, out)
 		}
 	}
 }

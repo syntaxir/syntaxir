@@ -8,8 +8,8 @@
 # emoji), no merge commit, a summary of at most 72 characters that does not end in a period, a body, and no
 # closing trailer (Closes, Fixes, Resolves). Checked for the range: no file under .scratch/, and, when head
 # is a branch checked out here, the branch prefix of AGENTS.md (feat/, fix/, perf/, docs/) and not main; and no
-# golden of a protocol surface (docs/releasing.md, The Library Protocol) that differs from the one at the merge
-# base of the range under the same version, which parsers generated from the base already use.
+# golden of a protocol surface (docs/releasing.md, The Library Protocol) that differs, under the same version, from
+# the one at the merge base of head and origin/main (of head and base, without origin/main), whose version is served.
 # It reads history only and changes nothing.
 set -euo pipefail
 base=${1:-origin/main}
@@ -37,10 +37,12 @@ for c in $(git rev-list --reverse "$base..$head"); do
 	fi
 done
 if git diff --name-only "$base...$head" | grep -q '^\.scratch/'; then fail "the range changes files under .scratch/"; fi
-fork=$(git merge-base "$base" "$head") || { echo "check-commits: $base and $head have no common commit" >&2; exit 2; }
+served=origin/main
+git rev-parse -q --verify "$served^{commit}" >/dev/null || served=$base
+fork=$(git merge-base "$served" "$head") || { echo "check-commits: $served and $head have no common commit" >&2; exit 2; }
 for golden in pkg/runtime/libgo/testdata/protocol.golden pkg/runtime/value/impl/testdata/representation.golden; do
 	if ! git cat-file -e "$fork:$golden" 2>/dev/null || ! git cat-file -e "$head:$golden" 2>/dev/null; then continue; fi
-	if git diff --quiet "$fork" "$head" -- "$golden"; then continue; fi
+	if git diff --quiet "$fork" "$head" -- ":/$golden"; then continue; fi
 	version=$(git show "$head:$golden" | sed -n 1p)
 	if [ "$version" = "$(git show "$fork:$golden" | sed -n 1p)" ]; then
 		fail "$golden changes under $version, which $(git rev-parse --short "$fork") serves: take the next version (docs/releasing.md)"
