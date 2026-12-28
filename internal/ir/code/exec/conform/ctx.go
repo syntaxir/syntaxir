@@ -28,6 +28,10 @@ var CtxOps = []string{
 // CtxTestOps are the conformance operations that install growths and lookaheads.
 var CtxTestOps = []string{ref.CtxGrowOp, ref.CtxReseedOp, ref.CtxUngrowOp, ref.CtxLookBeginOp, ref.CtxLookEndOp}
 
+// CtxMissingOps are the conformance operations of the growths in the missing-token mode, which only
+// handwritten cases use.
+var CtxMissingOps = []string{ref.CtxInsertedOp}
+
 // CtxSupportOps are the operations that cases of the family call to make the entries, errors and
 // expectations they pass: the implementation provides them besides CtxOps and CtxTestOps.
 var CtxSupportOps = []string{"memo.store", "rec.mark", "rec.push", "rec.since", "exp.isolate", "exp.add",
@@ -35,7 +39,7 @@ var CtxSupportOps = []string{"memo.store", "rec.mark", "rec.push", "rec.since", 
 
 // CtxSuiteOps returns the operations that a suite of the family provides.
 func CtxSuiteOps() []string {
-	return slices.Concat(CtxOps, CtxTestOps, CtxSupportOps)
+	return slices.Concat(CtxOps, CtxTestOps, CtxMissingOps, CtxSupportOps)
 }
 
 // CtxModule returns the declarations of ExpModule with OprNodeOp and the conformance operations that
@@ -67,6 +71,9 @@ another cycle at the position is not the innermost.`})
 		Contract: `Ends the innermost lookahead, which matched if ok. The case discards the errors recovered
 inside it before, as a lookahead does.`,
 		Requires: `Every frame that began inside the lookahead ended.`})
+	m.AddOp(&code.Op{Name: ref.CtxInsertedOp, Component: exec.Growth, Writes: []string{exec.Growth}, Features: []string{exec.Missing},
+		Contract: `Makes the seed of the innermost growth hold an inserted token.`,
+		Requires: `A growth is in progress, in a parse in the missing-token mode.`})
 	return m
 }
 
@@ -79,6 +86,17 @@ func CtxConfig() ref.Config {
 	}
 	rules = append(rules, ref.CtxRule{Cycle: 3})
 	return ref.Config{Rules: len(rules), CtxRules: rules}
+}
+
+// CtxMissingConfig is CtxConfig for a parse in the missing-token mode in which the rules of the first cycle
+// can insert a token, and no other rule.
+func CtxMissingConfig() ref.Config {
+	cfg := CtxConfig()
+	cfg.Missing = true
+	for _, r := range cfg.CtxRules {
+		cfg.MissingRules = append(cfg.MissingRules, r.Cycle == 1)
+	}
+	return cfg
 }
 
 // The rules of CtxConfig.
@@ -125,6 +143,10 @@ func CtxCases() []Case {
 	readSeed := func(b *code.Builder, name string, r int64) {
 		_, s := enter(b, name, r)
 		b.Assert(code.C("ctx.found", s), "a leader that grows at the position reads its seed")
+	}
+
+	addMissing := func(name string, body func(b *code.Builder)) {
+		cs = append(cs, Case{Module: m, Func: m.AddFunc(name, nil, nil, missingFeatures, body), Config: CtxMissingConfig()})
 	}
 
 	add("ctx_outside", func(b *code.Builder) {
@@ -325,6 +347,80 @@ func CtxCases() []Case {
 		c4, _ := enter(b, "c4", ctxMember)
 		b.Assert(code.C("ctx.found", code.C("ctx.lookup", c4, rule(ctxMember), i(0), code.C(ValuesOp, i(0)))),
 			"the result holds under the same outcome")
+	})
+	// In the missing-token mode a context keeps no result of a rule that can insert, and the memo cannot
+	// tell whether it read a seed: the result goes nowhere.
+	addMissing("ctx_missing_nowhere", func(b *code.Builder) {
+		nowhere := func(name string, c code.Expr) {
+			store := b.Let(name, code.C("ctx.pop", c))
+			b.Assert(code.Not(eq(store, code.C("ctx.storeMemo"))), "its result does not go to the memo")
+			b.Assert(code.Not(eq(store, code.C("ctx.storeCtx"))), "nor to the context")
+			b.Do("ctx.done", c)
+		}
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		c, _ := enter(b, "c", ctxMember)
+		b.Assert(code.C("ctx.active", c), "a rule that can insert is in the context of its cycle")
+		b.Assert(code.Not(code.C("ctx.found", code.C("ctx.lookup", c, rule(ctxMember), i(0), code.C(ValuesOp, i(0))))), "which keeps nothing")
+		b.Do("ctx.push", c)
+		readSeed(b, "in", ctxLeaderA)
+		nowhere("to", c)
+		c2, _ := enter(b, "c2", ctxMember)
+		b.Do("ctx.push", c2)
+		nowhere("to2", c2)
+		cb, sb := enter(b, "cb", ctxLeaderB)
+		b.Assert(code.Not(code.C("ctx.found", sb)), "a leader that does not grow reads no seed")
+		b.Assert(code.C("ctx.active", cb), "and is in the context")
+		b.Do("ctx.push", cb)
+		nowhere("toB", cb)
+		b.SetReg(exec.Pos, i(1))
+		c3, _ := enter(b, "c3", ctxLeaderB)
+		b.Assert(code.Not(code.C("ctx.active", c3)), "at another position the leader is in no context")
+		b.Do("ctx.push", c3)
+		b.Assert(eq(code.C("ctx.pop", c3), code.C("ctx.storeMemo")), "where its result goes to the memo")
+		b.Do("ctx.done", c3)
+		grow(b, ctxOtherLead, 0, true, 3, 9)
+		c4, _ := enter(b, "c4", ctxOther)
+		b.Do("ctx.push", c4)
+		readSeed(b, "in4", ctxOtherLead)
+		b.Assert(eq(code.C("ctx.pop", c4), code.C("ctx.storeCtx")), "a context keeps the results of rules that cannot insert")
+		b.Do("ctx.done", c4)
+	})
+	// A lookahead reads the seed of a growth that began outside while the seed holds no token, and otherwise
+	// that of a growth that began in a lookahead.
+	addMissing("ctx_missing_lookahead", func(b *code.Builder) {
+		silent := func(n int64) { b.SetReg(exec.Silent, i(n)) }
+		reads := func(name string, end int64, msg string) {
+			_, s := enter(b, name, ctxLeaderA)
+			b.Assert(code.C("ctx.found", s), msg)
+			b.Assert(eq(code.C("ctx.end", s), i(end)), "with its end")
+		}
+		grow(b, ctxLeaderA, 0, true, 3, 7)
+		silent(1)
+		reads("c", 3, "a lookahead reads a seed that holds no token")
+		b.Do(ref.CtxInsertedOp)
+		c2, s2 := enter(b, "c2", ctxLeaderA)
+		b.Assert(code.Not(code.C("ctx.found", s2)), "and not one that holds a token")
+		b.Assert(code.C("ctx.active", c2), "the leader grows again in the context")
+		silent(0)
+		reads("c3", 3, "outside a lookahead the seed is read whatever it holds")
+		silent(1)
+		grow(b, ctxLeaderA, 0, true, 2, 8)
+		reads("c4", 2, "the lookahead reads the growth that began in it")
+		silent(0)
+		reads("c5", 3, "which a call outside does not read")
+		b.Do(ref.CtxUngrowOp)
+		b.Do(ref.CtxReseedOp, t, i(4), i(9))
+		silent(1)
+		reads("c6", 4, "a later seed without a token is read again")
+		silent(0)
+		// The rules of another cycle cannot insert: a lookahead reads their one growth.
+		b.SetReg(exec.Pos, i(1))
+		grow(b, ctxOtherLead, 0, true, 5, 10)
+		b.Do(ref.CtxInsertedOp)
+		silent(1)
+		_, s := enter(b, "c7", ctxOtherLead)
+		b.Assert(code.C("ctx.found", s), "a leader that cannot insert has one growth in and outside a lookahead")
+		silent(0)
 	})
 	add("ctx_expectations", func(b *code.Builder) {
 		mk := b.Let("mk", code.C("exp.isolate", i(0)))
@@ -553,6 +649,43 @@ func CtxCases() []Case {
 		b.Assert(eq(code.R(exec.Pos), i(0)), "the position is the start of the growth")
 		b.Assert(code.Not(code.C("ctx.ok", res2)), "the seed failed")
 		b.Assert(code.C("rec.none", code.C("ctx.errs", res2)), "without errors")
+	})
+	// In the missing-token mode a growth of a leader that can insert takes its steps outside the context, and
+	// the leader grows again in a lookahead when the growth outside holds a token.
+	addMissing("grow_missing", func(b *code.Builder) {
+		rec := b.Let("rec", code.C("rec.mark"))
+		ga := b.Let("ga", code.C("grow.begin", rule(ctxLeaderA), i(0)))
+		gb := b.Let("gb", code.C("grow.begin", rule(ctxLeaderB), i(0)))
+		b.Assert(code.Not(code.C("grow.ctx", gb)), "the growth does not memoize its steps in the context")
+		adopt(b, gb, 2, code.C(OprNodeOp), rec)
+		resB := b.Let("resB", code.C("grow.end", gb))
+		b.Assert(eq(code.C("ctx.end", resB), i(2)), "it ends at its last step")
+		b.SetReg(exec.Pos, i(0))
+		adopt(b, ga, 3, code.C(OprNodeOp), rec)
+		b.SetReg(exec.Silent, i(1))
+		_, s := enter(b, "c", ctxLeaderA)
+		b.Assert(code.C("ctx.found", s), "a lookahead reads the step that inserted nothing")
+		b.Do(ref.CtxInsertedOp)
+		_, s2 := enter(b, "c2", ctxLeaderA)
+		b.Assert(code.Not(code.C("ctx.found", s2)), "but not a seed that holds a token")
+		g2 := b.Let("g2", code.C("grow.begin", rule(ctxLeaderA), i(0)))
+		b.Assert(code.Not(code.C("grow.ctx", g2)), "the growth in the lookahead does not memoize its steps either")
+		_, s3 := enter(b, "c3", ctxLeaderA)
+		b.Assert(code.Not(code.C("ctx.ok", s3)), "the lookahead reads its own failed seed")
+		adopt(b, g2, 1, code.C(OprNodeOp), rec)
+		_, s5 := enter(b, "c5", ctxLeaderA)
+		b.Assert(eq(code.C("ctx.end", s5), i(1)), "and the step that it adopted")
+		b.SetReg(exec.Silent, i(0))
+		_, s6 := enter(b, "c6", ctxLeaderA)
+		b.Assert(eq(code.C("ctx.end", s6), i(3)), "while a call outside the lookahead reads the growth that began outside")
+		b.SetReg(exec.Silent, i(1))
+		res2 := b.Let("res2", code.C("grow.end", g2))
+		b.Assert(eq(code.C("ctx.end", res2), i(1)), "which grows apart from the one outside")
+		b.SetReg(exec.Pos, i(0))
+		b.SetReg(exec.Silent, i(0))
+		_, s4 := enter(b, "c4", ctxLeaderA)
+		b.Assert(eq(code.C("ctx.end", s4), i(3)), "whose seed did not change")
+		b.Do(ref.CtxUngrowOp)
 	})
 	add("grow_context", func(b *code.Builder) {
 		g := b.Let("g", code.C("grow.begin", rule(ctxLeaderA), i(0)))

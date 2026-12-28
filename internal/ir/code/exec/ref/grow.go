@@ -44,13 +44,13 @@ func (m *Model) allowsGrow(o *code.Op, args []any) (allowed, handled bool) {
 	g, _ := args[0].(*GrowState)
 	switch o.Name {
 	case "grow.memoStep", "grow.isolate":
-		ok := s.innermost(g) && g.gp < g.gi && !g.evaluating && g.pending == nil
+		ok := s.innermost(g) && m.growCtx(g) && !g.evaluating && g.pending == nil
 		if o.Name == "grow.isolate" {
 			ok = ok && g.missed
 		}
 		return ok, true
 	case "grow.keepStep":
-		return s.innermost(g) && g.gp < g.gi && g.evaluating && len(s.frames) == g.frame &&
+		return s.innermost(g) && m.growCtx(g) && g.evaluating && len(s.frames) == g.frame &&
 			len(m.exp.marks) > 0 && m.exp.marks[len(m.exp.marks)-1] == g.exp, true
 	case "grow.grew":
 		r := ctxRes(args[1])
@@ -136,7 +136,7 @@ func (m *Model) callGrow(o *code.Op, args []any) ([]any, bool) {
 		best := rec.seed
 		s.dropGrowth(g.gi)
 		res := &CtxResult{ok: best.ok, end: best.end, value: best.value, errs: best.errs, silent: m.silent(),
-			examined: m.doc.examined, from: m.doc.low}
+			examined: m.doc.examined, from: m.doc.low, seed: best.seed}
 		m.regs[exec.Pos] = best.end
 		s.grown, s.grownRule = res, rec.key.rule
 		return []any{res}, true

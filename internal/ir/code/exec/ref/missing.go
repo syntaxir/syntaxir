@@ -65,6 +65,13 @@ func (m *Model) allowsMissing(o *code.Op, args []any) (allowed, ok bool) {
 	return false, false
 }
 
+// recomputes reports whether the results of the rule of index i depend on the tokens inserted before
+// them (missing.recompute): the rule can insert a token, itself or through a rule it calls, in the
+// missing-token mode.
+func (m *Model) recomputes(i int64) bool {
+	return m.cfg.Missing && int(i) < len(m.cfg.MissingRules) && m.cfg.MissingRules[i]
+}
+
 // callMissing runs an operation of the missing-token mode, and reports false for any other.
 func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 	s := &m.missing
@@ -72,8 +79,7 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 	case "missing.active":
 		return []any{m.cfg.Missing}, true
 	case "missing.recompute":
-		i := args[0].(RuleRef).Index
-		return []any{m.cfg.Missing && int(i) < len(m.cfg.MissingRules) && m.cfg.MissingRules[i]}, true
+		return []any{m.recomputes(args[0].(RuleRef).Index)}, true
 	case "missing.mark":
 		return []any{int64(len(s.path))}, true
 	case "missing.activation":

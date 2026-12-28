@@ -114,10 +114,7 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 	}
 	// A parse in the missing-token mode memoizes none of the rules that insert missing tokens, except
 	// that a Document parse grows a leader through its memo.
-	missing := func() bool {
-		i := args[0].(RuleRef).Index
-		return m.cfg.Missing && int(i) < len(m.cfg.MissingRules) && m.cfg.MissingRules[i]
-	}
+	missing := func() bool { return m.recomputes(args[0].(RuleRef).Index) }
 	switch o.Name {
 	case "rule.memo":
 		return flag(func(s RuleSpec) bool {

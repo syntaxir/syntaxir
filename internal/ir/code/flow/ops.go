@@ -642,13 +642,15 @@ it returns. Any other call runs the callee in a frame that is not committed.`,
 		Contract: "Reports that the parse inserts missing tokens: a parse with a positive limit of missing tokens of a grammar with #missing. A guard of a choice skips an alternative only where it does not, since a literal that may insert its text matches where the next character cannot begin it. It counts no event and charges nothing."})
 	withImm(op(&code.Op{Name: OpInsertMissing, NoReturn: true, Params: []code.Param{P("act", i), P("exps", expids)}, Results: []code.Type{errT, b}, Reads: pos, Writes: []string{State}, Cost: per(QError),
 		Contract: `Inserts the literal of the #missing site of the immediate where it did not match, at the position, for
-the activation of the site's rule that began at act. In a parse that inserts missing tokens, outside a lookahead,
-where the site has not inserted for the activation at the position on the current path, it builds the syntax error of the insertion at the position, with the expectations exps or, inside an @error
+the activation of the site's rule that began at act. In a parse that inserts missing tokens, outside a lookahead
+and the skip of an Operators Rule, where the site has not inserted for the activation at the position on the current path, it builds the syntax error of the insertion at the position, with the expectations exps or, inside an @error
 label that flow.missingScope entered in a parse that records expectations, with that label's message alone: one
 compute unit, a syntax error built (spec/runtime/parsing.md#compute-units), which it counts and checks first. It then
 takes an attempt of the limit of missing tokens, which ends the parse with a MissingTokenLimitError where none remains,
 puts the insertion on the current path, records the error as a recovered error, and returns it and true. Otherwise it
-returns false and changes nothing.`}),
+returns false and inserts nothing. In a parse that inserts missing tokens of a Document, each call, whatever
+it returns and also where backtracking undoes it, counts as a #missing literal that failed to match, which
+keeps the runs of repetitions around it from being recorded (spec/runtime/documents.md#missing-tokens).`}),
 		"the #missing site and its literal (Insertion)", immOf[prim.Insertion]())
 	withImm(op(&code.Op{Name: OpNewMissingNode, NoReturn: true, Params: []code.Param{P("start", i), P("x", errT)}, Results: []code.Type{value}, Writes: []string{State}, Cost: plus(value1, QErrorText),
 		Contract: "Returns the missing node of the insertion whose error is x, at start, in the Node runtime: an empty terminal of type missing with the fields expected, the text the literal of the immediate inserts, and message, the text of x. Its fields are values that the parse builds, which count nothing (spec/runtime/parsing.md#compute-units); the cost bound is the work of building them."}),

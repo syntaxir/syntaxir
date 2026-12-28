@@ -274,12 +274,16 @@ far moves with it, by the same amount as its end.`})
 	ctxArg := code.P("c", ctx)
 	resArg := []code.Param{code.P("s", res)}
 	m.AddOp(&code.Op{Name: "ctx.enter", Component: Growth, Params: call, Results: []code.Type{ctx, res},
-		Reads: []string{Growth, Rules}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
+		Reads: []string{Growth, Rules, Silent}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
 		Contract: `Begins a memoized call of the rule at the position: returns its context state and, if the
 rule is a leader that grows at the position, its current seed, which the call reads (with the
-dependency on its identity); otherwise the null result. The context of a call of a rule of a
+dependency on its identity); otherwise the null result. In a lookahead or the skip of an Operators
+Rule, a call of a leader for which missing.recompute holds reads the seed of the leader's growth that began
+in one or, without such a growth, of the growth that began outside, if that seed holds no inserted token at
+the call; otherwise the call grows the leader on its own. The context of a call of a rule of a
 left-recursive cycle is the growths of its cycle in progress at the position; another call has
-none.`})
+none. The context records the dependencies of the call, unless missing.recompute holds for the rule or the
+parse keeps no results in contexts.`})
 	m.AddOp(&code.Op{Name: "ctx.found", Component: Growth, Params: resArg, Results: []code.Type{code.TBool},
 		Contract: `Reports whether s is a result, not the null result.`})
 	m.AddOp(&code.Op{Name: "ctx.ok", Component: Growth, Params: resArg, Results: []code.Type{code.TBool}, Reads: []string{Growth},
@@ -317,7 +321,8 @@ observed the same outcomes, in the current context; it records those dependencie
 call. Otherwise the null result.`,
 		Requires: `c is in a context.`})
 	m.AddOp(&code.Op{Name: "ctx.push", Component: Growth, Params: []code.Param{ctxArg}, Writes: []string{Growth},
-		Contract: `Starts recording the dependencies of the evaluation of the call, if it is in a context.`})
+		Contract: `Starts recording the dependencies of the evaluation of the call, if it is in a context that
+records them (ctx.enter).`})
 	m.AddOp(&code.Op{Name: "ctx.pop", NoReturn: true, Component: Growth, Params: []code.Param{ctxArg}, Results: []code.Type{code.TInt},
 		Reads: []string{Growth}, Writes: []string{Growth}, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QDeps}}},
 		Contract: `Ends recording the dependencies of the evaluation and returns where its result goes:
@@ -348,20 +353,25 @@ ended, and the examined end of a Document parse.`,
 		Contract: `Passes the dependencies that ctx.pop ended to the evaluation that encloses the call.`})
 
 	m.AddOp(&code.Op{Name: "grow.begin", Component: Growth, Params: call, Results: []code.Type{grow},
-		Reads: []string{Growth, Rules, Pos}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
+		Reads: []string{Growth, Rules, Pos, Silent}, Writes: []string{Growth}, NoReturn: true, Cost: code.Cost{Const: 1, Terms: []code.CostTerm{{Coef: 1, Quantity: QPresent}}},
 		Contract: `Starts the growth of the leader at the binding level min at the position from a failure,
 at a cost of one step, and present for naming the present set of its context when it is in one: the growth
 becomes the innermost, with a failed seed that ends at the position. Every failed seed has the same
 identity, and every seed that grow.adopt or grow.adoptStep adopts has a new one. The growth is in a context
-when other growths of its cycle are in progress at the position, of other leaders or of the leader at
-other binding levels.`,
+when other growths of its cycle are in progress at the position, of other leaders, of the leader at
+other binding levels or, where missing.recompute holds for the leader, of the leader outside the
+lookahead or the skip of an Operators Rule: a growth of such a leader that begins in one is another than the
+one that began outside.`,
 		Requires: `r is a leader that does not grow at the position at the binding level min among the growths of
-its cycle there, and no growth of another cycle at the position is the innermost.`})
+its cycle there, where missing.recompute holds for r among those that began in a lookahead or the skip of an
+Operators Rule if the parse is in one, and otherwise among those that began outside; and no growth of
+another cycle at the position is the innermost.`})
 	m.AddOp(&code.Op{Name: "grow.ctx", Component: Growth, Params: []code.Param{code.P("g", grow)}, Results: []code.Type{code.TBool},
 		Reads: []string{Growth},
 		Contract: `Reports whether the growth g memoizes its steps in its context (grow.memoStep and grow.keepStep): when
-other growths of its cycle are in progress at its position, unless the parse keeps no results in contexts. A
-growth that does not takes its steps with grow.longer and grow.adopt.`,
+other growths of its cycle are in progress at its position, unless missing.recompute holds for its leader or
+the parse keeps no results in contexts. A growth that does not takes its steps with grow.longer and
+grow.adopt.`,
 		Requires: `g is the innermost growth.`})
 	m.AddOp(&code.Op{Name: "grow.longer", Component: Growth, Params: []code.Param{code.P("g", grow), code.P("ok", code.TBool)},
 		Results: []code.Type{code.TBool}, Reads: []string{Growth, Pos},

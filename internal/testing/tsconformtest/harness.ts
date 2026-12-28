@@ -23,7 +23,8 @@ interface Config {
   vars: number[];
   ruleVars: number[][];
   noExpectations?: boolean;
-  ctxRules?: { cycle: number; leader: boolean }[];
+  ctxRules?: { cycle: number; leader: boolean; missing: boolean }[];
+  missing?: boolean;
   ruleSpecs?: RuleSpec[];
   observed?: boolean;
   document?: boolean;
@@ -419,6 +420,7 @@ class CtxM extends ExpM {
     const leaders = new Map<number, number>();
     this.rules = (cfg.ctxRules ?? []).map((cr, i) => {
       const r = p.mkRule(i, "r" + i, [], 0, false, cr.leader, -1, false, []);
+      r.missing = cr.missing;
       if (cr.cycle !== 0) {
         r.cycle = cr.cycle;
         if (cr.leader) {
@@ -431,6 +433,10 @@ class CtxM extends ExpM {
     });
     for (const r of this.rules) {
       if (r.cycle !== 0 && r.leader) r.cycleLeaders = leaders.get(r.cycle)!;
+    }
+    if (cfg.missing) {
+      this.P.g.hasMissing = true;
+      this.P.startMissing(2 ** 30);
     }
   }
 
@@ -452,6 +458,7 @@ class CtxM extends ExpM {
     switch (op) {
       case "test.grow":
       case "test.reseed":
+      case "test.inserted":
       case "test.ungrow":
       case "test.lookBegin":
       case "test.lookEnd": {
@@ -476,10 +483,14 @@ class CtxM extends ExpM {
     switch (op) {
       case "test.grow": {
         const r = a[0] as p.Rule;
-        // The conformance cases run outside the missing-token mode, so no growth is silenced (GrowRec.ms).
         // The growth's number and bit, as the library's growthNumber and growthBit give them.
         const num = r.leaderIndex + r.cycleLeaders * a[1];
-        P.gamma.push({ rule: r.id, min: a[1], ms: false, pos: P.pos, cycle: r.cycle, bit: num < 31 ? 1 << num : 0, num, seed: this.seed(a[2], a[3]), id: a[4] });
+        P.gamma.push({ rule: r.id, min: a[1], ms: P.missingSilent(r), pos: P.pos, cycle: r.cycle, bit: num < 31 ? 1 << num : 0, num, seed: this.seed(a[2], a[3]), id: a[4] });
+        break;
+      }
+      case "test.inserted": {
+        const s = P.gamma[P.gamma.length - 1]!.seed;
+        s.ins = [...(s.ins ?? []), { site: 0, act: 0, pos: 0, err: null as unknown as p.SyntaxError }];
         break;
       }
       case "test.reseed": {
