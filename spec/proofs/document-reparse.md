@@ -54,6 +54,13 @@ Each assumption names the place where it is stated or argued, and what the repos
     though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
+    The parse from scratch here is one that builds the tree of $t$, so the bound of a recognition does
+    not give the assumption: for
+    a [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`, the records give (R4′)
+    only where its value is not used, and a parse from scratch that builds the value breaks (R4′) where
+    calls of the rule meet at one start without a constant bound, since each copies the rest of the recorded
+    list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
+    says nothing of it. That conditions 1 to 5 exclude every such grammar is not shown.
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
 - **A3, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
