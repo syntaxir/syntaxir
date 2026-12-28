@@ -710,6 +710,10 @@ reason 2:10 in a: other unknown degree=0: the alternative at 2:10 in rule a is n
 class unknown degree=0 witnessed=0 combinations=1
 memoized: e r
 reason 2:10 in e: other unknown degree=0: the alternative at 2:10 in rule e is not committing against the later alternative &"x" (e "a" / "x") at 2:20 in rule e from its left call, and units that are not committing are nested in it without bound through a recursion of rule calls
+# control Word matched by the later steps of an entered growth
+class unknown degree=0 witnessed=0 combinations=1
+memoized: l
+reason 3:10 in x: other unknown degree=0: the alternative at 3:10 in rule x is not committing against the later alternative l "z" at 3:23 in rule x, and units that are not committing are nested in it without bound through a recursion of rule calls
 # control Growing unit restarted by the next step through a member
 class unknown degree=0 witnessed=0 combinations=1
 memoized: a
