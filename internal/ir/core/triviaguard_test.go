@@ -10,7 +10,8 @@ import (
 // and calls of rules that may be passed, and none where the way meets a rule that is memoized, a
 // leader, reads variables or is called at a binding level, or where the scan rule or the terminal has
 // another form. The scan rule must make no value, whatever its action is: the skip would leave out
-// what the rule does after its walk. An action of another rule on the way never runs, since the rule
+// what the rule does after its walk. It must be no threshold rule, as the value-free twin of a scan rule
+// with an action is one: the skip would leave out the entry of a long evaluation. An action of another rule on the way never runs, since the rule
 // fails with the terminal, so it keeps the guard.
 func TestTriviaGuardOf(t *testing.T) {
 	sp := class(' ', ' ')
@@ -33,6 +34,8 @@ func TestTriviaGuardOf(t *testing.T) {
 		rule(14, "scoped", &Scan{Class: sp.Class, Max: -1}),
 		rule(15, "scopedway", seq(&Call{Rule: 14}, lit("x"))),
 		rule(16, "actionway", seq(&Call{Rule: 0}, lit("x"))),
+		rule(17, "threshold", &Scan{Class: sp.Class, Max: -1}),
+		rule(18, "thresholdway", seq(&Call{Rule: 17}, lit("x"))),
 	)
 	m.Rules[1].Policy.Rec = true
 	m.Rules[4].Policy.Memo = true
@@ -41,6 +44,7 @@ func TestTriviaGuardOf(t *testing.T) {
 		m.Rules[id].Finish = Finish{Kind: FinishAction, Action: &Const{Value: 1}}
 	}
 	m.Rules[14].Finish = Finish{Kind: FinishScope}
+	m.Rules[17].Policy.Threshold = true
 	analyzed(t, m)
 	for _, c := range []struct {
 		name  string
@@ -62,6 +66,7 @@ func TestTriviaGuardOf(t *testing.T) {
 		{"a choice with a call", &Call{Rule: 11}, nil, 0, 0},
 		{"a scan rule with an action", &Call{Rule: 13}, nil, 0, 0},
 		{"a scan rule that makes a value", &Call{Rule: 15}, nil, 0, 0},
+		{"a scan rule that is a threshold rule", &Call{Rule: 18}, nil, 0, 0},
 		{"an action of a rule on the way", &Call{Rule: 16}, []int{16, 0}, 1, 0},
 	} {
 		g := TriviaGuardOf(m, c.n)
