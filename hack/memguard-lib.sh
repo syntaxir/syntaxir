@@ -125,6 +125,7 @@ mg_clock() {
 mg_clock=
 mg_cpu=
 mg_cpu_max=
+mg_cpu_cap=
 mg_cpu_total=
 mg_dir=
 mg_cap_gb=
@@ -398,7 +399,8 @@ mg_res_disk() {
 }
 
 # mg_res_admit makes the reservation of this job under the reservation lock: the planned memory (mg_res_bytes) and
-# a CPU share (mg_cpu), when the safety rules above allow them now. It returns 0 when the job holds the reservation
+# a CPU share (mg_cpu: the free threads up to its plan, and up to the most its release gives it, mg_cpu_cap, when that
+# is set), when the safety rules above allow them now. It returns 0 when the job holds the reservation
 # (reserve/holders/<pid>: "<pid> <bytes> <threads> <tag> <class> <start>"; reserve/times/<pid>: "<admitted>
 # <deadline> <start>", the deadline 0 for none), and 1 with the reason in mg_res_why.
 mg_res_admit() {
@@ -416,6 +418,7 @@ mg_res_admit() {
   need=2; [ "$mg_cpu_total" -ge 2 ] || need=1
   [ "${mg_cpu_at_plan:-}" != 1 ] || [ "$mg_cpu_max" -le "$need" ] || need=$mg_cpu_max
   want=$mg_cpu_max; [ "$want" -le "$free" ] || want=$free
+  [ -z "$mg_cpu_cap" ] || [ "$want" -le "$mg_cpu_cap" ] || want=$mg_cpu_cap
   mg_res_why=
   if [ "$rcl" != exclusive ] && mg_res_window; then
     mg_res_why="a measurement window is open (benchwindow.sh), and only a timed run starts in it"
@@ -425,6 +428,8 @@ mg_res_admit() {
     mg_res_why="this job runs alone ($rcl), and $holders other jobs hold reservations"
   elif [ $((used + mg_res_bytes)) -gt "$mg_res_budget" ]; then
     mg_res_why=$(awk -v u="$used" -v b="$mg_res_budget" -v r="$mg_res_bytes" 'BEGIN { printf "the reservations hold %.2f GB of the %.2f GB budget, and this job reserves %.2f GB", u / 2^30, b / 2^30, r / 2^30 }')
+  elif [ -n "$mg_cpu_cap" ] && [ "$mg_cpu_cap" -lt "$need" ]; then
+    mg_res_why="its release gives it at most $mg_cpu_cap CPU threads, and this job needs at least $need"
   elif [ "$want" -lt "$need" ]; then
     mg_res_why="the reservations hold $cpus of the $mg_cpu_total CPU threads, leaving $free, and this job needs at least $need"
     [ "$need" != "$mg_cpu_max" ] || [ "${mg_cpu_at_plan:-}" != 1 ] || mg_res_why="$mg_res_why, the threads of its plan (SXIR_CPU_AT_PLAN=1)"
@@ -462,7 +467,8 @@ mg_res_release() {
 #   seq                 the last seq handed out (flock on .seq.lock)
 #   pending/<seq>       a job that waits for its release: key=value lines (mg_q_register)
 #   running/<seq>       the same record, moved there when the job is admitted, with admitted=<epoch> and cpu=<threads>
-#   release/<seq>       a release of the dispatcher (release.sh <seq>): the job tries its reservation at its next poll
+#   release/<seq>       a release of the dispatcher (release.sh <seq>): the job tries its reservation at its next poll.
+#                       It holds the most CPU threads the job may take (release.sh --threads), or nothing
 #   refused/<seq>       "<epoch> <reason>": the latest refusal of a released job; the job waits for a new release
 #   standing/light      a standing release of the dispatcher (release.sh --standing light on): a light job tries its
 #                       reservation at each poll without a release of its own
@@ -526,11 +532,17 @@ mg_q_register() {
 }
 
 # mg_q_released returns 0 when this job may try its reservation now: the dispatcher released it (release/<seq>), or
-# it is light and the dispatcher's standing release of light jobs is on (standing/light).
+# it is light and the dispatcher's standing release of light jobs is on (standing/light). It sets mg_cpu_cap to the
+# most threads that the release gives the job, empty for no such limit.
 mg_q_released() {
   local q
   q=$(mg_q_dir)
-  [ -f "$q/release/$mg_q_seq" ] && return 0
+  mg_cpu_cap=
+  if [ -f "$q/release/$mg_q_seq" ]; then
+    read -r mg_cpu_cap < "$q/release/$mg_q_seq" || true
+    case $mg_cpu_cap in *[!0-9]*) mg_die "the release of this job names no number of threads: '$mg_cpu_cap'" ;; esac
+    return 0
+  fi
   [ "${mg_res_class:-$mg_plan_class}" = light ] && [ -f "$q/standing/light" ]
 }
 
