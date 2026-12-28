@@ -100,6 +100,10 @@ func (k *classifier) heldCalls(t core.ActionExpr, tc actionCtx, mode sizeMode) [
 	switch t := t.(type) {
 	case *core.Cast:
 		return k.heldCalls(t.X, tc, mode)
+	case *core.Convert:
+		if convertSizeOn {
+			return k.heldCalls(t.X, tc, mode)
+		}
 	case *core.Member:
 		exprs, _, ok := k.actionExprs(t, tc)
 		if !ok {
