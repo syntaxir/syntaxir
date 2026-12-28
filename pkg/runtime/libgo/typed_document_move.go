@@ -79,9 +79,13 @@ func (m *TMove) turn(shift int) {
 }
 
 // typedMove makes the value of the memo entry e valid at its position after edits moved it
-// (memo.advance): the entry takes the moved copy of its value (TMove). It reports true, as every value
-// of the typed library moves.
+// (memo.advance): the entry takes the moved copy of its value (TMove). Every value of the
+// typed library moves: it reports false, and moves nothing, only for an entry that the top call does
+// not reuse (evaluatesTop).
 func (p *TParser) typedMove(e *tmemoEntry) bool {
+	if p.evaluatesTop(e.rule, e.ok, e.end) {
+		return false
+	}
 	if s := e.shift(); s != 0 {
 		e.val = p.tmove(e.val, int(s))
 		e.x.shift = 0

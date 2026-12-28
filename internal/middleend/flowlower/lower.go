@@ -1384,7 +1384,7 @@ func (l *lowerer) repeat(n *core.Repeat, s *scope, build bool, fail string) code
 	l.set(count, num(0))
 	l.countOf(n, count)
 	lp := l.newLoop(n.Max, func(lp *code.Loop) {
-		rr.next(l, count, build, lp)
+		rr.next(l, count, "", build, lp)
 		run.visit(l, count, lp)
 	})
 	m := l.mark(s, n.Body, !own)
@@ -1496,8 +1496,10 @@ func (rr *resumeRun) unless(ss ...code.Stmt) []code.Stmt {
 
 // next emits the beginning of an iteration of the loop lp, before its charge: a resuming walk stops
 // when its run may take no more elements, and keeps the next element that the run reuses, gathered
-// on the stack if build, and counted in count.
-func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
+// on the stack if build, and counted in count. If records names a variable, a walk of the top call of
+// the start rule that holds in it that it records its checkpoint records the commit point at the end
+// of the reused element too.
+func (rr *resumeRun) next(l *lowerer, count, records string, build bool, lp *code.Loop) {
 	if rr == nil {
 		return
 	}
@@ -1505,6 +1507,13 @@ func (rr *resumeRun) next(l *lowerer, count string, build bool, lp *code.Loop) {
 	keep := []code.Stmt{inc(count)}
 	if build {
 		keep = append(keep, do(flow.OpPushKid, nil, use(v)))
+	}
+	if records != "" {
+		at := l.decl("x", prim.TypeInt)
+		l.set(at, pos())
+		keep = append(keep, &code.If{Cond: use(records), Then: &code.Block{Stmts: []code.Stmt{
+			do(flow.OpCheckpoint, nil, use(count), code.Bin("==", pos(), use(at)), use(v), code.BoolC(build)),
+		}}})
 	}
 	keep = append(keep, &code.Continue{Label: lp.Label})
 	l.emit(&code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{
@@ -1655,7 +1664,7 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	l.countOf(n, count)
 	threshold := l.scanThreshold(n, site)
 	rr := l.resumeBegin(n)
-	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, build, lp) })
+	lp := l.newLoop(-1, func(lp *code.Loop) { rr.next(l, count, "", build, lp) })
 	m := l.mark(s, n.Body, true)
 	rr.begin(l)
 	f := l.label()
@@ -1903,7 +1912,7 @@ func (l *lowerer) projectRepeat(n *core.Repeat, fail string) code.Expr {
 	l.emit(&code.Set{Dst: []code.Place{{Name: start}, {Name: base}, {Name: count}}, Values: []code.Expr{pos(), call(flow.OpKidsLen, nil), num(0)}})
 	l.countOf(n, count)
 	rr := l.resumeBegin(n)
-	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, true, lp) })
+	lp := l.newLoop(n.Max, func(lp *code.Loop) { rr.next(l, count, "", true, lp) })
 	m := l.mark(es, n.Body, false)
 	l.clearScope(es, n.Body)
 	rr.begin(l)
@@ -2186,7 +2195,11 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 		}
 	}
 	stream := n == l.streaming
-	rr := l.resumeBegin(n)
+	checkpoints := stream && l.opts.Checkpoints
+	var rr *resumeRun
+	if !checkpoints {
+		rr = l.resumeBegin(n)
+	}
 	var run *runSite
 	if !stream {
 		run = l.runBegin(n, build && field == "", start, rr)
@@ -2202,7 +2215,7 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 	if delivers {
 		l.emit(&code.If{Cond: call(flow.OpStreamOn, nil), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpStreamStart, nil)}}})
 	}
-	if stream && l.opts.Checkpoints {
+	if checkpoints {
 		// The top call of the start rule records the checkpoint of each commit point in a strict pass,
 		// and the recovery pass resumes after the elements before the last one: from the count of
 		// them, unless the repetition ended there (spec/runtime/streaming.md#recovery-in-a-stream).
@@ -2213,18 +2226,22 @@ func (l *lowerer) frameRepeat(n *core.Repeat, s *scope, build bool, fail string)
 			&code.Set{Dst: []code.Place{{Name: count}, {Name: ended}}, Values: []code.Expr{call(flow.OpResumeStream, nil, num(n.Max))}},
 		}}})
 		max = -1
+		// The run of a Document parse begins where the repetition continues, at the commit point of a
+		// recovery pass that resumes, so its record holds the elements of its own pass alone. Its
+		// count begins there too, so the loop checks the count of the repetition.
+		rr = l.resumeBegin(n)
 	}
 	lp := l.newLoop(max, func(lp *code.Loop) {
-		rr.next(l, count, build, lp)
+		if checkpoints {
+			cond := use(ended)
+			if n.Max >= 0 {
+				cond = code.Bin("||", cond, code.Bin(">=", use(count), num(n.Max)))
+			}
+			l.emit(&code.If{Cond: cond, Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
+		}
+		rr.next(l, count, records, build, lp)
 		run.visit(l, count, lp)
 	})
-	if records != "" {
-		cond := use(ended)
-		if n.Max >= 0 {
-			cond = code.Bin("||", cond, code.Bin(">=", use(count), num(n.Max)))
-		}
-		l.emit(&code.If{Cond: cond, Then: &code.Block{Stmts: []code.Stmt{l.jump(lp.Label)}}})
-	}
 	if field != "" {
 		l.emit(do(flow.OpClearVals, nil, use(frame)))
 	}
