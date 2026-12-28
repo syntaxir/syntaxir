@@ -377,3 +377,79 @@ func TestDocumentRecoveryStreamMemoryOrder(t *testing.T) {
 		}
 	}
 }
+
+// TestDocumentStreamTopCallUnits checks that a Document of a valid text counts the same units with
+// recovery enabled and without it where nested calls of a recursive start rule turn the run site of
+// its #stream repetition hot (spec/runtime/parsing.md#run-sites): the call of the start rule walks a
+// repetition that the Document cannot resume outside the site, and resumes the run of the others. It
+// checks the first parse and one after an edit, whose values are those of a parse from scratch. The
+// mutant that walks the run site without recovery is caught on every backend.
+func TestDocumentStreamTopCallUnits(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build counts no units")
+	}
+	t.Parallel()
+	const start = "@start\nrule main = (\"a\" main \"!\")? "
+	// An element that could insert a token would make the repetition no run site.
+	const item = " #stream $$\nrule item = \"a\" \";\"? / (\"b\" \";\") #recover(skip=[^;]* \";\")"
+	for _, c := range []struct {
+		name, grammar string
+		resumed       bool // whether the Document can resume the repetition
+	}{
+		{"resumable", start + "xs:item*" + item, true},
+		{"predicate in the element", "var k int = 0\n" + start + "xs:(item {k == 0})*" + item, false},
+		{"variable read by the element", "var k int = 0\n" + start + "xs:zero*" + item + "\nrule zero = item {k == 0}", false},
+	} {
+		prog := mustCompile(t, c.grammar)
+		for _, b := range docBackends {
+			caught := false
+			for _, text := range []string{"a", "aa", "aaaaaaaa", "aaa;aaa;b;aa"} {
+				var want [2]uint64
+				for i, noRecovery := range []bool{true, false, true} {
+					mut := 0
+					if i == 2 {
+						mut = state.DocPassTopRunSite
+					}
+					var units uint64
+					stats := new(state.HotStats)
+					o := docRecovering(b, state.Tuning{RunHot: 1, MinRec: 1, Stats: stats, DocPassMut: mut})
+					o.NoRecovery, o.ComputeReport = noRecovery, &units
+					d, err := prog.NewDocumentWith("", text, o)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for j := range want {
+						if j == 1 {
+							if err := d.Edit(len(text), len(text), "a;"); err != nil {
+								t.Fatal(err)
+							}
+						}
+						n, err := d.Parse()
+						if err != nil {
+							t.Fatalf("%s, %s, %q: %v", c.name, b, d.Text(), err)
+						}
+						if got, want := resultJSON(n, err), resultJSON(prog.ParseWith("", d.Text(), docRecovering(b, state.Tuning{}))); got != want {
+							t.Errorf("%s, %s, %q, without recovery %v: got %s; from scratch %s", c.name, b, d.Text(), noRecovery, got, want)
+						}
+						if i == 0 {
+							want[j] = units
+						} else if mut != 0 {
+							caught = caught || units != want[j]
+						} else if units != want[j] {
+							t.Errorf("%s, %s, %q, parse %d: %d units; without recovery %d", c.name, b, d.Text(), j+1, units, want[j])
+						}
+					}
+					if resumed := d.Stats().ResumedElements > 0; len(text) > 2 && resumed != c.resumed {
+						t.Errorf("%s, %s, %q, without recovery %v: elements resumed after the edit %v; want %v", c.name, b, text, noRecovery, resumed, c.resumed)
+					}
+					if hot := stats.RunHotTurns.Load() > 0; !c.resumed && len(text) > 1 && !hot {
+						t.Errorf("%s, %s, %q, without recovery %v: no walk turned the run site hot", c.name, b, text, noRecovery)
+					}
+				}
+			}
+			if caught == c.resumed {
+				t.Errorf("%s, %s: the mutant that walks the run site without recovery is caught: %v; want %v", c.name, b, caught, !c.resumed)
+			}
+		}
+	}
+}

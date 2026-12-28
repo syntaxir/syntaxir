@@ -279,6 +279,9 @@ const (
 	// DocPassStopKeepsMemos keeps both memos of a Document when a parse returns the memory stop of its
 	// recovery pass because the strict pass dropped the checkpoint (Parser.RecoveryStop).
 	DocPassStopKeepsMemos
+	// DocPassTopRunSite makes the call of a start rule with a #stream repetition in a Document that keeps
+	// no checkpoint walk the repetition as every other call of the rule does (Parser.CallTop).
+	DocPassTopRunSite
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch

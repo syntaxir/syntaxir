@@ -165,6 +165,8 @@ func (p *Parser) CallTop(r *Rule) (*valueimpl.Node, bool) {
 		p.ck, p.ckMode = nil, checkpointNone
 		return p.Call(r, 0)
 	case p.ckMode != checkpointNone:
+	case p.Runs != nil && p.tune.DocPassMut == DocPassTopRunSite:
+		return p.Call(r, 0)
 	default:
 		p.ckMode = checkpointTop
 	}
