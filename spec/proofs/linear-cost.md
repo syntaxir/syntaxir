@@ -17871,8 +17871,8 @@ follows, each step being one body evaluation of its leader.
    The activations of the sequences that memoized evaluations own are those
    of *Activations held by heads*, and the others lie in the family regions
    of outer growths (*Families of growths* to *Families in every parse*).
-   These counts are those of steps 1 and 4 of the Open Steps and are
-   conditional on their open parts.
+   These counts are those of steps 1 and 4 of the Open Steps, and hold as far as
+   the outlines of Lemmas 4 and 5 give those.
 2. Let a growth of a leader $S$ at $p$ take $t$ steps and consume $\ell$
    units, of which its growth activations consume $\ell_a \le \ell$. Let the
    values of the variables not change in it and in the growths of other
@@ -18334,10 +18334,10 @@ body it is in before it examines input or after symbols that can match nothing.
   $g$ gives an evaluation $e'$ on $\Pi$ whose copy of $\beta$ need not come after $\beta$. The next paragraph treats this case.
 - *It stops at the alternative.* No trail passes an evaluation $A''$ of $A$ at $s$. If $A''$ reads the values
   that $A$ read, it fails as $A$ does. By 4 and 5 of *The growth that an entering path starts* and the condition on captures it can
-  read others only when what comes before $A$ in $X$ makes a call of the leader at $s$ in a positive lookahead, whose capture it reads. Then an $A''$ that succeeds
-  consumes no input (*Values bound from a growing result*, second case, since $A$ contains a source), and $A$ can match nothing
-  and is committing for no path that consumes input at $s$ by case 1, 3 or 4, nor by case 6, since the path of $A$ that
-  matches nothing does not part. So $\Pi$ goes down into $A''$, to the call of $g'$. When $E_X$ made a call of the leader at $s$ before $A$,
+  read others only when what comes before $A$ in $X$ makes a call of the leader at $s$ in a positive lookahead, whose capture it reads. When the capture is empty, its value is that of the capture that $A$ read, and
+  $A''$ fails too. Otherwise nothing that the parser evaluates after that lookahead consumes the
+  character at $s$ (the proof of the second case of *Values bound from a growing result*, since $A$ contains a source), while
+  $\Pi$ consumes it on its way to $y'$. So $\Pi$ goes down into $A''$, to the call of $g'$. When $E_X$ made a call of the leader at $s$ before $A$,
   $\rho_0$ repeats that growth and $g'$ is not new. Otherwise $A''$ takes the steps of $A$, and $g'$ is not new, by 1.
 - *It stops after symbols that can match nothing.* The place is an end at some $a_i$ in the sense of
   *A path that the comparison ends*. Read 1 to 5 there with $y$ for $\beta$, $y'$ for $\gamma$ and
@@ -18389,7 +18389,9 @@ end of $z$ to $y'$ with no gap, so the paragraphs on the unit and on the compari
 $\hat{\beta}$ and $\beta'$, with $\Pi$ after $z$ for what the parser evaluates after it. They give
 a unit $\hat{w}$ in $z$ and a continuation that leaves $z$ at its end and follows $\Pi$, and they lead to a contradiction, except where they give a copy of
 $\hat{\beta}$: in an own step of a growth in $z$, or in the evaluation $\hat{e}$ of a joint call on the
-continuation, made after $\hat{w}$ or, by the path of a growth in progress at the start of $\hat{w}$, before it. Each lies in an evaluation that $\Pi$ passes, inside $z$
+continuation, made after $\hat{w}$ or, by the path of a growth in progress at the start of $\hat{w}$, before it. A growth in progress at the start of $\hat{w}$ does not hold $z$. Otherwise it would start where $z$ starts,
+and $z$ would hold a read of its result, while a trail takes a step only from the end of its read on and
+so does not pass $z$. So the copy lies in an evaluation that $\Pi$ passes, inside $z$
 and not $z$, or after $z$, against the choice of $z$. So no two new growths of $\sigma$ have regular
 activations at $q$. $\square$
 
@@ -20588,7 +20590,7 @@ When no variable holds a string and every
 binding binds a literal or a variable with finite values, $K$ is a constant by
 Lemma 8 and $L = 0$, so the cost is at most $c' \cdot (n + 1)$.
 
-Condition 2 is read here with (P1) and (P2) of
+The proof uses two rules of condition 2, (P1) and (P2) of
 *Growth activations of the reference parse* in Lemma 5: a path that it
 compares goes on, at the end of the body of a leader, after every call of that
 leader, and the call of a rule of a cycle that can run after input was consumed is a
