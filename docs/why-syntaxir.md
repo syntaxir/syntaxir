@@ -271,7 +271,9 @@ planned to reach them.
 - **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify` proves
   linear cost only for grammars that meet the
   [sufficient conditions](../spec/runtime/parsing.md#conditions-for-linear-cost), and estimates the growth of the
-  others; of the ready-made parsers, only JSON is classified linear today.
+  others; of the ready-made parsers, only JSON is classified linear today. The conditions leave out
+  [one case of left recursion](../spec/runtime/parsing.md#classification), so a grammar classified linear can still
+  cost more there.
 - **Not the fastest yet.** Generated Go is slower than Go's hand-written parsers on every comparable workload
   measured, and no benchmark against another parser framework exists yet (see [Measured Today](#measured-today)).
 - **Two targets and one engine language.** Parsers are generated for Go and TypeScript only, and only the Go VMs
