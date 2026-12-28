@@ -39,7 +39,7 @@ type ConfEvent struct {
 	// Trail is the length of the capture trail; Streaming whether the parse delivers the elements of
 	// its #stream repetition (a stream parse with a callback) and Depth the depth of the rule calls;
 	// Emits the number of elements delivered to the callback so far and EmitLast the last one;
-	// MemKept and MemUsed the bytes the allocators account for.
+	// MemKept the bytes a stream keeps, and MemUsed those in use besides.
 	Trail, TrailAfter       int
 	Streaming               bool
 	Depth                   int
@@ -205,6 +205,9 @@ func confState(p any) (s confSnap) {
 		}
 	}
 	s.depth, s.emits, s.emitLast, s.memKept, s.memUsed = q.Depth, confEmits, confEmitLast, q.memKept, q.memUsed
+	if c := q.Control; c != nil {
+		s.memUsed += c.values // the texts, strings and environments counted apart from the chunks
+	}
 	s.pos, s.rec, s.silent = q.Pos, len(q.Recovered), q.Silent
 	s.far, s.exps = q.farthest, len(q.exp)-q.expBase
 	s.env = confPtr(q.Env)
