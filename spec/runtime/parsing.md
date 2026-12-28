@@ -1445,7 +1445,9 @@ it drops, as for skip-run sites.
 
 The elements of a record are shared with the lists of the walks that take them.
 They are final, as those of run sites are. A walk whose number of characters
-falls short of the repetition's minimum fails as it would without records.
+falls short of the repetition's minimum fails as it would without records. It
+ends as any other walk does: it makes its record or takes one, a site that is
+not hot notes it, and the input it examined counts for the rules around it.
 
 A scan site that a [document](documents.md) resumes is resumed as before: a
 repetition that is resumed neither looks up nor makes records. That affects only

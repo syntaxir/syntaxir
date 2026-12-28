@@ -20,6 +20,7 @@ import (
 //   - runs of trivia around the hot span of their scan site, before several failing alternatives,
 //     whose skips must walk the site as the scan does (its records and state), also beside
 //     lookaheads that walk the same site first, and through a chain of calls;
+//   - walks of a scan site that build a value and fall short of a minimum above the hot span;
 //   - a shared leading call of a memoized rule whose memoization is deferred (Mechanism B);
 //   - a nullable leader, and a leader that the declaration order moves to the intermediary rule
 //     (Mechanism C refuses both);
@@ -76,6 +77,11 @@ rule sp = [^a-z0-9()+~\-]*
 		{Name: "trivia at a hot scan site", Src: `rule main = (ws "a" / ws "b" / ws "c" / ws "d" / ws "e")* ws $$
 rule ws = [ ]*
 `, Inputs: hotRuns("e", "a", "c", "x")},
+		// Walks from one start that build a value and fall short of a minimum above the hot span: the
+		// first two turn the site hot, the third stores its record and the later ones take it.
+		{Name: "walks of a scan site below its minimum", Src: `rule main = (r "a" / r "b" / r "c" / r "d" / r "e" / [xab])* $$
+rule r = t:[x] #repeat(30,) => len(text($t))
+`, Inputs: []string{"", "x", strings.Repeat("x", 15), strings.Repeat("x", 16), strings.Repeat("x", 25) + "a", strings.Repeat("x", 29), strings.Repeat("x", 30) + "e", strings.Repeat("x", 45) + "b", strings.Repeat("x", 45) + "c"}},
 		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
 		// character, case-folded literals and trivia, whose units are characters in code points and
 		// bytes in Bytes, at a scan site whose hot span counts characters. The discarded choice of op

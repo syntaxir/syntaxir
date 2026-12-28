@@ -422,7 +422,7 @@ walk that went on from there would end, with the same outcome, farthest failure 
 examined range, count and elements. No node that a record holds is changed after the record is made.
 
 *Proof.* A walk of $\sigma$ that began at $s$ stores a record when it ends at $q$ after it matched at
-least $T$ characters, and only if the input it examined, up to just after $q$, is available (the parse
+least $T$ characters, whether or not it matched $c_{\min}$, and only if the input it examined, up to just after $q$, is available (the parse
 has all of its input, or that range lies in the part of a stream that is loaded; the input is filled up
 to each character before it is examined, so the second always holds unless the input has ended, and the
 test only guards that). The iterations it ran are those of the definition, so the record holds

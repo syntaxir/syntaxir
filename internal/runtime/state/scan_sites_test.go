@@ -507,6 +507,34 @@ rule r = [^!]*`
 const scanEarlierExamined = `rule main = (r "!" / r "?" / r "." / r ":" / r ";")* $$
 rule r = ("xxxxxxxxxxxxxxxxxxxxyzzzzzB" / "x") [x]*`
 
+// scanBelowMinimum examines further in the first alternative of r than the walk of the second, which
+// builds a value and falls short of its minimum on a run of 16 to 19 x.
+const scanBelowMinimum = `rule main = r* !.
+rule r = [x]* [y]* "!" / t:[x] #repeat(20,) { len($t) > 0 } "w" / [xyz]`
+
+// TestScanSitesRecordWalksBelowTheMinimum checks that a walk that builds a value and falls short of
+// its minimum stores its record, which later walks from its start take, on every backend, with the
+// result of the parse without scan sites.
+func TestScanSitesRecordWalksBelowTheMinimum(t *testing.T) {
+	t.Parallel()
+	const src = `rule main = (r "a" / r "b" / r "c" / r "d" / r "e" / "z")* [x]* $$
+rule r = t:[x] #repeat(100,) => len(text($t))`
+	prog, plain := enginetest.MustCompile(t, src), compileWithoutScanSites(t, src)
+	in := strings.Repeat("x", 50)
+	for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
+		tune := state.Tuning{Stats: new(state.HotStats)}
+		n, err := prog.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true, Tune: tune})
+		wn, werr := plain.ParseWith("main", in, engine.ParseOptions{Backend: b, Expectations: true})
+		if got, want := skipDump(t, n, err), skipDump(t, wn, werr); got != want {
+			t.Errorf("%s:\n got  %s\n want %s", b, got, want)
+		}
+		// Five walks from the start: two turn the site hot, the third stores the record.
+		if hits := tune.Stats.ScanHits.Load(); hits != 2 {
+			t.Errorf("%s: %d walks were answered from a record, want 2", b, hits)
+		}
+	}
+}
+
 // TestScanSitesKeepTheExaminedRange checks that the range of input that rules report to have
 // examined (the high-water mark that the memo and the incremental parse rely on) is the same with
 // and without scan sites, for walks that look up a record, find one and store one.
@@ -517,11 +545,13 @@ func TestScanSitesKeepTheExaminedRange(t *testing.T) {
 		{"a lookahead that examines further", scanLookahead, " abdz"},
 		{"a rule that examined further before the walk", scanEarlierExamined, "xyz!?.:;"},
 		{"invalid bytes examined up to the byte that invalidates them", scanInvalidBytes, "\xffz!?é"},
+		{"walks below their minimum in a lookahead", codegentest.ScanBelowMinimum, "xyz!"},
+		{"walks below their minimum", scanBelowMinimum, "xyz!"},
 	}, scanSiteGrammars...)
 	for _, span := range []int{16, 2} {
 		for _, g := range grammars {
 			prog, plain := enginetest.MustCompile(t, g.Src), compileWithoutScanSites(t, g.Src)
-			inputs := append([]string{strings.Repeat(" ", 30) + "z", strings.Repeat(" ", 20) + "z ", strings.Repeat("x", 20) + "yzzzzzA!", strings.Repeat("x", 20) + "yzzzzzA?", strings.Repeat("\xff", 20) + "!zzz", strings.Repeat("\xff", 20) + "!z", strings.Repeat("é", 20) + "!zzz", strings.Repeat("é", 20) + "?", strings.Repeat("\xe2\x82", 10) + "!zzz", strings.Repeat("\xe2\x82!", 10) + "\xe2\x82"}, scanSiteInputs(g.Alphabet, rng)...)
+			inputs := append([]string{strings.Repeat("x", 18) + "yyyz", strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + "yyyz", strings.Repeat(" ", 30) + "z", strings.Repeat(" ", 20) + "z ", strings.Repeat("x", 20) + "yzzzzzA!", strings.Repeat("x", 20) + "yzzzzzA?", strings.Repeat("\xff", 20) + "!zzz", strings.Repeat("\xff", 20) + "!z", strings.Repeat("é", 20) + "!zzz", strings.Repeat("é", 20) + "?", strings.Repeat("\xe2\x82", 10) + "!zzz", strings.Repeat("\xe2\x82!", 10) + "\xe2\x82"}, scanSiteInputs(g.Alphabet, rng)...)
 			for _, unit := range []input.PositionUnit{input.CodePoints, input.Bytes} {
 				for _, b := range []engine.Backend{engine.Closure, engine.Bytecode, engine.BytecodeIterative} {
 					o := engine.ParseOptions{Backend: b, Unit: unit, Tune: state.Tuning{ScanHot: span}}

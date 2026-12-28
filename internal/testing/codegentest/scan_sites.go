@@ -49,6 +49,13 @@ rule ws = xs:[ ]* => text($xs)`, "( )!"},
 rule r = c:[ab]* => text($c)`, "ab !?w"},
 }
 
+// ScanBelowMinimum is a grammar whose rule r examines a run of x and the run of y after it, and then
+// walks the scan site of the lookahead, whose minimum is above the hot span and whose value the
+// predicate reads: a run of 16 to 19 x fails there after the walk reached the hot span.
+const ScanBelowMinimum = `@start
+rule main = r* !.
+rule r = [x]* [y]* "!" / &(t:[x] #repeat(20,) { len($t) > 0 }) "x" / [x] / [y] / [z]`
+
 // ScanSiteInputs returns the inputs a grammar of ScanSiteGrammars is parsed with: n random strings
 // over alphabet (SkipRunInputs) and strings with long runs of each character that the walks restart
 // at.

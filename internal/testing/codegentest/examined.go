@@ -108,5 +108,13 @@ func ExaminedShapes() []Case {
 				strings.Repeat(" ", 20) + "b" + strings.Repeat(" ", 17) + "\xe2\x82",
 				strings.Repeat(" ", 20) + "c" + strings.Repeat(" ", 20) + "a",
 			}},
+		// The first run turns the scan site of the lookahead hot. In the second, r examines the input up
+		// to its last character before a walk of the site that builds a value falls short of its minimum.
+		{Name: "walks of a hot scan site below their minimum", Src: ScanBelowMinimum,
+			Inputs: []string{
+				strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + strings.Repeat("y", 6) + "z",
+				strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + strings.Repeat("y", 6) + "!",
+				strings.Repeat("x", 18) + "yyz",
+			}},
 	}
 }
