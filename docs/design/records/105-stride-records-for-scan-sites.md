@@ -299,7 +299,10 @@ characters, so its own start can fall below the base during the walk. Stride rec
 start:
 
 - A lookup is at the walk's current position, which is never below the base.
-- When the base rises, the walk drops the crossings below it from its stack. At its end it stores only
+- When the base rises, the walk drops the crossings below it from its stack, at the next crossing that it
+  notes. So a walk that commits at the ends of its chunks holds the crossings of one chunk, and the
+  memory of a reader parse does not grow with a run. The walk keeps the end of the input that it
+  examined before the dropped crossings, which its caller has examined too. At its end it stores only
   crossings at or above the base. Each entry carries its own counts, so none needs the start.
 - **Exactness.** At store time `base ≤ c`, and the record holds `Rest(c)`, which depends on `c` and
   the input from `c` on. The walk that stores it read all of that input.

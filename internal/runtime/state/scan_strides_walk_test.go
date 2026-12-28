@@ -204,3 +204,46 @@ func TestFirstCrossingAtTheHotSpan(t *testing.T) {
 		}
 	}
 }
+
+// TestStrideWalkDropsCrossingsBelowTheCommitPoint checks that a walk of a hot scan site that commits
+// as it goes, as a scan of a reader parse does each ScanCommitSpan characters, holds the crossings
+// since its last commit point only, whatever the length of the run, stores the records at and above
+// its last commit point, and hands the examined range of the whole walk to its caller, the part before
+// the commit point included. The mutant that stores below the commit point (ScanStoreBelow) holds
+// every crossing.
+func TestStrideWalkDropsCrossingsBelowTheCommitPoint(t *testing.T) {
+	const commit, end = 1024, 100 * 1024
+	for _, mut := range []int{0, ScanStoreBelow} {
+		p := hotStrideParser(t, mut, end, 1)
+		p.Pos, p.Hw = 0, 0
+		count, due, held := 0, p.ScanFirst(), 0
+		for p.Pos < end {
+			p.Pos++
+			p.Hw = max(p.Hw, p.Pos)
+			if p.Pos == commit/2 {
+				// A character near the start examines further than the run goes.
+				p.Hw = end + 7
+			}
+			if count++; p.Pos >= due {
+				count, due = p.ScanReach(1, 0, count)
+			}
+			held = max(held, len(p.scan.cross))
+			if count%commit == 0 {
+				p.CommitPoint = p.Pos
+			}
+		}
+		p.CommitPoint = end - 40
+		p.ScanEnd(1, 0, count)
+		if bound := commit/ScanStride + 1; (held <= bound) != (mut == 0) {
+			t.Errorf("mutant %d: the walk held %d crossings, want at most %d only without the mutant", mut, held, bound)
+		}
+		if p.Hw != end+7 {
+			t.Errorf("mutant %d: the walk examined up to %d, want %d", mut, p.Hw, end+7)
+		}
+		if mut == 0 {
+			if got, want := strideOffsets(p), []int{end - 32, end - 16, end}; !slices.Equal(got, want) {
+				t.Errorf("records at %v, want %v", got, want)
+			}
+		}
+	}
+}

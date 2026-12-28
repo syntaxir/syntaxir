@@ -9,6 +9,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	"syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
@@ -186,6 +187,34 @@ func TestReaderScanCommitMutants(t *testing.T) {
 			if err != nil || slices.Equal(got, want) {
 				t.Errorf("%s on %s: commit points %v (%v), as the correct module's", mu.name, b, got, err)
 			}
+		}
+	}
+}
+
+// TestReaderScanMemoryIsBounded checks that a reader parse whose committed walk of a hot scan site
+// goes over a long run takes memory that does not grow with the run: the walk holds the crossings
+// since its last commit point only. The least power of two of memory that a run needs is the same for
+// a run 64 times as long.
+func TestReaderScanMemoryIsBounded(t *testing.T) {
+	t.Parallel()
+	if !state.BudgetControlsEnabled {
+		t.Skip("budget controls are unavailable in the reference build")
+	}
+	prog, _ := compileReaderCommits(t, scanHotGrammar, 1)
+	for _, b := range []Backend{Bytecode, BytecodeIterative} {
+		least := func(n int) uint64 {
+			in := scanHotInput(n)
+			for mem := uint64(1 << 10); mem <= 1<<30; mem *= 2 {
+				o := ParseOptions{Backend: b, Unit: sxirinput.CodePoints, Limits: runtime.Limits{Compute: runtime.Unlimited, Memory: mem}}
+				if _, _, err := commitState(t, prog, in, o, true); err == nil {
+					return mem
+				}
+			}
+			t.Fatalf("%s: a run of %d fits in no limit", b, n)
+			return 0
+		}
+		if short, long := least(1<<14), least(1<<20); long > short {
+			t.Errorf("%s: a run of 2^20 characters needs %d bytes, one of 2^14 needs %d", b, long, short)
 		}
 	}
 }
