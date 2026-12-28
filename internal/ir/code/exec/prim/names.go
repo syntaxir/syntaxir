@@ -75,6 +75,7 @@ const (
 	OpResumeFinish      = "runtime.resumeFinish"
 	OpHasLit            = "runtime.hasLit"
 	OpMatchLit          = "runtime.matchLit"
+	OpSkipLit           = "runtime.skipLit"
 	OpMatchClass        = "runtime.matchClass"
 	OpLookClass         = "runtime.lookClass"
 	OpInClass           = "runtime.inClass"
@@ -197,6 +198,7 @@ var imms = map[string]reflect.Type{
 	OpResumeFinish:      nil,
 	OpHasLit:            reflect.TypeFor[Lit](),
 	OpMatchLit:          reflect.TypeFor[Lit](),
+	OpSkipLit:           reflect.TypeFor[Lit](),
 	OpMatchClass:        reflect.TypeFor[ClassID](),
 	OpLookClass:         reflect.TypeFor[ClassLook](),
 	OpInClass:           reflect.TypeFor[ClassID](),

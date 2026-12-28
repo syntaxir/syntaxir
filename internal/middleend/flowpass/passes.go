@@ -26,6 +26,7 @@ const (
 	PassClassTables    = "class-tables"
 	PassInlineLiterals = "inline-literals"
 	PassLiteralMisses  = "literal-misses"
+	PassLiteralSkips   = "literal-skips"
 )
 
 // guardsFlag is the registry flag of the Core pass guards (corepass.PassGuards), which guarded-classes
@@ -152,6 +153,24 @@ var FormPasses = []*pipe.Pass[Unit, Unit]{
 		},
 		Run: run(PassLiteralMisses, func(fn *code.Func, _ *flow.Attrs, c *pipe.Ctx[Unit]) {
 			literalMisses(fn, func(site any) bool { return c.Allow(PassLiteralMisses, site) }, cancel.New(c.Context()))
+		}),
+		pipe.New(pipe.Def[Unit, Unit]{
+			Decl: pipe.Decl{
+				Name:       PassLiteralSkips,
+				After:      []string{PassLiteralMisses},
+				Obligation: "skipLit consumes, counts and records what matchLit of the same literal does; the value of matchLit is not used.",
+				Features:   []pipe.FeatureID{TargetFeature.ID()},
+				Params:     []string{PassLiteralSkips},
+				Patterns:   []string{PassLiteralSkips},
+			},
+			In: code.FlowStage, Out: code.FlowStage,
+			Applies: func(c *pipe.Ctx[Unit]) bool {
+				return pipe.Feature(c, TargetFeature).LiteralSkips && c.Value(PassLiteralSkips) > 0 &&
+					funcIs(c, func(a *flow.Attrs) bool { return !a.Traced })
+			},
+			Run: run(PassLiteralSkips, func(fn *code.Func, _ *flow.Attrs, c *pipe.Ctx[Unit]) {
+				literalSkips(fn, func(site any) bool { return c.Allow(PassLiteralSkips, site) }, cancel.New(c.Context()))
+			}),
 		}),
 	}),
 }
@@ -388,6 +407,40 @@ func literalMisses(fn *code.Func, allow func(site any) bool, control *cancel.Con
 		s.Else = &code.Block{Stmts: []code.Stmt{&code.If{Cond: &code.Call{Callee: flow.OpUntrackedInPlace},
 			Then: &code.Block{Stmts: []code.Stmt{expect, leave}},
 			Else: &code.Block{Stmts: []code.Stmt{match}}}}}
+	}, nil)
+}
+
+// literalSkips matches as skipLit each exact literal that has no U+FFFD, whose match only decides where to
+// go on, and that inline-literals does not compare in place, whose matchLit is the rare alternative of
+// that comparison. A literal with U+FFFD has a match of its own in the library. Each such literal is one
+// decision (allow, the pattern literal-skips, at its If).
+func literalSkips(fn *code.Func, allow func(site any) bool, control *cancel.Control) {
+	compared := map[*code.If]bool{}
+	code.Walk(fn.Body, func(st code.Stmt) {
+		control.Poll()
+		s, ok := st.(*code.If)
+		if !ok {
+			return
+		}
+		if c, ok := s.Cond.(*code.Call); ok && c.Callee == flow.OpHasLit && s.Else != nil {
+			code.Walk(s.Else, func(st code.Stmt) {
+				if x, ok := st.(*code.If); ok {
+					compared[x] = true
+				}
+			}, nil)
+		}
+	}, nil)
+	code.Walk(fn.Body, func(st code.Stmt) {
+		control.Poll()
+		s, ok := st.(*code.If)
+		if !ok || compared[s] {
+			return
+		}
+		lit, k := inlineLiteral(s, math.MaxInt)
+		if k == 0 || strings.ContainsRune(lit.Text, utf8.RuneError) || !leavesOnMiss(s) || !allow(s) {
+			return
+		}
+		s.Init, s.Cond = nil, code.Not(&code.Call{Callee: flow.OpSkipLit, Imm: lit})
 	}, nil)
 }
 

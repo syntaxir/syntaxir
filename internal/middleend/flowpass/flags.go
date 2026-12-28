@@ -29,5 +29,9 @@ func init() {
 			Tradeoff:  "A field test and the expectation against the library's literal match on every miss: a few more lines per literal compared in place",
 			Mechanism: "G560", Record: 220, Backends: pass.GeneratedGo, ActsWith: []string{PassInlineLiterals},
 			Witnesses: []string{"literals"}},
+		pass.Flag{Name: PassLiteralSkips, Kind: pass.KindFlowPass, Default: 0, Doc: "match a literal that is not compared in place with a call that gives only whether it matched, after an inlined test of a literal of one byte (Go)",
+			Tradeoff:  "A shorter call per literal, and none for a literal of one byte that matches",
+			Mechanism: "G630", Record: 243, Backends: pass.GeneratedGo,
+			Witnesses: []string{"literals"}},
 	)
 }

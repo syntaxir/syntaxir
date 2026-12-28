@@ -61,6 +61,8 @@ type Target struct {
 	// LiteralMisses: untrackedInPlace, the expectation of a literal that hasLit does not find recorded
 	// without matchLit where the parse reads its whole input in place untracked.
 	LiteralMisses bool
+	// LiteralSkips: skipLit, a literal matched without its value.
+	LiteralSkips bool
 }
 
 // Bytecode is the target of the bytecode VM, which runs the Flow functions of the Node table with an
@@ -75,7 +77,8 @@ type Target struct {
 //     charges for the match it reads and nothing for a miss, after which matchLit runs.
 //   - LiteralMisses: without hasLit there is no miss of it; untrackedInPlace charges nothing, and
 //     the expectation it records is the one matchLit records.
-var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: false, InlineLiterals: false, LiteralMisses: false}
+//   - LiteralSkips: the VM's literal match leaves no value to drop; skipLit charges what matchLit does.
+var Bytecode = Target{Terminals: false, ClassRuns: false, ClassTables: false, GuardedClasses: false, InlineLiterals: false, LiteralMisses: false, LiteralSkips: false}
 
 // String returns the forms that t prints, by the names of the passes that make them, for the text
 // form of the feature.
@@ -85,7 +88,7 @@ func (t Target) String() string {
 		on   bool
 		name string
 	}{{t.Terminals, PassTerminals}, {t.ClassRuns, PassClassRuns}, {t.ClassTables, PassClassTables},
-		{t.GuardedClasses, PassGuardedClasses}, {t.InlineLiterals, PassInlineLiterals}, {t.LiteralMisses, PassLiteralMisses}} {
+		{t.GuardedClasses, PassGuardedClasses}, {t.InlineLiterals, PassInlineLiterals}, {t.LiteralMisses, PassLiteralMisses}, {t.LiteralSkips, PassLiteralSkips}} {
 		if f.on {
 			on = append(on, f.name)
 		}
@@ -114,6 +117,8 @@ func ParseTarget(s string) (Target, error) {
 			t.InlineLiterals = true
 		case PassLiteralMisses:
 			t.LiteralMisses = true
+		case PassLiteralSkips:
+			t.LiteralSkips = true
 		default:
 			return Target{}, fmt.Errorf("flow target: %q names no form", name)
 		}

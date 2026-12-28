@@ -162,7 +162,7 @@ func number(srcs []funcSource) []string {
 					}
 				case flow.OpMergeRenamed:
 					add(t.Exp(e.Imm.(prim.ExpID)))
-				case flow.OpMatchLit:
+				case flow.OpMatchLit, flow.OpSkipLit:
 					if lit := e.Imm.(prim.Lit); lit.Text == "" && !lit.Fold {
 						add(strconv.Quote(""))
 					} else {

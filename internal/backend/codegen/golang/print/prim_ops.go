@@ -203,6 +203,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 			desc = p.desc(lit.Exp)
 		}
 		return fmt.Sprintf("%s.%s(%s, %q, %d, false)", p.matcher(), p.helper(literalMatcher(lit.Text)), name, lit.Text, desc)
+	case prim.OpSkipLit:
+		return p.skipLit(c.Imm.(prim.Lit), "", "||")
 	case prim.OpGuardFails:
 		guard := c.Imm.(prim.Guard)
 		cond := NegateCondition(classReject(grammarClass(p.class(guard.Class))))
@@ -453,6 +455,8 @@ func (p *primPrinter) negate(c *code.Call, args []string) string {
 			return fmt.Sprintf("!p.ClassFastLogical(&%s) && !p.ClassSkipLogical(&%s, %d)", table, table, p.desc(class.Exp))
 		}
 		return fmt.Sprintf("!p.ClassFast(&%s) && !p.ClassSkip(&%s, %d)", table, table, p.desc(class.Exp))
+	case prim.OpSkipLit:
+		return p.skipLit(c.Imm.(prim.Lit), "!", "&&")
 	case prim.OpLookClass:
 		return "!" + p.lookClass(c.Imm.(prim.ClassLook))
 	case prim.OpInClass:
@@ -594,6 +598,17 @@ func (p *primPrinter) guardIf(s *code.If, args func(*code.Call) []string) (strin
 		return fmt.Sprintf("p.GuardRunes(%s, %s, %d, %d, %d, %s)", more, ch, runes[0], b, depth, p.exp(x.Exp)), 1, true
 	}
 	return fmt.Sprintf("p.RejectRunes(%s, %s, %d, %d, %t, %s)", more, ch, runes[0], b, cls.Negated, p.exp(x.Exp)), 1, true
+}
+
+// skipLit returns the match of a literal without its value: the library's call, after an inlined test
+// of the input read in place for a literal of one byte. not, "" or "!", precedes each call and or joins
+// the two. A parser with Documents makes only the library's call, which records what the match reads.
+func (p *primPrinter) skipLit(lit prim.Lit, not, or string) string {
+	call := fmt.Sprintf("%sp.%s(%s, %q, %d)", not, p.g.pickLogical("SkipLiteral"), p.g.literal(lit.Text), lit.Text, p.desc(lit.Exp))
+	if len(lit.Text) != 1 || p.document {
+		return call
+	}
+	return fmt.Sprintf("%sp.%s(%d) %s %s", not, p.g.pickLogical("SkipByte"), lit.Text[0], or, call)
 }
 
 // lookClass returns the call of the lookahead of a class through its membership table.

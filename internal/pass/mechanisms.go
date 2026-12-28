@@ -124,6 +124,8 @@ var mechanisms = []Mechanism{
 		Scope: "Operators Rules of generated Go parsers", Full: GeneratedGo},
 	{ID: "G560", Title: "In-Place Literal Misses", Page: "G560-in-place-literal-misses.md",
 		Scope: "Literals compared in place by generated Go parsers, without U+FFFD", Partial: GeneratedGo},
+	{ID: "G630", Title: "Literal Matches Without a Value", Page: "G630-literal-matches-without-a-value.md",
+		Scope: "Literals that a generated Go parser does not compare in place, without U+FFFD", Partial: GeneratedGo},
 	{ID: "M010", Title: "First-Character Dispatch", Page: "M010-first-character-dispatch.md",
 		Scope: "Choices whose alternatives have known first characters", Partial: Engines | Generated},
 	{ID: "M020", Title: "Character-Class Tests", Page: "M020-character-class-tests.md",

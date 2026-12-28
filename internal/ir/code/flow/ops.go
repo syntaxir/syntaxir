@@ -167,6 +167,7 @@ const (
 	OpResumeFinish      = "flow.resumeFinish"
 	OpHasLit            = "flow.hasLit"
 	OpMatchLit          = "flow.matchLit"
+	OpSkipLit           = "flow.skipLit"
 	OpMatchClass        = "flow.matchClass"
 	OpLookClass         = "flow.lookClass"
 	OpInClass           = "flow.inClass"
@@ -516,6 +517,11 @@ composition expect does. Its results are its value (not used) and whether it mat
 is unchanged. It counts the position units it
 advances over, none on failure (spec/runtime/parsing.md#compute-units).`}),
 		"the literal (prim.Lit)", immOf[prim.Lit]())
+	withImm(op(&code.Op{Name: OpSkipLit, Results: []code.Type{b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true, Cost: plus(per(QLit), QMerge),
+		Contract: `Matches an exact literal without U+FFFD at the position and moves past it, recording its expectation on failure,
+as flow.matchLit does, and reports whether it matched; it gives no value. On failure the position is unchanged. It counts the
+position units it advances over, none on failure (spec/runtime/parsing.md#compute-units).`}),
+		"the literal (prim.Lit)", immOf[prim.Lit]())
 	withImm(op(&code.Op{Name: OpMatchClass, Results: []code.Type{b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true, Cost: plus(unit, QMerge),
 		Contract: "Matches one character of the class through its membership table and moves past it, recording the class's expectation on failure as the composition expect does; reports whether it matched. It counts the position units of the character it advances over, none on failure (spec/runtime/parsing.md#compute-units)."}),
 		"the class (prim.ClassID)", immOf[prim.ClassID]())
@@ -728,7 +734,7 @@ is how the input arrives, and a stream charges what the batch parse of the same 
 // (flow.atEnd) reads at the position, so it is one of them. flow.triviaSkips reads an unbounded run, which no
 // demand before it can cover, so it demands each character itself and is not one of them.
 var readsInput = map[string]bool{
-	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpMatchClass: true, OpLookClass: true, OpGuardLitFails: true,
+	OpPeek: true, OpHasLit: true, OpMatchLit: true, OpSkipLit: true, OpMatchClass: true, OpLookClass: true, OpGuardLitFails: true,
 	OpSkipTerminal: true, OpSkipClasses: true, OpMatchClasses: true, OpSkipVisit: true, OpScanReach: true, OpAtEnd: true,
 }
 

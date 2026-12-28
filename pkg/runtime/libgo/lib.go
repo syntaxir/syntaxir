@@ -3552,6 +3552,35 @@ func (p *Parser) MatchLiteral(rs []rune, text string, desc ExpID, build bool) (*
 	return p.buildNode(valueimpl.NewString(valueimpl.MatchKind, p.At(start), p.At(p.Pos), p.LiteralText(start, text), valueimpl.FlagFresh|valueimpl.FlagTerminal)), true
 }
 
+// SkipLiteral is MatchLiteral without the value: it reports whether the literal matched.
+//
+// SkipLiteral is for generated parsers; not a stable API.
+func (p *Parser) SkipLiteral(rs []rune, text string, desc ExpID) bool {
+	if literalsInPlace && p.UntrackedInPlace {
+		if !p.hasLiteralPrefix(text) {
+			p.Expect(p.Pos, desc)
+			return false
+		}
+		p.Pos += len(text)
+		return true
+	}
+	_, ok := p.MatchLiteral(rs, text, desc, false)
+	return ok
+}
+
+// SkipByte moves past the byte c, an ASCII character, if the input read in place has it at the position,
+// and reports whether it does. Where it does not, SkipLiteral decides: the input of a stream is not
+// read in place. A parse that tracks the input it examines does not call it.
+//
+// SkipByte is for generated parsers; not a stable API.
+func (p *Parser) SkipByte(c byte) bool {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == c {
+		p.Pos++
+		return true
+	}
+	return false
+}
+
 // MatchLiteralReplacement is MatchLiteral for a literal that has U+FFFD. In bytes an invalid byte
 // of the input matches that character as its valid encoding does, at another size, so where the
 // input does not hold the text of the literal the characters are compared one by one

@@ -22,11 +22,20 @@ import (
 // units.
 func TestLiteralMatchesInPlace(t *testing.T) {
 	type match func(p *Parser, rs []rune, text string, desc ExpID, build bool) (*valueimpl.Node, bool)
+	// skip is a match without the value as a generated parser calls it: a literal of one byte first
+	// through the test of the byte.
+	skip := func(char func(*Parser, byte) bool, lit func(*Parser, []rune, string, ExpID) bool) match {
+		return func(p *Parser, rs []rune, text string, desc ExpID, _ bool) (*valueimpl.Node, bool) {
+			return nil, len(text) == 1 && char(p, text[0]) || lit(p, rs, text, desc)
+		}
+	}
 	matches := []struct {
 		name   string
 		match  match
 		counts bool
-	}{{"MatchLiteralLogical", (*Parser).MatchLiteralLogical, true}, {"MatchLiteral", (*Parser).MatchLiteral, false}}
+	}{{"MatchLiteralLogical", (*Parser).MatchLiteralLogical, true}, {"MatchLiteral", (*Parser).MatchLiteral, false},
+		{"SkipLiteralLogical", skip((*Parser).SkipByteLogical, (*Parser).SkipLiteralLogical), true},
+		{"SkipLiteral", skip((*Parser).SkipByte, (*Parser).SkipLiteral), false}}
 	literals := []string{"a", ",", "\"\"", "\r\n", "é", "日本", "😀x", "a😀é日", "\ufeff", "\ufffd", "a\ufffdc"}
 	prefixes := []string{"", "x", "ééé", "日", "\xff", "a\xffb", "😀"}
 	for _, m := range matches {

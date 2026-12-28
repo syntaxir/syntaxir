@@ -63,3 +63,21 @@ func TestLiteralMisses(t *testing.T) {
 		t.Error("parsers whose Documents record the misses of literals directly agree with the engine")
 	}
 }
+
+// TestLiteralSkips compares the generated Go parsers with the engine on literalMissCases, with every
+// literal matched by the library without its value (literal-skips): values, errors, expectations and
+// exact compute units in Node and typed parsers, Documents and reader parses.
+func TestLiteralSkips(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	cases := literalMissCases()
+	o := common.GenOptions{Opt: map[string]int{flowpass.PassInlineLiterals: 0, flowpass.PassLiteralSkips: 1}}
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, o, nil) {
+		t.Error(m)
+	}
+	o.Document = true
+	for _, m := range codegentest.GeneratedParsersMismatches(t, goBin, cases, o, nil) {
+		t.Errorf("Document: %s", m)
+	}
+}

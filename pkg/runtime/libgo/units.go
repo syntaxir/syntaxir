@@ -433,6 +433,35 @@ func (p *Parser) MatchLiteralLogical(rs []rune, text string, desc ExpID, build b
 	return v, ok
 }
 
+// SkipLiteralLogical is SkipLiteral that counts the input the match advances over.
+//
+// SkipLiteralLogical is for generated parsers; not a stable API.
+func (p *Parser) SkipLiteralLogical(rs []rune, text string, desc ExpID) bool {
+	if literalsInPlace && p.UntrackedInPlace {
+		if !p.hasLiteralPrefix(text) {
+			p.Expect(p.Pos, desc)
+			return false
+		}
+		p.Pos += len(text)
+		p.Units += uint64(len(rs) + (len(text)-len(rs))&p.WideMask)
+		return true
+	}
+	_, ok := p.MatchLiteralLogical(rs, text, desc, false)
+	return ok
+}
+
+// SkipByteLogical is SkipByte that counts the byte, one unit in code points and in bytes.
+//
+// SkipByteLogical is for generated parsers; not a stable API.
+func (p *Parser) SkipByteLogical(c byte) bool {
+	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == c {
+		p.Pos++
+		p.Units++
+		return true
+	}
+	return false
+}
+
 // MatchLiteralReplacementLogical is MatchLiteralLogical for a literal that has U+FFFD
 // (MatchLiteralReplacement).
 //

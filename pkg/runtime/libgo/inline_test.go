@@ -69,6 +69,9 @@ var hotInline = []string{
 	"(*TMatch).TText",
 	"(*TParser).ClassFast",
 	"(*TParser).UseCtxFrom",
+	// The test of a literal of one byte before the library's match (literal-skips).
+	"(*Parser).SkipByte",
+	"(*Parser).SkipByteLogical",
 }
 
 // inlineDecisions builds the library and the stored node of valueimpl and returns the compiler's

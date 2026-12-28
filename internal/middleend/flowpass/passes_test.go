@@ -48,7 +48,8 @@ func keywords() *core.Choice {
 // forms returns a value-free rule with every form that a pass replaces, after the Core passes, and its
 // module: a terminal region (a negative lookahead of keywords; any character after it is no terminal
 // form, so the region ends there), a choice whose first alternative begins with a guarded class
-// followed by two more, a class of its own, and literals of one code point.
+// followed by two more, a class of its own, literals of one code point, and one too long to be compared
+// in place.
 func forms(t *testing.T) (*core.Module, *core.Rule) {
 	t.Helper()
 	body := seq(
@@ -56,6 +57,7 @@ func forms(t *testing.T) (*core.Module, *core.Rule) {
 		&core.Any{},
 		choice(seq(class('a', 'z'), class('0', '9'), class('x', 'y'), lit("q")), seq(lit("r"), class('a', 'z'), class('0', '9'))),
 		class('m', 'n'),
+		lit("longer"),
 	)
 	return ruleWith(t, body)
 }
@@ -93,7 +95,7 @@ func ruleOf(t *testing.T, body core.Node, want bool) (*core.Module, *core.Rule) 
 }
 
 // all is a target with every form.
-var all = Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true, LiteralMisses: true}
+var all = Target{Terminals: true, ClassRuns: true, ClassTables: true, GuardedClasses: true, InlineLiterals: true, LiteralMisses: true, LiteralSkips: true}
 
 // values gives class-tables one range, so that every class is a candidate, and inline-literals its
 // default.
@@ -103,6 +105,8 @@ func values(name string) int {
 		return 1
 	case PassInlineLiterals:
 		return 4
+	case PassLiteralSkips:
+		return 1
 	}
 	return 0
 }
@@ -143,7 +147,7 @@ func (e *testEnv) options(t *testing.T) RunOptions {
 		switch {
 		case e.Flag != nil && !e.Flag(name):
 			set(name, 0)
-		case name == PassClassTables || name == PassInlineLiterals:
+		case name == PassClassTables || name == PassInlineLiterals || name == PassLiteralSkips:
 			set(name, value(name))
 		}
 	}
@@ -189,6 +193,7 @@ var marks = map[string]func(l lowered) bool{
 	PassClassTables:    func(l lowered) bool { return strings.Contains(l.text, string(flow.OpMatchClass)) },
 	PassInlineLiterals: func(l lowered) bool { return strings.Contains(l.text, string(flow.OpHasLit)) },
 	PassLiteralMisses:  func(l lowered) bool { return strings.Contains(l.text, string(flow.OpUntrackedInPlace)) },
+	PassLiteralSkips:   func(l lowered) bool { return strings.Contains(l.text, string(flow.OpSkipLit)) },
 	PassGuardedClasses: func(l lowered) bool { return guardedAdvance(l.m) },
 }
 
@@ -278,6 +283,7 @@ func TestPassesTarget(t *testing.T) {
 		PassInlineLiterals: {InlineLiterals: true},
 		// literal-misses changes what inline-literals wrote, so its target has both forms.
 		PassLiteralMisses: {InlineLiterals: true, LiteralMisses: true},
+		PassLiteralSkips:  {LiteralSkips: true},
 	}
 	for name, target := range only {
 		want := []string{name}
@@ -306,10 +312,10 @@ func TestPassesFunction(t *testing.T) {
 		want []string
 	}{
 		{"observed", lowerdata.Options{Observe: true}, testEnv{Observe: true, Target: all},
-			[]string{PassGuardedClasses, PassClassRuns, PassClassTables, PassInlineLiterals, PassLiteralMisses}},
-		{"document", lowerdata.Options{Document: true}, testEnv{Target: all}, []string{PassInlineLiterals, PassLiteralMisses}},
+			[]string{PassGuardedClasses, PassClassRuns, PassClassTables, PassInlineLiterals, PassLiteralMisses, PassLiteralSkips}},
+		{"document", lowerdata.Options{Document: true}, testEnv{Target: all}, []string{PassInlineLiterals, PassLiteralMisses, PassLiteralSkips}},
 		{"traced", lowerdata.Options{Traced: true, Observe: true}, testEnv{Observe: true, Target: all}, nil},
-		{"node", lowerdata.Options{Node: true}, testEnv{Target: all}, []string{PassGuardedClasses, PassInlineLiterals, PassLiteralMisses}},
+		{"node", lowerdata.Options{Node: true}, testEnv{Target: all}, []string{PassGuardedClasses, PassInlineLiterals, PassLiteralMisses, PassLiteralSkips}},
 	} {
 		env := c.env
 		l := lower(t, c.opts, &env)
@@ -481,6 +487,28 @@ func TestGuardsFlagNamesTheCorePass(t *testing.T) {
 	}
 	if _, ok := pass.Lookup(guardsFlag); !ok {
 		t.Errorf("no flag %q is registered", guardsFlag)
+	}
+}
+
+// TestLiteralSkips checks the literals that literal-skips matches without their value: every one that is
+// not compared in place, except a literal with U+FFFD, which has a match of its own, and the alternative
+// of a comparison in place, which keeps matchLit.
+func TestLiteralSkips(t *testing.T) {
+	m, r := ruleWith(t, seq(lit("a"), lit("b\uFFFDcde"), lit("cdefg"), lit("é")))
+	count := func(l lowered, op string) int { return strings.Count(l.text, op+"(") }
+	for _, tc := range []struct {
+		name         string
+		target       Target
+		skips, match int
+	}{
+		{"alone", Target{LiteralSkips: true}, 3, 1},
+		{"after inline-literals", Target{InlineLiterals: true, LiteralSkips: true}, 1, 3},
+		{"after literal-misses", all, 1, 3},
+	} {
+		l := lowerRule(t, m, r, lowerdata.Options{}, &testEnv{Target: tc.target})
+		if skips, match := count(l, flow.OpSkipLit), count(l, flow.OpMatchLit); skips != tc.skips || match != tc.match {
+			t.Errorf("%s: %d skipLit and %d matchLit, want %d and %d:\n%s", tc.name, skips, match, tc.skips, tc.match, l.text)
+		}
 	}
 }
 

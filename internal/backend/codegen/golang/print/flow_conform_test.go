@@ -182,6 +182,12 @@ rule main = (item ";")* $$
 rule item = "a" ![a-z0-9] / "b" &[x-z\u{e0}-\u{ff}] . / [c-d]
 `, opts: common.GenOptions{Types: true, TypedOnly: true, Opt: map[string]int{"class-tables": 2}}, inputs: []string{"a;bx;bé;c;", "ab", "a", "b", "b0", ""},
 		entries: []string{"_, err = ParseValue(in, opts...)", "_, err = ParseValue(in, ordinary...)"}},
+	// Literals matched without their value (flow.skipLit): of one byte, of a character of two bytes and longer.
+	{name: "skiplits", src: `@start
+rule main = (item ";")* $$
+rule item = "a" ":" [0-9] / "éa" / "longer" "," [0-9]+
+`, opts: common.GenOptions{Types: true, TypedOnly: true, Opt: map[string]int{"inline-literals": 0, "literal-skips": 1}}, inputs: []string{"a:1;éa;longer,12;", "a1", "é", "longe", "a:1", ""},
+		entries: []string{"_, err = ParseValue(in, opts...)", "_, err = ParseValue(in, ordinary...)"}},
 	{name: "bind", src: `var k int
 @start
 rule main = {k := 0} ({k := 1} "w")? !({k := 2} "q") item* end $$
@@ -1027,7 +1033,7 @@ func flowUnits(in *ref.Input, o *code.Op, e *flowEvent) (lo, hi int) {
 	}
 	n := flowFactUnits(e)
 	switch o.Name {
-	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses, flow.OpMatchClasses:
+	case flow.OpAdvance, flow.OpAdvanceLit, flow.OpMatchLit, flow.OpSkipLit, flow.OpMatchClass, flow.OpSkipTerminal, flow.OpSkipClasses, flow.OpMatchClasses:
 		// The cases parse in code points, and the offsets are in bytes.
 		n += in.Position(e.PosAfter) - in.Position(e.Pos)
 	case flow.OpLookClass:
@@ -1347,6 +1353,20 @@ var flowConformChecks = map[string]func(in *ref.Input, c flowCall, e *flowEvent,
 			fail("matched %v, the input %v", got, want)
 		}
 		end, matched := in.MatchPrefix(e.Pos, lit.Text, lit.Fold)
+		if !matched {
+			end = e.Pos
+		}
+		if e.PosAfter != end {
+			fail("ended at %d, want %d", e.PosAfter, end)
+		}
+	},
+	flow.OpSkipLit: func(in *ref.Input, c flowCall, e *flowEvent, fail failFunc) {
+		lit := c.Imm.(prim.Lit)
+		want := in.HasPrefix(e.Pos, lit.Text, false)
+		if got, known := resBool(e, 0); known && got != want {
+			fail("matched %v, the input %v", got, want)
+		}
+		end, matched := in.MatchPrefix(e.Pos, lit.Text, false)
 		if !matched {
 			end = e.Pos
 		}
