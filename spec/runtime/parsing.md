@@ -3040,7 +3040,8 @@ compute units of a parse of an input of `n` position units, for constants `c`
 and `k` that the classification derives from the structure of the grammar, in the
 units of [Cost](#cost). `n` is the length of the input in the position unit of
 the parse, as for the [default](#default-limits) of `Compute`; the bound holds
-for both position units. The bound is on the units of Cost as that section
+for both position units. It holds where the promise of the class holds, which is stated
+below. The bound is on the units of Cost as that section
 defines them; a backend that charges other units for the same parse can report
 `Used` above it. The budget is reported with the classification and is
 not applied: it never changes the default of `Compute` or any limit. No other class has a
@@ -3068,6 +3069,31 @@ sites from there are recorded: without records, `e = "(" e? (ws ")")?` with
 `ws = [ ]*`, which is Linear, walks the spaces of `(` n times followed by n
 spaces once for each level of the nest.
 
+For some rules these records are not shown to be enough. A **threshold rule** is
+a rule that calls no rule, as the grammar writes it, is not a scan-only rule,
+and either has a repetition without an upper bound or a
+[`#recover`](../language/pragmas.md#recover) in its body or is an Operators
+Rule. The [linear cost proof](../proofs/linear-cost.md#theorem-linear-cost)
+shows the two promises, under what its
+[Open Steps](../proofs/linear-cost.md#open-steps) state, for a parse that keeps
+the records above and in which, besides, all but a constant number of the
+evaluations of a threshold rule from one position, with one level restriction
+and one combination of the values of the variables that it reads, cost at most a
+constant each, and each of the others at most a constant factor of the first.
+The proof derives this from entries that answer the later calls of a threshold
+rule whose evaluation went far ([Setting](../proofs/linear-cost.md#setting)).
+This specification does not define such entries, and no implementation keeps
+them. For an implementation that keeps the records and not the entries, the proof
+shows this, under the same Open Steps:
+
+- When the start rule reaches no threshold rule, the promises hold as the table
+  states them.
+- When it reaches one, the bounds of the table hold for the cost of the parse
+  apart from the evaluations of the bodies of the threshold rules. No bound of
+  the cost of those evaluations together is promised.
+
+The classification does not tell the two cases apart.
+
 The constant c depends only on the grammar and on the backend. K is the largest
 number of distinct combinations of the values of the variables that memoized
 rules read, among the calls at one position of a parse of the same text from
@@ -3082,7 +3108,13 @@ two numbers are equal wherever each call of the evaluation from scratch repeats,
 at its position and with its values, a call of the parse; the [linear cost
 proof](../proofs/linear-cost.md#setting) shows where it does, and lists the
 places where that is not shown. In the class Linear both are at most the bound
-below. L is the largest size
+below. The proof takes for K the greatest of this number and two like it: the
+largest number of combinations of the values of the variables that one rule that
+calls no rule reads, among the calls at one position of the same parse from
+scratch, and the largest number of combinations of the values of the variables in
+the [key](#run-sites) of one repetition that keeps records, among the visits of
+its walks to one position. In the class Linear these are at
+most the bound below too. L is the largest size
 of a variable's value that a copying operation copies or that a memo lookup
 or the lookup of a run-site record compares; it is zero when no variable holds a string. Under the conditions, a
 variable's value is built from literals, captures and other variables through a
