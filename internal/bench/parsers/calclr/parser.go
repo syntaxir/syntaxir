@@ -163,8 +163,6 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
-func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
-
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -2012,7 +2010,7 @@ func u5(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[5], 0) || !p.FirstCall(rules[5]) {
+	if !p.FirstCall(rules[5]) {
 		return p.CallMemo(trules[5], v5)
 	}
 	return v5(p)
@@ -2305,7 +2303,7 @@ func u9(p *rt.TParser) (any, bool) {
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
-	if p.StrictHit(rules[9], 0) || !p.FirstCall(rules[9]) {
+	if !p.FirstCall(rules[9]) {
 		return p.CallMemo(trules[9], i9)
 	}
 	start := p.Pos
@@ -2558,4 +2556,4 @@ func s13(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_a22eb28b5ee4c961
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

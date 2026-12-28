@@ -141,8 +141,6 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
-func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
-
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -1076,4 +1074,4 @@ fail:
 
 const _ = types.SXIRSchema_75e57c36df5c90c4
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

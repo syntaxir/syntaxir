@@ -924,8 +924,6 @@ type tslabs struct {
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
 
-func (a *tslabs) ReleasePass() { *a = tslabs{control: a.control} }
-
 var _ rt.TPubStore = (*tslabs)(nil)
 
 func (a *tslabs) TAllocMatch() *rt.TNode[string] {
@@ -6883,7 +6881,7 @@ fail:
 
 // rule misc_list
 func u1(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[1], 0) || !p.FirstCall(rules[1]) {
+	if !p.FirstCall(rules[1]) {
 		return p.CallMemo(trules[1], i1)
 	}
 	start := p.Pos
@@ -7523,7 +7521,7 @@ fail:
 
 // rule comment
 func u11(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[11], 0) || !p.FirstCall(rules[11]) {
+	if !p.FirstCall(rules[11]) {
 		return p.CallMemo(trules[11], i11)
 	}
 	start := p.Pos
@@ -7678,7 +7676,7 @@ func s12(p *rt.TParser) (any, bool) {
 
 // rule pi
 func u13(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[13], 0) || !p.FirstCall(rules[13]) {
+	if !p.FirstCall(rules[13]) {
 		return p.CallMemo(trules[13], i13)
 	}
 	start := p.Pos
@@ -8318,7 +8316,7 @@ fail:
 
 // rule external_id
 func u19(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[19], 0) || !p.FirstCall(rules[19]) {
+	if !p.FirstCall(rules[19]) {
 		return p.CallMemo(trules[19], v19)
 	}
 	return v19(p)
@@ -8368,7 +8366,7 @@ fail:
 
 // rule system_id
 func u20(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[20], 0) || !p.FirstCall(rules[20]) {
+	if !p.FirstCall(rules[20]) {
 		return p.CallMemo(trules[20], i20)
 	}
 	start := p.Pos
@@ -8460,7 +8458,7 @@ fail:
 
 // rule system_literal
 func u22(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[22], 0) || !p.FirstCall(rules[22]) {
+	if !p.FirstCall(rules[22]) {
 		return p.CallMemo(trules[22], i22)
 	}
 	start := p.Pos
@@ -8632,7 +8630,7 @@ func s24(p *rt.TParser) (any, bool) {
 
 // rule pubid_literal
 func u25(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[25], 0) || !p.FirstCall(rules[25]) {
+	if !p.FirstCall(rules[25]) {
 		return p.CallMemo(trules[25], i25)
 	}
 	start := p.Pos
@@ -9168,7 +9166,7 @@ fail:
 
 // rule choice
 func u33(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[33], 0) || !p.FirstCall(rules[33]) {
+	if !p.FirstCall(rules[33]) {
 		return p.CallMemo(trules[33], i33)
 	}
 	start := p.Pos
@@ -9290,7 +9288,7 @@ fail:
 
 // rule sequence
 func u34(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[34], 0) || !p.FirstCall(rules[34]) {
+	if !p.FirstCall(rules[34]) {
 		return p.CallMemo(trules[34], i34)
 	}
 	start := p.Pos
@@ -9407,7 +9405,7 @@ fail:
 
 // rule cp
 func u35(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[35], 0) || !p.FirstCall(rules[35]) {
+	if !p.FirstCall(rules[35]) {
 		return p.CallMemo(trules[35], v35)
 	}
 	return v35(p)
@@ -10383,7 +10381,7 @@ fail:
 
 // rule entity_value
 func u49(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[49], 0) || !p.FirstCall(rules[49]) {
+	if !p.FirstCall(rules[49]) {
 		return p.CallMemo(trules[49], i49)
 	}
 	start := p.Pos
@@ -10799,7 +10797,7 @@ fail:
 
 // rule element
 func u55(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[55], 0) || !p.FirstCall(rules[55]) {
+	if !p.FirstCall(rules[55]) {
 		return p.CallMemo(trules[55], i55)
 	}
 	start := p.Pos
@@ -11019,7 +11017,7 @@ fail:
 
 // rule att_value
 func u57(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[57], 0) || !p.FirstCall(rules[57]) {
+	if !p.FirstCall(rules[57]) {
 		return p.CallMemo(trules[57], i57)
 	}
 	start := p.Pos
@@ -11736,7 +11734,7 @@ func s65(p *rt.TParser) (any, bool) {
 
 // rule reference
 func u66(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[66], 0) || !p.FirstCall(rules[66]) {
+	if !p.FirstCall(rules[66]) {
 		return p.CallMemo(trules[66], v66)
 	}
 	return v66(p)
@@ -11989,7 +11987,7 @@ fail:
 
 // rule nmtoken
 func u71(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[71], 0) || !p.FirstCall(rules[71]) {
+	if !p.FirstCall(rules[71]) {
 		return p.CallMemo(trules[71], v71)
 	}
 	return v71(p)
@@ -12124,7 +12122,7 @@ fail:
 
 // rule eq
 func u76(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[76], 0) || !p.FirstCall(rules[76]) {
+	if !p.FirstCall(rules[76]) {
 		return p.CallMemo(trules[76], v76)
 	}
 	return v76(p)
@@ -12202,7 +12200,7 @@ fail:
 
 // rule reference
 func u78(p *rt.TParser) (any, bool) {
-	if p.StrictHit(rules[78], 0) || !p.FirstCall(rules[78]) {
+	if !p.FirstCall(rules[78]) {
 		return p.CallMemo(trules[78], v78)
 	}
 	return v78(p)
@@ -12408,4 +12406,4 @@ fail:
 
 const _ = types.SXIRSchema_6aff1d23aca0dba5
 
-const _ = rt.Protocol80
+const _ = rt.Protocol81

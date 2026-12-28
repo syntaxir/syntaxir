@@ -702,6 +702,10 @@ const (
 	RuleMissing
 	RuleFreshFrame
 	RuleRecovers
+	RuleAdoptable
+	RuleAdoptableIns
+	RuleAnswersDeferred
+	RuleAnswersDeferredIns
 )
 
 // RuleExtra holds the fields of the Rule with the Id that are rarely set.
@@ -749,6 +753,8 @@ func NewRules[S ~struct {
 		r.DocMemo, r.Splice, r.Rec = s.Flags&RuleDocMemo != 0, s.Flags&RuleSplice != 0, s.Flags&RuleRec != 0
 		r.Positional, r.Missing, r.FreshFrame = s.Flags&RulePositional != 0, s.Flags&RuleMissing != 0, s.Flags&RuleFreshFrame != 0
 		r.Recovers = s.Flags&RuleRecovers != 0
+		r.adoptable, r.adoptableIns = s.Flags&RuleAdoptable != 0, s.Flags&RuleAdoptableIns != 0
+		r.deferredAnswers, r.deferredAnswersIns = s.Flags&RuleAnswersDeferred != 0, s.Flags&RuleAnswersDeferredIns != 0
 		r.Scope, r.Vars = strs[s.Scope], strs[s.Vars]
 	}
 	for _, extra := range extras {
@@ -830,30 +836,29 @@ type TRule struct {
 	// parse with missing-token insertion enabled runs instead (SetTInsertion, forMissing); nil for a
 	// grammar without #missing and in the typed table of the insertion program itself.
 	ins *TRule
-	// top is the stream body of a typed start rule with a #stream repetition, which the top call of
-	// a pass that keeps or resumes checkpoints runs (SetTStreamBody, callTop): the stream body itself
-	// for the stream body, and nil for any other rule.
+	// top is the stream body of a typed start rule with a #stream repetition, which the top call of a
+	// parse runs (SetTStreamBody, callTop): the stream body itself for the stream body, and nil for a
+	// rule without one.
 	top *TRule
 	// strict is the typed rule of the same name in the typed table of the strict program, which the
-	// strict pass of a typed parse runs instead (SetTStrict, forStrict); nil for a grammar whose strict
+	// strict pass of a typed parse runs instead (SetTStrict, forPass); nil for a grammar whose strict
 	// pass runs the rules of its program, and in the typed table of the strict program itself.
 	strict *TRule
 }
 
-// SetTInsertion makes each typed rule of trules run as the typed rule of the same position of ins, the
-// typed table of the insertion program of their grammar, in the parses with missing-token insertion
-// enabled (forMissing), as SetInsertion does for the rules.
+// SetTInsertion makes each typed rule of trules run as the typed rule of ins, the typed table of the
+// insertion program of their grammar, whose rule its rule runs in the parses with missing-token
+// insertion enabled (SetInsertion, which the parser sets up first), in the typed parses of that kind
+// (forMissing).
 //
 // SetTInsertion is for generated parsers; not a stable API.
 func SetTInsertion(trules, ins []*TRule) {
-	if len(trules) != len(ins) {
-		panic(fmt.Sprintf("internal error: the typed insertion table has %d rules for %d", len(ins), len(trules)))
-	}
-	for i, r := range trules {
-		if r.Name != ins[i].Name {
-			panic(fmt.Sprintf("internal error: the typed insertion table has the rule %s for %s", ins[i].Name, r.Name))
+	for _, r := range trules {
+		v := r.Rule.ins
+		if v == nil || v.Id >= len(ins) || ins[v.Id].Rule != v {
+			panic(fmt.Sprintf("internal error: the typed insertion table has no rule %s", r.Name))
 		}
-		r.ins = ins[i]
+		r.ins = ins[v.Id]
 	}
 }
 
@@ -1043,6 +1048,7 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	p.keepCheckpoints(r.forPass(o, first), recovers)
 	v, err := p.runSource(r, input, src, o, ext, first, nil)
 	if strictErr, ok := err.(*sxirvalue.SyntaxError); ok && recovers && !p.stopped {
+		p.stopReleased()
 		q := acquireTParser()
 		values := q.handStrictEntries(p, r.forPass(o, passRecovery).Rule, o)
 		resumes := q.resumeAt(p.Parser) >= 0
@@ -1168,6 +1174,9 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 		p.continueUnits(prev)
 	} else {
 		p.startUnits(o)
+		if c := p.Control.memoryControl(); c != nil {
+			c.memoryRise() // the count at the start of the parse
+		}
 	}
 	defer p.reportUnits()
 	if src != nil && prev == nil {
@@ -1614,11 +1623,16 @@ func (p *TParser) ownChains() tmemoChains {
 	return tmemoChains{p.memoSlots, p.memoGap, &p.memoIndexes, &p.memoIndexBytes}
 }
 
-// memoGetControlled is memoGet under a memory limit, in the memo m: that of the parse, or the strict
-// memo that the recovery pass of a typed Document reads (strictLookup). As in
+// memoGetControlled is memoGet under a memory limit, in the memo m of the parse. As in
 // Parser.memoGetControlled, the lookup charges nothing: the call paid for the lookup of its key
 // (keySize).
 func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any, ident bool) *tmemoEntry {
+	return p.memoGetIn(m, rule, pos, min, key, ident, false)
+}
+
+// memoGetIn is Parser.memoGetIn in the memo m: that of the parse, or the strict memo that the
+// recovery pass of a typed Document or batch parse reads (strictLookup).
+func (p *TParser) memoGetIn(m tmemoChains, rule, pos, min int, key []any, ident, bounded bool) *tmemoEntry {
 	// ident is set for a rule that only a Document parse memoizes: the lookup compares the assignments of
 	// the strings of keys (identEqual) and walks docOnlyScan entries (see there).
 	// The walk unlinks the entries that lag behind (unlinkLagged), as Parser.memoGetControlled does.
@@ -1636,7 +1650,7 @@ func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any
 			return e
 		}
 	}
-	if *link == nil || ident {
+	if *link == nil || ident || bounded {
 		return nil
 	}
 	p.unlinkLagged(m, i, link, -1)
@@ -1650,36 +1664,96 @@ func (p *TParser) memoGetControlled(m tmemoChains, rule, pos, min int, key []any
 	return x
 }
 
-// StrictHit is Parser.StrictHit for the typed library, which reads the typed memo of the strict pass
-// (strictTyped).
+// AnswersDeferred is Parser.AnswersDeferred for the typed library, which reads the typed memo of the
+// strict pass (strictTyped).
 //
-// StrictHit is for generated parsers; not a stable API.
-func (p *TParser) StrictHit(r *Rule, min int) bool {
-	return p.strictTyped != nil && p.strictHit(r, min)
+// AnswersDeferred is for generated parsers; not a stable API.
+func (p *TParser) AnswersDeferred(r *Rule) bool { return p.strictTyped != nil && p.answersDeferred(r) }
+
+// DeferredAnswer is Parser.DeferredAnswer for the typed library.
+//
+// DeferredAnswer is for generated parsers; not a stable API.
+func (p *TParser) DeferredAnswer(r *Rule, min int) (v any, ok, hit bool) {
+	e := p.strictAnswer(r, p.Pos, min, p.memoEnv(r))
+	if e == nil {
+		return nil, false, false
+	}
+	p.Observation.memoHit()
+	p.documentTouch(int(e.examined))
+	p.MergeExpected(int(e.far), e.exps())
+	if !e.ok {
+		return nil, false, true
+	}
+	p.Pos = int(e.end)
+	return e.val, true, true
 }
 
-// strictHit is StrictHit for a typed parse that reads a strict memo.
-func (p *TParser) strictHit(r *Rule, min int) bool {
-	if !p.deferMemo || r.Cycle != 0 && len(p.gamma) != 0 || !p.readsStrict(r) {
-		return false
+// strictChains returns the typed memo of the strict pass that a recovery pass reads (strictTyped),
+// with indexes of its own (strictIndexes).
+func (p *TParser) strictChains() tmemoChains {
+	return tmemoChains{p.strictTyped.slots, p.strictTyped.memoGap, &p.strictIndexes, &p.strictIndexBytes}
+}
+
+// strictAnswer is Parser.strictAnswer for the typed entries that a batch parse handed over.
+func (p *TParser) strictAnswer(r *Rule, pos, min int, key []any) *tmemoEntry {
+	if s := p.memoGetIn(p.strictChains(), r.strictId, pos, min, key, false, false); s != nil && (!s.silent || p.Silent > 0) {
+		return s
 	}
-	docOnly := r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)
-	e, found := p.strictLookup(r, nil, p.Pos, min, p.memoEnv(r), docOnly)
-	return found && (!e.silent || p.Silent > 0)
+	return nil
 }
 
 // strictLookup is Parser.strictLookup for the recovery pass of a typed Document or batch parse, which
-// reads the typed memo of the strict pass (strictTyped) with indexes of its own (strictIndexes).
+// reads the typed memo of the strict pass (strictTyped). In a Document the edits are applied to a copy
+// of the entry (strictAdvanced), whose value the call moves (typedMove).
 func (p *TParser) strictLookup(r *Rule, e *tmemoEntry, pos, min int, key []any, docOnly bool) (*tmemoEntry, bool) {
-	if !p.readsStrict(r) {
+	if p.TypedDocument != nil {
+		if p.readsStrict(r) {
+			if s := p.memoGetIn(p.strictChains(), r.strictId, pos, min, key, docOnly, true); s != nil {
+				if c, ok := p.strictAdvanced(s); ok {
+					return c, true
+				}
+			}
+		}
 		return e, false
 	}
-	s := p.strictTyped
-	m := tmemoChains{s.slots, s.memoGap, &p.strictIndexes, &p.strictIndexBytes}
-	if x := p.memoGetControlled(m, r.strictId, pos, min, key, docOnly); x != nil && (x.vgen() == p.gen || p.advanceEntry(x.withExt(&p.memoSides), p.edits)) {
-		return x, true
+	if e == nil && adopts(r, p.Inserting()) {
+		if s := p.strictAnswer(r, pos, min, key); s != nil {
+			return p.adopt(r, s, pos, min, key), true
+		}
 	}
 	return e, false
+}
+
+// adopt is Parser.adopt for a typed entry. Its value stays in the storage of the strict pass, which the
+// parse keeps until it ends (keepStrictPass).
+func (p *TParser) adopt(r *Rule, s *tmemoEntry, pos, min int, key []any) *tmemoEntry {
+	e := p.memoSlab.one()
+	e.val, e.next = s.val, nil
+	e.reset(memoSide{ok: s.ok, end: s.end, silent: p.Silent > 0})
+	e = p.memoPut(r.Id, pos, min, key, false, e)
+	e.far = int32(pos)
+	if !e.silent {
+		e.far = s.far
+		e.setExps(&p.memoSides, s.exps())
+	}
+	e.examined, e.from = s.examined, s.from
+	return e
+}
+
+// strictAdvanced is Parser.strictAdvanced for a typed entry. The call moves the copy's value
+// (typedMove), and the moves of a parse copy each stored value once (TMove), so two reads that reach
+// one stored value give one copy of it.
+func (p *TParser) strictAdvanced(s *tmemoEntry) (*tmemoEntry, bool) {
+	if s.vgen() == p.gen && s.shift() == 0 {
+		return s, true
+	}
+	c := new(tmemoEntry)
+	*c = *s
+	c.next, c.x = nil, new(memoExt)
+	if s.x != nil {
+		*c.x = *s.x
+	}
+	return c, c.vgen() == p.gen || p.advanceEntry(c, p.edits)
 }
 
 // lagged is Parser.lagged for a typed entry.

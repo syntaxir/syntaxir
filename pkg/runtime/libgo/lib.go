@@ -965,13 +965,13 @@ func (p *Parser) startParse(r *Rule, input string, src *ReaderSource, o parseOpt
 		p.setSource(input, o.unit)
 	}
 	p.memo.sparse = p.memo.stride > 64 && sparseInput(p.n, src)
-	p.Control.Check()
 	if prev != nil {
 		p.continueUnits(prev)
-		return
+	} else {
+		p.startUnits(o)
 	}
-	p.startUnits(o)
-	if src != nil {
+	p.Control.Check() // after the counter starts, which a stop here reports (reportUnits)
+	if src != nil && prev == nil {
 		p.setReaderSource(src, o)
 	}
 }

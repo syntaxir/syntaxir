@@ -14,9 +14,9 @@ const pendingEditLimit = 128
 // (exec.MinRecordedRun), as in the engine.
 const minRecordedRun = 16
 
-// Call calls rule r at binding level min: unmemoized while its memoization is deferred, and
-// otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-// a left-recursion leader. A call that is also the entry of Document
+// Call calls rule r at binding level min: unmemoized while its memoization is deferred,
+// unless the strict memo of a recovery pass answers it, and otherwise through the memo and the
+// dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A call that is also the entry of Document
 // parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
 // nodes an observed parse too (tracked).
 //
@@ -38,7 +38,13 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		p.KeyUnits(r)
 	}
 	start := p.Pos
-	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r) {
+	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
+		if p.AnswersDeferred(r) {
+			sv, sok, hit := p.DeferredAnswer(r, min)
+			if hit {
+				return sv, sok
+			}
+		}
 		if len(r.Scope) == 0 {
 			v, ok = p.invokePlainBody(r, min)
 			return v, ok
@@ -382,9 +388,9 @@ copy:
 	return k
 }
 
-// callBody calls rule r at binding level min: unmemoized while its memoization is deferred, and
-// otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of
-// a left-recursion leader. A call that is also the entry of Document
+// callBody calls rule r at binding level min: unmemoized while its memoization is deferred,
+// unless the strict memo of a recovery pass answers it, and otherwise through the memo and the
+// dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A call that is also the entry of Document
 // parses first hands a Document parse to its tracked path (typedDocument for typed values), and for
 // nodes an observed parse too (tracked).
 //
@@ -406,7 +412,13 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 		p.KeyUnits(r.Rule)
 	}
 	start := p.Pos
-	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || !p.StrictHit(r.Rule, min) && p.firstCall(r) {
+	if !(r.Memo && !p.insertsRule(r.Rule)) && !r.Leader || p.firstCall(r) {
+		if p.AnswersDeferred(r.Rule) {
+			sv, sok, hit := p.DeferredAnswer(r.Rule, min)
+			if hit {
+				return sv, sok
+			}
+		}
 		if len(r.Scope) == 0 {
 			v, ok = p.invokePlainBody(r, min)
 			return v, ok
@@ -1021,8 +1033,8 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 }
 
 // callBody is a rule call on the tracked path without observation: the Document call in a Document
-// parse, and otherwise the unmemoized call while the rule's memoization is deferred and the memoized
-// call after.
+// parse, and otherwise the unmemoized call while the rule's memoization is deferred, unless the strict
+// memo of a recovery pass answers it, and the memoized call after.
 //
 // Printed from Exec IR function body of internal/ir/code/exec/compose, specialized for document, missing, units.
 func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -1039,7 +1051,13 @@ func (p *Parser) callBody(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok := p.callDocument(r, min)
 		return v, ok
 	}
-	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || !p.StrictHit(r, min) && p.FirstCall(r) {
+	if !(r.Memo && !p.insertsRule(r)) && !r.Leader || p.FirstCall(r) {
+		if p.AnswersDeferred(r) {
+			v, ok, hit := p.DeferredAnswer(r, min)
+			if hit {
+				return v, ok
+			}
+		}
 		v, ok := p.callUnmemoized(r, min)
 		return v, ok
 	}

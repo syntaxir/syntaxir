@@ -21,7 +21,8 @@ import (
 
 // TMove is the moves of the values of a typed Document parse, each by its Shift. The values of the
 // typed library move here; the struct values of a grammar move in its TMover, which calls back for
-// the values that they hold. Both keep the copies that the parse made until it ends.
+// the values that they hold. Both keep the copies that the parse made until it ends, and their tables
+// count toward the memory of the parse (tableBytes, TCopyTableBytes).
 //
 // TMove is for generated parsers; not a stable API.
 type TMove struct {
@@ -33,6 +34,18 @@ type TMove struct {
 	missing map[*TMissingValue]*TMissing
 	seqs    map[*TSeq]*TSeq
 }
+
+// tableBytes returns the bytes of the tables of the copies that the parse made, which the memory count
+// holds beside the copies themselves.
+func (m *TMove) tableBytes() uint64 {
+	return TCopyTableBytes(m.matches) + TCopyTableBytes(m.pubs) + TCopyTableBytes(m.seqs) +
+		uint64(len(m.errors)+len(m.missing))*2*ptrBytes
+}
+
+// TCopyTableBytes returns the bytes of the table t from values to their copies: its keys and values.
+//
+// TCopyTableBytes is for generated parsers; not a stable API.
+func TCopyTableBytes[T any](t map[*T]*T) uint64 { return uint64(len(t)) * 2 * ptrBytes }
 
 // TMover copies the struct values of a grammar for a move (the generated typedDocumentMove).
 //
@@ -56,9 +69,13 @@ func (p *TParser) tmove(v any, shift int) any {
 }
 
 // typedMove makes the value of the memo entry e valid at its position after edits moved it
-// (memo.advance): the entry takes the moved copy of its value (TMove). It reports true, as every value
-// of the typed library moves.
+// (memo.advance): the entry takes the moved copy of its value (TMove). Every value of the
+// typed library moves: it reports false, and moves nothing, only for an entry that the top call does
+// not reuse (evaluatesTop).
 func (p *TParser) typedMove(e *tmemoEntry) bool {
+	if p.evaluatesTop(e.rule, e.ok, e.end) {
+		return false
+	}
 	if s := e.shift(); s != 0 {
 		e.val = p.tmove(e.val, int(s))
 		e.x.shift = 0

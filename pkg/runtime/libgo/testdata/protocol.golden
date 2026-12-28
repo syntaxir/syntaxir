@@ -1,4 +1,4 @@
-protocol 79
+protocol 81
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -28,6 +28,10 @@ const OpOr untyped int = 1
 const OpQuo untyped int = 3
 const OpRem untyped int = 4
 const OpSub untyped int = 1
+const RuleAdoptable uint16 = 1024
+const RuleAdoptableIns uint16 = 2048
+const RuleAnswersDeferred uint16 = 4096
+const RuleAnswersDeferredIns uint16 = 8192
 const RuleDocMemo uint16 = 8
 const RuleFreshFrame uint16 = 256
 const RuleLeader uint16 = 2
@@ -91,12 +95,15 @@ func SetNodeField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string, any)
 func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetStorageReport(*syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts)
+func SetStreamBody(*Rule, *Rule)
 func SetStrict([]*Rule, []*Rule)
 func SetTInsertion([]*TRule, []*TRule)
+func SetTStreamBody(*TRule, *TRule)
 func SetTStrict([]*TRule, []*TRule)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
+func TCopyTableBytes[T any](map[*T]*T) uint64
 func TDeref[T any](*T) any
 func TFreshNode(any) any
 func TKid([]any, int) any
@@ -127,6 +134,7 @@ func TSetNodeType(any, uint16) any
 func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
+func TraceTRule(*TRule) *TRule
 func TraceTRules([]*TRule) []*TRule
 func TypedDocumentParse[T any](*Document, *TRule, parseOptions, budgetControlSetter, TMover, func(any) T) (T, error)
 func UnboxNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) any
@@ -172,6 +180,7 @@ method (*Parser) ActionPushItems(*ActCtx, string, any) any
 method (*Parser) ActionText(any) (string, any)
 method (*Parser) ActionUnary(int, any) (any, any)
 method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) AnswersDeferred(*Rule) bool
 method (*Parser) AppendElemsOf([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) At(int) int32
 method (*Parser) AtEnd() bool
@@ -185,6 +194,11 @@ method (*Parser) AttachCaptures(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, 
 method (*Parser) BacktrackCarry(int)
 method (*Parser) Bind(int, func(*ActCtx) (any, any)) bool
 method (*Parser) Call(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) Checkpoint(int, bool, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) CheckpointItem(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
+method (*Parser) CheckpointSlot(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
+method (*Parser) CheckpointsIn(int, bool) bool
+method (*Parser) DeferredAnswer(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool, bool)
 method (*Parser) DiagnosticAttr(matcher, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) DropKids(int)
 method (*Parser) EmitStream(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
@@ -270,7 +284,9 @@ method (*Parser) ReplayMissing(missingSeed, recEntry, bool)
 method (*Parser) Reset(Mark)
 method (*Parser) ResetMissing(int)
 method (*Parser) Restore(int, int)
+method (*Parser) RestoreItem() *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) RestoreMissing(int, int, int)
+method (*Parser) RestoreSlot() *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ResumeBegin(*RunState)
 method (*Parser) ResumeEnd(*RunState, bool, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
 method (*Parser) ResumeFinish(*RunState)
@@ -278,6 +294,8 @@ method (*Parser) ResumeMore(*RunState) bool
 method (*Parser) ResumeNext(*RunState) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ResumeOn() bool
 method (*Parser) ResumeStart(int, int, int, bool) *RunState
+method (*Parser) ResumeStream(int) (int, bool)
+method (*Parser) ResumesIn(int, bool) bool
 method (*Parser) RewindFrames(FrameMark)
 method (*Parser) RunBegin(int, bool, bool)
 method (*Parser) RunHot(int) bool
@@ -304,7 +322,6 @@ method (*Parser) SkipVisit()
 method (*Parser) StepCall(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) StreamStart()
 method (*Parser) StreamsIn(int, bool) bool
-method (*Parser) StrictHit(*Rule, int) bool
 method (*Parser) TakeCarry(int) (OperatorsRuleAttempt, bool)
 method (*Parser) Text(int, int) string
 method (*Parser) TextEqual(string, string) bool
@@ -394,17 +411,22 @@ method (*TParser) ActionPushItems(*TActCtx, string, any) any
 method (*TParser) ActionText(any) (string, any)
 method (*TParser) ActionUnary(int, any) (any, any)
 method (*TParser) Anchor(bool, ExpID) (any, bool)
+method (*TParser) AnswersDeferred(*Rule) bool
 method (*TParser) AttachCaptures(any, []string, []any, int, int) any
 method (*TParser) BacktrackCarry(int)
 method (*TParser) Bind(int, func(*TActCtx) (any, any)) bool
 method (*TParser) Call(*TRule, int) (any, bool)
 method (*TParser) CallMemo(*TRule, func(*TParser) (any, bool)) (any, bool)
+method (*TParser) Checkpoint(int, bool, any, bool)
+method (*TParser) CheckpointItem(any)
+method (*TParser) CheckpointSlot(any)
 method (*TParser) ClassFast(*Class) bool
 method (*TParser) ClassFastLogical(*Class) bool
 method (*TParser) ClassSkip(*Class, ExpID) bool
 method (*TParser) ClassSkipLogical(*Class, ExpID) bool
 method (*TParser) ClassesSkip([]ClassStep) bool
 method (*TParser) ClassesSkipLogical([]ClassStep) bool
+method (*TParser) DeferredAnswer(*Rule, int) (any, bool, bool)
 method (*TParser) DiagnosticAttr(tmatcher, ExpID) (any, bool)
 method (*TParser) DocumentCall(*TRule, int, func(*TParser) (any, bool)) (any, bool)
 method (*TParser) DropCreated(int)
@@ -445,6 +467,8 @@ method (*TParser) Predicate(func(*TActCtx) (any, any)) bool
 method (*TParser) PushKid(any)
 method (*TParser) RecoverAttr(tmatcher, tmatcher, bool) (any, bool)
 method (*TParser) Reset(Mark)
+method (*TParser) RestoreItem() any
+method (*TParser) RestoreSlot() any
 method (*TParser) ResumeBegin(*TRunState)
 method (*TParser) ResumeEnd(*TRunState, bool, any)
 method (*TParser) ResumeFinish(*TRunState)
@@ -452,6 +476,7 @@ method (*TParser) ResumeMore(*TRunState) bool
 method (*TParser) ResumeNext(*TRunState) (any, bool)
 method (*TParser) ResumeOn() bool
 method (*TParser) ResumeStart(int, int, int, bool) *TRunState
+method (*TParser) ResumeStream(int) (int, bool)
 method (*TParser) RunBegin(int, bool, bool)
 method (*TParser) ScanKids(int, int, int, int) []any
 method (*TParser) ScopeValue(Shaper, any, int) any
@@ -465,7 +490,6 @@ method (*TParser) SkipKids() []any
 method (*TParser) SkipTerminal(*TerminalProgram) bool
 method (*TParser) SkipTerminalLogical(*TerminalProgram) bool
 method (*TParser) SkipValue(any)
-method (*TParser) StrictHit(*Rule, int) bool
 method (*TParser) TConvertResult(*TRule, any) any
 method (*TParser) TConvertResultOwned(*TRule, any, any) any
 method (*TParser) TakeCarry(int) (TOperatorsRuleAttempt, bool)
@@ -484,6 +508,7 @@ method (*TerminalProgram) Prepare() *TerminalProgram
 method (*TypedDocumentCloneBase) Begin(*BudgetControl)
 method (*TypedDocumentCloneBase) ReleaseBase()
 method (*TypedDocumentCloneBase) Remember(any, any)
+method (*TypedDocumentCloneBase) TableBytes() uint64
 method (*grammar) DeclareStruct(string, ...string)
 method (*grammar) SetRules([]*Rule, int)
 method (*grammar) SetRunKey(int, []int, []int)
