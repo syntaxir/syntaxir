@@ -205,3 +205,33 @@ func TestDocumentScanBelowMinimum(t *testing.T) {
 		}
 	}
 }
+
+// TestDocumentScanExamined edits a character that a rule examined before another of its alternatives
+// walked a scan site up to an earlier one, in each form of the walk: the reparse must give the result
+// of a parse from scratch.
+func TestDocumentScanExamined(t *testing.T) {
+	t.Parallel()
+	last := len(codegentest.ScanExaminedText) - 1
+	for _, f := range codegentest.ScanExaminedForms {
+		prog := mustCompile(t, f.Grammar())
+		for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			t.Run(f.Name+"/"+b.String(), func(t *testing.T) {
+				d, err := prog.NewDocumentWith("main", codegentest.ScanExaminedText, ParseOptions{Backend: b})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := d.Parse(); err != nil {
+					t.Fatal(err)
+				}
+				if err := d.Edit(last, last+1, "!"); err != nil {
+					t.Fatal(err)
+				}
+				n, err := d.Parse()
+				fn, ferr := prog.ParseWith("main", d.Text(), ParseOptions{Backend: b})
+				if got, want := dump(t, n, err), dump(t, fn, ferr); got != want {
+					t.Errorf("after the edit\n got  %.300s (%d bytes)\n want %.300s (%d bytes)", got, len(got), want, len(want))
+				}
+			})
+		}
+	}
+}
