@@ -1867,16 +1867,18 @@ func (t *TypedGen) typedLib(b *strings.Builder) {
 	b.WriteString("}\n\n")
 	t.stacksDecl(b)
 	b.WriteString("func (a *tslabs) SetBudgetControl(c *BudgetControl) { a.control = c }\n\n")
-	// ReleasePass drops the values of a strict pass that failed (passReleaser), keeping the control,
-	// the scratch stacks lent to the parse and the copies of the moves of a typed Document.
-	keep := []string{"control: a.control"}
-	if len(t.stacks) > 0 {
-		keep = append(keep, "tstacks: a.tstacks", "kept: a.kept")
+	if t.G.recoveryFacts().recoveryPass() {
+		// ReleasePass drops the values of a strict pass that failed (passReleaser), keeping the control,
+		// the scratch stacks lent to the parse and the copies of the moves of a typed Document.
+		keep := []string{"control: a.control"}
+		if len(t.stacks) > 0 {
+			keep = append(keep, "tstacks: a.tstacks", "kept: a.kept")
+		}
+		if t.G.directTypedDocument {
+			keep = append(keep, "move: a.move")
+		}
+		b.WriteString("// ReleasePass drops the typed values of a strict pass that failed, which no result refers to,\n// before the recovery pass of the parse allocates its own.\nfunc (a *tslabs) ReleasePass() { *a = tslabs{" + strings.Join(keep, ", ") + "} }\n\n")
 	}
-	if t.G.directTypedDocument {
-		keep = append(keep, "move: a.move")
-	}
-	b.WriteString("// ReleasePass drops the typed values of a strict pass that failed, which no result refers to,\n// before the recovery pass of the parse allocates its own.\nfunc (a *tslabs) ReleasePass() { *a = tslabs{" + strings.Join(keep, ", ") + "} }\n\n")
 	fmt.Fprintf(b, "// tslabs is the storage of the string nodes that publication hands to the result.\nvar _ TPubStore = (*tslabs)(nil)\n\n// TAllocMatch and TAllocMatchValue allocate the published string nodes of the parse; a nil a allocates\n// each by itself.\nfunc (a *tslabs) TAllocMatch() *%[1]s.TNode[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TNode[string])\n\t}\n\treturn astNew(&a.pubMatch)\n}\n\nfunc (a *tslabs) TAllocMatchValue() *%[1]s.TValue[string] {\n\tif a == nil {\n\t\treturn new(%[1]s.TValue[string])\n\t}\n\treturn astNew(&a.pubMatchV)\n}\n\n", libAlias)
 	b.WriteString("// spend is a step of a conversion. A step during the parse is no event of logical units, whose checks\n// observe the memory limit; in the conversion of the result it observes the memory limit every 256 steps.\nfunc (a *tslabs) spend() {\n\tif a.control == nil || !a.result {\n\t\treturn\n\t}\n\ta.steps++\n\tif a.steps%256 == 0 {\n\t\ta.control.Check()\n\t}\n}\n\n")
 	// MemoryBytes sums the chunks for the memory limit, which reads it at its checks. The local
