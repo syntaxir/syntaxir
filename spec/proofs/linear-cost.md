@@ -516,7 +516,10 @@ the threshold rules and the covered rules closes in a parse with the property:
   iterations that a [Document](../runtime/documents.md) reuses from runs left
   out as in (R4), and
   a call of $\rho$ that the parse answers without an evaluation costs at
-  most a constant beyond the lookup of its key.
+  most a constant beyond the lookup of its key. The costs of this property
+  leave out the hashes and the comparisons of the values of the keys of the
+  walks in the evaluation, which (R3) and (R3′) below count at most $L + 1$
+  each and Lemma 17 bounds over the parse.
 
 For a covered rule, (R4′) holds of every parse that keeps the records of the
 scan sites and the run sites, with no entry.
@@ -566,23 +569,25 @@ proof as above.
 
 These rules give (R4′) for the threshold rules. Of an evaluation that is not
 long they use only that it costs at most a constant, so a parse that calls an
-evaluation long by another test, as by the distance that its repetitions go
-from its start, meets (R4′) too when that holds of its test. Outside a Document, from one start, in each
-lookahead state, variant, level restriction and combination of the values,
-at most one long evaluation finds no entry, every later call there takes the
-entry, and an evaluation that is not long costs at most a constant fixed by
-$T$; a long evaluation makes the walks of the first or takes the records
-that its sites keep, so it costs at most a constant factor of the first. In
-a Document the evaluations of a threshold rule from one start with one
-combination of values are those of a key, and a value-less lexical
-threshold rule is bounded by the argument outside a Document, whether an
-evaluation resumes a repetition or not (*Resumed repetitions in a rule that
-calls no rule* below). By (R1′) the calls
-that entries answer are those that *Counterparts in the reference parse*
-reads, and an evaluation that an entry replaces is the evaluation that the
-reference parse makes. Since no implementation keeps these entries, the
-theorem covers the parses of no implementation for the sources of the
-threshold rules.
+evaluation long by another test, as by the distance that its repetitions go from
+its start, meets (R4′) too when that holds of its test. Outside a Document, from
+one start, in each lookahead state, variant, level restriction and combination
+of the values, at most one long evaluation finds no entry, every later call
+there takes the entry, and an evaluation that is not long costs at most a
+constant fixed by $T$: by (T2) of *Takes* below the activations of it that
+consume input are at most a constant times its units and so at most a constant,
+and those that do not consume input and the steps outside the activations are a
+constant number for each that does and for the evaluation; a long evaluation
+makes the walks of the first or takes the records that its sites keep, so it
+costs at most a constant factor of the first. In a Document the evaluations of a
+threshold rule from one start with one combination of values are those of a key,
+and a value-less lexical threshold rule is bounded by the argument outside a
+Document, whether an evaluation resumes a repetition or not (*Resumed
+repetitions in a rule that calls no rule* below). By (R1′) the calls that
+entries answer are those that *Counterparts in the reference parse* reads, and
+an evaluation that an entry replaces is the evaluation that the reference parse
+makes. Since no implementation keeps these entries, the theorem covers the
+parses of no implementation for the sources of the threshold rules.
 
 *Proof of (R1′).* A parse with threshold entries is a memoized parse of the
 [Memoization](memoization.md#consequences) proof (*Threshold entries* there):
@@ -689,10 +694,44 @@ combination of values. If the parse memoizes $\rho$ at every call, the first
 evaluation that completes in each lookahead state stores an entry that every
 later call there finds: $\rho$ calls no rule, so no result of it reads a
 growth, which alone would drop the entry within the parse. So the evaluations
-number at most a constant. A covered rule is always of this case. If $\rho$ is a value-less lexical threshold rule, an
-evaluation that is not long charges less than $T$ units, a constant, whatever it
-reuses, and one that is long stores an entry, so at most one long evaluation in
-each lookahead state finds none. In both cases an evaluation that resumes
+number at most a constant. A covered rule is always of this case.
+
+Let $\rho$ be a value-less lexical threshold rule. An evaluation that is long
+stores an entry, so at most one long evaluation in each lookahead state finds
+none. One that is not long charges less than $T$ units, but it can evaluate more
+iterations than that: by (T2) of *Takes* below an iteration that consumes input
+counts no unit when the first input that it consumes lies in iterations that a
+repetition inside it reuses from a run. Let $m$ be the greatest minimum or
+finite upper bound of a repetition of $\rho$ and call a walk **heavy** when it
+evaluates at least $16 + T + m$ iterations that consume input. A heavy walk of
+an evaluation that is not long evaluates such an iteration, in which a walk
+resumes a run, so it lies outside every lookahead and `skip`. It has no upper
+bound and passed its minimum, so it matches. Its element is made of the forms
+that the definition lists: it has no predicate, calls no rule, recovers no error
+and reads no growth, and a capture in it lives in one iteration. So the parse
+records its run when it ends, the iterations that it reused or took from a
+record included, and every later walk of the repetition from its start resumes
+that record whole.
+
+All the evaluations of $\rho$ from $p$ take the same path, as $\rho$ calls no
+rule and reads no variable. Order its repetitions by the number of repetitions
+that contain them. The walks at the repetitions that no other contains have a
+constant number of starts, and all but a constant number of the evaluations that
+are not long have no heavy walk and no walk that resumes a record across an edit
+at those starts, by (a) and since a second walk from the start of a heavy one
+resumes its record whole. In each of the evaluations that are left such a walk
+evaluates its iterations from its start and is not heavy, or it reuses a whole
+run and makes at most one attempt after it, or it takes a record, after which it
+makes none. So the iterations and attempts that these walks evaluate start, over
+all the evaluations that are left, at a constant number of positions, and so do
+the walks of the repetitions that they contain directly. The same step for
+those, and so on to the innermost, leaves out a constant number of evaluations
+at each of a constant number of depths, and in the others every walk is as
+above. Such an evaluation evaluates a constant number of iterations, and each
+whole reuse and each take in it costs a constant apart from the reused
+iterations, so it costs at most a constant.
+
+In both cases an evaluation that resumes
 repetitions evaluates only expressions that $\mathcal{R}$ evaluates at the same
 places of the evaluation of $\rho$, by the first sentence of this proof, so
 apart from the reused iterations it costs at most a constant factor of the first
@@ -771,6 +810,66 @@ of one walk:
   unit ([Work of a Document
   Parse](../runtime/documents.md#work-of-a-document-parse)), is left out as
   well.
+
+**Takes.** This proof assumes that a walk of a run site or a skip run that
+takes a record at a position $p$ counts, for the take,
+$\min(\max(1, K_p), B_p)$ units, in every parse, and nothing for a lookup that
+finds no record. Here $K_p$ is the units of the
+[key](../runtime/parsing.md#compute-units) of the site at $p$, one for each
+variable and one for each byte of its string values, 0 for a site without a
+key, and $B_p$ is the **bound** of the record: 0 when the rest of the walk from
+$p$ has no iteration that consumes input, and otherwise
+$B_p = 1 + \min(\max(1, K_{p'}), B_{p'})$ with $p'$ the end of the first
+iteration of the rest. An iteration that matched the empty string ends its walk
+and adds nothing. The take of a record of a scan site counts nothing, and neither
+does resuming a run of a [Document](../runtime/documents.md): that is no take,
+and the iterations that it reuses are those of $R$ in
+[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse).
+An iteration of the rest counts in $B_p$ as if it had been evaluated, whether
+the walk that made the record evaluated it, reused it from a run or took it from
+another record. So $B_p$ is a function of $p$, the values of the key at $p$ and
+the input, by [Lemma 1](run-sites.md#lemma-1-exactness) of the Run Sites proof,
+and the same in every parse and on every backend. An implementation need not
+split a reused segment into its iterations to know $\min(\max(1, K_p), B_p)$,
+under the premise that a parse records and resumes runs only at sites
+without a key: there $K = 0$ and the minimum is 1 when an iteration that
+consumes input is left and 0 otherwise. The premise follows from
+[Reuse Model](../runtime/documents.md#reuse-model), by which the element of a
+repetition whose run is recorded has no predicate and calls no rule that reads
+variables; that an implementation meets it is part of its conformance.
+
+- (T1) *$B_p$ is at most the number of the iterations that the take skips and
+  that consume input.* By induction from the end of the walk: both are 0 there,
+  and at an earlier position the number is one more than at $p'$, where it is at
+  least $B_{p'}$.
+- (T2) *An evaluated iteration that consumes input counts at least one unit,
+  unless the first input that it consumes lies in iterations that a repetition
+  inside it reuses from a run.* The first step by which it advances is an
+  advance of a terminal; a call; or a take, by a walk inside it that has not
+  advanced before. A walk of a scan site takes a record only after it advanced
+  over $T$ characters, so the take is one of a run site or a skip run whose rest
+  consumes input, so its $B$ is at least 1 and it counts at least one
+  unit. The same holds of an evaluation of the skip of a `#recover`, and of an
+  activation of the operators of an Operators Rule but one that takes from the
+  [carry](../runtime/parsing.md#expressions-that-repeat-cost) what another level
+  evaluated at the same position. The levels are a constant number, so the
+  activations that count nothing for this reason number at most a constant times
+  those that count a unit.
+- (T3) *A take counts at most what a walk that evaluates the same rest counts
+  in a parse that resumes no run.* That walk evaluates the first iteration of
+  the rest, when one that consumes input is left, and counts at least one unit
+  for it by (T2). From $p'$ it takes a record, counting
+  $\min(\max(1, K_{p'}), B_{p'})$, or evaluates the rest there, counting at least
+  $B_{p'}$ by induction. So it counts at least $B_p$. In a parse that resumes a
+  run the iteration can count nothing, and the claim can fail.
+- (T4) *The units of the takes are steps of (R3) and (R3′).* Taking a record
+  ends the walk, so a walk makes at most one take. It counts at most
+  $\max(1, K_p)$ units, at most a constant times $L + 1$, since the variables of
+  the key are a constant number and a string has at most four bytes for each
+  unit of its length. With $c_R$ large enough, which the definition allows, the
+  units of a take are among the steps that a walk makes for the key and for one
+  lookup. A walk of a reused skip has no key and its take counts at most one
+  unit, a constant for the walk as in Lemma 9.
 
 (R3′) says nothing of the number of the walks or of the iterations that they
 evaluate, so it makes no site a recorded site. It is a requirement on the
@@ -20434,7 +20533,8 @@ of Document work: the edits that a lookup applies, the shifts of reused values, 
 text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
 Lemma 12, the walks, removals, hashing and probing of chains and the growth of the slots, charge
 no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
-call of a rule that a parse from scratch memoizes, the evaluation of the body of a rule, the
+call of a rule that a parse from scratch memoizes, the take of a record of a run site or a skip run
+(*Takes* in the [Setting](#setting)), the evaluation of the body of a rule, the
 examination of the input, the values that the parse builds, and the operations on the recovered
 errors of an entry, which Lemma 14 bounds by a constant times $C$. A call of a transient rule,
 whose results only a Document stores (a parse from scratch memoizes none of them), pays no key,
@@ -20452,13 +20552,17 @@ comparisons with the entries of earlier texts charge nothing, and their work is 
 window of 128 edits (step 6 of [Open Steps](#open-steps)). The claim that the counted units of a
 Document parse are at most the units that a parse of the same text from scratch reserves is
 argued here, not proved by a lemma, and the tests of the repository check it on random edits.
-The argument: each counted unit belongs to a call, to the key of a call, to a body evaluation, to
-an examination of the input, to a value that the parse builds, or to the recovered errors of an
-entry. The Document parse makes each of these for the text at most as often as the parse from
-scratch does: it evaluates the same bodies on the same input in the same order, except that a
-memo entry answers a call and the body is not evaluated; the call costs its unit and its key, as
-in the parse from scratch, and the entry costs the replay of its recovered errors, which the
-evaluation it replaces would have built at a unit each. A call pays its key whether or not it
+The argument: each counted unit belongs to a call, to the key of a call, to the take of a record,
+to a body evaluation, to an examination of the input, to a value that the parse builds, or to the
+recovered errors of an entry. The takes are apart: a Document parse can make more of them than the
+parse from scratch, since it can hold a record where the parse from scratch has none yet and
+evaluates the rest. By (T3) such a take counts at most what the evaluation of the rest counts in
+the parse from scratch, which resumes no run. The Document parse makes each of the others for the
+text at most as often as the parse from scratch does: it evaluates the same bodies on the same
+input in the same order, except that a memo entry answers a call and the body is not evaluated; the
+call costs its unit and its key, as in the parse from scratch, and the entry costs the replay of
+its recovered errors, which the evaluation it replaces would have built at a unit each.
+A call pays its key whether or not it
 looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
 since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
 and not by the work that an implementation does, and it can count less: a Document stores the
@@ -20591,6 +20695,7 @@ entries lag behind by more than $T$ edits; the test enforces 6, and fails when a
 without the limit.
 
 *Proof.* The units of Compute of a parse are those of the steps that $C$ counts,
+the takes of records among them by (T4) of the [Setting](#setting),
 those of the recovered errors, which $C$ does not count, the extra units of
 decoding the characters of the text, and the Document units. The theorem bounds
 the first by a constant times $K (L + 1) \hat{n}$. Lemma 14

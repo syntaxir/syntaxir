@@ -101,8 +101,9 @@ Each assumption names the place where it is stated or argued, and what the repos
   [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
   $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
   refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
-  from scratch takes from the record of a run site before the first iteration of its walk counts
-  no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
+  from scratch takes from the record of a run site counts no unit there; the take counts one unit at
+  a site without a key, however many iterations it skips (*Takes* in the
+  [Setting](linear-cost.md#setting) of Linear Cost), and the counterexample shows that
   $P$ can reuse such iterations from overlapping records of the previous parse, one for each
   position where the repetition starts. A proof under A2 needs a bound on the overlap of the
   recorded runs that $P$ resumes, which the conditions for linear cost do not state.
@@ -126,19 +127,21 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   including a call that a memo or a seed answers, so the cost counts each unit of this row.
 - **The key of a memoized call**, one unit for each unit of the memo key size, which the cost counts
   for each call of a memoized rule.
-- **The key of a walk of a run site keyed by variables.** The cost has no term for these units, so
-  they are argued from [Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks). Each walk
-  starts at a call of its repetition, or at one of the walks of a recorded site, and it is charged
-  once for each variable of its key, a constant for the grammar. Lemma 17 bounds the recorded walks
-  by $c \Phi$ with $\Phi = K_R \hat{n} + B + A_u + 1$, where $B$ and $A_u$ are body evaluations and
-  iterations that the cost counts. A lookup of a key variable happens at a walk start or at an
-  iteration, so it is covered by the same bound. Each charge for a key is at most $c (L_s + 1)$ units,
-  since each variable of the key is a value of length at most $L_s$ and a string takes at most 4 bytes
-  for each unit of its length, and the number of the charges is at most $c \Phi$. The Linear Cost
-  proof gives $B \le c \cdot K \hat{n}$ (by Lemmas 3 and 5) and $A_u \le c \cdot K \hat{n}$ (by Lemmas 4, 13
-  and 17), so $\Phi \le c \cdot K \hat{n}$ and the walk-key units are at most $c \cdot K_s (L_s + 1) \hat{n}$. A site
-  that does not yet keep records (a cold run site) walks without records, and the number of its walks is
-  at most $c \Phi$ by the proof of Lemma 17, so its key units are bounded the same way.
+- **The take of a record of a run site or a skip run**, $\min(\max(1, k), b)$ units, with $k$ the
+  units of the key at the position of the record and $b$ its bound (*Takes* in the
+  [Setting](linear-cost.md#setting) of Linear Cost). The [cost](../runtime/parsing.md#cost) has no
+  term for these units, so they are counted by the walks. Taking a record ends the walk, so a walk
+  makes at most one take, of at most $c (L_s + 1)$ units by (T4) there. The walks outside the reused
+  skips, those of sites without a key and of skip runs included, number at most $c \Phi$ with
+  $\Phi = K_R \hat{n} + B + A_u + 1$, by part 1 of
+  [Lemma 17 of Linear Cost](linear-cost.md#lemma-17-recorded-walks) and the count of the other walks
+  in the proof of its part 3, where $B$ and $A_u$ are body evaluations and iterations that the cost
+  counts. The Linear Cost proof gives $B \le c \cdot K \hat{n}$ (by Lemmas 3 and 5) and
+  $A_u \le c \cdot K \hat{n}$ (by Lemmas 4, 13 and 17), so $\Phi \le c \cdot K \hat{n}$ and these
+  takes count at most $c \cdot K_s (L_s + 1) \hat{n}$ units. A walk of a reused skip has no key, so
+  its take counts at most one unit, and these walks are a constant number for each evaluation of the
+  skip, which [Lemma 9 of Linear Cost](linear-cost.md#lemma-9-reused-skips) bounds by the body
+  evaluations and the activations. A lookup that finds no record counts nothing.
 - **An advance of a terminal**, one unit for each position unit advanced over. The cost counts the
   input that terminals examine, counted again each time it is examined, and advancing over input
   examines it.
@@ -159,8 +162,10 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   the parse has no missing-token insertion.
 - **A text value of a stream**: zero, since the parse is not a stream.
 
-Summing the rows of every group above, $U_0 \le (\text{the cost terms}) + (\text{walk-key units}) + E_s + 1 + (\text{A3 rows})$,
-which is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$. $\square$
+Summing the rows of every group above,
+$U_0 \le (\text{the cost terms}) + (\text{units of the takes}) + E_s + 1 + (\text{A3 rows})$, which
+is at most $c \cdot (C_s + K_s (L_s + 1) \hat{n} + E_s)$ for a constant $c$, since $C_s \ge 1$.
+$\square$
 
 ## Counterexample (Reused Iterations)
 
@@ -183,7 +188,7 @@ repetition `y*`; it is free of the environment and has the minimum 0. In the ord
 $x^{m+1}$, `y` is called at each position $i \le m$, and its first alternative walks `e*` from $i$
 to the end, where `"!"` fails. Once the walks of the site have turned it hot and one walk has
 recorded the positions it visited, a later walk from $i$ takes the record of $i$ before its first
-iteration, which counts no unit and copies no element
+iteration, which counts one unit, whatever the number of the iterations, and copies no element
 ([Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)). The walks before
 that are a constant number, each at most $m + 1$ iterations, and every other event of the parse is
 a constant for each position, so $U_0 \le c \cdot m$.

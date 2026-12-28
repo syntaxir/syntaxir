@@ -688,7 +688,8 @@ where $U_b(G)$ is the units that $b$ charges for the parse of $G$, $U'_b(G)$ is
 $U_b(G)$ less the units that it charges for the values that actions build from
 reshaped values, and $u_b$ is the largest number of units that $b$ charges for
 one unit of the cost, counting the steps that records add as the scope does, a
-constant of the grammar and the backend.
+constant of the grammar and the backend. The units of a take are not
+among them: the proof counts them against the iterations that the take skips.
 
 $U_b(V)$ is a definition, not a quantity that a backend measures: the units that
 $b$ would charge for the parse of $V$, with the rule bodies of $V$ and the
@@ -705,8 +706,8 @@ the [measured controls](#measured-controls) do. Where the compiler decides the
 same memoized and transient rules, leaders and run sites for $V$ as for $G$, the
 parse of the compiled $V$ is the parse of $V$ and the measurement is $U_b(V)$;
 where it decides otherwise, the measurement can differ from $U_b(V)$ in either
-direction, and so can the records that the measured parse uses, which leave
-out the charges of the walks they skip; the measured ratio is evidence, not a
+direction, and so can the records that the measured parse uses, which replace
+the charges of the walks they skip by those of the takes; the measured ratio is evidence, not a
 check of the bound.
 
 *Proof.* Every unit of $C'_G - S_G$ is in the own cost of exactly one keyed
@@ -741,8 +742,11 @@ By [Cost](../runtime/parsing.md#cost), each backend charges at most $u_b$
 units for each unit of the cost of a parse (a call, a character that a terminal
 matches or rejects, an iteration, an operator applied and each value that an
 action builds), with the steps that records add counted as the scope counts
-them; a walk that takes the rest of a walk from a record charges nothing for
-what it skips, so the records only lower the charges of $G$. Without records it
+them. A walk that takes the rest of a walk from a record charges nothing for
+what it skips, and for the take at most one unit for each skipped iteration that
+consumes input, by (T1) of the [Setting](linear-cost.md#setting) of the Linear
+Cost proof. The cost counts at least one unit for each of those iterations, and
+$u_b \ge 1$, so the bound holds with the records too. Without records it
 charges at least one unit for each unit of the cost, which gives the bound on
 $U_b(V)$ above. The units that it charges for the
 input as a whole, before the parse, are the same for $G$ and $V$; call them
