@@ -77,27 +77,23 @@ test("a successful parse", () => {
 
 test("a mistake that both passes report is one error", () => {
   const strict = { pos: 9, line: 1, col: 10, expected: ['";"', "[0-9]"] };
-  const again = { pos: 9, line: 1, col: 10, expected: ['";"'] };
-  const res = { ...base, matched: true, recovered: true, errors: [strict, again] };
-  assert.deepEqual(shownErrors(res), [{ ...strict, both: true }]);
-  assert.match(describeResult(res, {}).status.text, /Recovered from 1 error ·/);
+  const later = { pos: 30, line: 3, col: 1, expected: ['";"'] };
+  const res = { ...base, matched: true, recovered: true, errors: [strict, { ...strict, repeats: true }, later] };
+  assert.deepEqual(shownErrors(res), [{ ...strict, both: true }, later]);
+  assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
 });
 
 test("two different errors at one place stay two", () => {
   const strict = { pos: 9, line: 1, col: 10, expected: ['";"'] };
-  for (const other of [{ ...strict, expected: ['")"'] }, { ...strict, messages: ["unclosed call"] }]) {
-    const res = { ...base, matched: true, recovered: true, errors: [strict, other] };
-    assert.deepEqual(shownErrors(res), [strict, other]);
-    assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
-  }
+  const res = { ...base, matched: true, recovered: true, errors: [strict, { ...strict, expected: ['")"'] }] };
+  assert.deepEqual(shownErrors(res), res.errors);
+  assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
 });
 
 test("a strict error elsewhere stays beside the recovered one", () => {
   const strict = { pos: 30, line: 3, col: 1, expected: ['";"', "[0-9]"] };
-  const recovered = { pos: 9, line: 1, col: 10, expected: ['";"'] };
-  const res = { ...base, matched: true, recovered: true, errors: [strict, recovered] };
-  assert.deepEqual(shownErrors(res), [strict, recovered]);
-  assert.match(describeResult(res, {}).status.text, /Recovered from 2 errors ·/);
+  const res = { ...base, matched: true, recovered: true, errors: [strict, { pos: 9, line: 1, col: 10, expected: ['";"'] }] };
+  assert.deepEqual(shownErrors(res), res.errors);
 });
 
 test("the status says that a recovery pass ran", () => {

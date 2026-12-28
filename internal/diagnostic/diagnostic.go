@@ -1,5 +1,6 @@
 // Package diagnostic holds the positioned errors that the static work on a grammar reports: compilation
-// and the analyses that check the grammar.
+// and the analyses that check the grammar. It also states which syntax errors of a parse report one
+// mistake, for the tools that list them.
 package diagnostic
 
 import (

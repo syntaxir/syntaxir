@@ -168,6 +168,8 @@ sxir parse -g pairs.sxir -source-info -f sexpr -i 'abc=12'
 
 When the input is invalid and the parse recovered from errors with `#recover`, the tree is
 printed first and then the errors, with exit status 1, so you can still inspect the tree.
+A mistake that the recovery pass reports again, after the
+[strict pass](recovery.md), is listed once, with the message of the strict pass.
 
 ## `fmt`
 
