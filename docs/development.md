@@ -61,7 +61,7 @@ A mutant declares the source text it changes as a `mutanttest.Edit` literal, who
 `internal/testing/archtest` checks in the default tier, without building the mutant: a change that removes the text a
 mutant replaces fails there, before any mutant builds, instead of in the long-tier run of the mutants. The tables listed
 in that test as not yet migrated get no such check, so a change of the files they mutate runs `go test -tags sxir_long
--run Mutants` on the packages that own them before it is ready.
+-run Mutants` on the packages that own them before it is ready, or leaves them to the long tier of its train.
 
 Tests that compare wall-clock times compare ratios measured within one attempt and pass if any of a few attempts does,
 so a loaded machine slows them but does not fail them; a ratio that fails every attempt is a real growth.
@@ -102,18 +102,20 @@ every contributor validates the same way; its header describes its options. It c
 
 `engine`, `full` and `all` run only in a landing train or on CI: `hack/gate.sh` and `run-gate.sh` refuse them unless
 `SXIR_TRAIN` names the train (`train.sh` sets it; set it by hand for a release run of `all`), and `hack/gate.sh` also
-accepts `CI`, which GitHub Actions sets. A lane runs `code` plus the long-tier tests of the packages it changed.
+accepts `CI`, which GitHub Actions sets. A lane that lands alone runs `code` plus the long-tier tests of the packages
+it changed.
 
-**One gate for several branches.** Two or more branches that land in one train need no `code` gate of their own: the
-train's gate runs once on the combined tip. Each of them must be reviewed, pass the default and long-tier tests of the
-packages it changed, and cost no more instructions than main. If the combined gate fails, the branch at fault is taken
+**One gate for several branches.** Two or more branches that land in one train need neither a `code` gate nor long-tier
+tests of their own: the train's gate runs once on the combined tip, and the long tier runs once on it on GitHub Actions
+(`train.sh actions`), where it must pass before the train lands. Each branch must be reviewed, pass the default tests of
+the packages it changed, and cost no more instructions than main. If a combined run fails, the branch at fault is taken
 out of the train.
 
 **Golden paths.** A change under `testdata/grammars/`, `internal/runtime/{engine,state,document}/`,
 `internal/backend/codegen/` or `internal/analysis/lint/` (the paths in `hack/gate-paths.sh`) changes golden files or
 what generates them, and its long-tier tests are the ones that pin them. Such a change needs the `engine` level, whose
 long tier pins the goldens, in the landing train: `train.sh land` refuses the train without it. The lane itself runs a
-`code` gate and the long-tier tests of the packages it changed, or shares the gate of its train as above: `ready.sh`
+`code` gate and the long-tier tests of the packages it changed, or shares both with its train as above: `ready.sh`
 refuses the branch until `run-gate.sh code` has passed on its exact tip (`engine` counts too; `docs` and `full` do not,
 because they leave out steps of `code`), and names the golden paths in the READY line. `run-gate.sh` writes the record
 of the commit (`sxir_gate_record` in `lib.sh`, keyed by the tip, so that it holds under any branch name) with the tip,
@@ -351,8 +353,10 @@ The site has its own tests, described in [website maintenance](site.md#tests).
 GitHub Actions run a light check on every push to main: `go vet ./...` and the `go generate` step of the gate. The test
 suites run only on demand: start [the CI workflow](../.github/workflows/ci.yml) by hand
 (`gh workflow run ci.yml --ref <branch> -f suite=<suite>`) and choose a suite, such as `root`, `long` or `all`. They
-complement the local checks and replace none of them, with one exception: a landing train runs what the `engine` level
-adds to `code` there, as the suite `engine` (vet and generated files, the default and long tiers, the alpha-parsers and
+complement the local checks and replace none of them, except in a landing train, whose run there takes the place of the
+long-tier tests of its branches. For a stack at `code` the integrator starts the long suite
+(`train.sh actions <name> full`). A stack that needs `engine` runs there what that level
+adds to `code`, as the suite `engine` (vet and generated files, the default and long tiers, the alpha-parsers and
 the reference tags), and gates at `code` on the machine: `.agents/scripts/train.sh gate` starts the run first and waits
 for it after the local gate, so that its long tier does not hold the machine's queue for hours. One runner holds neither
 the long tier nor every reference tag within its memory (16 GB) and its job's time, so the run splits them into matrix
