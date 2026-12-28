@@ -582,15 +582,15 @@ $V$, and let the parse of $G$ meet (R1), (R1′), (R4) and (R4′) of the
 cost of the body evaluations of the calls of the leaf rules that this parse
 makes, with its records and threshold entries, without the walk cost of reused
 skips, and less the values that actions build from
-[reshaped](#rewrites-that-change-values) values. Then $S^R_G$ is at most a constant times $K (L + 1) \hat{n}$, with the $K$ and the $L$
-of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a
-constant times the number $N_G$ of the calls of leaf rules that the parse of $G$
-makes. This rests on no hypothesis of the
-[Open Steps](linear-cost.md#open-steps) of that proof.
-For the scan-only rules it needs (R4) and not (R4′). For the covered rules it
-needs (R4′), which the records of their sites give. For the threshold rules it
-needs (R4′), which that proof derives from threshold entries that no
-implementation keeps, so for them the lemma covers the parses of no
+[reshaped](#rewrites-that-change-values) values. Then $S^R_G$ is at most a
+constant times $K (L + 1) \hat{n}$, with the $K$ and the $L$ of the [Linear Cost
+theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a constant times the
+number $N_G$ of the calls of leaf rules that the parse of $G$ makes. This rests
+on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
+the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
+(R4′), which the records of their sites give. For the threshold rules that are
+not scan-only it needs (R4′), which that proof derives from threshold entries
+that no implementation keeps, so for them the lemma covers the parses of no
 implementation.
 
 *Proof.* A **start** of a leaf rule $\rho$ is a position, a level restriction and

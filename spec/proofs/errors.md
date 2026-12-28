@@ -200,13 +200,15 @@ in the rule, and the bindings are evaluated alike, so they read the same
 values, decide alike and raise the same errors.
 
 A call evaluates a twin only where its value is not used: under a discard, a
-negative lookahead, an `#atomic`, a positive lookahead without a capture, the
-`skip` of a `#recover` or of an Operators Rule, in the element of a projected
-repetition, as a text capture, or in a body whose action reads only captures.
-Nothing reads the value there, so the evaluation around the call has the same
-outcome with the twin as with the rule. A twin has memo entries of its own,
-and an entry of one answers no call of the other, so the memoization theorem
-applies to a twin as to any rule.
+negative lookahead, an `#atomic`, a positive lookahead without a capture outside
+its nested repetitions, the `skip` of a `#recover` or of an Operators Rule, in
+the element of a projected repetition, as a text capture, or in a body whose
+action reads only captures. Nothing reads the value there: a capture in an
+iteration of a repetition can be read in that iteration alone, and builds what
+it captures in the twin too. So the evaluation around the call has the same
+outcome with the twin as with the rule. A twin has memo entries of its own, and
+an entry of one answers no call of the other, so the memoization theorem applies
+to a twin as to any rule.
 
 **Text captures.** The call of a text capture `x:a` evaluates the twin of
 `a`, and the value of the capture is the string node of the match, of the
@@ -319,14 +321,16 @@ Lemma 4 leaves, by the same rule, the entry that the evaluation would store. The
 outcomes do not rest on it: an entry that is stored or left out only changes
 which calls the parse evaluates, and the memoization theorem holds for every
 choice of the results that are stored. The way of Lemma 5 calls no threshold
-rule: each rule on it but the last calls a rule, and the last is a scan rule,
-whose only scanning source is a scan site with no minimum, so it is a
-[scan-only rule](../runtime/parsing.md#conditions-for-linear-cost) and keeps no
-threshold entry. So no entry is missing after the skip. Lemma 6 below reads the
-memo as the specification fixes it. Whether an evaluation is long is a function
-of the units that it charges, which are the same on every backend, so the
-threshold entries are the same on every backend as well, and its proof holds
-with them.
+rule where its last rule has no action: each rule on it but the last calls a
+rule, and the last is a scan rule, whose only repetition is a scan site, so
+without an action it is [covered by
+records](../runtime/parsing.md#rules-covered-by-records) and keeps no threshold
+entry. So no entry is missing after such a skip. A scan rule with an action is a
+threshold rule, and a parse that keeps the entries evaluates an alternative
+whose way ends in one. Lemma 6 below reads the memo as the specification fixes
+it. Whether an evaluation is long is a function of the units that it charges,
+which are the same on every backend, so the threshold entries are the same on
+every backend as well, and its proof holds with them.
 
 In the grammar
 
