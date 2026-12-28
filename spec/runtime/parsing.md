@@ -1557,16 +1557,25 @@ results of its long evaluations.
 
 A **threshold rule** is a rule that calls no rule, whose body has a
 repetition without an upper bound or a `#recover`, or is an Operators Rule,
-and that is not covered by records. A rule is **covered by records** when all
-of these hold:
+and that is not covered by records.
 
-- it reads no variable;
-- its body has no `#recover` and no `#stream`, and is no Operators Rule;
-- it has no action, and its body has no predicate and no binding;
-- every repetition without an upper bound in its body is a
-  [scan site](#scan-sites), or a [run site](#run-sites) with a minimum of 0
-  whose element reads and binds no variable and has no repetition without an
-  upper bound.
+A rule that calls no rule is **covered by records** when both of the following
+hold, for the rule as the grammar writes it:
+
+- it reads and binds no variable, it has no action, inline action or predicate,
+  and its body contains no `#recover` and no `#stream` and is no Operators Rule;
+- every repetition without an upper bound in its body, at any depth, is a
+  [scan site](#scan-sites) or a [run site](#run-sites), and each of the run
+  sites has a minimum of 0 or is a repetition whose walks build no list.
+
+The walks of a repetition build no list when it stands in the expression of an
+`#atomic`, a discard, a negative lookahead or a value-free positive lookahead,
+and no capture stands between the two: none of these uses the values of its
+expression ([Evaluations of Rules](#evaluations-of-rules)). A positive lookahead
+is value-free when it contains no capture outside its nested repetitions. A
+capture between them counts wherever it stands, in a repetition too, since it
+uses the value of what it captures: in `&((x:("a" / "-")+ ";")*)` the lookahead
+is value-free, and the walks of the inner repetition build a list.
 
 The definition reads the grammar as written, so every backend finds the same
 rules, whatever the optimization settings. A
@@ -1593,7 +1602,9 @@ does not depend on the records of the sites inside the rule, on a backend or
 on a setting. `T` is counted in position units, bytes or code points as the
 parse counts positions; the `T` of scan sites is counted in characters, and the
 two are separate constants. An evaluation that is not long costs at most a
-constant of the grammar and of `T`.
+constant of the grammar and of `T`, times L + 1, with the L of
+[Classification](#classification): it can copy or compare the values of string
+variables.
 
 A parse that reads no [Document](documents.md) and inserts no missing token
 keeps **threshold entries**, as follows.

@@ -8,6 +8,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/desugar"
 	"syntaxir.dev/sxir/internal/frontend/parser"
 	"syntaxir.dev/sxir/internal/middleend/checkfacts"
+	"syntaxir.dev/sxir/internal/middleend/corepass"
 )
 
 // TestThresholdRules checks which rules are threshold rules (corepass.ThresholdRules): the rules
@@ -21,13 +22,21 @@ func TestThresholdRules(t *testing.T) {
 		want      []string
 	}{
 		{"scan sites only", head + "rule a = [ ]*\nrule b = [a-z] [a-z0-9]*\nrule c = \"k\"\n", nil},
-		{"a choice under a repetition", head + "rule a = ([ ]+ / \"#\" [a-z]*)*\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a choice under a repetition", head + "rule a = ([ ]+ / \"#\" [a-z]*)*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 		{"a repetition of two characters under an attribute", head + "rule a = (\"  \" @error(\"pair\"))*\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
 		{"an action", head + "rule a string = x:[a-z]+ => text($x)\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
 		{"a bounded repetition", head + "rule a = \"ab\" #repeat(0,3) \"q\"?\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 		{"a recovery", head + "rule a = \"ab\" #recover(skip=[^;]*)\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
 		{"a run site free of the environment", head + "rule a = (!\"*/\" .)*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 		{"a run site with a minimum", head + "rule a = (!\"*/\" .)+\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a run site with a minimum in an #atomic", head + "rule a = (((!\"*/\" .)+) #atomic)\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a run site with a minimum in a discard", head + "rule a = -((!\"*/\" .)+) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a run site with a minimum in a negative lookahead", head + "rule a = !((!\"*/\" .)+ \"q\") \"r\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a run site with a minimum in a positive lookahead", head + "rule a = &((!\"*/\" .)+) \"r\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a run site with a minimum beside a capture of a positive lookahead", head + "rule a = &(x:\"q\" (!\"*/\" .)+) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a run site with a minimum in a positive lookahead beside a repetition with a capture", head + "rule a = &((x:\"q\" \"r\")* (!\"*/\" .)+) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
+		{"a capture in a repetition between a value-free lookahead and a run site with a minimum", head + "rule a = &((x:(!\"*/\" .)+ \"q\")*) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
+		{"a capture outside the #atomic of a run site with a minimum", head + "rule a = x:(((!\"*/\" .)+) #atomic) \"q\"\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 		{"a predicate", "var n int = 0\n" + head + "rule a = [ ]* ?{n == 0}\nrule b = [ ]*\nrule c = \"k\"\n", []string{"a"}},
 		{"a rule that calls a rule", head + "rule a = (b \",\")*\nrule b = [ ]*\nrule c = \"k\"\n", nil},
 	} {
@@ -67,6 +76,28 @@ func TestThresholdRules(t *testing.T) {
 			if r.Threshold || r.Twin != nil && r.Twin.Threshold || plain.Runtime().RuleList[r.ID].Threshold {
 				t.Errorf("%s: without memoization the rule %s is a threshold rule", tc.name, r.Name)
 			}
+		}
+	}
+}
+
+// TestThresholdRulesSeeCaptures checks that a capture between a value-free lookahead and a repetition
+// counts: a test that leaves it out drops a threshold rule whose repetition builds a list. The compiler
+// refuses a capture in an #atomic, a discard or a negative lookahead.
+func TestThresholdRulesSeeCaptures(t *testing.T) {
+	defer func() { corepass.NoCaptureBetween = false }()
+	const src = "@start\nrule main = (a \"x\" / a \".\")* $$\nrule a = &((x:(!\"*/\" .)+ \"q\")*) \"q\"\n"
+	for _, mutant := range []bool{false, true} {
+		corepass.NoCaptureBetween = mutant
+		g, err := parser.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prog, err := Check(g, check.Options{}, nil, desugar.InlineNames{}, checkfacts.Source{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := prog.ByName["a"].Threshold; got == mutant {
+			t.Errorf("without the captures %t: the rule is a threshold rule: %t", mutant, got)
 		}
 	}
 }
