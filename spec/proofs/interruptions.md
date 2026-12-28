@@ -460,7 +460,9 @@ Let an invocation be interrupted. The state that outlives it is one of:
    depend on a growth that had not ended
    ([Interruption](../runtime/documents.md#interruption)). The memory limit
    is no exception. A parse whose retained caches alone exceed `Memory` drops
-   them before it runs, as `ResetHistory` does, and then parses from scratch;
+   them before it runs, with recovery enabled the recovery memo first and the
+   strict memo only if it alone still exceeds `Memory`, and then parses from what
+   it keeps, from scratch when it keeps nothing;
    one that keeps them and is interrupted by the memory limit clears them, and
    the next parse starts without them (C).
 4. **Delivered elements** of a stream (Lemma 4).
@@ -490,7 +492,9 @@ and no parse reads them again. The Document proof shows that a parse
 from such a state gives the result of a fresh parse of the text. A retry
 therefore gives the result of parsing the current text from scratch (C). The
 same holds of the parse that the memory limit makes run from scratch: it
-starts from the state that `ResetHistory` leaves, which is that state.
+starts from the state that `ResetHistory` leaves, which is that state. A parse for
+which only the recovery memo is dropped starts from the strict memo as the
+earlier parses left it, whose entries are sound, and an empty recovery memo.
 
 ## Lemma 6 (the Default Limit of a Stream)
 

@@ -636,7 +636,9 @@ export function marshal(n: Node | null): string;
   `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
-  memory limit, `used` the count and `requested` zero.
+  memory limit, `used` the count and `requested` zero, except in the error of a parse
+  that released what it kept for a recovery pass, whose `used` and `requested` the
+  [memory limit](parsing.md#memory-limit) defines.
 - An interrupted parse returns `node` as `null` and `error` as a `ParseInterruptionError`
   whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"` or `"input-limit"`. For a limit,
   `limit`, `used` and `requested` give the accounting, with the meaning that
