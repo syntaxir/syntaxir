@@ -283,8 +283,9 @@ An adoption, a deferred answer and an answer without a store count the units of 
 When the recovery pass starts, a batch parse releases every strict entry but those of adoptable rules, which are the
 only ones that it can read. So the peak memory of a batch parse is the larger of two amounts:
 - the peak of the strict pass;
-- during the recovery pass, the strict entries of adoptable rules, plus the recovery memo, plus the recovery
-  pass's working state.
+- during the recovery pass, the strict entries of adoptable rules, with the whole storage that their values keep
+  alive, plus the recovery memo, plus the recovery pass's working state. A `#stream` start rule adds what the
+  [resume](#start-rules-with-stream) keeps, and the storage of its values counts once with that of the entries.
 
 ### Units and Limits
 

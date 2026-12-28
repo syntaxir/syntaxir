@@ -170,7 +170,9 @@ about interruptions.
   [Interruption](../runtime/documents.md#interruption)). Under a finite
   `Memory`, the count of a parse starts at the bytes that the Document
   retains; if they alone exceed `Memory`, the Document drops them before the
-  parse, as `ResetHistory` does, and parses from scratch, and an interruption
+  parse, as `ResetHistory` does, and parses from scratch, with recovery enabled
+  the recovery memo first and the strict memo only if it alone still exceeds
+  `Memory`, and an interruption
   by the memory limit clears what was retained. The count depends on the
   backend, so a drop or such an interruption can happen on one backend and not
   on another
@@ -183,10 +185,15 @@ about interruptions.
   the limit of the former), `Used`,
   the counter at the check that stopped the parse, and `Requested`, which is
   zero. One of kind `LimitMemory` has `Limit`, `Used`, the count, and
-  `Requested` zero. An input of known length over `Input` fails with
-  `LimitInput` before a context is consulted; in a stream, at the demand of a
-  unit beyond it (T), after the check of (K6) before that demand, which
-  consults it, with `Requested` equal to `Input` + 1, the units through the
+  `Requested` zero. The exception is the error of a parse that released its
+  checkpoint or its retained input and whose strict pass then failed: its `Used`
+  is the count just before that release and its `Requested` the rise that the
+  releasing check found
+  ([Memory Limit](../runtime/parsing.md#memory-limit)). No observation decides
+  that error; the failure of the strict pass does. An input of known length over
+  `Input` fails with `LimitInput` before a context is consulted; in a stream, at
+  the demand of a unit beyond it (T), after the check of (K6) before that demand,
+  which consults it, with `Requested` equal to `Input` + 1, the units through the
   unit demanded.
 
 ## Setting
@@ -208,7 +215,8 @@ same state, with `Compute` `Unlimited`, no context and no observation of the
 memory count that stops it, and $T$ is its total. A Document whose retained
 caches alone exceed a finite `Memory` drops them before the parse (C), which
 depends only on those bytes and `Memory`, so it drops them in the run without
-a limit as well, and $T$ is the total of the parse from scratch.
+a limit as well, and $T$ is the total of the parse from what it keeps, from
+scratch when it keeps nothing.
 
 The **limit** $L$ is the resolved compute limit. It is a constant for an
 invocation with an explicit `Compute`, and for one whose default is that of a

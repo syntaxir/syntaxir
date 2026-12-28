@@ -38,6 +38,9 @@ constants. Write $\beta = K (L + 1) \hat{n}$.
 ## Assumptions
 
 Each assumption names the place where it is stated or argued, and what the repository shows of it.
+Lemma 6 of Documents rests besides on the rules (W1) to (W3) of [its
+setting](documents.md#setting), the work of each event, of the Document and of copied texts, which
+the specification states and which the proof takes as given for the engine.
 
 - **A1, the premises of Linear Cost (assumed, with premises that no implementation meets).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
