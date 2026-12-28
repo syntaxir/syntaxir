@@ -196,6 +196,10 @@ constant, or no more than the unit paid for it there:
 | A call of a rule that reads variables, under the same variables | as above, with the memo keyed by their values | 2 |
 | A lookahead that only C evaluates, or its alternatives before the one that U's match implies (*fresh*) | its first evaluation at the position, a constant: no scanning source of its own, and no call reaching one | 3 |
 
+Whether a rule calls no rule is read in the grammar as written, not in the cost view. A rule that calls a rule only in a
+part that the view drops, as `ws = " "+ / _|_ X` does, is not memoized when it is called from one place and keeps no
+records of its scan, so the third row does not hold of it.
+
 The last row is not a second evaluation. U does not evaluate a lookahead of C, so there is no first evaluation of it to
 charge to, and a rule that calls no rule but scans, which is cheap in the rows above, costs a scan there. A fresh symbol
 must cost a constant by itself, so it reaches no scanning source (case 3). That the memo answers a call in it is not
