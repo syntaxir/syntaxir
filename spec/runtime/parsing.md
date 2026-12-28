@@ -1960,8 +1960,8 @@ The conditions below use these action expressions.
   the bodies of the calls they start with evaluate: a call of the same rule with the
   same level restriction, or with none in both, of a rule that reads no
   variable and that is memoized at each of the two calls or calls no rule,
-  itself included. Only the shared call must read no variable: the calls
-  whose bodies the unit and the continuation evaluate on the way to it may be
+  itself included, as the grammar writes it ([Cost View](#cost-view)). Only the
+  shared call must read no variable: the calls whose bodies the unit and the continuation evaluate on the way to it may be
   calls of rules that read variables, since what those bodies evaluate before
   it examines no input and the result of the shared call does not depend on
   the values of the variables. In `main = A "!" / B ws "y"`, with
@@ -2264,9 +2264,9 @@ The conditions below use these action expressions.
   - every symbol passed alike is **cheap**: evaluating it again where the unit
     evaluated it costs the continuation at most a constant or what the unit
     paid for it there. An expression without a scanning source is cheap, as is
-    a call that the memo answers, a call of a rule that calls no rule, which
-    repeats only its own scan, and a call of a rule whose body is cheap in all
-    its parts, where the rule is not on a left-recursion cycle, the call has
+    a call that the memo answers, a call of a rule that calls no rule as
+    the grammar writes it, which repeats only its own scan, and a call of a rule
+    whose body is cheap in all its parts, where the rule is not on a left-recursion cycle, the call has
     no level restriction, and a call of the same rule met again while that
     body is checked is not cheap. Nothing else is cheap. A call of a rule
     that reads variables is cheap only where both
@@ -2919,9 +2919,14 @@ parser never runs the view.
 a call of its [hidden rule](../language/actions.md#hidden-rules) and each
 built-in attribute replaced by the construct that it denotes (a recovery for
 `#recover`, a stream for `#stream`, and so on). The view has the rules of that
-grammar, with other bodies. Which rules are memoized, the left-recursion cycles
-and their leaders, the variables and the run sites are those of the grammar,
-not of the view.
+grammar, with other bodies. Which rules are memoized, which rules call no rule,
+the left-recursion cycles and their leaders, the variables and the run sites are
+those of the grammar, not of the view. So `ws = " "+ / _|_ X` is a rule that
+calls a rule, although the view drops the call of `X`, which no parse makes: a
+parser reads the rule as written, keeps no record of its [scan](#scan-sites) and
+does not memoize it when it is called from one place, so nothing bounds how
+often it scans the same input. A call of it is therefore not shared as a call of
+a rule that calls no rule, nor cheap as one, and the rule is no scan-only rule.
 
 **Rewrites.** Each body is rewritten from the inside out until no rewrite
 applies. A rewrite replaces one expression by another; it removes or regroups

@@ -90,8 +90,8 @@ they change expectations and which evaluations the memo answers.
 
 The view shares every node that no rule changes with the grammar and keeps the source positions of the nodes it rewrites,
 so a message of the classifier points into the grammar as written. What the runtime decides from the grammar as written (the
-cycles of left recursion and their leaders, the memoized rules, the variables that key the memo, the run sites) stays
-decided from the grammar, not from the view.
+cycles of left recursion and their leaders, the memoized rules, the rules that call no rule, the variables that key the
+memo, the run sites) stays decided from the grammar, not from the view.
 
 The tests check the first property on the bundled grammars, apart from the proofs: every rule of a view is entered as a start
 rule and must match exactly where the rule of the grammar matches, and end where it ends. The inputs are the inputs written
