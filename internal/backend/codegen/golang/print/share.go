@@ -26,9 +26,10 @@ type sharedRow struct {
 // SiteLabel names the site by its row.
 func (s sharedRow) SiteLabel() string { return fmt.Sprintf("%s[%d]", s.Table, s.Row) }
 
-// The tables of the insertion and the strict program have the rules of the program, in the same
-// order (SetInsertion, SetStrict), and they differ from the program's tables only in the rules whose
-// flags or code the program's own compilation changes and in the rules that reach those. shareRows
+// The tables of the insertion and the strict program have the rules of the grammar, in the order of the
+// program, and then the value-free twins that their rules call (SetInsertion, SetStrict). They differ
+// from the program's tables only in the rules whose flags or code their own compilation changes, in the
+// rules that reach those, and in the twins. shareRows
 // finds the rows that do not differ and makes each the row of the program's table at its position, so
 // that the parser prints the code of a rule once for all the tables in which it is the same.
 //

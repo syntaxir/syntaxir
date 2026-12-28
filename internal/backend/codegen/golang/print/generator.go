@@ -360,10 +360,7 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 	for _, t := range insertion {
 		fmt.Fprintf(&genGo.Init, "\t%s.Share(sxirGrammar)\n", t.grammar)
 		writeRunKeys(&genGo.Vars, &genGo.Init, t.grammar, t.prog)
-		// The rules of the grammar come first in all tables. The value-free twins after them, where
-		// no parse starts, can differ: a rule on a left-recursive cycle has none, and insertion can
-		// put one on a cycle.
-		fmt.Fprintf(&genGo.Init, "\t%s(%s[:%[4]d], %[3]s[:%[4]d])\n", t.set, t.of, t.table, len(t.prog.RuleList))
+		fmt.Fprintf(&genGo.Init, "\t%s(%s, %s)\n", t.set, t.of, t.table)
 		if stream := streamRuleVar(t.table); start != nil && opts.Stream && stream != "" {
 			fmt.Fprintf(&genGo.Init, "\t%s([]*Rule{streamRule}, []*Rule{%s})\n", t.set, stream)
 		}
@@ -919,7 +916,7 @@ func (g *Generator) rules() {
 	} else if g.Table == "insTrules" {
 		// Those of the insertion program share the analysis results of its rules, and the typed
 		// parses with missing-token insertion enabled run them (SetTInsertion).
-		fmt.Fprintf(init, "\tinsTrules = NewTRules(insRules)\n\tSetTInsertion(trules[:%[1]d], insTrules[:%[1]d])\n", len(g.Prog.RuleList))
+		init.WriteString("\tinsTrules = NewTRules(insRules)\n\tSetTInsertion(trules, insTrules)\n")
 		g.Methods.WriteString("// insTrules is the typed rule table of the insertion program that the typed parses with missing\n// tokens enabled run.\nvar insTrules []*TRule\n\n")
 	} else if g.Table == "strictTrules" {
 		// Those of the strict program share the analysis results of its rules, and the strict passes

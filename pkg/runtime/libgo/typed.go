@@ -867,21 +867,19 @@ type TRule struct {
 	strict *TRule
 }
 
-// SetTInsertion makes each typed rule of trules run as the typed rule of the same position of ins, the
-// typed table of the insertion program of their grammar, in the parses with missing-token insertion
-// enabled (forMissing), as SetInsertion does for the rules. It takes the rules of the grammar without
-// their twins, as SetInsertion does.
+// SetTInsertion makes each typed rule of trules run as the typed rule of ins, the typed table of the
+// insertion program of their grammar, whose rule its rule runs in the parses with missing-token
+// insertion enabled (SetInsertion, which the parser sets up first), in the typed parses of that kind
+// (forMissing).
 //
 // SetTInsertion is for generated parsers; not a stable API.
 func SetTInsertion(trules, ins []*TRule) {
-	if len(trules) != len(ins) {
-		panic(fmt.Sprintf("internal error: the typed insertion table has %d rules for %d", len(ins), len(trules)))
-	}
-	for i, r := range trules {
-		if r.Name != ins[i].Name {
-			panic(fmt.Sprintf("internal error: the typed insertion table has the rule %s for %s", ins[i].Name, r.Name))
+	for _, r := range trules {
+		v := r.Rule.ins
+		if v == nil || v.Id >= len(ins) || ins[v.Id].Rule != v {
+			panic(fmt.Sprintf("internal error: the typed insertion table has no rule %s", r.Name))
 		}
-		r.ins = ins[i]
+		r.ins = ins[v.Id]
 	}
 }
 
