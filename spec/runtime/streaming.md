@@ -317,7 +317,10 @@ with recovery enabled keeps one [checkpoint](#recovery-in-a-stream). A stream
 drops its memo entries, skip slots and run and scan records before the commit point
 at the first commit at least 1,024 position units past the commit at which it last
 dropped them, or past the start of the input, so after each commit it holds none at a
-position 1,024 or more units before the commit point. An action
+position 1,024 or more units before the commit point. A recovery pass that continues
+from a checkpoint has dropped nothing yet and starts with no entries, slots or records
+of its own, so it measures the distance to its first drop from the checkpoint instead
+of the start of the input. An action
 that returns `nil` delivers `nil` to the caller. Variable values, active rollback
 points and memoization keys keep their own data alive.
 
