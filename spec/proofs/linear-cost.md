@@ -356,7 +356,14 @@ iteration of that repetition, and so an activation, one that makes no call. A
 copying operation that is a scanning
 source reads the input of the own spans of the evaluations that it reads,
 as Lemma 6 defines them, and each unit of that input is an activation of the
-operation.
+operation. These are the evaluations that it would read if the action, the
+predicate or the binding ran in full: with every operand evaluated, each `&&` and
+`||` included, both strings of a comparison read to their ends, each `filter`
+keeping every element and each lambda run for every element of its list. An
+operation that such an expression leaves out has the same activations as one that
+runs. So the activations of a copying operation in a body evaluation that reaches
+it depend on the matches that the evaluation holds and on no value, and they are
+at least the units that the operation reads.
 
 **Local and scanned cost.** An evaluation of a rule body has a **local cost**,
 the cost of the steps that it makes outside the calls it makes and outside its
@@ -8898,7 +8905,11 @@ $L$ of $C$, an **end at $a_j$** when
 first $j$ of them are $a_1, \ldots, a_j$, each with the result and the
 steps that it has in $A$ (the proof of 2 of the claim above), so they end at
 $u_j$ on the way too. They have counterparts there, so those in $A$ do not
-hold $\beta$: $\beta$ lies in $A_j$, and $q \ge u_j$. The input from $u_j$
+hold $\beta$: $\beta$ lies in $A_j$. And $q \ge u_j$, also for a copying operation in a
+rule that the comparison looks into, whose read input can begin before $u_j$: what
+follows $\rho$, a call of the cycle or the alternative in the place of which a later one
+makes such a call, holds no scanning source (*No scanning source after a call of the
+cycle*), so $\gamma$ lies in $\rho$, which starts at $u_j$. The input from $u_j$
 to the end of $\beta$ is consumed in $A_j$, or inside a lookahead of it, so
 the character at $u_j$ is a first character of $A_j$. $A$ is committing
 for $\pi$, so none of $a_1, \ldots, a_j$ can begin with a character with
@@ -8977,7 +8988,9 @@ only variables and captures that begin after that end. These are made in $A_j$,
 at the same positions in both, and one that is not made is `nil` in both. A
 capture does not leave its rule. What a rule looked into builds with its action
 can differ, since the action can read a capture that holds one of $a_1, \ldots,
-a_j$; an action cannot fail its rule, and an error in it ends the parse
+a_j$, and it can then run or leave out a copying operation that the other does not.
+The activations of that operation do not depend on this (*Activations* in the
+[Setting](#setting)). An action cannot fail its rule, and an error in it ends the parse
 ([Types and Errors](../language/actions.md#types-and-errors)), and the value
 reaches a predicate or a binding of a caller only through a capture that holds the call, which begins
 before the end of $a_j$ and is not read.
@@ -9096,7 +9109,14 @@ call of a rule $Q$ that the comparison looks into before the end of $a_j$, made
 at $t$ in $A''$. The evaluation $O_A$ at its place in $A$ starts at a position
 $p_O$ with $p \le p_O \le t$, since the place lies before the end of $a_j$, and
 holds the activation $\beta_O$ at the place of $\gamma$, at $q$, after the end of
-$a_j$. $O$ and $O_A$ have the same level restriction and the same values of the
+$a_j$. For a copying operation in the action of $Q$, or of a rule that $O$ calls
+without the memo and that the comparison looks into too, this is so whatever the
+action evaluates in the two: the operation has for activations the units of the own
+spans that it would read in full, and the matches in $O_A$ from $t$ on are those of
+$O$, while those of $a_1, \ldots, a_j$ consume nothing in $O$. In
+`Q = c:T "c" d:S => text($c) == "" && text($d) + "y" == "zz"`, with `T = "-"?`, the
+copy of `d` runs in $O$, where `T` matches nothing, and not in $O_A$, where it
+matches a `-`, and it has the activations at the characters of `d` in both. $O$ and $O_A$ have the same level restriction and the same values of the
 variables that $Q$ reads, by 3. $O_A$ reads no growth open at its start, as in
 the proof of 3, since $O$, which is an owner call, reads none. If $p_O$ were $t$,
 $O_A$ would have a key of the class of $O$ and start before it, and $\gamma$
@@ -16971,7 +16991,8 @@ reaches, each call made by the evaluation before it outside its other calls on
 the recursion; the chain is no longer than the members that the operand takes, a
 constant $D$ of the grammar. These evaluations, $e$ included, are the
 **evaluations that the operation reads**, and their own spans its **read
-input**. Let $\rho$ be one more than the size of the read input plus the number
+input**. As the [Setting](#setting) says, both are read for an action that runs in
+full; one that leaves an operand out copies no more. Let $\rho$ be one more than the size of the read input plus the number
 of iterations of the repetitions of these evaluations, as the list of the
 repetition `es:E*` in a body of the recursion has one element for each call on
 the recursion that it makes. The value of a match need not lie inside it:
@@ -17047,7 +17068,7 @@ recursion, one nested in the other, are disjoint, and an evaluation is read by
 the operations of itself and of at most $D$ evaluations of the recursion around
 it, those whose chains reach it, so each unit of the read input and each
 iteration is charged by the copies of at most $D + 1$ evaluations that the parse
-keeps. An evaluation that performs the operation and is then abandoned is
+keeps. An evaluation that reaches the operation and is then abandoned is
 evaluated again only as Lemma 4 allows for any activation that a failure
 repeats: condition 2 classifies a unit that can fail after the copy as it does
 one that can fail after a repetition, so that `(A "q" / "a")*` with
