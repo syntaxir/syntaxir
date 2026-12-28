@@ -60,7 +60,8 @@ Each assumption names the place where it is stated or argued, and what the repos
     only where its value is not used, and a parse from scratch that builds the value breaks (R4′) where
     calls of the rule meet at one start without a constant bound, since each copies the rest of the recorded
     list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
-    says nothing of it. That conditions 1 to 5 exclude every such grammar is not shown.
+    says nothing of it. Whether conditions 1 to 5 exclude every such grammar is open
+    ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
 - **A3, the Lemma 6 terms (not shown).** The terms $X_{\text{chain}}$, $X_{\text{search}}$ and
@@ -202,6 +203,20 @@ counterexample shows that A4 does not hold without A2.
 - **Item 1.** $U \le U_0$ is A1. Without it the corollary's base $U_0$ is not an upper bound on the
   units that $P$ counts, so the theorem does not follow. Proving A1 is the open part of the cost of a
   Document parse, which [Open Parts of Documents](documents.md#open-parts) describes.
+- **(R4′) without threshold entries.** It is not shown that conditions 1 to 5 exclude every
+  grammar for which (R4′) fails in the parse from scratch that the engine makes today, without
+  threshold entries. The grammars concerned are those in which that parse evaluates, at one start and
+  without a constant bound on the number of times, a threshold rule that is not scan-only: a
+  [list rule](run-sites.md#lemma-9-rules-covered-by-records) whose value is used, or a rule that reads
+  or binds a variable, has an action, a predicate, a `#recover` or a `#stream`, is an Operators Rule,
+  repeats something that keeps no records, or captures a run site with a minimum above 0. Two are
+  known, `main = (e / .)* $$` and `e = "(" e? (r ")")?` with `r = ("a" / "-")+` and with
+  `r = &(x:"q" (!"*/" .)+) "q"`; the classifier refuses both, the first with degree 2 and the second
+  with degree 3. None is known that the
+  conditions admit. A grammar without such a rule is not concerned, as those of JSON, CSV, XML,
+  TypeScript and CEL in the corpus; those of Go, Python, YAML, CUE and DuckDB there have some. The
+  question closes when a parse from scratch keeps the threshold entries that
+  the [Setting](linear-cost.md#setting) of Linear Cost assumes, since they give (R4′).
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
