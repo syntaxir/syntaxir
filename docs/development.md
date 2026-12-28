@@ -73,14 +73,14 @@ long before. `testslot.sh` and the shared jobs of `benchlock.sh` therefore start
 background before they queue. It runs at most once an hour, one at a time, never during a timed run or a measurement
 window, and keeps `go env GOCACHE` under `SXIR_CACHE_CAP_GB` GiB (default 150; 0 turns it off) by removing the entries
 whose last use is the oldest. It never removes an entry that was used in the last 6 hours or since the oldest running
-job of the queue started, so the cache stays over the cap when those alone exceed it. A removed entry is built again
-when a build asks for it. It removes only cache entries, and nothing from a directory without the README that the go
-command writes into its cache. `$SXIR_AGENT_STATE/cache-trim.log` records what each run removed.
+job started, so the cache stays over the cap when those alone exceed it. A removed entry is built again when a build
+asks for it. It removes only cache entries, and nothing from a directory without the README that the go command writes
+into its cache. `$SXIR_AGENT_STATE/cache-trim.log` records what each run removed.
 
 No job of the queue starts while a disk that the jobs write to has less than `SXIR_DISK_FLOOR_GB` GiB free (default 60;
-0 turns the rule off): a job released then stays queued with the reason, and starts the trim. While less than twice that
-is free, the trim goes on below the cap until that much is free, keeps only what the running jobs may use, and may run
-every 10 minutes.
+0 turns the rule off; set it lower on a machine whose disks, `TMPDIR` included, are small): a job released then stays
+queued with the reason, and starts the trim until there is room. While less than twice that is free, the trim goes on
+below the cap until that much is free, keeps only what the running jobs may use, and may run every 10 minutes.
 
 ### Verification Coverage
 
