@@ -46,10 +46,11 @@ Each assumption names the place where it is stated or argued, and what the repos
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
   every other premise under which that theorem gives its bound:
-  - *Exact records, their steps and the records of the scan-only rules*, (R1), (R3′) and (R4) of the
+  - *Exact records, their steps and the records of the scan-only rules and the covered rules*, (R1),
+    (R3′), (R4) and (R4′) for the covered rules of the
     [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows them of the parses of the
     engine without missing-token insertion, so of the parse from scratch.
-  - *The threshold entries*, exact by (R1′), which give (R4′) there. No implementation keeps them,
+  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules. No implementation keeps them,
     so the engine's parse from scratch does not meet this premise for a grammar with a scanning
     source in a threshold rule. For such a grammar A2 assumes what the theorem takes from the
     entries, (R4′) itself, of the parse from scratch as the engine makes it. That is enough,
