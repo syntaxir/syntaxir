@@ -354,13 +354,114 @@ func (k *classifier) calleeSize(n core.Node, tc actionCtx, mode sizeMode) conten
 	for _, v := range k.vars[callee] {
 		d := k.varSize(v, actionCtx{rule: callee, reader: tc.readBy()}, mode)
 		d.vars, d.unbounded, d.held, d.reads = false, false, nil, nil
-		if !k.heldVar(v) || k.onRecursion(tc.readBy(), callee) {
-			// What a level of the recursion adds counts where that level adds it.
+		switch {
+		case !k.heldVar(v):
 			d.free = 0
+		case k.onRecursion(tc.readBy(), callee):
+			d.free = k.handedOn(v, callee, tc.readBy())
 		}
 		c.add(d)
 	}
 	return c
+}
+
+// handedOn returns the size degree that the values of v from outside a level add on each level of the
+// recursion with callee, where a rule that callee calls gives such a value on without a copy. What a
+// copy adds counts at that copy. Where the value of each rule of the recursion reads at most one call
+// on it, the values are a chain, which holds at most one value that is given on so.
+func (k *classifier) handedOn(v, callee, reader string) int {
+	branches := false
+	for _, r := range k.rules {
+		if k.scc[r.Name] == k.scc[callee] {
+			branches = branches || k.readCalls(r.Name) > 1
+		}
+	}
+	if !branches {
+		return 0
+	}
+	d := 0
+	read := func(rule string) {
+		if !readsVar(k.ruleAction(rule), v) && !isOperators(k.byName[rule].Body) {
+			return
+		}
+		tc := actionCtx{rule: rule, action: !isOperators(k.byName[rule].Body), reader: reader}
+		k.eachBinding(v, tc, func(b varBind) { d = max(d, k.freeDegree(b, tc)) })
+	}
+	for _, r := range k.rules {
+		if r.Name == callee || k.reachable(callee)[r.Name] {
+			read(r.Name)
+		}
+	}
+	return d
+}
+
+// readCalls returns how many calls on the recursion with rule the value of a match of rule can read,
+// with 2 for more, and for what a variable holds.
+func (k *classifier) readCalls(rule string) int {
+	action := k.ruleAction(rule)
+	if body := k.ruleBody(rule); action == nil || isOperators(body) {
+		return k.recursiveCalls(body, rule)
+	}
+	calls := 0
+	seen := map[string]bool{}
+	core.WalkActionExpr(action, func(x core.ActionExpr) {
+		if v, ok := x.(*core.VarRef); ok && k.varHolds(v.Name, rule, rule) {
+			calls = 2
+		}
+		name, param, ok := capRef(x)
+		if !ok || param || seen[name] {
+			return
+		}
+		seen[name] = true
+		exprs := k.captured(rule, name)
+		if len(exprs) == 0 {
+			calls = 2
+		}
+		most := 0
+		for _, e := range exprs {
+			most += k.recursiveCalls(e, rule)
+			if k.calleeVarHolds(e, rule) {
+				most = 2
+			}
+		}
+		calls += most
+	})
+	return min(calls, 2)
+}
+
+// recursiveCalls returns how many calls on the recursion with rule one match of n can have, with 2
+// for more.
+func (k *classifier) recursiveCalls(n core.Node, rule string) int {
+	if isOperators(n) {
+		return 2
+	}
+	if callee, isCall := k.calledRule(n); isCall && k.byName[callee] != nil && k.onRecursion(rule, callee) {
+		return 1
+	}
+	most := 0
+	if c, isChoice := n.(*core.Choice); isChoice {
+		for _, alt := range c.Alts {
+			most = max(most, k.recursiveCalls(alt.Body, rule))
+		}
+		return most
+	}
+	for _, x := range core.Children(n) {
+		most += k.recursiveCalls(x, rule)
+	}
+	if r, isRep := n.(*core.Repeat); isRep && r.Max != 1 {
+		most *= 2
+	}
+	return min(most, 2)
+}
+
+// readsVar reports whether t reads the variable v.
+func readsVar(t core.ActionExpr, v string) bool {
+	found := false
+	core.WalkActionExpr(t, func(x core.ActionExpr) {
+		r, ok := x.(*core.VarRef)
+		found = found || ok && r.Name == v
+	})
+	return found
 }
 
 // calleeReads returns the reads that the value of the call n in the rule of tc makes through the
