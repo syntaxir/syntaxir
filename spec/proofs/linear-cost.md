@@ -17919,7 +17919,7 @@ under the hypotheses of *Repeats inside a family*, and let $\alpha'$ be none
 of the growth activations that *Restarts of growth activations* and *Direct
 growth activations* leave out: those whose growth starts after $q - c_W$,
 those of case 5, of a dropped step at the position of its growth, of a second
-outer growth, of the second case of outer growth, of the second case of *Repeats inside a growth* and of part 3
+outer growth, of the second case of *Repeats inside a growth* and of part 3
 of *Growths at many positions*. Let neither $\alpha$ nor a stand-in at $q$ that
 is made after $\alpha$ and before $\alpha'$ form with $\alpha'$ a pair with a
 gap, *Gaps* in Lemma 4 being read with the start of the growth of $\alpha'$ for
