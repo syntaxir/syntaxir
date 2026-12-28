@@ -5,9 +5,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
+
+	"syntaxir.dev/sxir/internal/testing/childexec"
 )
 
 // The safety checks of the run queue (hack/memguard-lib.sh mg_res_admit): what refuses a released job, whatever the
@@ -83,35 +84,45 @@ func TestJobsReleasedTogetherStayWithinTheBudget(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			mem, state := t.TempDir(), t.TempDir()
-			done := filepath.Join(state, "done")
-			out := make([]string, jobs)
-			var wg sync.WaitGroup
-			for i := range jobs {
-				wg.Go(func() {
-					out[i] = admitOut(mem, admitParams{class: c.class, res: c.res, budget: strconv.Itoa(32 * gbytes), max: c.max, total: c.total,
-						env: []string{"SXIR_AGENT_STATE=" + state, "P_HOLD=" + done}})
-				})
+			done, answers := filepath.Join(state, "done"), t.TempDir()
+			lib, err := filepath.Abs(filepath.Join(moduleRoot, "hack", "memguard-lib.sh"))
+			if err != nil {
+				t.Fatal(err)
 			}
-			// The admitted jobs hold their reservations until the refused ones have answered; an answer needs well under
-			// this time, and a slow one can only find the reservations of the others still there.
-			ended := make(chan struct{})
-			go func() { wg.Wait(); close(ended) }()
-			var most int
-			for begin := time.Now(); time.Since(begin) < 3*time.Second; time.Sleep(50 * time.Millisecond) {
-				held, _ := filepath.Glob(filepath.Join(mem, "reserve", "holders", "[0-9]*"))
-				most = max(most, len(held))
+			// One child starts every job: a child for each would wait for a slot of childexec.
+			cmd := childexec.Command("bash", "-c", `for i in $(seq "$P_JOBS"); do bash -c "$P_SCRIPT" bash "$1" > "$P_OUT/$i" 2>&1 & done; wait`, "bash", lib)
+			cmd.Env = admitEnv(mem, admitParams{class: c.class, res: c.res, budget: strconv.Itoa(32 * gbytes), max: c.max, total: c.total,
+				env: []string{"SXIR_AGENT_STATE=" + state, "P_HOLD=" + done, "P_OUT=" + answers, "P_SCRIPT=" + admitScript, "P_JOBS=" + strconv.Itoa(jobs)}})
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
 			}
+			// The admitted jobs hold their reservations until every job has answered.
+			var out []string
+			for begin := time.Now(); len(out) < jobs && time.Since(begin) < time.Minute; time.Sleep(20 * time.Millisecond) {
+				out = nil
+				for i := range jobs {
+					if b, _ := os.ReadFile(filepath.Join(answers, strconv.Itoa(i+1))); strings.HasSuffix(string(b), "\n") {
+						out = append(out, strings.TrimSpace(string(b)))
+					}
+				}
+			}
+			held, _ := filepath.Glob(filepath.Join(mem, "reserve", "holders", "[0-9]*"))
 			if err := os.WriteFile(done, nil, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			<-ended
+			if err := cmd.Wait(); err != nil {
+				t.Error(err)
+			}
+			admitted := 0
 			for _, o := range out {
-				if !strings.HasPrefix(o, "admitted ") && !strings.HasPrefix(o, "refused: ") {
+				if strings.HasPrefix(o, "admitted ") {
+					admitted++
+				} else if !strings.HasPrefix(o, "refused: ") {
 					t.Errorf("a job answered %q", o)
 				}
 			}
-			if most != c.want {
-				t.Errorf("%d jobs held reservations at once, want %d: %q", most, c.want, out)
+			if len(out) != jobs || admitted != c.want || len(held) != c.want {
+				t.Errorf("%d of %d jobs answered, %d were admitted and %d hold reservations, want %d: %q", len(out), jobs, admitted, len(held), c.want, out)
 			}
 		})
 	}
