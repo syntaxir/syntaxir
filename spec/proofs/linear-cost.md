@@ -18339,11 +18339,39 @@ body it is in before it examines input or after symbols that can match nothing.
   and is committing for no path that consumes input at $s$ by case 1, 3 or 4, nor by case 6, since the path of $A$ that
   matches nothing does not part. So $\Pi$ goes down into $A''$, to the call of $g'$. When $E_X$ made a call of the leader at $s$ before $A$,
   $\rho_0$ repeats that growth and $g'$ is not new. Otherwise $A''$ takes the steps of $A$, and $g'$ is not new, by 1.
-- *It stops after symbols that can match nothing.* The place is an end at some $a_i$ in the sense of *A path that the
-  comparison ends*. 1 to 5 there hold of the marks $y$ and $y'$ and the path $\Pi$. They ask that no evaluation in $A$ that holds $y$ have a counterpart
-  on it, which is the item on a joint call that holds the earlier growth. They end with $y'$ in a call that $A$ evaluates at
-  the same position with the same steps, or in an evaluation of $A$ from the end $u_i$. The first holds the call of
-  $g'$, by (ii) for $\beta$, and $g'$ is not new. The second fails as $A$ does after $a_i$, so no trail passes it, and $\Pi$ goes down in it
+- *It stops after symbols that can match nothing.* The place is an end at some $a_i$ in the sense of
+  *A path that the comparison ends*. Read 1 to 5 there with $y$ for $\beta$, $y'$ for $\gamma$ and
+  $\Pi$ for the way. No evaluation in $A$ that holds $y$ has a counterpart on $\Pi$: this is the item on a joint
+  call that holds the earlier growth. Two arguments there use that the way passes no call of a leader, which $\Pi$ does.
+
+  In 1, the proof places $\gamma$ in the call $\rho$ at which the comparison ends the path, to show that $q$ is
+  not before $u_j$. Here $y$ lies in $A_j$ and is the evaluation of a terminal, so it starts at or after
+  $u_j$, and by (ii) at least $c_W$ after it. So $A$ consumed the input from $u_j$ through $y$ in $A_j$,
+  past the end of a word of $A_j$. The rest of 1 compares the symbols that $\Pi$ passed before $\rho$ with
+  $A$, and holds as written.
+
+  In 4, the proof shows that $\rho$, a call of a leader $L$ at $t = u_j$, holds $\gamma$ and so starts
+  a growth. Here there are two cases. When $\rho$ ends before $y'$, whether it starts a growth or
+  reads the result of one in progress, $\Pi$ goes on along the trail of that result and then with what
+  follows $\rho$. Otherwise $\rho$ holds $y'$, so it reads no growing result, and
+  $\Pi$ goes down into a step of the growth that it starts, and on along the trail of $\beta'$ from the
+  call of $g'$. In both cases what $\Pi$ passes from the start of $\rho$ on starts at $t$ with
+  the body of $L$, and the trail goes on at the end of a body with what follows a call of its leader. By (P1) the
+  comparison, which goes on from $\pi_L$ through every path of the body of $L$, follows
+  it, as far as $y'$ or to a place where it stops. This is the path $E$ of 4, and $A$ is committing for
+  $\pi_L E$ by case 1, 3 or 4, as 1 says. The rest of the proof of 4 uses of $E$ only that its symbols
+  are evaluated from $t$ in order and that none before $\gamma$ fails, which holds of $\Pi$. It shows
+  that the symbols of $E$ after those that the comparison removes consume nothing, as far as the comparison
+  follows $E$. The evaluation $y'$ consumes input, so it lies in a removed one, or the comparison stops
+  before it, at an end again.
+
+  2 and 3 use of the way only that it reaches the place, and that $E_X$ made no call of the
+  leader at $s$ before $A$. When it made one and $\Pi$ goes down in $\rho_0$, $g'$ is not new, as in the last item, and that
+  item also shows that no trail passes an evaluation of $A$ at $s$. $\Pi$ is finite, so it has a last end,
+  and 1 to 5 leave two cases. In the first, $y'$ lies in a call that $A$ evaluates at the same
+  position with the same steps. That call is a removed one, so it lies on no trail that holds $y'$, by (ii) for
+  $\beta'$, and it holds the call of $g'$. So $g'$ is not new. In the second, $y'$ lies in an evaluation of
+  $A$ from the end $u_i$. It fails as $A$ does after $a_i$, so no trail passes it, and $\Pi$ goes down in it
   to the call of $g'$, which has the place, the position, the values and the steps of one in $A$, also where it is a
   call that the comparison looks into before the end of $a_i$ (the last part of the proof of 3 there). So $g'$ is not new.
 
