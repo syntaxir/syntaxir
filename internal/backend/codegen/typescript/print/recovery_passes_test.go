@@ -369,7 +369,7 @@ func TestGeneratedTSRecoveryPassesDefaultBudget(t *testing.T) {
 	const outcomes = `import * as p from "./parser.ts";
 const outcome = (e: Error | null): string => e instanceof p.SyntaxErrors ? "recovered" : e instanceof p.ParseInterruptionError && e.kind === "compute-limit" ? "compute" : String(e);
 for (const input of INPUTS) {
-  const strict = { units: 0 }, total = { units: 0 };
+  const strict = { units: 0, strictUnits: 0, recoveryUnits: 0 }, total = { units: 0, strictUnits: 0, recoveryUnits: 0 };
   p.parseWithOptions(input, { withoutRecovery: true, limits: { compute: p.Unlimited }, computeReport: strict });
   const all = p.parseWithOptions(input, { limits: { compute: p.Unlimited }, computeReport: total });
   const one = Math.max(1 << 20, 1024 * input.length);

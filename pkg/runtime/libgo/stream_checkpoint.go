@@ -4,6 +4,7 @@ import (
 	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -212,7 +213,7 @@ func (p *Parser) dropCheckpoint(limit, used, rise uint64) bool {
 		return false
 	}
 	p.ckpt.ck = nil
-	p.ckpt.stop = &sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used, Requested: rise}
+	p.ckpt.stop = &sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used, Requested: rise, Pass: sxirinstrument.PassRecovery}
 	return true
 }
 

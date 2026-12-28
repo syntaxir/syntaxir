@@ -346,7 +346,7 @@ const run = (withoutRecovery: boolean, limit: (retained: number) => number): [st
   if (d === null) throw error;
   if (d.parse().error === null) throw new Error("the invalid text parsed");
   d.edit(897, 898, "a");
-  const memo = (d as any).memo, retained = memo.retainedBytes(), report = { units: 0 };
+  const memo = (d as any).memo, retained = memo.retainedBytes(), report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
   if (!withoutRecovery) held = held && memo.recovery.retainedBytes() > 0;
   const e = d.parse({ limits: { memory: limit(retained) }, computeReport: report }).error;
   if (e !== null && !(e instanceof ParseInterruptionError && e.kind === "memory-limit")) throw e;

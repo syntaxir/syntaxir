@@ -49,7 +49,7 @@ type unitsState struct {
 	// polls counts the steps of work that count no unit (poll) since the last observation they made.
 	polls uint64
 	out   *sxirruntime.ComputeReport // where the end of the parse reports the count (WithComputeReport)
-	// strict is the count of the strict pass once the recovery pass has started (startRecoveryPass).
+	// strict is the count of the strict pass once the recovery pass has started (continueUnits).
 	strict uint64
 	memo   *string // where the end of the parse reports the memo (SetMemoReport)
 }
@@ -208,15 +208,6 @@ func (p *Parser) reportUnits() {
 			out.StrictUnits, out.RecoveryUnits = p.units.strict, p.Units-p.units.strict
 		}
 	}
-}
-
-// startRecoveryPass starts the recovery pass of a parse with recovery enabled on p, whose count
-// holds the units of the strict pass that failed: the units so far are the strict pass's, those
-// that follow the recovery pass's, and the events and the limit stops from now on name the recovery
-// pass. The count goes on; the driver of the passes sets the compute limit of the recovery pass
-// (spec/runtime/parsing.md#recovery-passes).
-func (p *Parser) startRecoveryPass() {
-	p.pass, p.units.strict = sxirinstrument.PassRecovery, p.Units
 }
 
 // endUnits makes the check at the end of a parse, which counts the syntax error it builds if failed:

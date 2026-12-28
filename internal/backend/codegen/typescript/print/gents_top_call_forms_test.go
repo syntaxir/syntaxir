@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -88,7 +89,7 @@ const out: { Units: number; Error: boolean }[] = [];
 for (const way of [%s]) {
   for (const input of %s) {
     for (const options of [%s]) {
-      const report = { units: 0 };
+      const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
       const error = way(input, { ...options, expectations: true, computeReport: report });
       out.push({ Units: report.units, Error: error !== null });
     }
@@ -125,8 +126,10 @@ func TestGeneratedTSTopCallForms(t *testing.T) {
 				for _, m := range topCallModes {
 					var want topCallOutcome
 					o := m.opts
-					o.Unit, o.Expectations, o.ComputeReport = input.CodePoints, true, &want.Units
+					var report sxirruntime.ComputeReport
+					o.Unit, o.Expectations, o.ComputeReport = input.CodePoints, true, &report
 					want.Error = f.parse(prog, in, o) != nil
+					want.Units = report.Units
 					if got[0] != want {
 						out = append(out, fmt.Sprintf("%s, input %d, %s: %+v, the engine's %+v", f.name, i, m.name, got[0], want))
 					}
@@ -176,7 +179,7 @@ for (const text of texts) {
     const { document: d, error } = createDocument(text, options);
     if (d === null) throw error;
     const check = (now: string) => {
-      const report = { units: 0 };
+      const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
       const got = show(d.parse({ computeReport: report }));
       const want = show(parseWithOptions(now, options));
       out.push({ Units: report.units, Diff: got === want ? "" : "document " + got + "; from scratch " + want });
@@ -241,7 +244,7 @@ func TestGeneratedTSDocumentTopCallUnits(t *testing.T) {
 // first parse and after the edit of tsDocumentTopCallScript.
 func engineDocumentTopCallUnits(t *testing.T, grammar, text string) []uint64 {
 	t.Helper()
-	var units uint64
+	var units sxirruntime.ComputeReport
 	d, err := compileBare(t, grammar, check.Options{}).NewDocumentWith("main", text, engine.ParseOptions{Unit: input.CodePoints, ComputeReport: &units})
 	if err != nil {
 		t.Fatal(err)
@@ -251,7 +254,7 @@ func engineDocumentTopCallUnits(t *testing.T, grammar, text string) []uint64 {
 		if _, err := d.Parse(); err != nil {
 			t.Fatalf("%q: %v", codegentest.Clip(d.Text(), 0), err)
 		}
-		out = append(out, units)
+		out = append(out, units.Units)
 		if err := d.Edit(len(text), len(text), "a;"); err != nil {
 			t.Fatal(err)
 		}

@@ -51,7 +51,7 @@ function errorsOf(err: Error | null): string[] {
 }
 const lines: string[] = [];
 for (const [rule, input] of cases) {
-  const report = { units: 0 };
+  const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
   const r = parseRuleWithOptions(rule, input, { missingTokens: 8, expectations: true, computeReport: report });
   lines.push(JSON.stringify({ node: r.node === null ? "null" : marshal(r.node), errors: errorsOf(r.error), units: report.units }));
 }

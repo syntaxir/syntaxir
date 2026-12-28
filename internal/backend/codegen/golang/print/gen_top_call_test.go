@@ -131,12 +131,14 @@ func documentTopCallMismatches(t *testing.T, goBin, lib string) []string {
 		check := func() {
 			var p parse
 			var got, want string
-			o := append(append([]sxirruntime.ParseOption(nil), opts...), sxirruntime.WithComputeReport(&p.Units))
+			var report sxirruntime.ComputeReport
+			o := append(append([]sxirruntime.ParseOption(nil), opts...), sxirruntime.WithComputeReport(&report))
 			if typed {
 				got, want = show(d.ParseValue(o...)), show(%[1]s.ParseValue(d.Text(), opts...))
 			} else {
 				got, want = show(d.Parse(o...)), show(%[1]s.Parse(d.Text(), opts...))
 			}
+			p.Units = report.Units
 			if got != want {
 				p.Diff = "document " + got + "; from scratch " + want
 			}
@@ -238,7 +240,7 @@ func main() {
 // first parse and after the edit of documentTopCallMismatches.
 func engineDocumentTopCallUnits(t *testing.T, grammar, text string) []uint64 {
 	t.Helper()
-	var units uint64
+	var units sxirruntime.ComputeReport
 	o := engine.ParseOptions{}
 	engine.Apply(&o, []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&units)})
 	d, err := enginetest.CompileBare(t, grammar).NewDocumentWith("main", text, o)
@@ -250,7 +252,7 @@ func engineDocumentTopCallUnits(t *testing.T, grammar, text string) []uint64 {
 		if _, err := d.Parse(); err != nil {
 			t.Fatalf("%q: %v", d.Text(), err)
 		}
-		out = append(out, units)
+		out = append(out, units.Units)
 		if err := d.Edit(len(text), len(text), "a;"); err != nil {
 			t.Fatal(err)
 		}
