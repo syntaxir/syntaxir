@@ -268,8 +268,8 @@ planned to reach them.
     as timely as the caller's clock, and a blocked reader or callback cannot be interrupted.
   - The input-length and memory caps are off by default; a whole parse of 27 MiB of CSV peaked at about 1.0 GB. Set
     `Input` or `Memory`, or the `-max-input` and `-max-memory` flags of the commands that run a parse, to bound them.
-- **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify` classifies
-  a grammar as linear only when it meets the
+- **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify`
+  classifies a grammar as linear only when it meets the
   [sufficient conditions](../spec/runtime/parsing.md#conditions-for-linear-cost), and estimates the growth of the
   others; the [promise of the class](../spec/runtime/parsing.md#classification) has a condition that the class does not
   check. Of the ready-made parsers, only JSON is classified linear today.

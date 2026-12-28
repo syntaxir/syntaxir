@@ -127,14 +127,14 @@ The classes are `linear`, `linear-env` (linear given a bound on the values of th
 and `exponential`. When variables take a bounded set of values, the class `linear` shows the bound on the number of
 their combinations at a position, as in `linear (K <= 4)`: the memo can keep that many results of one rule at one
 position. Only the first two are promises, and a promise has conditions that the class alone does not tell; they, and
-what each class means, are in [Classification](../../spec/runtime/parsing.md#classification). A polynomial or exponential class is an estimate
-with a witness, and can be pessimistic: the input that makes it slow may not exist. The degree of a polynomial class
-covers every condition that fails. The class `unknown` means that the linter could not establish linear cost and has a
-reason that no witness of growth accounts for; its first reasons are shown after its witnesses, if any. When it has
-polynomial witnesses, the class line shows the largest of their degrees, as in `unknown (witnessed n^3)`: the cost
-grows at least that fast on the witnessed inputs, as far as the estimate goes, and the reasons leave the rest open.
-With `-f json`, the document gets a `classification` member with the class, the degree of a polynomial class, the
-witnessed degree of an unknown one, and every witness and reason.
+what each class means, are in [Classification](../../spec/runtime/parsing.md#classification). A polynomial or
+exponential class is an estimate with a witness, and can be pessimistic: the input that makes it slow may not exist.
+The degree of a polynomial class covers every condition that fails. The class `unknown` means that the linter could not
+establish linear cost and has a reason that no witness of growth accounts for; its first reasons are shown after its
+witnesses, if any. When it has polynomial witnesses, the class line shows the largest of their degrees, as in
+`unknown (witnessed n^3)`: the cost grows at least that fast on the witnessed inputs, as far as the estimate goes, and the
+reasons leave the rest open. With `-f json`, the document gets a `classification` member with the class, the degree of
+a polynomial class, the witnessed degree of an unknown one, and every witness and reason.
 
 Without `-classify` the linter does not classify the cost and reports no `super-linear` hint, so the default output
 stays free of estimates. The [`growing-variable`](#growing-variable) warning needs no request.
@@ -174,8 +174,9 @@ A grammar with no commit site reads correctly from a reader, but keeps all of it
 ## Declaring Linear Cost
 
 `-classify` reports the class of the cost; `@linear` requires the class Linear. On the package clause it declares that
-parsing from every start rule is of that class, and compiling the grammar fails with an error at each cause or reason that the classifier
-cannot rule out, so the grammar stays in the class as it changes. The same grammar as above, declared linear:
+parsing from every start rule is of that class, and compiling the grammar fails with an error at each cause or reason
+that the classifier cannot rule out, so the grammar stays in the class as it changes. The same grammar
+as above, declared linear:
 
 <!-- example: error -->
 ```sxir
