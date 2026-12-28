@@ -209,6 +209,10 @@ func TestCastNodeDegree(t *testing.T) {
 			"rule r = l:\"a\"+ \",\" => map($l, (e) => $l)\n"},
 		{"recursion without an action", "@start\nrule main = x:r => $x.([]node[[]node[string]])\n" +
 			"rule r = \"(\" r \")\" / d\nrule d = l:\"a\"* => map($l, (e) => $l)\n"},
+		// The value of the call holds n^2 elements on each level, and a cast on each examines them.
+		{"cast on each level of a recursion", "@start\nrule main = v:r => 0\n" +
+			"rule r = (\",\" v:r {len($v.([]node[[]node[string]])) >= 0} => $v) / (x:d \";\" => $x)\n" +
+			"rule d = l:\"a\"* => map($l, (e) => $l)\n"},
 	} {
 		t.Run(g.name, func(t *testing.T) {
 			c := visitClass(t, g.src)
