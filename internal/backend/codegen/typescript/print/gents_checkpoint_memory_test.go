@@ -332,6 +332,64 @@ func TestGeneratedTSDocumentWorkingRelease(t *testing.T) {
 	}
 }
 
+// tsDocumentReleaseCountScript parses the valid text of 300 lines that an edit makes of one with an error,
+// with recovery on and off, under limits from the size of the strict caches upwards. It prints each limit
+// at which the outcome, the used bytes, the units or the strict statistics differ, and at the end whether
+// the recovery memo was held, some parses stopped after they counted units, and some ended.
+const tsDocumentReleaseCountScript = `
+import { createDocument, ParseInterruptionError } from "./parser.ts";
+
+const valid = "ab\n".repeat(300);
+let running = 0, parsed = 0, held = true;
+const run = (withoutRecovery: boolean, limit: (retained: number) => number): [string, number] => {
+  const { document: d, error } = createDocument(valid.slice(0, 897) + "1" + valid.slice(898), { withoutRecovery });
+  if (d === null) throw error;
+  if (d.parse().error === null) throw new Error("the invalid text parsed");
+  d.edit(897, 898, "a");
+  const memo = (d as any).memo, retained = memo.retainedBytes(), report = { units: 0 };
+  if (!withoutRecovery) held = held && memo.recovery.retainedBytes() > 0;
+  const e = d.parse({ limits: { memory: limit(retained) }, computeReport: report }).error;
+  if (e !== null && !(e instanceof ParseInterruptionError && e.kind === "memory-limit")) throw e;
+  if (e === null) parsed++;
+  else if (report.units > 0) running++;
+  return [(e === null ? "ok" : "memory " + (e as ParseInterruptionError).used) + " " + report.units + " " + JSON.stringify(d.stats().strict), retained];
+};
+for (let more = 0; more <= 96 << 10; more += 1 << 10) {
+  const [want, alone] = run(true, retained => retained + more);
+  const [got] = run(false, () => alone + more);
+  if (got !== want) console.log("differ", more, got, "without recovery", want);
+}
+console.log("end", held, running > 0, parsed > 0);
+`
+
+// TestGeneratedTSDocumentReleaseKeepsStrictCount checks that a strict pass which releases the recovery
+// memo counts its own caches as a Document without recovery does, also after it took the record of the
+// run of lines that it resumes: under every limit the two Documents stop with the same count and units,
+// or both parse the valid text. The mutant whose release counts the strict caches anew, without that
+// record, is caught.
+func TestGeneratedTSDocumentReleaseKeepsStrictCount(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	const src = "rule main = line* $$\nrule line = word #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+ \"\\n\""
+	want := []string{"end true true true"}
+	if got := strictDocRun(t, src, tsDocumentReleaseCountScript, nil); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	recounts := replaceOnce(`      control.releasable = () => {
+        this.recovery.clear();
+        return held;
+`, `      const start = this.strictBytes();
+      control.releasable = () => {
+        this.recovery.clear();
+        return held + start - this.strictBytes();
+`)
+	if got := strictDocRun(t, src, tsDocumentReleaseCountScript, recounts); len(got) < 2 {
+		t.Errorf("the mutant whose release counts the strict caches anew is not caught: %q", got)
+	}
+}
+
 // recoveryParts are texts of the library that only a parser whose grammar recovers has: of the passes
 // of a parse, of the strict results that a recovery pass takes, and of the checkpoints. documentParts
 // and streamParts are those of the parsers of a Document and of a stream.
