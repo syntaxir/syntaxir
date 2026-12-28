@@ -20,7 +20,7 @@ func TestListCheckLengthLimit(t *testing.T) {
 	p.ListCheck(1, 2) // 2-1+2 = 3, at the limit: the mark leaves one kid out
 	expectListLimit(t, func() { p.ListCheck(0, 2) })
 
-	tp := &TParser{Parser: &Parser{KidStack: make([]*valueimpl.Node, 2)}}
+	tp := &TParser{Parser: &Parser{}, KidStack: make([]any, 2)}
 	tp.ListCheck(0, 1)
 	tp.ListCheck(1, 2)
 	expectListLimit(t, func() { tp.ListCheck(0, 2) })

@@ -115,10 +115,10 @@ func TestChunkedSplitContents(t *testing.T) {
 // parts on each side with the parts from below, which makes up to 2h^2+10h+2 nodes. It is the mutant
 // that the bound test must reject.
 func chainedSplit(made *Made, c *Chunked[*elem], i int, shift Shifter[*elem]) (*Chunked[*elem], *Chunked[*elem]) {
-	return chainedSplitAt(made, sub[elem]{c.root, c.dist}, c.height, i, shift)
+	return chainedSplitAt(made, sub[*elem]{c.root, c.dist}, c.height, i, shift)
 }
 
-func chainedSplitAt(made *Made, s sub[elem], height, i int, shift Shifter[*elem]) (*Chunked[*elem], *Chunked[*elem]) {
+func chainedSplitAt(made *Made, s sub[*elem], height, i int, shift Shifter[*elem]) (*Chunked[*elem], *Chunked[*elem]) {
 	n := s.n
 	if n.kids == nil {
 		return chunkedOf(newLeaf(made, n.elems[:i], nil), 0, s.d), chunkedOf(newLeaf(made, n.elems[i:], nil), 0, s.d)
@@ -138,7 +138,7 @@ func chainedSplitAt(made *Made, s sub[elem], height, i int, shift Shifter[*elem]
 	return join(made, chainedOfKids(made, ks[:j], height, s.d), left, shift), join(made, right, chainedOfKids(made, ks[j+1:], height, s.d), shift)
 }
 
-func chainedOfKids(made *Made, kids []sub[elem], height int, base int32) *Chunked[*elem] {
+func chainedOfKids(made *Made, kids []sub[*elem], height int, base int32) *Chunked[*elem] {
 	switch len(kids) {
 	case 0:
 		return nil
