@@ -1940,6 +1940,11 @@ theorem rests on, is an induction on the commits that reads the state of the
 stream through its rule (P), its Lemma 1 and the open evaluations. So it
 holds of the commits after the checkpoint and of the memo of the recovery
 pass, as Lemmas 2 to 5 of that proof do in the proof of Theorem 3. The
+induction starts at the checkpoint: the pass has no entries, slots or
+records of its own there, and measures the $W = 1024$ units to its first drop from
+$c_k$ ([Memory](../runtime/streaming.md#memory)). So Lemma 6 holds of it with
+$b = c_k$ before that drop, in place of $b = 0$, and the window
+$c - W < b \le c$ is the same. The
 strict entries that the recovery pass may read are those at or after $c_k$
 (D3), which the strict pass held when it failed. The stream keeps the
 checkpoint of its last commit and no other (D6), and the input from the
