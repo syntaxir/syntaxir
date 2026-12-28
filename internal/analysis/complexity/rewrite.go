@@ -522,7 +522,7 @@ func (b *builder) lookahead(l *core.Look) core.Node {
 			// K2: &&X is &X and !&X is !X: the outer lookahead keeps the result of the inner one,
 			// which returns to its start.
 			b.count(N5)
-			return &core.Look{Body: in.Body, Neg: l.Neg, Site: l.Site}
+			return &core.Look{Body: in.Body, Neg: l.Neg, Captures: l.Captures, Site: l.Site}
 		case !l.Neg:
 			// K2: &!X is !X.
 			b.count(N5)
@@ -530,7 +530,7 @@ func (b *builder) lookahead(l *core.Look) core.Node {
 		case !bindsOutsideCalls(in.Body):
 			// K1: !!X is &X when X makes no binding that the positive lookahead would keep.
 			b.count(N5)
-			return &core.Look{Body: in.Body, Site: l.Site}
+			return &core.Look{Body: in.Body, Captures: l.Captures, Site: l.Site}
 		}
 	}
 	if body == l.Body {

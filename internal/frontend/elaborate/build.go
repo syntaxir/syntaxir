@@ -689,16 +689,17 @@ func (b *coreBuilder) node(e ast.Expr, s *coreScope, build bool) (core.Node, err
 		}
 		return b.set(&core.Opt{Body: x}, e, build), nil
 	case *ast.And:
-		x, err := b.expr(e.Expr, s, build && check.HasCaptures(e.Expr))
+		captures := check.HasCaptures(e.Expr)
+		x, err := b.expr(e.Expr, s, build && captures)
 		if err != nil {
 			return nil, err
 		}
 		if check.LookKeepsState(e.Expr) {
 			// Its captures and bindings outlast it: no observation (check.LookKeepsState).
-			return b.set(&core.Look{Body: x}, e, false), nil
+			return b.set(&core.Look{Body: x, Captures: captures}, e, false), nil
 		}
 		b.looks++
-		return b.set(&core.Look{Body: x, Site: b.looks}, e, false), nil
+		return b.set(&core.Look{Body: x, Captures: captures, Site: b.looks}, e, false), nil
 	case *ast.Not:
 		x, err := b.expr(e.Expr, s, false)
 		if err != nil {
