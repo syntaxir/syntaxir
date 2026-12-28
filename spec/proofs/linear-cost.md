@@ -12,7 +12,8 @@ classes Linear and Linear Given an Environment Bound of
 splits the cost into the parts that the specification counts and bounds each
 part by one lemma, so that a new condition is added as a lemma, or as a case of
 one, without changing the others. No hypothesis of [Open Steps](#open-steps) is left:
-the theorem rests on its premises on the records and on nothing else that is unproved.
+beside the conditions, the theorem rests on its premises on the records and on nothing that
+is unproved.
 
 A parse can keep records of the walks of its repetitions, and the proof
 assumes that a record gives what the iterations that it answers would give,
@@ -2636,15 +2637,29 @@ not nested and not at sibling indices (*Restarts in the parts of a round*
 below), the sibling indices add at most $J - 1$ for each other index of the
 operators at the same position, and the nested ones add at most the body evaluations of the rules
 with an Operators Rule body. Lemma 3 counts those of a memoized rule among the
-$B$ body evaluations of memoized rules. A rule $R$ that the parse does not
-memoize and that holds a nested activation calls a rule, so it is called from
-one place, and Lemma 10 bounds its body evaluations along the chain of the
-rules that call it from one place, which ends at a memoized rule or the start
-rule, from the body evaluations and activations of the rules of that chain
-above $R$. The chain has no repetition, so none of those rules is $R$, and
-by induction on the length of that chain the activations nested in their
-bodies are bounded first: the count of the nested activations rests on no
-count of themselves.
+$B$ body evaluations of memoized rules. For a rule that is not memoized the next claim
+counts the nested activations themselves, without a count of its body evaluations.
+
+**Nested activations in rules that are not memoized.** Let the parse not memoize $R$. Then
+the nested activations of its operators number at most a constant times the body evaluations of
+memoized rules, growth steps included.
+
+*Proof.* Let $\alpha'$ be nested in $\alpha$, all at $q$, let $E$ be the body evaluation of
+$R$ that holds $\alpha$ directly and $E'$ the one that holds $\alpha'$. The calls from $E$
+down to $E'$ form a cycle of calls. Were none of its rules memoized, each would be called from
+one place, since each calls a rule, and the parse would reach the cycle only by beginning at a
+start rule on it, which is memoized ([Evaluations of
+Rules](../runtime/parsing.md#evaluations-of-rules)). So one of them other than $R$ is
+memoized. Let $M$ be the innermost body evaluation of a memoized rule on the path from
+$\alpha$ down to $E'$. The parse makes it, since it makes $E'$. Every evaluation from $M$ down
+to $E'$ starts at $q$. No rule that is not memoized occurs twice below $M$, by the same
+argument, so the path passes at most $|\text{rules}|$ calls. One body evaluation evaluates a
+place of its body at most a constant number of times at one position: an iteration that
+consumes nothing ends its repetition once the least count is reached, and an Operators Rule
+that starts at $q$ has at most a constant number of levels, and so of heads and rounds, at
+$q$: a prefix part consumes input, and a round that consumes nothing ends its level (*Tries at
+one position*). So at most a constant number of the evaluations $E'$ have one $M$. Each holds
+at most one nested activation. $\square$
 
 **Restarts of the operators.** The claim *Restarts* holds when the scanning
 source is the operators $\sigma$ of an Operators Rule, the body of $R$, for
@@ -16191,7 +16206,7 @@ variables that the leader reads. An outer growth is one, since its call can
 read only a growth of its cycle at $p$ ([Lemma 2 of the memoization
 proof](memoization.md#lemma-2-reading-an-open-growth)). The first growth of a
 key is the **head** of the key. A key has at most two outer growths, one in
-lookahead state $1$ and one in state $0$ (the outline above).
+lookahead state $1$ and one in state $0$.
 
 **Covered growths.** Let $x$ be an evaluation of the parse, a call or a step
 of a growth, and let $z$ be a call of a leader inside $\mathcal{R}(x)$ that
@@ -17023,9 +17038,8 @@ the positions by part (S′) of that step.
 **Families in every parse.** Let the parse be a parse of the
 [Setting](#setting) whose records are exact, (R1), and that stops at no
 limit. It may keep records of sites; it may be a
-[Document](../runtime/documents.md) parse that resumes runs, whose records
-of runs are then stored and resumed as (N1) and (N2) of *Covered keys
-through resumed runs* read them, growth-free or not; and it may answer calls in a context of
+[Document](../runtime/documents.md) parse that resumes runs as its specification
+says, growth-free or not; and it may answer calls in a context of
 growths, from the memo or from results and steps kept there, and take runs
 of steps at once; the claim asks nothing of what it stores or answers in a
 context of growths beyond the Setting. Let $\mathcal{P}$ be the parse of the same
@@ -19217,9 +19231,9 @@ activation is in one of four cases.
 
 Cases 2 to 4 use of the records only that they are exact, so they hold of $\mathcal{P}$ too,
 for every repetition, since it keeps no records. Summed over the positions, each case gives at
-most a constant times $K\hat{n}$. *Nested activations of the operators* bounds the nested
-activations by the others and the body evaluations of memoized rules, which Lemma 3 and the
-claim above bound. $\square$
+most a constant times $K\hat{n}$. *Nested activations of the operators*, for a memoized rule,
+and *Nested activations in rules that are not memoized* bound the nested activations by the
+body evaluations of memoized rules, which Lemma 3 and the claim above bound. $\square$
 
 The proof rests on the claims of Lemma 4 that count nothing or count fresh activations of
 $\mathcal{R}$, on Lemma 3, on parts (S) and (S′) and on the claims of this lemma. It uses no
@@ -21123,7 +21137,7 @@ So
 the promises of the classes Linear and Linear Given an Environment Bound
 rest on these.
 
-*Proof, given Lemmas 4 to 6.* Each unit of $C$ is the local cost of
+*Proof.* Each unit of $C$ is the local cost of
 a body evaluation, the scanned cost of one, a call, or the walk cost. The body
 evaluations of memoized rules are at most a constant times $K \hat{n}$: by
 Lemma 3 outside the growth steps and the contexts of growths, and by Lemma 5
@@ -21428,7 +21442,7 @@ and the total size that the Document retains enters no term.
 
 ## Corollary (Compute of a Document Parse)
 
-Under the conditions of the theorem and given Lemmas 4 to 6, a parse of a
+Under the conditions of the theorem, a parse of a
 Document on a backend of the engine as built for release, outside the missing-token mode, charges at
 most
 
