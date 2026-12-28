@@ -17985,8 +17985,11 @@ under the hypotheses of *Repeats inside a family*, and let $\alpha'$ be none
 of the growth activations that *Restarts of growth activations* and *Direct
 growth activations* leave out: those whose growth starts after $q - c_W$,
 those of case 5, of a dropped step at the position of its growth, of a second
-outer growth, of the second case of *Repeats inside a growth* and of part 3
-of *Growths at many positions*. Then the second alternative of item 2 of
+outer growth, of the second case of outer growth, of the second case of *Repeats inside a growth* and of part 3
+of *Growths at many positions*. Let neither $\alpha$ nor a stand-in at $q$ that
+is made after $\alpha$ and before $\alpha'$ form with $\alpha'$ a pair with a
+gap, *Gaps* in Lemma 4 being read with the start of the growth of $\alpha'$ for
+that of $\alpha'$. Then the last alternative of item 2 of
 *Repeats inside a family* does not hold for $\alpha$ and $\alpha'$, unless
 $\alpha'$ lies in the second step of a growth whose first result is empty, and
 item 1 holds only when $\alpha'$ lies in a growth at $p$ that starts after
@@ -18040,7 +18043,11 @@ Three kinds that they leave out are defined by the pair, through the
 abandoned evaluation $w_{k+1}$ that they take on the path down to $x_{k+1}$
 or the innermost evaluation $N_{k+1}$ that contains $x_{k+1}$ and $\alpha'$,
 and the counts of these kinds need an activation in place of $x_{k+1}$. They
-do not apply here, apart from the one case below. The third case of *Dropped
+do not apply here, apart from the one case below. A gap is defined by the pair
+too. One of $x_{k+1}$ and $\alpha'$ need not be one of $x_k$ and $\alpha'$: it can
+lie in a growth inside the call of $c_k$ that $\kappa_k$ makes, while $w_k$,
+which holds the growth with the same steps around $x_k$, is abandoned. The
+hypothesis leaves these out too. The third case of *Dropped
 steps* needs $w_{k+1}$ to be a dropped step, and $w_{k+1}$ holds $x_{k+1}$,
 which no dropped step holds. Case 5 places $\alpha'$ where the growth that the
 path from $w_{k+1}$ enters evaluates that alternative again; there, by
@@ -18096,13 +18103,18 @@ another before $\alpha'$, so there are finitely many of them, and the
 construction cannot go on forever. $\square$
 
 So the conclusion of *Consecutive repeats inside a family* holds for growth
-activations outside the kinds above: if the innermost common evaluation of
+activations outside the kinds above, those that form a pair with a gap with the
+one before them or with a stand-in between the two among these kinds: if the innermost common evaluation of
 two consecutive ones is a growth, the later one is in the second case of
 *Repeats inside a growth*, whose count needs only an activation of $\sigma$
 at $q$ in an earlier step of the same growth, which $\alpha$ is, or it lies
 in the second step of a growth whose first result is empty, a single step of
-each growth, which the count lists with the steps that hold such an activation. The count after that claim then applies to them as written.
-For the pairs of the first kind, which the claim leaves where the later
+each growth, which the count lists with the steps that hold such an activation. The count after that claim then applies to them as written, apart from those
+that a gap leaves out. That claim excludes the gaps by *Gaps in the reference
+parse*, which is not carried to growth activations, so for these no constant is
+shown for each family; their number, in the family regions as in the sequences of
+growth activations, is left to the second part of (H2k) in [Open
+Steps](#open-steps). For the pairs of the first kind, which the claim leaves where the later
 activation lies in a growth that starts after the earlier one, it uses of a
 pair only that both lie in one step of the innermost growth at $p$ that
 contains them and that the earlier one lies in a growth at $p$ that the step
@@ -21851,7 +21863,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the earlier activation in the memo. *Answered places* takes the call that
    the memo answers there in place of the repeat and gives that claim's
    conclusion for growth activations, apart from the second step of a growth
-   whose first result is empty, which the count takes with the first steps.
+   whose first result is empty, which the count takes with the first steps, and
+   from those that form a pair with a gap with the one before them or with an
+   answered call between the two, in a family region as elsewhere, which (H2k)
+   stands for.
    Where the later activation lies in a later step of a growth that starts
    after the earlier activation, with the answered call in an earlier step,
    the pair lies in one step of the innermost growth that contains it, and
