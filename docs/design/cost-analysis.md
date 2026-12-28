@@ -4,9 +4,9 @@
 > This page describes the target architecture. The code may still differ from it.
 
 `sxir lint -classify` tells you how the cost of a parse can grow with the length of the input. This page explains how that
-answer is built: a normalized view of the grammar that analyses read instead of the source, a classifier that finds the
-places where work can repeat, an exclusion analysis that shows most of those places are harmless, and run records that the
-engine keeps so that some of the rest stop being a problem. The contract that a user relies on is
+answer is built and how much of it is proved: a normalized view of the grammar that analyses read instead of the source, a
+classifier that finds the places where work can repeat, an exclusion analysis that shows many of those places are
+harmless, and records that parsers keep so that some of the rest stop being a problem. The contract that a user relies on is
 [Classification](../../spec/runtime/parsing.md#classification); the decisions are
 [record 064](records/064-grammar-complexity.md), [record 069](records/069-exclusion-analysis.md) and
 [record 067](records/067-repetition-run-records.md).
@@ -16,30 +16,76 @@ engine keeps so that some of the rest stop being a problem. The contract that a 
 Memoization bounds how often a rule body runs at one position, and that is not the same as linear time. A repetition
 that scans ahead and then fails gives its input back to the choice around it; the next alternative can start inside the
 input the scan already read, and read it again. The memo does not share that work because no rule was called twice at
-the same position. A small grammar can therefore be quadratic, cubic or exponential, or build a value whose size is
+the same position. Values add a second way: an action that copies a growing value at every level of a recursion costs the
+sum of all its sizes. A small grammar can therefore be quadratic, cubic or exponential, or build a value whose size is
 exponential, and nothing in its source looks wrong.
 
 The classifier has to answer a question that cannot be decided exactly (it would decide whether a grammar's language is
-empty). So it is built to be **conservative in one direction**: the two best classes are promises, and the other classes
-are estimates that come with a witness.
+empty). So it is built to be **conservative in one direction**: the two best classes are promises, `polynomial` and
+`exponential` are estimates that come with a witness, and `unknown` claims nothing.
 
 | Class | Meaning |
 |:--|:--|
-| Linear | the cost is at most a constant times the length of the input; a promise |
-| Linear given an environment bound | linear, with a constant that grows with the number of values the variables can take; a promise |
-| Polynomial | an estimate of a bound, with a witness for every condition that fails: the path of calls and expressions that shows each cause |
-| Unknown | no claim: a condition of the proof fails that no witness accounts for; witnesses of growth it has give only a lower estimate |
-| Exponential | an estimate of growth, with a witness |
+| Linear (`linear`) | the cost is at most c · (n + 1) for an input of length n; a promise |
+| Linear given an environment bound (`linear-env`) | the cost is at most c · K · (L + 1) · (n + 1); a promise |
+| Polynomial (`polynomial`) | an estimate of a bound, with a witness for every condition that fails: the path of calls and expressions that shows each cause |
+| Unknown (`unknown`) | no claim: a condition for linear cost fails that no witness accounts for; the degree of the witnesses it has is an estimate from them alone |
+| Exponential (`exponential`) | an estimate of growth, with a witness |
+
+The constant c depends on the grammar and the backend, not on the input. K is the largest number of different combinations
+of variable values with which the parser reaches one position. L is the length of the longest string in a variable that
+the parse copies or compares, and 0 when no variable holds a string. L is at most in proportion to n, so the second bound
+can be quadratic even when K is a constant, and higher when K grows with the input. Only the first class promises linear
+cost.
 
 The asymmetry is deliberate. A promise that is wrong costs a user an outage; an estimate that is pessimistic costs a
 user a look at a grammar. Where the analysis cannot be exact it over-approximates: it assumes that every predicate can
 both succeed and fail and that every continuation is reachable.
 
-The promise rests on the [Linear Cost](../../spec/proofs/linear-cost.md) proof, which is not complete.
+## What Is Proved
+
+The [Linear Cost](../../spec/proofs/linear-cost.md) proof goes from the
+[conditions](../../spec/runtime/parsing.md#conditions-for-linear-cost) to the two bounds. It has no open hypothesis, but
+it has premises, and the steps before and after it have a different standing.
+
+| Statement | Standing |
+|:--|:--|
+| The conditions and the premises on records give the two bounds on the cost | Proved |
+| The compute units of the parse have a bound of the same form | Proved for a parse that is not a stream; for a stream the total length of the texts it takes is added |
+| The parsers keep the records that the proof needs of repetitions | Proved from the rules of the specification, for parses without missing-token insertion; that each backend follows the rules is checked by conformance tests |
+| The parsers store the results of long evaluations of **threshold rules** | An assumption that no parser meets yet |
+| The classifier reports the two classes only when the conditions hold | Checked by tests, which measure random grammars and controls; not proved |
+| The time of a parse is in proportion to its cost, and its memory to its cost plus the input | Required by the specification of every backend, outside a Document and missing-token insertion; the proof that the lowering meets the requirement is pending |
+
+**Threshold rules.** These are rules that call no rule, have a scan without an upper bound, and are not covered by the
+records of repetitions, for example because of an action, a predicate or a variable; an Operators Rule without calls is
+one. When the start rule reaches no such rule, other than the scan-only rules that the specification exempts, the
+promises hold in full. When it reaches one, they hold for the cost apart from the evaluations of these rules, and no
+bound of those evaluations together is promised. No grammar is known that the conditions accept and in which they cost
+more. The classification does not tell the two cases apart.
+[Classification](../../spec/runtime/parsing.md#classification) has the definition.
+
+**Compute units.** The bound is about logical events that the specification lists, so it is the same number on every
+backend, and a [compute limit](../../spec/runtime/parsing.md#cancellation-and-compute-limits) counts the same events. A
+grammar of the class linear also gets a **budget**, the bound with constants that the classifier derives from the
+grammar. The proof gives the form of the bound; the constants themselves are checked by tests, and
+[record 079](records/079-derived-compute-budget.md) has their derivation. The budget is reported and never applied.
+
+**Kinds of parses.**
+
+- *Whole input*: the bounds hold as stated.
+- *Streams*: a text costs its length there, so the total length of the texts is added to both bounds.
+- *Documents*: after any sequence of edits, the compute units of a parse have the same bound. A Document also does work
+  that no unit counts, such as applying edits to stored results, searching the results that earlier parses left and
+  moving values. The proof bounds that work, for the engine, only in terms of what the Document retains. That a parse
+  after edits costs at most a constant factor more than a fresh parse is a
+  [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
+  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions that are still open.
+- *Missing-token insertion*: such a parse keeps fewer results and records, and is outside the promises.
 
 ## Units, Continuations and Scanning Sources
 
-The classifier works with three notions.
+The classifier works with three notions for repeated scans.
 
 - A **scanning source** is an expression whose cost is the length of the input it examines: a repetition without an
   upper bound, the skip of a `#recover`, the growth of a left-recursive rule at a new position, the operators that an
@@ -62,7 +108,8 @@ end of the word. The paths that the classifier compares therefore keep the predi
 of the rules that they look into. A grammar whose units are all committing, and whose other conditions hold, is linear. A unit that contains a
 scanning source and is not committing, because a continuation can start again inside the input the source examined, is a
 cause. Causes nested in one another through rule calls
-raise the degree: a repetition restarted inside a restarted repetition is cubic.
+raise the degree: a repetition restarted inside a restarted repetition is cubic. When they nest in one another without
+bound through a recursion, no degree follows and the class is unknown.
 
 ```mermaid
 flowchart TD
@@ -76,6 +123,49 @@ flowchart TD
   K -- no --> W[Cause with a witness]
   W --> P[Polynomial or exponential, or unknown]
 ```
+
+## Values and Copies
+
+An action costs the size of what it builds or examines. Joining strings, `concat`, `map`, `filter`, a fold and a cast to
+a list type are **copying operations**. Taking the text of a node is not one: outside a stream it denotes a range of the
+input. A copying operation is harmless when all its copies in a parse add up to at most the input. The classifier shows
+that with a few ideas.
+
+- **Own values.** A value is own when its size is at most in proportion to the input that its match consumed. Own values
+  of different matches add up to the input. A value that holds a capture from a positive lookahead is not own, because
+  the match does not consume that input, and neither is the value of a variable. An action keeps its value own only if it
+  reads each recursive call at most once.
+- **Held reads.** Names hide copies: a capture, a member, a variable or a lambda parameter can all hold the value of the
+  same recursive call. The classifier follows what each name can hold, so that it finds a copy whatever name it is made
+  through. One copy of the value of the level inside gives quadratic cost, because the sizes of all levels add up. Two
+  copies that go into the value of the rule double it at each level, which is exponential.
+- **Folds.** A fold visits its whole list, and its accumulator is copied at each step if the lambda joins to it. The
+  classifier bounds one step by how the size, the largest element and the number of elements of the accumulator depend on
+  their earlier values. From that it reads whether the accumulator keeps its size, grows by a polynomial or can double.
+
+When it cannot bound the size of a value, the class is unknown.
+
+## Variables and Guards
+
+The memo keeps one result for each combination of the variable values that a rule reads, so the number of values is a
+factor of the cost. A binding that reads the variable's own earlier value and passes the result down a recursion can
+make a new value on every path, which is exponential.
+
+A variable with **finite values** avoids both: a `bool`, a variable bound only to constants, or an `int` whose values the
+classifier can enumerate. A **guard** makes an `int` finite: a predicate directly before or after the binding that
+compares the bound value with constants, with nothing between them that reads input or calls a rule. The class is then
+linear, and the report shows the bound on the combinations as `K`. A guard elsewhere does not count, since a call could
+see the value before the test rejects it. Variables without finite values give the class linear given an environment
+bound, if their bindings do not feed on themselves.
+
+## Left Recursion
+
+A left-recursive rule grows its result step by step, and each step evaluates the bodies of its cycle again at the same
+position. Two things keep that linear: no scan runs again at that position in each step, and the growth, once it has read
+to some end, is not thrown away and started again from inside. The classifier therefore treats a growth at a new position
+as a scanning source and each step after the first as a unit. In a cycle where several rules grow, it also requires that
+one growth does not carry another that a step can drop. A left-recursive rule that is called once at a position is
+linear; the usual cause is a caller that abandons it and moves on by one character.
 
 ## The Cost View
 
@@ -131,14 +221,13 @@ Three properties define its character.
 - It treats **whitespace by convention**. A rule whose shape makes it trivia (a greedy repetition that depends only on the
   position and the variables it reads) is recognized from its body and its calls are compared by position.
 
-The classifier uses the analysis by default. The argument that the classification stays sound with it is a sketch, and
-[record 069](records/069-exclusion-analysis.md#soundness) states the cases its argument covers. Beyond them, the
-evidence is differential: random grammars that the classifier calls linear are measured, with a family built to share
-prefixes, separators, trivia calls and lookaheads.
+The classifier uses the analysis by default. The proof covers units that commit in this way as the conditions define them.
+That the analysis decides that definition correctly is checked by measurement: random grammars that the classifier calls
+linear are measured, with a family built to share prefixes, separators, trivia calls and lookaheads.
 
 ## Run Records
 
-Some units are neither committing nor cheap. A scan really is read again. The engine can make that cheap if the second
+Some units are neither committing nor cheap. A scan really is read again. A parser can make that cheap if the second
 read is a lookup.
 
 A **run site** is a repetition that records, for each position (and the values of the variables its iterations read or bind) where a walk of its iterations began,
@@ -157,15 +246,56 @@ replaying it leaves the parse exactly as the walk would. A repetition is therefo
 - some iteration can be reached again, because a repetition that is walked once per position has no walk to reuse.
 
 The conditions are eligibility, not heuristics: a repetition that does not meet them runs as before. The mechanism is
-exact, so it never changes a result, an error or an expectation; it changes how many times the engine reads the same
+exact, so it never changes a result, an error or an expectation; it changes how many times the parser reads the same
 input. [Run Sites](../../spec/runtime/parsing.md#run-sites) is the contract and
 [optimization 133](../optimizations/logs/133-run-records-of-restarted-repetitions.md) is the measurement.
 
-Run records and the classifier meet at one point: a repetition that records is not a scanning source, because its second
-walk costs a constant. The engine implements and uses run records. The classifier counts them only when the bounds they give are
-proved, so the classes that users see change only with such a proof. The design records name the further cases that the
-mechanism may extend to: records for the Operators Rule, a size argument for copying, and runs in the generated
-runtimes.
+The engine and the generated parsers keep these records, and count the same compute units with them. For a repetition of
+one character in a rule that calls no rule they keep **scan sites**, simpler records that answer a later walk from the same
+start.
+
+The classifier relies on records in one place: a rule that only scans, such as one for whitespace, can be called again at
+the same position by every level of a nest, because its records make each later call cheap. It does not rely on them for a
+repetition that restarts at later positions, which stays a scanning source even if it is a run site. Such a grammar can
+cost linear steps and still be classified polynomial.
+
+## Reading the Report
+
+The class line gives the class of the start rule, and with it the bound on `K` or the degree.
+
+- A **budget** follows the class linear.
+- Each **witness** names one cause: the scan or the copy, the unit that is abandoned after it, the continuation that starts
+  again, and the repetition or recursion that repeats this. The place to change is usually the abandoned unit.
+- Each **reason** of the class unknown names the condition that could not be shown and where. It is no evidence of growth.
+- An unknown class with witnesses shows their largest degree as the witnessed degree.
+
+A witness follows from the shape of the grammar alone, so it can be checked by measurement: compute units are the same on
+every machine, and doubling the input shows the growth. The recipe
+[Rewrite a Grammar to Linear Cost](../cookbook/linear-rewrites.md) has a grammar for each cause, its rewrite, and the
+units of both.
+
+| Cause | Direction of the rewrite |
+|:--|:--|
+| A scan restarts after an alternative fails | Scan once, and put what may follow into the same alternative |
+| A lookahead scans at each iteration | Test once after the repetition, or look at a bounded part |
+| A left-recursive rule or an Operators Rule is abandoned and called again | Factor the caller, so that it calls the rule once at a position |
+| A value is copied at each level or step | Return the node and take its text once |
+| A variable has many or long values | Bind a guarded `int`, a `bool` or a constant |
+| A variable or a value doubles | Keep the property that is needed, such as a count |
+
+## Known Limits
+
+- **Classes that are too high.** The classifier assumes that every predicate can fail and every continuation can be
+  reached, compares a bounded number of paths and symbols, and does not count on run records for restarted repetitions.
+  The slow input that a witness describes may not exist.
+- **Unknown grammars.** Large grammars often are unknown: of the ready-made parsers, only JSON is classified linear. A
+  grammar of the class unknown can be linear.
+- **Two linear cases in one class.** The report does not say whether a grammar reaches a threshold rule, on which the
+  promise depends.
+- **Predicted, not measured.** The constants are not part of the class. A budget is an upper bound that a parse usually
+  stays far below.
+
+The [compute limit](../../spec/runtime/parsing.md#default-limits), on by default, bounds a parse whatever its class.
 
 ## Where the Pieces Are
 

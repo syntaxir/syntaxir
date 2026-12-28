@@ -183,10 +183,10 @@ present design.
   AST; facts such as reachability and nullability come from Core IR, through the analysis manager, which shares them with
   the optimization passes. It is the public package `pkg/lint`.
 - **Complexity classification** sorts a grammar into linear, polynomial, exponential and the other classes on a
-  dedicated **cost view**: a Core IR module derived by normalization laws. The proofs that the classification is sound
-  speak about the cost view, which is why it is a module separate from the Core module that the optimizations use. Users
-  reach it through the lint package, as a check and as a classification. [Cost analysis](cost-analysis.md) explains how it
-  works.
+  dedicated **cost view**: a Core IR module derived by normalization laws. The proof that the conditions for linear cost
+  bound the cost of a parse speaks about the cost view, which is why it is a module separate from the Core module that the
+  optimizations use. Users reach it through the lint package, as a check and as a classification.
+  [Cost analysis](cost-analysis.md) explains how it works and what is proved.
 
 ### Language Servers
 
