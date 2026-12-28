@@ -105,7 +105,9 @@ returns the value in that type; `tval.box` gives the value of the runtime that i
 it. The lists of such a struct may be made from a scratch stack: the rule pushes the elements with `tval.push` where it
 matches them, cuts the stack with `tval.cut` on every way that drops them, and the function takes their range as a
 `tval.part` and makes the list with `tval.take`. A rule that returns such a list may return the `tval.range` instead, and
-its function then counts the units of the list with `tval.made`. A logical operator calls `logic` on its left
+its function then counts the units of the list with `tval.made`. Where such a list takes the elements of a captured list
+after others, `tval.check` checks its length in place of the check of `pushItems`; a target leaves it out where the
+input bounds the length. A logical operator calls `logic` on its left
 operand, and evaluates its right operand and calls `logic` on it only when the left one does not decide the result.
 An equality or inequality of two calls of `text` compares the two strings with `action.textEqual`, without making a
 value of either.

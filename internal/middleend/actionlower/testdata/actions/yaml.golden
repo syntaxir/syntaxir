@@ -1,5 +1,5 @@
 # digests: action expression, occurrence, lines, first 10 hex digits of the SHA-256 of the text
-l_yaml_stream action #1	44	4f79ab336e
+l_yaml_stream action #1	44	7ac4afbb9f
 l_directive_document action #1	23	43edd4a119
 l_explicit_document action #1	23	4c814198de
 l_bare_document action #1	20	ac937d5a77
@@ -84,13 +84,13 @@ properties_node action #1	11	28197b39f9
 properties_separate action #1	5	eb7097dc15
 e_node action #1	8	21bfcf40ee
 e_node_comments action #1	5	53f4a17268
-c_flow_sequence action #1	23	8f0c0a476d
+c_flow_sequence action #1	23	7925acb723
 c_flow_sequence predicate #1	27	42a825fab2
 c_flow_sequence predicate #2	10	737d6d9538
 c_flow_sequence binding c #1	5	f7b8f24858
 c_flow_sequence binding c #2	5	309a666d46
 ns_s_flow_seq_entries action #1	31	52fe461d60
-c_flow_mapping action #1	23	159b0125ae
+c_flow_mapping action #1	23	1fa768125b
 c_flow_mapping predicate #1	27	c32e0c5c51
 c_flow_mapping predicate #2	10	245e84f366
 c_flow_mapping binding c #1	5	e81ef11034

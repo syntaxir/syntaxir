@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -181,5 +182,92 @@ func TestListLengthLimitComputeFirst(t *testing.T) {
 	passed, out := codegentest.GeneratedCheck(t, doublingGrammar(), test, nil, common.GenOptions{})
 	if !passed {
 		t.Fatalf("the length check came before the compute check:\n%s", out)
+	}
+}
+
+// gatheredLimit is the maximum list length in the tests of gathered lists: more than the elements that a typed parser
+// takes from a chunk, since only a longer list can reach the limit of the language.
+const gatheredLimit = 300
+
+// TestListLengthLimitOnGatheredLists checks the length of the lists whose elements no push of a list checks: those that
+// a fused concat pushes one at a time, and those that a typed parser gathers on a scratch stack, as the field of a
+// struct and as the value of a list rule. The repetitions of the first match the same input in lookaheads, so their list
+// is longer than the input; a scratch stack holds only what consecutive parts of a rule matched. A list at the limit passes, and a longer one fails with the length that the list would have: of all
+// elements pushed one at a time, and of those up to the first argument of concat that passes the limit.
+func TestListLengthLimitOnGatheredLists(t *testing.T) {
+	const test = `package generatedcheck
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// TestGathersOnStack checks that the parser makes the list as the case means it to: of the ranges of a scratch stack,
+// whose length it checks, or of the elements that a fused concat pushes one at a time.
+func TestGathersOnStack(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	found := false
+	for _, f := range files {
+		text, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found = found || !strings.HasSuffix(f, "_test.go") && regexp.MustCompile("p[.]CheckGathered[(].*[.]Len[(]").Match(text)
+	}
+	if found != GATHERED {
+		t.Errorf("the parser checks a list gathered on a scratch stack: %v, want %v", found, GATHERED)
+	}
+}
+
+func prefix(n int) int {
+	if 2*n > 300 {
+		return 2 * n
+	}
+	return 3 * n
+}
+
+func TestGatheredListLimit(t *testing.T) {
+	for _, n := range []int{SIZES} {
+		_, err := ParseValue(INPUT, WithLimits(Limits{Compute: Unlimited, Memory: Unlimited}))
+		want := WANT
+		if want <= 300 {
+			if err != nil {
+				t.Errorf("n=%d: %v", n, err)
+			}
+			continue
+		}
+		var limit *LimitError
+		if !errors.As(err, &limit) || limit.Kind != LimitLength || limit.Requested != uint64(want) {
+			t.Errorf("n=%d: got %v, want the length-limit error of %d elements", n, err, want)
+		}
+	}
+}
+`
+	const (
+		types = "type W = node[string]\ntype P = { N W }\ntype Out = { Items []P }\n"
+		parts = "&(a:item*) &(b:item*) c:item*"
+		row   = "a:item* \";\" b:item* \";\" c:item*"
+		item  = "rule item P = n:word => P{N: $n}\nrule word W = \"a\" #atomic\n"
+	)
+	for _, c := range []struct{ name, want, grammar string }{
+		{"fused", "3 * n", "rule main = " + parts + " $$ => concat(map($a, (e) => e), map($b, (e) => e), map($c, (e) => e))\nrule item = \"a\"\n"},
+		{"field", "prefix(n)", types + "rule main Out = " + row + " $$ => Out{Items: concat($a, $b, $c)}\n" + item},
+		{"rule", "prefix(n)", types + "@start\nrule main Out = l:list $$ => Out{Items: $l}\nrule list = " + row + " => concat($a, $b, $c)\n" + item},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			lowerListLimit(t, gatheredLimit)
+			input := `strings.Repeat("a", n)`
+			if c.name != "fused" {
+				input = `strings.Repeat("a", n) + strings.Repeat(";"+strings.Repeat("a", n), 2)`
+			}
+			passed, out := codegentest.GeneratedCheck(t, c.grammar, strings.NewReplacer("INPUT", input, "WANT", c.want, "GATHERED", fmt.Sprint(c.name != "fused")).Replace(test), []int{100, 101, 200}, common.GenOptions{Types: true, Opt: map[string]int{typedlower.TypedLowering: 1}})
+			if !passed {
+				t.Fatalf("a gathered list passed the maximum list length:\n%s", out)
+			}
+		})
 	}
 }

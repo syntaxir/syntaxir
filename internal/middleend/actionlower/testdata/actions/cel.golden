@@ -192,7 +192,7 @@ func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$lhs])
   let tf2 = action.read([$f])
   let tm3 = action.kids()
-  let tf4 = pushItems(c, action.name([concat]), action.read([$as]))
+  let tf4 = pushItems(c, tm3, action.name([concat]), action.read([$as]))
   if (tf4 != null(Fail)) {
     return null(Datum), tf4
   }
@@ -265,7 +265,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$f])
   let tm2 = action.kids()
-  let tf3 = pushItems(c, action.name([concat]), action.read([$as]))
+  let tf3 = pushItems(c, tm2, action.name([concat]), action.read([$as]))
   if (tf3 != null(Fail)) {
     return null(Datum), tf3
   }
@@ -318,7 +318,7 @@ func action(c Act) (Datum, Fail) {
 ## list action
 func action(c Act) (Datum, Fail) {
   let tm1 = action.kids()
-  let tf2 = pushItems(c, action.name([concat]), action.read([$es]))
+  let tf2 = pushItems(c, tm1, action.name([concat]), action.read([$es]))
   if (tf2 != null(Fail)) {
     return null(Datum), tf2
   }
@@ -378,7 +378,7 @@ func action(c Act) (Datum, Fail) {
 ## map action
 func action(c Act) (Datum, Fail) {
   let tm1 = action.kids()
-  let tf2 = pushItems(c, action.name([concat]), action.read([$es]))
+  let tf2 = pushItems(c, tm1, action.name([concat]), action.read([$es]))
   if (tf2 != null(Fail)) {
     return null(Datum), tf2
   }
@@ -460,7 +460,7 @@ func action(c Act) (Datum, Fail) {
 func action(c Act) (Datum, Fail) {
   let tf1 = action.read([$t])
   let tm2 = action.kids()
-  let tf3 = pushItems(c, action.name([concat]), action.read([$fs]))
+  let tf3 = pushItems(c, tm2, action.name([concat]), action.read([$fs]))
   if (tf3 != null(Fail)) {
     return null(Datum), tf3
   }

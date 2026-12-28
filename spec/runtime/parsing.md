@@ -3161,7 +3161,21 @@ that an action builds, or the elements of a list that a walk of a
 [run site](#run-sites) joins. It is normative, so that the cost of the
 operations on lists, which share their nodes, has a bound that depends on it
 alone: a chunked list of at most that length has height at most 7 inner levels.
-It is not the input limit: an action can build a list longer than the input.
+
+It is not the input limit, and no other limit implies it. A repetition alone
+cannot reach it: it has at most one element for each unit of the input, of
+which there are at most 2^31−1, and one more for an iteration that consumes
+nothing ([Repetition](../language/parser-expressions.md#repetition)). The list
+of a walk of a run site is that of a repetition. An action can: `concat($x, $x)`
+doubles a list, so that 32 rules, each with such an action, make 2^32 elements
+from an input of one unit; a rule can fold a list with an action that appends to
+it; and repetitions in [lookaheads](../language/parser-expressions.md#lookahead)
+that match the same input can give one `concat` more elements than the input has.
+Such a parse counts about 2^33 [compute units](#compute-units), far below
+2^53−1. The default of `Compute` admits it for an input of 2^23 units, and the
+default of `Memory` is no limit ([Default Limits](#default-limits)). A finite
+`Memory` limit below the size of the list ends the parse first, with
+`LimitMemory`.
 
 A parse that would build a longer list fails where it would build it, with a
 `LimitError` of kind `LimitLength` whose message is `list too long: more than
@@ -3172,7 +3186,11 @@ is a run-time error with no value. Its `Limit` is 2^32−1, `Used` is zero and
 The length is checked before any part of the longer list is built: before
 `concat` adds the elements of an argument to those it has gathered, and before a
 walk of a run site joins its elements with those of the record that it takes. A
-list whose elements are gathered one at a time is checked when the list is made.
+list whose elements are gathered one at a time is checked when the list is made,
+and so is what `concat` gathers of its arguments one at a time. `Requested` is
+therefore the length up to the argument of `concat` that passes the maximum, or
+the length of the whole list if its elements are gathered one at a time. An
+implementation MAY leave out a check that no input can fail.
 The sized event of a list that an action builds is checked in this order: the
 context and the memory, then the compute count, to which the event adds the
 length that the list would reach, and then the length. If the compute count then

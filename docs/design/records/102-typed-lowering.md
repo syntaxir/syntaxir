@@ -280,6 +280,7 @@ component `host`: "a node or a typed value".
 | `tval.range`, `tval.end` | A `range<E>` from a mark to the top; the mark at which a range ends |
 | `tval.part`, `tval.join` | The range that a capture gives a list, in the function of the action; the range of ranges that follow each other |
 | `tval.take`, `tval.made` | An exact-size list, in result storage, of ranges that follow each other; the units of a list that a function leaves as a range |
+| `tval.check` | The check of the maximum list length, in place of that of `pushItems`; left out where the input bounds the length |
 | `tval.gather` | A copy of ranges to the top of the stack, in the order given. No stage has it yet ([Implementation Sequence](#implementation-sequence)) |
 | `tval.len`, `tval.at` | Length and element of a list, with the index error of [Actions](../../../spec/language/actions.md) |
 | `tval.up` | A member of a join to the join (static) |

@@ -15,18 +15,20 @@ import (
 // which runs each on the model and on the implementation and compares them.
 
 // StackOps are the operations that the cases cover.
-var StackOps = []string{"tval.mark", "tval.push", "tval.range", "tval.len", "tval.end", "tval.cut", "tval.join", "tval.take"}
+var StackOps = []string{"tval.mark", "tval.push", "tval.range", "tval.len", "tval.end", "tval.cut", "tval.join", "tval.take", "tval.check"}
 
 // StackImpl is the scratch stacks of a target at the start of a parse. An element is a conformance identifier
 // to the harness; the implementation makes a value of each and gives its identifier back.
 type StackImpl interface {
-	// Mark, Push, Range, Len, Cut and Take are the operations (ref.Stacks), where Take makes the list.
+	// Mark, Push, Range, Len, Cut, Take and Check are the operations (ref.Stacks), where Take makes the list and
+	// Check reports whether the parse goes on.
 	Mark(list string) int
 	Push(list string, id int64)
 	Range(list string, mark int) (start, end int)
 	Len(start, end int) int
 	Cut(list string, mark int)
 	Take(list string, start, end int) StackList
+	Check(n int) bool
 	// Elems returns the elements of the stack of list from the bottom.
 	Elems(list string) []int64
 }
@@ -142,6 +144,18 @@ func (r *StackRun) Take(list string, ranges ...StackRange) {
 	r.do(call, true, t.got.Exact())
 }
 
+// Check checks a list of n elements so far, which the stacks need not hold.
+func (r *StackRun) Check(n int) {
+	r.do(fmt.Sprintf("check(%d)", n), r.model.Check(n), r.impl.Check(n))
+}
+
+// checkNear checks lengths around the maximum list length, and the length n.
+func (r *StackRun) checkNear(n int) {
+	for _, n := range []int{n, ref.MaxListLen - 1, ref.MaxListLen, ref.MaxListLen + 1, 2 * ref.MaxListLen} {
+		r.Check(n)
+	}
+}
+
 // RunStacks runs c on impl, the stacks of target at the start of a parse, in lock-step with the model. It returns
 // the first difference with the calls up to it.
 func RunStacks(target string, impl StackImpl, c StackCase) (err error) {
@@ -160,8 +174,8 @@ func RunStacks(target string, impl StackImpl, c StackCase) (err error) {
 }
 
 // StackCases returns the handwritten cases: lists gathered and taken, nested lists of one type, elements that a
-// failed alternative drops, lists of parts that follow each other, empty lists, two stacks side by side, and lists
-// that stay as they were made while later elements take the places of theirs.
+// failed alternative drops, lists of parts that follow each other, empty lists, two stacks side by side, lengths
+// around the maximum list length, and lists that stay as they were made while later elements take the places of theirs.
 func StackCases() []StackCase {
 	const a, b = "[]A", "[]B"
 	return []StackCase{
@@ -227,6 +241,9 @@ func StackCases() []StackCase {
 			r.Cut(a, m)
 			r.Push(b, 1)
 		}},
+		{"stack_length", func(r *StackRun) {
+			r.checkNear(0)
+		}},
 		{"stack_growth", func(r *StackRun) {
 			r.Push(a, 5)
 			m := r.Mark(a)
@@ -257,6 +274,7 @@ func RandomStacks(name string, rng *rand.Rand, n int) StackCase {
 				x := r.Range(list, m)
 				r.Push(list, rng.IntN(3))
 				r.Take(list, x, r.Range(list, x.End))
+				r.checkNear(m)
 			default:
 				m := marks[len(marks)-1]
 				if x := r.Range(list, m); k == 6 {
@@ -285,6 +303,7 @@ type brokenStacks struct {
 	size func(start, end int) int
 	cut  func(list string, mark int)
 	take func(list string, start, end int) StackList
+	chk  func(n int) bool
 }
 
 func (b brokenStacks) Mark(list string) int {
@@ -329,6 +348,13 @@ func (b brokenStacks) Take(list string, start, end int) StackList {
 		return b.take(list, start, end)
 	}
 	return b.StackImpl.Take(list, start, end)
+}
+
+func (b brokenStacks) Check(n int) bool {
+	if b.chk != nil {
+		return b.chk(n)
+	}
+	return b.StackImpl.Check(n)
 }
 
 // sharedList is a list that shares its elements with the stack, and roomyList one with room for more.
@@ -392,6 +418,12 @@ func StackBrokenOps() []StackBroken {
 		}},
 		{"take leaves room in the list", "tval.take", func(s StackImpl) StackImpl {
 			return brokenStacks{StackImpl: s, take: func(list string, start, end int) StackList { return roomyList{s.Take(list, start, end)} }}
+		}},
+		{"check is ignored", "tval.check", func(s StackImpl) StackImpl {
+			return brokenStacks{StackImpl: s, chk: func(int) bool { return true }}
+		}},
+		{"check fails at the maximum", "tval.check", func(s StackImpl) StackImpl {
+			return brokenStacks{StackImpl: s, chk: func(n int) bool { return s.Check(n + 1) }}
 		}},
 	}
 }

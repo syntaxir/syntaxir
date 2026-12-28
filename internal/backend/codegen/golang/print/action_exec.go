@@ -144,6 +144,11 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string, views
 					return "_ = " + a[0]
 				}
 				return "p.UnitsSized(" + a[0] + ")"
+			case tval.OpCheck:
+				if g.lists.Bounded(c.Imm.(tval.Check)) {
+					return "" // the list cannot be too long
+				}
+				return "p.CheckGathered(" + a[0] + ")"
 			case tval.OpTake:
 				list := string(c.Imm.(tval.Type))
 				n := a[0] + ".Len()"

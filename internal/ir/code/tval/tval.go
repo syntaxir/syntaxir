@@ -69,6 +69,8 @@ const (
 	OpJoin = "tval.join"
 	// OpMade counts the units of a list that the function leaves as a range (action module).
 	OpMade = "tval.made"
+	// OpCheck checks the length of a list that the function makes of ranges (action module).
+	OpCheck = "tval.check"
 	// OpTake makes a list of the elements of ranges (action module).
 	OpTake = "tval.take"
 )
@@ -110,6 +112,19 @@ type Eval struct {
 	// Parts, if not empty, are the captures whose elements the function takes from scratch stacks
 	// (action.Site.Lists), in the order in which the caller pushed them.
 	Parts []Part
+	// Called are those of Parts whose elements the calls of list rules left there.
+	Called []string
+}
+
+// Check names the captures whose lists are among the elements that OpCheck counts; the others are single elements.
+type Check struct{ Lists []string }
+
+// Bounded reports whether the input bounds the number of the elements that c counts below the maximum list length:
+// those of one repetition of the rule itself, with single elements. A repetition has at most one element for each unit
+// of the input, which has fewer than 2^31, and one that matches nothing. Two repetitions, which may match the same
+// input in lookaheads, can have more than 2^32−1 elements, and so can the list of another rule with an element more.
+func (e Eval) Bounded(c Check) bool {
+	return len(c.Lists) == 1 && !slices.Contains(e.Called, c.Lists[0])
 }
 
 // Declare adds the component and the operations to m, whose values of the runtime are of the handle
@@ -150,6 +165,9 @@ func Declare(m *code.Module, dyn, ctx string) {
 			Contract: "Returns the range of the elements of the ranges r, in their order. Each range starts where the one before it ends."})
 		stack(&code.Op{Name: OpMade, Params: []code.Param{code.P("n", code.TInt)}, Reads: []string{Stacks}, Writes: rw, NoReturn: true,
 			Contract: "Counts the units that making a list counts, n, in a function that gives the range of its elements in place of the list. A target that bounds no work does nothing."})
+		stack(&code.Op{Name: OpCheck, Params: []code.Param{code.P("n", code.TInt)}, NoReturn: true, Reads: []string{Stacks}, Writes: rw,
+			Imm: "the captured lists among the elements (Check)", ImmType: reflect.TypeFor[Check](),
+			Contract: "Fails the parse with LimitLength if n, the number of the elements that a list has so far, is more than the maximum list length, as list.check does: only then does it count the n units of the list. A target may leave it out where the input bounds n (Eval.Bounded)."})
 		stack(&code.Op{Name: OpTake, Params: []code.Param{code.P("r", checked)}, Variadic: true, Results: []code.Type{checked}, Typing: typeTake,
 			Reads: []string{Stacks}, Writes: rw, Imm: "the list type (Type)", ImmType: reflect.TypeFor[Type](),
 			Contract: "Returns a new list of exactly the elements of the ranges r, in their order. Each range starts where the one before it ends, and no element was pushed or dropped below the end of the last since it was made. It evaluates nothing and counts no unit."})

@@ -770,22 +770,23 @@ func (p *TParser) memoLines() []string {
 // its length, and then the parse fails with LimitLength, before any element is copied. Otherwise it counts nothing.
 //
 // ListCheck is for generated parsers; not a stable API.
-func (p *Parser) ListCheck(mark, n int) {
-	if kids := len(p.KidStack) - mark + n; uint64(kids) > maxListLen {
+func (p *Parser) ListCheck(mark, n int) { p.CheckGathered(len(p.KidStack) - mark + n) }
+
+// CheckGathered is ListCheck for a list of kids elements so far, wherever they are gathered (tval.check).
+//
+// CheckGathered is for generated parsers; not a stable API.
+func (p *Parser) CheckGathered(kids int) {
+	if uint64(kids) > maxListLen {
 		p.listTooLong(kids)
 	}
 }
 
 // listTooLong ends the parse for a list of n elements, more than the maximum. It is a function of its own, so that
-// ListCheck is inlined.
+// the check of the length is inlined.
 func (p *Parser) listTooLong(n int) {
 	p.unitsSized(n)
 	p.checkListLen(n)
 }
 
 // ListCheck is the typed ListCheck over the kid stack of the typed parser.
-func (p *TParser) ListCheck(mark, n int) {
-	if kids := len(p.KidStack) - mark + n; uint64(kids) > maxListLen {
-		p.listTooLong(kids)
-	}
-}
+func (p *TParser) ListCheck(mark, n int) { p.CheckGathered(len(p.KidStack) - mark + n) }

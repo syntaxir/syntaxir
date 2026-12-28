@@ -131,6 +131,7 @@ The operators, member reads and built-in functions of action expressions over th
 |:--|:--|
 | `func equal(l Datum, r Datum) (bool, bool)` | Applies == to l and r: it compares two ints, two strings or two bools, and any value with nil, which equals only nil, a box counting as the value it holds. It returns false for ok when the pair has no equality, which is every other pair. |
 | `func index(l Datum, r Datum) (Datum, Fail)` | Returns element r of l, a list or a tuple (nil has no elements), with a box opened. It fails if l is another value, if r is not an int, and if r is not an index of l. |
+| `func indexShared(l Datum, r Datum) (Datum, Fail)` | `index` for a value whose elements cannot be had without copying them (`seq.flat`): it reads the element in place, in time that does not depend on the length of the list. |
 | `func binary(op int, l Datum, r Datum) (Datum, Fail)` | Applies the binary operator that op indexes in the [binary operators](values.md#operators) to l and r. Ints combine with + - * / % and compare with < <= > >=, with 64-bit wraparound; / and % truncate toward zero, and a division by zero fails. Strings concatenate with + and compare with < <= > >= by code point. == and != apply equal and fail where it has no equality. [] is index. Any other operands fail. |
 | `func unary(op int, x Datum) (Datum, Fail)` | Applies the unary operator that op indexes in the [unary operators](values.md#operators) to x: - negates an int, with wraparound, and ! negates a bool. Any other operand fails. |
 | `func logic(op int, x Datum) (bool, Fail)` | Checks the operand x of the logical operator that op indexes in the [logical operators](values.md#operators), and returns it. An operand that is not a bool fails. The caller short-circuits: it evaluates the right operand of && only if the left is true and of \|\| only if it is false, and checks each operand it evaluates. |
@@ -149,8 +150,10 @@ The operators, member reads and built-in functions of action expressions over th
 | `func enter(c Act, items Seq, i int) (int, int)` | Begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c (act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It returns the build range before, which act.setSpan restores after the body. |
 | `func conforms(t FType, v Datum) bool` | Returns whether v is of the type t of a cast (see [Cast Types](values.md#cast-types)), a box counting as the value it holds. A list type takes a list value and a tuple type a tuple value, not the node of a repetition or a sequence; a node of a type takes a node whose value is of its element type. It takes a step (`seq.step`) for each element of a list or a tuple that it examines. |
 | `func valueConforms(t FType, n Obj, shape int) bool` | Returns whether the value of the node n, whose shape is shape, is of the type t: a string node has a string, and a tuple node or a list node its elements as value. |
-| `func elemsConform(t FType, items Seq) bool` | Returns whether every element of items, the elements of a list, is of the element type t of the list, taking a step (`seq.step`) for each element it examines; the type top takes every element and takes none. |
-| `func tupleConform(t FType, items Seq) bool` | Returns whether the elements items of a tuple are of the element types of the tuple type t: as many, and each of its own type, taking a step (`seq.step`) for each element it examines. |
+| `func elemsShared(t FType, n Obj, count int) bool` | The check of `elemsConform` for a list n of count elements that cannot be had without copying them (`node.flat`): it reads them in place, one at a time. |
+| `func tupleShared(t FType, n Obj, count int) bool` | The check of `tupleConform` for a tuple n of count elements that cannot be had without copying them (`node.flat`): it reads them in place, one at a time. |
+| `func elemsConform(t FType, n Obj) bool` | Returns whether every element of the list n is of the element type t of the list, taking a step (`seq.step`) for each element it examines; the type top takes every element and takes none. It stops at the first element of another type, and copies no list whose elements cannot be had without copying them (`node.flat`). |
+| `func tupleConform(t FType, n Obj) bool` | Returns whether the elements of the tuple n are of the element types of the tuple type t: as many, and each of its own type, taking a step (`seq.step`) for each element it examines. |
 | `func predicate(t Action) bool` | Applies the action expression of a predicate to the context that `action.ctx` makes. It fails on the boolean false and on an action expression that fails, and holds on every other value. The value of an action expression is never a function. |
 | `func bind(slot int, t Action) bool` | Binds the value of the action expression of a binding to the variable in slot. An action expression that fails fails the binding and binds nothing. The compiler has checked that the value fits the variable. The value of an action expression is never a function. |
 
@@ -233,6 +236,7 @@ row includes what its backends print into packages of their own.
 | runFinish | `[document, units]` | `[document, units]` | `[budget, document]` | `[document, units]` |
 | equal | `[]` | `[]` | `[]` | `[]` |
 | index | `[]` | `[]` | `[]` | `[]` |
+| indexShared | `[]` | `[]` | `[]` | `[]` |
 | binary | `[]` | `[]` | `[]` | `[]` |
 | unary | `[]` | `[]` | `[]` | `[]` |
 | logic | `[]` | `[]` | `[]` | `[]` |
@@ -251,6 +255,8 @@ row includes what its backends print into packages of their own.
 | enter | `[]` | `[]` | `[]` | `[]` |
 | conforms | `[]` | `[]` | `[]` | `[]` |
 | valueConforms | `[]` | `[]` | `[]` | `[]` |
+| elemsShared | `[]` | `[]` | `[]` | `[]` |
+| tupleShared | `[]` | `[]` | `[]` | `[]` |
 | elemsConform | `[]` | `[]` | `[]` | `[]` |
 | tupleConform | `[]` | `[]` | `[]` | `[]` |
 | predicate | `[]` | `[]` | `[]` | `[]` |

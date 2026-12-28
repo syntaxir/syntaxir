@@ -1232,6 +1232,11 @@ func (a *arena[T, S]) slice(n int) []T {
 		a.large += n
 		return make([]T, n)
 	}
+	return a.small(n)
+}
+
+// small is slice for at most tchunk/4 elements, which it takes from a chunk.
+func (a *arena[T, S]) small(n int) []T {
 	if a.ci < len(a.chunks) && a.off+n > len(a.chunks[a.ci]) {
 		a.before += len(a.chunks[a.ci])
 		a.ci++
@@ -1444,9 +1449,17 @@ func (p *TParser) tfields(n int) []tfield {
 	return p.fields.slice(n)[:0]
 }
 
-// Kids returns p.KidStack[base:] as a value list and pops it. It charges nothing, as Parser.Kids.
+// Kids returns p.KidStack[base:] as a value list and pops it. It charges nothing, as Parser.Kids. The elements
+// that an action pushed one at a time may be more than a list holds, which fails the parse before they are copied
+// (ListCheck).
 func (p *TParser) Kids(base int) []any {
-	ks := p.NewVals(len(p.KidStack) - base)
+	var ks []any
+	if n := len(p.KidStack) - base; uint(n-1) < tchunk/4 {
+		ks = p.vals.small(n)
+	} else {
+		p.ListCheck(base, 0)
+		ks = p.NewVals(n)
+	}
 	copy(ks, p.KidStack[base:])
 	clear(p.KidStack[base:])
 	p.KidStack = p.KidStack[:base]
