@@ -76,7 +76,9 @@ func (k *classifier) castVisits(t *core.Cast, tc actionCtx) {
 		// it, are at most the size of the value, which can be more than the input when a lambda
 		// put one list into the value many times without copying it.
 		c = k.sizeOfAny(t.X, tc)
-		if d := shapeDegs(k.valueShape(t.X, tc))[0]; d >= 2 {
+		// The value of a call on a recursion is refused with degree 2 already, so a degree that is not
+		// known adds nothing to it.
+		if d := shapeDegs(k.valueShape(t.X, tc))[0]; d >= 2 && (d < unknownDeg || len(c.rec) == 0) {
 			c.sum = max(c.sum, d)
 		}
 	}
