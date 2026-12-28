@@ -1494,11 +1494,15 @@ alone:
   It evaluates the others as a repetition without records does, except those
   that a record answers when it takes one, which are no activations. Beside
   them it marks, looks up and stores at most once for each iteration that it
-  evaluates and takes at most one record, whose elements it shares without a
-  copy, and it compares no value of a variable, since the element of a
-  repetition that a Document resumes reads none: at most a constant number of
-  steps for the walk and for each iteration that it evaluates, which are at
-  most those that succeed, in $A_u$, and one more;
+  evaluates and takes at most one record, and it compares no value of a
+  variable, since the element of a repetition that a Document resumes reads
+  none: at most a constant number of steps for the walk and for each iteration
+  that it evaluates, which are at most those that succeed, in $A_u$, and one
+  more. Its work on the iterations that it does not evaluate counts no unit and
+  is no part of these steps. Only the engine and the `Parse` of a generated Go
+  parser, at a run site, share the rest of a walk with its record; every other
+  walk that takes a record lays out each iteration that it takes. *Copies of
+  resumed walks* in Lemma 5 bounds that work;
 - the operators that an Operators Rule applies, and the evaluations of the
   skip expression of a `#recover` that is not reused.
 
@@ -17414,6 +17418,100 @@ call that the parse without them answers, and the reverse, but every walk
 of the parse has its image in $\mathcal{P}$ through the evaluation that
 holds it.
 
+**Copies of resumed walks.** Let the parse be a
+[Document](../runtime/documents.md) parse as in *Families in every parse*,
+without missing-token insertion. A walk $W$ at which it may resume a run
+**copies** an iteration that it does not evaluate when it takes a step for it:
+
+- at a scan site, on every backend, each character that it takes from a record,
+  which it decodes again and lays out with its value;
+- at a scan site, on every backend, each value of a span that it reuses after
+  it began to evaluate, when it builds values;
+- at a run site, in the `ParseValue` of a generated Go parser and in a generated
+  TypeScript parser, each iteration that it takes from a record, with its value,
+  and each iteration of a span that it reuses after it began to evaluate. The
+  engine and the `Parse` of a generated Go parser share both, in work
+  logarithmic in the length of the walk.
+
+Let $\ell(W)$ be the number of iterations of $\mathcal{R}(W)$, and leave aside
+the walks that copy fewer than 16 iterations, the length of the shortest run
+that a parse records, whose copies are a constant for each walk.
+
+1. $W$ copies each iteration of $\mathcal{R}(W)$ at most a constant number of
+   times, so at most a constant times $\ell(W)$ in all.
+2. The copies of all the walks are at most a constant times the iterations of
+   the walks of $\mathcal{P}$, as the suffix copies are.
+3. In a rule that calls no rule and contains no `#recover`, as every scan-only
+   rule, at most one walk of a repetition from one start $p$ copies, in the
+   rule and at most one in its twin. So the copies are at most a constant times
+   the sum of $\ell$ over the repetitions and the starts of their walks, one
+   walk for each, however often the parse evaluates the rule at one position.
+
+*Proof.* 1\. By 1 of *Walks that resume a run and take a record* each iteration
+of $\mathcal{R}(W)$ is evaluated, reused or answered by the one record that $W$
+takes. The spans that $W$ reuses are disjoint, and none reaches into the part
+that the record answers. $W$ takes a constant number of steps for each copied
+iteration: it decodes a character, appends the iteration and appends its value,
+to the run and to the walk of the site.
+
+2\. The proof of *Suffix copies in every parse* gives $W$ an image $\bar{W}$ in
+$\mathcal{P}$ that evaluates the $\ell(W)$ iterations of $\mathcal{R}(W)$, each
+walk of $\mathcal{P}$ being the image of at most a constant number of walks. It
+uses of the record only (R1), and nothing of $W$ but that the parse makes it.
+
+3\. Let $W$ be the first walk of the repetition from $p$, in the rule or in the
+twin, that copies 16 iterations or more. Nothing is copied before the walk
+begins to evaluate, and a walk inside a lookahead or a skip resumes no run and
+is none of these. $W$ matches: an element of a scan site is one character, and
+the element of a run site holds no `#cut` that could fail the repetition
+([Run Sites](../runtime/parsing.md#run-sites)), and $W$ has passed any minimum
+of a scan site when it is long enough, a constant of the grammar, the shorter
+ones being left aside too. It reads no growth and recovers no error, since the
+rule calls no rule and contains no `#recover`. So the parse stores its run at
+$p$ when it ends, with every iteration of the walk, the copied ones included
+((N1) of *Covered keys through resumed runs*). Every later walk of the
+repetition from $p$ that may resume a run finds that record, of this parse and
+so of the same text, and reuses all of it before it evaluates anything. Then it
+is where $\mathcal{R}(W)$ made its last attempt. At a scan site its walk of the
+site begins there and matches no character, so it looks for no record. At a run
+site a record of that position stands for the iterations from there on, of
+which none matched, or the run ended at an iteration that matched nothing and
+the walk is over. So it copies nothing. $\square$
+
+The sum in 3 is over starts, not over evaluations. It is the term that *Calls
+of scan-only rules* has already for the first evaluation of a rule at each
+position, whose activations the evaluations that it excepts make again. The
+images of 2 would not do there: $\mathcal{P}$ keeps no record, so it walks from
+$p$ again in each evaluation of the rule.
+
+The argument uses these properties of the records:
+
+- a walk takes at most one record, or records that answer disjoint parts of it,
+  and each is exact, (R1), for 1 and 2;
+- a walk that copies stores a whole run of its own start, which every later walk
+  from that start resumes whole before it looks for a record of the site, for 3.
+
+Both bounds are by the lengths of the walks without records, which the conditions
+of the class bound, and not by the units of the parse. A walk at $p$ that takes a
+record can evaluate a constant number of iterations and copy $\ell(W)$. Where a
+record answers only walks from the start of the walk that made it, as at a scan
+site, a parse from scratch evaluates the first walk from each start in full, so
+the sum in 3 is at most the iterations that it evaluates. Records that answer
+walks from other starts break that comparison. The records of run sites do so:
+with `("a" "b"?)* "!" / "a"` evaluated at each position of a run of `a`, the
+units are linear, and the copies of the backends that lay out the iterations of
+a run site quadratic. Records of a scan site inside a walk would do the same with
+`[x]* "!" / "x"` on every backend that copies the characters taken. A grammar
+of this kind is no counterexample to 2 or 3, whose bounds are quadratic there
+too. But a condition that accepted it on account of its records would need walks
+that share what they take, for typed values too, or a count of the copies.
+
+The claim does not bound the reuse of a whole run. The engine and the `Parse` of
+a generated Go parser reuse a run in work logarithmic in its length. The
+`ParseValue` of a generated Go parser and a generated TypeScript parser take a
+step for each iteration, and each later walk from one start in 3 does so again.
+No unit counts that work; step 6 of [Open Steps](#open-steps) names it.
+
 The growth steps themselves remain. By *Calls in a context of growths* and
 *Growths inside a step*, apart from *Open parts of the kept steps*, the steps of the growths that are not outer are
 charged to the outer growths whose families hold them, to the input that those
@@ -22250,9 +22348,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    recorded iterations it reuses, the errors it publishes and the text it
    joins. Reaching it leaves these obligations: bound $G_j$, $Q_j$ and
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
-   bound the work of the whole reuses, which a repetition that is evaluated
-   again from one start in one parse repeats, at one step for each iteration
-   of the run on a backend that takes them one at a time;
+   bound the work of reusing one run whole again, which a repetition that is
+   evaluated again from one start in one parse repeats, at one step for each
+   iteration on a backend that takes them one at a time (*Copies of resumed
+   walks* in Lemma 5 bounds what a walk copies otherwise, and not this);
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its
    distance; prove the units claim, that the counted units of a Document parse
