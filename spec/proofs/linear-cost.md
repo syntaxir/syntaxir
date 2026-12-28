@@ -870,7 +870,7 @@ single character without an upper bound outside the reused skips and the
 `#stream` repetitions, in the engine or in a generated parser. A parse that
 walks such a site is covered, with the site among the sources without
 records: its successful iterations are in $A_u$ of Lemma 17, and their bound
-rests on the count of Lemma 4, under the hypotheses (H2) of
+rests on the count of Lemma 4, under the hypothesis (H2) of
 [Open Steps](#open-steps). Where such a site keeps records, as a
 scan site does in every implementation, part 3 of Lemma 17 bounds the steps
 that its walks make outside their iterations, from (R3′).
@@ -20190,7 +20190,7 @@ insertion. A repetition of a single character without an upper bound
 outside the reused skips and the `#stream` repetitions, in any
 implementation, is not shown to be recorded, so for a
 parse that walks one the bound rests on the count of Lemma 4 for
-that repetition, under the hypotheses (H2) of [Open Steps](#open-steps).
+that repetition, under the hypothesis (H2) of [Open Steps](#open-steps).
 
 The theorem rests on Lemmas 4 and 5, which are outlines, and on Lemma 6,
 which is proved given step 1 of [Open Steps](#open-steps). For the sources
