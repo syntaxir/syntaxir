@@ -28,6 +28,11 @@ func visitCases() []visitCase {
 	nestedInput := func(n int) string { return strings.Repeat("(", n) + strings.Repeat("b", n) }
 	two := func(n int) string { return strings.Repeat("b", n) + ";" + strings.Repeat("a", n) }
 	one := func(n int) string { return strings.Repeat("a", n) }
+	// The elements of $x hold a list that holds itself once for each of its elements.
+	largeNodes := func(typ string) string {
+		return "@start\nrule main = x:((y:d \";\")*) => $x.(" + typ + ")\nrule d = l:\"a\"* => map($l, (e) => $l)\n"
+	}
+	largeInput := func(n int) string { return strings.Repeat("a", n) + ";" }
 	const list = "node[[]node[string]]"
 	return []visitCase{
 		// Every level of a recursion visits the list that the levels pass on.
@@ -142,6 +147,14 @@ func visitCases() []visitCase {
 			class: linear, input: func(n int) string { return strings.Repeat("aaa;", n) }},
 		{name: "cast of a list built once", src: "@start\nrule main = x:\"a\"* => $x.(" + list + ")\n",
 			class: linear, input: one},
+		// A cast to an optional, a node or a join of a list type whose elements have no list type in
+		// them examines the elements of the list alone, whatever the elements hold.
+		{name: "cast to an optional node of a list of large nodes", src: largeNodes("*node[[]node[_]]"),
+			class: linear, input: largeInput},
+		{name: "cast to a node of a list of large nodes", src: largeNodes("node[[]node[_]]"),
+			class: linear, input: largeInput},
+		{name: "cast to a join with a node of a list of large nodes", src: largeNodes("node[[]node[_]] | int"),
+			class: linear, input: largeInput},
 		{name: "cast to a list of any elements on each level", src: nested("=> $v.(node[[]_])"),
 			class: linear, input: nestedInput},
 		{name: "cast to a named node type on each level",
@@ -187,13 +200,22 @@ func TestCastStepDegree(t *testing.T) {
 	}
 }
 
-// TestCastNodeDegree checks that the size of a node counts the list of a repetition in it that no
-// capture names, and not only the values of the calls in the repetition.
+// TestCastNodeDegree checks the size degree of values that no capture names: the size of a node
+// counts the list of a repetition in it, and not only the values of the calls in the repetition, and
+// a rule of a recursion that has no action holds the value of its call on the recursion once.
 func TestCastNodeDegree(t *testing.T) {
-	c := visitClass(t, "@start\nrule main = x:(r* \";\") => $x.(node[(node[[][]node[[]node[string]]], _)])\n"+
-		"rule r = l:\"a\"+ \",\" => map($l, (e) => $l)\n")
-	if got := max(c.Degree, c.WitnessedDegree); got != 3 {
-		t.Errorf("class %v, degree %d, want 3\ncauses %v", c.Class, got, c.Causes)
+	for _, g := range []struct{ name, src string }{
+		{"repetition in a node", "@start\nrule main = x:(r* \";\") => $x.(node[(node[[][]node[[]node[string]]], _)])\n" +
+			"rule r = l:\"a\"+ \",\" => map($l, (e) => $l)\n"},
+		{"recursion without an action", "@start\nrule main = x:r => $x.([]node[[]node[string]])\n" +
+			"rule r = \"(\" r \")\" / d\nrule d = l:\"a\"* => map($l, (e) => $l)\n"},
+	} {
+		t.Run(g.name, func(t *testing.T) {
+			c := visitClass(t, g.src)
+			if got := max(c.Degree, c.WitnessedDegree); c.Class != complexity.ClassPoly || got != 3 {
+				t.Errorf("class %v, degree %d, want polynomial of degree 3\ncauses %v\nreasons %v", c.Class, got, c.Causes, c.Reasons)
+			}
+		})
 	}
 }
 
