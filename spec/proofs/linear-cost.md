@@ -15137,16 +15137,28 @@ touched growth. Go down from $d$ to the first child that does not end as its
 mate does, and so on, to a read $\rho$.
 
 - Let the way pass a growth. Then $\rho$ is across, and $d$ is touched. Let
-  $c$ be the last touched child of $z$ that ends before $y_0$ starts. By 2 it
+  $c$ be the touched evaluation in $\tau$ that ends last before $O$ starts, and
+  the outermost of those that end together; there is one, since $d$ ends before
+  $O$ starts. The parent of $c$ starts at $p$, as $c$ does, and holds the low read
+  of $c$, so it is touched or is the body evaluation of $\tau$. By the choice of $c$
+  it does not end before $O$ starts, so it holds $O$. It is no growth: $c$ would be
+  one of its steps, and $O$ would lie in a later step of a touched growth inside
+  $\tau$, against the choice of $J$. By 2 $c$
   fails, matches nothing or has a barred match. If it is barred, what
   follows it is barred by (iii). If it fails, it is a unit $D$ as in the
   proof of 2, and if it matches nothing, the descent there gives such a unit
   or a call of a quiet leader. $O$ lies in the continuation of $D$, or in what
-  follows that call or $c$. If a shared call holds the $\kappa$ of $D$, the
-  continuation evaluates the call after $D$, as $D$ did, and with it a touched
-  evaluation; by the choice of $c$ it does not end before $y_0$ starts. So it
+  follows that call or $c$. Let a shared call hold the $\kappa$ of $D$. The
+  symbols that the continuation passes before it are shared too, and $D$ evaluated
+  them before $\kappa$, so $O$ does not lie in one, by the freshness of $\beta'$. So
+  the continuation evaluates the call before $O$ starts, or as an evaluation that
+  holds $O$ or is $O$. That evaluation takes the steps that the call took in $D$, so
+  it is touched, and it starts after $D$. It does not lie in $c$: it would lie in the body
+  that holds $D$, after the last touched child that the descent took there. So it
+  starts after $c$ ends. By the
+  choice of $c$ it does not end before $O$ starts. So it
   holds $O$ or $O$ is it, and $D$ evaluated $O$ at the same place in it before,
-  against the freshness of $\beta'$. If none does, 1 holds of $D$, and
+  against the freshness of $\beta'$. If no shared call holds $\kappa$, 1 holds of $D$, and
   $\beta'$ lies in a call or a repetition that $D$ evaluated before $\kappa$,
   against its freshness as well.
 - Let the way pass no growth. Then $\rho$ is direct, and the way consists of
@@ -16110,10 +16122,11 @@ steps before it. These hold here.
   `K` evaluated is in a lookahead, which makes no left call, and the two evaluations of
   a shared call read the same growths. So the proof of 3 applies, and $\beta$ would not be
   new. The same holds of the shared call that holds the $\kappa$ of $D$: the
-  continuation evaluates it so that it does not end before the evaluation $y_0$ there
-  starts, so it holds $\beta$, and $D$ evaluated it before.
+  continuation evaluates it, and by the choice of $c$ there it does not end before $O'$
+  starts, so it is $O'$ or holds it, and holds $\beta$, and $D$ evaluated it before.
 - *The innermost touched growth.* The innermost evaluation that holds $O'$ and a read of
-  $s$ that ended before it is no growth, and neither is the parent of $y_0$: $\beta$ would
+  $s$ that ended before it is no growth, and neither is the parent of $y_0$ or that of
+  $c$: $\beta$ would
   lie in a step after the first of a touched growth inside $\tau$, against the choice of
   $J$.
 
