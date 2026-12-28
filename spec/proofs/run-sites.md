@@ -419,16 +419,19 @@ apart for each, and decides only which walks look).
 Every record stored by $\sigma$ at $s$ equals $\mathrm{Rest}(s)$ without the failure, which a walk
 that takes the record derives again. A walk that takes the record at its $T$-th iteration ends where the
 walk that went on from there would end, with the same outcome, farthest failure and expectations,
-examined range, count and elements. No node that a record holds is changed after the record is made.
+examined range and count, and with the same elements if it matched $c_{\min}$. A record of fewer than
+$c_{\min}$ characters holds no elements. No node that a record holds is changed after the record is made.
 
 *Proof.* A walk of $\sigma$ that began at $s$ stores a record when it ends at $q$ after it matched at
-least $T$ characters, whether or not it matched $c_{\min}$, and only if the input it examined, up to just after $q$, is available (the parse
-has all of its input, or that range lies in the part of a stream that is loaded; the input is filled up
-to each character before it is examined, so the second always holds unless the input has ended, and the
-test only guards that). The iterations it ran are those of the definition, so the record holds
+least $T$ characters, whether or not it matched $c_{\min}$, and only if the input it examined, up to
+just after $q$, is available (the parse has all of its input, or that range lies in the part of a stream
+that is loaded; the input is filled up to each character before it is examined, so the second always
+holds unless the input has ended, and the test only guards that). The iterations it ran are those of the definition, so the record holds
 $q = \mathrm{end}(s)$, the count $k$ of characters it matched (not $q - s$), the range it examined (the
 first $T$ iterations and the rest, whose union is the range of $\mathrm{Rest}(s)$) and the elements it
-built, which are $\mathrm{Rest}(s)$'s. The availability condition makes $q$ the same on any longer prefix
+built, which are $\mathrm{Rest}(s)$'s, unless $k < c_{\min}$. Then it needs none: only walks of
+$\sigma$ from $s$ take the record, $c_{\min}$ belongs to $\sigma$, and so each of them matches
+$k < c_{\min}$ characters and fails. A walk from $s' < s$ looks up the record of $s'$ alone. The availability condition makes $q$ the same on any longer prefix
 of a stream: the character at $q$ is in the loaded input, so it is not in $C$ whatever follows. This
 proves the first claim.
 

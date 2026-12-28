@@ -2769,7 +2769,7 @@ interface RunCold {
 const SCAN_HOT_SPAN = 16;
 
 // ScanRecord is the record of a walk of a scan site: where it ended, how many characters it matched
-// and, for a walk that builds a value, its elements.
+// and, for a walk that builds a value and reached the minimum of its repetition, its elements.
 interface ScanRecord {
   end: number;
   count: number;
@@ -4435,9 +4435,11 @@ export class Parser {
     return 0;
   }
 
-  // scanEnd ends a value-free walk of the scan site that began at start, matched count characters (at
-  // least SCAN_HOT_SPAN) and ended at the position: unless it took the rest from a record, it records
-  // itself if the site is hot and notes that it walked if not.
+  // scanEnd ends a walk of the scan site that began at start, matched count characters (at least
+  // SCAN_HOT_SPAN), ended at the position and leaves no elements: it builds no value, or it matched fewer
+  // characters than the minimum of its repetition. Unless it took the rest from a record, it records
+  // itself if the site is hot and notes that it walked if not. Only walks from start take the record, and
+  // they fall short of the minimum too, so none reads the elements that it lacks.
   scanEnd(site: number, start: number, count: number): void {
     if (this.scanHit) return;
     if (this.scanHotNow) this.scanStore(site, start, { end: this.pos, count, examined: this.scanExaminedEnd(), kids: null });

@@ -185,8 +185,9 @@ node of the gathered values.
   record (`flow.skipKids`) ([Run Sites](../runtime/parsing.md#run-sites)).
 - A **scan site**, a repetition of one character without a maximum or a scope of its own, takes the rest of a walk from
   a record or records itself (`flow.scanReach`, `flow.scanEnd`, `flow.scanKids`)
-  ([Scan Sites](../runtime/parsing.md#scan-sites)). A walk that matched fewer characters than the minimum ends with the
-  same operations before the repetition fails, so that it leaves its record and the input it examined.
+  ([Scan Sites](../runtime/parsing.md#scan-sites)). A walk that matched fewer characters than the minimum drops its
+  elements and ends with `flow.scanEnd` before the repetition fails, so that it leaves its record and the input it
+  examined.
 - A repetition that a Document parse **resumes**, lowered with Resume, decides once whether the walk resumes its run
   (`flow.resumeOn`); a resuming walk reuses the elements of the run that its record holds (`flow.resumeNext`), evaluates
   each other element between `flow.resumeBegin` and `flow.resumeEnd`, and records the run when it matched

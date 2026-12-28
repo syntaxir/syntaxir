@@ -734,18 +734,12 @@ func (b *Builder) scanSiteList(m state.Matcher, elemValue func(*state.Parser, *v
 				break
 			}
 		}
-		if !build {
+		if !build || count < min {
+			p.TruncateKids(base)
 			if count >= span {
 				p.FinishScan(site, start, count, hot, hit, hw0)
 			}
 			return nil, count >= min
-		}
-		if count < min {
-			if count >= span {
-				p.FinishScanKids(site, start, base, count, hot, hit, rec, hw0)
-			}
-			p.TruncateKids(base)
-			return nil, false
 		}
 		if count >= span {
 			return p.FinishScanList(site, start, base, count, hot, hit, rec, hw0), true

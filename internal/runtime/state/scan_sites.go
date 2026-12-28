@@ -11,7 +11,10 @@ import (
 // The walk of a scan site from a position ends at a position and examines input up to a position that
 // depend on the position and the input alone. A scan site keeps at most one record for each walk, at
 // the start of the walk: where it ended, the input range it examined and, for a walk that builds a
-// value, the elements. It records nothing for the positions inside the walk. The site is cold, as a
+// value and reached the minimum of its repetition, the elements. It records nothing for the positions
+// inside the walk. A record without elements never answers a walk that needs them: a walk takes only
+// the record of its own start and has the minimum of its site, so it falls short as the recorded one
+// did. A walk that starts earlier passes the start of the record and walks on. The site is cold, as a
 // run site is (RunHot, RunWalked), until its walks have walked the same input again. A walk that
 // reaches its ScanHotSpan-th character at a hot site looks for the record of its start: it takes the
 // rest from the record, or walks on and records itself.
@@ -120,8 +123,9 @@ func (p *Parser) EndScanWalk(site, start, count int, kids []*valueimpl.Node, hot
 	p.Hw = max(hw0, p.Hw)
 }
 
-// FinishScan ends a walk of a scan site that builds no value and reached its ScanHotSpan-th iteration
-// (see FinishScanList).
+// FinishScan ends a walk of a scan site that reached its ScanHotSpan-th iteration and leaves no
+// elements: it builds no value, or it matched fewer characters than the minimum of its repetition (see
+// FinishScanList).
 func (p *Parser) FinishScan(site, start, count int, hot, hit bool, hw0 int) {
 	p.EndScanWalk(site, start, count, nil, hot, hit, hw0)
 }
@@ -130,24 +134,18 @@ func (p *Parser) FinishScan(site, start, count int, hot, hit bool, hw0 int) {
 // character: it returns the list of the elements, those of the record if the walk took the rest from
 // it, and records the walk if the site is hot and the walk did not.
 func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) *valueimpl.Node {
-	kids := p.FinishScanKids(site, start, base, count, hot, hit, rec, hw0)
-	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
-	nd.InitElems(kids)
-	return p.NewNode(nd)
-}
-
-// FinishScanKids is FinishScanList without the node of the list: it returns the elements. A walk that
-// falls short of the minimum of its repetition ends with it too.
-func (p *Parser) FinishScanKids(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) []*valueimpl.Node {
 	var kids []*valueimpl.Node
 	if hit {
-		p.TruncateKids(base)
+		clear(p.KidStack[base:])
+		p.KidStack = p.KidStack[:base]
 		kids = rec.Kids()
 	} else {
 		kids = p.Kids(base)
 	}
 	p.EndScanWalk(site, start, count, kids, hot, hit, hw0)
-	return kids
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	nd.InitElems(kids)
+	return p.NewNode(nd)
 }
 
 // flowScan is the walk of a scan site of a Flow body that has reached ScanHotSpan characters, from
@@ -178,8 +176,8 @@ func (p *Parser) ScanReach(site, start, count int) int {
 	return count
 }
 
-// ScanEnd is flow.scanEnd: it ends a value-free walk of the scan site that began at start and
-// matched count characters, at least ScanHotSpan, as FinishScan does.
+// ScanEnd is flow.scanEnd: it ends a walk of the scan site that began at start and matched count
+// characters, at least ScanHotSpan, and leaves no elements, as FinishScan does.
 func (p *Parser) ScanEnd(site, start, count int) {
 	w := p.scan
 	p.scan = flowScan{}
@@ -197,5 +195,13 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	}
 	w := p.scan
 	p.scan = flowScan{}
-	return p.FinishScanKids(site, start, base, count, w.hot, w.hit, w.rec, w.hw0)
+	var kids []*valueimpl.Node
+	if w.hit {
+		p.TruncateKids(base)
+		kids = w.rec.Kids()
+	} else {
+		kids = p.Kids(base)
+	}
+	p.EndScanWalk(site, start, count, kids, w.hot, w.hit, w.hw0)
+	return kids
 }
