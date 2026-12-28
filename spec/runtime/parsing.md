@@ -1649,7 +1649,9 @@ The conditions below use these action expressions.
   one more than the degree of what one level of the recursion adds, when each
   of them holds the value of each call on the recursion at most once: as a
   capture not made in a positive lookahead that is read once, outside
-  lambdas or as the list of such a lambda over a repetition. Such a value is
+  lambdas or as the list of such a lambda over a repetition, or, in a rule
+  without an action, as the value of its match or a member of it, where the
+  call needs no capture, as that of `r` in `"(" r ")"`. Such a value is
   a tree whose nodes are distinct matches, at most a constant times n of
   them. Otherwise their size degree is not known.
 - A value **holds** another when it is that value, passes it on, or builds a
