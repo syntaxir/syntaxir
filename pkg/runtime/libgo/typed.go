@@ -841,7 +841,7 @@ type TRule struct {
 	// rule without one.
 	top *TRule
 	// strict is the typed rule of the same name in the typed table of the strict program, which the
-	// strict pass of a typed parse runs instead (SetTStrict, forStrict); nil for a grammar whose strict
+	// strict pass of a typed parse runs instead (SetTStrict, forPass); nil for a grammar whose strict
 	// pass runs the rules of its program, and in the typed table of the strict program itself.
 	strict *TRule
 }
