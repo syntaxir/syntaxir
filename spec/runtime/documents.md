@@ -588,8 +588,9 @@ and its memory limit ([Checks and
 Interruptions](parsing.md#checks-and-interruptions)), as a unit does,
 without charging it.
 
-A parse resumes a record of the previous parse at most once: resuming it removes
-it from the records that the parse can resume.
+A parse resumes a record across one edit at most once: resuming it removes it
+from the records that the parse can resume. A record that a parse resumes whole
+stays, so it can resume the same record whole any number of times.
 
 This work of growing storage is a function of lengths and of the operations of the parse: the capacity that
 earlier parses left in storage that the Document keeps for its next parse
