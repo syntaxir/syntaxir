@@ -544,7 +544,12 @@ same paragraph. In a Document, an entry carried over an edit is sound by
 [Lemma 2](documents.md#lemma-2-carried-entries) of the Documents proof, and an
 evaluation that resumed a run before it stored its entry leaves the outcome that
 evaluating the iterations leaves, by
-[Lemma 3](documents.md#lemma-3-resumed-runs) of that proof. $\square$
+[Lemma 3](documents.md#lemma-3-resumed-runs) of that proof. What the two lemmas
+assume of the entries and of the evaluations that completed before is what the
+induction of the
+[Documents theorem](documents.md#theorem-document-parses-equal-fresh-parses)
+carries from parse to parse, and it covers the threshold entries as it covers
+the other entries of a memoized parse. $\square$
 
 The theorems of [Memoization](memoization.md), [Errors](errors.md) and
 [Streaming](streaming.md) hold with these entries, as those proofs
