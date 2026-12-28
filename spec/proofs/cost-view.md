@@ -584,8 +584,9 @@ makes, with its records and threshold entries, without the walk cost of reused
 skips, and less the values that actions build from
 [reshaped](#rewrites-that-change-values) values. Then $S^R_G$ is at most a
 constant times $K (L + 1) \hat{n}$, with the $K$ and the $L$ of the [Linear Cost
-theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a constant times the
-number $N_G$ of the calls of leaf rules that the parse of $G$ makes. This rests
+theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a constant times
+$(L + 1) N_G$, where $N_G$ is the
+number of the calls of leaf rules that the parse of $G$ makes. This rests
 on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
 the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
 (R4′), which the records of their sites give. For the threshold rules that are
@@ -605,15 +606,15 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
 1. *One evaluation for each start.* Let $T$ be the set of the pairs $(\rho, s)$
    such that the parse of $G$ evaluates a call of $\rho$ from $s$. By (R4) and
    (R4′), all but a constant number of the evaluations from one start cost at
-   most a constant each, and each of the others at most a constant factor of the
-   first evaluation from that start without records and entries. This holds as
+   most a constant times $L + 1$ each, and each of the others at most a constant
+   factor of the first evaluation from that start without records and entries. This holds as
    well when the values that $S^R_G$ leaves out are left out of both: an evaluation
    makes only steps that the evaluation without records and entries makes, and at
    most a constant number more for each walk or call that a record or an entry
    answers, for each iteration that a record answers and for each that it
    evaluates, so the same comparison holds of
    the steps outside those values. So
-   $$S^R_G \le c \cdot N_G + c \sum_{(\rho, s) \in T} F_G(\rho, s).$$
+   $$S^R_G \le c (L + 1) \cdot N_G + c \sum_{(\rho, s) \in T} F_G(\rho, s).$$
 2. *The starts are those of the view.* By Lemma 4, each $(\rho, s) \in T$ is the
    key of a call of $\rho$ that the reference parse of $V$ evaluates. At one
    position the starts of $\rho$ number at most a constant, the level
@@ -658,7 +659,16 @@ The constants depend only on $G$, which proves the claim. $\square$
 The calls that $N_G$ counts are in the cost that the theorem below bounds. A
 leaf rule makes no call, so each call of a leaf rule but the one where the parse
 begins costs at least 1 in a caller that is no leaf rule, and
-$N_G \le C'_G - S_G + 1$.
+$N_G \le C'_G - S_G + 1$. The same holds with each operation on a value, a
+copying operation included, counted as one step whatever the length of the value.
+The theorem below holds in that reading too, with the same $A$: the steps that
+$G_i$ makes and $G_{i+1}$ does not are evaluations again of expressions that
+$G_{i+1}$ evaluates in the same states, which make the same steps, or a number of
+steps that no length of a value enters. The Linear Cost theorem in that reading
+bounds $C_V - S_V$, and so $N_G$, by a constant times $K \hat{n}$ under its
+hypotheses: only the local cost and the work on values and keys bring the factor
+$L + 1$ into its bound. So $S^R_G$ keeps the form $K (L + 1) \hat{n}$ of that
+theorem.
 
 The Linear Cost theorem bounds $C_V - S_V$ although a rewrite can leave the body
 of a scan-only rule in a form that has no scan site. Let a parse of $V$ keep a
