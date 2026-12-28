@@ -631,6 +631,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 			if parts, ok := k.partsOf(t, tc); ok {
 				c.held, c.reads = k.readsOf(parts, tc, mode), k.coveredBy(parts, tc)
 			}
+			c.held, c.reads = c.held.eachTime(t, tc), c.reads.eachTime(t, tc)
 			c.sum = max(c.sum, p.sum)
 			c.outer = c.outer || tc.repeat && p.outside && p.large
 			c.unbounded = true
@@ -656,6 +657,7 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 		// consume.
 		c.look = c.look || k.lookCaptures(tc.rule)[name] && c.unbounded
 		c.outer = tc.repeat && c.unbounded
+		c.held, c.reads = c.held.eachTime(t, tc), c.reads.eachTime(t, tc)
 		return c
 	}
 	switch t := t.(type) {
@@ -735,6 +737,11 @@ func (k *classifier) sizeOf(t core.ActionExpr, tc actionCtx, mode sizeMode) cont
 	default:
 		return k.sizeOfAny(t, tc)
 	}
+	if _, isVar := t.(*core.VarRef); isVar {
+		c.held, c.reads = c.held.eachTime(t, tc), c.reads.eachTime(t, tc)
+	} else if m, isMember := t.(*core.Member); isMember {
+		c.held, c.reads = c.held.eachTime(m, tc), c.reads.eachTime(m, tc)
+	}
 	return c
 }
 
@@ -767,44 +774,6 @@ func (k *classifier) varBinds(v string) []varBind {
 // environment bound.
 var varReadsOn = true
 
-// varSize describes the size of the value that a read of the variable v in the rule of tc holds:
-// the value of the variable, and what the values bound by the bindings that can reach the read
-// hold, which are its bindings earlier in the rule that reads it and its bindings in every rule
-// that can call that rule, directly or indirectly. What a binding binds is measured in the rule of
-// the binding, so that a call on a recursion with it is a call on a recursion with that rule.
-func (k *classifier) varSize(v string, tc actionCtx, mode sizeMode) content {
-	c := content{vars: true}
-	k.eachBinding(v, tc, func(b varBind) {
-		d := k.sizeOf(b.n.Action, actionCtx{rule: b.rule}, mode)
-		if tc.pred == core.Node(b.n) && !k.inRepetition(b.n, b.rule) {
-			// A binding outside a repetition binds once for each match of its rule, so what it reads of
-			// its variable holds no value of a call of this match that it bound itself.
-			d.held = nil
-		}
-		c.add(d)
-	})
-	return c
-}
-
-// eachBinding calls f with each binding of the variable v that can reach a read of it in the rule
-// of tc, unless a read of v is being followed.
-func (k *classifier) eachBinding(v string, tc actionCtx, f func(b varBind)) {
-	if !varReadsOn || k.readingVars[v] {
-		return
-	}
-	if k.readingVars == nil {
-		k.readingVars = map[string]bool{}
-	}
-	k.readingVars[v] = true
-	defer delete(k.readingVars, v)
-	for _, b := range k.varBinds(v) {
-		if from, to := k.holder(b.rule), k.holder(tc.rule); from != to && !k.reachable(from)[to] && !k.reachable(b.rule)[tc.rule] {
-			continue
-		}
-		f(b)
-	}
-}
-
 // holder returns the rule as written that holds rule: the rule itself, or the rule that holds the
 // inline action that a hidden rule stands for.
 func (k *classifier) holder(rule string) string {
@@ -819,7 +788,7 @@ func (k *classifier) holder(rule string) string {
 func (k *classifier) sizeOfPart(t core.ActionExpr, tc actionCtx, mode sizeMode) content {
 	c := k.sizeOfAny(t, tc)
 	if parts, ok := k.partsOf(t, tc); ok {
-		c.held = k.readsOf(parts, tc, mode)
+		c.held = k.readsOf(parts, tc, mode).eachTime(t, tc)
 	}
 	return c
 }
@@ -949,6 +918,9 @@ func (k *classifier) inLook(t core.ActionExpr, tc actionCtx) bool {
 			return p.look
 		}
 		return k.lookCaptures(tc.rule)[name]
+	}
+	if v, ok := t.(*core.VarRef); ok {
+		return k.varSize(v.Name, tc, textSize).look
 	}
 	if m, ok := t.(*core.Member); ok {
 		if k.inLook(m.X, tc) {
