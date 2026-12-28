@@ -150,9 +150,9 @@ on the reference machine replaces them.
   source and low power mode, the thermal state, the benchtime, the rounds, the arms, the SHA-256 of each arm's binaries
   and of the generated parsers, the lock and window held, the load before and after, the power readings before and
   after with the power check, and the A/A judgment.
-- **CPU budget.** Timed runs, like every job of the scripts, stay within the machine's CPU budget, `SXIR_CPU_BUDGET`
-  (default the number of CPUs less 4), so that they never take the machine to 100%: the exclusive lock runs them with
-  `-p 1` and `GOMAXPROCS` at the budget, 14 on the 18-core M5 Max, so Go benchmark names end in `-14`, and at
+- **CPU budget.** Timed runs stay within the number of CPUs less 4 (and within `SXIR_CPU_BUDGET` when that is set
+  lower), so that they never take the machine to 100%: the exclusive lock runs them with
+  `-p 1` and `GOMAXPROCS` at that number, 14 on the 18-core M5 Max, so Go benchmark names end in `-14`, and at
   `nice -n 10`. Benchmarks and probes that set `GOMAXPROCS=1` themselves are unchanged. Results timed before the budget
   ran with every core, and compare only with each other.
 - **Exclusive window.** Timed runs are made only on the reference machine (Apple M5 Max) in a declared measurement
@@ -282,7 +282,7 @@ go run ./cmd/timed stale -main ../syntaxir -since 2026-12-01
 ### The Reference Machine
 
 The reference machine is an Apple M5 Max (darwin/arm64, 18 cores), the host of timing runs, which run with
-`GOMAXPROCS` at the CPU budget, 14. The time budget of the default test tier in [Development](development.md#test-tiers)
+`GOMAXPROCS` at the CPUs less 4, 14. The time budget of the default test tier in [Development](development.md#test-tiers)
 is measured there, with a warm build cache. The snapshot above and the other results measured on an Apple M3 Max
 come from an earlier reference machine; they are not compared with results of the M5 Max, which replace them as timed
 runs are made.

@@ -55,7 +55,7 @@ by hand. `all` is for a release. New slow tests go to the long tier (`sxir_long`
 Export one absolute `SXIR_AGENT_STATE` for every lane on the machine (required), so that all
 share one queue and one set of worktrees. `-h` prints usage. Heavy runs go through the queue only.
 Every queued job and gate counts in one machine-wide memory budget (`SXIR_MEM_BUDGET_GB`,
-default 44) and CPU budget (`SXIR_CPU_BUDGET`, default the CPUs less 4; one heavy job plans at most
+default 44) and CPU budget (`SXIR_CPU_BUDGET`, default the CPUs; one heavy job plans at most
 all but 4 GiB and 2 threads of them). A queued job starts when the dispatcher releases it (the
 `queue-dispatcher` agent, `queue-dispatch` skill) and it fits. A gate's `fmt` step
 only reads files and runs outside the queue. A command that

@@ -168,7 +168,7 @@ def collect(a):
         seen = now - int(os.stat(os.path.join(queue, "dispatcher")).st_mtime)
     except OSError:
         seen = None
-    total = a.ncpu - 4
+    total = a.ncpu
     if a.cpu_budget.isdigit() and int(a.cpu_budget) > 0:
         total = int(a.cpu_budget)
     total = min(max(total, 1), a.ncpu)

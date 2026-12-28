@@ -47,7 +47,9 @@
 #                         budget / this binaries at once
 #   SXIR_MEM_PROCS        overrides that count (the -p and the GOMEMLIMIT share)
 #   SXIR_CPU_BUDGET       the threads a job keeps busy at most, -p times GOMAXPROCS (default the
-#                         number of CPUs less 4, so that the machine stays usable)
+#                         number of CPUs; the jobs run at nice 10, so that the machine stays usable). A job
+#                         that runs alone, a timed run among them, has at most the number of CPUs less 4,
+#                         so that no single command takes every CPU and timed runs keep their GOMAXPROCS
 #   SXIR_CPU_COUNT        the number of CPUs of the machine, in place of the system's count (the tests of
 #                         the queue pin it, so that they size the same machine on any host)
 #   SXIR_CPU_PER_TEST     the GOMAXPROCS one test binary is planned with (default 4): go runs at most
@@ -75,6 +77,9 @@ mg_cpu_count() {
 	case $n in '' | 0* | *[!0-9]*) die "SXIR_CPU_COUNT must be a decimal integer of at least 1, not '$n'" ;; esac
 	echo "$n"
 }
+# cpu_alone N: the most threads that a job running alone takes on a machine of N CPUs, N less 4 and at least 1. A
+# timed run takes them all as its GOMAXPROCS, so a change here makes new timings incomparable with the recorded ones.
+cpu_alone() { if [ "$1" -gt 5 ]; then echo $(($1 - 4)); else echo 1; fi; }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 mode=${1:-}
 case $mode in env | build | share | plan | reset-history) ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#//' >&2; exit 2 ;; esac
@@ -216,7 +221,7 @@ fi
 # than its limit is a hang, but a job's output says nothing of its progress (go test prints a package only when it
 # ends), so only time can tell.
 # cpumax is the most threads the job may take. Its class maximum, at most the total CPU budget, is heavy 12 (3
-# binaries of GOMAXPROCS 4), light 4 and alone the total; a job admitted as heavy plans at most the total less the CPU
+# binaries of GOMAXPROCS 4), light 4 and alone the number of CPUs less 4; a job admitted as heavy plans at most the total less the CPU
 # reserve of the light jobs (SXIR_CPU_LIGHT_RESERVE, default 2, kept when that leaves at least 2). A heavy or light command whose history holds runs
 # plans the 90th percentile (nearest rank) of the threads its runs kept busy, x, as the least share that keeps x
 # with a tenth of a thread more below 9/10 busy, int((x + 0.1) / 0.9) + 1: the percentile already keeps the runs that
@@ -233,10 +238,11 @@ if [ "$mode" = plan ]; then
 	key=${2-}; key=${key//$'\n'/ }; class=${3:-heavy}
 	case $class in heavy | light | alone) ;; *) die "plan takes the class heavy, light or alone, not '$class'" ;; esac
 	ncpu=$(mg_cpu_count) || exit 1
-	total=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
+	total=${SXIR_CPU_BUDGET:-$ncpu}
 	case $total in '' | *[!0-9-]*) die "SXIR_CPU_BUDGET must be a positive integer, not '$total'" ;; esac
 	[ "$total" -ge 1 ] || total=1
 	[ "$total" -le "$ncpu" ] || total=$ncpu
+	most_alone=$(cpu_alone "$ncpu")
 	light_gb=${SXIR_MEM_LIGHT_GB:-4}
 	declared=${SXIR_MEM_RESERVE_GB:-}
 	case $declared in '' ) ;; *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_RESERVE_GB must be a positive number of GiB, not '$declared'" ;; esac
@@ -318,7 +324,7 @@ if [ "$mode" = plan ]; then
 	case $lrsv_gb in '' | *[!0-9.]* | *.*.* | .*) die "SXIR_MEM_LIGHT_RESERVE_GB must be a number of GiB, not '$lrsv_gb'" ;; esac
 	cpu_rsv=${SXIR_CPU_LIGHT_RESERVE:-2}
 	case $cpu_rsv in '' | *[!0-9]*) die "SXIR_CPU_LIGHT_RESERVE must be a nonnegative integer, not '$cpu_rsv'" ;; esac
-	read -r res cpumax eclass lrsv <<< "$(awk -v RS_="$cpu_rsv" -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" '
+	read -r res cpumax eclass lrsv <<< "$(awk -v RS_="$cpu_rsv" -v B="$budget" -v P="$peak" -v L="$light_gb" -v D="$declared" -v Y="$typical" -v F="$floor_gb" -v C="$class" -v T="$total" -v R="$runs" -v RR="$rerun" -v SG="$small_gb" -v LR="$lrsv_gb" -v MA="$most_alone" '
 	function margin(p) { return int(p * 21 / 16) + 256 * 2 ^ 20 }
 	BEGIN {
 		gib = 2 ^ 30; b = int(B * gib)
@@ -328,7 +334,7 @@ if [ "$mode" = plan ]; then
 		else if (Y != "") { r = margin(Y); f = int((C == "light" ? L : F) * gib); if (r < f) r = f; if (r > b) r = b }
 		else if (C == "light") { r = int(L * gib); if (r > b) r = b }
 		else r = b
-		m = C == "alone" ? T : (C == "light" ? 4 : 12); if (m > T) m = T
+		m = C == "alone" ? MA : (C == "light" ? 4 : 12); if (m > T) m = T
 		if (C != "alone") {
 			n = 0
 			k = split(R, w, " ")
@@ -433,7 +439,7 @@ case " $flags " in
 esac
 # The CPU budget: the threads a job may keep busy, -p times each binary's GOMAXPROCS.
 ncpu=$(mg_cpu_count) || exit 1
-cpu=${SXIR_CPU_BUDGET:-$((ncpu - 4))}
+cpu=${SXIR_CPU_BUDGET:-$ncpu}
 case $cpu in '' | *[!0-9-]*) die "SXIR_CPU_BUDGET must be a positive integer, not '$cpu'" ;; esac
 [ "$cpu" -ge 1 ] || cpu=1
 [ "$cpu" -le "$ncpu" ] || cpu=$ncpu
@@ -441,8 +447,10 @@ cpu_per=${SXIR_CPU_PER_TEST:-4}
 case $cpu_per in '' | *[!0-9]* | 0) die "SXIR_CPU_PER_TEST must be a positive integer, not '$cpu_per'" ;; esac
 case ${GOMAXPROCS:-1} in '' | *[!0-9]* | 0) die "GOMAXPROCS must be a positive integer, not '$GOMAXPROCS'" ;; esac
 if [ "${2:-}" = timed ]; then
-	# A timed run measures one binary at a time with the machine's budget of threads.
+	# A timed run measures one binary at a time with the threads of a job that runs alone.
 	procs=1 soft=0
+	most_alone=$(cpu_alone "$ncpu")
+	[ "$cpu" -le "$most_alone" ] || cpu=$most_alone
 	timed_polls
 else
 	soft=1

@@ -51,8 +51,8 @@
 # whole budget (SXIR_MEM_ALONE=1) when that reservation would reach the most a shared job of its class may reserve. An
 # exclusive job is guarded and counted without the GOMEMLIMIT that memguard sets for the others, so that a timed run
 # measures the product's own GC, and its guards poll less often. Every job, exclusive ones included, keeps -p times
-# GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs less 4; an exclusive job runs -p 1 with
-# GOMAXPROCS at the budget) and runs its command at nice 10 (SXIR_CPU_NICE). When memory stopped the job for good, the
+# GOMAXPROCS within its CPU share of SXIR_CPU_BUDGET (default the CPUs; an exclusive job runs -p 1 with
+# GOMAXPROCS at the CPUs less 4) and runs its command at nice 10 (SXIR_CPU_NICE). When memory stopped the job for good, the
 # reason is the last line of its output and the exit status is 76. The job has a limit on its run time, its reruns
 # included and its queue waits left out (hack/memguard-lib.sh mg_deadline_begin): past it the watch stops the job,
 # which exits 77 and is never rerun. A job inside a reserved job (SXIR_MEM_RESERVED) keeps the outer reservation and

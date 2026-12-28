@@ -81,8 +81,8 @@
 # reservation (run_step), so the steps hold the budget only while they run and a step of another gate or a targeted
 # test runs beside them while the reservations fit. fmt and selftest, which compile and run no test, are no jobs: the
 # gate runs them itself, without waiting. Each such job is admitted only with the threads that its plan
-# gives it (SXIR_CPU_AT_PLAN, run_step). The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of CPUs
-# less 4): -p times each binary's GOMAXPROCS stays within it, the steps of a group that run at the same time split it
+# gives it (SXIR_CPU_AT_PLAN, run_step). The same environment keeps the gate within the CPU budget, SXIR_CPU_BUDGET (default the number of
+# CPUs): -p times each binary's GOMAXPROCS stays within it, the steps of a group that run at the same time split it
 # among them (hack/memguard.sh share), as the tags of hack/test-reference-tags.sh split their step's share, and a direct run's command runs at nice 10.
 #
 # The gate exports SXIR_MUTANTS_BASE (the base revision) for the tests that run mutants; see docs/development.md.

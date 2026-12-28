@@ -239,11 +239,14 @@ checks of the table above), are outside the ledger.
 ## CPU
 
 Every job of the scripts and every `hack/gate.sh` run also stays within a CPU budget,
-`SXIR_CPU_BUDGET` (default the number of CPUs less 4: 14 of 18 on the M5 Max), so that queued tests,
-gates and timed runs never take the machine to 100% and it stays usable. The CPU share of a job does
+`SXIR_CPU_BUDGET` (default the number of CPUs, 18 on the M5 Max). The shares are planned from the threads that
+the commands kept busy, and a job is rarely that busy for its whole run, so jobs that together hold every thread
+keep fewer CPUs busy on average; they can reach all of them for a short time, and nice 10 leaves the CPUs to
+the machine's other programs then. A job that runs alone, a timed run among them, takes at most the number of CPUs
+less 4 (14). The CPU share of a job does
 not depend on its memory. A job's class sets its maximum: a heavy job and a gate 12 threads (3
 binaries of `GOMAXPROCS` 4), a light job 4 threads, and a timed (exclusive) job or a rerun alone the
-whole CPU budget. Below the class maximum, the command's last runs plan it: each run's CPU time over
+number of CPUs less 4. Below the class maximum, the command's last runs plan it: each run's CPU time over
 its wall time, the threads it kept busy on average, goes into the history's `cpu` line with the share it
 had (the last 10 runs), and the plan takes the 90th percentile of them, x, and plans the least share that keeps x and a
 tenth of a thread more below 9/10 busy, `int((x + 0.1) / 0.9) + 1`, at least 2: the percentile already keeps the runs that needed more, and the
@@ -282,7 +285,7 @@ name neither, so the wrapper's `GOFLAGS` and `GOMAXPROCS` are the job's only set
 directly (the throttled checks of the table above) has no share and may set them. A test's
 `-parallel` follows `GOMAXPROCS`, and the compilers that go starts run at most `-p` at a time.
 Timed (exclusive) jobs are capped too: `-p 1`, so that one binary runs at a time, with `GOMAXPROCS`
-at the whole budget, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
+at the number of CPUs less 4, so their benchmark names end in `-14` on the M5 Max; benchmarks that set
 `GOMAXPROCS=1` themselves are unchanged.
 
 Parts of a job that run at the same time split its budget (`hack/memguard.sh share N`): the steps of

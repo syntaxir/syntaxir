@@ -7,7 +7,7 @@
 #   standing light on when light jobs start on arrival without a release of their own (release.sh --standing light on)
 #   window         the measurement window (benchwindow.sh), in which only a timed run starts
 #   budget         the memory and the CPU threads that the live reservations hold, of SXIR_MEM_BUDGET_GB (default 44) and
-#                  of the CPU budget (SXIR_CPU_BUDGET, default the CPUs less 4)
+#                  of the CPU budget (SXIR_CPU_BUDGET, default the CPUs)
 #   running        the jobs that hold a reservation: their class, share, time since the admission and to the deadline.
 #                  A holder without a queue record (seq -) registered none. "usually" is the median, over the last 10
 #                  runs of the same command, of the time a run took and of the threads it kept busy
