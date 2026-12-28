@@ -1505,7 +1505,9 @@ sites last for one parse. A parse with missing-token insertion keeps no records
 of scan sites.
 
 A parse with scan sites gives the result of a parse without them, with the same
-expectations and examined ranges. It counts at most the compute units of a
+expectations and examined ranges; where a document reuses iterations, whose
+recorded ranges can be larger than those of evaluating them, the examined ranges
+contain those of a parse that evaluates them. It counts at most the compute units of a
 parse without scan sites, since the records count none and a walk that takes
 one counts none for the characters it skips. A walk that starts at another
 position than a recorded start inside the same run does not reuse the record,
@@ -2820,10 +2822,11 @@ a repetition without an upper bound, outside the skips whose walks are
 character, and is no `#stream` repetition; its **recorded walks** are those at
 which no Document resumes a run. For a constant c_R ≥ 1:
 
-- (R1) a walk that takes a record leaves what the walk that evaluated its
-  remaining iterations would leave: the same end, outcome, examined range,
-  values, recovered errors and environment, so that the parse gives what it
-  gives without records;
+- (R1) a walk that takes a record leaves what it would leave if it evaluated
+  its remaining iterations and no record, entry or run answered anything in
+  them: the same end, outcome, values, recovered errors and environment, and an
+  examined range that contains the one that it would leave, so that the parse
+  gives what it gives without records;
 - (R2) the recorded walks of a site evaluate its element, in the whole parse
   and in both variants of its rule, at most c_R · (K_σ · n + W_σ)
   times, where W_σ is the number of its recorded walks, K_σ = 1

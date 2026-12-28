@@ -294,14 +294,17 @@ that resume a run and take a record* in Lemma 4 treats it.
 
 The proof assumes of every parse that its records are **exact**:
 
-- (R1) a walk that takes a record leaves what the walk that evaluated its
-  remaining iterations would leave: the same end, outcome, values, recovered
-  errors and environment, and an examined range that contains the one that
-  the walk would leave, so that the parse gives what it gives without records.
+- (R1) a walk that takes a record leaves what it would leave if it evaluated
+  its remaining iterations and no record, entry or run answered anything in
+  them: the same end, outcome, values, recovered errors and environment, and an
+  examined range that contains the one that it would leave, so that the parse
+  gives what it gives without records.
 
-The two ranges are equal in a parse that resumes no run. A record that a
-Document parse makes can stand for iterations that the walk reused from a run,
-whose recorded ranges can be larger than those that evaluating them would leave
+The range can be larger. A record can stand for iterations that took a result
+from an entry, whose range contains that of the evaluation and need not equal it
+((I2) of the [memoization proof](memoization.md)), and in a Document parse for
+iterations that the walk reused from a run, whose recorded ranges can be larger
+in the same way
 ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)). Only the
 decisions to reuse an entry or a run read a range; where a claim below bounds
 what an evaluation examines, it means the input that the evaluations inside it
@@ -416,7 +419,8 @@ shows, in a parse that resumes no run.
 It is not shown for the calls of $\mathcal{R}$ in an alternative that the
 parse skips by the next character, inside a lookahead that such a kept
 result observed, inside an iteration that a record that (R1) alone allows
-answers, and, in a Document parse, inside a call that the parse answers from
+answers, inside an iteration that any record answers in a parse that resumes
+runs, and, in a Document parse, inside a call that the parse answers from
 an entry of an earlier parse or an iteration that a resumed walk reuses: no
 claim here bounds those by the $K$ of the parse. In the class Linear both
 are at most the constant of Lemma 8, which holds in $\mathcal{R}$ as in
@@ -3080,8 +3084,10 @@ reuse iterations of a run, evaluate iterations and take a record of its site.
 1. Each iteration of $\mathcal{R}(W)$ is exactly one of these: the counterpart
    of an iteration that $W$ evaluates, the counterpart of one that $W$ reuses,
    or an iteration that the record which $W$ takes answers. The answered ones
-   are those from the position of the record on, and $W$ makes no iteration
-   after it, except the one test that ends a walk of a scan site.
+   are those from the position at which $W$ takes the record on, which at a scan
+   site is not the position that the record is stored under, and $W$ makes no
+   iteration after it, except the one test that ends a walk of a scan site,
+   which $W$ evaluates and the record does not answer.
 2. $W$ moves the parser only forward, starts no evaluation inside an iteration
    that it reuses or in the input that its record covers, and ends where
    $\mathcal{R}(W)$ ends, with the same outcome.
@@ -4392,9 +4398,10 @@ both are kept in every parse but one with missing-token insertion
 and not the iterations that a walk of a [Document](../runtime/documents.md)
 reuses, which count no unit. Then
 each link restarts at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations,
-apart from at most $22w$ evaluations of $r$ at $p$, and $2w$ more in a parse that
-resumes runs, each of which makes at most the
-activations of the first evaluation of $r$ at $p$ again, where $w$ is the
+with the greatest minimum $m$ of a scan site of $r$ in the maximum too in a
+parse that resumes runs, apart from at most $22w$ evaluations of $r$ at $p$, each
+of which makes at most the activations of its counterpart in $\mathcal{R}$, the
+same number for every evaluation of $r$ at $p$, where $w$ is the
 number of walks of sites that one evaluation of $r$ makes: the sum, over the
 repetitions without an upper bound in $r$, of the product of the upper
 bounds of the bounded repetitions around each. Each repetition without an upper bound in $r$
@@ -4415,31 +4422,36 @@ which (R3) bounds, and at most $T + 3$ steps for each walk of a scan site
 that takes a record: at most a fixed number, which is
 charged to the call that the link evaluates and Lemma 2 counts; each of the
 others, at most $22w$ in all ([Lemma
-8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first evaluation at $p$ again, with the
+8](run-sites.md#lemma-8-scan-only-rules)), makes at most the activations of its counterpart in $\mathcal{R}$, with the
 excess of Lemma 5 of that proof for the walks of scan sites and that of (R3)
 and the suffix copies for those of run sites.
 
 In a parse that resumes runs, take first the evaluations of $r$ at $p$ in which a
-walk resumes a record of the previous parse. The start of the walk decides
+walk resumes a record of the previous parse across an edit. The start of the walk decides
 which record that is, and a parse resumes such a record at most once
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
 so they are at most $2w$, for the $w$ walks of $r$ and those of its twin, and
-each evaluates only iterations that the first evaluation makes without records.
+each evaluates only iterations that its counterpart in $\mathcal{R}$ makes.
 In every other evaluation each walk either resumes nothing or resumes whole a
-run that this parse stored. The walks that resume nothing are bounded as above:
+run stored on this text, by this parse or by an earlier one. The walks that resume nothing are bounded as above:
 every site is hot from the start of a Document parse and every walk records from
 its first iteration ([Run Sites](../runtime/parsing.md#run-sites),
 [Scan Sites](../runtime/parsing.md#scan-sites)), so in each of the four modes the
 first walk from a start that resumes nothing and is long enough leaves a record
 of the start, which every later one in the mode takes, whatever the resumed
 walks recorded; that is one walk in a mode where the bounds above allow three
-and five. A walk that resumes a whole run evaluates at most one iteration, the
+and five, so at most $4w$ evaluations. A walk of a scan site that falls short of
+its minimum stores no record in such a parse, and evaluates fewer than $m$
+iterations. A walk that resumes a whole run evaluates at most one iteration, the
 attempt that ended the run: the text is the same, and the element reads its
-position and the input alone, so the attempt fails again. So the evaluation
+position and the input alone, so the attempt fails again. So the evaluations
+that the claim excepts are at most $2w + 4w$ in a parse that resumes runs, no
+more than $22w$, and every other one
 makes at most the activations that the claim states.
 
 So the links through the calls of $r$ at one position restart at most
-$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, plus at most $24w$
+$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, with $m$ in the maximum
+in a parse that resumes runs, plus at most $22w$
 whole evaluations at that position, which is what the claim above gives for
 a rule that calls no rule, and the call is shared in the sense of condition 2.
 
@@ -12651,8 +12663,9 @@ which none matched, or the run ended at an iteration that matched nothing and
 the walk is over. So it copies nothing. $\square$
 
 The sum in 3 is over starts, not over evaluations. It is the term that *Calls
-of scan-only rules* has already for the first evaluation of a rule at each
-position, whose activations the evaluations that it excepts make again. The
+of scan-only rules* has already for the evaluations that it excepts at each
+position, each of which makes at most the activations of its counterpart in
+$\mathcal{R}$. The
 images of 2 would not do there: $\mathcal{P}$ keeps no record, so it walks from
 $p$ again in each evaluation of the rule.
 
@@ -15538,12 +15551,20 @@ At the start of the parse, let the **retained size** $W$ be the sum of one plus
 the size of the key of each memo entry and the number of iterations of the run
 records. Let $G$ be the number of
 slots of the gap of the memo. Let $Q$ be the greatest length
-of a chain during the parse if it exceeds 32, and $0$ otherwise. Given Lemmas 4
+of a chain during the parse if it exceeds 32, and $0$ otherwise. Let $X$ be the
+number of iterations that the walks at which the parse may resume a run take
+from records of their sites, which are no activations of the parse. Given Lemmas 4
 and 5, the Document units number at most
 
-$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G + X \big)$$
 
-for a constant $c$.
+for a constant $c$. $X$ is at most a constant times the iterations of the walks
+of the parse $\mathcal{P}$ of *Families in every parse*, by *Suffix copies in
+every parse* in Lemma 5: each walk that takes a record has an image in
+$\mathcal{P}$ that evaluates the iterations that the record answers, and each
+walk of $\mathcal{P}$ is the image of at most a constant number of walks. So
+where Lemma 4 bounds those iterations, with the open parts of its step 1 for
+$\mathcal{P}$, $X$ is at most a constant times $K \hat{n}$.
 
 *Proof.* Let $A$ be the sum of the calls, the body evaluations and the
 activations of the parse. The proof of the theorem bounds $A$ by a constant
@@ -15586,9 +15607,14 @@ There is at most one lookup for each call, and each reused iteration is an
 activation, so the shifts come to at most $2A$.
 
 *Runs.* Each evaluation of a repetition makes a constant number of operations
-beyond those for its iterations, and each iteration reused or evaluated is an
-activation or one of a constant number of iterations of a bounded repetition, so
-at most a constant times $A$ operations are made in all. An attempt to reuse an
+beyond those for its iterations. Each iteration reused or evaluated is an
+activation or one of a constant number of iterations of a bounded repetition, and
+each other iteration of a run is taken from a record of the site, one of the $X$.
+The engine takes a constant number of steps for each one taken at a scan site,
+which it decodes and lays out again (*Copies of resumed walks* in Lemma 5), and
+shares those taken at a run site, in work logarithmic in the length of the list
+for each walk, so at most a constant for the walk and for each iteration of it. So
+at most a constant times $A + X$ operations are made in all. An attempt to reuse an
 iteration, the end of an evaluated iteration and the start of a run or of an
 iteration charge at most a constant, the shifts of the values that the iterations
 reuse, and, for their expected items, a set of the items of the grammar, at
@@ -15597,8 +15623,9 @@ item, which charges at most one plus the number of the items of the grammar.
 These are constants of the grammar. The growth of the list of the new
 iterations of a run charges the number that it held before where their number
 reaches a power of two; the list starts empty in each run, so the charges add
-up to less than twice its length. Recording a run charges one unit for each of its
-iterations, and each is such an iteration of this evaluation. A record of this
+up to less than twice its length. Recording a run charges at most one unit for each of its
+iterations, and each is an iteration of this evaluation, reused, evaluated or
+taken, so at most a constant times $A + X$ in all. A record of this
 parse is resumed whole and needs no search, since no edit separates it from the
 parse. For a record of the previous parse, a search for a recorded iteration
 after the edit charges at most $1 + \log_2 (W + 2)$ units for each iteration
@@ -15617,7 +15644,7 @@ charges add up to at most twice the last room paid for, which is at most twice
 the greatest length that the stack with the room asked for reaches. The stack
 holds a value for each iteration of the repetitions in progress, and the room
 asked for is the iterations of one record, so that length is at most a constant
-times $W + A$, and so are the charges.
+times $W + A + X$, and so are the charges.
 
 *Slots.* A store grows the slots, which charges no unit, only where the number
 of binary digits of their length grows, by the old length. So the growth in one
@@ -15712,16 +15739,16 @@ $K$ of the parse does not count. $G$ grows with deletions and shrinks with inser
 order, that follow the last drop of the memo entries and the run records of a
 Document, or its creation, and that complete, so that none of them drops the
 memo ([Reuse Model](../runtime/documents.md#reuse-model)). For $P_j$, let
-$\hat{n}_j$, $K_j$, $L_j$, $Q_j$ and $G_j$ be the terms of
-Lemma 12, and $A_j$ its $A$, with $A_0 = 0$. Let $\Lambda_j$ be one plus the
+$\hat{n}_j$, $K_j$, $L_j$, $Q_j$, $G_j$ and $X_j$ be the terms of
+Lemma 12, and $A_j$ its $A$, with $A_0 = X_0 = 0$. Let $\Lambda_j$ be one plus the
 greatest size of a key that $P_j$ hashes to build an index, or $1$ if it builds
 none. Then the Document units of $P_1, \dots, P_m$ add up to at
 most
 
-$$c \sum_{j=1}^{m} \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + 2) + 1 \big) A_j + A_{j-1} + \hat{n}_j + G_j \Big)$$
+$$c \sum_{j=1}^{m} \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + X_{j-1} + 2) + 1 \big) A_j + A_{j-1} + X_{j-1} + X_j + \hat{n}_j + G_j \Big)$$
 
-for a constant $c$, where $A_j$ is at most a constant times $K_j \hat{n}_j$, as in
-Lemma 12. A Document parse that does not complete drops the memo and ends the
+for a constant $c$, where $A_j$ is at most a constant times $K_j \hat{n}_j$ and
+$X_j$ is bounded as in Lemma 12. A Document parse that does not complete drops the memo and ends the
 sequence; its own Document units are those of Lemma 12, with its $W$, and the
 next parse starts a new sequence. No term counts what the Document retains as a whole: each memo entry
 counts where a parse stores it and where a walk removes it, the records count in
@@ -15743,16 +15770,17 @@ already in the form above.
 - *Records.* A record that a parse searches or scans is a record of the previous
   parse, resumed across one edit; a record resumed whole needs no search, and
   each iteration that it reuses is an activation. The records of $P_{j-1}$ hold
-  at most the iterations that $P_{j-1}$ recorded, each charged one unit when it
-  recorded the run, so at most $A_{j-1}$ in all. So a search charges at most
-  $1 + \log_2 (A_{j-1} + 2)$ units, the scans that pass every iteration of a
-  record charge at most $A_{j-1}$ in all, and the room asked for is at most the
+  at most the iterations that $P_{j-1}$ recorded, each an activation of
+  $P_{j-1}$ or one that it took from a record of a site, so at most
+  $A_{j-1} + X_{j-1}$ in all. So a search charges at most
+  $1 + \log_2 (A_{j-1} + X_{j-1} + 2)$ units, the scans that pass every iteration
+  of a record charge at most $A_{j-1} + X_{j-1}$ in all, and the room asked for is at most the
   iterations of one such record or those of a record resumed whole, which are
   activations, so the length of the stack and the charges for the room are at
-  most a constant times $A_{j-1} + A_j$.
+  most a constant times $A_{j-1} + X_{j-1} + A_j + X_j$.
 
 The slots charge at most $2 (\hat{n}_j + G_j)$ in $P_j$, as in Lemma 12, and the
-other charges are those of Lemma 12, bounded by the terms in $A_j$. Summing over
+other charges are those of Lemma 12, bounded by the terms in $A_j$ and $X_j$. Summing over
 the parses gives the bound. $\square$
 
 So over the sequence the walks, the indexes, the records and the shifts cost a
@@ -15765,9 +15793,9 @@ Under the conditions of the theorem and given Lemmas 4 to 6, a parse of a
 Document on a backend of the engine as built for release, outside the missing-token mode, charges at
 most
 
-$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G \big)$$
+$$c \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W + G + X \big)$$
 
-units of Compute, for a constant $c$, whether or not it recovers errors. Here a
+units of Compute, for a constant $c$ and the $X$ of Lemma 12, whether or not it recovers errors. Here a
 parse is the run of the grammar over the text, up to its outcome. Of these
 units, the calls and their lookups, with the edits that the lookups apply, take
 at most $c \cdot K (L + T + 1) \hat{n}$ when no chain exceeds 32 entries. That

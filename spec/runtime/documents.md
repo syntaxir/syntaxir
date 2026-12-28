@@ -779,11 +779,15 @@ These exceed items 2 and 3, since they grow with the length of a reused value:
   of a run site behind the walk's own values, and the iterations that a resumed
   run takes from such a record, one at a time, in work linear in the rest,
   where the engine and the `Parse` of a generated Go parser share them in work
-  logarithmic in the length of the list; they count no unit for it;
-- on every backend, a walk of a scan site of a resumed repetition, which lays
-  out one at a time the characters that it takes from a record, with their
-  values, and gathers the values of the spans that it reuses after it began to
-  evaluate, in work linear in both; it counts no unit for it.
+  logarithmic in the length of the list; they count no unit for it.
+
+This exceeds item 3 only: on every backend, a walk of a scan site of a resumed
+repetition lays out one at a time the characters that it takes from a record,
+with their values, in work linear in their number, and counts no unit for it.
+A parse from scratch evaluates at least as many characters at the site, since
+its first walk from each start takes no record. The walk also gathers the values
+of the spans that it reuses after it began to evaluate, one step for each reused
+iteration, which item 3 counts in R.
 
 The engine also clears, at the end of each Document parse, the whole capacity
 of its stack of repetition values, which grows with the longest stack of an
