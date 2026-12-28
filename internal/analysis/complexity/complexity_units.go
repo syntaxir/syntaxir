@@ -1128,7 +1128,7 @@ func (k *classifier) leads(paths []*cont, from []lead, only *string, seen map[st
 					k.operatorsLeads(pr, name, func(c *cont) { visit(c, st) })
 					return
 				}
-				p = rest.then(k.ruleBody(name))
+				p = rest.then(k.bodyItems(name)...)
 			default:
 				// A right operand of an operator part (isRightOperand) is not followed.
 				out = append(out, lead{})
@@ -1649,7 +1649,7 @@ func (k *classifier) leftWalk(start *cont, cycle int, grower string, member, see
 					ok = false
 					return
 				}
-				p = rest.then(k.ruleBody(name))
+				p = rest.then(k.bodyItems(name)...)
 				depth++
 			default:
 				first = append(first, p)
@@ -1728,7 +1728,7 @@ func (k *classifier) otherLeaderSeeds(after *cont, cycle int, grower, other stri
 					rests = append(rests, rest)
 					return
 				}
-				p = rest.then(k.ruleBody(name))
+				p = rest.then(k.bodyItems(name)...)
 			default:
 				// A predicate, a cut or anything that examines input begins a seed: it is
 				// compared from there, and what it examines is among the first characters.
@@ -1737,7 +1737,7 @@ func (k *classifier) otherLeaderSeeds(after *cont, cycle int, grower, other stri
 			}
 		}
 	}
-	visit(mark.then(k.ruleBody(other)))
+	visit(mark.then(k.bodyItems(other)...))
 	return rests, seeds, ok
 }
 
@@ -2171,7 +2171,7 @@ func (k *classifier) leftReadsOf(start, after *cont, cycle int, call func(leader
 // leader, the reads of the seed and the call that after follows included. Every walk that enters
 // the body of a rule and goes on after the call takes its path from here.
 func (k *classifier) bodyThen(rule string, after *cont) *cont {
-	body := &cont{items: []core.Node{k.ruleBody(rule)}, next: after, end: endRule, rule: rule}
+	body := &cont{items: k.bodyItems(rule), next: after, end: endRule, rule: rule}
 	if k.an.Leaders[rule] && grownEndOn {
 		body.next = nil
 	}
