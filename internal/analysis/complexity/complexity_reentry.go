@@ -118,9 +118,11 @@ var reentryPathsOn = true
 // call, and returns the paths that examine input before they reach the alternative again or a
 // left call of the cycle. A path that reaches the alternative of u, or a leader whose body it is
 // already in, before it examines input is left out: there the call reads the growing result or
-// the alternative runs again at the position, as the steps of the growth count. A path that has
-// examined only what can match nothing goes on through the bodies of the rules of the cycle that
-// it calls, with what it examined kept, and ends (endNone) where it reaches the alternative again
+// the alternative runs again at the position, as the steps of the growth count. A path that reaches
+// the end of the body of a leader goes on there after every call of the leader, as the next step of
+// the growth does after its read of the seed (bodyThen). A path that has examined only what can
+// match nothing goes on through the bodies of the rules of the cycle that it calls, with what it
+// examined kept, and ends (endNone) where it reaches the alternative again
 // or a leader whose body it is already in: where that prefix matches nothing it re-enters at the
 // position there, and otherwise what it examined first is what it is compared by. A path that has
 // consumed input is kept to its end. It fails when it meets a left call of the cycle that it does
