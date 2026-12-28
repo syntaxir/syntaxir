@@ -1668,7 +1668,9 @@ The conditions below use these action expressions.
   bound, the skip expression of a `#recover` that is not a
   [reused skip](#skip-runs), the growth of a left-recursion
   cycle at every call of a rule of the cycle other than a left call and at
-  every call of a leader in the body of another rule, the
+  every call of a leader in the body of another rule (a left call that can also
+  run after its body consumed input, such as the first `E` in
+  `E = "a"? E "b" / "c"`, is a scanning source too), the
   operators that an Operators Rule applies, and a copying operation with an
   operand, other than the value of a variable, that is not bounded in size by
   a constant of the grammar. A call of a rule of the cycle after input has
@@ -2007,6 +2009,12 @@ The conditions below use these action expressions.
     after an operand or after the application of a prefix operator and
     evaluates no `skip` there, so a chain of its prefix operators does not
     evaluate the `skip` again at each level.
+
+  At the end of the body of a leader, every continuation, and every path that a
+  condition below follows, goes on after every call of that leader, the left
+  calls that read the seed included, whether or not it entered the body through
+  one of them: the end of the body ends one step of the growth, and the next
+  step goes on after its read of the seed.
 - The **first characters** of an expression are the characters with which an
   evaluation of it can examine the input beyond its start position: those it
   can consume first, and those that every lookahead it can evaluate before it
@@ -2442,11 +2450,9 @@ The conditions below use these action expressions.
   leader included. A path that reaches the alternative again, or a leader
   whose body it is already in, before it examines input is left out; each
   other path is compared with the alternative as any other path. At the end of
-  the body of a leader, a path goes on with whatever can follow a call of that
-  leader, the left calls that read the seed included, as at the end of any rule
-  body, and not only with what follows the call that it entered: the step ends
-  there and the growth does not, and the next step goes on after its read of
-  the seed. In `X = "ab" X "!" / L "z"` with `L = L [ab] / "a" / X "y"`, the
+  the body of a leader, such a path too goes on after every call of the leader,
+  and not only with what follows the call that it entered. In
+  `X = "ab" X "!" / L "z"` with `L = L [ab] / "a" / X "y"`, the
   path through `"a"` goes on with `[ab]` as well as with `"z"`. On `ab` n times
   and `z`, the first alternative of each `X` reads the rest of the input and
   fails at the `"!"`, and the growth of `L` then reads it again step by step,
@@ -3151,17 +3157,6 @@ budget, because no constant of the grammar bounds its cost.
 | Unknown | None; the classifier cannot bound the cost |
 | Exponential | None; an estimate |
 
-The conditions leave one case out, so the promises of the first two classes do
-not hold for every grammar in them. The case arises when, after an
-alternative of a rule of a left-recursion cycle failed, a later alternative
-[enters the growth again](#conditions-for-linear-cost) and starts a growth of a
-leader at the same position. The later steps of that growth can then read again
-the input that the failed alternative read, which the conditions do not check. A
-grammar that has this case, with a path that the conditions leave out as one
-that enters the growth again, can cost more than its class promises, and the
-classification does not report it. The promises are stated for the other
-grammars.
-
 In a [stream](streaming.md), where `text` costs the length of its result (see
 [Cost](#cost)), the promises of the first two classes add the total length of
 the results of `text`.
@@ -3187,7 +3182,8 @@ a threshold rule too, as `ws string = [ ]* => "s"`, whose action keeps it from
 being covered: which rules are threshold rules does not depend on the
 conditions. For a scan-only rule the records above are enough. The [linear cost
 proof](../proofs/linear-cost.md#theorem-linear-cost) shows the two promises,
-under its premise on the case above and the hypothesis (H2k) of its [Open
+under its premise (EG) on the growths that a later alternative starts, which the
+conditions are not proved to imply, and the hypothesis (H2k) of its [Open
 Steps](../proofs/linear-cost.md#open-steps), which is not proved, for a
 parse that keeps the records above and in which, besides, all but a constant
 number of the evaluations of a threshold rule from one position, with one level
@@ -3252,9 +3248,8 @@ is a constant of the grammar, but a large one shows that the memo can keep that
 many results for one rule at one position: until the input is long enough for
 the parse to reach them all, the cost can grow faster than n.
 
-Outside the case of a later alternative that starts a growth, and under the
-hypothesis (H2k), both stated above, the first two classes are guarantees under
-the memoization that
+Under the premise (EG) and the hypothesis (H2k), both stated above, the first
+two classes are guarantees under the memoization that
 [Evaluations of Rules](#evaluations-of-rules) describes, the skip runs that
 [Skip Runs](#skip-runs) describes and the scan sites that
 [Scan Sites](#scan-sites) describes; an implementation or a parse that keeps
