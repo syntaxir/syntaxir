@@ -239,6 +239,14 @@ func (p *Parser) StreamStart() {
 	// since.
 	p.memKept += p.memUsed
 	p.memUsed = 0
+	if c := p.Control; c != nil && c.values != 0 {
+		// So do the texts, strings and environments counted apart from the chunks, which the first
+		// commit would return as values of the elements (streamRelease). The text snapshot in use is
+		// among them: the elements take one of their own, so that none is counted twice.
+		p.memKept += c.values
+		c.values = 0
+		p.Stream.text = streamTextSnapshot{}
+	}
 }
 
 // streamReport delivers the recovered errors committed since the last report; an error of the
