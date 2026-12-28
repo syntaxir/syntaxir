@@ -35,26 +35,17 @@ its bound is in terms of the body evaluations of
 the memoized rules, which it reads from Lemmas 3 and 5, and of the
 successful activations of the sources without records.
 
-The theorem covers every parse whose records are exact and add a constant
-number of steps to each walk and iteration, (R3′) of the
-[Setting](#setting), and that keeps the
-records of the scan-only rules, (R4) there, and the records of the rules
-covered by records and the threshold entries of the threshold rules, which
-give (R4′) there, whatever its recorded sites are. The threshold entries are rules that this proof
-assumes and that no implementation keeps, so for the sources of the
-threshold rules that are not scan-only the theorem covers the parses of no
-implementation; which repetitions are recorded sites decides only which
-lemma counts them. A parse without the records of (R4) is outside it: the
-conditions share a call of a scan-only rule where the continuations of nested
-evaluations reach it again at one position, and without records each of those
-evaluations walks the input of the call again. As the [Setting](#setting) states under *Sites that meet
-the conditions*, (R2) and (R3) are shown for the run sites in the parses of
-the three backends of the engine and of the generated Go and TypeScript
-parsers. They are not shown for a repetition of a single character outside
-the reused skips and the `#stream` repetitions, in any implementation. A
-parse that walks one of these is covered with that repetition among the
-sources without records, and so with the open parts of the count of Lemma 4
-for it.
+The theorem covers every parse whose records are exact, whatever its
+recorded sites are; which repetitions are recorded sites decides only which
+lemma counts them. As the [Setting](#setting) states under *Sites that meet
+the conditions*, (R2) and (R3) are shown for the run sites and the scan
+sites in the parses of the three backends of the engine and of the generated
+Go and TypeScript parsers that insert no missing token. They are not shown
+for the other repetitions of a single character outside the reused skips and
+the `#stream` repetitions, those in a rule that calls a rule, which keep no
+records. A parse that walks one of these is covered with that repetition
+among the sources without records, and so with the open parts of the count
+of Lemma 4 for it.
 
 Lemmas 1, 3, 7, 8, 9, 11 and 14 are proved, Lemma 16 given the theorems of
 the [Memoization](memoization.md) and [Documents](documents.md) proofs, and
@@ -749,7 +740,12 @@ unresumed walks of a recorded site are its **recorded walks**:
   ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), and
   apart from its **suffix copies**, the elements of a record that
   a walk whose iterations build values copies behind its own when it takes
-  the record, and apart from the recovered errors that it takes over with a
+  the record, apart from the **moves** of the sequence of elements that the
+  lists of a scan site share, which in the whole parse copy fewer than twice
+  as many elements as the unresumed walks of $\sigma$ evaluate iterations
+  that succeed ([Lemma 9 of the Run Sites
+  proof](run-sites.md#lemma-9-shared-elements-of-scan-sites)), and apart from
+  the recovered errors that it takes over with a
   record, whose work $C$ does not count (Lemma 14).
 
 So the recorded sites are a property of the parse, and the proof covers a
@@ -763,8 +759,9 @@ recorded and enters the constants of Lemma 17.
 memo is, for the sites that Lemma 17 is to count: (R2) asks, for a site that
 is not free of the environment, for
 records under the values of its key, and, for a repetition of a
-single character, for records that answer a walk from every position that an
-earlier walk passed, in whatever rule the repetition stands. Let $K_R$ be
+single character, for records that a walk from any position that an
+earlier walk passed reaches after a constant number of iterations, in
+whatever rule the repetition stands. Let $K_R$ be
 the largest $K_\sigma$ of the recorded sites of the parse, and 1 when there
 is none. When
 every variable of the key of a recorded site has finite values,
@@ -886,27 +883,38 @@ site of a parse depends on the records that the implementation keeps:
   constant number of steps. So, with $c_R$ at least the constants of those
   lemmas, such a site is a recorded site of every such parse.
 - *Repetitions of a single character.* In a rule that calls no rule, such a
-  repetition is a [scan site](../runtime/parsing.md#scan-sites), and the
-  engine and the generated Go and TypeScript parsers keep one record for a
-  walk of it, at the start of the walk. That does not give (R2): a walk that
-  starts at another position of the
-  same run finds no record and evaluates its own length
-  ([Scan Sites](../runtime/parsing.md#scan-sites)). In a rule that calls a
-  rule, a repetition of a single character keeps no record in any
-  implementation. (R2) is not shown for a repetition of a single character
-  in either case.
+  repetition is a [scan site](../runtime/parsing.md#scan-sites), unless it is
+  a skip-run site. In a parse that inserts no missing token, the engine and
+  the generated Go and TypeScript parsers keep records at the crossings of
+  its walks: after the first $T = 16$ characters of a walk and then at least
+  once in every $S = 16$ position units. A walk that starts inside a run that
+  an earlier walk passed takes a record after a bounded number of
+  characters, whatever the order of the starts. The element reads no
+  variable, so the site is free of the environment and $K_\sigma = 1$. The
+  walks of a scan site in the Run Sites proof are its unresumed walks, and by
+  claim 3 of [Lemma 5](run-sites.md#lemma-5-cost-of-scan-records) they
+  evaluate the element at most $(T + S + 1) W_\sigma + 6n$ times, which is
+  (R2). By claim 1 of that lemma and
+  [Lemma 9](run-sites.md#lemma-9-shared-elements-of-scan-sites) a walk makes at
+  most a constant number of steps besides, and a constant number for each
+  iteration that it evaluates, apart from the moves, and copies no suffix of
+  a record, which is (R3). So, with $c_R$ at least $T + S + 1$ and the
+  constants of those lemmas, such a site is a recorded site of every such
+  parse.
+- *Other repetitions of a single character.* In a rule that calls a rule, a
+  repetition of a single character keeps no record in any implementation, and
+  (R2) is not shown for it. Nor is it shown here for a skip-run site of a
+  single character in a skip that is not reused.
+
 So a candidate site is shown to be a recorded site of a parse when it is a
-run site and the parse is one of a backend of the engine or of a generated Go
-or TypeScript parser in that Scope that inserts no missing token. No other
-candidate site is shown to be a recorded site of any parse: a repetition of a
-single character without an upper bound outside the reused skips and the
-`#stream` repetitions, in the engine or in a generated parser. A parse that
-walks such a site is covered, with the site among the sources without
-records: its successful iterations are in $A_u$ of Lemma 17, and their bound
-rests on the count of Lemma 4, under the hypothesis (H2) of
-[Open Steps](#open-steps). Where such a site keeps records, as a
-scan site does in every implementation, part 3 of Lemma 17 bounds the steps
-that its walks make outside their iterations, from (R3′).
+run site or a scan site and the parse is one of a backend of the engine or of
+a generated Go or TypeScript parser in that Scope that inserts no missing
+token. No other candidate site is shown to be a recorded site of any parse. A
+parse that walks such a site is covered, with the site among the sources
+without records: its successful iterations are in $A_u$ of Lemma 17, and their
+bound rests on the count of Lemma 4 and on the parts of it that step 1 of
+[Open Steps](#open-steps) leaves open. Where such a site keeps records, the
+bound rests on the seventh part of step 8 as well.
 
 ## Lemma 1 (Local Cost)
 
@@ -1267,20 +1275,9 @@ recorded, of which there are finitely many
 cases. Summing the bound for the sites over the recorded sites gives the bound
 on $A_r$, and summing $W_\sigma \le N(\sigma)$ gives the bound on the walks,
 which is 1. By (R3) the steps of 2 are at most $c_R (L + 1)$ for each
-recorded walk and $c_R (L + 1)$ for each iteration that one evaluates, which
-with 1 gives 2.
-
-*The other walks of the sites that keep records.* Let $\sigma$ be a site with
-walks of 3. It lies outside the reused skips, so it is a place, and each of
-its walks is an evaluation of that place: they number at most
-$N(\sigma) \le c_\sigma' \Phi$, where $c_\sigma'$ is the constant $c_x$ of
-the induction for the place $\sigma$. The walks of 3 are no recorded walks, so
-their iterations that succeed are counted in $A_u$, and a walk
-evaluates at most one that does not, its last. So these walks evaluate at
-most $A_u + N(\sigma) \le (1 + c_\sigma') \Phi$ iterations. By (R3′) they
-make at most $c_R (L + 1)$ steps for each walk and $c_R (L + 1)$ for each
-iteration that they evaluate, at most $c_R (L + 1)(1 + 2 c_\sigma') \Phi$ in
-all, and the grammar has finitely many sites. This gives 3.
+recorded walk and $c_R (L + 1)$ for each iteration that one evaluates, and
+the moves copy fewer than two elements for each iteration that succeeds, one
+step each, which with 1 gives 2.
 $\square$
 
 The lemma takes the place, for the recorded walks, of the count of Lemma 4:
@@ -4901,18 +4898,20 @@ most $m$ iterations, the failing one included, and by [Lemma
 site either in at most $c_{\mathrm{hot}}$ iterations or by taking the record
 of its start before its first iteration, without a suffix copy. Apart from
 $10w$ more evaluations, five in each lookahead state for each walk, each of
-them makes at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations, at most
-$c_R$ steps for each iteration of a run site and $c_R$ for each walk, which
-(R3) bounds, and at most $\max(T + 3, m + 2)$ steps for each walk of a scan
-site: at most a fixed number, which is charged to the call that the link
-evaluates and Lemma 2 counts; each of the others, at most $22w$ in all ([Lemma
-8](run-sites.md#lemma-8-scan-only-rules)), makes the activations of the first
-evaluation at $p$ again, with the excess of Lemma 5 of that proof for the
-walks of scan sites and that of (R3) and the suffix copies for those of run
-sites. So the links through the calls of $r$ at one position restart at most
-$w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations each, plus at most $22w$
-whole evaluations at that position, which is what the claim above gives for a
-rule that calls no rule, and the call is shared in the sense of condition 2.
+them makes at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations, at most
+$c_R$ steps for each iteration of a run site and $c_R$ for each walk,
+which (R3) bounds, and at most $T + 1$ tests, one lookup and a constant
+number of other steps for each walk of a scan site that takes the record of
+its first crossing: at most a fixed number, which is
+charged to the call that the link evaluates and Lemma 2 counts; each of the
+others, at most $22w$ in all ([Lemma
+8](run-sites.md#lemma-8-scan-only-rules)), makes at most the activations of
+the first evaluation at $p$ again, with the steps of claim 1 of Lemma 5 of that
+proof and the moves of its Lemma 9 for the walks of scan sites, and those of
+(R3) and the suffix copies for those of run sites. So the links through the calls of $r$ at one position restart at most
+$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, plus at most $22w$
+whole evaluations at that position, which is what the claim above gives for
+a rule that calls no rule, and the call is shared in the sense of condition 2.
 
 An Operators Rule that nests repeats in the same way: each enclosing level tries
 the operator parts after an operand again where the inner operand ended, so a
@@ -10733,7 +10732,7 @@ the kind as in *Heads in a parse that keeps records*:
 These claims keep the hypotheses, the cases that they leave unshown and
 the open points that they state without records. *Calls of scan-only
 rules* is a claim about a parse that keeps the records of scan sites and
-rests on Lemmas 1 and 5 to 8 of the Run Sites proof and on (R2) and (R3),
+rests on Lemmas 1 and 4 to 9 of the Run Sites proof and on (R2) and (R3),
 and on no claim of this lemma; a scan-only rule calls no rule and holds no
 source but its scan sites and run sites, so no other record is kept inside
 it. *Seed reads* proves nothing. Neither is shown
@@ -20345,12 +20344,12 @@ recorded sites decide which lemma counts a repetition: Lemma 17 counts the
 iterations of the recorded sites of the parse, and the count of Lemma 4 the
 successful iterations of every other repetition. By *Sites that meet the
 conditions* in the [Setting](#setting), a candidate site is shown to be
-recorded only when it is a run site, in a parse of a backend of the engine
-or of a generated Go or TypeScript parser, in the
+recorded only when it is a run site or a scan site, in a parse of a backend
+of the engine or of a generated Go or TypeScript parser, in the
 [Scope](run-sites.md#scope) of the Run Sites proof and without missing-token
-insertion. A repetition of a single character without an upper bound
-outside the reused skips and the `#stream` repetitions, in any
-implementation, is not shown to be recorded, so for a
+insertion. A repetition of a single character without an upper bound in a
+rule that calls a rule, outside the reused skips and the `#stream`
+repetitions, is not shown to be recorded in any implementation, so for a
 parse that walks one the bound rests on the count of Lemma 4 for
 that repetition, under the hypothesis (H2) of [Open Steps](#open-steps).
 
@@ -20991,7 +20990,8 @@ this parse made earlier from such matches. A record of a
 characters ([Skip Runs](skip-runs.md#lemma-1-exactness) and
 [Cost](skip-runs.md#lemma-2-cost)); so is a record of a
 [run site](run-sites.md#lemma-1-exactness), counted by its
-[cost once hot](run-sites.md#lemma-2-cost-once-hot), and a record of a scan site
+[cost once hot](run-sites.md#lemma-2-cost-once-hot), and a record of a scan site,
+each of whose characters an earlier walk of the site in the same parse tested
 ([Exactness](run-sites.md#lemma-4-exactness-of-scan-records) and
 [Cost](run-sites.md#lemma-5-cost-of-scan-records)). The generated parsers keep
 the same records ([Scope](run-sites.md#scope) of the Run Sites proof,
@@ -22143,12 +22143,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    parse that resumes runs. First,
    (R2) and (R3) are shown only for the sites
    that *Sites that meet the conditions* in the [Setting](#setting) names,
-   the run sites in the parses of the backends of the engine and of the
-   generated Go and TypeScript parsers: for a repetition of a single
-   character, (R2) asks for records that answer a walk from every position
-   that an earlier walk passed, in every rule, which no implementation here
-   keeps. Such a repetition is a source without records in the parses that
-   walk it, under step 1 and the seventh part below. For a
+   the run sites and the scan sites in the parses of the backends of the
+   engine and of the generated Go and TypeScript parsers. For a repetition of
+   a single character in a rule that calls a rule, (R2) asks for records too,
+   and no implementation here keeps any. Such a repetition is a source
+   without records in the parses that walk it, under step 1. For a
    site that is not free,
    $K_R$ is not the $K$ of
    [Classification](../runtime/parsing.md#classification), which counts
@@ -22345,7 +22344,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    without an upper bound be a run site, a skip-run site or a repetition of
    a single character, and that no `#recover` have a skip that is not
    reused, the sources of this part would be the candidate sites that are
-   no recorded sites of the parse, which are the repetitions of a single
+   no recorded sites of the parse, which are the other repetitions of a single
    character and the run sites of the first part, the operators of an
    Operators Rule in a rule that the element calls with its tries, the
    walks that a Document resumes, and the copying operations.
@@ -22368,7 +22367,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    activations that memoized evaluations own, by the roots, with the
    parts stated above left open. Seventh, a
    candidate site that keeps records and is no recorded site of the parse,
-   as a scan site in every implementation: its iterations are iterations of a
+   as one of an implementation whose records do not give (R2), of which the
+   run sites and the scan sites of the parses that the first part names are no
+   instance: its iterations are iterations of a
    walk of a site that keeps records, which *Replayed activations*, and so
    *Activations held by heads*, leaves out as it leaves out the activations
    of the sixth part, and step 1 counts them. The steps that its walks make

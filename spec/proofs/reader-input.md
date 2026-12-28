@@ -1,6 +1,6 @@
 # Reader Input
 
-Arata Furukawa · Last revised 2026-12-02
+Arata Furukawa · Last revised 2026-12-28
 
 A parse that reads its input from a reader may drop the input below a
 **commit point**, the end of an iteration of a repetition that the compiler
@@ -55,11 +55,11 @@ of them, or a form whose evaluation the proof covers as follows.
   its commit points are the ends of the chunks of at most $B$ units that it
   scans (Checks and Interruptions of the parsing specification) once it has
   reached its minimum and, if it is a scan site that is hot, its first $T$
-  characters, after which it looks up the record of its start: each is the end
-  of an iteration of the repetition at which (M) holds, so the lemmas below
-  hold of it as of any commit point. A scan that takes the record of its start
-  jumps to the record's end, which is the end of its last iteration, and
-  commits there. A run of classes is the sequence of those classes, and a
+  characters, where its first crossing is ([Scan Sites of the Run Sites
+  proof](run-sites.md#scan-sites)): each is the end of an iteration of the
+  repetition at which (M) holds, so the lemmas below hold of it as of any
+  commit point. A scan that takes the record of a crossing jumps to the
+  record's end, which is the end of its last iteration, and commits there. A run of classes is the sequence of those classes, and a
   terminal region the sequence of its terminals. No Core pass makes inlined
   calls, runs of classes or terminal regions today; their coverage is
   defensive.
@@ -71,14 +71,16 @@ of them, or a form whose evaluation the proof covers as follows.
   below the base instead of storing them, as a stream does. The skip-run sites
   (`Repeat.Site`) lie in the skip expressions of `#recover`, which no
   committed path enters. A walk of a hot scan site, a scan or a repetition
-  with `Repeat.ScanSite`, looks up the record of its start once it has matched
-  $T$ characters, and makes no commit point before that lookup: a scan-site
-  repetition that is a commit site has its commit points at the iteration ends
+  with `Repeat.ScanSite`, looks up the record of each crossing when it reaches
+  it, at its position there, the first after $T$ characters, and makes no
+  commit point before the first: a scan-site repetition that is a commit site has its commit points at the iteration ends
   at which it has reached both its minimum and $T$ iterations, and a walk of a
   site that is not hot, which looks up nothing, at those at which it has
   reached its minimum. Each is still an iteration end at which (M) holds.
   Whether the site is hot is fixed for the walk, since its element calls
-  nothing, so no other walk of the site ends during it.
+  nothing, so no other walk of the site ends during it. The walk stores the
+  records of the crossings that it passed when it ends, and until then drops
+  those that a commit point passed, as it would drop their records.
 
 A form that a later pass introduces, and that this list does not cover, is not
 a path node, has no first terminal and counts as every character, so the
@@ -319,24 +321,28 @@ restores that position when it ends and the error can lie there: in
 
 After a commit point $c$, no walk of a run site or a scan site takes a record
 of a position below $c$. So a walk that drops its slot marks and records below
-the base, instead of storing them, changes neither the result nor the units of
+the base, instead of storing them, and a walk of a scan site the crossings
+below the base that it passed, changes neither the result nor the units of
 the parse, and nothing is stored below the base except at an anchor.
 
 *Proof.* A walk looks up the slot of its current position, which it has
 reached by its own iterations, and a walk of a hot scan site, a scan or a
-scan-site repetition, looks up the record of its start once it has matched $T$
-characters. Take a walk that looks up a record after $c$. If it starts after
+scan-site repetition, looks up the record of a crossing at its current
+position, when it reaches the crossing. Take a walk that looks up a record after $c$. If it starts after
 $c$, then by Lemma 4 it starts at an offset of at least $c$, so every position
 it looks up is at least $c$: the only evaluations after $c$ that start below
 $c$ are the later alternatives of a choice on the committed path, which fail
 at their first terminals without reaching a repetition (Lemma 3). If it is in
-progress at $c$, its current position after $c$ is at least $c$, and the start
-that a walk of a scan site looks up is below $c$ only if $c$ is a commit point
-of that walk before its $T$-th character, which the Setting excludes for both
-forms, or a commit point of another site, which a walk of a scan site, whose
-element calls no rule, never contains. A walk of a run site looks up only
-positions it reaches. So no walk takes a record below $c$. A record that no
-walk takes changes no unit, and records change no result. The memo entries and
+progress at $c$, its current position after $c$ is at least $c$, and it looks
+up nothing else. This holds whichever crossings of a scan site the walk looks
+up and wherever in the run it commits. So no walk takes a record below $c$. A
+record that no walk takes changes no unit, and records change no result.
+Dropping the crossings below the base leaves out only records that the walk
+would drop when it ends; their part of the input that the walk examined is
+kept in its examined end ([Scan Sites of the Run Sites
+proof](run-sites.md#scan-sites)), so the walk hands on the same examined range.
+A walk that commits every bounded number of characters so holds a bounded
+number of crossings, whatever the length of the run. The memo entries and
 bits of first evaluation that committed calls and later alternatives store or
 look up below $c$ lie at the anchors of their frames and choices. $\square$
 
