@@ -1341,7 +1341,9 @@ the sum of four numbers.
 3. The steps of the growths that a step of a growth of another leader starts
    at its own position. *Growths inside a step*, with the paragraph after
    it and *Reuse in a context*, apart from the parts of Lemma 5 that are not
-   shown on kept steps (*Open parts of the kept steps*), bounds them for each
+   shown on kept steps (*Open parts of the kept steps*), and, for a Document
+   that resumes runs that are not growth-free, with *Activations in every
+   parse*, bounds them for each
    step of the enclosing
    growth by a constant, by the length by which the result passes the seed,
    or by the length of one of a constant number of results, and otherwise
@@ -1450,7 +1452,8 @@ claims for the activations that they call outside, and *Growth
 activations in a parse that keeps records or resumes runs* the claims
 from *Growths at many positions* to the end of the lemma, with the family
 claims for the growth activations, so every claim of Lemma 5 is read for
-such a parse; *Families in every parse* bounds the activations that growth
+such a parse when the runs that it resumes, if any, are growth-free as (N3)
+of *Covered keys through resumed runs* asks; *Families in every parse* bounds the activations that growth
 steps and evaluations in a context of growths own in such a parse,
 whether it resumes runs or not, by a constant times those of a parse that
 keeps no record, resumes no run and answers nothing in contexts, subject
@@ -11068,7 +11071,8 @@ roots of their counterparts in the reference parse. In a
 [Document](../runtime/documents.md) parse, the factor six is likewise that
 of *Replayed activations*, so the bound is of the activations that lie
 inside no iteration of a walk of a repetition, in its rule or in the twin, at which a walk of the parse
-resumes a run. By *Heads in a parse that resumes runs* no link of such an
+resumes a run, where the resumed runs are growth-free as (N3) of *Covered
+keys through resumed runs* asks, which *Links to heads* needs. By *Heads in a parse that resumes runs* no link of such an
 activation has case (e) of the covered keys on its path, and by *Covered
 keys through resumed runs* a free one whose reference link has it is held
 by no head unless case (a) or (b) arises on the path of that link
@@ -21283,9 +21287,13 @@ third is the condition under which it reads *Shared calls of the units
 below*: that the parse makes the call $f$ which the proof of that claim
 names. The fourth is (N3), which the claims of that route that follow the
 links and the growths of a parse through its resumed runs ask for, and
-which a Document need not meet ([Setting](#setting)). Each is a condition in the statement of a claim of that route.
-The claims are not shown outside these conditions, no claim that the
-theorem uses cites them, and no bound of the theorem rests on them. That the
+which a Document need not meet ([Setting](#setting)). Each is a condition
+in the statement of a claim of that route, and claims of Lemma 5 outside
+the route ask for the fourth too, *Reuse in a context* among them. The
+claims are not shown outside these conditions, and no bound of the theorem
+rests on them: no claim that the theorem uses cites the first three, and
+the theorem reads the claims that ask for the fourth in the parse of
+*Activations in every parse* that resumes no run. That the
 work of a generated parser or of the bytecode machine is at most a
 constant times the cost is a requirement on the lowering
 ([Setting](#setting)) and no part of the theorem.
