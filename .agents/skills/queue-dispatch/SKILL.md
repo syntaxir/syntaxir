@@ -64,6 +64,7 @@ present in `queue-status.sh`, which reports the dispatcher absent after 5 minute
 | `STALE` | The job is gone. `release.sh` and `queue-watch.sh` remove the record; do nothing by hand. |
 | `STOPPED by a signal` | The job still holds its reservation. Tell the leader; don't signal it. |
 | `POWER` | Don't release a timed job on this power, and tell the leader. |
+| `DISK`, or `refused` for the disk | No job starts until there is room. The refused jobs start the trim of the build cache themselves. Tell the leader at once, and release again when `DISK` is gone; delete nothing. |
 | A job that waits unusually long | Tell the leader which job, how long and why. |
 
 ## Handing over
