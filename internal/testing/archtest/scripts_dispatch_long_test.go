@@ -147,8 +147,9 @@ func TestStandingReleaseStartsLightJobsOnly(t *testing.T) {
 	if n := len(pendingJobs(mem)); n != 2 {
 		t.Errorf("%d jobs are pending with the standing release off, want 2", n)
 	}
-	mustRun(t, ".", env, "bash", append([]string{scriptPath(t, "release.sh")}, pendingJobs(mem)...)...)
+	// One after the other: a heavy job without history reserves the whole budget, so beside it the light one is refused.
 	for _, c := range []*exec.Cmd{heavy, light} {
+		mustRun(t, ".", env, "bash", scriptPath(t, "release.sh"), pendingJobs(mem)[0])
 		if code := waitExit(t, c); code != 0 {
 			t.Errorf("a released job exited %d", code)
 		}
