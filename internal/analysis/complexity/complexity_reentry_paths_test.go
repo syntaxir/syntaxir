@@ -1,8 +1,13 @@
 package complexity
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
+
+	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/starttest"
 )
 
 // reentryPathCases are grammars in which a later alternative of the first alternative of the rule
@@ -480,5 +485,56 @@ func TestReentryPaths(t *testing.T) {
 			t.Errorf("%s with mutant %s: class %v, want linear\nreasons %v", tc.name, tc.mutant, c.Class, c.Reasons)
 		}
 		reentryPathsOn, endedSharedOn, endedWordOn, endedReadsOn, startReadsOn = true, true, true, true, true
+	}
+}
+
+// TestReentryReads checks what capturesBefore finds before the first alternative of the choice in
+// X, and whether readsCaptureOf finds that the alternative reads one of those captures. Each case
+// but the controls depends on one branch of the two. In a repetition and in a line of an Operators
+// Rule, the comparison keeps a path that re-enters the cycle for other reasons too (reentryPaths,
+// restBounded), so no class shows those two branches.
+func TestReentryReads(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		names     string
+		consumes  bool
+		reads     bool
+	}{
+		{"control: predicate on a capture before the alternative",
+			`rule X = c:P ("c" &{ $c != nil } "v" / "+")`, "c", true, true},
+		{"control: alternative that reads nothing",
+			`rule X = c:P ("c" "v" / "+")`, "c", true, false},
+		{"binding from a capture before the alternative",
+			"var v bool\n" + `rule X = c:P ("c" {v := $c == nil} "v" {v} / "+")`, "c", true, true},
+		{"capture around the alternative",
+			`rule X = c:(P ("c" &{ $c != nil } "v" / "+"))?`, "c", true, true},
+		{"repetition around the alternative",
+			`rule X = (c:"" ("c" &{ $c.Start % 3 == 0 } "v" / "+"))*`, "c", true, true},
+		{"line of an Operators Rule",
+			`rule X = #operators { operand c:"" ("c" &{ $c.Start % 3 == 0 } "v" / "+"); level l { infix left "-" } }`, "c", true, true},
+	} {
+		g, err := parser.Parse(tc.src + "\nrule P = \"#\"?\n@start\nrule main = X $$\n")
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		k, _, err := prepareBaseClassifier(starttest.MarkAll(g), "", nil)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		k.collect()
+		i := slices.IndexFunc(k.units, func(u *unit) bool {
+			return u.kind == unitAlt && u.rule == "X" && u.index == 0
+		})
+		if i < 0 {
+			t.Fatalf("%s: no unit for the alternative", tc.name)
+		}
+		u := k.units[i]
+		names, consumes := k.capturesBefore(u)
+		if got := strings.Join(slices.Sorted(maps.Keys(names)), " "); got != tc.names || consumes != tc.consumes {
+			t.Errorf("%s: captures %q before the alternative, consumes %v; want %q, %v", tc.name, got, consumes, tc.names, tc.consumes)
+		}
+		if got := k.readsCaptureOf(u.choice.Alts[u.index].Body, nil, names); got != tc.reads {
+			t.Errorf("%s: the alternative reads one of them: %v, want %v", tc.name, got, tc.reads)
+		}
 	}
 }
