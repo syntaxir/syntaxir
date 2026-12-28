@@ -130,7 +130,7 @@ var actionOperands = map[ActionOp][4]uint8{
 	TCastErr:    {oA, oA, oCast},
 	TKids:       {oN},
 	TPush:       {oNone, oA, oName},
-	TPushAll:    {oNone, oA, oName},
+	TPushAll:    {oNone, oA, oName, oN},
 	TAbove:      {oS, oN},
 	THull:       {oA, oS, oFlag},
 	TItems:      {oS, oA, oName},

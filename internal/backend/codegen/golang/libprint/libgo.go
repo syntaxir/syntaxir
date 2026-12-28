@@ -267,7 +267,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Ctx: "ctxCallState", exec.Res: "*ctxResult", exec.Grow: "growState", exec.Run: "*RunState",
 		exec.Frame: "*CaptureFrame", exec.Backtrack: "Mark", exec.Scope: "*Env", exec.Operators: "[]*OperatorsRuleOp",
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
-		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
+		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "Items",
 		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
@@ -295,7 +295,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
 		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
-		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
+		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "TItems", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
 		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "typedDocument": "DocumentCall", "observed": "callObserved", "callMemo": "CallMemo", "grow": "grow", "keep": "Keep",
 			"mergeExpected": "MergeExpected", "mergeKept": "MergeExpected"}
@@ -387,9 +387,12 @@ func goTarget(s goSpec) *print.Target {
 		case "action.dropKids":
 			return fmt.Sprintf("clear(p.KidStack[%s:])\np.KidStack = p.KidStack[:%[1]s]", a[0])
 		case "action.elemsAbove":
-			return "p.Kids(" + a[0] + ")"
+			if typed {
+				return "TItemsOf(p.Kids(" + a[0] + "))"
+			}
+			return "ItemsOf(p.Kids(" + a[0] + "))"
 		case "action.keep":
-			return fmt.Sprintf("p.KidStack = append(p.KidStack, %s[%s])", a[0], a[1])
+			return fmt.Sprintf("p.KidStack = append(p.KidStack, %s.At(%s))", a[0], a[1])
 		case "opr.led":
 			return a[0] + ".OperatorsRule.Led"
 		case "opr.prefix":

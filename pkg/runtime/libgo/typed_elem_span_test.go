@@ -54,19 +54,19 @@ func TestTypedElemSpanConcreteNodes(t *testing.T) {
 	// The hull of the elements, as ActionHull builds it, covers their ranges and the build range the scalars add.
 	c := &TActCtx{P: p, Start: 20, End: 30}
 	kids := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 2, 4, nil), 7}
-	n := p.ActionHull(c, false, kids)
+	n := p.ActionHull(c, false, TItemsOf(kids))
 	if s, e := n.TSpan(); s != 2 || e != 30 {
 		t.Errorf("hull (%d, %d), want (2, 30)", s, e)
 	}
 	c = &TActCtx{P: p, Start: 20, End: 30}
-	n = p.ActionHull(c, true, []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil)})
+	n = p.ActionHull(c, true, TItemsOf([]any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil)}))
 	if s, e := n.TSpan(); s != 5 || e != 9 {
 		t.Errorf("hull of nodes (%d, %d), want (5, 9)", s, e)
 	}
 	c = &TActCtx{P: p, Start: 20, End: 30}
 	items := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil)}
 	for i, want := range [][2]int{{8, 9}, {5, 6}} {
-		rs, re := p.ActionEnter(c, items, i)
+		rs, re := p.ActionEnter(c, TItemsOf(items), i)
 		if s, e := c.span(); s != want[0] || e != want[1] || rs != 20 || re != 30 {
 			t.Errorf("enter element %d: range (%d, %d) from (%d, %d), want (%d, %d) from (20, 30)", i, s, e, rs, re, want[0], want[1])
 		}

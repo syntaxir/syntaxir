@@ -182,7 +182,7 @@ node of the gathered values.
   `flow.skipEnd` ([Skip Runs](../runtime/parsing.md#skip-runs)).
 - A **run site** begins and ends its walk with the operations of its walks (`flow.runBegin`, `flow.skipVisit`,
   `flow.skipValue`, `flow.skipEnd`, `flow.runWalked`), and the list of a walk that took a record is the list of the
-  record (`flow.skipKids`) ([Run Sites](../runtime/parsing.md#run-sites)).
+  record (`flow.skipList`) ([Run Sites](../runtime/parsing.md#run-sites)).
 - A **scan site**, a repetition of one character without a maximum or a scope of its own, takes the rest of a walk from
   a record or records itself (`flow.scanReach`, `flow.scanEnd`, `flow.scanKids`)
   ([Scan Sites](../runtime/parsing.md#scan-sites)).

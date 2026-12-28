@@ -198,17 +198,18 @@ capture of a struct and a field that a struct does not declare fail.`
 nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it, with the build range. Any other
 value, such as a function, fails and pushes nothing.`
 
-	pushItems := m.AddFunc("pushItems", []Param{act, fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
+	pushItems := m.AddFunc("pushItems", []Param{act, P("mark", TInt), fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
 		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))
 		b.If(it[1], func(b *Builder) {
+			b.Do("list.check", L("mark"), C("seq.len", it[0]))
 			b.Do("act.pushAll", L("c"), it[0])
 			b.Return(ok)
 		})
 		b.Return(failure(action.ErrArgList, L("v"), C("val.name", L("fn")), Int(0), Int(0)))
 	})
 	pushItems.Doc = `pushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
-next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. Any other value
-fails and pushes nothing.`
+next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. The list that
+it makes above mark (action.kids) is checked before the elements are copied (list.check). Any other value fails and pushes nothing.`
 
 	items := m.AddFunc("items", []Param{fn, P("v", datum)}, []Type{THandle(action.Seq), failT}, nil, func(b *Builder) {
 		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))

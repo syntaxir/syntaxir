@@ -311,18 +311,29 @@ func (l *listAction) gathered(a code.Expr, list string) []code.Expr {
 		switch s := l.stmts[k].(type) {
 		case *code.Let:
 			c, _ := s.Value.(*code.Call)
-			if c == nil || len(s.Names) != 1 || len(c.Args) != 3 || !l.raises(k+1, s.Names[0]) {
+			if c == nil || len(s.Names) != 1 || !l.raises(k+1, s.Names[0]) {
 				return nil
 			}
-			read, _ := c.Args[2].(*code.Call)
+			one := c.Callee == "push"
+			switch {
+			case one && len(c.Args) == 3:
+			case c.Callee == "pushItems" && len(c.Args) == 4:
+				// The length check of the list above the mark goes with the push: each part is a capture that
+				// is taken once (once), so the list has only elements that the parse gathered.
+				if v, ok := c.Args[1].(*code.Local); !ok || v.Name != mark {
+					return nil
+				}
+			default:
+				return nil
+			}
+			read, _ := c.Args[len(c.Args)-1].(*code.Call)
 			if read == nil {
 				return nil
 			}
 			name, ok := captureRead(read)
-			if !ok || c.Callee != "push" && c.Callee != "pushItems" {
+			if !ok {
 				return nil
 			}
-			one := c.Callee == "push"
 			p := l.part(name, list, one)
 			parts = append(parts, p)
 			if one {

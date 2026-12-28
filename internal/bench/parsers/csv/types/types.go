@@ -86,7 +86,7 @@ func (v *File) TField(name string) (any, bool) {
 func (v *File) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Records":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -122,7 +122,7 @@ func (v *Record) TField(name string) (any, bool) {
 func (v *Record) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Fields":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -149,7 +149,7 @@ func tb0(v *Field) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [2]uint16
 
-// SXIRSchema_e196bb263166aa3c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_d558226cd94037e0 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_e196bb263166aa3c = 0
+const SXIRSchema_d558226cd94037e0 = 0

@@ -634,14 +634,14 @@ func (p *Parser) MakeErrorLogical(pos int, expected []ExpID) *sxirvalue.SyntaxEr
 // ActionHullLogical is ActionHull that counts one unit for each element of the list or tuple it builds.
 //
 // ActionHullLogical is for generated parsers; not a stable API.
-func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
-	p.unitsSized(len(kids))
+func (p *Parser) ActionHullLogical(c *ActCtx, tuple bool, kids Items) *valueimpl.Node {
+	p.unitsSized(kids.Len())
 	return p.ActionHull(c, tuple, kids)
 }
 
 // ActionHullLogical is the typed ActionHull that counts one unit for each element it builds.
-func (p *TParser) ActionHullLogical(c *TActCtx, tuple bool, kids []any) TVal {
-	p.unitsSized(len(kids))
+func (p *TParser) ActionHullLogical(c *TActCtx, tuple bool, kids TItems) TVal {
+	p.unitsSized(kids.Len())
 	return p.ActionHull(c, tuple, kids)
 }
 
@@ -657,14 +657,14 @@ func (p *Parser) TextEqualLogical(l, r string) bool {
 // map visits and those of the list it builds.
 //
 // NewListLogical is for generated parsers; not a stable API.
-func (c *ActCtx) NewListLogical(items []*valueimpl.Node) *valueimpl.Node {
-	c.P.unitsSized(2 * len(items))
+func (c *ActCtx) NewListLogical(items Items) *valueimpl.Node {
+	c.P.unitsSized(2 * items.Len())
 	return c.NewList(items)
 }
 
 // NewListLogical is the typed NewList that counts as ActCtx.NewListLogical does.
-func (c *TActCtx) NewListLogical(items []any) any {
-	c.P.unitsSized(2 * len(items))
+func (c *TActCtx) NewListLogical(items TItems) any {
+	c.P.unitsSized(2 * items.Len())
 	return c.NewList(items)
 }
 
@@ -684,8 +684,9 @@ func (p *Parser) UnitsOfItems(v any, k int) {
 
 // UnitsOfItems is the typed Parser.UnitsOfItems.
 func (p *TParser) UnitsOfItems(v any, k int) {
-	if items, ok := tvalItems(v); ok {
-		p.unitsSized(k * len(items))
+	// The number is read without materializing the elements (spec/runtime/parsing.md#run-sites).
+	if n, ok := tvalLen(v); ok {
+		p.unitsSized(k * n)
 	}
 }
 
@@ -763,4 +764,33 @@ func (p *TParser) memoLines() []string {
 		}
 	}
 	return out
+}
+
+// listLimit is the longest list that ListCheck accepts: the maximum list length, valueimpl.MaxLen. The tests of this
+// package lower it to reach the LimitLength error with short lists; nothing else changes it.
+var listLimit uint64 = valueimpl.MaxLen
+
+// ListCheck is list.check: an action that pushes n more elements above mark of its kid stack would make a list of
+// len(p.KidStack)-mark+n elements. If that is longer than the maximum list length, the sized event of the list counts
+// its length (the compute count, as the spec orders it), and the parse fails with LimitLength before any element is
+// copied. Otherwise it counts nothing.
+//
+// ListCheck is for generated parsers; not a stable API.
+func (p *Parser) ListCheck(mark, n int) {
+	kids := len(p.KidStack) - mark + n
+	if uint64(kids) <= listLimit {
+		return
+	}
+	p.unitsSized(kids)
+	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: listLimit, Requested: uint64(kids)}})
+}
+
+// ListCheck is the typed ListCheck over the kid stack of the typed parser.
+func (p *TParser) ListCheck(mark, n int) {
+	kids := len(p.KidStack) - mark + n
+	if uint64(kids) <= listLimit {
+		return
+	}
+	p.unitsSized(kids)
+	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: listLimit, Requested: uint64(kids)}})
 }

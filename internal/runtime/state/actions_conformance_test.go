@@ -90,20 +90,20 @@ func (m *actionStateMachine) Call(o *code.Op, args []any) []any {
 	return m.binder.Call(o, args)
 }
 
-// actionStateConv converts the elements of a list to the slice that the bindings take, and the slice that
+// actionStateConv converts the elements of a list to the Items that the bindings take, and the Items that
 // action.elemsAbove returns to the elements of a list.
 type actionStateConv struct{}
 
 func (actionStateConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 	if b, ok := arg.(*itemsBox); ok {
-		return reflect.ValueOf(b.items), true
+		return reflect.ValueOf(ItemsOf(b.items)), true
 	}
 	return reflect.Value{}, false
 }
 
 func (actionStateConv) FromImpl(v reflect.Value) (any, bool) {
-	if ns, ok := v.Interface().([]*valueimpl.Node); ok {
-		return &itemsBox{items: ns}, true
+	if s, ok := v.Interface().(Items); ok {
+		return &itemsBox{items: s.Slice()}, true
 	}
 	return nil, false
 }

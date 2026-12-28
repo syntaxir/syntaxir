@@ -288,8 +288,9 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.skipHit()"
 	case prim.OpRunHot:
 		return fmt.Sprintf("p.runHot(%d)", c.Imm.(prim.Site))
-	case prim.OpSkipKids:
-		return "p.skipKids()"
+	case prim.OpSkipList:
+		a := args()
+		return p.counted(fmt.Sprintf("p.skipList(%s)", a[0]), "nodeBytes")
 	case prim.OpScanReach:
 		a := args()
 		return fmt.Sprintf("p.scanReach(%d, %s, %s)", c.Imm.(prim.Site), a[0], a[1])

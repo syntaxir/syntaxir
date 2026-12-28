@@ -124,7 +124,7 @@ func tmk_Record(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
-func tmk_Record_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_Record_e1(c *rt.TActCtx, f0 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRecord)
 	a.spend()
@@ -143,8 +143,10 @@ func tl0(a *tslabs, v any) []*types.Record {
 	if n == nil {
 		return []*types.Record{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = rt.TAs[*types.Record](c)
 	}
@@ -160,12 +162,13 @@ func tl1(a *tslabs, v any) []*types.Field {
 	if n == nil {
 		return []*types.Field{}
 	}
-	return tl1e(a, n.Kids)
+	return tl1e(a, n.TItems())
 }
 
-func tl1e(a *tslabs, kids []any) []*types.Field {
-	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
-	for i, c := range kids {
+func tl1e(a *tslabs, kids rt.TItems) []*types.Field {
+	out := rt.AllocSlice(&a.tl1Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv0(a, c)
 	}
@@ -370,11 +373,11 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind16, 1)
@@ -1457,12 +1460,12 @@ L2:
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k6, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k6)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k6)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tv5 := tmk_Record_e1(c, tk4)
 			tr3 = tv5
 		}
@@ -1795,6 +1798,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_e196bb263166aa3c
+const _ = types.SXIRSchema_d558226cd94037e0
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

@@ -74,7 +74,7 @@ about interruptions.
   memory limit or had its retained caches dropped by it.
 - **(N) Counting.** A parse adds the units of its events to its counter in any
   grouping, but never before the event happens. A **sized event**, a value of
-  n elements or bytes, a string comparison, a key, a suffix copy or a text of
+  n elements or bytes, a string comparison, a key or a text of
   a stream, adds its n units once, when n is known and before its work, and
   has begun when it adds them.
 - **(K) Checks.** A check first adds the units of the events performed so far
@@ -597,12 +597,12 @@ so the work past the limit is bounded with the units past it.
 When the check after a sized event stops a parse, the units of the event are
 counted in `Used`, and its work is not done.
 
-*Proof.* The event adds its $n$ units when $n$ is known and before its work
-(N), and the check (K3) comes after the addition and before the work. If the
-check interrupts, no further step runs (Lemma 2), so the value is not built,
-the strings are not compared, the key is not looked up, the suffix is not
-copied and the text is not taken, and the counter at the check, which `Used`
-reports (E), holds the $n$ units. $\square$
+*Proof.* The event adds its $n$ units when $n$ is known and before its work (N),
+and the check (K3) comes after the addition and before the work. If the check
+interrupts, no further step runs (Lemma 2), so the value is not built, the
+strings are not compared, the key is not looked up and the text is not taken,
+and the counter at the check, which `Used` reports (E), holds the $n$ units.
+$\square$
 
 So a limit bounds the work of a parse although it counts after the fact: the
 only events whose units no constant bounds are the sized ones, and each of

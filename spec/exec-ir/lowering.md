@@ -113,7 +113,7 @@ value of either.
 A tuple literal and a call of `list` take the mark of the elements gathered (the component `gathered`) with `action.kids`, push the
 value of each element with `push`, take the elements gathered above the
 mark with `action.elemsAbove` and make the tuple or list value of them with `hull`. A call of `concat` pushes the
-elements of each argument with `pushItems`; when every argument is a call of `list`
+elements of each argument with `pushItems`, which takes the mark to check the length of the list before it copies them; when every argument is a call of `list`
 or such a call of `concat`, the elements of the arguments are pushed as `list` pushes them, without making the lists
 of the arguments; a call of `map` among them pushes its elements as `map` pushes them, below. A struct literal evaluates its field values in the order written. The lowering makes
 an empty struct with `action.struct` and, for each field in that order, sets the field with

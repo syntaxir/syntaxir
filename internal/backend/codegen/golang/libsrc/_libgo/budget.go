@@ -258,8 +258,8 @@ func parseConversionInput(r *Rule, input string, o parseOptions) (n *valueimpl.N
 func parseConversion(r *Rule, input string, src *ReaderSource, o parseOptions) (n *valueimpl.Node, err error) {
 	defer func() {
 		if x := recover(); x != nil {
-			if f, ok := x.(fatal); ok && (o.control == nil || !o.control.interrupted) {
-				n, err = nil, f.err
+			if e, ok := fatalOf(x); ok && (o.control == nil || !o.control.interrupted) {
+				n, err = nil, e
 			} else {
 				panic(x)
 			}

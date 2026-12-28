@@ -327,7 +327,7 @@ func tmk_While(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
-func tmk_ArrayLit_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_ArrayLit_e1(c *rt.TActCtx, f0 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tArrayLit)
 	a.spend()
@@ -337,7 +337,7 @@ func tmk_ArrayLit_e1(c *rt.TActCtx, f0 []any) any {
 	return v
 }
 
-func tmk_Call_e2(c *rt.TActCtx, f0 any, f1 []any) any {
+func tmk_Call_e2(c *rt.TActCtx, f0 any, f1 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
 	v.Fn = tv4(a, f0)
@@ -348,7 +348,7 @@ func tmk_Call_e2(c *rt.TActCtx, f0 any, f1 []any) any {
 	return v
 }
 
-func tmk_Func_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
+func tmk_Func_e2(c *rt.TActCtx, f0 any, f1 rt.TItems, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFunc)
 	v.Name = tv1(a, f0)
@@ -369,12 +369,13 @@ func tl0(a *tslabs, v any) []types.Expr {
 	if n == nil {
 		return []types.Expr{}
 	}
-	return tl0e(a, n.Kids)
+	return tl0e(a, n.TItems())
 }
 
-func tl0e(a *tslabs, kids []any) []types.Expr {
-	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
-	for i, c := range kids {
+func tl0e(a *tslabs, kids rt.TItems) []types.Expr {
+	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv4(a, c)
 	}
@@ -390,8 +391,10 @@ func tl1(a *tslabs, v any) []types.Stmt {
 	if n == nil {
 		return []types.Stmt{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl1Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv6(a, c)
 	}
@@ -407,12 +410,13 @@ func tl2(a *tslabs, v any) []*types.Ident {
 	if n == nil {
 		return []*types.Ident{}
 	}
-	return tl2e(a, n.Kids)
+	return tl2e(a, n.TItems())
 }
 
-func tl2e(a *tslabs, kids []any) []*types.Ident {
-	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
-	for i, c := range kids {
+func tl2e(a *tslabs, kids rt.TItems) []*types.Ident {
+	out := rt.AllocSlice(&a.tl2Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv1(a, c)
 	}
@@ -2390,11 +2394,11 @@ func init() {
 	rules[10].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tm2 := len(c.P.KidStack)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm2)
+		tk4 := rt.ItemsOf(c.P.Kids(tm2))
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -2418,11 +2422,11 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		return any(tn5), nil
 	}
@@ -2452,11 +2456,11 @@ func init() {
 			}, Value: sh57},
 			&rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e81, Action: func(c *rt.ActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
-				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 				if tf2 != nil {
 					return nil, tf2
 				}
-				tk3 := c.P.Kids(tm1)
+				tk3 := rt.ItemsOf(c.P.Kids(tm1))
 				tn4 := c.P.ActionHullLogical(c, false, tk3)
 				tf5 := any(tn4)
 				tn6 := c.ActionStruct(structKind82, 1)
@@ -2572,11 +2576,11 @@ func init() {
 			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.OperatorsRuleLine{Scope: []string{"xs"}, M: e109, Action: func(c *rt.ActCtx) (any, any) {
 				tf1 := rt.UnboxValue(c.Lhs)
 				tm2 := len(c.P.KidStack)
-				tf3 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(0))
 				if tf3 != nil {
 					return nil, tf3
 				}
-				tk4 := c.P.Kids(tm2)
+				tk4 := rt.ItemsOf(c.P.Kids(tm2))
 				tn5 := c.P.ActionHullLogical(c, false, tk4)
 				tf6 := any(tn5)
 				tn7 := c.ActionStruct(structKind110, 2)
@@ -2623,11 +2627,11 @@ func init() {
 			return nil, tf2
 		}
 		c.P.UnitsOfItems(c.Cap(1), 2)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		return any(tn5), nil
 	}
@@ -2679,12 +2683,12 @@ func init() {
 			}, Value: sh57},
 			&rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e122, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
-				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 				if tf2 != nil {
 					return nil, tf2
 				}
 				c.P.UnitsSized(len(c.P.KidStack) - tm1)
-				tk3 := c.P.Kids(tm1)
+				tk3 := rt.TItemsOf(c.P.Kids(tm1))
 				tv4 := tmk_ArrayLit_e1(c, tk3)
 				return tv4, nil
 			}, Value: sh57},
@@ -2719,12 +2723,12 @@ func init() {
 			}, Value: sh38}},
 			{Id: 7, Kind: "postfix", Assoc: "", Level: 8, Line: &rt.TOperatorsRuleLine{Scope: []string{"xs"}, M: e130, Action: func(c *rt.TActCtx) (any, any) {
 				tm1 := len(c.P.KidStack)
-				tf2 := c.P.ActionPushItems(c, "concat", c.Cap(0))
+				tf2 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(0))
 				if tf2 != nil {
 					return nil, tf2
 				}
 				c.P.UnitsSized(len(c.P.KidStack) - tm1)
-				tk3 := c.P.Kids(tm1)
+				tk3 := rt.TItemsOf(c.P.Kids(tm1))
 				tv4 := tmk_Call_e2(c, (c.Lhs), tk3)
 				return tv4, nil
 			}, Value: sh57}},
@@ -4159,7 +4163,7 @@ func e40(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v42 = p.NewBranch(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+		v42 = p.SkipList(x1)
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
@@ -6818,12 +6822,12 @@ L10:
 		var tr38 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k4)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
+			tk3 := rt.TItemsOf(c.P.Kids(tm1))
 			tv4 := tmk_Func_e2(c, k1, tk3, k12)
 			tr38 = tv4
 		}
@@ -6936,11 +6940,11 @@ func i11(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr39 = any(tn5)
 		}
@@ -8381,11 +8385,11 @@ func i15(p *rt.TParser) (any, bool) {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr42 = any(tn5)
 		}
@@ -9121,7 +9125,7 @@ func ds30(p *rt.TParser) (any, bool) {
 		p.ResumeFinish(x4)
 	}
 	if x5 {
-		v45 = p.NewNode("list", x1, p.Pos, p.SkipKids())
+		v45 = p.SkipList(x1)
 	} else {
 		if !x3 {
 			if p.Pos-x1 >= rt.RunHotSpan {
@@ -9704,6 +9708,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_3d80f28183f628e3
+const _ = types.SXIRSchema_0f593caedd510c34
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

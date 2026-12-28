@@ -1,4 +1,4 @@
-protocol 78
+protocol 79
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const IdAny ExpID = 0
@@ -56,6 +56,7 @@ func BaseNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir
 func D(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *Data
 func DocumentParseConverted[T any](*documentState, parseOptions, func(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, *BudgetControl, error) T) (T, error)
 func ElemNode(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+func ItemsOf([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Items
 func IterateNodes(*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(syntaxir.dev/sxir/pkg/runtime/value.Node) error) error) (*syntaxir.dev/sxir/pkg/runtime.StreamIterator, error)
 func IterateStream[T any](*grammar, []syntaxir.dev/sxir/pkg/runtime.ParseOption, func(func(T) error) error) (*StreamPull[T], error)
 func KindOf(string, string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
@@ -92,10 +93,12 @@ func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetStorageReport(*syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts)
 func SetTInsertion([]*TRule, []*TRule)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
+func TAppendKids([]any, any) []any
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TDeref[T any](*T) any
 func TFreshNode(any) any
+func TItemsOf([]any) TItems
 func TKid([]any, int) any
 func TListOf([]any) any
 func TMatchAsV[N any](*TPubHooks, any, *TMatchV) *N
@@ -133,8 +136,8 @@ method (*ActCtx) ActionSetField(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, 
 method (*ActCtx) ActionSetSpan(int, int)
 method (*ActCtx) ActionStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Cap(int) any
-method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewList(Items) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewListLogical(Items) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
 method (*Chunk) MemoryBytes() uint64
@@ -153,19 +156,19 @@ method (*Parser) ActionBinary(int, any, any) (any, any)
 method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
 method (*Parser) ActionCover(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any, bool) bool
-method (*Parser) ActionEnter(*ActCtx, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (int, int)
+method (*Parser) ActionEnter(*ActCtx, Items, int) (int, int)
 method (*Parser) ActionFilterKeep(any) (bool, any)
-method (*Parser) ActionHull(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) ActionHullLogical(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) ActionItemAt([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, bool) any
-method (*Parser) ActionItems(string, any) ([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any)
+method (*Parser) ActionHull(*ActCtx, bool, Items) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) ActionHullLogical(*ActCtx, bool, Items) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) ActionItemAt(Items, int, bool) any
+method (*Parser) ActionItems(string, any) (Items, any)
 method (*Parser) ActionLength(any) (any, any)
 method (*Parser) ActionLogic(int, any) (bool, any)
 method (*Parser) ActionMade(*ActCtx, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ActionMember(*ActCtx, int, any, string, string) (any, any)
 method (*Parser) ActionNodeType(string) *nodeTypeKinds
 method (*Parser) ActionPush(*ActCtx, string, any) any
-method (*Parser) ActionPushItems(*ActCtx, string, any) any
+method (*Parser) ActionPushItems(*ActCtx, int, string, any) any
 method (*Parser) ActionText(any) (string, any)
 method (*Parser) ActionUnary(int, any) (any, any)
 method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -293,7 +296,7 @@ method (*Parser) SkipCall(*Rule, ExpID)
 method (*Parser) SkipCalls(ExpID, ...*Rule)
 method (*Parser) SkipEnd()
 method (*Parser) SkipHit() bool
-method (*Parser) SkipKids() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) SkipList(int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) SkipRunUnits(uint64, int)
 method (*Parser) SkipUnits(uint64)
 method (*Parser) SkipValue(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node)
@@ -325,8 +328,8 @@ method (*TActCtx) ActionSetSpan(int, int)
 method (*TActCtx) Cap(int) any
 method (*TActCtx) Finish(any) any
 method (*TActCtx) MadeOf(TVal, ...any) any
-method (*TActCtx) NewList([]any) any
-method (*TActCtx) NewListLogical([]any) any
+method (*TActCtx) NewList(TItems) any
+method (*TActCtx) NewListLogical(TItems) any
 method (*TActCtx) Range() (int, int)
 method (*TActCtx) Result(func(*TActCtx) (any, any), string) any
 method (*TActCtx) Var(int) any
@@ -375,18 +378,18 @@ method (*TParser) ActionBinary(int, any, any) (any, any)
 method (*TParser) ActionConforms(*FieldType, any) bool
 method (*TParser) ActionConvert(uint16, any) (any, any)
 method (*TParser) ActionCover(TVal, any, bool) bool
-method (*TParser) ActionEnter(*TActCtx, []any, int) (int, int)
+method (*TParser) ActionEnter(*TActCtx, TItems, int) (int, int)
 method (*TParser) ActionFilterKeep(any) (bool, any)
-method (*TParser) ActionHull(*TActCtx, bool, []any) TVal
-method (*TParser) ActionHullLogical(*TActCtx, bool, []any) TVal
-method (*TParser) ActionItemAt([]any, int, bool) any
-method (*TParser) ActionItems(string, any) ([]any, any)
+method (*TParser) ActionHull(*TActCtx, bool, TItems) TVal
+method (*TParser) ActionHullLogical(*TActCtx, bool, TItems) TVal
+method (*TParser) ActionItemAt(TItems, int, bool) any
+method (*TParser) ActionItems(string, any) (TItems, any)
 method (*TParser) ActionLength(any) (any, any)
 method (*TParser) ActionLogic(int, any) (bool, any)
 method (*TParser) ActionMade(*TActCtx, TVal, bool)
 method (*TParser) ActionMember(*TActCtx, int, any, string, string) (any, any)
 method (*TParser) ActionPush(*TActCtx, string, any) any
-method (*TParser) ActionPushItems(*TActCtx, string, any) any
+method (*TParser) ActionPushItems(*TActCtx, int, string, any) any
 method (*TParser) ActionText(any) (string, any)
 method (*TParser) ActionUnary(int, any) (any, any)
 method (*TParser) Anchor(bool, ExpID) (any, bool)
@@ -457,7 +460,7 @@ method (*TParser) ShapeSingle(Shaper, any, int) (any, bool)
 method (*TParser) Single(int, bool) (any, bool)
 method (*TParser) SkipCall(*Rule, ExpID)
 method (*TParser) SkipCalls(ExpID, ...*Rule)
-method (*TParser) SkipKids() []any
+method (*TParser) SkipList(int) *TSeq
 method (*TParser) SkipTerminal(*TerminalProgram) bool
 method (*TParser) SkipTerminalLogical(*TerminalProgram) bool
 method (*TParser) SkipValue(any)
@@ -468,6 +471,7 @@ method (*TParser) UnitsOfItems(any, int)
 method (*TParser) UseCtx(TActCtx) *TActCtx
 method (*TSeq) TField(string) (any, bool)
 method (*TSeq) TFresh() bool
+method (*TSeq) TItems() TItems
 method (*TSeq) TKids() []any
 method (*TSeq) TName() string
 method (*TSeq) TSetFresh(bool)
@@ -496,9 +500,12 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) AppendToAt([]*N, int3
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Backward() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Cursor() syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Elem(int) (*N, int32)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Finger() syntaxir.dev/sxir/pkg/runtime/value/impl.Finger[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Shifted(int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Split(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N])
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) SplitCounted(int, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N], syntaxir.dev/sxir/pkg/runtime/value/impl.Made)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) Unseen(map[any]struct{}) int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked) With(int, *N, syntaxir.dev/sxir/pkg/runtime/value/impl.Shifter[N]) *syntaxir.dev/sxir/pkg/runtime/value/impl.Chunked[N]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) All() iter.Seq2[int, syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N]]
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) AllFields() iter.Seq2[string, any]
@@ -545,6 +552,8 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) SortedFields() syntaxir.
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Terminal() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Data) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor) Next() (*N, int32, bool)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Finger) At(int) (*N, int32)
+method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Finger) Len() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) IsNodeType() bool
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) Layout() []string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind) Plain() *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
@@ -564,7 +573,13 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Start() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
+method (Items) At(int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (Items) Len() int
+method (Items) Slice() []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (StackRange) Len() int
+method (TItems) At(int) any
+method (TItems) Len() int
+method (TItems) Slice() []any
 method (recEntry) None() bool
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithBox(any) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
 method (syntaxir.dev/sxir/pkg/runtime/value/impl.Data) WithElems([]*N) syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N]
@@ -587,6 +602,7 @@ type ExpID int32
 type ExpMark struct{}
 type FieldType struct{Kind byte; Name string; Elem *FieldType; Alts []*FieldType; Text string}
 type FrameMark struct{}
+type Items struct{}
 type Mark struct{Pos int; Trail int; Recovered int; Missing int}
 type NodeRef = syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type OperatorsRule struct{Skip matcher; Operands []*OperatorsRuleLine; Prefix []*OperatorsRuleOp; Led []*OperatorsRuleOp}
@@ -612,6 +628,7 @@ type TActCtx struct{P *TParser; F *TCaptureFrame; Start int; End int; Cbase int;
 type TCaptureFrame struct{Vals []any}
 type TError struct{TErrorValue}
 type TErrorValue struct{syntaxir.dev/sxir/pkg/runtime/input.Span; Message string}
+type TItems struct{}
 type TMatch struct{Value string; Nt uint16}
 type TMatchV struct{TValue[string]; Nt uint16}
 type TMissing struct{TMissingValue}
@@ -656,7 +673,9 @@ type syntaxir.dev/sxir/pkg/runtime/value/impl.Data[N any] struct{Start int32; En
 type syntaxir.dev/sxir/pkg/runtime/value/impl.ElemCursor[N any] struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.FieldWrites struct{Grew int; GrewPairs int; GrewValues int; Pairs int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Fields []syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Finger[N any] struct{Steps *int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Kind struct{Type string; Rule string; Reserved int; Base int}
+type syntaxir.dev/sxir/pkg/runtime/value/impl.Made struct{Nodes int; Entries int}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Node struct{}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.NodeField struct{Name string; Value any}
 type syntaxir.dev/sxir/pkg/runtime/value/impl.Ref[N any] struct{Node *N; Dist int32}

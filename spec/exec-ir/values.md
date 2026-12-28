@@ -170,6 +170,7 @@ whose element type is top charges none, and a tuple of another length is refused
 | `host op units.add(n int) noreturn` | none | `0` | Counts n logical compute units of values that the plain evaluation builds and the lowering does not. |
 | `host op units.items(v Datum, k int) noreturn` | none | `0` | Counts k logical compute units for each element of the list or the tuple v. |
 | `host op units.since(mark int) noreturn` | none | `0` | Counts a logical compute unit for each element gathered since mark (action.kids). |
+| `host op list.check(mark int, n int) noreturn` | none | `0` | Fails the action with `LimitLength` if the elements gathered since mark (action.kids) with n more would make a list longer than the [maximum list length](../runtime/parsing.md#limits). Only then does it take the sized event of that list (the compute count adds its length, then the length is checked); otherwise it counts nothing. |
 | `op seq.len(items Seq) int` | none | `0` | Returns the number of elements. Requires: items came from seq.items. |
 | `op seq.at(items Seq, i int) Datum` | none | `0` | Returns element i as a value: the value a box holds, and nil for a missing element. Requires: items came from seq.items, and 0 <= i < seq.len(items). |
 

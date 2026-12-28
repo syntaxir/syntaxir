@@ -26,11 +26,9 @@ func TestRepetitionListTakeOffMutants(t *testing.T) {
 		const tests = "TestRunSiteListChargesNothing"
 		runPrintedMutants(t, "internal/runtime/state/skip_runs_engine.go", []printedMutant{
 			{"a run site charges the take-off of its list",
-				[]printedEdit{{"func (p *Parser) SkipKids() []*valueimpl.Node {\n\tp.skipEnd()\n", "func (p *Parser) SkipKids() []*valueimpl.Node {\n\tp.countUnits(2 * len(p.walk().vals.vals))\n\tp.skipEnd()\n"}}, tests, []string{"."}},
-		})
-		runPrintedMutants(t, "internal/runtime/state/skip_vals.go", []printedMutant{
+				[]printedEdit{{"func (p *Parser) SkipList(start int) *valueimpl.Node {\n\tp.skipEnd()\n", "func (p *Parser) SkipList(start int) *valueimpl.Node {\n\tp.countUnits(2 * len(p.walk().vals.vals))\n\tp.skipEnd()\n"}}, tests, []string{"."}},
 			{"a run site charges placing its values in its records",
-				[]printedEdit{{"place := func(dst []T) { copy(dst, vals) }", "place := func(dst []T) { p.suffixCopied(len(vals)); copy(dst, vals) }"}}, tests, []string{"."}},
+				[]printedEdit{{"\town, made := valueimpl.NewChunkedCounted(w.vals.vals)\n", "\tp.countUnits(len(w.vals.vals))\n\town, made := valueimpl.NewChunkedCounted(w.vals.vals)\n"}}, tests, []string{"."}},
 		})
 	})
 }

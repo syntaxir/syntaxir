@@ -95,7 +95,7 @@ func (g *Generator) leaf(name string, variable bool, s *check.Scope, locals map[
 func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Target {
 	handles := map[string]string{exec.Datum: "any", action.Fail: "any", action.Str: "string", action.Name: "string",
 		action.Act: "*" + g.ctxType(), action.FType: "*FieldType", action.NodeType: g.pick("*nodeTypeKinds", "uint16"),
-		action.Seq: g.pick("[]*StoredNode", "[]any"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
+		action.Seq: g.pick("Items", "TItems"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
 	return &Target{
 		Control: g.params.Control,
 		Handle:  func(name string) string { return handles[name] },
@@ -178,7 +178,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case "action.kids":
 				return "len(c.P.KidStack)"
 			case action.OpActionElemsAbove:
-				return "c.P.Kids(" + a[0] + ")"
+				return g.pick("ItemsOf(", "TItemsOf(") + "c.P.Kids(" + a[0] + "))"
 			case "units.add":
 				if g.scratch != "" {
 					return "p.UnitsSized(" + a[0] + ")" // the function opens no context
@@ -188,16 +188,18 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 				return "c.P.UnitsOfItems(" + a[0] + ", " + a[1] + ")"
 			case "units.since":
 				return "c.P.UnitsSized(len(c.P.KidStack) - " + a[0] + ")"
+			case "list.check":
+				return "c.P.ListCheck(" + a[0] + ", " + a[1] + ")"
 			case "seq.step":
 				// Only the visits of logical units step (ActionOptions.Visits): each is one unit.
 				return "c.P.Units++"
 			case "seq.len":
-				return "len(" + a[0] + ")"
+				return a[0] + ".Len()"
 			case "val.unbox":
 				// A parameter may hold a box, which stands for its value.
 				return g.pick("UnboxValue(", "(") + a[0] + ")"
 			case action.OpActionKeep:
-				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s[%s])", a[0], a[1])
+				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s.At(%s))", a[0], a[1])
 			case action.OpActionFieldOperand:
 				return fmt.Sprintf("c.ActionFieldOperand(%s, %q)", a[0], c.Imm.(string))
 			case action.OpActionOperand:

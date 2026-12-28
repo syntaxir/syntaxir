@@ -228,7 +228,7 @@ func (v *ArrayLit) TField(name string) (any, bool) {
 func (v *ArrayLit) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Elems":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -314,7 +314,7 @@ func (v *Block) TField(name string) (any, bool) {
 func (v *Block) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Body":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -352,7 +352,7 @@ func (v *Call) TField(name string) (any, bool) {
 func (v *Call) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Args":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -443,7 +443,7 @@ func (v *Func) TField(name string) (any, bool) {
 func (v *Func) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Params":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Body":
 		return c.MadeOf(new(Block)), true
 	}
@@ -584,7 +584,7 @@ func (v *Program) TField(name string) (any, bool) {
 func (v *Program) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Body":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -713,7 +713,7 @@ func tb3(v *String) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [5]uint16
 
-// SXIRSchema_3d80f28183f628e3 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_0f593caedd510c34 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_3d80f28183f628e3 = 0
+const SXIRSchema_0f593caedd510c34 = 0

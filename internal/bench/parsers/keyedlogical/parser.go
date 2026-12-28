@@ -94,7 +94,7 @@ func tv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]*types.TNode[types.Tuple5
 	if x == nil {
 		return out
 	}
-	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
+	out.E0 = tv3(a, rt.TKid(x.TKids(), 0))
 	return out
 }
 
@@ -134,8 +134,10 @@ func tl0(a *tslabs, v any) []*types.TNode[types.Tuple5[*types.TNode[string], *ty
 	if n == nil {
 		return []*types.TNode[types.Tuple5[*types.TNode[string], *types.TNode[[]*types.TNode[string]], *types.TNode[string], *types.TNode[[]any], *types.TNode[string]]]{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv4(a, c)
 	}
@@ -181,11 +183,11 @@ func tv6(a *tslabs, v any) types.Tuple5[*types.TNode[string], *types.TNode[[]*ty
 	if x == nil {
 		return out
 	}
-	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 0)))
-	out.E1 = tv7(a, rt.TKid(x.Kids, 1))
-	out.E2 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 2)))
-	out.E3 = tv8(a, rt.TKid(x.Kids, 3))
-	out.E4 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.Kids, 4)))
+	out.E0 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 0)))
+	out.E1 = tv7(a, rt.TKid(x.TKids(), 1))
+	out.E2 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 2)))
+	out.E3 = tv8(a, rt.TKid(x.TKids(), 3))
+	out.E4 = (*types.TNode[string])(rt.TPubMatch(a, rt.TKid(x.TKids(), 4)))
 	return out
 }
 
@@ -257,8 +259,10 @@ func tl1(a *tslabs, v any) []any {
 	if n == nil {
 		return []any{}
 	}
-	out := rt.AllocSlice(&a.tl1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl1Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv10(a, c)
 	}
@@ -274,8 +278,10 @@ func tl2(a *tslabs, v any) []*types.TNode[string] {
 	if n == nil {
 		return []*types.TNode[string]{}
 	}
-	out := rt.AllocSlice(&a.tl2Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl2Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = (*types.TNode[string])(rt.TPubMatch(a, c))
 	}
@@ -597,7 +603,7 @@ func e6(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		break
 	}
 	if x11 {
-		v23 = p.NewBranchOrdinary(rt.ListKind, p.At(x9), p.At(p.Pos), p.SkipKids())
+		v23 = p.SkipList(x9)
 	} else {
 		if p.Pos-x9 >= rt.RunHotSpan {
 			p.RunWalked(1, x9)
@@ -1102,7 +1108,7 @@ func i1(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x12 {
-		v24 = p.NewNodeOrdinary("list", x10, p.Pos, p.SkipKids())
+		v24 = p.SkipList(x10)
 	} else {
 		if p.Pos-x10 >= rt.RunHotSpan {
 			p.RunWalked(1, x10)
@@ -1429,4 +1435,4 @@ func s6(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_174cc691e5b9b3a8
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

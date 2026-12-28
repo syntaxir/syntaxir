@@ -346,7 +346,7 @@ func (v *AttlistDecl) TField(name string) (any, bool) {
 func (v *AttlistDecl) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Defs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -408,7 +408,7 @@ func (v *Choice) TField(name string) (any, bool) {
 func (v *Choice) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Items":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -448,7 +448,7 @@ func (v *Doctype) TField(name string) (any, bool) {
 func (v *Doctype) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Subset":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -507,11 +507,11 @@ func (v *Document) TField(name string) (any, bool) {
 func (v *Document) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Prolog":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Root":
 		return c.MadeOf(new(Element)), true
 	case "Epilog":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -563,9 +563,9 @@ func (v *Element) TField(name string) (any, bool) {
 func (v *Element) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Content":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -655,7 +655,7 @@ func (v *Enumeration) TField(name string) (any, bool) {
 func (v *Enumeration) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Values":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -715,7 +715,7 @@ func (v *Mixed) TField(name string) (any, bool) {
 func (v *Mixed) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Names":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -804,7 +804,7 @@ func (v *NotationType) TField(name string) (any, bool) {
 func (v *NotationType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Names":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -866,7 +866,7 @@ func (v *Sequence) TField(name string) (any, bool) {
 func (v *Sequence) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Items":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1072,7 +1072,7 @@ func tb17(v *PERef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_6aff1d23aca0dba5 ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_178d45c442b151f3 ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_6aff1d23aca0dba5 = 0
+const SXIRSchema_178d45c442b151f3 = 0

@@ -190,7 +190,7 @@ func (t *TypedGen) typedHelpers(b *strings.Builder, done *int) bool {
 		case types.TupleTy:
 			fmt.Fprintf(b, "\tvar out %s\n\tx, _ := v.(*TSeq)\n\tif x == nil {\n\t\treturn out\n\t}\n", g)
 			for i, e := range x.Elems {
-				fmt.Fprintf(b, "\tout.E%d = %s\n", i, t.dconv(e, fmt.Sprintf("TKid(x.Kids, %d)", i), "a"))
+				fmt.Fprintf(b, "\tout.E%d = %s\n", i, t.dconv(e, fmt.Sprintf("TKid(x.TKids(), %d)", i), "a"))
 			}
 			b.WriteString("\treturn out\n")
 		case types.JoinTy:

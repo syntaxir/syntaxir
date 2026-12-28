@@ -1119,9 +1119,9 @@ func (v *ActionBlock) TField(name string) (any, bool) {
 func (v *ActionBlock) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Actions":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1195,7 +1195,7 @@ func (v *ActionTuple) TField(name string) (any, bool) {
 func (v *ActionTuple) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Elems":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1277,9 +1277,9 @@ func (v *Attr) TField(name string) (any, bool) {
 func (v *Attr) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Args":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "KwArgs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1353,9 +1353,9 @@ func (v *AttrArgs) TField(name string) (any, bool) {
 func (v *AttrArgs) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Args":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "KwArgs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1522,7 +1522,7 @@ func (v *Call) TField(name string) (any, bool) {
 func (v *Call) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Args":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1645,7 +1645,7 @@ func (v *CharClass) TField(name string) (any, bool) {
 func (v *CharClass) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Items":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1765,9 +1765,9 @@ func (v *CommentGap) TStrField(name string) (string, bool) {
 func (v *CommentGap) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Detached":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1819,7 +1819,7 @@ func (v *CommentGroup) TField(name string) (any, bool) {
 func (v *CommentGroup) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Lines":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -1898,11 +1898,11 @@ func (v *Constructor) TField(name string) (any, bool) {
 func (v *Constructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Inits":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Args":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Head":
 		return c.MadeOf(new(SourceLead)), true
 	}
@@ -1996,7 +1996,7 @@ func (v *Field) TField(name string) (any, bool) {
 func (v *Field) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(FieldBody)), true
 	case "Source":
@@ -2168,15 +2168,15 @@ func (v *File) TStrField(name string) (string, bool) {
 func (v *File) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Decls":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "TrailingComments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Head":
 		return c.MadeOf(new(SourceLead)), true
 	case "Gaps":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -2301,7 +2301,7 @@ func (v *Infix) TStrField(name string) (string, bool) {
 func (v *Infix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(OperatorsOperatorBody)), true
 	case "Source":
@@ -2372,7 +2372,7 @@ func (v *InitField) TField(name string) (any, bool) {
 func (v *InitField) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(InitFieldBody)), true
 	case "Source":
@@ -2525,7 +2525,7 @@ func (v *Lambda) TField(name string) (any, bool) {
 func (v *Lambda) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Params":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -2605,9 +2605,9 @@ func (v *ListConstructor) TField(name string) (any, bool) {
 func (v *ListConstructor) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Items":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -2817,9 +2817,9 @@ func (v *OperatorsLevel) TField(name string) (any, bool) {
 func (v *OperatorsLevel) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Operators":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Head":
 		return c.MadeOf(new(SourceLead)), true
 	case "SourceSpan":
@@ -2906,11 +2906,11 @@ func (v *OperatorsLevelBody) TField(name string) (any, bool) {
 func (v *OperatorsLevelBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Operators":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Head":
 		return c.MadeOf(new(SourceLead)), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -2980,7 +2980,7 @@ func (v *OperatorsOperand) TField(name string) (any, bool) {
 func (v *OperatorsOperand) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(OperatorsOperandBody)), true
 	case "Source":
@@ -3114,9 +3114,9 @@ func (v *OperatorsRule) TField(name string) (any, bool) {
 func (v *OperatorsRule) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Items":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Head":
 		return c.MadeOf(new(SourceLead)), true
 	}
@@ -3183,7 +3183,7 @@ func (v *OperatorsSkip) TField(name string) (any, bool) {
 func (v *OperatorsSkip) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(OperatorsSkipBody)), true
 	case "Source":
@@ -3331,9 +3331,9 @@ func (v *Pkg) TField(name string) (any, bool) {
 func (v *Pkg) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Source":
 		return c.MadeOf(new(SourceMetadata)), true
 	}
@@ -3411,9 +3411,9 @@ func (v *PkgBody) TField(name string) (any, bool) {
 func (v *PkgBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "AttrComments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -3483,7 +3483,7 @@ func (v *Postfix) TField(name string) (any, bool) {
 func (v *Postfix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(OperatorsOperatorBody)), true
 	case "Source":
@@ -3558,9 +3558,9 @@ func (v *Predicate) TField(name string) (any, bool) {
 func (v *Predicate) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Actions":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -3630,7 +3630,7 @@ func (v *Prefix) TField(name string) (any, bool) {
 func (v *Prefix) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(OperatorsOperatorBody)), true
 	case "Source":
@@ -3801,9 +3801,9 @@ func (v *RuleDef) TField(name string) (any, bool) {
 func (v *RuleDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(RuleDefBody)), true
 	case "Source":
@@ -3889,9 +3889,9 @@ func (v *RuleDefBody) TField(name string) (any, bool) {
 func (v *RuleDefBody) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Attrs":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "AttrComments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -4045,9 +4045,9 @@ func (v *SourceBoundary) TStrField(name string) (string, bool) {
 func (v *SourceBoundary) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Detached":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -4138,7 +4138,7 @@ func (v *SourceItem) TField(name string) (any, bool) {
 func (v *SourceItem) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Next":
 		return c.MadeOf(new(SourceLead)), true
 	}
@@ -4205,7 +4205,7 @@ func (v *SourceLead) TStrField(name string) (string, bool) {
 func (v *SourceLead) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Detached":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -4293,9 +4293,9 @@ func (v *SourceMetadata) TStrField(name string) (string, bool) {
 func (v *SourceMetadata) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Trailing":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Detached":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Next":
 		return c.MadeOf(new(SourceLead)), true
 	}
@@ -4394,9 +4394,9 @@ func (v *StructType) TField(name string) (any, bool) {
 func (v *StructType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Fields":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "Head":
 		return c.MadeOf(new(SourceLead)), true
 	}
@@ -4447,7 +4447,7 @@ func (v *TupleType) TField(name string) (any, bool) {
 func (v *TupleType) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Types":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -4501,7 +4501,7 @@ func (v *TypeAlias) TField(name string) (any, bool) {
 func (v *TypeAlias) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(TypeAliasBody)), true
 	case "Source":
@@ -4584,7 +4584,7 @@ func (v *TypeApp) TField(name string) (any, bool) {
 func (v *TypeApp) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Args":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	}
 	return nil, false
 }
@@ -4651,7 +4651,7 @@ func (v *TypeDef) TField(name string) (any, bool) {
 func (v *TypeDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(TypeDefBody)), true
 	case "Source":
@@ -4824,7 +4824,7 @@ func (v *VarDef) TField(name string) (any, bool) {
 func (v *VarDef) TZeroField(c *rt.TActCtx, name string) (any, bool) {
 	switch name {
 	case "Comments":
-		return c.NewList(nil), true
+		return c.NewList(rt.TItems{}), true
 	case "SourceSpan":
 		return c.MadeOf(new(VarDefBody)), true
 	case "Source":
@@ -5069,7 +5069,7 @@ func tb17(v *VarRef) any {
 // is no named node type. It is for generated parsers.
 var SXIRNodeTypes [19]uint16
 
-// SXIRSchema_44ed8b7685739a4c ties the parser package to this package: the parser refers to it once, so a
+// SXIRSchema_a2bc80302b18c0fb ties the parser package to this package: the parser refers to it once, so a
 // parser and a types package generated from different schemas do not compile together.
 // It is for generated parsers; not a stable API.
-const SXIRSchema_44ed8b7685739a4c = 0
+const SXIRSchema_a2bc80302b18c0fb = 0

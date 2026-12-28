@@ -136,7 +136,7 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 			p.ReleaseTraceReferences()
 		}
 		if x != nil {
-			if f, ok := x.(state.Fatal); ok {
+			if f, ok := state.FatalOf(x); ok {
 				n, err = nil, f.Err
 			} else if cp, ok := x.(state.ContextPanic); ok {
 				panic(cp.Value)

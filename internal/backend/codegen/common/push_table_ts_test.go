@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ const calls: [string, string][] = JSON.parse(readFileSync("calls.json", "utf8"))
 console.log(JSON.stringify(calls.map(([fn, v]) => {
   const base = P.kidStack.length;
   const before = used();
-  const e = fn === "push" ? P.actionPush(c, "list", values[v]!) : P.actionPushItems(c, "concat", values[v]!);
+  const e = fn === "push" ? P.actionPush(c, "list", values[v]!) : P.actionPushItems(c, base, "concat", values[v]!);
   const units = used() - before;
   const pushed: (p.Node | null)[] = P.kidStack.slice(base);
   P.kidStack.length = base;
@@ -156,7 +157,7 @@ func TestPrintedPushMutantsTypeScript(t *testing.T) {
 		{"nil pushes no element", "actionPush(c: Actx", "this.kidStack.push(null);", ""},
 		{"concat pushes no elements", "actionPushItems(c: Actx", "c.pushAll(items);", ""},
 		{"concat takes a value that is not a list", "actionPushItems(c: Actx", "if (ok) {", "if (true) {"},
-		{"concat counts the elements it pushes", "pushAll(items:", "this.p.kidStack.push(it);", "this.p.kidStack.push(it); this.p.units++;"},
+		{"concat counts the elements it pushes", "pushAll(items:", "for (const it of items) stack.push(it);", "for (const it of items) { stack.push(it); this.p.units++; }"},
 	}
 	for _, m := range mutants {
 		t.Run(m.name, func(t *testing.T) {
@@ -172,5 +173,81 @@ func TestPrintedPushMutantsTypeScript(t *testing.T) {
 				t.Error("the push table did not notice")
 			}
 		})
+	}
+}
+
+// listLimitTS lowers the maximum list length of the TypeScript library to 3 elements.
+var listLimitTS = mutanttest.Edit{
+	File: "internal/backend/codegen/typescript/lib/lib.ts",
+	Old:  "const maxListLen = 4294967295;",
+	New:  "const maxListLen = 3;",
+}
+
+// pushLimitScript pushes a list of two elements three times under listLimitTS: above no element, above one of the
+// two elements then on the stack (3 elements, at the limit) and above two of the four (4 elements, past it). It
+// prints, for each push, the message of its error, the length of the stack and the units counted so far.
+const pushLimitScript = `
+const list = values["[1, 2]"]!;
+console.log(JSON.stringify([0, 1, 2].map((mark) => {
+  let err = "";
+  try {
+    P.actionPushItems(c, mark, "concat", list);
+  } catch (e) {
+    err = e instanceof p.Fatal ? e.err.message : "not fatal: " + String(e);
+  }
+  return err + "\t" + P.kidStack.length + "\t" + P.units;
+})));
+`
+
+// runTSPushLimit runs pushLimitScript on the TypeScript library under listLimitTS, after mutate changed it.
+func runTSPushLimit(t *testing.T, mutate func(string) string) []string {
+	t.Helper()
+	node := tooltest.RequireNode(t)
+	src, err := listLimitTS.Apply(codegentest.TSTableBundle(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mutate != nil {
+		src = mutate(src)
+	}
+	head, _, ok := strings.Cut(pushScript, "const calls:")
+	if !ok {
+		t.Fatal("the push script reads no calls")
+	}
+	dir := t.TempDir()
+	for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src, "main.ts": head + pushLimitScript,
+		"input.txt": conform.BuiltinInput} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := runTSTable(t, node, dir)
+	var got []string
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	return got
+}
+
+// pushLimitWant are the results of pushLimitScript: the push past the limit counts the length of the list as a sized
+// event and fails before it copies an element.
+var pushLimitWant = []string{"\t2\t0", "\t4\t0", "list too long: more than 2^32−1 elements\t4\t4"}
+
+// TestPushItemsChecksLengthFirstTypeScript checks that concat checks the length of the list that it makes before it
+// copies the elements. The library that checks the length after the copy must fail the check.
+func TestPushItemsChecksLengthFirstTypeScript(t *testing.T) {
+	if got := runTSPushLimit(t, nil); !slices.Equal(got, pushLimitWant) {
+		t.Errorf("got %q, want %q", got, pushLimitWant)
+	}
+	late := runTSPushLimit(t, func(src string) string {
+		const check = "this.listCheck(mark, itemsLen(items));"
+		out, ok := mutateTSFunc(src, "actionPushItems(c: Actx", check, "c.pushAll(items); this.listCheck(mark, 0); return null;", false)
+		if !ok {
+			t.Fatalf("actionPushItems has no %q", check)
+		}
+		return out
+	})
+	if slices.Equal(late, pushLimitWant) {
+		t.Error("the check did not notice a length check after the copy")
 	}
 }

@@ -98,7 +98,7 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
-func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 []any) any {
+func tmk_Item_e2(c *rt.TActCtx, f0 any, f1 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tItem)
 	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
@@ -118,12 +118,13 @@ func tl0(a *tslabs, v any) []*types.Item {
 	if n == nil {
 		return []*types.Item{}
 	}
-	return tl0e(a, n.Kids)
+	return tl0e(a, n.TItems())
 }
 
-func tl0e(a *tslabs, kids []any) []*types.Item {
-	out := rt.AllocSlice(&a.tl0Chunk, len(kids))
-	for i, c := range kids {
+func tl0e(a *tslabs, kids rt.TItems) []*types.Item {
+	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = rt.TAs[*types.Item](c)
 	}
@@ -341,11 +342,11 @@ func init() {
 	rules[2].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(1)
 		tm2 := len(c.P.KidStack)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(2))
+		tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(2))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm2)
+		tk4 := rt.ItemsOf(c.P.Kids(tm2))
 		tn5 := c.P.ActionHullLogical(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind15, 2)
@@ -1486,12 +1487,12 @@ L12:
 		var tr16 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k7)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k7)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
+			tk3 := rt.TItemsOf(c.P.Kids(tm1))
 			tv4 := tmk_Item_e2(c, k4, tk3)
 			tr16 = tv4
 		}
@@ -1811,6 +1812,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_2f7beff7ab72d604
+const _ = types.SXIRSchema_a6d98d95a74d42e4
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

@@ -796,13 +796,29 @@ func prepareUnits(o parseOptions, n uint64) parseOptions {
 	return prepareOptions(o, n, false)
 }
 
+// fatalOf returns the error of a recovered panic value that ends the parse: a fatal error, or the
+// LengthError that the value model panics with when an action builds a list longer than the maximum
+// list length, which is the LimitLength error (spec/runtime/parsing.md#limits). The length of a text
+// payload is at most the input length, below the maximum, so a LengthError is always a list.
+func fatalOf(x any) (error, bool) {
+	switch x := x.(type) {
+	case fatal:
+		return x.err, true
+	case valueimpl.LengthError:
+		return &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: valueimpl.MaxLen, Requested: uint64(x)}, true
+	}
+	return nil, false
+}
+
 // recoverParse returns engine interruptions and preserves caller panic identity.
 func recoverParse[T any](v *T, err *error) {
 	if x := recover(); x != nil {
-		switch x := x.(type) {
-		case fatal:
+		if e, ok := fatalOf(x); ok {
 			var zero T
-			*v, *err = zero, x.err
+			*v, *err = zero, e
+			return
+		}
+		switch x := x.(type) {
 		case tracePanic:
 			panic(x.Value)
 		case contextPanic:
@@ -3962,16 +3978,15 @@ func (c *ActCtx) ActionSetField(n *valueimpl.Node, name string, v any) {
 	c.P.setValueField(n, name, v)
 }
 
-func (c *ActCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
-	kids := c.P.Nodes(len(items))
-	copySpend(c.P, kids, items)
+func (c *ActCtx) NewList(items Items) *valueimpl.Node {
+	kids := appendItemsSpend(c.P, c.P.Nodes(items.Len())[:0], items)
 	return c.listNode(kids)
 }
 
 // listNode returns a list value with the child list kids (which it takes over). Its range, which
 // the value model does not show, covers the elements that are nodes.
 func (c *ActCtx) listNode(kids []*valueimpl.Node) *valueimpl.Node {
-	return c.P.ActionHull(c, false, kids)
+	return c.P.ActionHull(c, false, ItemsOf(kids))
 }
 
 // TOperand is an operand of a comparison: a string field read without boxing it (Str, with
@@ -4026,7 +4041,7 @@ func (c *ActCtx) zeroValue(d string) (any, string) {
 				panic("runtime: a zero value is not a tuple element") // zero values are never functions
 			}
 		}
-		return c.P.ActionHull(c, true, c.P.Kids(base)), strings.TrimPrefix(d, ")")
+		return c.P.ActionHull(c, true, ItemsOf(c.P.Kids(base))), strings.TrimPrefix(d, ")")
 	case '{':
 		// The zero value of a struct type is a struct with no field set, whose fields read as their own
 		// zero values, so that making it costs the same whatever the type holds.

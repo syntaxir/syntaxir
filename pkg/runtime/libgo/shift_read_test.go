@@ -109,11 +109,11 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	if fn, _ := f.(*valueimpl.Node); !ok || fn.Start() != 10 || valueimpl.Target(fn) != a {
 		t.Errorf("nodeField = %v, %v: want a at 10", f, ok)
 	}
-	elems := p.nodeElems(s)
+	elems := p.nodeItems(s).Slice()
 	if len(elems) != 2 || elems[0].Start() != 10 || elems[1].Start() != 11 || valueimpl.Target(elems[1]) != b {
-		t.Errorf("nodeElems: %v", elems)
+		t.Errorf("nodeItems: %v", elems)
 	}
-	if items, _ := p.valItems(s); len(items) != 2 || items[1].Start() != 11 || valueimpl.Target(items[1]) != b {
+	if items, _ := p.valItems(s); items.Len() != 2 || items.At(1).Start() != 11 || valueimpl.Target(items.At(1)) != b {
 		t.Errorf("valItems: %v", items)
 	}
 	if n, _ := valLen(s); n != 2 {
@@ -148,7 +148,7 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	}
 	// The value of a shifted node is the value of its target at its distance.
 	v, _ := p.nodeValue(s).(*valueimpl.Node)
-	if v == nil || v.Start() != 10 || v.Shape() != valueimpl.ShapeTupleValue || p.nodeElems(v)[1].Start() != 11 {
+	if v == nil || v.Start() != 10 || v.Shape() != valueimpl.ShapeTupleValue || p.nodeItems(v).At(1).Start() != 11 {
 		t.Errorf("nodeValue = %v", v)
 	}
 	// The element of a shifted result that an expression takes as its value.
@@ -200,12 +200,18 @@ func TestValItemsAtDistance(t *testing.T) {
 		d.SetChunked(valueimpl.NewChunked(elems))
 		return nodeOfData(d)
 	}
-	check := func(name string, items []*valueimpl.Node) {
+	check := func(name string, items Items) {
 		t.Helper()
-		if len(items) != n {
-			t.Fatalf("%s: %d elements, want %d", name, len(items), n)
+		if items.Len() != n {
+			t.Fatalf("%s: %d elements, want %d", name, items.Len(), n)
 		}
-		for i, it := range items {
+		// Backward first, then in order (Slice): Items reads right wherever its last read left it.
+		for i := n - 1; i >= 0; i-- {
+			if it := items.At(i); it.Start() != moved[i].Start() {
+				t.Fatalf("%s: element %d read backward at %d, want %d", name, i, it.Start(), moved[i].Start())
+			}
+		}
+		for i, it := range items.Slice() {
 			if it.Start() != moved[i].Start() {
 				t.Fatalf("%s: element %d at %d, want %d", name, i, it.Start(), moved[i].Start())
 			}
@@ -219,7 +225,7 @@ func TestValItemsAtDistance(t *testing.T) {
 	own := flatList(moved, 7, 107)
 	ownElems, _ := D(own).Flat()
 	items, ok := p.valItems(own)
-	if !ok || len(items) != n || &items[0] != &ownElems[0] {
+	if !ok || items.view != nil || len(items.flat) != n || &items.flat[0] != &ownElems[0] {
 		t.Fatal("valItems of a flat list at distance 0 is not the node's own slice")
 	}
 	check("flat at 0", items)
@@ -237,14 +243,17 @@ func TestValItemsAtDistance(t *testing.T) {
 			t.Fatalf("%s: valItems not ok", c.name)
 		}
 		check(c.name, items)
-		check(c.name+" by AppendElemsOf", p.AppendElemsOf(nil, c.node))
-		check(c.name+" by nodeElems", p.nodeElems(c.node))
+		if items.view == nil {
+			t.Fatalf("%s: valItems gives a slice, not the list read in place", c.name)
+		}
+		check(c.name+" by AppendElemsOf", ItemsOf(p.AppendElemsOf(nil, c.node)))
+		check(c.name+" by nodeItems", p.nodeItems(c.node))
 	}
 }
 
 // TestListOperationsAllocateNoShifter checks that the list operations of a parser make no shifter per call:
 // on a flat list at distance 0, where no element is shifted and the slice is the node's own, valItems,
-// nodeElems and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
+// nodeItems and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
 // chunked lists go through the same element operations, whose test (TestElemsAtKeepNoShifter of the value
 // implementation) holds them to keeping no shifter.
 func TestListOperationsAllocateNoShifter(t *testing.T) {
@@ -263,8 +272,8 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 		name string
 		op   func() int
 	}{
-		{"valItems", func() int { items, _ := p.valItems(list); return len(items) }},
-		{"nodeElems", func() int { return len(p.nodeElems(list)) }},
+		{"valItems", func() int { items, _ := p.valItems(list); return items.Len() }},
+		{"nodeItems", func() int { return p.nodeItems(list).Len() }},
 		{"AppendElemsOf", func() int { dst = p.AppendElemsOf(dst[:0], list); return len(dst) }},
 	} {
 		got := 0

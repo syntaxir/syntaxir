@@ -203,7 +203,7 @@ Results; further generated-Go optimization is a separate follow-up.
 ### What the Limits Count
 
 [Record 076](076-logical-compute-units.md) replaces this section: compute units are now counted at logical events
-(calls, memo keys, advanced input, values, string comparisons, list operations, suffix copies and syntax errors), the same count
+(calls, memo keys, advanced input, values, string comparisons, list operations and syntax errors), the same count
 on every backend, position unit and optimization setting, and the rest of the work charges nothing. The text below
 records the per-operation charging this record introduced.
 

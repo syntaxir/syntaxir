@@ -77,16 +77,18 @@ Each assumption names the place where it is stated or argued, and what the repos
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse. No counterexample to the
   bound of these three terms in one parse is known.
-- **A5, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. The bound
-  fails without A2: the
-  [Counterexample](#counterexample-reused-iterations) below gives a grammar and texts on which
-  $R / U_0$ grows without bound. Its grammar is outside the Linear Cost class, so it does not
-  refute the theorem, which assumes A2. Under A2 the bound is open: an iteration that the parse
-  from scratch takes from the record of a run site before the first iteration of its walk counts
-  no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the counterexample shows that
-  $P$ can reuse such iterations from overlapping records of the previous parse, one for each
-  position where the repetition starts. A proof under A2 needs a bound on the overlap of the
-  recorded runs that $P$ resumes, which the conditions for linear cost do not state.
+- **A5, reused iterations (refuted without A2, open under it).** $R \le c \cdot
+  U_0$. The bound fails without A2: the
+  [Counterexample](#counterexample-reused-iterations) below gives a grammar and
+  texts on which $R / U_0$ grows without bound. Its grammar is outside the
+  Linear Cost class, so it does not refute the theorem, which assumes A2. Under
+  A2 the bound is open: an iteration that the parse from scratch takes from the
+  record of a run site, before or after the first iterations of its walk, counts
+  no unit there ([Run Sites](../runtime/parsing.md#run-sites)), and the
+  counterexample shows that $P$ can reuse such iterations from overlapping
+  records of the previous parse, one for each position where the repetition
+  starts. A proof under A2 needs a bound on the overlap of the recorded runs
+  that $P$ resumes, which the conditions for linear cost do not state.
 - **A6, published errors (proved in Lemma 7 of Documents, without insertion).** $D_P \le c \cdot U_0$,
   by [Lemma 7 of Documents](documents.md#lemma-7-published-errors) for a parse without missing-token
   insertion, which the setting requires.
@@ -130,8 +132,6 @@ this setting, and compare each with a term of the [cost](../runtime/parsing.md#c
   comparing two strings costs at most the length of the shorter operand, plus a constant.
 - **`len` of a string**, its length in bytes. The cost counts the strings whose length `len` measures.
 - **A visit by `map`, `filter`, `foldl` or `foldr`**, one unit for each element visited. This is A3.
-- **A suffix copy of a run site**, one unit for each element copied. The cost counts the elements
-  that a walk of a run site copies from a record.
 - **A syntax error built**, one unit. A recovery sits in a rule body, whose evaluation the cost
   counts, and a failed parse builds its error once. So the rows of errors add at most $C_s + 1$.
 - **An entry of recovered errors taken where a result is stored**, one unit each. These are $E_s$.

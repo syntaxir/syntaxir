@@ -177,7 +177,7 @@ func (t *TypedGen) staticCtorDecl(b *strings.Builder, k staticCtor) {
 		typ := "any"
 		switch bit := uint64(1) << i; {
 		case k.elems&bit != 0:
-			typ = "[]any"
+			typ = "TItems"
 		case k.static&bit != 0:
 			typ = t.goType(f.T)
 		}

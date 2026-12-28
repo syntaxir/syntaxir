@@ -83,7 +83,7 @@ func (t *TypedGen) elemCtorDecl(b *strings.Builder, name string, mask uint64) {
 	params := []string{"c *TActCtx"}
 	for i := range fields {
 		if mask&(1<<i) != 0 {
-			params = append(params, fmt.Sprintf("f%d []any", i))
+			params = append(params, fmt.Sprintf("f%d TItems", i))
 		} else {
 			params = append(params, fmt.Sprintf("f%d any", i))
 		}

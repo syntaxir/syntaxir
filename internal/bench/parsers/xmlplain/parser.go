@@ -373,7 +373,7 @@ func tmk_XMLDecl(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	return c.MadeOf(v, f0, f1, f2)
 }
 
-func tmk_Choice_e1(c *rt.TActCtx, f0 []any, f1 any) any {
+func tmk_Choice_e1(c *rt.TActCtx, f0 rt.TItems, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tChoice)
 	a.spend()
@@ -384,7 +384,7 @@ func tmk_Choice_e1(c *rt.TActCtx, f0 []any, f1 any) any {
 	return v
 }
 
-func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
+func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDoctype)
 	v.Name = tv9(a, f0)
@@ -396,7 +396,7 @@ func tmk_Doctype_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	return v
 }
 
-func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) any {
+func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 rt.TItems, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDocument)
 	v.Decl = rt.TAs[*types.XMLDecl](f0)
@@ -410,7 +410,7 @@ func tmk_Document_e2(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) an
 	return v
 }
 
-func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
+func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tElement)
 	v.Name = tv9(a, f0)
@@ -422,7 +422,7 @@ func tmk_Element_e4(c *rt.TActCtx, f0 any, f1 any, f2 []any) any {
 	return v
 }
 
-func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_Enumeration_e1(c *rt.TActCtx, f0 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tEnumeration)
 	a.spend()
@@ -432,7 +432,7 @@ func tmk_Enumeration_e1(c *rt.TActCtx, f0 []any) any {
 	return v
 }
 
-func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_Mixed_e1(c *rt.TActCtx, f0 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMixed)
 	a.spend()
@@ -442,7 +442,7 @@ func tmk_Mixed_e1(c *rt.TActCtx, f0 []any) any {
 	return v
 }
 
-func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
+func tmk_NotationType_e1(c *rt.TActCtx, f0 rt.TItems) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tNotationType)
 	a.spend()
@@ -452,7 +452,7 @@ func tmk_NotationType_e1(c *rt.TActCtx, f0 []any) any {
 	return v
 }
 
-func tmk_Sequence_e1(c *rt.TActCtx, f0 []any, f1 any) any {
+func tmk_Sequence_e1(c *rt.TActCtx, f0 rt.TItems, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSequence)
 	a.spend()
@@ -472,8 +472,10 @@ func tl0(a *tslabs, v any) []*types.AttDef {
 	if n == nil {
 		return []*types.AttDef{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = rt.TAs[*types.AttDef](c)
 	}
@@ -489,12 +491,13 @@ func tl1(a *tslabs, v any) []types.Particle {
 	if n == nil {
 		return []types.Particle{}
 	}
-	return tl1e(a, n.Kids)
+	return tl1e(a, n.TItems())
 }
 
-func tl1e(a *tslabs, kids []any) []types.Particle {
-	out := rt.AllocSlice(&a.tl1Chunk, len(kids))
-	for i, c := range kids {
+func tl1e(a *tslabs, kids rt.TItems) []types.Particle {
+	out := rt.AllocSlice(&a.tl1Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv20(a, c)
 	}
@@ -510,12 +513,13 @@ func tl2(a *tslabs, v any) []types.Decl {
 	if n == nil {
 		return []types.Decl{}
 	}
-	return tl2e(a, n.Kids)
+	return tl2e(a, n.TItems())
 }
 
-func tl2e(a *tslabs, kids []any) []types.Decl {
-	out := rt.AllocSlice(&a.tl2Chunk, len(kids))
-	for i, c := range kids {
+func tl2e(a *tslabs, kids rt.TItems) []types.Decl {
+	out := rt.AllocSlice(&a.tl2Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv21(a, c)
 	}
@@ -531,12 +535,13 @@ func tl3(a *tslabs, v any) []types.Misc {
 	if n == nil {
 		return []types.Misc{}
 	}
-	return tl3e(a, n.Kids)
+	return tl3e(a, n.TItems())
 }
 
-func tl3e(a *tslabs, kids []any) []types.Misc {
-	out := rt.AllocSlice(&a.tl3Chunk, len(kids))
-	for i, c := range kids {
+func tl3e(a *tslabs, kids rt.TItems) []types.Misc {
+	out := rt.AllocSlice(&a.tl3Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv22(a, c)
 	}
@@ -552,8 +557,10 @@ func tl4(a *tslabs, v any) []*types.Attribute {
 	if n == nil {
 		return []*types.Attribute{}
 	}
-	out := rt.AllocSlice(&a.tl4Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl4Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = rt.TAs[*types.Attribute](c)
 	}
@@ -569,12 +576,13 @@ func tl5(a *tslabs, v any) []types.Content {
 	if n == nil {
 		return []types.Content{}
 	}
-	return tl5e(a, n.Kids)
+	return tl5e(a, n.TItems())
 }
 
-func tl5e(a *tslabs, kids []any) []types.Content {
-	out := rt.AllocSlice(&a.tl5Chunk, len(kids))
-	for i, c := range kids {
+func tl5e(a *tslabs, kids rt.TItems) []types.Content {
+	out := rt.AllocSlice(&a.tl5Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv23(a, c)
 	}
@@ -590,12 +598,13 @@ func tl6(a *tslabs, v any) []*types.Nmtoken {
 	if n == nil {
 		return []*types.Nmtoken{}
 	}
-	return tl6e(a, n.Kids)
+	return tl6e(a, n.TItems())
 }
 
-func tl6e(a *tslabs, kids []any) []*types.Nmtoken {
-	out := rt.AllocSlice(&a.tl6Chunk, len(kids))
-	for i, c := range kids {
+func tl6e(a *tslabs, kids rt.TItems) []*types.Nmtoken {
+	out := rt.AllocSlice(&a.tl6Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv10(a, c)
 	}
@@ -611,12 +620,13 @@ func tl7(a *tslabs, v any) []*types.Name {
 	if n == nil {
 		return []*types.Name{}
 	}
-	return tl7e(a, n.Kids)
+	return tl7e(a, n.TItems())
 }
 
-func tl7e(a *tslabs, kids []any) []*types.Name {
-	out := rt.AllocSlice(&a.tl7Chunk, len(kids))
-	for i, c := range kids {
+func tl7e(a *tslabs, kids rt.TItems) []*types.Name {
+	out := rt.AllocSlice(&a.tl7Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = tv9(a, c)
 	}
@@ -1312,15 +1322,15 @@ func init() {
 	rules[0].Action = func(c *rt.ActCtx) (any, any) {
 		tf1 := c.Cap(0)
 		tm2 := len(c.P.KidStack)
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tf4 := c.P.ActionPushItems(c, "concat", c.Cap(3))
+		tf4 := c.P.ActionPushItems(c, tm2, "concat", c.Cap(3))
 		if tf4 != nil {
 			return nil, tf4
 		}
-		tk5 := c.P.Kids(tm2)
+		tk5 := rt.ItemsOf(c.P.Kids(tm2))
 		tn6 := c.P.ActionHull(c, false, tk5)
 		tf7 := any(tn6)
 		tf8 := c.Cap(2)
@@ -1400,11 +1410,11 @@ func init() {
 		tf1 := c.Cap(0)
 		tf2 := c.Cap(1)
 		tm3 := len(c.P.KidStack)
-		tf4 := c.P.ActionPushItems(c, "concat", c.Cap(2))
+		tf4 := c.P.ActionPushItems(c, tm3, "concat", c.Cap(2))
 		if tf4 != nil {
 			return nil, tf4
 		}
-		tk5 := c.P.Kids(tm3)
+		tk5 := rt.ItemsOf(c.P.Kids(tm3))
 		tn6 := c.P.ActionHull(c, false, tk5)
 		tf7 := any(tn6)
 		tn8 := c.ActionStruct(structKind155, 3)
@@ -1480,7 +1490,7 @@ func init() {
 			return nil, tf2
 		}
 		tj3 := 0
-		for ; tj3 < len(ti2); tj3++ {
+		for ; tj3 < ti2.Len(); tj3++ {
 			tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
 			tp6 := c.P.ActionItemAt(ti2, tj3, false)
 			tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp6), "$n", "n")
@@ -1494,7 +1504,7 @@ func init() {
 			}
 			c.ActionSetSpan(tbs5, tbe5)
 		}
-		tk10 := c.P.Kids(tm1)
+		tk10 := rt.ItemsOf(c.P.Kids(tm1))
 		tn11 := c.P.ActionHull(c, false, tk10)
 		tf12 := any(tn11)
 		tn13 := c.ActionStruct(structKind159, 1)
@@ -1511,11 +1521,11 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -1535,11 +1545,11 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tf7 := c.Cap(2)
@@ -1609,11 +1619,11 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind165, 1)
@@ -1630,11 +1640,11 @@ func init() {
 		if tf2 != nil {
 			return nil, tf2
 		}
-		tf3 := c.P.ActionPushItems(c, "concat", c.Cap(1))
+		tf3 := c.P.ActionPushItems(c, tm1, "concat", c.Cap(1))
 		if tf3 != nil {
 			return nil, tf3
 		}
-		tk4 := c.P.Kids(tm1)
+		tk4 := rt.ItemsOf(c.P.Kids(tm1))
 		tn5 := c.P.ActionHull(c, false, tk4)
 		tf6 := any(tn5)
 		tn7 := c.ActionStruct(structKind166, 1)
@@ -1722,11 +1732,11 @@ func init() {
 		}
 		tv3 := any(c.NewList(ti2))
 		tm4 := len(c.P.KidStack)
-		tf5 := c.P.ActionPushItems(c, "concat", c.Cap(2))
+		tf5 := c.P.ActionPushItems(c, tm4, "concat", c.Cap(2))
 		if tf5 != nil {
 			return nil, tf5
 		}
-		tk6 := c.P.Kids(tm4)
+		tk6 := rt.ItemsOf(c.P.Kids(tm4))
 		tn7 := c.P.ActionHull(c, false, tk6)
 		tf8 := any(tn7)
 		tn9 := c.ActionStruct(structKind170, 3)
@@ -3561,7 +3571,7 @@ func e68(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		break
 	}
 	if x6 {
-		v17 = p.NewBranchOrdinary(rt.ListKind, p.At(x2), p.At(p.Pos), p.SkipKids())
+		v17 = p.SkipList(x2)
 	} else {
 		if p.Pos-x2 >= rt.RunHotSpan {
 			p.RunWalked(3, x2)
@@ -6860,15 +6870,15 @@ L19:
 		var tr36 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k11)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k11)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k21)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k21)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tv5 := tmk_Document_e2(c, k4, tk4, k14, k24, k27)
 			tr36 = tv5
 		}
@@ -8103,11 +8113,11 @@ L15:
 		var tr45 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k12)
+			tf2 := c.P.ActionPushItems(c, tm1, "concat", k12)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tk3 := c.P.Kids(tm1)
+			tk3 := rt.TItemsOf(c.P.Kids(tm1))
 			tv4 := tmk_Doctype_e4(c, k1, k5, tk3)
 			tr45 = tv4
 		}
@@ -9069,7 +9079,7 @@ func i32(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x5 {
-		v17 = p.NewNodeOrdinary("list", x3, p.Pos, p.SkipKids())
+		v17 = p.SkipList(x3)
 	} else {
 		if p.Pos-x3 >= rt.RunHotSpan {
 			p.RunWalked(3, x3)
@@ -9139,7 +9149,7 @@ L19:
 				c.ActionRaise(tf2)
 			}
 			tj3 := 0
-			for ; tj3 < len(ti2); tj3++ {
+			for ; tj3 < ti2.Len(); tj3++ {
 				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
 				tp6 := c.P.ActionItemAt(ti2, tj3, false)
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$n", "n")
@@ -9153,7 +9163,7 @@ L19:
 				}
 				c.ActionSetSpan(tbs5, tbe5)
 			}
-			tk10 := c.P.Kids(tm1)
+			tk10 := rt.TItemsOf(c.P.Kids(tm1))
 			tv11 := tmk_Mixed_e1(c, tk10)
 			tr53 = tv11
 		}
@@ -9269,11 +9279,11 @@ L19:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tv5 := tmk_Choice_e1(c, tk4, k14)
 			tr54 = tv5
 		}
@@ -9386,11 +9396,11 @@ L19:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tv5 := tmk_Sequence_e1(c, tk4, k14)
 			tr55 = tv5
 		}
@@ -10032,11 +10042,11 @@ func i44(p *rt.TParser) (any, bool) {
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tv5 := tmk_NotationType_e1(c, tk4)
 			tr59 = tv5
 		}
@@ -10132,11 +10142,11 @@ func i45(p *rt.TParser) (any, bool) {
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			tf3 := c.P.ActionPushItems(c, tm1, "concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tk4 := c.P.Kids(tm1)
+			tk4 := rt.TItemsOf(c.P.Kids(tm1))
 			tv5 := tmk_Enumeration_e1(c, tk4)
 			tr60 = tv5
 		}
@@ -10956,11 +10966,11 @@ L21:
 			}
 			tv2 := (c.NewList(ti1))
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k15)
+			tf4 := c.P.ActionPushItems(c, tm3, "concat", k15)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tk5 := c.P.Kids(tm3)
+			tk5 := rt.TItemsOf(c.P.Kids(tm3))
 			tv6 := tmk_Element_e4(c, k1, tv2, tk5)
 			tr67 = tv6
 		}
@@ -12404,6 +12414,6 @@ fail:
 	return nil, false
 }
 
-const _ = types.SXIRSchema_6aff1d23aca0dba5
+const _ = types.SXIRSchema_178d45c442b151f3
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

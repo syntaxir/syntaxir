@@ -296,7 +296,7 @@ func (w *gatherer) repetition(x code.Expr, at int) (int, int, string) {
 				return
 			}
 			switch c.Callee {
-			case prim.OpKidsLen, prim.OpKids, prim.OpSkipKids, prim.OpAppendError:
+			case prim.OpKidsLen, prim.OpKids, prim.OpAppendError:
 				ok = false
 			case prim.OpDropKids:
 				v, is := c.Args[0].(*code.Local)

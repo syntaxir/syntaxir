@@ -94,7 +94,7 @@ func tv2(a *tslabs, v any) types.Tuple1[*types.TNode[[]any]] {
 	if x == nil {
 		return out
 	}
-	out.E0 = tv3(a, rt.TKid(x.Kids, 0))
+	out.E0 = tv3(a, rt.TKid(x.TKids(), 0))
 	return out
 }
 
@@ -134,8 +134,10 @@ func tl0(a *tslabs, v any) []any {
 	if n == nil {
 		return []any{}
 	}
-	out := rt.AllocSlice(&a.tl0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
+	kids := n.TItems()
+	out := rt.AllocSlice(&a.tl0Chunk, kids.Len())
+	for i := range out {
+		c := kids.At(i)
 		a.spend()
 		out[i] = rt.TPubIn(types.SXIRHooks, a, c)
 	}
@@ -593,7 +595,7 @@ func e11(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		break
 	}
 	if x3 {
-		v10 = p.NewBranchOrdinary(rt.ListKind, p.At(x1), p.At(p.Pos), p.SkipKids())
+		v10 = p.SkipList(x1)
 	} else {
 		if p.Pos-x1 >= rt.RunHotSpan {
 			p.RunWalked(2, x1)
@@ -1035,7 +1037,7 @@ func s4(p *rt.TParser) (any, bool) {
 		break
 	}
 	if x3 {
-		v11 = p.NewNodeOrdinary("list", x1, p.Pos, p.SkipKids())
+		v11 = p.SkipList(x1)
 	} else {
 		if p.Pos-x1 >= rt.RunHotSpan {
 			p.RunWalked(2, x1)
@@ -1051,4 +1053,4 @@ func s4(p *rt.TParser) (any, bool) {
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
 
-const _ = rt.Protocol78
+const _ = rt.Protocol79

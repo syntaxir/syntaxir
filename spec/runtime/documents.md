@@ -115,19 +115,23 @@ execution state is cleared for retry.
 Under a finite [memory limit](parsing.md#memory-limit), the count of a `Parse`
 starts at the bytes the document retains from earlier parses: its memo table,
 its repetition records and edits, and the stacks it keeps. If they alone exceed
-`Memory`, the document drops them before parsing, as `ResetHistory` does, and the
-parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
+`Memory`, the document drops them before parsing, as `ResetHistory` does, and
+the parse runs from scratch. Retained bytes within `Memory` are kept, so a parse
 that reuses them can exceed the limit where a parse from scratch would not; that
 interruption clears them, and the next parse starts without them. The retained
 bytes are counted as the memory limit counts storage, not as `EstimatedBytes`
-estimates it. A parse of a generated Go document, whether it builds nodes
-or typed values, counts everything the document keeps for both forms, once: the
-memo table and repetition records of node parses, an estimate of the slots and
-entries of the typed memo and the repetition records of typed parses, and the edits; a generated TypeScript document counts
-its memo slots and entries, its repetition records and its edits. The counts follow the representation that a parse
-builds, as [Memory Limit](parsing.md#memory-limit) lets them: `Parse` and `ParseValue` of one document count different
-storage, so a memory limit between their counts can end one of them and not the other, while their compute units are
-the same.
+estimates it. A retained shared chunk node counts once in the retained bytes,
+however many lists share it, and at its creation in the parse that creates it
+([Memory Limit](parsing.md#memory-limit)). A parse of a generated Go document,
+whether it builds nodes or typed values, counts everything the document keeps
+for both forms, once: the memo table and repetition records of node parses, an
+estimate of the slots and entries of the typed memo and the repetition records
+of typed parses, and the edits; a generated TypeScript document counts its memo
+slots and entries, its repetition records and its edits. The counts follow the
+representation that a parse builds, as [Memory Limit](parsing.md#memory-limit)
+lets them: `Parse` and `ParseValue` of one document count different storage, so
+a memory limit between their counts can end one of them and not the other, while
+their compute units are the same.
 
 ### Statistics
 
@@ -629,8 +633,7 @@ Then, for a constant c:
    ([Cost](parsing.md#cost)) (not implemented).
 3. **Work after edits.** The work of P is at most c · (U + R + D + J)
    (not implemented). R is at most U₀ where the parse from scratch evaluates
-   each iteration that P reuses, or copies it as a suffix copy of a run site,
-   which counts one unit for each element ([Cost](parsing.md#cost)); where a
+   each iteration that P reuses ([Cost](parsing.md#cost)); where a
    record of its own lets the parse from scratch take an iteration in another
    way, this is argued, not proved. In a parse without missing-token
    insertion, D is at most c · U₀, since the parse from scratch lists the same

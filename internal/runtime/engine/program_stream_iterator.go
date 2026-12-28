@@ -17,7 +17,7 @@ var errIteratorStop = errors.New("stream iterator stopped")
 func (prog *Program) Iterate(start string, r io.Reader, o ParseOptions) (it *runtime.StreamIterator, err error) {
 	defer func() {
 		if x := recover(); x != nil {
-			if f, ok := x.(state.Fatal); ok {
+			if f, ok := state.FatalOf(x); ok {
 				it, err = nil, f.Err
 			} else if cp, ok := x.(state.ContextPanic); ok {
 				panic(cp.Value)

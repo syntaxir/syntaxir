@@ -1,6 +1,9 @@
 package libgo
 
-import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+import (
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
+)
 
 // The parts of the skip runs that only the library has: its element types (a Node parse collects
 // nodes, a typed one any values), the examined range of a Document parse, and the entry points of
@@ -16,20 +19,56 @@ const RunHotSpan = 64
 
 // recVals are the elements of a record: nodes in a Node parse, tvals in a typed one.
 type recVals struct {
-	nodes valSuffix[*valueimpl.Node]
-	tvals valSuffix[any]
+	nodes recNodes
+	tvals recTvals
 }
 
-// valBytes returns the bytes of the buffers of the elements of r that seen does not have, and adds
-// them to seen (recountSkipBytes).
+// recTvals are the typed values of a record: the suffix of the chunked list of its walk from the element at.
+// Like recNodes, the walk and its records share the list, so a record takes no copy.
+type recTvals struct {
+	list *valueimpl.Chunked[any]
+	at   int
+}
+
+// typedShift is the Shifter of a typed list. A list of typed values is never shifted during the parse:
+// the distances of its slots stay 0, because a typed value that a Document moves is a moved copy (tmove)
+// that the record holds, not a shifted slot. So typedShift is reached only by a bug in the chunk
+// algorithms, and it panics then; it never checks user input.
+func typedShift(x *any, d int32) *any {
+	panic("typed list: a value moved by a non-zero distance during the parse")
+}
+
+// typedPtrs returns pointers to copies of vals, which a chunked list of typed values holds, so that the
+// list does not share the walk's slice that the end of the walk clears.
+func typedPtrs(vals []any) []*any {
+	out := make([]*any, len(vals))
+	for i := range vals {
+		v := vals[i]
+		out[i] = &v
+	}
+	return out
+}
+
+// recNodes are the nodes of a record: the suffix of the chunked list of its walk from the element at.
+// Its walk and every record of the walk share that list, so a record takes no copy.
+type recNodes struct {
+	list *valueimpl.Chunked[valueimpl.Node]
+	at   int
+}
+
+// valBytes returns the bytes of the nodes of the elements of r that seen does not have, and adds them
+// to seen (recountSkipBytes): the entries of the chunk nodes that hold the suffix of the record.
 func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
-	return r.vals.nodes.bufBytes(seen) + r.vals.tvals.bufBytes(seen)
+	return uint64(r.vals.nodes.list.Unseen(seen))*ptrBytes + uint64(r.vals.tvals.list.Unseen(seen))*ptrBytes
 }
 
-// skipVals are the elements of a walk: nodes in a Node parse, tvals in a typed one (typed).
+// skipVals are the elements of a walk: nodes in a Node parse, tvals in a typed one (typed). The nodes
+// are the walk's own, vals, and once placed the chunked list of them and the suffix of the record it took.
 type skipVals struct {
 	nodes walkVals[*valueimpl.Node]
+	list  *valueimpl.Chunked[valueimpl.Node]
 	tvals walkVals[any]
+	tlist *valueimpl.Chunked[any]
 	typed bool
 }
 
@@ -38,6 +77,7 @@ func (w *skipWalk) valBegin() {
 	w.vals.typed = false
 	w.vals.nodes.placed, w.vals.tvals.placed = false, false
 	w.vals.nodes.vals, w.vals.tvals.vals = w.vals.nodes.vals[:0], w.vals.tvals.vals[:0]
+	w.vals.list, w.vals.tlist = nil, nil
 }
 
 // valCount returns the number of elements the walk collected.
@@ -48,24 +88,65 @@ func (w *skipWalk) valCount() int {
 	return len(w.vals.nodes.vals)
 }
 
-// valPlace places the elements of the walk, then those of the record it took (hit), for its list.
+// valPlace places the elements of the walk for its list: its own nodes as a chunked list, joined with
+// the suffix of the record it took (hit). The nodes the list creates are counted in skipBytes.
 func (w *skipWalk) valPlace(p *Parser, hit bool) {
 	if w.vals.typed {
-		w.vals.tvals.buf, w.vals.tvals.lo = placeVals(p, w.vals.tvals.vals, w.hit.vals.tvals, hit)
+		own, made := valueimpl.NewChunkedCounted(typedPtrs(w.vals.tvals.vals))
+		p.skipBytes += uint64(made.Entries) * ptrBytes
+		list := own
+		if rn := w.hit.vals.tvals; hit && rn.at < rn.list.Len() {
+			_, tail, _, cut := rn.list.SplitSides(rn.at, typedShift)
+			p.skipBytes += uint64(cut.Entries) * ptrBytes
+			p.checkListLen(own.Len() + tail.Len())
+			j, joined := valueimpl.JoinCounted(own, tail, typedShift)
+			p.skipBytes += uint64(joined.Entries) * ptrBytes
+			list = j
+		}
+		p.checkListLen(list.Len())
+		w.vals.tlist = list
 		w.vals.tvals.placed = true
+		if placedHook != nil {
+			placedHook()
+		}
 		return
 	}
-	w.vals.nodes.buf, w.vals.nodes.lo = placeVals(p, w.vals.nodes.vals, w.hit.vals.nodes, hit)
+	own, made := valueimpl.NewChunkedCounted(w.vals.nodes.vals)
+	p.skipBytes += uint64(made.Entries) * ptrBytes
+	list := own
+	if rn := w.hit.vals.nodes; hit && rn.at < rn.list.Len() {
+		_, tail, _, cut := rn.list.SplitSides(rn.at, p.shift)
+		p.skipBytes += uint64(cut.Entries) * ptrBytes
+		p.checkListLen(own.Len() + tail.Len())
+		list = p.joinNodes(own, tail)
+	}
+	p.checkListLen(list.Len())
+	w.vals.list = list
 	w.vals.nodes.placed = true
+}
+
+// checkListLen fails the parse with LimitLength if a list of n elements is longer than the maximum
+// list length, as a fatal error: no list is built beyond it.
+func (p *Parser) checkListLen(n int) {
+	if uint64(n) > valueimpl.MaxLen {
+		panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: valueimpl.MaxLen, Requested: uint64(n)}})
+	}
+}
+
+// joinNodes joins the chunked lists a and b, and counts the nodes that the join creates in skipBytes.
+func (p *Parser) joinNodes(a, b *valueimpl.Chunked[valueimpl.Node]) *valueimpl.Chunked[valueimpl.Node] {
+	j, made := valueimpl.JoinCounted(a, b, p.shift)
+	p.skipBytes += uint64(made.Entries) * ptrBytes
+	return j
 }
 
 // valLink sets the elements of the record r of the visit at vi elements: the placed list from there on.
 func (w *skipWalk) valLink(r *skipRecord, vi int) {
-	if i := w.vals.nodes.lo + vi; w.vals.nodes.placed && i < len(w.vals.nodes.buf.a) {
-		r.vals.nodes = valSuffix[*valueimpl.Node]{w.vals.nodes.buf, i} // (an empty suffix keeps nothing alive)
+	if w.vals.nodes.placed && vi < w.vals.list.Len() {
+		r.vals.nodes = recNodes{list: w.vals.list, at: vi} // (an empty suffix keeps nothing alive)
 	}
-	if i := w.vals.tvals.lo + vi; w.vals.tvals.placed && i < len(w.vals.tvals.buf.a) {
-		r.vals.tvals = valSuffix[any]{w.vals.tvals.buf, i}
+	if w.vals.tvals.placed && vi < w.vals.tlist.Len() {
+		r.vals.tvals = recTvals{list: w.vals.tlist, at: vi}
 	}
 }
 
@@ -76,8 +157,9 @@ func (w *skipWalk) valCap() int { return cap(w.vals.nodes.vals) + cap(w.vals.tva
 func (w *skipWalk) valEnd() {
 	clear(w.vals.nodes.vals)
 	clear(w.vals.tvals.vals)
-	w.vals.nodes.vals, w.vals.nodes.buf = w.vals.nodes.vals[:0], nil
-	w.vals.tvals.vals, w.vals.tvals.buf = w.vals.tvals.vals[:0], nil
+	w.vals.nodes.vals, w.vals.nodes.placed = w.vals.nodes.vals[:0], false
+	w.vals.list, w.vals.tlist = nil, nil
+	w.vals.tvals.vals, w.vals.tvals.placed = w.vals.tvals.vals[:0], false
 }
 
 // skipOn reports whether the parse records skip runs: the library does outside the missing-token
@@ -162,11 +244,11 @@ func (p *Parser) skipStep() {}
 func (p *Parser) SkipBegin(site int) { p.skipBegin(site, false, false) }
 
 // RunBegin starts a walk of the hot run site at the current position. build reports that its
-// iterations have values (SkipValue), which SkipKids gathers in a list, and keyEnv that its records
+// iterations have values (SkipValue), which SkipList gathers in a list, and keyEnv that its records
 // are keyed by the values of the variables of the site's run key (Grammar.SetRunKey).
 func (p *Parser) RunBegin(site int, build, keyEnv bool) { p.skipBegin(site, build, keyEnv) }
 
-// RunBegin is the Parser's RunBegin in a typed parse, whose values SkipValue and SkipKids take.
+// RunBegin is the Parser's RunBegin in a typed parse, whose values SkipValue and SkipList take.
 func (p *TParser) RunBegin(site int, build, keyEnv bool) {
 	p.skipBegin(site, build, keyEnv)
 	p.walk().vals.typed = true
@@ -191,26 +273,40 @@ func (p *TParser) SkipValue(v any) {
 	w.vals.tvals.vals = append(w.vals.tvals.vals, v)
 }
 
-// SkipKids is flow.skipKids: it ends a walk begun with build as SkipEnd does, and returns the values of
-// its iterations, then those of the record it took, as a child list. The list may share its elements
-// with the lists of other walks. Like Kids it charges nothing: the values that the parse gathers,
-// takes off, places in records and drops are not an item of the cost (spec/runtime/parsing.md#cost);
-// each is moved a constant number of times for the iteration that gathered it or the record that holds it.
-func (p *Parser) SkipKids() []*valueimpl.Node {
+// SkipList is flow.skipList: it ends a walk begun with SkipBeginList as SkipEnd does, and returns the
+// list node of the values of its iterations. The list shares the chunked list that the walk placed, so
+// it is constant work once the walk has placed it; a hot walk uses it.
+func (p *Parser) SkipList(start int) *valueimpl.Node {
 	p.skipEnd()
 	w := p.walk()
-	kids := endVals(p, &w.vals.nodes, p.Nodes)
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	if w.vals.nodes.placed {
+		nd.SetChunked(w.vals.list)
+	} else {
+		nd.InitElems(endVals(&w.vals.nodes, p.Nodes))
+	}
 	w.valEnd()
 	p.skipN--
-	return kids
+	return p.NewNode(nd)
 }
 
-// SkipKids is the Parser's SkipKids in a typed parse.
-func (p *TParser) SkipKids() []any {
+// SkipList is flow.skipList in a typed parse: it ends a walk begun with SkipBeginList as SkipEnd does, and
+// returns the list node from start to the current position. A walk that placed its list returns a lazy
+// node: the node shares the chunked list of the walk and materializes its children on their first read
+// (TSeq.TKids), so a walk whose enclosing branch fails never materializes them. Materializing charges
+// nothing and adds no memory count; the chunk nodes were counted when the walk created them. A walk that
+// placed nothing returns the node of its own values.
+func (p *TParser) SkipList(start int) *TSeq {
 	p.skipEnd()
 	w := p.walk()
-	kids := endVals(p.Parser, &w.vals.tvals, p.NewVals)
+	var n *TSeq
+	if w.vals.tvals.placed {
+		n = p.NewNode(valueimpl.TypeList, start, p.Pos, nil)
+		n.setLazy(&lazyKids{list: w.vals.tlist})
+	} else {
+		n = p.NewNode(valueimpl.TypeList, start, p.Pos, endVals(&w.vals.tvals, p.NewVals))
+	}
 	w.valEnd()
 	p.skipN--
-	return kids
+	return n
 }

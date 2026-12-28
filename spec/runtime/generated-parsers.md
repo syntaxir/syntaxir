@@ -165,7 +165,7 @@ const (
   not guarantee stack capacity. The default error is
   `nesting too deep: more than 100000 nested recursive rule calls`.
 - Every generated Go parser exports `WithLimits`, `Limits`, `LimitKind`, `LimitError`,
-  `ErrLimit`, `LimitCompute`, `LimitInput`, `LimitDepth`, `LimitMemory` and `Unlimited`. A parser of a
+  `ErrLimit`, `LimitCompute`, `LimitInput`, `LimitDepth`, `LimitMemory`, `LimitLength` and `Unlimited`. A parser of a
   grammar with `#missing` also exports `WithMissingTokens`: a positive limit inserts missing tokens in
   `Parse`, `ParseRule`, `Recognize`, the stream parses and the parses of a Document, and with `-types`
   in their typed counterparts (`ParseValue`, `ParseRuleValue`, `ParseStreamValue`, `IterateValue` and
@@ -189,8 +189,8 @@ const (
   merges [field by field](parsing.md#default-limits); a nil context means no cancellation; a zero limit selects the
   [default](parsing.md#default-limits) and `Unlimited` disables it.
   An exhausted limit matches `ErrLimit`, and `errors.As` retrieves a
-  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput` or `LimitMemory`), `Limit`, `Used`
-  and `Requested`, and for `LimitCompute` also `Hotspot`, which names the rule that the
+  `*LimitError` with `Kind` (`LimitCompute`, `LimitInput`, `LimitMemory` or `LimitLength`), `Limit`, `Used`
+  and `Requested`; for `LimitLength`, `Limit` is 2^32−1, `Used` is zero and `Requested` is the length that the list would reach, and for `LimitCompute` also `Hotspot`, which names the rule that the
   [profile of the parse](parsing.md#cancellation-and-compute-limits) ranks first. A finite `Memory` bounds the storage of the parse as the
   [memory limit](parsing.md#memory-limit) defines; the typed values of `-types` count too. An input longer than `Input` fails with `LimitInput` before any
   matching, in every entry point, and a generated stream fails when the parser reaches a
@@ -525,7 +525,7 @@ export interface ParseResult { node: Node | null; error: Error | null }
 // With -limits:
 export interface CancellationSignal { readonly aborted: boolean; readonly reason?: unknown }
 // In both forms:
-export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit";
+export type ParseInterruptionKind = "canceled" | "compute-limit" | "memory-limit" | "input-limit" | "depth-limit" | "length-limit";
 export class ParseInterruptionError extends Error {
   readonly kind: ParseInterruptionKind;
   readonly limit: number;
@@ -560,7 +560,11 @@ export function marshal(n: Node | null): string;
 - `Node` has `type`, `rule`, `start`, `end`, `text`, `children`, `fields`, `field(name)`,
   `isTerminal()`, `toString()` and `toJSON()`, with the meaning given in
   [Nodes and Values](nodes.md). A field value is a `Node`, a number, a bigint, a
-  string, a boolean or `null`.
+  string, a boolean or `null`. `children` is a read-only property: its first read
+  materializes the elements of a list node once and keeps them, so a list that nothing
+  reads is never materialized. The lists of a parse share their chunks, and sharing them
+  copies no node. The parse itself never reads `children` of such a list: its actions read
+  the length and the elements from the chunks.
 - `SyntaxError` has `pos`, `line`, `col`, `expected`, `messages` and `reason()`, and
   its `message` is the text of the engine's error; `SyntaxErrors` has `errors`.
 - The `SyntaxError` values of `SyntaxErrors`, the errors that `#recover` recovered from, carry
@@ -621,9 +625,11 @@ export function marshal(n: Node | null): string;
   `parseValue` hands to the caller, and what the JavaScript engine adds beyond the model.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
-  memory limit, `used` the count and `requested` zero.
+  memory limit, `used` the count and `requested` zero. A `"length-limit"` has the message
+  `list too long: more than 2^32−1 elements`, with `limit` 2^32−1, `used` zero and
+  `requested` the length that the list would reach.
 - An interrupted parse returns `node` as `null` and `error` as a `ParseInterruptionError`
-  whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"` or `"input-limit"`. For a limit,
+  whose `kind` is `"canceled"`, `"compute-limit"`, `"memory-limit"`, `"input-limit"` or `"length-limit"`. For a limit,
   `limit`, `used` and `requested` give the accounting, with the meaning that
   [a `LimitError` reports](parsing.md#cancellation-and-compute-limits), and for a
   `"compute-limit"` `hotspot` is the `Hotspot` of that error, the empty string without a profile; for cancellation, `cause` is the

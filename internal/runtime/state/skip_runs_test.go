@@ -100,52 +100,85 @@ func texts(es []*valueimpl.Node) string {
 	return out
 }
 
-// TestSkipRunsShareElements checks that placing the elements of a walk before a record's suffix
-// leaves what every record holds as it was: in place only before the front of a buffer, and
-// otherwise in a copy.
+// TestSkipRunsShareElements checks that a record of a walk shares the chunk nodes of the list it
+// takes, and that the shared nodes count once: a suffix of a run's list copies only the path to its
+// first element, so the suffix holds nodes of the whole list, and a copy of the suffix (which would
+// count every element again) is rejected.
 func TestSkipRunsShareElements(t *testing.T) {
 	p := &Parser{}
-	el := func(s string) []*valueimpl.Node {
-		var ns []*valueimpl.Node
-		for _, c := range s {
-			ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(c), 0)))
+	var ns []*valueimpl.Node
+	for i := range 1000 {
+		ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(rune('a'+i%26)), 0)))
+	}
+	whole, _ := valueimpl.NewChunkedCounted(ns)
+	const at = 300
+	tail, cut := whole.SuffixCounted(at, p.shift)
+	if got := tail.Len(); got != len(ns)-at {
+		t.Fatalf("the suffix holds %d elements, want %d", got, len(ns)-at)
+	}
+	if got := texts(tail.AppendTo(nil, p.shift)); got != texts(ns[at:]) {
+		t.Fatalf("the suffix holds %q, want %q", got, texts(ns[at:]))
+	}
+	if got := texts(whole.AppendTo(nil, p.shift)); got != texts(ns) {
+		t.Fatalf("the take changed the whole list: %q", got)
+	}
+	// Counted once: the suffix adds only the nodes that the take made, not the shared ones.
+	seen := map[any]struct{}{}
+	wholeEntries := whole.Unseen(seen)
+	tailNew := tail.Unseen(seen)
+	if tailNew > cut.Entries {
+		t.Fatalf("the suffix adds %d entries to the whole list, the take made %d", tailNew, cut.Entries)
+	}
+	fresh := map[any]struct{}{}
+	tailAlone := tail.Unseen(fresh)
+	if tailNew >= tailAlone || tailNew+wholeEntries < tailAlone {
+		t.Fatalf("the suffix shares nothing with the whole list: %d new of %d entries", tailNew, tailAlone)
+	}
+	// A copy of the suffix holds new nodes for all its elements, so it adds more than the take.
+	copied, _ := valueimpl.NewChunkedCounted(append([]*valueimpl.Node(nil), ns[at:]...))
+	if n := copied.Unseen(map[any]struct{}{}); n == 0 {
+		t.Fatalf("a copy of the suffix counts no entries")
+	}
+	copyNew := copied.Unseen(seen)
+	if copyNew <= tailNew {
+		t.Fatalf("a copy adds %d entries to the whole list, not more than the shared suffix's %d", copyNew, tailNew)
+	}
+}
+
+// TestUnseenCountsEachListOnce checks the memory count of a set of lists: every node counts once,
+// the prefix of a list included, so the total of the set does not depend on the order its lists are
+// counted in. A count that skipped a node because a shorter suffix counted it first would undercount.
+func TestUnseenCountsEachListOnce(t *testing.T) {
+	p := &Parser{}
+	var ns []*valueimpl.Node
+	for i := range 1000 {
+		ns = append(ns, p.NewNode(valueimpl.NewString(valueimpl.MatchKind, 0, 0, string(rune('a'+i%26)), 0)))
+	}
+	whole, _ := valueimpl.NewChunkedCounted(ns)
+	late, _ := whole.SuffixCounted(900, p.shift)
+	early, _ := whole.SuffixCounted(0, p.shift)
+	total := func(lists ...*valueimpl.Chunked[valueimpl.Node]) int {
+		seen := map[any]struct{}{}
+		n := 0
+		for _, l := range lists {
+			n += l.Unseen(seen)
 		}
-		return ns
+		return n
 	}
-	b0, lo0 := placeVals(p, el("abc"), valSuffix[*valueimpl.Node]{}, true)
-	whole, mid := valSuffix[*valueimpl.Node]{b0, lo0}, valSuffix[*valueimpl.Node]{b0, lo0 + 1}
-	if got := texts(whole.slice()); got != "abc" {
-		t.Fatalf("a walk without a record holds %q", got)
+	ab, ba := total(early, late), total(late, early)
+	if ab != ba {
+		t.Fatalf("the count depends on the order of the lists: %d then %d the other way", ab, ba)
 	}
-	// Elements before a suffix in the middle of a buffer are copied: the buffer holds the rest of
-	// another walk.
-	b1, lo1 := placeVals(p, el("x"), mid, true)
-	if b1 == b0 {
-		t.Fatalf("elements are written before a suffix that is not at the front of its buffer")
+	if alone := total(whole); alone != total(early) {
+		t.Fatalf("the whole list counts %d, the list from index 0 counts %d", alone, total(early))
 	}
-	if got := texts(valSuffix[*valueimpl.Node]{b1, lo1}.slice()); got != "xbc" {
-		t.Fatalf("the copy holds %q, want xbc", got)
-	}
-	if got := texts(whole.slice()) + texts(mid.slice()); got != "abc"+"bc" {
-		t.Fatalf("a copy changed the records of the buffer: %q", got)
-	}
-	// The copy has room before its front, which a walk that reaches the front fills in place
-	// once; a second walk to the same suffix copies.
-	front := valSuffix[*valueimpl.Node]{b1, lo1}
-	b2, lo2 := placeVals(p, el("y"), front, true)
-	if b2 != b1 || texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()) != "yxbc" {
-		t.Fatalf("a walk reaching the front of a buffer does not use its room: %q", texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()))
-	}
-	b3, lo3 := placeVals(p, el("z"), front, true)
-	if b3 == b1 || texts(valSuffix[*valueimpl.Node]{b3, lo3}.slice()) != "zxbc" {
-		t.Fatalf("a second walk to the same suffix shares the room: %q", texts(valSuffix[*valueimpl.Node]{b3, lo3}.slice()))
-	}
-	if got := texts(front.slice()) + texts(valSuffix[*valueimpl.Node]{b2, lo2}.slice()); got != "xbc"+"yxbc" {
-		t.Fatalf("placing elements changed an earlier suffix: %q", got)
-	}
-	// No elements of its own: the walk takes the suffix as it is.
-	if b, lo := placeVals(p, nil, mid, true); b != b0 || lo != lo0+1 {
-		t.Fatalf("a walk without elements of its own copies its tail")
+	// A take copies the nodes on the path to its first element, so late holds copies that the whole list does not:
+	// the union counts those copies once each. A suffix of a list of height h creates at most 2h+1 nodes
+	// (spec/runtime/parsing.md#run-sites). 1000 elements in chunks of 32 make 32 leaves under one root, height 1, so
+	// the suffix creates at most 3 nodes of at most 32 entries each.
+	const pathBound = 3 * 32
+	if extra := ab - total(whole); extra <= 0 || extra > pathBound {
+		t.Fatalf("the union counts %d, the whole list alone counts %d: the path copies are %d", ab, total(whole), extra)
 	}
 }
 

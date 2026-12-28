@@ -575,6 +575,12 @@ event and count nothing.`})
 		Contract: `Counts k logical compute units for each element of the list or the tuple v.`})
 	pure(&code.Op{Name: "units.since", Kind: code.OpHost, NoReturn: true, Params: []code.Param{code.P("mark", code.TInt)},
 		Contract: `Counts a logical compute unit for each element gathered since mark (action.kids).`})
+	// The length check before the copy of an action-built list (spec/runtime/parsing.md#limits): the list that
+	// the n elements about to be pushed would make above mark is checked before they are copied.
+	pure(&code.Op{Name: "list.check", Kind: code.OpHost, NoReturn: true, Params: []code.Param{code.P("mark", code.TInt), code.P("n", code.TInt)},
+		Contract: `Fails the action with LimitLength if the elements gathered since mark (action.kids) with n more would make a list
+longer than the maximum list length. Only then does it take the sized event of that list (the compute count adds its length,
+then the length is checked); otherwise it counts nothing.`})
 	pure(&code.Op{Name: "seq.len", Params: []code.Param{code.P("items", items)}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of elements.`, Requires: `items came from seq.items.`})
 	pure(&code.Op{Name: "seq.at", Params: []code.Param{code.P("items", items), code.P("i", code.TInt)}, Results: []code.Type{datum},

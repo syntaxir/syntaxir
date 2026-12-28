@@ -673,7 +673,7 @@ that needs it.
   which makes it count less, but it also compares the growing results of left
   recursion with their examined ranges, which can make it reuse less.
 - **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
-  evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
+  evaluates each iteration that $P$ reuses; where
   a record of its own lets the parse from scratch take an iteration in another
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).

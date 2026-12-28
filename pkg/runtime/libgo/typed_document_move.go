@@ -50,6 +50,9 @@ func (p *TParser) tmove(v any, shift int) any {
 	if shift == 0 || basicValue(v) {
 		return v
 	}
+	if p.TypedDocument != nil {
+		p.TypedDocument.shiftedMoves++
+	}
 	m := &p.move
 	m.p, m.Shift = p, shift
 	return m.Value(v)
@@ -240,17 +243,19 @@ func (m *TMove) seq(x *TSeq) *TSeq {
 		m.seqs = map[*TSeq]*TSeq{}
 	}
 	m.seqs[x] = c
-	if x.Kids != nil {
-		c.Kids = m.p.NewVals(len(x.Kids))
-		for i, k := range x.Kids {
-			c.Kids[i] = m.Value(k)
+	// The children of a lazy node are read in place, never materialized; the copy holds its own.
+	if kids := x.TItems(); kids.view != nil || kids.flat != nil {
+		c.Kids = m.p.NewVals(kids.Len())
+		for i := range kids.Len() {
+			c.Kids[i] = m.Value(kids.At(i))
 		}
 	}
-	if x.fields != nil {
-		c.fields = m.p.tfields(len(x.fields))
-		for _, f := range x.fields {
-			c.fields = append(c.fields, tfield{f.name, m.Value(f.val)})
+	if xf := x.recFields(); xf != nil {
+		cf := m.p.tfields(len(xf))
+		for _, f := range xf {
+			cf = append(cf, tfield{f.name, m.Value(f.val)})
 		}
+		c.setRecFields(cf)
 	}
 	return c
 }

@@ -25,7 +25,7 @@ func TestTypedValueSizes(t *testing.T) {
 		{"TNode[int]", unsafe.Sizeof(TNode[int]{}), 16},
 		{"TErrorValue", unsafe.Sizeof(TErrorValue{}), 24},
 		{"TMissingValue", unsafe.Sizeof(TMissingValue{}), 40},
-		{"TSeq", unsafe.Sizeof(TSeq{}), 80},
+		{"TSeq", unsafe.Sizeof(TSeq{}), 64}, // record fields and the lazy children share one pointer (seqExt)
 	} {
 		if c.got != c.want {
 			t.Errorf("unsafe.Sizeof(%s) = %d, want %d", c.name, c.got, c.want)

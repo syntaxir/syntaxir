@@ -10,15 +10,122 @@ import (
 // The value primitives of action expressions that only the library has: those of the typed library, and act.made,
 // whose context differs from the engine's (action_value.go holds the shared ones).
 
-// tvalItems is the operation seq.items in the typed library.
-func tvalItems(x any) ([]any, bool) {
+// TItems is the elements of a list or a tuple as the operations of the typed library's action
+// expressions read and gather them: the Seq handle of the action IR, as Items is in the node library.
+// The elements that an action gathers, and those of a node that holds its children, are a slice; those
+// of a node made by a typed walk (a lazy node) are read in place from its chunked list, one at a time,
+// and never materialized (spec/runtime/parsing.md#run-sites).
+//
+// TItems is for generated parsers; not a stable API.
+type TItems struct {
+	flat []any
+	view *titemsView
+}
+
+// titemsView is the chunked list of a lazy node that TItems reads in place. The finger keeps its place
+// between the reads of a loop.
+type titemsView struct {
+	finger valueimpl.Finger[any]
+}
+
+// TItemsOf returns the elements elems as TItems, which hold the slice.
+//
+// TItemsOf is for generated parsers; not a stable API.
+func TItemsOf(elems []any) TItems { return TItems{flat: elems} }
+
+// Len returns the number of the elements of s.
+func (s TItems) Len() int {
+	if s.view == nil {
+		return len(s.flat)
+	}
+	return s.view.finger.Len()
+}
+
+// At returns the element i of s. i is in [0, Len()).
+func (s TItems) At(i int) any {
+	if s.view == nil {
+		return s.flat[i]
+	}
+	// The list of a typed walk is never shifted during the parse, so every element is at its own
+	// distance (typedShift).
+	x, _ := s.view.finger.At(i)
+	return *x
+}
+
+// Slice returns the elements of s as a slice: s's own, or, for elements read in place, a new slice
+// built in time proportional to them, for a caller that makes a value of all of them and does that
+// work anyway.
+func (s TItems) Slice() []any {
+	if s.view == nil {
+		return s.flat
+	}
+	out := make([]any, s.Len())
+	for i := range out {
+		out[i] = s.At(i)
+	}
+	return out
+}
+
+// TItems returns the children of n as TItems, without materializing those of a lazy node.
+//
+// TItems is for generated parsers; not a stable API.
+func (n *TSeq) TItems() TItems {
+	if c := n.lazyCell(); c != nil {
+		return TItems{view: &titemsView{finger: c.list.Finger()}}
+	}
+	return TItems{flat: n.Kids}
+}
+
+// titemsOf is the operation node.children in the typed library: the children of v, without
+// materializing those of a lazy node.
+func titemsOf(v TVal) TItems {
+	if n, ok := v.(*TSeq); ok {
+		return n.TItems()
+	}
+	return TItems{flat: v.TKids()}
+}
+
+// appendTItemsSpend appends the elements of s to dst, as appendSpend appends a slice: the elements of
+// a lazy node are appended one at a time, never materialized first.
+func appendTItemsSpend(p *Parser, dst []any, s TItems) []any {
+	if s.view == nil {
+		return appendSpend(p, dst, s.flat)
+	}
+	n := s.Len()
+	for off := 0; off < n; {
+		k := min(spendValueChunk, n-off)
+		if p.countsMemory() {
+			p.spendValue(k)
+		}
+		for i := off; i < off+k; i++ {
+			dst = append(dst, s.At(i))
+		}
+		off += k
+	}
+	return dst
+}
+
+// tvalLen is the number of the elements that tvalItems returns for x, and whether it returns them, read
+// without materializing a lazy node.
+func tvalLen(x any) (int, bool) {
 	if x == nil {
-		return nil, true
+		return 0, true
 	}
 	if n, ok := x.(TVal); ok {
-		return n.TKids(), true
+		return tkidsLen(n), true
 	}
-	return nil, false
+	return 0, false
+}
+
+// tvalItems is the operation seq.items in the typed library.
+func tvalItems(x any) (TItems, bool) {
+	if x == nil {
+		return TItems{}, true
+	}
+	if n, ok := x.(TVal); ok {
+		return titemsOf(n), true
+	}
+	return TItems{}, false
 }
 
 // elemSpan is the operation seq.span in the typed library: a node adds its range, and an int, a string or a

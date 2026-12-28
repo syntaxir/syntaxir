@@ -315,10 +315,14 @@ func oprProbe(c *ActCtx) (any, any) {
 // oprTProbe is oprProbe for the typed library.
 func oprTProbe(c *TActCtx) (any, any) {
 	n := c.P.NewNode("tuple", c.Start, c.End, []any{c.Op, c.Lhs, c.Rhs})
+	var fields []tfield
 	for k, v := range c.F.Vals {
 		if v != nil {
-			n.fields = append(n.fields, tfield{fmt.Sprint("c", k), v})
+			fields = append(fields, tfield{fmt.Sprint("c", k), v})
 		}
+	}
+	if fields != nil {
+		n.setRecFields(fields)
 	}
 	return n, nil
 }
@@ -469,7 +473,7 @@ func (m *oprMachine) tvalueOp(name string, args []any) any {
 		return n.TKids()[args[1].(int64)]
 	case ref.OprValueFieldOp:
 		if s, ok := n.(*TSeq); ok {
-			for _, f := range s.fields {
+			for _, f := range s.recFields() {
 				if f.name == ref.OprFieldNames[args[1].(int64)] {
 					return f.val
 				}
