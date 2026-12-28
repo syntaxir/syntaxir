@@ -135,11 +135,11 @@ var lazyFieldsMutants = []struct {
 	name, old, new string
 	script         bool
 }{
-	{"a layout extended by another name returns the last extension", "if (l.last !== null && l.lastName === name) {", "if (l.last !== null) {", false},
+	{"a layout extended by another name returns the last extension", "if (links.last !== null && links.lastName === name) {", "if (links.last !== null) {", false},
 	{"setting a field again leaves its value", "    n.vals[i] = v;\n", "", true},
 	{"an infix application names its fields in another order", "        layout = infixLayout;\n", "        layout = extendLayout(prefixLayout, \"lhs\");\n", false},
 	{"a node of a named node type has no fields", "  setFields(n, layout, vals);\n  n.base = base;\n", "  n.base = base;\n", false},
-	{"the records of fields are made on every read", "      this.cache = c;\n", "", true},
+	{"the records of fields are made on every read", "      if (!Object.isFrozen(this)) this.cache = c;\n", "", true},
 	{"a moved node keeps the records of the node it copies", "      c.cache = null;\n", "", true},
 }
 

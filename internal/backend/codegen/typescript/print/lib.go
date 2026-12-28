@@ -58,7 +58,7 @@ var libSwitches = []struct {
 	{refOwnFields, "ts-shared-empty-fields", "v.vals === noVals ? noVals : v.vals.slice()", "v.vals.slice()", false},
 	{refOwnFrames, "ts-frame-reuse", "this.freeFrame(f);", "", true},
 	{refBigShrinks, "ts-pop-shrinks", "  if (a.length - n <= 4) { while (a.length > n) a.pop(); return; }\n", "", false},
-	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n", "", false},
+	{refCopiedConversions, "ts-owned-conversion", "    if (v !== null && isFresh(v) && convertOwned(r.nodeType, v)) return v;\n", "", false},
 	{refCopiedConversions, "ts-owned-conversion", `// convertOwned gives v, a node that nothing else holds, the named node type typ in place, as
 // convertNode would give it to a copy: the node keeps its range and content and is no longer fresh.
 // It has no rule name, as a copy has none: a fresh node takes the name of its rule only when settle
@@ -71,7 +71,7 @@ function convertOwned(typ: string, v: Node): boolean {
   }
   v.type = typ;
   v.base = base;
-  v.fresh = false;
+  v.fresh = null;
   return true;
 }
 

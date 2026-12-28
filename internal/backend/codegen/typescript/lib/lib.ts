@@ -78,18 +78,28 @@ export const noNodes: readonly (Node | null)[] = Object.freeze([]);
 export const noFields: readonly NodeField[] = Object.freeze([]);
 
 // FieldLayout is the names of the fields of nodes, in the order they were set: every node whose fields
-// were set in the same order shares one. A layout leads to the layouts of one more field (next, and the
-// one used last in lastName and last), so that setting a field finds the layout of the node without
-// making one. extendLayout bounds the layouts that lead to others.
+// were set in the same order shares one. id is its index in layoutLinks, or -1 for a layout that
+// extendLayout does not keep. Nothing writes to a layout once it is made: nodes lead to it, and a host
+// may freeze all that a node of a result leads to.
 interface FieldLayout {
   readonly names: readonly string[];
+  readonly id: number;
+}
+
+// LayoutLinks leads from a layout to the layouts of one more field (next, and the one used last in
+// lastName and last), so that setting a field finds the layout of the node without making one.
+// extendLayout bounds the layouts that have links.
+interface LayoutLinks {
   lastName: string;
   last: FieldLayout | null;
   next: Map<string, FieldLayout> | null;
 }
 
+// layoutLinks are the links of the layouts that extendLayout keeps, by FieldLayout.id.
+const layoutLinks: LayoutLinks[] = [{ lastName: "", last: null, next: null }];
+
 // noLayout is the layout of a node without fields, and noVals its values.
-const noLayout: FieldLayout = { names: Object.freeze([]), lastName: "", last: null, next: null };
+const noLayout: FieldLayout = { names: Object.freeze([]), id: 0 };
 const noVals: Value[] = Object.freeze([]) as unknown as Value[];
 
 // layoutNames is the sum of the lengths of the name lists of the layouts that other layouts lead to
@@ -105,23 +115,28 @@ const maxLayoutNames = 1 << 16;
 // Nodes share layouts: they are never changed after they are made, and no reader compares them by
 // identity.
 function extendLayout(l: FieldLayout, name: string): FieldLayout {
-  if (l.last !== null && l.lastName === name) {
-    return l.last;
+  // A layout past the bound has no links, and its extensions, which are longer, are past it as well.
+  if (l.id < 0) return { names: Object.freeze([...l.names, name]), id: -1 };
+  const links = layoutLinks[l.id]!;
+  if (links.last !== null && links.lastName === name) {
+    return links.last;
   }
-  let n = l.next === null ? undefined : l.next.get(name);
+  let n = links.next === null ? undefined : links.next.get(name);
   if (n === undefined) {
-    n = { names: Object.freeze([...l.names, name]), lastName: "", last: null, next: null };
-    if (layoutNames + n.names.length > maxLayoutNames) {
-      return n;
+    const names = Object.freeze([...l.names, name]);
+    if (layoutNames + names.length > maxLayoutNames) {
+      return { names, id: -1 };
     }
-    layoutNames += n.names.length;
-    if (l.next === null) {
-      l.next = new Map();
+    layoutNames += names.length;
+    n = { names, id: layoutLinks.length };
+    layoutLinks.push({ lastName: "", last: null, next: null });
+    if (links.next === null) {
+      links.next = new Map();
     }
-    l.next.set(name, n);
+    links.next.set(name, n);
   }
-  l.lastName = name;
-  l.last = n;
+  links.lastName = name;
+  links.last = n;
   return n;
 }
 
@@ -160,6 +175,24 @@ export const typeBox = "(box)"; // a value other than a node, carried where a no
 export const typeTupleValue = "(tuple)"; // a tuple value: the Value of a tuple node
 export const typeListValue = "(list)"; // a list value: the Value of a list node, or a list made by an action
 
+// era is the current era of the parse that runs: a token, compared by identity, of the time since the
+// parse began or, in a stream, since it last delivered an element. The host can hold a node only once
+// the era in which it was made has ended, so what the library writes only to nodes of the current era
+// (isFresh) never reaches a node that the host holds, and may have frozen. A parse that runs inside
+// another, from a callback of it, has eras of its own (run, Stream.run).
+let era: object = {};
+
+// isFresh reports whether n was made in the rule body being evaluated, which may then change it. A node
+// of an earlier era is not fresh, whatever its mark says.
+function isFresh(n: Node): boolean {
+  return n.fresh === era;
+}
+
+// endFreshness makes n final: no later evaluation changes it. It writes to a fresh node only.
+function endFreshness(n: Node): void {
+  if (n.fresh === era) n.fresh = null;
+}
+
 /**
  * A value of a parse result: a node, whose value is a string, a tuple or a list, an error value of
  * recovery, a struct built by an action, or a carrier of another value. In JSON a node is an object
@@ -187,8 +220,12 @@ export class Node {
   vals: Value[];
   /** @internal The records of the fields that fields returned, or null before its first read. */
   cache: NodeField[] | null = null;
-  /** @internal The node was made in the rule body being evaluated, which may change it. */
-  fresh: boolean;
+  /**
+   * @internal The mark of a node that the rule body that made it may still change: the era in which it was
+   * made, or null for a final node. A body's value is final once its rule returns it, but the nodes inside
+   * it keep their marks, also in a returned tree, where the end of the era makes them final (isFresh).
+   */
+  fresh: object | null;
   /** @internal The node is a terminal. */
   terminal: boolean;
   /** @internal The captures in fields are output (source information). */
@@ -220,7 +257,7 @@ export class Node {
     this.children = children;
     this.layout = noLayout;
     this.vals = noVals;
-    this.fresh = fresh;
+    this.fresh = fresh ? era : null;
     this.terminal = terminal;
     for (let i = 0; i < fields.length; i++) {
       setField(this, fields[i]!.name, fields[i]!.value);
@@ -229,13 +266,14 @@ export class Node {
 
   /**
    * The struct fields and captures, in the order they were set. The records are made on the first read
-   * and kept: every read returns the same array, which follows the fields that the parse still sets.
+   * and kept: every read returns the same array, which follows the fields that the parse still sets. A
+   * node that was frozen before its first read cannot keep them: each read of it makes new records.
    */
   get fields(): readonly NodeField[] {
     let c = this.cache;
     if (c === null) {
       c = fieldRecords(this);
-      this.cache = c;
+      if (!Object.isFrozen(this)) this.cache = c;
     }
     return c;
   }
@@ -345,7 +383,7 @@ export function retypeNode(v: Node, typ: string): Node {
     return v;
   }
   // The node keeps what it holds now: the rule that made a fresh node may still change it.
-  const n = typedNode(typ, v.start, v.end, v.text, v.fresh ? v.children.slice() : v.children, v.layout, v.vals === noVals ? noVals : v.vals.slice(), v.terminal, nodeShape(v));
+  const n = typedNode(typ, v.start, v.end, v.text, isFresh(v) ? v.children.slice() : v.children, v.layout, v.vals === noVals ? noVals : v.vals.slice(), v.terminal, nodeShape(v));
   n.labeled = v.labeled;
   return n;
 }
@@ -362,7 +400,7 @@ function convertOwned(typ: string, v: Node): boolean {
   }
   v.type = typ;
   v.base = base;
-  v.fresh = false;
+  v.fresh = null;
   return true;
 }
 
@@ -1702,6 +1740,8 @@ function observers<T>(value: T | readonly (T | null)[] | null | undefined, is: (
 // insertion program (forMissing) in the missing-token mode.
 export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Array | DocumentText, unit: Unit | undefined, maxDepth = g.maxDepth, control: BudgetControl | null = null, traceOptions: ResolvedParseOptions | null = null, document: DocumentMemo | null = null): ParseResult {
   let p: Parser | null = null;
+  const outer = era;
+  era = {};
   try {
     // Made inside the try, so that decoding the input fails as parsing does.
     const u = unit === Bytes ? Bytes : CodePoints;
@@ -1770,6 +1810,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
     }
     throw x;
   } finally {
+    era = outer;
     p?.observation?.release();
     if (p !== null) p.observation = null;
   }
@@ -3650,7 +3691,7 @@ export class Parser {
       // The copy has its own values and records, if it has fields; without fields it shares noVals, or has
       // an empty array of values when ts-shared-empty-fields is off.
       const fields = n.vals === noVals ? 0 : n.vals.length === 0 ? arrayBytes(0) : fieldBytes(n.vals.length);
-      this.allocValue(nodeBytes + (v.fresh ? arrayBytes(v.children.length) : 0) + fields);
+      this.allocValue(nodeBytes + (isFresh(v) ? arrayBytes(v.children.length) : 0) + fields);
     }
   }
 
@@ -4467,7 +4508,7 @@ export class Parser {
     const kids = this.kids(base);
     if (this.scanHotNow) {
       for (const k of kids) {
-        if (k !== null) k.fresh = false;
+        if (k !== null) endFreshness(k);
       }
       this.scanStore(site, start, { end: this.pos, count, examined: this.scanExaminedEnd(), kids });
     } else {
@@ -4594,7 +4635,7 @@ export class Parser {
   // skipValue adds the value of the iteration that matched. Nodes in records are shared by the lists
   // that reuse them, so a node that the rule that made it may still change is final from here.
   skipValue(v: Node | null): void {
-    if (v !== null) v.fresh = false;
+    if (v !== null) endFreshness(v);
     this.walk().vals.push(v);
   }
 
@@ -6567,7 +6608,7 @@ export class Parser {
     // A fresh node that the rule's value makes is held by nothing else: it takes the named node type in
     // place instead of being copied.
     v = this.scopeResult(r, f, v, start);
-    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;
+    if (v !== null && isFresh(v) && convertOwned(r.nodeType, v)) return v;
     return this.convertResult(r, this.settle(r, v));
   }
 
@@ -6603,7 +6644,7 @@ export class Parser {
     }
     if (r.splice) {
       if (v !== null) {
-        v.fresh = false;
+        endFreshness(v);
       }
       return v;
     }
@@ -6626,11 +6667,11 @@ export class Parser {
     if (v === null) {
       return null;
     }
-    if (v.fresh) {
+    if (isFresh(v)) {
       if (this.sourceInfo && v.rule === "") {
         v.rule = r.name;
       }
-      v.fresh = false;
+      v.fresh = null;
     }
     return v;
   }
@@ -6638,9 +6679,12 @@ export class Parser {
   // attachCaptures attaches the non-null captures as fields of the node. A node of another rule, or
   // one that is itself captured, is first wrapped in a tuple node. It counts no units: captures and the
   // nodes that the parse builds are no event (spec/runtime/parsing.md#compute-units).
+  // The shape of a scope with captures (Shaper) makes its value a tuple node of the body, or a copy of
+  // that of a splice rule, so v is fresh or null today; the test of isFresh keeps this method from
+  // writing to another node whatever the shapes say.
   attachCaptures(v: Node | null, names: string[], f: Frame, start: number, end: number): Node | null {
     let found = false;
-    let wrap = v === null || !v.fresh;
+    let wrap = v === null || !isFresh(v);
     for (const c of f) {
       if (c !== null) {
         found = true;
@@ -7240,11 +7284,11 @@ export class Parser {
     if (l.scope.length > 0) {
       v = this.attachCaptures(v, l.scope, f, start, this.pos);
     }
-    if (v !== null && v.fresh) {
+    if (v !== null && isFresh(v)) {
       if (this.sourceInfo && v.rule === "") {
         v.rule = r.name;
       }
-      v.fresh = false;
+      v.fresh = null;
     }
     return v;
   }
@@ -7284,7 +7328,7 @@ export class Parser {
       opv = this.attachCaptures(opv, l.scope, a.frame, a.start, a.end);
     }
     if (opv !== null) {
-      opv.fresh = false;
+      endFreshness(opv);
     }
     if (l.action !== null) {
       const c = this.useCtx(a.frame, start, end, unboxNode(lhs), unboxNode(rhs), unboxNode(opv));
@@ -7444,6 +7488,8 @@ export class StreamParser extends Parser {
   // delivered holds the elements delivered since the feed that runs the parse began (stream.deliver),
   // each converted by convert if the stream has one.
   delivered: unknown[] = [];
+  // era is the era of the parse between two feeds, during which other parses run (Stream.run).
+  era: object = {};
   // convert converts each delivered element to the value that the feed returns, under the control of
   // the parse (createStreamValue), and is null for a stream of Nodes.
   convert: ((n: Node | null, control: BudgetControl | null) => unknown) | null = null;
@@ -7958,10 +8004,13 @@ export class StreamParser extends Parser {
   }
 
 
-  // streamDeliver is stream.deliver: the element v is final from now on.
+  // streamDeliver is stream.deliver: the element v is final from now on, with every node made before it, as
+  // the host gets them and the parse can reach them again: a lookahead at the end of the element may have
+  // memoized values that the element holds. The only rule body in progress is the start rule's, which
+  // makes no value (finish).
   streamDeliver(v: R): void {
     if (v === undefined) throw new Error("internal error: the stream delivered a failed element");
-    if (v !== null) v.fresh = false;
+    era = {};
     this.delivered.push(this.convert === null ? v : this.convert(v, this.control));
   }
 
@@ -8209,6 +8258,8 @@ export class Stream<E = Node | null> {
   private run(final: boolean): StreamResult<E> {
     const p = this.p;
     const control = p.control;
+    const outer = era;
+    era = p.era;
     try {
       // A feed observes the signal and the memory count before the parse resumes, as the Go stream
       // does before each read of its reader.
@@ -8248,6 +8299,9 @@ export class Stream<E = Node | null> {
       if (isStackOverflow(x)) return this.end(null, new Error(`nesting too deep: the JavaScript stack overflowed at ${p.depth} nested recursive rule calls`));
       this.end(null, null, true);
       throw x;
+    } finally {
+      p.era = era;
+      era = outer;
     }
   }
 
@@ -9163,7 +9217,7 @@ export class Actx {
           break;
         }
       }
-      n.fresh = false; // the value of an action is final (see the engine's actionResult)
+      endFreshness(n); // the value of an action is final (see the engine's actionResult)
       return n;
     } finally {
       truncate(this.p.created, this.cbase);

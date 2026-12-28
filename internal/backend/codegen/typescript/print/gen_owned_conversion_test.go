@@ -12,7 +12,7 @@ import (
 )
 
 // ownedLine is the line of the library's finish that converts a fresh node in place (ts-owned-conversion).
-const ownedLine = "    if (v !== null && v.fresh && convertOwned(r.nodeType, v)) return v;\n"
+const ownedLine = "    if (v !== null && isFresh(v) && convertOwned(r.nodeType, v)) return v;\n"
 
 // ownedOn turns the setting ts-owned-conversion on in the options.
 func ownedOn(o common.GenOptions) common.GenOptions {
