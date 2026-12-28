@@ -237,7 +237,7 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 		}
 	case *core.Binary:
 		if t.Op == "+" && !k.isInt(t.L, tc) && !k.isInt(t.R, tc) {
-			k.copyOp(t, k.actionPos(t), tc)
+			k.copyChecked(t, k.actionPos(t), tc)
 			// The joined operands are one operation; walk the action expressions below them.
 			for _, x := range k.joined(t, nil) {
 				k.walkAction(x, tc)
@@ -264,6 +264,7 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 		for i, a := range t.Args {
 			held := tc.value && heldArg(t.Func, i)
 			if lam, ok := a.(*core.Lambda); ok {
+				k.lambdaCalls[lam] = t
 				k.walkAction(lam.Body, k.lambdaCtx(t, i, lam, tc).part(held))
 				continue
 			}
@@ -285,7 +286,7 @@ func (k *classifier) walkAction(t core.ActionExpr, tc actionCtx) {
 			// The length is an int, which holds none of what it examines.
 			k.copied(t, k.actionPos(t), tc.part(false), size)
 		case copyFuncs[t.Func]:
-			k.copyOp(t, k.actionPos(t), tc)
+			k.copyChecked(t, k.actionPos(t), tc)
 		}
 	case *core.Lambda:
 		k.walkAction(t.Body, tc)
@@ -1129,9 +1130,9 @@ type sizeKey struct {
 	mode sizeMode
 }
 
-// copyOp checks a copying operation (condition 4) and records it as a scanning source when an
+// copyChecked checks a copying operation (condition 4) and records it as a scanning source when an
 // operand can be larger than a constant of the grammar.
-func (k *classifier) copyOp(t core.ActionExpr, pos ast.Pos, tc actionCtx) {
+func (k *classifier) copyChecked(t core.ActionExpr, pos ast.Pos, tc actionCtx) {
 	k.copied(t, pos, tc, k.sizeOf(t, tc, textSize))
 }
 
@@ -1212,20 +1213,21 @@ func (k *classifier) copiedAs(t core.ActionExpr, pos ast.Pos, tc actionCtx, all 
 			text, at(tc.rule, pos), verb)
 	}
 	if all.unbounded || len(all.rec) > 0 || len(all.acc) > 0 {
-		s := &source{rule: tc.rule, pos: pos, what: "the copying operation " + text}
-		k.addSource(tc.c, pos, CauseOther, s.what)
+		s := &source{rule: tc.rule, pos: pos, what: "the copying operation " + text, copies: true}
+		k.addSource(tc.c, pos, CauseOther, s.what).copies = true
 		if tc.pred != nil && k.predicateSource[tc.pred] == nil {
 			k.predicateSource[tc.pred] = s
 		}
 		if tc.pred != nil {
 			k.srcNodes[tc.pred] = true
-			k.copyRules[tc.pred] = tc.rule
+			k.copyOps[tc.pred] = append(k.copyOps[tc.pred], &copyOp{expr: t, src: s})
 		}
 		if tc.pred == nil {
 			if k.actionSource[tc.rule] == nil {
 				k.actionSource[tc.rule] = s
-				k.actionMark(tc.rule)
 			}
+			mark := k.actionMark(tc.rule)
+			k.copyOps[mark] = append(k.copyOps[mark], &copyOp{expr: t, src: s})
 		}
 	}
 }
