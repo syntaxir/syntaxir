@@ -140,7 +140,8 @@ capture whose elements the target keeps as the captures `f` of the elements, mak
 made, its elements are pushed with `pushItems`, as those of an argument of `concat`.
 
 A target that counts compute units calls `seq.step` for each element that a loop of `map`, `filter` or a fold visits:
-each visit is an event of one unit. A target that does not count them calls no `seq.step`. A variable is read into a local where the action expression
+each visit is an event of one unit. A target that does not count them calls no `seq.step` there. The visits of the
+elements that a cast examines are inside `conforms`, for every target. A variable is read into a local where the action expression
 reads it, since reading it charges the budget; the other leaves are operands of the calls that read them. The
 function takes the context that the action expression is applied to as its one parameter, which `member`, `push`, `pushItems`, `hull` and
 `made` take. An action expression lowered for its value returns it and has the signature of the callable type `Action`. A function in

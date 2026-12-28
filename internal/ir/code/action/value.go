@@ -561,12 +561,10 @@ ShapeListValue or ShapeStruct, which a value of a node type has by its base.`,
 		Contract: `Returns the elements of the list value or the tuple value n, and the children of any other node.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
 	pure(&code.Op{Name: "seq.step", Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
-		Contract: `Takes the step of one element of a list or a tuple: an element that is examined against its type,
-walked by a built-in function or made by a constructor. A target that bounds the work (the budget feature) charges
-one unit for it; a target that does not charges nothing. In a parse that counts compute units, the step of an
-element that map, filter or a fold visits is an event of one unit, which the lowering of an action expression keeps for each visit
-(actionlower.Options.Visits); the steps of the functions over values (hull and the checks of conformance) are no
-event and count nothing.`})
+		Contract: `Visits one element of a list or a tuple: an element that map, filter or a fold takes, or that a cast
+examines against its type. In a parse that counts compute units, the visit is an event of one unit, which is counted
+before the work on the element; a parse that does not count them counts nothing. The lowering of an action expression has
+the step of map, filter and a fold only for a target that counts them (actionlower.Options.Visits).`})
 	// Logical compute units (design record 076): the lists that a fused concat does
 	// not build.
 	pure(&code.Op{Name: "units.add", Kind: code.OpHost, NoReturn: true, Params: []code.Param{code.P("n", code.TInt)},

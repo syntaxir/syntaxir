@@ -851,9 +851,8 @@ var tsTarget = &Target{
 		case "node.children":
 			return a[0] + ".children"
 		case "seq.step":
-			// A step over the elements that a value of an action holds or that a cast checks is no
-			// event: the action counts the elements it builds (units.items, units.since).
-			return ""
+			// The visit of an element that a cast examines, counted and checked before the examination.
+			return "this.unitsSized(1)"
 		case "val.seq":
 			return fmt.Sprintf("this.counted(new Node(%s ? typeTupleValue : typeListValue, \"\", 0, 0, \"\", %s, noFields, false, false), nodeBytes)", a[1], a[2])
 		case "node.typeName":
