@@ -597,12 +597,18 @@ their entries. Outside a Document there are three cases:
   with a minimum above 0 that builds a list. The records of its sites give (R4′)
   for the evaluations of its twin, which build no value, and not for those of
   the rule itself, where each walk that takes a record copies the rest of the
-  recorded list. So its entries are needed where a parse uses its value.
+  recorded list. Where a parse uses its value, the records alone are not shown to
+  give (R4′), and this proof takes it from the entries.
 - For every other threshold rule, one that reads or binds a variable, has an
   action, a predicate, a `#recover` or a `#stream`, is an Operators Rule, has a
   repetition that is no recorded site of the kinds that the definition admits,
   or captures a run site with a minimum above 0, no record is shown to give
-  (R4′), with a value or without one. It needs its entries in every parse.
+  (R4′), with a value or without one, and this proof takes it from the entries in
+  every parse.
+
+These are statements about what is shown of a rule in every grammar. A rule that a parse
+evaluates a bounded number of times at each start, as `r` in `main = r $$`, meets
+(R4′) there without an entry, whatever it builds.
 
 (R4′) speaks of all the evaluations of a rule in the parse, and a class of all
 the parses of a grammar, so this proof assumes the entries for every threshold
@@ -19872,8 +19878,14 @@ proves the size degrees of
 that the polynomial degrees of the paragraphs after that proof read, and that
 Lemma 6 cites. Sizes are measured as that definition measures them: a list
 has one more than its number of elements plus the sizes of its elements, and
-a node the size of its text or of the values of the captures in it, whichever
-is larger. For a match $m$, let $|m|$ be the input that it consumes.
+a node the size of its text or of the values of its **members**, whichever
+is larger: the captures, the calls and the repetitions in it. A member inside
+another is part of the value of the outer one, and counting it again would
+change the size by at most the depth of the body. The calls and the
+repetitions count without a capture too, since they are elements of the node.
+In `w = "(" r ")"` with `r = l:"b"* => map($l, (e) => $l)`, on $k$ characters
+`b` the node of `w` has a text of $k + 2$ characters and holds the value of `r`,
+whose size is about $k^2$, so its size has degree 2 and not 1. For a match $m$, let $|m|$ be the input that it consumes.
 
 **Matches nested in one match.** Let $S$ be a set of rules and $N_S(m)$ the
 number of matches of rules of $S$ in the parse tree of $m$, $m$ included if
@@ -19945,7 +19957,9 @@ from captures of $m$, and from the values of the calls that its body makes:
 So the value of $m$ is at most a constant $\beta$ times one more than its own
 span, plus the sum of $\alpha_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m'))$ over
 the calls $m'$ on $\mathcal{S}$ that it holds, which are disjoint matches
-inside $m$. With $\alpha_{\mathcal{S}} \ge \beta$, and since $|m|$ is the own
+inside $m$. A call whose value it does not hold but whose input is part of a text that it
+holds, as that of the node of `x:(-e ";")`, counts among them: that input, taken a constant
+number of times, is at most the same term, with $\beta$ taken at least that number. With $\alpha_{\mathcal{S}} \ge \beta$, and since $|m|$ is the own
 span plus the sum of the $|m'|$, and $N_{\mathcal{S}}(m)$ is one plus the sum
 of the $N_{\mathcal{S}}(m')$, the value is at most
 $\alpha_{\mathcal{S}}(|m| + N_{\mathcal{S}}(m))$. Distinct matches that are
@@ -19960,12 +19974,20 @@ does not depend on the match.
 the forms of condition 4 is bounded by the rules after the proof above with
 $\hat{n}^{e_i}$ in place of the quantities. The list of a repetition of elements of
 degree $d$ has at most $\hat{n}$ elements, so its size has degree $d + 1$.
+A node that a match builds has a constant number of members, since those that a
+repetition makes are elements of its list, and that list is one member. So its size
+has the largest of the degrees of its members and 1, that of its text, whether a
+capture names them or not.
 Let the rules of $\mathcal{S}$ have values that are not own, and let each of
-them hold the value of each call on $\mathcal{S}$ at most once, as a capture
+them hold the value of each call on $\mathcal{S}$ at most once: as a capture
 not made in a positive lookahead that is read once, outside lambdas or as the
-list of such a lambda over a repetition, and let one level, the value of a
+list of such a lambda over a repetition, or, in a body without an action, as a
+member of the node that the body builds, which holds each match in it once.
+Let one level, the value of a
 match apart from the values of the calls on $\mathcal{S}$ that it holds, have
-size at most a constant times $\hat{n}^d$. The same induction, with $\hat{n}^d$ in place
+size at most a constant times $\hat{n}^d$, with $d \ge 1$. The calls outside
+$\mathcal{S}$ and the repetitions that no capture names are parts of the level
+as the captures are, with the degrees of their values. The same induction, with $\hat{n}^d$ in place
 of $\beta$ times one more than the own span, bounds the value of $m$ by a
 constant times $\hat{n}^d N_{\mathcal{S}}(m)$, which is at most a constant times
 $\hat{n}^{d+1}$; so its size has degree $d + 1$. Two captures in a positive
@@ -20367,8 +20389,8 @@ holds only with $n$. $\square$
 size degrees measure: that of a string is one more than its characters, that of a
 list or a tuple one more than its number of elements plus the whole sizes of
 its elements, each counted as often as it occurs, and that of a node takes in
-its text and the values of all its members, the captures, the calls and the
-repetitions in it. For every Type $T$ there is a constant $a_T$ such that a
+its text and the values of its members, the captures, the calls and the
+repetitions in it, as *Size degrees* in Lemma 7 measures it. For every Type $T$ there is a constant $a_T$ such that a
 cast to $T$ examines at most $a_T$ times the whole size of its operand. When the
 cast is flat, it examines at most $a_T$ times one more than the number of
 elements of the list, and when it is of the third kind of the
@@ -21242,11 +21264,24 @@ From these:
   $m$ outside the calls number at most
   $I = |B|^2 (2\sigma + k_{\mathcal{S}} + 1)$. Sizes add over the parts of a
   value, a list or a tuple counting one more than its elements and a node the
-  larger of its text and its captures, so the size of the value that $G$
-  gives a capture of the body inside $m$ exceeds the size of the value built
-  from the same leaves in the shape of $V$, each call holding its value in
-  $G$, by at most $c_0 I$, where $c_0 \ge 1$ bounds the size of an extra leaf
-  plus one. The number of its elements, when it is a list, exceeds that of
+  larger of its text and the values of its members, the captures, calls and
+  repetitions in it (*Size degrees* in Lemma 7). Compare the value that $G$
+  gives a capture of the body inside $m$ with the value built from the same
+  leaves in the shape of $V$, where a call counts, in $V$, as the larger of its
+  value in $G$ and one more than its input. The first exceeds the second by at
+  most $c_0 I$, for a constant $c_0 \ge 1$ of the grammar. Every member, named by a
+  capture or not, is built from these leaves: a call is one of them, and the list of a
+  repetition is an internal node. A node that only $G$ has, as the tuple that N1
+  or N6 replaces by its element, can have a text longer than its members, and
+  that text can include the input of calls on $\mathcal{S}$. By induction on the
+  nodes, from the inside out, a node of $G$ has a size of at most the sum of its
+  calls, counted so, of the own span in it, and of a constant for each internal
+  node, each leaf and each element in it: its text is the input of its calls and
+  the part of the own span between them, and its members cover disjoint parts of
+  both. A node that $V$ has as well has the same text there. The own span is counted
+  once, since the members are disjoint, so it adds at most $\sigma \le I$, and the leaves
+  and elements number at most a constant times $I$. The number of the elements
+  of the value, when it is a list, exceeds that of
   $V$ by at most one (*Sizes* below).
 - *Own values.* By induction on the components, from those that call no
   other, as in *Own values* of Lemma 7, the value in $G$ of a match $m$ of a
@@ -21272,7 +21307,12 @@ From these:
   $c = \gamma|B|^2$, the value of $m$ in $G$ is at most
   $$\beta(\sigma + 1) + c(2\sigma + k_{\mathcal{S}} + 1) + \sum_{m' \in H} \bigl(\alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m')) - c\bigr)$$
   by the induction on the depth of the tree, where $H$ is the set of the calls
-  on $\mathcal{S}$ that it holds, $h$ of the $k_{\mathcal{S}}$ disjoint calls
+  on $\mathcal{S}$ whose value, or whose input as part of a text, it holds, a call
+  counting as the larger of the two as above. The bound of a call covers its input, taken up to
+  $\mu$ times, as well:
+  $\alpha'_{\mathcal{S}}(|m'| + N_{\mathcal{S}}(m')) - c \ge \mu (|m'| + 1)$, since
+  $N_{\mathcal{S}}(m') \ge 1$ and $\alpha'_{\mathcal{S}} - c \ge \beta \ge \mu$ for the
+  $\alpha'_{\mathcal{S}}$ below. The set has $h$ of the $k_{\mathcal{S}}$ disjoint calls
   on $\mathcal{S}$ that the body makes inside $m$. Let
   $\alpha'_{\mathcal{S}} = \beta + 2c$. A rule outside $\mathcal{S}$ that the
   body calls calls no rule of $\mathcal{S}$, so, with both sums over the
@@ -21296,7 +21336,12 @@ From these:
   parts, with $\hat{n}^{e_i}$ for a part of degree $e_i$, of degree at most $d$
   together; a lambda over a list that is not bounded is such a product, its
   body taken once for each of at most $\hat{n} + 1$ elements, a factor of degree
-  1. In $G$ a capture of degree $e \ge 1$ exceeds its size in the shape of $V$
+  1. The parts of a level are its captures and, in a body without an action or
+  inside a capture, the calls outside $\mathcal{S}$ and the repetitions that no
+  capture names. The value of such a call has in $G$ a size of the degree $e$
+  that it has in $V$, by the induction on the components, and it is the same leaf
+  on both sides, so what follows for a capture holds of every part.
+  In $G$ a capture of degree $e \ge 1$ exceeds its size in the shape of $V$
   by at most $c_0 I$ (*The excess of a level*) and the list of a repetition its
   number of elements by at most one, and a product that holds it has its other
   factors of degree at most $d - e \le d - 1$, so it adds at most a constant
@@ -21318,7 +21363,9 @@ From these:
   $\delta \hat{n}^d N_{\mathcal{S}}(m) + \gamma |B|^2 (2|m| + 2N_{\mathcal{S}}(m))\hat{n}^{d-1}$,
   which, since $|m| \le n < \hat{n}$ and $N_{\mathcal{S}}(m) \ge 1$, so that
   $2|m| + 2N_{\mathcal{S}}(m) \le 4\hat{n} N_{\mathcal{S}}(m)$, is at most
-  $(\delta + 4\gamma|B|^2) \hat{n}^d N_{\mathcal{S}}(m)$, a constant times
+  $(\delta + 4\gamma|B|^2) \hat{n}^d N_{\mathcal{S}}(m)$. With $\delta \ge 1$ this
+  is at least $|m| + 1$ for every match, so it bounds a call that counts as its
+  input as well (*The excess of a level*). It is a constant times
   $\hat{n}^{d+1}$ by *Matches nested in one match*; this holds for the empty
   input as well, where $\hat{n} = 1$. A list of a repetition of
   elements of degree $d$ has in $G$ at most one more element than in $V$, so
