@@ -90,21 +90,48 @@ type missingSeed []missingToken
 // Inserting reports whether the parse runs in the missing-token mode.
 func (p *Parser) Inserting() bool { return usedFeatures&featureMissing != 0 && p.missing != nil }
 
-// SetInsertion makes each rule of rules run as the rule of the same position of ins, the table of the
-// insertion program of their grammar, in the parses with missing-token insertion enabled (forMissing).
-// The insertion program is the grammar compiled again with the rule flags of insertion, so its tables
-// have the rules of rules, in the same order.
+// SetInsertion makes each rule of rules run as the rule of the same name and value form of ins, the
+// table of the insertion program of their grammar, in the parses with missing-token insertion enabled
+// (forMissing). The insertion program is the grammar compiled again with the rule flags of insertion,
+// so its tables have the rules of the grammar, in the order of rules, and the value-free twins that its
+// rules call, which may be fewer than those of rules: a rule that is in a left-recursion cycle only with
+// insertion has no twin in the insertion program, and the twins that follow take other IDs. A twin
+// without a counterpart runs the rule of its name.
 //
 // SetInsertion is for generated parsers; not a stable API.
 func SetInsertion(rules, ins []*Rule) {
-	if len(rules) != len(ins) {
-		panic(fmt.Sprintf("internal error: the insertion table has %d rules for %d", len(ins), len(rules)))
-	}
-	for i, r := range rules {
-		if r.Name != ins[i].Name {
-			panic(fmt.Sprintf("internal error: the insertion table has the rule %s for %s", ins[i].Name, r.Name))
+	find := variantRules(ins)
+	for _, r := range rules {
+		v := find(r)
+		if v == nil {
+			panic(fmt.Sprintf("internal error: the insertion table has no rule %s", r.Name))
 		}
-		r.ins = ins[i]
+		r.ins = v
+	}
+}
+
+// variantRules returns the function that finds the rule of table, the table of a variant of a program
+// (SetInsertion), that corresponds to a rule of the program: the one of the same name and value form,
+// and otherwise, for a value-free twin that the variant does not have, the one of its name. It returns
+// nil if table has neither.
+func variantRules(table []*Rule) func(r *Rule) *Rule {
+	type form struct {
+		name    string
+		novalue bool
+	}
+	forms := make(map[form]*Rule, len(table))
+	named := make(map[string]*Rule, len(table))
+	for _, v := range table {
+		forms[form{v.Name, v.Novalue}] = v
+		if _, ok := named[v.Name]; !ok {
+			named[v.Name] = v
+		}
+	}
+	return func(r *Rule) *Rule {
+		if v, ok := forms[form{r.Name, r.Novalue}]; ok {
+			return v
+		}
+		return named[r.Name]
 	}
 }
 

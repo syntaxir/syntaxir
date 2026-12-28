@@ -327,7 +327,7 @@ func (d *Decision) Cores(mods []*core.Module) *plandata.Cores {
 	c.Roots = append(c.Roots, d.roots...)
 	if d.insTyped() {
 		// The typed table of the insertion program is entered where the typed table is: the insertion
-		// program has the rules of the program, in the same order (SetInsertion).
+		// program has the rules of the grammar in the order of the program (SetInsertion).
 		for _, e := range d.roots {
 			c.Roots = append(c.Roots, plandata.Entry{Table: "insTrules", ID: e.ID, Wrapper: e.Wrapper})
 		}
