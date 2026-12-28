@@ -40,19 +40,33 @@ Two other conditions were weighed:
   needs each memo entry to name the cycles that its evaluation read, not one bit, which is memory and work for every
   call of a Document in exchange for repetitions that a left recursion itself starts with.
 
-A list of n statements `1+2+3;`, with the rule `expr = expr "+" term / term`, shows what the condition is worth. "All
-runs" refuses every run in which a call read a growing result; "seeded" is the condition above. The reparse follows the
-replacement of one digit in the middle statement. The units are the same in the closure engine and both VMs; the
-retained memory is that of the closure engine.
+A list of n statements `1+2+3;` shows what the condition is worth. Its grammar is
 
-| Statements | Units of the first parse, both | Units of the reparse, all runs | Units of the reparse, seeded | Retained bytes, all runs | Retained bytes, seeded |
-|---:|---:|---:|---:|---:|---:|
-| 100 | 2,006 | 119 | 20 | 43,128 | 51,296 |
-| 1,000 | 20,006 | 1,019 | 20 | 425,144 | 498,904 |
-| 10,000 | 200,006 | 10,019 | 20 | 4,184,496 | 4,905,392 |
+```
+rule main = stmt* $$
+rule stmt = expr ";"
+rule expr = expr "+" term / term
+rule term = [0-9]+
+```
+
+The reparse follows the replacement of one digit in the middle statement. "Seeded" is the condition above; "all runs" was
+measured on a build that refuses every run in which a call read a growing result, whatever its repetition. The units are
+the same in the closure engine and both VMs. The bytes are those of the closure engine: "retained" is
+`CacheStats.EstimatedBytes` after the first parse, the capacity of the records and tables that the Document keeps times
+the size of their elements, not the live heap; the limit is the least memory limit that the first parse accepts.
+
+| Statements | Units of the first parse, both | Units of the reparse, all runs | Units of the reparse, seeded | Retained bytes, all runs | Retained bytes, seeded | Least memory limit, both |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 2,006 | 119 | 20 | 43,128 | 51,296 | 110,820 |
+| 1,000 | 20,006 | 1,019 | 20 | 425,144 | 498,904 | 967,072 |
+| 10,000 | 200,006 | 10,019 | 20 | 4,184,496 | 4,905,392 | 9,482,856 |
 
 The reparse becomes independent of n. The records cost about 72 to 82 bytes for each element, 17% to 19% of what the
-Document retains, and the first parse succeeds under the same memory limit as without them.
+Document retains without them. This command prints the seeded columns and checks the units:
+
+```sh
+go test ./internal/runtime/document -run '^TestDocumentSeededRunCosts$' -v
+```
 
 The [Documents proof](../../../spec/proofs/documents.md) shows that a run recorded under the condition is reused only
 with the result of a parse from scratch.
