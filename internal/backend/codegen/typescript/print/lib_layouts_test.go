@@ -16,7 +16,7 @@ import (
 // their fields, nodes of one shape made before the bound share their layout, and a repeated name keeps
 // its first place and the last value.
 const layoutsScript = `
-import { Node } from "./parser.ts";
+import { layoutLinks, Node } from "./parser.ts";
 import type { NodeField, Value } from "./parser.ts";
 
 const make = (names: string[], value: (i: number) => Value): any =>
@@ -25,8 +25,10 @@ const root = make([], () => null).layout;
 const kept = (): { names: number; layouts: number } => {
   const seen = new Set<any>([root]);
   for (const l of seen) {
-    if (l.last !== null) seen.add(l.last);
-    if (l.next !== null) for (const x of l.next.values()) seen.add(x);
+    if (l.id < 0) continue;
+    const links = layoutLinks[l.id]!;
+    if (links.last !== null) seen.add(links.last);
+    if (links.next !== null) for (const x of links.next.values()) seen.add(x);
   }
   let names = 0;
   for (const l of seen) names += l.names.length;
@@ -70,10 +72,14 @@ func TestLayoutsBounded(t *testing.T) {
 	run := func(mutate func(string) string) (narrow, all size) {
 		out := codegentest.RunTSGrammarScriptBundle(t, g, layoutsScript, common.GenOptions{Start: "main"}, func(g *ast.Grammar, o common.GenOptions) ([]byte, error) {
 			b, err := codegentest.GenerateTSBundle(g, o)
-			if err != nil || mutate == nil {
-				return b, err
+			if err != nil {
+				return nil, err
 			}
-			return []byte(mutate(string(b))), nil
+			s := string(b) + "\nexport { layoutLinks };\n"
+			if mutate != nil {
+				s = mutate(s)
+			}
+			return []byte(s), nil
 		})
 		var got struct{ Narrow, All size }
 		if err := json.Unmarshal([]byte(out), &got); err != nil {
@@ -88,7 +94,7 @@ func TestLayoutsBounded(t *testing.T) {
 	if all.Names > maxLayoutNames || all.Layouts > maxLayoutNames+1 {
 		t.Errorf("the library keeps %d layouts with %d names, want at most %d names", all.Layouts, all.Names, maxLayoutNames)
 	}
-	const bound = "    if (layoutNames + n.names.length > maxLayoutNames) {\n      return n;\n    }\n"
+	const bound = "    if (layoutNames + names.length > maxLayoutNames) {\n      return { names, id: -1 };\n    }\n"
 	_, unbounded := run(func(s string) string {
 		if strings.Count(s, bound) != 1 {
 			t.Fatal("the library has no bound to remove: the control proves nothing")

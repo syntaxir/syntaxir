@@ -197,7 +197,7 @@ export const Bytes: Unit;
 export class Node {
   type: string; rule: string; start: number; end: number; text: string;
   children: readonly (Node | null)[];
-  get fields(): readonly NodeField[]; // in the order they were set; made on the first read, then the same array
+  get fields(): readonly NodeField[]; // in the order they were set; made on the first read, then the same array unless frozen
   field(name: string): Value;     // null if absent
   isTerminal(): boolean;
   toString(): string;             // the S-expression form of Node.String, quoted with Go's printable characters
@@ -220,7 +220,8 @@ Compared with the Go API:
   Peggy. Import it under another name if you need both: `import { SyntaxError as SXIRSyntaxError } from "./pairs/parser.ts"`.
   Its `message` is Go's `Error()` (`"1:5: syntax error: expected [0-9]"`), and `reason()` is Go's `Message()`.
 - **`fields` is an accessor.** A node keeps the values of its fields and makes their records on the first read of
-  `fields`, which returns the same array from then on. A copy of a node's own properties (`{ ...node }`,
+  `fields`, which returns the same array from then on (new records on each read of a
+  [frozen node](#freezing-a-result)). A copy of a node's own properties (`{ ...node }`,
   `Object.keys`) does not include it; read `fields` or `field(name)`. A node has one field of each name: when the
   list of fields passed to `new Node` repeats a name, the field keeps its first place and the last value.
 - **Field values** are `Node`, numbers (or bigints, see [values](#values-of-actions)), strings, booleans or `null`;
@@ -245,6 +246,22 @@ Compared with the Go API:
   `TypedValue` and `RuntimeNode` are declared by `types.ts` itself, and the generator rejects a grammar type with one
   of them; so are `Missing` and `ErrorValue` in a grammar with `#missing`.
 - A parser keeps no state between calls; it is safe to call from several workers.
+
+### Freezing a Result
+
+You may freeze a returned tree or value with `Object.freeze`, down to every object that it leads to: the tree of a parse,
+a tree that a `Document` returned, which later results can share nodes with, the elements of a stream, and the values
+of `parseValue`. The library writes nothing to a node after it returns the node, except the records of `fields`, and
+these only while the node is not frozen. So freezing changes no later parse: its results, errors, compute units and
+use of its memory limit stay the same.
+
+- **A node frozen after the first read of its `fields`** returns the array of that read, always the same.
+- **A node frozen before it** has nowhere to keep the records, so each read makes a new array with the same names and
+  values in the same order. To keep one array, read `fields` once before you freeze the node. `field(name)` makes no
+  records.
+
+Freezing is the only change that you may make to a result that a `Document` or a stream can still use. See
+[Documents in TypeScript](generated-documents.md) for the nodes that results share.
 
 ### Running It
 
@@ -333,7 +350,8 @@ are read and validated once; a zero `limits.depth` selects the generated default
 Converted values are plain objects with readonly fields, lowercase `type`
 discriminators and `start`/`end` spans. Grammar field spelling is unchanged.
 Nodes have `value`: a node of one kind has that kind as its `type` (`StringNode`, `TupleNode<T>` and `ListNode<T>`, which extend `TNode<T>` with the `type` `"string"`, `"tuple"` or `"list"`); recovered errors have `text` and `message`.
-`readonly` is a type-checking contract; the objects are not frozen. Below, a grammar with `#missing` also means one
+`readonly` is a type-checking contract; the objects are not frozen, but you may
+[freeze](#freezing-a-result) them. Below, a grammar with `#missing` also means one
 that only names the type `missing`, whose values have that type though it inserts nothing.
 
 | Grammar type | Generated value |

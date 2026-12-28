@@ -96,7 +96,7 @@ the edits leave valid and the runs of long repetitions, and reuses them in the n
 Go's `Stats` after `Parse` or `ParseValue`. With
 `-observability`, `parse` takes the `trace` and `profile` options of `parse`: a reused result is reported as a
 memo hit, so a profile's evaluations and memo hits are the `evaluated` and `memoHits` of `stats()`. A returned tree can share nodes with later results, so do not
-mutate a tree while the Document is in use.
+mutate a tree while the Document is in use. You may [freeze](typescript.md#freezing-a-result) it.
 
 ## Related Topics
 
