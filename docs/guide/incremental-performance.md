@@ -218,6 +218,7 @@ import (
 
 	"syntaxir.dev/sxir/pkg/compiler"
 	"syntaxir.dev/sxir/pkg/grammar"
+	"syntaxir.dev/sxir/pkg/runtime"
 )
 
 // Run it from the root of the repository: go run ./jsondoc testdata/grammars/json/json.sxir
@@ -258,7 +259,7 @@ func main() {
 	if _, err := doc.Parse(); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("first Document.Parse:", time.Since(start).Round(time.Millisecond), doc.Stats())
+	fmt.Println("first Document.Parse:", time.Since(start).Round(time.Millisecond), counts(doc.Stats()))
 
 	// Change the last digit of "id": 2500.
 	pos := strings.Index(text, `"id": 2500`) + len(`"id": 250`) // the text is ASCII
@@ -272,7 +273,11 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println("Edit:                ", edit.Round(10*time.Microsecond))
-	fmt.Println("reparse:             ", time.Since(start).Round(10*time.Microsecond), doc.Stats())
+	fmt.Println("reparse:             ", time.Since(start).Round(10*time.Microsecond), counts(doc.Stats()))
+}
+
+func counts(s runtime.ParseStats) string {
+	return fmt.Sprintf("evaluated %d, reused %d (%d memo hits, %d resumed elements)", s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements)
 }
 ```
 
@@ -285,15 +290,14 @@ go run ./jsondoc testdata/grammars/json/json.sxir
 ```text
 282783 bytes
 Parse:                ...
-first Document.Parse: ... {315007 10001 10001 0}
+first Document.Parse: ... evaluated 315007, reused 10001 (10001 memo hits, 0 resumed elements)
 Edit:                 ...
-reparse:              ... {11 5024 26 4998}
+reparse:              ... evaluated 11, reused 5024 (26 memo hits, 4998 resumed elements)
 ```
 
-The times depend on the machine, so they are not shown. The numbers in braces are the `ParseStats` of the Document:
-evaluated, reused, memo hits and resumed repetition elements. The full parse evaluates 315,007 rule bodies; after the
-edit 11 run and 5,024 results are reused: 26 from the memo table and 4,998 elements of the top-level array, which the
-reparse resumes instead of looking each one up.
+The times depend on the machine, so they are not shown. The counts are from the `ParseStats` of the Document. The full
+parse evaluates 315,007 rule bodies; after the edit 11 run and 5,024 results are reused: 26 from the memo table and
+4,998 elements of the top-level array, which the reparse resumes instead of looking each one up.
 
 ## Limits
 

@@ -106,34 +106,36 @@ On an Apple M3 Max with Go 1.27.1 (the times, shown as `...`, differ from run to
 
 ```text
 first parse ...  evaluated 90005  reused     0
-typed "t" ...  evaluated     6  reused 20002  errors 1
-typed "i" ...  evaluated     4  reused 20004  errors 1
-typed "m" ...  evaluated     4  reused 20004  errors 1
-typed "e" ...  evaluated     4  reused 20004  errors 1
-typed "o" ...  evaluated     4  reused 20004  errors 1
-typed "u" ...  evaluated     4  reused 20004  errors 1
-typed "t" ...  evaluated     4  reused 20004  errors 1
-typed " " ...  evaluated     5  reused 20003  errors 1
-typed "=" ...  evaluated     7  reused 20005  errors 1
-typed " " ...  evaluated     4  reused 20006  errors 1
-typed "3" ...  evaluated     6  reused 20006  errors 1
-typed "0" ...  evaluated     5  reused 20007  errors 1
-typed ";" ...  evaluated     6  reused 20006  errors 0
+typed "t" ...  evaluated 10009  reused 29988  errors 1
+typed "i" ...  evaluated     6  reused 24998  errors 1
+typed "m" ...  evaluated     6  reused 24998  errors 1
+typed "e" ...  evaluated     6  reused 24998  errors 1
+typed "o" ...  evaluated     6  reused 24998  errors 1
+typed "u" ...  evaluated     6  reused 24998  errors 1
+typed "t" ...  evaluated     6  reused 24998  errors 1
+typed " " ...  evaluated     7  reused 24997  errors 1
+typed "=" ...  evaluated     9  reused 24999  errors 1
+typed " " ...  evaluated     6  reused 25000  errors 1
+typed "3" ...  evaluated     8  reused 25000  errors 1
+typed "0" ...  evaluated     7  reused 25001  errors 1
+typed ";" ...  evaluated     6  reused 15014  errors 0
 parse from scratch ...
 ```
 
 ## How It Works
 
 - **`Stats` shows what was reused.** `Evaluated` is the number of rule bodies that ran, `Reused` the number of results
-  taken from the last parse. The first parse ran 90,005 rule bodies. After a keystroke, 4 to 7 ran: the root, the
-  setting being typed and the rules inside it, and the 20,000 or so other results were reused. The first parse is slower
+  that were taken instead of run. The first parse ran 90,005 rule bodies. After a keystroke, 6 to 9 ran: the root, the
+  setting being typed and the rules inside it, and the 15,000 to 25,000 other results were reused. The first error is
+  the exception: the letter `t` ran 10,009, because a parse recovers in a second pass, which runs only when the first one
+  fails, and this one had no results of its own yet, so it ran `setting` once for each line. The first parse is slower
   than a plain `Parse` (19 ms against 5 ms here), because a `Document` memoizes every rule call so that an edit can reuse
   any of them.
 - **Why only a few.** A result is kept if the edit is outside the text that its rule looked at. A setting looks at its own
   text and the character after it, so settings elsewhere are kept; the root and the rules that contain the edit look at
   it, so they run again. The repetition at the root, 10,000 settings long, is not run element by element: it resumes
   from the last parse. See the guide for the details.
-- **The cost still grows with the document.** Taking 20,000 results is not free. For this grammar, a keystroke cost
+- **The cost still grows with the document.** Taking 25,000 results is not free. For this grammar, a keystroke cost
   about 0.1 ms for 1,000 lines, 1.2 ms for 10,000 lines and 16 ms for 100,000 lines, in the median over the 13
   keystrokes, against about 0.45, 4.6 and 47 ms to parse from scratch (measured with a variant of the program that
   takes the number of lines as an argument). Reuse is about four times faster here, not independent of the size, and
