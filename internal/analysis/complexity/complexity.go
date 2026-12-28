@@ -418,9 +418,11 @@ type classifier struct {
 	// actionMarks holds the nodes that stand in paths for those actions (actionMark).
 	actionMarks map[string]*core.Succeed
 	markRules   map[*core.Succeed]string // the rule of each of actionMarks
-	// copyRules holds the rule of each predicate, binding and action mark with a copying operation
-	// that is a scanning source.
-	copyRules map[core.Node]string
+	// copyOps holds the copying operations that are scanning sources, by the predicate, binding or
+	// action mark that holds them.
+	copyOps map[core.Node][]*copyOp
+	// lambdaCalls holds the call of a built-in function whose argument each lambda is.
+	lambdaCalls map[*core.Lambda]*core.Builtin
 
 	causes, reasons, env []ComplexityCause
 
@@ -452,7 +454,7 @@ func newClassifierOf(g *ast.Grammar, view *View, rf *ruleFacts, start string, co
 		boundedRule: map[string]bool{}, reachFrom: map[string]map[string]bool{}, local: map[string]*source{}, walked: map[string][]*source{},
 		ruleSrc: map[string]*source{}, follow: map[string]charset{}, growing: map[int]map[string]charset{},
 		captures: map[string]map[string][]core.Node{}, sourceIndex: map[sourceKey]*source{},
-		predicateSource: map[core.Node]*source{}, actionSource: map[string]*source{}, actionMarks: map[string]*core.Succeed{}, markRules: map[*core.Succeed]string{}, copyRules: map[core.Node]string{}, includesMemo: map[sizeKey]bool{}, feedsMemo: map[feedKey]bool{}, heldMemo: map[sizeKey][]sizeKey{},
+		predicateSource: map[core.Node]*source{}, actionSource: map[string]*source{}, actionMarks: map[string]*core.Succeed{}, markRules: map[*core.Succeed]string{}, copyOps: map[core.Node][]*copyOp{}, lambdaCalls: map[*core.Lambda]*core.Builtin{}, includesMemo: map[sizeKey]bool{}, feedsMemo: map[feedKey]bool{}, heldMemo: map[sizeKey][]sizeKey{},
 		srcNodes: map[core.Node]bool{}, srcMemo: map[core.Node]bool{}, again: map[*core.Repeat]*core.Repeat{}}
 	k.ruleIDs = map[string]int{}
 	for i, r := range rules {

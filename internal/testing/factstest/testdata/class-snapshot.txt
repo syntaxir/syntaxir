@@ -368,10 +368,10 @@ memoized:
 cause 29:10 in field: restarted repetition polynomial degree=3: the cost can grow as n^3: after the alternative at 29:5 in rule field fails, the later alternative [^,"\r\n]* ("\r" &[^\n] [^,"\r\n]*)* at 30:7 in rule field can start again inside the input that the repetition [^"]* ("\"\"" [^"]*)* at 29:10 in rule field examined; it is evaluated again inside an iteration of the repetition at 21:26 in rule record; this repeats in the repetition record* at 16:34 in rule main
 # testdata/grammars/cue/cue.sxir as written sha256 9f43a3e2d5f3e008d8c5eaba859f3e6aa56f3e14c70acd7ba1fd9f3631dfefe9
 # testdata/grammars/cue/cue.sxir every rule a start sha256 dedc064007a11c72edefc89910d57803ae8aedda1df4a697d0f640f85e491dec
-# testdata/grammars/duckdb/duckdb.sxir as written sha256 aeb18166e3c022fd0c4c900a08a52b8dbdf996f8ad4ed80b34ea2a997e6a2868
-# testdata/grammars/duckdb/duckdb.sxir every rule a start sha256 c4b2d40995e71695d0963f8ce8248ed11445426588d7e0eccf333f87a82110f7
-# testdata/grammars/golang/golang.sxir as written sha256 afac232fd128421631511639096cd275b943988609045b05d13ca18abe9e3aa0
-# testdata/grammars/golang/golang.sxir every rule a start sha256 ee51aa383e8ed7d0547ee814b6abefddcf30df88483dbf07b56f81d954284c48
+# testdata/grammars/duckdb/duckdb.sxir as written sha256 6c4ec3d6b39e8b25246cf5e3732be7784011c22843053d721d1b23c9d28c36e6
+# testdata/grammars/duckdb/duckdb.sxir every rule a start sha256 775c7dab0260b3ca4e325c0c35052ef0efc6b7418a669c0c44629067fa5f63bd
+# testdata/grammars/golang/golang.sxir as written sha256 68aae431d253f3d67d7b3de5e8398ab5f4fb59a283320648081ee9c92d13097f
+# testdata/grammars/golang/golang.sxir every rule a start sha256 670c83400c7670e0c28b56a743d5c470de83ea7e257ff5ffd4bb1d978e75c6c5
 # testdata/grammars/json/json.sxir as written
 class linear degree=0 witnessed=0 combinations=1
 memoized: member string value

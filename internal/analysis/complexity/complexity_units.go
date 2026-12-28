@@ -52,6 +52,8 @@ type source struct {
 	what string
 	kind ComplexityCauseKind // the pattern of a cause that restarts the source
 	scan *core.Repeat        // the repetition that is the source, if one is
+	// copies reports a copying operation, whose cost is what it copies, not what it examines.
+	copies bool
 }
 
 func (s *source) String() string { return fmt.Sprintf("%s at %s", s.what, at(s.rule, s.pos)) }
@@ -88,6 +90,19 @@ const (
 func (u unitKind) String() string {
 	return [...]string{"the alternative", "an iteration of the repetition", "the option", "the lookahead",
 		"the base of the #recover", "the operand", "the operator part", "a step of the growth"}[u]
+}
+
+// witness describes the continuation against which a unit is not committing.
+type witness struct {
+	what string  // the continuation
+	copy *source // the copying operation that the unit and the continuation repeat (repeatedCopy), or nil
+}
+
+func (w witness) String() string {
+	if w.copy != nil {
+		return fmt.Sprintf("%s (where %s repeats)", w.what, w.copy)
+	}
+	return w.what
 }
 
 // contSpec is one continuation of a unit, with a description for witnesses.
@@ -141,7 +156,6 @@ type unit struct {
 	src   *source         // the first scanning source inside the unit itself
 	srcs  []*source       // the scanning sources that the walk found inside the unit itself
 	calls map[string]bool // the rules that the unit calls
-	caps  []core.Node     // the captures around the unit in its rule
 	inner []*unit         // the units inside it, in the same rule
 
 	// op is the operator part of a unit of kind unitOperator.
@@ -149,7 +163,7 @@ type unit struct {
 
 	hasSource bool
 	nc        bool // contains a scanning source and is not committing
-	witness   string
+	witness   witness
 }
 
 type wctx struct {
@@ -252,7 +266,7 @@ func (k *classifier) settleSources() {
 
 func (k *classifier) newUnit(kind unitKind, c wctx, n core.Node, self []*cont, conts []contSpec) *unit {
 	u := &unit{id: len(k.units), kind: kind, rule: c.rule, expr: n, pos: k.posOf(n), self: self, conts: conts,
-		repeated: c.repeated, calls: map[string]bool{}, caps: c.caps}
+		repeated: c.repeated, calls: map[string]bool{}}
 	for _, o := range c.open {
 		o.inner = append(o.inner, u)
 	}
@@ -1330,7 +1344,7 @@ func (k *classifier) stripShared(u, c []*cont, owner *unit, passed map[core.Node
 			maps.Copy(passed, ru)
 		}
 		if h != nil {
-			h.pass(ru, rc, k.copyRules)
+			h.pass(ru, rc, k.copyOps)
 		}
 		k.recordShared(owner, lu, lc)
 		for _, l := range lc {
@@ -1438,8 +1452,8 @@ func rests(ls []lead) ([]*cont, []lead) {
 // committing reports whether, after the shared calls are removed, the first characters of the
 // unit paths and of each continuation are disjoint, or the words with which the unit paths begin
 // exclude the continuation, and the two evaluate no copying operation again on what the shared calls
-// matched (repeatedCopies). It returns the first continuation that is neither.
-func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bool, string) {
+// matched (repeatedCopy). It returns the first continuation that is neither.
+func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bool, witness) {
 	for _, cs := range conts {
 		var passed map[core.Node]bool
 		if cs.ended {
@@ -1447,25 +1461,24 @@ func (k *classifier) committing(owner *unit, self []*cont, conts []contSpec) (bo
 		}
 		held := k.newSharedCaptures(owner)
 		u, c, shared := k.stripShared(self, cs.paths, owner, passed, held)
-		again := k.repeatedCopy(u, c, held)
-		if again != nil {
-			return false, fmt.Sprintf("%s (where %s repeats)", cs.what, k.copySource(again))
+		if op := k.repeatedCopy(u, c, held); op != nil {
+			return false, witness{cs.what, op.src}
 		}
 		// A unit whose sources all lie in the shared calls repeats nothing beyond their cost.
 		if !k.pathsContainSource(u) {
 			continue
 		}
 		if cs.ended && endedSharedOn && shared.intersects(k.firstPaths(u, nil)) {
-			return false, cs.what
+			return false, witness{what: cs.what}
 		}
 		if cs.ended && endedReadsOn && len(shared) > 0 && k.readsEarlier(owner, passed) {
-			return false, cs.what
+			return false, witness{what: cs.what}
 		}
 		if !k.disjointStart(u, c, cs.ended, self) {
-			return false, cs.what
+			return false, witness{what: cs.what}
 		}
 	}
-	return true, ""
+	return true, witness{}
 }
 
 // endedSharedOn makes committing refuse a path that reentryPaths ended (contSpec.ended) when a
@@ -1478,7 +1491,7 @@ var endedSharedOn = true
 // the paths themselves: unlike committing, it removes no shared call or literal and checks paths
 // that contain no scanning source too. A path that can match without consuming input begins with
 // any character (growNullableOn). It returns the first continuation that is neither.
-func (k *classifier) committingAtStart(self []*cont, conts []contSpec) (bool, string) {
+func (k *classifier) committingAtStart(self []*cont, conts []contSpec) (bool, witness) {
 	for _, cs := range conts {
 		if growNullableOn && k.pathsMatchEmpty(self) {
 			// A path that can match without consuming input matches at any character, which a
@@ -1487,13 +1500,13 @@ func (k *classifier) committingAtStart(self []*cont, conts []contSpec) (bool, st
 			if !k.firstPaths(cs.paths, func(r string) charset { return k.follow[r] }).intersects(allChars) {
 				continue
 			}
-			return false, cs.what
+			return false, witness{what: cs.what}
 		}
 		if !k.disjointStart(self, cs.paths, false, self) {
-			return false, cs.what
+			return false, witness{what: cs.what}
 		}
 	}
-	return true, ""
+	return true, witness{}
 }
 
 // growNullableOn makes committingAtStart treat a path that can match without consuming input as
@@ -1571,7 +1584,7 @@ func (k *classifier) checkUnits() {
 					continue
 				}
 				if why != "" {
-					what += " (" + why + ")"
+					what.what += " (" + why + ")"
 				}
 			}
 			u.nc, u.witness = true, what
@@ -2463,8 +2476,7 @@ func (k *classifier) checkNesting() {
 				why = k.repeatedRule(root.rule)
 			}
 			src := u.src
-			msg := fmt.Sprintf("%s: after %s at %s fails, %s can start again inside the input that %s examined",
-				degreeText(ClassPoly, degree), u.kind, at(u.rule, u.pos), u.witness, u.src)
+			msg := fmt.Sprintf("%s: after %s at %s fails, %s", degreeText(ClassPoly, degree), u.kind, at(u.rule, u.pos), k.repeats(u))
 			for _, c := range chain {
 				msg += "; it is evaluated again inside " + c
 			}
@@ -2476,6 +2488,18 @@ func (k *classifier) checkNesting() {
 			k.cause(kind, ClassPoly, degree, src.rule, src.pos, "%s", msg)
 		}
 	}
+}
+
+// repeats describes what the continuation of u repeats of the cost of u.
+func (k *classifier) repeats(u *unit) string {
+	switch {
+	case u.witness.copy != nil:
+		return fmt.Sprintf("%s can evaluate %s again, which again copies what the calls or literals that the two share matched",
+			u.witness.what, u.witness.copy)
+	case u.src.copies:
+		return fmt.Sprintf("%s can start again inside the input that %s copied, which can then be copied again", u.witness, u.src)
+	}
+	return fmt.Sprintf("%s can start again inside the input that %s examined", u.witness, u.src)
 }
 
 // leaf reports whether u has no bounded unit that is not committing inside it.
