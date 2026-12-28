@@ -374,8 +374,7 @@ func (k *classifier) growthOf(t core.ActionExpr, env growthEnv, tc actionCtx) (g
 		if k.isInt(t, tc) {
 			return zero, nil
 		}
-		el := sized(outsideLin)
-		return growthShape{S: outsideLin, N: outsideLin, El: &el}, nil
+		return k.varShape(t.Name, tc), nil
 	case *core.Cast:
 		g, c := k.growthOf(t.X, env, tc)
 		if castVisitsOn {
@@ -508,6 +507,9 @@ func (k *classifier) unfollowedGrowth(t core.ActionExpr, env growthEnv, tc actio
 func (k *classifier) readsOutside(t core.ActionExpr, env growthEnv, tc actionCtx) lin {
 	d := 1
 	core.WalkActionExpr(t, func(x core.ActionExpr) {
+		if v, ok := x.(*core.VarRef); ok {
+			d = max(d, degOf(k.varShape(v.Name, tc).S))
+		}
 		if name, param, ok := capRef(x); ok {
 			_, inEnv := env[name]
 			_, isParam := tc.params[name]

@@ -255,10 +255,14 @@ func (k *classifier) ruleShape(name string) growthShape {
 	}
 	level := growthShape{S: lin{}, N: lin{}}
 	shapes := map[string]growthShape{}
-	for _, n := range members {
-		shapes[n] = k.levelShape(k.byName[n])
-		level = level.join(shapes[n])
-	}
+	once := false
+	k.afresh(func() {
+		for _, n := range members {
+			shapes[n] = k.levelShape(k.byName[n])
+			level = level.join(shapes[n])
+		}
+		once = k.recOnce(members)
+	})
 	// The hits of this computation are its own: no rule it reads reaches a rule that an outer
 	// computation holds busy, so restoring the outer hit loses none of them.
 	hit := m.hit
@@ -270,7 +274,7 @@ func (k *classifier) ruleShape(name string) growthShape {
 		switch {
 		case !hit:
 			m.shapes[n] = shapes[n]
-		case k.recOnce(members):
+		case once:
 			d := shapeDegs(level)
 			m.shapes[n] = degShape([3]int{addDeg(d[0], 1), addDeg(d[1], 1), addDeg(d[2], 1)})
 		default:
@@ -354,10 +358,17 @@ func (w *ownWalk) recUses(t core.ActionExpr, inLambda bool) bool {
 				ok = ok && !inLambda
 				w.countRead(name)
 			}
+			for _, e := range w.k.captured(w.rule, name) {
+				ok = ok && (param || !w.k.calleeVarHolds(e, w.rule))
+			}
 			return
 		}
 		switch t := t.(type) {
 		case nil:
+		case *core.VarRef:
+			// The binding is evaluated in a match that holds this read, or before it, so the variable
+			// can hold the value of a call that another read or another level holds too.
+			ok = ok && !w.k.varHolds(t.Name, w.rule, w.rule)
 		case *core.Builtin:
 			fi := 1
 			if t.Func == "foldl" || t.Func == "foldr" {
@@ -499,15 +510,17 @@ func (k *classifier) lookedRules() map[string]bool {
 	}
 	looked := map[string]bool{}
 	m.looked = looked
-	for changed := true; changed; {
-		changed = false
-		for _, r := range k.rules {
-			if !looked[r.Name] && k.ruleLooks(r) {
-				looked[r.Name] = true
-				changed = true
+	k.afresh(func() {
+		for changed := true; changed; {
+			changed = false
+			for _, r := range k.rules {
+				if !looked[r.Name] && k.ruleLooks(r) {
+					looked[r.Name] = true
+					changed = true
+				}
 			}
 		}
-	}
+	})
 	return looked
 }
 
@@ -520,18 +533,20 @@ func (k *classifier) looks(rule string, mode sizeMode) bool {
 	if m.looks == nil {
 		k.lookedRules()
 		m.looks = map[sizeKey]bool{}
-		for changed := true; changed; {
-			changed = false
-			for _, r := range k.rules {
-				for _, md := range []sizeMode{textSize, listSize} {
-					key := sizeKey{r.Name, md}
-					if !m.looks[key] && k.ruleLooksIn(r, md) {
-						m.looks[key] = true
-						changed = true
+		k.afresh(func() {
+			for changed := true; changed; {
+				changed = false
+				for _, r := range k.rules {
+					for _, md := range []sizeMode{textSize, listSize} {
+						key := sizeKey{r.Name, md}
+						if !m.looks[key] && k.ruleLooksIn(r, md) {
+							m.looks[key] = true
+							changed = true
+						}
 					}
 				}
 			}
-		}
+		})
 	}
 	return m.looks[sizeKey{rule, mode}]
 }
@@ -598,6 +613,12 @@ func (k *classifier) actionLooks(t core.ActionExpr, rule string) bool {
 	found := false
 	core.WalkActionExpr(t, func(x core.ActionExpr) {
 		if found {
+			return
+		}
+		if v, ok := x.(*core.VarRef); ok {
+			k.eachBinding(v.Name, actionCtx{rule: rule}, func(b varBind) {
+				found = found || k.actionLooks(b.n.Action, b.rule)
+			})
 			return
 		}
 		name, param, ok := capRef(x)
@@ -716,10 +737,13 @@ func (w *ownWalk) nested(a, b string) bool {
 	return false
 }
 
-// readsRec reports whether t reads a capture that can hold a call on a recursion with the rule.
+// readsRec reports whether t reads a capture or a variable that can hold a call on a recursion with the rule.
 func (w *ownWalk) readsRec(t core.ActionExpr) bool {
 	found := false
 	core.WalkActionExpr(t, func(x core.ActionExpr) {
+		if v, ok := x.(*core.VarRef); ok {
+			found = found || w.k.varHolds(v.Name, w.rule, w.rule)
+		}
 		if name, param, ok := capRef(x); ok && !param && w.recCapture(name) {
 			found = true
 		}
