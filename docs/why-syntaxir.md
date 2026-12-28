@@ -133,7 +133,7 @@ in generated Go and TypeScript, typed values included
 ([Recovering From Errors](guide/recovery.md)). Recovery is not automatic: when no `#recover` rule covers an error,
 the parse fails with no tree.
 
-**Resource use is stated and bounded by default.** SyntaxIR does not promise linear time.
+**Resource use is stated and bounded by default.** SyntaxIR does not promise linear time for every grammar.
 Memoization bounds how often a rule body runs at one position. The specification states which constructs repeat cost,
 the classes of growth a grammar can have (linear, polynomial, exponential) with example grammars, and sufficient
 conditions for linear cost ([Time and Memory](../spec/runtime/parsing.md#time-and-memory)). Nesting depth is capped by
@@ -268,11 +268,18 @@ planned to reach them.
     as timely as the caller's clock, and a blocked reader or callback cannot be interrupted.
   - The input-length and memory caps are off by default; a whole parse of 27 MiB of CSV peaked at about 1.0 GB. Set
     `Input` or `Memory`, or the `-max-input` and `-max-memory` flags of the commands that run a parse, to bound them.
-- **No linear-time guarantee.** Some grammars take quadratic, cubic or exponential time. `sxir lint -classify`
-  checks [conditions for linear cost](../spec/runtime/parsing.md#conditions-for-linear-cost) and calls a grammar linear
-  only when it meets them, and estimates the growth of the others; of the ready-made parsers, only JSON is classified
-  linear today. The [proof](../spec/proofs/linear-cost.md) that a grammar classified linear costs linear time is not
-  complete.
+- **No linear-time guarantee for every grammar.** Some grammars take quadratic, cubic or exponential time.
+  `sxir lint -classify` checks [conditions for linear cost](../spec/runtime/parsing.md#conditions-for-linear-cost) and
+  calls a grammar linear only when it finds that they hold. Of the ready-made parsers, only JSON is classified linear
+  today.
+  - The classes `linear` and `linear-env` are promises about the steps of a parse, counted in compute units. The second
+    can still be quadratic, because it allows a factor for the values that variables hold. The other classes are
+    estimates or make no claim.
+  - The promises rest on a [proof](../spec/proofs/linear-cost.md) with a premise that no parser meets for every grammar
+    yet: for some rules that call no other rule, it assumes stored results that parsers do not keep. For a grammar with
+    such a rule the promise can leave out the cost of evaluating it. The proof does not cover missing-token insertion,
+    or the work of a `Document` that compute units do not count.
+  - [Cost Analysis](design/cost-analysis.md#what-is-proved) states what is proved and what is not.
 - **Not the fastest yet.** Generated Go is slower than Go's hand-written parsers on every comparable workload
   measured, and no benchmark against another parser framework exists yet (see [Measured Today](#measured-today)).
 - **Two targets and one engine language.** Parsers are generated for Go and TypeScript only, and only the Go VMs

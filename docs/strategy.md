@@ -527,8 +527,8 @@ can rerun and dispute. The wedge benchmark comes first and covers pigeon, partic
 
 ### Predictable Cost and Safety
 
-SyntaxIR does not promise linear time. It states what a parse costs and bounds the cost. It is not yet safe by default
-for untrusted input; the goals below make it so.
+SyntaxIR does not promise linear time for every grammar. It states what a parse costs and bounds the cost. It is not yet
+safe by default for untrusted input; the goals below make it so.
 
 - **Today.**
   - The specification defines cost, the expressions that repeat it, classes of growth and sufficient conditions for
