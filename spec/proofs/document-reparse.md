@@ -29,10 +29,12 @@ defines it. Write $C_s$ for the [cost](../runtime/parsing.md#cost) of that parse
 recovered entries, the event of [Compute Units](../runtime/parsing.md#compute-units) that takes an
 entry of recovered errors where a result is stored.
 
-Let $K_s$ be the greater of the $K$ of [Classification](../runtime/parsing.md#classification) of the
-parse from scratch and its $K_R$, and let $L_s$ be its parameter $L$ of the
-[Setting](linear-cost.md#setting) of the Linear Cost proof. These are the only parameters the
-theorem uses.
+Let $K_s$ be the $K$ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for the parse
+from scratch: the greatest of the $K$ of [Classification](../runtime/parsing.md#classification), of
+the $K_R$ of the [Setting](linear-cost.md#setting) of that proof and of $K_T$, the largest number of
+combinations of the values of the variables that one rule that calls no rule reads, among the calls
+of the reference parse at one position. Let $L_s$ be the parameter $L$ of the parse from scratch.
+These are the only parameters the theorem uses.
 
 ## Assumptions
 
