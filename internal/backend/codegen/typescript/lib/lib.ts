@@ -7319,6 +7319,12 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
+  // actionIndexShared is actionIndex for a value whose elements cannot be had without copying them.
+  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  actionIndexShared(l: Value, r: Value): [Value, Value] {
+    throw new Error("the printed method replaces this one");
+  }
+
   // actionBinary applies a binary operator; it returns the value and the failure, null if there is none.
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
   actionBinary(op: number, l: Value, r: Value): [Value, Value] {
@@ -7437,15 +7443,27 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
-  // elemsConform returns whether every element of items is of the element type of the list type t. Its text is
+  // elemsConform returns whether every element of the list n is of the element type t of the list. Its text is
   // printed from Exec IR (internal/ir/code/exec/compose).
-  elemsConform(t: FieldType, items: Items): boolean {
+  elemsConform(t: FieldType, n: Node): boolean {
     throw new Error("the printed method replaces this one");
   }
 
-  // tupleConform returns whether the elements items of a tuple are of the element types of the tuple type t. Its
+  // tupleConform returns whether the elements of the tuple n are of the element types of the tuple type t. Its
   // text is printed from Exec IR (internal/ir/code/exec/compose).
-  tupleConform(t: FieldType, items: Items): boolean {
+  tupleConform(t: FieldType, n: Node): boolean {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // elemsShared returns whether the count elements of the list n, which cannot be had without copying them, are of the
+  // element type t. Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  elemsShared(t: FieldType, n: Node, count: number): boolean {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // tupleShared returns whether the count elements of the tuple n, which cannot be had without copying them, are of
+  // the element types of the tuple type t. Its text is printed from Exec IR (internal/ir/code/exec/compose).
+  tupleShared(t: FieldType, n: Node, count: number): boolean {
     throw new Error("the printed method replaces this one");
   }
 
