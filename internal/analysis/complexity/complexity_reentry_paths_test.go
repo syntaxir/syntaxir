@@ -554,9 +554,11 @@ func TestLaterLeftPaths(t *testing.T) {
 		{"after the choice", `rule E = (E R "!" / "") (E "a" / "x")`, "E", []string{`"a" end E`}, false},
 		{"after the end of a member's body",
 			`rule E = F (E "a" / "x")` + "\n" + `rule F = E R "!" / &"x"`, "F", []string{`"a" end E`}, false},
-		{"repetition with a fixed count", `rule E = E R "!" / (E "b"){2} / "x"`, "E", []string{`"b" E "b" end E`}, false},
+		{"two left calls in a row", `rule E = E R "!" / E "b" E "b" / "x"`, "E", []string{`"b" E "b" end E`}, false},
+		{"predicate after the left call", `rule E = E R "!" / (E "b") { true } / "x"`, "E", []string{`"b" { true } end E`}, false},
 		{"no left call", `rule E = E R "!" / "x"`, "E", nil, false},
 		{"left call in a repetition", `rule E = E R "!" / (E "b")+ / "x"`, "E", nil, true},
+		{"left call in a repetition with a fixed count", `rule E = E R "!" / (E "b") #repeat(2) / "x"`, "E", nil, true},
 		{"left call in a lookahead", `rule E = E R "!" / &(E "b") "x" / "x"`, "E", nil, true},
 	} {
 		g, err := parser.Parse(tc.src + "\nrule R = R \"a\" / \"a\"\n@start\nrule main = E $$\n")
