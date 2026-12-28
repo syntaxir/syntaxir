@@ -17,6 +17,8 @@ import (
 //   - trivia that the alternative itself begins with, with no call before the scan rule;
 //   - a chain of three calls whose run has invalid bytes, ends the input or is empty, and a trivia
 //     rule whose value the parse builds (Mechanism A refuses it);
+//   - trivia rules with an action, which counts units or ends the parse with an error (Mechanism A
+//     refuses them), and actions of the other rules on the way, which never run;
 //   - runs of trivia around the hot span of their scan site, before several failing alternatives,
 //     whose skips must walk the site as the scan does (its records and state), also beside
 //     lookaheads that walk the same site first, and through a chain of calls;
@@ -122,6 +124,19 @@ rule pre = sp ("-" / [+~]) unary
 rule atom = sp ([0-9]+ / "(" unary sp ")")
 rule sp = [ ]*
 `, Inputs: []string{"1", "-1", " -1", "  ", "", "-", "~+-1", "( -1 )", "x"}},
+		{Name: "trivia rules with actions", Src: `rule main = (fail "a" / fail "b" / "x" / count "c" / constant "d" / way / ws "e" / "y" fail)* $$
+rule way int = ws "f" => 1 / 0
+rule fail int = [ ]* => 1 / 0
+rule count string = [ ]* => "k" + "l"
+rule constant string = [ ]* => "k"
+rule ws = [ ]*
+`, Inputs: []string{"", "x", "a", " a", "xx", "c", "xd", " e", "f", "xy", "z"}},
+		{Name: "trivia rules that count units", Src: `rule main = (count "c" / constant "d" / way / ws "e" / "x")* $$
+rule way int = ws "f" => 1 / 0
+rule count string = [ ]* => "k" + "l"
+rule constant string = [ ]* => "k"
+rule ws = [ ]*
+`, Inputs: []string{"", "x", "c", " d", "e  e", "x" + strings.Repeat(" ", 20) + "e", "f", " c", "z"}},
 		{Name: "shared leading call", Src: `rule main = p:power (";" q:power)* $$
 rule power = pow / primary
 rule pow = l:primary ws op:"^" r:power

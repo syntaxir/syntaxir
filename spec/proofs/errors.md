@@ -277,28 +277,30 @@ reports the errors of a parse that evaluates them.*
 *Proof.* Let a choice at a position $p$ skip an alternative $a$ in this way.
 The way to the terminal $x$ of $a$ is that of Lemma 4, except that its last
 call is of a scan rule, whose body is a repetition of one character class $C$
-without bounds, and the item after that call is $x$: a non-empty literal, a
-class or a choice of those. Let $q$ be the position where the run of $C$ from
-$p$ stops. The skip is allowed only where none of the first characters of $x$
-can begin at $q$.
+without bounds and whose evaluation makes no value, and the item after that
+call is $x$: a non-empty literal, a class or a choice of those. Let $q$ be the
+position where the run of $C$ from $p$ stops. The skip is allowed only where
+none of the first characters of $x$ can begin at $q$.
 
-The evaluation of $a$ would enter the calls on the way and walk the
-repetition from $p$. The walk matches the run and ends at $q$, where its last
-iteration fails and records the item of its test of $C$; a walk that takes the record of
-a scan site instead ends at $q$ with the same failure and expectation
-([Lemma 4 of Run Sites](run-sites.md#lemma-4-exactness-of-scan-records)). The
-repetition has no minimum, so it matches, and $x$ is evaluated at $q$ and
+The evaluation of $a$ would enter the calls on the way and walk the repetition
+from $p$. The walk matches the run and ends at $q$, where its last iteration
+fails and records the item of its test of $C$; a walk that takes the record of
+a scan site instead ends at $q$ with the same failure and expectation ([Lemma 4
+of Run Sites](run-sites.md#lemma-4-exactness-of-scan-records)). The repetition
+has no minimum, so it matches. The scan rule makes no value, so no action runs
+after its body and no run-time error ends the parse there; the other rules on
+the way fail, and their actions do not run. So $x$ is evaluated at $q$ and
 fails there: a literal or a class records its item at $q$, and a choice tries
-each alternative in order, each of which fails at $q$ and records its item.
-No expression on the way is a `#recover`, a failure has no value and no
-effect on variables or captures
+each alternative in order, each of which fails at $q$ and records its item. No
+expression on the way is a `#recover`, a failure has no value and no effect on
+variables or captures
 ([Evaluation](../language/parser-expressions.md#evaluation)), and every rule
 called on the way is called at binding level 0, reads no variable and is not
 memoized outside a Document, whose parses evaluate the alternative. So the
 outcome of $a$ would be a failure at $p$ with $o = (q, [C, x_1, \dots, x_k])$
-for the item of $C$ and the items $x_1, \dots, x_k$ of $x$ in order, with no entry stored in the
-memo, and the choice would go on to the next alternative in the same state.
-A parse that inserts missing tokens evaluates the alternative
+for the item of $C$ and the items $x_1, \dots, x_k$ of $x$ in order, with no
+entry stored in the memo, and the choice would go on to the next alternative in
+the same state. A parse that inserts missing tokens evaluates the alternative
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so with
 insertion no alternative is skipped through trivia.
 

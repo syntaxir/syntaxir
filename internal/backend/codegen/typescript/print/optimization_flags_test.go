@@ -110,6 +110,7 @@ func TestOptimizationDisabledTSParity(t *testing.T) {
 	}{
 		{"guards", []string{"guards"}, nil},
 		{"scans", []string{"scans"}, nil},
+		{"trivia-guards", []string{"trivia-guards"}, nil},
 		{"outline", []string{"outline"}, nil},
 		{"plain-calls", []string{"plain-calls"}, nil},
 		{"empty-scopes", []string{"empty-scopes"}, nil},

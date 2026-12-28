@@ -38,7 +38,9 @@ func (g *TriviaGuard) Depth() int { return g.Terms[0].Depth }
 // discard or a terminal region: a literal that is not empty, a class, or a choice of those. Every
 // rule called on the way is called at level 0, is no leader and no Operators Rule, is memoized only
 // by Documents if at all, and reads no variables. A scan rule's body is a Scan with no minimum and
-// no maximum.
+// no maximum, and its evaluation is that walk and nothing else (finishesUnseen). The scan rule is the
+// only rule on the way that the skipped evaluation completes: every other one fails with the
+// terminal, before it finishes, so what it would make of its match does not matter.
 //
 // The guard rules the alternative out where the next character could also, so an alternative that
 // has a first terminal (Alt.Guard) has no guard through trivia.
@@ -107,11 +109,17 @@ func wayRule(m *Module, c *Call) *Rule {
 	return r
 }
 
+// finishesUnseen reports whether an evaluation of the rule r that completes does nothing after its
+// body: r makes no value (FinishNone), as a value-free twin. A rule that makes one, by an action
+// above all, does work after its body that a parse can observe: it counts compute units, can end the
+// parse with an error, and makes a node. A skip that passes over r would leave that work out.
+func finishesUnseen(r *Rule) bool { return r.Finish.Kind == FinishNone }
+
 // scanRule returns the repetition that the rule c calls is, if it is a scan rule that the way may
 // pass, or nil.
 func scanRule(m *Module, c *Call) *Scan {
 	r := wayRule(m, c)
-	if r == nil {
+	if r == nil || !finishesUnseen(r) {
 		return nil
 	}
 	s, ok := r.Body.(*Scan)

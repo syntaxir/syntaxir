@@ -9,7 +9,9 @@ import (
 // the call of a scan rule and goes on with a literal, a class or a choice of them, through captures
 // and calls of rules that may be passed, and none where the way meets a rule that is memoized, a
 // leader, reads variables or is called at a binding level, or where the scan rule or the terminal has
-// another form.
+// another form. The scan rule must make no value, whatever its action is: the skip would leave out
+// what the rule does after its walk. An action of another rule on the way never runs, since the rule
+// fails with the terminal, so it keeps the guard.
 func TestTriviaGuardOf(t *testing.T) {
 	sp := class(' ', ' ')
 	digit := class('0', '9')
@@ -26,10 +28,19 @@ func TestTriviaGuardOf(t *testing.T) {
 		rule(9, "vars", &Call{Rule: 3}),
 		rule(10, "alone", &Call{Rule: 0}),
 		rule(11, "mixed", seq(&Call{Rule: 0}, choice(lit("a"), &Call{Rule: 3}))),
+		rule(12, "constant", &Scan{Class: sp.Class, Max: -1}),
+		rule(13, "constantway", seq(&Call{Rule: 12}, lit("x"))),
+		rule(14, "scoped", &Scan{Class: sp.Class, Max: -1}),
+		rule(15, "scopedway", seq(&Call{Rule: 14}, lit("x"))),
+		rule(16, "actionway", seq(&Call{Rule: 0}, lit("x"))),
 	)
 	m.Rules[1].Policy.Rec = true
 	m.Rules[4].Policy.Memo = true
 	m.Rules[9].Policy.Vars = []string{"v"}
+	for _, id := range []int{12, 16} {
+		m.Rules[id].Finish = Finish{Kind: FinishAction, Action: &Const{Value: 1}}
+	}
+	m.Rules[14].Finish = Finish{Kind: FinishScope}
 	analyzed(t, m)
 	for _, c := range []struct {
 		name  string
@@ -49,6 +60,9 @@ func TestTriviaGuardOf(t *testing.T) {
 		{"a binding level", &Call{Rule: 3, Level: 1}, nil, 0, 0},
 		{"nothing after the scan", &Call{Rule: 10}, nil, 0, 0},
 		{"a choice with a call", &Call{Rule: 11}, nil, 0, 0},
+		{"a scan rule with an action", &Call{Rule: 13}, nil, 0, 0},
+		{"a scan rule that makes a value", &Call{Rule: 15}, nil, 0, 0},
+		{"an action of a rule on the way", &Call{Rule: 16}, []int{16, 0}, 1, 0},
 	} {
 		g := TriviaGuardOf(m, c.n)
 		if c.calls == nil {

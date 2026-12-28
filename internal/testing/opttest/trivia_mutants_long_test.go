@@ -34,8 +34,8 @@ type triviaTarget struct {
 // TestTriviaGuardMutantsFail is the negative control of the tests of the guards through trivia: each
 // mutant breaks one part of the skip (spec/runtime/parsing.md#evaluations-of-rules) in the closure, in
 // the virtual machines, or in the realization that the generated Go and TypeScript parsers print
-// (execlower.TriviaSkips), the walk of a long run through its scan site included, and the
-// tests that compare the build with the guards with the build without them must fail on it. The
+// (execlower.TriviaSkips), the walk of a long run through its scan site included, or the condition on
+// the scan rule that the skip passes over (core.TriviaGuardOf), and the tests that compare the build with the guards with the build without them must fail on it. The
 // engines' tests run the corpus of design record 083 with traced parses and Documents and the nesting
 // limit; the generated parsers' tests compare them with the engine and at the nesting limit.
 //
@@ -82,6 +82,11 @@ func TestTriviaGuardMutantsFail(t *testing.T) {
 				{"the scan site ignored", []triviaEdit{{"\tif count != \"\" {\n\t\t// A run of a scan site", "\tif false && count != \"\" {\n\t\t// A run of a scan site"}}},
 			}},
 	}
+	targets = append(targets, triviaTarget{"ways", "internal/ir/core/triviaguard.go",
+		[]string{".", "syntaxir.dev/sxir/internal/backend/codegen/golang/print", "syntaxir.dev/sxir/internal/backend/codegen/typescript/print"},
+		"^TestPassedActions", []triviaMutant{
+			{"a scan rule with an action", []triviaEdit{{"if r == nil || !finishesUnseen(r) {", "if r == nil {"}}},
+		}})
 	var files []string
 	for _, tg := range targets {
 		files = append(files, tg.file)

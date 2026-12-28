@@ -221,16 +221,17 @@ before it fails (`flow.skippedCalls`), and under Observe reports the skip.
 - In a table that inserts, a guard is taken only in a parse that does not insert missing tokens (`flow.inserting`).
 
 An alternative may also keep a guard through leading trivia (`Alt.Trivia`): the way to its first terminal passes calls
-whose last calls a scan rule, a repetition of one class. Every table lowers the guard as one operation,
-`flow.triviaSkips`, whose immediate holds the calls on the way, the class, the scan site of the repetition if it is one,
-and the first characters of the terminal. Its skip reads the run of the class from the position and the character
-after it; where no first character of the terminal can begin there, it makes the events of the evaluation: under
-Logical the calls on the way, the walk of the run as the scan makes it (with the records and the state of the scan
-site), the expectation of the class and of each term where the run stops; and it moves the position back. The skip
-makes calls, so it is taken only in a parse that is neither a Document's nor observed nor inserting missing tokens and,
-like any guard, only within the nesting limit of the calls on its way. The bytecode machine decides that at run time;
-a printed parser realizes the operation in place after the conversion to the Exec stage, testing for a Document's
-parse and an inserting one where its table runs them, while its traced copies keep no guard through trivia.
+whose last calls a scan rule, a repetition of one class that makes no value (its finish is None). A scan rule with an
+action has work after its walk, which a skip would leave out, so its alternative has no guard. Every table lowers the
+guard as one operation, `flow.triviaSkips`, whose immediate holds the calls on the way, the class, the scan site of the
+repetition if it is one, and the first characters of the terminal. Its skip reads the run of the class from the position
+and the character after it; where no first character of the terminal can begin there, it makes the events of the
+evaluation: under Logical the calls on the way, the walk of the run as the scan makes it (with the records and the state
+of the scan site), the expectation of the class and of each term where the run stops; and it moves the position back.
+The skip makes calls, so it is taken only in a parse that is neither a Document's nor observed nor inserting missing
+tokens and, like any guard, only within the nesting limit of the calls on its way. The bytecode machine decides that at
+run time; a printed parser realizes the operation in place after the conversion to the Exec stage, testing for a
+Document's parse and an inserting one where its table runs them, while its traced copies keep no guard through trivia.
 
 **Current choice.** Without Logical and without Document every guard is kept. Otherwise a guard is kept when the calls
 that evaluating the alternative makes before its first terminal fails are known, which the skip then makes; a table of

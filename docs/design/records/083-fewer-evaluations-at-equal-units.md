@@ -177,7 +177,7 @@ that:
   capture, a discard or an `#atomic`, and calls a rule that the classification does not memoize and that is no leader
   and no Operators Rule;
 - the body of the last rule, the **scan rule**, is a repetition `C*` of one character class `C` and nothing else, with
-  no capture;
+  no capture, and the rule makes no value: it has no action, or the call evaluates its value-free twin;
 - in the body of the rule of `c(k−1)`, or of the alternative where k = 1, the item after the call `ck` is a
   **terminal** `t`, possibly inside a capture, a discard or an `#atomic`. `t` is a literal that is not empty, a class,
   or a choice of those, and it begins with no lookahead.
@@ -225,9 +225,10 @@ So the evaluation of the alternative from `pos` is a fixed sequence:
 1. enter `c1 … ck` (`k` units), each recursive rule at one more nesting level;
 2. run the scan, which advances over exactly the `j` characters in `C` from `pos`, counting and keeping the scan site
    as its walk does, and records `C` at `pos + j`;
-3. return from `ck`; its value is not captured;
+3. return from `ck`, which makes no value, so nothing runs after its body: no action counts units, fails or makes a
+   node;
 4. fail at `t`, which advances over nothing and records its first items at `pos + j`;
-5. fail `c(k−1) … c1`: nothing after `t` runs, no capture is made, nothing is stored;
+5. fail `c(k−1) … c1`: nothing after `t` runs, no capture is made, no action of these rules runs, nothing is stored;
 6. return to `pos`.
 
 The skip produces the same units (1, 2, 4), the same nesting decision (1), the same expectations and farthest position
