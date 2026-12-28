@@ -31,7 +31,8 @@ by the rules of the [queue-dispatch skill](../../queue-dispatch/SKILL.md).
      job with `SXIR_CPU_AT_PLAN=1`), and it takes the free threads up to its plan;
    - a timed run, or a rerun alone, starts only when nothing holds a reservation, and nothing starts
      beside one;
-   - while a measurement window is open, only a timed run starts.
+   - while a measurement window is open, only a timed run starts;
+   - the disks that the jobs write to have at least `SXIR_DISK_FLOOR_GB` free (GiB, default 60).
 
 A refused release is spent: the job records why (`mem/queue/refused/<seq>`, shown by
 `queue-status.sh`) and waits for another. The dispatcher may switch on a standing release of light
@@ -396,5 +397,8 @@ own `GOMAXPROCS` matters more than how many run at once.
 Tests that build generated programs make a unique program per test, so their build cache
 entries are never reused. A shared Go build cache once grew past 1 TB and filled the disk.
 Every test package that builds generated programs calls `codegentest.SetGoCache` in its
-`TestMain`. If the disk fills, find the producer. Then clean the caches through the queue:
-build and test caches may always be deleted.
+`TestMain`. The queue keeps the shared cache under `SXIR_CACHE_CAP_GB` and trims it
+further when the disk is short (`docs/development.md`, Build Cache Size), and starts no job below
+`SXIR_DISK_FLOOR_GB`. A full disk also makes memguard stop jobs for memory pressure that is not
+theirs: rerun a job that exited 76 while the disk was full. If the disk still fills, find the
+producer. Then clean the caches through the queue: build and test caches may always be deleted.

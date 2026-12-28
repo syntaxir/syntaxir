@@ -90,7 +90,7 @@ func admitEnv(mem string, p admitParams) []string {
 	env := slices.DeleteFunc(inheritedEnv(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SXIR_AGENT_STATE=") || strings.HasPrefix(kv, "SXIR_TRAIN=")
 	})
-	env = append(env, "SXIR_MEM_DIR="+mem, "P_CLASS="+p.class, "P_RES="+p.res, "P_BUDGET="+p.budget,
+	env = append(env, "SXIR_MEM_DIR="+mem, noDiskFloor, "P_CLASS="+p.class, "P_RES="+p.res, "P_BUDGET="+p.budget,
 		"P_MAX="+p.max, "P_TOTAL="+p.total)
 	return append(env, p.env...)
 }

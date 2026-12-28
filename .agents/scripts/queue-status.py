@@ -159,6 +159,7 @@ def collect(a):
         "standing_light": os.path.exists(os.path.join(queue, "standing", "light")),
         "window": a.window or None,
         "power": a.power, "power_refusal": a.power_refusal or None,
+        "disk_refusal": a.disk_refusal or None,
         "budget": {
             "memory_gb": a.mem_budget, "memory_held_gb": round(used / 2**30, 2), "memory_free_gb": round(max(0, a.mem_budget - used / 2**30), 2),
             "cpu": total, "cpu_held": cpus, "cpu_free": max(0, total - cpus),
@@ -190,6 +191,8 @@ def problems(q):
     if q["pending"] and not q["dispatcher"]["present"]:
         out.append("DISPATCHER ABSENT: jobs wait and nobody releases them")
     out += [f"STALE: {s['what']} ({s['tag']}): its job is gone" for s in q["stale"]]
+    if q["disk_refusal"]:
+        out.append(f"DISK: no job starts: {q['disk_refusal']}")
     timed = [j for j in q["running"] + q["pending"] if j["class"] == "exclusive"]
     if timed and q["power_refusal"]:
         out.append(f"POWER: {len(timed)} timed job(s) queued or running while the machine is {q['power_refusal']}")
@@ -230,6 +233,7 @@ def main():
     p.add_argument("--window", default="")
     p.add_argument("--power", default="")
     p.add_argument("--power-refusal", default="")
+    p.add_argument("--disk-refusal", default="")
     p.add_argument("--ncpu", type=int, required=True)
     p.add_argument("--cpu-budget", default="")
     p.add_argument("--mem-budget", type=float, default=44)
