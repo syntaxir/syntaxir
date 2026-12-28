@@ -40,6 +40,20 @@ Two other conditions were weighed:
   needs each memo entry to name the cycles that its evaluation read, not one bit, which is memory and work for every
   call of a Document in exchange for repetitions that a left recursion itself starts with.
 
+A list of n statements `1+2+3;`, with the rule `expr = expr "+" term / term`, shows what the condition is worth. "All
+runs" refuses every run in which a call read a growing result; "seeded" is the condition above. The reparse follows the
+replacement of one digit in the middle statement. The units are the same in the closure engine and both VMs; the
+retained memory is that of the closure engine.
+
+| Statements | Units of the first parse, both | Units of the reparse, all runs | Units of the reparse, seeded | Retained bytes, all runs | Retained bytes, seeded |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 2,006 | 119 | 20 | 43,128 | 51,296 |
+| 1,000 | 20,006 | 1,019 | 20 | 425,144 | 498,904 |
+| 10,000 | 200,006 | 10,019 | 20 | 4,184,496 | 4,905,392 |
+
+The reparse becomes independent of n. The records cost about 72 to 82 bytes for each element, 17% to 19% of what the
+Document retains, and the first parse succeeds under the same memory limit as without them.
+
 The [Documents proof](../../../spec/proofs/documents.md) shows that a run recorded under the condition is reused only
 with the result of a parse from scratch.
 

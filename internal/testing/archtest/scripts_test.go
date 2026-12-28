@@ -328,6 +328,50 @@ func TestCheckCommitsAttribution(t *testing.T) {
 	}
 }
 
+// A golden of a protocol surface may change only with its version, compared with the merge base of the
+// range: the version that the base branch reaches later does not matter.
+func TestCheckCommitsProtocolGoldens(t *testing.T) {
+	needTools(t)
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(root, "hack", "check-commits.sh")
+	for _, golden := range []string{"pkg/runtime/libgo/testdata/protocol.golden", "pkg/runtime/value/impl/testdata/representation.golden"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(golden))); err != nil {
+			t.Fatalf("the script checks a golden that does not exist: %v", err)
+		}
+		dir := t.TempDir()
+		env := scriptEnv(t, t.TempDir())
+		file := filepath.Join(dir, filepath.FromSlash(golden))
+		commit := func(content string) {
+			t.Helper()
+			write(t, file, content, 0o644)
+			mustRun(t, dir, env, "git", "add", golden)
+			mustRun(t, dir, env, "git", "commit", "-q", "--allow-empty", "-m", "Record the surface", "-m", "It changed.")
+		}
+		mustRun(t, dir, env, "git", "init", "-q", "-b", "main")
+		commit("protocol 3\nfunc A()\n")
+		mustRun(t, dir, env, "git", "branch", "fork")
+		commit("protocol 4\nfunc B()\n")
+		for _, c := range []struct {
+			name, content string
+			bad           bool
+		}{
+			{"unchanged", "protocol 3\nfunc A()\n", false},
+			{"another surface under the same version", "protocol 3\nfunc C()\n", true},
+			{"another surface under the next version", "protocol 4\nfunc C()\n", false},
+		} {
+			mustRun(t, dir, env, "git", "checkout", "-q", "-B", "feat/x", "fork")
+			commit(c.content)
+			out, err := runIn(t, dir, env, "bash", script, "main", "HEAD")
+			if (err != nil) != c.bad || c.bad && !strings.Contains(out, golden+" changes under protocol 3") {
+				t.Errorf("%s, %s: bad=%v, got err=%v\n%s", golden, c.name, c.bad, err, out)
+			}
+		}
+	}
+}
+
 // stubGate stands in for hack/gate.sh: it records the levels, and GATE_MODE=kill makes it die
 // after one passing step, as a gate killed by benchstop or a reboot does; GATE_MODE=memory makes it exit
 // 76 there, as a gate that memory stopped does.

@@ -29,6 +29,10 @@ func TestSeededRepeats(t *testing.T) {
 		{"several leaders", "rule main = r \"!\" / m \"?\"\nrule m = m \"m\" / l\nrule l = l \"l\" / m \"k\" / r\nrule r = x*\nrule x = l \"c\" / \"c\"", []string{"r"}},
 		{"cycle only with token insertion", "rule main = r $$\nrule r = x*\nrule x = \"v\" #missing r \"c\" / \"c\"", []string{"r"}},
 		{"in an operand", "rule main = e $$\nrule e = #operators {\n operand x* \"n\"\n level { infix left \"+\" }\n}\nrule x = e \"c\" / \"c\"", []string{"e"}},
+		{"in an Operators skip", "rule main = e $$\nrule e = #operators {\n skip x*\n operand \"n\"\n level { infix left \"+\" }\n}\nrule x = e \"c\" / \"c\"", []string{"e"}},
+		{"element reads the leader from an Operators skip", "rule main = r $$\nrule r = x*\nrule x = o \"c\"\nrule o = #operators {\n skip r\n operand \"n\"\n level { infix left \"+\" }\n}", []string{"r"}},
+		{"in the skip of a recovery", "rule main = r $$\nrule r = \"a\" #recover(skip=x+)\nrule x = r \"c\" / \"c\"", []string{"r"}},
+		{"element reads the leader from the skip of a recovery", "rule main = r $$\nrule r = x*\nrule x = \"v\" #recover(skip=r \"c\")", []string{"r"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, err := compiletest.Parse(c.src)

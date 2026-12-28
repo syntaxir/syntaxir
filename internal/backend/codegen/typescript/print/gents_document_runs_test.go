@@ -194,7 +194,8 @@ func TestTSDocumentRuns(t *testing.T) {
 }
 
 // TestTSDocumentLeftRecursionRuns checks that generated TypeScript Documents of the grammars of
-// codegentest.LeftRecursionRunCases, whose runs reuse memo entries that read a seed, parse as a parse
+// codegentest.LeftRecursionRunCases, whose runs reuse memo entries that read a seed, and of
+// codegentest.LeftRecursionResumedRunCases, whose runs are resumed inside a growth, parse as a parse
 // from scratch does, with the compute units of the engine's Document. As a negative control, with a
 // library that does not note in an entry that its evaluation read a seed, some parse differs.
 func TestTSDocumentLeftRecursionRuns(t *testing.T) {
@@ -205,8 +206,9 @@ func TestTSDocumentLeftRecursionRuns(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	cases := codegentest.LeftRecursionRunCases()
 	same := func(src string) string { return src }
+	all := append(codegentest.LeftRecursionResumedRunCases(), cases...)
 	for _, typed := range []bool{false, true} {
-		for _, m := range tsDocumentInsertionMismatches(t, node, cases, same, !typed, typed) {
+		for _, m := range tsDocumentInsertionMismatches(t, node, all, same, !typed, typed) {
 			t.Errorf("typed %v: %s", typed, m)
 		}
 	}

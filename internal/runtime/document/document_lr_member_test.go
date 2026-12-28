@@ -64,6 +64,7 @@ func TestDocumentLeftRecursionMemberReparse(t *testing.T) {
 	cases := append(codegentest.LeftRecursionMemberCases(), codegentest.LeftRecursionMemberSeedCases()...)
 	cases = append(cases, codegentest.LeftRecursionMemberDocumentCases()...)
 	cases = append(cases, codegentest.LeftRecursionRunCases()...)
+	cases = append(cases, codegentest.LeftRecursionResumedRunCases()...)
 	for _, c := range cases {
 		for _, d := range memberDocumentDiffers(t, c, state.Tuning{}) {
 			t.Error(d)
