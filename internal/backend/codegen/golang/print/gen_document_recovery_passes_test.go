@@ -205,9 +205,9 @@ func generatedDocumentPassReports(t *testing.T, goBin, lib string) [][]docPassRe
 		}
 		d := newDoc(first)
 		check := func() {
-			var units uint64
+			var units sxirruntime.ComputeReport
 			got, _ := parse(d, sxirruntime.WithComputeReport(&units))
-			p := parseReport{Units: units, Stats: d.Stats()}
+			p := parseReport{Units: units.Units, Stats: d.Stats()}
 			if want := scratch(d.Text()); got != want {
 				p.Diff = fmt.Sprintf("text %%q: document %%s; from scratch %%s", d.Text(), got, want)
 			}
@@ -452,11 +452,11 @@ func engineDocumentPassUnits(t *testing.T, c docPassCase) []uint64 {
 	}
 	var out []uint64
 	parse := func() {
-		var units uint64
+		var units sxirruntime.ComputeReport
 		po := o
 		engine.Apply(&po, []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&units)})
 		d.ParseWith(po)
-		out = append(out, units)
+		out = append(out, units.Units)
 	}
 	parse()
 	parse()

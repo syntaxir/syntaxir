@@ -50,7 +50,7 @@ if (p.createDocument !== undefined) {
 const interrupted = (e: any, kind: string) => e instanceof p.ParseInterruptionError && e.kind === kind;
 for (const way of Object.keys(ways)) {
   const run = (input: string, options: any): [Error | null, number] => {
-    const report = { units: 0 };
+    const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
     const error = ways[way]!(input, { ...options, computeReport: report });
     return [error, report.units];
   };

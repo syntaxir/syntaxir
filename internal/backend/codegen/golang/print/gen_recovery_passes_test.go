@@ -94,7 +94,7 @@ func enginePassLines(t *testing.T, c passCase) []string {
 	for _, input := range c.inputs {
 		for _, m := range c.modes {
 			run := func(recognize bool, passes *int, parse func(o engine.ParseOptions) (value.Node, error)) (value.Node, error, uint64) {
-				var units uint64
+				var units sxirruntime.ComputeReport
 				o := engine.ParseOptions{Recognize: recognize}
 				engine.Apply(&o, append(append([]sxirruntime.ParseOption(nil), m.opts...), sxirruntime.WithComputeReport(&units)))
 				if passes != nil {
@@ -105,7 +105,7 @@ func enginePassLines(t *testing.T, c passCase) []string {
 					}
 				}
 				n, err := parse(o)
-				return n, err, units
+				return n, err, units.Units
 			}
 			var passes int
 			n, err, u := run(false, &passes, func(o engine.ParseOptions) (value.Node, error) { return prog.ParseWith(c.start, input, o) })
@@ -362,11 +362,11 @@ func stopsCases(t *testing.T) []passCase {
 	const input = "a;b;a;a;"
 	prog := enginetest.CompileBare(t, grammar)
 	count := func(opts ...sxirruntime.ParseOption) uint64 {
-		var units uint64
+		var units sxirruntime.ComputeReport
 		o := engine.ParseOptions{}
 		engine.Apply(&o, append(opts, sxirruntime.WithComputeReport(&units)))
 		prog.ParseWith("main", input, o)
-		return units
+		return units.Units
 	}
 	strict, total := count(sxirruntime.WithoutRecovery()), count()
 	if strict == 0 || total <= strict {

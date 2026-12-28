@@ -1117,7 +1117,7 @@ type Parser struct {
 	Observation *observation
 	// pass is the pass that the parser runs (spec/runtime/parsing.md#strict-first-recovery), which
 	// its trace events, a compute stop and the compute report name: the strict pass, until
-	// startRecoveryPass starts the recovery pass of a parse with recovery enabled.
+	// startPass sets the recovery pass of a parse with recovery enabled.
 	pass sxirinstrument.Pass
 	// SourceInfo is g.SourceInfo, read where values are made.
 	sourceInfo bool

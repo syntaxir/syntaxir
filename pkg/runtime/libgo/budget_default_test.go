@@ -9,6 +9,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 )
 
 func TestDefaultBudget(t *testing.T) {
@@ -141,8 +142,8 @@ func TestStartOfPassReportsUnits(t *testing.T) {
 		kind passKind
 		prev uint64
 	}{{passStrict, 0}, {passRecovery, 1000}} {
-		units := uint64(math.MaxUint64)
-		o := prepareText(parseOptions{controls: true, limits: sxirruntime.Limits{Memory: 1 << 20}, computeOut: &units}, "a")
+		report := sxirruntime.ComputeReport{Units: math.MaxUint64}
+		o := prepareText(parseOptions{controls: true, limits: sxirruntime.Limits{Memory: 1 << 20}, computeOut: &report}, "a")
 		strict := &Parser{}
 		strict.startUnits(o)
 		strict.Units = tc.prev
@@ -159,8 +160,16 @@ func TestStartOfPassReportsUnits(t *testing.T) {
 		if e == nil || e.Kind != sxirruntime.LimitMemory {
 			t.Errorf("pass %d: stop %+v, want one by the memory limit", tc.kind, e)
 		}
-		if units != tc.prev {
-			t.Errorf("pass %d: %d units reported, want %d", tc.kind, units, tc.prev)
+		pass := sxirinstrument.PassStrict
+		if tc.kind == passRecovery {
+			pass = sxirinstrument.PassRecovery
+		}
+		if e != nil && e.Pass != pass {
+			t.Errorf("pass %d: the stop names %v, want %v", tc.kind, e.Pass, pass)
+		}
+		// All units so far are the strict pass's: the recovery pass stops before it counts one.
+		if report != (sxirruntime.ComputeReport{Units: tc.prev, StrictUnits: tc.prev}) {
+			t.Errorf("pass %d: report %+v, want %d units of the strict pass", tc.kind, report, tc.prev)
 		}
 	}
 }

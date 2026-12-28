@@ -13,6 +13,7 @@ import (
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
+	sxirinstrument "syntaxir.dev/sxir/pkg/runtime/instrument"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	"syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -214,7 +215,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	// there; the recovery pass stores its results in a memo of its own, and reads the entries of the
 	// pass-independent rules that the strict pass kept, at or after its last prune
 	// (handStrictEntries).
-	q := &Parser{MaxDepth: o.maxDepth}
+	q := &Parser{MaxDepth: o.maxDepth, pass: sxirinstrument.PassRecovery} // a stop while it is set up is its pass's
 	p.handStrictEntries(q, r.forPass(o, passRecovery), o)
 	at := q.resumeAt(p)
 	p.moveReaderInput(q)

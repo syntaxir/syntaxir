@@ -71,7 +71,7 @@ if (p.createDocument !== undefined) {
 for (const way of Object.keys(ways)) {
   for (const input of inputs) {
     const units = OPTIONS.map((options: any) => {
-      const report = { units: 0 };
+      const report = { units: 0, strictUnits: 0, recoveryUnits: 0 };
       const error = ways[way]!(input, { ...options, computeReport: report });
       if (error !== null) throw error;
       return report.units;
