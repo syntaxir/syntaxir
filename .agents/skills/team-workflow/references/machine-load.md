@@ -401,4 +401,5 @@ Every test package that builds generated programs calls `codegentest.SetGoCache`
 further when the disk is short (`docs/development.md`, Build Cache Size), and starts no job below
 `SXIR_DISK_FLOOR_GB`. A full disk also makes memguard stop jobs for memory pressure that is not
 theirs: rerun a job that exited 76 while the disk was full. If the disk still fills, find the
-producer. Then clean the caches through the queue: build and test caches may always be deleted.
+producer. Then clean the caches through the queue, with
+`SXIR_DISK_FLOOR_GB=0` for that job alone, since the floor refuses it too: build and test caches may always be deleted.

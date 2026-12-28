@@ -18,8 +18,8 @@ followed to one.
 
 When the cache holds more than SXIR_CACHE_CAP_GB GiB (default 150; 0 turns it off), it removes entries
 in the order of their last use, the oldest first, down to the cap. It never removes an entry that was
-used in the last 6 hours, or since the oldest running job of the queue (queue/running of the queue's
-ledger, SXIR_MEM_DIR or STATE/mem) started. The go command records a use only once in an hour, so both
+used in the last 6 hours, or since the oldest running job started: a job of the queue (queue/running of
+the ledger, SXIR_MEM_DIR or STATE/mem) or another holder of a reservation (reserve/times). The go command records a use only once in an hour, so both
 limits are kept with an hour to spare. A removed entry that a later build asks for is a cache miss, and
 is built again.
 
@@ -92,10 +92,17 @@ def timed_run(state):
 
 
 def oldest_job(state):
-    """The admission of the oldest running job of the queue, or None (hack/memguard-lib.sh mg_q_admitted
-    writes the records)."""
-    running = os.path.join(os.environ.get("SXIR_MEM_DIR") or os.path.join(state, "mem"), "queue", "running")
+    """The admission of the oldest running job, or None. hack/memguard-lib.sh writes the records: a job of
+    the queue has one in queue/running (mg_q_admitted), and every holder of a reservation, also a gate that
+    a tree with older scripts runs outside the queue, has reserve/times/<pid>, "<admitted> <deadline> <start>"
+    (mg_res_admit)."""
+    mem = os.environ.get("SXIR_MEM_DIR") or os.path.join(state, "mem")
+    running, holders = os.path.join(mem, "queue", "running"), os.path.join(mem, "reserve", "times")
     times = []
+    for pid in names(holders):
+        admitted = read(os.path.join(holders, pid)).split(" ")[0]
+        if pid.isdigit() and admitted.isdigit() and alive(pid):
+            times.append(int(admitted))
     for n in names(running):
         record = dict(line.split("=", 1) for line in read(os.path.join(running, n)).splitlines() if "=" in line)
         if n.isdigit() and record.get("admitted", "").isdigit() and alive(record.get("pid", "")):
