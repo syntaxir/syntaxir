@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Usage: train.sh stack <name> <rev>...    build the train worktree
+# Usage: train.sh stack <name> [--on TRAIN] <rev>...
+#                                          build the train worktree
 #        train.sh gate <name> [--no-actions] [--alpha-ref REF] [LEVEL...]
 #                                          run the gate on its tip (default: the levels the stack needs, with code
 #                                          for engine and the Actions run for the rest)
@@ -11,6 +12,11 @@
 #   <rev> is a commit, or a range A..B (cherry-picked in order). Merge commits are refused: main stays
 #   linear. A conflict stops the stack with the worktree left as it is; resolve it there, run
 #   `git cherry-pick --continue`, and pick the remaining revs by hand.
+#   --on TRAIN stacks on the tip of another train that has not landed yet, in place of origin/main, so that the gates
+#   and Actions runs of both go on at the same time. The base is that exact tip, and the train has a gate and an
+#   Actions run of its own, for its own commits. It lands only once main is that tip, that is, after the other train
+#   landed as it was. When the other train changes or main moves elsewhere, this one can no longer land: gate and
+#   actions refuse to start, land refuses, and it is stacked anew under a new name.
 #   gate: see run-gate.sh; the log is $SXIR_AGENT_STATE/gates/train-<name>.log. Without levels it
 #   runs the ones the stack needs, as hack/gate.sh auto chooses them: the classifier of the train
 #   worktree, hack/gate-levels.sh (docs, code or engine from the changed paths and the affected
@@ -43,7 +49,9 @@
 #   every step of the gate's plan ran and passed on this tip or has a pass that holds for it (the plan
 #   and the rule are computed again from git and the recorded runs, hack/gate-carry.py check; a tip whose
 #   gate.sh does not record its steps has only the marker),
-#   origin/main has not moved since the stack, and the history is linear; pushes without force, then appends
+#   origin/main is the base of the stack, and the history is linear. After a train that moved alpha-parsers to the commit
+#   of its --alpha-ref, a train stacked on it must have tested that commit too, or name one of its own. It pushes
+#   without force, then appends
 #   `LANDED train-<name> <date>: main <old>..<new>` to landing-train.md, with the carried steps and the runs
 #   that executed them. Pushing main is the
 #   integrator's act: run it only with the owner's standing permission for main. It then checks
@@ -184,18 +192,59 @@ actions_wait() {
   [ "$concl" = success ] || die "the CI run did not succeed: $url"
   echo "tip=$tip suite=$suite ${alpha:+alpha=$alpha }run=$url" > "$g/train-$name.actions"
 }
+# on_check BASE: for a train stacked on another (stack --on), stops unless it can still land: main is its base (the
+# other train landed), or main is behind the base and the other train still has it as its tip.
+on_check() {
+  local on otip main
+  [ -f "$sxir_state/gates/train-$name.on" ] || return 0
+  on=$(cat "$sxir_state/gates/train-$name.on")
+  git fetch -q origin
+  main=$(git rev-parse origin/main)
+  [ "$main" != "$1" ] || return 0
+  git merge-base --is-ancestor "$main" "$1" || die "origin/main moved past the base of train-$name, the tip $1 of train-$on: stack it anew under a new name"
+  otip=$(git -C "$sxir_state/wt/train-$on" rev-parse HEAD 2>/dev/null) || die "train-$on, on which train-$name is stacked, has no worktree and has not landed: stack it anew under a new name"
+  [ "$otip" = "$1" ] || die "train-$on moved to $otip, and train-$name is stacked on its former tip $1: stack it anew under a new name"
+}
+# on_alpha TRAIN TIP: prints the commit of alpha-parsers to which the landing of TRAIN with the tip TIP moved its main:
+# that of its --alpha-ref, else what the train below it needed. Nothing when no train of the stack named one.
+on_alpha() {
+  local m b
+  m=$(cat "$sxir_state/gates/train-$1.actions" 2>/dev/null || true)
+  case $m in "tip=$2 "*" alpha="*) m=${m#* alpha=}; echo "${m%% *}"; return ;; esac
+  [ -f "$sxir_state/gates/train-$1.on" ] || return 0
+  b=$(cat "$sxir_state/gates/train-$1.base")
+  on_alpha "$(cat "$sxir_state/gates/train-$1.on")" "$b"
+}
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
 wt=$sxir_state/wt/train-$name
 case $cmd in
   stack)
+    on=
+    if [ "${1:-}" = --on ]; then
+      [ -n "${2:-}" ] || die "--on needs the name of a train"
+      on=$2; shift 2
+    fi
     [ $# -ge 1 ] || usage
     [ ! -e "$wt" ] || die "$wt exists"
     git fetch -q origin
     base=$(git rev-parse origin/main)
+    if [ -n "$on" ]; then
+      owt=$sxir_state/wt/train-$on
+      [ -d "$owt" ] && [ -f "$sxir_state/gates/train-$on.base" ] || die "no train $on ($owt)"
+      # A cherry-pick that stopped leaves the tip without the rest of its candidates.
+      dirty=$(git -C "$owt" status --porcelain) || die "cannot read the state of $owt"
+      [ -z "$dirty" ] && ! git -C "$owt" rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null || die "train-$on is not finished: $owt has uncommitted changes or a stopped cherry-pick"
+      otip=$(git -C "$owt" rev-parse HEAD)
+      [ "$otip" != "$(cat "$sxir_state/gates/train-$on.base")" ] || die "train-$on has no commit"
+      git merge-base --is-ancestor "$base" "$otip" || die "origin/main moved since train-$on was stacked, so it cannot land: restack it first"
+      base=$otip
+    fi
     mkdir -p "$sxir_state/wt" "$sxir_state/gates"
     git worktree add -q --detach "$wt" "$base"
     echo "$base" > "$sxir_state/gates/train-$name.base"
+    rm -f "$sxir_state/gates/train-$name.on"
+    [ -z "$on" ] || echo "$on" > "$sxir_state/gates/train-$name.on"
     : > "$sxir_state/gates/train-$name.revs"
     for r in "$@"; do
       case $r in *..*) revs=$(git rev-list --reverse "$r") ;; *) revs=$(git rev-parse "$r^{commit}") ;; esac
@@ -210,12 +259,13 @@ case $cmd in
       # The tip of the candidate: land-cleanup.sh finds the lane that pushed it.
       echo "${c:-}" >> "$sxir_state/gates/train-$name.revs"
     done
-    echo "train-$name: $(git -C "$wt" rev-parse --short HEAD) on $(git rev-parse --short "$base")"
+    echo "train-$name: $(git -C "$wt" rev-parse --short HEAD) on $(git rev-parse --short "$base")${on:+, the tip of train-$on, which must land first}"
     ;;
   gate)
     [ -d "$wt" ] || die "no train worktree $wt"
     g=$sxir_state/gates
     base=$(cat "$g/train-$name.base")
+    on_check "$base"
     tip=$(git -C "$wt" rev-parse HEAD)
     act=1 aargs=()
     while [ $# -gt 0 ]; do
@@ -266,6 +316,7 @@ case $cmd in
     ;;
   actions)
     [ -d "$wt" ] || die "no train worktree $wt"
+    on_check "$(cat "$sxir_state/gates/train-$name.base")"
     actions_args "$@"
     actions_start
     actions_wait
@@ -301,7 +352,26 @@ case $cmd in
       carried=$(printf '%s' "$carried" | awk -F'\t' '{ printf "%s%s from %s", (NR > 1 ? ", " : ""), $1, $2 }')
     fi
     git fetch -q origin
-    [ "$(git rev-parse origin/main)" = "$base" ] || die "origin/main moved since the stack; restack"
+    main=$(git rev-parse origin/main)
+    if [ "$main" != "$base" ]; then
+      if [ -f "$g/train-$name.on" ]; then
+        # on_check says why the train can never land; when it returns, the other train still can.
+        on_check "$base"
+        die "train-$(cat "$g/train-$name.on"), on which train-$name is stacked, has not landed: land it first"
+      fi
+      die "origin/main moved since the stack; restack"
+    fi
+    # The train below moved alpha-parsers to a commit that the run of this one must have tested.
+    if [ -f "$g/train-$name.on" ]; then
+      below=$(on_alpha "$(cat "$g/train-$name.on")" "$base")
+      case $act in
+        "tip=$tip suite=engine alpha="*) ;;
+        "tip=$tip suite=engine "*)
+          read -r _ _ tested _ aurl < "$g/train-$name.actions-run" || die "cannot read which alpha-parsers the Actions run of train-$name tested"
+          [ "$aurl" = "${act#* run=}" ] || die "the recorded Actions runs of train-$name differ: run train.sh actions $name"
+          [ -z "$below" ] || [ "$tested" = "$below" ] || die "the landing below moved alpha-parsers to $below, and the Actions run of train-$name tested $tested: run train.sh actions $name again once alpha-parsers' main is there" ;;
+      esac
+    fi
     [ -z "$(git -C "$wt" rev-list --merges "$base..$tip")" ] || die "merge commit in the train"
     "$here/../../hack/check-commits.sh" "$base" "$tip"
     git -C "$wt" push origin "$tip:refs/heads/main"
