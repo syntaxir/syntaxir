@@ -161,6 +161,7 @@ func testGeneratedDocumentLeftRecursionMemberReparse(t *testing.T) {
 	cases := append(codegentest.LeftRecursionMemberCases(), codegentest.LeftRecursionMemberSeedCases()...)
 	cases = append(cases, codegentest.LeftRecursionMemberDocumentCases()...)
 	cases = append(cases, codegentest.LeftRecursionRunCases()...)
+	cases = append(cases, codegentest.LeftRecursionResumedRunCases()...)
 	diffs, compared := runMemberDocuments(t, cases, codegentest.LibCopy())
 	for i, c := range cases {
 		for _, d := range diffs[i] {

@@ -1140,6 +1140,40 @@ func TestMemoizedDocument(t *testing.T) {
 	}
 }
 
+// TestMemoizedDocumentReads checks the note of a memo entry whose evaluation read the seed of a
+// growth: the entry is noted by what its own evaluation read, whatever the evaluation around the call
+// read before, and that evaluation counts the reads of the call and of each reuse of a noted entry,
+// and none for an entry without the note.
+func TestMemoizedDocumentReads(t *testing.T) {
+	mod := Build()
+	f := composition(t, mod, "memoized", exec.Document, exec.Observe, exec.Budget)
+	for _, reads := range []bool{true, false} {
+		m := newMachine()
+		m.docActive = true
+		r := &trule{id: 1, memo: true, body: func(m *machine) (any, bool) {
+			if m.ctx.reads {
+				t.Errorf("reads=%v: the evaluation starts with the reads of the evaluation around it", reads)
+			}
+			m.ctx.reads = reads
+			m.advance(2)
+			return "v", true
+		}}
+		m.ctx.reads = true
+		callAt(t, mod, m, f, r, 3)
+		if got := m.ctx.entryReads[m.lastEntry(t)]; got != reads {
+			t.Errorf("reads=%v: the entry is noted %v", reads, got)
+		}
+		if !m.ctx.reads || len(m.ctx.outerReads) != 0 {
+			t.Errorf("reads=%v: the evaluation around the call has the reads %v and %d open notes, want its own reads and none open", reads, m.ctx.reads, len(m.ctx.outerReads))
+		}
+		m.ctx.reads = false
+		callAt(t, mod, m, f, r, 3)
+		if r.runs != 1 || m.ctx.reads != reads {
+			t.Errorf("reads=%v: after %d evaluations the reuse counts the read %v", reads, r.runs, m.ctx.reads)
+		}
+	}
+}
+
 // lastEntry returns the entry that the last call stored or grew.
 func (m *machine) lastEntry(t *testing.T) *ref.Entry {
 	t.Helper()

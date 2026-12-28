@@ -50,6 +50,28 @@ func TestDocumentResumesLeftRecursiveElements(t *testing.T) {
 	}
 }
 
+// TestDocumentResumesRunInGrowth checks that the first Document parse of the first input of each of
+// codegentest.LeftRecursionResumedRunCases resumes a run inside the growth of the rule that holds the
+// repetition, with the outcome of a parse from scratch.
+func TestDocumentResumesRunInGrowth(t *testing.T) {
+	for _, c := range codegentest.LeftRecursionResumedRunCases() {
+		prog := mustCompile(t, c.Src)
+		for _, backend := range []Backend{Closure, Bytecode, BytecodeIterative} {
+			opts := ParseOptions{Backend: backend}
+			d, err := prog.NewDocumentWith("main", c.Inputs[0], opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := resultJSON(d.Parse()), resultJSON(prog.ParseWith("main", c.Inputs[0], opts)); got != want {
+				t.Errorf("%s: %s: Document %s; fresh %s", c.Name, backend, got, want)
+			}
+			if d.Resumed() == 0 {
+				t.Errorf("%s: %s: the first parse resumes no element", c.Name, backend)
+			}
+		}
+	}
+}
+
 // TestDocumentSeededRunControl is the negative control of the static condition: one that exempts the
 // repetitions whose element reaches a leader only through another rule records the runs of
 // codegentest.LeftRecursionRunCases, and the first Document parse of each differs from a parse from
