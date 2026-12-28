@@ -1125,7 +1125,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	if r.Entry != nil {
 		v, ok = r.Entry(p)
 	} else {
-		v, ok = p.Call(r, 0)
+		v, ok = p.ThresholdCall(r, 0)
 	}
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -1519,20 +1519,16 @@ func (e *tmemoEntry) withExt(s *memoSides) *tmemoEntry {
 
 func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEntry {
 	p.use(featureMemo)
-	if p.memoWhere.byEntry {
-		// Kept by entry: the position has a slot if it has an entry.
-		if pos = p.memoWhere.find(pos); pos < 0 {
-			return nil
-		}
-	}
 	if p.memoControlled() {
 		return p.memoGetControlled(rule, pos, min, env, docOnly)
 	}
-	pos = p.memoGap.slot(pos)
-	if pos >= len(p.memoSlots) {
-		return nil
+	i := p.memoGap.slot(pos)
+	if i >= len(p.memoSlots) {
+		if i = p.memoWhere.entrySlot(pos); i < 0 {
+			return nil
+		}
 	}
-	e, n := p.memoSlots[pos], 0
+	e, n := p.memoSlots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.next, n+1 {
 		if e.rule == int32(rule) && e.min == int32(min) && sameValues(e.key(), env) {
 			return e
@@ -1542,7 +1538,7 @@ func (p *TParser) memoGet(rule, pos, min int, env []any, docOnly bool) *tmemoEnt
 		return nil
 	}
 	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
-	_, x := p.memoIndexAt(pos).probe(h, func(x *tmemoEntry) bool {
+	_, x := p.memoIndexAt(i).probe(h, func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
 	return x
@@ -1564,7 +1560,9 @@ func (p *TParser) memoGetControlled(rule, pos, min int, key []any, ident bool) *
 	// The walk unlinks the stale entries (unlinkStale), as Parser.memoGetControlled does.
 	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
-		return nil
+		if i = p.memoWhere.entrySlot(pos); i < 0 {
+			return nil
+		}
 	}
 	link := p.unlinkStale(&p.memoSlots[i], memoScan)
 	for e := p.memoSlots[i]; e != nil && e != *link; e = e.next {
@@ -1625,8 +1623,11 @@ func releaseTEntry(e *tmemoEntry) { *e = tmemoEntry{} } // its records go with i
 // (memoPutControlled) and has no floor.
 func (p *TParser) memoPlace(pos int) int {
 	w, counted := &p.memoWhere, p.memoControlled()
+	if !w.byEntry && len(p.memoSlots) != 0 {
+		return p.memoGap.slot(pos)
+	}
 	if p.starts.marked(pos) {
-		w.byEntry = true
+		w.byEntry, p.memoGap = true, memoGap{gapLen: pastSlots}
 		k, added := w.place(pos, len(p.memoSlots))
 		if added && counted {
 			p.memUsed += whereBytes
@@ -1634,13 +1635,14 @@ func (p *TParser) memoPlace(pos int) int {
 		return k
 	}
 	if !w.byEntry {
-		return pos
+		return p.memoGap.slot(pos)
 	}
 	if counted {
 		p.memUsed -= min(p.memUsed, uint64(len(p.memoSlots))*ptrBytes+uint64(len(w.where))*whereBytes)
 	}
 	var was []int32
 	p.memoSlots, was = densify(w, p.memoSlots, p.memoPositions())
+	p.memoGap = memoGap{}
 	if counted {
 		p.memUsed += uint64(len(p.memoSlots)) * ptrBytes
 	}
@@ -1657,15 +1659,14 @@ func (p *TParser) memoPlace(pos int) int {
 // memoPut stores e under the key, unless the join with the entry stored there keeps that entry
 // (joinStored), and returns the entry it keeps.
 func (p *TParser) memoPut(rule, pos, min int, env []any, docOnly bool, e *tmemoEntry) *tmemoEntry {
-	if p.memoWhere.byEntry || len(p.memoSlots) == 0 {
-		pos = p.memoPlace(pos)
-	}
 	if p.memoControlled() {
 		return p.memoPutControlled(rule, pos, min, env, docOnly, e)
 	}
 	i := p.memoGap.slot(pos)
 	if i >= len(p.memoSlots) {
-		p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
+		if i = p.memoPlace(pos); i >= len(p.memoSlots) {
+			p.memoSlots, _ = growSlots(p.memoSlots, i, p.memoPositions())
+		}
 	}
 	same := func(x *tmemoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
@@ -1742,6 +1743,9 @@ func (p *TParser) joinStored(x, e *tmemoEntry) *tmemoEntry {
 // charges nothing, and its walk unlinks the stale entries (unlinkStale).
 func (p *TParser) memoPutControlled(rule, pos, min int, key []any, ident bool, e *tmemoEntry) *tmemoEntry {
 	i := p.memoGap.slot(pos)
+	if i >= len(p.memoSlots) {
+		i = p.memoPlace(pos)
+	}
 	slots := p.memoSlots
 	if i >= len(slots) {
 		// Growing the slot array charges no unit (it grows to positions of counted calls, by
@@ -1879,6 +1883,16 @@ func (p *TParser) Call(r *TRule, min int) (any, bool) {
 		return p.callObserved(r, min)
 	}
 	return p.callBody(r, min)
+}
+
+// ThresholdCall is Call where r is a threshold rule or the caller does not know that it is none.
+//
+// ThresholdCall is for generated parsers; not a stable API.
+func (p *TParser) ThresholdCall(r *TRule, min int) (any, bool) {
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		return p.callObserved(r, min)
+	}
+	return p.thresholdCallBody(r, min)
 }
 
 func (p *TParser) invoke(r *TRule, min int) (any, bool) {

@@ -40,7 +40,7 @@ func entryAt(m *machine, pos int64) (*ref.Entry, bool) {
 // the threshold or later stores its result, success or failure, on its first evaluation, and marks its
 // start, so the next call reuses it.
 func TestThresholdStoresLongEvaluations(t *testing.T) {
-	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+	forEachThresholdCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
 		for _, c := range []struct {
 			name   string
 			n      int64
@@ -99,7 +99,7 @@ func TestThresholdStoresLongEvaluations(t *testing.T) {
 // TestThresholdLooksUpOnlyMarkedStarts checks that a call of a threshold rule looks its key up only at a
 // position that the start table marks, and that an entry of another start is not found there.
 func TestThresholdLooksUpOnlyMarkedStarts(t *testing.T) {
-	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+	forEachThresholdCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
 		m := newMachine()
 		r := thresholdRule(ref.ThresholdUnits, true, "")
 		callAt(t, mod, m, f, r, 0)
@@ -127,7 +127,7 @@ func TestThresholdLooksUpOnlyMarkedStarts(t *testing.T) {
 // stopped before the threshold, stores nothing; one whose repetition stopped past it stores even when
 // the evaluation fails and ends at its start.
 func TestThresholdLongTest(t *testing.T) {
-	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+	forEachThresholdCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
 		for _, c := range []struct {
 			name          string
 			before, after int64
@@ -163,7 +163,7 @@ func TestThresholdLongTest(t *testing.T) {
 // TestThresholdLookaheadStates checks that threshold entries follow the lookahead rule of memo entries:
 // an entry computed in a lookahead answers only calls in one, and the store joins as the memo's does.
 func TestThresholdLookaheadStates(t *testing.T) {
-	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+	forEachThresholdCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
 		for _, c := range []struct {
 			states string
 			runs   int
@@ -186,11 +186,49 @@ func TestThresholdLookaheadStates(t *testing.T) {
 	})
 }
 
+// thresholdUnitsForms are the calls of unitsForms of a rule that may be a threshold rule.
+var thresholdUnitsForms = []struct {
+	name, fn string
+	on       []string
+}{
+	{"call", "thresholdCall", []string{exec.Units}},
+	{"engine", "engineThresholdCall", []string{exec.Document, exec.Missing, exec.Units}},
+}
+
+// TestThresholdCallOfAnotherRule checks that the call of a rule that is no threshold rule through the
+// call that tests for one, as the entry of a parse makes it, runs and counts what the call that does not
+// test does.
+func TestThresholdCallOfAnotherRule(t *testing.T) {
+	for i, c := range thresholdUnitsForms {
+		t.Run(c.name, func(t *testing.T) {
+			mod := Build()
+			var got [2]string
+			for k, f := range []*code.Func{composition(t, mod, unitsForms[i].fn, unitsForms[i].on...), composition(t, mod, c.fn, c.on...)} {
+				m := newMachine()
+				r := &trule{id: 1, memo: true, defer_: true, cyclic: true, body: func(m *machine) (any, bool) {
+					m.advance(ref.ThresholdUnits)
+					m.reach()
+					return "v", true
+				}}
+				// Unmemoized while deferred, evaluated through the memo, then reused.
+				for range 3 {
+					v, ok := callAt(t, mod, m, f, r, 0)
+					got[k] += fmt.Sprintf("%v %t; ", v, ok)
+				}
+				got[k] += fmt.Sprintf("units %d, checks %d, keys %d, evaluations %d", m.units, m.checks, m.keys, r.runs)
+			}
+			if got[0] != got[1] {
+				t.Errorf("the call that tests for a threshold rule: %s; the other: %s", got[1], got[0])
+			}
+		})
+	}
+}
+
 // TestThresholdUnits checks the compute units of the threshold policy: every call counts its unit; the
 // key counts at a call at a marked start and at an evaluation that stores, and nowhere else; and a
 // store counts one unit for each entry of recovered errors that it takes.
 func TestThresholdUnits(t *testing.T) {
-	for _, c := range unitsForms {
+	for _, c := range thresholdUnitsForms {
 		t.Run(c.name, func(t *testing.T) {
 			mod := Build()
 			f := composition(t, mod, c.fn, c.on...)
@@ -291,7 +329,7 @@ func thresholdExpectationFailures(t *testing.T, mod *code.Module, f *code.Func, 
 // call shares the record around it (exp.isolateFrom, where that record is before the start) or sets
 // it aside.
 func TestThresholdExpectations(t *testing.T) {
-	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+	forEachThresholdCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
 		for _, fail := range thresholdExpectationFailures(t, mod, f, false) {
 			t.Error(fail)
 		}
@@ -301,7 +339,7 @@ func TestThresholdExpectations(t *testing.T) {
 // TestThresholdSharedRecordMutant is the negative control of TestThresholdExpectations: a model whose
 // exp.isolateFrom shares a record that is at the start of the call or later is detected.
 func TestThresholdSharedRecordMutant(t *testing.T) {
-	forEachCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
+	forEachThresholdCall(t, func(t *testing.T, mod *code.Module, f *code.Func) {
 		if len(thresholdExpectationFailures(t, mod, f, true)) == 0 {
 			t.Error("no call detected the record shared at the start or later")
 		}

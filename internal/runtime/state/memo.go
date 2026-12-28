@@ -88,13 +88,13 @@ const sparseMemo = SparseMemo
 
 func NewMemoTable() *MemoTable { return &MemoTable{} }
 
-// slotOf returns the index of the slot of the position at the offset i from the base, for a lookup:
-// in a table kept by entry (memoWhere), -1 for a position without a slot.
+// slotOf returns the index of the slot of the position at the offset i from the base, or -1 if the table
+// has none (memoWhere).
 func (t *MemoTable) slotOf(i int) int {
-	if t.byEntry {
-		return t.memoWhere.find(i)
+	if s := t.slot(i); s < len(t.Slots) {
+		return s
 	}
-	return t.slot(i)
+	return t.entrySlot(i)
 }
 
 // place returns the index of the slot of a store of the parse p at the position pos, the offset i
@@ -102,6 +102,8 @@ func (t *MemoTable) slotOf(i int) int {
 // of a threshold entry: a table without slots becomes one kept by entry, and the position takes its
 // slot there, a new one if it has none. A store at another position makes a table kept by entry
 // dense (memoWhere).
+//
+// Only a store for which the table has no slot by position asks.
 func (t *MemoTable) place(p *Parser, pos, i int) int {
 	if !t.byEntry && len(t.Slots) != 0 {
 		return t.slot(i)
@@ -110,7 +112,7 @@ func (t *MemoTable) place(p *Parser, pos, i int) int {
 		if s := p.tune.Stats; s != nil && !t.byEntry {
 			s.MemoByEntry.Add(1)
 		}
-		t.byEntry = true
+		t.byEntry, t.memoGap = true, memoGap{gapLen: pastSlots}
 		k, added := t.memoWhere.place(i, len(t.Slots))
 		if added {
 			t.MemBytes += whereBytes
@@ -123,6 +125,7 @@ func (t *MemoTable) place(p *Parser, pos, i int) int {
 		}
 		t.MemBytes -= min(t.MemBytes, uint64(len(t.Slots))*memoSlotBytes+uint64(len(t.where))*whereBytes)
 		t.Slots, _ = densify(&t.memoWhere, t.Slots, p.memoPositions())
+		t.memoGap = memoGap{}
 		t.MemBytes += uint64(len(t.Slots)) * memoSlotBytes
 	}
 	return t.slot(i)
@@ -130,9 +133,11 @@ func (t *MemoTable) place(p *Parser, pos, i int) int {
 
 // Get returns the entry for key k.
 func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
-	i := t.slotOf(k.Pos - t.Base)
+	i := t.slot(k.Pos - t.Base)
 	if i < 0 || i >= len(t.Slots) {
-		return nil, false
+		if i = t.entrySlot(k.Pos - t.Base); i < 0 {
+			return nil, false
+		}
 	}
 	e, n := t.Slots[i], 0
 	for ; e != nil && n < memoScan; e, n = e.Next, n+1 {
@@ -214,9 +219,11 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	if i < 0 {
 		return e // discarded position
 	}
-	i = t.place(p, k.Pos, i)
-	if i >= len(t.Slots) {
-		t.Slots = t.grow(t.Slots, i, p.memoPositions())
+	at := i
+	if i = t.slot(i); i >= len(t.Slots) {
+		if i = t.place(p, k.Pos, at); i >= len(t.Slots) {
+			t.Slots = t.grow(t.Slots, i, p.memoPositions())
+		}
 	}
 	link := &t.Slots[i]
 	same := func(x *MemoEntry) bool {

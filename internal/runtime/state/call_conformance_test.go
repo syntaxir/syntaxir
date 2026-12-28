@@ -159,7 +159,7 @@ func TestEngineCallConformanceDetectsBrokenEngine(t *testing.T) {
 				if p.Tr != nil {
 					p.Tr.direct = true
 				}
-				return p.Call(r, min)
+				return p.ThresholdCall(r, min)
 			})
 		},
 		"call.track reports the end of a call that failed at its start": func(m *callMachine, args []any) []any {
@@ -167,7 +167,7 @@ func TestEngineCallConformanceDetectsBrokenEngine(t *testing.T) {
 				p.TraceEnter(r, min)
 				p.Tr.direct = true
 				start := p.Pos
-				v, ok := p.Call(r, min)
+				v, ok := p.ThresholdCall(r, min)
 				if !ok {
 					p.Pos = start + 1
 				}
@@ -179,7 +179,7 @@ func TestEngineCallConformanceDetectsBrokenEngine(t *testing.T) {
 			return track(m, args, func(p *Parser, r *Rule, min int) (any, bool) {
 				p.TraceEnter(r, 0)
 				p.Tr.direct = true
-				v, ok := p.Call(r, min)
+				v, ok := p.ThresholdCall(r, min)
 				p.TraceExit(v, ok)
 				return v, ok
 			})

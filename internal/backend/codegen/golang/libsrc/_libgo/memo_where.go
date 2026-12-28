@@ -1,6 +1,9 @@
 package libgo
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 // memoWhere is the form of the slots of a memo table. A table is dense: a slot for each position,
 // which the entries of the rules that a parse memoizes at every call fill. A table without slots that
@@ -19,6 +22,22 @@ type memoWhere struct {
 
 // whereBytes is the size of an entry of memoWhere.where: a position and a slot, 4 bytes each.
 const whereBytes = 8
+
+// pastSlots is the gap of a table kept by entry (memoGap): from position 0 on, it moves the slot of every
+// position past the slots of the table. So a lookup or a store tests for the form of the table only where
+// the table by position has no slot, which a lookup without an entry and a store that grows the slots
+// find anyway; the other lookups and stores do what they do without the form. A table kept by entry is
+// never that of a Document, which alone has a gap of its own.
+const pastSlots = math.MaxInt / 2
+
+// entrySlot returns the slot of the position pos, which has none by position: the slot of its entry in
+// a table kept by entry, and -1 without one.
+func (w *memoWhere) entrySlot(pos int) int {
+	if !w.byEntry {
+		return -1
+	}
+	return w.find(pos)
+}
 
 // find returns the slot of the position pos of a table kept by entry, or -1 if the table has none for it.
 func (w *memoWhere) find(pos int) int {
