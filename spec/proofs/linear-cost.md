@@ -1920,7 +1920,7 @@ $q$ when $w$ is a dropped step, outside its third case. Suppose not. An evaluati
 that is not abandoned ends at or after the end of each child that is not abandoned and at
 or after the place where its path goes on to an abandoned one.
 
-*$N$ goes on after $q$.* Let first $X$ lie in $c_1$ or be it.
+*The parent goes on after the unit.* It is shown that $N$ goes on after $q$. Let first $X$ lie in $c_1$ or be it.
 
 - When $w$ does not exist or starts after $q$, it does not hold $X$, which starts at or
   before $q$. So the evaluations from $c_1$ down to $X$ are not abandoned, and neither is
