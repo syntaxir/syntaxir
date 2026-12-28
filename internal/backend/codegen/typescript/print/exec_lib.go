@@ -1376,17 +1376,22 @@ var tsDocTarget = func() *Target {
 			if found == "_" {
 				panic("tsgen: the Document's memo.lookup needs its found result")
 			}
-			// The recovery pass of a parse with recovery enabled also reads the strict memo's entry of a
-			// pass-independent rule where its own memo has no valid entry (docLookup).
+			// In a Document that can have a recovery pass, the pass decides what the lookup finds
+			// (passEntry): a recovery pass also reads the strict memo's entry of a pass-independent rule
+			// where its own memo has no valid entry.
 			rule, ok := strings.CutSuffix(a[0], ".id")
 			if !ok {
 				panic("tsgen: the Document's memo.lookup needs the ID of a rule, not " + a[0])
 			}
 			de, df := e, found
 			if decl != "" {
-				de, df = decl+" "+e, decl+" "+found
+				de, df = "let "+e, decl+" "+found
 			}
-			return fmt.Sprintf("%s = this.docLookup(%s, %s, %s);\n%s = %s !== null;", de, rule, strings.Join(a[1:4], ", "), a[4], df, e), true
+			at := strings.Join(a[1:4], ", ")
+			return fmt.Sprintf("%[1]s = this.memoGet(%[2]s, %[3]s, %[4]s);\n"+
+				"if (%[5]s !== null && %[5]s.vgen !== this.memoState.edits.length && !this.memoAdvance(%[5]s, this.memoState.edits)) {\n  %[5]s = null;\n}\n"+
+				"if ((usedFeatures & featureRecovery) !== 0 && this.storedNodes !== null) {\n  %[5]s = this.passEntry(%[5]s, %[6]s, %[3]s);\n}\n"+
+				"%[7]s = %[5]s !== null;", de, a[0], at, a[4], e, rule, df), true
 		}
 		return tsTarget.Stmt(c, a, dst, decl)
 	}
