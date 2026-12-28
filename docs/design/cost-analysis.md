@@ -43,7 +43,8 @@ The classifier works with three notions.
 
 - A **scanning source** is an expression whose cost is the length of the input it examines: a repetition without an
   upper bound, the skip of a `#recover`, the growth of a left-recursive rule at a new position, the operators that an
-  Operators Rule applies, and a copying operation whose operand is not bounded in size.
+  Operators Rule applies, and a copying operation whose operand is not bounded in size. A fold counts as a copy of the
+  list that it visits, although it builds nothing from the list.
 - A **unit** is an expression after whose failure the parser continues at the position where the unit started: an
   alternative of a choice other than the last, one iteration of a repetition, the expression of an option or of a
   lookahead, the base of a `#recover`.
