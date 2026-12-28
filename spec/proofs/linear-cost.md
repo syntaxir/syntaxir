@@ -5007,8 +5007,9 @@ first walk from a start that resumes nothing and is long enough leaves a record
 of the start, which every later one in the mode takes, whatever the resumed
 walks recorded; that is one walk in a mode where the bounds above allow three
 and five, so at most $4w$ evaluations. A walk of a scan site that falls short of
-its minimum stores no record in such a parse, and evaluates fewer than $m$
-iterations. A walk that resumes a whole run evaluates at most one iteration, the
+its minimum is not long enough in this sense: where it builds a value or a run
+may be resumed it stores no record, and it evaluates at most $m$ iterations.
+A walk that resumes a whole run evaluates at most one iteration, the
 attempt that ended the run: the text is the same, and the element reads its
 position and the input alone, so the attempt fails again. So the evaluations
 that the claim excepts are at most $2w + 4w$ in a parse that resumes runs, no
