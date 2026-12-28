@@ -266,7 +266,7 @@ func TestQueueStatusNamesWaitersThatDoNotPoll(t *testing.T) {
 	}
 	for _, want := range []string{
 		`(?m)^pending: 2$`,
-		`(?m)^  000000000001 t1 pid ` + polling + `: light, 0\.0 GB, 2-4 threads, waited \d+s; $`,
+		`(?m)^  000000000001 t1 pid ` + polling + `: light, 0\.0 GB, 2-4 threads, no earlier run, waited \d+s; $`,
 		`(?m)^  000000000002 t2 pid ` + stopped + `: .*STOPPED by a signal$`,
 		`(?m)^STALE: pending 000000000003 \(t3\): its job is gone$`,
 		`(?m)^STALE: pending 000000000004 \(t4\): its job is gone$`,
