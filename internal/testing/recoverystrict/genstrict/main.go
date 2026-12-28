@@ -1,8 +1,9 @@
 // Command genstrict writes the goldens of the differentials of package recoverystrict: for each of
 // their grammars at the repository root -root, its inputs with their results by G^k into the
 // directory -out, and those that G^k rejects with their recovered results into its subdirectory
-// recovered, with the revision -rev of the engine in the headers. Run it through
-// hack/recovery-strict-goldens.sh, which runs it on the revision whose engine is the oracle.
+// recovered, with the revision -rev of the engine in the headers, which must be
+// recoverystrict.EngineCommit. Run it through hack/recovery-strict-goldens.sh, which runs it on that
+// revision. Arguments name the grammars to write the goldens of; without one it writes all.
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 
 	"syntaxir.dev/sxir/internal/testing/recoverystrict"
 )
@@ -19,15 +21,18 @@ func main() {
 	out := flag.String("out", "", "the directory of the goldens")
 	rev := flag.String("rev", "", "the commit of the engine, for the header of the goldens")
 	flag.Parse()
-	if err := run(*root, *out, *rev); err != nil {
+	if err := run(*root, *out, *rev, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "genstrict:", err)
 		os.Exit(1)
 	}
 }
 
-func run(root, out, rev string) error {
+func run(root, out, rev string, names []string) error {
 	if out == "" || rev == "" {
 		return fmt.Errorf("no -out directory or no -rev commit")
+	}
+	if rev != recoverystrict.EngineCommit {
+		return fmt.Errorf("the goldens come from the engine of %s, not of %s", recoverystrict.EngineCommit, rev)
 	}
 	gs, err := recoverystrict.Grammars(root)
 	if err != nil {
@@ -35,6 +40,9 @@ func run(root, out, rev string) error {
 	}
 	var failed []error // one per grammar, so that a run names every grammar that fails
 	for _, g := range gs {
+		if len(names) > 0 && !slices.Contains(names, g.Name) {
+			continue
+		}
 		if err := write(g, root, out, rev); err != nil {
 			failed = append(failed, fmt.Errorf("%s: %w", g.Name, err))
 		}

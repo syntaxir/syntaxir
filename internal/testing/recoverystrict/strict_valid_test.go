@@ -28,7 +28,7 @@ var updateUnits = flag.Bool("update-units", false, "pin the units of the parse w
 // accepts, so do the parses of the grammar with recovery enabled, without insertion and with it.
 // On every input that G^k rejects, the errors of those parses start with the oracle's syntax error,
 // the strict error, and their strict passes spend the pinned units. With -update-units it pins
-// those units first. Where no left call in a skip is on a cycle, (L), the pinned units are those of
+// those units and checks nothing. Where no left call in a skip is on a cycle, (L), the pinned units are those of
 // G^k. The goldens of each grammar hold accepted inputs, and those of all of them rejected ones.
 func TestStrictValid(t *testing.T) {
 	gs, err := recoverystrict.Grammars(root)
@@ -63,9 +63,7 @@ func TestStrictValid(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%v: run hack/recovery-strict-goldens.sh", err)
 			}
-			if header.Engine == "" {
-				t.Fatalf("%s has no header with the revision of its engine", path)
-			}
+			checkEngine(t, path, header)
 			if rejected(recs) == len(recs) {
 				t.Fatalf("no accepted inputs in %s", path)
 			}
@@ -77,6 +75,9 @@ func TestStrictValid(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if l == g.SkipCycle {
+				t.Errorf("no left call in a skip is on a cycle: %t, but SkipCycle says %t", l, g.SkipCycle)
+			}
 			if *updateUnits {
 				for i := range recs {
 					_, recs[i].Units, _ = recoverystrict.Parse(p, recs[i].Input(), off...)
@@ -84,6 +85,7 @@ func TestStrictValid(t *testing.T) {
 				if err := recoverystrict.WriteRecords(path, header, recs); err != nil {
 					t.Fatal(err)
 				}
+				return
 			}
 			for _, r := range recs {
 				// Under (L) the strict pass makes the evaluations of G^k on the same program and counts
@@ -95,7 +97,7 @@ func TestStrictValid(t *testing.T) {
 				for _, m := range modes {
 					if !r.Rejected || m.name == "no recovery" {
 						result, units, _ := recoverystrict.Parse(p, r.Input(), m.opts...)
-						if result != r.Result+string(r.ResultBase64) || units != r.Units {
+						if result = recoverystrict.Brief(result); result != r.Result+string(r.ResultBase64) || units != r.Units {
 							t.Errorf("%s, input %q:\ngot  %s (%d units)\nwant %s (%d units)", m.name, r.Input(), result, units, r.Result+string(r.ResultBase64), r.Units)
 						}
 						continue
@@ -114,6 +116,15 @@ func TestStrictValid(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkEngine fails the test unless the goldens at path, whose header is h, come from the engine
+// before strict-first recovery.
+func checkEngine(t *testing.T, path string, h recoverystrict.Header) {
+	t.Helper()
+	if h.Engine != recoverystrict.EngineCommit {
+		t.Fatalf("%s comes from the engine of %q, not of %s: run hack/recovery-strict-goldens.sh", path, h.Engine, recoverystrict.EngineCommit)
 	}
 }
 
