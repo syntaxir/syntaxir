@@ -49,7 +49,9 @@ func TestBudgetDocumentDiagnosticPublication(t *testing.T) {
 				syntaxErrors := value.SyntaxErrors{syntaxError}
 				ctx := &budgetContextAccessorContext{Context: context.Background(), done: make(chan struct{})}
 				ctx.fn = func() error {
-					if observed == nil || observed.Control.Used < exitSteps+2048 {
+					// Between the passes the parser of the strict pass, observed at its exit of main,
+					// has no control.
+					if observed == nil || observed.Control == nil || observed.Control.Used < exitSteps+2048 {
 						return nil
 					}
 					publicationPolled = true
