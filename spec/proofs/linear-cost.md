@@ -583,11 +583,24 @@ in the parse resumes a record of the previous parse.
 its evaluations at $p$ takes the same path and makes the same walks from the
 same starts, a number $w$ that the grammar bounds
 ([Lemma 8](run-sites.md#lemma-8-scan-only-rules) of the Run Sites proof), and
-an evaluation costs a constant outside its walks. Leave out the evaluations
-with a walk that resumes a record of the previous parse, at most $w$ for $\rho$
-and at most $w$ for its twin by (a), and those with a walk that resumes nothing,
-is long and takes no record, at most $22w$ by the proof of that lemma, which
-counts such walks whatever the other walks do. In every evaluation that is left,
+an evaluation costs a constant outside its walks. Let $m$ be the greatest
+minimum of a scan site of $\rho$, a constant of the grammar. Leave out the
+evaluations with a walk that resumes a record of the previous parse, at most $w$
+for $\rho$ and at most $w$ for its twin by (a), and those with a **long** walk:
+one that resumes nothing, evaluates more than $\max(T, c_{\mathrm{hot}}, m)$
+iterations and takes no record. A long walk at which the parse may resume a run
+has passed its minimum, so it matches, and it stores its run when it ends, since
+$\rho$ calls no rule and recovers no error; every later walk of the repetition
+from its start that may resume a run resumes that record whole. So there is at
+most one such long walk for each walk of $\rho$, and one for each walk of its
+twin. A long walk at which the parse resumes no run, as in a lookahead or a
+`skip`, is one that the proof of that lemma counts, whatever the other walks do:
+at most three in each of the four modes at a scan site, and five in each
+lookahead state at a run site. So the evaluations left out are at most
+$2w + 2w + 12w$, no more than the $22w$ of the lemma. A walk of a scan site that
+falls short of its minimum is not long: it can store neither a run nor a record,
+so every evaluation can make it again, but it evaluates fewer than $m$
+iterations. In every evaluation that is left,
 a walk that resumes nothing costs at most a constant, and each other walk is a
 whole reuse. A whole reuse takes every iteration of a run that matched
 from the same start on the same text. The run ended at its upper bound, after an

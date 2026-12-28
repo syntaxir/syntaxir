@@ -619,7 +619,9 @@ record (Lemma 4 and *Which positions have records* after it). The hot state of a
 and a slot only moves from fresh to visited to recorded, so whatever such a walk notes there can only
 let the other walks take records sooner, which the counts of the proofs allow. The other walks of
 the site from a start therefore meet the hot states, slots and records that the proofs follow, and
-the bounds hold of them as in a parse that resumes nothing. *Resumed repetitions in a rule that calls no
+the bounds hold of them as in a parse that resumes nothing. One walk is left out of Lemma 6: a walk of
+a scan site at which the document may resume a run and that falls short of its minimum stores neither
+a run nor a record. It costs less than the minimum, a constant, however often it is made. *Resumed repetitions in a rule that calls no
 rule* in the [Setting](linear-cost.md#setting) of the linear-cost proof bounds the evaluations that
 resume a repetition. Walks from different starts each pay their own length, which these lemmas do not bound:
 (R2) of the [linear-cost proof](linear-cost.md) counts them, which Lemmas 2 and 3 show for run sites.
