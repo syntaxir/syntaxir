@@ -49,7 +49,9 @@ present in `queue-status.sh`, which reports the dispatcher absent after 5 minute
 - Give a job the threads it uses. A command with `no earlier run` plans up to 12 threads and keeps them
   for its whole run, though a test that mostly builds or runs one program at a time keeps about 2 busy.
   When other jobs wait, release it with `--threads 4` unless its owner says it runs in parallel; the
-  next plan follows what it used. A job held back by its limit plans its class maximum next time.
+  next plan follows what it used, and is the class maximum again when the run kept 9/10 of its share
+  busy. A limit makes a parallel job slower but not its deadline later (30 minutes at least), so don't
+  limit one that needs most of that time.
   Leave the steps of a landing gate and a command with runs on record to their plan.
 - Don't let a stream of small jobs starve a large or timed one. When the job next in order doesn't
   fit, hold the releases that would delay it and let the machine drain for it.
@@ -68,7 +70,7 @@ present in `queue-status.sh`, which reports the dispatcher absent after 5 minute
 
 | Sign | What to do |
 |:--|:--|
-| `refused` | Read the reason. For memory, threads or a window, release again after the job or window that blocks it ends. Tell the leader about any other reason. |
+| `refused` | Read the reason. For memory, threads or a window, release again after the job or window that blocks it ends, with its `--threads` again: a limit counts for one release only, and the standing release of light jobs gives none. Tell the leader about any other reason. |
 | `STALE` | The job is gone. `release.sh` and `queue-watch.sh` remove the record; do nothing by hand. |
 | `STOPPED by a signal` | The job still holds its reservation. Tell the leader; don't signal it. |
 | `POWER` | Don't release a timed job on this power, and tell the leader. |
