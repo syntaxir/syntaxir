@@ -508,39 +508,49 @@ compares. The work of a lookup stays bounded by that payment:
   meets that lags or is out of reach ([Reuse Model](#reuse-model)); each entry
   is removed once, after the counted call that stored it;
 - it compares at most 32 of the entries that stay. On a chain that holds more, it
-  then removes every other entry of the chain that lags or is out of reach,
-  builds the index of the position if it has none, hashes its own key and probes
-  the index, comparing its key with at most as many entries as the chain holds.
+  goes on to the **index** of the position, hashes its own key and probes the
+  index, comparing its key with at most as many entries as the chain holds.
   So a lookup finds the entry of its key, whatever stands in front of it. This
   holds of the rules that only a Document memoizes too. Such a rule could
   be evaluated again without changing a result, but the units of the evaluation
   do not bound its work: an evaluation that resumes a recorded run counts nothing
   for the iterations that it reuses;
-- building an index hashes the key of each entry of the chain. A parse builds the
-  index of a position at most once. Only an edit and the removal of an entry
-  drop an index; no edit is made during a parse, no entry starts to lag or goes
-  out of reach during one, and the lookup or store that builds the index first
-  removes every entry of the chain that does or is;
+- an index serves only the parse that built it, which it records, and an edit
+  drops every index. The index of an earlier parse can still stand where no edit
+  was made since, and can hold entries that are out of reach for this parse. A
+  lookup or a store that finds such an index at its position drops it before it
+  walks the chain, and neither probes it nor changes it;
+- where the position has no index of this parse, a lookup that goes past 32
+  entries makes the **full walk** first: it removes every other entry of the chain
+  that lags or is out of reach and, if more than 32 entries stay, builds the
+  index, which hashes the key of each of them. An index of this parse thus tells
+  that the full walk is done. No entry starts to lag or goes out of reach during a
+  parse, and no edit is made during one, so nothing is removed from the chain after
+  that, nothing drops the index before the parse ends, and the stores of the
+  parse keep it up to date. A parse therefore builds the index of a position at
+  most once. A full walk that leaves at most 32 entries builds none. It leaves no
+  entry to remove either, so a later walk that goes past 32 entries builds the
+  index, and a parse makes at most two full walks at a position, the first of
+  which then passes at most 32 entries besides those that it removes;
 - when the entry it finds does not account for every edit of the log, it
   applies the pending edits to the entry, one unit of work for each, at most 128
   ([Reuse](#reuse)), since an entry that lags is never found. This is the only
   work of a lookup beyond the bound above, and no limit counts it.
 
-**Stores.** A store does only bounded work: it walks and indexes the chain as a lookup
-does to find the entry it replaces, and links the new entry. When the entry it
-replaces lies beyond the first 32, it walks the chain up to it; when it lies
-among them and the position has an index, it hashes the key it replaces. A store
-of a rule that only a Document memoizes does the same, with the comparison and the
-hash of its lookup, so it replaces the entry of its key wherever that stands,
-and adds an entry only for a key that the chain does not hold. A store never
-narrows the calls that the entry it finds answers
+**Stores.** A store does only bounded work: it walks and indexes the chain as a
+lookup does to find the entry it replaces, and links the new entry. When the
+entry it replaces lies beyond the first 32, it walks the chain up to it; when it
+lies among them and the position has an index of this parse, it hashes the key
+it replaces. A store of a rule that only a Document memoizes does the same, with
+the comparison and the hash of its lookup, so it replaces the entry of its key
+wherever that stands, and adds an entry only for a key that the chain does not
+hold. A store never narrows the calls that the entry it finds answers
 ([Evaluations of Rules](parsing.md#evaluations-of-rules)): when that entry was
 computed outside a lookahead and the new one inside one, it keeps that entry and
-links nothing. In the reference implementation it first
-applies to that entry the edits that it does not account for, as a lookup does;
-an entry that cannot take them is replaced. A store at a position
-beyond the slots of the memo table grows them, which counts nothing, as in any
-parse ([Cost](parsing.md#cost)).
+links nothing. In the reference implementation it first applies to that entry
+the edits that it does not account for, as a lookup does; an entry that cannot
+take them is replaced. A store at a position beyond the slots of the memo table
+grows them, which counts nothing, as in any parse ([Cost](parsing.md#cost)).
 
 **Entries at a position.** The work on a chain grows with the entries that it
 holds, which are of these kinds:
