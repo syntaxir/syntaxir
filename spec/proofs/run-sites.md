@@ -364,10 +364,12 @@ sites, in every kind of parse they run, and the generated parsers:
   iterations of the document where it can, and the iterations that it evaluates
   instead form a walk of the site from the first of them, in which the reused
   iterations are a segment ([Run Sites](../runtime/parsing.md#run-sites)).
-  Lemma 1 holds of the records that such a walk makes, since the reused
-  iterations give what evaluating them would
+  Lemma 1 holds of the records that such a walk makes, but for the examined
+  range, which contains that of $\mathrm{Rest}$ and can be larger. The reused
+  iterations give what evaluating them would, with recorded ranges that contain
+  theirs
   ([Lemma 3 of the Documents proof](documents.md#lemma-3-resumed-runs)): the
-  rest of the walk from each visit is the same either way. A site that is hot
+  rest of the walk from each visit is otherwise the same either way. A site that is hot
   from the start only adds walks that keep records, and a walk that records from
   its first iteration only records more positions, so Lemmas 2 and 3 hold with
   the term for the walks before the site turns hot set to zero. A walk that
