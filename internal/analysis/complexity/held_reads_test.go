@@ -16,6 +16,7 @@ import (
 func TestHeldReads(t *testing.T) {
 	const main = "@start\nrule main = v:r => len($v)\n"
 	const text = "@start\nrule main = v:r => $v\n"
+	const outside = "@start\nrule main = \"<\" t:(\"b\")* \">\" {v := text($t)} w:r => $w\n"
 	const fields = "type B = { L string; R string }\n"
 	for _, c := range []struct {
 		name, src string
@@ -69,6 +70,14 @@ func TestHeldReads(t *testing.T) {
 		{"a variable that a later call holds", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} z:r ")" => $z + $y) / ("a" => v + "c")` + "\n", ClassExp, 0},
 		{"the text of an index of a repetition twice", text + `rule r string = ("(" z:(y:r ";")+ ")" => text($z[0]) + text($z[0])) / (z:"a" => "a")` + "\n", ClassPoly, 2},
 		{"the text of an index of a repetition with a member", text + `rule r string = ("(" z:(y:r ";")+ ")" => text($z[0]) + $z[0].$y) / (z:"a" => "a")` + "\n", ClassPoly, 3},
+		{"the parts of a list that a called rule builds from a variable", "var v string\n" + text + `rule r string = ("(" p:q ")" => $p[0] + $p[1]) / (z:"a" => "a")` + "\n" + `rule q = y:r ";" {v := $y} => list(v, v)` + "\n", ClassExp, 0},
+		{"the parts of a list of a variable and its capture", "var v string\n" + text + `rule r string = ("(" p:q ")" => $p[0] + $p[1]) / (z:"a" => "a")` + "\n" + `rule q = y:r ";" {v := $y} => list(v, $y)` + "\n", ClassExp, 0},
+		{"a variable in a fold over a repetition", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} z:(",")* ")" => foldl("", $z, (a, e) => a + v)) / (z:"a" => "a")` + "\n", ClassExp, 0},
+		{"a variable in a map over a repetition", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} z:(",")* ")" => foldl("", map($z, (e) => v), (a, e) => a + e)) / (z:"a" => "a")` + "\n", ClassExp, 0},
+		{"a capture in a fold over a repetition", "var v string\n" + text + `rule r string = ("(" y:r ";" z:(",")* ")" => foldl("", $z, (a, e) => a + $y)) / (z:"a" => "a")` + "\n", ClassExp, 0},
+		{"a variable in a fold in a called rule", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} x:s ")" => $x) / (z:"a" => "a")` + "\n" + `rule s = z:(",")* => foldl("", $z, (a, e) => a + v)` + "\n", ClassExp, 0},
+		{"a variable bound outside the recursion", "var v string\n" + outside + `rule r string = ("(" y:r ")" => $y + v) / (z:"a" => "a")` + "\n", ClassPoly, 3},
+		{"a called rule that returns a variable bound outside the recursion", "var v string\n" + outside + `rule r string = ("(" y:r x:s ")" => $y + $x) / (z:"a" => "a")` + "\n" + `rule s = "" => v` + "\n", ClassPoly, 3},
 		{"different members of the node of a call", text + `rule r string = ("(" p:q ")" => $p.$a + $p.$b) / (z:"a" => "a")` + "\n" + `rule q = a:r ";" b:("q" => "q")` + "\n", ClassPoly, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {

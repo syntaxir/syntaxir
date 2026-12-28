@@ -1649,8 +1649,10 @@ The conditions below use these action expressions.
   the read of its element in the lambda are one read. The value of a
   variable is not own. An own value has size degree 1. A capture
   or a call has the size degree of its value, the list of a repetition one
-  more than its elements unless they are own, and a value built by an action
-  the degree that the forms of condition 4 give it from the size degrees of
+  more than its elements unless they are own, a variable the largest of the
+  values that the bindings which can reach the read bind, or an unknown one
+  when its value can depend on its own earlier value, and a value built by an
+  action the degree that the forms of condition 4 give it from the size degrees of
   what it reads. The values of the rules of a recursion that are not own have
   one more than the degree of what one level of the recursion adds, when each
   of them holds the value of each call on the recursion at most once: by the
@@ -1688,9 +1690,11 @@ The conditions below use these action expressions.
   rule, are counted by one rule. A read of a capture, or of a part of its
   value, is a read of every call whose value that part can hold. A part that
   is not known exactly, as `$z[len($z) - 1]`, can hold every call of the
-  value that it is taken from, and a variable holds what its bindings bind,
-  but outside a repetition the value of a match never holds itself.
-  All reads of one call add up, whatever names, indexes and members they go
+  value that it is taken from. A read of a variable, in the rule or in a rule
+  that it calls, is a read of what the bindings that can reach it bind, but
+  outside a repetition the value of a match never holds itself. A read inside
+  a lambda over a list that is not bounded, of a value from outside the
+  lambda, is made once for each element and counts as two. All reads of one call add up, whatever names, indexes and members they go
   through: with `x:(y:r ";")`, `$x[0] + $y` reads the call of `r` twice. The
   only exceptions are reads that exclude each other, as those of calls in
   different alternatives of a choice, and parts of one value that are known to
@@ -1699,7 +1703,7 @@ The conditions below use these action expressions.
   fields, and the elements that different steps of a fold take. Of those only
   the part read most counts. The parts of a value that a call returns are known
   to differ only when the rules of the recursion that build it hold the value
-  of each call at most once. The count is never too low, and can be too high.
+  of each call at most once, and through no variable. The count is never too low, and can be too high.
 - A **left call** is a call of a rule of a left-recursion cycle, in the body
   of a rule of the same cycle, that can run before that body consumes input.
   The rules that grow are the **leaders**, fixed by the grammar: while some
@@ -3387,11 +3391,14 @@ reason:
   reads one call twice, once as the text of a node around it, adds all the
   input inside it: with `x:(y:r ";")`, the value of `text($x) + $y` grows to
   size n², and its copies give 3. An operand that holds no call on the
-  recursion adds its size degree d when that is 2 or more, and the copy gives
-  d + 2 when the value of the rule holds it with the value of the level
-  inside, and d + 1 otherwise. When that degree is not known, the class is
-  unknown. A scanning source evaluated in each step of a growth gives 2. A fold over a list that is not bounded gives the degree in the size
-  of the input of the cost of all its steps, which the step matrix of
+  recursion adds its size degree d when that is 2 or more, or when it is a
+  value bound outside the level that a variable holds, which is no part of
+  the input of the level even when d is 1. Then the copy gives d + 2 when the
+  value of the rule holds it with the value of the level inside, and d + 1
+  otherwise, so that `$y + v` gives 3 where `v` holds a text bound before the
+  recursion. When that degree is not known, the class is unknown. A scanning
+  source evaluated in each step of a growth gives 2. A fold over a list that
+  is not bounded gives the degree in the size of the input of the cost of all its steps, which the step matrix of
   condition 4 bounds, when that is 3 or more: a term of the cost adds the
   degrees of the quantities that it multiplies, the size degrees of the values
   read from outside, and the degree of the number of steps, or of the sum of

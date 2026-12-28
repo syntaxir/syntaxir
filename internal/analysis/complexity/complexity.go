@@ -384,6 +384,8 @@ type classifier struct {
 	heldMemo        map[sizeKey][]sizeKey
 	onceMemo        map[heldOnceKey]bool
 	heldVars        map[string]bool    // see heldVar
+	growingVars     map[string]bool    // see varGrows
+	varHolding      int                // the reads that varHolds follows
 	sizes           sizeMemo           // the size degrees of the values of rules (complexity_sizes.go)
 	srcNodes        map[core.Node]bool // the nodes that are scanning sources
 	failRule        map[string]bool    // rules that can fail after a scanning source examined input

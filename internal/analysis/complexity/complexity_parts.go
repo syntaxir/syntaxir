@@ -354,23 +354,21 @@ func (k *classifier) partReads(t core.ActionExpr, tc actionCtx, covered bool) he
 	}
 	if parts, ok := k.partsOf(t, tc); ok {
 		if covered {
-			return k.coveredBy(parts, tc)
+			return k.coveredBy(parts, tc).eachTime(t, tc)
 		}
-		return k.readsOf(parts, tc, partSize)
+		return k.readsOf(parts, tc, partSize).eachTime(t, tc)
 	}
 	if name, param, ok := capRef(t); ok {
 		if p, ok := tc.params[name]; ok && (param || tc.lambda) {
-			return of(p.elem)
+			return of(p.elem).eachTime(t, tc)
 		}
 		d, _ := k.operandValue(tc.rule, name, partSize)
-		return of(d)
+		return of(d).eachTime(t, tc)
 	}
 	var out heldReads
 	switch t := t.(type) {
 	case *core.VarRef:
-		k.eachBinding(t.Name, tc, func(b varBind) {
-			out = out.join(k.partReads(b.n.Action, actionCtx{rule: b.rule}, covered))
-		})
+		return k.varReads(t.Name, tc, covered).eachTime(t, tc)
 	case *core.Cast:
 		return k.partReads(t.X, tc, covered)
 	case *core.Convert:
@@ -429,9 +427,11 @@ func (k *classifier) partReads(t core.ActionExpr, tc actionCtx, covered bool) he
 // partLambdaCtx returns the context of the body of the lambda lam of the call over its argument
 // list, whose parameters hold what the parts of that argument, or the initial value of a fold, do.
 func (k *classifier) partLambdaCtx(call *core.Builtin, list int, lam *core.Lambda, tc actionCtx) actionCtx {
-	params := maps.Clone(tc.params)
-	if params == nil {
-		params = map[string]param{}
+	bounded := k.sizeOf(call.Args[list], tc, listSize).bounded()
+	params := map[string]param{}
+	for n, p := range tc.params {
+		p.outside = p.outside || !bounded
+		params[n] = p
 	}
 	elem := param{lam: lam, elems: k.elemExprs(call.Args[list], tc)}
 	elem.elem.held, elem.elem.reads = k.partReads(call.Args[list], tc, false), k.partReads(call.Args[list], tc, true)
@@ -444,7 +444,7 @@ func (k *classifier) partLambdaCtx(call *core.Builtin, list int, lam *core.Lambd
 		}
 		params[n] = p
 	}
-	tc.params, tc.lambda = params, true
+	tc.params, tc.lambda, tc.repeat = params, true, tc.repeat || !bounded
 	return tc
 }
 
@@ -702,7 +702,8 @@ func (k *classifier) coveredBy(parts []valuePart, tc actionCtx) heldReads {
 // copying operation t of the size c, or 0 when the levels add parts of distinct matches, which add up
 // to at most the input. A level that reads one call twice, as text($x) + $y with a capture y in x,
 // adds the text of all the levels in it. An operand that holds no call on the recursion adds the size
-// of its value.
+// of its value, which is part of the input of the level when its degree is 1, unless it comes from a
+// variable.
 func (k *classifier) levelDegree(t core.ActionExpr, c content, tc actionCtx) int {
 	level := 0
 	if _, n := k.worstRead(c.reads, tc.rule); n > 1 {
@@ -725,10 +726,12 @@ func (k *classifier) levelDegree(t core.ActionExpr, c content, tc actionCtx) int
 	}
 	for _, x := range operands {
 		o := k.sizeOf(x, tc, mode)
-		if len(o.rec) > 0 || len(o.acc) > 0 || o.vars || o.bounded() {
+		level = max(level, k.levelVars(x, tc.rule, tc.rule))
+		if len(o.rec) > 0 || len(o.acc) > 0 || o.bounded() {
 			continue
 		}
-		if d := shapeDegs(k.valueShape(x, tc))[measure]; d >= 2 {
+		// The parameter of a lambda over what a variable holds is no variable itself.
+		if d := shapeDegs(k.valueShape(x, tc))[measure]; d >= 2 || d == 1 && o.vars {
 			level = max(level, d)
 		}
 	}
@@ -774,7 +777,8 @@ func (k *classifier) heldOnce(callee, rule string) bool {
 			rules = append(rules, r.Name)
 		}
 	}
-	v := k.recOnce(rules)
+	v := false
+	k.afresh(func() { v = k.recOnce(rules) })
 	k.onceMemo[key] = v
 	return v
 }
