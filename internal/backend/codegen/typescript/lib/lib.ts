@@ -1764,6 +1764,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
       // The runs of the last parse: the records of the same text, which this parse takes over, or
       // those of the text before the edits since, which it may resume once.
       d.gen = document.edits.length;
+      d.reach = document.assignments;
       if (document.runs !== null && document.runGen === d.gen) {
         d.runs = document.runs;
       } else {
@@ -3135,6 +3136,10 @@ function memoKeyHash(rule: number, min: number, env: Binding[] | null): number {
         mix(Number(BigInt.asIntN(32, v)));
       } else if (typeof v === "boolean") {
         mix(v ? 1 : 0);
+      } else if (v instanceof Assigned) {
+        // The key compares the assignment, not the string: the hash costs a constant.
+        mix(v.stamp | 0);
+        mix(Math.floor(v.stamp / 2 ** 32));
       } else {
         mix(0x7f4a7c15);
       }
@@ -3903,20 +3908,20 @@ export class Parser {
   // memoGet returns the entry for the rule, position, level and variable values. A lookup walks the
   // first memoScan entries of the position's chain and then asks the position's hash index, so
   // it costs the size of its key and not the length of the chain. It counts no units: the call counted
-  // its key (keyUnits). The lookup of a rule that only a Document memoizes (docOnly), whose key holds
-  // the assignments of its strings (memoKey), finds no entry beyond the first memoScan: a miss is
-  // sound, since the rule is then evaluated.
-  memoGet(rule: number, pos: number, min: number, env: Binding[] | null, docOnly = false): MemoEntry | null {
+  // its key (keyUnits). The key of a rule that only a Document memoizes holds the assignments of its
+  // strings (memoKey), which are compared and hashed at a constant cost each.
+  memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
     let e = this.slots[pos < this.gap ? pos : pos + this.gapLen] || null;
     for (let n = 0; e && n < memoScan; e = e.next, n++) {
       if (e.rule === rule && e.min === min && sameValues(e.env, env)) {
         return e;
       }
     }
-    if (!e || docOnly) {
+    if (!e) {
       return null;
     }
     const ix = this.memoIndexAt(pos);
+    if (ix === null) return null;
     return this.memoProbe(ix, memoKeyHash(rule, min, env), (x) => x.rule === rule && x.min === min && sameValues(x.env, env));
   }
 
@@ -3939,8 +3944,10 @@ export class Parser {
     }
   }
 
-  // memoIndexAt returns the hash index of the chain at pos, building it on first use.
-  memoIndexAt(pos: number): Map<number, MemoEntry> {
+  // memoIndexAt returns the hash index of the chain at pos, which holds more than memoScan entries,
+  // building it on first use. In a Document it is null when the walk that comes before leaves no more
+  // than the first memoScan entries (DocumentParser.memoIndexAt).
+  memoIndexAt(pos: number): Map<number, MemoEntry> | null {
     if (this.memoIndex === null) {
       this.memoIndex = new Map();
       this.alloc(mapBytes);
@@ -3961,16 +3968,14 @@ export class Parser {
 
   // memoPut stores e under the key, replacing an entry with the same key unless the join of the two
   // keeps that entry (joinStored), and returns the entry it keeps. The store counts no units: it
-  // follows the evaluation of a body that counted, and its walk costs what memoGet's does. The store of
-  // a rule that only a Document memoizes (docOnly) replaces only an entry among the first memoScan, as
-  // its lookup finds no other.
+  // follows the evaluation of a body that counted, and its walk costs what memoGet's does.
   // memoSlotCount returns the number of slots that the first store makes: one for each position of the
   // input.
   memoSlotCount(): number {
     return this.n + 1;
   }
 
-  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, docOnly = false): MemoEntry {
+  memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x === e || (x.rule === rule && x.min === min && sameValues(x.env, env));
     const i = pos < this.gap ? pos : pos + this.gapLen;
@@ -3983,11 +3988,13 @@ export class Parser {
         break;
       }
     }
-    let ix: Map<number, MemoEntry> | undefined;
+    let ix: Map<number, MemoEntry> | null = null;
     let ixSlot = 0;
-    if (replaced === null && x && !docOnly) {
-      // A long chain: the index finds the entry to replace.
+    if (replaced === null && x) {
+      // Past the first entries of a long chain, the index finds the entry to replace.
       ix = this.memoIndexAt(pos);
+    }
+    if (ix !== null) {
       replaced = this.memoProbe(ix, memoKeyHash(rule, min, env), same);
       ixSlot = this.memoSlot;
       if (replaced !== null) {
@@ -3998,8 +4005,8 @@ export class Parser {
       }
     } else if (replaced !== null) {
       // The entry replaced among the first of a long chain is indexed too.
-      ix = this.memoIndex?.get(pos);
-      if (ix !== undefined) {
+      ix = this.memoIndex?.get(pos) ?? null;
+      if (ix !== null) {
         const r = replaced;
         this.memoProbe(ix, memoKeyHash(r.rule, r.min, r.env), (y) => y === r);
         ixSlot = this.memoSlot;
@@ -4010,7 +4017,7 @@ export class Parser {
     e.min = min;
     e.env = env;
     e.pos = pos;
-    if (ix !== undefined) {
+    if (ix !== null) {
       if (replaced === null) this.alloc(mapEntryBytes);
       ix.set(ixSlot, e);
     }
@@ -7783,8 +7790,8 @@ export class StreamParser extends Parser {
 
   // --- The memo below the floor ---
 
-  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null, docOnly = false): MemoEntry | null {
-    return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env, docOnly);
+  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+    return pos < this.memoFloor ? null : super.memoGet(rule, pos, min, env);
   }
 
   // memoSlotCount is the number of slots of the positions of the window: from the memo floor to the end
@@ -7797,7 +7804,7 @@ export class StreamParser extends Parser {
   // A store that adds no entry to the memo replaced the entry under its key or kept it, so the memo
   // holds one entry for the key: the count returns the bytes of the one it no longer holds, which
   // memoPrune would never find (spec/runtime/streaming.md, Memory).
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, docOnly = false): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     if (pos < this.memoFloor) return e;
     if (pos > this.memoHigh) this.memoHigh = pos;
     // The slots hold the positions from the memo floor on (the gap is at 0, gapLen is -memoFloor), and
@@ -7809,7 +7816,7 @@ export class StreamParser extends Parser {
       while (slots.length < need) slots.push(null);
     }
     const entries = this.memoEntries;
-    const kept = super.memoPut(rule, pos, min, env, e, docOnly);
+    const kept = super.memoPut(rule, pos, min, env, e);
     if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;
     return kept;
   }
@@ -8678,6 +8685,9 @@ export class DocumentParser extends TrackedParser {
   runs: RunTable = new Map();
   lastRuns: RunTable | null = null;
   gen = 0;
+  // reach is the number of assignments that the Document had stamped when the parse started
+  // (DocumentMemo.assignments): an entry whose key holds one of them is out of reach (outOfReach).
+  reach = 0;
   freeRuns: RunState[] = [];
 
   // text returns the text of [start, end), made from the units of the Document's text that the parse
@@ -8774,45 +8784,62 @@ export class DocumentParser extends TrackedParser {
     return this.memoState.edits.length - e.vgen > pendingEditLimit;
   }
 
-  // unlinkLagged removes from the chain at pos the entries that lag behind (lagged) among the first
-  // limit entries that do not, or among all of them if limit is negative. The index of the position, if there is one, no longer matches the chain and is dropped.
-  unlinkLagged(pos: number, limit: number): void {
+  // outOfReach reports whether no lookup of this parse or of a later one finds e: its key holds the value
+  // of an assignment of an earlier parse (Assigned), whose stamp the Document's counter had passed when
+  // this parse started (reach). A parse starts with the initial values of the variables and stamps every
+  // assignment anew, so no variable holds that value again. An initial value is a plain string, which
+  // keeps no entry out of reach.
+  outOfReach(e: MemoEntry): boolean {
+    if (this.reach === 0 || e.env === null) return false;
+    for (const v of e.env) {
+      if (v instanceof Assigned && v.stamp <= this.reach) return true;
+    }
+    return false;
+  }
+
+  // unlinkStale removes from the chain at pos the stale entries, those that lag behind (lagged) or are
+  // out of reach (outOfReach), among the first limit entries that are neither, or among all of them if
+  // limit is negative, and returns the number of entries it passed that stay. The count of the memory
+  // returns the bytes of those it removes. No index holds one of them (memoIndexAt).
+  unlinkStale(pos: number, limit: number): number {
     const i = pos < this.gap ? pos : pos + this.gapLen;
     let prev: MemoEntry | null = null;
-    for (let e = this.slots[i] || null, kept = 0; e !== null && kept !== limit;) {
-      const next = e.next;
-      if (!this.lagged(e)) {
+    let kept = 0;
+    for (let e = this.slots[i] || null; e !== null && kept !== limit; e = e.next) {
+      if (!this.lagged(e) && !this.outOfReach(e)) {
         prev = e;
         kept++;
-      } else {
-        if (prev === null) this.slots[i] = next;
-        else prev.next = next;
-        this.memoEntries--;
-        this.memoIndex?.delete(pos);
+        continue;
       }
-      e = next;
+      if (prev === null) this.slots[i] = e.next;
+      else prev.next = e.next;
+      this.memoEntries--;
+      if (this.memControl !== null) this.memControl.mem -= entryBytes;
     }
+    return kept;
   }
 
-  // A lookup walks the chain past the entries that lag behind, which it removes, and applies the
-  // pending edits to the entry it finds where the printed call reads it (memo.lookup).
-  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null, docOnly = false): MemoEntry | null {
-    this.unlinkLagged(pos, memoScan);
-    return super.memoGet(rule, pos, min, env, docOnly);
+  // A lookup walks the chain past the stale entries, which it removes, and applies the pending edits to
+  // the entry it finds where the printed call reads it (memo.lookup).
+  override memoGet(rule: number, pos: number, min: number, env: Binding[] | null): MemoEntry | null {
+    this.unlinkStale(pos, memoScan);
+    return super.memoGet(rule, pos, min, env);
   }
 
-  // A chain that the index answers for has no entry that lags behind.
-  override memoIndexAt(pos: number): Map<number, MemoEntry> {
-    this.unlinkLagged(pos, -1);
+  // The walk that builds the index of a position removes the stale entries of the whole chain first, so
+  // that the index holds none. An index belongs to one parse, whose parser holds it (memoIndex), and no
+  // entry becomes stale during a parse: while the position has an index, nothing is left to remove.
+  override memoIndexAt(pos: number): Map<number, MemoEntry> | null {
+    if (!this.memoIndex?.has(pos) && this.unlinkStale(pos, -1) <= memoScan) return null;
     return super.memoIndexAt(pos);
   }
 
   // A store records that the entry accounts for every edit of the log.
-  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, docOnly = false): MemoEntry {
+  override memoPut(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): MemoEntry {
     e.vgen = this.memoState.edits.length;
     e.shift = 0;
-    this.unlinkLagged(pos, memoScan);
-    return super.memoPut(rule, pos, min, env, e, docOnly);
+    this.unlinkStale(pos, memoScan);
+    return super.memoPut(rule, pos, min, env, e);
   }
 
   // An assignment of a string binds it with a stamp of its own (Assigned).

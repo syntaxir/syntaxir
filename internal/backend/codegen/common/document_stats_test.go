@@ -246,6 +246,52 @@ rule n = [0-9]+ #atomic / "(" e ")"`,
 	}
 }
 
+// TestDocumentCrowdedPositionAcrossTargets reparses a text with the entries of more rules at one position
+// than a lookup walks before it uses an index (codegentest.CrowdedPositionGrammar), on the Documents of the
+// engine and of the generated Go and TypeScript parsers. It requires the same statistics after each parse,
+// and that a reparse resumes each iteration of the recorded run once, not once for each call of the rule.
+func TestDocumentCrowdedPositionAcrossTargets(t *testing.T) {
+	t.Parallel()
+	codegentest.PinOrdinary(t)
+	tooltest.RequireNode(t)
+	if testing.Short() {
+		t.Skip("builds a generated Go program")
+	}
+	const n = 100
+	src, text := codegentest.CrowdedPositionGrammar(), codegentest.CrowdedPositionText(n)
+	script := documentStatsScript{Text: text, Edits: [][3]any{{len(text) - 1, len(text), "y"}, {len(text) - 1, len(text), "z"}}}
+	g, err := parser.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := compileBare(t, src).NewDocument("main", script.Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	show := func() {
+		_, err := d.Parse()
+		s := d.Stats()
+		fmt.Fprintln(&b, s.Evaluated, s.Reused, s.MemoHits, s.ResumedElements, -1, err != nil)
+	}
+	show()
+	for _, e := range script.Edits {
+		if err := d.Edit(e[0].(int), e[1].(int), e[2].(string)); err != nil {
+			t.Fatal(err)
+		}
+		show()
+		if got := d.Stats().ResumedElements; got == 0 || got > n {
+			t.Errorf("a reparse of the engine resumed %d elements, want some and at most %d", got, n)
+		}
+	}
+	compareDocumentStats(t, "engine", b.String(), "Go", documentStatsGo(t, g, string(data)), "evaluated reused memo-hits resumed end failed")
+	compareDocumentStats(t, "engine", b.String(), "TypeScript", documentStatsTS(t, g, string(data)), "evaluated reused memo-hits resumed end failed")
+}
+
 // documentStatsTS runs the script on a Document of the generated TypeScript parser of g and returns
 // what it prints for each parse, as documentStatsGo does for Go.
 func documentStatsTS(t *testing.T, g *ast.Grammar, script string) string {

@@ -9,7 +9,8 @@ import (
 )
 
 // TestMemoIndex runs the TypeScript library's memo table against a plain map, and checks that the
-// budget of a lookup in a long chain does not depend on the length of the chain.
+// budget of a lookup in a long chain does not depend on the length of the chain; and the memo of a
+// Document parse, whose keys hold the assignments of strings.
 func TestMemoIndex(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	source, err := os.ReadFile(filepath.Join(libDir, tsLibFileName))
@@ -101,4 +102,71 @@ function fill(entries: number): number {
 }
 const f1 = fill(2000), f2 = fill(4000);
 if (f2 > 2.5 * f1) throw new Error("storing 4000 entries costs " + f2 + " units, 2000 cost " + f1 + ": not linear");
+
+// A Document parse as run starts it, over the memo that the parses before left, with a count of memory.
+function documentParser(memo: DocumentMemo): DocumentParser {
+  const control = new BudgetControl({ signal: null, budget: 0, memory: 2 ** 40, profiles: [] } as any);
+  const p = new DocumentParser(mkGrammar(100_000, true, false), "abcde", CodePoints, 1, 100, control);
+  p.memoState = memo;
+  p.slots = memo.slots;
+  p.memoEntries = memo.entries;
+  p.reach = memo.assignments;
+  return p;
+}
+function chain(p: Parser): number {
+  let n = 0;
+  for (let e = p.slots[0] || null; e; e = e.next) n++;
+  return n;
+}
+function check(ok: boolean, what: string): void {
+  if (!ok) throw new Error(what);
+}
+
+// A lookup and a store under the assignments of strings, the keys of the rules that only a Document
+// memoizes, find the entry however many entries stand before it, by an index whose hashes tell the
+// assignments of equal strings apart. Stamps pass 32 bits.
+for (const first of [0, 2 ** 32 - 50]) {
+  const memo = new DocumentMemo();
+  memo.assignments = first;
+  const p = documentParser(memo);
+  const keys = Array.from({ length: 100 }, () => p.binding("x"));
+  const stored = keys.map((k) => p.memoPut(1, 0, 0, [k], entry()));
+  check(keys.every((k, i) => p.memoGet(1, 0, 0, [k]) === stored[i]), "an entry past the first ones is not found");
+  check(p.memoGet(1, 0, 0, [p.binding("x")]) === null, "another assignment of the string finds an entry");
+  const e = p.memoPut(1, 0, 0, [keys[0]!], entry());
+  check(e !== stored[0] && p.memoGet(1, 0, 0, [keys[0]!]) === e, "the store did not replace the oldest entry");
+  check(chain(p) === 100 && p.memoIndex!.get(0)!.size === 100, "the chain has " + chain(p) + " entries, the index " + p.memoIndex!.get(0)!.size);
+  check(new Set(keys.map((k) => memoKeyHash(1, 0, [k]))).size === 100, "the hashes of assignments collide");
+}
+
+// A parse removes the entries of earlier parses under assignments, in front of the first entries and
+// behind them, before it builds an index, and returns their bytes to the count of the memory; those under
+// initial values and values of other types stay. A chain that the removal makes short gets no index.
+for (const kept of [40, 10]) {
+  const memo = new DocumentMemo();
+  const before = documentParser(memo);
+  const stay = new Map<Value, MemoEntry>();
+  for (let i = 0; i < 64; i++) {
+    before.memoPut(1, 0, 0, [before.binding("x")], entry());
+    if (i < kept - 1) stay.set(i, before.memoPut(1, 0, 0, [i], entry()));
+  }
+  stay.set("x", before.memoPut(1, 0, 0, ["x"], entry()));
+  memo.slots = before.slots;
+  memo.entries = before.memoEntries;
+
+  const p = documentParser(memo);
+  check(p.memoIndex === null, "a parse starts with an index");
+  const own = p.binding("x");
+  const start = p.control!.mem;
+  check(p.memoGet(1, 0, 0, [own]) === null, "a lookup before a store finds an entry");
+  const indexed = p.memoIndex?.get(0)?.size ?? 0;
+  check(chain(p) === kept && p.memoEntries === kept, "the chain has " + chain(p) + " entries, want " + kept);
+  check(indexed === (kept > 32 ? kept : 0), "the index has " + indexed + " entries for a chain of " + kept);
+  const index = indexed === 0 ? 0 : 2 * mapBytes + (2 + kept) * mapEntryBytes;
+  const mem = p.control!.mem - start;
+  check(mem === index - 64 * entryBytes, "the lookup changed the count of the memory by " + mem);
+  for (const [k, e] of stay) check(p.memoGet(1, 0, 0, [k]) === e, "the entry under " + String(k) + " is lost");
+  const e = p.memoPut(1, 0, 0, [own], entry());
+  check(p.memoGet(1, 0, 0, [own]) === e, "the entry of this parse is not found");
+}
 `
