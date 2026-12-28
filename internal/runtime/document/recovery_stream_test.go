@@ -1,11 +1,15 @@
 package document_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/document"
+	. "syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/runtime/state"
+	"syntaxir.dev/sxir/pkg/runtime"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
 
@@ -171,6 +175,205 @@ func TestDocumentRecoveryStreamUnits(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// memoryStopOf returns the memory stop that a parse ended with, nil if it ended otherwise.
+func memoryStopOf(err error) *runtime.LimitError {
+	var stop *runtime.LimitError
+	if errors.As(err, &stop) && stop.Kind == runtime.LimitMemory {
+		return stop
+	}
+	return nil
+}
+
+// leastMemoryOf returns the least memory limit under which parse ends without a memory stop.
+func leastMemoryOf(parse func(limit uint64) error) uint64 {
+	lo, hi := uint64(1), uint64(1<<30)
+	for lo < hi {
+		if mid := lo + (hi-lo)/2; memoryStopOf(parse(mid)) != nil {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return hi
+}
+
+// TestDocumentRecoveryStreamMemory checks the memory of the checkpoint in a Document
+// (spec/runtime/parsing.md#memory-limit, spec/runtime/documents.md#recovery), under the least limit
+// at which the parse with recovery off ends, which only the checkpoint passes:
+//   - a valid text still parses: the strict pass drops the checkpoint;
+//   - a text whose strict pass then fails returns the memory stop of the recovery pass, without
+//     starting that pass and without a snapshot, and drops both memos, so that the next parse
+//     evaluates what the first parse of a Document does, which the mutant that keeps them does not;
+//   - the mutant that leaves the checkpoint uncounted releases nothing: its recovery pass, which counts
+//     the records of the strict pass's runs from its start, stops with Requested 0.
+//
+// The value of the repetition is built after its last element, so the count passes the limit at the
+// check at the end of the strict pass.
+//
+// The recovery pass counts the checkpoint too: the least limit at which the parse recovers is larger,
+// by at least the list of its elements, than with the checkpoint uncounted.
+func TestDocumentRecoveryStreamMemory(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build counts no memory")
+	}
+	t.Parallel()
+	const items = 2000
+	c := streamDocCases[1]
+	prog := mustCompile(t, c.grammar)
+	valid, invalid := "h("+ax(items)+")", "h("+ax(items)+"b"+strings.Repeat("a;", 5)+")"
+	for _, b := range docBackends {
+		t.Run(b.String(), func(t *testing.T) {
+			t.Parallel()
+			passes := 0
+			options := func(limit uint64, noRecovery bool, mut state.Tuning) ParseOptions {
+				mut.PassEnd = func(*state.Parser, error) { passes++ }
+				o := docRecovering(b, mut)
+				o.NoRecovery, o.Limits.Memory = noRecovery, limit
+				return o
+			}
+			// first parses text as the first parse of a Document.
+			first := func(text string, limit uint64, noRecovery bool, mut state.Tuning) (*document.Document, error) {
+				d, err := prog.NewDocumentWith("", text, options(0, noRecovery, mut))
+				if err != nil {
+					t.Fatal(err)
+				}
+				passes = 0
+				_, err = d.ParseWith(options(limit, noRecovery, mut))
+				return d, err
+			}
+			least := func(text string, noRecovery bool, mut state.Tuning) uint64 {
+				return leastMemoryOf(func(limit uint64) error {
+					_, err := first(text, limit, noRecovery, mut)
+					return err
+				})
+			}
+
+			limit := least(valid, true, state.Tuning{})
+			if _, err := first(valid, limit, false, state.Tuning{}); err != nil || passes != 1 {
+				t.Errorf("valid text at limit %d: %v in %d passes, want the strict parse", limit, err, passes)
+			}
+
+			limit = least(invalid, true, state.Tuning{})
+			fresh, _ := first(invalid, 0, false, state.Tuning{})
+			for _, mut := range []int{0, state.DocPassStopKeepsMemos} {
+				tune := state.Tuning{DocPassMut: mut}
+				d, err := first(invalid, limit, false, tune)
+				stop := memoryStopOf(err)
+				if stop == nil || passes != 1 {
+					t.Fatalf("mutant %d: invalid text at limit %d: %v in %d passes, want the memory stop after the strict pass", mut, limit, err, passes)
+				}
+				if stop.Limit != limit || stop.Used <= limit || stop.Requested == 0 || stop.Requested > stop.Used || stop.Used-stop.Requested > limit {
+					t.Errorf("mutant %d: memory stop %+v at limit %d", mut, stop, limit)
+				}
+				if s := d.Stats(); s.Strict.Evaluated < items || s.Recovery != (runtime.PassStats{}) {
+					t.Errorf("mutant %d: the stopped parse counted %+v, want its strict pass alone", mut, s)
+				}
+				d.ParseWith(options(0, false, tune))
+				if dropped := d.Stats() == fresh.Stats(); dropped != (mut == 0) {
+					t.Errorf("mutant %d: the parse after the stop counted %+v, the first parse of a Document %+v", mut, d.Stats(), fresh.Stats())
+				}
+			}
+			d, err := prog.NewDocumentWith("", invalid, options(0, false, state.Tuning{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s, err := d.SnapshotWith(options(limit, false, state.Tuning{})); s != nil || memoryStopOf(err) == nil {
+				t.Errorf("snapshot at limit %d: %v, %v; want the memory stop alone", limit, s != nil, err)
+			}
+
+			uncounted := state.Tuning{PassMut: state.PassUncountedCheckpoint}
+			_, err = first(invalid, limit, false, uncounted)
+			if stop := memoryStopOf(err); stop == nil || stop.Requested != 0 {
+				t.Errorf("the mutant that leaves the checkpoint uncounted is not caught: %v in %d passes", err, passes)
+			}
+			both, without := least(invalid, false, state.Tuning{}), least(invalid, false, uncounted)
+			if _, err := first(invalid, both, false, state.Tuning{}); !isRecovered(err) || passes != 2 {
+				t.Errorf("at limit %d: %v in %d passes, want the recovered parse", both, err, passes)
+			}
+			if both < without+8*items {
+				t.Errorf("least memory %d with the checkpoint, %d without", both, without)
+			}
+		})
+	}
+}
+
+// strictStopOf parses d with the options o under the memory limit and returns what the strict pass
+// ended with, or the memory stop of the recovery pass when the strict pass dropped the checkpoint. It
+// ends without a memory stop when the strict pass fits and keeps what the recovery pass needs.
+func strictStopOf(d *document.Document, o ParseOptions, limit uint64) (stop error) {
+	o.Limits.Memory = limit
+	ended := false
+	o.Tune.PassEnd = func(p *state.Parser, err error) {
+		if ended {
+			return
+		}
+		ended, stop = true, err
+		if s := p.RecoveryStop(); s != nil {
+			stop = s
+		}
+	}
+	if _, err := d.ParseWith(o); !ended {
+		return err
+	}
+	return stop
+}
+
+// TestDocumentRecoveryStreamMemoryOrder checks that a Document whose strict pass passes the memory
+// limit releases its recovery memo before the checkpoint: the least limit under which the strict pass
+// keeps the checkpoint is above that of the parse with recovery off by less than the recovery memo,
+// both as the parse counts them. Under that limit the mutant that keeps this memo during the strict
+// pass stops.
+func TestDocumentRecoveryStreamMemoryOrder(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build counts no memory")
+	}
+	t.Parallel()
+	const items = 1000
+	// The memo keeps no result of a rule that can insert, so the items recover by a skip.
+	prog := mustCompile(t, "@start\nrule main = xs:item* #stream $$\nrule item = \"a\" \";\" / (\"c\" \";\") #recover(skip=[^;]* \";\")")
+	const wrong = "cz;"
+	for _, b := range docBackends {
+		// edited returns a Document whose recovery memo holds the items, since the error of its first
+		// text is at the start, and whose text now has its error at the end.
+		edited := func(noRecovery bool, mut int) (*document.Document, ParseOptions) {
+			o := docRecovering(b, state.Tuning{DocPassMut: mut})
+			o.NoRecovery = noRecovery
+			d, err := prog.NewDocumentWith("", wrong+strings.Repeat("a;", items), o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); isRecovered(err) == noRecovery {
+				t.Fatalf("%s: without recovery %v the first text returned %v", b, noRecovery, err)
+			}
+			if err := d.Edit(0, len(wrong), ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Edit(2*items, 2*items, wrong); err != nil {
+				t.Fatal(err)
+			}
+			return d, o
+		}
+		least := func(noRecovery bool) uint64 {
+			return leastMemoryOf(func(limit uint64) error {
+				d, o := edited(noRecovery, 0)
+				return strictStopOf(d, o, limit)
+			})
+		}
+		d, o := edited(false, state.DocPassStrictKeepsRecovery)
+		memo := d.RecoveryHeldBytes()
+		off, kept := least(true), least(false)
+		if kept <= off || kept-off >= memo {
+			t.Errorf("%s: the strict pass keeps the checkpoint from %d bytes on, with recovery off it ends from %d on; the recovery memo counts %d", b, kept, off, memo)
+		}
+		if held := d.RetainedBytes(); held > kept {
+			t.Fatalf("%s: the caches count %d bytes, over the limit %d, so the Document drops the recovery memo before the parse", b, held, kept)
+		}
+		if err := strictStopOf(d, o, kept); memoryStopOf(err) == nil {
+			t.Errorf("%s: the mutant that keeps the recovery memo is not caught: %v", b, err)
 		}
 	}
 }

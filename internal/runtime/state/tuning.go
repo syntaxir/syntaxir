@@ -276,6 +276,9 @@ const (
 	// DocPassStrictIndex lets a recovery pass's read of the strict memo of a Document go on past the
 	// entries that it compares and read the index of the position.
 	DocPassStrictIndex
+	// DocPassStopKeepsMemos keeps both memos of a Document when a parse returns the memory stop of its
+	// recovery pass because the strict pass dropped the checkpoint (Parser.RecoveryStop).
+	DocPassStopKeepsMemos
 )
 
 // HandoffStats is what the hand-off of the strict pass's entries to the recovery pass of a batch

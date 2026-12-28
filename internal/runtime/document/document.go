@@ -278,13 +278,20 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 	d.stats = runtime.ParseStats{}
 	executionStarted = true
 	n, err = active.Run(p, d.back, d.start)
+	if _, failed := err.(*value.SyntaxError); failed && d.recovery != nil && !p.Aborted {
+		// The check at the end of a strict pass that the recovery pass follows
+		// (spec/runtime/parsing.md#checks-and-interruptions), while the pass still holds the checkpoint:
+		// a count above the memory limit releases it, as at any check of the pass.
+		c.Check()
+	}
 	if f := o.Tune.PassEnd; f != nil {
 		f(p, err)
 	}
 	if o.Tune.DocPassMut == state.DocPassCaptureKeepsRecovery {
 		c.SetRelease(nil)
 	}
-	if strictErr := d.fallsBack(p, err); strictErr != nil {
+	strictErr, err := d.fallsBack(p, err)
+	if strictErr != nil {
 		// The recovery pass reads its memo and releases none of its entries. A parse that the
 		// strict pass decides keeps the release through the publication of its outcome and the
 		// capture of a snapshot, which read no recovery memo either.
@@ -385,13 +392,24 @@ func (d *Document) parseWithCapture(o state.ParseOptions, capture func(*state.Pa
 
 // fallsBack returns the syntax error of the strict pass that ended on p with err when the recovery
 // pass follows it: the Document has recovery enabled, and the pass failed with a syntax error,
-// which is no stop of the parse (state.Parser.Aborted). It returns nil otherwise.
-func (d *Document) fallsBack(p *state.Parser, err error) *value.SyntaxError {
+// which is no stop of the parse (state.Parser.Aborted). It returns nil otherwise, and the error of
+// the parse: err, or the memory stop of the recovery pass when the strict pass dropped the checkpoint
+// that this pass would resume from (state.Parser.RecoveryStop). That stop ends the parse as one in the
+// recovery pass does, so it marks p stopped: the Document drops both memos, although the strict pass
+// completed, and publishes no snapshot (spec/runtime/documents.md#recovery).
+func (d *Document) fallsBack(p *state.Parser, err error) (*value.SyntaxError, error) {
 	if d.recovery == nil || p.Aborted {
-		return nil
+		return nil, err
 	}
 	e, _ := err.(*value.SyntaxError)
-	return e
+	if e == nil {
+		return nil, err
+	}
+	if stop := p.RecoveryStop(); stop != nil {
+		p.Aborted = p.Tuning().DocPassMut != state.DocPassStopKeepsMemos
+		return nil, stop
+	}
+	return e, err
 }
 
 // newPassParser returns the parser of a pass of a parse with the options o on the memo pm, run by

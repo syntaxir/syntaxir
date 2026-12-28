@@ -50,6 +50,10 @@ func (d *Document) RecoveryMemo() *state.MemoTable {
 	return d.recovery.memo
 }
 
+// RecoveryHeldBytes returns what the recovery memo and its stacks add to RetainedBytes, as the memory
+// count of a parse has them.
+func (d *Document) RecoveryHeldBytes() uint64 { return d.recovery.heldBytes() }
+
 // RecoveryRuns returns the run records of the recovery memo, or nil.
 func (d *Document) RecoveryRuns() map[state.RunKey]*state.RunRecord {
 	if d.recovery == nil {
