@@ -180,16 +180,15 @@ with the list of all the hypotheses of the theorem.
    reads a capture, or the beginning of a line or of the input, that comes
    before its end. *A path that the comparison ends* treats the
    activations beyond such an end for a cycle with one leader; a cycle
-   with more than one leader and what that claim leaves aside remain,
-   without an example. *Hypothesis:* (H2e) and (H2f) of
-   [Open Steps](#open-steps), for the activations beyond such an end.
+   with more than one leader remains, without an example. *Hypothesis:* (H2e)
+   of [Open Steps](#open-steps), for the activations beyond such an end.
 3. **An ended path inside a word** (the same claim).
    `main = X $$ / "?" U "?" U` with `R = "n" / M X "*"`,
    `X = "aa" U ")" / R "+"`, `M = "a" / ""`, `U = V V` and `V = [-a]*`
    costs in proportion to $k^2$ on `a` $k$ times and `n`. Condition 2
    refuses it: a word of the alternative does not exclude an ended path
    once the path has consumed a character of the word. What remains is
-   as in case 2. *Hypothesis:* (H2e) and (H2f) as in case 2.
+   as in case 2. *Hypothesis:* (H2e) as in case 2.
 4. **A cut turn that is a growing unit of the leader** (Lemma 4, *Fresh
    roots at the position of a growth*).
    `R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"` with `U = V V`,
@@ -8945,9 +8944,13 @@ when none of them can begin with a character with which $A_j$ can begin, and
 when none of them can consume input or $A$ depends on nothing before the end of
 $a_j$, in the sense above.
 Let $\gamma$ be a successful activation of $\sigma$ at $q$ in the first
-step, let nothing that the step evaluates before $\gamma$ hold a successful
-activation of $\sigma$ at $q$, and let the one before $\gamma$, $\beta$,
-lie in $A$, with $A$ the abandoned unit $w$ of the restarts for the pair.
+step, let $\beta$ be an earlier one that lies in $A$, with $A$ the abandoned
+unit $w$ of the restarts for the pair, and let no evaluation of a symbol in
+$A$ that holds $\beta$ have a counterpart on the path to $\gamma$: an
+evaluation of the same symbol in the step, at the same position and with the
+same steps, that ends before $\gamma$ starts. This holds when $\gamma$ is the
+first successful activation of $\sigma$ at $q$ in the step, since such a
+counterpart would hold one at the place of $\beta$.
 Let the cycle have one leader. $\gamma$ lies **beyond** an end $\rho$
 when it lies in the evaluation of $A$ that the body of $\rho$ makes next,
 or anywhere in $\rho$ when $\rho$ calls the leader.
@@ -8955,7 +8958,9 @@ or anywhere in $\rho$ when $\rho$ calls the leader.
 1. Let the step evaluate an ended path $\pi$ from $p$ down to the call
    $\rho$ where it ends, and let $\gamma$ start after $\rho$ starts. Then
    $\rho$ is an end at $a_j$, where $a_1, \ldots, a_j$ are the calls that
-   the comparison of $\pi$ with $A$ removes.
+   the comparison of $\pi$ with $A$ removes, and $A$ does not commit by
+   deciding its continuations: it is committing for every path that the
+   comparison compares with it by case 1, 3 or 4 of the cases above.
 2. Let $\rho$ be an end at $a_j$ and $\gamma$ start after $\rho$ starts, and
    write $t = u_j$. Then $\beta$ lies in $A_j$, the character at $t$ is a
    first character of $A_j$, and an evaluation from $t$ of one of $a_1,
@@ -8983,14 +8988,13 @@ or anywhere in $\rho$ when $\rho$ calls the leader.
    and takes its steps there. And when $E$ is an ended path and $\gamma$
    lies beyond the call where it ends, that call is an end at $a_{\max(i,
    j)}$.
-5. So let $\gamma$ lie beyond an end $\rho$ at $a_j$, in the first step of
-   every growth that holds it and starts at or inside $\rho$. Then $\gamma$
-   lies in a call that $A$ evaluates at the same position with the same
-   steps, in $A_j$, unless one of the paths that the step evaluates from
-   $\rho$ down to $\gamma$ is one for which $A$ is committing by deciding it
-   (case 6 of the cases above), or $\gamma$ is of the second kind of 3. In the
-   first case, when the parse memoizes the rule of $\sigma$, $\gamma$ is not
-   fresh.
+5. So let $\gamma$ lie beyond the end $\rho$ at $a_j$ of 1, in the first step
+   of every growth that holds it and starts at or inside $\rho$, and let the
+   part of the body of the rule of $A$ before $A$ make no left call of the
+   cycle. Then $\gamma$ lies in a
+   call that $A$ evaluates at the same position with the same steps, in $A_j$,
+   and when the parse memoizes the rule of $\sigma$, $\gamma$ is not fresh; or
+   $\gamma$ is of the second kind of 3.
 6. The fresh activations of $\sigma$ at $q$ of the second kind of 3 number,
    over the whole of $\mathcal{R}$, at most a constant times the other fresh
    activations of $\sigma$ at $q$.
@@ -8998,9 +9002,9 @@ or anywhere in $\rho$ when $\rho$ calls the leader.
 *Proof.* 1\. The step evaluates the symbols of $\pi$ in order, and the
 first $j$ of them are $a_1, \ldots, a_j$, each with the result and the
 steps that it has in $A$ (the proof of the claim above), so they end at
-$u_j$ in the step too. Their evaluations in the step come before $\gamma$,
-so none holds a successful activation of $\sigma$ at $q$, and neither do
-those in $A$: $\beta$ lies in $A_j$, and $q \ge u_j$. The input from $u_j$
+$u_j$ in the step too. Their evaluations in the step end before $\gamma$
+starts, on the path to it, so by the hypothesis on $\beta$ those in $A$ do not
+hold $\beta$: $\beta$ lies in $A_j$, and $q \ge u_j$. The input from $u_j$
 to the end of $\beta$ is consumed in $A_j$, or inside a lookahead of it, so
 the character at $u_j$ is a first character of $A_j$. $A$ is committing
 for $\pi$, so none of $a_1, \ldots, a_j$ can begin with a character with
@@ -9020,13 +9024,20 @@ after those that it passes alike, since $\beta$ lies in none of them, the
 evaluation of each in the step taking its steps before $\gamma$. The step
 passes every symbol of $\pi$, so it gets past the parting, and so does
 $A$, which reaches $\beta$ beyond the symbols passed alike (the proof of
-*Direct activations*); this contradicts *Decisive symbols*. So in each
-case that holds, $\rho$ is made at $u_j$.
+*Direct activations*); this contradicts *Decisive symbols*. So $A$ does not
+decide $\pi$. A unit commits by deciding only when it decides every one of its
+continuations; one that decides some of them and commits against the others in
+the other ways does not ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). $\pi$ is one of the
+paths that condition 2 compares with $A$, so $A$ commits for none of them by
+deciding it. Case 5 is not theirs either: they take the place of the path that
+enters the growth again. This leaves the cases 1, 3 and 4 for each of them,
+$\pi$ included, where $\rho$ is made at $u_j$.
 
 2\. The step has evaluated $a_1, \ldots, a_j$ before $\rho$ with the steps
-that they take in $A$, and none of those evaluations holds a successful
-activation of $\sigma$ at $q$, so $\beta$ lies in $A_j$, and as in 1 the
-character at $t$ is a first character of $A_j$. None of $a_1, \ldots, a_j$
+that they take in $A$, on the path to $\gamma$, so by the hypothesis on
+$\beta$ it lies in $A_j$, and as in 1 the character
+at $t$ is a first character of $A_j$. None of $a_1, \ldots, a_j$
 can begin with it. An evaluation of one of them from $t$ that consumed
 input, or that held a successful activation of a scanning source, which
 starts at or after $t$ and consumes input, would consume the character at
@@ -9127,9 +9138,9 @@ it has in $E$ the result and the steps that it has in $A$, as the shared
 calls of the claim above. So they end at $u_i$, and when one of them holds
 $\gamma$, it is as the statement says. From $u_i$ the rest of $E$ and $A_i$
 start at one position. When the rest of $E$ holds $\gamma$, or $\gamma$ lies
-beyond its end, no evaluation of $a_{j+1}, \ldots, a_i$ holds a successful
-activation of $\sigma$ at $q$, so $\beta$ lies in $A_i$, and the arguments
-of 1 apply to $A_i$ and the rest of $E$ from $u_i$: the rest of $E$ holds no
+beyond its end, the evaluations of $a_{j+1}, \ldots, a_i$ in $E$ end before
+$\gamma$ starts, so by the hypothesis on $\beta$ it lies in $A_i$, and the
+arguments of 1 apply to $A_i$ and the rest of $E$ from $u_i$: the rest of $E$ holds no
 successful activation of $\sigma$ at $q$, and an ended $E$ consumes nothing
 after $a_i$ down to its end. So when $E$ is ended and $\gamma$ lies beyond
 the call where it ends, that call is made at $t = u_j$ when $i \le j$ and at
@@ -9152,7 +9163,10 @@ call of the leader. A path that reaches $A$ again or a call of the leader
 before it examines input is not compared: the first holds $\gamma$ only in
 an evaluation of $A$ at $t$, to which 3 and its proof apply, and the second
 reads the seed of the first step, which fails. Otherwise the comparison
-follows $E$. When it follows $E$ down to $\gamma$, 4 gives the statement.
+follows $E$, a path of the bodies of the cycle from the call of the leader as
+those from $p$ are, so $A$ is committing for it by case 1, 3 or 4, by 1, and 4
+applies. When the comparison follows $E$ down to $\gamma$, 4 gives the
+statement.
 When it ends $E$ before $\gamma$, $\gamma$ lies beyond the call where it
 ends, which is an end, by 4, with fewer ends inside it. Let $\gamma$ lie in
 a call $\hat{c}$ that $A$ evaluates at the same position with the same
@@ -9231,11 +9245,34 @@ called at the `c`, where `W` scans the rest: 17680, 65344 and 250752 units for $
 = 100, 200 and 400. The comparison removes `T`, which can consume the `-`, and the
 predicate reads a capture that holds it, so the grammar fails condition 2.
 
-The claim leaves open a path that the first step of a growth started at
-an end evaluates and that $A$ decides: the two start at different
-positions there, and *Decisive symbols* compares paths from a common
-start. A later step of such a growth is placed by *Fresh roots at the
-position of a growth* and the next claim, as a later step of $G$ is, and a
+*Decisive symbols* compares paths from a common start, so it says nothing of a
+path that $A$ decides and that a growth started at an end evaluates from a
+later position, and such a path can cost more than linear time. By 1 there is
+none where condition 2 holds. In
+
+```sxir
+@start
+rule main = X $$ / "?" T "?" T / "?" U "?" U
+rule R = "n" / T X "*" / "c" X "y"
+rule X = T U ")" / R "+"
+rule T = "-" / &"-"
+rule U = "c" V V
+rule V = [-c]*
+```
+
+the alternative `T U ")"` parts from the path `"c" X "y"` at its first symbol,
+where `T` examines `-`. On `-c` $k$ times and `n`, the alternative at 0 scans
+the rest in `U` and fails at `n`. The first step of the growth of `R` at 0
+evaluates `T` and reaches the alternative again at 1, where `T` fails, and the
+growth of `R` that starts at 1 takes the path `"c" X "y"`, which reaches the
+alternative at 2. So `U` scans the rest from every second position: the parse
+takes 11609, 43209 and 166409 units for $k$ = 100, 200 and 400. But the
+alternative does not part from the ended path, which is `T` alone. So it does
+not commit by deciding; since `T` can match nothing, the alternative can begin
+with `c`, as the path does, and the grammar fails condition 2.
+
+A later step of a growth that starts at an end is placed by *Fresh roots at
+the position of a growth* and the next claim, as a later step of $G$ is, and a
 cycle with more than one leader stays open here as in the claims above.
 
 These claims do not treat an activation in a later step of $G$. One that
@@ -19640,7 +19677,7 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2) and (H4) to (H6), of which (H2) is in ten
+lemmas under the hypotheses (H2) and (H4) to (H6), of which (H2) is in nine
 parts. Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
@@ -19649,7 +19686,7 @@ each of them and what is not; a part that they record as proved is no
 hypothesis.
 
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts (H2a) to (H2f) and (H2h) to (H2k) below, and
+  hypothesis is in the parts (H2a) to (H2e) and (H2h) to (H2k) below, and
   its frame is proved. Let $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
@@ -19750,13 +19787,8 @@ hypothesis.
   comparison ends*, whose number 6 of that claim bounds by a constant times that
   of the other fresh roots at $q$. That claim proves it
   for a cycle with one leader when the part of the body of $X$ before $A$ makes
-  no left call of the cycle, the case that (H2c) leaves out, apart from (H2f).
-  No example is known:
+  no left call of the cycle, the case that (H2c) leaves out. No example is known:
   condition 2 refuses the grammars of cases 2 and 3.
-- (H2f) *A path that the alternative decides at such an end* (step 1).
-  The conclusion of (H2e), in a cycle with one leader, when the call at
-  the end of the path starts a growth and $A$ decides, in the first step
-  of that growth, the path that the step follows. No example is known.
 - (H2h) *First activations in the first growths of the keys* (step 4).
   Let $\mathcal{P}$ be the parse of the same grammar and input that
   keeps no record, resumes no run and, inside a growth, answers no call
@@ -20037,9 +20069,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    the comparison ends* shows that an activation beyond such an end is
    no fresh root or one of a kind whose number the others bound, in a
    cycle with one leader, for an alternative with no left call before it
-   in its rule, apart from a path that the
-   alternative decides in the first step of a growth started at the
-   end. No
+   in its rule. No
    activation follows a read of the seed in a step of that growth (*No
    scanning source after a call of the cycle*). Nor is
    the count shown for the activations of the reference parse whose
