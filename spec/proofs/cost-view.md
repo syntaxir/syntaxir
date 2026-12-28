@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-28
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -157,9 +157,14 @@ The parses are those that the classes of
 missing-token insertion, which is outside the classes, and stopped by no limit.
 A parse of a [Document](../runtime/documents.md) and a stream are covered at the
 end of the theorem. The cost is that of the [Linear Cost](linear-cost.md)
-proof: the walks of run sites are counted without their records, as that proof
-counts them, and the records of scan sites add at most two steps for each walk
-(Lemma 5 of [Run Sites](run-sites.md#lemma-5-cost-of-scan-records)).
+proof, with the walks of run sites and of scan sites counted without their
+records. The records add to a parse no compute unit, and of steps at most a
+constant for each iteration that it evaluates: those of (R3) of that proof
+for run sites, and for scan sites the lookups and stores of claim 1 of
+[Lemma 5](run-sites.md#lemma-5-cost-of-scan-records) and the moves of
+[Lemma 9](run-sites.md#lemma-9-shared-elements-of-scan-sites) of the Run Sites
+proof. The count of the records in $G$, (R2) of the Linear Cost proof, is not
+used here: the comparison is with a parse of the view that keeps none.
 
 **What is not covered.** An action of $G$ that reads a reshaped value, through a
 capture or the value of a rule, reads another shape than the classifier sees in

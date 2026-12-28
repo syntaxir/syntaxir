@@ -1,6 +1,6 @@
 # Run Sites
 
-Arata Furukawa · Last revised 2026-11-22
+Arata Furukawa · Last revised 2026-12-28
 
 This proof covers the records of [run sites](../runtime/parsing.md#run-sites).
 A reused record gives what the rest of the walk would have given, in the
@@ -10,7 +10,11 @@ once the site keeps records (Lemma 2). A walk of a site that is not hot costs
 its length, and those lengths add up to the input plus a constant per walk
 (Lemma 3). The walks again from one start of a run site free of the
 environment with no minimum, whose element costs a constant, take its record
-after a constant number of them (Lemma 7). It extends the [Skip Runs](skip-runs.md) proof, whose definitions
+after a constant number of them (Lemma 7). It also covers the stride records of
+[scan sites](../runtime/parsing.md#scan-sites): they are exact (Lemma 4), and the
+walks of a scan site test the characters of the input a number of times linear in
+the input and the number of walks, in every order of their starts (Lemma 5).
+It extends the [Skip Runs](skip-runs.md) proof, whose definitions
 of outcomes, ranges, slots and walks it uses. It differs from that proof where a
 run site differs from a skip-run site: the element calls rules, captures,
 builds values, recovers errors, reads and binds variables, and the walks of a
@@ -373,9 +377,12 @@ sites, in every kind of parse they run, and the generated parsers:
 ## Scan Sites
 
 This section covers the records of [scan sites](../runtime/parsing.md#scan-sites). Lemma 4 is the
-exactness of a reused record, Lemma 5 bounds what the records add to the cost of a parse, and Lemma 6
-bounds the walks again from one start. Lemma 7 bounds those of a run site, and Lemma 8 what evaluating
-a scan-only rule, whose sites are of either kind, again at one position costs.
+exactness of a reused record. Lemma 5 bounds the tests that the walks of a site make together, in
+every order of their starts, and what the records add to each walk. Lemma 6 bounds the walks again
+from one start. Lemma 7 bounds those of a run site, and Lemma 8 what evaluating a scan-only rule,
+whose sites are of either kind, again at one position costs. Lemma 9, whose proof uses Lemma 4
+alone, covers the sequence of elements that the lists of a run share, and bounds what moving it
+costs.
 
 **Setting.** A scan site $\sigma$ repeats a character class $C$ (or any character) without an upper
 bound, with minimum $c_{\min}$, in a rule that calls no rule; it is neither a site of a skip run nor
@@ -385,151 +392,263 @@ whatever the rule has around $\sigma$. So an iteration reads the one character a
 nothing else, and no state of the parse outside the input and the position changes what it gives.
 What the rule does around $\sigma$ (a capture or label of it, an action that reads its list, a
 predicate, a lookahead, an attribute) runs after the walk or before it and sees only what the walk
-gives, so it is evaluated as without records once the walk gives the same. Positions are in the unit of the input
-(characters, or bytes when the unit is bytes), and a character of the input takes one or more units.
-For a position $r$ let $\mathrm{end}(r)$ be the least position $q \ge r$ at which the input holds no
+gives, so it is evaluated as without records once the walk gives the same. A parse with
+missing-token insertion keeps no records, so assume it inserts none. A repetition that a
+[document](../runtime/documents.md) resumes neither looks up nor makes records, so it is no walk of
+$\sigma$ below. If it moves the furthest end of a hot state or turns the state hot, other walks only
+find the site hot sooner, which the proofs below allow.
+
+Positions are in the unit of the input (code points, or bytes when the unit is bytes), and $n$ is
+the length of the input in that unit. A character takes one or more units. The input is decoded in
+one way into characters, an invalid byte being one character of one unit, and a **boundary** is a
+position between two characters, or the start or the end of the input. Every walk starts at a
+boundary, since the parse reaches no other position, so the walks through one part of the input read
+the same characters there.
+
+For a boundary $r$ let $\mathrm{end}(r)$ be the least boundary $q \ge r$ at which the input holds no
 character of $C$ (the end of the input counts as such a position). The walk of $\sigma$ from $r$
-matches the characters that begin at $r, \dots, \mathrm{end}(r)$, up to $q = \mathrm{end}(r)$, and
-nothing else. Define $\mathrm{Rest}(r)$ as the tuple of
+matches the characters between $r$ and $q = \mathrm{end}(r)$, and nothing else. Define
+$\mathrm{Rest}(r)$ as the tuple of
 
 - the end $q = \mathrm{end}(r)$, a position,
-- the number $k$ of characters matched (the iterations that succeed), which equals $q - r$ only when
-  every character takes one unit,
-- the examined range, which ends at the furthest position that an iteration examined: just after the
-  character at $q$ (or at the end of the input), since the iteration that fails at $q$ looks at that
-  character and no later one, or further when an earlier iteration read an invalid byte of a
-  bytes-unit input together with the bytes that follow it. It is a function of $r$ and the input too,
-  and a record holds it whole, which the iteration at $q$ alone does not give,
-- the elements: one value for each of the $k$ characters, which depends on the character and its
+- the number $k(r)$ of characters matched (the iterations that succeed), which equals $q - r$ only
+  when every character takes one unit,
+- the examined end: the furthest position that an iteration from $r$ on examines. It is just after
+  the character at $q$ (or at the end of the input), since the iteration that fails at $q$ looks at
+  that character and no later one, or further when an earlier iteration read an invalid byte of a
+  bytes-unit input together with the bytes that follow it. It is a function of $r$ and the input,
+  which the iteration at $q$ alone does not give, and it can be less for a later $r$ of the same run,
+- the elements: one value for each of the $k(r)$ characters, which depends on the character and its
   position alone,
 - the failure of the iteration at $q$: the expectation of $C$ at $q$.
 
-$\mathrm{Rest}(r)$ is a function of $r$ and the input alone, by the setting. A parse with missing-token
-insertion keeps no records, so assume it inserts none. The record holds $q$ and $k$ as separate fields,
-so nothing below derives one from the other.
+$\mathrm{Rest}(r)$ is a function of $r$ and the input alone.
 
-**Silence.** A lookahead only silences the expectations that a failed iteration reports
-(`Expect` returns when `Silent` is positive). The walk puts none of them into the record, and
-$\mathrm{Rest}(r)$ does not depend on them, so a walk in a lookahead and a walk outside it that begin
-at $r$ make equal records. This is why a site keeps one table of records for both (the hot state is kept
-apart for each, and decides only which walks look).
+**Crossings.** $T = 16$ is a number of characters and $S = 16$ a number of position units. Let a walk
+of $\sigma$ from $s$ match at least $T$ characters. Its **first crossing** $f(s)$ is the boundary
+after its $T$-th character. Its other crossings are its **stride crossings**: the boundaries $c$
+with $f(s) < c \le \mathrm{end}(s)$ such that a multiple of $S$ lies in $(b, c]$, where $b$ is the
+boundary before $c$. A walk that matches fewer than $T$ characters has no crossing. Three facts
+follow.
+
+- **(X1)** The crossings of a walk are a function of its start and the input, so two walks from one
+  start have the same ones.
+- **(X2)** Let two walks start at $s < s'$ in one run of the class, so that
+  $\mathrm{end}(s) = \mathrm{end}(s')$, and let both match at least $T$ characters. Then
+  $f(s) < f(s')$, and the crossings of the two after $f(s')$ are the same. For a boundary
+  $c > f(s')$ lies after both first crossings, and whether it is a stride crossing depends on $c$,
+  the boundary before it and $S$. The first crossing $f(s')$ itself is a crossing of the walk from
+  $s$ only if a multiple of $S$ lies in $(b, f(s')]$ for the boundary $b$ before it.
+- **(X3)** A walk matches at most $S$ characters from one of its crossings to the next, or from its
+  last one to its end. Let $c$ be the crossing and $mS$ the least multiple of $S$ above $c$. The next
+  crossing is the first boundary at or past $mS$, so every character between the two starts at a
+  position in $[c, mS)$, which has at most $S$ positions, and no two characters start at one position.
+  If the run ends before that boundary, the same count holds for the characters up to its end.
+
+**Walks.** A walk of $\sigma$ tests its first $T$ characters as an ordinary repetition, and ends as
+one if a test fails there. When it has matched $T$ characters:
+
+- If the site is not hot, the walk goes on as an ordinary repetition. When it ends, it is **noted**:
+  the site turns hot if at least $T$ position units of the walk lie below the furthest end $F$ of the
+  walks noted before, and otherwise $F$ becomes the larger of $F$ and the end of the walk.
+- If the site is hot, the walk looks up the record of its first crossing and then of each stride
+  crossing that it reaches. If there is none, the walk **misses** the crossing and goes on. If there
+  is one, the walk **takes** it: it moves to the recorded end, adds the recorded number of characters
+  to its own, examines the input up to the recorded examined end, and makes one more test, at the
+  recorded end; it looks nothing up after that. When the walk ends, it stores a record for each
+  crossing that it missed, except those below the base that a stream or a parse from a reader has
+  committed. A walk that commits as it goes drops the crossings that it noted below the base when it
+  notes the next one, and keeps the end of the input that it examined before them.
+
+The record of a crossing holds an end, a number of characters, an examined end and, where the
+walk builds values, its elements, as the last ones of a sequence that records share (Lemma 9). It
+holds no expectation. The ends and the numbers of characters are separate fields, so nothing below
+derives one from the other. Whether a walk ends with fewer characters than $c_{\min}$ is decided
+after this, from its number of characters, and the walk notes or stores in either case.
+
+**Tables.** The site has one table of records for the walks that build values and one for those that
+do not. Each serves the walks inside lookaheads and those outside them. A lookahead only silences the
+expectations that a failed iteration reports, the walk puts none of them into a record, and
+$\mathrm{Rest}(r)$ does not depend on them, so walks inside and outside a lookahead make equal
+records. Whether the site is hot, with its furthest end, is kept apart for the walks inside and
+outside lookaheads, and is one state for the walks that build values and those that do not. So a site
+has two **hot states**, each of which only turns on, and the walks of one **mode**, one of the four
+pairs of whether a walk is inside a lookahead and whether it builds a value, use one hot state and one
+table.
+
+**Base.** A stream and a parse from a reader drop the records of the crossings below their base. No
+walk that starts later starts below it, and a walk in progress is past it, so no walk looks up a
+crossing below the base ([Reader Input](reader-input.md#corollary-no-record-below-a-commit-point-is-taken)
+for a parse from a reader). A record that is dropped, or not stored, for this reason is one that no
+walk would look up. No other record is dropped or replaced during the parse.
 
 ## Lemma 4 (Exactness of Scan Records)
 
-Every record stored by $\sigma$ at $s$ equals $\mathrm{Rest}(s)$ without the failure, which a walk
-that takes the record derives again. A walk that takes the record at its $T$-th iteration ends where the
-walk that went on from there would end, with the same outcome, farthest failure and expectations,
-examined range, count and elements. No node that a record holds is changed after the record is made.
+Every record stored by $\sigma$ at a crossing $c$ equals $\mathrm{Rest}(c)$ without the failure, which
+a walk that takes the record derives again. A walk of $\sigma$ from any start that takes a record, at
+its first crossing or at a stride crossing, ends where the walk that went on from there would end,
+with the same outcome, farthest failure and expectations, examined range, count and elements. No node
+that a record holds is changed after the record is made.
 
-*Proof.* A walk of $\sigma$ that began at $s$ stores a record when it ends at $q$ after it matched at
-least $T$ characters, and only if the input it examined, up to just after $q$, is available (the parse
-has all of its input, or that range lies in the part of a stream that is loaded; the input is filled up
-to each character before it is examined, so the second always holds unless the input has ended, and the
-test only guards that). The iterations it ran are those of the definition, so the record holds
-$q = \mathrm{end}(s)$, the count $k$ of characters it matched (not $q - s$), the range it examined (the
-first $T$ iterations and the rest, whose union is the range of $\mathrm{Rest}(s)$) and the elements it
-built, which are $\mathrm{Rest}(s)$'s. The availability condition makes $q$ the same on any longer prefix
-of a stream: the character at $q$ is in the loaded input, so it is not in $C$ whatever follows. This
-proves the first claim.
+*Proof.* By induction on the order in which the walks of $\sigma$ end. Walks of $\sigma$ do not nest,
+since an iteration calls nothing, so the records that a walk finds were stored by walks that ended
+before it began, and are exact by the induction hypothesis.
 
-A walk that began at $s$ and has matched $T$ characters is at $s'$, the position after those
-characters, and would go on to match the remaining $k - T$ characters and fail at $q$. Taking the record
-moves the position to $q$, examines the recorded range and sets the count to $k$ and the elements to the
-record's, which hold the first $T$ iterations' as well; they equal those the walk had built (the same
-characters at the same positions). The count is the stored $k$, which is the number of characters in
-$[s, q)$, so it is the count of the walk that went on, in every unit; no position is subtracted from
-another. The loop then runs the iteration at $q$, which fails there with the expectation of $C$ at $q$,
-or at the end of the input with that of the end, and examines that character: the outcome, farthest
-failure and expectations of the walk that went on. Examined ranges only grow, so touching the recorded
-range and then that of the iteration at $q$ gives the range of the walk that went on. The check of the
-minimum uses the count $k$. The walk that went on and the walk that took the record leave the same
-result.
+*A walk that takes a record.* Let a walk from $s$ take the record of the crossing $c$, having matched
+$j$ characters, those between $s$ and $c$. If it went on, it would match the $k(c)$ characters between
+$c$ and $\mathrm{end}(c) = \mathrm{end}(s)$, build the elements of $\mathrm{Rest}(c)$ for them, examine
+input up to the examined end of $\mathrm{Rest}(c)$, and fail at $\mathrm{end}(c)$. All of this is
+$\mathrm{Rest}(c)$, a function of $c$ and the input, and depends on $s$ in nothing. With the record,
+which is exact, it moves to $\mathrm{end}(c)$, has the count $j + k(c) = k(s)$ and examines up to the
+same end. No position is subtracted from another, so the count is right in every unit. Its elements
+are the $j$ that it built and then those of $\mathrm{Rest}(c)$ (Lemma 9). The test at
+$\mathrm{end}(c)$ fails there with the expectation of $C$, or at the end of the input with that of the
+end, and examines that character, which the recorded examined end covers. So the outcome, the farthest
+failure, the expectations and the examined range are those of the walk that went on, and the check of
+the minimum reads the same count.
 
-It remains that a node a record holds is not changed. The elements are nodes that the repetition made
-for the characters, and a rule changes a node only if the node is still fresh when it receives it as
-the value of its body, to label it or to attach captures; a node that the rule that made it may still
-change is final before another holder can see it, as the elements of the records of run sites are
-([Run Sites](../runtime/parsing.md#run-sites)). A walk marks every element final when it stores its record, before any other
-walk can reach the record, and a walk that takes a record gets elements that are final already. The
-element of a scan site is never the value of a rule body in any case: an iteration has no capture and
-no action, so the value that the walk gives is the list node that it makes, and what the rule makes of
-it is that list, a node that holds it, or the value of an action, which reads the elements and changes
-none of them; a capture of the list attaches to the list or to a node around it, never to an element. The list node is new for each walk (it is the node a rule labels) and holds the
-shared elements as children only. The same holds for the list node that a walk of a scan site makes at its end: it is made after the elements
-are marked, and shares nothing else. So the lists of two walks share nodes that nothing changes, and the
-sharing changes no list.
+*A walk that stores records.* Let the walk from $s$ end, after it took a record or not. By the
+above it ends at $q = \mathrm{end}(s)$ with the count $k(s)$. For a crossing $c$ that it missed, it had
+matched $j$ characters at $c$, so there are $k(s) - j = k(c)$ characters between $c$ and $q$, and it
+stores that number and the end $q = \mathrm{end}(c)$. The examined end that it stores is the furthest
+of what it examined after it reached $c$: by its own tests from $c$ on, by the record that it took, if
+it took one, and by the last test. The tests before $c$ are left out. The record that it took, at a
+crossing $c' > c$, is exact, so the ends examined from $c'$ on are those of $\mathrm{Rest}(c')$, and
+with its own tests between $c$ and $c'$ they are those of $\mathrm{Rest}(c)$. The elements are those of
+$\mathrm{Rest}(c)$ by Lemma 9.
+
+In a stream, the walk stores only if the input that it examined is loaded or the input has ended. The
+input is filled up to each character before it is examined, so this always holds, and the test only
+guards it. Then the character at $q$ is loaded and is not in $C$ whatever follows, or the input ends
+at $q$, so the record is that of the whole input. This proves the first two claims.
+
+*Nodes.* The elements are nodes that the repetition made for the characters, and a rule changes a
+node only if the node is still fresh when it receives it as the value of its body, to label it or to
+attach captures; a node that the rule that made it may still change is final before another holder can
+see it, as the elements of the records of run sites are ([Run Sites](../runtime/parsing.md#run-sites)).
+A walk makes an element final when it places the element in a sequence, before any other walk can reach
+it, and the elements that a walk gets from a record are final already. The element of a scan site is
+never the value of a rule body in any case: an iteration has no capture and no action, so the value
+that the walk gives is the list node that it makes, and what the rule makes of it is that list, a node
+that holds it, or the value of an action, which reads the elements and changes none of them; a capture
+of the list attaches to the list or to a node around it, never to an element. The list node is new for
+each walk (it is the node a rule labels) and holds the shared elements as children only. So the lists of
+two walks share nodes that nothing changes, and the sharing changes no list.
 
 Last, the sharing across [document](../runtime/documents.md) parses. The records are in the tables of
 one parse and are dropped with it; no record is carried to the next parse. What persists is a tree,
-whose lists may share elements. A parse after an edit places a reused tree under a shift and changes
-no node of it ([Shifts](../runtime/documents.md#work-of-a-document-parse)), and a backend that copies a
-reused value instead makes new nodes, so no node that two lists share is written. Both lists cover the
-same range, as the walks began at one position and ended at one, so the shift that an edit gives to the
-one is the shift it gives to the other (the nodes of a reused result shift together; an edit never falls
-inside the input that a reused result examined), and a copy that keeps the sharing of the value keeps
-it within each copy. The same sharing of elements between lists already happens for the nodes that rule
-memo entries and the records of run sites share. $\square$
+whose lists may share elements, and lists of walks from different starts of one run share the elements
+of the part that both cover. A parse after an edit places a reused tree under a shift and changes no
+node of it ([Shifts](../runtime/documents.md#work-of-a-document-parse)), and a backend that copies a
+reused value instead makes new nodes. So no node that two lists share is written, whatever the shift
+of each. An edit can leave one of the two lists reused and the other not, as when it falls between
+their starts: the one that is reused reads its elements under its own shift, and the other is built
+again. The same sharing of elements between lists already happens for the nodes that rule memo entries
+and the records of run sites share. $\square$
 
-Which positions have records, and the hot state of the site, decide only which walks find a record,
-never what a record holds, so none changes the result of a parse. A record is looked up and made only
-when no [document](../runtime/documents.md) run resumes the repetition, and the records last for one
-parse.
+Which crossings have records, and the hot state of the site, decide only which walks find a record,
+never what a record holds, so none changes the result of a parse.
 
 ## Lemma 5 (Cost of Scan Records)
 
-A parse with the records of scan sites charges at most two steps more for each walk of a scan site
-that reaches $T$ characters than the same parse without them, and no more for the other walks. So,
-where the walks charge their tests, its steps are at most $1 + 2/(T + 1)$ times those of the parse
-without them.
+Let $\sigma$ be a scan site of a parse that inserts no missing tokens, $n$ the length of the input,
+and $W$ the number of the walks of $\sigma$.
 
-*Proof.* By Lemma 4 a walk that takes a record ends where it would have ended, with the same count,
-elements, examined range and expectation, so the parse with records makes the same walks, at the
-same positions and in the same order, as the parse without them, and differs only inside the walks
-that reach $T$ characters. Without records a walk that matches $k$ characters charges one step for
-each test of a character, $k + 1$ in all. (A build that charges no test of a character charges
-only the steps of the records below, at most two for each walk, and the ratio is then not
-claimed.) With records a walk that matches fewer than $T$ characters
-is the same walk. A walk that reaches $T$ characters charges the first $T$ tests, then:
+1. **Each walk.** A walk makes at most the tests that it would make without records, and charges at
+   most the [compute units](../runtime/parsing.md#compute-units) that it would charge. Besides the
+   tests it makes at most a constant number of steps for each crossing that it reaches, to look up its
+   record and to store or drop one, and at most a constant number of others, apart from the moves of Lemma 9. It reaches at most as many
+   crossings as it makes successful tests.
+2. **Each hot walk.** A walk that finds the site hot and misses $j$ crossings makes at most $T + jS$
+   successful tests and one that fails.
+3. **All walks.** The walks of $\sigma$ make at most $(T + S + 1)W + 6n$ tests, in every order of
+   their starts.
 
-- at a site that is not hot, nothing more than the rest of its tests: noting the walk in the cold
-  state charges no step, so it costs $k + 1$;
-- at a hot site with a record of its start, one step for the lookup and one for the slot of the
-  record, and one for the test of the character at the recorded end, which fails, so it costs
-  $T + 3 \le k + 3$;
-- at a hot site with no record, one step for the lookup, the rest of its tests and one step for the
-  record that it makes, so it costs $k + 3$.
+*Proof.* *Claim 1.* By Lemma 4 the parse with records makes the same walks, at the same positions
+and in the same order, as the parse without them, and differs only inside the walks. Without records
+a walk from $s$ makes $k(s) + 1$ tests, of which the last fails. With records it makes the same tests
+up to a crossing $c$ whose record it takes, omits the $k(c) \ge 0$ successful tests from $c$ on, and
+makes the one that fails. The lookups, the records and the characters that a record answers count no
+unit. A crossing that the walk notes is stored or dropped once. A walk commits at its own position, so
+when it notes a crossing after a commit, at most the crossing at the base is kept below the new one,
+and dropping the others moves at most that one. A walk reaches its first crossing after $T \ge 1$ successful tests and each later one after at
+least one more, and after it takes a record it reaches none.
 
-These are the charges that [Scan Sites](../runtime/parsing.md#scan-sites) states for every
-backend that keeps records, and for parsers generated as Go or TypeScript source.
+*Claim 2.* The walk matches $T$ characters up to its first crossing. It goes on only from a crossing
+that it misses, and then matches at most $S$ characters up to its next crossing or its end (X3).
 
-Each case costs at most $k + 3$, which is two steps above $k + 1$. A walk that reaches $T$ characters costs at least
-$T + 1$ steps without records, which gives the ratio. $\square$
+*Claim 3.* Take the walks that match at least $T$ characters and find the site hot, and one of the
+two tables. A walk that misses a crossing $c$ stores its record when it ends, and no other walk of the
+site runs in between. A later walk that reaches $c$ takes the record, unless it was dropped or not
+stored because $c$ is below the base, and then no later walk reaches $c$ ([Setting](#scan-sites),
+Base). So each boundary is missed at most once in a table. The boundaries that a walk misses are its
+first crossing, at most one for each walk, and stride crossings. Different stride crossings have
+different multiples of $S$ between them and the boundary before them, and each of these is positive
+and at most $n$, so there are at most $n / S$ of them. With $W_t$ such walks in the table, claim 2
+gives at most
+$$T W_t + S\,(W_t + n/S) = (T + S)\,W_t + n$$
+successful tests, and at most $2n$ besides the terms of the walks in the two tables.
 
-The bound is per walk, so it needs no count of the walks: the walks that start at different
-positions of one run, which find no record, each pay at most the two steps, and the cold state,
-kept apart for the walks inside lookaheads, only decides which walks look up.
+Take next the walks that match at least $T$ characters and find the site not hot, in one of the
+two hot states. At most one of them turns the state hot, and it matches at most $n$ characters.
+Any other has fewer than $T$ position units below the furthest end $F$, so it matches at most $T$
+characters that start below $F$, and the others start in $[F, q)$, where $q$ is its end. If there are
+any, $q$ is the furthest end from then on, so these parts of different walks are disjoint and hold at
+most $n$ characters together. So the successful tests are at most $T$ for each walk and $2n$ besides,
+and $4n$ for the two hot states.
+
+A walk that matches fewer than $T$ characters makes fewer than $T$ successful tests. Every walk is of
+one of the three kinds and makes at most one test that fails, which gives the claim. $\square$
+
+Claim 3 needs no order of the starts and no bound on the walks from one start. When the walks start
+at each boundary of a run from the last one to the first, each misses its first crossing and at most
+one stride crossing, and takes the record after it. The bound counts characters as at most one for
+each position unit, so it holds in both units.
+
+**Guards through trivia.** A choice can skip an alternative that begins with the walk of a scan site by
+reading the run of the class first
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The reading is no walk, counts no
+unit and changes nothing that a walk reads. It tests the characters from the position as the walk would,
+and where the walk would look up a record, at its first crossing and then at each stride crossing if
+the site is hot, it looks up the same record and, if there is one, moves to the recorded end. The walk
+from that position follows it, as the walk that the skip makes or in the evaluation of the
+alternative, which evaluates nothing before it but the calls on the way. No other walk of $\sigma$ runs in
+between, so the walk finds the hot state and the records that the reading found, and makes the same
+tests and lookups. So the readings make as many tests and lookups as the walks after them, and claims 2
+and 3 bound them too. Without the lookups a reading would test $k(s) + 1$ characters whatever the walk
+after it takes from a record.
+
+Every character that a record answers was tested by an earlier walk of $\sigma$ in the same parse: the
+walk that stored the record tested the characters after the crossing itself or took them from an
+earlier record, and the first of these walks tested its own.
 
 ## Lemma 6 (Walks Again From One Start)
 
 Let a parse insert no missing tokens and resume no repetition of a document. For a scan site $\sigma$
-and a start $s$, at most three walks of $\sigma$ from $s$ in each mode match more than $T$
-characters and do not take a record, where the modes are the four pairs of whether the walk is
-inside a lookahead and whether it builds a value. Every other walk of $\sigma$ from $s$ costs at most
-$T + 3$ steps.
+and a start $s$, at most three walks of $\sigma$ from $s$ in each mode match at least $T$ characters
+and are not **short**. A walk is short when it takes the record of its first crossing and its list, if
+it builds one, is a part of the sequence of the record as it was, with no element placed or moved.
+So a short walk makes $T + 1$ tests, one lookup and a constant number of other steps, and stores no
+record. A walk that matches fewer than $T$ characters makes at most $T$ tests.
 
-*Proof.* A walk takes a record of $s$ when its site is hot in its lookahead state and the table of
-its value mode holds a record of $s$. The hot state of a pair of a site and a lookahead state only
-turns on, and the record of a start, once stored, stays for the parse, since the stream drops only the
-records of starts that no later walk reaches. A walk of $\sigma$ from $s$ that matches $T$ characters
-or more at a site that is not hot notes itself in the cold state: the furthest end becomes at least
-the end of the walk, $\mathrm{end}(s) \ge s + T$. So the next such walk from $s$ in the same
-lookahead state starts below the furthest end and walks $T$ characters below it, and turns the site
-hot. So at most two walks from $s$ in a mode find the site cold, and once it is hot, the first walk
-from $s$ without a record stores one, which every later walk from $s$ in the value mode takes:
-at most three walks in a mode take no record. A walk that takes one costs $T + 3$ steps by Lemma 5,
-and a walk that matches fewer than $T$ characters costs at most $T$. $\square$
+*Proof.* If $k(s) < T$, there is nothing to show. Let $k(s) \ge T$, so that every walk from $s$ has the
+first crossing $f = f(s)$ (X1) and $\mathrm{end}(s) \ge s + T$. A walk from $s$ that finds the site not
+hot and does not turn it hot moves the furthest end to at least $\mathrm{end}(s)$. The next one from $s$
+that uses the hot state then has at least $T$ position units below the furthest end, so it turns the
+state hot. So at most two walks from $s$ in a mode find the site not hot.
 
-Walks from different starts each pay their own length, which this lemma does not bound.
+Consider the walks from $s$ of one table that find the site hot. The first of them misses $f$ or takes
+its record. If it misses $f$, it stores the record of $f$ when it ends, or $f$ is below the base
+and no later walk starts at $s < f$. So every later one takes the record of $f$, and it is the same
+record, since no record is replaced. If the walks build values, then once the first one has ended the
+sequence of this record covers the positions from $s$ on: a walk that ends after it took a record leaves
+the elements of its whole list in the sequence of that record, which its new records share, and a walk
+that took none makes the sequence of its own list (Lemma 9). A sequence never shrinks. So every later
+walk from $s$ takes its list from the sequence as it is. So at most one walk from $s$ in the table,
+and so at most one in each mode, finds the site hot and is not short. Together these are at most three in
+each mode. $\square$
+
+Walks from different starts are not bounded by this lemma, but by claim 3 of Lemma 5.
 
 ## Lemma 7 (Run Site Walks Again From One Start)
 
@@ -598,19 +717,90 @@ product of the upper bounds of the bounded repetitions around each site), and ou
 is a finite expression that examines a constant amount of the input, with no scanning source other
 than the sites. So an evaluation costs a constant $c$ outside its walks.
 
-By Lemma 6, at most $12w$ walks of scan sites in all the evaluations at $p$ match more than $T$
-characters and take no record, and by Lemma 7 at most $10w$ walks of run sites, five in each
-lookahead state, evaluate the element more than $c_{\mathrm{hot}}$ times and take no record. So at
-most $22w$ evaluations make such a walk. In every other evaluation, a walk of a scan site costs at
-most $T + 3$ steps, and a walk of a run site evaluates the element at most $c_{\mathrm{hot}}$
-times and, by (R3) of the [linear-cost proof](linear-cost.md), makes at most a constant number of
-steps besides, with no suffix copy: the evaluation costs a constant. An evaluation that makes such a
-walk is the same evaluation as the first at $p$, and costs what the parse without records pays for
-it, with the excess of Lemma 5 for the walks of scan sites and, for those of run sites, at most a
-constant number of steps for each iteration (R3) and the suffix copies of a walk that takes a record
-of a later position, at most one element for each iteration that the record answers. $\square$
+By Lemma 6, at most $12w$ walks of scan sites in all the evaluations at $p$ match at least $T$
+characters and are not short, and by Lemma 7 at most $10w$ walks of run sites, five in each lookahead
+state, evaluate the element more than $c_{\mathrm{hot}}$ times and take no record. So at most $22w$
+evaluations make such a walk. In every other evaluation, a walk of a scan site makes at most $T + 1$
+tests, one lookup and a constant number of other steps, and copies no element, and a walk of a run
+site evaluates the element at most $c_{\mathrm{hot}}$ times and, by (R3) of the
+[linear-cost proof](linear-cost.md), makes at most a constant number of steps besides, with no suffix
+copy: the evaluation costs a constant. An evaluation that makes such a walk is the same evaluation as
+the first at $p$, and costs at most a constant factor of what the parse without records pays for it. By
+claim 1 of Lemma 5 its walks of scan sites make no more tests than without records and at most a
+constant number of record steps for each. Such a walk also places at most the elements that it gathered,
+and moves its sequence at most once, which copies fewer elements than its list has (Lemma 9), one for
+each test without records. For the walks of run sites the evaluation pays besides at most a constant
+number of steps for each iteration (R3) and the suffix copies of a walk that takes a record of a later
+position, at most one element for each iteration that the record answers. $\square$
 
 A parse with missing-token insertion keeps no records and is outside the classes. A document that
-resumes a repetition resumes it without records, as Lemma 4 states; the bound is for the walks that a
-parse makes. Walks from different starts each pay their own length, which these lemmas do not bound:
-(R2) of the [linear-cost proof](linear-cost.md) counts them, which Lemmas 2 and 3 show for run sites.
+resumes a repetition resumes it without records; the bound is for the walks that a parse makes. Walks
+from different starts are not bounded by Lemmas 6 to 8. (R2) of the
+[linear-cost proof](linear-cost.md) counts them, which Lemmas 2 and 3 show for run sites and claim 3
+of Lemma 5 for scan sites.
+
+## Lemma 9 (Shared Elements of Scan Sites)
+
+Consider the walks of a scan site $\sigma$ that build values. The records that a walk stores when it
+took no record share a new **run**, and those that it stores when it took one share the run of that
+record. A run has the end $q$ of its walks and a **sequence**: the elements of the characters between
+some boundary $l$ and $q$, in order, held at the end of a buffer that may have free places in front.
+When a walk that has gathered $j$ elements ends:
+
+- if it took no record and stores one, the sequence of the new run is its elements, and so is its list;
+- if it took a record of $k$ characters, let $h$ be the length of the sequence of its run and
+  $d = j + k$. If $h < d$, the walk places the first $d - h$ of its elements in front of the sequence.
+  If the buffer has fewer free places, the walk first **moves** the sequence to the end of a new buffer of
+  $2d$ places. Its list is the last $d$ elements of the sequence, which no step copies.
+
+Then:
+
+1. The last $k(c)$ elements of the sequence of a record of a crossing $c$ are the elements of
+   $\mathrm{Rest}(c)$, at every time after the record is stored, and the list of every walk is the
+   list that it would build without records. No list changes after it is made.
+2. The moves of the sequence of a run copy together fewer than $2L$ elements, and its buffers have
+   together fewer than $5L$ places, where $L$ is the length of the sequence at the end of the parse. So
+   all the moves of $\sigma$ in a parse copy fewer than twice as many elements as the walks of $\sigma$
+   make successful tests, and the walks place each element that they gather at most once.
+
+*Proof.* *Claim 1.* The invariant is: the sequence of a run holds the elements of the characters between
+$l$ and $q$ in order, and for every record of a crossing $c$ with the run, $q = \mathrm{end}(c)$ and
+$k(c)$ is at most the length of the sequence. The element of a character depends on the character and
+its position alone, so the invariant gives the first part of the claim: the last $k(c)$ elements are
+those of the characters between $c$ and $q$.
+
+A walk from $s$ that took no record gathered the elements of all the characters between $s$ and $q$.
+The crossings that it stores are past $s$, so the invariant holds for the new run. A walk from $s$ that
+takes the record of $c$ has gathered the elements of the $j$ characters between $s$ and $c$, and $k$ is
+$k(c)$ (Lemma 4 for the number, which does not rest on the elements), so $d = k(s)$. If $h \ge d$, the
+sequence begins at or before $s$ and is left as it is. If $h < d$, it begins at the boundary $l > s$
+with $d - h$ characters between $s$ and $l$. By the invariant $h \ge k$, so $d - h \le j$, and the walk
+has gathered the elements of these characters: they are its first $d - h$. After it places them, the
+sequence holds the elements between $s$ and $q$ in order. A move changes where the sequence is and not
+what it holds. The crossings that the walk stores are past $s$, so their numbers are at most
+$k(s) \le$ the new length, and the invariant holds. In both cases the last $d$ elements are those of the
+characters between $s$ and $q$, which is the list of the walk without records.
+
+A list is a part of a buffer that begins at or after the start of the sequence at that time. A later walk
+writes only to the free places in front of the sequence or to a new buffer, so no place of a list is
+written, and a list made before a move keeps the old buffer. Dropping a record writes nothing.
+
+*Claim 2.* Let the moves of a run make the lengths $d_1, d_2, \dots, d_m$, and let $h_i$ be the length
+that move $i$ copies. A move happens only when $h_i < d_i$. After move $i$ the buffer has $2d_i$ places,
+and the sequence and the free places in front of it fill it until the next move, so $h_{i+1} \le 2d_i$.
+The next move happens only when $d_{i+1}$ exceeds the places of the buffer, so $d_{i+1} > 2d_i$. So
+$d_i \le d_m / 2^{m-i}$, and the moves copy
+$$\sum_i h_i < \sum_i d_i < 2 d_m \le 2L.$$
+The buffers of the moves have $\sum_i 2 d_i < 4L$ places together, and the first buffer has at most $L$.
+
+Each element of the sequence of a run was gathered by one successful test and placed by the walk that
+made that test, in the one run whose record the walk took or that it made. So the lengths $L$ of the
+runs of $\sigma$ add up to at most the number of successful tests of its walks. $\square$
+
+The records in one run of the class can belong to more than one run of records, as when the first
+crossing of a walk lies after the last stride crossing and no walk has recorded it: the walk meets no
+record and makes a run of its own. Neither the lemmas nor their bounds use that there is only one.
+
+A list that shares a part of a sequence keeps the buffer alive. A parser may represent the children of
+a list so that reading them the first time copies them out of the sequence. The lemma does not count
+that copy: it is a cost of the reader of the list and not of the walk.
