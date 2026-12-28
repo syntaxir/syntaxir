@@ -828,7 +828,8 @@ type TRule struct {
 
 // SetTInsertion makes each typed rule of trules run as the typed rule of the same position of ins, the
 // typed table of the insertion program of their grammar, in the parses with missing-token insertion
-// enabled (forMissing), as SetInsertion does for the rules.
+// enabled (forMissing), as SetInsertion does for the rules. It takes the rules of the grammar without
+// their twins, as SetInsertion does.
 //
 // SetTInsertion is for generated parsers; not a stable API.
 func SetTInsertion(trules, ins []*TRule) {
