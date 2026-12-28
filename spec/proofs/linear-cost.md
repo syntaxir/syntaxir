@@ -18334,8 +18334,7 @@ body it is in before it examines input or after symbols that can match nothing.
   $g$ gives an evaluation $e'$ on $\Pi$ whose copy of $\beta$ need not come after $\beta$. The next paragraph treats this case.
 - *It stops at the alternative.* No trail passes an evaluation $A''$ of $A$ at $s$. If $A''$ reads the values
   that $A$ read, it fails as $A$ does. By 4 and 5 of *The growth that an entering path starts* and the condition on captures it can
-  read others only when what comes before $A$ in $X$ makes a call of the leader at $s$ in a positive lookahead, whose capture it reads. When the capture is empty, its value is that of the capture that $A$ read, and
-  $A''$ fails too. Otherwise nothing that the parser evaluates after that lookahead consumes the
+  read others only when what comes before $A$ in $X$ makes a call of the leader at $s$ in a positive lookahead, whose capture it reads. Nothing that the parser evaluates after that lookahead consumes the
   character at $s$ (the proof of the second case of *Values bound from a growing result*, since $A$ contains a source), while
   $\Pi$ consumes it on its way to $y'$. So $\Pi$ goes down into $A''$, to the call of $g'$. When $E_X$ made a call of the leader at $s$ before $A$,
   $\rho_0$ repeats that growth and $g'$ is not new. Otherwise $A''$ takes the steps of $A$, and $g'$ is not new, by 1.
@@ -18346,7 +18345,7 @@ body it is in before it examines input or after symbols that can match nothing.
 
   In 1, the proof places $\gamma$ in the call $\rho$ at which the comparison ends the path, to show that $q$ is
   not before $u_j$. Here $y$ lies in $A_j$ and is the evaluation of a terminal, so it starts at or after
-  $u_j$, and by (ii) at least $c_W$ after it. So $A$ consumed the input from $u_j$ through $y$ in $A_j$,
+  $u_j$, and by (i) or (ii) at least $c_W$ after it. So $A$ consumed the input from $u_j$ through $y$ in $A_j$,
   past the end of a word of $A_j$. The rest of 1 compares the symbols that $\Pi$ passed before $\rho$ with
   $A$, and holds as written.
 
@@ -18369,8 +18368,10 @@ body it is in before it examines input or after symbols that can match nothing.
   leader at $s$ before $A$. When it made one and $\Pi$ goes down in $\rho_0$, $g'$ is not new, as in the last item, and that
   item also shows that no trail passes an evaluation of $A$ at $s$. $\Pi$ is finite, so it has a last end,
   and 1 to 5 leave two cases. In the first, $y'$ lies in a call that $A$ evaluates at the same
-  position with the same steps. That call is a removed one, so it lies on no trail that holds $y'$, by (ii) for
-  $\beta'$, and it holds the call of $g'$. So $g'$ is not new. In the second, $y'$ lies in an evaluation of
+  position with the same steps. That call is a removed one, and it holds the call of $g'$. Otherwise it would lie on
+  the trail of $\beta'$, which by (ii) for $\beta'$ needs a growth $g'$ that started before $s$. But the call holds $y'$, so it ends
+  after $q$, in $A$ too. Then $y$, which starts at $q$ in $A$, lies in it or in a removed call before it, and that
+  one has a counterpart on $\Pi$, against the assumption. So $g'$ is not new. In the second, $y'$ lies in an evaluation of
   $A$ from the end $u_i$. It fails as $A$ does after $a_i$, so no trail passes it, and $\Pi$ goes down in it
   to the call of $g'$, which has the place, the position, the values and the steps of one in $A$, also where it is a
   call that the comparison looks into before the end of $a_i$ (the last part of the proof of 3 there). So $g'$ is not new.
