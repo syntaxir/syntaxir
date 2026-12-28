@@ -1,6 +1,6 @@
 # Cost View
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 The classifier decides the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 on the [cost view](../runtime/parsing.md#cost-view) of the rule bodies, and the
@@ -590,9 +590,9 @@ number of the calls of leaf rules that the parse of $G$ makes. This rests
 on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
 the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
 (R4′), which the records of their sites give. For the threshold rules that are
-not scan-only it needs (R4′), which that proof derives from threshold entries
-that no implementation keeps, so for them the lemma covers the parses of no
-implementation. It asks this of a recognition as of a parse that builds values.
+not scan-only it needs (R4′), which that proof derives from the threshold entries
+of [Threshold Entries](../runtime/parsing.md#threshold-entries), and
+in a Document from the memo. It asks this of a recognition as of a parse that builds values.
 For the threshold rules that are not scan-only, records alone are shown to give
 (R4′) in the parses without values that *Values and (R4′)* in that
 [Setting](linear-cost.md#setting) names, and the lemma claims nothing of a
@@ -850,7 +850,8 @@ Document memoizes pays its unit and no key, and its lookups and stores charge
 nothing ([Lemma 12](linear-cost.md#lemma-12-document-units), *The units that
 the default budget counts*). Each such lookup belongs to a call that $C'_P - D$
 counts and compares the string variables of its key by the assignments that
-bound their values, at a constant for each variable, and a key has at most the variables of $G$, so the work of $D$ is at
+bound their values, or for a threshold rule by interned values, at a constant for each variable,
+and a key has at most the variables of $G$, so the work of $D$ is at
 most a constant of $G$ for each unit of $C'_P - D$. The other
 Document units are those of Lemma 12, which bounds them in terms of the parse
 itself; this proof adds nothing to them. $\square$

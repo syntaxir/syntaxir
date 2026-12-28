@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-06
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -447,7 +447,9 @@ unless one of the following holds:
    position or its outcome has recovered errors).
 2. **It lags.** $k > 128$.
 3. **A transient rule misses it.** Its rule is one that only a Document
-   memoizes, and the call differs from $\varepsilon$ in the assignment that
+   memoizes and is no [threshold rule](../runtime/parsing.md#threshold-entries),
+   whose key holds the values of its string variables, and the call differs from $\varepsilon$ in
+   the assignment that
    bound a string variable of its key. An assignment of an earlier parse binds
    no variable of $P$, so this holds whenever the key of $\varepsilon$ holds one:
    $\varepsilon$ is then out of reach
@@ -492,7 +494,7 @@ a store of $P$ replaced $\varepsilon$ before the call, the entry that replaced
 it answers the call. A lookup of such a rule finds the entry of its key in the
 chain of its position, through the index once the chain holds more than 32
 entries that stay; a lookup of a transient rule finds it in the same way, but
-compares its string variables by the assignments that bound them
+compares its string variables by the assignments that bound them, unless it is a threshold rule
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)),
 which is case 3. Outside every context of growths a lookup does not look at the
 leaders that an entry records, so these are all the ways in which the call can
