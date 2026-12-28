@@ -3,6 +3,7 @@ package libgo
 import (
 	"unsafe"
 
+	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -47,13 +48,19 @@ const (
 // checkpoints is the state of the checkpoints of a parse: the checkpoint ck of the top call of the
 // rule of Id start, and what that call does with it. kept is the memory of the strict pass that the
 // checkpoint a recovery pass resumes from keeps reachable, which the memory count of the parse holds
-// until it ends (keptBytes): the checkpoint, and, when it holds values, the storage of the strict
+// until it ends (checkpointBytes): the checkpoint, and, when it holds values, the storage of the strict
 // pass's values, as the strict memo entries that a recovery pass reads keep it.
+//
+// stop is set when a memory check of the strict pass released the checkpoint (dropCheckpoint). ck is
+// then nil and the pass records none, but it keeps its mode, so that the top call goes on in its
+// stream body. stop is the memory stop that the parse returns in place of the recovery pass
+// (stopReleased).
 type checkpoints struct {
 	ck    *streamCheckpoint
 	mode  checkpointMode
 	start int
 	kept  uint64
+	stop  *sxirruntime.LimitError
 }
 
 // streamCheckpoint is the checkpoint of the top call of a start rule with a #stream repetition at its
@@ -153,16 +160,16 @@ func (p *Parser) evaluatesTop(rule int32, ok bool, end int32) bool {
 }
 
 // strictKept returns the memory of the strict pass on p that the checkpoint ck keeps reachable for
-// the recovery pass (checkpoints.kept), when the parse counts memory: the bytes of ck, and, if it
-// holds a value, the storage of the strict pass's values (strictValueBytes), unless the entries that
-// the strict pass handed to the recovery pass count it already (BudgetControl.sharedValues). p is
+// the recovery pass (checkpoints.kept), when the parse counts memory: the bytes of ck (bytesOf), and, if
+// it holds a value, the storage of the strict pass's values (strictValueBytes), unless the strict
+// entries that the recovery pass reads count it already (BudgetControl.sharedValues). p is
 // still attached to the control (attachMemory).
 func (p *Parser) strictKept(ck *streamCheckpoint) uint64 {
 	c := p.Control.memoryControl()
 	if c == nil || c.memP != p {
 		return 0
 	}
-	n := ck.bytes()
+	n := p.bytesOf(ck)
 	if ck.holdsValues() && !c.sharedValues {
 		n = saturatingAdd(n, p.strictValueBytes(c))
 		c.sharedValues = true
@@ -178,13 +185,47 @@ func (p *Parser) strictValueBytes(c *BudgetControl) uint64 {
 	return saturatingAdd(p.memUsed+p.memKept, saturatingAdd(c.values, c.pending))
 }
 
-// keptBytes returns the memory that the checkpoint of the parse keeps of its strict pass
-// (checkpoints.kept), which the memory count holds until the parse ends.
-func (p *Parser) keptBytes() uint64 { return p.ckpt.kept }
+// checkpointBytes returns the memory that the count of the parse holds for its checkpoint: in the
+// strict pass, from the first commit point on, the checkpoint itself (bytesOf), whose values the pass
+// counts where it takes their storage, and in a recovery pass that resumed from one what it keeps of
+// the strict pass (checkpoints.kept), until the parse ends.
+func (p *Parser) checkpointBytes() uint64 {
+	if ck := p.ckpt.ck; p.ckpt.mode == checkpointRecord && ck != nil && ck.count > 0 {
+		return p.bytesOf(ck)
+	}
+	return p.ckpt.kept
+}
 
-// bytes returns the bytes of the checkpoint: the struct and its lists, by their capacity.
-func (ck *streamCheckpoint) bytes() uint64 {
-	return uint64(unsafe.Sizeof(*ck)) + uint64(cap(ck.items))*uint64(unsafe.Sizeof(checkpointItem{})) + uint64(cap(ck.slots)+cap(ck.elems))*anyBytes
+// bytesOf returns the bytes of the checkpoint ck of p: the struct, its lists by their capacity, and the
+// variables at the commit point as heldBytes counts the environment in use.
+func (p *Parser) bytesOf(ck *streamCheckpoint) uint64 {
+	n := uint64(unsafe.Sizeof(*ck)) + uint64(cap(ck.items))*uint64(unsafe.Sizeof(checkpointItem{})) + uint64(cap(ck.slots)+cap(ck.elems))*anyBytes
+	if ck.env != nil && (p.g == nil || ck.env != p.g.initEnv) {
+		n += uint64(p.envDepth+1) * envNodeBytes
+	}
+	return n
+}
+
+// dropCheckpoint releases the checkpoint of a strict pass whose memory count used passes the limit, and
+// reports whether there was one: after the first commit point the recovery pass resumes there, so
+// without the checkpoint there is none. The strict pass goes on alone and records no later checkpoint,
+// and if it fails with a syntax error, the parse ends with the memory stop of the recovery pass
+// (stopReleased), with the count just before the release and the rise of the count that the check found.
+func (p *Parser) dropCheckpoint(limit, used, rise uint64) bool {
+	if ck := p.ckpt.ck; p.ckpt.mode != checkpointRecord || ck == nil || ck.count == 0 {
+		return false
+	}
+	p.ckpt.ck = nil
+	p.ckpt.stop = &sxirruntime.LimitError{Kind: sxirruntime.LimitMemory, Limit: limit, Used: used, Requested: rise}
+	return true
+}
+
+// stopReleased ends the parse with the memory stop of the recovery pass that would follow the strict
+// pass on p, which failed with a syntax error, if that pass released its checkpoint (dropCheckpoint).
+func (p *Parser) stopReleased() {
+	if e := p.ckpt.stop; e != nil {
+		p.Control.stopMemory(e)
+	}
 }
 
 // holdsValues reports whether the checkpoint holds a value of the strict pass.
@@ -252,14 +293,26 @@ func (p *Parser) ResumesIn(id int, rec bool) bool {
 // item on the path, and its end, the position.
 //
 // CheckpointItem is for generated parsers; not a stable API.
-func (p *Parser) CheckpointItem(v *valueimpl.Node) {
-	p.ckpt.ck.items = append(p.ckpt.ck.items, checkpointItem{v: v, end: p.Pos})
+func (p *Parser) CheckpointItem(v *valueimpl.Node) { p.checkpointItem(v) }
+
+// checkpointItem records v and the position, unless the strict pass released its checkpoint.
+func (p *Parser) checkpointItem(v any) {
+	if ck := p.ckpt.ck; ck != nil {
+		ck.items = append(ck.items, checkpointItem{v: v, end: p.Pos})
+	}
 }
 
 // CheckpointSlot records v, the value of a capture that the item recorded last made.
 //
 // CheckpointSlot is for generated parsers; not a stable API.
-func (p *Parser) CheckpointSlot(v *valueimpl.Node) { p.ckpt.ck.slots = append(p.ckpt.ck.slots, v) }
+func (p *Parser) CheckpointSlot(v *valueimpl.Node) { p.checkpointSlot(v) }
+
+// checkpointSlot records v, unless the strict pass released its checkpoint.
+func (p *Parser) checkpointSlot(v any) {
+	if ck := p.ckpt.ck; ck != nil {
+		ck.slots = append(ck.slots, v)
+	}
+}
 
 // RestoreItem returns the value of the next item that the resume replays and moves to its end.
 //
@@ -305,9 +358,13 @@ func (p *Parser) Checkpoint(count int, empty bool, v *valueimpl.Node, keep bool)
 }
 
 // checkpoint records the checkpoint of the commit point at the position after count elements, the
-// last of which matched the empty string if empty, and keeps v, the last element, if keep.
+// last of which matched the empty string if empty, and keeps v, the last element, if keep. A strict
+// pass that released its checkpoint records none.
 func (p *Parser) checkpoint(count int, empty, keep bool, v any) {
 	ck := p.ckpt.ck
+	if ck == nil {
+		return
+	}
 	ck.pos, ck.count, ck.empty, ck.env = p.Pos, count, empty, p.Env
 	if keep {
 		ck.elems = append(ck.elems, v)
@@ -372,20 +429,6 @@ func (q *TParser) keepStrictPass(p *TParser) {
 	q.ckpt.kept = saturatingAdd(q.ckpt.kept, n)
 }
 
-// takeTypedCheckpoints is takeCheckpoints for a typed parse of a Document, whose strict memo keeps
-// the parser of the strict pass: the state counts, besides the checkpoint, the storage of the values
-// that the pass built in the arenas of p, when the checkpoint holds a value. The chunks of ext stay
-// attached in the recovery pass, whose count goes on with them.
-func (p *TParser) takeTypedCheckpoints() checkpoints {
-	r := p.takeCheckpoints()
-	c := p.Control.memoryControl()
-	if r.ck == nil || c == nil || c.memT != p || !r.ck.holdsValues() {
-		return r
-	}
-	r.kept = saturatingAdd(r.kept, p.valueBytes())
-	return r
-}
-
 // keepCheckpoints is Parser.keepCheckpoints for the typed rule r.
 func (p *TParser) keepCheckpoints(r *TRule, recovers bool) {
 	if !recovers || r.top == nil {
@@ -418,14 +461,12 @@ func (p *TParser) callTop(r *TRule) (any, bool) {
 // CheckpointItem is Parser.CheckpointItem for a typed value.
 //
 // CheckpointItem is for generated parsers; not a stable API.
-func (p *TParser) CheckpointItem(v any) {
-	p.ckpt.ck.items = append(p.ckpt.ck.items, checkpointItem{v: v, end: p.Pos})
-}
+func (p *TParser) CheckpointItem(v any) { p.checkpointItem(v) }
 
 // CheckpointSlot is Parser.CheckpointSlot for a typed value.
 //
 // CheckpointSlot is for generated parsers; not a stable API.
-func (p *TParser) CheckpointSlot(v any) { p.ckpt.ck.slots = append(p.ckpt.ck.slots, v) }
+func (p *TParser) CheckpointSlot(v any) { p.checkpointSlot(v) }
 
 // RestoreItem is Parser.RestoreItem for a typed value.
 //

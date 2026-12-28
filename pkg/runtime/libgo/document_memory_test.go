@@ -245,7 +245,7 @@ func TestDocumentMemoryLimitCountsBothMemos(t *testing.T) {
 		{"the kept child stack", 1000 * 8, func(d *Document) { d.State.kids = make([]*valueimpl.Node, 0, 1000) }},
 	}
 	d := both(func(*Document) {})
-	want := d.State.memo.chargedBytes() + runBytes(d.State.runs) + d.State.typedMemo.(*typedDocumentState).retainedBytes() + d.State.kidsBytes()
+	want := d.State.memo.chargedBytes() + runBytes(d.State.runs) + d.State.typedMemo.(*typedDocumentState).retainedBytes() + stackBytes(d.State.kids)
 	if got := d.State.retainedBytes(); got != want {
 		t.Fatalf("a Document with both memos retains %d bytes, want the Node memo's, the runs', the typed memo's and the child stack's %d", got, want)
 	}
