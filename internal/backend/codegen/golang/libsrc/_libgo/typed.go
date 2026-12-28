@@ -713,10 +713,12 @@ func tkidsLen(v TVal) int {
 // chunkKids returns the elements of the chunked list c as a new slice, in order. The list of a typed
 // walk is never shifted during the parse, so its elements are read at their own distance (typedShift).
 func chunkKids(c *valueimpl.Chunked[any]) []any {
-	ptrs := c.AppendTo(make([]*any, 0, c.Len()), typedShift)
-	out := make([]any, len(ptrs))
-	for i, x := range ptrs {
-		out[i] = *x
+	out := make([]any, 0, c.Len())
+	for _, r := range c.All() {
+		if r.Dist != 0 {
+			typedShift(r.Node, r.Dist)
+		}
+		out = append(out, *r.Node)
 	}
 	return out
 }

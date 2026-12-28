@@ -766,31 +766,22 @@ func (p *TParser) memoLines() []string {
 	return out
 }
 
-// listLimit is the longest list that ListCheck accepts: the maximum list length, valueimpl.MaxLen. The tests of this
-// package lower it to reach the LimitLength error with short lists; nothing else changes it.
-var listLimit uint64 = valueimpl.MaxLen
-
-// ListCheck is list.check: an action that pushes n more elements above mark of its kid stack would make a list of
+// ListCheck is list.check: an action that pushes n more elements above the mark of its kid stack would make a list of
 // len(p.KidStack)-mark+n elements. If that is longer than the maximum list length, the sized event of the list counts
-// its length (the compute count, as the spec orders it), and the parse fails with LimitLength before any element is
-// copied. Otherwise it counts nothing.
+// its length, and then the parse fails with LimitLength, before any element is copied. Otherwise it counts nothing.
 //
 // ListCheck is for generated parsers; not a stable API.
 func (p *Parser) ListCheck(mark, n int) {
-	kids := len(p.KidStack) - mark + n
-	if uint64(kids) <= listLimit {
-		return
+	if kids := len(p.KidStack) - mark + n; uint64(kids) > maxListLen {
+		p.unitsSized(kids)
+		p.checkListLen(kids)
 	}
-	p.unitsSized(kids)
-	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: listLimit, Requested: uint64(kids)}})
 }
 
 // ListCheck is the typed ListCheck over the kid stack of the typed parser.
 func (p *TParser) ListCheck(mark, n int) {
-	kids := len(p.KidStack) - mark + n
-	if uint64(kids) <= listLimit {
-		return
+	if kids := len(p.KidStack) - mark + n; uint64(kids) > maxListLen {
+		p.unitsSized(kids)
+		p.checkListLen(kids)
 	}
-	p.unitsSized(kids)
-	panic(fatal{err: &sxirruntime.LimitError{Kind: sxirruntime.LimitLength, Limit: listLimit, Requested: uint64(kids)}})
 }
