@@ -645,6 +645,14 @@ func Controls() []Control {
 			Input:  func(n int) string { return "x" + rep("a", n) },
 			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
 		},
+		// The failed alternative of x and the first step of the growth of l part after the "a", but
+		// the later steps go on over the word "ab" and examine again what the alternative examined.
+		{
+			Name: "Word matched by the later steps of an entered growth", Family: "growth steps",
+			Source: "rule main = x $$\nrule l = l [ab] / \"a\" / x \"y\"\nrule x = \"ab\" x \"!\" / l \"z\"\n",
+			Input:  func(n int) string { return rep("ab", n/2) + "z" },
+			Sizes:  double(250), ShortSizes: double(100), Order: Poly(2), Class: ClassUnknown,
+		},
 		{
 			Name: "Growing unit restarted by the next step through a member", Family: "growth steps",
 			Source: "rule main = a $$\nrule a = c sp [^!]* \"!\" / c sp / \"n\"\nrule c = a\nrule sp = \"+\"\n",
