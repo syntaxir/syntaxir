@@ -54,7 +54,7 @@ Each assumption names the place where it is stated or argued, and what the repos
     though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
     for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
     from one, so (R1′) holds of it with nothing to show.
-  - *The hypotheses (H2) to (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
+  - *The hypotheses (H2) and (H4) to (H6)* of [Open Steps](linear-cost.md#open-steps), under which the proof
     of the theorem is complete.
   - *The scan cost of the written grammar.* The theorem bounds the cost of the grammar as written
     apart from its scan cost $S^R_G$, and bounds that only as far as it is bounded over the
