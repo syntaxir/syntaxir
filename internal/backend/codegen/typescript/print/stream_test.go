@@ -17,7 +17,7 @@ import (
 )
 
 // tsStreamDriver is a minimal driver of the resumable functions of a stream, appended to the bundle of
-// a parser printed as with -stream. drive runs the resumable body of the rule name (bodyGens) on a
+// a parser printed as with -stream. drive runs the resumable body of the rule name (setTopGen, bodyGens) on a
 // StreamParser to which it appends the input step units at a time, at the start and at each
 // suspension (the whole input at once for step 0), and returns its result and position, its compute
 // units and the number of suspensions. In code points a unit is the bytes of a character, which the
@@ -28,7 +28,7 @@ const show = (v: R, p: Parser) => (v === undefined ? "fail" : v === null ? "null
 export function batch(name: string, input: string | Uint8Array, unit: Unit): { result: string; units: number } {
   const start = rules.find(r => r.name === name)!;
   const q = new Parser(G, input, unit, nseen, 10000);
-  return { result: show(start.body(q, 0), q), units: q.units };
+  return { result: show((start.streamBody ?? start.body)(q, 0), q), units: q.units };
 }
 export function drive(name: string, input: string | Uint8Array, unit: Unit, step: number): { result: string; units: number; yields: number } {
   const start = rules.find(r => r.name === name)!;
@@ -54,7 +54,7 @@ export function drive(name: string, input: string | Uint8Array, unit: Unit, step
     if (at === total) p.end();
   };
   feed();
-  const gen = p.driveGen(bodyGens[start.id]!(p, 0));
+  const gen = p.driveGen((start.streamGen ?? bodyGens[start.id]!)(p, 0));
   let yields = 0;
   for (let r = gen.next(); ; r = gen.next()) {
     if (r.done === true) return { result: show(r.value, p), units: p.units, yields };

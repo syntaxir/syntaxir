@@ -297,8 +297,8 @@ func (p *tsPrimPrinter) expr(c *code.Call, args func() []string) string {
 		return "p.kidStack.length"
 	case prim.OpStreamOn:
 		if !g.stream {
-			// The stream body of a batch table, which a pass that keeps or resumes checkpoints runs
-			// (topBody): a batch parse delivers nothing.
+			// The stream body of a batch table, which the top call of a pass runs
+			// (topBodies): a batch parse delivers nothing.
 			return "false"
 		}
 		return fmt.Sprintf("%s.streamsIn(%d, %t)", p.streamParser(), g.Cur.ID, g.Cur.Rec)

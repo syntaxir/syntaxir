@@ -1317,10 +1317,12 @@ export interface Rule {
   positional: boolean;
   // gen is the resumable form of the body of the rule that a deep nesting runs (Parser.drive), or null.
   gen: BodyGen | null;
-  // streamBody is the stream body of a start rule with a #stream repetition whose parses may recover,
-  // which the top call of a pass that keeps or resumes checkpoints runs (setTop, Parser.callTop), or
-  // null; top is the copy of the rule with that body, made at its first such call.
+  // streamBody is the stream body of a start rule with a #stream repetition whose parses may recover
+  // or that a rule calls, which the top call of a pass runs (setTop, Parser.callTop), or null; top is
+  // the copy of the rule with that body, made at its first such call. streamGen is the resumable
+  // stream body, which the top call of a stream runs (setTopGen, StreamParser.callTopGen), or null.
   streamBody: ((p: Parser, min: number) => R) | null;
+  streamGen: BodyGen | null;
   top: Rule | null;
   // opNodeType, if not "", is the named node type every operator node of an Operators Rule is
   // converted to.
@@ -1400,19 +1402,26 @@ export function mkRule(
     positional: false,
     gen: null,
     streamBody: null,
+    streamGen: null,
     top: null,
   };
 }
 
-// setTop makes the top call of r, in a pass that keeps or resumes checkpoints, run body, the stream
-// body of r in its table, which records and replays the checkpoints (Parser.callTop). It is for
+// setTop makes the top call of r run body, the stream body of r in its table, which walks the #stream
+// repetition outside its run site and records and replays the checkpoints (Parser.callTop). It is for
 // generated parsers.
 export function setTop(r: Rule, body: (p: Parser, min: number) => R): void {
   r.streamBody = body;
 }
 
-// topOf returns the rule that the top call of a pass that keeps or resumes checkpoints runs for r: the
-// copy of r with its stream body, which has r's ID, so that its memo entries are r's.
+// setTopGen makes the top call of r in a stream run gen, the resumable stream body of r in its table
+// (StreamParser.callTopGen). It is for generated parsers.
+export function setTopGen(r: Rule, gen: BodyGen): void {
+  r.streamGen = gen;
+}
+
+// topOf returns the rule that the top call of a pass runs for r: the copy of r with its stream body,
+// which has r's ID, so that its memo entries are r's, or r if it has none.
 function topOf(r: Rule): Rule {
   if (r.streamBody === null) return r;
   if (r.top === null) r.top = { ...r, body: r.streamBody, streamBody: null, top: null, gen: null };
@@ -5835,9 +5844,8 @@ export class Parser {
   // When the strict pass fails with a syntax error after such a commit, the recovery pass resumes the
   // top call from the checkpoint instead of starting at the beginning of the input, in a stream, whose
   // input before the commit point is gone, and in every batch parse of the rule alike, so that a
-  // stream delivers the elements of the batch parse. The top call of a pass that keeps or resumes
-  // checkpoints runs the stream body of the rule (topOf, the generator of the start rule in a stream),
-  // which records and replays the checkpoint; a batch parse delivers nothing, and the body gathers the
+  // stream delivers the elements of the batch parse. The top call of a pass runs the stream body of
+  // the rule (topOf, StreamParser.topRule), which records and replays the checkpoint; a batch parse delivers nothing, and the body gathers the
   // elements as the rule's own body does. The resume re-enters the start rule's body at its start and
   // walks the path from the body to the repetition: a sequence on the path replays the items before
   // the item on the path, with their recorded values, ends and captures. The repetition then takes the
@@ -5901,17 +5909,21 @@ export class Parser {
     return ck.pos;
   }
 
-  // callTop makes the top call of the rule r of a pass at the position: the call of topOf(r) in a pass
-  // that keeps or resumes checkpoints. A recovery pass that resumes continues the call of its strict
-  // pass from the checkpoint instead, which counts no unit of a call: it continues the evaluation of
-  // the call that the strict pass made and counted, so it neither looks up the memo nor stores in it,
-  // which no later call of the start rule at the start of the input could read either. A failure of
-  // the resumed call fails the pass, which returns the strict pass's error, so it restores no state.
+  // callTop makes the top call of the rule r of a pass at the position: the call of topOf(r), which
+  // walks the #stream repetition of r outside its run site in every form and pass of a parse, so that
+  // each counts the same units (spec/runtime/parsing.md#run-sites); in a Document the walk resumes
+  // the run of the repetition where it can. Every other call of r runs its own body. A recovery pass
+  // that resumes continues the call of its strict pass from the checkpoint instead, which counts no
+  // unit of a call: it continues the evaluation of the call that the strict pass made and counted, so
+  // it neither looks up the memo nor stores in it, which no later call of the start rule at the start
+  // of the input could read either. A failure of the resumed call fails the pass, which returns the
+  // strict pass's error, so it restores no state.
   callTop(r: Rule): R {
+    const top = topOf(r);
     if ((usedFeatures & featureRecovery) !== 0 && this.ckMode !== ckNone) {
-      return this.callCheckpointed(topOf(r));
+      return this.callCheckpointed(top);
     }
-    return this.call(r, 0);
+    return this.call(top, 0);
   }
 
   // callCheckpointed is callTop for the rule r (topOf) in a pass that keeps or resumes checkpoints.
@@ -8301,11 +8313,14 @@ export class StreamParser extends Parser {
   // final reports that the input is complete: no chunk follows the input that n holds.
   final = false;
   // bodyGens are the resumable bodies of the rules of the Node table by ID, null for a rule whose
-  // body never suspends (its body is Rule.body); the start rule's is its stream body.
+  // body never suspends (its body is Rule.body) and for a start rule that no rule calls.
   bodyGens: readonly (BodyGen | null)[] = [];
+  // topRule is the rule of the top call, a copy of the start rule that runs its stream body
+  // (Rule.streamGen); every other call of the start rule runs the rule's own body.
+  topRule: Rule | null = null;
 
   override genOf(r: Rule): BodyGen | null {
-    return this.bodyGens[r.id] ?? null;
+    return r === this.topRule ? r.streamGen : (this.bodyGens[r.id] ?? null);
   }
 
   // driveGen runs the generator top, the body of a rule, as drive does, and yields the units of input that the bodies lack.
@@ -8410,14 +8425,16 @@ export class StreamParser extends Parser {
   strictReported = false;
   strictSkipped = false;
 
-  // callTopGen is Parser.callTop for the top call of the start rule r of a stream, whose resumable
-  // body is its stream body (bodyGens).
+  // callTopGen is Parser.callTop for the top call of the start rule r of a stream, which runs the
+  // resumable stream body of r (topRule).
   *callTopGen(r: Rule): Generator<number, R, void> {
+    const top: Rule = { ...r, streamBody: null, top: null, gen: null };
+    this.topRule = top;
     if ((usedFeatures & featureRecovery) !== 0 && this.ckMode === ckResume) {
-      if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(r, 0);
-      return yield* this.invokeGen(r, 0);
+      if (r.scope.length === 0 && !r.freshFrame) return yield* this.invokePlainBodyGen(top, 0);
+      return yield* this.invokeGen(top, 0);
     }
-    return yield* this.callBodyGen(r, 0);
+    return yield* this.callBodyGen(top, 0);
   }
 
   // A stream delivers the elements of its #stream repetition, so its checkpoints keep none of them.
