@@ -140,6 +140,10 @@ func (k *classifier) sourceIn(n core.Node) *source {
 		if found != nil {
 			return
 		}
+		if rule, ok := k.markedRule(x); ok {
+			found = k.actionSource[rule]
+			return
+		}
 		if k.srcNodes[x] {
 			found = k.walkedAt(x)
 			if found != nil {
