@@ -822,6 +822,7 @@ cause 1:48 in main: self-growing value polynomial degree=3: the cost can grow as
 cause 1:77 in main: self-growing value polynomial degree=2: the cost can grow as n^2: s + text(l) at 1:77 in rule main copies elements whose sizes add up to more than the input
 cause 1:77 in main: self-growing value polynomial degree=3: the cost can grow as n^3: s + text(l) at 1:77 in rule main copies the fold accumulator s
 cause 2:17 in item: lookahead scan polynomial degree=2: the cost can grow as n^2: after the lookahead at 2:13 in rule item fails, what follows the lookahead &c:"x"* can start again inside the input that the repetition "x"* at 2:17 in rule item examined; this repeats in the repetition item* at 1:19 in rule main
+reason 1:48 in main: other unknown degree=0: foldl("", it.$c, (s, l) => s + text(l)) at 1:48 in rule main visits a value that can hold a capture in a positive lookahead, which the input that the match consumes does not bound
 reason 1:77 in main: other unknown degree=0: s + text(l) at 1:77 in rule main copies a value that can hold a capture in a positive lookahead, which the input that the match consumes does not bound
 # control Fold extending every element
 class polynomial degree=3 witnessed=0 combinations=1
