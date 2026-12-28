@@ -29,6 +29,8 @@ const (
 	skipDocCold                 // the sites of a Document parse turn hot as those of other parses do
 	skipDocCopy                 // a Document walk that takes a record after its own iterations counts the suffix as a copy
 	skipDocWhole                // the iterations that a Document run takes from a record hold the range of the record's rest
+	skipNoMinimum               // a record holds the most iterations, so a walk that takes it never fails below its minimum
+	skipNoEmptyLast             // a record leaves out a last iteration that matched the empty string
 )
 
 // runKeySlots are the slots of the variables that key the records of a run site that is not free of the
@@ -69,13 +71,20 @@ type skipRecord struct {
 	// it.
 	doc uint32
 	// rest bounds from below what a walk from the position that evaluates the rest instead counts, at
-	// most math.MaxUint32: what a walk that takes the record counts its key against (SkipHit). The
-	// failed iteration that ends a walk counts nothing, so its record has 0; an evaluated iteration
-	// counts at least one unit, and the walk then goes on at the next position, where it evaluates
-	// the rest too or takes the record there with that position's key, so its record has 1 plus the
-	// lesser of that key's units and the next record's rest (restAfter). A segment of a Document run
-	// counts its iterations, one for each.
+	// most math.MaxUint32: the most that a walk that takes the record counts (SkipHit). The iteration
+	// that ends a walk, which failed or matched the empty string, may count nothing, so its record has
+	// 0; any other iteration counts at least one unit, for a terminal, a call or a take that advances,
+	// and the walk then goes on at the next position, where it evaluates the rest too or takes the
+	// record there, so its record has 1 plus the lesser of what a take there counts at most (takeBound)
+	// and the next record's rest (restAfter). A segment of a Document run counts its iterations, one for
+	// each that did not match the empty string.
 	rest uint32
+	// iters is the number of iterations of the rest of the walk from the position, at most
+	// math.MaxUint32, from which a walk that takes the record before it has the minimum of its site
+	// tells whether it reaches it (SkipTaken). The failed iteration that ends a walk is none of them; a
+	// last iteration that matched the empty string is one, where the walk told of it (SkipEmpty), as
+	// the walks of a site with a minimum do.
+	iters uint32
 	// key holds the values of the variables of the key that the walk from the position started with.
 	key, bind []any
 	vals      recVals
@@ -100,7 +109,7 @@ const _ = uint16(maxRecErrBytes)
 
 // recordFieldsFit holds the fields from state up to key to 16 bytes: the 8 that state, list and
 // errBytes took with their padding before the record kept its Document ordinal (doc), which takes
-// none of more, and the 8 of the count of its rest (rest) with its padding. The array lengths are
+// none of more, and the 8 of the counts of its rest (rest and iters). The array lengths are
 // negative, and fail to build, unless the fields take exactly that.
 var (
 	_ [unsafe.Offsetof(skipRecord{}.key) - unsafe.Offsetof(skipRecord{}.state) - 16]struct{}
@@ -108,10 +117,16 @@ var (
 )
 
 // restAfter returns the rest (skipRecord.rest) of the record of a position whose n iterations end at
-// the position of next, whose key has key units (keyBound): n plus the lesser of key and next's rest,
-// at most math.MaxUint32.
-func restAfter(next skipRecord, n int, key uint64) uint32 {
-	return uint32(min(uint64(n)+min(key, uint64(next.rest)), math.MaxUint32))
+// the position of next, of which a take counts at most bound (takeBound): n plus the lesser of bound and
+// next's rest, at most math.MaxUint32.
+func restAfter(next skipRecord, n int, bound uint64) uint32 {
+	return uint32(min(uint64(n)+min(bound, uint64(next.rest)), math.MaxUint32))
+}
+
+// itersAfter returns the iterations (skipRecord.iters) of the record of a position whose n iterations
+// end at the position of next: n plus next's, at most math.MaxUint32.
+func itersAfter(next skipRecord, n int) uint32 {
+	return uint32(min(uint64(n)+uint64(next.iters), math.MaxUint32))
 }
 
 // docPart returns the Document part of r, a record of the skip tables: none for a record without one

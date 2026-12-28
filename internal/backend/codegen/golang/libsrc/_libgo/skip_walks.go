@@ -73,8 +73,9 @@ func (p *Parser) RunHot(site int) bool {
 func (p *Parser) RunWalked(site, start int) { p.walked(site, start, p.runHotSpan()) }
 
 // walked is RunWalked for a site whose walks turn it hot at span characters below the furthest position.
+// A shorter walk changes nothing: generated code leaves out only those shorter in bytes.
 func (p *Parser) walked(site, start, span int) {
-	if !p.skipOn() {
+	if !p.skipOn() || p.position(p.Pos)-p.position(start) < span {
 		return
 	}
 	i := p.runIndex(site)
@@ -163,9 +164,9 @@ type skipWalk struct {
 	savedFrom, savedExamined int
 	hit                      skipRecord
 	hitOK                    bool
-	// hitKey is the units of the key that the walk took its record with (keyBound).
-	hitKey uint64
-	// empty reports that the last iteration matched the empty string, which ended the walk (skipEmpty).
+	// hitBound is the most that the walk counted for the record that it took (takeBound).
+	hitBound uint64
+	// empty reports that the last iteration matched the empty string, which ended the walk (SkipEmpty).
 	empty bool
 	// build reports that the walk collects the values of its iterations, whose list the end of the walk
 	// makes (the walk's vals).
@@ -225,14 +226,14 @@ func walkKeyUnits(vals []any) uint64 {
 	return n
 }
 
-// keyBound returns the units of the key k of a position of the walk in use, which a walk that takes
-// the position's record counts at most (skipRecord.rest): walkKeyUnits of its values where the walk
-// counts its keys, and no bound, math.MaxUint64, where it counts none.
-func (p *Parser) keyBound(k walkKey) uint64 {
-	if p.walk().key == nil || !p.countsWalkKeys() {
-		return math.MaxUint64
+// takeBound returns the most that a walk that takes the record of a position with the key k counts,
+// whatever the record holds: the units of the key (walkKeyUnits), and 1 where the key has none, as at a
+// site without a key. The record's own bound (skipRecord.rest) can make it less.
+func (p *Parser) takeBound(k walkKey) uint64 {
+	if !p.countsTakes() {
+		return 1
 	}
-	return walkKeyUnits(k.vals)
+	return max(1, walkKeyUnits(k.vals))
 }
 
 // walk returns the walk in use, the innermost one in progress.
@@ -343,9 +344,11 @@ func (p *Parser) skipRecording() bool {
 	return w.recording
 }
 
-// SkipHit is called before an iteration after the minimum. It ends the iteration before and, in a
-// recording walk, reports whether the current position has a record, which it then reuses. The walk
-// then stops.
+// SkipHit is called before each iteration that may take the rest of the walk from a record: those after
+// the minimum, and in a Document parse every one. It ends the iteration before and, in a recording
+// walk, reports whether the current position has a record, which it then reuses. The walk then stops,
+// with the iterations of the record (SkipTaken) after its own: it fails if they do not reach the
+// minimum, as it does where it evaluates them.
 func (p *Parser) SkipHit() bool {
 	w := p.walk()
 	if !w.on || !p.skipRecording() {
@@ -362,12 +365,12 @@ func (p *Parser) SkipHit() bool {
 	if r.state != skipRecorded || w.build && !r.list && !p.skipMut(skipAnyList) {
 		return false
 	}
-	w.hitKey = p.keyBound(k)
-	if w.key != nil && p.countsWalkKeys() {
-		// A walk that takes a record counts its key, but no more than the record's bound on what a
-		// walk that evaluates the rest instead counts (skipRecord.rest,
+	w.hitBound = p.takeBound(k)
+	if p.countsTakes() {
+		// A walk that takes a record counts its key, and at least one unit, but no more than the
+		// record's bound on what a walk that evaluates the rest instead counts (skipRecord.rest,
 		// spec/runtime/parsing.md#compute-units).
-		p.countWalkKey(min(w.hitKey, uint64(r.rest)))
+		p.countTake(min(w.hitBound, uint64(r.rest)))
 	}
 	p.skipStep()
 	p.mutateSkipRecord(&r, p.Pos)
@@ -385,6 +388,25 @@ func (p *Parser) SkipHit() bool {
 	w.hit, w.hitOK = r, true
 	p.noteWalkHit(w.build, r.list)
 	return true
+}
+
+// SkipTaken returns the number of iterations of the record that the walk took at its last SkipHit
+// (skipRecord.iters).
+func (p *Parser) SkipTaken() int {
+	if p.skipMut(skipNoMinimum) {
+		return math.MaxInt32
+	}
+	return int(p.walk().hit.iters)
+}
+
+// SkipEmpty tells the walk in use that its last iteration matched the empty string, which ends the
+// walk: it is an iteration of the walk, which the records of the walk count (skipRecord.iters) and hold
+// as an element, where one that fails and ends a walk at the same position is none. The walks of a site
+// with a minimum and those of a Document run tell of it.
+func (p *Parser) SkipEmpty() {
+	if !p.skipMut(skipNoEmptyLast) {
+		p.walk().empty = true
+	}
 }
 
 // SkipVisit begins an iteration at the current position: in a plain walk it marks the position of the
@@ -453,10 +475,6 @@ func (p *Parser) SkipSegment(span walkParts, list runList, end, far int, exp []E
 // SkipHitRecord returns the record that the walk took at its last SkipHit.
 func (p *Parser) SkipHitRecord() *skipRecord { return &p.walk().hit }
 
-// skipEmpty tells the walk of a Document run that its last iteration matched the empty string: it is an
-// iteration of the walk, where one that fails and ends a walk at the same position is none.
-func (p *Parser) skipEmpty() { p.walk().empty = true }
-
 // skipClose ends the running iteration, if any: it keeps its expectations and examined range and
 // records them as usual.
 func (p *Parser) skipClose() {
@@ -476,7 +494,7 @@ func (p *Parser) skipClose() {
 	v.errs = p.RecSince(v.e0)
 	p.widenRange(w.savedFrom, w.savedExamined)
 	if p.skipMut(skipEarlyStore) {
-		r := skipRecord{end: p.Pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, bind: p.walkBind()}
+		r := skipRecord{end: p.Pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, bind: p.walkBind(), iters: 1}
 		if p.docWalks() {
 			p.putSkipDoc(p.skipTable(), v.pos, v.key, r, docPart{})
 		} else {
@@ -529,8 +547,8 @@ func (p *Parser) skipEnd() {
 		si = len(p.docWalk().segs) - 1
 	}
 	// its returns the number of iterations of the visit i: those of its segment for a segment, which
-	// it then passes, and one otherwise. keyOf returns the units of the key that a walk would take
-	// the record of the visit i with (keyBound): none bounds a segment, whose key no walk looks up.
+	// it then passes, and one otherwise. boundOf returns the most that a walk that takes the record of
+	// the visit i counts (takeBound): none for a segment, whose record no walk looks up.
 	its := func(i int) int {
 		if p.docVisitOf(i).seg {
 			si--
@@ -538,17 +556,17 @@ func (p *Parser) skipEnd() {
 		}
 		return 1
 	}
-	keyOf := func(i int, v skipVisit) uint64 {
+	boundOf := func(i int, v skipVisit) uint64 {
 		if p.docVisitOf(i).seg {
 			return math.MaxUint64
 		}
-		return p.keyBound(v.key)
+		return p.takeBound(v.key)
 	}
-	// nextKey is the units of the key of the position of next.
-	var nextKey uint64
+	// nextBound is the bound of a take of next (boundOf).
+	var nextBound uint64
 	switch {
 	case w.hitOK:
-		next, nextKey = w.hit, w.hitKey
+		next, nextBound = w.hit, w.hitBound
 	case len(vs) > 0:
 		// The last iteration failed or matched nothing: the walk ended at its start. A segment that
 		// a Document run reused last ends the walk where its last iteration ended.
@@ -561,19 +579,28 @@ func (p *Parser) skipEnd() {
 			end = dv.end
 		}
 		next = skipRecord{end: end, far: v.far, exp: v.exp, from: v.from, examined: v.examined, state: skipRecorded, list: w.build, bind: endBind}
-		if dv.seg {
-			next.rest = restAfter(next, its(ei), 0)
+		switch {
+		case dv.seg:
+			n := its(ei)
+			next.iters = itersAfter(next, n)
+			// An iteration that matched the empty string, the last of the walk, may count nothing.
+			if last := p.docWalk().segs[si+1].span.At(n - 1); walkElemStart(last) == walkElemEnd(last) {
+				n--
+			}
+			next.rest = restAfter(next, n, 0)
+		case w.empty:
+			next.iters = 1
 		}
-		nextKey = keyOf(ei, v)
+		nextBound = boundOf(ei, v)
 		p.skipLink(w, &next, v, nil)
 		if !dv.seg && !dv.plain {
 			p.skipPut(v.pos, v.key, next, seq, ei)
 		}
 	}
 	for i := len(vs) - 1; i >= 0; i-- {
-		v := vs[i]
+		v, n := vs[i], its(i)
 		r := skipRecord{end: next.end, far: next.far, exp: next.exp, from: min(v.from, next.from), examined: max(v.examined, next.examined), state: skipRecorded, list: w.build, bind: endBind,
-			rest: restAfter(next, its(i), nextKey)}
+			rest: restAfter(next, n, nextBound), iters: itersAfter(next, n)}
 		switch {
 		case v.far > next.far:
 			r.far, r.exp = v.far, v.exp
@@ -581,10 +608,13 @@ func (p *Parser) skipEnd() {
 			r.exp = mergeExp(v.exp, next.exp)
 		}
 		p.skipLink(w, &r, v, next.errs)
-		if dv := p.docVisitOf(i); !dv.seg && !dv.plain {
-			p.skipPut(v.pos, v.key, r, seq, i)
+		if dv := p.docVisitOf(i); !dv.seg {
+			p.noteVisit(w, v.pos, v.key)
+			if !dv.plain {
+				p.skipPut(v.pos, v.key, r, seq, i)
+			}
 		}
-		next, nextKey = r, keyOf(i, v)
+		next, nextBound = r, boundOf(i, v)
 	}
 	p.skipVisitsDone()
 }
@@ -793,7 +823,7 @@ func (p *Parser) docSeqEnd(w *skipWalk) *docSeq {
 	// The last visit, unless the walk took a record or the visit is a segment, is the attempt where
 	// the walk ended: no iteration of the walk if it failed. One that matched the empty string is the
 	// last iteration: a Document run, whose elements the records of its walk give back, tells of it
-	// (skipEmpty), and any other walk that builds values holds its value.
+	// (SkipEmpty), and any other walk that builds values holds its value.
 	elems := len(vs)
 	if last := elems - 1; !w.hitOK && last >= 0 && !d.vis[last].seg && !w.empty && !(w.build && vs[last].vi < w.valCount()) {
 		elems--

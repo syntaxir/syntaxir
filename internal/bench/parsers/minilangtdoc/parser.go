@@ -3030,8 +3030,9 @@ L6:
 	p.SkipBegin(1)
 	x35 = 0
 	for {
-		if x35 >= 1 {
+		if x35 >= 1 || (p.Document != nil) {
 			if p.SkipHit() {
+				x35 = x35 + p.SkipTaken()
 				break
 			}
 		}
@@ -6115,8 +6116,9 @@ L6:
 	p.SkipBegin(1)
 	x35 = 0
 	for {
-		if x35 >= 1 {
+		if x35 >= 1 || (p.Document != nil) {
 			if p.SkipHit() {
+				x35 = x35 + p.SkipTaken()
 				break
 			}
 		}

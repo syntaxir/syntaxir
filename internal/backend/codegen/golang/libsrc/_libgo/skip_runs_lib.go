@@ -115,6 +115,10 @@ func (p *Parser) skipMut(int) bool { return false }
 // mutateSkipRecord breaks the record r reused at pos as the parse's mutant names: none for the library.
 func (p *Parser) mutateSkipRecord(*skipRecord, int) {}
 
+// noteVisit notes, for the engine's tests, that the walk w evaluated an iteration at pos with the key k,
+// after which it went on: the library notes nothing.
+func (p *Parser) noteVisit(*skipWalk, int, walkKey) {}
+
 // dropsRecord reports whether the parse drops the slot mark or record of pos instead of storing it,
 // one below the commit point of a reader parse: the library has no commit points yet.
 func (p *Parser) dropsRecord(int) bool { return false }
@@ -181,11 +185,11 @@ func (p *Parser) suffixCopied(n int) {
 	}
 }
 
-// countsWalkKeys reports whether the parse counts the keys of its walks: under logical units.
-func (p *Parser) countsWalkKeys() bool { return p.units.on }
+// countsTakes reports whether the parse counts what its walks take from records: under logical units.
+func (p *Parser) countsTakes() bool { return p.units.on }
 
-// countWalkKey counts the n units of a walk's key (walkKeyUnits) and checks the counter.
-func (p *Parser) countWalkKey(n uint64) { p.unitsSized(int(n)) }
+// countTake counts the n units of a walk that takes a record and checks the counter.
+func (p *Parser) countTake(n uint64) { p.unitsSized(int(n)) }
 
 // skipStep is a step of the bookkeeping of a walk, which is no logical event: it counts nothing.
 func (p *Parser) skipStep() {}
