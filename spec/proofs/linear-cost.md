@@ -150,14 +150,11 @@ position where it grows.
 
 ## Open Cases
 
-The cases below have an example grammar. Cases 1 to 3 are closed for
-their grammars: condition 2 refuses each, and they stay here because the
-claims of Lemma 4 on a path that enters a growth again are built on
-them. Cases 4 and 5 are
-open. Each open case names the claim that holds the example and what
-remains to show, and ends with the hypothesis under which the theorem is
-stated for it: a statement about the grammar or about its parses that
-can be checked without the proof. The steps of the outlines that are
+The cases below have an example grammar, and each is closed. Condition 2
+refuses the grammars of cases 1 to 4, and the claims of Lemma 4 on a path
+that enters a growth again and on a cut turn are built on them; the
+grammar of case 5 is classified linear, and is. Each case names the claim
+that holds the example. The steps of the outlines that are
 open without an example are in [Open Steps](#open-steps), which begins
 with the list of all the hypotheses of the theorem.
 
@@ -192,20 +189,16 @@ with the list of all the hypotheses of the theorem.
    roots at the position of a growth*).
    `R = ((R "+" / "") !"k" #cut "y" / "a+" U "!") / "a"` with `U = V V`,
    `V = [a+k]*` and `main = (R "+k")* $$` costs in proportion to $k^2$ on
-   `a+k` $k$ times and is not classified linear. To show: that no decision
-   parts the unit around the cut from the continuation that gives the
-   seed before the scanning source starts, and that the start of the
-   source is bounded when the part that the cut left unevaluated examines
-   no input at the position first. *Hypothesis:* in a step after the
-   first of a growth of a leader $R$ at $p$ that holds a cut turn which
-   is a growing unit and an alternative of a choice in the body of $R$,
-   every fresh activation of a scanning source whose rule the parse
-   memoizes or that calls a rule, in the reference parse, that follows
-   no read of the seed, as that claim defines it, starts at a
-   position $q \le p + c_w$, with its owner call at a position from $p$
-   to $q$, as 4 of that claim states for the other steps; $c_w$ is the
-   length of the longest literal of the grammar. This is (H2a) of
-   [Open Steps](#open-steps).
+   `a+k` $k$ times and is not classified linear, since condition 2 compares
+   the unit around the cut with the alternative that gives the seed. This
+   case is closed. *Activations of an earlier step* in Lemma 4 takes an
+   activation of such a step that follows no read of the seed, repeats none of
+   an earlier step and starts farther from the position of the growth than the
+   length of the longest literal. It shows that no earlier step, and nothing
+   that comes after the result of one, holds an activation of the source at
+   the same position that the step does not hold too or that is no repeat
+   itself, and *The activation after a dropped step* counts the fresh
+   activations from this.
 5. **A first step that matches nothing after a read across leaders**
    (Lemma 5, *Reads across leaders*). `S = S "w" / R "z"` with
    `R = R "b" / "c" / T` and `T = (&"q" S "y")?` is classified linear, and
@@ -1240,11 +1233,10 @@ The proof keeps this order:
   context of growths or of the rules that are not memoized (the remark after
   *Replayed activations*). For the parts of the count that step 1 of
   [Open Steps](#open-steps) leaves open, the theorem takes the hypothesis (H2)
-  of that section. Each of its parts is a statement on the evaluations of the
-  reference parse or of a parse, or a bound in terms of the input alone, and
-  none is stated in terms of $A_r$, of the
+  of that section. It is a statement on the evaluations of the
+  reference parse and is not stated in terms of $A_r$, of the
   activations that do not succeed or of the evaluations of the rules
-  that are not memoized; so they keep the order. The
+  that are not memoized; so it keeps the order. The
   activations of the operators of an Operators Rule that do not succeed,
   and the evaluations of their parts outside the activations, are bounded
   by *Operators Rules* and *Activations that do not succeed* in Lemma 4 from
@@ -5346,6 +5338,15 @@ after the first have a result that does not include the seed: the second
 step and steps whose seeds have at most $c_w$ characters, which the
 hypothesis of *Steps that begin anew* on kept steps leaves out.
 
+The claim takes the outcome, the end and the values of an evaluation for its
+answer, and compares $\sigma'$ with the first step where an evaluation on the
+path answers otherwise. A unit that fails in both steps, in the first after a
+`#cut` that commits it and in $\sigma'$ before that cut, answers alike, while its
+choice goes on in $\sigma'$ alone. Such a cut turn arises only in a cycle with one
+leader, by condition 5, and the claim leaves a step that holds one aside: 4 of
+*Activations of an earlier step*, below, gives the bound $c_w + 2$ for all the
+kept steps of a growth in such a cycle, those with a cut turn among them.
+
 The units that the claim leaves aside reduce to fewer cases. Let $H$ be the
 innermost growth at $q$ other than $G$ that $\sigma'$ nests and that holds
 $U$, and let its leader $T$ be another leader than $R$. When $U$ is not a
@@ -8627,7 +8628,9 @@ The claim leaves open, for the second case: a growth whose steps start
 a growth of a rule of its cycle at $p$, as in a cycle with more than one
 leader, outside the hypotheses of *Reads across leaders* in Lemma 5 (the
 note below); a cut turn that is a growing
-unit and an alternative of a choice in the body of the leader. A source
+unit and an alternative of a choice in the body of the leader, for which
+*Activations of an earlier step* below shows what the count needs in the
+place of 4. A source
 of a rule that calls no rule and that the parse does not memoize is
 outside the claim; parts (S) and (S′) of step 1 of [Open
 Steps](#open-steps) count it from the starts.
@@ -8642,26 +8645,16 @@ first step did not reach and which begins with no character with which the
 unit begins at its own start. Under `main = (R "+k")* $$` the cost is
 quadratic on `a+k` repeated. The grammar is not classified linear, since an
 alternative of `R` is not committing against the later alternative `"a"`.
-The claim does not make that comparison, of what the cut left unevaluated
-with what the first step went on with.
 
-The refusal has the following reason, which is not turned into a proof here.
-The choice, the option or the repetition of the cut fails in the first
-step, which still gives a seed, so a unit $X$ around the cut fails in the
-first step while the evaluation that holds it goes on, and the seed is
-matched at $p$ by a continuation $D$ of $X$: a later alternative of the
-choice of $X$, or what follows its option or repetition. In step $j'$ what
-the cut left unevaluated is evaluated at $p$ too, inside $X$, on the input
-on which $D$ matched. When the seed is not empty and that part examines the
-character at $p$, the character is a first character of both $X$ and $D$,
-a path of $X$ and $D$ pass their first symbols on the same input, so that
-no word of the path excludes $D$, and $X$ holds the scanning source in
-question; when $X$ is an option or a repetition, it can evaluate a left
-call before it examines the input and contains a scanning source, and
-fails condition 2. What is
-not shown is that no decision parts $X$ from $D$ before the scanning source
-starts, and that statement 4 bounds the start of the source when the
-unevaluated part examines no input at $p$ first.
+The refusal has the following reason. The choice, the option or the
+repetition of the cut fails in the first step, which still gives a seed, so a
+unit $X$ around the cut fails in the first step while the evaluation that
+holds it goes on, and the seed is matched at $p$ by a continuation $D$ of
+$X$: a later alternative of the choice of $X$, or what follows its option or
+repetition. In step $j'$ what the cut left unevaluated is evaluated at $p$
+too, inside $X$, on the input on which $D$ matched, so condition 2 compares
+it with $D$ where it checks $X$. *Activations of an earlier step* below
+follows this comparison through every step before step $j'$.
 
 **Values that change in a growth.** The claim above holds without its
 hypothesis on the values of the variables, in the following form. Let $g$,
@@ -8788,6 +8781,264 @@ no later alternative of the choice can begin with a character with which
 the path can begin, unless the words of the path exclude it. For the
 other units, items (a), (b) and (d) there give the comparison with what
 follows that 3 uses. 4 follows as before.
+
+**Activations of an earlier step.** This claim is on $\mathcal{R}$. It
+compares a step of a growth that goes on past the units that read its seed
+with each step before it: what an earlier step holds at a position far
+enough on, the later step holds too, and what comes after the seed of an
+earlier step does not get there. It treats the steps with a cut turn that
+*Fresh roots at the position of a growth* leaves aside. Let $g$ be a growth at
+$p$ of a leader $R$ that contains a scanning source $\sigma$, no bounded scan,
+let $s_i$ be the result of its step $i$, and let the values of the variables
+change or not. Let $R$ be the only leader of its cycle $C$, or let $g$ be as in
+the remark on cycles with more than one leader above and not touched (*Low reads
+across leaders* in Lemma 5). A read, a mate, a turn and what follows no read are
+as in the two claims above, with any step $i < j$ in the place of the first
+step in what is said of a step $j$. By condition 5 a cut turn arises only when
+$R$ is the only leader.
+
+An evaluation $x$ **comes after** a call $\rho$ in one of two cases.
+
+- $x$ starts after $\rho$ ends, the innermost evaluation that holds both is no
+  growth, and no evaluation that holds $\rho$ and not $x$ is abandoned.
+- A step $h$ of a growth holds $\rho$ and matches, no evaluation inside $h$ that
+  holds $\rho$ is abandoned, and $x$ comes after a call that is answered with
+  the result of $h$, or with the seed of $h$ when the growth drops $h$ and the
+  two end at one position. The call starts the growth or reads its growing
+  result.
+
+So $x$ is reached from the end of $\rho$ through the ends of the expressions and
+of the bodies around it, and through what follows the calls of the rules, the
+reads of a seed included, and the parser consumes on the way the input from the
+end of $\rho$ to the start of $x$, with no gap: this is the way in which the
+continuations of a unit go on ([Conditions for Linear
+Cost](../runtime/parsing.md#conditions-for-linear-cost)). A step **includes its
+seed** when its match holds a read in no abandoned evaluation; what comes after
+a call answered with its result then comes after that read.
+
+An activation in a step $j$ of $g$ is **repeated** in $g$ when it is mated with
+an activation of an earlier step, or lies in the evaluation that a unit or its
+continuation makes at $p$ of a call or a repetition that the two share or pass
+alike, where an earlier step made an evaluation of it for that unit. A fresh
+activation of a source whose rule the parse memoizes or that calls a rule is not
+repeated, by the proof of 4 of *Fresh roots at the position of a growth*.
+
+Step $j \ge 2$ **reaches** a successful activation $\beta'$ of $\sigma$ at $q$
+when one of two things holds.
+
+- (a) $\beta'$ lies in step $j$, follows no read and is not repeated in $g$, and
+  $q > p + c_w$.
+- (b) Step $j$ is kept and does not include its seed, and $\beta'$ comes after a
+  call that is answered with $s_j$.
+
+Let step $j$ reach $\beta'$, let $i < j$, and let $x$ be a successful activation
+of $\sigma$ at $q$, the position of $\beta'$. Call $x$ **covered** when it lies in
+the evaluation $c$ that a continuation of a unit makes at $p$ of a call or a
+repetition that it shares with the unit or passes alike with it, where the unit
+evaluated it before its first read in step $i$ or an earlier step, as $c_1$, which
+ends before $c$ starts, and evaluates it before its first read in step $j$ too,
+as $c_j$. The three take the same steps up to the variants of their calls and
+read the same growths open at their starts.
+
+1. If $x$ comes after a call of $R$ at $p$ that is answered with $s_i$, it is
+   covered.
+2. If $x$ lies in step $i$, it is mated with an activation of step $j$ or is
+   covered.
+3. Let $x^\ast$ be the activation of step $j$ with which $x$ is mated in 2, or the
+   one at the place of $x$ in $c_j$. In case (a) it starts before $\beta'$ does,
+   and the innermost evaluation that holds both is no growth and no evaluation of
+   an Operators Rule. If a growth $V$ other than $g$ holds $x^\ast$ in its dropped
+   step and $x^\ast$ follows no read of the seed of that step, then $V$, or an
+   earlier growth with the steps of $V$, holds $x$ in the same way.
+4. A kept step $j \ge 2$ that does not include its seed has $s_i$ of at most
+   $c_w$ characters for each $i < j$. So at most $c_w + 2$ kept steps of $g$ after
+   the first do not include their seeds.
+
+*Proof.* *The path of step $j$.* Let $a$ be the character at $p$. In case (a)
+$\beta'$ starts after $p$, and in case (b) $s_j$ is longer than its seed and not
+empty. So step $j$ consumes $a$ on the path on which it reaches $\beta'$ or
+matches, which follows no read, and $a$ is a first character of $R$. In case (b)
+$q$ is at or after the end of $s_j$.
+
+*The turn.* The proofs of 1 and 2 of *Fresh roots at the position of a growth*
+and of *Values that change in a growth* use of the first step only that it comes
+before step $j$ in $g$ and that only its reads answer otherwise, and 3 of the
+former, for a unit that is no growing alternative in the body of $R$, and 1 of the
+latter use nothing of it. In case (a) $\beta'$ is not mated, and it is not late,
+since a late evaluation examines no input. In case (b) step $j$ does not end as
+step $i$ does, and it matches with no read outside its abandoned evaluations; so
+by the induction in those proofs it goes on through a continuation of a turn, or
+from a late evaluation on, and the second examines no input, while step $j$
+consumes some after it. So in both cases step $j$ goes on, relative to step $i$,
+through a continuation $\kappa_T$ of a turn $T$ that starts at $p$ and holds a
+read. What step $j$ evaluates before $T$ is mated and ends as its mate does.
+$T$ is abandoned in step $j$; each evaluation around it either holds $\beta'$ or
+ends without being abandoned, for the only one that could end so and be abandoned
+is the expression $E$ of a lookahead that matches, and $E$ holds a read, so that
+nothing after the lookahead consumes input (1 of *Values that change in a
+growth*). So $\kappa_T$, with what follows it, consumes $a$ and leads to
+$\beta'$, with no gap. It does so outside what it shares with $T$ or passes alike
+with it: $\beta'$ is in none of that in case (a), as it is not repeated, and in
+case (b) as it starts after $s_j$ ends, while what is shared or passed alike
+before the read ends at $p$, where $T$ evaluated it.
+
+*What $T$ is.* Suppose that $T$ examines the input before its first read, or is no
+alternative of a choice. By the proof of 3 of *Fresh roots at the position of a
+growth* for such a unit, $\kappa_T$ with what follows it consumes no input outside
+what it shares with $T$, or $T$ decides it and it fails, holding no successful
+activation outside what the two pass alike. Neither leads to $\beta'$. So $T$ is an
+alternative of a choice and a growing unit. In step $i$ it matches, or passes a
+`#cut` that commits it.
+
+Take a point of the evaluation of $T$ in step $i$: the start of an evaluation in it,
+the end of its cut, or its match. Say that $T$ **goes on by itself** to the point
+when each read that $T$ makes before it lies in a unit that is abandoned before it, and
+let $P$ be the path of $T$ to the point. When the point comes after the first read of
+$T$, $T$ went on after a path through its left call failed, so it is a unit that can go on
+at its start in this way. In the body of a rule other than $R$, $T$ is then checked
+as an alternative that is not growing on all its paths, and the same proof excludes
+$\beta'$ again. In the body of $R$, let $P$ examine $a$ at $p$, inside a lookahead or outside, before the point, or let the point be the match of $T$.
+Then $P$ begins a path that condition 2 checks at its own start: no later
+alternative, followed by what follows it, can begin with a character with which the path
+can begin, unless the words of the paths exclude it. The path can begin with $a$, since
+one that can match without consuming input begins with every character, and $\kappa_T$
+begins with $a$. So the path has a word $w$. A word is a literal that is not empty, which
+begins the path, before a cut and before anything else that examines the input. So $P$
+matches it at $p$ before the point: it is the first thing on $P$ that examines the input,
+and a path that reaches its match without examining the input, or that examines $a$
+first in a lookahead, has no word and does not occur. The word excludes $\kappa_T$:
+every path of it, through what follows it, fails or examines nothing more before
+$p + |w|$. So $q < p + |w|$, and with $|w| \le c_w$ this is case (b), where $s_j$ ends
+before $p + |w|$ too. Hence, for $T$ in the body of $R$:
+
+- If $T$ goes on by itself to a point and examines $a$ before it on its path there,
+  $q < p + |w|$ for a word $w$ that the path matches at $p$ before the point.
+- If $T$ goes on by itself to its match, some evaluation that holds it is abandoned in
+  step $i$. Otherwise $s_i$ would end at or after $p + |w|$, and $s_j$, which is longer,
+  would not end before it.
+
+*Where $x$ lies.* Let $x$ be as in 1 or 2. In 2, if $x$ starts before $T$ does in step
+$i$, or in $T$ before the first read of $T$, it is mated with an activation of step
+$j$, before $T$ is abandoned there. Otherwise one of three cases holds.
+
+- *After a read.* $x$ comes after a read that $T$ makes in step $i$. The read
+  succeeds, so $i \ge 2$, and it is answered with $s_{i-1}$. By 1 for $i - 1$, $x$ is
+  covered: step $j$ reaches $\beta'$ whichever earlier step is taken.
+- *On a path of $T$ of its own.* $x$ lies in $T$ and follows no read there, so $T$ goes
+  on by itself to the start of $x$. Its path up to $x$ consumes $a$, since $q > p$, and
+  its word $w$ ends at or before $q$, against the first item above.
+- *After a unit around $T$.* An evaluation that holds $T$ is abandoned in step $i$
+  before $x$ starts. These are all the cases when $x$ does not lie in $T$: if $T$ fails
+  after its cut, its choice fails, and the evaluations around it up to one whose parent
+  goes on; and if $T$ matches and nothing around it is abandoned, it does not go on by
+  itself to its match, by the second item, so $x$ comes after a read. Let $Z$ be the
+  outermost unit around $T$ that is abandoned before $x$ starts. $x$ lies in a
+  continuation $\kappa_Z$ of $Z$, or in what follows one with no gap, through the end of
+  the body of $R$ and what follows the calls that are answered with $s_i$ when $x$ is as
+  in 1.
+
+*The unit $Z$.* $Z$ lies in a body of $C$, starts at $p$ and holds the first read of $T$,
+so it contains $\sigma$, and it is the expression of a lookahead or can fail after a left
+call. Step $j$ evaluates $Z$ too: there $T$ is abandoned, $\kappa_T$ follows, and $Z$
+holds $\beta'$ or is passed without being abandoned. So the paths of $Z$ can go on at
+its start, and the one that step $j$ takes, $P_Z$, begins with $a$ or can match without
+consuming input, and then begins with every character.
+
+First, let $Z$ be an alternative of a choice in the body of $R$ that examines no input
+before the first read of $T$: a growing unit of $R$. Condition 2 checks $P_Z$ at its own
+start against $\kappa_Z$. If $\kappa_Z$ with what follows it cannot begin with $a$, it
+consumes nothing at $p$, and $x$, which is reached through it from $p$ with no gap and
+starts at $q > p$, does not exist. Otherwise $P_Z$ has a word $w$, which excludes
+$\kappa_Z$. Step $j$ matches $w$ at $p$: $Z$ holds $\beta'$ on $P_Z$, at $q > p + c_w$, or
+matches. So $q \ge p + |w|$, in case (b) since $s_j$ includes the match of $Z$. On this
+input every path of $\kappa_Z$, through what follows it, fails or examines nothing more
+before $p + |w|$, so $x$, at $q$, does not exist.
+
+Let $Z$ be another unit. If it examines no input before the read and is no alternative,
+it fails condition 2. So it examines the input before the read, or it is an alternative
+in the body of a rule of $C$ other than $R$ whose paths can go on at its start; condition
+2 checks it as a unit that is not growing, on its path $P$ to the read too, and it is
+committing for $\kappa_Z$ in one of four ways.
+
+- *Shared calls.* $Z$ evaluates each call that the two share before the read at $p$, where
+  it ends, in step $i$ and in step $j$ alike, since it is mated and holds no read. So an
+  $x$ in the evaluation that $\kappa_Z$ makes of one is covered. If the read is among the
+  shared calls, $\kappa_Z$ makes it before anything else that examines the input, and $x$
+  comes after it. It succeeds, and $x$ is covered by 1 for $i - 1$. Let the read remain
+  in $Z$; then a scanning source remains there, and the second way does not apply.
+- *First characters.* Those of $Z$ include those of $R$, through the read, and so $a$. If
+  those of $\kappa_Z$ with what follows it are disjoint from them, it consumes nothing at
+  $p$ outside the shared calls, and $x$ does not exist there.
+- *Words.* $P$ begins with a left call after the shared calls and has none.
+- *Decisions.* Let $Z$, no lookahead, decide $\kappa_Z$. As in the proof of 3 of *Fresh
+  roots at the position of a growth*, $P$ parts from each path of $\kappa_Z$ at $p$,
+  before the call of $R$ or at that call read as a disjoint symbol. If at that call, the
+  symbol of $\kappa_Z$ can neither match nothing nor begin with $a$, so it fails,
+  whatever the read answers in step $i$. If before it, $Z$ passes the symbols of $P$ up to
+  the call in step $i$ as in step $j$, and that proof applies as it stands. In both cases
+  $\kappa_Z$ fails or ends the parse, and an $x$ in it lies in a call or a repetition that
+  the two pass alike and that $Z$ evaluated at $p$ before the read, in both steps: it is
+  covered.
+
+This proves 1 and 2 by induction on $i$. For $i = 1$ no read succeeds, and the cases that
+use $i - 1$ do not arise. A call that is shared reads the same growths in each evaluation:
+it holds no read of $g$, and the growths open at its start are otherwise those open where
+$g$ starts, or lie in the bodies on the path to it, as in the proofs of *Reference links*
+and of 1 of *Fresh roots at the position of a growth*. When 1 covers $x$ through an earlier
+step, step $j$ evaluates the call before its first read as that step does, since the claim
+is on step $j$ and that step.
+
+*More than one leader.* Let $C$ have several leaders. By the remark on them above, the
+reads of $g$ lie outside the growths that its steps nest, and a growth that a step after
+the first nests at $p$ is mated and has the steps and the result that it has in every
+earlier step. So $T$ and $Z$ lie in no nested growth, and a call at $p$ of another leader is
+a child that ends alike in both steps. Items (a) to (d) of the proof of *Reads across
+leaders* give of $T$ and $Z$ the comparisons that the proof takes from condition 2, for a
+path that begins with a call of another leader too. Such a path is checked at its own start
+and has no word, since a path of the body of a leader begins with a left call; so the first
+item above excludes it, as it excludes one that examines $a$ first in a lookahead.
+
+3\. In case (a) $x^\ast$ lies before $T$ is abandoned, so it starts before $\beta'$. Let
+$V$ be a growth or an evaluation of an Operators Rule inside step $j$ that holds
+$x^\ast$. It holds no read of $g$: a rule off $C$ makes none, no rule of $C$ has an
+Operators Rule as its body (condition 3), a growth at another position reads its own seed,
+and a growth at $p$ of another leader that $g$ nests holds none by the remark above. Let
+first $x$ be
+mated with $x^\ast$. Every evaluation of step $j$ that holds $x^\ast$ is mated, so $V$ takes
+the steps of its mate, which holds $x$ at the place of $x^\ast$. If $V$ also held
+$\beta'$, $\beta'$ would be mated, and repeated. Let now $x$ be covered. If $V$ lies in
+$c_j$ or is $c_j$, there is an evaluation with the same steps at its place in $c$ around
+$x$, and $V$ does not hold $\beta'$, which would lie in $c_j$ and be repeated. Otherwise $V$
+holds $c_j$, so it lies on the path of the unit to its first read, which passes it as a
+whole or goes on from one of its kept steps, as it holds no read. So $V$ ends before that
+read, does not hold $\beta'$, and holds $c_j$ in no dropped step. A growth $V$ that
+holds $g$ holds $x$ and $x^\ast$ in one step. $g$ holds no read of the seed of $V$: at another
+position it reads no growth of $V$, and at the same position it is not touched, so none of its
+steps reads a growth around it (4 of *Low reads across leaders*). So $x$ follows a read of
+that seed exactly when $x^\ast$ does.
+
+4\. Let step $j$ be kept and not include its seed. The parts of the proof before *Where $x$
+lies* and the choice of $T$ use of $\beta'$ in case (b) only that step $j$ consumes $a$ on
+the path on which it matches. It is shown by induction on $i$ that $s_i$ ends at most $c_w$
+after $p$, and that what comes after a call at $p$ that is answered with $s_i$ consumes no
+input after $p + c_w$. If no evaluation that holds $T$ is abandoned in step $i$, $T$
+matches there and does not go on by itself to its match, by the second item. So step $i$
+includes its seed, and what follows the read in it, and what comes after a call answered
+with $s_i$, comes after that read: the statement for $i - 1$ gives both. In the first step
+this case does not arise, since no read succeeds. Otherwise, let $Z$ be the outermost
+unit around $T$ that is abandoned in step $i$. $s_i$ and what comes after it are reached
+through $\kappa_Z$ from $p$. By the cases of $Z$ above, which use of $x$ only that it is
+reached with no gap after input that $\kappa_Z$ consumes, $\kappa_Z$ with what follows it
+consumes nothing, fails, ends the parse, is excluded by a word of $Z$ that step $j$ matches
+at $p$, or evaluates the shared read first, where the statement for $i - 1$ applies; a call
+that the two share before the read ends at $p$. The seeds of the kept steps are each
+longer than the one before, so at most $c_w + 1$ of them have at most $c_w$
+characters. $\square$
+
+The bound of 4 of *Fresh roots at the position of a growth* on $q$ itself is not shown for a
+step with a cut turn, and nothing below uses it there. What the count uses is that an
+activation beyond it has none before it to repeat: *The activation after a dropped step*
+below reads this from 1 to 3.
 
 **The activation that an entering path leads to.** This claim is on
 $\mathcal{R}$ and treats case 5 of the cases above. Let $\beta'$ be a
@@ -9532,20 +9783,26 @@ one of the others (*Nested activations of the operators*).
 
 A growth **sets aside** a successful activation of $\sigma$ at $q$ when its
 dropped step, a step after the first, holds the activation, the activation
-follows no read of the seed of that step, and the step fails or its seed is not
-empty. A dropped step that succeeds on an empty seed ends where its growth
+follows no read of the seed of that step, the step fails or its seed is not
+empty, and $q$ is at most $c_w$ after the position of the growth or the
+activation is repeated in the growth (*Activations of an earlier step*). A
+dropped step that succeeds on an empty seed ends where its growth
 starts, as the growth does, so the parser goes on from there and the restarts
 treat what the step holds (below). Let $\beta'$ be a fresh activation at $q$. An
 earlier one is **set aside for** $\beta'$ when a growth that does not hold
 $\beta'$ sets it aside. Let $\beta$ be the last activation before $\beta'$ that
 is not set aside for $\beta'$ and forms no unchecked pair with $\beta'$
 (*Restarts in the parts of a round*), if there is one. Say that $\beta'$ is
-**placed** when a step after the first of a growth at a position $p$ holds it
-and it follows no read of the seed of that step: then 4 of *Fresh roots at the
-position of a growth* gives that $q \le p + c_w$ and that its owner call is an
-evaluation of a key at a position from $p$ to $q$, in a cycle with more than one
-leader by the remark on those cycles after *Values that change in a growth*, and in
-a step that (H2a) of [Open Steps](#open-steps) names under that hypothesis.
+**placed** when a step after the first of a growth at a position $p$ holds it,
+it follows no read of the seed of that step, and $q \le p + c_w$. Its owner call
+is then an evaluation of a key at a position from $p$ to $q$: a call of a leader
+is the owner call of no fresh activation, so it is no step of the growth and lies
+in the step. In every step without a cut turn that is a growing unit and an
+alternative of a choice in the body of the leader, 4 of *Fresh roots at the
+position of a growth* gives $q \le p + c_w$, in a cycle with more than one
+leader by the remark on those cycles after *Values that change in a growth*, so
+only a step with such a cut turn, in a cycle with one leader, can hold a
+$\beta'$ that follows no read of its seed and is not placed.
 
 1. When $\beta$ exists and $\beta'$ is not placed, the restarts give for the
    two a unit $w$ that holds $\beta$ and a continuation $\kappa$ of $w$ that
@@ -9568,12 +9825,48 @@ a step that (H2a) of [Open Steps](#open-steps) names under that hypothesis.
    others, and those of that second kind, which number at most a constant times
    the rest (6 of that claim).
 
-*Proof.* 1\. Let $\beta'$ not be placed.
+*Proof.* 1\. Let $\beta'$ not be placed, and let $N$ be the innermost evaluation
+that holds $\beta$ and $\beta'$.
 
-*The unit.* Let the innermost evaluation $N$ that holds $\beta$ and $\beta'$ be
-a growth. $\beta'$ is not placed, so it follows a read of the seed of its step,
+*The later steps of a growth.* Let $g$ be $N$, when it is a growth, or a growth
+below $N$ that holds $\beta$ with no abandoned evaluation from below $N$ down to
+$g$, apart from dropped steps in whose place *Dropped steps* gives a deeper
+evaluation (below). Let $\beta$ lie in a kept step $i$ of $g$. The growths are taken
+from the outermost on, so that $\beta'$ comes after the call that starts $g$ when $g$
+is not $N$; that a dropped step on the way ends where its seed does, as the definition
+of *comes after* asks, is shown below. It is shown here that when $g$ is
+$N$, $\beta'$ follows a read of the seed of its step, and that each kept step of
+$g$ after step $i$ includes its seed, up to the step whose result answers the call
+or the read after which $\beta'$ comes. Suppose not, and take the last step $j$
+that fails this. Let first $g$ not be touched (*Low reads across leaders*). Then
+step $j$ reaches $\beta'$ in the sense of *Activations of an earlier step*: when
+$\beta'$ lies in step $j$ and follows no read, $q$ is more than $c_w$ after the
+position of $g$, since $\beta'$ is not placed, and $\beta'$ is fresh and so not
+repeated; otherwise the later steps include their seeds. By 2 there, step $j$ holds
+an activation $\beta^\ast$ of $\sigma$ at $q$ at the place of $\beta$ in the step or
+in a call. It starts after $\beta$ and before $\beta'$, and it is not nested, as
+$\beta$ is not: an activation of the operators at $q$ starts after the position of
+$g$, so one around $\beta^\ast$ would lie with it in the call or would be mated.
+By 3 there, a growth other than $g$ that sets $\beta^\ast$ aside for $\beta'$ would
+set $\beta$ aside too, since the two growths take the same steps, and $g$ holds
+$\beta'$ or keeps step $j$. $\beta^\ast$ and $\beta'$ form no unchecked pair: in
+case (a) no evaluation of an Operators Rule is the innermost that holds both, and in
+case (b) that evaluation is $N$, which holds $\beta$ and $\beta^\ast$ in one part,
+and $\beta$ forms none. So $\beta$ is not the last such activation, a contradiction.
+Let now $g$ be touched. By 5 of *Low reads across leaders* a fresh activation in a
+step after the first that follows no read is placed, so $\beta'$ is not in step $j$.
+Step $j$ is kept and not the first, so its result is not empty and has a barred
+match (3 there), and $\beta'$ would lie in the rest of the continuation, through what
+follows the calls of the leader. That holds no successful activation of $\sigma$ outside
+calls and repetitions that a unit evaluated at the position of $g$ (1 there). Such a call
+starts at that position, while $\beta'$ comes after the match, which consumes input, a
+contradiction.
+
+*The unit.* Let $N$ be a growth. $\beta'$ follows a read of the seed of its step,
 and the first case of *Repeats inside a growth* gives the first abandoned
-evaluation on the path from $N$ down to $\beta$. When $N$ is no growth,
+evaluation on the path from $N$ down to $\beta$. The steps after that of $\beta$
+include their seeds, so the parser consumes the input up to $\beta'$ through the
+continuation that this case names, with no gap. When $N$ is no growth,
 *Restarts* gives it, or *Restarts in the parts of a round*, in whose second case
 the two lie in calls that both parts pass alike, so that a joint call holds
 $\beta'$ (below); neither asks that the two activations be consecutive. When
@@ -9582,7 +9875,9 @@ two cases it does so as stated. In the third, $\beta$ follows no read of the
 seed of the step. The growth of the step lies below $N$ on the path to
 $\beta$, since a growth $N$ keeps the step that holds $\beta$, so it does not
 hold $\beta'$. It does not set $\beta$ aside, so the step succeeds and its
-seed is empty: the seed and the result of the step both end at the position
+seed is empty, or $q$ is more than $c_w$ after the position of the growth and
+$\beta$ is not repeated in it. The second does not arise, as the next paragraph
+shows. In the first the seed and the result of the step both end at the position
 $e_0$ of the growth. The proof of the second case uses of the read only that
 $q \ge e_0$, which holds here as well, since the step starts at $e_0$. So it
 gives the unit, by its last sentence deeper on the path when it meets a
@@ -9590,6 +9885,27 @@ dropped step again, to which the same applies. The arguments of *Direct
 activations* and *Repeats* use of the third case only that it gives no unit.
 Let $w$ be the unit and $\kappa$ its continuation, the one that $\mathcal{R}$
 evaluates from the start of $w$ the last time before $\beta'$.
+
+*A dropped step beyond the bound.* Let $S$, a step $j$ of a growth $G$ at $p_G$,
+be a dropped step to which *Dropped steps* comes in this way, let $\beta$ follow no
+read of its seed and not be repeated in $G$, and let $q > p_G + c_w$. The proof of 4
+of *Fresh roots at the position of a growth* uses of a fresh activation only that it
+is not repeated, and that of 5 of *Low reads across leaders* applies to $\beta$ in
+the same way, so $S$ holds a cut turn, its cycle has one leader, and step $j$ of $G$
+reaches $\beta$, in case (a) of *Activations of an earlier step*. $\beta'$ comes after
+the call that starts $G$, which is answered with $s_{j-1}$. For the evaluations
+between $N$ and $G$ are not abandoned, apart from the dropped steps in whose place
+*Dropped steps* goes deeper, and the later steps of the growths among them include
+their seeds, as shown above. Let $S_1$ be one of those dropped steps, of a growth
+$G_1$ whose seed ends at $e$. $S_1$ succeeds and ends at or before $e$, and at or
+after $p_G$. If $\beta$ follows a read of the seed of $S_1$, that read is not in $G$,
+which $S_1$ nests, so $G$ starts after it ends, and $p_G \ge e$; otherwise the seed is
+empty, and $S_1$ starts and ends at $e$. In both cases $S_1$ ends where its seed does,
+as the definition asks, and this uses of $G$ only that $S_1$ nests it on the way to
+$\beta$. So by 1 of that claim, with $i = j - 1$, $\beta'$ is covered:
+it lies in the evaluation that a continuation makes of a call or a repetition that its
+unit evaluated before, with the same steps and in the same growths. Then it is not
+fresh, as for a joint call that holds it (below), a contradiction.
 
 Suppose now that no path that enters the growth again leads from $w$ to
 $\beta'$. If $\beta$ and $\beta'$ are direct in one body evaluation, $N$ lies in
@@ -9657,7 +9973,10 @@ $w$, so $S$ is one of them. If $S$ failed, *Dropped steps* would take for $w$
 the tail of $S$, and $\kappa$ would go on after $S$ and pass nothing in it. So
 $S$ succeeds, and its seed is not empty, since $G'$ sets $\beta^\ast$ aside.
 
-$S$ holds $\beta$, and $\beta$ is not set aside for $\beta'$, so $\beta$ follows
+$S$ holds $\beta$, and $\beta$ is not set aside for $\beta'$. If $\beta$ followed no
+read of the seed of $S$, it would lie more than $c_w$ after the position of $G'$ and
+not be repeated in $G'$, which the proof of 1 excludes for a dropped step in whose
+place *Dropped steps* gives $w$. So $\beta$ follows
 a read $\rho$ of the seed of $S$, while $\beta^\ast$ follows none. Let $M$ be
 the innermost evaluation that holds $\rho$ and $\beta$, which is no growth,
 and $M^\ast$ the innermost one that holds $\rho$ and $\beta^\ast$. The child
@@ -9713,9 +10032,9 @@ the growth again leads, and the proof of 1 from there on gives a contradiction, 
 
 4\. Let $\beta'_1$ and $\beta'_2$ be two that are neither placed nor of the second
 kind, $\beta'_1$ first. By 1 and 3
-there is no $\beta$ for $\beta'_2$. $\beta'_1$ is not placed, so no growth
-sets it aside. So the two form an unchecked pair. Each two of the others do,
-so all lie in distinct parts of the one round or head in which the first lies
+there is no $\beta$ for $\beta'_2$. No growth sets $\beta'_1$ aside: it is not
+placed, and as a fresh activation it is not repeated in a growth. So the two form
+an unchecked pair. Each two of the others do, so all lie in distinct parts of the one round or head in which the first lies
 in a part that cannot fail and does not overrun (the proof of *Restarts in the
 parts of a round*), at most $J$. $\square$
 
@@ -9733,8 +10052,7 @@ in the place of the rules that the parse memoizes.
    calls of the fresh activations of $\sigma$ at $q$.
 3. Let $K_T$ be the largest number of combinations of the values of the
    variables that one rule that calls no rule reads, among the calls of
-   $\mathcal{R}$ at one position. Under (H2a) of
-   [Open Steps](#open-steps), in this reading, the starts of $\sigma$ at
+   $\mathcal{R}$ at one position. The starts of $\sigma$ at
    $q$, summed over the positions $q$, number at most a constant times
    $K_T \hat{n}$.
 
@@ -9766,9 +10084,8 @@ activation is fresh. Distinct starts have distinct classes.
 3\. The rule of $\sigma$ is in $\mathcal{M}_\rho$, so the claim above
 applies. By its statement 4, a fresh activation of $\sigma$ at $q$ is one of at
 most $J$, or its owner call is an evaluation of $\rho$ or of its twin at one of
-the $c_w + 1$ positions from $q - c_w$ to $q$, under (H2a) in a step that it names,
-or it is of the second kind of *A path that the comparison ends*. The proof of 6 of
-that claim takes from the class of the owner call of one of that kind to the class of
+the $c_w + 1$ positions from $q - c_w$ to $q$, or it is of the second kind of *A
+path that the comparison ends*. The proof of 6 of that claim takes from the class of the owner call of one of that kind to the class of
 the owner call of another fresh activation at $q$, and at most a constant number of
 classes to one. So the classes of that kind are at most a constant times the others.
 A nested activation of the operators of $\rho$
@@ -15614,7 +15931,7 @@ Those kinds are the open parts of step 1 of [Open Steps](#open-steps) and
 the activations that a dropped
 step or a path that enters a growth again of $\mathcal{R}$ leads to; *New
 activations of a position* below counts the keys whose first growth holds one,
-over the positions, apart from the cases of (H2h).
+over the positions.
 With the at most two outer growths of each
 key and the constant of *Consecutive repeats inside a family* for each family,
 the successful activations of $\sigma$ at $q$ that growth steps and
@@ -15657,18 +15974,18 @@ growth at another position.
    unit or passed alike, holds a new activation, and neither does a repetition
    that it passes alike.
 4. Let $\beta$, new at $p$, lie in a step after the first of a growth $g$ at
-   $p_g$ and follow no read of the seed of the step, under the hypotheses of
-   *Fresh roots at the position of a growth*, with *Values that change in a
-   growth* and the remark there on cycles with more than one leader, or let $g$ be
-   touched, as in *Low reads across leaders*. Then
-   $\beta$ starts at a position $q \le p_g + c_w$, and $p_g \le p \le q$.
+   $p_g$ and follow no read of the seed of the step. Then $p_g \le p \le q$, and
+   $\beta$ is not repeated in $g$ (*Activations of an earlier step*). Under the
+   hypotheses of *Fresh roots at the position of a growth*, with *Values that
+   change in a growth* and the remark there on cycles with more than one leader,
+   or when $g$ is touched, as in *Low reads across leaders*, $\beta$ starts at a
+   position $q \le p_g + c_w$.
 5. Where *The activation that an entering path leads to*, *A path that the
    comparison ends* and 3 of *The activation after a dropped step* show that an
    activation of $\sigma$ is not fresh, it is not new. One of the second kind of
    *A path that the comparison ends* is not new either.
-6. The new activations of $\sigma$ at $q$ are at most $J$, those that are new at
-   one of the $c_w + 1$ positions from $q - c_w$ to $q$, and those of the steps
-   that (H2h) of [Open Steps](#open-steps) names. So under (H2h) the
+6. The new activations of $\sigma$ at $q$ are at most $J$ and those that are new at
+   one of the $c_w + 1$ positions from $q - c_w$ to $q$. So the
    pairs of positions $p$ and $q$ such that an activation at $q$ is new at $p$
    number at most a constant times $\hat{n}$, and at most a constant times
    $K \hat{n}$ keys, over all the $q$, have a first outer growth in
@@ -15758,6 +16075,13 @@ starts before it, against $\beta$ being new. So $\beta$ lies in a continuation o
 a turn or in what follows one, and the argument above for $z$ gives
 $q \le p_g + c_w$.
 
+These two paragraphs use the first step only as an earlier step of $g$, and they
+give, in a step with a cut turn too, that $\beta$ is not mated with an activation of
+an earlier step and lies in no call or repetition that a unit evaluated before and
+shares with its continuation or passes alike with it. So $\beta$ is not repeated in
+$g$. And $p_g \le p \le q$ holds wherever $\beta$ starts, since $z$ lies in $g$ and
+holds $\beta$, or $p_g = p$.
+
 Let now $g$ be touched. When the character at $p_g$ is no first character of the
 cycle, or $p_g$ is the end of the input, no evaluation at $p_g$ of a rule of the cycle
 consumes input and there is no $\beta$. When $q = p_g$, $p = p_g$ too, since $z$ lies in $g$
@@ -15839,16 +16163,19 @@ operators at $q$, that one starts before it and is not grown at $p$, so it
 does not lie in the growth $z$ at $p$ whose region holds $\beta'$. It holds
 $z$ then, and $p = q$. Let $\beta'$ not be nested. The proof of *The
 activation after a dropped step* applies to $\beta'$, with **placed** read as
-in 4, which gives $q \le p_g + c_w$ and $p_g \le p \le q$. It uses that
-$\beta'$ is fresh in two kinds of places. A joint call whose later evaluation
-holds $\beta'$ is excluded: this is 3. And where a path enters the growth
+there, for a step of a growth at $p_g$ and $q \le p_g + c_w$; then
+$p_g \le p \le q$ by 4. It uses that
+$\beta'$ is fresh in three kinds of places. A joint call whose later evaluation
+holds $\beta'$ is excluded, and so is a call or a repetition that covers $\beta'$ in
+the sense of *Activations of an earlier step*: this is 3. $\beta'$ is not repeated in
+a growth, and in a touched growth it is placed where it follows no read: this is 4.
+And where a path enters the growth
 again, it takes from the claims that 5 names that $\beta'$ is not fresh or is of the
 second kind: by 5 it is not new. The rest of the proof compares activations by the order in
 which they start and by the growths that set them aside, and uses nothing of
 $\beta'$. So by 4 of that claim the new activations at $q$ are at most $J$,
 the nested ones and those that are placed, which are new at positions from
-$q - c_w$ to $q$. For the steps that (H2a) names, (H2h) states what 4 states for
-the others.
+$q - c_w$ to $q$.
 
 An activation is new at one position, and one activation at $q$ at most is new at
 each. So for each $q$ the positions with a new activation at $q$ are at most
@@ -20406,8 +20733,8 @@ A new condition enters the proof in one of two ways.
 ## Open Steps
 
 **Hypotheses.** The [theorem](#theorem-linear-cost) is proved from the
-lemmas under the hypotheses (H2), (H5) and (H6), of which (H2) is in
-three parts. Each is a statement about the
+lemmas under the hypotheses (H2), (H5) and (H6), of which (H2) has the
+one part (H2k). Each is a statement about the
 grammar or about the parses that the theorem covers, in the terms of the
 [Setting](#setting), and does not refer to a proof. The cases of
 [Open Cases](#open-cases) and the steps below record what is proved of
@@ -20415,7 +20742,7 @@ each of them and what is not; a part that they record as proved is no
 hypothesis.
 
 - (H2) *The fresh roots of the reference parse* (steps 1, 4 and 8). This
-  hypothesis is in the parts below, and its frame is proved. Let
+  hypothesis is the part (H2k) below, and its frame is proved. Let
   $\mathcal{R}$ be the reference parse of the
   [memoization proof](memoization.md#setting), the parse of the same
   grammar and input that stores nothing, and $\sigma$ a scanning source,
@@ -20446,61 +20773,22 @@ hypothesis.
   the count of Lemma 4 is proved (*Sources in a grammar without a
   left-recursion cycle*). In a grammar with one, the count follows when
   the fresh roots of the third kind, over all the positions, number at
-  most a constant times $K\hat{n}$, and the parts say where that is not
-  proved. Each part is a statement on the evaluations of $\mathcal{R}$
-  or of a parse without records; none is stated in terms of the
+  most a constant times $K\hat{n}$, which *Fresh roots at the position of a
+  growth*, *Activations of an earlier step* and *The activation after a
+  dropped step* in Lemma 4 prove. *Starts through fresh activations* reads
+  this for the rules that the parse memoizes and, for each rule that calls no
+  rule, for those rules with it and its twin added, and bounds the starts of
+  the sources of that rule, on which parts (S) and (S′) of step 1 rest. What
+  is left concerns the activations that growths own. The part is a statement
+  on the evaluations of $\mathcal{R}$; it is not stated in terms of the
   iterations of the recorded walks, of the activations that do not
   succeed or of the evaluations of the rules that are not memoized, so
-  the order that *Order* in Lemma 17 asks is kept. The part (H2a)
-  is read for the rules that the parse memoizes and, for each rule that
-  calls no rule, for those rules with it and its twin added: *Starts
-  through fresh activations* in Lemma 4 bounds the starts of the sources
-  of that rule from them, on which parts (S) and (S′) of step 1 rest.
-- (H2a) *A cut turn of the leader* (step 1; case 4 of
-  [Open Cases](#open-cases)). In a step after the first of a growth of a
-  leader $R$ at $p$ in $\mathcal{R}$, let a growing unit that is an
-  alternative of a choice in the body of $R$ fail
-  before a `#cut` that commits it, where the same unit failed after that
-  cut in the first step, so that the step goes on with a later
-  alternative that the first step did not evaluate. Then every fresh
-  activation in the step, of a scanning source whose rule the parse
-  memoizes or that calls a rule, that follows no read of the seed
-  starts at a position $q \le p + c_w$, with its owner call at a
-  position from $p$ to $q$, where $c_w$ is the length of the longest
-  literal of the grammar. An activation follows no read of the seed
-  when every call of $R$ at $p$ that the step makes before the
-  activation starts lies in a unit that is abandoned before the
-  activation starts. *Fresh roots at the
-  position of a growth* proves this of every other step, as its
-  statement 4, and uses it to bound the fresh roots in the later steps
-  of a growth by the classes at $c_w + 1$ positions. The grammar of case
-  4 has such a step and a cost that is not linear, and fails condition
-  2 through another alternative; no grammar that meets the conditions is
-  known in which the bound fails.
-- (H2h) *New activations in a step with a cut turn* (step 4). A growth of a
-  leader at $p$ is outer when no growth of its cycle is in progress at $p$
-  where its call is made. The region of a growth at $p$ is what is
-  evaluated at $p$ in its steps and in the steps of the growths that they
-  nest at $p$, outside the growths at other positions and outside the body
-  evaluations there that calls of memoized rules make and that are neither
-  growth steps nor read a growth in progress at $p$ when they start. Let
-  $\sigma$ be a scanning source, no bounded scan, of a rule that calls a
-  rule. A successful activation of $\sigma$ at $q$ in $\mathcal{R}$ is new at
-  $p$ when it is the first one at $q$ that lies in the region of a growth at
-  $p$ whose call reads no growth open at its start. Then, in a step that (H2a)
-  names, of a growth at $p_g$, an activation that is new at $p$ and
-  follows no read of the seed starts at a position $q \le p_g + c_w$, with
-  $p_g \le p \le q$. *New activations of a position* in Lemma 5 proves from
-  this that at most a constant times $K\hat{n}$ keys, over the $q$, have a
-  first growth whose region holds an activation at $q$, in every parse and
-  whatever a Document answers from an earlier parse. The hypothesis adds no
-  step to those of (H2a). It reads them for the activations
-  that growths own, which (H2a), stated for owner calls that are no
-  growth, does not reach. No example is known.
+  the order that *Order* in Lemma 17 asks is kept.
 - (H2k) *A decided continuation between two growth activations* (step
-  4). A step of an outer growth, as in (H2h), whose result is longer
-  than its seed is a successful growth activation, at the end of its
-  seed, of the call that starts the growth; it is plain when the step
+  4). A growth of a leader at a position is outer when no growth of its
+  cycle is in progress there where its call is made. A step of an outer
+  growth whose result is longer than its seed is a successful growth
+  activation, at the end of its seed, of the call that starts the growth; it is plain when the step
   passes, outside the lookaheads, a left call of its leader that reads
   its seed. In $\mathcal{R}$, let $\beta$ and $\beta'$ be successful
   growth activations of one call at $q$, in different body evaluations
@@ -20533,14 +20821,14 @@ hypothesis.
   growths, at most a constant times $K\hat{n}$, with a cost of at most a
   constant times $K(L + 1)\hat{n}$ more than the activations carry, is
   what its claims share with the count of Lemma 4: the parts of step 4
-  that rest on step 1, under the parts of (H2).
+  that rest on step 1, and (H2k).
 - (H5) *The scan cost of the grammar as written.* The cost $S^R_G$ of
   the evaluations of the scan-only rules, with their records, in the
   parse of the grammar as written is at most a constant times
   $K(L + 1)\hat{n}$. The [Cost View](cost-view.md#scope) proof bounds it
   at each position and not over the positions. The bound on the parse of
   the cost view does not need this hypothesis: part (S) of step 1 gives
-  it, under (H2) in a grammar with a left-recursion cycle.
+  it.
 - (H6) *Threshold entries* (step 9). The theorems of
   [Memoization](memoization.md), [Errors](errors.md) and
   [Streaming](streaming.md) hold of a parse that keeps the threshold
@@ -20696,9 +20984,11 @@ records of scan sites is outside the theorem, which asks (R4) of the
    of its cycle at its position, or do so under the hypotheses of *Reads
    across leaders* or as in 5 of *Low reads across leaders*, whether or not
    the values of its variables change
-   (*Values that change in a growth*); a cut turn
+   (*Values that change in a growth*). In a step with a cut turn
    that is a growing unit and an alternative of a choice in the body of
-   the leader stays open there. The
+   the leader, those that start farther on have no earlier activation to
+   repeat (*Activations of an earlier step*, *The activation after a dropped
+   step*). The
    activation that a path that enters the growth again leads to is, in any step
    and in a cycle with any number of leaders, one of an ordinary pair, no
    fresh root, or one of a kind whose number the other fresh roots bound (*The
@@ -21105,7 +21395,7 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $X_q$ is $0$. The count uses $U_q$ only as a bound on the starts of
    $\sigma$ at $q$, so for a grammar with a cycle it holds with the
    bound of *Starts through fresh activations* in Lemma 4 on the starts
-   over the positions, under the parts of (H2) that the claim names.
+   over the positions.
    The iterations that a Document parse reuses from records of the previous
    parse add at most a constant times $\sum_q U_q$ to it, by 2 of *Resumed
    repetitions in a rule that calls no rule* in the [Setting](#setting).
@@ -21337,10 +21627,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    after the earlier activation, with the answered call in an earlier step,
    the pair lies in one step of the innermost growth that contains it, and
    the count charges it to the earlier activation as it does the first kind
-   of *Repeats inside a family*. Two hypotheses of the list above stand
-   for what these counts leave: (H2h) for the second, which *New
-   activations of a position* counts apart from the steps that (H2a)
-   names, and
+   of *Repeats inside a family*. *New activations of a position* counts the
+   second. One hypothesis of the list above stands for what these counts leave:
    (H2k) for the reference
    links of the growth activations of the third where *Reference links
    of a decided growth activation* shows none, those of the activations
@@ -21460,9 +21748,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    evaluations of the rules that are not memoized. *The bound on the memoized evaluations counts
    no iterations* shows it of the bounds that Lemmas 3 and 5 state, and
    Lemma 13 and *Activations held by heads* state no such count; the
-   parts of the hypothesis (H2), which stand for the parts that steps 1 and 4
-   leave open, are statements on the evaluations of the reference parse
-   or of a parse and bounds in terms of the input alone, so the order is
+   hypothesis (H2), which stands for the part that step 4
+   leaves open, is a statement on the evaluations of the reference parse,
+   so the order is
    kept and is no hypothesis of the theorem. Fifth,
    the claims of Lemma 4 that count nothing in a parse that keeps records:
    *Counterparts in the reference parse* is stated and proved for such a
