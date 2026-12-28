@@ -1863,9 +1863,21 @@ The conditions below use these action expressions.
   as an alternative that is not growing on all its paths.
 - The **continuations** of a unit are the expressions that the parser can
   evaluate next at the position where the unit started:
-  - for a growing unit, the growing units that the same step can evaluate
-    after it, which also start at the end of the seed, and what follows the
-    calls that start the growth, at the end of the seed: a call of a leader of
+  - for a growing unit, each later alternative that the same step can evaluate
+    after it and that can make a left call before it consumes input, from that
+    call, which also starts at the end of the seed, and what follows the
+    calls that start the growth, at the end of the seed. A later alternative
+    counts whatever it examines before the left call, at the position where
+    the rule grows: it need not be a growing unit. In
+    `E = E R "!" / &"x" (E "a" / "x"); R = R "a" / "a"`, on `x` and `a` n
+    times, every step evaluates `R` to the end of the input, fails at the
+    `"!"`, passes the lookahead and extends the seed by one `a`, so the cost
+    grows as n^2. Its left call can also follow an option or a call that
+    matched nothing, or the end of the body of a rule of the cycle other than
+    a leader, after the calls of that rule. When a left call of the cycle is in
+    a lookahead or a repetition there, or in another expression that the
+    classifier does not follow, the grammar is not classified. A call that
+    starts the growth is a call of a leader of
     the cycle that is not a left call, followed by what follows it, and a call
     of another rule of the cycle that is not a left call, followed by what
     follows the left calls of leaders that its body reaches through left calls
@@ -1878,22 +1890,22 @@ The conditions below use these action expressions.
     the body of a leader of the cycle, as `"(" e` in
     `e = e R "x" / "(" e / "."`, the end of that body is followed by the
     next step of the leader's own growth, which reads its seed there. A
-    later growing unit that succeeds ends the step with a longer result,
-    which the next step reads as the seed, so at the end of a rule body it
-    continues through every call of the rule, the reads of the seed
-    included: as in
-    `A = A S [^!]* "!" / A S / "n"`, the next step can scan again, from the
-    end of the new seed, the input that the unit examined. What the step
-    evaluates after the unit fails runs at the position where the rule grows,
-    and condition 3 covers its cost. When the left call fails in the first
-    step, that evaluation is the one of the first step after the same failure,
-    except that later growing units read the seed, so unless one of them
-    succeeds, the step ends where the first step ended, at the end of the
-    seed. Otherwise the check as an alternative that is not growing, at the
-    start of the paths that go on there for a unit of a leader, keeps the
-    later alternatives from consuming the character at the position where the
-    rule grows, so the step again ends no farther than the seed. Either way
-    the growth ends with the seed and the parser continues at its end;
+    later alternative that succeeds after its left call ends the step with a
+    longer result, which the next step reads as the seed, so at the end of a
+    rule body it continues through every call of the rule, the reads of the seed
+    included: as in `A = A S [^!]* "!" / A S / "n"`, the next step can scan
+    again, from the end of the new seed, the input that the unit examined. What
+    the step evaluates after the unit fails runs at the position where the rule
+    grows, and condition 3 covers its cost. When the left call fails in the
+    first step, that evaluation is the one of the first step after the same
+    failure, except that the left calls of later alternatives read the seed, so
+    unless an alternative succeeds after such a call, the step ends where the
+    first step ended, at the end of the seed. Otherwise the check as an
+    alternative that is not growing, at the start of the paths that go on there
+    for a unit of a leader, keeps the later alternatives from consuming the
+    character at the position where the rule grows, so the step again ends no
+    farther than the seed. Either way the growth ends with the seed and the
+    parser continues at its end;
   - for any other alternative, the later alternatives of the choice, unless
     every way in which the alternative can fail lies after a `#cut` in it;
   - for an iteration, an option or a lookahead, what follows the repetition,
@@ -1932,9 +1944,9 @@ The conditions below use these action expressions.
   consumes input can consume first, through rule calls. The first characters
   of the continuations include, where a continuation can match without
   consuming input, the first characters of what follows it. The first
-  characters of a growing unit, compared with its own continuations, and of a
-  growing unit that is a continuation of another growing unit, are those of
-  the part after its left call. As a continuation of a unit that is not
+  characters of a growing unit, compared with its own continuations, and of an
+  alternative that is a continuation of a growing unit, are those of the part
+  after its left call. As a continuation of a unit that is not
   growing, a growing unit examines the input from that unit's start, through
   the seed.
 - An expression **can match nothing** when its form allows it, whether or not
