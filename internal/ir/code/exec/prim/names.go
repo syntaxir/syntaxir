@@ -26,6 +26,9 @@ const (
 	OpLeftRead          = "runtime.leftRead"
 	OpEnterRule         = "runtime.enterRule"
 	OpLeaveRule         = "runtime.leaveRule"
+	OpOpenRule          = "runtime.openRule"
+	OpFinishRule        = "runtime.finishRule"
+	OpDropRule          = "runtime.dropRule"
 	OpInDocument        = "runtime.inDocument"
 	OpUntrackedInPlace  = "runtime.untrackedInPlace"
 	OpObserveSkip       = "runtime.observeSkip"
@@ -151,6 +154,9 @@ var imms = map[string]reflect.Type{
 	OpLeftRead:          reflect.TypeFor[RuleOf](),
 	OpEnterRule:         reflect.TypeFor[RuleOf](),
 	OpLeaveRule:         reflect.TypeFor[RuleOf](),
+	OpOpenRule:          reflect.TypeFor[RuleOf](),
+	OpFinishRule:        reflect.TypeFor[RuleOf](),
+	OpDropRule:          nil,
 	OpInDocument:        nil,
 	OpUntrackedInPlace:  nil,
 	OpObserveSkip:       reflect.TypeFor[ObservedSkip](),

@@ -28,7 +28,8 @@ import (
 //   - a stream start and a stream element are in framed Node functions only, and a frame trail and
 //     a frame release are not in a Node function;
 //   - the step of a growth, the units of a call made in place, a left read and a rule's nesting level
-//     taken and given back in place are in local growth-loop functions (Attrs.Loop) only;
+//     taken and given back in place are in growth-loop functions (Attrs.Loop) only; an activation of a
+//     rule opened and ended in place is in framed ones only, which are Node functions;
 //   - a growth-loop function that makes the step of a growth makes it once, as the first statement of
 //     its outermost loop, the growth loop, so that each iteration counts one step before it evaluates
 //     the body; it makes the step exactly when it makes a left read, and each left read is of the
@@ -91,6 +92,9 @@ func verifyFunc(fn *code.Func) error {
 		if a.Frame != (x == "") {
 			return fmt.Errorf("entry variable missing or in a framed function")
 		}
+	}
+	if a.Loop && a.Frame && !a.Node {
+		return fmt.Errorf("framed growth-loop function of the typed runtime")
 	}
 	if !a.Frame && a.Cut != "" {
 		return fmt.Errorf("cut flag of a local function")
@@ -206,7 +210,7 @@ func (v *flowVerifier) stmt(s code.Stmt) {
 			v.fail("continue of a loop that is not the innermost one")
 		}
 	case *code.Do:
-		if v.a.Loop && !v.a.Frame {
+		if v.a.Loop {
 			v.growthOp(s)
 		}
 	case *code.Set:
@@ -276,7 +280,7 @@ func (v *flowVerifier) call(c *code.Call) {
 			v.fail("%s outside a framed Node function", c.Callee)
 		}
 	case OpGrowStep, OpCallUnits, OpLeftRead, OpEnterRule, OpLeaveRule:
-		if !a.Loop || a.Frame {
+		if !a.Loop {
 			v.fail("%s outside a growth-loop function", c.Callee)
 		}
 		if r, _ := c.Imm.(prim.RuleOf); c.Callee == OpLeftRead && int(r) != a.Rule {
@@ -284,6 +288,10 @@ func (v *flowVerifier) call(c *code.Call) {
 		}
 		if r, _ := c.Imm.(prim.RuleOf); c.Callee == OpCallUnits && int(r) == a.Rule {
 			v.fail("%s of the leader %d, whose left calls are left reads", c.Callee, r)
+		}
+	case OpOpenRule, OpFinishRule, OpDropRule:
+		if !a.Loop || !a.Frame || !a.Node {
+			v.fail("%s outside a framed growth-loop function of the Node runtime", c.Callee)
 		}
 	case OpDropTrail, OpFreeFrame:
 		if a.Node {

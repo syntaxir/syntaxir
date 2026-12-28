@@ -119,6 +119,9 @@ const (
 	OpLeftRead          = "flow.leftRead"
 	OpEnterRule         = "flow.enterRule"
 	OpLeaveRule         = "flow.leaveRule"
+	OpOpenRule          = "flow.openRule"
+	OpFinishRule        = "flow.finishRule"
+	OpDropRule          = "flow.dropRule"
 	OpInDocument        = "flow.inDocument"
 	OpUntrackedInPlace  = "flow.untrackedInPlace"
 	OpRestore           = "flow.restore"
@@ -258,6 +261,7 @@ func Ops() []*code.Op {
 	h := code.THandle
 	value, env, expmark, expids, vals, ctx := h(prim.TValue), h(prim.TEnv), h(prim.TExpMark), h(prim.TExpIDs), h(prim.TVals), h(prim.TCtx)
 	mark, frame, errT, runeT, run := h(prim.TMark), h(prim.TFrame), h(prim.TError), h(prim.TRune), h(prim.TRun)
+	activation := h(prim.TActivation)
 	b, i := code.TBool, code.TInt
 	P := code.P
 	all := []string{State, prim.Pos, prim.Cut}
@@ -336,6 +340,14 @@ counts no compute unit: examining input without advancing is no event (spec/runt
 	withImm(op(&code.Op{Name: OpLeaveRule, Writes: []string{State}, NoReturn: true,
 		Contract: "Gives back the nesting level that flow.enterRule took for the evaluation of the body of the rule, which has ended. Only a growth-loop function makes the call."}),
 		"the rule (RuleOf)", immOf[prim.RuleOf]())
+	withImm(op(&code.Op{Name: OpOpenRule, Results: []code.Type{activation}, Reads: []string{State}, Writes: []string{State},
+		Contract: "Begins an evaluation of the body of the rule in place, as an invocation of the rule begins one: it takes a frame of the rule's scope, makes it the current capture frame and returns the activation, which holds that frame, the frame that was current, and the heights of the capture trail and of the frame stack. Only a framed growth-loop function makes the call: before each evaluation of the body of its leader and of each step rule that it inlines."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
+	withImm(op(&code.Op{Name: OpFinishRule, NoReturn: true, Params: []code.Param{P("a", activation), P("x", value), P("start", i)}, Results: []code.Type{value}, Reads: all, Writes: []string{State}, Cost: per(QBody),
+		Contract: "Ends the activation a of the rule, whose body matched x from start to the position, and returns the rule's value, as an invocation of the rule ends: it makes the frame that was current before a the current one, drops the trail entries recorded in a, makes the value of the rule from x and the captures of the frame of a, by the rule's action or its scope, and gives back the frames taken in a."}),
+		"the rule (RuleOf)", immOf[prim.RuleOf]())
+	op(&code.Op{Name: OpDropRule, Params: []code.Param{P("a", activation)}, Writes: []string{State},
+		Contract: "Ends the activation a without a value, as an invocation of a rule whose body failed ends: it makes the frame that was current before a the current one, drops the trail entries recorded in a and gives back the frames taken in a. It moves no position."})
 	op(&code.Op{Name: OpInDocument, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports that the parse is a Document's. A guard whose skip passes over a call of a rule that a Document memoizes skips only outside Documents: a Document parse evaluates the alternative, where the memo records how far each entry examined the input and what later parses reuse (spec/runtime/documents.md#reuse). It counts no event and charges nothing."})
 	op(&code.Op{Name: OpUntrackedInPlace, Results: []code.Type{b}, Laws: []string{pure},
@@ -759,10 +771,12 @@ type Attrs struct {
 	// Frame reports a framed function, which returns its value and true on success and the null value
 	// and false on failure.
 	Frame bool
-	// Loop reports a growth-loop function: a local function of a left-recursion leader that evaluates
-	// the growth of the leader at the position as one loop over its body (lowerdata.Loop). Only such a
+	// Loop reports a growth-loop function: a function of a left-recursion leader that evaluates the
+	// growth of the leader at the position as one loop over its body (lowerdata.Loop). Only such a
 	// function makes the operations of a growth loop (flow.growStep, flow.callUnits, flow.leftRead,
-	// flow.enterRule, flow.leaveRule).
+	// flow.enterRule, flow.leaveRule). With Frame, the captures of the leader and of its step rules are in
+	// frames of the Node runtime, which the function opens and ends itself (flow.openRule,
+	// flow.finishRule, flow.dropRule); the frame that is current when it runs is its caller's.
 	Loop bool
 	// Node reports a function that builds the values of the Node runtime (newTerminalNode,
 	// newBranchNode). A function builds the values of one runtime: a Node function has no typed value

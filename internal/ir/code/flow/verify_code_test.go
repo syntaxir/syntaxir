@@ -83,6 +83,21 @@ func TestVerifyModule(t *testing.T) {
 	if err := VerifyModule(build(validGrowth)); err != nil {
 		t.Fatalf("valid growth-loop function: %v", err)
 	}
+	// framedGrowthFn makes a framed growth-loop function of rule 1 in the Node runtime, with the variables
+	// activation of its bodies.
+	framedGrowthFn := func(a *Attrs) {
+		growthFn(a)
+		a.Frame, a.Node, a.Start, a.Result, a.Ctx = true, true, "", "", ""
+	}
+	activation := code.P("a1", h(prim.TActivation))
+	gvalue := code.P("x1", h(prim.TValue))
+	open := code.Assign("a1", call(OpOpenRule, prim.RuleOf(1)))
+	validFramedGrowth := fn{attrs: framedGrowthFn, vars: []code.Param{activation, gvalue}, body: growthBody(open, do(OpEnterRule, prim.RuleOf(1)),
+		do(OpLeftRead, prim.RuleOf(1)), do(OpLeaveRule, prim.RuleOf(1)),
+		code.Assign("x1", call(OpFinishRule, prim.RuleOf(1), code.L("a1"), code.L("x1"), code.R(prim.Pos))), do(OpDropRule, nil, code.L("a1")))}
+	if err := VerifyModule(build(validFramedGrowth)); err != nil {
+		t.Fatalf("valid framed growth-loop function: %v", err)
+	}
 	if err := VerifyModule(build(fn{attrs: growthFn, body: []code.Stmt{loop("L1", nil, do(OpEnterRule, prim.RuleOf(1)), &code.Break{Label: "L1"})}})); err != nil {
 		t.Fatalf("growth-loop function without logical units: %v", err)
 	}
@@ -136,8 +151,18 @@ func TestVerifyModule(t *testing.T) {
 		{"growth step before the loop", fn{attrs: growthFn, body: []code.Stmt{do(OpGrowStep, nil), loop("L1", nil, do(OpLeftRead, prim.RuleOf(1)), &code.Break{Label: "L1"})}},
 			"flow.growStep not the first statement of the outermost loop"},
 		{"two growth steps", fn{attrs: growthFn, body: append(growthBody(do(OpLeftRead, prim.RuleOf(1))), growthBody2()...)}, "2 growth steps"},
-		{"growth step in a framed function", fn{attrs: func(a *Attrs) { a.Loop, a.Frame, a.Start, a.Result, a.Ctx = true, true, "", "", "" }, body: []code.Stmt{do(OpGrowStep, nil)}},
+		{"growth step in a framed function", fn{attrs: func(a *Attrs) { a.Frame, a.Node, a.Start, a.Result, a.Ctx = true, true, "", "", "" }, body: []code.Stmt{do(OpGrowStep, nil)}},
 			"flow.growStep outside a growth-loop function"},
+		{"framed growth loop of the typed runtime", fn{attrs: func(a *Attrs) { a.Loop, a.Frame, a.Start, a.Result, a.Ctx = true, true, "", "", "" }, body: []code.Stmt{do(OpGrowStep, nil)}},
+			"framed growth-loop function of the typed runtime"},
+		{"framed growth step after the activation", fn{attrs: framedGrowthFn, vars: []code.Param{activation}, body: []code.Stmt{loop("L1", nil, open, do(OpGrowStep, nil),
+			do(OpLeftRead, prim.RuleOf(1)), do(OpDropRule, nil, code.L("a1")), &code.Break{Label: "L1"})}}, "flow.growStep not the first statement of the outermost loop"},
+		{"activation in a local growth loop", fn{attrs: func(a *Attrs) { growthFn(a); a.Node = true }, vars: []code.Param{activation}, body: growthBody(open, do(OpLeftRead, prim.RuleOf(1)))},
+			"flow.openRule outside a framed growth-loop function"},
+		{"rule finished in a framed function", fn{attrs: func(a *Attrs) { a.Frame, a.Node, a.Start, a.Result, a.Ctx = true, true, "", "", "" }, vars: []code.Param{activation, gvalue},
+			body: []code.Stmt{code.Assign("x1", call(OpFinishRule, prim.RuleOf(1), code.L("a1"), code.L("x1"), code.R(prim.Pos)))}}, "flow.finishRule outside a framed growth-loop function"},
+		{"activation dropped in a framed function", fn{attrs: func(a *Attrs) { a.Frame, a.Node, a.Start, a.Result, a.Ctx = true, true, "", "", "" }, vars: []code.Param{activation},
+			body: []code.Stmt{do(OpDropRule, nil, code.L("a1"))}}, "flow.dropRule outside a framed growth-loop function"},
 		{"frame release in a Node function", fn{attrs: setNode, vars: []code.Param{code.P("fr", h(prim.TFrame))},
 			body: []code.Stmt{do(OpFreeFrame, nil, code.L("fr"))}}, "flow.freeFrame in a Node function"},
 		{"typed value in a Node function", fn{attrs: setNode, body: []code.Stmt{code.Assign("v", call(OpNewMatch, nil, code.L("start"), code.L("v")))}},

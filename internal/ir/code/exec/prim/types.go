@@ -29,10 +29,12 @@ const (
 	TError   = "error"
 	TRune    = "rune"
 	TRun     = "run"
+	// TActivation is the evaluation of a rule's body that a framed growth-loop function makes in place.
+	TActivation = "activation"
 )
 
 // HandleTypes are the handle types, in the order the modules of grammar code declare them.
-var HandleTypes = []string{TValue, TEnv, TExpMark, TExpIDs, TVals, TCtx, TMark, TFrame, TError, TRune, TRun}
+var HandleTypes = []string{TValue, TEnv, TExpMark, TExpIDs, TVals, TCtx, TMark, TFrame, TError, TRune, TRun, TActivation}
 
 // Type classifies the type of a variable of grammar code: int, bool or one of the handle types.
 type Type uint8
@@ -63,9 +65,12 @@ const (
 	// TypeRun is the run of a repetition that a Document parse resumes (resumeStart): a record of the
 	// parse that the run's operations read and write, one for each walk of the repetition.
 	TypeRun
+	// TypeActivation is an evaluation of the body of a rule that a framed growth-loop function makes in
+	// place of a call (openRule).
+	TypeActivation
 )
 
-var typeNames = [...]string{"int", "bool", "rune", "value", "env", "expmark", "expids", "vals", "ctx", "mark", "frame", "error", "run"}
+var typeNames = [...]string{"int", "bool", "rune", "value", "env", "expmark", "expids", "vals", "ctx", "mark", "frame", "error", "run", "activation"}
 
 func (t Type) String() string { return typeNames[t] }
 
