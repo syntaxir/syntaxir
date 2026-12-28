@@ -12,6 +12,7 @@ import (
 
 	"syntaxir.dev/sxir/internal/analysis/complexity"
 	"syntaxir.dev/sxir/internal/frontend/parser"
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
@@ -158,7 +159,7 @@ func TestViewEquivalenceMutants(t *testing.T) {
 		batch = append(batch, mutanttest.Mutant{Replace: map[string]string{path: text}, Pkgs: []string{"./internal/analysis/complexity"},
 			Run: fmt.Sprintf("^TestViewEquivalence$/^(%s)$/^%s$", strings.Join(names, "|"), m.law)})
 	}
-	b := mutanttest.NewBatch(t, codegentest.ModuleRoot(), append(os.Environ(), "GOFLAGS=-trimpath"), nil, batch)
+	b := mutanttest.NewBatch(t, codegentest.ModuleRoot(), append(os.Environ(), childexec.ModuleGoFlags()), nil, batch)
 	for i, m := range equivMutants {
 		t.Run(string(m.law), func(t *testing.T) {
 			t.Parallel()

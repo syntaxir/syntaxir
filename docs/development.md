@@ -41,7 +41,8 @@ rerunning it.
 by the directory of its worktree, so that every worktree builds and keeps its own copy. The flags apply to:
 
 - `hack/gate.sh`, to its own steps and to the jobs it starts;
-- the other scripts of `hack/` that run go commands, when they are run directly;
+- the other scripts of `hack/`, `bench/` and `site/` that run go commands, when they are run directly;
+- the go commands that tests run on the packages of this module (`childexec.ModuleGoFlags`);
 - the jobs of the queue scripts (`testslot.sh`, `benchlock.sh`, `run-gate.sh`), which take the wiring from the copy of
   the scripts that runs them, so a shared copy older than `hack/build-flags.sh` adds none;
 - every job of the GitHub Actions workflow.

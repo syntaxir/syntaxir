@@ -2,6 +2,9 @@
 # Project theme and special pages use the pinned ZeroSite extension APIs.
 set -eu
 cd "$(dirname "$0")"
+# A direct run builds with the tree's flags too, as the gate and the queue do (hack/build-flags.sh).
+GOFLAGS=$("../hack/build-flags.sh" merge "..") || exit 2
+export GOFLAGS
 revision=$(cat zerosite.rev)
 case "$revision" in *[!0-9a-f]*|'') echo 'Invalid ZeroSite commit pin.' >&2; exit 1;; esac
 [ "${#revision}" -eq 40 ] || { echo 'Use a full ZeroSite commit SHA.' >&2; exit 1; }

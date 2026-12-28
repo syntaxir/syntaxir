@@ -168,7 +168,7 @@ func TestEngineExaminedMutants(t *testing.T) {
 			// -vet=off: the verdict reads what the tests report, and vet would only analyze the mutated code again.
 			cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-tags", "sxir_long", "-overlay", ov,
 				"-run", "^("+strings.Join(m.tests, "|")+")$", cmp.Or(m.pkg, "."))
-			cmd.Env = append(os.Environ(), "GOFLAGS=-trimpath")
+			cmd.Env = append(os.Environ(), childexec.ModuleGoFlags())
 			if m.goLib != nil {
 				patch, err := json.Marshal(struct{ File, Old, New string }{m.goLib.file, m.goLib.old, m.goLib.new})
 				if err != nil {
