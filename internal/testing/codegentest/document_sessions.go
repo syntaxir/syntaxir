@@ -147,6 +147,11 @@ rule x = "x"
 rule e = e "+" n / n
 rule n = [0-9]+ #atomic`, Text: "1+2+3",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(6, 6, "+4"), parse, edit(0, 1, ""), parse}},
+	// The result of r at the start of the second run of x depends on the character after the run of y,
+	// though the last walk that r makes there, which falls short of its minimum at a hot scan site,
+	// ends before the y. The edit of that character makes the first alternative match the whole run.
+	{Name: "scan below its minimum", Grammar: ScanBelowMinimum, Text: strings.Repeat("x", 22) + "z" + strings.Repeat("x", 18) + strings.Repeat("y", 6) + "z",
+		Steps: []DocumentStep{parse, edit(47, 48, "!"), parse, edit(47, 48, "z"), parse}},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }

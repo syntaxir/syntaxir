@@ -177,3 +177,31 @@ rule item = .`, codegentest.IncrementalGrammar, `rule main = ("a" @error("need a
 		}
 	}
 }
+
+// TestDocumentScanBelowMinimum edits a character that a rule examined before a walk of a scan site
+// that builds a value fell short of its minimum there: the reparse must evaluate the rule again and
+// give the result of a parse from scratch.
+func TestDocumentScanBelowMinimum(t *testing.T) {
+	t.Parallel()
+	prog := mustCompile(t, codegentest.ScanBelowMinimum)
+	for _, b := range []Backend{Closure, Bytecode, BytecodeIterative} {
+		for _, before := range []string{"", strings.Repeat("x", 22) + "z"} {
+			text := before + strings.Repeat("x", 18) + strings.Repeat("y", 6)
+			d, err := prog.NewDocumentWith("main", text+"z", ParseOptions{Backend: b})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Parse(); err != nil {
+				t.Fatalf("%s: %v", b, err)
+			}
+			if err := d.Edit(len(text), len(text)+1, "!"); err != nil {
+				t.Fatal(err)
+			}
+			n, err := d.Parse()
+			fn, ferr := prog.ParseWith("main", text+"!", ParseOptions{Backend: b})
+			if got, want := dump(t, n, err), dump(t, fn, ferr); got != want {
+				t.Errorf("%s: %q after the edit\n got  %s\n want %s", b, text+"!", got, want)
+			}
+		}
+	}
+}

@@ -130,18 +130,24 @@ func (p *Parser) FinishScan(site, start, count int, hot, hit bool, hw0 int) {
 // character: it returns the list of the elements, those of the record if the walk took the rest from
 // it, and records the walk if the site is hot and the walk did not.
 func (p *Parser) FinishScanList(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) *valueimpl.Node {
+	kids := p.FinishScanKids(site, start, base, count, hot, hit, rec, hw0)
+	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
+	nd.InitElems(kids)
+	return p.NewNode(nd)
+}
+
+// FinishScanKids is FinishScanList without the node of the list: it returns the elements. A walk that
+// falls short of the minimum of its repetition ends with it too.
+func (p *Parser) FinishScanKids(site, start, base, count int, hot, hit bool, rec skipRecord, hw0 int) []*valueimpl.Node {
 	var kids []*valueimpl.Node
 	if hit {
-		clear(p.KidStack[base:])
-		p.KidStack = p.KidStack[:base]
+		p.TruncateKids(base)
 		kids = rec.Kids()
 	} else {
 		kids = p.Kids(base)
 	}
 	p.EndScanWalk(site, start, count, kids, hot, hit, hw0)
-	nd := valueimpl.NewData(valueimpl.ListKind, int32(start), int32(p.Pos), valueimpl.FlagFresh)
-	nd.InitElems(kids)
-	return p.NewNode(nd)
+	return kids
 }
 
 // flowScan is the walk of a scan site of a Flow body that has reached ScanHotSpan characters, from
@@ -191,13 +197,5 @@ func (p *Parser) ScanKids(site, start, base, count int) []*valueimpl.Node {
 	}
 	w := p.scan
 	p.scan = flowScan{}
-	var kids []*valueimpl.Node
-	if w.hit {
-		p.TruncateKids(base)
-		kids = w.rec.Kids()
-	} else {
-		kids = p.Kids(base)
-	}
-	p.EndScanWalk(site, start, count, kids, w.hot, w.hit, w.hw0)
-	return kids
+	return p.FinishScanKids(site, start, base, count, w.hot, w.hit, w.rec, w.hw0)
 }

@@ -1525,8 +1525,8 @@ func (r *runSite) end(l *lowerer, list func(hot bool)) {
 // scanSiteRepeat lowers the scan site n, a repetition of one character without a maximum or a scope of
 // its own, in a local or a framed function. A walk that matches ScanHotSpan characters takes the
 // rest from the record of its start or goes on (ScanReach), and records itself when it ends
-// (ScanEnd; ScanKids for a walk that builds a value, whose records are those of the next site). A
-// walk that resumes its run (resumeRun) is no walk of the site.
+// (ScanEnd; ScanKids for a walk that builds a value, whose records are those of the next site),
+// whether or not it reached the minimum. A walk that resumes its run (resumeRun) is no walk of the site.
 func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail string) code.Expr {
 	if n.Max >= 0 || n.Scope != nil || n.Project != "" {
 		panic("flow: a scan site has no maximum, no scope of its own and no projection")
@@ -1583,10 +1583,20 @@ func (l *lowerer) scanSiteRepeat(n *core.Repeat, s *scope, build bool, fail stri
 	}
 	if n.Min > 0 {
 		cond := code.Bin("<", use(count), num(n.Min))
-		if build {
-			l.failIf(nil, cond, fail, do(flow.OpDropKids, nil, use(base)))
-		} else {
+		switch {
+		case !build:
 			l.failIf(nil, cond, fail)
+		case n.Min == 1:
+			// A walk that matched nothing did not reach the hot span.
+			l.failIf(nil, cond, fail, do(flow.OpDropKids, nil, use(base)))
+		default:
+			// The walk ends as one that matched does, and the rule fails without its elements.
+			ended := do(flow.OpScanKids, prim.Site(site), use(start), use(base), use(count))
+			if rr != nil {
+				ended = &code.If{Cond: use(rr.on), Then: &code.Block{Stmts: []code.Stmt{do(flow.OpDropKids, nil, use(base))}},
+					Else: &code.Block{Stmts: []code.Stmt{ended}}}
+			}
+			l.failIf(nil, cond, fail, ended)
 		}
 	}
 	rr.finish(l)
