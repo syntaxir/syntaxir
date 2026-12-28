@@ -27,6 +27,9 @@ func TestDecideSteps(t *testing.T) {
 		"trivia in the alternative":         nil,
 		"trivia rule with a value":          nil,
 		"shared leading call":               nil,
+		// Scan sites with a minimum, and no left recursion.
+		"walks of a scan site below its minimum":          nil,
+		"a walk past the record of one below the minimum": nil,
 		// A nullable leader: expr can succeed on an empty term.
 		"nullable leader": nil,
 		// add is declared first, so it is the leader, and its body is no choice.
