@@ -4397,10 +4397,10 @@ both are kept in every parse but one with missing-token insertion
 ([Scope](run-sites.md#scope)). Count the activations that the parse evaluates,
 and not the iterations that a walk of a [Document](../runtime/documents.md)
 reuses, which count no unit. Then
-each link restarts at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations,
-with the greatest minimum $m$ of a scan site of $r$ in the maximum too in a
-parse that resumes runs, apart from at most $22w$ evaluations of $r$ at $p$, each
-of which makes at most the activations of its counterpart in $\mathcal{R}$, the
+each link restarts at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations,
+where $m$ is the greatest minimum of a scan site of $r$, a constant of the
+grammar, apart from at most $22w$ evaluations of $r$ at $p$, each of which
+makes at most the activations of its counterpart in $\mathcal{R}$, the
 same number for every evaluation of $r$ at $p$, where $w$ is the
 number of walks of sites that one evaluation of $r$ makes: the sum, over the
 repetitions without an upper bound in $r$, of the product of the upper
@@ -4410,16 +4410,18 @@ element calls no rule and repeats nothing without a bound. By [Lemma 6 of the
 Run Sites proof](run-sites.md#lemma-6-walks-again-from-one-start), all but
 $12w$ of the evaluations of $r$ at $p$, three in each of the four modes for
 each walk, make each walk of a scan site
-either in fewer than $T + 1$ iterations or by taking a record after its first
-$T$ iterations, and by [Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start),
+in fewer than $T + 1$ iterations, by taking a record after its first
+$T$ iterations or, when it falls short of its minimum, in at most $m$
+iterations, the failing one included, and by
+[Lemma 7](run-sites.md#lemma-7-run-site-walks-again-from-one-start),
 which rests on [Lemma 1](run-sites.md#lemma-1-exactness) and (R2), make each
 walk of a run site either in at most $c_{\mathrm{hot}}$ iterations or by taking
 the record of its start before its first iteration, without a suffix copy. Apart from
 $10w$ more evaluations, five in each lookahead state for each walk, each of
-them makes at most $w(\max(T, c_{\mathrm{hot}}) + 1)$ activations, at most
+them makes at most $w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations, at most
 $c_R$ steps for each iteration of a run site and $c_R$ for each walk,
-which (R3) bounds, and at most $T + 3$ steps for each walk of a scan site
-that takes a record: at most a fixed number, which is
+which (R3) bounds, and at most $\max(T + 3, m + 2)$ steps for each walk of a
+scan site: at most a fixed number, which is
 charged to the call that the link evaluates and Lemma 2 counts; each of the
 others, at most $22w$ in all ([Lemma
 8](run-sites.md#lemma-8-scan-only-rules)), makes at most the activations of its counterpart in $\mathcal{R}$, with the
@@ -4441,8 +4443,9 @@ first walk from a start that resumes nothing and is long enough leaves a record
 of the start, which every later one in the mode takes, whatever the resumed
 walks recorded; that is one walk in a mode where the bounds above allow three
 and five, so at most $4w$ evaluations. A walk of a scan site that falls short of
-its minimum stores no record in such a parse, and evaluates fewer than $m$
-iterations. A walk that resumes a whole run evaluates at most one iteration, the
+its minimum is not long enough in this sense: where it builds a value or a run
+may be resumed it stores no record, and it evaluates at most $m$ iterations.
+A walk that resumes a whole run evaluates at most one iteration, the
 attempt that ended the run: the text is the same, and the element reads its
 position and the input alone, so the attempt fails again. So the evaluations
 that the claim excepts are at most $2w + 4w$ in a parse that resumes runs, no
@@ -4450,8 +4453,7 @@ more than $22w$, and every other one
 makes at most the activations that the claim states.
 
 So the links through the calls of $r$ at one position restart at most
-$w(\max(T, c_{\mathrm{hot}}) + 1)$ activations each, with $m$ in the maximum
-in a parse that resumes runs, plus at most $22w$
+$w(\max(T, c_{\mathrm{hot}}, m) + 1)$ activations each, plus at most $22w$
 whole evaluations at that position, which is what the claim above gives for
 a rule that calls no rule, and the call is shared in the sense of condition 2.
 
