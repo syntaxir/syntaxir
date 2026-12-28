@@ -27,8 +27,8 @@ func indexList(chunked bool, dist int32) *valueimpl.Node {
 	return nodes.Ptr(d)
 }
 
-// TestActionIndexPlacesOneElement checks that the engine's index into a list (the composed index, seq.count
-// and seq.get) places the element it reads and no other: it allocates nothing for a chunked list whose
+// TestActionIndexPlacesOneElement checks that the engine's index into a list (the composed index, list.open,
+// list.len and list.at) places the element it reads and no other: it allocates nothing for a chunked list whose
 // elements stand where they are stored, and one shift object for an element that stands at a distance,
 // whether the list places it there, a shift object of the list does, or both. Each read returns the element
 // at its resolved range. A read that materializes the elements, as seq.items does, allocates a slice of them

@@ -196,24 +196,25 @@ func (p *Parser) actionEqual(l any, r any) (bool, bool) {
 }
 
 // actionIndex returns element r of l, a list or a tuple (nil has no elements), with a box opened. It fails if l is
-// another value, if r is not an int, and if r is not an index of l. It counts the elements and places element r alone
-// (seq.count, seq.get), so that one index takes constant work for a flat list and logarithmic work for a chunked one,
-// whatever the number of the elements.
+// another value, if r is not an int, and if r is not an index of l. It opens l once, counts the elements and places
+// element r alone (list.open, list.len, list.at), so that one index takes constant work for a flat list and logarithmic
+// work for a chunked one, whatever the number of the elements.
 //
 // Printed from Exec IR function index of internal/ir/code/exec/compose.
 func (p *Parser) actionIndex(l any, r any) (any, any) {
-	n, ok := valLen(l)
+	items, ok := valOpen(l)
 	if !ok {
 		return nil, p.actionError(5, l, nil, 11, 0)
 	}
 	if valKind(r) != 1 {
 		return nil, p.actionError(6, r, nil, 0, 0)
 	}
+	n := items.size()
 	i, inside := intIndex(r, n)
 	if !inside {
 		return nil, p.actionError(7, r, nil, 0, n)
 	}
-	return UnboxNode(p.valGet(l, i)), nil
+	return UnboxNode(p.listAt(items, i)), nil
 }
 
 // ActionBinary applies the binary operator that op indexes in exec.BinaryOps to l and r. Ints combine with + - *
@@ -788,24 +789,25 @@ func (p *TParser) actionEqual(l any, r any) (bool, bool) {
 }
 
 // actionIndex returns element r of l, a list or a tuple (nil has no elements), with a box opened. It fails if l is
-// another value, if r is not an int, and if r is not an index of l. It counts the elements and places element r alone
-// (seq.count, seq.get), so that one index takes constant work for a flat list and logarithmic work for a chunked one,
-// whatever the number of the elements.
+// another value, if r is not an int, and if r is not an index of l. It opens l once, counts the elements and places
+// element r alone (list.open, list.len, list.at), so that one index takes constant work for a flat list and logarithmic
+// work for a chunked one, whatever the number of the elements.
 //
 // Printed from Exec IR function index of internal/ir/code/exec/compose.
 func (p *TParser) actionIndex(l any, r any) (any, any) {
-	n, ok := tvalLen(l)
+	items, ok := tvalItems(l)
 	if !ok {
 		return nil, p.actionError(5, l, nil, 11, 0)
 	}
 	if valKind(r) != 1 {
 		return nil, p.actionError(6, r, nil, 0, 0)
 	}
+	n := len(items)
 	i, inside := intIndex(r, n)
 	if !inside {
 		return nil, p.actionError(7, r, nil, 0, n)
 	}
-	return tvalGet(l, i), nil
+	return items[i], nil
 }
 
 // ActionBinary applies the binary operator that op indexes in exec.BinaryOps to l and r. Ints combine with + - *

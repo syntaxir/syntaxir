@@ -743,7 +743,7 @@ var tsTarget = &Target{
 			exec.Dispatch: "OperatorsRuleTable | null", exec.Row: "Uint32Array | null",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
 			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
-			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null",
+			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null", action.List: "readonly (Node | null)[]",
 			action.NodeType: "string", action.FType: "FieldType",
 		}[name]
 	},
@@ -795,15 +795,11 @@ var tsTarget = &Target{
 			return "(" + a[0] + " === 0)"
 		case "str.add", "str.cmp", "str.eq":
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
-		case "seq.items":
+		case "seq.items", "list.open":
 			return "seqItems(" + a[0] + ")"
-		case "seq.len":
+		case "seq.len", "list.len":
 			return a[0] + ".length"
-		case "seq.count":
-			return "seqCount(" + a[0] + ")"
-		case "seq.get":
-			return "seqGet(" + a[0] + ", " + a[1] + ")"
-		case "seq.at":
+		case "seq.at", "list.at":
 			return "unboxValue(" + a[0] + "[" + a[1] + "]!)"
 		case "val.name", "val.fromInt":
 			return a[0]

@@ -201,6 +201,9 @@ handle ExprState of suspended
 handle Seq of value
   // The elements of a list or a tuple, as seq.items returns them.
 
+handle List of value
+  // An opened list or tuple, none of whose elements is placed, as list.open returns it.
+
 handle Fail of value
   // The failure of an action expression, as val.fail makes it: a value of the target that the caller reports.
 
@@ -3699,23 +3702,34 @@ op seq.items(x Datum) (Seq, bool)
     // Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.
   law: pure: equal arguments give equal results
 
-op seq.count(x Datum) (int, bool)
+op list.open(x Datum) (List, bool)
   component value
   cost <= 0
   contract:
-    // Returns the number of the elements of x and true if x is nil (no elements), a list or a tuple, and 0 and
-    // false otherwise: the number that seq.len returns for the elements seq.items returns, read without placing any element.
+    // Opens x and returns it and true if x is nil (no elements), a list or a tuple, and false otherwise. It places no
+    // element, so it takes constant time whatever the number of the elements.
   law: pure: equal arguments give equal results
 
-op seq.get(x Datum, i int) Datum
+op list.len(list List) int
   component value
   cost <= 0
   contract:
-    // Returns element i of x as a value, as seq.at returns element i of the elements that seq.items returns for
-    // x: the value a box holds, and nil for a missing element. It places element i alone: in constant time for the elements
-    // of a flat list, and in time logarithmic in their number for a chunked list, which it descends.
+    // Returns the number of the elements of list: the number that seq.len returns for the elements seq.items returns
+    // for the value that list.open opened.
   requires:
-    // seq.count(x) returns n and true, and 0 <= i < n.
+    // list came from list.open, which returned true.
+  law: pure: equal arguments give equal results
+
+op list.at(list List, i int) Datum
+  component value
+  cost <= 0
+  contract:
+    // Returns element i of list as a value, as seq.at returns element i of the elements that seq.items returns for
+    // the value that list.open opened: the value a box holds, and nil for a missing element. It places element i alone: in
+    // constant time for the elements of a flat list, and in time logarithmic in their number for a chunked list, which it
+    // descends.
+  requires:
+    // list came from list.open, which returned true, and 0 <= i < list.len(list).
   law: pure: equal arguments give equal results
 
 op node.of(x Datum) (Obj, bool)

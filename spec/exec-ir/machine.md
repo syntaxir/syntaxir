@@ -107,6 +107,7 @@ handle type may be callable: its values are code that [an application](../code-i
 | `NudState` | `suspended` | The record of the suspended start of an expression. |
 | `ExprState` | `suspended` | The record of the suspended loop of an expression. |
 | `Seq` | `value` | The elements of a list or a tuple, as seq.items returns them. |
+| `List` | `value` | An opened list or tuple, none of whose elements is placed, as list.open returns it. |
 | `Fail` | `value` | The failure of an action expression, as val.fail makes it: a value of the target that the caller reports. |
 | `Obj` | `value` | A value that has members: a node, a list, a tuple or a struct, as node.of returns it. |
 | `Name` | `value` | The name of a member: a string of the target. |

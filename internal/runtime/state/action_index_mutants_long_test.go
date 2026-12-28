@@ -12,7 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
-// TestActionIndexMutants is the proof that TestActionIndexPlacesOneElement pins the engine's seq.get: with
+// TestActionIndexMutants is the proof that TestActionIndexPlacesOneElement pins the engine's list.at: with
 // the source of each mutant, it fails.
 func TestActionIndexMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
@@ -28,12 +28,12 @@ func TestActionIndexMutants(t *testing.T) {
 		edit mutanttest.Edit
 	}{
 		{"an index materializes the elements", mutanttest.Edit{File: "internal/runtime/state/action_value.go",
-			Old: "t, d := valueimpl.Follow(x.(*valueimpl.Node), 0)\n\te, ed := D(t).Elem(i)\n\treturn p.shift(e, d+ed)",
-			New: "items, _ := p.valItems(x)\n\treturn items[i]"}},
+			Old: "e, ed := D(l.list).Elem(i)\n\treturn p.shift(e, l.dist+ed)",
+			New: "items, _ := p.valItems(l.list)\n\treturn p.shift(items[i], l.dist)"}},
 		{"an index drops the distance of a shift object of the list", mutanttest.Edit{File: "internal/runtime/state/action_value.go",
-			Old: "return p.shift(e, d+ed)", New: "_ = d\n\treturn p.shift(e, ed)"}},
+			Old: "return p.shift(e, l.dist+ed)", New: "return p.shift(e, ed)"}},
 		{"an index drops the distance of the path in a chunked list", mutanttest.Edit{File: "internal/runtime/state/action_value.go",
-			Old: "return p.shift(e, d+ed)", New: "_ = ed\n\treturn p.shift(e, d)"}},
+			Old: "return p.shift(e, l.dist+ed)", New: "_ = ed\n\treturn p.shift(e, l.dist)"}},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()

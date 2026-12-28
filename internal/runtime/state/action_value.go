@@ -85,14 +85,42 @@ func valLen(x any) (int, bool) {
 	return D(valueimpl.Target(n)).Len(), true
 }
 
-// valGet is the operation seq.get in the node library: element i of the list or the tuple x, placed at the
-// distance of x and of its path in the list, without placing any other element. It reads the element of a flat
-// list in constant time and descends a chunked list (valueimpl.Data.Elem), so that an index into a list takes
-// no time in proportion to its length, where valItems materializes every element.
-func (p *Parser) valGet(x any, i int) *valueimpl.Node {
-	t, d := valueimpl.Follow(x.(*valueimpl.Node), 0)
-	e, ed := D(t).Elem(i)
-	return p.shift(e, d+ed)
+// openList is a list or a tuple that list.open opened: the node that holds its elements and the distance at
+// which the value places them. The zero openList has no elements.
+type openList struct {
+	list *valueimpl.Node
+	dist int32
+}
+
+// valOpen is the operation list.open in the node library: the list or the tuple x, whose target it follows once
+// for every read of the list, and whether x is one or nil, as valItems tells. It places no element.
+func valOpen(x any) (openList, bool) {
+	n, ok := x.(*valueimpl.Node)
+	if !ok {
+		return openList{}, x == nil
+	}
+	if n == nil {
+		return openList{}, true
+	}
+	t, d := valueimpl.Follow(n, 0)
+	return openList{t, d}, true
+}
+
+// size is the operation list.len in the node library: the number of the elements of l.
+func (l openList) size() int {
+	if l.list == nil {
+		return 0
+	}
+	return D(l.list).Len()
+}
+
+// listAt is the operation list.at in the node library: element i of l, placed at the distance of the list and of
+// its path in the list, without placing any other element. It reads the element of a flat list in constant time
+// and descends a chunked list (valueimpl.Data.Elem), so that an index into a list takes no time in proportion to
+// its length, where valItems materializes every element.
+func (p *Parser) listAt(l openList, i int) *valueimpl.Node {
+	e, ed := D(l.list).Elem(i)
+	return p.shift(e, l.dist+ed)
 }
 
 // nodeOf is the operation node.of in the node library: x as a node, list, tuple or struct.

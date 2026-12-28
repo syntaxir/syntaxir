@@ -9,21 +9,21 @@ import (
 	"syntaxir.dev/sxir/internal/testing/mutanttest"
 )
 
-// actionIndexMutants break seq.get, one way each.
+// actionIndexMutants break list.at, one way each.
 var actionIndexMutants = []struct {
 	name string
 	edit mutanttest.Edit
 }{
 	{"an index materializes the elements", mutanttest.Edit{File: "pkg/runtime/libgo/action_value.go",
-		Old: "t, d := valueimpl.Follow(x.(*valueimpl.Node), 0)\n\te, ed := D(t).Elem(i)\n\treturn p.shift(e, d+ed)",
-		New: "items, _ := p.valItems(x)\n\treturn items[i]"}},
+		Old: "e, ed := D(l.list).Elem(i)\n\treturn p.shift(e, l.dist+ed)",
+		New: "items, _ := p.valItems(l.list)\n\treturn p.shift(items[i], l.dist)"}},
 	{"an index drops the distance of a shift object of the list", mutanttest.Edit{File: "pkg/runtime/libgo/action_value.go",
-		Old: "return p.shift(e, d+ed)", New: "_ = d\n\treturn p.shift(e, ed)"}},
+		Old: "return p.shift(e, l.dist+ed)", New: "return p.shift(e, ed)"}},
 	{"an index drops the distance of the path in a chunked list", mutanttest.Edit{File: "pkg/runtime/libgo/action_value.go",
-		Old: "return p.shift(e, d+ed)", New: "_ = ed\n\treturn p.shift(e, d)"}},
+		Old: "return p.shift(e, l.dist+ed)", New: "_ = ed\n\treturn p.shift(e, l.dist)"}},
 }
 
-// TestActionIndexMutants is the proof that TestActionIndexPlacesOneElement pins seq.get: with the source of
+// TestActionIndexMutants is the proof that TestActionIndexPlacesOneElement pins list.at: with the source of
 // each mutant, it fails.
 func TestActionIndexMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
