@@ -73,6 +73,28 @@ func TestGeneratedTSTypedInsertMissingTokens(t *testing.T) {
 	}
 }
 
+// TestGeneratedTSRecycledSeedInsertsNothing checks that the TypeScript parsers and the engine agree where
+// the engine takes the memo entry of a replaced seed that inserted tokens for another result: the
+// trees, errors and compute units of the parses from scratch, at a limit that the tokens of the seed
+// would pass and at one that nothing reaches, and those of the Documents.
+func TestGeneratedTSRecycledSeedInsertsNothing(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	node := tooltest.RequireNode(t)
+	cases := codegentest.RecycledSeedCases()
+	for _, limit := range []int{8, 5000} {
+		for _, m := range codegentest.TSParsersInsertionMismatches(t, node, cases, common.GenOptions{}, limit, nil) {
+			t.Errorf("limit %d: %s", limit, m)
+		}
+	}
+	patched := 0
+	for _, m := range tsDocumentInsertionMismatches(t, node, cases, everyRun(&patched), true, false) {
+		t.Error("Document: " + m)
+	}
+}
+
 // streamInsertionLimits are the missing-token limits of the stream comparisons: none, which runs the
 // parser's tables, one and two, which some inputs reach, and one that none reaches.
 var streamInsertionLimits = []int{0, 1, 2, 64}

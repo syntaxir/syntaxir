@@ -40,20 +40,8 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 		t.Skip("builds generated code")
 	}
 	goBin := "go"
-	// The Documents record the runs of every repetition, however short, on both sides (the engine's
-	// state.Tuning.MinRec): the corpus inputs are short.
-	patch := func(name, src, old, new string) string {
-		if !strings.Contains(src, old) {
-			t.Fatalf("%s does not declare %q", name, old)
-		}
-		return strings.Replace(src, old, new, 1)
-	}
-	everyRun := func(name, src string) string {
-		if name == "call_exec.go" {
-			return patch(name, src, "const minRecordedRun = 16\n", "const minRecordedRun = 1\n")
-		}
-		return src
-	}
+	patch := func(name, src, old, new string) string { return patchLibrary(t, name, src, old, new) }
+	everyRun := recordEveryRun(t)
 	cases := codegentest.IncrementalInsertionCorpus()
 	lib := codegentest.LibCopyWith(t, everyRun, nil)
 	for _, m := range generatedDocumentInsertionMismatches(t, goBin, lib, cases, true, false) {
@@ -85,6 +73,27 @@ func TestGeneratedDocumentsInsertMissingTokens(t *testing.T) {
 	}, nil)
 	if len(generatedDocumentInsertionMismatches(t, goBin, silent, cases[len(cases)-2:], false, false)) == 0 {
 		t.Error("runs that ignore sites in lookaheads: every generated Document parse matched the parse from scratch")
+	}
+}
+
+// patchLibrary returns the library file src, named name, with old, which it must contain, replaced by new.
+func patchLibrary(t *testing.T, name, src, old, new string) string {
+	t.Helper()
+	if !strings.Contains(src, old) {
+		t.Fatalf("%s does not declare %q", name, old)
+	}
+	return strings.Replace(src, old, new, 1)
+}
+
+// recordEveryRun returns the change of the library (codegentest.LibCopyWith) with which the Documents
+// record the runs of every repetition, however short, as the engine's do with state.Tuning.MinRec 1:
+// the corpus inputs are short.
+func recordEveryRun(t *testing.T) func(name, src string) string {
+	return func(name, src string) string {
+		if name == "call_exec.go" {
+			return patchLibrary(t, name, src, "const minRecordedRun = 16\n", "const minRecordedRun = 1\n")
+		}
+		return src
 	}
 }
 

@@ -98,6 +98,30 @@ func IncrementalInsertionCorpus() []Case {
 	)
 }
 
+// RecycledSeedCases returns grammars in which the memo entry of a replaced seed that inserted tokens is
+// taken for the result of another rule, which the memo then answers: a parser that keeps the insertions
+// of the seed with the entry inserts them again at that hit. In the first case, that uses up the limits
+// from 8 to 10 in a Document of "x(a"; in the second, it counts a compute unit in a parse from scratch.
+func RecycledSeedCases() []Case {
+	return []Case{
+		{Name: "a recycled seed answers in a Document", Src: `rule L = &(L) / "x" M S / "x" #missing
+rule M = L S / (R) / "("
+rule S = "(" / "a"
+rule R = M
+@start
+rule main = R`, Inputs: []string{"x(a", "x("}},
+		{Name: "a recycled seed answers in a parse from scratch", Src: `rule L = R &(S) / "b" #missing "(" #missing "b" / "b" / "("
+rule M = (M)* "(" #missing !(("b" "a" "a" / "b" "b") ("x" "x" "(" #missing)* ("a" #missing "x")*) / R (R)* / &(("(" "(" "b")* ("a" #missing / "(" "(" "a")) "x" ("x" #missing "a")* / "b"
+rule S = #operators {
+    skip R
+    operand "x"
+}
+rule R = S*
+@start
+rule main = "(" #missing R M / L R $$`, Inputs: []string{"x(x!ax(", "x(x"}},
+	}
+}
+
 // InsertionCases returns grammars with #missing and inputs on which a parse inserts missing tokens: in
 // sequences, repetitions, memoized and left-recursive rules, Operators Rules, lookaheads, @error labels
 // and predicates over the missing value, and inputs that need more insertions than a small limit.

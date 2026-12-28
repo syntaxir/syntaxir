@@ -337,3 +337,25 @@ func testMissingTokensTypedDeclarations(t *testing.T) {
 		t.Errorf("ErrorValue in a grammar without #missing: %v", err)
 	}
 }
+
+// TestGeneratedRecycledSeedInsertsNothing checks that the generated parsers and the engine agree where
+// the engine takes the memo entry of a replaced seed that inserted tokens for another result: the
+// trees, errors and compute units of the parses from scratch, at a limit that the tokens of the seed
+// would pass and at one that nothing reaches, and those of the Documents.
+func TestGeneratedRecycledSeedInsertsNothing(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated code")
+	}
+	cases := codegentest.RecycledSeedCases()
+	for _, limit := range []int{8, 5000} {
+		for _, m := range codegentest.GeneratedParsersInsertionMismatches(t, "go", cases, common.GenOptions{}, limit, nil) {
+			t.Errorf("limit %d: %s", limit, m)
+		}
+	}
+	lib := codegentest.LibCopyWith(t, recordEveryRun(t), nil)
+	for _, m := range generatedDocumentInsertionMismatches(t, "go", lib, cases, true, false) {
+		t.Error("Document: " + m)
+	}
+}
