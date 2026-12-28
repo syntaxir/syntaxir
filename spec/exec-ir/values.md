@@ -106,8 +106,8 @@ which kind of value a node is.
 | `v` | node of a type | a node whose value is of its element type |
 
 The shapes are 0 string, 1 tuple, 2 list, 3 error, 4 box, 5 tuple value, 6 list value and 7 struct. A box stands for the
-value it holds. Each element of a list or a tuple that the check examines charges one step (`seq.step`); the list type
-whose element type is top charges none, and a tuple of another length is refused before any.
+value it holds. The check visits each element of a list or a tuple that it examines (`seq.step`), which counts one compute unit; the list type
+whose element type is top visits none, and a tuple of another length is refused before any.
 
 ## Operations on Values
 
@@ -166,7 +166,7 @@ whose element type is top charges none, and a tuple of another length is refused
 | `op node.isType(n Obj, t FType) bool` | none | `0` | Reports whether the type name of n is the name of the type t: a struct type or a named node type. Requires: t is of kind named. |
 | `op node.isMissing(n Obj) bool` | none | `0` | Reports whether n is the error value of a missing token. A target that has no missing tokens reports false. |
 | `op node.children(n Obj) Seq` | none | `0` | Returns the elements of the list value or the tuple value n, and the children of any other node. Law (equal results): equal arguments give equal results. |
-| `host op seq.step() noreturn` | none | `1` | Takes the step of one element of a list or a tuple: an element that is examined against its type, walked by a built-in function or made by a constructor. A target that bounds the work (the budget feature) charges one unit for it; a target that does not charges nothing. In a parse that counts compute units, the step of an element that `map`, `filter` or a fold visits is an event of one unit, which the lowering of an action expression keeps for each visit; the steps of the functions over values (`hull` and the checks of conformance) are no event and count nothing. |
+| `host op seq.step() noreturn` | none | `1` | Visits one element of a list or a tuple: an element that `map`, `filter` or a fold takes, or that a cast examines against its type. In a parse that counts compute units, the visit is an event of one unit, which is counted before the work on the element; a parse that does not count them counts nothing. The lowering of an action expression has the step of `map`, `filter` and a fold only for a target that counts them. |
 | `host op units.add(n int) noreturn` | none | `0` | Counts n logical compute units of values that the plain evaluation builds and the lowering does not. |
 | `host op units.items(v Datum, k int) noreturn` | none | `0` | Counts k logical compute units for each element of the list or the tuple v. |
 | `host op units.since(mark int) noreturn` | none | `0` | Counts a logical compute unit for each element gathered since mark (action.kids). |

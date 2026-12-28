@@ -489,8 +489,8 @@ func (p *Parser) actionMade(c *EvalCtx, n *valueimpl.Node, first bool) {
 
 // actionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
 // gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
-// of the build range of c (act.span) if none adds one. It takes a step (seq.step) for each element, which counts no compute unit. The value model does not show the range of a list or a tuple, but a
-// struct that holds one covers it.
+// of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
+// counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.
 //
 // Printed from Exec IR function hull of internal/ir/code/exec/compose.
 func (p *Parser) actionHull(c *EvalCtx, tuple bool, kids []*valueimpl.Node) *valueimpl.Node {
@@ -502,7 +502,6 @@ func (p *Parser) actionHull(c *EvalCtx, tuple bool, kids []*valueimpl.Node) *val
 	first := true
 	count := len(kids)
 	for j = 0; j < count; j++ {
-		p.stepElem()
 		es, ee, has := c.elemSpan(kids[j])
 		if has {
 			if first || es < lo {
@@ -669,7 +668,7 @@ func (p *Parser) actionElemsConform(t *program.FieldType, items []*valueimpl.Nod
 	}
 	count := len(items)
 	for j = 0; j < count; j++ {
-		p.stepElem()
+		p.countUnits(1)
 		if !p.actionConforms(t, nodes.UnboxNode(items[j])) {
 			return false
 		}
@@ -688,7 +687,7 @@ func (p *Parser) actionTupleConform(t *program.FieldType, items []*valueimpl.Nod
 		return false
 	}
 	for j = 0; j < count; j++ {
-		p.stepElem()
+		p.countUnits(1)
 		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(items[j])) {
 			return false
 		}

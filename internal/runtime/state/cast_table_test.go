@@ -97,21 +97,19 @@ func TestEngineValueCastTable(t *testing.T) {
 			}
 			panic("no value " + v.Kind)
 		}
-		// A cast is no logical event, so the engine counts no unit for it. The table's steps, which a
-		// target whose cast charges them checks, are not checked here, and the cast must count nothing.
-		err := conform.RunCasts("engine", false, func(typ *conform.CastType, v conform.CastValue) (bool, int) {
+		// The engine counts one unit for each element that the cast examines, the steps of the table. The
+		// reference build has no budget controls to count them, so there only the results are checked.
+		err := conform.RunCasts("engine", controlled && BudgetControlsEnabled, func(typ *conform.CastType, v conform.CastValue) (bool, int) {
 			val := build(v)
 			var before uint64
 			if controlled {
 				before = p.Control.Used
 			}
 			ok := p.FieldConforms(engineFieldType(typ), val)
-			if controlled {
-				if units := p.Control.Used - before; units != 0 {
-					t.Errorf("%+v is of kind %q: counted %d units, want 0", v, typ.Kind, units)
-				}
+			if !controlled {
+				return ok, 0
 			}
-			return ok, 0
+			return ok, int(p.Control.Used - before)
 		})
 		if err != nil {
 			t.Errorf("controlled=%v: %v", controlled, err)
