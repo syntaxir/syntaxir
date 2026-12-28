@@ -619,7 +619,7 @@ stores:
 Without (R5) the theorem still bounds the units, but 3 of *Resumed repetitions in a rule that
 calls no rule* below fails, and with it the bound of the work in Lemma 12. Let a lookup of a
 transient rule give up after 32 entries, and let `e = "(" e? (w ")")? ("" z0 ... z39)` with
-`w = (" ")*` and forty rules `zi = ""`. On `(` $n$ times, $2n$ blanks and one more character,
+`w = ("  ")*` and forty rules `zi = ""`. On `(` $n$ times, $2n$ blanks and one more character,
 the entries of the rules `zi` stand in front of that of `w` when the next level calls `w`, so
 each of the $n$ levels evaluates `w` again and takes its recorded run of $n$ iterations whole:
 $n^2$ iterations, for which no unit is counted, with $K = 1$ and $L = 0$.
@@ -630,7 +630,7 @@ the value, so that two assignments of one string give two keys. Only the thresho
 the two keys apart in this proof: the scan-only rules and the covered rules read no variable,
 and the sources of a rule that calls a rule are counted without its entries (Lemma 3). For a
 threshold rule the proof needs the key by value. In `e = "(" e? ({v := "a"} w ")")?` with
-`w = (" ")* {v == "a"}`, each of the $n$ levels binds `v` again, all to one value, so by
+`w = ("  ")* {v == "a"}`, each of the $n$ levels binds `v` again, all to one value, so by
 assignments the $n$ calls of `w` at one position have $n$ keys, and each takes the recorded run
 of $n$ iterations whole: $n^2$ iterations with one value of `v`.
 
