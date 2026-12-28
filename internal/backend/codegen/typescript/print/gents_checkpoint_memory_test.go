@@ -186,6 +186,48 @@ func TestGeneratedTSCheckpointMemory(t *testing.T) {
 	}
 }
 
+// strictPruneGrammar is a grammar whose strict pass reads a group that it does not finish, with a strict
+// entry of num at each number, and whose recovery pass commits the numbers of that group one by one.
+const strictPruneGrammar = `@start
+rule main = elem* #stream $$
+rule elem = group / open / unit
+rule group = "<:" (num ":" / num ";")+ ">"
+rule open = "<" ("!" #recover(skip=":"))
+rule unit = num ";"
+rule num = [0-9] idc?
+rule idc = [a-z]
+`
+
+// TestGeneratedTSStrictMemoPrune checks that the recovery pass of a stream drops the strict entries before
+// each commit point (spec/runtime/streaming.md, Memory): after the numbers of the group that the strict
+// pass did not finish, it reads a longer group, while the strict entry at the start of that group is
+// still ahead. Under the least memory limit of the pass, one that drops the strict entries only together
+// stops for memory.
+func TestGeneratedTSStrictMemoPrune(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs generated code")
+	}
+	inputs := []string{"<:" + strings.Repeat("3;", 4000) + "<:" + strings.Repeat("3;", 8000) + ">"}
+	stream := func(mutate func(string) string) tsMemoryOutcome {
+		outcomes := tsCheckpointMemory(t, strictPruneGrammar, inputs, mutate)
+		i := slices.IndexFunc(outcomes, func(o tsMemoryOutcome) bool { return o.Way == "stream" })
+		if o := outcomes[i]; o.Free != "recovered" {
+			t.Fatalf("the stream does not recover: %+v", o)
+		}
+		return outcomes[i]
+	}
+	pruned := stream(nil)
+	for _, m := range []struct{ name, from, to string }{
+		{"drops the strict entries only together", "  if (end <= m.low) return 0;\n", "  if (end < m.slots.length) return 0;\n"},
+		{"does not return their bytes", "      if (c !== null) c.mem -= pruned;\n", "      void pruned;\n"},
+	} {
+		if kept := stream(replaceOnce(m.from, m.to)); kept.On <= pruned.On {
+			t.Errorf("a stream that %s needs %d bytes, the stream %d", m.name, kept.On, pruned.On)
+		}
+	}
+}
+
 // tsDocumentLostScript parses, under the least memory limit of the same Document with recovery off, the
 // text that an edit makes of one that recovered. The strict pass starts with the recovery memo of the
 // parse before and releases it and the checkpoint. It prints whether the recovery memo was counted at the
@@ -253,7 +295,7 @@ func TestGeneratedTSDocumentCheckpointRelease(t *testing.T) {
 var (
 	recoveryParts = []string{"function runPasses(", "this.handStrictMemo(p, r, from)", "new StreamCheckpoint(", "p.keepCheckpoints(r, recovers)", "p.resumeAt(from)", "p.continueUnits(from)", "  callCheckpointed("}
 	documentParts = []string{"return this.docStrict(r, pos, min, env)", "d.strictSlots = document.strict"}
-	streamParts   = []string{"q.continueUnits(p)", "q.takeInput(p, "}
+	streamParts   = []string{"q.continueUnits(p)", "q.takeInput(p, ", "pruneStrict(this.strictMemo, pos)"}
 )
 
 // TestGeneratedTSWithoutRecoveryHasNoPasses checks that a parser whose grammar neither recovers nor

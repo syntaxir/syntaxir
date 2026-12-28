@@ -3205,21 +3205,104 @@ export function newEntry(node: R, ok: boolean, end: number, silent: boolean, err
 export const noExp: number[] = [];
 
 // StrictMemo holds the entries of the memo of a strict pass that its recovery pass can read
-// (Parser.handStrictMemo). The recovery pass changes none of them and stores its results in its own memo.
-class StrictMemo {
-  // slots holds the chain of the entries at each position from base on, up to the last one with an entry.
-  readonly slots: readonly (MemoEntry | null)[];
-  readonly base: number;
-  // bytes is what the memory count holds for the entries (Parser.handStrictMemo).
-  bytes = 0;
+// (Parser.handStrictMemo). The recovery pass changes none of them and stores its results in its own memo;
+// that of a stream drops those before each commit point (pruneStrict).
+interface StrictMemo {
+  // slots holds the chain of the entries at each position from base on, up to the last one with an entry,
+  // and low is the number of the first slots that pruneStrict emptied.
+  slots: (MemoEntry | null)[];
+  base: number;
+  low: number;
+  // bytes is what the memory count holds for the memo: beside the slots, the entries, their keys and
+  // expectations and the indexes, which go with their positions, the values that the strict pass built, if
+  // an entry holds one, since a value can reach others. The values stay until the last entry goes.
+  bytes: number;
+  // keys holds the number of the entries of each key, for the memory count, and is null without one.
+  readonly keys: Map<Binding[], number> | null;
   // index holds the hash index of each position whose chain has more than memoScan entries, made at the
   // first read that needs it.
-  index: Map<number, Map<number, MemoEntry>> | null = null;
+  readonly index: Map<number, Map<number, MemoEntry>>;
+}
 
-  constructor(slots: readonly (MemoEntry | null)[], base: number) {
-    this.slots = slots;
-    this.base = base;
+// strictMemoOf returns the StrictMemo of the chains slots of the positions from base on, counted for the
+// memory limit with the bytes of the values if counted.
+function strictMemoOf(slots: (MemoEntry | null)[], base: number, counted: boolean, values: number): StrictMemo {
+  const keys = counted ? new Map<Binding[], number>() : null;
+  const m: StrictMemo = { slots, base, low: 0, bytes: 0, keys, index: new Map() };
+  if (keys === null) return m;
+  m.bytes = arrayBytes(slots.length) + values;
+  for (const head of slots) {
+    for (let e = head; e !== null; e = e.next) {
+      m.bytes += strictEntryBytes(e);
+      if (e.env === null || e.env.length === 0) continue;
+      const n = keys.get(e.env) ?? 0;
+      if (n === 0) m.bytes += strictKeyBytes(e.env);
+      keys.set(e.env, n + 1);
+    }
   }
+  return m;
+}
+
+// strictEntryBytes, strictKeyBytes and strictIndexBytes return what a StrictMemo counts for an entry
+// without its key, for a key, once for the entries that share it, and for the hash index of a position.
+function strictEntryBytes(e: MemoEntry): number {
+  return entryBytes + (e.expected.length > 0 ? arrayBytes(e.expected.length) : 0);
+}
+
+function strictKeyBytes(key: Binding[]): number {
+  return arrayBytes(key.length) + mapEntryBytes;
+}
+
+function strictIndexBytes(ix: Map<number, MemoEntry>): number {
+  return mapEntryBytes + mapBytes + ix.size * mapEntryBytes;
+}
+
+// strictChain returns the chain of the entries of m at pos, or null if there is none.
+function strictChain(m: StrictMemo, pos: number): MemoEntry | null {
+  return pos < m.base ? null : m.slots[pos - m.base] ?? null;
+}
+
+// pruneStrict drops what m holds of the positions before pos, below which no later call reads it, and
+// returns the bytes that this frees; m has no slots then if it holds no later position. The slots go when
+// the empty ones are half of them, so that the prunes of a pass move each slot a constant number of times.
+function pruneStrict(m: StrictMemo, pos: number): number {
+  const before = m.bytes;
+  const end = Math.min(pos - m.base, m.slots.length);
+  if (end <= m.low) return 0;
+  if (end === m.slots.length) {
+    m.slots = [];
+    m.index.clear();
+    m.bytes = 0;
+    return before;
+  }
+  const keys = m.keys;
+  for (; m.low < end; m.low++) {
+    if (keys !== null) {
+      for (let e = m.slots[m.low] ?? null; e !== null; e = e.next) {
+        m.bytes -= strictEntryBytes(e);
+        if (e.env === null || e.env.length === 0) continue;
+        const n = keys.get(e.env)! - 1;
+        keys.set(e.env, n);
+        if (n > 0) continue;
+        keys.delete(e.env);
+        m.bytes -= strictKeyBytes(e.env);
+      }
+    }
+    m.slots[m.low] = null;
+  }
+  for (const [at, ix] of m.index) {
+    if (at >= pos) continue;
+    m.index.delete(at);
+    if (keys !== null) m.bytes -= strictIndexBytes(ix);
+  }
+  if (2 * m.low >= m.slots.length) {
+    const slots = m.slots.slice(m.low);
+    if (keys !== null) m.bytes -= arrayBytes(m.slots.length) - arrayBytes(slots.length);
+    m.slots = slots;
+    m.base += m.low;
+    m.low = 0;
+  }
+  return before - m.bytes;
 }
 
 // SkipRecord is what the rest of a walk of a skip-run site or run site from a position did: where
@@ -4473,10 +4556,7 @@ export class Parser {
   handStrictMemo(p: Parser, r: Rule, from: number): boolean {
     if (r.adopts === null) return false;
     const read = new Set(r.adopts);
-    const count = this.memControl !== null;
     const slots: (MemoEntry | null)[] = [];
-    const keys = new Set<Binding[]>();
-    let bytes = 0;
     let values = false;
     for (let pos = from; ; pos++) {
       const i = pos < p.gap ? pos : pos + p.gapLen;
@@ -4488,14 +4568,7 @@ export class Parser {
         if (last === null) head = e;
         else last.next = e;
         last = e;
-        if (!count) continue;
-        bytes += entryBytes;
         values = values || (e.node !== undefined && e.node !== null);
-        if (e.expected.length > 0) bytes += arrayBytes(e.expected.length);
-        if (e.env !== null && e.env.length > 0 && !keys.has(e.env)) {
-          keys.add(e.env);
-          bytes += arrayBytes(e.env.length);
-        }
       }
       if (last === null) continue;
       last.next = null;
@@ -4503,8 +4576,7 @@ export class Parser {
       slots.push(head);
     }
     if (slots.length === 0) return false;
-    this.strictMemo = new StrictMemo(slots, from);
-    if (count) this.strictMemo.bytes = bytes + arrayBytes(slots.length) + (values ? p.valuesHeld() : 0);
+    this.strictMemo = strictMemoOf(slots, from, this.memControl !== null, values ? p.valuesHeld() : 0);
     return values;
   }
 
@@ -4541,7 +4613,7 @@ export class Parser {
     const m = this.strictMemo!;
     const rule = r.strictId;
     const match = (x: MemoEntry): boolean => x.rule === rule && x.min === min && sameValues(x.env, env);
-    let e = pos < m.base ? null : m.slots[pos - m.base] ?? null;
+    let e = strictChain(m, pos);
     let n = 0;
     while (e !== null && n < memoScan && !match(e)) {
       e = e.next;
@@ -4555,17 +4627,15 @@ export class Parser {
 
   // strictIndexAt returns the hash index of the chain of m at pos, building it on first use.
   strictIndexAt(m: StrictMemo, pos: number): Map<number, MemoEntry> {
-    m.index ??= new Map();
     let ix = m.index.get(pos);
     if (ix === undefined) {
       ix = new Map();
-      let bytes = mapEntryBytes + mapBytes;
-      for (let e = m.slots[pos - m.base]!; e !== null; e = e.next) {
+      for (let e = strictChain(m, pos); e !== null; e = e.next) {
         this.memoProbe(ix, memoKeyHash(e.rule, e.min, e.env), () => false);
         ix.set(this.memoSlot, e);
-        bytes += mapEntryBytes;
       }
       m.index.set(pos, ix);
+      const bytes = strictIndexBytes(ix);
       m.bytes += bytes;
       this.alloc(bytes);
     }
@@ -8812,10 +8882,11 @@ export class StreamParser extends Parser {
     }
     this.memoFloor = pos;
     this.gapLen = -pos;
-    // No later call reads the strict memo once the floor has passed its entries.
-    if ((usedFeatures & featureRecovery) !== 0 && this.strictMemo !== null && this.strictMemo.base + this.strictMemo.slots.length <= pos) {
-      if (c !== null) c.mem -= this.strictMemo.bytes;
-      this.strictMemo = null;
+    // No later call reads the strict entries before the floor.
+    if ((usedFeatures & featureRecovery) !== 0 && this.strictMemo !== null) {
+      const pruned = pruneStrict(this.strictMemo, pos);
+      if (c !== null) c.mem -= pruned;
+      if (this.strictMemo.slots.length === 0) this.strictMemo = null;
     }
     if (c !== null) {
       this.releaseRetired(pos);
