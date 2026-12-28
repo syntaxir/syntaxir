@@ -1019,6 +1019,7 @@ var classifierSoundnessMutants = []struct {
 		"growing/word that the steps of an entered growth match after a shared call",
 		"growing/word that the steps of an entered growth match through a member",
 		"growing/literal and lookahead that the steps of an entered growth pass",
+		"growing/word that the steps of a growth around the entered one match",
 	}, ClassLinear},
 	// A read of a variable that holds only the variable's own value hides the call value that the
 	// binding binds.
