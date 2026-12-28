@@ -17,8 +17,9 @@
 #   stopped        a pending or running job that a signal stopped (ps state T)
 #   stops          the last lines of events.log: the jobs that memory or their time limit stopped
 #   power          the power of the machine (sxir_power in lib.sh); a timed run does not start on a power refused here
+#   disk           shown when the free disk space lets no job start (SXIR_DISK_FLOOR_GB, hack/memguard-lib.sh mg_res_disk)
 #   stale          the records of jobs that are gone (release.sh and queue-watch.sh remove them)
-# Exit status 1 when the dispatcher is absent while jobs wait, when a record is stale, or when a timed job is queued or
+# Exit status 1 when the dispatcher is absent while jobs wait, when a record is stale, when the disk is short, or when a timed job is queued or
 # running on power that does not allow timing, so that a poll can act on it.
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -31,7 +32,9 @@ window=
 if sxir_window_live; then window=$(cat "$sxir_state/window"); fi
 power=$(sxir_power)
 refusal=$(sxir_power_refusal "$power" "$(sxir_power_floor)")
+mem=${SXIR_MEM_DIR:-$sxir_state/mem}
+disk=$(SXIR_MEM_DIR=$mem; if mg_res_disk; then printf '%s\n' "$mg_res_why"; fi) || exit 1
 ncpu=$(sxir_cpu_count) || exit 1
-exec python3 -I "$here/queue-status.py" --mem "${SXIR_MEM_DIR:-$sxir_state/mem}" --state "$sxir_state" --window "$window" \
-  --power "$power" --power-refusal "$refusal" --ncpu "$ncpu" --cpu-budget "${SXIR_CPU_BUDGET:-}" \
+exec python3 -I "$here/queue-status.py" --mem "$mem" --state "$sxir_state" --window "$window" \
+  --power "$power" --disk-refusal "$disk" --power-refusal "$refusal" --ncpu "$ncpu" --cpu-budget "${SXIR_CPU_BUDGET:-}" \
   --mem-budget "${SXIR_MEM_BUDGET_GB:-44}" $json
