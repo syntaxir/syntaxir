@@ -33,13 +33,20 @@ func (k *classifier) checkCarriedGrowth() {
 			continue
 		}
 		cycle := k.an.Cycle[r]
+		followed := true
 		for _, lead := range k.rules {
 			sname := lead.Name
 			if sname == r || !k.an.Leaders[sname] || k.an.Cycle[sname] != cycle {
 				continue
 			}
-			carry, ok := k.carryPaths(r, sname, cycle)
-			if !ok || len(carry) == 0 {
+			carry, ok := k.carryPaths(r, sname, s.caller, cycle)
+			if !ok && followed {
+				followed = false
+				seen[s.caller+"\x00"+r] = true
+				k.reason(s.caller, k.posOf(s.call), "the call %s at %s can grow %s where %s grows, and the classifier cannot follow the left calls of %s",
+					r, at(s.caller, k.posOf(s.call)), r, sname, r)
+			}
+			if len(carry) == 0 {
 				continue
 			}
 			if !k.firstPaths(carry, k.followFor(cycle, false)).intersects(k.growthGoesOn(cycle, r)) {
@@ -66,7 +73,8 @@ func (k *classifier) dropsResult(s *site) bool {
 			return true
 		case unitAlt:
 			for _, later := range u.choice.Alts[u.index+1:] {
-				if k.startsWithLeftCall(s.caller, later.Body, leftConsume) {
+				found, through := k.leftScan(s.caller, later.Body, leftConsume, 0)
+				if found || through && k.reachesCycleCall(s.caller, u.after) {
 					return true
 				}
 			}
@@ -75,77 +83,37 @@ func (k *classifier) dropsResult(s *site) bool {
 	return false
 }
 
-// carryPaths follows the body of the leader r through the left calls of rules of the cycle that
-// are not leaders to the left calls of the leader s, and returns what follows those calls. A left
-// call of another leader ends a path, and so does a lookahead, whose result is not part of r's.
-func (k *classifier) carryPaths(r, s string, cycle int) (paths []*cont, ok bool) {
-	ok = true
-	budget := leadBudget
-	var visit func(p *cont, depth int)
-	visit = func(p *cont, depth int) {
-		for {
-			k.control.Poll()
-			budget--
-			if budget < 0 {
-				ok = false
-				return
-			}
-			if p == nil || len(p.items) == 0 {
-				return
-			}
-			rest := p.rest()
-			switch n := p.items[0].(type) {
-			case *core.Capture:
-				p = rest.then(n.Body)
-			case *core.Drop:
-				p = rest.then(n.Body)
-			case *core.Text:
-				p = rest.then(n.Body)
-			case *core.Opt:
-				visit(rest.then(n.Body), depth)
-				p = rest
-			case *core.Seq:
-				p = rest.then(n.Items...)
-			case *core.Choice:
-				for _, alt := range n.Alts {
-					visit(rest.then(alt.Body), depth)
-				}
-				return
-			case *core.Call:
-				name := k.rules[n.Rule].Name
-				if !k.an.Cyclic[name] || k.an.Cycle[name] != cycle || !plainCall(n) {
-					return
-				}
-				if name == s {
-					paths = append(paths, rest)
-					return
-				}
-				if k.an.Leaders[name] || depth > len(k.rules) {
-					return
-				}
-				p = rest.then(k.ruleBody(name))
-				depth++
-			default:
-				// A right operand is a call that restricts the levels of its Operators Rule.
-				if !isRightOperand(n) && k.consumesNothing(n) {
-					p = rest
-					continue
-				}
-				return
-			}
+// carryPaths returns what follows the left calls of the leader s from which a growth of the leader
+// r takes a result that includes the growing result of s: the left calls of s in the body of r,
+// and in the bodies of the rules of the cycle that it reaches by left calls, other leaders
+// included. A left call of r reads the growing result of r, which includes the one of s only
+// through the others. So does a left call of caller, the rule whose body calls r, when it is a
+// leader: its growth is in progress there, and what follows the call is a path from caller. It
+// reports false, with the paths that it found, when a left call of the cycle is in an expression
+// that the walk does not follow.
+func (k *classifier) carryPaths(r, s, caller string, cycle int) (paths []*cont, ok bool) {
+	entered := map[string]bool{r: true, caller: true}
+	walk := k.leftReadsOf(&cont{items: []core.Node{k.ruleBody(r)}, end: endRule, rule: r}, nil, cycle, func(leader string) leaderCall {
+		switch {
+		case leader == s:
+			return leaderRead
+		case entered[leader]:
+			return leaderPassed
 		}
-	}
-	visit(&cont{items: []core.Node{k.ruleBody(r)}, end: endRule, rule: r}, 0)
-	return paths, ok
+		entered[leader] = true
+		return leaderEntered
+	})
+	return walk.paths, walk.ok
 }
 
 // growthGoesOn returns the first characters of what follows the seed reads of the leaders of the
 // cycle outside the body of r: the input with which a later step of a growth of the cycle goes on.
+// A call after something that can match nothing is a seed read where that matches nothing.
 func (k *classifier) growthGoesOn(cycle int, r string) charset {
 	var out charset
 	for _, s := range k.sites {
 		if s.caller == r || !k.an.Cyclic[s.caller] || k.an.Cycle[s.caller] != cycle || !k.an.Leaders[s.callee] ||
-			k.an.Cycle[s.callee] != cycle || !s.mustStart {
+			k.an.Cycle[s.callee] != cycle || !s.mayStart {
 			continue
 		}
 		out = out.union(k.firstCont(s.cont, k.followFor(cycle, true), nil))
