@@ -65,8 +65,9 @@ for the [cost view](#setting) that the classifier reads, and the
 [Cost View](cost-view.md) proof transfers every bound on the view to the grammar
 as written: its theorem bounds the cost apart from the evaluations of the
 scan-only rules, the covered rules and the threshold rules, $C'_G - S_G$, and its
-[Lemma 5](cost-view.md#lemma-5-leaf-rules) the cost $S^R_G$ of those
-evaluations with their records and entries. One exception remains, the
+[Lemma 5](cost-view.md#lemma-5-leaf-rules) the cost of those
+evaluations with their records and entries, $S^R_G$ and the key steps $H_G$ of
+their walks. One exception remains, the
 values that actions build from values that the view reshapes and the run-time
 errors of those actions, which Lemma 18 covers, step 7 of [Open Steps](#open-steps)
 included. Lemma 18 proves its claims 1 to 5, claim 5 by carrying the
@@ -581,9 +582,10 @@ constant number for each that does and for the evaluation; a long evaluation
 makes the walks of the first or takes the records that its sites keep, so it
 costs at most a constant factor of the first. In a Document the evaluations of a
 threshold rule from one start with one combination of values are those of a key,
-and a value-less lexical threshold rule is bounded by the argument outside a
-Document, whether an evaluation resumes a repetition or not (*Resumed
-repetitions in a rule that calls no rule* below). By (R1′) the calls that
+and a value-less lexical threshold rule is bounded by the argument of *Resumed
+repetitions in a rule that calls no rule* below, whether an evaluation resumes a
+repetition or not: (T2) alone does not bound the iterations of an evaluation that
+resumes one. By (R1′) the calls that
 entries answer are those that *Counterparts in the reference parse* reads, and
 an evaluation that an entry replaces is the evaluation that the reference parse
 makes. Since no implementation keeps these entries, the theorem covers the
@@ -20557,7 +20559,11 @@ to a body evaluation, to an examination of the input, to a value that the parse 
 recovered errors of an entry. The takes are apart: a Document parse can make more of them than the
 parse from scratch, since it can hold a record where the parse from scratch has none yet and
 evaluates the rest. By (T3) such a take counts at most what the evaluation of the rest counts in
-the parse from scratch, which resumes no run. The Document parse makes each of the others for the
+the parse from scratch, which resumes no run. In the reverse case, a site that is hot in the parse
+from scratch and still cold in the Document, the Document parse can evaluate iterations that the
+parse from scratch takes from a record; item 1 of [Open Parts](documents.md#open-parts) of the
+Documents proof leaves open that this never raises the total. Apart from it, the Document parse
+makes each of the others for the
 text at most as often as the parse from scratch does: it evaluates the same bodies on the same
 input in the same order, except that a memo entry answers a call and the body is not evaluated; the
 call costs its unit and its key, as in the parse from scratch, and the entry costs the replay of

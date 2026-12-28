@@ -176,8 +176,9 @@ of its [Setting](linear-cost.md#setting), and without them `ws = [ ]*` in
 So the theorem below leaves out the **scan cost** of each parse, the own cost
 of the body evaluations of the calls of the leaf rules, $S_G$ in the parse of
 $G$ and $S_V$ in that of $V$, counted without records and entries, and bounds
-the rest. [Lemma 5](#lemma-5-leaf-rules) bounds the cost $S^R_G$ of those
-evaluations as the parse of $G$ makes them, with its records and entries.
+the rest. [Lemma 5](#lemma-5-leaf-rules) bounds the cost of those
+evaluations as the parse of $G$ makes them, with its records and entries: $S^R_G$
+and, for the keys and the takes of their walks, $H_G$.
 
 The set of the leaf rules is that of $G$, not of $V$: a rewrite can remove a
 construct, so a rule can call a rule in $G$ and none in $V$. In
@@ -581,17 +582,23 @@ $V$, and let the parse of $G$ meet (R1), (R1′), (R4) and (R4′) of the
 [Setting](linear-cost.md#setting) of the Linear Cost proof. Let $S^R_G$ be the
 cost of the body evaluations of the calls of the leaf rules that this parse
 makes, with its records and threshold entries, without the walk cost of reused
-skips, and less the values that actions build from
-[reshaped](#rewrites-that-change-values) values. Then $S^R_G$ is at most a
-constant times $K (L + 1) \hat{n}$, with the $K$ and the $L$ of the [Linear Cost
-theorem](linear-cost.md#theorem-linear-cost) for $V$, plus a constant times the
-number $N_G$ of the calls of leaf rules that the parse of $G$ makes. This rests
+skips, less the values that actions build from
+[reshaped](#rewrites-that-change-values) values, and less the **key steps** of
+these evaluations: the hashes and comparisons of the values of the keys of their
+walks, as (R4′) leaves them out, and the units of the takes of these walks
+(*Takes* in the [Setting](linear-cost.md#setting)). Let $H_G$ be the number of
+the key steps, those of the walks of reused skips included. Let $N_G$ be the
+number of the calls of leaf rules that the parse of $G$ makes. Then, with the $K$
+and the $L$ of the [Linear Cost
+theorem](linear-cost.md#theorem-linear-cost) for $V$, $S^R_G$ is at most a
+constant times $K (L + 1) \hat{n} + N_G$, and $H_G$ is at most a constant times
+$(L + 1) (K \hat{n} + N_G)$. This rests
 on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
 the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
 (R4′), which the records of their sites give. For the threshold rules that are
 not scan-only it needs (R4′), which that proof derives from threshold entries
 that no implementation keeps, so for them the lemma covers the parses of no
-implementation.
+implementation. The bound on $H_G$ uses (R3) and (R3′) too.
 
 *Proof.* A **start** of a leaf rule $\rho$ is a position, a level restriction and
 a combination of the values of the variables that $\rho$ reads in $G$; for a
@@ -652,13 +659,38 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    neither, that parse evaluates the call of $\rho$ from each start in $T$, and
    evaluations from distinct starts are distinct. So the sum is at most
    a constant times $K (L + 1) \hat{n}$.
+5. *Key steps.* A walk makes at most a constant times $L + 1$ key steps, and as
+   many for each iteration that it evaluates, by (R3), (R3′) and, for the units
+   of its take, (T4) of the [Setting](linear-cost.md#setting); a walk of a reused
+   skip has no key and makes at most one. An evaluation of a leaf rule makes at
+   most a constant number of walks outside its iterations and at most a constant
+   number in each iteration. So $H_G$ is at most a constant times $L + 1$ for each
+   evaluation and for each iteration that one evaluates, and it remains to count
+   the iterations, each of which costs at least 1. By 1, an evaluation whose cost
+   is at most a constant evaluates at most a constant number of them, and each of
+   the others, a constant number for each start, evaluates at most those of the
+   evaluation from that start without records and entries. Read $F_G$ and $F_V$
+   for the latter with each operation on a value, a copying operation included,
+   counted as one step whatever the length of the value. Then 3 holds with the
+   same $A$: the steps that $G_i$ makes and $G_{i+1}$ does not are evaluations
+   again of expressions that $G_{i+1}$ evaluates in the same states, which make
+   the same steps, or a number of steps that no length of a value enters. And 4
+   holds with 1 in place of $L + 1$, since $L$ enters it only through those
+   operations. So these iterations number at most a constant times
+   $\sum_{(\rho, s) \in T} F_V(\rho, s)$ in this reading, at most a constant times
+   $K \hat{n}$, which gives the bound on $H_G$.
 
 The constants depend only on $G$, which proves the claim. $\square$
 
 The calls that $N_G$ counts are in the cost that the theorem below bounds. A
 leaf rule makes no call, so each call of a leaf rule but the one where the parse
 begins costs at least 1 in a caller that is no leaf rule, and
-$N_G \le C'_G - S_G + 1$.
+$N_G \le C'_G - S_G + 1$. The same holds with each operation on a value counted
+as one step, and the theorem below holds in that reading too, by the reason that
+5 gives for 3. The Linear Cost theorem then bounds $C_V - S_V$, and so
+$N_G$, by a constant times $K \hat{n}$ under its hypotheses: only the local cost
+and the work on values and keys bring the factor $L + 1$ into its bound. So
+$H_G$ keeps the form $K (L + 1) \hat{n}$ of that theorem.
 
 The Linear Cost theorem bounds $C_V - S_V$ although a rewrite can leave the body
 of a scan-only rule in a form that has no scan site. Let a parse of $V$ keep a
@@ -683,13 +715,14 @@ scratch satisfy
 $$C'_G - S_G \le 3A \cdot (C_V - S_V), \qquad A = \prod_{i < m} c_i = \prod_{i < m} \big(a_{\rho_i} + b_{\rho_i} M_{e_i}\big),$$
 where $\rho_i$ and $e_i$ are the rewrite and the occurrence of step $i$. $A$
 depends only on $G$. In the compute units of each backend $b$,
-$$U'_b(G) \le 3A\,u_b \cdot U_b(V) + u_b S^R_G,$$
+$$U'_b(G) \le 3A\,u_b \cdot U_b(V) + u_b (S^R_G + H_G),$$
 where $U_b(G)$ is the units that $b$ charges for the parse of $G$, $U'_b(G)$ is
 $U_b(G)$ less the units that it charges for the values that actions build from
 reshaped values, and $u_b$ is the largest number of units that $b$ charges for
 one unit of the cost, counting the steps that records add as the scope does, a
 constant of the grammar and the backend. The units of a take are not
-among them: the proof counts them against the iterations that the take skips.
+among them: the proof counts them against the iterations that the take skips
+or, in a leaf rule, in $H_G$ of [Lemma 5](#lemma-5-leaf-rules).
 
 $U_b(V)$ is a definition, not a quantity that a backend measures: the units that
 $b$ would charge for the parse of $V$, with the rule bodies of $V$ and the
@@ -743,15 +776,18 @@ units for each unit of the cost of a parse (a call, a character that a terminal
 matches or rejects, an iteration, an operator applied and each value that an
 action builds), with the steps that records add counted as the scope counts
 them. A walk that takes the rest of a walk from a record charges nothing for
-what it skips, and for the take at most one unit for each skipped iteration that
+what it skips. Outside the leaf rules it charges for the take at most one unit
+for each skipped iteration that
 consumes input, by (T1) of the [Setting](linear-cost.md#setting) of the Linear
-Cost proof. The cost counts at least one unit for each of those iterations, and
-$u_b \ge 1$, so the bound holds with the records too. Without records it
+Cost proof, and $C'_G - S_G$, which counts the walks without records, counts at
+least one unit for each of those iterations. In a leaf rule $S^R_G$ leaves the
+skipped iterations out, and the units of the take are in $H_G$. As
+$u_b \ge 1$, the bound holds with the records too. Without records it
 charges at least one unit for each unit of the cost, which gives the bound on
 $U_b(V)$ above. The units that it charges for the
 input as a whole, before the parse, are the same for $G$ and $V$; call them
 $I_b$. So
-$U'_b(G) \le u_b (C'_G - S_G) + u_b S^R_G + I_b \le 3A\,u_b (C_V - S_V) + u_b S^R_G + I_b \le 3A\,u_b\,U_b(V) + u_b S^R_G$,
+$$U'_b(G) \le u_b (C'_G - S_G + S^R_G + H_G) + I_b \le 3A\,u_b (C_V - S_V) + u_b (S^R_G + H_G) + I_b \le 3A\,u_b\,U_b(V) + u_b (S^R_G + H_G),$$
 the last by the definition of $U_b(V)$.
 
 **Streams.** A stream parse is a parse in which the streaming repetition of the
@@ -816,8 +852,9 @@ parse, whatever it answers in contexts of growths (*Reuse in a context* in its
 Lemma 5), so they bound $C^\rho_V - S^\rho_V$ as they bound $C_V - S_V$ for the
 parse of $V$ from scratch; neither bounds $S^\rho_V$, which counts the walks of
 the leaf rules without records and entries. Let $S^R_P$ be the cost of the
-evaluations of the leaf rules as $P$ makes them, less the same values and walk
-cost as $S^R_G$. [Lemma 5](#lemma-5-leaf-rules) bounds it, apart from the
+evaluations of the leaf rules as $P$ makes them, less the same values, walk
+cost and key steps as $S^R_G$, and $H_P$ the number of those key steps.
+[Lemma 5](#lemma-5-leaf-rules) bounds both, $S^R_P$ apart from the
 iterations that $P$ reuses from records: its proof reads (R4) and (R4′), which
 hold of all these evaluations of $P$, those that resume a repetition included, by
 1 of *Resumed repetitions in a rule that calls no rule* in the
