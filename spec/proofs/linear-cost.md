@@ -16113,7 +16113,7 @@ $c_5$ growths that the step starts at $p$, each of which holds at most a
 constant by the induction. This holds in the steps that the claims at $p$
 leave out too, whose parts at $p$ can examine the input far from $p$. When
 $q$ is more than a constant after $p$, the steps of one growth in the family
-that that hold such an activation are the first of them, the constant number of
+that hold such an activation are the first of them, the constant number of
 steps that the claims at $p$ leave out, the second step of a growth whose first
 result is empty and the step that holds the activation after a loose one. So the activations of $\sigma$ at $q$ in
 the family region of $g$ number at most a constant, apart from a constant for
@@ -21019,7 +21019,8 @@ hypothesis.
   the first activation at its position, one of at most $J - 1$ sibling
   repeats there, or an activation to which a dropped step at the position
   of its growth, a repeat at the position of a growth or a path that
-  enters a growth again leads (the remark after *Fresh roots*). For
+  enters a growth again leads, or one that follows a loose activation (the remark
+  after *Fresh roots*). For
   the operators of an Operators Rule these are the activations that are
   not nested. A nested one lies inside another activation of the
   operators of the same rule at its position; each body evaluation of
