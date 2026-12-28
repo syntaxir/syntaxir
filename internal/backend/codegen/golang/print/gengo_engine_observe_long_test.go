@@ -266,7 +266,7 @@ func runSourceMutants(t *testing.T, mutants []engineObservationMutant) {
 				cmd := childexec.Command("go", "test", "-count=1", "-vet=off", "-overlay="+overlayFile, "-run", "^"+r.test+"$", r.pkg)
 				cmd.Dir = root
 				// The tests run in the module itself, as go test runs them here.
-				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOFLAGS=")
+				cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", childexec.ModuleGoFlags())
 				if strings.HasPrefix(m.edit.File, "pkg/runtime/libgo/") {
 					patch, _ := json.Marshal(m.edit)
 					cmd.Env = append(cmd.Env, codegentest.GoLibPatchEnv+"="+string(patch))

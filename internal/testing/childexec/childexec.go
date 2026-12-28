@@ -301,6 +301,44 @@ func OneBuild(goflags string) string {
 	return strings.Join(append(out, "-p=1"), " ")
 }
 
+// ModuleGoFlags returns the GOFLAGS entry of the environment of a go command that builds or tests the
+// packages of this module: the build flags that the tree declares in hack/goflags, so that the command
+// shares the build cache with the other commands of the tree, and then flags. It leaves out the GOFLAGS of
+// the test process, which may hold the flags for building generated programs (codegentest.SetGoFlags).
+func ModuleGoFlags(flags ...string) string {
+	return "GOFLAGS=" + strings.Join(append(treeFlags(), flags...), " ")
+}
+
+// treeFlags returns the flags of hack/goflags, read as hack/build-flags.sh reads them. The tree is the
+// nearest directory above the working directory that has a go.mod; tests run in the directory of their
+// package.
+func treeFlags() []string {
+	dir, err := os.Getwd()
+	if err != nil {
+		panic(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			break
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			panic("childexec: no go.mod above the working directory")
+		}
+		dir = parent
+	}
+	text, err := os.ReadFile(filepath.Join(dir, "hack", "goflags"))
+	if err != nil {
+		panic(err)
+	}
+	var flags []string
+	for line := range strings.Lines(string(text)) {
+		line, _, _ = strings.Cut(line, "#")
+		flags = append(flags, strings.Fields(line)...)
+	}
+	return flags
+}
+
 // Run starts the child and waits for it, holding a slot (a Worker holds none).
 func (c *Cmd) Run() error {
 	if err := c.Start(); err != nil {
