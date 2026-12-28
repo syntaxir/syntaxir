@@ -149,8 +149,8 @@ func (p *Parser) missingReached() int {
 	return p.missing.reached
 }
 
-// MissingLen returns the number of insertions on the current path, including those that stream commits
-// dropped, 0 outside the missing-token mode.
+// MissingLen returns the length in entries of the insertion path of the missing-token mode, those
+// that insert nothing and those that stream commits dropped included, 0 outside the mode.
 //
 // MissingLen is for generated parsers; not a stable API.
 func (p *Parser) MissingLen() int {

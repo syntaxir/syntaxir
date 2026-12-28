@@ -1062,4 +1062,7 @@ during it is outside the scope, as one during the parse is.
 - **Exact memory counts.** Lemma 6 and the memory theorem state what a stream holds,
   not the counts of the [memory limit](../runtime/parsing.md#memory-limit),
   which depend on the backend. That the count follows the same window is the
-  conformance of each backend.
+  conformance of each backend, with the exceptions that
+  [Streaming](../runtime/streaming.md#memory) states: the engine's count of a
+  left-recursive cycle with more than one leader that inserts missing tokens or
+  recovers errors does not follow it.
