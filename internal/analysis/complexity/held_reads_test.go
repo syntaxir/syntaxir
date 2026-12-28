@@ -86,7 +86,7 @@ func TestHeldReads(t *testing.T) {
 		{"the initial value and the element of a fold", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} q:p ")" => foldl($q, list($q), (a, e) => a + e)) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassExp, 0},
 		{"an element of the element of a map twice", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} q:p ")" => map(map(list($q), (s) => list(s)), (e) => e[0] + e[0])[0]) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassExp, 0},
 		{"a fold in the steps of a fold", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} q:p ")" => foldl("", list("c", "c"), (a, e) => foldl(a, list($q), (b, f) => b + f))) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassExp, 0},
-		{"an index of the accumulator of a fold", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} q:p ")" => foldl(list("c"), list($q, $q), (a, e) => list(a[0] + e))[0]) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassUnknown, 2},
+		{"an index of the accumulator of a fold", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} q:p ")" => foldl(list("c"), list($q, $q), (a, e) => list(a[0] + e))[0]) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassUnknown, 0},
 		{"the element of a fold, once", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := $y} q:p ")" => foldl("", list($q), (a, e) => a + e)) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassPoly, 2},
 		{"a parameter that holds a value from outside the recursion", "var v string\n" + outside + `rule r string = ("(" y:r q:p ")" => map(list($q), (s) => $y + s)[0]) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassPoly, 3},
 		{"a fold over a value from outside the recursion", "var v string\n" + outside + `rule r string = ("(" y:r q:p ")" => foldl($y, list($q), (a, e) => a + e)) / (z:"a" => "a")` + "\n" + `rule p = "" => v` + "\n", ClassPoly, 3},
@@ -94,7 +94,7 @@ func TestHeldReads(t *testing.T) {
 		{"a variable that holds input of the level", "var v string\n" + text + `rule r string = ("(" t:("b")* {v := text($t)} y:r ")" => $y + v) / (z:"a" => "a")` + "\n", ClassPoly, 2},
 		{"a variable that grows by a constant", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := v + "c"} ")" => $y + v) / (z:"a" => "a")` + "\n", ClassPoly, 3},
 		{"a variable that takes its value from another one", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := v} ")" => $y + v) / (z:"a" => "a")` + "\n", ClassPoly, 2},
-		{"a variable that doubles", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := v + v} ")" => $y + v) / (z:"a" => "a")` + "\n", ClassUnknown, 2},
+		{"a variable that doubles", "var v string\n" + text + `rule r string = ("(" y:r ";" {v := v + v} ")" => $y + v) / (z:"a" => "a")` + "\n", ClassUnknown, 0},
 		{"a fold beside the text and a capture inside", text + `rule r string = ("(" x:(y:r ";") z:(",")* ")" => foldl("", $z, (a, e) => a + text(e)) + text($x) + $y) / (z:"a" => "a")` + "\n", ClassPoly, 3},
 	} {
 		t.Run(c.name, func(t *testing.T) {
