@@ -351,6 +351,8 @@ func SkipStoreStreamInputs(int) []string {
 //   - "class guard first": the guard of the class of rc "?" is the first guard of n over a call, so
 //     where the nesting limit does not allow the call of rc it decides alone that the alternative is
 //     evaluated; in "recursive callees" the guard of rec "!" decides that before it.
+//   - "literal guard first": as "class guard first" for the literal of rec "?", which is not ASCII, so
+//     that a generated Go parser tests it through the library and not in place.
 //   - "skipped calls answer a deeper call": on y the guards of a "z" and a "w" pass over two calls of a
 //     at 0, the second of which stores a's failure, and a? in x2, at nesting 3, takes it from the memo,
 //     so the parse succeeds under the limit 2; a skip that made no effect of the memo would leave the
@@ -378,6 +380,13 @@ rule n = "(" n ")" / rc "?" / "y"
 rule rc = [b-c] n
 `, Limits: []int{2, 3, 4, 5}, Inputs: func(int) []string {
 		return []string{"y", "(y)", "((y))", "by?", "(by?)", "b(y)?", "z", "(z)", "((z))"}
+	}},
+	{Name: "literal guard first", Src: `@start
+rule main = n $$
+rule n = "(" n ")" / rec "?" / "y"
+rule rec = "é" n
+`, Limits: []int{2, 3, 4, 5}, Inputs: func(int) []string {
+		return []string{"y", "(y)", "((y))", "éy?", "(éy?)", "é(y)?", "z", "(z)", "((z))"}
 	}},
 	{Name: "skipped calls answer a deeper call", Src: `@start
 rule main = (a "z" / a "w" / x1) !.
