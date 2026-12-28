@@ -97,7 +97,7 @@ type ruleExtra struct {
 var rulesSpec = [...]ruleSpec{
 	{"main", &sh13, 0, 0, 1, 0},
 	{"record", &sh14, 0, 0, 2, 0},
-	{"field", &sh2, rt.RuleThreshold, 0, 0, 0},
+	{"field", &sh2, 0, 0, 0, 0},
 	{"eol", &sh2, 0, 0, 0, 0},
 	{"eol", &sh2, rt.RuleNovalue, 0, 0, 0},
 }
@@ -302,11 +302,11 @@ fail:
 }
 
 func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
-	var x1, x6, size, x9, x10, x11, x15, x19, x22, x23, x25, x28, x29, x30, x34, x38, x41, x44, x45 int
-	var x2, x17, x36 rt.Mark
-	var ok, x14, x33 bool
+	var x1, size, x6, x7, x9, x13, x14, x16, x17, x19, x23, x26, x27 int
+	var x2, x11, x21 rt.Mark
+	var ok, x8, x18 bool
 	var ch rune
-	var v46 *rt.StoredNode
+	var v28 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Mark()
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
@@ -323,8 +323,7 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		goto L5
 	}
 	x6 = p.Pos
-	x9 = p.Pos
-	x10 = 0
+	x7 = 0
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -340,23 +339,21 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x10++
-		if x10 == 16 {
-			x10 = p.ScanReach(4, x9, x10)
+		x7++
+		if x7 == 16 {
+			x7 = p.ScanReach(4, x6, x7)
 		}
 	}
-	if 15 < x10 {
-		p.ScanEnd(4, x9, x10)
+	if 15 < x7 {
+		p.ScanEnd(4, x6, x7)
 	}
-	p.ThrReach(p.Pos - x6)
-	x11 = p.Pos
-	x15 = p.Pos
-	x14 = p.RunHot(2)
-	if x14 {
+	x9 = p.Pos
+	x8 = p.RunHot(2)
+	if x8 {
 		p.RunBegin(2, false, false)
 	}
 	for {
-		if x14 {
+		if x8 {
 			if p.SkipHit() {
 				break
 			}
@@ -365,19 +362,18 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x17 = p.Mark()
+		x11 = p.Mark()
 		if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "\"\"" {
 			p.Pos += 2
 			p.Units += 2
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 9)
-			goto L18
+			goto L12
 		} else if _, ok = p.MatchLiteralLogical(lit8, "\"\"", 9, false); !ok {
-			goto L18
+			goto L12
 		}
-		x19 = p.Pos
-		x22 = p.Pos
-		x23 = 0
+		x13 = p.Pos
+		x14 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
@@ -393,31 +389,29 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			}
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x23++
-			if x23 == 16 {
-				x23 = p.ScanReach(6, x22, x23)
+			x14++
+			if x14 == 16 {
+				x14 = p.ScanReach(6, x13, x14)
 			}
 		}
-		if 15 < x23 {
-			p.ScanEnd(6, x22, x23)
+		if 15 < x14 {
+			p.ScanEnd(6, x13, x14)
 		}
-		p.ThrReach(p.Pos - x19)
-		if p.Pos == x17.Pos {
+		if p.Pos == x11.Pos {
 			break
 		}
 		continue
-	L18:
-		p.Reset(x17)
+	L12:
+		p.Reset(x11)
 		break
 	}
-	if x14 {
+	if x8 {
 		p.SkipEnd()
 	} else {
-		if p.Pos-x15 >= rt.RunHotSpan {
-			p.RunWalked(2, x15)
+		if p.Pos-x9 >= rt.RunHotSpan {
+			p.RunWalked(2, x9)
 		}
 	}
-	p.ThrReach(p.Pos - x11)
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 34 {
 		p.Pos++
 		p.Units += 1
@@ -431,9 +425,8 @@ func e10(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 L5:
 	p.Reset(x2)
 L4:
-	x25 = p.Pos
-	x28 = p.Pos
-	x29 = 0
+	x16 = p.Pos
+	x17 = 0
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -449,23 +442,21 @@ L4:
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
-		x29++
-		if x29 == 16 {
-			x29 = p.ScanReach(8, x28, x29)
+		x17++
+		if x17 == 16 {
+			x17 = p.ScanReach(8, x16, x17)
 		}
 	}
-	if 15 < x29 {
-		p.ScanEnd(8, x28, x29)
+	if 15 < x17 {
+		p.ScanEnd(8, x16, x17)
 	}
-	p.ThrReach(p.Pos - x25)
-	x30 = p.Pos
-	x34 = p.Pos
-	x33 = p.RunHot(3)
-	if x33 {
+	x19 = p.Pos
+	x18 = p.RunHot(3)
+	if x18 {
 		p.RunBegin(3, false, false)
 	}
 	for {
-		if x33 {
+		if x18 {
 			if p.SkipHit() {
 				break
 			}
@@ -474,17 +465,17 @@ L4:
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		x36 = p.Mark()
+		x21 = p.Mark()
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 13 {
 			p.Pos++
 			p.Units += 1
 		} else if p.UntrackedInPlace {
 			p.Expect(p.Pos, 11)
-			goto L37
+			goto L22
 		} else if _, ok = p.MatchLiteralLogical(lit9, "\r", 11, false); !ok {
-			goto L37
+			goto L22
 		}
-		x38 = p.Pos
+		x23 = p.Pos
 		p.Silent++
 		p.LookBegin(2)
 		if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
@@ -494,23 +485,22 @@ L4:
 		}
 		if !ok || (ch == 10) {
 			p.Expect(p.Pos, 12)
-			goto L39
+			goto L24
 		}
 		p.Pos += size
 		p.Units += uint64(1 + (size-1)&p.WideMask)
 		p.LookEnd(true)
 		p.Silent--
-		p.Pos = x38
-		goto L40
-	L39:
+		p.Pos = x23
+		goto L25
+	L24:
 		p.LookEnd(false)
 		p.Silent--
-		p.Pos = x38
-		goto L37
-	L40:
-		x41 = p.Pos
-		x44 = p.Pos
-		x45 = 0
+		p.Pos = x23
+		goto L22
+	L25:
+		x26 = p.Pos
+		x27 = 0
 		for {
 			if p.Units > p.UnitsCheck {
 				p.PollUnits()
@@ -526,50 +516,37 @@ L4:
 			}
 			p.Pos += size
 			p.Units += uint64(1 + (size-1)&p.WideMask)
-			x45++
-			if x45 == 16 {
-				x45 = p.ScanReach(10, x44, x45)
+			x27++
+			if x27 == 16 {
+				x27 = p.ScanReach(10, x26, x27)
 			}
 		}
-		if 15 < x45 {
-			p.ScanEnd(10, x44, x45)
+		if 15 < x27 {
+			p.ScanEnd(10, x26, x27)
 		}
-		p.ThrReach(p.Pos - x41)
-		if p.Pos == x36.Pos {
+		if p.Pos == x21.Pos {
 			break
 		}
 		continue
-	L37:
-		p.Reset(x36)
+	L22:
+		p.Reset(x21)
 		break
 	}
-	if x33 {
+	if x18 {
 		p.SkipEnd()
 	} else {
-		if p.Pos-x34 >= rt.RunHotSpan {
-			p.RunWalked(3, x34)
+		if p.Pos-x19 >= rt.RunHotSpan {
+			p.RunWalked(3, x19)
 		}
 	}
-	p.ThrReach(p.Pos - x30)
 	goto L3
 L3:
-	v46 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
-	return v46, true
+	v28 = p.NewTerminalOrdinary(p.At(x1), p.At(p.Pos), p.Text(x1, p.Pos))
+	return v28, true
 }
 
 func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	p.Units++
-	var thrMark rt.ExpMark
-	thrStart, thrRec := p.Pos, len(p.Recovered)
-	thr := p.ThresholdRule(rules[2])
-	if thr {
-		if p.ThresholdMarked(thrStart) {
-			if v, ok, hit := p.ThresholdHit(rules[2]); hit {
-				return v, ok
-			}
-		}
-		thrMark = p.ThresholdEnter(rules[2], thrStart)
-	}
 	start, trail := p.Pos, len(p.Trail)
 	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
 	p.Cut = false
@@ -583,13 +560,6 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	p.RewindFrames(frames)
-	if thr {
-		if p.ThresholdLong() {
-			p.ThresholdStore(rules[2], thrStart, thrRec, thrMark, v, ok)
-		} else if !thrMark.Shared() {
-			p.ThresholdLeave(thrStart, thrRec, thrMark, ok)
-		}
-	}
 	return v, ok
 }
 
